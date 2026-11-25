@@ -1,0 +1,169 @@
+import React, { createContext, useContext, useState, ReactNode } from 'react';
+import { User, Post, Conversation } from '../types';
+
+export interface AppState {
+   // Global Overlay/Drawer States
+   isMenuOpen: boolean;
+   setIsMenuOpen: (open: boolean) => void;
+   isNotificationsOpen: boolean;
+   setIsNotificationsOpen: (open: boolean) => void;
+   isCreateModalOpen: boolean;
+   setCreateModalOpen: (open: boolean) => void;
+   isCommentDrawerOpen: boolean;
+   setCommentDrawerOpen: (open: boolean) => void;
+   isShareDrawerOpen: boolean;
+   setShareDrawerOpen: (open: boolean) => void;
+   isContextMenuOpen: boolean;
+   setContextMenuOpen: (open: boolean) => void;
+   isEditProfileOpen: boolean;
+   setIsEditProfileOpen: (open: boolean) => void;
+   isIdentityDetailsOpen: boolean;
+   setIsIdentityDetailsOpen: (open: boolean) => void;
+   isLinksDrawerOpen: boolean;
+   setIsLinksDrawerOpen: (open: boolean) => void;
+   isManageFeedsOpen: boolean;
+   setIsManageFeedsOpen: (open: boolean) => void;
+   isSettingsOpen: boolean;
+   setIsSettingsOpen: (open: boolean) => void;
+   isLibraryDrawerOpen: boolean;
+   setIsLibraryDrawerOpen: (open: boolean) => void;
+   isProfileMenuOpen: boolean;
+   setIsProfileMenuOpen: (open: boolean) => void;
+
+   // Global Context Objects
+   viewingUser: User | null;
+   setViewingUser: (user: User | null) => void;
+   profileUser: User | null;
+   setProfileUser: (user: User | null) => void;
+   profileMenuUser: User | null;
+   setProfileMenuUser: (user: User | null) => void;
+   identityUser: User | null;
+   setIdentityUser: (user: User | null) => void;
+   activeLinksUser: User | null;
+   setActiveLinksUser: (user: User | null) => void;
+   profileSelectedPost: Post | null;
+   setProfileSelectedPost: (post: Post | null) => void;
+   selectedPost: Post | null;
+   setSelectedPost: (post: Post | null) => void;
+   quotePost: Post | null;
+   setQuotePost: (post: Post | null) => void;
+   viewingQuotedPost: Post | null;
+   setViewingQuotedPost: (post: Post | null) => void;
+   shareTarget: { type: 'POST' | 'PROFILE', data: Post | User } | null;
+   setShareTarget: (target: { type: 'POST' | 'PROFILE', data: Post | User } | null) => void;
+
+   // Chat Context
+   isChatOpen: boolean;
+   setIsChatOpen: (open: boolean) => void;
+   activeChatConvo: Conversation | null;
+   setActiveChatConvo: (convo: Conversation | null) => void;
+   pendingChatUser: User | null;
+   setPendingChatUser: (user: User | null) => void;
+
+   // Playback & Interaction Context
+   isGlobalMuted: boolean;
+   setIsGlobalMuted: (muted: boolean) => void;
+   isPaused: boolean;
+   setIsPaused: (paused: boolean) => void;
+   isUserPaused: boolean;
+   setIsUserPaused: (paused: boolean) => void;
+   isFullScreenHeld: boolean;
+   setIsFullScreenHeld: (held: boolean) => void;
+   isFocusLocked: boolean;
+   setIsFocusLocked: (locked: boolean) => void;
+   isScrubbing: boolean;
+   setIsScrubbing: (scrubbing: boolean) => void;
+
+   // Settings
+   settings: Record<string, any>;
+   setSettings: (settings: Record<string, any>) => void;
+
+   // Multi-Account
+   accounts: User[];
+   setAccounts: (accounts: User[]) => void;
+   switchAccount: (did: string) => Promise<void>;
+   setSwitchAccount: (fn: (did: string) => Promise<void>) => void;
+}
+
+const AppContext = createContext<AppState | null>(null);
+
+export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
+   const [isMenuOpen, setIsMenuOpen] = useState(false);
+   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
+   const [isCreateModalOpen, setCreateModalOpen] = useState(false);
+   const [isCommentDrawerOpen, setCommentDrawerOpen] = useState(false);
+   const [isShareDrawerOpen, setShareDrawerOpen] = useState(false);
+   const [isContextMenuOpen, setContextMenuOpen] = useState(false);
+   const [isEditProfileOpen, setIsEditProfileOpen] = useState(false);
+   const [isIdentityDetailsOpen, setIsIdentityDetailsOpen] = useState(false);
+   const [isLinksDrawerOpen, setIsLinksDrawerOpen] = useState(false);
+   const [isManageFeedsOpen, setIsManageFeedsOpen] = useState(false);
+   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+   const [isLibraryDrawerOpen, setIsLibraryDrawerOpen] = useState(false);
+   const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
+
+   const [viewingUser, setViewingUser] = useState<User | null>(null);
+   const [profileUser, setProfileUser] = useState<User | null>(null);
+   const [profileMenuUser, setProfileMenuUser] = useState<User | null>(null);
+   const [identityUser, setIdentityUser] = useState<User | null>(null);
+   const [activeLinksUser, setActiveLinksUser] = useState<User | null>(null);
+   const [profileSelectedPost, setProfileSelectedPost] = useState<Post | null>(null);
+   const [selectedPost, setSelectedPost] = useState<Post | null>(null);
+   const [quotePost, setQuotePost] = useState<Post | null>(null);
+   const [viewingQuotedPost, setViewingQuotedPost] = useState<Post | null>(null);
+   const [shareTarget, setShareTarget] = useState<{ type: 'POST' | 'PROFILE', data: Post | User } | null>(null);
+
+   const [isChatOpen, setIsChatOpen] = useState(false);
+   const [activeChatConvo, setActiveChatConvo] = useState<Conversation | null>(null);
+   const [pendingChatUser, setPendingChatUser] = useState<User | null>(null);
+
+   const [isGlobalMuted, setIsGlobalMuted] = useState(true);
+   const [isPaused, setIsPaused] = useState(false);
+   const [isUserPaused, setIsUserPaused] = useState(false);
+   const [isFullScreenHeld, setIsFullScreenHeld] = useState(false);
+   const [isFocusLocked, setIsFocusLocked] = useState(false);
+   const [isScrubbing, setIsScrubbing] = useState(false);
+
+   const [settings, setSettings] = useState<Record<string, any>>({ hideTextOnly: true });
+
+   const [accounts, setAccounts] = useState<User[]>([]);
+   const [switchAccountFn, setSwitchAccountFn] = useState<((did: string) => Promise<void>)>(() => async (did: string) => { console.warn("switchAccount not initialized"); });
+
+   return (
+      <AppContext.Provider value= {{
+      isMenuOpen, setIsMenuOpen, isNotificationsOpen, setIsNotificationsOpen,
+         isCreateModalOpen, setCreateModalOpen, isCommentDrawerOpen, setCommentDrawerOpen,
+         isShareDrawerOpen, setShareDrawerOpen, isContextMenuOpen, setContextMenuOpen,
+         isEditProfileOpen, setIsEditProfileOpen, isIdentityDetailsOpen, setIsIdentityDetailsOpen,
+         isLinksDrawerOpen, setIsLinksDrawerOpen, isManageFeedsOpen, setIsManageFeedsOpen,
+         isSettingsOpen, setIsSettingsOpen, isLibraryDrawerOpen, setIsLibraryDrawerOpen,
+         isProfileMenuOpen, setIsProfileMenuOpen,
+
+         viewingUser, setViewingUser, profileUser, setProfileUser, profileMenuUser, setProfileMenuUser,
+         identityUser, setIdentityUser, activeLinksUser, setActiveLinksUser,
+         profileSelectedPost, setProfileSelectedPost, selectedPost, setSelectedPost,
+         quotePost, setQuotePost, viewingQuotedPost, setViewingQuotedPost, shareTarget, setShareTarget,
+
+         isChatOpen, setIsChatOpen, activeChatConvo, setActiveChatConvo,
+         pendingChatUser, setPendingChatUser,
+
+         isGlobalMuted, setIsGlobalMuted, isPaused, setIsPaused,
+         isUserPaused, setIsUserPaused, isFullScreenHeld, setIsFullScreenHeld,
+         isFocusLocked, setIsFocusLocked, isScrubbing, setIsScrubbing,
+
+         settings, setSettings,
+         accounts, setAccounts,
+         switchAccount: switchAccountFn,
+         setSwitchAccount: setSwitchAccountFn
+   }
+}>
+   { children }
+   </AppContext.Provider>
+   );
+};
+
+export const useAppStore = () => {
+   const context = useContext(AppContext);
+   if (!context) throw new Error("useAppStore must be used within an AppStoreProvider");
+   return context;
+};

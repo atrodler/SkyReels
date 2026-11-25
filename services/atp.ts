@@ -1,0 +1,1017 @@
+
+import { BskyAgent } from '@atproto/api';
+import { Post, User, Comment, Notification, Conversation, ChatMessage } from '../types';
+import { formatRelativeTime, mapProfileToUser, mapPostToLocal, mapComment } from './mappers';
+import { logger } from './logger';
+
+export const agent = new BskyAgent({
+    service: 'https://bsky.social',
+});
+
+const PROXY_CHAT_DID = 'did:web:api.bsky.chat#bsky_chat';
+
+// -- SESSION MANAGEMENT --
+
+const SESSIONS_STORAGE_KEY = 'SKYREELS_SESSIONS';
+const ACTIVE_DID_STORAGE_KEY = 'SKYREELS_ACTIVE_DID';
+
+export const getStoredSessions = (): any[] => {
+    try {
+        const sessions = localStorage.getItem(SESSIONS_STORAGE_KEY);
+        return sessions ? JSON.parse(sessions) : [];
+    } catch {
+        localStorage.removeItem(SESSIONS_STORAGE_KEY);
+        return [];
+    }
+};
+
+const saveSessions = (sessions: any[]) => {
+    localStorage.setItem(SESSIONS_STORAGE_KEY, JSON.stringify(sessions));
+};
+
+export const getActiveDid = () => localStorage.getItem(ACTIVE_DID_STORAGE_KEY);
+
+export const setActiveDid = (did: string) => {
+    localStorage.setItem(ACTIVE_DID_STORAGE_KEY, did);
+};
+
+export const listSessions = () => getStoredSessions();
+
+/** Restores a persisted session. Falls back to the first stored session if
+ *  `targetDid` is missing or its token has expired. Returns false only when
+ *  no stored sessions exist at all. */
+export const resumeSession = async (targetDid?: string) => {
+    const sessions = getStoredSessions();
+    const activeDid = targetDid || getActiveDid();
+    
+    if (sessions.length > 0) {
+        const session = sessions.find(s => s.did === activeDid) || sessions[0];
+        try {
+            await agent.resumeSession(session);
+            setActiveDid(session.did);
+            return true;
+        } catch (e) {
+            logger.error("Resume session failed", e);
+            // If failed, try to resume the first one available
+            if (activeDid !== sessions[0].did) {
+                return resumeSession(sessions[0].did);
+            }
+            return false;
+        }
+    }
+    return false;
+};
+
+export const loginToBluesky = async (identifier: string, password: string) => {
+    try {
+        const res = await agent.login({ identifier, password });
+        if (res.success) {
+            const sessions = getStoredSessions();
+            const filtered = sessions.filter(s => s.did !== res.data.did);
+            filtered.push(res.data);
+            saveSessions(filtered);
+            setActiveDid(res.data.did);
+        }
+        return res;
+    } catch (e: any) {
+        throw new Error(e.message || "Login failed");
+    }
+};
+
+export const switchAccount = async (did: string) => {
+    const sessions = getStoredSessions();
+    const target = sessions.find(s => s.did === did);
+    if (!target) return false;
+
+    try {
+        await agent.resumeSession(target);
+        setActiveDid(did);
+        return true;
+    } catch (e) {
+        logger.error("Switch account failed", e);
+        return false;
+    }
+};
+
+export const logout = async (did?: string) => {
+    const targetDid = did || agent.session?.did;
+    if (!targetDid) return;
+
+    const sessions = getStoredSessions();
+    const filtered = sessions.filter(s => s.did !== targetDid);
+    saveSessions(filtered);
+
+    if (filtered.length > 0) {
+        if (targetDid === agent.session?.did) {
+            await resumeSession(filtered[0].did);
+        }
+    } else {
+        localStorage.removeItem(ACTIVE_DID_STORAGE_KEY);
+        window.location.reload();
+    }
+};
+
+// -- DATA FETCHING --
+
+export const getProfile = async (handle: string): Promise<User | null> => {
+    if (!agent.session || !handle) return null;
+    try {
+        const res = await agent.getProfile({ actor: handle });
+        return mapProfileToUser(res.data);
+    } catch (e) {
+        return null;
+    }
+}
+
+export const getCurrentUserProfile = async (): Promise<User | null> => {
+    if (!agent.session) return null;
+    return getProfile(agent.session.did);
+}
+
+/** Fetches the next page of posts. When `feedUri` is an `at://` URI the
+ *  custom feed generator endpoint is used; otherwise falls back to the
+ *  authenticated user's Following timeline. */
+export const getTimeline = async (cursor?: string, feedUri?: string): Promise<{ posts: Post[], cursor?: string }> => {
+    if (!agent.session) return { posts: [] };
+    // Validation to prevent InvalidRequest
+    if (feedUri && feedUri.startsWith('at://')) {
+        const res = await agent.app.bsky.feed.getFeed({
+            feed: feedUri,
+            cursor: cursor || undefined,
+            limit: 20
+        });
+        const posts = res.data.feed.map((item: any) => {
+            const p = mapPostToLocal(item.post);
+            if (item.reason?.$type === 'app.bsky.feed.defs#reasonRepost') {
+                p.repostedBy = mapProfileToUser(item.reason.by);
+            }
+            return p;
+        });
+        return { posts, cursor: res.data.cursor };
+    } else {
+        const res = await agent.getTimeline({
+            cursor: cursor || undefined,
+            limit: 20
+        });
+        const posts = res.data.feed.map((item: any) => {
+            const p = mapPostToLocal(item.post);
+            if (item.reason?.$type === 'app.bsky.feed.defs#reasonRepost') {
+                p.repostedBy = mapProfileToUser(item.reason.by);
+            }
+            return p;
+        });
+        return { posts, cursor: res.data.cursor };
+    }
+}
+
+export const getAuthorFeed = async (actor: string, filter: string = 'posts_no_replies', cursor?: string) => {
+    if (!agent.session || !actor) return { posts: [] };
+    const res = await agent.getAuthorFeed({ actor, cursor: cursor || undefined, filter, limit: 20 });
+    const posts = res.data.feed.map((item: any) => {
+        const p = mapPostToLocal(item.post);
+        if (item.reason?.$type === 'app.bsky.feed.defs#reasonRepost') {
+            p.repostedBy = mapProfileToUser(item.reason.by);
+        }
+        return p;
+    });
+    return { posts, cursor: res.data.cursor };
+}
+
+export const getPostByUri = async (uri: string): Promise<Post | null> => {
+    if (!agent.session || !uri) return null;
+    try {
+        const res = await agent.getPosts({ uris: [uri] });
+        if (res.data.posts.length > 0) {
+            return mapPostToLocal(res.data.posts[0]);
+        }
+        return null;
+    } catch (e) {
+        return null;
+    }
+}
+
+/** Fetches a post thread with `depth:0, parentHeight:1` to cheaply detect
+ *  whether the post has a parent. Falls back to a plain post fetch if the
+ *  thread endpoint fails (e.g. deleted parent). */
+export const getPostAndIsReply = async (uri: string): Promise<{ post: Post | null; isReply: boolean }> => {
+    if (!agent.session || !uri) return { post: null, isReply: false };
+    try {
+        const res = await agent.getPostThread({ uri, depth: 0, parentHeight: 1 });
+        const thread = res.data.thread as any;
+        const post = thread.post ? mapPostToLocal(thread.post) : null;
+        const isReply = !!(thread.parent?.post);
+        return { post, isReply };
+    } catch {
+        // Fallback: just fetch the post, assume root
+        const post = await getPostByUri(uri);
+        return { post, isReply: false };
+    }
+}
+
+// -- INTERACTIONS --
+
+export const likePost = async (uri: string, cid: string) => {
+    if (!agent.session) return;
+    try {
+        return await agent.like(uri, cid);
+    } catch (e) {
+        logger.error('Failed to like post', e);
+        throw e;
+    }
+}
+
+export const unlikePost = async (likeUri: string) => {
+    if (!agent.session) return;
+    try {
+        return await agent.deleteLike(likeUri);
+    } catch (e) {
+        logger.error('Failed to unlike post', e);
+        throw e;
+    }
+}
+
+export const repostPost = async (uri: string, cid: string) => {
+    if (!agent.session) return;
+    try {
+        return await agent.repost(uri, cid);
+    } catch (e) {
+        logger.error('Failed to repost', e);
+        throw e;
+    }
+}
+
+export const deleteRepost = async (repostUri: string) => {
+    if (!agent.session) return;
+    try {
+        return await agent.deleteRepost(repostUri);
+    } catch (e) {
+        logger.error('Failed to delete repost', e);
+        throw e;
+    }
+}
+
+/** Creates a post, optionally with images, a quote, and/or a reply context.
+ *  Images are uploaded as blobs first; the resulting refs are embedded in
+ *  the record. Quote + images produce a `recordWithMedia` embed. */
+export const createPost = async (
+    text: string,
+    facets?: any[],
+    reply?: { root: { uri: string, cid: string }, parent: { uri: string, cid: string } },
+    quote?: { uri: string, cid: string },
+    images?: File[]
+) => {
+    if (!agent.session) return;
+
+    let embed: any = undefined;
+    let imagesEmbed: any = undefined;
+
+    if (images && images.length > 0) {
+        const uploadedImages = [];
+        for (const file of images) {
+            try {
+                const buffer = await file.arrayBuffer();
+                const uint8Array = new Uint8Array(buffer);
+                const uploadRes = await agent.uploadBlob(uint8Array, { encoding: file.type });
+                if (uploadRes.success) {
+                    uploadedImages.push({
+                        image: uploadRes.data.blob,
+                        alt: '' // TODO: Add alt text support later
+                    });
+                }
+            } catch (e) {
+                logger.error("Failed to upload image", e);
+            }
+        }
+
+        if (uploadedImages.length > 0) {
+            imagesEmbed = {
+                $type: 'app.bsky.embed.images',
+                images: uploadedImages
+            };
+        }
+    }
+
+    if (quote) {
+        const recordEmbed = {
+            $type: 'app.bsky.embed.record',
+            record: {
+                uri: quote.uri,
+                cid: quote.cid
+            }
+        };
+
+        if (imagesEmbed) {
+            embed = {
+                $type: 'app.bsky.embed.recordWithMedia',
+                media: imagesEmbed,
+                record: recordEmbed
+            };
+        } else {
+            embed = recordEmbed;
+        }
+    } else if (imagesEmbed) {
+        embed = imagesEmbed;
+    }
+
+    try {
+        return await agent.post({
+            text,
+            facets,
+            reply,
+            embed
+        });
+    } catch (e) {
+        logger.error('Failed to create post', e);
+        throw e;
+    }
+}
+
+export const followUser = async (did: string) => {
+    if (!agent.session) return;
+    try {
+        return await agent.follow(did);
+    } catch (e) {
+        logger.error('Failed to follow user', e);
+        throw e;
+    }
+}
+
+export const unfollowUser = async (followUri: string) => {
+    if (!agent.session) return;
+    try {
+        return await agent.deleteFollow(followUri);
+    } catch (e) {
+        logger.error('Failed to unfollow user', e);
+        throw e;
+    }
+}
+
+export const muteUser = async (did: string) => {
+    if (!agent.session) return false;
+    try {
+        await agent.mute(did);
+        return true;
+    } catch { return false; }
+}
+
+// TODO: Implement via app.bsky.graph.block record creation (agent.com.atproto.repo.createRecord)
+export const blockUser = async (did: string) => {
+    if (!agent.session) return false;
+    return true;
+}
+
+export const reportPost = async (uri: string, cid: string, reasonType?: string) => {
+    if (!agent.session) return false;
+    try {
+        await agent.createModerationReport({
+            reasonType: reasonType || 'com.atproto.moderation.defs#reasonSpam',
+            subject: { $type: 'com.atproto.repo.strongRef', uri, cid }
+        });
+        return true;
+    } catch { return false; }
+}
+
+export const deletePost = async (uri: string): Promise<boolean> => {
+    if (!agent.session || !uri) return false;
+    try {
+        await agent.deletePost(uri);
+        return true;
+    } catch (e) {
+        logger.error("Failed to delete post", e);
+        return false;
+    }
+};
+
+export const updateProfile = async (profileData: { displayName?: string, description?: string }): Promise<boolean> => {
+    if (!agent.session) return false;
+    try {
+        let currentRecord = null;
+        try {
+            const recordRes = await agent.com.atproto.repo.getRecord({
+                repo: agent.session.did,
+                collection: 'app.bsky.actor.profile',
+                rkey: 'self'
+            });
+            currentRecord = recordRes.data.value;
+        } catch (e) {
+            // Profile record might not exist yet
+        }
+
+        const newRecord: any = {
+            $type: 'app.bsky.actor.profile',
+            ...(currentRecord || {}),
+        };
+
+        if (profileData.displayName !== undefined) newRecord.displayName = profileData.displayName;
+        if (profileData.description !== undefined) newRecord.description = profileData.description;
+
+        await agent.com.atproto.repo.putRecord({
+            repo: agent.session.did,
+            collection: 'app.bsky.actor.profile',
+            rkey: 'self',
+            record: newRecord
+        });
+        return true;
+    } catch (e) {
+        logger.error("Failed to update profile", e);
+        return false;
+    }
+};
+
+export const pinPost = async (postUri: string, postCid: string): Promise<boolean> => {
+    if (!agent.session) return false;
+    try {
+        const profile = await agent.getProfile({ actor: agent.session.did });
+        let currentRecord = null;
+        try {
+            const recordRes = await agent.com.atproto.repo.getRecord({
+                repo: agent.session.did,
+                collection: 'app.bsky.actor.profile',
+                rkey: 'self'
+            });
+            currentRecord = recordRes.data.value;
+        } catch (e) {
+            // Profile record might not exist yet
+        }
+
+        const newRecord: any = {
+            $type: 'app.bsky.actor.profile',
+            ...(currentRecord || {}),
+            pinnedPost: {
+                uri: postUri,
+                cid: postCid
+            }
+        };
+
+        if (profile.data.displayName) newRecord.displayName = profile.data.displayName;
+        if (profile.data.description) newRecord.description = profile.data.description;
+        if (profile.data.avatar) newRecord.avatar = profile.data.avatar;
+        if (profile.data.banner) newRecord.banner = profile.data.banner;
+
+        await agent.com.atproto.repo.putRecord({
+            repo: agent.session.did,
+            collection: 'app.bsky.actor.profile',
+            rkey: 'self',
+            record: newRecord
+        });
+        return true;
+    } catch (e) {
+        logger.error("Failed to pin post", e);
+        return false;
+    }
+};
+
+/** Controls who can reply to a post via an AT Proto `threadgate` record.
+ *  `everybody` deletes the gate record (open replies). Other values create or
+ *  overwrite the gate with the corresponding `allowRule`. */
+export const updateInteractionSettings = async (postUri: string, type: 'nobody' | 'following' | 'mentions' | 'everybody'): Promise<boolean> => {
+    if (!agent.session) return false;
+    try {
+        const rkey = postUri.split('/').pop();
+        if (!rkey) return false;
+
+        if (type === 'everybody') {
+            try {
+                await agent.com.atproto.repo.deleteRecord({
+                    repo: agent.session.did,
+                    collection: 'app.bsky.feed.threadgate',
+                    rkey: rkey
+                });
+            } catch (e) { /* ignore if it didn't exist */ }
+            return true;
+        }
+
+        let allowRules: any[] = [];
+        if (type === 'nobody') {
+            allowRules = [];
+        } else if (type === 'following') {
+            allowRules = [{ $type: 'app.bsky.feed.threadgate#followingRule' }];
+        } else if (type === 'mentions') {
+            allowRules = [{ $type: 'app.bsky.feed.threadgate#mentionRule' }];
+        }
+
+        await agent.com.atproto.repo.putRecord({
+            repo: agent.session.did,
+            collection: 'app.bsky.feed.threadgate',
+            rkey: rkey,
+            record: {
+                $type: 'app.bsky.feed.threadgate',
+                post: postUri,
+                createdAt: new Date().toISOString(),
+                allow: allowRules
+            }
+        });
+        return true;
+    } catch (e) {
+        logger.error("Failed to update interaction settings", e);
+        return false;
+    }
+};
+
+// TODO: Implement via app.bsky.feed.threadgate record — mute is stored as a threadgate allow list change
+export const muteThread = async (uri: string) => {
+    if (!agent.session) return false;
+    return true;
+}
+
+// -- COMMENTS --
+
+export const getPostComments = async (uri: string): Promise<{ comments: Comment[], parentChain: Comment[] }> => {
+    if (!agent.session || !uri) return { comments: [], parentChain: [] };
+    try {
+        const res = await agent.getPostThread({ uri, depth: 6, parentHeight: 5 });
+        if (res.data.thread) {
+            const thread = res.data.thread as any;
+            const comments = thread.replies?.map((r: any) => mapComment(r)) || [];
+
+            // Walk parent chain upward (up to 5 levels)
+            const parentChain: Comment[] = [];
+            let current = thread.parent;
+            let depth = 0;
+            while (current && current.post && depth < 5) {
+                parentChain.unshift(mapComment(current));
+                current = current.parent;
+                depth++;
+            }
+
+            return { comments, parentChain };
+        }
+        return { comments: [], parentChain: [] };
+    } catch (e) {
+        return { comments: [], parentChain: [] };
+    }
+}
+
+// -- FEEDS & LISTS --
+
+export const getPopularFeeds = async (cursor?: string, limit: number = 50): Promise<{ feeds: any[], cursor?: string }> => {
+    if (!agent.session) return { feeds: [], cursor: undefined };
+    try {
+        const res = await agent.app.bsky.unspecced.getPopularFeedGenerators({ limit, cursor });
+        const feeds = res.data.feeds.map((f: any) => ({
+            id: f.uri,
+            name: f.displayName,
+            description: f.description,
+            subscribers: f.likeCount ? `${f.likeCount}` : '0',
+            creatorHandle: f.creator.handle,
+            uri: f.uri,
+            avatar: f.avatar,
+            icon: 'Globe',
+            type: 'Community',
+            created: f.indexedAt,
+            viewerState: f.viewer,
+        }));
+        return { feeds, cursor: res.data.cursor };
+    } catch (e: any) {
+        return { feeds: [], cursor: undefined };
+    }
+};
+
+export const searchFeeds = async (term: string, limit: number = 20, cursor?: string): Promise<{ items: any[], cursor?: string }> => {
+    if (!agent.session) return { items: [] };
+    try {
+        const res = await agent.app.bsky.unspecced.getPopularFeedGenerators({ limit, cursor, query: term });
+        const items = res.data.feeds.map((f: any) => ({
+            id: f.uri,
+            name: f.displayName,
+            description: f.description,
+            subscribers: f.likeCount ? `${f.likeCount}` : '0',
+            creatorHandle: f.creator.handle,
+            uri: f.uri,
+            avatar: f.avatar,
+            icon: 'Hash',
+            type: 'Search Result',
+            viewerState: f.viewer,
+        }));
+        return { items, cursor: res.data.cursor };
+    } catch { return { items: [] }; }
+}
+
+/** Fetches the user's saved/pinned feed list. Requires two round-trips:
+ *  (1) actor preferences to get saved feed URIs, (2) feed generator details
+ *  to get display names and avatars. Returns [] if no feeds are saved. */
+export const getSavedFeeds = async (): Promise<any[]> => {
+    if (!agent.session) return [];
+    try {
+        const prefs = await agent.app.bsky.actor.getPreferences();
+        const savedFeedsPref = prefs.data.preferences.find((p: any) => p.$type === 'app.bsky.actor.defs#savedFeedsPrefV2') as any;
+
+        if (!savedFeedsPref) return [];
+
+        const items = savedFeedsPref.items;
+        const feedUris = items.filter((i: any) => i.type === 'feed').map((i: any) => i.value);
+
+        if (feedUris.length === 0) return [];
+
+        const gens = await agent.app.bsky.feed.getFeedGenerators({ feeds: feedUris });
+        return gens.data.feeds.map((f: any) => {
+            const item = items.find((i: any) => i.value === f.uri);
+            return {
+                id: f.uri,
+                uri: f.uri,
+                name: f.displayName,
+                description: f.description,
+                avatar: f.avatar,
+                creatorHandle: f.creator.handle,
+                viewerState: {
+                    ...f.viewer,
+                    isPinned: item?.pinned,
+                    isSaved: true
+                },
+                likeCount: f.likeCount
+            };
+        });
+    } catch (e) {
+        return [];
+    }
+}
+
+export const toggleSaveFeed = async (feedUri: string) => {
+    if (!agent.session) return false;
+    try {
+        const prefs = await agent.app.bsky.actor.getPreferences();
+        const currentPrefs = prefs.data.preferences.filter((p: any) => p.$type !== 'app.bsky.actor.defs#savedFeedsPrefV2');
+        let savedFeedsPref = prefs.data.preferences.find((p: any) => p.$type === 'app.bsky.actor.defs#savedFeedsPrefV2') as any;
+
+        let items = savedFeedsPref ? [...savedFeedsPref.items] : [];
+        const exists = items.find((i: any) => i.value === feedUri);
+
+        if (exists) {
+            items = items.filter((i: any) => i.value !== feedUri);
+        } else {
+            items.push({ type: 'feed', value: feedUri, pinned: false, id: Math.random().toString(36).substring(7) });
+        }
+
+        await agent.app.bsky.actor.putPreferences({
+            preferences: [
+                ...currentPrefs,
+                { $type: 'app.bsky.actor.defs#savedFeedsPrefV2', items }
+            ]
+        });
+        return true;
+    } catch (e) {
+        return false;
+    }
+}
+
+// -- SEARCH --
+
+export const searchUsers = async (term: string, limit: number = 20, cursor?: string): Promise<{ items: User[], cursor?: string }> => {
+    if (!agent.session) return { items: [] };
+    try {
+        const res = await agent.searchActors({ term, limit, cursor });
+        return { items: res.data.actors.map(mapProfileToUser), cursor: res.data.cursor };
+    } catch { return { items: [] }; }
+}
+
+export const searchPosts = async (term: string, limit: number = 20, cursor?: string): Promise<{ items: Post[], cursor?: string }> => {
+    if (!agent.session) return { items: [] };
+    try {
+        const res = await agent.app.bsky.feed.searchPosts({ q: term, limit, cursor });
+        return { items: res.data.posts.map(mapPostToLocal), cursor: res.data.cursor };
+    } catch { return { items: [] }; }
+}
+
+// -- NOTIFICATIONS --
+
+export const getNotifications = async () => {
+    if (!agent.session) return { notifications: [] };
+    try {
+        const res = await agent.listNotifications({ limit: 50 });
+        const notifications: Notification[] = res.data.notifications.map((n: any) => ({
+            id: n.uri,
+            type: n.reason === 'quote' ? 'QUOTE' : n.reason === 'repost' ? 'REPOST' : n.reason === 'reply' ? 'COMMENT' : n.reason === 'like' ? 'LIKE' : 'FOLLOW',
+            user: mapProfileToUser(n.author),
+            text: n.record?.text,
+            isRead: n.isRead,
+            createdAt: formatRelativeTime(n.indexedAt),
+            postImage: undefined,
+            subjectUri: n.reasonSubject || (n.reason === 'reply' || n.reason === 'quote' ? n.uri : undefined)
+        }));
+        return { notifications, cursor: res.data.cursor };
+    } catch { return { notifications: [] }; }
+}
+
+export const markNotificationsSeen = async () => {
+    if (!agent.session) return;
+    try {
+        await agent.updateSeenNotifications(new Date().toISOString());
+    } catch { }
+}
+
+// -- SETTINGS & PREFERENCES --
+
+export const getAtpPreferences = async () => {
+    if (!agent.session) return [];
+    try {
+        const res = await agent.app.bsky.actor.getPreferences();
+        return res.data.preferences;
+    } catch { return []; }
+}
+
+export const setAtpPreference = async (type: string, key: string, value: any) => {
+    if (!agent.session) return;
+    try {
+        const prefs = await agent.app.bsky.actor.getPreferences();
+        const currentPrefs = [...prefs.data.preferences];
+        
+        // Find existing pref by type
+        let found = false;
+        const updatedPrefs = currentPrefs.map(pref => {
+            if (pref.$type === type) {
+                found = true;
+                return { ...pref, [key]: value };
+            }
+            return pref;
+        });
+
+        // If not found, add a new one
+        if (!found) {
+            updatedPrefs.push({ $type: type, [key]: value });
+        }
+
+        await agent.app.bsky.actor.putPreferences({
+            preferences: updatedPrefs
+        });
+        return true;
+    } catch (e) {
+        logger.error("Failed to set ATP preference", e);
+        return false;
+    }
+}
+
+// -- LISTS & GRAPHS --
+
+export const getActorFeeds = async (actor: string) => {
+    if (!agent.session || !actor) return [];
+    try {
+        const res = await agent.app.bsky.feed.getActorFeeds({ actor });
+        return res.data.feeds.map((f: any) => ({
+            id: f.uri,
+            name: f.displayName,
+            avatar: f.avatar,
+            description: f.description
+        }));
+    } catch { return []; }
+}
+
+export const getActorLists = async (actor: string) => {
+    if (!agent.session || !actor) return [];
+    try {
+        const res = await agent.app.bsky.graph.getLists({ actor });
+        return res.data.lists.map((l: any) => ({
+            id: l.uri,
+            name: l.name,
+            description: l.description,
+            avatar: l.avatar,
+            count: 0
+        }));
+    } catch { return []; }
+}
+
+export const createList = async (name: string, purpose: string = 'app.bsky.graph.defs#curatelist') => {
+    if (!agent.session) return null;
+    try {
+        const res = await agent.com.atproto.repo.createRecord({
+            repo: agent.session.did,
+            collection: 'app.bsky.graph.list',
+            record: {
+                $type: 'app.bsky.graph.list',
+                name,
+                purpose,
+                createdAt: new Date().toISOString()
+            }
+        });
+        return res.data;
+    } catch (e) {
+        logger.error('Failed to create list', e);
+        return null;
+    }
+}
+
+export const deleteList = async (uri: string) => {
+    if (!agent.session) return false;
+    try {
+        const rkey = uri.split('/').pop();
+        if (!rkey) return false;
+        await agent.com.atproto.repo.deleteRecord({
+            repo: agent.session.did,
+            collection: 'app.bsky.graph.list',
+            rkey
+        });
+        return true;
+    } catch (e) {
+        logger.error('Failed to delete list', e);
+        return false;
+    }
+}
+
+// -- BOOKMARKS (MOCK) --
+export const fetchBookmarkedPosts = async () => ({});
+export const addBookmark = async (uri: string, cid: string) => ({ uri: 'mock' });
+export const removeBookmark = async (uri: string) => { };
+
+// -- LIKES --
+export const getLikedPosts = async (cursor?: string): Promise<{ posts: Post[], cursor?: string }> => {
+    if (!agent.session) return { posts: [] };
+    try {
+        const res = await agent.app.bsky.feed.getActorLikes({
+            actor: agent.session.did,
+            limit: 30,
+            cursor
+        });
+        const posts = res.data.feed
+            .filter((item: any) => item.post)
+            .map((item: any) => mapPostToLocal(item.post));
+        return { posts, cursor: res.data.cursor };
+    } catch (e) {
+        return { posts: [] };
+    }
+};
+
+// -- REAL CHAT (BSKY.CHAT) --
+
+export const getConversations = async (cursor?: string, limit: number = 20): Promise<{ conversations: Conversation[], cursor?: string }> => {
+    if (!agent.session) return { conversations: [] };
+    try {
+        const { data } = await agent.api.chat.bsky.convo.listConvos({ limit, cursor }, { headers: { 'atproto-proxy': PROXY_CHAT_DID } });
+
+        const convos = data.convos.map((convo: any) => {
+            // Identify the peer (the member who is NOT me)
+            const peerMember = convo.members.find((m: any) => m.did !== agent.session?.did);
+            const peer: User = peerMember ? mapProfileToUser(peerMember) : {
+                id: 'unknown',
+                handle: 'unknown',
+                displayName: 'Unknown User',
+                avatarUrl: '',
+                followers: 0,
+                following: 0
+            };
+
+            // Extract Last Message safely
+            const lastMsgText = (convo.lastMessage as any)?.text || (convo.lastMessage as any)?.embed ? 'Sent an attachment' : '';
+            const lastMsgTime = ((convo as any).lastMessage?.sentAt) || (convo as any).updatedAt || (convo as any).indexedAt;
+
+            return {
+                id: convo.id,
+                peer: peer,
+                lastMessage: lastMsgText,
+                lastMessageAt: formatRelativeTime(lastMsgTime),
+                unreadCount: convo.unreadCount,
+                rev: convo.rev
+            };
+        });
+
+        return { conversations: convos, cursor: data.cursor };
+    } catch (e) {
+        logger.error("Failed to load conversations", e);
+        return { conversations: [] };
+    }
+};
+
+export const getChatMessages = async (convoId: string): Promise<ChatMessage[]> => {
+    if (!agent.session || !convoId) return [];
+    try {
+        const { data } = await agent.api.chat.bsky.convo.getMessages({ convoId, limit: 50 }, { headers: { 'atproto-proxy': PROXY_CHAT_DID } });
+
+        return data.messages.map((msg: any) => {
+            if (msg.$type === 'chat.bsky.convo.defs#deletedMessageView') {
+                return {
+                    id: msg.id,
+                    text: 'Message deleted',
+                    sender: { did: msg.sender?.did || '' },
+                    sentAt: formatRelativeTime(msg.sentAt),
+                    isSelf: msg.sender?.did === agent.session?.did
+                };
+            }
+
+            return {
+                id: msg.id,
+                text: msg.text || (msg.embed ? 'Sent an attachment' : ''),
+                sender: { did: msg.sender?.did },
+                sentAt: formatRelativeTime(msg.sentAt),
+                isSelf: msg.sender?.did === agent.session?.did
+            };
+        }).reverse(); // Chat usually expects oldest top, newest bottom (flex-col-reverse or array order)
+    } catch (e) {
+        logger.error("Failed to load messages", e);
+        return [];
+    }
+};
+
+export const sendChatMessage = async (convoId: string, text: string) => {
+    if (!agent.session || !convoId || !text.trim()) return;
+    try {
+        await agent.api.chat.bsky.convo.sendMessage(
+            { convoId, message: { text } },
+            { headers: { 'atproto-proxy': PROXY_CHAT_DID } }
+        );
+    } catch (e) {
+        logger.error("Failed to send message", e);
+        throw e;
+    }
+};
+
+/** Reads the current DM allow-incoming setting from the chat declaration record. */
+export const getDmAllowIncoming = async (): Promise<'all' | 'none' | 'following'> => {
+    if (!agent.session) return 'following';
+    try {
+        const { data } = await agent.api.com.atproto.repo.getRecord({
+            repo: agent.session.did,
+            collection: 'chat.bsky.actor.declaration',
+            rkey: 'self',
+        });
+        return ((data.value as any)?.allowIncoming ?? 'following') as 'all' | 'none' | 'following';
+    } catch {
+        return 'following';
+    }
+};
+
+/** Persists the DM allow-incoming setting to the chat declaration record. */
+export const setDmAllowIncoming = async (value: 'all' | 'none' | 'following'): Promise<boolean> => {
+    if (!agent.session) return false;
+    try {
+        await agent.api.com.atproto.repo.putRecord({
+            repo: agent.session.did,
+            collection: 'chat.bsky.actor.declaration',
+            rkey: 'self',
+            record: { $type: 'chat.bsky.actor.declaration', allowIncoming: value },
+        });
+        return true;
+    } catch (e) {
+        logger.error('Failed to update DM allow-incoming setting', e);
+        return false;
+    }
+};
+
+export const updateReadStatus = async (convoId: string) => {
+    if (!agent.session || !convoId) return;
+    try {
+        // We generally don't need to await this to block UI
+        agent.api.chat.bsky.convo.updateRead(
+            { convoId },
+            { headers: { 'atproto-proxy': PROXY_CHAT_DID } }
+        );
+    } catch (e) {
+        logger.warn("Failed to mark read", e);
+    }
+};
+
+export const startConversation = async (did: string): Promise<Conversation | null> => {
+    if (!agent.session || !did) return null;
+    try {
+        const { data } = await agent.api.chat.bsky.convo.getConvoForMembers(
+            { members: [did] },
+            { headers: { 'atproto-proxy': PROXY_CHAT_DID } }
+        );
+
+        const convo = data.convo;
+
+        // Map Result to Conversation Object
+        const peerMember = convo.members.find((m: any) => m.did !== agent.session?.did);
+        const peer: User = peerMember ? mapProfileToUser(peerMember) : {
+            id: did,
+            handle: 'unknown',
+            displayName: 'User',
+            avatarUrl: '',
+            followers: 0,
+            following: 0
+        };
+
+        return {
+            id: convo.id,
+            peer: peer,
+            lastMessage: '',
+            lastMessageAt: formatRelativeTime((convo as any).updatedAt),
+            unreadCount: 0,
+            rev: convo.rev
+        };
+    } catch (e) {
+        logger.error("Failed to start conversation", e);
+        return null;
+    }
+};
+
+export const getFollowers = async (actor: string, limit: number = 50, cursor?: string): Promise<{ users: User[], cursor?: string }> => {
+    if (!agent.session || !actor) return { users: [] };
+    try {
+        const res = await agent.getFollowers({ actor, limit, cursor: cursor || undefined });
+        const users = res.data.followers.map(mapProfileToUser);
+        return { users, cursor: res.data.cursor };
+    } catch (e) {
+        logger.error("Failed to fetch followers", e);
+        return { users: [] };
+    }
+};
+
+export const getFollowing = async (actor: string, limit: number = 50, cursor?: string): Promise<{ users: User[], cursor?: string }> => {
+    if (!agent.session || !actor) return { users: [] };
+    try {
+        const res = await agent.getFollows({ actor, limit, cursor: cursor || undefined });
+        const users = res.data.follows.map(mapProfileToUser);
+        return { users, cursor: res.data.cursor };
+    } catch (e) {
+        logger.error("Failed to fetch following", e);
+        return { users: [] };
+    }
+};

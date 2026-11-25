@@ -1,0 +1,252 @@
+import React, { Suspense } from 'react';
+import FeedItem from './FeedItem';
+import { useAppStore } from '../store/useAppStore';
+import FeedInfoModal from './FeedInfoModal';
+import UserCardModal from './UserCardModal';
+import ContextMenuDrawer from './ContextMenuDrawer';
+import ProfileContextMenu from './ProfileContextMenu';
+import EditProfileDrawer from './EditProfileDrawer';
+import IdentityDetailsDrawer from './IdentityDetailsDrawer';
+import LinksDrawer from './LinksDrawer';
+import ManageFeedsDrawer from './ManageFeedsDrawer';
+import SettingsDrawer from './SettingsDrawer';
+import LibraryDrawer from './LibraryDrawer';
+import CreatePostModal from './CreatePostModal';
+import CommentDrawer from './CommentDrawer';
+import ShareDrawer from './ShareDrawer';
+import FollowsDrawer from './FollowsDrawer';
+import { Post, User } from '../types';
+
+interface GlobalModalsProps {
+   selectedFeedInfo: any;
+   setSelectedFeedInfo: (info: any) => void;
+   handleCreatorClickFromFeed: (handle: string) => void;
+   handleToggleSaveFeed: (uri: string) => void;
+   handleTogglePinFeed: (uri: string) => void;
+   viewingUser: User | null;
+   setViewingUser: (user: User | null) => void;
+   isUserPaused: boolean;
+   setIsPaused: (paused: boolean) => void;
+   handleOpenProfileMenu: (user: User, comment?: any) => void;
+   handleShareProfile: (user: User) => void;
+   handleOpenIdentityDetails: (user: User) => void;
+   handleNavigateToProfile: (user: User) => void;
+   handleMessageUser: (user: User) => void;
+   handleUserClick: (user: User) => void;
+   isContextMenuOpen: boolean;
+   setContextMenuOpen: (open: boolean) => void;
+   selectedPost: Post | null;
+   handleHidePost: (postId: string) => void;
+   bookmarkedPosts: Record<string, any>;
+   handleToggleBookmark: (post: Post) => void;
+   isProfileMenuOpen: boolean;
+   setIsProfileMenuOpen: (open: boolean) => void;
+   profileMenuUser: User | null;
+   contextCommentText: string;
+   contextCommentUri: string;
+   contextCommentId: string;
+   isEditProfileOpen: boolean;
+   setIsEditProfileOpen: (open: boolean) => void;
+   isIdentityDetailsOpen: boolean;
+   setIsIdentityDetailsOpen: (open: boolean) => void;
+   identityUser: User | null;
+   isLinksDrawerOpen: boolean;
+   setIsLinksDrawerOpen: (open: boolean) => void;
+   handleOpenLinks: (user: User) => void;
+   activeLinksUser: User | null;
+   isManageFeedsOpen: boolean;
+   setIsManageFeedsOpen: (open: boolean) => void;
+   feeds: any[];
+   setFeeds: (feeds: any[]) => void;
+   handleSwitchFeed: (feedName: string) => void;
+   handleDiscoverFeeds: () => void;
+   isSettingsOpen: boolean;
+   setIsSettingsOpen: (open: boolean) => void;
+   settings: any;
+   profileUser: User | null;
+   handleUpdateSetting: (id: string, value: any) => void;
+   isLibraryDrawerOpen: boolean;
+   setIsLibraryDrawerOpen: (open: boolean) => void;
+   libraryInitialTab: string;
+   isCreateModalOpen: boolean;
+   setCreateModalOpen: (open: boolean) => void;
+   quotePost: Post | null;
+   setQuotePost: (post: Post | null) => void;
+   currentUserProfile: User | null;
+   isCommentDrawerOpen: boolean;
+   setCommentDrawerOpen: (open: boolean) => void;
+   setWasDrawerOpenBeforeProfile: (open: boolean) => void;
+   isShareDrawerOpen: boolean;
+   setShareDrawerOpen: (open: boolean) => void;
+   shareTarget: { type: 'POST' | 'PROFILE', data: Post | User } | null;
+   handleTagClick: (tag: string) => void;
+   onProfileUpdated: () => void;
+   setProfileSelectedPost: (post: any) => void;
+   onOpenFollows?: (type: 'followers' | 'following', user: User) => void;
+   isFollowsDrawerOpen: boolean;
+   setIsFollowsDrawerOpen: (open: boolean) => void;
+   followsDrawerUser: User | null;
+   followsDrawerType: 'followers' | 'following';
+}
+
+const GlobalModals: React.FC<GlobalModalsProps> = (props) => {
+   const {
+      selectedFeedInfo, setSelectedFeedInfo, handleCreatorClickFromFeed,
+      handleToggleSaveFeed, handleTogglePinFeed, viewingUser, setViewingUser,
+      isUserPaused, setIsPaused, handleOpenProfileMenu, handleShareProfile,
+      handleOpenIdentityDetails, handleNavigateToProfile, handleMessageUser,
+      handleUserClick, isContextMenuOpen, setContextMenuOpen, selectedPost,
+      handleHidePost, bookmarkedPosts, handleToggleBookmark, isProfileMenuOpen,
+      setIsProfileMenuOpen, profileMenuUser, contextCommentText, contextCommentUri,
+      contextCommentId, isEditProfileOpen, setIsEditProfileOpen, isIdentityDetailsOpen,
+      setIsIdentityDetailsOpen, identityUser, isLinksDrawerOpen, setIsLinksDrawerOpen,
+      isManageFeedsOpen, setIsManageFeedsOpen, feeds, setFeeds, handleSwitchFeed,
+      handleDiscoverFeeds, isSettingsOpen, setIsSettingsOpen, settings,
+      handleUpdateSetting, isLibraryDrawerOpen, setIsLibraryDrawerOpen,
+      libraryInitialTab, isCreateModalOpen, setCreateModalOpen, quotePost,
+      setQuotePost, currentUserProfile, isCommentDrawerOpen, setCommentDrawerOpen,
+      setWasDrawerOpenBeforeProfile, isShareDrawerOpen, setShareDrawerOpen,
+      shareTarget, handleTagClick, onProfileUpdated, profileUser,
+      handleOpenLinks, activeLinksUser, onOpenFollows,
+      isFollowsDrawerOpen, setIsFollowsDrawerOpen, followsDrawerUser, followsDrawerType,
+      setProfileSelectedPost
+   } = props;
+
+   const commonClose = (stateSetter: (val: boolean) => void) => {
+      stateSetter(false);
+      if (!isUserPaused) setIsPaused(false);
+   };
+
+   return (
+      <Suspense fallback={null}>
+         <FeedInfoModal
+            isOpen={!!selectedFeedInfo}
+            onClose={() => setSelectedFeedInfo(null)}
+            feed={selectedFeedInfo}
+            onCreatorClick={handleCreatorClickFromFeed}
+            onToggleSave={handleToggleSaveFeed}
+            onTogglePin={handleTogglePinFeed}
+         />
+         <UserCardModal
+            user={viewingUser}
+            onClose={() => { setViewingUser(null); if (!isUserPaused) setIsPaused(false); }}
+            onOpenProfileMenu={handleOpenProfileMenu}
+            onShareProfile={handleShareProfile}
+            onOpenIdentityDetails={handleOpenIdentityDetails}
+            onNavigateToProfile={handleNavigateToProfile}
+            onMessageUser={handleMessageUser}
+            onUserClick={handleUserClick}
+            onOpenLinks={handleOpenLinks}
+            onOpenFollows={onOpenFollows}
+         />
+         <ContextMenuDrawer
+            isOpen={isContextMenuOpen}
+            onClose={() => commonClose(setContextMenuOpen)}
+            post={selectedPost}
+            onPostHidden={handleHidePost}
+            isSaved={selectedPost ? !!bookmarkedPosts[selectedPost.uri] : false}
+            onToggleSave={selectedPost ? () => handleToggleBookmark(selectedPost) : undefined}
+         />
+         <ProfileContextMenu
+            isOpen={isProfileMenuOpen}
+            onClose={() => { setIsProfileMenuOpen(false); if (!viewingUser && !isUserPaused) setIsPaused(false); }}
+            user={profileMenuUser}
+            commentText={contextCommentText}
+            commentUri={contextCommentUri}
+            commentId={contextCommentId}
+         />
+         <EditProfileDrawer
+            isOpen={isEditProfileOpen}
+            onClose={() => commonClose(setIsEditProfileOpen)}
+            user={currentUserProfile}
+            onProfileUpdated={onProfileUpdated}
+         />
+         <IdentityDetailsDrawer
+            isOpen={isIdentityDetailsOpen}
+            onClose={() => commonClose(setIsIdentityDetailsOpen)}
+            user={identityUser}
+         />
+         <LinksDrawer
+            isOpen={isLinksDrawerOpen}
+            onClose={() => commonClose(setIsLinksDrawerOpen)}
+            user={activeLinksUser}
+         />
+         <ManageFeedsDrawer
+            isOpen={isManageFeedsOpen}
+            onClose={() => commonClose(setIsManageFeedsOpen)}
+            feeds={feeds}
+            setFeeds={setFeeds}
+            onFeedInfo={setSelectedFeedInfo}
+            onFeedSelect={handleSwitchFeed}
+            onDiscoverFeeds={handleDiscoverFeeds}
+         />
+         <SettingsDrawer
+            isOpen={isSettingsOpen}
+            onClose={() => commonClose(setIsSettingsOpen)}
+            settings={settings}
+            onUpdateSetting={handleUpdateSetting}
+         />
+         <LibraryDrawer
+            isOpen={isLibraryDrawerOpen}
+            onClose={() => commonClose(setIsLibraryDrawerOpen)}
+            initialTab={libraryInitialTab}
+            onDiscover={handleDiscoverFeeds}
+            onOpenPost={setProfileSelectedPost}
+         />
+         <CreatePostModal
+            isOpen={isCreateModalOpen}
+            onClose={() => { setCreateModalOpen(false); if (!isUserPaused) setIsPaused(false); setQuotePost(null); }}
+            currentUser={currentUserProfile}
+            quotedPost={quotePost}
+         />
+         <CommentDrawer
+            isOpen={isCommentDrawerOpen}
+            onClose={() => { setCommentDrawerOpen(false); if (!isUserPaused) setIsPaused(false); setWasDrawerOpenBeforeProfile(false); }}
+            post={selectedPost}
+            currentUser={currentUserProfile}
+            onUserClick={handleUserClick}
+            onTagClick={handleTagClick}
+            onOpenProfileMenu={handleOpenProfileMenu}
+         />
+         <ShareDrawer
+            isOpen={isShareDrawerOpen}
+            onClose={() => commonClose(setShareDrawerOpen)}
+            post={shareTarget?.type === 'POST' ? shareTarget.data as Post : null}
+            profile={shareTarget?.type === 'PROFILE' ? shareTarget.data as User : undefined}
+         />
+         <FollowsDrawer
+            isOpen={isFollowsDrawerOpen}
+            onClose={() => commonClose(setIsFollowsDrawerOpen)}
+            user={followsDrawerUser || profileUser || currentUserProfile}
+            initialType={followsDrawerType}
+            onUserClick={handleUserClick}
+         />
+         <QuotedPostViewer />
+      </Suspense>
+   );
+};
+
+const QuotedPostViewer: React.FC = () => {
+   const { viewingQuotedPost, setViewingQuotedPost, setIsPaused, isUserPaused } = useAppStore();
+   if (!viewingQuotedPost) return null;
+
+   const close = () => {
+      setViewingQuotedPost(null);
+      if (!isUserPaused) setIsPaused(false);
+   };
+
+   return (
+      <div className="fixed inset-x-0 top-0 bottom-0 z-[60] flex justify-center">
+         <div className="relative w-full max-w-md h-full">
+            <FeedItem
+               post={viewingQuotedPost}
+               isActive={true}
+               isNearActive={false}
+               bottomOffset={56}
+            />
+         </div>
+      </div>
+   );
+};
+
+export default GlobalModals;

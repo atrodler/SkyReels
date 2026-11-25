@@ -1,0 +1,48 @@
+import React, { useMemo } from 'react';
+import { Icons } from '../constants';
+
+interface TextPostThumbnailProps {
+   text: string;
+   className?: string;
+}
+
+export const TextPostThumbnail: React.FC<TextPostThumbnailProps> = ({ text, className = '' }) => {
+   const baseHue = useMemo(() => {
+      const hues = [250, 280, 320, 200, 180, 340];
+      const hash = text.split('').reduce((acc, char) => char.charCodeAt(0) + ((acc << 5) - acc), 0);
+      return hues[Math.abs(hash) % hues.length];
+   }, [text]);
+
+   return (
+      <div
+         className={`w-full h-full p-4 flex flex-col justify-between relative overflow-hidden group-hover:scale-[1.02] transition-transform duration-500 bg-[#121212] ${className}`}
+      >
+         {/* Dynamic Ambient Background */}
+         <div
+            className="absolute inset-0 opacity-40 transition-opacity duration-700 group-hover:opacity-60"
+            style={{
+               background: `linear-gradient(135deg, hsl(${baseHue}, 40%, 15%), hsl(${(baseHue + 60) % 360}, 30%, 8%))`
+            }}
+         />
+
+         {/* Glass highlight */}
+         <div className="absolute top-0 left-0 right-0 h-1/2 bg-gradient-to-b from-white/5 to-transparent pointer-events-none" />
+
+         <div className="relative z-10 flex-1 flex flex-col">
+            <Icons.Quote size={14} className="text-white/30 mb-2 fill-white/20" />
+            <p className="text-[12px] font-bold text-white leading-snug tracking-tight line-clamp-5 drop-shadow-md">
+               {text}
+            </p>
+         </div>
+
+         <div className="relative z-10 mt-auto flex justify-between items-end pt-2">
+            <div className="flex gap-1">
+               <div className="w-1 h-1 rounded-full bg-white/30" />
+               <div className="w-1 h-1 rounded-full bg-white/20" />
+               <div className="w-1 h-1 rounded-full bg-white/10" />
+            </div>
+            <Icons.Type size={12} className="text-white/40 group-hover:text-white/70 transition-colors" />
+         </div>
+      </div>
+   );
+};

@@ -1,0 +1,48 @@
+{
+  "name": "skyreels-v0.5.1",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "build:android": "vite build && npx cap sync android",
+    "analyze": "ANALYZE=true vite build",
+    "icons": "node scripts/convert-icons.js",
+    "prepare": "husky"
+  },
+  "dependencies": {
+    "@atproto/api": "^0.18.3",
+    "@capacitor/android": "^8.2.0",
+    "@capacitor/app": "^8.0.1",
+    "@capacitor/core": "^8.2.0",
+    "@capacitor/haptics": "^8.0.1",
+    "@capacitor/splash-screen": "^8.0.1",
+    "@capacitor/status-bar": "^8.0.1",
+    "@tanstack/query-async-storage-persister": "^5.90.24",
+    "@tanstack/query-sync-storage-persister": "^5.90.24",
+    "@tanstack/react-query": "^5.90.21",
+    "@tanstack/react-query-persist-client": "^5.90.24",
+    "hls.js": "^1.5.0",
+    "idb-keyval": "^6.2.2",
+    "lucide-react": "^0.555.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "react-router-dom": "^7.9.6"
+  },
+  "lint-staged": {
+    "**/*.{ts,tsx}": "tsc --noEmit --pretty false"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^8.2.0",
+    "@types/node": "^22.14.0",
+    "@vitejs/plugin-react": "^5.0.0",
+    "husky": "^9.1.7",
+    "lint-staged": "^17.0.5",
+    "rollup-plugin-visualizer": "^7.0.1",
+    "sharp": "^0.34.5",
+    "typescript": "~5.8.2",
+    "vite": "^6.2.0"
+  }
+}
