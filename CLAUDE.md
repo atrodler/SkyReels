@@ -56,7 +56,7 @@ The owner writes in Spanish: answer in Spanish, in plain language (they are not 
 - **Two ways of working** (decided 2026-12-03):
   - *Local (Remote Control session on their PC):* git, `npm install`, `npm run dev`. They test on their phone at `http://<PC IP>:3000` (was `192.168.1.37`). A dev server started by Claude stops after 2 hours: say so, and give them `npm run dev` to run themselves.
   - *Cloud session (Anthropic servers):* code changes and tests, then push to `testing`; the owner runs `git pull origin testing` (+ `npm install` if dependencies changed) on the PC to try it. Don't work in both places at once.
-- **Tests in the cloud work** (Task 81, 2026-12-03): Chromium + the `linux` screenshot set; full suite ~9 min there.
+- **Tests in the cloud work** (Task 81, 2026-12-03): Chromium + the `linux` screenshot set; full suite 92/92 twice in a row, ~8.5 min. On Linux the header's "Following" label is drawn in one of two ways at random (~0.5 px), so it is masked in the 4 feed screenshots only (`linuxMask` in `tests/visual.spec.ts`); a mask paints over covered elements too, so never apply it to other screens.
 - **Service worker in development:** `public/sw.js` is also active with `npm run dev` and can serve old code. To test changes in a browser: DevTools → Application → Service workers → *Bypass for network*, then `Ctrl+Shift+R` (Task 80).
 
 ## Pending work

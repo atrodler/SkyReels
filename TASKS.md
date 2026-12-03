@@ -13,6 +13,7 @@
 ### Session 7 (cloud) — 2026-12-03
 - From now on development happens mainly in a **cloud session**; the owner pulls `testing` on the PC to try changes. Push to `testing` after each verified change so nothing is lost.
 - **Task 81 done:** `playwright.config.ts` uses Chromium on Linux (`/opt/pw-browsers/chromium` when present) and Chrome on Windows/macOS; screenshots moved to `tests/__screenshots__/win32/` and a reviewed `linux/` set was added (same layout, only font smoothing differs, <1.3% of pixels).
+- Linux-only flake found and handled: the feed header's "Following" label renders ~0.5 px apart at random (layout measured identical in 12 runs; `--disable-font-subpixel-positioning` and a retry did not fix it) → masked in the 4 feed screenshots on Linux. Full suite 92/92 twice.
 
 **Previous session: Claude Code (Remote Control on the owner's PC) · 2026-11-30 → 2026-12-03 · Session 6**
 
