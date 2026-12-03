@@ -41,7 +41,7 @@ Verification = `npx tsc --noEmit` + `npm run test:ui` (it builds first) + a manu
 
 - Branch `testing` on GitHub (`atrodler/SkyReels`); `main` is the stable branch. Last big commit: `3c5cd88` (accounts, dock, back navigation, swipe, UI tests).
 - `npx tsc --noEmit` → 0 errors; `npm run build` passes (warning: main chunk > 500 kB).
-- Last full `npm run test:ui`: 108/108 in a cloud session (2026-12-03, profile tab swipes).
+- Last full `npm run test:ui`: 120/120 in a cloud session (2026-12-03, drawers drag + pull to refresh).
 - **`@types/react` / `@types/react-dom` are NOT installed** → all React APIs are typed as `any`, so TS gives little protection in components. `ErrorBoundary` uses `declare readonly props` as a workaround. Installing the types is the proper fix but will surface many new errors (see Task 13/51).
 - `EMOJI_TAGS` must have unique keys (duplicates silently drop tags — the last one wins). Keep `scripts/patch_tags.mjs` in sync if you edit it.
 - Some actions say they worked but do nothing (block user, mute thread, save post, mute words): see Tasks 75–77 in `TASKS.md`.
@@ -121,11 +121,15 @@ AT Proto API (bsky.social)
 | `hooks/useVideoPlayback.ts` | HLS lifecycle (via `hls.js`). **Two separate effects**: (1) HLS init on `videoUrl`/mount change; (2) play/pause on `isActive`/`isPaused`/`isScrubbing` change. This split prevents HLS re-init on every play/pause toggle. |
 | `hooks/useAppInitialization.ts` | Session resume, old-format migration, multi-account profile loading. `switchAccount` reloads the page to flush the query cache. |
 | `hooks/useGestures.ts` + `components/RefreshIndicator.tsx` | Pull to refresh, the same on every screen (Home, Explore/Feeds/Trends, search results, Profile, Messages, Notifications): logarithmic resistance `Math.pow(diff, 0.85)`, 70 px threshold. Starts when the list is at its top and the finger goes down, also mid-gesture (scroll back up, keep going); sideways swipes are ignored. Spread `pullHandlers` on the scroller, move the content with `pullContentStyle` (or `pullY` + `pullTransition`), and put one `RefreshIndicator` next to it, above the content and below any header (`top`, `pillMinY`). Covered by `tests/pullrefresh.spec.ts`. |
-| `tests/` | Playwright tests with a fake Bluesky (`mockBluesky.ts`): `visual` (screenshots), `dock`, `layers`, `session`, `back`, `swipe`, `tabswipe`, `feeds`, `drawerdrag`, `pullrefresh`. |
+| `tests/` | Playwright tests with a fake Bluesky (`mockBluesky.ts`): `visual` (screenshots), `dock`, `layers`, `session`, `back`, `swipe`, `tabswipe`, `feeds`, `drawerdrag`, `pullrefresh`, `profile`. |
 | `hooks/useImagePreload.ts` | Preloads cover images for the next N posts to prevent black flashes. |
 | `types.ts` | Canonical types: `User`, `Post`, `Comment`, `Notification`, `Conversation`, `StoryGroup`, `Tab` enum. |
 | `constants.tsx` | Lucide icon re-exports, mock/fallback data, `MOCK_SETTINGS_STRUCTURE` (6 declarative categories, `isFunctional` flag, `atpType`/`atpKey` for AT Proto preference mapping). |
 | `utils/richtext.tsx` | `linkifyText(text, onHandleClick?, facets?, onTagClick?)` — facet-aware (byte offsets via TextEncoder) or regex fallback. `extractProfileLinks(description)` → `{ cleanBio, links }` for the Links drawer. |
+
+### Profile card → full profile
+
+`components/ProfileSummary.tsx` (name + handle pill, avatar, stats, action row, bio) is used by both the profile card (`UserCardModal`) and the full profile (`ProfileTab`), so dragging the card up / tapping its avatar only stretches it to full screen: nothing moves (checked frame by frame; under 1 px). Keep both in sync: the card's content top while navigating (`pt-[35px]` + 24 px handle + 1 px border) = the profile's (52 px bar + 8 px). The card's "more" button folds away (on the profile it is in the top bar, 48 px left of the bell). DID / PDS host appear only in the card and in the identity drawer the handle pill opens. The profile's top bar shows the name only after scrolling past the big one. `tests/profile.spec.ts`.
 
 ### FeedItem decomposition
 

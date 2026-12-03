@@ -7,6 +7,7 @@ import { useSwipePager } from '../hooks/useSwipePager';
 import { Icons, CURRENT_USER, linkifyText, extractProfileLinks } from '../constants';
 import { getAuthorFeed, getActorFeeds, getActorLists, followUser, unfollowUser, getProfile } from '../services/atp';
 import { useAuthorFeedQuery, useProfileQuery } from '../hooks/useQueries';
+import ProfileSummary, { PROFILE_ACTION_BUTTON } from './ProfileSummary';
 import UserHandle from './UserHandle';
 import { User, Post } from '../types';
 import FeedItem from './FeedItem';
@@ -276,7 +277,6 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
     const [stats, setStats] = useState<any>(null);
     const [internalTab, setInternalTab] = useState('Posts');
     const [isFollowing, setIsFollowing] = useState(false);
-    const [showHandle, setShowHandle] = useState(false);
     const [isBioExpanded, setIsBioExpanded] = useState(false);
     const [scrollY, setScrollY] = useState(0);
 
@@ -318,12 +318,6 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
     const displayFollowing = fullProfile?.following ?? user.following;
     const displayPostsCount = fullProfile?.postsCount ?? user.postsCount;
 
-    useEffect(() => {
-        const interval = setInterval(() => {
-            setShowHandle(prev => !prev);
-        }, 4000);
-        return () => clearInterval(interval);
-    }, []);
 
     const currentTabId = activeTab || internalTab;
 
@@ -692,11 +686,13 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
 
     const rawDescription = user.description || "Digital explorer on the open social web. 🌌 Building cool things for the future of social.";
     const { cleanBio: bioText, links: bioLinks } = extractProfileLinks(rawDescription);
-    const shouldTruncate = bioText.length > 140;
 
     // When the tabs bar has become sticky (both header + tabs pinned), fuse them into one glass panel
     const tabsStickyThreshold = (stickyHeaderRef.current?.offsetTop ?? 160) - 52;
     const tabsAreFused = scrollY >= tabsStickyThreshold;
+    // The name shows in the top bar once the big one (30 px tall, 8 px below
+    // the 52 px bar) has gone under it.
+    const showHeaderName = scrollY > 8 + 30;
 
     return (
         <div className="w-full h-full bg-black relative overflow-hidden">
@@ -723,20 +719,14 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
                         )}
                     </div>
 
-                    {/* Center: Interactive Identity */}
-                    <div className={`flex-1 h-[40px] overflow-hidden relative mx-2`}>
-                        <div
-                            onClick={() => onOpenIdentityDetails?.(user)}
-                            className={`w-full h-full flex flex-col transition-transform duration-700 cubic-bezier(0.4, 0, 0.2, 1) cursor-pointer group ${showHandle ? '-translate-y-[40px]' : 'translate-y-0'}`}
-                            title="View Identity Details"
+                    {/* Center: the name, only once the one below has scrolled under this bar. */}
+                    <div className="flex-1 h-[40px] overflow-hidden relative mx-2 flex items-center justify-center">
+                        <h2
+                            className={`text-lg font-black text-white leading-tight truncate text-center transition-all duration-300 ease-out ${showHeaderName ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-3'}`}
+                            aria-hidden={!showHeaderName}
                         >
-                            <div className="h-[40px] flex items-center justify-center flex-shrink-0">
-                                <h2 className="text-lg font-black text-white leading-tight truncate w-full text-center group-hover:text-blue-400 transition-colors">{user.displayName}</h2>
-                            </div>
-                            <div className="h-[40px] flex items-center justify-center flex-shrink-0">
-                                <div className="scale-90 opacity-90 group-hover:opacity-100 transition-opacity"><UserHandle handle={user.handle} /></div>
-                            </div>
-                        </div>
+                            {user.displayName}
+                        </h2>
                     </div>
 
                     {/* mr-[48px]: one grid step left of the notifications button (MainHeader), drawn above this toolbar. */}
@@ -749,67 +739,46 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
 
                 {/* Everything below the toolbar follows a pull to refresh (the toolbar stays). */}
                 <div style={{ transform: pullY > 0 ? `translateY(${pullY}px)` : undefined, transition: pullTransition ?? 'none' }}>
-                {/* Content Area */}
-                <div className="px-6 pt-2 pb-6 flex flex-col gap-1.5">
-                    {/* Layout: Stats Left, Avatar Right */}
-                    <div className="flex items-center gap-4">
-                        {/* Stats Pill */}
-                        <div className="flex-1 flex items-center justify-between bg-white/5 rounded-2xl p-2.5 border border-white/5 shadow-inner h-[58px]">
-                            <div className="text-center flex-1 border-r border-white/5 last:border-0"><div className="text-base font-black text-white">{displayPostsCount || 0}</div><div className="text-[9px] uppercase font-bold text-gray-500">Posts</div></div>
-                            <div className="text-center flex-1 border-r border-white/5 last:border-0 cursor-pointer hover:bg-white/5 active:bg-white/10 rounded-lg transition-colors py-1" onClick={() => onOpenFollows?.('followers', user)}><div className="text-base font-black text-white">{displayFollowers.toLocaleString()}</div><div className="text-[9px] uppercase font-bold text-gray-500">Followers</div></div>
-                            <div className="text-center flex-1 cursor-pointer hover:bg-white/5 active:bg-white/10 rounded-lg transition-colors py-1" onClick={() => onOpenFollows?.('following', user)}><div className="text-base font-black text-white">{displayFollowing.toLocaleString()}</div><div className="text-[9px] uppercase font-bold text-gray-500">Following</div></div>
-                        </div>
-
-                        {/* Avatar */}
-                        <div className="flex-shrink-0 w-20 h-20">
-                            <div className="w-full h-full rounded-full p-[2px] bg-gradient-to-tr from-white/20 to-white/5 border border-white/10 shadow-xl overflow-hidden active:scale-95 transition-transform cursor-zoom-in" onClick={handleAvatarClick}>
-                                <img ref={avatarRef} src={user.avatarUrl} className="w-full h-full rounded-full object-cover bg-black" alt={user.displayName} />
-                            </div>
-                        </div>
-                    </div>
-
-                    {/* Actions - Tight Spacing (gap-1.5 = 6px) */}
-                    <div className="flex items-center gap-2 mt-1">
-                        {!isCurrentUser && !user.cannotMessage && (
-                            <button
-                                onClick={() => onMessageUser?.(user)}
-                                className="h-11 w-11 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-white flex items-center justify-center transition-all active:scale-90 shadow-lg"
-                            >
-                                <Icons.MessageCircle size={20} />
-                            </button>
-                        )}
-                        <button
-                            onClick={isCurrentUser ? onEditProfile : handleFollowToggle}
-                            className={`h-11 flex-1 rounded-xl font-bold text-sm shadow-[0_0_15px_rgba(255,255,255,0.1)] hover:scale-[1.01] active:scale-95 transition-all ${isCurrentUser || isFollowing ? 'bg-white/10 text-white border border-white/20' : 'bg-white text-black'}`}
-                        >
-                            {isCurrentUser ? 'Edit profile' : (isFollowing ? 'Following' : 'Follow')}
-                        </button>
-                        {bioLinks.length > 0 && (
-                            <button onClick={onOpenLinks} className="h-11 w-11 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-white flex items-center justify-center transition-all active:scale-90 shadow-lg" title="Links">
-                                <Icons.Link size={20} />
-                            </button>
-                        )}
-                        <button onClick={(e) => { e.stopPropagation(); onShareProfile?.(user); }} className="h-11 w-11 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-white flex items-center justify-center transition-all active:scale-90 shadow-lg" title="Share">
-                            <Icons.Share2 size={20} />
-                        </button>
-                    </div>
-
-                    {/* Bio Section */}
-                    <div className="px-1 mt-1">
-                        <div
-                            className="relative"
-                            onClick={() => shouldTruncate && setIsBioExpanded(!isBioExpanded)}
-                        >
-                            <p className={`text-[13px] text-gray-300 leading-relaxed font-medium transition-all ${isBioExpanded ? '' : 'line-clamp-3 cursor-pointer'}`}>
-                                {linkifyText(bioText, handleBioHandleClick)}
-                            </p>
-                            {shouldTruncate && !isBioExpanded && (
-                                <span className="absolute bottom-0 right-0 bg-[#0a0a0a] pl-2 text-[12px] font-bold text-gray-500 hover:text-white cursor-pointer select-none">
-                                    ...more
-                                </span>
+                {/* Same layout as the profile card (UserCardModal), so opening it from there is seamless. */}
+                <div className="px-6 pt-2 pb-6">
+                    <ProfileSummary
+                        displayName={user.displayName}
+                        handle={user.handle}
+                        avatarUrl={user.avatarUrl}
+                        postsCount={displayPostsCount || 0}
+                        followers={displayFollowers}
+                        following={displayFollowing}
+                        bio={bioText}
+                        isBioExpanded={isBioExpanded}
+                        onToggleBio={() => setIsBioExpanded(!isBioExpanded)}
+                        onBioHandleClick={handleBioHandleClick}
+                        onOpenIdentity={() => onOpenIdentityDetails?.(user)}
+                        onAvatarClick={handleAvatarClick}
+                        avatarRef={avatarRef}
+                        onFollowersClick={() => onOpenFollows?.('followers', user)}
+                        onFollowingClick={() => onOpenFollows?.('following', user)}
+                        actions={<>
+                            {!isCurrentUser && !user.cannotMessage && (
+                                <button onClick={() => onMessageUser?.(user)} aria-label="Message" className={PROFILE_ACTION_BUTTON}>
+                                    <Icons.MessageCircle size={20} />
+                                </button>
                             )}
-                        </div>
-                    </div>
+                            <button
+                                onClick={isCurrentUser ? onEditProfile : handleFollowToggle}
+                                className={`h-11 flex-1 rounded-xl font-bold text-sm shadow-[0_0_15px_rgba(255,255,255,0.15)] hover:scale-[1.01] active:scale-95 transition-all ${isCurrentUser || isFollowing ? 'bg-white/10 text-white border border-white/20' : 'bg-white text-black'}`}
+                            >
+                                {isCurrentUser ? 'Edit profile' : (isFollowing ? 'Following' : 'Follow')}
+                            </button>
+                            {bioLinks.length > 0 && (
+                                <button onClick={onOpenLinks} aria-label="Links" className={PROFILE_ACTION_BUTTON}>
+                                    <Icons.Link size={20} />
+                                </button>
+                            )}
+                            <button onClick={(e) => { e.stopPropagation(); onShareProfile?.(user); }} aria-label="Share" className={PROFILE_ACTION_BUTTON}>
+                                <Icons.Share2 size={20} />
+                            </button>
+                        </>}
+                    />
                 </div>
 
                 <div ref={stickyHeaderRef} className="sticky top-[52px] z-20 w-full">
