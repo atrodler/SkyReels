@@ -239,28 +239,20 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
     if (activeConvo) {
         return (
             <div className="w-full h-full bg-black text-white flex flex-col pt-[52px] relative z-[200]">
-                {/* Embedded Chat Header that scrolls horizontally with the pan gesture */}
-                <div className="absolute top-0 left-0 right-0 z-[200] h-[52px] px-3 flex items-center justify-between pt-[7px] w-full pointer-events-auto bg-black border-b border-white/5">
-                    {/* Left cluster: Back → Avatar → Name / Tag (leaves space for global Menu on the left) */}
-                    <div className="flex items-center gap-1.5 flex-1 min-w-0 h-full">
-                        <button onClick={() => onChatConvoChange?.(null)} className="h-[38px] w-[38px] min-w-[38px] flex items-center justify-center rounded-full text-white hover:bg-white/10 transition-colors shrink-0 ml-[45px]">
-                            <Icons.ChevronLeft size={22} strokeWidth={2.5} />
-                        </button>
+                {/* Chat header, on the top grid (CLAUDE.md → Top controls layer): the
+                    global menu (x=12) and bell (right edge) stay visible over it; the
+                    back button sits next to the menu with the same style. */}
+                <div className="absolute top-0 left-0 right-0 z-[200] h-[52px] pl-[60px] pr-[60px] flex items-start pt-[7px] w-full pointer-events-auto bg-black border-b border-white/5">
+                    <button aria-label="Back" onClick={() => onChatConvoChange?.(null)} className="h-[40px] w-[40px] min-w-[40px] flex items-center justify-center rounded-full bg-black/60 backdrop-blur-3xl border border-white/20 text-white hover:bg-white/10 transition-all duration-300 shadow-2xl shrink-0">
+                        <Icons.ChevronLeft size={20} />
+                    </button>
 
-                        <div className="flex items-center gap-2 min-w-0 flex-1 cursor-pointer active:opacity-70 transition-opacity" onClick={() => onUserInfoClick?.(activeConvo.peer)}>
-                            <img src={activeConvo.peer.avatarUrl} className="w-[34px] h-[34px] rounded-full bg-gray-800 object-cover border border-white/15 shrink-0" alt="" />
-                            <div className="flex flex-col min-w-0 justify-center">
-                                <span className="text-[13px] font-bold leading-tight text-white truncate">{activeConvo.peer.displayName || activeConvo.peer.handle}</span>
-                                <span className="text-[10px] text-blue-400 font-mono leading-none truncate">@{activeConvo.peer.handle.split('.')[0]}</span>
-                            </div>
+                    <div className="h-[40px] ml-2 flex items-center gap-2 min-w-0 flex-1 cursor-pointer active:opacity-70 transition-opacity" onClick={() => onUserInfoClick?.(activeConvo.peer)}>
+                        <img src={activeConvo.peer.avatarUrl} className="w-[34px] h-[34px] rounded-full bg-gray-800 object-cover border border-white/15 shrink-0" alt="" />
+                        <div className="flex flex-col min-w-0 justify-center">
+                            <span className="text-[13px] font-bold leading-tight text-white truncate">{activeConvo.peer.displayName || activeConvo.peer.handle}</span>
+                            <span className="text-[10px] text-blue-400 font-mono leading-none truncate">@{activeConvo.peer.handle.split('.')[0]}</span>
                         </div>
-                    </div>
-
-                    {/* Right cluster: New Message (leaves space for global Notifications on the right) */}
-                    <div className="flex items-center gap-1.5 h-full shrink-0 ml-2">
-                        <button className="h-[38px] w-[38px] flex items-center justify-center rounded-full text-white hover:bg-white/10 transition-colors shrink-0 mr-[45px]" title="New message">
-                            <Icons.Edit size={17} />
-                        </button>
                     </div>
                 </div>
 

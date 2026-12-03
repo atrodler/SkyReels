@@ -1,5 +1,5 @@
 import { test, expect, type Locator, type Page } from '@playwright/test';
-import { mockBluesky } from './mockBluesky';
+import { ALICE, BOB, mockBluesky } from './mockBluesky';
 
 // The top controls (menu, notifications, feed pill) are one layer: below every
 // menu and drawer, all with the same out-of-focus look. Only the X that closes
@@ -114,4 +114,44 @@ test("another user's profile: the back arrow is not under the menu button", asyn
   await expect(back).toBeVisible();
   await page.waitForTimeout(500);
   expect(await buttonOnTop(page, back)).toBe('Back');
+});
+
+test('an open chat keeps the top buttons normal, also after changing tab', async ({ page }) => {
+  await mockBluesky(page);
+  const member = (p: typeof ALICE) => ({ did: p.did, handle: p.handle, displayName: p.displayName, avatar: p.avatar });
+  const reply = (body: unknown) => ({
+    status: 200,
+    headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*, authorization, atproto-proxy, atproto-accept-labelers, content-type' },
+    contentType: 'application/json',
+    body: JSON.stringify(body),
+  });
+  await page.route(/chat\.bsky\.convo\.listConvos/, (route) => route.fulfill(reply({
+    convos: [{ id: 'convo1', rev: '1', members: [member(ALICE), member(BOB)], muted: false, unreadCount: 0 }],
+  })));
+  await page.route(/chat\.bsky\.convo\.getMessages/, (route) => route.fulfill(reply({ messages: [] })));
+  await page.goto('/');
+  await expect(page.getByText('A portrait photo with a caption').first()).toBeVisible();
+  await page.waitForTimeout(1500);
+
+  const dock = (n: number) => page.locator('div[class*="z-[66]"] button').nth(n);
+  await dock(3).click();
+  await page.waitForTimeout(600);
+  await page.getByText(/Bob Mock|bob\.mock\.test/).locator('visible=true').last().click();
+  await page.waitForTimeout(600);
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT, clip: { x: 0, y: 0, width: 390, height: 120 } });
+
+  const menu = page.getByRole('button', { name: 'Open menu' }).first();
+  const bell = page.getByRole('button', { name: 'Open notifications' }).first();
+  expect(await filterOf(menu)).toBe('none');
+  expect(await filterOf(bell)).toBe('none');
+  // Back button on the grid, next to the menu; no "New message" button.
+  const back = page.getByRole('button', { name: 'Back' }).filter({ visible: true }).first();
+  expect(await buttonOnTop(page, back)).toBe('Back');
+  expect(Math.round((await back.boundingBox())!.x)).toBe(60);
+  await expect(page.locator('button[title="New message"]').filter({ visible: true })).toHaveCount(0);
+
+  await dock(0).click();
+  await page.waitForTimeout(600);
+  expect(await filterOf(menu)).toBe('none');
+  expect(await filterOf(bell)).toBe('none');
 });

@@ -943,7 +943,8 @@ const App: React.FC = () => {
     const shouldHideTopHeader = isGlobalFocused;
     const shouldHideMainHeader = isGlobalFocused;
     // Drawers other than the side menu / notifications panel (see MainHeader).
-    const isOtherDrawerOpen = !!viewingUser || !!selectedFeedInfo || isCreateModalOpen || isCommentDrawerOpen || isShareDrawerOpen || isContextMenuOpen || isEditProfileOpen || isIdentityDetailsOpen || isLinksDrawerOpen || isManageFeedsOpen || isSettingsOpen || isLibraryDrawerOpen || isProfileMenuOpen || isFollowsDrawerOpen || isChatOpen;
+    const isOtherDrawerOpen = !!viewingUser || !!selectedFeedInfo || isCreateModalOpen || isCommentDrawerOpen || isShareDrawerOpen || isContextMenuOpen || isEditProfileOpen || isIdentityDetailsOpen || isLinksDrawerOpen || isManageFeedsOpen || isSettingsOpen || isLibraryDrawerOpen || isProfileMenuOpen || isFollowsDrawerOpen;
+    // An open chat is a screen of the Messages tab, not a drawer: the top buttons stay normal.
     const isAnyDrawerOpen = isMenuOpen || isNotificationsOpen || isOtherDrawerOpen;
     const headerDockTransition = 'all 450ms cubic-bezier(0.32, 0.72, 0, 1)';
 
