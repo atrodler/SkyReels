@@ -102,6 +102,20 @@ const handleTouchMove = (e: React.TouchEvent) => {
         }
     };
 
+    // A touch can end without touchend: the phone's back gesture (or anything
+    // else that takes over the touch) sends touchcancel instead. Without this
+    // the panel stayed "held" on screen after closing, with no X, and the next
+    // back acted on whatever was underneath.
+    const resetDrag = () => {
+        setIsDragging(false);
+        dragStartRef.current = null;
+        dragAxisRef.current = null;
+        setInternalDragX(0);
+        setInternalDragY(0);
+        if (menuRef.current) (menuRef.current as any).style.transition = '';
+    };
+    useEffect(() => { if (!isOpen) resetDrag(); }, [isOpen]);
+
     // Filter Logic
     const filteredNotifications = notifications.filter(notif => {
         if (activeFilter === 'All') return true;
@@ -126,7 +140,7 @@ const handleTouchMove = (e: React.TouchEvent) => {
             <div
                 ref={menuRef}
                 className={`absolute inset-y-0 right-0 w-full max-w-[380px] bg-[#050505]/85 backdrop-blur-3xl saturate-150 border-l border-white/10 text-white flex flex-col shadow-[-10px_0_40px_rgba(0,0,0,0.5)] transform transition-all duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] will-change-transform ${isOpen && !isDragging ? 'translate-x-0 opacity-100' : 'translate-x-[110%] opacity-0 invisible'}`}
-                style={isDragging ? {
+                style={isDragging && isOpen ? {
                     transform: `translateX(${internalDragX}px) translateY(${internalDragY}px)`,
                     opacity: internalDragY > 0 ? Math.max(0.3, 1 - internalDragY / 300) : 1,
                     visibility: 'visible'
@@ -134,6 +148,7 @@ const handleTouchMove = (e: React.TouchEvent) => {
                 onTouchStart={handleTouchStart}
                 onTouchMove={handleTouchMove}
                 onTouchEnd={handleTouchEnd}
+                onTouchCancel={resetDrag}
             >
                 {/* Header Row */}
                 <div className="flex-shrink-0 px-4 pt-[7px] pb-2 z-20 flex items-center justify-between gap-3">

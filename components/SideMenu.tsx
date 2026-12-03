@@ -162,6 +162,16 @@ const SideMenu = forwardRef<HTMLDivElement, SideMenuProps>(({
       }
   };
 
+  // touchcancel (e.g. the phone's back gesture) never sends touchend: without
+  // this the menu stayed "held" on screen after closing. See NotificationsTab.
+  const resetDrag = () => {
+      setIsDragging(false);
+      dragStartRef.current = null;
+      setInternalDragX(0);
+      if (menuRef.current) menuRef.current.style.transition = '';
+  };
+  useEffect(() => { if (!isOpen) resetDrag(); }, [isOpen]);
+
   return (
     <div className={`absolute inset-0 z-[70] overflow-hidden ${!isOpen ? 'pointer-events-none' : 'pointer-events-auto'}`}>
         <div 
@@ -172,10 +182,11 @@ const SideMenu = forwardRef<HTMLDivElement, SideMenuProps>(({
         <div 
             ref={menuRef}
             className={`absolute inset-y-0 left-0 w-[280px] bg-[#050505]/85 backdrop-blur-3xl saturate-150 border-r border-white/10 text-white flex flex-col shadow-[10px_0_40px_rgba(0,0,0,0.5)] transform transition-all duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] will-change-transform ${isOpen && !isDragging ? 'translate-x-0 opacity-100' : '-translate-x-[110%] opacity-0 invisible'}`}
-            style={isDragging ? { transform: `translateX(${internalDragX}px)`, opacity: 1, visibility: 'visible' } : undefined}
+            style={isDragging && isOpen ? { transform: `translateX(${internalDragX}px)`, opacity: 1, visibility: 'visible' } : undefined}
             onTouchStart={handleTouchStart}
             onTouchMove={handleTouchMove}
             onTouchEnd={handleTouchEnd}
+            onTouchCancel={resetDrag}
         >
             <div className="flex-shrink-0 px-3 pt-[7px] pb-2 z-20 flex items-center gap-3">
                 {/* Spacer for global fixed Menu button */}

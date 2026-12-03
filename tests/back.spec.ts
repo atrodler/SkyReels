@@ -341,3 +341,30 @@ test('after reloading with something open, back still does not close the page', 
   await expect(exitHint(page)).toBeVisible();
   await expectStillInApp(page);
 });
+
+// The phone's back gesture starts on the screen edge, over the open panel: the
+// touch begins, the browser goes back and cancels it (no touchend). The panel
+// used to stay "held" on screen with no X, and the next back acted underneath.
+for (const [name, open, text, edgeX] of [
+  ['notifications', (page: Page) => page.getByRole('button', { name: 'Open notifications' }).first().click(), 'followed you', 385],
+  ['side menu', (page: Page) => page.getByRole('button', { name: 'Open menu' }).first().click(), 'History', 5],
+] as const) {
+  test(`the back gesture over the ${name} closes it`, async ({ page }) => {
+    await openApp(page);
+    await open(page);
+    const panelText = page.getByText(text, { exact: name === 'side menu' }).first();
+    await expect(panelText).toBeVisible();
+    await page.waitForTimeout(600);
+
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: edgeX, y: 400 }] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: edgeX + (edgeX > 100 ? -20 : 20), y: 400 }] });
+    await page.evaluate(() => { history.back(); });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] });
+    await page.waitForTimeout(900);
+
+    await expect(panelText).toBeHidden();
+    await expect(feedPost(page)).toBeVisible();
+    await expectStillInApp(page);
+  });
+}
