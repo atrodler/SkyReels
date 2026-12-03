@@ -23,6 +23,12 @@ export default defineConfig({
   fullyParallel: false,
   // One browser at a time: parallel runs time out on low-end machines.
   workers: 1,
+  // Linux only: the "Following" label in the feed header is sometimes drawn
+  // ~0.5 px apart depending on what the browser drew in earlier tests (same
+  // layout, measured), failing feed screenshots at random. A failed test runs
+  // once more in a fresh browser; a real UI change still fails both times, and
+  // a pass on retry is reported as "flaky", not hidden.
+  retries: process.platform === 'linux' ? 1 : 0,
   timeout: 120_000,
   reporter: [['list'], ['html', { open: 'never' }]],
   expect: {
