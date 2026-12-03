@@ -8,7 +8,13 @@
 
 ## 📋 SESSION HANDOFF NOTES — read this first if you are a new session
 
-**Last session: Claude Code (Remote Control on the owner's PC) · 2026-11-30 → 2026-12-03 · Session 6**
+**Last session: Claude Code (cloud session) · 2026-12-03 · Session 7**
+
+### Session 7 (cloud) — 2026-12-03
+- From now on development happens mainly in a **cloud session**; the owner pulls `testing` on the PC to try changes. Push to `testing` after each verified change so nothing is lost.
+- **Task 81 done:** `playwright.config.ts` uses Chromium on Linux (`/opt/pw-browsers/chromium` when present) and Chrome on Windows/macOS; screenshots moved to `tests/__screenshots__/win32/` and a reviewed `linux/` set was added (same layout, only font smoothing differs, <1.3% of pixels).
+
+**Previous session: Claude Code (Remote Control on the owner's PC) · 2026-11-30 → 2026-12-03 · Session 6**
 
 ### Current state of the codebase
 - Branch `testing` on GitHub (`atrodler/SkyReels`), commit `3c5cd88` + the documentation commit after it. `main` is the stable branch.
@@ -138,12 +144,10 @@ Tasks 1–12 and Task 19 were **verified already complete** before this session 
 - **IntersectionObserver must not be recreated on fetch state changes** — use refs for `hasNextPage`/`isFetchingNextPage`/`fetchNextPage`; tie the observer's `useEffect` only to the DOM node refs.
 
 ### Recommended starting point for next session
-1. **Run the full suite** (`npm run test:ui`) — pending since the long-press change.
-2. **Task 81** — make the tests run in a cloud/Linux session (bundled Chromium, per-platform screenshots); see `CLAUDE.md` → *Working on this project*.
-3. **Task 75** — block user / mute thread pretend to work (user safety).
-4. **Task 63** — Tailwind v3 build step, now verifiable with the screenshots.
-5. **Tasks 57–58** — unit tests for `mappers.ts` and `richtext.tsx`.
-6. Then Tasks 27, 13/51, 15 (owner's priority order), and the UI items 79, 39, 45, 28, 71, 74, 78.
+1. **Task 75** — block user / mute thread pretend to work (user safety).
+2. **Task 63** — Tailwind v3 build step, now verifiable with the screenshots.
+3. **Tasks 57–58** — unit tests for `mappers.ts` and `richtext.tsx`.
+4. Then Tasks 27, 13/51, 15 (owner's priority order), and the UI items 79, 39, 45, 28, 71, 74, 78.
 
 ---
 
@@ -297,14 +301,14 @@ Tasks 1–12 and Task 19 were **verified already complete** before this session 
 - [ ] **78.** Images are posted without alt text (`alt: ''` in `createPost`, `services/atp.ts`); Task 43 only covered viewing.
 - [ ] **79.** On another user's profile, the back arrow (`ProfileTab` `onBack`) is covered by the menu button: a tap opens the menu. The phone's back button works.
 - [ ] **80.** The service worker (`public/sw.js`, cache-first for scripts) also runs with `npm run dev` and serves old code; register it only in production builds.
-- [ ] **81.** Make `npm run test:ui` work in a cloud/Linux session: `channel: 'chrome'` → bundled Chromium where Chrome is missing; per-platform screenshots (`{platform}` in `snapshotPathTemplate`), generated on unchanged code and reviewed. Needs network access to the Tailwind CDN and Google Fonts.
+- [x] **81.** *(Done 2026-12-03, session 7: Chromium on Linux, screenshots in `win32/` + `linux/`.)* Make `npm run test:ui` work in a cloud/Linux session: `channel: 'chrome'` → bundled Chromium where Chrome is missing; per-platform screenshots (`{platform}` in `snapshotPathTemplate`), generated on unchanged code and reviewed. Needs network access to the Tailwind CDN and Google Fonts.
 - [ ] **82.** Publish over HTTPS (e.g. Cloudflare Pages / Netlify, build `npm run build`, output `dist`, at the root of the domain) so the PWA can be installed on phones. Owner's decision pending.
 - [ ] **83.** To verify (suspected from the code, not reproduced): the persisted query cache (IndexedDB) has no per-account keys, so another account's data may show after switching; a failed "Add account" login clears the current session (`agent.login`); the notifications panel may stay open over a profile opened from it.
 - [ ] **84.** Optional: mouse wheel / keyboard scrolling in the feeds still uses native scroll-snap (only touch uses `useSwipePager`).
 
 ---
 
-*Last updated: 2026-12-03 — 84 items total · ~62 done · ~22 pending · 2 partly done*
+*Last updated: 2026-12-03 — 84 items total · ~63 done · ~21 pending · 2 partly done*
 *Completed session 2: Tasks 24, 26, 31, 32, 33, 46, 47, 48, 49, 50. Verified already-done: Tasks 1–12, 19.*
 *Completed session 3: Tasks 14, 16, 17, 18, 23, 29, 34, 35, 36, 37, 38, 40, 41, 42, 43, 44, 53, 55, 56, 64, 65, 66, 67, 68, 69, 70, 72, 73.*
 *Session 4: Bug fixes (feed infinite scroll, feed switching position memory, quote post visibility) + quote post layout redesign. No task numbers — these were untracked bugs. Added `quoterHasOwnMedia` to `Post` type and mapper.*

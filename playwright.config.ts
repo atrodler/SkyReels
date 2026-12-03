@@ -1,13 +1,25 @@
+import { existsSync } from 'node:fs';
 import { defineConfig } from '@playwright/test';
 
-// Uses the Chrome already installed on this machine (no browser download) and
-// its own port, so it never collides with `npm run dev` on 3000.
+// Own port, so it never collides with `npm run dev` on 3000.
 const PORT = 4317;
+
+// Which browser runs the tests:
+// - Windows/macOS (the owner's PC): the Chrome already installed there, no download.
+// - Linux (cloud sessions): Chromium. Cloud containers ship one at this path,
+//   which may be a different build than the one this Playwright version
+//   expects; elsewhere Playwright's own Chromium is used (`npx playwright install chromium`).
+const CLOUD_CHROMIUM = '/opt/pw-browsers/chromium';
+const browser =
+  process.platform === 'linux'
+    ? existsSync(CLOUD_CHROMIUM) ? { executablePath: CLOUD_CHROMIUM } : {}
+    : { channel: 'chrome' };
 
 export default defineConfig({
   testDir: './tests',
   outputDir: './test-results',
-  snapshotPathTemplate: '{testDir}/__screenshots__/{projectName}/{arg}{ext}',
+  // One set per OS: fonts render differently on Windows and Linux.
+  snapshotPathTemplate: '{testDir}/__screenshots__/{platform}/{projectName}/{arg}{ext}',
   fullyParallel: false,
   // One browser at a time: parallel runs time out on low-end machines.
   workers: 1,
@@ -19,9 +31,12 @@ export default defineConfig({
   },
   use: {
     baseURL: `http://127.0.0.1:${PORT}`,
-    channel: 'chrome',
+    ...('channel' in browser ? { channel: browser.channel } : {}),
     // Chrome otherwise switches text smoothing between runs on blurred layers.
-    launchOptions: { args: ['--disable-lcd-text', '--font-render-hinting=none'] },
+    launchOptions: {
+      args: ['--disable-lcd-text', '--font-render-hinting=none'],
+      ...('executablePath' in browser ? { executablePath: browser.executablePath } : {}),
+    },
     // A cached service worker response would hide the change under test.
     serviceWorkers: 'block',
     locale: 'en-US',

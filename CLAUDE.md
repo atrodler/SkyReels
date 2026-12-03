@@ -31,7 +31,7 @@ npm run test:ui:update # Re-approve screenshots — ONLY after reviewing an inte
 
 Verification = `npx tsc --noEmit` + `npm run test:ui` (it builds first) + a manual check in the browser. No linter is configured.
 
-`npm run test:ui` uses the installed Chrome, port 4317 and a fake Bluesky backend (`tests/mockBluesky.ts`): no real account is involved. Run it before and after every change; failures are shown with `npx playwright show-report`. **Never update screenshots or raise `maxDiffPixels` just to get a pass.** References in `tests/__screenshots__/` were taken on Windows and need the network (Tailwind CDN, Google Fonts). Not covered: animations, video playback, open chats, populated lists.
+`npm run test:ui` uses port 4317 and a fake Bluesky backend (`tests/mockBluesky.ts`): no real account is involved. Browser: the installed Chrome on Windows/macOS, Chromium on Linux/cloud (`/opt/pw-browsers/chromium` when present). Run it before and after every change; failures are shown with `npx playwright show-report`. **Never update screenshots or raise `maxDiffPixels` just to get a pass.** References are kept per OS in `tests/__screenshots__/{win32,linux}/` (fonts render differently); a UI change must update both sets: the one for the OS you are on with `npm run test:ui:update`, and tell the owner the other set needs regenerating there. Tests need the network (Tailwind CDN, Google Fonts). Not covered: animations, video playback, open chats, populated lists.
 
 ### Git hooks
 
@@ -52,24 +52,20 @@ The owner writes in Spanish: answer in Spanish, in plain language (they are not 
 
 - **Tests per change, full suite on request.** Their PC is slow (4 threads, ~3 GB free RAM; full suite 11–20 min there). After each change run `npx tsc --noEmit` + only the related spec(s), e.g. `npx playwright test swipe`. At the end of a session of changes, list them and remind the owner that a full `npm run test:ui` review is pending; run it when they ask.
 - **They care most about the UI not breaking.** Check the related screenshots/tests before and after; never update screenshots without reviewing the diff.
-- **Git:** work and push on `testing` only. Commit only when asked.
+- **Git:** work and push on `testing` only; `main` only when the owner asks. **Never lose work:** in a cloud session, commit and push to `testing` after each finished, verified change without asking (the container is deleted after inactivity) and tell the owner to `git pull origin testing`. In a local session, remind them to push before leaving.
 - **Two ways of working** (decided 2026-12-03):
   - *Local (Remote Control session on their PC):* git, `npm install`, `npm run dev`. They test on their phone at `http://<PC IP>:3000` (was `192.168.1.37`). A dev server started by Claude stops after 2 hours: say so, and give them `npm run dev` to run themselves.
   - *Cloud session (Anthropic servers):* code changes and tests, then push to `testing`; the owner runs `git pull origin testing` (+ `npm install` if dependencies changed) on the PC to try it. Don't work in both places at once.
-- **Running the tests in a cloud/Linux session (not done yet — do this first, as Task 81):**
-  1. `playwright.config.ts` uses `channel: 'chrome'` (the Chrome installed on Windows). Where there is no Chrome, use the bundled Chromium instead.
-  2. Screenshots in `tests/__screenshots__/` were taken on **Windows**; Linux renders fonts differently, so all visual tests would fail without any real change. Keep one set per platform (e.g. add `{platform}` to `snapshotPathTemplate`), create the Linux set with `npm run test:ui:update` **on unchanged code**, review it, and commit it.
-  3. The tests need network access to `cdn.tailwindcss.com`, `fonts.googleapis.com` and `fonts.gstatic.com`.
+- **Tests in the cloud work** (Task 81, 2026-12-03): Chromium + the `linux` screenshot set; full suite ~9 min there.
 - **Service worker in development:** `public/sw.js` is also active with `npm run dev` and can serve old code. To test changes in a browser: DevTools → Application → Service workers → *Bypass for network*, then `Ctrl+Shift+R` (Task 80).
 
 ## Pending work
 
 Full backlog with priorities lives in `TASKS.md` (read the handoff section first). Next, in the owner's order:
-1. Run the full suite (pending), then make the tests run in the cloud (Task 81).
-2. Fix actions that pretend to work: block user, mute thread (Task 75), then save post and mute words (76–77).
-3. Move Tailwind from CDN to a build step — **must be Tailwind v3**, a v4 attempt was reverted (Task 63). The screenshots now make this safe to verify.
-4. Unit tests for `services/mappers.ts` and `utils/richtext.tsx` (Tasks 57–58).
-5. Virtualize long lists (Task 27); stricter types (Tasks 13, 51 — install `@types/react` first); split `App.tsx` (Task 15).
+1. Fix actions that pretend to work: block user, mute thread (Task 75), then save post and mute words (76–77).
+2. Move Tailwind from CDN to a build step — **must be Tailwind v3**, a v4 attempt was reverted (Task 63). The screenshots now make this safe to verify.
+3. Unit tests for `services/mappers.ts` and `utils/richtext.tsx` (Tasks 57–58).
+4. Virtualize long lists (Task 27); stricter types (Tasks 13, 51 — install `@types/react` first); split `App.tsx` (Task 15).
 - UI/UX backlog: profile back arrow covered by the menu button (Task 79), focus trapping (39), skip links (45), drawer closing (28), Stories (71), list viewer (74), alt text when posting (78).
 - Publishing over HTTPS so the PWA can be installed on phones (Task 82).
 
