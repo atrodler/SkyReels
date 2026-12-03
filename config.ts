@@ -83,3 +83,10 @@ export const FOCUS_LOCK_HOLD_MS = 3000;
 
 /** Interval (ms) between chat message refetches while a conversation is open. */
 export const CHAT_POLL_INTERVAL_MS = 5000;
+
+// ─── Top bar layers ──────────────────────────────────────────────────────────
+
+/** How the floating top controls (menu, notifications, feed pill, back
+ *  buttons) look while a menu or drawer is open on top of them. Use this one
+ *  value everywhere so controls on the same layer blur the same way. */
+export const OUT_OF_FOCUS_CLASS = 'blur-[2px] opacity-60 pointer-events-none';

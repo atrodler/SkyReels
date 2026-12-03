@@ -66,7 +66,7 @@ Full backlog with priorities lives in `TASKS.md` (read the handoff section first
 2. Move Tailwind from CDN to a build step — **must be Tailwind v3**, a v4 attempt was reverted (Task 63). The screenshots now make this safe to verify.
 3. Unit tests for `services/mappers.ts` and `utils/richtext.tsx` (Tasks 57–58).
 4. Virtualize long lists (Task 27); stricter types (Tasks 13, 51 — install `@types/react` first); split `App.tsx` (Task 15).
-- UI/UX backlog: profile back arrow covered by the menu button (Task 79), focus trapping (39), skip links (45), drawer closing (28), Stories (71), list viewer (74), alt text when posting (78).
+- UI/UX backlog: focus trapping (39), skip links (45), drawer closing (28), Stories (71), list viewer (74), alt text when posting (78).
 - Publishing over HTTPS so the PWA can be installed on phones (Task 82).
 
 ### Android (Capacitor)
@@ -120,7 +120,7 @@ AT Proto API (bsky.social)
 | `hooks/useVideoPlayback.ts` | HLS lifecycle (via `hls.js`). **Two separate effects**: (1) HLS init on `videoUrl`/mount change; (2) play/pause on `isActive`/`isPaused`/`isScrubbing` change. This split prevents HLS re-init on every play/pause toggle. |
 | `hooks/useAppInitialization.ts` | Session resume, old-format migration, multi-account profile loading. `switchAccount` reloads the page to flush the query cache. |
 | `hooks/useGestures.ts` | Pull-to-refresh with logarithmic resistance: `Math.pow(diff, 0.85)`, 70 px trigger threshold. |
-| `tests/` | Playwright tests with a fake Bluesky (`mockBluesky.ts`): `visual` (screenshots), `dock`, `session`, `back`, `swipe`. |
+| `tests/` | Playwright tests with a fake Bluesky (`mockBluesky.ts`): `visual` (screenshots), `dock`, `layers`, `session`, `back`, `swipe`. |
 | `hooks/useImagePreload.ts` | Preloads cover images for the next N posts to prevent black flashes. |
 | `types.ts` | Canonical types: `User`, `Post`, `Comment`, `Notification`, `Conversation`, `StoryGroup`, `Tab` enum. |
 | `constants.tsx` | Lucide icon re-exports, mock/fallback data, `MOCK_SETTINGS_STRUCTURE` (6 declarative categories, `isFunctional` flag, `atpType`/`atpKey` for AT Proto preference mapping). |
@@ -197,6 +197,10 @@ Switching accounts calls `switchAccount(did)` → re-auths the agent → `locati
 - **Never re-add an entry on every back** (the usual "popstate trap"): Chrome skips entries added without user interaction, so the app would close.
 - Don't call `history.pushState`/`history.back` elsewhere. Covered by `tests/back.spec.ts`, except the phone's real button/gesture, which must be checked by hand.
 
+### Top controls layer
+
+Menu button, notifications button, the feed pill and the back buttons next to the menu are one layer. While anything is open (`isAnyDrawerOpen`) they all use `OUT_OF_FOCUS_CLASS` (`config.ts`) — use it for any new top control, never an ad-hoc blur. They sit below every menu/drawer; only the X of the side menu / notifications panel is drawn above its panel (`isOtherDrawerOpen` decides). Back buttons go at `left-[55px]`, right of the menu button. New drawers/modals must be added to `isOtherDrawerOpen` in `App.tsx`. Covered by `tests/layers.spec.ts`.
+
 ### Drawer UI pattern
 
 All drawers follow this interaction contract: backdrop blur → slide-up (`cubic-bezier(0.32, 0.72, 0, 1)`) → swipe-to-close → Escape key → back history (see above). Opening a drawer sets `isPaused = true` in the store to pause video.
@@ -221,12 +225,13 @@ All drawers follow this interaction contract: backdrop blur → slide-up (`cubic
 | `z-50` | Tab headers, feed selector |
 | `z-[60]` | Dropdowns |
 | `z-[66]` | `AppDock` — above the feed and quoted post viewer (`z-[60]`), **below every menu and drawer**. New menus/drawers need `z-[70]` or more (`tests/dock.spec.ts`) |
+| `z-[68]` | `MainHeader` bar (menu + notifications buttons) — same rule as the dock: below every menu and drawer (`tests/layers.spec.ts`) |
 | `z-[70]` | Side menu, notifications panel |
 | `z-[150]`–`z-[950]` | Drawers and modals |
 | `z-[200]` | Add-account login overlay |
 | `z-[250]` | Initial login overlay |
 | `z-[500]` | Focus lock exit button |
-| `z-[9999]` | `MainHeader` wrapper |
+| `z-[9999]` | `MainHeader` close button only: the X of the open side menu / notifications panel, while nothing else is open on top |
 
 ---
 

@@ -13,6 +13,7 @@
 ### Session 7 (cloud) — 2026-12-03
 - From now on development happens mainly in a **cloud session**; the owner pulls `testing` on the PC to try changes. Push to `testing` after each verified change so nothing is lost.
 - **Task 81 done:** `playwright.config.ts` uses Chromium on Linux (`/opt/pw-browsers/chromium` when present) and Chrome on Windows/macOS; a reviewed `linux/` screenshot set was added (same layout as Windows, only font smoothing differs, <1.3% of pixels). Then the owner chose to **keep Linux screenshots only**: the Windows set was removed and `visual.spec.ts` is skipped off Linux.
+- **Top controls layer (owner's request):** menu/notifications buttons moved from `z-[9999]` to a `z-[68]` bar below every menu and drawer; the feed pill, the back buttons and the header buttons share `OUT_OF_FOCUS_CLASS` (`config.ts`) so they blur the same; only the X of the open side menu/notifications is drawn above (`MainHeader`, `isOtherDrawerOpen` in `App.tsx`, which now also counts the profile card and feed info). Fixed: buttons over an expanded comments drawer, menu button over the Notifications title, pill not blurred under comments, Task 79. New `tests/layers.spec.ts` (fails on the old code, checked); 5 screenshots updated after review (create post, comments, notifications).
 - Linux-only flake found and handled: the feed header's "Following" label renders ~0.5 px apart at random (layout measured identical in 12 runs; `--disable-font-subpixel-positioning` and a retry did not fix it) → masked in the 4 feed screenshots on Linux. Full suite 92/92 twice.
 
 **Previous session: Claude Code (Remote Control on the owner's PC) · 2026-11-30 → 2026-12-03 · Session 6**
@@ -300,7 +301,7 @@ Tasks 1–12 and Task 19 were **verified already complete** before this session 
 - [ ] **76.** Save post does nothing — `handleToggleBookmark` in `App.tsx` is empty; bookmark functions in `atp.ts` are mocks.
 - [ ] **77.** "Mute words & tags" in `ContextMenuDrawer` only shows "Opened filter settings".
 - [ ] **78.** Images are posted without alt text (`alt: ''` in `createPost`, `services/atp.ts`); Task 43 only covered viewing.
-- [ ] **79.** On another user's profile, the back arrow (`ProfileTab` `onBack`) is covered by the menu button: a tap opens the menu. The phone's back button works.
+- [x] **79.** *(Done 2026-12-03, session 7: back arrow moved right of the menu button, `left-[55px]` like the other back buttons.)* On another user's profile, the back arrow (`ProfileTab` `onBack`) is covered by the menu button: a tap opens the menu. The phone's back button works.
 - [ ] **80.** The service worker (`public/sw.js`, cache-first for scripts) also runs with `npm run dev` and serves old code; register it only in production builds.
 - [x] **81.** *(Done 2026-12-03, session 7: Chromium on Linux; screenshots kept for Linux only.)* Make `npm run test:ui` work in a cloud/Linux session: `channel: 'chrome'` → bundled Chromium where Chrome is missing; per-platform screenshots (`{platform}` in `snapshotPathTemplate`), generated on unchanged code and reviewed. Needs network access to the Tailwind CDN and Google Fonts.
 - [ ] **82.** Publish over HTTPS (e.g. Cloudflare Pages / Netlify, build `npm run build`, output `dist`, at the root of the domain) so the PWA can be installed on phones. Owner's decision pending.

@@ -36,7 +36,7 @@ import ExitHint from './components/ExitHint';
 import { logger } from './services/logger';
 import { useTimelineQuery, useSavedFeedsQuery } from './hooks/useQueries';
 import { initCapacitor, hideSplash, onHardwareBack } from './services/capacitor';
-import { TAB_SCROLL_DURATION_MS, INFINITE_SCROLL_ROOT_MARGIN, FEED_VIRTUAL_WINDOW, FOCUS_HOLD_MS, FOCUS_LOCK_HOLD_MS, TAB_SETTLE_MS } from './config';
+import { TAB_SCROLL_DURATION_MS, INFINITE_SCROLL_ROOT_MARGIN, FEED_VIRTUAL_WINDOW, FOCUS_HOLD_MS, FOCUS_LOCK_HOLD_MS, TAB_SETTLE_MS, OUT_OF_FOCUS_CLASS } from './config';
 
 const ScrollingTabLabel: React.FC<{
     text: string;
@@ -883,7 +883,9 @@ const App: React.FC = () => {
     const shouldHideBottomNav = isGlobalFocused || !isAuthenticated;
     const shouldHideTopHeader = isGlobalFocused;
     const shouldHideMainHeader = isGlobalFocused;
-    const isAnyDrawerOpen = isMenuOpen || isNotificationsOpen || isCreateModalOpen || isCommentDrawerOpen || isShareDrawerOpen || isContextMenuOpen || isEditProfileOpen || isIdentityDetailsOpen || isLinksDrawerOpen || isManageFeedsOpen || isSettingsOpen || isLibraryDrawerOpen || isProfileMenuOpen || isFollowsDrawerOpen || isChatOpen;
+    // Drawers other than the side menu / notifications panel (see MainHeader).
+    const isOtherDrawerOpen = !!viewingUser || !!selectedFeedInfo || isCreateModalOpen || isCommentDrawerOpen || isShareDrawerOpen || isContextMenuOpen || isEditProfileOpen || isIdentityDetailsOpen || isLinksDrawerOpen || isManageFeedsOpen || isSettingsOpen || isLibraryDrawerOpen || isProfileMenuOpen || isFollowsDrawerOpen || isChatOpen;
+    const isAnyDrawerOpen = isMenuOpen || isNotificationsOpen || isOtherDrawerOpen;
     const headerDockTransition = 'all 450ms cubic-bezier(0.32, 0.72, 0, 1)';
 
     return (
@@ -899,8 +901,8 @@ const App: React.FC = () => {
                     </div>
                 )}
 
-                {/* High z-index wrapper to guarantee header floats above all tab contents */}
-                <div className="relative z-[9999]">
+                {/* No z-index here: MainHeader places its own layers (z-[68] bar, z-[9999] close button). */}
+                <div className="relative">
                     <MainHeader
                         isMenuOpen={isMenuOpen}
                         isNotificationsOpen={isNotificationsOpen}
@@ -911,6 +913,7 @@ const App: React.FC = () => {
                         shouldHideTopHeader={shouldHideMainHeader}
                         headerDockTransition={headerDockTransition}
                         isAnyDrawerOpen={isAnyDrawerOpen}
+                        isOtherDrawerOpen={isOtherDrawerOpen}
                         isAuthenticated={isAuthenticated}
                     />
                 </div>
@@ -922,7 +925,7 @@ const App: React.FC = () => {
                             <button
                                 aria-label="Close"
                                 onClick={() => { setViewingQuotedPost(null); if (!isUserPaused) setIsPaused(false); }}
-                                className={`h-[40px] w-[40px] flex items-center justify-center rounded-full bg-black/60 backdrop-blur-3xl border border-white/20 text-white hover:bg-white/10 transition-all duration-300 shadow-2xl ${isAnyDrawerOpen ? 'blur-[2px] opacity-60 pointer-events-none' : 'pointer-events-auto'}`}
+                                className={`h-[40px] w-[40px] flex items-center justify-center rounded-full bg-black/60 backdrop-blur-3xl border border-white/20 text-white hover:bg-white/10 transition-all duration-300 shadow-2xl ${isAnyDrawerOpen ? OUT_OF_FOCUS_CLASS : 'pointer-events-auto'}`}
                             >
                                 <Icons.ArrowLeft size={20} />
                             </button>
@@ -1032,7 +1035,7 @@ const App: React.FC = () => {
                                     >
                                         <div className="absolute top-0 left-0 right-0 h-[52px] bg-gradient-to-b from-black/40 to-transparent pointer-events-none z-0" />
                                         <div className="flex justify-center items-center h-[52px] px-16 relative z-20">
-                                            <div className="pointer-events-auto relative z-10 h-[40px] flex items-center bg-black/60 backdrop-blur-3xl border border-white/20 rounded-full p-1 shadow-2xl mx-auto transition-all duration-300 gap-1">
+                                            <div className={`relative z-10 h-[40px] flex items-center bg-black/60 backdrop-blur-3xl border border-white/20 rounded-full p-1 shadow-2xl mx-auto transition-all duration-300 gap-1 ${isAnyDrawerOpen ? OUT_OF_FOCUS_CLASS : 'pointer-events-auto'}`}>
                                                 <div className="relative h-full flex items-center" ref={followingMenuRef}>
                                                     <button onClick={() => {
                                                         if (activeFeedType === 'FOLLOWING') setShowFollowingSortMenu(!showFollowingSortMenu);

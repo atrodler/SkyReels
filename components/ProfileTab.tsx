@@ -10,6 +10,7 @@ import FeedItem from './FeedItem';
 import { TextPostThumbnail } from './TextPostThumbnail';
 import { useImagePreload } from "../hooks/useImagePreload";
 import { useAppStore } from '../store/useAppStore';
+import { OUT_OF_FOCUS_CLASS } from '../config';
 
 interface ProfileTabProps {
     user?: User | null;
@@ -592,7 +593,8 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
                 <div className={`absolute top-[7px] left-[55px] z-[60] transition-opacity duration-300 ${(isFullScreenHeld || isFocusLocked) ? 'opacity-0 pointer-events-none' : 'opacity-100 pointer-events-auto'}`}>
                     <button
                         onClick={() => onSelectPost?.(null)}
-                        className="w-[40px] h-[40px] min-w-[40px] flex items-center justify-center rounded-full bg-black/60 backdrop-blur-3xl border border-white/20 text-white hover:bg-white/10 transition-colors shadow-2xl"
+                        aria-label="Back"
+                        className={`w-[40px] h-[40px] min-w-[40px] flex items-center justify-center rounded-full bg-black/60 backdrop-blur-3xl border border-white/20 text-white hover:bg-white/10 transition-all duration-300 shadow-2xl ${isDrawerOpen ? OUT_OF_FOCUS_CLASS : ''}`}
                     >
                         <Icons.ArrowLeft size={20} />
                     </button>
@@ -655,7 +657,8 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
                 <div className={`flex items-start justify-between px-3 pt-[7px] sticky top-0 z-[160] h-[52px] backdrop-blur-xl transition-colors duration-300 ${tabsAreFused ? 'bg-[#0a0a0a]/75' : 'bg-[#0a0a0a]/60'} ${isFocusLocked ? 'opacity-0 pointer-events-none' : 'opacity-100 pointer-events-auto'}`}>
                     <div className="flex items-center gap-1 flex-shrink-0 min-w-[85px]">
                         {onBack && !isCurrentUser && (
-                            <button onClick={onBack} className={`w-[40px] h-[40px] flex items-center justify-center rounded-full bg-black/60 backdrop-blur-3xl border border-white/20 text-white hover:bg-white/10 transition-all shadow-2xl ${isDrawerOpen ? 'blur-[2px] opacity-60 pointer-events-none' : 'pointer-events-auto'}`}>
+                            // ml-[43px]: right of the menu button (MainHeader, left 12-52 px), which is drawn above this toolbar.
+                            <button onClick={onBack} aria-label="Back" className={`ml-[43px] w-[40px] h-[40px] flex items-center justify-center rounded-full bg-black/60 backdrop-blur-3xl border border-white/20 text-white hover:bg-white/10 transition-all shadow-2xl ${isDrawerOpen ? OUT_OF_FOCUS_CLASS : 'pointer-events-auto'}`}>
                                 <Icons.ChevronLeft size={20} />
                             </button>
                         )}
