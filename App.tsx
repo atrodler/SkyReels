@@ -27,12 +27,16 @@ import {
 
 import { useAppInitialization } from './hooks/useAppInitialization';
 import { useGestures } from './hooks/useGestures';
+import { useSwipePager } from './hooks/useSwipePager';
 import { useImagePreload } from './hooks/useImagePreload';
 import { useAppStore } from './store/useAppStore';
+import { useBackState, useBackOverlay } from './hooks/useBackState';
+import { startBackNavigation, goBack, TAB_STATE_ID, PROFILE_STATE_ID } from './services/backNavigation';
+import ExitHint from './components/ExitHint';
 import { logger } from './services/logger';
 import { useTimelineQuery, useSavedFeedsQuery } from './hooks/useQueries';
 import { initCapacitor, hideSplash, onHardwareBack } from './services/capacitor';
-import { TAB_SCROLL_DURATION_MS, INFINITE_SCROLL_ROOT_MARGIN, FEED_VIRTUAL_WINDOW, FOCUS_HOLD_MS, FOCUS_LOCK_HOLD_MS } from './config';
+import { TAB_SCROLL_DURATION_MS, INFINITE_SCROLL_ROOT_MARGIN, FEED_VIRTUAL_WINDOW, FOCUS_HOLD_MS, FOCUS_LOCK_HOLD_MS, TAB_SETTLE_MS } from './config';
 
 const ScrollingTabLabel: React.FC<{
     text: string;
@@ -91,6 +95,8 @@ const App: React.FC = () => {
     const [activeFeedUri, setActiveFeedUri] = useState<string | null>(null);
     const [selectedFeedTitle, setSelectedFeedTitle] = useState('For You');
     const [activeIndex, setActiveIndex] = useState(0);
+    // Destination tab. Unlike activeIndex, it skips the tabs a scroll passes through.
+    const [settledTab, setSettledTab] = useState(0);
     const TAB = { HOME: 0, SEARCH: 1, ACTIVITY: 2, PROFILE: 3 } as const;
     const [previousTabIndex, setPreviousTabIndex] = useState<number | null>(null);
     const [searchActiveTab, setSearchActiveTab] = useState<'EXPLORE' | 'FEEDS' | 'TRENDS'>('EXPLORE');
@@ -403,6 +409,8 @@ const App: React.FC = () => {
 
     const { pullY, isRefreshing, handlePullStart, handlePullMove, handlePullEnd } = useGestures(initializeRealData, feedContainerRef);
 
+    useSwipePager(feedContainerRef, !isAuthChecking);
+
     const [haveSettingsLoaded, setHaveSettingsLoaded] = useState(false);
 
     // -- SETTINGS FETCHING --
@@ -547,37 +555,8 @@ const App: React.FC = () => {
         profileUser, previousTabIndex, isChatOpen, isFollowsDrawerOpen
     ]);
 
-    // ── Capacitor: Android hardware back button ──
-    useEffect(() => {
-        return onHardwareBack(() => {
-            if (isFocusLocked || isFullScreenHeld) { setIsFocusLocked(false); setIsFullScreenHeld(false); setIsPaused(false); return true; }
-            if (isCreateModalOpen) { setCreateModalOpen(false); setIsPaused(false); return true; }
-            if (isCommentDrawerOpen) { setCommentDrawerOpen(false); setIsPaused(false); return true; }
-            if (isShareDrawerOpen) { setShareDrawerOpen(false); setIsPaused(false); return true; }
-            if (isContextMenuOpen) { setContextMenuOpen(false); setIsPaused(false); return true; }
-            if (isEditProfileOpen) { setIsEditProfileOpen(false); return true; }
-            if (isIdentityDetailsOpen) { setIsIdentityDetailsOpen(false); setIsPaused(false); return true; }
-            if (isLinksDrawerOpen) { setIsLinksDrawerOpen(false); setIsPaused(false); return true; }
-            if (isManageFeedsOpen) { setIsManageFeedsOpen(false); setIsPaused(false); return true; }
-            if (isSettingsOpen) { setIsSettingsOpen(false); return true; }
-            if (isLibraryDrawerOpen) { setIsLibraryDrawerOpen(false); setIsPaused(false); return true; }
-            if (isProfileMenuOpen) { setIsProfileMenuOpen(false); if (!viewingUser && !isUserPaused) setIsPaused(false); return true; }
-            if (isFollowsDrawerOpen) { setIsFollowsDrawerOpen(false); if (!isUserPaused) setIsPaused(false); return true; }
-            if (isMenuOpen) { setIsMenuOpen(false); setIsPaused(false); return true; }
-            if (isNotificationsOpen) { setIsNotificationsOpen(false); if (!isUserPaused) setIsPaused(false); return true; }
-            if (isChatOpen) { setIsChatOpen(false); setIsPaused(false); return true; }
-            if (viewingUser) { setViewingUser(null); setIsPaused(false); return true; }
-            if (profileSelectedPost) { setProfileSelectedPost(null); setIsPaused(false); return true; }
-            if (profileUser) { setProfileUser(null); if (previousTabIndex !== null) { scrollToPage(previousTabIndex); setPreviousTabIndex(null); } return true; }
-            return false; // Let system handle back (exit app)
-        });
-    }, [
-        isFocusLocked, isFullScreenHeld, isCreateModalOpen, isCommentDrawerOpen, isShareDrawerOpen,
-        isContextMenuOpen, isEditProfileOpen, isIdentityDetailsOpen, isLinksDrawerOpen, isManageFeedsOpen,
-        isSettingsOpen, isLibraryDrawerOpen, isProfileMenuOpen, isMenuOpen, isNotificationsOpen,
-        showForYouMenu, showFollowingSortMenu, showStoriesMenu, viewingUser, profileSelectedPost,
-        profileUser, previousTabIndex, isChatOpen, isFollowsDrawerOpen
-    ]);
+    // ── Capacitor: Android hardware back button (same history as the browser) ──
+    useEffect(() => onHardwareBack(goBack), []);
 
     // Save the current feed's scroll position synchronously, then switch.
     // Using activeFeedItemIndex directly (not from closure) via the ref-captured
@@ -642,8 +621,11 @@ const App: React.FC = () => {
     const handleOpenSearch = () => { scrollToPage(1, true); setIsMenuOpen(false); };
     const handleNavigateToProfile = (user: User) => { setViewingUser(null); setProfileUser(user); setPreviousTabIndex(activeIndex); scrollToPage(3, true); };
     const handleMessageUser = (user: User) => { setViewingUser(null); setPendingChatUser(user); scrollToPage(2, true); };
-    const handleUserClick = (user: User) => { setViewingUser(user); setIsPaused(true); };
-    const handleTagClick = (tag: string) => { setExternalSearchQuery(tag); setShouldFocusSearch(true); scrollToPage(1, true); };
+    // Stable references: otherwise every post re-renders in the middle of a swipe.
+    // Safe with no dependencies: they only use state setters and refs.
+    const handleUserClick = useCallback((user: User) => { setViewingUser(user); setIsPaused(true); }, []);
+    const handleTagClick = useCallback((tag: string) => { setExternalSearchQuery(tag); setShouldFocusSearch(true); scrollToPage(1, true); }, []);
+    const handleQuoteClick = useCallback((post: Post) => { setQuotePost(post); setCreateModalOpen(true); setIsPaused(true); }, []);
     const handleOpenComments = (post: Post) => { drawerTriggerRef.current = document.activeElement as HTMLElement; setSelectedPost(post); setCommentDrawerOpen(true); setIsPaused(true); };
     const handleOpenShare = (post: Post) => { drawerTriggerRef.current = document.activeElement as HTMLElement; setShareTarget({ type: 'POST', data: { ...post } }); setShareDrawerOpen(true); setIsPaused(true); };
     const handleOpenContextMenu = (post: Post) => { drawerTriggerRef.current = document.activeElement as HTMLElement; setSelectedPost(post); setContextMenuOpen(true); setIsPaused(true); };
@@ -674,6 +656,7 @@ const App: React.FC = () => {
         if (mainScrollRef.current) {
             const scrollEl = mainScrollRef.current;
             const targetLeft = index * scrollEl.clientWidth;
+            setSettledTab(index);
 
             if (immediate) {
                 scrollEl.scrollLeft = targetLeft;
@@ -700,6 +683,119 @@ const App: React.FC = () => {
             requestAnimationFrame(animateScroll);
         }
     };
+
+    // Swiping between tabs: it only counts once the scroll stops.
+    useEffect(() => {
+        const timer = setTimeout(() => setSettledTab(activeIndex), TAB_SETTLE_MS);
+        return () => clearTimeout(timer);
+    }, [activeIndex]);
+
+    // ── Back history: everything that back must be able to undo ──
+    useBackState<number>(TAB_STATE_ID, {
+        kind: 'view', key: String(settledTab), value: settledTab,
+        restore: (tab) => scrollToPage(tab ?? TAB.HOME, true),
+    });
+    useBackState<any>('feed', {
+        kind: 'view', tab: TAB.HOME,
+        key: activeFeedType === 'FOR_YOU' ? (activeFeedUri ?? '') : activeFeedType,
+        value: { type: activeFeedType, uri: activeFeedUri, title: selectedFeedTitle },
+        restore: (feed) => {
+            if (!feed) return;
+            if (feed.type === 'STORIES') setActiveFeedType('STORIES');
+            else doSwitchFeed(feed.type, feed.uri, feed.title);
+        },
+    });
+    useBackState<any>('searchTab', {
+        kind: 'view', tab: TAB.SEARCH, key: searchActiveTab, value: searchActiveTab,
+        restore: (tab) => { if (tab) setSearchActiveTab(tab); },
+    });
+    useBackState<boolean>('paused', {
+        kind: 'data', key: '', value: isPaused,
+        restore: (paused) => setIsPaused(isUserPaused || !!paused),
+    });
+
+    useBackOverlay('menu', isMenuOpen, setIsMenuOpen);
+    useBackOverlay('notifications', isNotificationsOpen, setIsNotificationsOpen);
+    useBackOverlay('createPost', isCreateModalOpen, (open) => {
+        setCreateModalOpen(open);
+        if (!open) setQuotePost(null);
+    });
+    useBackOverlay('editProfile', isEditProfileOpen, setIsEditProfileOpen);
+    useBackOverlay('manageFeeds', isManageFeedsOpen, setIsManageFeedsOpen);
+    useBackOverlay('settings', isSettingsOpen, setIsSettingsOpen);
+    useBackOverlay('addAccount', isAddingAccount, setIsAddingAccount);
+    useBackOverlay('focusLock', isFocusLocked, (open) => {
+        setIsFocusLocked(open);
+        if (!open) setIsFullScreenHeld(false);
+    }, { transient: true });
+    useBackOverlay('forYouMenu', showForYouMenu, setShowForYouMenu, { tab: TAB.HOME, transient: true });
+    useBackOverlay('followingMenu', showFollowingSortMenu, setShowFollowingSortMenu, { tab: TAB.HOME, transient: true });
+    useBackOverlay('storiesMenu', showStoriesMenu, setShowStoriesMenu, { tab: TAB.HOME, transient: true });
+
+    // These show an item, so reopening them also needs that item. When closing,
+    // it is left as is: the drawer still shows it during its closing animation.
+    useBackState<any>('comments', {
+        kind: 'overlay', key: isCommentDrawerOpen ? (selectedPost?.uri ?? 'open') : '', value: isCommentDrawerOpen ? selectedPost : null,
+        restore: (post) => { if (post) setSelectedPost(post); setCommentDrawerOpen(!!post); },
+    });
+    useBackState<any>('contextMenu', {
+        kind: 'overlay', key: isContextMenuOpen ? (selectedPost?.uri ?? 'open') : '', value: isContextMenuOpen ? selectedPost : null,
+        restore: (post) => { if (post) setSelectedPost(post); setContextMenuOpen(!!post); },
+    });
+    useBackState<any>('share', {
+        kind: 'overlay', key: isShareDrawerOpen ? (shareTarget?.data.id ?? 'open') : '', value: isShareDrawerOpen ? shareTarget : null,
+        restore: (target) => { if (target) setShareTarget(target); setShareDrawerOpen(!!target); },
+    });
+    useBackState<any>('identity', {
+        kind: 'overlay', key: isIdentityDetailsOpen ? (identityUser?.id ?? 'open') : '', value: isIdentityDetailsOpen ? identityUser : null,
+        restore: (user) => { if (user) setIdentityUser(user); setIsIdentityDetailsOpen(!!user); },
+    });
+    useBackState<any>('links', {
+        kind: 'overlay', key: isLinksDrawerOpen ? (activeLinksUser?.id ?? 'open') : '', value: isLinksDrawerOpen ? activeLinksUser : null,
+        restore: (user) => { if (user) setActiveLinksUser(user); setIsLinksDrawerOpen(!!user); },
+    });
+    useBackState<any>('profileMenu', {
+        kind: 'overlay', key: isProfileMenuOpen ? (profileMenuUser?.id ?? 'open') : '', value: isProfileMenuOpen ? profileMenuUser : null,
+        restore: (user) => { if (user) setProfileMenuUser(user); setIsProfileMenuOpen(!!user); },
+    });
+    useBackState<any>('library', {
+        kind: 'overlay', key: isLibraryDrawerOpen ? libraryInitialTab : '', value: isLibraryDrawerOpen ? libraryInitialTab : null,
+        restore: (tab) => { if (tab) setLibraryInitialTab(tab); setIsLibraryDrawerOpen(!!tab); },
+    });
+    useBackState<any>('follows', {
+        kind: 'overlay',
+        key: isFollowsDrawerOpen ? `${followsDrawerType}:${followsDrawerUser?.id ?? ''}` : '',
+        value: isFollowsDrawerOpen ? { type: followsDrawerType, user: followsDrawerUser } : null,
+        restore: (follows) => {
+            if (follows) { setFollowsDrawerType(follows.type); setFollowsDrawerUser(follows.user); }
+            setIsFollowsDrawerOpen(!!follows);
+        },
+    });
+    useBackState<any>('feedInfo', {
+        kind: 'overlay', key: selectedFeedInfo?.uri ?? (selectedFeedInfo ? 'open' : ''), value: selectedFeedInfo,
+        restore: (feed) => setSelectedFeedInfo(feed ?? null),
+    });
+    useBackState<any>('userCard', {
+        kind: 'overlay', key: viewingUser?.id ?? '', value: viewingUser,
+        restore: (user) => setViewingUser(user ?? null),
+    });
+    useBackState<any>('quotedPost', {
+        kind: 'overlay', key: viewingQuotedPost?.uri ?? '', value: viewingQuotedPost,
+        restore: (post) => setViewingQuotedPost(post ?? null),
+    });
+    useBackState<any>('profilePost', {
+        kind: 'overlay', tab: TAB.PROFILE, key: profileSelectedPost?.uri ?? '', value: profileSelectedPost,
+        restore: (post) => setProfileSelectedPost(post ?? null),
+    });
+    useBackState<any>(PROFILE_STATE_ID, {
+        kind: 'overlay', tab: TAB.PROFILE, key: profileUser?.id ?? '', value: { user: profileUser, from: previousTabIndex },
+        restore: (profile) => { setProfileUser(profile?.user ?? null); setPreviousTabIndex(profile?.from ?? null); },
+    });
+
+    // After the hooks above, so the first step already includes their state.
+    useEffect(() => {
+        if (isAuthenticated) startBackNavigation();
+    }, [isAuthenticated]);
 
     const handleDockSameTap = (index: number) => {
         // 1. Close any open global drawers/modals first
@@ -781,8 +877,6 @@ const App: React.FC = () => {
 
 
     useImagePreload(currentFeedPosts, activeFeedItemIndex, 5);
-
-    console.log("App rendering, activeIndex:", activeIndex, "isFocusLocked:", isFocusLocked);
 
     if (isAuthChecking) return <div className="flex h-screen w-full bg-black items-center justify-center text-white">Loading...</div>;
     const isGlobalFocused = isFullScreenHeld || isFocusLocked;
@@ -1025,11 +1119,7 @@ const App: React.FC = () => {
                                                         isNearActive={isVirtualVisible}
                                                         onUserClick={handleUserClick}
                                                         onTagClick={handleTagClick}
-                                                        onQuoteClick={(p) => {
-                                                            setQuotePost(p);
-                                                            setCreateModalOpen(true);
-                                                            setIsPaused(true);
-                                                        }}
+                                                        onQuoteClick={handleQuoteClick}
                                                     />
                                                 );
                                             })}
@@ -1129,6 +1219,8 @@ const App: React.FC = () => {
                         onDockSameTap={handleDockSameTap}
                     />
                 </div>
+
+                <ExitHint />
 
                 <GlobalModals
                     {...Object.assign({}, {

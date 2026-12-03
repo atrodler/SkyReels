@@ -4,9 +4,21 @@ import { Post, User, Comment, Notification, Conversation, ChatMessage } from '..
 import { formatRelativeTime, mapProfileToUser, mapPostToLocal, mapComment } from './mappers';
 import { logger } from './logger';
 
-export const agent = new BskyAgent({
+// Bluesky replaces the refresh token on every renewal, so each new one must be
+// stored or the next launch starts with an old token that may be rejected.
+// Only updates accounts that are still stored: a late renewal must not bring
+// back an account that was logged out.
+const createAgent = () => new BskyAgent({
     service: 'https://bsky.social',
+    persistSession: (event, session) => {
+        if (event !== 'update' || !session) return;
+        const sessions = getStoredSessions();
+        if (!sessions.some(s => s.did === session.did)) return;
+        saveSessions(sessions.map(s => (s.did === session.did ? { ...s, ...session } : s)));
+    },
 });
+
+export const agent = createAgent();
 
 const PROXY_CHAT_DID = 'did:web:api.bsky.chat#bsky_chat';
 
@@ -37,12 +49,13 @@ export const setActiveDid = (did: string) => {
 
 export const listSessions = () => getStoredSessions();
 
-/** Restores a persisted session. Falls back to the first stored session if
- *  `targetDid` is missing or its token has expired. Returns false only when
- *  no stored sessions exist at all. */
-export const resumeSession = async (targetDid?: string) => {
+/** Restores the active account's session (or the first stored one when the
+ *  active account isn't stored). Returns false if there is none or it can't be
+ *  resumed. It never falls back to a different account after a failure: the
+ *  user could end up posting as someone else without noticing. */
+export const resumeSession = async () => {
     const sessions = getStoredSessions();
-    const activeDid = targetDid || getActiveDid();
+    const activeDid = getActiveDid();
     
     if (sessions.length > 0) {
         const session = sessions.find(s => s.did === activeDid) || sessions[0];
@@ -52,10 +65,6 @@ export const resumeSession = async (targetDid?: string) => {
             return true;
         } catch (e) {
             logger.error("Resume session failed", e);
-            // If failed, try to resume the first one available
-            if (activeDid !== sessions[0].did) {
-                return resumeSession(sessions[0].did);
-            }
             return false;
         }
     }
@@ -78,13 +87,17 @@ export const loginToBluesky = async (identifier: string, password: string) => {
     }
 };
 
+/** Makes `did` the active account. The caller must reload the page afterwards.
+ *  The session is checked on a separate agent: resuming it on the shared one
+ *  would send requests as `did` while the UI still shows the current account,
+ *  and would leave it that way if the switch failed. */
 export const switchAccount = async (did: string) => {
     const sessions = getStoredSessions();
     const target = sessions.find(s => s.did === did);
     if (!target) return false;
 
     try {
-        await agent.resumeSession(target);
+        await createAgent().resumeSession(target);
         setActiveDid(did);
         return true;
     } catch (e) {
@@ -103,7 +116,9 @@ export const logout = async (did?: string) => {
 
     if (filtered.length > 0) {
         if (targetDid === agent.session?.did) {
-            await resumeSession(filtered[0].did);
+            // Reload so the UI and the agent move to the next account together.
+            setActiveDid(filtered[0].did);
+            window.location.reload();
         }
     } else {
         localStorage.removeItem(ACTIVE_DID_STORAGE_KEY);

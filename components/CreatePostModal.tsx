@@ -1,6 +1,7 @@
 
 // ... imports ...
 import React, { useState, useEffect, useRef } from 'react';
+import { useBackOverlay } from '../hooks/useBackState';
 import { Icons, CURRENT_USER } from '../constants';
 import { User, Post } from '../types';
 import { createPost } from '../services/atp';
@@ -39,6 +40,10 @@ const CreatePostModal: React.FC<CreatePostModalProps> = ({ isOpen, onClose, curr
 
     // Confirmation View State
     const [showConfirmation, setShowConfirmation] = useState(false);
+
+    useBackOverlay('createPostSettings', isOpen && showSettings, setShowSettings);
+    useBackOverlay('createPostConfirm', isOpen && showConfirmation, setShowConfirmation, { transient: true });
+    useBackOverlay('createPostEmoji', isOpen && isEmojiDrawerOpen, setIsEmojiDrawerOpen);
 
     const MAX_CHARS = 600;
     const textareaRef = useRef(null);

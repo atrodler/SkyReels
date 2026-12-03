@@ -53,3 +53,7 @@ desktop.ini
 *.njsproj
 *.sln
 *.sw?
+
+# Playwright output (the approved screenshots in tests/__screenshots__ ARE committed)
+test-results
+playwright-report

@@ -1,4 +1,5 @@
 import React, { useState, useRef } from 'react';
+import { SWIPE_SLOP_PX } from '../config';
 
 interface ImageGalleryProps {
     images: string[];
@@ -13,6 +14,8 @@ export const ImageGallery: React.FC<ImageGalleryProps> = React.memo(({ images, a
     const [galleryDragOffset, setGalleryDragOffset] = useState(0);
     const isDraggingGallery = useRef(false);
     const galleryTouchStartX = useRef(0);
+    const galleryTouchStartY = useRef(0);
+    const galleryAxis = useRef<'x' | 'y' | null>(null);
     const galleryDragX = useRef(0);
 
     return (
@@ -21,11 +24,21 @@ export const ImageGallery: React.FC<ImageGalleryProps> = React.memo(({ images, a
             onTouchStart={(e) => {
                 if (e.touches.length !== 1) return;
                 galleryTouchStartX.current = e.touches[0].clientX;
+                galleryTouchStartY.current = e.touches[0].clientY;
+                galleryAxis.current = null;
+                galleryDragX.current = 0;
                 isDraggingGallery.current = true;
             }}
             onTouchMove={(e) => {
                 if (!isDraggingGallery.current) return;
                 const dx = e.touches[0].clientX - galleryTouchStartX.current;
+                const dy = e.touches[0].clientY - galleryTouchStartY.current;
+                if (!galleryAxis.current) {
+                    if (Math.max(Math.abs(dx), Math.abs(dy)) < SWIPE_SLOP_PX) return;
+                    // Same rule as useSwipePager, so only one of them moves.
+                    galleryAxis.current = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
+                }
+                if (galleryAxis.current === 'y') return;
                 galleryDragX.current = dx;
                 setGalleryDragOffset(dx);
                 e.stopPropagation();

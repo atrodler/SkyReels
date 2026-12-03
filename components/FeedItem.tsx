@@ -1,17 +1,18 @@
 
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useId } from 'react';
 import { Post, User } from '../types';
 import { Icons, linkifyText } from '../constants';
 import { getProfile } from '../services/atp';
 import { useLikeMutation, useUnlikeMutation, useRepostMutation, useDeleteRepostMutation } from '../hooks/useQueries';
 import UserHandle from './UserHandle';
 import { useAppStore } from '../store/useAppStore';
-import { FOCUS_HOLD_MS, FOCUS_LOCK_HOLD_MS } from '../config';
+import { FOCUS_HOLD_MS, FOCUS_LOCK_HOLD_MS, LONG_PRESS_MOVE_TOLERANCE_PX } from '../config';
 import { ActionButton } from './ActionButton';
 import { PostActions } from './PostActions';
 import { ImageGallery } from './ImageGallery';
 import { useVideoPlayback } from '../hooks/useVideoPlayback';
 import { hapticLight } from '../services/capacitor';
+import { useBackOverlay } from '../hooks/useBackState';
 
 // Only access localStorage on client-side
 const checkHasScrolled = () => {
@@ -121,6 +122,9 @@ const FeedItem: React.FC<FeedItemProps> = ({
 
     const [showRepostConfirmation, setShowRepostConfirmation] = useState(false);
     const [isRepostModalVisible, setIsRepostModalVisible] = useState(false);
+    // The same post can be mounted more than once (feed, profile, search).
+    const repostBackId = `repost:${useId()}`;
+    useBackOverlay(repostBackId, showRepostConfirmation, setShowRepostConfirmation, { transient: true });
     const [shouldRenderRepostModal, setShouldRenderRepostModal] = useState(false);
 
     const [showHeartAnimation, setShowHeartAnimation] = useState(false);
@@ -153,6 +157,8 @@ const FeedItem: React.FC<FeedItemProps> = ({
     const lockTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const wasLockedOnDownRef = useRef(false);
     const lastTapTimeRef = useRef(0);
+    const isPointerDownRef = useRef(false);
+    const pressStartRef = useRef({ x: 0, y: 0 });
 
     const prevImageRef = useRef(activePost?.imageUrl);
     const wasPlayingBeforeScrubRef = useRef(false);
@@ -314,9 +320,23 @@ const FeedItem: React.FC<FeedItemProps> = ({
 
     const handleDoubleTapLike = async () => { if (!activePost) return; hapticLight(); setShowHeartAnimation(true); setTimeout(() => setShowHeartAnimation(false), 1000); if (!liked) { setLiked(true); setLikesCount(prev => prev + 1); try { const res = await likeMutation.mutateAsync({ uri: activePost.uri, cid: activePost.cid }); if (res && res.uri) setLikeUri(res.uri); } catch (e) { setLiked(false); setLikesCount(prev => prev - 1); } } };
     const toggleMute = (e: React.MouseEvent) => { e.stopPropagation(); onToggleMute?.(); };
-    const handlePointerDown = (e: React.PointerEvent) => { if ((e.target as HTMLElement).closest('.progress-bar-container')) return; const now = Date.now(); if (now - lastTapTimeRef.current < 300) { handleDoubleTapLike(); lastTapTimeRef.current = 0; } else { lastTapTimeRef.current = now; } wasLockedOnDownRef.current = isFocusLocked; holdTimerRef.current = setTimeout(() => { setIsHolding(true); onSetFullScreen?.(true); }, FOCUS_HOLD_MS); lockTimerRef.current = setTimeout(() => { onToggleFocusLock?.(true); setIsHolding(false); if (lockTimerRef.current) { lockTimerRef.current = null; } }, FOCUS_LOCK_HOLD_MS); };
-    const handlePointerUp = (e: React.PointerEvent) => { if (holdTimerRef.current) { clearTimeout(holdTimerRef.current); holdTimerRef.current = null; } const reachedLockThreshold = lockTimerRef.current === null; if (lockTimerRef.current) { clearTimeout(lockTimerRef.current); lockTimerRef.current = null; } if (isFocusLocked && wasLockedOnDownRef.current && !isHolding && !reachedLockThreshold) { onToggleFocusLock?.(false); onSetFullScreen?.(false); return; } if (isHolding) { setIsHolding(false); if (!isFocusLocked) { onSetFullScreen?.(false); } } else if (!reachedLockThreshold && !isStoryMode && activePost && (activePost.videoUrl || isTextOnly) && !isScrubbing) { onTogglePause?.(); } };
-    const handlePointerLeave = (e: React.PointerEvent) => { if (holdTimerRef.current) { clearTimeout(holdTimerRef.current); holdTimerRef.current = null; } if (lockTimerRef.current) { clearTimeout(lockTimerRef.current); lockTimerRef.current = null; } if (isHolding && !isFocusLocked) { setIsHolding(false); onSetFullScreen?.(false); } };
+    const handlePointerDown = (e: React.PointerEvent) => { if ((e.target as HTMLElement).closest('.progress-bar-container')) return; isPointerDownRef.current = true; pressStartRef.current = { x: e.clientX, y: e.clientY }; const now = Date.now(); if (now - lastTapTimeRef.current < 300) { handleDoubleTapLike(); lastTapTimeRef.current = 0; } else { lastTapTimeRef.current = now; } wasLockedOnDownRef.current = isFocusLocked; holdTimerRef.current = setTimeout(() => { setIsHolding(true); onSetFullScreen?.(true); }, FOCUS_HOLD_MS); lockTimerRef.current = setTimeout(() => { onToggleFocusLock?.(true); setIsHolding(false); if (lockTimerRef.current) { lockTimerRef.current = null; } }, FOCUS_LOCK_HOLD_MS); };
+    const handlePointerUp = (e: React.PointerEvent) => { isPointerDownRef.current = false; if (holdTimerRef.current) { clearTimeout(holdTimerRef.current); holdTimerRef.current = null; } const reachedLockThreshold = lockTimerRef.current === null; if (lockTimerRef.current) { clearTimeout(lockTimerRef.current); lockTimerRef.current = null; } if (isFocusLocked && wasLockedOnDownRef.current && !isHolding && !reachedLockThreshold) { onToggleFocusLock?.(false); onSetFullScreen?.(false); return; } if (isHolding) { setIsHolding(false); if (!isFocusLocked) { onSetFullScreen?.(false); } } else if (!reachedLockThreshold && !isStoryMode && activePost && (activePost.videoUrl || isTextOnly) && !isScrubbing) { onTogglePause?.(); } };
+    // A long press must be still. Any movement beyond a tremble is another gesture
+    // (scroll, pull to refresh, sideways): cancel the press and the tap/double tap,
+    // and leave full screen if it had already turned on. A focus LOCK stays.
+    const handlePointerMove = (e: React.PointerEvent) => {
+        if (!isPointerDownRef.current) return;
+        const { x, y } = pressStartRef.current;
+        if (Math.hypot(e.clientX - x, e.clientY - y) <= LONG_PRESS_MOVE_TOLERANCE_PX) return;
+        isPointerDownRef.current = false;
+        lastTapTimeRef.current = 0;
+        if (holdTimerRef.current) { clearTimeout(holdTimerRef.current); holdTimerRef.current = null; }
+        if (lockTimerRef.current) { clearTimeout(lockTimerRef.current); lockTimerRef.current = null; }
+        if (isHolding && !isFocusLocked) { setIsHolding(false); onSetFullScreen?.(false); }
+    };
+    // Leaving before releasing means it was a swipe. (A normal tap also leaves, but after releasing.)
+    const handlePointerLeave = (e: React.PointerEvent) => { if (isPointerDownRef.current) { isPointerDownRef.current = false; lastTapTimeRef.current = 0; } if (holdTimerRef.current) { clearTimeout(holdTimerRef.current); holdTimerRef.current = null; } if (lockTimerRef.current) { clearTimeout(lockTimerRef.current); lockTimerRef.current = null; } if (isHolding && !isFocusLocked) { setIsHolding(false); onSetFullScreen?.(false); } };
     const handleStoryTap = (e: React.MouseEvent, direction: 'NEXT' | 'PREV') => { e.stopPropagation(); if (direction === 'NEXT') handleNextStory(); else handlePrevStory(); };
     const handleInTextHandleClick = async (handle: string) => { if (onUserClick) { try { const profile = await getProfile(handle); if (profile) onUserClick(profile); } catch {} } };
     const handleInTextTagClick = (tag: string) => { if (onTagClick) { onTagClick(tag); } };
@@ -383,7 +403,9 @@ const FeedItem: React.FC<FeedItemProps> = ({
                 className={`absolute inset-0 flex items-center justify-center cursor-pointer select-none transition-all duration-[600ms] cubic-bezier(0.32, 0.72, 0, 1) ${isFocused ? 'bg-black' : 'bg-[#050505]'}`}
                 onPointerDown={handlePointerDown}
                 onPointerUp={handlePointerUp}
+                onPointerMove={handlePointerMove}
                 onPointerLeave={handlePointerLeave}
+                onPointerCancel={handlePointerLeave}
                 onContextMenu={(e) => e.preventDefault()}
             >
                 <div
@@ -393,10 +415,10 @@ const FeedItem: React.FC<FeedItemProps> = ({
                     {/* Background Aura */}
                     <div
                         className={`absolute inset-0 z-0 transition-opacity pointer-events-none translate-z-0`}
-                        style={{ transition: focusTransition, opacity: isFocused ? 1 : 0 }}
+                        style={{ transition: focusTransition, opacity: isFocused ? 1 : 0, visibility: isFocused ? 'visible' : 'hidden' }}
                     >
                         <div className="absolute inset-[-6px] rounded-[32px] overflow-hidden blur-[14px] opacity-40 will-change-opacity">
-                            <div className="absolute inset-[-150%] w-[400%] h-[400%] animate-plasma-swirl">
+                            <div className="absolute inset-[-150%] w-[400%] h-[400%] animate-plasma-swirl" style={{ animationPlayState: isFocused ? 'running' : 'paused' }}>
                                 <div className="w-full h-full" style={{ background: 'conic-gradient(from 0deg, #3b82f6, #8b5cf6, #3730a3, #0ea5e9, #3b82f6)' }} />
                             </div>
                         </div>
@@ -440,13 +462,14 @@ const FeedItem: React.FC<FeedItemProps> = ({
                                 src={activePost.imageUrl}
                                 alt={activePost.imageAlts?.[0] || `Post by ${activePost.author.displayName}`}
                                 loading={isActive ? "eager" : "lazy"}
-                                className={`pointer-events-none block w-full h-full transition-opacity duration-[800ms] backface-hidden translate-z-0 ${imageLoaded ? 'opacity-100' : 'opacity-0'} object-${objectFit} ${!isFocused ? 'animate-pan-image' : ''}`}
+                                className={`pointer-events-none block w-full h-full transition-opacity duration-200 backface-hidden translate-z-0 ${imageLoaded ? 'opacity-100' : 'opacity-0'} object-${objectFit} ${!isFocused ? 'animate-pan-image' : ''}`}
+                                style={{ animationPlayState: isActive ? 'running' : 'paused' }}
                                 onLoad={handleImageLoad}
                             />
                         ) : (
                             <div className="w-full h-full flex items-center justify-center p-8 bg-[#0a0a0a] relative overflow-hidden translate-z-0">
                                 <div className="absolute inset-0 z-0 pointer-events-none">
-                                    <img src={activePost.author.avatarUrl} className="w-full h-full object-cover blur-[80px] scale-[1.5] opacity-50 saturate-200 animate-pulse-slow" alt="" />
+                                    <img src={activePost.author.avatarUrl} className="w-full h-full object-cover blur-[80px] scale-[1.5] opacity-50 saturate-200 animate-pulse-slow" style={{ animationPlayState: isActive ? 'running' : 'paused' }} alt="" />
                                     <div className="absolute inset-0 bg-gradient-to-b from-black/30 via-transparent to-black/60" />
                                     <div className="absolute inset-0 bg-black/20" />
                                 </div>
@@ -482,13 +505,13 @@ const FeedItem: React.FC<FeedItemProps> = ({
                     {/* Border Aura */}
                     <div
                         className={`absolute inset-0 z-20 transition-opacity pointer-events-none translate-z-0`}
-                        style={{ transition: focusTransition, opacity: isFocused ? 1 : 0 }}
+                        style={{ transition: focusTransition, opacity: isFocused ? 1 : 0, visibility: isFocused ? 'visible' : 'hidden' }}
                     >
                         <div
                             className="absolute inset-[-3px] rounded-[31px] will-change-opacity"
                             style={{ padding: '3px', overflow: 'hidden', WebkitMask: 'linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)', WebkitMaskComposite: 'xor', maskComposite: 'exclude' } as any}
                         >
-                            <div className="absolute inset-[-150%] w-[400%] h-[400%] animate-plasma-swirl opacity-100">
+                            <div className="absolute inset-[-150%] w-[400%] h-[400%] animate-plasma-swirl opacity-100" style={{ animationPlayState: isFocused ? 'running' : 'paused' }}>
                                 <div className="w-full h-full blur-[120px] saturate-[1.3] brightness-[1.02]" style={{ background: 'conic-gradient(from 0deg, #3b82f6, #8b5cf6, #3730a3, #0ea5e9, #3b82f6)' }} />
                             </div>
                         </div>
@@ -627,7 +650,7 @@ const FeedItem: React.FC<FeedItemProps> = ({
             )}
 
             {shouldRenderRepostModal && (
-                <div className={`absolute inset-0 z-[100] bg-black/60 backdrop-blur-sm flex flex-col items-center justify-center cursor-default transition-opacity duration-200 ease-out touch-pan-x ${isRepostModalVisible ? 'opacity-100' : 'opacity-0'}`} onClick={(e) => { e.stopPropagation(); setShowRepostConfirmation(false); }}>
+                <div data-no-swipe className={`absolute inset-0 z-[100] bg-black/60 backdrop-blur-sm flex flex-col items-center justify-center cursor-default transition-opacity duration-200 ease-out touch-pan-x ${isRepostModalVisible ? 'opacity-100' : 'opacity-0'}`} onClick={(e) => { e.stopPropagation(); setShowRepostConfirmation(false); }}>
                     <div className={`bg-zinc-900/85 backdrop-blur-3xl border border-white/10 rounded-3xl p-5 w-[280px] shadow-2xl flex flex-col transition-all duration-200 ease-[cubic-bezier(0.18,0.89,0.32,1.28)] ${isRepostModalVisible ? 'scale-100 opacity-100 translate-y-0' : 'scale-90 opacity-0 translate-y-2'}`} onClick={(e) => e.stopPropagation()}>
                         <div className="flex items-center gap-4 mb-4">
                             <div className="w-12 h-12 rounded-full bg-green-500/20 flex items-center justify-center text-green-400 border border-green-500/30 shadow-[0_0_15px_rgba(74,222,128,0.2)] flex-shrink-0"><Icons.Repeat size={24} /></div>

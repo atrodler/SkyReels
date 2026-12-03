@@ -10,7 +10,9 @@
     "build:android": "vite build && npx cap sync android",
     "analyze": "ANALYZE=true vite build",
     "icons": "node scripts/convert-icons.js",
-    "prepare": "husky"
+    "prepare": "husky",
+    "test:ui": "playwright test",
+    "test:ui:update": "playwright test visual --update-snapshots"
   },
   "dependencies": {
     "@atproto/api": "^0.18.3",
@@ -36,6 +38,7 @@
   },
   "devDependencies": {
     "@capacitor/cli": "^8.2.0",
+    "@playwright/test": "^1.65.1",
     "@types/node": "^22.14.0",
     "@vitejs/plugin-react": "^5.0.0",
     "husky": "^9.1.7",

@@ -8,6 +8,8 @@ import { useFollowMutation, useUnfollowMutation } from '../hooks/useQueries';
 import { useAppStore } from '../store/useAppStore';
 import { Icons, MOCK_ALL_FEEDS, MOCK_RECENT_SEARCHES, linkifyText } from '../constants';
 import React, { useCallback, useEffect, useRef, useState, forwardRef, useImperativeHandle, useMemo } from 'react';
+import { useBackState } from '../hooks/useBackState';
+import { useSwipePager } from '../hooks/useSwipePager';
 import FeedItem from './FeedItem';
 import { TextPostThumbnail } from './TextPostThumbnail';
 import { useGestures } from '../hooks/useGestures';
@@ -425,6 +427,19 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
     const exploreFeedOverlayRef = useRef<HTMLDivElement>(null);
     const exploreSentinelRef = useRef<HTMLDivElement>(null);
     const hasInitialJumpedRef = useRef<boolean>(false);
+
+    useBackState<any>('searchMode', {
+        kind: 'overlay', tab: 1, key: isSearchMode ? 'open' : '', value: isSearchMode ? { query: searchQuery } : null,
+        restore: (search) => { setIsSearchMode(!!search); setSearchQuery(search?.query ?? ''); },
+    });
+    const isViewingPost = selectedSearchPost !== null || selectedExploreIndex !== null;
+    useBackState<any>('searchPost', {
+        kind: 'overlay', tab: 1, key: isViewingPost ? 'open' : '',
+        value: isViewingPost ? { post: selectedSearchPost, index: selectedExploreIndex } : null,
+        restore: (viewer) => { setSelectedSearchPost(viewer?.post ?? null); setSelectedExploreIndex(viewer?.index ?? null); },
+    });
+
+    useSwipePager(exploreFeedOverlayRef, isViewingPost);
 
     useImperativeHandle(ref, () => ({
         scrollToTop: () => {

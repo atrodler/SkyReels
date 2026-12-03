@@ -19,6 +19,26 @@ export const PULL_MAX_PX = PULL_REFRESH_THRESHOLD_PX;
 /** Duration of the programmatic horizontal tab-scroll animation (ms). */
 export const TAB_SCROLL_DURATION_MS = 250;
 
+/** Time without tab changes (ms) before a swipe counts as "arrived" for the
+ *  back history. Must be longer than a tab takes to pass by in the animation. */
+export const TAB_SETTLE_MS = 200;
+
+// ── Feed swipe (hooks/useSwipePager.ts) ──────────────────────────────────────
+
+/** Time (ms) to settle when a whole screen is left to move; less distance takes
+ *  less time, down to the minimum. Lower = snappier. */
+export const FEED_SWIPE_DURATION_MS = 220;
+export const FEED_SWIPE_MIN_DURATION_MS = 90;
+
+/** Speed (px/ms) from which a short swipe changes post. Lower = more sensitive. */
+export const FEED_SWIPE_FLICK_VELOCITY = 0.3;
+
+/** Part of the screen a slow drag must cover to change post. */
+export const FEED_SWIPE_DISTANCE_RATIO = 0.25;
+
+/** Movement (px) after which a touch is a swipe, and its direction is decided. */
+export const SWIPE_SLOP_PX = 8;
+
 // ── Feed / virtual rendering ─────────────────────────────────────────────────
 
 /** IntersectionObserver rootMargin for the infinite-scroll sentinel.
@@ -47,8 +67,14 @@ export const QUERY_GC_MS = 1000 * 60 * 60 * 24;
 
 // ── Focus / hold gestures ────────────────────────────────────────────────────
 
+/** How far (px) the finger may tremble during a long press. Moving more means
+ *  another gesture (scroll, pull to refresh, sideways), so the long press is cancelled. */
+export const LONG_PRESS_MOVE_TOLERANCE_PX = 10;
+
 /** Hold duration (ms) before entering focus mode (headers/dock hide). */
-export const FOCUS_HOLD_MS = 250;
+/** 400 ms, close to Android's long press: a short pause before a swipe must not
+ *  count (it used to be 250). */
+export const FOCUS_HOLD_MS = 400;
 
 /** Hold duration (ms) before entering focus lock (requires explicit exit). */
 export const FOCUS_LOCK_HOLD_MS = 3000;

@@ -61,9 +61,11 @@ const AppDock: React.FC<AppDockProps> = ({
       onDockSameTap,
    };
 
+   // z-[66]: above the feed and the quoted post viewer (z-[60], which leaves room
+   // for the dock), but below every menu and drawer (z-[70] and up).
    return (
       <div
-         className={`bg-black relative z-[900] transition-all pointer-events-auto`}
+         className={`bg-black relative z-[66] transition-all pointer-events-auto`}
          style={{
             transition: headerDockTransition,
             height: shouldHideBottomNav ? '0' : '56px',

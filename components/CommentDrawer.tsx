@@ -1,6 +1,7 @@
 
 // ... existing imports ...
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import { useBackState, useBackOverlay } from '../hooks/useBackState';
 import { Icons, MOCK_COMMENTS, CURRENT_USER, linkifyText } from '../constants';
 import { Post, Comment, User } from '../types';
 import { getPostComments, getProfile } from '../services/atp';
@@ -372,6 +373,17 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
     const [isEmojiDrawerOpen, setIsEmojiDrawerOpen] = useState(false);
 
     const lastPostUriRef = useRef<string | null>(null);
+    // Each level of replies is one step back.
+    useBackState<any>('commentThread', {
+        kind: 'overlay', key: isOpen ? navigationStack.map(c => c.id).join('|') : '', value: navigationStack,
+        restore: (stack) => setNavigationStack(stack ?? []),
+    });
+    useBackState<any>('commentMedia', {
+        kind: 'overlay', key: isOpen ? (enlargedMedia?.url ?? '') : '', value: enlargedMedia,
+        restore: (media) => setEnlargedMedia(media ?? null),
+    });
+    useBackOverlay('commentEmoji', isOpen && isEmojiDrawerOpen, setIsEmojiDrawerOpen);
+
     const scrollPositionsRef = useRef<Record<string, number>>({});
     const lastIsMaximizedRef = useRef(false);
     const drawerRef = useRef<HTMLDivElement>(null);

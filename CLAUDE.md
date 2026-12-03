@@ -24,10 +24,14 @@ npm run preview        # Preview production build locally (port 4173)
 npm run build:android  # vite build + npx cap sync android
 npm run analyze        # Bundle treemap → dist/stats.html (POSIX env syntax: works on Linux/macOS/Git Bash, not cmd/PowerShell)
 npm run icons          # One-shot: public/icon-*.png → .webp (uses sharp)
-npx tsc --noEmit       # Type check — the only "test" available
+npx tsc --noEmit       # Type check
+npm run test:ui        # Playwright: screenshots of the main screens + session, dock, back and swipe tests (~12-20 min)
+npm run test:ui:update # Re-approve screenshots — ONLY after reviewing an intentional UI change
 ```
 
-No test runner or linter is configured. Verification = `npx tsc --noEmit` + `npm run build` + manual check in the browser.
+Verification = `npx tsc --noEmit` + `npm run test:ui` (it builds first) + a manual check in the browser. No linter is configured.
+
+`npm run test:ui` uses the installed Chrome, port 4317 and a fake Bluesky backend (`tests/mockBluesky.ts`): no real account is involved. Run it before and after every change; failures are shown with `npx playwright show-report`. **Never update screenshots or raise `maxDiffPixels` just to get a pass.** References in `tests/__screenshots__/` were taken on Windows and need the network (Tailwind CDN, Google Fonts). Not covered: animations, video playback, open chats, populated lists.
 
 ### Git hooks
 
@@ -115,13 +119,19 @@ AT Proto API (bsky.social)
 - `components/PostActions.tsx` — full right-side action bar, composes `ActionButton`
 - `components/ImageGallery.tsx` — touch-swipe multi-image viewer with dot indicators
 
+### Swiping between posts
+
+`hooks/useSwipePager.ts` handles TOUCH swipes in the three vertical feeds (home, profile post viewer, search post viewer): it turns scroll-snap off during the gesture and animates the settle itself, because browsers don't allow changing scroll-snap's speed. Mouse wheel, keyboard and `scrollTo` still use native scroll-snap. Tuning values are in `config.ts` (`FEED_SWIPE_*`). Decisions use the finger's movement, not the scroll position (a swipe can interrupt the previous animation). Elements that must not start a swipe: `.progress-bar-container` or `data-no-swipe`.
+
+Keep `FeedItem` props stable (`useCallback`): otherwise every mounted post re-renders mid-swipe. Off-screen posts pause their animations (`animationPlayState`). `tests/swipe.spec.ts` covers it; on a busy computer quick swipes can arrive late, so its `quickSwipes` helper checks their real timing and retries.
+
 ### Virtual rendering
 
 The vertical feed renders only **±2 posts** around `activeFeedItemIndex` (max 5 `FeedItem` nodes mounted at once). Do not bypass this — it prevents OOM crashes on long scroll sessions.
 
 ### Fullscreen / Focus Lock
 
-Hold 250 ms → Focus mode (headers/dock hide). Hold 3 s → Focus Lock (locked until explicit exit). Uses `aspectRatio` from `Post` for container sizing with `object-cover`. Managed via `isFullScreenHeld` / `isFocusLocked` in `useAppStore`.
+Hold the finger **still** 400 ms → Focus mode (headers/dock hide). Moving more than `LONG_PRESS_MOVE_TOLERANCE_PX` (10 px) cancels it, or ends it if it had started, so it never mixes with swipes or pull to refresh. Hold 3 s → Focus Lock (locked until explicit exit). Uses `aspectRatio` from `Post` for container sizing with `object-cover`. Managed via `isFullScreenHeld` / `isFocusLocked` in `useAppStore`.
 
 ### State management pattern
 
@@ -156,6 +166,7 @@ Switching accounts calls `switchAccount(did)` → re-auths the agent → `locati
 1. Add `isXxxOpen` flag + `setIsXxxOpen` to `useAppStore.tsx`
 2. Add it to the `isAnyDrawerOpen` OR-expression in `App.tsx`
 3. Render `<XxxDrawer>` inside `GlobalModals.tsx`
+4. Add it to the back history in `App.tsx` with `useBackOverlay` (or `useBackState` if it shows an item), **or back will skip it**
 
 ### Adding a new API call
 
@@ -163,9 +174,17 @@ Switching accounts calls `switchAccount(did)` → re-auths the agent → `locati
 2. Add a mapper in `services/mappers.ts` if a new type is needed
 3. Add a `useXxxQuery` / `useXxxMutation` hook in `hooks/useQueries.ts`
 
+### Back navigation
+
+`services/backNavigation.ts` keeps one real browser history entry per step (tab, feed, menu, drawer, chat, reply level...). The browser and the Android back button share it. State is registered with `hooks/useBackState.ts`: global state in `App.tsx`, local state in its own component.
+
+- Closing something from the UI removes its step. On the root, back shows `ExitHint`; a second back exits. Steps are lost on reload.
+- **Never re-add an entry on every back** (the usual "popstate trap"): Chrome skips entries added without user interaction, so the app would close.
+- Don't call `history.pushState`/`history.back` elsewhere. Covered by `tests/back.spec.ts`, except the phone's real button/gesture, which must be checked by hand.
+
 ### Drawer UI pattern
 
-All drawers follow this interaction contract: backdrop blur → slide-up (`cubic-bezier(0.32, 0.72, 0, 1)`) → swipe-to-close → Escape key → Android back button chain. Opening a drawer sets `isPaused = true` in the store to pause video.
+All drawers follow this interaction contract: backdrop blur → slide-up (`cubic-bezier(0.32, 0.72, 0, 1)`) → swipe-to-close → Escape key → back history (see above). Opening a drawer sets `isPaused = true` in the store to pause video.
 
 ---
 
@@ -186,7 +205,9 @@ All drawers follow this interaction contract: backdrop blur → slide-up (`cubic
 | `z-10–20` | Feed container, page layers |
 | `z-50` | Tab headers, feed selector |
 | `z-[60]` | Dropdowns |
+| `z-[66]` | `AppDock` — above the feed and quoted post viewer (`z-[60]`), **below every menu and drawer**. New menus/drawers need `z-[70]` or more (`tests/dock.spec.ts`) |
 | `z-[70]` | Side menu, notifications panel |
+| `z-[150]`–`z-[950]` | Drawers and modals |
 | `z-[200]` | Add-account login overlay |
 | `z-[250]` | Initial login overlay |
 | `z-[500]` | Focus lock exit button |

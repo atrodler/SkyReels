@@ -1,0 +1,317 @@
+import { test, expect, type CDPSession, type Locator, type Page } from '@playwright/test';
+import { mockBluesky } from './mockBluesky';
+
+// Swiping between posts (hooks/useSwipePager.ts) and the gestures it must not
+// break. Uses real touch input: mouse events would not exercise any of this.
+//
+// Speed matters here, and a busy computer can deliver a quick swipe so late that
+// it becomes a slow one. Tests that depend on speed check how fast each swipe
+// actually arrived and retry it if it was late (see `quickSwipes`).
+
+type Point = { x: number; y: number };
+
+const mainFeed = (page: Page) => page.locator('div.overflow-y-scroll.snap-y').first();
+const dock = (page: Page) => page.locator('div[class*="z-[66]"]').first();
+const actions = (page: Page) => page.locator('div[class*="right-[10px]"][class*="w-[44px]"]');
+
+/** Waits until timers stop arriving late, i.e. the app has finished its work. */
+const waitUntilResponsive = (page: Page) => page.evaluate(() => new Promise<void>((resolve) => {
+  let onTime = 0;
+  const started = performance.now();
+  const check = () => {
+    const sent = performance.now();
+    setTimeout(() => {
+      const late = performance.now() - sent - 50;
+      onTime = late < 15 ? onTime + 1 : 0;
+      if (onTime >= 6 || performance.now() - started > 15_000) resolve(); else check();
+    }, 50);
+  };
+  check();
+}));
+
+const openApp = async (page: Page) => {
+  await mockBluesky(page);
+  await page.goto('/');
+  await expect(page.getByText('A portrait photo with a caption').first()).toBeVisible();
+  await page.waitForLoadState('networkidle');
+  await page.waitForTimeout(1200);
+  await page.evaluate(() => {
+    const log: { type: string; t: number }[] = [];
+    (window as any).pointerLog = log;
+    for (const type of ['pointerdown', 'pointermove', 'pointerup']) {
+      window.addEventListener(type, (e) => log.push({ type, t: e.timeStamp }), true);
+    }
+  });
+  await waitUntilResponsive(page);
+  return page.context().newCDPSession(page);
+};
+
+const touch = (cdp: CDPSession, type: 'touchStart' | 'touchMove' | 'touchEnd', point?: Point) =>
+  cdp.send('Input.dispatchTouchEvent', { type, touchPoints: point ? [point] : [] });
+
+const swipe = async (cdp: CDPSession, page: Page, from: Point, to: Point, { steps = 5, pause = 0, hold = 0 } = {}) => {
+  await touch(cdp, 'touchStart', from);
+  for (let i = 1; i <= steps; i++) {
+    if (pause) await page.waitForTimeout(pause);
+    await touch(cdp, 'touchMove', { x: from.x + ((to.x - from.x) * i) / steps, y: from.y + ((to.y - from.y) * i) / steps });
+  }
+  if (hold) await page.waitForTimeout(hold);
+  await touch(cdp, 'touchEnd');
+};
+
+/** A long, slow drag: changes post by distance, so its timing doesn't matter. */
+const dragUp = (cdp: CDPSession, page: Page) =>
+  swipe(cdp, page, { x: 150, y: 650 }, { x: 150, y: 250 }, { steps: 8, pause: 25, hold: 150 });
+const dragDown = (cdp: CDPSession, page: Page) =>
+  swipe(cdp, page, { x: 150, y: 250 }, { x: 150, y: 650 }, { steps: 8, pause: 25, hold: 150 });
+
+const position = (feed: Locator) => feed.evaluate((el) => el.scrollTop / el.clientHeight);
+
+/** Waits until the feed stops exactly on a post and scroll-snap is back on. */
+const expectSettledOn = async (feed: Locator, index: number) => {
+  await expect.poll(() => position(feed)).toBeCloseTo(index, 2);
+  await expect.poll(() => feed.evaluate((el) => (el as HTMLElement).style.scrollSnapType)).toBe('');
+  await feed.page().waitForTimeout(400);
+  expect(await position(feed)).toBeCloseTo(index, 2);
+};
+
+/** Short quick swipes (15% of the screen, 24 px per move), retried while they
+ *  arrive late. Like the app, only the end of a swipe sets its speed: each move
+ *  and the release must come within 50 ms (>= 0.48 px/ms; the app needs 0.3). */
+const quickSwipes = async (cdp: CDPSession, page: Page, feed: Locator, count: number, from: Point, to: Point) => {
+  const start = Math.round(await position(feed));
+  for (let attempt = 1; attempt <= 4; attempt++) {
+    await feed.evaluate((el, i) => { el.scrollTop = i * el.clientHeight; }, start);
+    await page.waitForTimeout(300);
+    await waitUntilResponsive(page);
+    await page.evaluate(() => { (window as any).pointerLog.length = 0; });
+    for (let i = 0; i < count; i++) await swipe(cdp, page, from, to);
+    const log: { type: string; t: number }[] = await page.evaluate(() => (window as any).pointerLog);
+    const gestures: { type: string; t: number }[][] = [];
+    for (const e of log) {
+      if (e.type === 'pointerdown') gestures.push([]);
+      gestures.at(-1)?.push(e);
+    }
+    const onTime = gestures.length === count && gestures.every((g) => {
+      const moves = g.filter((e) => e.type === 'pointermove');
+      const end = [...moves.slice(-3), g.at(-1)!];
+      return g.at(-1)!.type === 'pointerup' && moves.length >= 3
+        && end.slice(1).every((e, i) => e.t - end[i].t <= 50);
+    });
+    if (onTime) return start;
+    await page.waitForTimeout(1200);
+  }
+  throw new Error('This computer is too busy to deliver a quick swipe on time; try again with fewer programs open.');
+};
+
+const UP = [{ x: 150, y: 500 }, { x: 150, y: 380 }] as const;
+const DOWN = [{ x: 150, y: 380 }, { x: 150, y: 500 }] as const;
+
+test('a short quick swipe moves one post, in both directions', async ({ page }) => {
+  const cdp = await openApp(page);
+  const feed = mainFeed(page);
+  await quickSwipes(cdp, page, feed, 1, ...UP);
+  await expectSettledOn(feed, 1);
+  await quickSwipes(cdp, page, feed, 1, ...DOWN);
+  await expectSettledOn(feed, 0);
+});
+
+test('quick swipes in a row add up and never like a post', async ({ page }) => {
+  const cdp = await openApp(page);
+  const feed = mainFeed(page);
+  await quickSwipes(cdp, page, feed, 3, ...UP); // no waiting between them
+  await expectSettledOn(feed, 3);
+  await expect(page.locator('.animate-heart-beat')).toHaveCount(0);
+  await expect(page.getByText('Quoting a photo.').first()).toBeInViewport();
+});
+
+test('a long swipe moves only one post', async ({ page }) => {
+  const cdp = await openApp(page);
+  await swipe(cdp, page, { x: 150, y: 760 }, { x: 150, y: 20 });
+  await expectSettledOn(mainFeed(page), 1);
+});
+
+test('a slow drag returns if short and moves if long', async ({ page }) => {
+  const cdp = await openApp(page);
+  await swipe(cdp, page, { x: 150, y: 500 }, { x: 150, y: 400 }, { pause: 40, hold: 200 });
+  await expectSettledOn(mainFeed(page), 0);
+  await dragUp(cdp, page);
+  await expectSettledOn(mainFeed(page), 1);
+  await dragDown(cdp, page);
+  await expectSettledOn(mainFeed(page), 0);
+});
+
+test('reversing a swipe before releasing stays on the post', async ({ page }) => {
+  const cdp = await openApp(page);
+  await touch(cdp, 'touchStart', { x: 150, y: 600 });
+  for (const y of [550, 450, 350]) await touch(cdp, 'touchMove', { x: 150, y });
+  await page.waitForTimeout(120);
+  for (const y of [400, 480, 560]) await touch(cdp, 'touchMove', { x: 150, y });
+  await touch(cdp, 'touchEnd');
+  await expectSettledOn(mainFeed(page), 0);
+});
+
+test('the last post does not scroll past the end', async ({ page }) => {
+  const cdp = await openApp(page);
+  for (let i = 0; i < 3; i++) await dragUp(cdp, page);
+  await expectSettledOn(mainFeed(page), 3);
+  await dragUp(cdp, page);
+  await expectSettledOn(mainFeed(page), 3);
+});
+
+// Full screen (focus mode) needs a STILL long press: moving the finger, slowly or
+// in any direction, belongs to another gesture.
+const focusOn = async (page: Page) =>
+  (await dock(page).evaluate((el) => Math.round(el.getBoundingClientRect().height))) === 0;
+
+for (const [name, moves] of [
+  // Starts slowly, as when pulling down to refresh: 6 px every 60 ms.
+  ['pulling down slowly', [206, 212, 218, 224, 230, 236, 242, 260, 300, 340].map((y) => ({ x: 150, y }))],
+  ['moving sideways slowly', [156, 162, 168, 174, 180, 186, 192, 210, 240].map((x) => ({ x, y: 400 }))],
+] as const) {
+  test(`${name} does not turn on full screen`, async ({ page }) => {
+    const cdp = await openApp(page);
+    const start = name.startsWith('pulling') ? { x: 150, y: 200 } : { x: 150, y: 400 };
+    await touch(cdp, 'touchStart', start);
+    for (const point of moves) {
+      await page.waitForTimeout(60);
+      await touch(cdp, 'touchMove', point);
+      expect(await focusOn(page)).toBe(false);
+    }
+    await page.waitForTimeout(800); // still touching, now well past the 400 ms hold
+    expect(await focusOn(page)).toBe(false);
+    await touch(cdp, 'touchEnd');
+    await page.waitForTimeout(500);
+    expect(await focusOn(page)).toBe(false);
+  });
+}
+
+test('moving after full screen turned on leaves it and continues the gesture', async ({ page }) => {
+  const cdp = await openApp(page);
+  await touch(cdp, 'touchStart', { x: 150, y: 200 });
+  await expect.poll(() => focusOn(page)).toBe(true); // a pause, then...
+  for (const y of [230, 270, 320, 380]) await touch(cdp, 'touchMove', { x: 150, y }); // ...pull
+  await expect.poll(() => focusOn(page)).toBe(false);
+  await touch(cdp, 'touchEnd');
+  await page.waitForTimeout(500);
+  expect(await focusOn(page)).toBe(false);
+  await expectSettledOn(mainFeed(page), 0);
+});
+
+test('a long press still works when the finger trembles a little', async ({ page }) => {
+  const cdp = await openApp(page);
+  await touch(cdp, 'touchStart', { x: 150, y: 400 });
+  for (const [x, y] of [[153, 402], [148, 397], [152, 404]]) {
+    await page.waitForTimeout(40);
+    await touch(cdp, 'touchMove', { x, y });
+  }
+  await expect.poll(() => focusOn(page)).toBe(true);
+  await touch(cdp, 'touchEnd');
+  await expect.poll(() => focusOn(page)).toBe(false);
+  await expectSettledOn(mainFeed(page), 0);
+});
+
+test('a slow swipe does not turn on focus mode, but holding does', async ({ page }) => {
+  const cdp = await openApp(page);
+  const dockHeight = () => dock(page).evaluate((el) => Math.round(el.getBoundingClientRect().height));
+  expect(await dockHeight()).toBe(56);
+
+  await touch(cdp, 'touchStart', { x: 150, y: 500 });
+  for (const y of [485, 470, 455]) await touch(cdp, 'touchMove', { x: 150, y });
+  await page.waitForTimeout(1200); // well past the 400 ms hold
+  expect(await dockHeight()).toBe(56);
+  await touch(cdp, 'touchEnd');
+  await expectSettledOn(mainFeed(page), 0);
+
+  await touch(cdp, 'touchStart', { x: 150, y: 400 });
+  await expect.poll(dockHeight).toBe(0);
+  await touch(cdp, 'touchEnd');
+  await expect.poll(dockHeight).toBe(56);
+});
+
+test('a double tap still likes the post', async ({ page }) => {
+  const cdp = await openApp(page);
+  for (let i = 0; i < 2; i++) {
+    await touch(cdp, 'touchStart', { x: 150, y: 350 });
+    await touch(cdp, 'touchEnd');
+  }
+  await expect(page.locator('.animate-heart-beat').first()).toBeAttached();
+  expect(await position(mainFeed(page))).toBe(0);
+});
+
+test('buttons work when tapped, but not when a swipe starts on them', async ({ page }) => {
+  const cdp = await openApp(page);
+  const box = (await actions(page).first().locator('button').nth(2).boundingBox())!;
+  const center = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+
+  await swipe(cdp, page, center, { x: center.x, y: center.y - 350 }, { steps: 8, pause: 25 });
+  await expectSettledOn(mainFeed(page), 1);
+  await expect(page.getByText('First mock reply.')).toHaveCount(0);
+
+  await dragDown(cdp, page);
+  await expectSettledOn(mainFeed(page), 0);
+  await touch(cdp, 'touchStart', center);
+  await touch(cdp, 'touchEnd');
+  await expect(page.getByText('First mock reply.').first()).toBeInViewport();
+});
+
+test('galleries: sideways changes the image, a diagonal swipe changes the post', async ({ page }) => {
+  const cdp = await openApp(page);
+  for (let i = 0; i < 2; i++) await dragUp(cdp, page);
+  await expectSettledOn(mainFeed(page), 2);
+  await swipe(cdp, page, { x: 260, y: 350 }, { x: 120, y: 350 });
+  await expect(page.getByText('2 / 3')).toBeVisible();
+  await expectSettledOn(mainFeed(page), 2);
+
+  // 120 px sideways would be enough to change the image, but it is more vertical.
+  await swipe(cdp, page, { x: 280, y: 650 }, { x: 160, y: 300 }, { steps: 8, pause: 25 });
+  await expectSettledOn(mainFeed(page), 3);
+  await expect(page.getByText('3 / 3')).toHaveCount(0);
+});
+
+test('pulling down on the first post still refreshes', async ({ page }) => {
+  const cdp = await openApp(page);
+  const refreshed = page.waitForRequest((r) => r.url().includes('getFeed?') && r.method() === 'GET', { timeout: 10_000 });
+  await swipe(cdp, page, { x: 150, y: 200 }, { x: 150, y: 500 }, { steps: 8, pause: 30, hold: 100 });
+  await refreshed;
+  await expectSettledOn(mainFeed(page), 0);
+  await expect.poll(() => mainFeed(page).evaluate((el) => (el as HTMLElement).style.transform)).toBe('translateY(0px)');
+});
+
+test('a second finger ends the swipe cleanly', async ({ page }) => {
+  const cdp = await openApp(page);
+  await touch(cdp, 'touchStart', { x: 150, y: 500 });
+  for (const y of [470, 440]) await touch(cdp, 'touchMove', { x: 150, y });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 150, y: 440, id: 0 }, { x: 250, y: 300, id: 1 }] });
+  await touch(cdp, 'touchEnd');
+  await expectSettledOn(mainFeed(page), 0);
+  await dragUp(cdp, page);
+  await expectSettledOn(mainFeed(page), 1);
+});
+
+for (const [name, open] of [
+  ['search', async (page: Page) => {
+    await page.locator('div[class*="z-[66]"] button').nth(1).click();
+    await page.getByLabel('A portrait photo').first().click();
+  }],
+  ['profile', async (page: Page) => {
+    await page.locator('div[class*="z-[66]"] button').nth(4).click();
+    await page.waitForTimeout(1000);
+    await page.locator('div.grid.grid-cols-3 > div').filter({ visible: true }).first().click();
+  }],
+] as const) {
+  test(`the ${name} feed uses the same swipe`, async ({ page }) => {
+    const cdp = await openApp(page);
+    await open(page);
+    const feed = page.locator('div.animate-slide-up div.overflow-y-scroll.snap-y');
+    await expect(feed).toBeInViewport();
+    await page.waitForTimeout(1000);
+    const start = Math.round(await position(feed));
+    await dragUp(cdp, page);
+    await expectSettledOn(feed, start + 1);
+    await quickSwipes(cdp, page, feed, 1, ...UP);
+    await expectSettledOn(feed, start + 2);
+    await dragDown(cdp, page);
+    await expectSettledOn(feed, start + 1);
+  });
+}

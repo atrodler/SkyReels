@@ -1,0 +1,113 @@
+import { test, expect, type Page } from '@playwright/test';
+import { ALICE, BOB, mockBluesky } from './mockBluesky';
+
+// Task 30: the app must never act as a different account than the one on screen.
+
+const stored = (page: Page) => page.evaluate(() => ({
+  active: localStorage.getItem('SKYREELS_ACTIVE_DID'),
+  sessions: JSON.parse(localStorage.getItem('SKYREELS_SESSIONS') ?? '[]') as { did: string; refreshJwt: string }[],
+}));
+
+const feedLoaded = (page: Page) =>
+  expect(page.getByText('A portrait photo with a caption').first()).toBeVisible();
+
+const openMenu = (page: Page) => page.getByRole('button', { name: 'Open menu' }).first().click();
+
+test('saves renewed credentials and uses them on the next launch', async ({ page }) => {
+  const used: string[] = [];
+  await mockBluesky(page, { onRefresh: (_did, token) => { used.push(token); return undefined; } });
+  await page.goto('/');
+  await feedLoaded(page);
+  expect((await stored(page)).sessions[0].refreshJwt).toBe(`refresh-${ALICE.did}-new`);
+
+  used.length = 0;
+  await page.reload();
+  await feedLoaded(page);
+  expect(used[0]).toBe(`refresh-${ALICE.did}-new`);
+});
+
+test('an expired active account asks for login instead of switching accounts', async ({ page }) => {
+  const refreshed: string[] = [];
+  await mockBluesky(page, {
+    accounts: [ALICE, BOB],
+    activeDid: BOB.did,
+    onRefresh: (did) => {
+      refreshed.push(did);
+      return did === BOB.did
+        ? { status: 400, body: { error: 'ExpiredToken', message: 'Token has expired' } }
+        : undefined;
+    },
+  });
+  await page.goto('/');
+  await expect(page.getByRole('button', { name: 'Sign In' }).first()).toBeVisible();
+  expect(refreshed).not.toContain(ALICE.did);
+
+  const state = await stored(page);
+  expect(state.active).toBe(BOB.did);
+  expect(state.sessions.map((s) => s.did)).toEqual([ALICE.did, BOB.did]);
+});
+
+test('a failed account switch keeps using the account on screen', async ({ page }) => {
+  let bobAttempts = 0;
+  await mockBluesky(page, {
+    accounts: [ALICE, BOB],
+    onRefresh: (did) => {
+      if (did !== BOB.did) return undefined;
+      bobAttempts++;
+      return { status: 500, body: { error: 'InternalServerError', message: 'Temporary failure' } };
+    },
+  });
+  await page.goto('/');
+  await feedLoaded(page);
+
+  await openMenu(page);
+  await page.getByRole('button', { name: /Alice Mock/ }).first().click();
+  await page.getByRole('button', { name: /Bob Mock/ }).first().click();
+  await expect.poll(() => bobAttempts).toBeGreaterThan(0);
+  await page.waitForTimeout(1000);
+  await page.getByRole('button', { name: 'Close menu' }).first().click();
+
+  const request = page.waitForRequest((r) => r.url().includes('getPostThread') && r.method() === 'GET');
+  await page.locator('div[class*="right-[10px]"][class*="w-[44px]"]').first().locator('button').nth(2).click();
+  expect((await request).headers()['authorization']).toContain(ALICE.did);
+  expect((await stored(page)).active).toBe(ALICE.did);
+});
+
+test('a successful account switch loads the other account', async ({ page }) => {
+  await mockBluesky(page, { accounts: [ALICE, BOB] });
+  await page.goto('/');
+  await feedLoaded(page);
+
+  await openMenu(page);
+  await page.getByRole('button', { name: /Alice Mock/ }).first().click();
+  const reloaded = page.waitForEvent('load');
+  await page.getByRole('button', { name: /Bob Mock/ }).first().click();
+  await reloaded;
+  await feedLoaded(page);
+
+  expect((await stored(page)).active).toBe(BOB.did);
+  await openMenu(page);
+  await expect(page.getByRole('button', { name: /Bob Mock/ }).first()).toBeInViewport();
+});
+
+test('logging out with another account saved shows that other account', async ({ page }) => {
+  await mockBluesky(page, { accounts: [ALICE, BOB] });
+  await page.goto('/');
+  await feedLoaded(page);
+
+  await openMenu(page);
+  await page.getByText('Settings', { exact: true }).first().click();
+  await page.getByRole('button', { name: /log ?out|sign ?out/i }).last().click();
+
+  await expect.poll(async () => (await stored(page)).active).toBe(BOB.did);
+  expect((await stored(page)).sessions.map((s) => s.did)).toEqual([BOB.did]);
+  // What is on screen must match the account the app now acts as.
+  await page.waitForTimeout(3000);
+  // Without a reload the Settings drawer is still open over the menu button.
+  const done = page.getByRole('button', { name: 'Done', exact: true });
+  if (await done.isVisible()) await done.click();
+  await feedLoaded(page);
+  // Closed menus are hidden from role queries, so open it before checking.
+  await openMenu(page);
+  await expect(page.getByRole('button', { name: /(Alice|Bob) Mock/ }).first()).toContainText('Bob Mock');
+});

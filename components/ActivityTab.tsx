@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { useBackState, useBackOverlay } from '../hooks/useBackState';
 import { Icons } from '../constants';
 import { getConversations, getChatMessages, sendChatMessage, updateReadStatus, startConversation } from '../services/atp';
 import { Conversation, ChatMessage, User } from '../types';
@@ -41,6 +42,12 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
     const messagesEndRef = useRef<HTMLDivElement>(null);
     const pollingRef = useRef<ReturnType<typeof setInterval> | null>(null);
     const listScrollRef = useRef<HTMLDivElement>(null);
+
+    useBackState<any>('chat', {
+        kind: 'overlay', tab: 2, key: activeConvo?.id ?? '', value: activeConvo,
+        restore: (convo) => setActiveConvo(convo ?? null),
+    });
+    useBackOverlay('chatEmoji', isEmojiDrawerOpen, setIsEmojiDrawerOpen, { tab: 2 });
 
     // Sync active convo state with parent (App.tsx)
     useEffect(() => {

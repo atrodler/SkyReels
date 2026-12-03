@@ -65,16 +65,16 @@ export const hapticHeavy = async () => {
 
 /**
  * Register a listener for the Android hardware back button.
- * @param handler — Return `true` to indicate the event was handled
- *   (prevents default Android back behavior). Return `false` to
- *   let the system handle it (exit app / system back).
+ * @param handler — Return `true` to indicate the event was handled.
+ *   Return `false` to close the app. (Registering a listener turns off
+ *   Android's default behavior, so closing must be done explicitly.)
  * @returns Cleanup function to remove the listener.
  */
 export const onHardwareBack = (handler: () => boolean) => {
     if (!isNative) return () => {};
 
     const listener = CapApp.addListener('backButton', () => {
-        handler();
+        if (!handler()) CapApp.exitApp();
     });
 
     return () => {

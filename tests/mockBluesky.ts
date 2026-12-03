@@ -1,0 +1,230 @@
+import type { Page, Route } from '@playwright/test';
+
+// Fake Bluesky backend. Nothing here reaches the real network or a real account.
+
+export const NOW = new Date('2026-01-15T12:00:00Z');
+const at = (minutesAgo: number) => new Date(NOW.getTime() - minutesAgo * 60_000).toISOString();
+
+const profile = (n: number, handle: string, displayName: string) => ({
+  $type: 'app.bsky.actor.defs#profileViewDetailed',
+  // Must not contain "mock": CommentDrawer skips the API for such URIs.
+  did: `did:plc:testuser${n}`,
+  handle,
+  displayName,
+  avatar: `https://img.mock.test/avatar-${n}.svg`,
+  banner: `https://img.mock.test/banner-${n}.svg`,
+  description: `Bio of ${displayName}. Landscapes and short videos.`,
+  followersCount: 1234 * n,
+  followsCount: 56 * n,
+  postsCount: 78 * n,
+  indexedAt: at(9999),
+  viewer: { muted: false, blockedBy: false },
+  labels: [],
+});
+
+export const ALICE = profile(1, 'alice.mock.test', 'Alice Mock');
+export const BOB = profile(2, 'bob.mock.test', 'Bob Mock');
+const PROFILES = [ALICE, BOB];
+
+export const session = (p: typeof ALICE, suffix = 'old') => ({
+  did: p.did,
+  handle: p.handle,
+  email: 'mock@mock.test',
+  emailConfirmed: true,
+  active: true,
+  accessJwt: `access-${p.did}-${suffix}`,
+  refreshJwt: `refresh-${p.did}-${suffix}`,
+});
+
+const image = (id: string, width: number, height: number) => ({
+  thumb: `https://img.mock.test/${id}.svg`,
+  fullsize: `https://img.mock.test/${id}.svg`,
+  alt: `Mock image ${id}`,
+  aspectRatio: { width, height },
+});
+
+const post = (id: string, author: any, text: string, embed?: any, minutesAgo = 30) => ({
+  $type: 'app.bsky.feed.defs#postView',
+  uri: `at://${author.did}/app.bsky.feed.post/${id}`,
+  cid: 'bafyreidfayvfuwqa7qlnopdjiqrxzs6blmoeu4rujcjtnci5beludirz2a',
+  author,
+  record: { $type: 'app.bsky.feed.post', text, createdAt: at(minutesAgo) },
+  embed,
+  replyCount: 3,
+  repostCount: 12,
+  likeCount: 345,
+  quoteCount: 1,
+  indexedAt: at(minutesAgo),
+  viewer: {},
+  labels: [],
+});
+
+const imagesEmbed = (...images: any[]) => ({ $type: 'app.bsky.embed.images#view', images });
+
+const portrait = post('portrait', BOB, 'A portrait photo with a caption that is long enough to wrap onto a second line.',
+  imagesEmbed(image('portrait', 900, 1600)));
+const landscape = post('landscape', ALICE, 'A landscape photo.', imagesEmbed(image('landscape', 1600, 900)), 90);
+const gallery = post('gallery', BOB, 'A gallery with three images.',
+  imagesEmbed(image('g1', 1000, 1000), image('g2', 900, 1600), image('g3', 1600, 900)), 180);
+const quote = post('quote', ALICE, 'Quoting a photo.', {
+  $type: 'app.bsky.embed.record#view',
+  record: {
+    $type: 'app.bsky.embed.record#viewRecord',
+    uri: portrait.uri, cid: portrait.cid, author: BOB, value: portrait.record,
+    embeds: [portrait.embed], indexedAt: portrait.indexedAt, labels: [],
+    likeCount: 345, replyCount: 3, repostCount: 12,
+  },
+}, 240);
+const POSTS = [portrait, landscape, gallery, quote];
+const FEED = POSTS.map((p) => ({ post: p }));
+
+const FEED_URI = `at://${BOB.did}/app.bsky.feed.generator/photos`;
+const GENERATOR = {
+  $type: 'app.bsky.feed.defs#generatorView',
+  uri: FEED_URI, cid: portrait.cid, did: 'did:web:feed.mock.test', creator: BOB,
+  displayName: 'Mock Photos', description: 'A mock feed.',
+  avatar: 'https://img.mock.test/feed.svg', likeCount: 99, indexedAt: at(9999), labels: [], viewer: {},
+};
+
+const reply = (id: string, author: any, text: string) => ({
+  $type: 'app.bsky.feed.defs#threadViewPost',
+  post: post(id, author, text, undefined, 10),
+  replies: [],
+});
+
+const responses: Record<string, (params: URLSearchParams) => unknown> = {
+  'app.bsky.actor.getProfile': (q) => PROFILES.find((p) => [p.did, p.handle].includes(q.get('actor') ?? '')) ?? BOB,
+  'app.bsky.actor.getPreferences': () => ({
+    preferences: [{
+      $type: 'app.bsky.actor.defs#savedFeedsPrefV2',
+      items: [{ id: 'mockfeed', type: 'feed', value: FEED_URI, pinned: true }],
+    }, {
+      $type: 'app.bsky.actor.defs#savedFeedsPref', pinned: [FEED_URI], saved: [FEED_URI],
+    }],
+  }),
+  'app.bsky.feed.getFeedGenerators': () => ({ feeds: [GENERATOR] }),
+  'app.bsky.feed.getActorFeeds': () => ({ feeds: [] }),
+  'app.bsky.unspecced.getPopularFeedGenerators': () => ({ feeds: [GENERATOR] }),
+  'app.bsky.unspecced.getTrendingTopics': () => ({ topics: [], suggested: [] }),
+  'app.bsky.feed.getFeed': () => ({ feed: FEED }),
+  'app.bsky.feed.getTimeline': () => ({ feed: FEED }),
+  'app.bsky.feed.getAuthorFeed': () => ({ feed: FEED }),
+  'app.bsky.feed.getActorLikes': () => ({ feed: [] }),
+  'app.bsky.feed.searchPosts': () => ({ posts: POSTS }),
+  'app.bsky.feed.getPosts': () => ({ posts: [portrait] }),
+  'app.bsky.feed.getPostThread': () => ({
+    thread: {
+      $type: 'app.bsky.feed.defs#threadViewPost',
+      post: portrait,
+      replies: [reply('r1', ALICE, 'First mock reply.'), reply('r2', BOB, 'Second mock reply, a bit longer than the first one.')],
+    },
+  }),
+  'app.bsky.actor.searchActors': () => ({ actors: PROFILES }),
+  'app.bsky.graph.getFollowers': () => ({ subject: ALICE, followers: [BOB] }),
+  'app.bsky.graph.getFollows': () => ({ subject: ALICE, follows: [BOB] }),
+  'app.bsky.graph.getLists': () => ({ lists: [] }),
+  'app.bsky.notification.listNotifications': () => ({
+    notifications: [{
+      uri: `at://${BOB.did}/app.bsky.graph.follow/f1`, cid: portrait.cid, author: BOB, reason: 'follow',
+      record: { $type: 'app.bsky.graph.follow', subject: ALICE.did, createdAt: at(20) },
+      isRead: true, indexedAt: at(20), labels: [],
+    }],
+  }),
+  'com.atproto.repo.getRecord': () => ({
+    uri: `at://${ALICE.did}/chat.bsky.actor.declaration/self`, cid: portrait.cid,
+    value: { $type: 'chat.bsky.actor.declaration', allowIncoming: 'following' },
+  }),
+  'chat.bsky.convo.listConvos': () => ({ convos: [] }),
+};
+
+const svg = (name: string) => {
+  const hue = [...name].reduce((sum, c) => sum + c.charCodeAt(0) * 7, 0) % 360;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="900" height="900" preserveAspectRatio="none">
+    <rect width="900" height="900" fill="hsl(${hue} 45% 35%)"/>
+    <circle cx="450" cy="450" r="260" fill="hsl(${hue} 60% 60%)"/></svg>`;
+};
+
+const CORS = {
+  'access-control-allow-origin': '*',
+  'access-control-allow-headers': '*, authorization, atproto-proxy, atproto-accept-labelers, content-type',
+  'access-control-allow-methods': 'GET, POST, OPTIONS',
+};
+
+const json = (route: Route, body: unknown, status = 200) =>
+  route.fulfill({ status, headers: CORS, contentType: 'application/json', body: JSON.stringify(body) });
+
+export interface MockOptions {
+  /** Stored accounts, in order. Empty = logged out. */
+  accounts?: (typeof ALICE)[];
+  /** DID stored as the active account. Defaults to the first one. */
+  activeDid?: string;
+  /** Adds a reply to the first comment, to test nested threads. */
+  nestedReplies?: boolean;
+  /** Override the reply to a token refresh, e.g. to simulate an expired session. */
+  onRefresh?: (did: string, refreshJwt: string) => { status: number; body: unknown } | undefined;
+}
+
+/** Installs the fake backend. Returns the list of calls that had no mock. */
+export const mockBluesky = async (page: Page, { accounts = [ALICE], activeDid, onRefresh, nestedReplies }: MockOptions = {}) => {
+  const unmocked: string[] = [];
+  await page.clock.setFixedTime(NOW);
+
+  // ProfileTab swaps name and handle every 4 s: freeze only that timer, or the
+  // profile screenshot would depend on when it is taken.
+  await page.addInitScript(() => {
+    const original = window.setInterval.bind(window);
+    (window as any).setInterval = (fn: TimerHandler, ms?: number, ...args: any[]) =>
+      ms === 4000 ? 0 : original(fn, ms, ...args);
+  });
+
+  // Seed once: later reloads must see whatever the app itself stored.
+  await page.addInitScript(({ sessions, active }) => {
+    if (localStorage.getItem('MOCK_SEEDED')) return;
+    localStorage.setItem('MOCK_SEEDED', '1');
+    localStorage.setItem('skyreels_has_scrolled', 'true');
+    if (sessions.length) {
+      localStorage.setItem('SKYREELS_SESSIONS', JSON.stringify(sessions));
+      localStorage.setItem('SKYREELS_ACTIVE_DID', active);
+    }
+  }, { sessions: accounts.map((a) => session(a)), active: activeDid ?? accounts[0]?.did ?? '' });
+
+  await page.routeWebSocket(/.*/, () => { /* accept and stay silent */ });
+
+  await page.route(/.*/, async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+
+    if (url.hostname === '127.0.0.1') return route.continue();
+    // Styling dependencies are part of what the screenshots verify.
+    if (['cdn.tailwindcss.com', 'fonts.googleapis.com', 'fonts.gstatic.com'].includes(url.hostname)) return route.continue();
+    if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS });
+    if (request.resourceType() === 'image') {
+      return route.fulfill({ headers: CORS, contentType: 'image/svg+xml', body: svg(url.hostname + url.pathname) });
+    }
+
+    const method = url.pathname.match(/^\/xrpc\/(.+)$/)?.[1];
+    if (method === 'com.atproto.server.refreshSession') {
+      const token = (request.headers()['authorization'] ?? '').replace('Bearer ', '');
+      const owner = PROFILES.find((p) => token.includes(p.did)) ?? ALICE;
+      const override = onRefresh?.(owner.did, token);
+      if (override) return json(route, override.body, override.status);
+      return json(route, session(owner, 'new'));
+    }
+    if (method === 'com.atproto.server.getSession') {
+      const token = request.headers()['authorization'] ?? '';
+      const { accessJwt, refreshJwt, ...info } = session(PROFILES.find((p) => token.includes(p.did)) ?? ALICE);
+      return json(route, info);
+    }
+    if (nestedReplies && method === 'app.bsky.feed.getPostThread') {
+      const first = { ...reply('r1', ALICE, 'First mock reply.'), replies: [reply('r1a', BOB, 'Nested mock reply.')] };
+      return json(route, { thread: { $type: 'app.bsky.feed.defs#threadViewPost', post: portrait, replies: [first] } });
+    }
+    if (method && responses[method]) return json(route, responses[method](url.searchParams));
+
+    unmocked.push(`${request.method()} ${url.hostname}${url.pathname}`);
+    if (method) return json(route, { error: 'NotMocked', message: method }, 400);
+    return route.abort();
+  });
+
+  return unmocked;
+};

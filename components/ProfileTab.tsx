@@ -1,4 +1,6 @@
 import React, { useState, useEffect, useRef, useLayoutEffect, useMemo } from 'react';
+import { useBackState } from '../hooks/useBackState';
+import { useSwipePager } from '../hooks/useSwipePager';
 import { Icons, CURRENT_USER, linkifyText, extractProfileLinks } from '../constants';
 import { getAuthorFeed, getActorFeeds, getActorLists, followUser, unfollowUser, getProfile } from '../services/atp';
 import { useAuthorFeedQuery, useProfileQuery } from '../hooks/useQueries';
@@ -265,6 +267,11 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
     const avatarRef = useRef<HTMLImageElement>(null);
     const [avatarRect, setAvatarRect] = useState<DOMRect | null>(null);
 
+    useBackState<any>('avatar', {
+        kind: 'overlay', tab: 3, key: avatarRect ? 'open' : '', value: avatarRect,
+        restore: (rect) => setAvatarRect(rect ?? null),
+    });
+
     // Touch gesture state removed - horizontal swipe is handled by the parent scroll container
     // const [isFocusLocked, setIsFocusLocked] = useState(false); // This line was moved to props
 
@@ -276,6 +283,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
 
     const [profileFeedIndex, setProfileFeedIndex] = useState(0);
     const profileFeedRef = useRef<HTMLDivElement>(null);
+    useSwipePager(profileFeedRef, !!selectedPost);
 
     const user = propUser || currentUser || CURRENT_USER;
     const isCurrentUser = (currentUser && user.id === currentUser.id) || (!currentUser && user.id === CURRENT_USER.id);
@@ -597,7 +605,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
                 >
                     {displayList.map((post, index) => {
                         if (Math.abs(index - profileFeedIndex) > 2) {
-                            return <div key={post.id} className="relative w-full h-[100dvh] bg-black snap-start snap-stop-always" />;
+                            return <div key={post.id} className="relative w-full h-full bg-black snap-start snap-stop-always" />;
                         }
                         return (
                             <FeedItem

@@ -185,7 +185,7 @@ Tasks 1–12 and Task 19 were **verified already complete** before this session 
 
 ## BUG RISKS
 
-- [ ] **30.** **[DIFFICULT]** Fix race condition in `resumeSession` — If session resume fails and falls back to the first account, concurrent mutations could run against the wrong agent.
+- [x] **30.** Fix wrong-account bugs in session handling — `services/atp.ts` now stores renewed tokens (`persistSession`), never falls back to another account when resuming fails, checks the target account on a separate agent in `switchAccount`, and reloads on logout. Covered by `tests/session.spec.ts`.
 - [x] **31.** Add missing error UI in mutations — `ContextMenuDrawer` (7 handlers) and `ProfileContextMenu` (4 handlers) wrapped in try/catch with user-facing toast on every failure path.
 - [x] **32.** Fix incomplete HLS cleanup — both `hls.destroy()` call sites in `useVideoPlayback.ts` (re-init + effect cleanup) wrapped in try/catch.
 - [x] **33.** Add null guard in `handleNavigateToProfile` — audited all 5 `getProfile` call sites; all had null guards. Added missing try/catch to `FeedItem.tsx:317` and `ProfileTab.tsx:489` for throw-on-network-error path.

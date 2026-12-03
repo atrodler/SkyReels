@@ -1,4 +1,4 @@
-const CACHE_NAME = 'skyreels-20260516';
+const CACHE_NAME = 'skyreels-20261201';
 const PRECACHE_ASSETS = [
   '/',
   '/index.html',
