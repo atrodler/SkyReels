@@ -1194,6 +1194,7 @@ const App: React.FC = () => {
                     <AppDock
                         activeIndex={activeIndex}
                         shouldHideBottomNav={shouldHideBottomNav}
+                        keepSpace={isAuthenticated}
                         headerDockTransition={headerDockTransition}
                         scrollToPage={scrollToPage}
                         setCreateModalOpen={setCreateModalOpen}

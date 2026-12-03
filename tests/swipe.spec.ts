@@ -161,8 +161,7 @@ test('the last post does not scroll past the end', async ({ page }) => {
 
 // Full screen (focus mode) needs a STILL long press: moving the finger, slowly or
 // in any direction, belongs to another gesture.
-const focusOn = async (page: Page) =>
-  (await dock(page).evaluate((el) => Math.round(el.getBoundingClientRect().height))) === 0;
+const focusOn = async (page: Page) => (await dock(page).getAttribute('data-hidden')) !== null;
 
 for (const [name, moves] of [
   // Starts slowly, as when pulling down to refresh: 6 px every 60 ms.
@@ -213,20 +212,18 @@ test('a long press still works when the finger trembles a little', async ({ page
 
 test('a slow swipe does not turn on focus mode, but holding does', async ({ page }) => {
   const cdp = await openApp(page);
-  const dockHeight = () => dock(page).evaluate((el) => Math.round(el.getBoundingClientRect().height));
-  expect(await dockHeight()).toBe(56);
 
   await touch(cdp, 'touchStart', { x: 150, y: 500 });
   for (const y of [485, 470, 455]) await touch(cdp, 'touchMove', { x: 150, y });
   await page.waitForTimeout(1200); // well past the 400 ms hold
-  expect(await dockHeight()).toBe(56);
+  expect(await focusOn(page)).toBe(false);
   await touch(cdp, 'touchEnd');
   await expectSettledOn(mainFeed(page), 0);
 
   await touch(cdp, 'touchStart', { x: 150, y: 400 });
-  await expect.poll(dockHeight).toBe(0);
+  await expect.poll(() => focusOn(page)).toBe(true);
   await touch(cdp, 'touchEnd');
-  await expect.poll(dockHeight).toBe(56);
+  await expect.poll(() => focusOn(page)).toBe(false);
 });
 
 test('a double tap still likes the post', async ({ page }) => {

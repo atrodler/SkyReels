@@ -146,7 +146,7 @@ The vertical feed renders only **±2 posts** around `activeFeedItemIndex` (max 5
 
 ### Fullscreen / Focus Lock
 
-Hold the finger **still** 400 ms → Focus mode (headers/dock hide). Moving more than `LONG_PRESS_MOVE_TOLERANCE_PX` (10 px) cancels it, or ends it if it had started, so it never mixes with swipes or pull to refresh. Hold 3 s → Focus Lock (locked until explicit exit). Uses `aspectRatio` from `Post` for container sizing with `object-cover`. Managed via `isFullScreenHeld` / `isFocusLocked` in `useAppStore`.
+Hold the finger **still** 400 ms → Focus mode (headers/dock hide). The dock hides with `transform`/`opacity` only and keeps its 56 px height (`data-hidden` is set while hidden): animating its height resized the feed every frame and made the like button and caption flicker. Moving more than `LONG_PRESS_MOVE_TOLERANCE_PX` (10 px) cancels it, or ends it if it had started, so it never mixes with swipes or pull to refresh. Hold 3 s → Focus Lock (locked until explicit exit). Uses `aspectRatio` from `Post` for container sizing with `object-cover`. Managed via `isFullScreenHeld` / `isFocusLocked` in `useAppStore`.
 
 ### State management pattern
 
@@ -199,7 +199,7 @@ Switching accounts calls `switchAccount(did)` → re-auths the agent → `locati
 
 ### Top controls layer
 
-Menu button, notifications button, the feed pill and the back buttons next to the menu are one layer. While anything is open (`isAnyDrawerOpen`) they all use `OUT_OF_FOCUS_CLASS` (`config.ts`) — use it for any new top control, never an ad-hoc blur. They sit below every menu/drawer; only the X of the side menu / notifications panel is drawn above its panel (`isOtherDrawerOpen` decides). Back buttons go at `left-[55px]`, right of the menu button. New drawers/modals must be added to `isOtherDrawerOpen` in `App.tsx`. Covered by `tests/layers.spec.ts`.
+Menu button, notifications button, the feed pill and the back buttons next to the menu are one layer. While anything is open (`isAnyDrawerOpen`) they all use `OUT_OF_FOCUS_CLASS` (`config.ts`) — use it for any new top control, never an ad-hoc blur. They sit below every menu/drawer; only the X of the side menu / notifications panel is drawn above its panel (`isOtherDrawerOpen` decides). **Top grid:** 12 px from the screen edge, 40 px buttons, 8 px between them. Menu at x=12, y=7; back buttons next to it at `left-[60px]`; controls stacked under the menu at y=55, 103 (e.g. the paused video's play/mute in `FeedItem`); on the right the bell is at the edge and the next button (e.g. the profile's three dots) sits 48 px to its left. Never move the menu or bell to fit something. New drawers/modals must be added to `isOtherDrawerOpen` in `App.tsx`. Covered by `tests/layers.spec.ts`.
 
 ### Drawer UI pattern
 

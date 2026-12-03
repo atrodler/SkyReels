@@ -4,6 +4,9 @@ import NavButton from './NavButton';
 interface AppDockProps {
    activeIndex: number | string;
    shouldHideBottomNav: boolean;
+   /** Keep the dock's 56 px in the layout while hidden (full screen). Only the
+    *  login screen collapses it. */
+   keepSpace?: boolean;
    headerDockTransition: string;
    scrollToPage: (index: number, immediate?: boolean) => void;
    setCreateModalOpen: (open: boolean) => void;
@@ -26,6 +29,7 @@ interface AppDockProps {
 const AppDock: React.FC<AppDockProps> = ({
    activeIndex,
    shouldHideBottomNav,
+   keepSpace = true,
    headerDockTransition,
    scrollToPage,
    setCreateModalOpen,
@@ -63,12 +67,15 @@ const AppDock: React.FC<AppDockProps> = ({
 
    // z-[66]: above the feed and the quoted post viewer (z-[60], which leaves room
    // for the dock), but below every menu and drawer (z-[70] and up).
+   // Full screen hides it with transform + opacity only: animating its height
+   // resized the feed on every frame (posts jumped, re-snapped and re-rendered).
    return (
       <div
-         className={`bg-black relative z-[66] transition-all pointer-events-auto`}
+         data-hidden={shouldHideBottomNav || undefined}
+         className={`bg-black relative z-[66] ${shouldHideBottomNav ? 'pointer-events-none' : 'pointer-events-auto'}`}
          style={{
             transition: headerDockTransition,
-            height: shouldHideBottomNav ? '0' : '56px',
+            height: shouldHideBottomNav && !keepSpace ? '0' : '56px',
             opacity: shouldHideBottomNav ? 0 : 1,
             transform: shouldHideBottomNav ? 'translateY(40px)' : 'translateY(0)'
          }}

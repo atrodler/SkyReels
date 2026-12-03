@@ -1162,7 +1162,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
 
                 {(selectedSearchPost !== null || selectedExploreIndex !== null) && (
                     <div className="absolute inset-0 z-[200] bg-black animate-slide-up overflow-hidden">
-                        <div className={`absolute top-[7px] left-[55px] z-[210] flex items-center gap-1 pointer-events-auto transition-opacity duration-300 ${isFocusLocked || isFullScreen || isFullScreenHeld ? 'opacity-0 pointer-events-none' : (isDrawerOpen ? OUT_OF_FOCUS_CLASS : 'opacity-100')}`}>
+                        <div className={`absolute top-[7px] left-[60px] z-[210] flex items-center gap-1 pointer-events-auto transition-opacity duration-300 ${isFocusLocked || isFullScreen || isFullScreenHeld ? 'opacity-0 pointer-events-none' : (isDrawerOpen ? OUT_OF_FOCUS_CLASS : 'opacity-100')}`}>
                             <button
                                 onClick={() => {
                                     setSelectedSearchPost(null);

@@ -533,9 +533,9 @@ const FeedItem: React.FC<FeedItemProps> = ({
 
             <div className={`absolute inset-0 pointer-events-none z-50 transition-opacity duration-200 ${shouldHideOverlay ? 'opacity-0' : 'opacity-100'}`}>
                 {activePost.videoUrl && isPaused && (
-                    <div className={`absolute top-[50px] left-[13px] flex flex-col gap-1 z-[60] ${shouldHideOverlay ? 'pointer-events-none opacity-0' : 'pointer-events-auto opacity-100'} animate-slide-down origin-top`}>
-                        <button onClick={(e) => { e.stopPropagation(); onTogglePause?.(); }} className="w-10 h-10 rounded-full bg-black/40 backdrop-blur-md flex items-center justify-center text-white/80 hover:bg-black/60 transition-colors border border-white/10"><Icons.Play size={18} className="ml-0.5" filled /></button>
-                        <button onClick={toggleMute} className="w-10 h-10 rounded-full bg-black/40 backdrop-blur-md flex items-center justify-center text-white/80 hover:bg-black/60 transition-colors border border-white/10">{isMuted ? <Icons.VolumeX size={18} /> : <Icons.Volume2 size={18} />}</button>
+                    <div className={`absolute top-[55px] left-[12px] flex flex-col gap-2 z-[60] ${shouldHideOverlay ? 'pointer-events-none opacity-0' : 'pointer-events-auto opacity-100'} animate-slide-down origin-top`}>
+                        <button aria-label="Play" onClick={(e) => { e.stopPropagation(); onTogglePause?.(); }} className="w-10 h-10 rounded-full bg-black/40 backdrop-blur-md flex items-center justify-center text-white/80 hover:bg-black/60 transition-colors border border-white/10"><Icons.Play size={18} className="ml-0.5" filled /></button>
+                        <button aria-label={isMuted ? 'Unmute' : 'Mute'} onClick={toggleMute} className="w-10 h-10 rounded-full bg-black/40 backdrop-blur-md flex items-center justify-center text-white/80 hover:bg-black/60 transition-colors border border-white/10">{isMuted ? <Icons.VolumeX size={18} /> : <Icons.Volume2 size={18} />}</button>
                     </div>
                 )}
 

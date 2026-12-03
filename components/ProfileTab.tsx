@@ -590,7 +590,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
         const displayList = activeList.length > 0 ? activeList : [selectedPost];
         return (
             <div className="absolute inset-0 z-50 bg-black animate-slide-up">
-                <div className={`absolute top-[7px] left-[55px] z-[60] transition-opacity duration-300 ${(isFullScreenHeld || isFocusLocked) ? 'opacity-0 pointer-events-none' : 'opacity-100 pointer-events-auto'}`}>
+                <div className={`absolute top-[7px] left-[60px] z-[60] transition-opacity duration-300 ${(isFullScreenHeld || isFocusLocked) ? 'opacity-0 pointer-events-none' : 'opacity-100 pointer-events-auto'}`}>
                     <button
                         onClick={() => onSelectPost?.(null)}
                         aria-label="Back"
@@ -655,10 +655,10 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
             >
                 {/* Header Toolbar */}
                 <div className={`flex items-start justify-between px-3 pt-[7px] sticky top-0 z-[160] h-[52px] backdrop-blur-xl transition-colors duration-300 ${tabsAreFused ? 'bg-[#0a0a0a]/75' : 'bg-[#0a0a0a]/60'} ${isFocusLocked ? 'opacity-0 pointer-events-none' : 'opacity-100 pointer-events-auto'}`}>
-                    <div className="flex items-center gap-1 flex-shrink-0 min-w-[85px]">
+                    <div className="flex items-center gap-1 flex-shrink-0 min-w-[88px]">
                         {onBack && !isCurrentUser && (
-                            // ml-[43px]: right of the menu button (MainHeader, left 12-52 px), which is drawn above this toolbar.
-                            <button onClick={onBack} aria-label="Back" className={`ml-[43px] w-[40px] h-[40px] flex items-center justify-center rounded-full bg-black/60 backdrop-blur-3xl border border-white/20 text-white hover:bg-white/10 transition-all shadow-2xl ${isDrawerOpen ? OUT_OF_FOCUS_CLASS : 'pointer-events-auto'}`}>
+                            // ml-[48px]: one grid step right of the menu button (MainHeader, 12-52 px), drawn above this toolbar.
+                            <button onClick={onBack} aria-label="Back" className={`ml-[48px] w-[40px] h-[40px] flex items-center justify-center rounded-full bg-black/60 backdrop-blur-3xl border border-white/20 text-white hover:bg-white/10 transition-all shadow-2xl ${isDrawerOpen ? OUT_OF_FOCUS_CLASS : 'pointer-events-auto'}`}>
                                 <Icons.ChevronLeft size={20} />
                             </button>
                         )}
@@ -680,8 +680,9 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
                         </div>
                     </div>
 
-                    <div className="flex items-center gap-2 flex-shrink-0 min-w-[85px] justify-end">
-                        <button onClick={() => onOpenProfileMenu?.(user)} className={`w-[40px] h-[40px] flex items-center justify-center rounded-full bg-black/60 backdrop-blur-3xl border border-white/20 text-white hover:bg-white/10 transition-all shadow-2xl`}>
+                    {/* mr-[48px]: one grid step left of the notifications button (MainHeader), drawn above this toolbar. */}
+                    <div className="flex items-center gap-2 flex-shrink-0 min-w-[88px] justify-end">
+                        <button onClick={() => onOpenProfileMenu?.(user)} aria-label="Profile options" className={`mr-[48px] w-[40px] h-[40px] flex items-center justify-center rounded-full bg-black/60 backdrop-blur-3xl border border-white/20 text-white hover:bg-white/10 transition-all shadow-2xl ${isDrawerOpen ? OUT_OF_FOCUS_CLASS : ''}`}>
                             <Icons.MoreHorizontal size={20} />
                         </button>
                     </div>
