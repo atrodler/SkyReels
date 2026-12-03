@@ -1,20 +1,42 @@
-<div align="center">
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
-</div>
+# SkyReels
 
-# Run and deploy your AI Studio app
+A TikTok/Reels-style client for [Bluesky](https://bsky.app) (AT Protocol): a vertical, full-screen feed of photos and videos. It runs as a PWA and can be packaged for Android with Capacitor.
 
-This contains everything you need to run your app locally.
+> **Working on this project (people or Claude):** start with [`CLAUDE.md`](CLAUDE.md) (how the code works and how to work on it) and the handoff at the top of [`TASKS.md`](TASKS.md) (what was done last and what is next). [`DOCUMENTATION.md`](DOCUMENTATION.md) is the detailed reference.
 
-View your app in AI Studio: https://ai.studio/apps/drive/1xkf650rLW-EYYms3uXQo7szSLA2ZfhTX
+## Features
 
-## Run Locally
+- Sign in with a Bluesky **App Password**; several accounts can be saved and switched.
+- Home feed (Following or any pinned custom feed), Explore/Feeds/Trends, chat, notifications, profiles.
+- Swipe between posts; videos (HLS) and multi-image galleries; double tap to like; hold still to view full screen.
+- Comments with nested replies, quotes and reposts, threads, lists, settings synced to Bluesky.
+- The back button/gesture steps back through what you opened, and warns before leaving.
 
-**Prerequisites:**  Node.js
+## Run it
 
+Requirements: Node.js 20+ (developed on Node 24 / npm 11).
 
-1. Install dependencies:
-   `npm install`
-2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
-3. Run the app:
-   `npm run dev`
+```bash
+npm install
+npm run dev      # http://localhost:3000 (also reachable from other devices on the network)
+```
+
+No environment variable is needed. Gemini/AI Studio is no longer used.
+
+## Check changes
+
+```bash
+npx tsc --noEmit   # type check (also runs before every commit)
+npm run test:ui    # Playwright: screenshots of the main screens + behaviour tests, with a fake Bluesky
+```
+
+See `CLAUDE.md` → *Commands* for details, including how to run the tests outside Windows.
+
+## Install as an app
+
+- **Browser (PWA):** Chrome only offers "Install" from `https://` or `localhost`. On a phone, opening `http://<computer IP>:3000` only allows a shortcut, so the app must be published over HTTPS (at the root of the domain) to be installed there.
+- **Android (APK):** `npm run build:android`, then open `android/` in Android Studio (needs JDK 21 + Android SDK).
+
+## Branches
+
+Work happens on `testing`; `main` is the stable branch.

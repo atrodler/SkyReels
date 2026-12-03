@@ -8,13 +8,29 @@
 
 ## 📋 SESSION HANDOFF NOTES — read this first if you are a new session
 
-**Last session: Claude Code Desktop · 2026-05-17**
+**Last session: Claude Code (Remote Control on the owner's PC) · 2026-11-30 → 2026-12-03 · Session 6**
 
 ### Current state of the codebase
-- Dev server starts with `npm run dev` on `http://localhost:3000` (Vite, port 3000).
-- The app loads, login works, feed renders, quote posts display correctly.
-- **~55 tasks completed across five sessions** — all small and targeted. No reverts.
-- `QuotedPostViewer` back button fully working: sits at `z-[65]` (below menu panels at `z-[70]`, above feed content), blurs/fades on any drawer open via `isAnyDrawerOpen`.
+- Branch `testing` on GitHub (`atrodler/SkyReels`), commit `3c5cd88` + the documentation commit after it. `main` is the stable branch.
+- `npx tsc --noEmit` → 0 errors. Last full `npm run test:ui`: **88/88** (2026-12-02). After it only `tests/swipe.spec.ts` ran (long-press change, 18/18) → **a full-suite run is pending.**
+- The owner tested on their phone: back navigation works "muy bien"; the faster swipe and the still long press were delivered but not yet confirmed by them.
+- How to work with the owner (Spanish, plain language, tests per change, full suite on request, local vs cloud sessions): see `CLAUDE.md` → *Working on this project*.
+
+### Changes made (2026-11-30 → 2026-12-03) — Session 6
+1. **Playwright UI tests** (`playwright.config.ts`, `tests/`): fake Bluesky backend, 34 screenshots (17 screens × mobile/desktop) + behaviour specs. Uses the installed Chrome (`channel: 'chrome'`); one worker (parallel runs timed out on the owner's PC); transitions disabled and a 4 s profile timer frozen in tests to make screenshots stable. `npm run test:ui` / `test:ui:update`.
+2. **Task 30 — accounts** (`services/atp.ts`): `persistSession` stores renewed tokens; `resumeSession` never falls back to another account; `switchAccount` verifies on a separate agent; `logout` reloads into the next account. 4 real bugs reproduced first (the worst: after a failed switch the UI showed Alice but requests went out as Bob). `tests/session.spec.ts`.
+3. **Dock** (`components/AppDock.tsx`): `z-[900]` → `z-[66]`. It covered Settings in the side menu, the comment box, "Report post", Create Post options. `tests/dock.spec.ts`.
+4. **Back navigation** (`services/backNavigation.ts`, `hooks/useBackState.ts`, `components/ExitHint.tsx`, registrations in `App.tsx` and in SearchTab, ActivityTab, CommentDrawer, CreatePostModal, ProfileTab, FeedItem): the app never added history entries, so back closed the page. Also fixed Android: chat closing left the conversation open, and back on the root did nothing. `tests/back.spec.ts`.
+5. **Swipe between posts** (`hooks/useSwipePager.ts`, `config.ts` `FEED_SWIPE_*`): custom touch swipe in home/profile/search feeds; stable `FeedItem` callbacks; Focus auras and photo panning paused when not visible; photo fade 800 → 200 ms; profile placeholders `h-[100dvh]` → `h-full`; gallery axis lock. Measured with a 4× slower CPU: settle 155–158 ms → 76–84 ms. `tests/swipe.spec.ts`.
+6. **Focus mode = still long press** (`components/FeedItem.tsx`, `config.ts`): hold 250 → 400 ms; moving > 10 px (`LONG_PRESS_MOVE_TOLERANCE_PX`) cancels it or ends it; `pointercancel` handled.
+7. **PWA icons** resized to 192/512 px (they were all 640×640); `sw.js` `CACHE_NAME` → `skyreels-20261201`.
+8. **Docs:** `README.md` rewritten (was the AI Studio template); `CLAUDE.md`, `DOCUMENTATION.md` and this file updated; removed references to `geminiService.ts` and `useVisibility.ts`, which don't exist.
+
+### Findings not fixed yet (now Tasks 75–84)
+- Block user / mute thread **report success but do nothing**; save post does nothing; mute words only shows a toast.
+- Profile back arrow covered by the menu button; images are posted without alt text.
+- The service worker serves old code during development.
+- PWA can't be installed on the phone over `http://<IP>`: it needs HTTPS hosting (the owner has not decided yet).
 
 ### Changes made (2026-05-17) — Session 5 (CLAUDE.md + docs + SearchTab + back button)
 1. `CLAUDE.md` — Expanded with full architecture docs: `FeedItem` decomposition section, `useVideoPlayback` two-effect pattern, `@` path alias, virtual rendering note, focus lock details, key design decisions table updated.
@@ -96,13 +112,21 @@ Tasks 1–12 and Task 19 were **verified already complete** before this session 
 
 ### Hard-won lessons (carry forward from all sessions)
 
+- **Reproduce before fixing, and check that a test can fail.** Several "confirmed" bugs and passing tests in session 6 turned out to be test mistakes (hidden menus not found by role queries, a mock DID containing "mock" that made CommentDrawer skip the API, a screenshot of the wrong post). Look at the screenshots, not only at the pass/fail.
+- **CommentDrawer uses mock comments when the post URI contains "mock"** — keep that word out of test data.
+- **A busy computer delivers synthetic touch events late** (up to seconds); a quick swipe then looks slow. `tests/swipe.spec.ts` measures real event timing and retries. CDP `Input.dispatchTouchEvent` ignores the `timestamp` you pass.
+- **Browsers don't let you change scroll-snap speed**; `useSwipePager` turns it off during a touch gesture and animates the settle.
+- **`will-change: transform` drawers can keep text rasterized mid-animation**: screenshots varied by ~900 px until transitions were disabled in tests (not `will-change`, which affects stacking).
+- **Chrome only installs PWAs from HTTPS or localhost**; on Android the WebAPK step also needs a reachable HTTPS site.
+- **Long press needs a still finger**: a hold timer must be cancelled by movement itself, not only by `pointerleave`.
+
 - **CSS stacking contexts — z-index gaps matter.** When a button at `z-[50]` still appeared on top of a panel at `z-[70]`, the fix was moving the button to `z-[65]` (not manipulating the panel). Both were absolute siblings, so z-index compared directly; the button just needed to be below 70.
 - **Use `isAnyDrawerOpen` for blur/fade conditions, not individual flags.** Listing `isMenuOpen || isNotificationsOpen` misses future drawers. `isAnyDrawerOpen` is the centralized OR-expression in `App.tsx` that covers all drawer/modal flags — always use it.
 - **DO NOT use Tailwind v4 for this codebase.** Task 63 must use **Tailwind v3**. v4 has breaking syntax changes from v3.
 - **`npm run build` succeeding tells you nothing about whether the app renders.** Always visually verify in the browser after a styling change.
 - **Hard-refresh with `Ctrl+Shift+R`** after changes to `index.html` or the CSS pipeline.
-- **The codebase is not under git.** Consider `git init && git add -A && git commit -m "initial"` before risky changes.
-- **The dev server only lives as long as the Claude session.** Each new session needs `npm run dev` again.
+- **The codebase is on GitHub** (`atrodler/SkyReels`, branch `testing`); commit before risky changes.
+- **A dev server started by Claude stops after 2 hours** (and with the session). The owner can run `npm run dev` themselves.
 - **Always scan before acting.** Tasks 1–12 and Task 19 were pre-existing — verifying saved wasted effort.
 - **When updating `sw.js`**, bump `CACHE_NAME` date string so users get fresh assets on next deploy.
 - **`javascript:` URIs bypass React JSX escaping** — always use `safeHref()` (or equivalent) before putting API-supplied strings into `href` attributes.
@@ -114,10 +138,12 @@ Tasks 1–12 and Task 19 were **verified already complete** before this session 
 - **IntersectionObserver must not be recreated on fetch state changes** — use refs for `hasNextPage`/`isFetchingNextPage`/`fetchNextPage`; tie the observer's `useEffect` only to the DOM node refs.
 
 ### Recommended starting point for next session
-- **Task 57** — Unit tests for `mappers.ts` — pure functions, easiest high-value coverage
-- **Task 58** — Unit tests for `utils/richtext.tsx` — `linkifyText` with byte-offset facets is complex and easy to regress
-- **Task 71** — Build out `StoriesTab` — types already exist, placeholder UI to replace
-- **Task 74** — List viewer for `LibraryDrawer` lists — CRUD exists but no viewer component
+1. **Run the full suite** (`npm run test:ui`) — pending since the long-press change.
+2. **Task 81** — make the tests run in a cloud/Linux session (bundled Chromium, per-platform screenshots); see `CLAUDE.md` → *Working on this project*.
+3. **Task 75** — block user / mute thread pretend to work (user safety).
+4. **Task 63** — Tailwind v3 build step, now verifiable with the screenshots.
+5. **Tasks 57–58** — unit tests for `mappers.ts` and `richtext.tsx`.
+6. Then Tasks 27, 13/51, 15 (owner's priority order), and the UI items 79, 39, 45, 28, 71, 74, 78.
 
 ---
 
@@ -235,9 +261,9 @@ Tasks 1–12 and Task 19 were **verified already complete** before this session 
 - [ ] **57.** Add unit tests for `mappers.ts` — Pure transformation functions are the easiest and highest-value things to test; zero coverage today.
 - [ ] **58.** Add unit tests for `utils/richtext.tsx` — `linkifyText` with facets/byte offsets is complex and easy to regress.
 - [ ] **59.** **[DIFFICULT]** Add integration tests for TanStack Query mutations — Optimistic update rollback paths are untested; a bug here silently corrupts the feed cache.
-- [ ] **60.** **[DIFFICULT]** Add E2E tests for critical paths — Login, feed scroll, like/repost, and drawer open/close have no automated verification.
+- [~] **60.** **[DIFFICULT]** Add E2E tests for critical paths — *partly done in session 6: Playwright covers drawers, back, swipe, sessions and screenshots with a fake backend; login with a real account and like/repost are not covered.* Original: — Login, feed scroll, like/repost, and drawer open/close have no automated verification.
 - [ ] **61.** Add accessibility testing with axe-core — No automated a11y scanning; WCAG violations go undetected.
-- [ ] **62.** Add performance baseline testing — Bundle size and Core Web Vitals are never measured; no alert exists for regressions.
+- [~] **62.** Add performance baseline testing — *session 6 measured swipe cost by hand with CDP (4× CPU throttling); not automated.* Original: — Bundle size and Core Web Vitals are never measured; no alert exists for regressions.
 
 ---
 
@@ -263,8 +289,24 @@ Tasks 1–12 and Task 19 were **verified already complete** before this session 
 
 ---
 
-*Last updated: 2026-05-17 — 74 items total · ~60 done · ~14 pending*
+## NEW ITEMS (session 6, 2026-12)
+
+- [ ] **75.** Block user and mute thread report success but do nothing — `blockUser` / `muteThread` in `services/atp.ts` are stubs returning `true`; the UI says "blocked"/"Thread muted". Implement (`app.bsky.graph.block` record; thread mute via `app.bsky.graph.muteThread`) or show they are unavailable. **High: user safety.**
+- [ ] **76.** Save post does nothing — `handleToggleBookmark` in `App.tsx` is empty; bookmark functions in `atp.ts` are mocks.
+- [ ] **77.** "Mute words & tags" in `ContextMenuDrawer` only shows "Opened filter settings".
+- [ ] **78.** Images are posted without alt text (`alt: ''` in `createPost`, `services/atp.ts`); Task 43 only covered viewing.
+- [ ] **79.** On another user's profile, the back arrow (`ProfileTab` `onBack`) is covered by the menu button: a tap opens the menu. The phone's back button works.
+- [ ] **80.** The service worker (`public/sw.js`, cache-first for scripts) also runs with `npm run dev` and serves old code; register it only in production builds.
+- [ ] **81.** Make `npm run test:ui` work in a cloud/Linux session: `channel: 'chrome'` → bundled Chromium where Chrome is missing; per-platform screenshots (`{platform}` in `snapshotPathTemplate`), generated on unchanged code and reviewed. Needs network access to the Tailwind CDN and Google Fonts.
+- [ ] **82.** Publish over HTTPS (e.g. Cloudflare Pages / Netlify, build `npm run build`, output `dist`, at the root of the domain) so the PWA can be installed on phones. Owner's decision pending.
+- [ ] **83.** To verify (suspected from the code, not reproduced): the persisted query cache (IndexedDB) has no per-account keys, so another account's data may show after switching; a failed "Add account" login clears the current session (`agent.login`); the notifications panel may stay open over a profile opened from it.
+- [ ] **84.** Optional: mouse wheel / keyboard scrolling in the feeds still uses native scroll-snap (only touch uses `useSwipePager`).
+
+---
+
+*Last updated: 2026-12-03 — 84 items total · ~62 done · ~22 pending · 2 partly done*
 *Completed session 2: Tasks 24, 26, 31, 32, 33, 46, 47, 48, 49, 50. Verified already-done: Tasks 1–12, 19.*
 *Completed session 3: Tasks 14, 16, 17, 18, 23, 29, 34, 35, 36, 37, 38, 40, 41, 42, 43, 44, 53, 55, 56, 64, 65, 66, 67, 68, 69, 70, 72, 73.*
 *Session 4: Bug fixes (feed infinite scroll, feed switching position memory, quote post visibility) + quote post layout redesign. No task numbers — these were untracked bugs. Added `quoterHasOwnMedia` to `Post` type and mapper.*
+*Session 6: Playwright tests; Task 30; dock z-index; back navigation; faster swipe; still long press; PWA icons; README/docs rewrite. New Tasks 75–84.*
 *Session 5: CLAUDE.md expanded; DOCUMENTATION.md created; SearchTab Trends + Network stats overhauled; QuotedPostViewer back button z-index fixed (z-[65]) and blur condition updated to isAnyDrawerOpen.*

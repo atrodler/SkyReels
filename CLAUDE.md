@@ -37,23 +37,41 @@ Verification = `npx tsc --noEmit` + `npm run test:ui` (it builds first) + a manu
 
 `.husky/pre-commit` runs `lint-staged`, which runs `tsc --noEmit` (whole project, not just staged files). **Any type error anywhere blocks commits** — keep `npx tsc --noEmit` at zero errors.
 
-## Current status (2026-11-25)
+## Current status (2026-12-03)
 
-- App runs: login (Bluesky App Password), feed, quote posts, drawers, multi-account all work per last session notes in `TASKS.md`.
+- Branch `testing` on GitHub (`atrodler/SkyReels`); `main` is the stable branch. Last big commit: `3c5cd88` (accounts, dock, back navigation, swipe, UI tests).
 - `npx tsc --noEmit` → 0 errors; `npm run build` passes (warning: main chunk > 500 kB).
+- Last full `npm run test:ui`: 88/88 passed on Windows (2026-12-02). **After it, only `tests/swipe.spec.ts` was run** (long-press change, 18/18): a full-suite run is pending.
 - **`@types/react` / `@types/react-dom` are NOT installed** → all React APIs are typed as `any`, so TS gives little protection in components. `ErrorBoundary` uses `declare readonly props` as a workaround. Installing the types is the proper fix but will surface many new errors (see Task 13/51).
 - `EMOJI_TAGS` must have unique keys (duplicates silently drop tags — the last one wins). Keep `scripts/patch_tags.mjs` in sync if you edit it.
-- Repo was initialised with no commits and no remote yet.
+- Some actions say they worked but do nothing (block user, mute thread, save post, mute words): see Tasks 75–77 in `TASKS.md`.
+
+## Working on this project
+
+The owner writes in Spanish: answer in Spanish, in plain language (they are not a developer).
+
+- **Tests per change, full suite on request.** Their PC is slow (4 threads, ~3 GB free RAM; full suite 11–20 min there). After each change run `npx tsc --noEmit` + only the related spec(s), e.g. `npx playwright test swipe`. At the end of a session of changes, list them and remind the owner that a full `npm run test:ui` review is pending; run it when they ask.
+- **They care most about the UI not breaking.** Check the related screenshots/tests before and after; never update screenshots without reviewing the diff.
+- **Git:** work and push on `testing` only. Commit only when asked.
+- **Two ways of working** (decided 2026-12-03):
+  - *Local (Remote Control session on their PC):* git, `npm install`, `npm run dev`. They test on their phone at `http://<PC IP>:3000` (was `192.168.1.37`). A dev server started by Claude stops after 2 hours: say so, and give them `npm run dev` to run themselves.
+  - *Cloud session (Anthropic servers):* code changes and tests, then push to `testing`; the owner runs `git pull origin testing` (+ `npm install` if dependencies changed) on the PC to try it. Don't work in both places at once.
+- **Running the tests in a cloud/Linux session (not done yet — do this first, as Task 81):**
+  1. `playwright.config.ts` uses `channel: 'chrome'` (the Chrome installed on Windows). Where there is no Chrome, use the bundled Chromium instead.
+  2. Screenshots in `tests/__screenshots__/` were taken on **Windows**; Linux renders fonts differently, so all visual tests would fail without any real change. Keep one set per platform (e.g. add `{platform}` to `snapshotPathTemplate`), create the Linux set with `npm run test:ui:update` **on unchanged code**, review it, and commit it.
+  3. The tests need network access to `cdn.tailwindcss.com`, `fonts.googleapis.com` and `fonts.gstatic.com`.
+- **Service worker in development:** `public/sw.js` is also active with `npm run dev` and can serve old code. To test changes in a browser: DevTools → Application → Service workers → *Bypass for network*, then `Ctrl+Shift+R` (Task 80).
 
 ## Pending work
 
-Full backlog with priorities lives in `TASKS.md` (read the handoff section first). Highlights:
-- Install `@types/react` + `@types/react-dom` and work through the resulting errors.
-- Testing: none exists — start with unit tests for `services/mappers.ts` and `utils/richtext.tsx` (Tasks 57–58).
-- Move Tailwind from CDN to a build step — **must be Tailwind v3**, a v4 attempt was reverted (Task 63).
-- Split `App.tsx` / `SearchTab` / `ProfileTab`; reduce `any` (Tasks 13, 15, 20–22, 51).
-- Build `StoriesTab` (placeholder) and a List viewer (Tasks 71, 74).
-- `README.md` is still the Google AI Studio template and is out of date.
+Full backlog with priorities lives in `TASKS.md` (read the handoff section first). Next, in the owner's order:
+1. Run the full suite (pending), then make the tests run in the cloud (Task 81).
+2. Fix actions that pretend to work: block user, mute thread (Task 75), then save post and mute words (76–77).
+3. Move Tailwind from CDN to a build step — **must be Tailwind v3**, a v4 attempt was reverted (Task 63). The screenshots now make this safe to verify.
+4. Unit tests for `services/mappers.ts` and `utils/richtext.tsx` (Tasks 57–58).
+5. Virtualize long lists (Task 27); stricter types (Tasks 13, 51 — install `@types/react` first); split `App.tsx` (Task 15).
+- UI/UX backlog: profile back arrow covered by the menu button (Task 79), focus trapping (39), skip links (45), drawer closing (28), Stories (71), list viewer (74), alt text when posting (78).
+- Publishing over HTTPS so the PWA can be installed on phones (Task 82).
 
 ### Android (Capacitor)
 
@@ -95,17 +113,18 @@ AT Proto API (bsky.social)
 
 | File | Role |
 |---|---|
-| `App.tsx` | Root component (~850 lines). Manages five tabs, vertical feed snap-scroll, selected feed/algorithm, Capacitor init, `isAnyDrawerOpen` (OR of all drawer flags). |
+| `App.tsx` | Root component (~1,260 lines). Manages five tabs, vertical feed snap-scroll, selected feed/algorithm, Capacitor init, `isAnyDrawerOpen` (OR of all drawer flags). |
 | `store/useAppStore.tsx` | React Context — all drawer/modal flags, context objects (selected post, viewing user, etc.), playback state (`isPaused`, `isUserPaused`, `isScrubbing`, `isGlobalMuted`, `isFocusLocked`), and `settings` (default: `{ hideTextOnly: true }`). |
-| `services/atp.ts` | Single `BskyAgent` → `bsky.social`. All AT Proto API calls. Multi-account sessions in `localStorage`: `SKYREELS_SESSIONS` (array) + `SKYREELS_ACTIVE_DID`. Old single-session key auto-migrates. |
+| `services/atp.ts` | Shared `BskyAgent` → `bsky.social` (created by `createAgent()`, which also stores renewed tokens via `persistSession`). All AT Proto API calls. Multi-account sessions in `localStorage`: `SKYREELS_SESSIONS` (array) + `SKYREELS_ACTIVE_DID`. Old single-session key auto-migrates. |
 | `services/mappers.ts` | Pure transformers: AT Proto → `Post`/`User`/`Comment`. `aspectRatio` is extracted here so the UI can pre-size containers before media loads (zero layout shift). |
-| `services/capacitor.ts` | Native bridge wrappers (StatusBar, SplashScreen, Haptics, back button). All functions are safe no-ops in a browser. |
-| `services/geminiService.ts` | Stub — Gemini integration removed; exports return `null`/`[]`. |
+| `services/capacitor.ts` | Native bridge wrappers (StatusBar, SplashScreen, Haptics, back button). All functions are safe no-ops in a browser. `onHardwareBack` handler returning `false` closes the app. |
+| `services/backNavigation.ts` + `hooks/useBackState.ts` | Back history: one browser history entry per step (see *Back navigation*). `components/ExitHint.tsx` shows "Press back again to exit". |
+| `hooks/useSwipePager.ts` | Touch swipes between posts in the three vertical feeds (see *Swiping between posts*). |
 | `hooks/useQueries.ts` | All TanStack Query hooks + centralized `queryKeys` factory. Mutations (like/unlike, follow/unfollow, repost, feed toggle) with optimistic updates live here. `updatePostInCache` walks all infinite caches to update posts in-place. |
 | `hooks/useVideoPlayback.ts` | HLS lifecycle (via `hls.js`). **Two separate effects**: (1) HLS init on `videoUrl`/mount change; (2) play/pause on `isActive`/`isPaused`/`isScrubbing` change. This split prevents HLS re-init on every play/pause toggle. |
 | `hooks/useAppInitialization.ts` | Session resume, old-format migration, multi-account profile loading. `switchAccount` reloads the page to flush the query cache. |
 | `hooks/useGestures.ts` | Pull-to-refresh with logarithmic resistance: `Math.pow(diff, 0.85)`, 70 px trigger threshold. |
-| `hooks/useVisibility.ts` | `IntersectionObserver` (`rootMargin: '100% 0px'`) used by `FeedItem` to lazy-mount `<video>` elements. |
+| `tests/` | Playwright tests with a fake Bluesky (`mockBluesky.ts`): `visual` (screenshots), `dock`, `session`, `back`, `swipe`. |
 | `hooks/useImagePreload.ts` | Preloads cover images for the next N posts to prevent black flashes. |
 | `types.ts` | Canonical types: `User`, `Post`, `Comment`, `Notification`, `Conversation`, `StoryGroup`, `Tab` enum. |
 | `constants.tsx` | Lucide icon re-exports, mock/fallback data, `MOCK_SETTINGS_STRUCTURE` (6 declarative categories, `isFunctional` flag, `atpType`/`atpKey` for AT Proto preference mapping). |

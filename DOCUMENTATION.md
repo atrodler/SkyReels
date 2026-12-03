@@ -6,6 +6,7 @@
 
 ## Table of Contents
 
+0. [Testing](#0-testing)
 1. [Technology Stack](#1-technology-stack)
 2. [Data Models](#2-data-models)
 3. [Service Layer](#3-service-layer)
@@ -19,6 +20,20 @@
 11. [Version Changelog](#11-version-changelog)
 
 ---
+
+## 0. Testing
+
+`npm run test:ui` (Playwright, `playwright.config.ts`) builds the app and tests it on port 4317 against a fake Bluesky (`tests/mockBluesky.ts`): no real account or data is used.
+
+| Spec | Covers |
+|---|---|
+| `visual.spec.ts` | 17 screens × mobile and desktop, compared with approved screenshots (`tests/__screenshots__/`, taken on Windows) |
+| `dock.spec.ts` | The bottom bar receives taps on normal screens and never covers menus or drawers |
+| `session.spec.ts` | Token renewal, expired sessions, account switching and logout never act as the wrong account |
+| `back.spec.ts` | Back/forward through tabs, drawers, chats, replies and feeds; exit warning |
+| `swipe.spec.ts` | Swipes between posts and the gestures they must not break (double tap, long press, galleries, pull to refresh) |
+
+Not covered: animations, video playback, open chats with messages, populated lists, the phone's real back button.
 
 ## 1. Technology Stack
 
@@ -108,7 +123,7 @@ interface Post {
 
 ### `services/atp.ts` — Bluesky API Client
 
-Single `BskyAgent` instance → `https://bsky.social`. All functions guard on `agent.session`.
+One shared `BskyAgent` (`agent`, made by `createAgent()`) → `https://bsky.social`. All functions guard on `agent.session`. Renewed tokens are written back to storage (`persistSession`), only for accounts that are still stored.
 
 #### Session Management
 - **Storage**: `SKYREELS_SESSIONS` (JSON array) + `SKYREELS_ACTIVE_DID` in `localStorage`
@@ -117,9 +132,9 @@ Single `BskyAgent` instance → `https://bsky.social`. All functions guard on `a
 | Function | Behaviour |
 |---|---|
 | `loginToBluesky(id, pw)` | Appends session to array, sets active DID |
-| `resumeSession(did?)` | Resumes active or first available session |
-| `switchAccount(did)` | Resumes a different session, updates active DID |
-| `logout(did?)` | Removes session; if last one, reloads app |
+| `resumeSession()` | Resumes the active account (or the first stored one if the active one is missing). **Never falls back to another account after a failure**: returns `false` and the login screen shows |
+| `switchAccount(did)` | Checks the target session on a **separate** agent, then sets the active DID; the caller reloads. The shared agent never changes account mid-session |
+| `logout(did?)` | Removes the session; if it was the active one, makes the next one active and reloads (or reloads to the login screen if none is left) |
 | `listSessions()` | Returns stored session array |
 
 #### API Surface
@@ -154,10 +169,12 @@ All functions are no-ops in a browser (`Capacitor.isNativePlatform()` guard):
 | `initStatusBar()` | Dark, transparent, overlays WebView |
 | `hideSplash()` | Called after first data load |
 | `hapticLight/Medium/Heavy()` | Tactile feedback |
-| `onHardwareBack(handler)` | Returns a cleanup function |
+| `onHardwareBack(handler)` | Returns a cleanup function. If the handler returns `false`, the app closes (`CapApp.exitApp()`) |
 
-### `services/geminiService.ts`
-Stub. All exports return `null` / `[]`. Gemini integration was removed.
+### `services/backNavigation.ts` — Back History
+
+One real browser history entry per step (tab, feed, menu, drawer, chat, reply level…), shared by the browser and the Android back button. UI state registers itself with `useBackState` / `useBackOverlay` (`hooks/useBackState.ts`). Closing something from the UI removes its step; on the first screen, back shows `ExitHint` and only a second back leaves. Steps are lost on reload. Never re-add an entry on every back: Chrome skips entries added without user interaction.
+
 
 ---
 
@@ -214,8 +231,11 @@ Splitting them prevents HLS re-initialization on every play/pause toggle. HLS co
 ### `useGestures`
 Pull-to-refresh with logarithmic resistance: `Math.pow(diff, 0.85)`. Trigger threshold: 70 px.
 
-### `useVisibility`
-`IntersectionObserver` with `rootMargin: '100% 0px'`. Used by `FeedItem` to lazy-mount `<video>` elements only when near the viewport.
+### `useSwipePager`
+Touch swipes in the three vertical feeds (home, profile post viewer, search post viewer). Turns scroll-snap off during the gesture and animates the settle itself (browsers don't allow changing scroll-snap's speed): a short quick swipe moves one post, swipes can be chained, decisions follow the finger. Values in `config.ts` (`FEED_SWIPE_*`). Mouse wheel and keyboard keep native scroll-snap.
+
+### `useBackState` / `useBackOverlay`
+Register a piece of UI state in the back history (see `services/backNavigation.ts`).
 
 ### `useImagePreload`
 Creates `new Image()` for the next N post covers to prevent black flashes when scrolling.
@@ -258,8 +278,8 @@ Creates `new Image()` for the next N post covers to prevent black flashes when s
 | `TextPostThumbnail` | Gradient card for text-only posts |
 | `NavButton` | Gesture navigation touch targets |
 | `UserHandle` | Formatted `@handle` display |
-| `StoriesTab` | Stories placeholder |
-| `AnimatedDropdown` | Generic scale + opacity dropdown wrapper |
+| `StoriesTab` | Stories placeholder with mock data; not mounted anywhere |
+| `ExitHint` | "Press back again to exit" message (above everything, never takes taps) |
 
 ---
 
@@ -268,15 +288,15 @@ Creates `new Image()` for the next N post covers to prevent black flashes when s
 ### Scroll Architecture
 
 - **Horizontal**: 4 pages (`min-w-full snap-start snap-stop-always`). Custom `scrollToPage()` with a linear 250 ms `requestAnimationFrame` animation.
-- **Vertical feed**: `snap-y snap-mandatory`, `overscroll-behavior-y: contain`. Virtual rendering — only ±2 posts around `activeFeedItemIndex` are mounted (max 5 `FeedItem` nodes). **Do not bypass this** — it prevents OOM on long scroll sessions.
+- **Vertical feed**: `snap-y snap-mandatory`, `overscroll-behavior-y: contain`; touch swipes are handled by `useSwipePager`. Virtual rendering — only ±2 posts around `activeFeedItemIndex` are mounted (max 5 `FeedItem` nodes). **Do not bypass this** — it prevents OOM on long scroll sessions.
 
 ### Fullscreen / Focus Lock
 
-Hold 250 ms → Focus mode (headers/dock hide). Hold 3 s → Focus Lock (explicit exit required). Container sizing uses `aspectRatio` from `Post` with `object-cover`.
+Hold the finger **still** 400 ms → Focus mode (headers/dock hide); moving more than 10 px cancels it, or ends it if it had started. Hold 3 s → Focus Lock (explicit exit required). Container sizing uses `aspectRatio` from `Post` with `object-cover`.
 
 ### Drawer Interaction Contract
 
-All drawers follow: backdrop blur → slide-up `cubic-bezier(0.32, 0.72, 0, 1)` → swipe-to-close → Escape key → Android back button chain.
+All drawers follow: backdrop blur → slide-up `cubic-bezier(0.32, 0.72, 0, 1)` → swipe-to-close → Escape key → back history (browser and Android back button).
 
 ### Z-Index Stack
 
@@ -284,8 +304,10 @@ All drawers follow: backdrop blur → slide-up `cubic-bezier(0.32, 0.72, 0, 1)` 
 |---|---|
 | `z-10–20` | Feed container, page layers |
 | `z-50` | Tab headers, feed selector |
-| `z-[60]` | Dropdowns |
+| `z-[60]` | Dropdowns, quoted post viewer |
+| `z-[66]` | `AppDock` — below every menu and drawer |
 | `z-[70]` | Side menu, notifications panel |
+| `z-[150]`–`z-[950]` | Drawers and modals |
 | `z-[200]` | Add-account login overlay |
 | `z-[250]` | Initial login overlay |
 | `z-[500]` | Focus lock exit button |
@@ -350,7 +372,7 @@ For live reload during development, set `server.url` in `capacitor.config.ts` to
 | Status bar (transparent, overlay) | `@capacitor/status-bar` | `App.tsx` |
 | Splash screen (manual hide) | `@capacitor/splash-screen` | After first data load |
 | Haptic feedback | `@capacitor/haptics` | `FeedItem.tsx` (likes, interactions) |
-| Hardware back button | `@capacitor/app` | `App.tsx` dismissal chain |
+| Hardware back button | `@capacitor/app` | `App.tsx` → `goBack()` of the back history |
 
 ### Capacitor Config (`capacitor.config.ts`)
 
@@ -386,6 +408,15 @@ input, textarea {
 ---
 
 ## 11. Version Changelog
+
+### 2026-11-30 → 2026-12-03 — Accounts, dock, back, swipe, UI tests (commit `3c5cd88` and later)
+- **Accounts:** renewed tokens are stored; a failed resume no longer switches account silently; account switch is verified on a separate agent; logout reloads into the next account.
+- **Dock:** lowered to `z-[66]`, so it no longer covers Settings, the comment box, "Report post" or Create Post options.
+- **Back navigation:** real step-by-step history for web and Android; closing something doesn't reopen it; exit warning on the first screen.
+- **Swipe:** custom touch swipe in the three vertical feeds (settles in ~80 ms vs ~155 ms with a 4× slower CPU); fewer re-renders and paused off-screen animations; photos fade in over 200 ms instead of 800 ms.
+- **Focus mode:** needs a still finger (400 ms, 10 px tolerance); moving cancels or ends it.
+- **PWA icons** resized to their declared 192/512 px.
+- **Tests:** Playwright suite (88 tests) with screenshots of the main screens.
 
 ### v0.6.1 — Critical Feed & Video Fixes
 - **Sequential HLS Loading**: `useVideoPlayback` now correctly re-initializes HLS when `shouldRenderVideo` changes, preventing playback freezes on remount.
