@@ -77,6 +77,9 @@ export const useSavedFeedsQuery = (isAuthenticated: boolean = true) => {
         staleTime: SAVED_FEEDS_STALE_MS,
         refetchOnMount: true,
         enabled: isAuthenticated,
+        // Without its feeds the app looks broken: keep trying (1 s, 2 s, 4 s...).
+        retry: 5,
+        retryDelay: (attempt) => Math.min(1000 * 2 ** attempt, 15_000),
     });
 };
 

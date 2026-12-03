@@ -604,41 +604,40 @@ export const searchFeeds = async (term: string, limit: number = 20, cursor?: str
 
 /** Fetches the user's saved/pinned feed list. Requires two round-trips:
  *  (1) actor preferences to get saved feed URIs, (2) feed generator details
- *  to get display names and avatars. Returns [] if no feeds are saved. */
+ *  to get display names and avatars. Returns [] if no feeds are saved.
+ *  Throws when it can't load them (no session yet, network or server error):
+ *  returning [] there was stored as "the user has no feeds", and they only
+ *  came back after a few reloads. */
 export const getSavedFeeds = async (): Promise<any[]> => {
-    if (!agent.session) return [];
-    try {
-        const prefs = await agent.app.bsky.actor.getPreferences();
-        const savedFeedsPref = prefs.data.preferences.find((p: any) => p.$type === 'app.bsky.actor.defs#savedFeedsPrefV2') as any;
+    if (!agent.session) throw new Error('getSavedFeeds: no session yet');
+    const prefs = await agent.app.bsky.actor.getPreferences();
+    const savedFeedsPref = prefs.data.preferences.find((p: any) => p.$type === 'app.bsky.actor.defs#savedFeedsPrefV2') as any;
 
-        if (!savedFeedsPref) return [];
+    if (!savedFeedsPref) return [];
 
-        const items = savedFeedsPref.items;
-        const feedUris = items.filter((i: any) => i.type === 'feed').map((i: any) => i.value);
+    const items = savedFeedsPref.items;
+    const feedUris = items.filter((i: any) => i.type === 'feed').map((i: any) => i.value);
 
-        if (feedUris.length === 0) return [];
+    if (feedUris.length === 0) return [];
 
-        const gens = await agent.app.bsky.feed.getFeedGenerators({ feeds: feedUris });
-        return gens.data.feeds.map((f: any) => {
-            const item = items.find((i: any) => i.value === f.uri);
-            return {
-                id: f.uri,
-                uri: f.uri,
-                name: f.displayName,
-                description: f.description,
-                avatar: f.avatar,
-                creatorHandle: f.creator.handle,
-                viewerState: {
-                    ...f.viewer,
-                    isPinned: item?.pinned,
-                    isSaved: true
-                },
-                likeCount: f.likeCount
-            };
-        });
-    } catch (e) {
-        return [];
-    }
+    const gens = await agent.app.bsky.feed.getFeedGenerators({ feeds: feedUris });
+    return gens.data.feeds.map((f: any) => {
+        const item = items.find((i: any) => i.value === f.uri);
+        return {
+            id: f.uri,
+            uri: f.uri,
+            name: f.displayName,
+            description: f.description,
+            avatar: f.avatar,
+            creatorHandle: f.creator.handle,
+            viewerState: {
+                ...f.viewer,
+                isPinned: item?.pinned,
+                isSaved: true
+            },
+            likeCount: f.likeCount
+        };
+    });
 }
 
 export const toggleSaveFeed = async (feedUri: string) => {

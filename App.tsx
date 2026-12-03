@@ -923,8 +923,10 @@ const App: React.FC = () => {
     const handleToggleSaveFeed = async (uri: string) => {
         const success = await toggleSaveFeed(uri);
         if (success) {
-            const updatedSaved = await getSavedFeeds();
-            setFeeds([...updatedSaved]);
+            try {
+                const updatedSaved = await getSavedFeeds();
+                setFeeds([...updatedSaved]);
+            } catch { /* the saved-feeds query refreshes them later */ }
         }
     };
 

@@ -121,7 +121,7 @@ AT Proto API (bsky.social)
 | `hooks/useVideoPlayback.ts` | HLS lifecycle (via `hls.js`). **Two separate effects**: (1) HLS init on `videoUrl`/mount change; (2) play/pause on `isActive`/`isPaused`/`isScrubbing` change. This split prevents HLS re-init on every play/pause toggle. |
 | `hooks/useAppInitialization.ts` | Session resume, old-format migration, multi-account profile loading. `switchAccount` reloads the page to flush the query cache. |
 | `hooks/useGestures.ts` | Pull-to-refresh with logarithmic resistance: `Math.pow(diff, 0.85)`, 70 px trigger threshold. |
-| `tests/` | Playwright tests with a fake Bluesky (`mockBluesky.ts`): `visual` (screenshots), `dock`, `layers`, `session`, `back`, `swipe`, `tabswipe`. |
+| `tests/` | Playwright tests with a fake Bluesky (`mockBluesky.ts`): `visual` (screenshots), `dock`, `layers`, `session`, `back`, `swipe`, `tabswipe`, `feeds`. |
 | `hooks/useImagePreload.ts` | Preloads cover images for the next N posts to prevent black flashes. |
 | `types.ts` | Canonical types: `User`, `Post`, `Comment`, `Notification`, `Conversation`, `StoryGroup`, `Tab` enum. |
 | `constants.tsx` | Lucide icon re-exports, mock/fallback data, `MOCK_SETTINGS_STRUCTURE` (6 declarative categories, `isFunctional` flag, `atpType`/`atpKey` for AT Proto preference mapping). |
@@ -187,6 +187,8 @@ Switching accounts calls `switchAccount(did)` → re-auths the agent → `locati
 4. Add it to the back history in `App.tsx` with `useBackOverlay` (or `useBackState` if it shows an item), **or back will skip it**
 
 ### Adding a new API call
+
+A failed call must throw, never return an empty result: TanStack Query caches (and persists) whatever is returned, so `[]` on error becomes "the user has nothing" until a later refetch (this hid the saved feeds, see `getSavedFeeds`).
 
 1. Add the function to `services/atp.ts`
 2. Add a mapper in `services/mappers.ts` if a new type is needed
