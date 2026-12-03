@@ -30,12 +30,20 @@ const openApp = async (page: Page) => {
   await settle(page);
 };
 
+/** On Linux Chromium draws the "Following" label of the feed header in one of
+ *  two ways at random (~0.5 px apart, same layout), so feed screenshots failed
+ *  about half the time. It is hidden there; Windows screenshots still check it. */
+const linuxMask = (page: Page) =>
+  process.platform === 'linux'
+    ? [page.locator('button[aria-haspopup="listbox"]', { hasText: /^Following/ })]
+    : [];
+
 /** `expected` proves we are on the right screen: without it, a screenshot of
  *  the wrong screen would be approved as the reference. */
 const snapshot = async (page: Page, name: string, expected: Locator) => {
   await settle(page);
   await expect(expected).toBeInViewport();
-  await expect(page).toHaveScreenshot(`${name}.png`);
+  await expect(page).toHaveScreenshot(`${name}.png`, { mask: linuxMask(page) });
 };
 
 test('login', async ({ page }) => {
