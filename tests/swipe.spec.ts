@@ -312,3 +312,17 @@ for (const [name, open] of [
     await expectSettledOn(feed, start + 1);
   });
 }
+
+test('a two-finger tap neither likes the post nor turns on full screen', async ({ page }) => {
+  await openApp(page);
+  const likes: string[] = [];
+  page.on('request', (r) => { if (r.url().includes('createRecord') && (r.postData() ?? '').includes('feed.like')) likes.push(r.url()); });
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 150, y: 400, id: 1 }] });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 150, y: 400, id: 1 }, { x: 250, y: 420, id: 2 }] });
+  await page.waitForTimeout(80);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await page.waitForTimeout(1500);
+  expect(likes).toEqual([]);
+  expect(await focusOn(page)).toBe(false);
+});

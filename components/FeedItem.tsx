@@ -157,6 +157,11 @@ const FeedItem: React.FC<FeedItemProps> = ({
     const lockTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const wasLockedOnDownRef = useRef(false);
     const lastTapTimeRef = useRef(0);
+    /** Fingers on the post right now. A second finger is not a second tap: a
+     *  two-finger tap used to count as a double tap (like) and leave the first
+     *  finger's hold timer running (full screen). */
+    const activePointersRef = useRef(new Set<number>());
+    const multiTouchRef = useRef(false);
     const isPointerDownRef = useRef(false);
     const pressStartRef = useRef({ x: 0, y: 0 });
 
@@ -320,8 +325,23 @@ const FeedItem: React.FC<FeedItemProps> = ({
 
     const handleDoubleTapLike = async () => { if (!activePost) return; hapticLight(); setShowHeartAnimation(true); setTimeout(() => setShowHeartAnimation(false), 1000); if (!liked) { setLiked(true); setLikesCount(prev => prev + 1); try { const res = await likeMutation.mutateAsync({ uri: activePost.uri, cid: activePost.cid }); if (res && res.uri) setLikeUri(res.uri); } catch (e) { setLiked(false); setLikesCount(prev => prev - 1); } } };
     const toggleMute = (e: React.MouseEvent) => { e.stopPropagation(); onToggleMute?.(); };
-    const handlePointerDown = (e: React.PointerEvent) => { if ((e.target as HTMLElement).closest('.progress-bar-container')) return; isPointerDownRef.current = true; pressStartRef.current = { x: e.clientX, y: e.clientY }; const now = Date.now(); if (now - lastTapTimeRef.current < 300) { handleDoubleTapLike(); lastTapTimeRef.current = 0; } else { lastTapTimeRef.current = now; } wasLockedOnDownRef.current = isFocusLocked; holdTimerRef.current = setTimeout(() => { setIsHolding(true); onSetFullScreen?.(true); }, FOCUS_HOLD_MS); lockTimerRef.current = setTimeout(() => { onToggleFocusLock?.(true); setIsHolding(false); if (lockTimerRef.current) { lockTimerRef.current = null; } }, FOCUS_LOCK_HOLD_MS); };
-    const handlePointerUp = (e: React.PointerEvent) => { isPointerDownRef.current = false; if (holdTimerRef.current) { clearTimeout(holdTimerRef.current); holdTimerRef.current = null; } const reachedLockThreshold = lockTimerRef.current === null; if (lockTimerRef.current) { clearTimeout(lockTimerRef.current); lockTimerRef.current = null; } if (isFocusLocked && wasLockedOnDownRef.current && !isHolding && !reachedLockThreshold) { onToggleFocusLock?.(false); onSetFullScreen?.(false); return; } if (isHolding) { setIsHolding(false); if (!isFocusLocked) { onSetFullScreen?.(false); } } else if (!reachedLockThreshold && !isStoryMode && activePost && (activePost.videoUrl || isTextOnly) && !isScrubbing) { onTogglePause?.(); } };
+    /** Cancels the press, the tap and the double tap; leaves full screen unless locked. */
+    const cancelPress = () => {
+        isPointerDownRef.current = false;
+        lastTapTimeRef.current = 0;
+        if (holdTimerRef.current) { clearTimeout(holdTimerRef.current); holdTimerRef.current = null; }
+        if (lockTimerRef.current) { clearTimeout(lockTimerRef.current); lockTimerRef.current = null; }
+        if (isHolding && !isFocusLocked) { setIsHolding(false); onSetFullScreen?.(false); }
+    };
+    /** True while the touch involves (or involved) more than one finger. */
+    const releasePointer = (e: React.PointerEvent) => {
+        activePointersRef.current.delete(e.pointerId);
+        const wasMulti = multiTouchRef.current;
+        if (activePointersRef.current.size === 0) multiTouchRef.current = false;
+        return wasMulti;
+    };
+    const handlePointerDown = (e: React.PointerEvent) => { activePointersRef.current.add(e.pointerId); if (activePointersRef.current.size > 1) { multiTouchRef.current = true; cancelPress(); return; } if ((e.target as HTMLElement).closest('.progress-bar-container')) return; isPointerDownRef.current = true; pressStartRef.current = { x: e.clientX, y: e.clientY }; const now = Date.now(); if (now - lastTapTimeRef.current < 300) { handleDoubleTapLike(); lastTapTimeRef.current = 0; } else { lastTapTimeRef.current = now; } wasLockedOnDownRef.current = isFocusLocked; holdTimerRef.current = setTimeout(() => { setIsHolding(true); onSetFullScreen?.(true); }, FOCUS_HOLD_MS); lockTimerRef.current = setTimeout(() => { onToggleFocusLock?.(true); setIsHolding(false); if (lockTimerRef.current) { lockTimerRef.current = null; } }, FOCUS_LOCK_HOLD_MS); };
+    const handlePointerUp = (e: React.PointerEvent) => { if (releasePointer(e)) { cancelPress(); return; } isPointerDownRef.current = false; if (holdTimerRef.current) { clearTimeout(holdTimerRef.current); holdTimerRef.current = null; } const reachedLockThreshold = lockTimerRef.current === null; if (lockTimerRef.current) { clearTimeout(lockTimerRef.current); lockTimerRef.current = null; } if (isFocusLocked && wasLockedOnDownRef.current && !isHolding && !reachedLockThreshold) { onToggleFocusLock?.(false); onSetFullScreen?.(false); return; } if (isHolding) { setIsHolding(false); if (!isFocusLocked) { onSetFullScreen?.(false); } } else if (!reachedLockThreshold && !isStoryMode && activePost && (activePost.videoUrl || isTextOnly) && !isScrubbing) { onTogglePause?.(); } };
     // A long press must be still. Any movement beyond a tremble is another gesture
     // (scroll, pull to refresh, sideways): cancel the press and the tap/double tap,
     // and leave full screen if it had already turned on. A focus LOCK stays.
@@ -329,14 +349,10 @@ const FeedItem: React.FC<FeedItemProps> = ({
         if (!isPointerDownRef.current) return;
         const { x, y } = pressStartRef.current;
         if (Math.hypot(e.clientX - x, e.clientY - y) <= LONG_PRESS_MOVE_TOLERANCE_PX) return;
-        isPointerDownRef.current = false;
-        lastTapTimeRef.current = 0;
-        if (holdTimerRef.current) { clearTimeout(holdTimerRef.current); holdTimerRef.current = null; }
-        if (lockTimerRef.current) { clearTimeout(lockTimerRef.current); lockTimerRef.current = null; }
-        if (isHolding && !isFocusLocked) { setIsHolding(false); onSetFullScreen?.(false); }
+        cancelPress();
     };
     // Leaving before releasing means it was a swipe. (A normal tap also leaves, but after releasing.)
-    const handlePointerLeave = (e: React.PointerEvent) => { if (isPointerDownRef.current) { isPointerDownRef.current = false; lastTapTimeRef.current = 0; } if (holdTimerRef.current) { clearTimeout(holdTimerRef.current); holdTimerRef.current = null; } if (lockTimerRef.current) { clearTimeout(lockTimerRef.current); lockTimerRef.current = null; } if (isHolding && !isFocusLocked) { setIsHolding(false); onSetFullScreen?.(false); } };
+    const handlePointerLeave = (e: React.PointerEvent) => { releasePointer(e); /* a swipe captures the finger elsewhere: its pointerup never comes here */ if (isPointerDownRef.current) { isPointerDownRef.current = false; lastTapTimeRef.current = 0; } if (holdTimerRef.current) { clearTimeout(holdTimerRef.current); holdTimerRef.current = null; } if (lockTimerRef.current) { clearTimeout(lockTimerRef.current); lockTimerRef.current = null; } if (isHolding && !isFocusLocked) { setIsHolding(false); onSetFullScreen?.(false); } };
     const handleStoryTap = (e: React.MouseEvent, direction: 'NEXT' | 'PREV') => { e.stopPropagation(); if (direction === 'NEXT') handleNextStory(); else handlePrevStory(); };
     const handleInTextHandleClick = async (handle: string) => { if (onUserClick) { try { const profile = await getProfile(handle); if (profile) onUserClick(profile); } catch {} } };
     const handleInTextTagClick = (tag: string) => { if (onTagClick) { onTagClick(tag); } };
