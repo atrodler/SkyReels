@@ -13,6 +13,7 @@ import { useSwipePager } from '../hooks/useSwipePager';
 import FeedItem from './FeedItem';
 import { TextPostThumbnail } from './TextPostThumbnail';
 import { useGestures } from '../hooks/useGestures';
+import { RefreshIndicator } from './RefreshIndicator';
 import { useImagePreload } from '../hooks/useImagePreload';
 import { OUT_OF_FOCUS_CLASS, TAB_SWIPE_SETTLE_MS } from '../config';
 import type { SwipeDirection, SwipeMover } from '../hooks/useTabSwipe';
@@ -550,34 +551,15 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                            activeTab === 'EXPLORE' ? exploreScrollRef : 
                            activeTab === 'FEEDS' ? feedsScrollRef : trendsScrollRef;
 
-    const { pullY, isRefreshing, handlePullStart, handlePullMove, handlePullEnd } = useGestures(handleRefresh, activeScrollRef);
-
-    const RefreshIndicator = ({ pullY, isRefreshing }: { pullY: number, isRefreshing: boolean }) => (
-        <div
-            className="absolute inset-x-0 top-0 flex items-start justify-center pointer-events-none z-[100] transition-opacity duration-300"
-            style={{
-                opacity: pullY > 10 ? 1 : 0,
-                backgroundImage: 'radial-gradient(circle at center, rgba(0,0,0,0.8) 1.5px, transparent 2px)',
-                backgroundSize: '12px 12px',
-                backgroundColor: pullY > 30 ? 'rgba(0,0,0,0.4)' : 'transparent',
-                height: `${Math.max(0, pullY + 100)}px`,
-                transform: 'translateY(-100px)'
-            }}
-        >
-            <div
-                className="mt-[110px] bg-black/60 backdrop-blur-md px-4 py-2 rounded-full border border-white/10 shadow-xl flex items-center gap-2"
-                style={{
-                    transform: `translateY(${Math.min((pullY - 20) * 0.5, 30)}px) scale(${Math.min(pullY / 50, 1)})`,
-                    opacity: Math.min(pullY / 40, 1)
-                }}
-            >
-                <Icons.RefreshCw size={14} className={`text-white/80 ${isRefreshing ? 'animate-spin text-blue-400' : ''}`} style={{ transform: isRefreshing ? undefined : `rotate(${pullY * 3}deg)` }} />
-                <span className="text-[11px] font-bold tracking-wide text-white/90">
-                    {isRefreshing ? 'Refreshing...' : pullY > 60 ? 'Release to refresh' : 'Pull to refresh'}
-                </span>
-            </div>
-        </div>
-    );
+    const { pullY, isRefreshing, pullTransition, pullHandlers } = useGestures(handleRefresh, activeScrollRef);
+    /** Style of the pane the pull moves (only the visible one moves). */
+    const pullPaneStyle = (tab: SubTab, restTransform?: string): React.CSSProperties => {
+        const active = activeTab === tab && !isSearchMode;
+        return {
+            transform: active && pullY > 0 ? `translateY(${pullY}px)` : restTransform,
+            ...paneStyle(tab, active ? pullTransition : ''),
+        };
+    };
 
     const fetchExploreContent = async () => {
         if (isLoadingExplore || !isAuthenticated) return;
@@ -1033,19 +1015,21 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                             </div>
                         </div>
                     ) : (
+                        <div className="flex-1 min-h-0 flex flex-col relative">
+                        {isSearchMode && <RefreshIndicator pullY={pullY} isRefreshing={isRefreshing} />}
                         <div
                             ref={searchResultsRef}
                             onScroll={handleSearchResultsScroll}
                             className="space-y-4 px-3 pb-24 overflow-y-auto no-scrollbar flex-1 scroll-container pt-2 relative z-20 bg-black"
-                            style={{ overflowAnchor: 'none', transform: `translateY(${pullY}px)`, transition: isRefreshing ? 'transform 0.5s' : 'none' }}
-                            onTouchStart={handlePullStart} onTouchMove={handlePullMove} onTouchEnd={handlePullEnd}
+                            style={{ overflowAnchor: 'none', transform: `translateY(${isSearchMode ? pullY : 0}px)`, transition: pullTransition ?? 'none' }}
+                            {...pullHandlers}
                         >
-                            <RefreshIndicator pullY={pullY} isRefreshing={isRefreshing} />
 
                             {isSearching && searchResults.users.length === 0 && searchResults.posts.length === 0 && (<div className="flex justify-center py-10"><Icons.Loader2 className="animate-spin text-blue-500" size={24} /></div>)}
                             {(searchCategory === 'ALL' || searchCategory === 'FEEDS') && searchResults.feeds.length > 0 && (<div className="animate-slide-up"><SectionHeader title="Feed Generators" count={searchResults.feeds.length} onSeeAll={searchCategory === 'ALL' ? () => setSearchCategory('FEEDS') : undefined} /><div className="space-y-1 mt-1.5">{searchResults.feeds.map(f => <FeedCard key={f.id} feed={f} isAdded={isFeedSaved(f.uri)} onClick={() => onFeedClick?.(f)} onInfo={onFeedInfo} onToggleSave={onToggleSave} />)}{searchCategory === 'FEEDS' && isLoadingMore.feeds && <div className="py-4 flex justify-center"><Icons.Loader2 className="animate-spin text-gray-500" size={16} /></div>}</div></div>)}
                             {(searchCategory === 'ALL' || searchCategory === 'USERS') && searchResults.users.length > 0 && (<div className="animate-slide-up"><SectionHeader title="Community" count={searchResults.users.length} onSeeAll={searchCategory === 'ALL' ? () => setSearchCategory('USERS') : undefined} /><div className="space-y-1 mt-1.5">{searchResults.users.map(u => <UserResultCard key={u.id} user={u} onClick={() => onUserClick?.(u)} />)}{searchCategory === 'USERS' && isLoadingMore.users && <div className="py-4 flex justify-center"><Icons.Loader2 className="animate-spin text-gray-500" size={16} /></div>}</div></div>)}
                             {(searchCategory === 'ALL' || searchCategory === 'POSTS') && searchResults.posts.length > 0 && (<div className="animate-slide-up"><SectionHeader title="Public Posts" count={searchResults.posts.length} hasViewMode={true} onSeeAll={searchCategory === 'ALL' ? () => setSearchCategory('POSTS') : undefined} /><div className="mt-1.5">{postsViewMode === 'list' ? (<div className="space-y-1">{searchResults.posts.map(p => <PostResultCard key={p.id} post={p} onClick={() => onPostClick?.(p)} onUserClick={onUserClick} />)}</div>) : (<div className="grid grid-cols-3 gap-1">{searchResults.posts.map(p => <PostGalleryItem key={p.id} post={p} onClick={() => onPostClick?.(p)} />)}</div>)}{searchCategory === 'POSTS' && isLoadingMore.posts && <div className="py-4 flex justify-center"><Icons.Loader2 className="animate-spin text-gray-500" size={16} /></div>}</div></div>)}
+                        </div>
                         </div>
                     )}
                 </div>
@@ -1054,12 +1038,9 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                     ref={exploreScrollRef} 
                     onScroll={onExploreScroll} 
                     className={`absolute inset-0 overflow-y-auto no-scrollbar pb-32 ${activeTab === 'EXPLORE' ? 'z-10' : 'z-0 pointer-events-none'}`}
-                    style={{ transform: activeTab === 'EXPLORE' ? `translateY(${pullY}px)` : 'none', ...paneStyle('EXPLORE', isRefreshing ? 'transform 0.5s' : '') }}
-                    onTouchStart={activeTab === 'EXPLORE' ? handlePullStart : undefined} 
-                    onTouchMove={activeTab === 'EXPLORE' ? handlePullMove : undefined} 
-                    onTouchEnd={activeTab === 'EXPLORE' ? handlePullEnd : undefined}
+                    style={pullPaneStyle('EXPLORE', activeTab === 'EXPLORE' ? 'translateY(0px)' : 'none')}
+                    {...(activeTab === 'EXPLORE' ? pullHandlers : {})}
                 >
-                    {activeTab === 'EXPLORE' && <RefreshIndicator pullY={pullY} isRefreshing={isRefreshing} />}
                     {exploreError && gridPosts.length === 0 ? (
                         <div onClick={fetchExploreContent} className="p-20 mt-20 flex flex-col items-center justify-center cursor-pointer active:scale-95 transition-transform group">
                             <div className="w-14 h-14 rounded-full bg-red-500/10 flex items-center justify-center mb-4 group-hover:bg-red-500/20 transition-colors">
@@ -1095,10 +1076,9 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                     ref={feedsScrollRef}
                     onScroll={onFeedsScroll}
                     className={`absolute top-[52px] bottom-0 left-0 right-0 overflow-y-auto no-scrollbar pb-32 z-20 bg-black ${activeTab === 'FEEDS' ? '' : 'pointer-events-none'}`}
-                    style={{ overflowAnchor: 'none', transform: `translateY(${pullY}px)`, ...paneStyle('FEEDS', isRefreshing ? 'transform 0.5s' : '') }}
-                    onTouchStart={handlePullStart} onTouchMove={handlePullMove} onTouchEnd={handlePullEnd}
+                    style={{ overflowAnchor: 'none', ...pullPaneStyle('FEEDS', 'translateY(0px)') }}
+                    {...(activeTab === 'FEEDS' ? pullHandlers : {})}
                 >
-                    <RefreshIndicator pullY={pullY} isRefreshing={isRefreshing} />
                     {feedsError && discoverFeeds.length <= 3 ? (
                         <div onClick={handleRefresh} className="p-20 mt-10 flex flex-col items-center justify-center cursor-pointer active:scale-95 transition-transform group">
                             <div className="w-14 h-14 rounded-full bg-red-500/10 flex items-center justify-center mb-4 group-hover:bg-red-500/20 transition-colors">
@@ -1115,7 +1095,11 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                     )}
                 </div>
 
-                <div ref={trendsScrollRef} style={paneStyle('TRENDS')} className={`absolute inset-0 overflow-y-auto no-scrollbar pb-[85px] bg-[#161618] ${activeTab === 'TRENDS' ? 'z-10' : 'z-0 pointer-events-none'}`}>
+                {/* Pull to refresh of the visible section: Feeds starts below the header,
+                    Explore and Trends start under it (their pill goes below it). */}
+                {!isSearchMode && <RefreshIndicator pullY={pullY} isRefreshing={isRefreshing} top={activeTab === 'FEEDS' ? 52 : 0} pillMinY={activeTab === 'FEEDS' ? 6 : 56} />}
+
+                <div ref={trendsScrollRef} style={pullPaneStyle('TRENDS')} {...(activeTab === 'TRENDS' ? pullHandlers : {})} className={`absolute inset-0 overflow-y-auto no-scrollbar pb-[85px] bg-[#161618] ${activeTab === 'TRENDS' ? 'z-10' : 'z-0 pointer-events-none'}`}>
                     <div className="pt-[52px] flex flex-col min-h-full">
                         <div className="px-1 py-1">
                             <div className="bg-[#09090b] border border-white/10 rounded-2xl p-4 overflow-hidden relative group shadow-2xl">

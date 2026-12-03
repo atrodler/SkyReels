@@ -1,4 +1,6 @@
 import React, { useState, useEffect, useRef, useLayoutEffect, useMemo, useImperativeHandle } from 'react';
+import { useGestures } from '../hooks/useGestures';
+import { RefreshIndicator } from './RefreshIndicator';
 import { flushSync } from 'react-dom';
 import { useBackState } from '../hooks/useBackState';
 import { useSwipePager } from '../hooks/useSwipePager';
@@ -309,7 +311,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
     const isCurrentUser = (currentUser && user.id === currentUser.id) || (!currentUser && user.id === CURRENT_USER.id);
     const activeUserIdRef = useRef<string>(user.id);
 
-    const { data: profileQueryData } = useProfileQuery(user.handle || user.id);
+    const { data: profileQueryData, refetch: refetchProfile } = useProfileQuery(user.handle || user.id);
     const fullProfile = profileQueryData || null;
 
     const displayFollowers = fullProfile?.followers ?? user.followers;
@@ -398,6 +400,12 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
     };
 
     const scrollContainerRef = useRef<HTMLDivElement>(null);
+    // Pull to refresh: the profile, its posts, and the open Feeds/Lists tab.
+    const refreshProfile = () => Promise.all([
+        refetchProfile(),
+        activeFilter ? refetch() : fetchTabData(currentTabId),
+    ]);
+    const { pullY, isRefreshing, pullTransition, pullHandlers } = useGestures(refreshProfile, scrollContainerRef);
     const stickyHeaderRef = useRef<HTMLDivElement>(null);
     const isRestoringRef = useRef(false);
 
@@ -694,12 +702,15 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
         <div className="w-full h-full bg-black relative overflow-hidden">
             <div className="absolute top-[-100px] left-[-20%] right-[-20%] h-[600px] bg-gradient-to-b from-[#1a1a1a] via-[#0a0a0a] to-transparent opacity-80 pointer-events-none rounded-[100%] blur-3xl z-[-1]"></div>
 
+            {/* Pull to refresh: in the gap below the toolbar (drawn above the list, below the toolbar). */}
+            <RefreshIndicator pullY={pullY} isRefreshing={isRefreshing} top={52} className="z-[100]" />
             {/* IMPORTANT: Keyed container to force remount on user switch to clear scroll state */}
             <div
                 key={user.id}
                 ref={scrollContainerRef}
                 className="w-full h-full overflow-y-auto overflow-x-hidden no-scrollbar pb-20 overscroll-behavior-y-contain"
                 onScroll={handleScroll}
+                {...pullHandlers}
             >
                 {/* Header Toolbar */}
                 <div className={`flex items-start justify-between px-3 pt-[7px] sticky top-0 z-[160] h-[52px] backdrop-blur-xl transition-colors duration-300 ${tabsAreFused ? 'bg-[#0a0a0a]/75' : 'bg-[#0a0a0a]/60'} ${isFocusLocked ? 'opacity-0 pointer-events-none' : 'opacity-100 pointer-events-auto'}`}>
@@ -736,6 +747,8 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
                     </div>
                 </div>
 
+                {/* Everything below the toolbar follows a pull to refresh (the toolbar stays). */}
+                <div style={{ transform: pullY > 0 ? `translateY(${pullY}px)` : undefined, transition: pullTransition ?? 'none' }}>
                 {/* Content Area */}
                 <div className="px-6 pt-2 pb-6 flex flex-col gap-1.5">
                     {/* Layout: Stats Left, Avatar Right */}
@@ -856,6 +869,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
                             {currentTabId === 'Lists' && renderLists()}
                         </>
                     )}
+                </div>
                 </div>
             </div>
             {avatarRect && <AvatarLightbox rect={avatarRect} src={user.avatarUrl} onClose={() => setAvatarRect(null)} />}

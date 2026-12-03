@@ -28,6 +28,7 @@ import {
 
 import { useAppInitialization } from './hooks/useAppInitialization';
 import { useGestures } from './hooks/useGestures';
+import { RefreshIndicator } from './components/RefreshIndicator';
 import { useSwipePager } from './hooks/useSwipePager';
 import { useImagePreload } from './hooks/useImagePreload';
 import { useAppStore } from './store/useAppStore';
@@ -410,7 +411,7 @@ const App: React.FC = () => {
 
 
 
-    const { pullY, isRefreshing, handlePullStart, handlePullMove, handlePullEnd } = useGestures(initializeRealData, feedContainerRef);
+    const { pullY, isRefreshing, pullContentStyle, pullHandlers } = useGestures(initializeRealData, feedContainerRef);
 
     useSwipePager(feedContainerRef, !isAuthChecking);
 
@@ -1131,34 +1132,13 @@ const App: React.FC = () => {
                                             </div>
                                         </div>
                                     </div>
-                                    {/* Pull-to-refresh indicator — full-height overlay */}
-                                    <div
-                                        className="absolute inset-0 flex items-start justify-center pointer-events-none z-10 transition-opacity duration-300"
-                                        style={{
-                                            opacity: pullY > 10 ? 1 : 0,
-                                            backgroundImage: 'radial-gradient(circle at center, rgba(0,0,0,0.8) 1.5px, transparent 2px)',
-                                            backgroundSize: '12px 12px',
-                                            backgroundColor: '#18181b'
-                                        }}
-                                    >
-                                        <div
-                                            className="mt-10 bg-black/60 backdrop-blur-md px-4 py-2 rounded-full border border-white/10 shadow-xl flex items-center gap-2"
-                                            style={{
-                                                transform: `translateY(${Math.min((pullY - 20) * 0.5, 30)}px) scale(${Math.min(pullY / 50, 1)})`,
-                                                opacity: Math.min(pullY / 40, 1)
-                                            }}
-                                        >
-                                            <Icons.RefreshCw size={14} className={`text-white/80 ${isRefreshing ? 'animate-spin text-blue-400' : ''}`} style={{ transform: `rotate(${pullY * 3}deg)` }} />
-                                            <span className="text-[11px] font-bold tracking-wide text-white/90">
-                                                {isRefreshing ? 'Refreshing...' : pullY > 60 ? 'Release to refresh' : 'Pull to refresh'}
-                                            </span>
-                                        </div>
-                                    </div>
+                                    {/* Pull to refresh: below the feed header and its buttons. */}
+                                    <RefreshIndicator pullY={pullY} isRefreshing={isRefreshing} pillMinY={56} />
                                     <div
                                         ref={feedContainerRef}
                                         className="w-full h-full overflow-y-scroll snap-y snap-mandatory no-scrollbar overscroll-behavior-y-contain touch-pan-y rounded-b-[20px] relative z-20 bg-black shadow-[0_-20px_60px_rgba(0,0,0,0.8)]"
-                                        style={{ overflowAnchor: 'none', transform: `translateY(${pullY}px)`, transition: isRefreshing ? 'transform 0.5s' : 'none' }}
-                                        onTouchStart={handlePullStart} onTouchMove={handlePullMove} onTouchEnd={handlePullEnd}
+                                        style={{ overflowAnchor: 'none', ...pullContentStyle }}
+                                        {...pullHandlers}
                                         onScroll={(e) => {
                                             const el = e.currentTarget;
                                             const newIndex = Math.round(el.scrollTop / el.clientHeight);

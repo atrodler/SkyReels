@@ -1,5 +1,7 @@
 
 import React, { useState, useEffect, useRef, forwardRef, useImperativeHandle } from 'react';
+import { useGestures } from '../hooks/useGestures';
+import { RefreshIndicator } from './RefreshIndicator';
 import { Icons, MOCK_NOTIFICATIONS } from '../constants';
 import UserHandle from './UserHandle';
 import { getNotifications, markNotificationsSeen } from '../services/atp';
@@ -28,32 +30,31 @@ const NotificationsMenu = forwardRef<HTMLDivElement, NotificationsMenuProps>(({ 
     const menuRef = useRef(null);
     useImperativeHandle(ref, () => menuRef.current!);
 
+    const fetchNotifs = async () => {
+        // Only show loader if we don't have data yet
+        if (!hasLoadedOnce) setLoading(true);
+        try {
+            const { notifications: newNotifs } = await getNotifications();
+            if (newNotifs.length > 0) {
+                setNotifications(newNotifs);
+                // Mark as seen after loading
+                markNotificationsSeen();
+            }
+        } catch (e) {
+            console.error('Failed to load notifications', e);
+        } finally {
+            setLoading(false);
+            setHasLoadedOnce(true);
+        }
+    };
+
     // Fetch Notifications when opened
     useEffect(() => {
-        if (isOpen) {
-            const fetchNotifs = async () => {
-                // Only show loader if we don't have data yet
-                if (!hasLoadedOnce) setLoading(true);
-
-                const { notifications: newNotifs } = await getNotifications();
-
-                // If we have data, use it. Otherwise fall back to mock if empty (to avoid empty screen in demo)
-                if (newNotifs.length > 0) {
-                    setNotifications(newNotifs);
-                    // Mark as seen after loading
-                    markNotificationsSeen();
-                } else if (!hasLoadedOnce) {
-                    // Fallback for demo purposes if the account has absolutely zero activity
-                    // setNotifications(MOCK_NOTIFICATIONS);
-                }
-
-                setLoading(false);
-                setHasLoadedOnce(true);
-            };
-
-            fetchNotifs();
-        }
+        if (isOpen) fetchNotifs();
     }, [isOpen]);
+
+    const listScrollRef = useRef<HTMLDivElement>(null);
+    const { pullY, isRefreshing, pullTransition, pullHandlers } = useGestures(fetchNotifs, listScrollRef);
 
     // --- GESTURE HANDLING (Swipe Right or Down to Close) ---
     const handleTouchStart = (e: React.TouchEvent) => {
@@ -177,7 +178,14 @@ const handleTouchMove = (e: React.TouchEvent) => {
                 </div>
 
                 {/* Scrollable Content */}
-                <div className="flex-1 overflow-y-auto no-scrollbar pb-10">
+                <div className="flex-1 min-h-0 relative flex flex-col">
+                <RefreshIndicator pullY={pullY} isRefreshing={isRefreshing} />
+                <div
+                    ref={listScrollRef}
+                    className="flex-1 overflow-y-auto no-scrollbar pb-10"
+                    style={{ transform: pullY > 0 ? `translateY(${pullY}px)` : undefined, transition: pullTransition ?? 'none' }}
+                    {...pullHandlers}
+                >
 
                     {loading && !hasLoadedOnce ? (
                         <div className="flex flex-col items-center justify-center h-40 gap-3 opacity-50">
@@ -245,6 +253,7 @@ const handleTouchMove = (e: React.TouchEvent) => {
                             )}
                         </div>
                     )}
+                </div>
                 </div>
             </div>
         </div>

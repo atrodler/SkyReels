@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useBackState, useBackOverlay } from '../hooks/useBackState';
+import { useGestures } from '../hooks/useGestures';
+import { RefreshIndicator } from './RefreshIndicator';
 import { Icons } from '../constants';
 import { getConversations, getChatMessages, sendChatMessage, updateReadStatus, startConversation } from '../services/atp';
 import { Conversation, ChatMessage, User } from '../types';
@@ -126,6 +128,8 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
             setIsLoading(false);
         }
     };
+
+    const { pullY, isRefreshing, pullTransition, pullHandlers } = useGestures(loadConvos, listScrollRef);
 
     // Load More Conversations
     const handleLoadMore = async () => {
@@ -357,10 +361,14 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
                 </div>
             </div>
 
+            <div className="flex-1 min-h-0 relative flex flex-col">
+            <RefreshIndicator pullY={pullY} isRefreshing={isRefreshing} />
             <div
                 ref={listScrollRef}
                 onScroll={handleListScroll}
                 className="flex-1 overflow-y-auto no-scrollbar pb-32"
+                style={{ transform: pullY > 0 ? `translateY(${pullY}px)` : undefined, transition: pullTransition ?? 'none' }}
+                {...pullHandlers}
             >
 
                 {/* Search DMs */}
@@ -424,6 +432,7 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
                         </div>
                     )}
                 </div>
+            </div>
             </div>
         </div>
     );
