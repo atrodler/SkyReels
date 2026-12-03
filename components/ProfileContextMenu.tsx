@@ -2,6 +2,7 @@
 // ... imports ...
 import React, { useState, useEffect, useRef } from 'react';
 import { useOpeningSlide } from '../hooks/useOpeningSlide';
+import { useSheetDrag } from '../hooks/useSheetDrag';
 import { Icons } from '../constants';
 import { User } from '../types';
 import { muteUser, blockUser, muteThread, reportPost } from '../services/atp';
@@ -62,9 +63,7 @@ const ProfileContextMenu: React.FC<ProfileContextMenuProps> = ({ isOpen, onClose
 
     const followMutation = useFollowMutation();
 
-    const [isDragging, setIsDragging] = useState(false);
     const drawerRef = useRef(null);
-    const startYRef = useRef(0);
 
     const isCommentMode = !!commentUri;
 
@@ -82,32 +81,10 @@ const ProfileContextMenu: React.FC<ProfileContextMenuProps> = ({ isOpen, onClose
         return () => clearTimeout(timeout);
     }, [isOpen]);
     useOpeningSlide(isOpen && isRendered, isAnimating, setIsAnimating);
+    useSheetDrag(drawerRef, isRendered, onClose);
 
-    const handleTouchStart = (e: React.TouchEvent) => {
-        setIsDragging(true);
-        startYRef.current = e.touches[0].clientY;
-        const drawerEl = drawerRef.current as any;
-        if (drawerEl) drawerEl.style.transition = 'none';
-    };
 
-    const handleTouchMove = (e: React.TouchEvent) => {
-        const drawerEl = drawerRef.current as any;
-        if (!isDragging || !drawerEl) return;
-        const currentY = e.touches[0].clientY;
-        const deltaY = currentY - startYRef.current;
-        if (deltaY > 0) drawerEl.style.transform = `translateY(${deltaY}px)`;
-    };
 
-    const handleTouchEnd = (e: React.TouchEvent) => {
-        const drawerEl = drawerRef.current as any;
-        if (!isDragging || !drawerEl) return;
-        setIsDragging(false);
-        const currentY = e.changedTouches[0].clientY;
-        const deltaY = currentY - startYRef.current;
-        drawerEl.style.transition = 'transform 0.4s cubic-bezier(0.32, 0.72, 0, 1)';
-        drawerEl.style.transform = '';
-        if (deltaY > 100) onClose();
-    };
 
     const showFeedback = (msg: string) => {
         setToast(msg);
@@ -206,9 +183,6 @@ const ProfileContextMenu: React.FC<ProfileContextMenuProps> = ({ isOpen, onClose
             <div
                 ref={drawerRef}
                 className={`w-full max-w-md bg-[#0a0a0a]/80 backdrop-blur-3xl saturate-150 rounded-t-[35px] pointer-events-auto border-t border-white/10 shadow-[0_-10px_40px_rgba(0,0,0,0.6)] transform transition-transform duration-[400ms] will-change-transform ease-[cubic-bezier(0.32,0.72,0,1)] ${isAnimating ? 'translate-y-0' : 'translate-y-full'} flex flex-col max-h-[90vh]`}
-                onTouchStart={handleTouchStart}
-                onTouchMove={handleTouchMove}
-                onTouchEnd={handleTouchEnd}
             >
                 <div className="w-10 h-1 bg-white/20 rounded-full mx-auto mt-3 mb-2 pointer-events-none flex-shrink-0" />
 

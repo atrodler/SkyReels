@@ -85,12 +85,14 @@ const UserCardModal: React.FC<UserCardModalProps> = ({ user, onClose, onOpenProf
     useOpeningSlide(!!user && isRendered, isAnimating, setIsAnimating);
 
     // ... (rest of component remains same) ...
-    const handleTouchStart = (e: React.TouchEvent) => {
-        const scrollEl = scrollContainerRef.current;
-        if (scrollEl && scrollEl.scrollTop > 0) return;
+    // Touch that began on scrolled content: once the content reaches its top
+    // and the finger keeps going down, the card follows it (see useSheetDrag).
+    const pendingDragYRef = useRef<number | null>(null);
 
+    const beginDrag = (y: number) => {
+        pendingDragYRef.current = null;
         setIsDragging(true);
-        startYRef.current = e.touches[0].clientY;
+        startYRef.current = y;
 
         if (drawerRef.current) {
             drawerRef.current.style.transition = 'none';
@@ -99,7 +101,22 @@ const UserCardModal: React.FC<UserCardModalProps> = ({ user, onClose, onOpenProf
         }
     };
 
+    const handleTouchStart = (e: React.TouchEvent) => {
+        pendingDragYRef.current = null;
+        if (e.touches.length > 1 || (e.target as HTMLElement).closest('input, textarea')) return;
+        const scrollEl = scrollContainerRef.current;
+        if (scrollEl && scrollEl.scrollTop > 0) { pendingDragYRef.current = e.touches[0].clientY; return; }
+        beginDrag(e.touches[0].clientY);
+    };
+
     const handleTouchMove = (e: React.TouchEvent) => {
+        if (pendingDragYRef.current !== null) {
+            const y = e.touches[0].clientY;
+            const goingDown = y > pendingDragYRef.current;
+            pendingDragYRef.current = y;
+            if (goingDown && (scrollContainerRef.current?.scrollTop ?? 0) <= 0 && !isNavigating) beginDrag(y);
+            return;
+        }
         if (!isDragging || isNavigating) return;
         const currentY = e.touches[0].clientY;
         let deltaY = currentY - startYRef.current;
@@ -114,6 +131,7 @@ const UserCardModal: React.FC<UserCardModalProps> = ({ user, onClose, onOpenProf
     };
 
     const handleTouchEnd = (e: React.TouchEvent) => {
+        pendingDragYRef.current = null;
         if (!isDragging || isNavigating) return;
         setIsDragging(false);
 

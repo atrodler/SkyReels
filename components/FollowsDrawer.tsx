@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useOpeningSlide } from '../hooks/useOpeningSlide';
+import { useSheetDrag } from '../hooks/useSheetDrag';
 import { User } from '../types';
 import { Icons } from '../constants';
 import { getFollowers, getFollowing } from '../services/atp';
@@ -20,9 +21,7 @@ const TABS: { id: 'followers' | 'following'; label: string }[] = [
 const FollowsDrawer: React.FC<FollowsDrawerProps> = ({ isOpen, onClose, user, initialType, onUserClick }) => {
     const [isRendered, setIsRendered] = useState(false);
     const [isAnimating, setIsAnimating] = useState(false);
-    const [isDragging, setIsDragging] = useState(false);
     const drawerRef = useRef<HTMLDivElement>(null);
-    const startYRef = useRef(0);
 
     const followMutation = useFollowMutation();
     const unfollowMutation = useUnfollowMutation();
@@ -71,6 +70,7 @@ const FollowsDrawer: React.FC<FollowsDrawerProps> = ({ isOpen, onClose, user, in
         return () => clearTimeout(timeout);
     }, [isOpen]);
     useOpeningSlide(isOpen && isRendered, isAnimating, setIsAnimating);
+    useSheetDrag(drawerRef, isRendered && !isSearchActive, onClose);
 
     useEffect(() => {
         if (isOpen && user) {
@@ -143,26 +143,6 @@ const FollowsDrawer: React.FC<FollowsDrawerProps> = ({ isOpen, onClose, user, in
         }
     };
 
-    const handleTouchStart = (e: React.TouchEvent) => {
-        setIsDragging(true);
-        startYRef.current = e.touches[0].clientY;
-        const el = drawerRef.current as any;
-        if (el) el.style.transition = 'none';
-    };
-    const handleTouchMove = (e: React.TouchEvent) => {
-        if (!isDragging) return;
-        const delta = e.touches[0].clientY - startYRef.current;
-        const el = drawerRef.current as any;
-        if (delta > 0 && el) el.style.transform = `translateY(${delta}px)`;
-    };
-    const handleTouchEnd = (e: React.TouchEvent) => {
-        if (!isDragging) return;
-        setIsDragging(false);
-        const el = drawerRef.current as any;
-        const delta = e.changedTouches[0].clientY - startYRef.current;
-        if (el) { el.style.transition = 'transform 0.4s cubic-bezier(0.32, 0.72, 0, 1)'; el.style.transform = ''; }
-        if (delta > 100) onClose();
-    };
 
     if (!isRendered) return null;
 
@@ -177,15 +157,11 @@ const FollowsDrawer: React.FC<FollowsDrawerProps> = ({ isOpen, onClose, user, in
             {/* Drawer Panel — upload drawer glass style */}
             <div
                 ref={drawerRef}
-                className={`w-full max-w-md bg-zinc-900/50 backdrop-blur-3xl saturate-150 rounded-t-[35px] pointer-events-auto border-t border-white/20 shadow-[0_-10px_40px_rgba(0,0,0,0.5),inset_0_1px_0_0_rgba(255,255,255,0.1)] transform will-change-transform ${isAnimating ? 'translate-y-0' : 'translate-y-full'} relative h-[calc(100dvh-70px)] overflow-hidden`}
-                style={{ transition: isDragging ? 'none' : 'transform 0.4s cubic-bezier(0.32, 0.72, 0, 1)' }}
+                className={`w-full max-w-md bg-zinc-900/50 backdrop-blur-3xl saturate-150 rounded-t-[35px] pointer-events-auto border-t border-white/20 shadow-[0_-10px_40px_rgba(0,0,0,0.5),inset_0_1px_0_0_rgba(255,255,255,0.1)] transform transition-transform duration-[400ms] ease-[cubic-bezier(0.32,0.72,0,1)] will-change-transform ${isAnimating ? 'translate-y-0' : 'translate-y-full'} relative h-[calc(100dvh-70px)] overflow-hidden`}
             >
                 {/* Sticky Header */}
                 <div
                     className="absolute top-0 left-0 right-0 z-30 pt-3 px-5 pb-3 border-b border-white/5"
-                    onTouchStart={!isSearchActive ? handleTouchStart : undefined}
-                    onTouchMove={!isSearchActive ? handleTouchMove : undefined}
-                    onTouchEnd={!isSearchActive ? handleTouchEnd : undefined}
                 >
                     <div className="w-12 h-1 bg-white/20 rounded-full mx-auto mb-3 pointer-events-none" />
                     <div className="flex items-center gap-2 h-[36px]">

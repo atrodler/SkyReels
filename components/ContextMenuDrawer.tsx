@@ -1,6 +1,7 @@
 // ... imports ...
 import React, { useState, useEffect, useRef } from 'react';
 import { useOpeningSlide } from '../hooks/useOpeningSlide';
+import { useSheetDrag } from '../hooks/useSheetDrag';
 import { Icons, CURRENT_USER } from '../constants';
 import { Post } from '../types';
 import UserHandle from './UserHandle';
@@ -62,10 +63,8 @@ const ContextMenuDrawer: React.FC<ContextMenuDrawerProps> = ({ isOpen, onClose, 
     const [toastMessage, setToastMessage] = useState<string | null>(null);
 
     // Drag State
-    const [isDragging, setIsDragging] = useState(false);
     const drawerRef = useRef(null);
     const scrollContainerRef = useRef(null);
-    const startYRef = useRef<number>(0);
 
     const isOwnPost = post?.author.id === CURRENT_USER.id;
 
@@ -84,50 +83,11 @@ const ContextMenuDrawer: React.FC<ContextMenuDrawerProps> = ({ isOpen, onClose, 
         return () => clearTimeout(timeout);
     }, [isOpen]);
     useOpeningSlide(isOpen && isRendered, isAnimating, setIsAnimating);
+    useSheetDrag(drawerRef, isRendered, onClose);
 
     // ... (rest of drag handlers and action functions remain same) ...
-    const handleTouchStart = (e: React.TouchEvent) => {
-        const scrollEl = scrollContainerRef.current as any;
-        if (scrollEl && scrollEl.scrollTop > 0) return;
 
-        setIsDragging(true);
-        startYRef.current = e.touches[0].clientY;
 
-        const drawerEl = drawerRef.current as any;
-        if (drawerEl) {
-            drawerEl.style.transition = 'none';
-        }
-    };
-
-    const handleTouchMove = (e: React.TouchEvent) => {
-        const drawerEl = drawerRef.current as any;
-        if (!isDragging || !drawerEl) return;
-
-        const currentY = e.touches[0].clientY;
-        const deltaY = currentY - startYRef.current;
-
-        // Only allow dragging DOWN
-        if (deltaY > 0) {
-            drawerEl.style.transform = `translateY(${deltaY}px)`;
-        }
-    };
-
-    const handleTouchEnd = (e: React.TouchEvent) => {
-        const drawerEl = drawerRef.current as any;
-        if (!isDragging || !drawerEl) return;
-        setIsDragging(false);
-
-        const currentY = e.changedTouches[0].clientY;
-        const deltaY = currentY - startYRef.current;
-
-        // Restore transition
-        drawerEl.style.transition = 'transform 0.4s cubic-bezier(0.32, 0.72, 0, 1)';
-        drawerEl.style.transform = '';
-
-        if (deltaY > 100) {
-            onClose();
-        }
-    };
 
     const showToast = (message: string) => {
         setToastMessage(message);
@@ -318,9 +278,6 @@ const ContextMenuDrawer: React.FC<ContextMenuDrawerProps> = ({ isOpen, onClose, 
             <div
                 ref={drawerRef}
                 className={`w-full max-w-md bg-[#0a0a0a]/60 backdrop-blur-3xl saturate-150 rounded-t-[35px] pointer-events-auto border-t border-white/10 shadow-[0_-10px_40px_rgba(0,0,0,0.6)] transform transition-transform duration-[400ms] will-change-transform ease-[cubic-bezier(0.32,0.72,0,1)] ${isAnimating ? 'translate-y-0' : 'translate-y-full'} pb-4 max-h-[calc(100dvh-70px)] flex flex-col`}
-                onTouchStart={handleTouchStart}
-                onTouchMove={handleTouchMove}
-                onTouchEnd={handleTouchEnd}
             >
                 {/* Toast Notification */}
                 {toastMessage && (

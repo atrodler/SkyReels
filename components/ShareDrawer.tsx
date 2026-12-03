@@ -2,6 +2,7 @@
 // ... imports ...
 import React, { useRef, useState, useEffect, useMemo } from 'react';
 import { useOpeningSlide } from '../hooks/useOpeningSlide';
+import { useSheetDrag } from '../hooks/useSheetDrag';
 import { Icons, MOCK_USERS, CURRENT_USER } from '../constants';
 import { Post, User } from '../types';
 import UserHandle from './UserHandle';
@@ -96,10 +97,8 @@ const ShareDrawer: React.FC<ShareDrawerProps> = ({ isOpen, onClose, post, profil
     );
 
     // Drag State
-    const [isDragging, setIsDragging] = useState(false);
     const drawerRef = useRef(null);
     const scrollContainerRef = useRef(null);
-    const startYRef = useRef(0);
 
     useEffect(() => {
         let timeout: ReturnType<typeof setTimeout>;
@@ -114,37 +113,11 @@ const ShareDrawer: React.FC<ShareDrawerProps> = ({ isOpen, onClose, post, profil
         return () => clearTimeout(timeout);
     }, [isOpen]);
     useOpeningSlide(isOpen && isRendered, isAnimating, setIsAnimating);
+    useSheetDrag(drawerRef, isRendered, onClose);
 
     // Drag Handlers
-    const handleTouchStart = (e: React.TouchEvent) => {
-        const scrollEl = scrollContainerRef.current as any;
-        if (scrollEl && scrollEl.scrollTop > 0) return;
-        setIsDragging(true);
-        startYRef.current = e.touches[0].clientY;
-        const drawerEl = drawerRef.current as any;
-        if (drawerEl) drawerEl.style.transition = 'none';
-    };
 
-    const handleTouchMove = (e: React.TouchEvent) => {
-        const drawerEl = drawerRef.current as any;
-        if (!isDragging || !drawerEl) return;
-        const currentY = e.touches[0].clientY;
-        const deltaY = currentY - startYRef.current;
-        if (deltaY > 0) drawerEl.style.transform = `translateY(${deltaY}px)`;
-    };
 
-    const handleTouchEnd = (e: React.TouchEvent) => {
-        const drawerEl = drawerRef.current as any;
-        if (!isDragging || !drawerEl) return;
-        setIsDragging(false);
-        const currentY = e.changedTouches[0].clientY;
-        const deltaY = currentY - startYRef.current;
-
-        drawerEl.style.transition = 'transform 0.4s cubic-bezier(0.32, 0.72, 0, 1)';
-        drawerEl.style.transform = '';
-
-        if (deltaY > 100) onClose();
-    };
 
 
     if (!isRendered) return null;
@@ -165,9 +138,6 @@ const ShareDrawer: React.FC<ShareDrawerProps> = ({ isOpen, onClose, post, profil
             <div
                 ref={drawerRef}
                 className={`w-full max-w-md bg-[#0a0a0a]/60 backdrop-blur-3xl saturate-150 rounded-t-[35px] pointer-events-auto border-t border-white/10 shadow-[0_-10px_40px_rgba(0,0,0,0.6)] transform transition-transform duration-[400ms] will-change-transform ease-[cubic-bezier(0.32,0.72,0,1)] ${isAnimating ? 'translate-y-0' : 'translate-y-full'} max-h-[calc(100dvh-70px)] flex flex-col`}
-                onTouchStart={handleTouchStart}
-                onTouchMove={handleTouchMove}
-                onTouchEnd={handleTouchEnd}
             >
                 {/* ... Drawer Content ... */}
                 {/* Handle */}

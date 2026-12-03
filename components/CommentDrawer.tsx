@@ -1,6 +1,7 @@
 
 // ... existing imports ...
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import { scrollersBetween } from '../hooks/useSheetDrag';
 import { useOpeningSlide } from '../hooks/useOpeningSlide';
 import { useBackState, useBackOverlay } from '../hooks/useBackState';
 import { Icons, MOCK_COMMENTS, CURRENT_USER, linkifyText } from '../constants';
@@ -462,27 +463,68 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
         }
     }, [newComment]);
 
-    const handleTouchStart = (e: React.TouchEvent) => {
-        if (enlargedMedia) return;
-        const isHeader = (e.target as HTMLElement).closest('.drawer-header');
-        if (!isHeader) return;
+    // 'header': dragged from the header (can also maximize). 'content': the
+    // comments were at their top and the finger kept going down. 'pending': a
+    // touch on the comments that may still turn into a drag.
+    const dragModeRef = useRef<null | 'pending' | 'header' | 'content'>(null);
+    const contentTouchRef = useRef({ x: 0, y: 0, lastY: 0, decided: false, scrollers: [] as HTMLElement[] });
 
+    const beginDrag = (mode: 'header' | 'content', y: number) => {
+        dragModeRef.current = mode;
+        startYRef.current = y;
         setIsDragging(true);
-        startYRef.current = e.touches[0].clientY;
         if (drawerRef.current) drawerRef.current.style.transition = 'none';
     };
 
+    const handleTouchStart = (e: React.TouchEvent) => {
+        dragModeRef.current = null;
+        if (enlargedMedia || e.touches.length > 1 || !drawerRef.current) return;
+        const target = e.target as HTMLElement;
+        if (target.closest('.no-drag, input, textarea')) return;
+        const { clientX, clientY } = e.touches[0];
+        if (target.closest('.drawer-header')) { beginDrag('header', clientY); return; }
+        dragModeRef.current = 'pending';
+        contentTouchRef.current = { x: clientX, y: clientY, lastY: clientY, decided: false, scrollers: scrollersBetween(target, drawerRef.current) };
+    };
+
     const handleTouchMove = (e: React.TouchEvent) => {
-        if (!isDragging) return;
-        const currentY = e.touches[0].clientY;
+        const { clientX, clientY: currentY } = e.touches[0];
+        if (dragModeRef.current === 'pending') {
+            const t = contentTouchRef.current;
+            if (!t.decided) {
+                const dx = Math.abs(clientX - t.x), dy = Math.abs(currentY - t.y);
+                if (Math.max(dx, dy) < 6) return;
+                if (dx > dy) { dragModeRef.current = null; return; }
+                t.decided = true;
+            }
+            const goingDown = currentY > t.lastY;
+            t.lastY = currentY;
+            if (goingDown && t.scrollers.every(el => el.scrollTop <= 0)) beginDrag('content', currentY);
+            return;
+        }
+        if (!isDragging || !dragModeRef.current) return;
         const deltaY = currentY - startYRef.current;
 
         if (deltaY > 0) setDragOffset(deltaY);
+        else if (dragModeRef.current === 'content') setDragOffset(0);
         else if (!isMaximized && deltaY < 0) setDragOffset(deltaY);
     };
 
+    // React's touch listeners can't stop the comments scrolling under a drag.
+    useEffect(() => {
+        const el = drawerRef.current;
+        if (!isRendered || !el) return;
+        const onMove = (e: TouchEvent) => {
+            if ((dragModeRef.current === 'header' || dragModeRef.current === 'content') && e.cancelable) e.preventDefault();
+        };
+        el.addEventListener('touchmove', onMove, { passive: false });
+        return () => el.removeEventListener('touchmove', onMove);
+    }, [isRendered]);
+
     const handleTouchEnd = () => {
-        if (!isDragging) return;
+        const wasDragging = dragModeRef.current === 'header' || dragModeRef.current === 'content';
+        dragModeRef.current = null;
+        if (!isDragging || !wasDragging) return;
         setIsDragging(false);
         if (drawerRef.current) {
             drawerRef.current.style.transition = 'transform 0.4s cubic-bezier(0.32, 0.72, 0, 1), height 0.4s cubic-bezier(0.32, 0.72, 0, 1)';
@@ -598,6 +640,7 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
                 onTouchStart={handleTouchStart}
                 onTouchMove={handleTouchMove}
                 onTouchEnd={handleTouchEnd}
+                onTouchCancel={() => { dragModeRef.current = null; setIsDragging(false); setDragOffset(0); }}
             >
                 {/* ... Drawer Content ... */}
                 <div className="drawer-header flex-shrink-0 flex flex-col pt-3 pb-1 bg-[#1a1a1a] border-b border-white/5 cursor-grab active:cursor-grabbing z-20">

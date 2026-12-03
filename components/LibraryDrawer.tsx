@@ -2,6 +2,7 @@
 // ... imports ...
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { useOpeningSlide } from '../hooks/useOpeningSlide';
+import { useSheetDrag } from '../hooks/useSheetDrag';
 import { Icons, MOCK_PROFILE_TABS_DATA } from '../constants';
 import { getLikedPosts, getActorLists, agent, createList, deleteList } from '../services/atp';
 
@@ -224,9 +225,7 @@ const LibraryDrawer: React.FC<LibraryDrawerProps> = ({ isOpen, onClose, initialT
     const [isCreatingList, setIsCreatingList] = useState(false);
     const [newListName, setNewListName] = useState('');
 
-    const [isDragging, setIsDragging] = useState(false);
     const drawerRef = useRef(null);
-    const startYRef = useRef(0);
 
     const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
     const pillRef = useRef<HTMLDivElement>(null);
@@ -273,6 +272,7 @@ const LibraryDrawer: React.FC<LibraryDrawerProps> = ({ isOpen, onClose, initialT
         return () => clearTimeout(timeout);
     }, [isOpen, initialTab]);
     useOpeningSlide(isOpen && isRendered, isAnimating, setIsAnimating);
+    useSheetDrag(drawerRef, isRendered, onClose);
 
     useEffect(() => {
         setIsManageMode(false);
@@ -308,36 +308,8 @@ const LibraryDrawer: React.FC<LibraryDrawerProps> = ({ isOpen, onClose, initialT
         }
     }, [activeTab]);
 
-    const handleTouchStart = (e: React.TouchEvent) => {
-        const target = e.target as HTMLElement;
-        if (target.closest('.no-drag') || target.closest('.overflow-y-auto')) return;
 
-        setIsDragging(true);
-        startYRef.current = e.touches[0].clientY;
-        const drawerEl = drawerRef.current as any;
-        if (drawerEl) drawerEl.style.transition = 'none';
-    };
 
-    const handleTouchMove = (e: React.TouchEvent) => {
-        const drawerEl = drawerRef.current as any;
-        if (!isDragging || !drawerEl) return;
-        const currentY = e.touches[0].clientY;
-        const deltaY = currentY - startYRef.current;
-        if (deltaY > 0) drawerEl.style.transform = `translateY(${deltaY}px)`;
-    };
-
-    const handleTouchEnd = (e: React.TouchEvent) => {
-        const drawerEl = drawerRef.current as any;
-        if (!isDragging || !drawerEl) return;
-        setIsDragging(false);
-        const currentY = e.changedTouches[0].clientY;
-        const deltaY = currentY - startYRef.current;
-
-        drawerEl.style.transition = 'transform 0.4s cubic-bezier(0.32, 0.72, 0, 1)';
-        drawerEl.style.transform = '';
-
-        if (deltaY > 100) onClose();
-    };
 
     const toggleSelection = (id: string | number) => {
         const newSet = new Set(selectedIds);
@@ -419,9 +391,6 @@ const LibraryDrawer: React.FC<LibraryDrawerProps> = ({ isOpen, onClose, initialT
 
                 <div
                     className="absolute top-0 left-0 right-0 z-30 pt-3 px-6 pb-2 bg-[#0a0a0a]/50 backdrop-blur-3xl saturate-150 border-b border-white/5"
-                    onTouchStart={handleTouchStart}
-                    onTouchMove={handleTouchMove}
-                    onTouchEnd={handleTouchEnd}
                 >
                     <div className="w-12 h-1 bg-white/20 rounded-full mx-auto mb-3 pointer-events-none" />
 

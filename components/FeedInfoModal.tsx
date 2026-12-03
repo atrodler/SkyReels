@@ -2,6 +2,7 @@
 // ... imports ...
 import React, { useEffect, useState, useRef } from 'react';
 import { useOpeningSlide } from '../hooks/useOpeningSlide';
+import { useSheetDrag } from '../hooks/useSheetDrag';
 import { Icons, linkifyText } from '../constants';
 
 interface FeedInfoModalProps {
@@ -24,12 +25,10 @@ const FeedInfoModal: React.FC<FeedInfoModalProps> = ({
   const [isRendered, setIsRendered] = useState(false);
   const [isAnimating, setIsAnimating] = useState(false);
   const [copiedUri, setCopiedUri] = useState(false);
-  const [isDragging, setIsDragging] = useState(false);
   const [showLogic, setShowLogic] = useState(false);
 
   const drawerRef = useRef(null);
   const scrollContainerRef = useRef(null);
-  const startYRef = useRef(0);
 
   useEffect(() => {
     let timeout: ReturnType<typeof setTimeout>;
@@ -45,34 +44,10 @@ const FeedInfoModal: React.FC<FeedInfoModalProps> = ({
     return () => clearTimeout(timeout);
   }, [isOpen]);
   useOpeningSlide(isOpen && isRendered, isAnimating, setIsAnimating);
+  useSheetDrag(drawerRef, isRendered && !!feed, onClose);
 
-  const handleTouchStart = (e: React.TouchEvent) => {
-    const scrollEl = scrollContainerRef.current as any;
-    if (scrollEl && scrollEl.scrollTop > 0) return;
-    setIsDragging(true);
-    startYRef.current = e.touches[0].clientY;
-    const drawerEl = drawerRef.current as any;
-    if (drawerEl) drawerEl.style.transition = 'none';
-  };
 
-  const handleTouchMove = (e: React.TouchEvent) => {
-    const drawerEl = drawerRef.current as any;
-    if (!isDragging || !drawerEl) return;
-    const currentY = e.touches[0].clientY;
-    const deltaY = currentY - startYRef.current;
-    if (deltaY > 0) drawerEl.style.transform = `translateY(${deltaY}px)`;
-  };
 
-  const handleTouchEnd = (e: React.TouchEvent) => {
-    const drawerEl = drawerRef.current as any;
-    if (!isDragging || !drawerEl) return;
-    setIsDragging(false);
-    const currentY = e.changedTouches[0].clientY;
-    const deltaY = currentY - startYRef.current;
-    drawerEl.style.transition = 'transform 0.4s ease-[cubic-bezier(0.32,0.72,0,1)]';
-    drawerEl.style.transform = '';
-    if (deltaY > 100) onClose();
-  };
 
   const handleCopyUri = () => {
     if (feed?.uri) {
@@ -95,7 +70,7 @@ const FeedInfoModal: React.FC<FeedInfoModalProps> = ({
   return (
     <div className="absolute inset-0 z-[170] flex items-end justify-center pointer-events-none">
       <div className={`absolute inset-0 bg-black/60 backdrop-blur-sm pointer-events-auto transition-opacity duration-[400ms] ease-[cubic-bezier(0.32,0.72,0,1)] ${isAnimating ? 'opacity-100' : 'opacity-0'}`} onClick={onClose} />
-      <div ref={drawerRef} className={`w-full max-w-md bg-[#0a0a0a]/80 backdrop-blur-3xl saturate-150 rounded-t-[35px] pointer-events-auto border-t border-white/10 shadow-[0_-10px_40px_rgba(0,0,0,0.6)] transform transition-transform duration-[400ms] will-change-transform ease-[cubic-bezier(0.32,0.72,0,1)] ${isAnimating ? 'translate-y-0' : 'translate-y-full'} flex flex-col max-h-[90vh]`} onTouchStart={handleTouchStart} onTouchMove={handleTouchMove} onTouchEnd={handleTouchEnd}>
+      <div ref={drawerRef} className={`w-full max-w-md bg-[#0a0a0a]/80 backdrop-blur-3xl saturate-150 rounded-t-[35px] pointer-events-auto border-t border-white/10 shadow-[0_-10px_40px_rgba(0,0,0,0.6)] transform transition-transform duration-[400ms] will-change-transform ease-[cubic-bezier(0.32,0.72,0,1)] ${isAnimating ? 'translate-y-0' : 'translate-y-full'} flex flex-col max-h-[90vh]`}>
         <div className="absolute top-3 left-1/2 -translate-x-1/2 w-10 h-1 bg-white/20 rounded-full pointer-events-none z-20" />
         <div ref={scrollContainerRef} className="flex-1 overflow-y-auto no-scrollbar p-6 pt-10 flex flex-col gap-4">
           <div className="flex items-start gap-4">

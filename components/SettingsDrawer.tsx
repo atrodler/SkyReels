@@ -2,6 +2,7 @@
 // ... imports ...
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useOpeningSlide } from '../hooks/useOpeningSlide';
+import { useSheetDrag } from '../hooks/useSheetDrag';
 import { Icons, MOCK_SETTINGS_STRUCTURE } from '../constants';
 import { logout } from '../services/atp';
 
@@ -105,9 +106,7 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
     const [searchQuery, setSearchQuery] = useState('');
     const [appInfoCopied, setAppInfoCopied] = useState(false);
 
-    const [isDragging, setIsDragging] = useState(false);
     const drawerRef = useRef<HTMLDivElement>(null);
-    const startYRef = useRef(0);
 
     useEffect(() => {
         let timeout: ReturnType<typeof setTimeout>;
@@ -120,35 +119,10 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
         return () => clearTimeout(timeout);
     }, [isOpen]);
     useOpeningSlide(isOpen && isRendered, isAnimating, setIsAnimating);
+    useSheetDrag(drawerRef, isRendered, onClose);
 
-    const handleTouchStart = (e: React.TouchEvent) => {
-        const target = e.target as HTMLElement;
-        if (target.closest('.no-drag') || target.closest('.overflow-y-auto')) return;
 
-        setIsDragging(true);
-        startYRef.current = e.touches[0].clientY;
-        const drawerEl = drawerRef.current as any;
-        if (drawerEl) drawerEl.style.transition = 'none';
-    };
 
-    const handleTouchMove = (e: React.TouchEvent) => {
-        const drawerEl = drawerRef.current as any;
-        if (!isDragging || !drawerEl) return;
-        const currentY = e.touches[0].clientY;
-        const deltaY = currentY - startYRef.current;
-        if (deltaY > 0) drawerEl.style.transform = `translateY(${deltaY}px)`;
-    };
-
-    const handleTouchEnd = (e: React.TouchEvent) => {
-        const drawerEl = drawerRef.current as any;
-        if (!isDragging || !drawerEl) return;
-        setIsDragging(false);
-        const currentY = e.changedTouches[0].clientY;
-        const deltaY = currentY - startYRef.current;
-        drawerEl.style.transition = 'transform 0.4s cubic-bezier(0.32, 0.72, 0, 1)';
-        drawerEl.style.transform = '';
-        if (deltaY > 100) onClose();
-    };
 
     // ... (handlers remain the same) ...
     const handleCopyAppInfo = () => {
@@ -201,9 +175,6 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
                 {/* Sticky Header */}
                 <div
                     className="flex-shrink-0 pt-2.5 pb-2 px-4 z-20 border-b border-white/5 bg-[#0a0a0a]/80 backdrop-blur-md rounded-t-[36px]"
-                    onTouchStart={handleTouchStart}
-                    onTouchMove={handleTouchMove}
-                    onTouchEnd={handleTouchEnd}
                 >
                     <div className="w-10 h-1 bg-white/20 rounded-full mx-auto mb-3" />
 

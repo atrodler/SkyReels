@@ -1,6 +1,7 @@
 
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useOpeningSlide } from '../hooks/useOpeningSlide';
+import { useSheetDrag } from '../hooks/useSheetDrag';
 import { Icons, extractProfileLinks } from '../constants';
 
 import { User } from '../types';
@@ -14,16 +15,12 @@ interface LinksDrawerProps {
 const LinksDrawer: React.FC<LinksDrawerProps> = ({ isOpen, onClose, user }) => {
     const [isRendered, setIsRendered] = useState(false);
     const [isAnimating, setIsAnimating] = useState(false);
-    const [isDragging, setIsDragging] = useState(false);
     const drawerRef = useRef<HTMLDivElement>(null);
-    const startYRef = useRef(0);
-    const [dragOffset, setDragOffset] = useState(0);
 
     useEffect(() => {
         let timeout: ReturnType<typeof setTimeout>;
         if (isOpen) {
             setIsRendered(true);
-            setDragOffset(0);
         } else {
             setIsAnimating(false);
             timeout = setTimeout(() => setIsRendered(false), 400);
@@ -31,28 +28,10 @@ const LinksDrawer: React.FC<LinksDrawerProps> = ({ isOpen, onClose, user }) => {
         return () => clearTimeout(timeout);
     }, [isOpen]);
     useOpeningSlide(isOpen && isRendered, isAnimating, setIsAnimating);
+    useSheetDrag(drawerRef, isRendered, onClose);
 
-    const handleTouchStart = (e: React.TouchEvent) => {
-        setIsDragging(true);
-        startYRef.current = e.touches[0].clientY;
-        if (drawerRef.current) drawerRef.current.style.transition = 'none';
-    };
 
-    const handleTouchMove = (e: React.TouchEvent) => {
-        if (!isDragging) return;
-        const currentY = e.touches[0].clientY;
-        const deltaY = currentY - startYRef.current;
-        if (deltaY > 0) setDragOffset(deltaY);
-    };
 
-    const handleTouchEnd = () => {
-        if (!isDragging) return;
-        setIsDragging(false);
-        if (drawerRef.current) drawerRef.current.style.transition = 'transform 0.4s cubic-bezier(0.32, 0.72, 0, 1)';
-
-        if (dragOffset > 100) onClose();
-        else setDragOffset(0);
-    };
 
     const allLinks = useMemo(() => {
         const rawDescription = (user?.description || '').slice(0, 2000);
@@ -85,8 +64,6 @@ const LinksDrawer: React.FC<LinksDrawerProps> = ({ isOpen, onClose, user }) => {
 
     if (!isRendered) return null;
 
-    const currentTransform = `translateY(${isAnimating ? dragOffset : 100}%)`;
-
     return (
         <div className="absolute inset-0 z-[940] flex items-end justify-center pointer-events-none">
             <div
@@ -95,11 +72,7 @@ const LinksDrawer: React.FC<LinksDrawerProps> = ({ isOpen, onClose, user }) => {
             />
             <div
                 ref={drawerRef}
-                className="w-full max-w-md bg-[#121212]/80 backdrop-blur-xl border-t border-white/10 rounded-t-[30px] p-6 pb-10 pointer-events-auto transform transition-transform duration-[400ms] ease-[cubic-bezier(0.32,0.72,0,1)] shadow-2xl"
-                style={{ transform: currentTransform }}
-                onTouchStart={handleTouchStart}
-                onTouchMove={handleTouchMove}
-                onTouchEnd={handleTouchEnd}
+                className={`w-full max-w-md bg-[#121212]/80 backdrop-blur-xl border-t border-white/10 rounded-t-[30px] p-6 pb-10 pointer-events-auto transform transition-transform duration-[400ms] ease-[cubic-bezier(0.32,0.72,0,1)] shadow-2xl ${isAnimating ? 'translate-y-0' : 'translate-y-full'}`}
             >
                 <div className="w-10 h-1 bg-white/20 rounded-full mx-auto mb-6" />
                 {allLinks.length === 0 ? (

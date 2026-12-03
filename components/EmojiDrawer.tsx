@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useOpeningSlide } from '../hooks/useOpeningSlide';
+import { useSheetDrag } from '../hooks/useSheetDrag';
 import { Icons } from '../constants';
 
 interface EmojiDrawerProps {
@@ -1960,10 +1961,8 @@ const EmojiDrawer: React.FC<EmojiDrawerProps> = ({ isOpen, onClose, onSelectEmoj
     const [isAnimating, setIsAnimating] = useState(false);
     const inputRef = useRef<HTMLInputElement>(null);
 
-    const [isDragging, setIsDragging] = useState(false);
     const drawerRef = useRef<HTMLDivElement>(null);
     const scrollContainerRef = useRef<HTMLDivElement>(null);
-    const startYRef = useRef(0);
 
     useEffect(() => {
         let timeout: ReturnType<typeof setTimeout>;
@@ -1976,29 +1975,10 @@ const EmojiDrawer: React.FC<EmojiDrawerProps> = ({ isOpen, onClose, onSelectEmoj
         return () => clearTimeout(timeout);
     }, [isOpen]);
     useOpeningSlide(isOpen && isRendered, isAnimating, setIsAnimating);
+    useSheetDrag(drawerRef, isRendered, onClose);
 
-    const handleTouchStart = (e: React.TouchEvent) => {
-        const scrollEl = scrollContainerRef.current;
-        if (scrollEl && scrollEl.scrollTop > 0) return;
-        setIsDragging(true);
-        startYRef.current = e.touches[0].clientY;
-        if (drawerRef.current) drawerRef.current.style.transition = 'none';
-    };
 
-    const handleTouchMove = (e: React.TouchEvent) => {
-        if (!isDragging || !drawerRef.current) return;
-        const deltaY = e.touches[0].clientY - startYRef.current;
-        if (deltaY > 0) drawerRef.current.style.transform = `translateY(${deltaY}px)`;
-    };
 
-    const handleTouchEnd = (e: React.TouchEvent) => {
-        if (!isDragging || !drawerRef.current) return;
-        setIsDragging(false);
-        const deltaY = e.changedTouches[0].clientY - startYRef.current;
-        drawerRef.current.style.transition = 'transform 0.4s cubic-bezier(0.32, 0.72, 0, 1)';
-        drawerRef.current.style.transform = '';
-        if (deltaY > 100) onClose();
-    };
 
     if (!isRendered) return null;
 
@@ -2026,9 +2006,6 @@ const EmojiDrawer: React.FC<EmojiDrawerProps> = ({ isOpen, onClose, onSelectEmoj
                 ref={drawerRef}
                 className={`w-full max-w-md bg-zinc-900 rounded-t-[35px] border-t border-white/20 shadow-[0_-10px_40px_rgba(0,0,0,0.5),inset_0_1px_0_0_rgba(255,255,255,0.15)] pointer-events-auto relative overflow-hidden transform transition-transform duration-400 ease-[cubic-bezier(0.32,0.72,0,1)] will-change-transform h-[65dvh] ${isAnimating ? 'translate-y-0' : 'translate-y-full'}`}
                 onClick={(e) => e.stopPropagation()}
-                onTouchStart={handleTouchStart}
-                onTouchMove={handleTouchMove}
-                onTouchEnd={handleTouchEnd}
             >
                 {/* ── Scroll container fills the entire drawer ──────────────────────
                     Emojis scroll from top=0, so the header overlay (below) has real

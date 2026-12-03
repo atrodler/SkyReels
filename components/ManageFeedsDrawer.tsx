@@ -2,6 +2,7 @@
 // ... imports ...
 import React, { useState, useEffect, useRef } from 'react';
 import { useOpeningSlide } from '../hooks/useOpeningSlide';
+import { useSheetDrag } from '../hooks/useSheetDrag';
 import { Icons } from '../constants';
 
 interface ManageFeedsDrawerProps {
@@ -27,11 +28,8 @@ const ManageFeedsDrawer: React.FC<ManageFeedsDrawerProps> = ({ isOpen, onClose, 
     const initialFeedsRef = useRef<any[]>([]);
 
     // Drag State (Drawer)
-    const [isDraggingDrawer, setIsDraggingDrawer] = useState(false);
     const drawerRef = useRef<HTMLDivElement>(null);
     const scrollRef = useRef<HTMLDivElement>(null);
-    const startYRef = useRef(0);
-    const [dragOffset, setDragOffset] = useState(0);
 
     // Drag State (List Items)
     const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
@@ -43,7 +41,6 @@ const ManageFeedsDrawer: React.FC<ManageFeedsDrawerProps> = ({ isOpen, onClose, 
             setIsRendered(true);
             setIsManageMode(false);
             setSelectedFeedIds(new Set());
-            setDragOffset(0);
 
             const sorted = getSortedFeeds(feeds);
             if (JSON.stringify(sorted.map(f => f.id)) !== JSON.stringify(feeds.map(f => f.id))) {
@@ -58,6 +55,8 @@ const ManageFeedsDrawer: React.FC<ManageFeedsDrawerProps> = ({ isOpen, onClose, 
         return () => clearTimeout(timeout);
     }, [isOpen]);
     useOpeningSlide(isOpen && isRendered, isAnimating, setIsAnimating);
+    // Not while a feed is being reordered.
+    useSheetDrag(drawerRef, isRendered && draggedIndex === null, onClose);
 
     // ... (rest of logic remains same) ...
     const getSortedFeeds = (currentFeeds: any[]) => {
@@ -68,42 +67,8 @@ const ManageFeedsDrawer: React.FC<ManageFeedsDrawerProps> = ({ isOpen, onClose, 
         return followingFeed ? [followingFeed, ...pinnedFeeds, ...unpinnedFeeds] : [...pinnedFeeds, ...unpinnedFeeds];
     };
 
-    const handleTouchStart = (e: React.TouchEvent) => {
-        if (draggedIndex !== null) return;
 
-        const scrollEl = scrollRef.current;
-        // We only initiate drawer dragging if we are at the top of the scrollable content
-        const isAtTop = scrollEl ? scrollEl.scrollTop <= 0 : true;
 
-        if (!isAtTop) return;
-
-        setIsDraggingDrawer(true);
-        startYRef.current = e.touches[0].clientY;
-    };
-
-    const handleTouchMove = (e: React.TouchEvent) => {
-        if (!isDraggingDrawer) return;
-        const currentY = e.touches[0].clientY;
-        const deltaY = currentY - startYRef.current;
-
-        // Allow dragging down
-        if (deltaY > 0) {
-            setDragOffset(deltaY);
-        } else {
-            setDragOffset(0);
-        }
-    };
-
-    const handleTouchEnd = (e: React.TouchEvent) => {
-        if (!isDraggingDrawer) return;
-        setIsDraggingDrawer(false);
-
-        if (dragOffset > 150) {
-            onClose();
-        } else {
-            setDragOffset(0);
-        }
-    };
 
     const toggleSelection = (feedId: string) => {
         if (feedId === 'feed1') return;
@@ -245,11 +210,7 @@ const ManageFeedsDrawer: React.FC<ManageFeedsDrawerProps> = ({ isOpen, onClose, 
 
             <div
                 ref={drawerRef}
-                className={`w-full max-w-md bg-[#0a0a0a]/90 backdrop-blur-3xl saturate-150 rounded-t-[35px] pointer-events-auto border-t border-white/10 shadow-[0_-10px_40px_rgba(0,0,0,0.6)] transform will-change-transform flex flex-col min-h-[50vh] max-h-[calc(100dvh-70px)] transition-all duration-300 ${!isDraggingDrawer ? 'ease-[cubic-bezier(0.32,0.72,0,1)]' : ''}`}
-                style={{ transform: `translateY(${isAnimating ? dragOffset : 100}%)` }}
-                onTouchStart={handleTouchStart}
-                onTouchMove={handleTouchMove}
-                onTouchEnd={handleTouchEnd}
+                className={`w-full max-w-md bg-[#0a0a0a]/90 backdrop-blur-3xl saturate-150 rounded-t-[35px] pointer-events-auto border-t border-white/10 shadow-[0_-10px_40px_rgba(0,0,0,0.6)] transform will-change-transform flex flex-col min-h-[50vh] max-h-[calc(100dvh-70px)] transition-transform duration-[400ms] ease-[cubic-bezier(0.32,0.72,0,1)] ${isAnimating ? 'translate-y-0' : 'translate-y-full'}`}
             >
                 {/* ... Content ... */}
                 <div className="absolute top-3 left-1/2 -translate-x-1/2 w-10 h-1 bg-white/20 rounded-full pointer-events-none z-20" />
@@ -294,6 +255,7 @@ const ManageFeedsDrawer: React.FC<ManageFeedsDrawerProps> = ({ isOpen, onClose, 
 
                                     <div
                                         draggable={isManageMode && !isFollowing}
+                                        data-no-sheet-drag={(isManageMode && !isFollowing) || undefined}
                                         onDragStart={() => handleDragStart(index)}
                                         onDragEnter={() => handleDragEnter(index)}
                                         onDragEnd={handleDragEnd}
