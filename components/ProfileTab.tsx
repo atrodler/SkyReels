@@ -1,4 +1,5 @@
-import React, { useState, useEffect, useRef, useLayoutEffect, useMemo } from 'react';
+import React, { useState, useEffect, useRef, useLayoutEffect, useMemo, useImperativeHandle } from 'react';
+import { flushSync } from 'react-dom';
 import { useBackState } from '../hooks/useBackState';
 import { useSwipePager } from '../hooks/useSwipePager';
 import { Icons, CURRENT_USER, linkifyText, extractProfileLinks } from '../constants';
@@ -10,9 +11,20 @@ import FeedItem from './FeedItem';
 import { TextPostThumbnail } from './TextPostThumbnail';
 import { useImagePreload } from "../hooks/useImagePreload";
 import { useAppStore } from '../store/useAppStore';
-import { OUT_OF_FOCUS_CLASS } from '../config';
+import { OUT_OF_FOCUS_CLASS, TAB_SWIPE_SETTLE_MS } from '../config';
+import { animateValue, type SwipeDirection, type SwipeMover } from '../hooks/useTabSwipe';
+
+/** What App's horizontal swipe can ask the profile (hooks/useTabSwipe.ts). */
+export interface ProfileSwipeHandle {
+    /** Moves between Posts / Replies / Media / Feeds / Lists, or null at the
+     *  ends (or while a post is open), so the swipe goes on to the next screen. */
+    subTabMover: (direction: SwipeDirection) => SwipeMover | null;
+}
+
+const PROFILE_TAB_IDS = ['Posts', 'Replies', 'Media', 'Feeds', 'Lists'];
 
 interface ProfileTabProps {
+    swipeRef?: React.Ref<ProfileSwipeHandle>;
     user?: User | null;
     currentUser?: User | null;
     onBack?: () => void;
@@ -256,6 +268,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
     onOpenIdentityDetails, onOpenLinks, onPostClick, onMessageUser, onOpenFollows,
     selectedPost, onSelectPost, onUserClick, onTagClick,
     onContextMenuClick, onSetFullScreen, onSetPaused, isSaved, checkIsSaved, onQuoteClick, isDrawerOpen, onDiscover, onCommentClick,
+    swipeRef,
 }) => {
     const { isFullScreenHeld, isFocusLocked } = useAppStore();
     const [stats, setStats] = useState<any>(null);
@@ -267,6 +280,12 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
 
     const avatarRef = useRef<HTMLImageElement>(null);
     const [avatarRect, setAvatarRect] = useState<DOMRect | null>(null);
+
+    // Back undoes swipes/taps between the profile's tabs too.
+    useBackState<string>('profileSubTab', {
+        kind: 'view', tab: 3, key: activeTab || internalTab, value: activeTab || internalTab,
+        restore: (tab) => { if (tab) setInternalTab(tab); },
+    });
 
     useBackState<any>('avatar', {
         kind: 'overlay', tab: 3, key: avatarRect ? 'open' : '', value: avatarRect,
@@ -389,6 +408,35 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
         if (newTabId === 'Feeds' && feeds.length === 0) fetchTabData('Feeds');
         if (newTabId === 'Lists' && lists.length === 0) fetchTabData('Lists');
     };
+
+    // Horizontal swipes: only one tab's content exists at a time, so it follows
+    // the finger, leaves to the side, and the next tab slides in from the other.
+    const tabContentRef = useRef<HTMLDivElement>(null);
+    useImperativeHandle(swipeRef, () => ({
+        subTabMover: (direction) => {
+            const el = tabContentRef.current;
+            if (!el || selectedPost) return null;
+            const target = PROFILE_TAB_IDS.indexOf(currentTabId) + direction;
+            if (target < 0 || target >= PROFILE_TAB_IDS.length) return null;
+            const width = el.clientWidth;
+            const place = (x: number) => {
+                el.style.transform = x ? `translateX(${x}px)` : '';
+                el.style.opacity = x ? String(1 - Math.min(Math.abs(x) / width, 1) * 0.6) : '';
+            };
+            return {
+                move: (dx) => place(-direction * Math.min(dx, width)),
+                settle: (go) => {
+                    const from = parseFloat(el.style.transform.replace('translateX(', '')) || 0;
+                    if (!go) { animateValue(from, 0, TAB_SWIPE_SETTLE_MS, place); return; }
+                    animateValue(from, -direction * width, TAB_SWIPE_SETTLE_MS / 2, place, () => {
+                        // Render the new tab now, so it is what slides in.
+                        flushSync(() => handleTabChange(PROFILE_TAB_IDS[target]));
+                        animateValue(direction * width * 0.35, 0, TAB_SWIPE_SETTLE_MS, place);
+                    });
+                },
+            };
+        },
+    }));
 
     useImagePreload(activeList, profileFeedIndex, 5);
 
@@ -650,7 +698,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
             <div
                 key={user.id}
                 ref={scrollContainerRef}
-                className="w-full h-full overflow-y-auto no-scrollbar pb-20 overscroll-behavior-y-contain"
+                className="w-full h-full overflow-y-auto overflow-x-hidden no-scrollbar pb-20 overscroll-behavior-y-contain"
                 onScroll={handleScroll}
             >
                 {/* Header Toolbar */}
@@ -770,7 +818,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
                     </div>
                 </div>
 
-                <div className="w-full min-h-screen">
+                <div ref={tabContentRef} className="w-full min-h-screen">
                     {tabErrors[currentTabId] ? (
                         <div onClick={() => fetchTabData(currentTabId)} className="p-20 mt-10 flex flex-col items-center justify-center cursor-pointer active:scale-95 transition-transform group">
                             <div className="w-14 h-14 rounded-full bg-red-500/10 flex items-center justify-center mb-4 group-hover:bg-red-500/20 transition-colors">

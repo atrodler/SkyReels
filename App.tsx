@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef, useMemo, useCallback, Suspense } fr
 import { HashRouter } from 'react-router-dom';
 import FeedItem from './components/FeedItem';
 import { type SearchTabHandle } from './components/SearchTab';
+import type { ProfileSwipeHandle } from './components/ProfileTab';
 import AnimatedDropdown from './components/AnimatedDropdown';
 
 // Lazy-loaded tabs — not needed on first paint; each becomes its own JS chunk
@@ -269,6 +270,7 @@ const App: React.FC = () => {
     const mainScrollRef = useRef<HTMLDivElement>(null);
     const feedContainerRef = useRef<HTMLDivElement>(null);
     const searchTabRef = useRef<SearchTabHandle>(null);
+    const profileSwipeRef = useRef<ProfileSwipeHandle>(null);
     const infiniteSentinelRef = useRef<HTMLDivElement>(null);
     const followingMenuRef = useRef(null);
     const forYouMenuRef = useRef(null);
@@ -816,9 +818,12 @@ const App: React.FC = () => {
                 () => { el.style.scrollSnapType = ''; }),
         };
     };
-    /** The side menu follows the finger, then opens or slides back. */
-    const menuMover = (): SwipeMover | null => {
-        const panel = sideMenuPanelRef.current as HTMLElement | null;
+    /** The side menu (from the left) or the notifications panel (from the
+     *  right) follows the finger, then opens or slides back. */
+    const panelMover = (side: 'left' | 'right'): SwipeMover | null => {
+        const panel = (side === 'left' ? sideMenuPanelRef.current : notifMenuPanelRef.current) as HTMLElement | null;
+        const open = side === 'left' ? handleOpenMenu : handleOpenNotifications;
+        const sign = side === 'left' ? -1 : 1; // where the panel waits while closed
         const backdrop = panel?.previousElementSibling as HTMLElement | null;
         if (!panel || !backdrop) return null;
         const width = panel.offsetWidth;
@@ -836,11 +841,11 @@ const App: React.FC = () => {
                 panel.style.transition = backdrop.style.transition = 'none';
                 panel.style.visibility = 'visible';
                 panel.style.opacity = '1';
-                panel.style.transform = `translateX(${shown - width}px)`;
+                panel.style.transform = `translateX(${sign * (width - shown)}px)`;
                 backdrop.style.opacity = String(shown / width);
             },
             settle: (go) => {
-                if (go) handleOpenMenu();
+                if (go) open();
                 // After React has applied the open/closed classes: the stylesheet's
                 // transition then animates from where the finger left the menu.
                 requestAnimationFrame(clear);
@@ -851,8 +856,13 @@ const App: React.FC = () => {
     useTabSwipe(mainScrollRef, !isAuthChecking && isAuthenticated && !isFullScreenHeld && !isFocusLocked && !isMenuOpen && !isNotificationsOpen && !isChatOpen,
         (direction) => {
             const page = mainScrollRef.current ? Math.round(mainScrollRef.current.scrollLeft / mainScrollRef.current.clientWidth) : activeIndex;
-            if (page === TAB.HOME && direction === -1) return menuMover();
+            if (page === TAB.HOME && direction === -1) return panelMover('left');
             if (page === TAB.SEARCH) return searchTabRef.current?.subTabMover(direction) ?? pageMover(direction);
+            if (page === TAB.PROFILE) {
+                // Posts → Replies → Media → Feeds → Lists, then the notifications panel.
+                return profileSwipeRef.current?.subTabMover(direction)
+                    ?? (direction === 1 ? panelMover('right') : pageMover(direction));
+            }
             return pageMover(direction);
         });
 
@@ -1221,6 +1231,7 @@ const App: React.FC = () => {
                             <div className="min-w-full h-full snap-start snap-stop-always overflow-hidden z-20">
                                 <Suspense fallback={<div className="w-full h-full bg-black" />}>
                                 <ProfileTab
+                                    swipeRef={profileSwipeRef}
                                     user={profileUser || currentUserProfile}
                                     currentUser={currentUserProfile}
                                     onBack={() => { setProfileUser(null); if (previousTabIndex !== null) { scrollToPage(previousTabIndex, true); setPreviousTabIndex(null); } }}

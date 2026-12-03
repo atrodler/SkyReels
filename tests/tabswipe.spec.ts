@@ -2,7 +2,8 @@ import { test, expect, type Page } from '@playwright/test';
 import { mockBluesky } from './mockBluesky';
 
 // Horizontal swipes go through the app in this order (hooks/useTabSwipe.ts):
-//   side menu ← Home → Explore → Feeds → Trends → Messages → Profile
+//   side menu ← Home → Explore → Feeds → Trends → Messages
+//     → Profile: Posts → Replies → Media → Feeds → Lists → notifications panel
 
 const openApp = async (page: Page) => {
   await mockBluesky(page);
@@ -18,7 +19,12 @@ const where = async (page: Page) => {
     .evaluate((el) => el.scrollLeft / el.clientWidth);
   const section = await page.evaluate(() => [...document.querySelectorAll('button')]
     .map((b) => b.textContent?.trim()).find((t) => ['explore', 'feeds', 'trends'].includes(t ?? '')));
-  return Number.isInteger(tab) ? (tab === 1 ? `search:${section}` : ['home', '', 'messages', 'profile'][tab]) : `moving:${tab}`;
+  const profileTab = await page.evaluate(() => [...document.querySelectorAll('button.bg-white.text-black')]
+    .map((b) => b.textContent?.trim()).find((t) => ['Posts', 'Replies', 'Media', 'Feeds', 'Lists'].includes(t ?? '')));
+  if (!Number.isInteger(tab)) return `moving:${tab}`;
+  if (tab === 1) return `search:${section}`;
+  if (tab === 3) return `profile:${profileTab}`;
+  return ['home', '', 'messages'][tab];
 };
 
 const menuVisible = (page: Page) => page.getByText('History', { exact: true }).first().isVisible();
@@ -37,14 +43,25 @@ const swipe = async (page: Page, dx: number, { y = 450, steps = 10 } = {}) => {
   await page.waitForTimeout(800);
 };
 
-test('swiping left goes Home → Explore → Feeds → Trends → Messages → Profile, and back', async ({ page }) => {
+const notificationsVisible = (page: Page) => page.getByText('followed you').first().isVisible();
+
+test('swiping left goes Home → Explore → Feeds → Trends → Messages → Profile tabs → notifications, and back', async ({ page }) => {
   await openApp(page);
-  const forward = ['search:explore', 'search:feeds', 'search:trends', 'messages', 'profile', 'profile'];
+  const forward = ['search:explore', 'search:feeds', 'search:trends', 'messages',
+    'profile:Posts', 'profile:Replies', 'profile:Media', 'profile:Feeds', 'profile:Lists'];
   for (const expected of forward) {
     await swipe(page, -250);
     expect(await where(page)).toBe(expected);
   }
-  const backward = ['messages', 'search:trends', 'search:feeds', 'search:explore', 'home'];
+  expect(await notificationsVisible(page)).toBe(false);
+  await swipe(page, -250);
+  expect(await notificationsVisible(page)).toBe(true);
+  await page.getByRole('button', { name: 'Close notifications' }).click();
+  await page.waitForTimeout(800);
+  expect(await notificationsVisible(page)).toBe(false);
+
+  const backward = ['profile:Feeds', 'profile:Media', 'profile:Replies', 'profile:Posts',
+    'messages', 'search:trends', 'search:feeds', 'search:explore', 'home'];
   for (const expected of backward) {
     await swipe(page, 250);
     expect(await where(page)).toBe(expected);
@@ -97,4 +114,20 @@ test('swiping sideways on a photo gallery changes photo, not tab', async ({ page
   await expect(page.getByText('A gallery with three images.').first()).toBeInViewport();
   await swipe(page, -250, { y: 400 });
   expect(await where(page)).toBe('home');
+});
+
+test("back undoes swipes between the profile's tabs", async ({ page }) => {
+  await openApp(page);
+  await page.locator('div[class*="z-[66]"] button').nth(4).click();
+  await page.waitForTimeout(800);
+  expect(await where(page)).toBe('profile:Posts');
+  await swipe(page, -250);
+  await swipe(page, -250);
+  expect(await where(page)).toBe('profile:Media');
+  await page.evaluate(() => { history.back(); });
+  await page.waitForTimeout(900);
+  expect(await where(page)).toBe('profile:Replies');
+  await page.evaluate(() => { history.back(); });
+  await page.waitForTimeout(900);
+  expect(await where(page)).toBe('profile:Posts');
 });
