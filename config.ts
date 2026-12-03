@@ -23,6 +23,10 @@ export const TAB_SCROLL_DURATION_MS = 250;
  *  back history. Must be longer than a tab takes to pass by in the animation. */
 export const TAB_SETTLE_MS = 200;
 
+/** Time (ms) a horizontal swipe takes to finish once the finger lifts: tabs,
+ *  Explore sections and the side menu (hooks/useTabSwipe.ts). */
+export const TAB_SWIPE_SETTLE_MS = 280;
+
 // ── Feed swipe (hooks/useSwipePager.ts) ──────────────────────────────────────
 
 /** Time (ms) to settle when a whole screen is left to move; less distance takes

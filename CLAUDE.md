@@ -41,7 +41,7 @@ Verification = `npx tsc --noEmit` + `npm run test:ui` (it builds first) + a manu
 
 - Branch `testing` on GitHub (`atrodler/SkyReels`); `main` is the stable branch. Last big commit: `3c5cd88` (accounts, dock, back navigation, swipe, UI tests).
 - `npx tsc --noEmit` → 0 errors; `npm run build` passes (warning: main chunk > 500 kB).
-- Last full `npm run test:ui`: 92/92 twice in a cloud session (2026-12-03, commit `4ec974f`).
+- Last full `npm run test:ui`: 104/104 in a cloud session (2026-12-03, horizontal swipes).
 - **`@types/react` / `@types/react-dom` are NOT installed** → all React APIs are typed as `any`, so TS gives little protection in components. `ErrorBoundary` uses `declare readonly props` as a workaround. Installing the types is the proper fix but will surface many new errors (see Task 13/51).
 - `EMOJI_TAGS` must have unique keys (duplicates silently drop tags — the last one wins). Keep `scripts/patch_tags.mjs` in sync if you edit it.
 - Some actions say they worked but do nothing (block user, mute thread, save post, mute words): see Tasks 75–77 in `TASKS.md`.
@@ -116,11 +116,12 @@ AT Proto API (bsky.social)
 | `services/capacitor.ts` | Native bridge wrappers (StatusBar, SplashScreen, Haptics, back button). All functions are safe no-ops in a browser. `onHardwareBack` handler returning `false` closes the app. |
 | `services/backNavigation.ts` + `hooks/useBackState.ts` | Back history: one browser history entry per step (see *Back navigation*). `components/ExitHint.tsx` shows "Press back again to exit". |
 | `hooks/useSwipePager.ts` | Touch swipes between posts in the three vertical feeds (see *Swiping between posts*). |
+| `hooks/useTabSwipe.ts` | Horizontal touch swipes between the menu, tabs and Search sections (see *Swiping between posts*). |
 | `hooks/useQueries.ts` | All TanStack Query hooks + centralized `queryKeys` factory. Mutations (like/unlike, follow/unfollow, repost, feed toggle) with optimistic updates live here. `updatePostInCache` walks all infinite caches to update posts in-place. |
 | `hooks/useVideoPlayback.ts` | HLS lifecycle (via `hls.js`). **Two separate effects**: (1) HLS init on `videoUrl`/mount change; (2) play/pause on `isActive`/`isPaused`/`isScrubbing` change. This split prevents HLS re-init on every play/pause toggle. |
 | `hooks/useAppInitialization.ts` | Session resume, old-format migration, multi-account profile loading. `switchAccount` reloads the page to flush the query cache. |
 | `hooks/useGestures.ts` | Pull-to-refresh with logarithmic resistance: `Math.pow(diff, 0.85)`, 70 px trigger threshold. |
-| `tests/` | Playwright tests with a fake Bluesky (`mockBluesky.ts`): `visual` (screenshots), `dock`, `layers`, `session`, `back`, `swipe`. |
+| `tests/` | Playwright tests with a fake Bluesky (`mockBluesky.ts`): `visual` (screenshots), `dock`, `layers`, `session`, `back`, `swipe`, `tabswipe`. |
 | `hooks/useImagePreload.ts` | Preloads cover images for the next N posts to prevent black flashes. |
 | `types.ts` | Canonical types: `User`, `Post`, `Comment`, `Notification`, `Conversation`, `StoryGroup`, `Tab` enum. |
 | `constants.tsx` | Lucide icon re-exports, mock/fallback data, `MOCK_SETTINGS_STRUCTURE` (6 declarative categories, `isFunctional` flag, `atpType`/`atpKey` for AT Proto preference mapping). |
@@ -137,6 +138,8 @@ AT Proto API (bsky.social)
 ### Swiping between posts
 
 `hooks/useSwipePager.ts` handles TOUCH swipes in the three vertical feeds (home, profile post viewer, search post viewer): it turns scroll-snap off during the gesture and animates the settle itself, because browsers don't allow changing scroll-snap's speed. Mouse wheel, keyboard and `scrollTo` still use native scroll-snap. Tuning values are in `config.ts` (`FEED_SWIPE_*`). Decisions use the finger's movement, not the scroll position (a swipe can interrupt the previous animation). Elements that must not start a swipe: `.progress-bar-container` or `data-no-swipe`.
+
+**Horizontal swipes** (`hooks/useTabSwipe.ts`, wired in `App.tsx`): side menu ← Home → Explore → Feeds → Trends → Messages → Profile. The browser can't do it alone (the feed takes every touch with `touch-action: none`, and the Search sections and the menu are not pager pages), so the hook follows the finger and a "mover" settles it: the pager (`scrollLeft`), the Search sections (`SearchTab.subTabMover`, panes slide with the CSS `translate` property) or the side menu panel. It sets `touch-action: pan-y` on everything inside the pager except horizontal strips (`.overflow-x-auto/-scroll`), which keep their own swipe, as do `[data-no-tab-swipe]` (multi-photo galleries) and `IGNORED` elements. Arriving at Search from Messages shows Trends (`jumpToSubTab`). Off in focus mode, with the menu/notifications or a chat open. Covered by `tests/tabswipe.spec.ts`.
 
 Keep `FeedItem` props stable (`useCallback`): otherwise every mounted post re-renders mid-swipe. Off-screen posts pause their animations (`animationPlayState`). `tests/swipe.spec.ts` covers it; on a busy computer quick swipes can arrive late, so its `quickSwipes` helper checks their real timing and retries.
 

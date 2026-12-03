@@ -21,6 +21,8 @@ export const ImageGallery: React.FC<ImageGalleryProps> = React.memo(({ images, a
     return (
         <div
             className="relative w-full h-full overflow-hidden"
+            // Swiping sideways changes photo, not tab (hooks/useTabSwipe.ts).
+            data-no-tab-swipe={images.length > 1 || undefined}
             onTouchStart={(e) => {
                 if (e.touches.length !== 1) return;
                 galleryTouchStartX.current = e.touches[0].clientX;

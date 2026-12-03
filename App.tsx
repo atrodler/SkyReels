@@ -31,12 +31,13 @@ import { useSwipePager } from './hooks/useSwipePager';
 import { useImagePreload } from './hooks/useImagePreload';
 import { useAppStore } from './store/useAppStore';
 import { useBackState, useBackOverlay } from './hooks/useBackState';
+import { useTabSwipe, animateValue, type SwipeDirection, type SwipeMover } from './hooks/useTabSwipe';
 import { startBackNavigation, goBack, TAB_STATE_ID, PROFILE_STATE_ID } from './services/backNavigation';
 import ExitHint from './components/ExitHint';
 import { logger } from './services/logger';
 import { useTimelineQuery, useSavedFeedsQuery } from './hooks/useQueries';
 import { initCapacitor, hideSplash, onHardwareBack } from './services/capacitor';
-import { TAB_SCROLL_DURATION_MS, INFINITE_SCROLL_ROOT_MARGIN, FEED_VIRTUAL_WINDOW, FOCUS_HOLD_MS, FOCUS_LOCK_HOLD_MS, TAB_SETTLE_MS, OUT_OF_FOCUS_CLASS } from './config';
+import { TAB_SCROLL_DURATION_MS, INFINITE_SCROLL_ROOT_MARGIN, FEED_VIRTUAL_WINDOW, FOCUS_HOLD_MS, FOCUS_LOCK_HOLD_MS, TAB_SETTLE_MS, OUT_OF_FOCUS_CLASS, TAB_SWIPE_SETTLE_MS } from './config';
 
 const ScrollingTabLabel: React.FC<{
     text: string;
@@ -796,6 +797,64 @@ const App: React.FC = () => {
     useEffect(() => {
         if (isAuthenticated) startBackNavigation();
     }, [isAuthenticated]);
+
+    // ── Horizontal swipes: menu ← Home → Explore → Feeds → Trends → Messages → Profile ──
+    const pageMover = (direction: SwipeDirection): SwipeMover | null => {
+        const el = mainScrollRef.current;
+        if (!el) return null;
+        const width = el.clientWidth;
+        const page = Math.round(el.scrollLeft / width);
+        const target = page + direction;
+        if (target < TAB.HOME || target > TAB.PROFILE) return null;
+        // Arriving at Search from the right shows its last section (Trends).
+        if (target === TAB.SEARCH) searchTabRef.current?.jumpToSubTab(direction === 1 ? 'EXPLORE' : 'TRENDS');
+        el.style.scrollSnapType = 'none';
+        return {
+            move: (dx) => { el.scrollLeft = page * width + direction * Math.min(dx, width); },
+            settle: (go) => animateValue(el.scrollLeft, (go ? target : page) * width, TAB_SWIPE_SETTLE_MS,
+                (left) => { el.scrollLeft = left; },
+                () => { el.style.scrollSnapType = ''; }),
+        };
+    };
+    /** The side menu follows the finger, then opens or slides back. */
+    const menuMover = (): SwipeMover | null => {
+        const panel = sideMenuPanelRef.current as HTMLElement | null;
+        const backdrop = panel?.previousElementSibling as HTMLElement | null;
+        if (!panel || !backdrop) return null;
+        const width = panel.offsetWidth;
+        const clear = () => {
+            for (const el of [panel, backdrop]) {
+                el.style.transition = '';
+                el.style.opacity = '';
+            }
+            panel.style.transform = '';
+            panel.style.visibility = '';
+        };
+        return {
+            move: (dx) => {
+                const shown = Math.min(dx, width);
+                panel.style.transition = backdrop.style.transition = 'none';
+                panel.style.visibility = 'visible';
+                panel.style.opacity = '1';
+                panel.style.transform = `translateX(${shown - width}px)`;
+                backdrop.style.opacity = String(shown / width);
+            },
+            settle: (go) => {
+                if (go) handleOpenMenu();
+                // After React has applied the open/closed classes: the stylesheet's
+                // transition then animates from where the finger left the menu.
+                requestAnimationFrame(clear);
+            },
+        };
+    };
+    // Only once the pager is on screen (not while "Loading..." shows).
+    useTabSwipe(mainScrollRef, !isAuthChecking && isAuthenticated && !isFullScreenHeld && !isFocusLocked && !isMenuOpen && !isNotificationsOpen && !isChatOpen,
+        (direction) => {
+            const page = mainScrollRef.current ? Math.round(mainScrollRef.current.scrollLeft / mainScrollRef.current.clientWidth) : activeIndex;
+            if (page === TAB.HOME && direction === -1) return menuMover();
+            if (page === TAB.SEARCH) return searchTabRef.current?.subTabMover(direction) ?? pageMover(direction);
+            return pageMover(direction);
+        });
 
     const handleDockSameTap = (index: number) => {
         // 1. Close any open global drawers/modals first

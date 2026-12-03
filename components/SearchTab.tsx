@@ -14,14 +14,24 @@ import FeedItem from './FeedItem';
 import { TextPostThumbnail } from './TextPostThumbnail';
 import { useGestures } from '../hooks/useGestures';
 import { useImagePreload } from '../hooks/useImagePreload';
-import { OUT_OF_FOCUS_CLASS } from '../config';
+import { OUT_OF_FOCUS_CLASS, TAB_SWIPE_SETTLE_MS } from '../config';
+import type { SwipeDirection, SwipeMover } from '../hooks/useTabSwipe';
 
 // ... interfaces
 
 export interface SearchTabHandle {
     scrollToTop: () => void;
     popState: () => boolean;
+    /** What a horizontal swipe moves inside this tab (the Explore / Feeds /
+     *  Trends sections), or null when the swipe should change tab instead. */
+    subTabMover: (direction: SwipeDirection) => SwipeMover | null;
+    /** Shows a section without its slide (the tab is arriving off screen). */
+    jumpToSubTab: (tab: SubTab) => void;
 }
+
+type SubTab = 'EXPLORE' | 'FEEDS' | 'TRENDS';
+const SUB_TABS: SubTab[] = ['EXPLORE', 'FEEDS', 'TRENDS'];
+const SUB_TAB_TRANSITION = `translate ${TAB_SWIPE_SETTLE_MS}ms cubic-bezier(0.32, 0.72, 0, 1)`;
 
 interface SearchTabProps {
     isAuthenticated: boolean;
@@ -442,7 +452,52 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
 
     useSwipePager(exploreFeedOverlayRef, isViewingPost);
 
+    // Sections sit side by side (Explore, Feeds, Trends) and slide horizontally.
+    const subTabIndex = SUB_TABS.indexOf(activeTab);
+    const [instantSubTab, setInstantSubTab] = useState(false);
+    useEffect(() => {
+        if (!instantSubTab) return;
+        const frame = requestAnimationFrame(() => setInstantSubTab(false));
+        return () => cancelAnimationFrame(frame);
+    }, [instantSubTab]);
+    const paneStyle = (tab: SubTab, extraTransition = ''): React.CSSProperties => ({
+        translate: `${(SUB_TABS.indexOf(tab) - subTabIndex) * 100}% 0`,
+        transition: [extraTransition, instantSubTab ? '' : SUB_TAB_TRANSITION].filter(Boolean).join(', ') || 'none',
+    });
+
     useImperativeHandle(ref, () => ({
+        subTabMover: (direction) => {
+            if (isSearchMode || isViewingPost) return null;
+            const target = subTabIndex + direction;
+            if (target < 0 || target >= SUB_TABS.length) return null;
+            const panes = [exploreScrollRef.current, feedsScrollRef.current, trendsScrollRef.current];
+            if (panes.some((pane) => !pane)) return null;
+            const transitions = panes.map((pane) => pane!.style.transition);
+            const width = panes[0]!.clientWidth;
+            return {
+                move: (dx) => {
+                    const shift = -direction * Math.min(dx, width);
+                    panes.forEach((pane, i) => {
+                        pane!.style.transition = 'none';
+                        pane!.style.translate = `${(i - subTabIndex) * width + shift}px 0`;
+                    });
+                },
+                settle: (go) => {
+                    const final = go ? target : subTabIndex;
+                    // Back to the stylesheet's slide, which animates from where the finger left it.
+                    panes.forEach((pane, i) => {
+                        pane!.style.transition = transitions[i];
+                        pane!.style.translate = `${(i - final) * 100}% 0`;
+                    });
+                    if (go) onTabChange(SUB_TABS[target]);
+                },
+            };
+        },
+        jumpToSubTab: (tab) => {
+            if (tab === activeTab) return;
+            setInstantSubTab(true);
+            onTabChange(tab);
+        },
         scrollToTop: () => {
             if (selectedSearchPost !== null || selectedExploreIndex !== null) {
                 // Return to tab content if a video/post is maximized
@@ -998,8 +1053,8 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                 <div 
                     ref={exploreScrollRef} 
                     onScroll={onExploreScroll} 
-                    className={`absolute inset-0 overflow-y-auto no-scrollbar pb-32 transition-opacity duration-300 ${activeTab === 'EXPLORE' ? 'opacity-100 z-10' : 'opacity-0 z-0 pointer-events-none'}`}
-                    style={{ transform: activeTab === 'EXPLORE' ? `translateY(${pullY}px)` : 'none', transition: isRefreshing ? 'transform 0.5s' : 'none' }}
+                    className={`absolute inset-0 overflow-y-auto no-scrollbar pb-32 ${activeTab === 'EXPLORE' ? 'z-10' : 'z-0 pointer-events-none'}`}
+                    style={{ transform: activeTab === 'EXPLORE' ? `translateY(${pullY}px)` : 'none', ...paneStyle('EXPLORE', isRefreshing ? 'transform 0.5s' : '') }}
                     onTouchStart={activeTab === 'EXPLORE' ? handlePullStart : undefined} 
                     onTouchMove={activeTab === 'EXPLORE' ? handlePullMove : undefined} 
                     onTouchEnd={activeTab === 'EXPLORE' ? handlePullEnd : undefined}
@@ -1039,8 +1094,8 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                 <div
                     ref={feedsScrollRef}
                     onScroll={onFeedsScroll}
-                    className={`absolute top-[52px] bottom-0 left-0 right-0 overflow-y-auto no-scrollbar pb-32 transition-opacity duration-300 z-20 bg-black ${activeTab === 'FEEDS' ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
-                    style={{ overflowAnchor: 'none', transform: `translateY(${pullY}px)`, transition: isRefreshing ? 'transform 0.5s' : 'none' }}
+                    className={`absolute top-[52px] bottom-0 left-0 right-0 overflow-y-auto no-scrollbar pb-32 z-20 bg-black ${activeTab === 'FEEDS' ? '' : 'pointer-events-none'}`}
+                    style={{ overflowAnchor: 'none', transform: `translateY(${pullY}px)`, ...paneStyle('FEEDS', isRefreshing ? 'transform 0.5s' : '') }}
                     onTouchStart={handlePullStart} onTouchMove={handlePullMove} onTouchEnd={handlePullEnd}
                 >
                     <RefreshIndicator pullY={pullY} isRefreshing={isRefreshing} />
@@ -1060,7 +1115,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                     )}
                 </div>
 
-                <div ref={trendsScrollRef} className={`absolute inset-0 overflow-y-auto no-scrollbar pb-[85px] bg-[#161618] transition-opacity duration-300 ${activeTab === 'TRENDS' ? 'opacity-100 z-10' : 'opacity-0 z-0 pointer-events-none'}`}>
+                <div ref={trendsScrollRef} style={paneStyle('TRENDS')} className={`absolute inset-0 overflow-y-auto no-scrollbar pb-[85px] bg-[#161618] ${activeTab === 'TRENDS' ? 'z-10' : 'z-0 pointer-events-none'}`}>
                     <div className="pt-[52px] flex flex-col min-h-full">
                         <div className="px-1 py-1">
                             <div className="bg-[#09090b] border border-white/10 rounded-2xl p-4 overflow-hidden relative group shadow-2xl">
