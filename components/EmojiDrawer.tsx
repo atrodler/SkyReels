@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { useOpeningSlide } from '../hooks/useOpeningSlide';
 import { Icons } from '../constants';
 
 interface EmojiDrawerProps {
@@ -1968,15 +1969,13 @@ const EmojiDrawer: React.FC<EmojiDrawerProps> = ({ isOpen, onClose, onSelectEmoj
         let timeout: ReturnType<typeof setTimeout>;
         if (isOpen) {
             setIsRendered(true);
-            requestAnimationFrame(() => {
-                requestAnimationFrame(() => { setIsAnimating(true); });
-            });
         } else {
             setIsAnimating(false);
             timeout = setTimeout(() => { setIsRendered(false); setSearchTerm(''); }, 400);
         }
         return () => clearTimeout(timeout);
     }, [isOpen]);
+    useOpeningSlide(isOpen && isRendered, isAnimating, setIsAnimating);
 
     const handleTouchStart = (e: React.TouchEvent) => {
         const scrollEl = scrollContainerRef.current;

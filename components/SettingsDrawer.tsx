@@ -1,6 +1,7 @@
 
 // ... imports ...
 import React, { useState, useEffect, useRef, useMemo } from 'react';
+import { useOpeningSlide } from '../hooks/useOpeningSlide';
 import { Icons, MOCK_SETTINGS_STRUCTURE } from '../constants';
 import { logout } from '../services/atp';
 
@@ -112,17 +113,13 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
         let timeout: ReturnType<typeof setTimeout>;
         if (isOpen) {
             setIsRendered(true);
-            requestAnimationFrame(() => {
-                requestAnimationFrame(() => {
-                    setIsAnimating(true);
-                });
-            });
         } else {
             setIsAnimating(false);
             timeout = setTimeout(() => setIsRendered(false), 400); // 400ms
         }
         return () => clearTimeout(timeout);
     }, [isOpen]);
+    useOpeningSlide(isOpen && isRendered, isAnimating, setIsAnimating);
 
     const handleTouchStart = (e: React.TouchEvent) => {
         const target = e.target as HTMLElement;

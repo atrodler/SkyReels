@@ -1,6 +1,7 @@
 
 // ... existing imports ...
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import { useOpeningSlide } from '../hooks/useOpeningSlide';
 import { useBackState, useBackOverlay } from '../hooks/useBackState';
 import { Icons, MOCK_COMMENTS, CURRENT_USER, linkifyText } from '../constants';
 import { Post, Comment, User } from '../types';
@@ -431,11 +432,6 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
                 setIsMaximized(lastIsMaximizedRef.current);
             }
 
-            requestAnimationFrame(() => {
-                requestAnimationFrame(() => {
-                    setIsAnimating(true);
-                });
-            });
         } else {
             setIsAnimating(false);
             lastIsMaximizedRef.current = isMaximized;
@@ -456,6 +452,7 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
         }
         return () => clearTimeout(timeout);
     }, [isOpen, post]);
+    useOpeningSlide(isOpen && isRendered, isAnimating, setIsAnimating);
 
     // ... (auto-expanding textarea effect) ...
     useEffect(() => {

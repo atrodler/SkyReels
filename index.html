@@ -195,6 +195,10 @@
 
 </head>
   <body>
+    <!-- The Tailwind CDN creates a class's CSS only after it first appears. Drawers
+         slide from these classes on their first opening, so they must exist from
+         the start (hooks/useOpeningSlide.ts). -->
+    <div id="tailwind-drawer-classes" hidden class="translate-y-full translate-y-0 opacity-0 opacity-100 -translate-y-2 scale-95 scale-100"></div>
     <div id="root"></div>
   <script type="module" src="/index.tsx"></script>
 </body>

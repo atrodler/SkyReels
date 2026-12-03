@@ -1,5 +1,6 @@
 // ... imports ...
 import React, { useState, useEffect, useRef } from 'react';
+import { useOpeningSlide } from '../hooks/useOpeningSlide';
 import { Icons, CURRENT_USER } from '../constants';
 import { Post } from '../types';
 import UserHandle from './UserHandle';
@@ -74,12 +75,6 @@ const ContextMenuDrawer: React.FC<ContextMenuDrawerProps> = ({ isOpen, onClose, 
         if (isOpen) {
             setIsRendered(true);
             setToastMessage(null);
-            // Small delay to ensure DOM is mounted before starting animation
-            requestAnimationFrame(() => {
-                requestAnimationFrame(() => {
-                    setIsAnimating(true);
-                });
-            });
         } else {
             setIsAnimating(false);
             // Wait for transition (400ms) to finish before unmounting
@@ -88,6 +83,7 @@ const ContextMenuDrawer: React.FC<ContextMenuDrawerProps> = ({ isOpen, onClose, 
 
         return () => clearTimeout(timeout);
     }, [isOpen]);
+    useOpeningSlide(isOpen && isRendered, isAnimating, setIsAnimating);
 
     // ... (rest of drag handlers and action functions remain same) ...
     const handleTouchStart = (e: React.TouchEvent) => {

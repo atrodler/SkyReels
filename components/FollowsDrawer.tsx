@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
+import { useOpeningSlide } from '../hooks/useOpeningSlide';
 import { User } from '../types';
 import { Icons } from '../constants';
 import { getFollowers, getFollowing } from '../services/atp';
@@ -63,13 +64,13 @@ const FollowsDrawer: React.FC<FollowsDrawerProps> = ({ isOpen, onClose, user, in
             setIsRendered(true);
             setIsSearchActive(false);
             setSearchQuery('');
-            requestAnimationFrame(() => requestAnimationFrame(() => setIsAnimating(true)));
         } else {
             setIsAnimating(false);
             timeout = setTimeout(() => setIsRendered(false), 400);
         }
         return () => clearTimeout(timeout);
     }, [isOpen]);
+    useOpeningSlide(isOpen && isRendered, isAnimating, setIsAnimating);
 
     useEffect(() => {
         if (isOpen && user) {

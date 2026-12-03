@@ -208,6 +208,8 @@ Menu button, notifications button, the feed pill and the back buttons next to th
 
 All drawers follow this interaction contract: backdrop blur → slide-up (`cubic-bezier(0.32, 0.72, 0, 1)`) → swipe-to-close → Escape key → back history (see above). Opening a drawer sets `isPaused = true` in the store to pause video.
 
+Opening starts with `useOpeningSlide(isOpen && isRendered, isAnimating, setIsAnimating)` (`hooks/useOpeningSlide.ts`), never a double `requestAnimationFrame`: that made the opening late and jumpy on phones. The closed/open classes it slides between must be pre-generated for the Tailwind CDN in `index.html` (`#tailwind-drawer-classes`), or the first opening pops in.
+
 ---
 
 ## CSS Conventions

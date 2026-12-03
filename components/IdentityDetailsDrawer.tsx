@@ -1,6 +1,7 @@
 
 // ... imports ...
 import React, { useState, useEffect, useRef } from 'react';
+import { useOpeningSlide } from '../hooks/useOpeningSlide';
 import { Icons, PUBLIC_SERVERS } from '../constants';
 import { User } from '../types';
 
@@ -67,17 +68,13 @@ const IdentityDetailsDrawer: React.FC<IdentityDetailsDrawerProps> = ({ isOpen, o
         if (isOpen) {
             setIsRendered(true);
             setShowFederationInfo(false);
-            requestAnimationFrame(() => {
-                requestAnimationFrame(() => {
-                    setIsAnimating(true);
-                });
-            });
         } else {
             setIsAnimating(false);
             timeout = setTimeout(() => setIsRendered(false), 400); // 400ms
         }
         return () => clearTimeout(timeout);
     }, [isOpen]);
+    useOpeningSlide(isOpen && isRendered, isAnimating, setIsAnimating);
 
     // Drag Handlers
     const handleTouchStart = (e: React.TouchEvent) => {

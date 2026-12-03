@@ -1,6 +1,7 @@
 
 // ... imports ...
 import React, { useState, useEffect, useRef } from 'react';
+import { useOpeningSlide } from '../hooks/useOpeningSlide';
 import { useBackOverlay } from '../hooks/useBackState';
 import { Icons, CURRENT_USER } from '../constants';
 import { User, Post } from '../types';
@@ -80,12 +81,6 @@ const CreatePostModal: React.FC<CreatePostModalProps> = ({ isOpen, onClose, curr
         if (isOpen) {
             setIsExpanded(false); // Reset to compact immediately
             setIsRendered(true);
-            // Double RAF to ensure DOM is painted with initial state before animating
-            requestAnimationFrame(() => {
-                requestAnimationFrame(() => {
-                    setIsAnimating(true);
-                });
-            });
         } else {
             setIsAnimating(false);
             // Wait for animation to finish (400ms)
@@ -97,6 +92,7 @@ const CreatePostModal: React.FC<CreatePostModalProps> = ({ isOpen, onClose, curr
         }
         return () => clearTimeout(timeout);
     }, [isOpen]);
+    useOpeningSlide(isOpen && isRendered, isAnimating, setIsAnimating);
 
     // ... (rest of logic remains same) ...
     const handleBackdropClick = () => {

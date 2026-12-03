@@ -1,6 +1,7 @@
 
 // ... imports ...
 import React, { useRef, useState, useEffect, useMemo } from 'react';
+import { useOpeningSlide } from '../hooks/useOpeningSlide';
 import { Icons, MOCK_USERS, CURRENT_USER } from '../constants';
 import { Post, User } from '../types';
 import UserHandle from './UserHandle';
@@ -105,11 +106,6 @@ const ShareDrawer: React.FC<ShareDrawerProps> = ({ isOpen, onClose, post, profil
 
         if (isOpen) {
             setIsRendered(true);
-            requestAnimationFrame(() => {
-                requestAnimationFrame(() => {
-                    setIsAnimating(true);
-                });
-            });
         } else {
             setIsAnimating(false);
             timeout = setTimeout(() => setIsRendered(false), 400); // 400ms
@@ -117,6 +113,7 @@ const ShareDrawer: React.FC<ShareDrawerProps> = ({ isOpen, onClose, post, profil
 
         return () => clearTimeout(timeout);
     }, [isOpen]);
+    useOpeningSlide(isOpen && isRendered, isAnimating, setIsAnimating);
 
     // Drag Handlers
     const handleTouchStart = (e: React.TouchEvent) => {

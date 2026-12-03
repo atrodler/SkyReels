@@ -1,6 +1,7 @@
 
 // ... imports ...
 import React, { useState, useEffect, useRef } from 'react';
+import { useOpeningSlide } from '../hooks/useOpeningSlide';
 import { Icons } from '../constants';
 import { User } from '../types';
 import { muteUser, blockUser, muteThread, reportPost } from '../services/atp';
@@ -71,11 +72,6 @@ const ProfileContextMenu: React.FC<ProfileContextMenuProps> = ({ isOpen, onClose
         let timeout: ReturnType<typeof setTimeout>;
         if (isOpen) {
             setIsRendered(true);
-            requestAnimationFrame(() => {
-                requestAnimationFrame(() => {
-                    setIsAnimating(true);
-                });
-            });
         } else {
             setIsAnimating(false);
             timeout = setTimeout(() => {
@@ -85,6 +81,7 @@ const ProfileContextMenu: React.FC<ProfileContextMenuProps> = ({ isOpen, onClose
         }
         return () => clearTimeout(timeout);
     }, [isOpen]);
+    useOpeningSlide(isOpen && isRendered, isAnimating, setIsAnimating);
 
     const handleTouchStart = (e: React.TouchEvent) => {
         setIsDragging(true);

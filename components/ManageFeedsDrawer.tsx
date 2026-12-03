@@ -1,6 +1,7 @@
 
 // ... imports ...
 import React, { useState, useEffect, useRef } from 'react';
+import { useOpeningSlide } from '../hooks/useOpeningSlide';
 import { Icons } from '../constants';
 
 interface ManageFeedsDrawerProps {
@@ -49,11 +50,6 @@ const ManageFeedsDrawer: React.FC<ManageFeedsDrawerProps> = ({ isOpen, onClose, 
                 setFeeds(sorted);
             }
 
-            requestAnimationFrame(() => {
-                requestAnimationFrame(() => {
-                    setIsAnimating(true);
-                });
-            });
         } else {
             setIsAnimating(false);
             timeout = setTimeout(() => setIsRendered(false), 400); // 400ms
@@ -61,6 +57,7 @@ const ManageFeedsDrawer: React.FC<ManageFeedsDrawerProps> = ({ isOpen, onClose, 
 
         return () => clearTimeout(timeout);
     }, [isOpen]);
+    useOpeningSlide(isOpen && isRendered, isAnimating, setIsAnimating);
 
     // ... (rest of logic remains same) ...
     const getSortedFeeds = (currentFeeds: any[]) => {

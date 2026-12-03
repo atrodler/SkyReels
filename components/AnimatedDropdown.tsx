@@ -1,5 +1,6 @@
 
 import React, { useEffect, useState } from 'react';
+import { useOpeningSlide } from '../hooks/useOpeningSlide';
 
 interface AnimatedDropdownProps {
   isOpen: boolean;
@@ -23,12 +24,6 @@ const AnimatedDropdown: React.FC<AnimatedDropdownProps> = ({
     
     if (isOpen) {
       setIsRendered(true);
-      // Double RAF to ensure DOM is painted with initial state (opacity-0) before animating
-      requestAnimationFrame(() => {
-          requestAnimationFrame(() => {
-              setIsAnimating(true);
-          });
-      });
     } else {
       setIsAnimating(false);
       // Wait for transition to finish (200ms matching duration)
@@ -37,6 +32,7 @@ const AnimatedDropdown: React.FC<AnimatedDropdownProps> = ({
     
     return () => clearTimeout(timeout);
   }, [isOpen]);
+  useOpeningSlide(isOpen && isRendered, isAnimating, setIsAnimating);
 
   if (!isRendered) return null;
 

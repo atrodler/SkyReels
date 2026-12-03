@@ -1,6 +1,7 @@
 
 // ... imports ...
 import React, { useEffect, useState, useRef } from 'react';
+import { useOpeningSlide } from '../hooks/useOpeningSlide';
 import { Icons, linkifyText } from '../constants';
 
 interface FeedInfoModalProps {
@@ -34,11 +35,6 @@ const FeedInfoModal: React.FC<FeedInfoModalProps> = ({
     let timeout: ReturnType<typeof setTimeout>;
     if (isOpen) {
       setIsRendered(true);
-      requestAnimationFrame(() => {
-        requestAnimationFrame(() => {
-          setIsAnimating(true);
-        });
-      });
     } else {
       setIsAnimating(false);
       timeout = setTimeout(() => {
@@ -48,6 +44,7 @@ const FeedInfoModal: React.FC<FeedInfoModalProps> = ({
     }
     return () => clearTimeout(timeout);
   }, [isOpen]);
+  useOpeningSlide(isOpen && isRendered, isAnimating, setIsAnimating);
 
   const handleTouchStart = (e: React.TouchEvent) => {
     const scrollEl = scrollContainerRef.current as any;

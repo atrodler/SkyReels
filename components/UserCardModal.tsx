@@ -1,6 +1,7 @@
 
 // ... imports ...
 import React, { useEffect, useState, useRef } from 'react';
+import { useOpeningSlide } from '../hooks/useOpeningSlide';
 import { Icons, PUBLIC_SERVERS, linkifyText, extractProfileLinks } from '../constants';
 import { User } from '../types';
 import UserHandle from './UserHandle';
@@ -67,11 +68,6 @@ const UserCardModal: React.FC<UserCardModalProps> = ({ user, onClose, onOpenProf
                 }
             }).catch(() => {});
 
-            requestAnimationFrame(() => {
-                requestAnimationFrame(() => {
-                    setIsAnimating(true);
-                });
-            });
         } else {
             // Exit Sequence
             if (isNavigating) {
@@ -86,6 +82,7 @@ const UserCardModal: React.FC<UserCardModalProps> = ({ user, onClose, onOpenProf
             clearTimeout(timeout);
         };
     }, [user]);
+    useOpeningSlide(!!user && isRendered, isAnimating, setIsAnimating);
 
     // ... (rest of component remains same) ...
     const handleTouchStart = (e: React.TouchEvent) => {

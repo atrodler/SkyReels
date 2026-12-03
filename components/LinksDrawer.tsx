@@ -1,5 +1,6 @@
 
 import React, { useState, useEffect, useRef, useMemo } from 'react';
+import { useOpeningSlide } from '../hooks/useOpeningSlide';
 import { Icons, extractProfileLinks } from '../constants';
 
 import { User } from '../types';
@@ -23,17 +24,13 @@ const LinksDrawer: React.FC<LinksDrawerProps> = ({ isOpen, onClose, user }) => {
         if (isOpen) {
             setIsRendered(true);
             setDragOffset(0);
-            requestAnimationFrame(() => {
-                requestAnimationFrame(() => {
-                    setIsAnimating(true);
-                });
-            });
         } else {
             setIsAnimating(false);
             timeout = setTimeout(() => setIsRendered(false), 400);
         }
         return () => clearTimeout(timeout);
     }, [isOpen]);
+    useOpeningSlide(isOpen && isRendered, isAnimating, setIsAnimating);
 
     const handleTouchStart = (e: React.TouchEvent) => {
         setIsDragging(true);

@@ -1,6 +1,7 @@
 
 // ... imports ...
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import { useOpeningSlide } from '../hooks/useOpeningSlide';
 import { Icons, MOCK_PROFILE_TABS_DATA } from '../constants';
 import { getLikedPosts, getActorLists, agent, createList, deleteList } from '../services/atp';
 
@@ -265,17 +266,13 @@ const LibraryDrawer: React.FC<LibraryDrawerProps> = ({ isOpen, onClose, initialT
             setSelectedIds(new Set());
             loadTabData(initialTab);
 
-            requestAnimationFrame(() => {
-                requestAnimationFrame(() => {
-                    setIsAnimating(true);
-                });
-            });
         } else {
             setIsAnimating(false);
             timeout = setTimeout(() => setIsRendered(false), 400);
         }
         return () => clearTimeout(timeout);
     }, [isOpen, initialTab]);
+    useOpeningSlide(isOpen && isRendered, isAnimating, setIsAnimating);
 
     useEffect(() => {
         setIsManageMode(false);

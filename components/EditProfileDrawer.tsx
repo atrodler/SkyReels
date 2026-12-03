@@ -1,6 +1,7 @@
 
 // ... imports ...
 import React, { useState, useEffect, useRef } from 'react';
+import { useOpeningSlide } from '../hooks/useOpeningSlide';
 import { Icons, CURRENT_USER, extractProfileLinks } from '../constants';
 import { User } from '../types';
 import { updateProfile } from '../services/atp';
@@ -38,11 +39,6 @@ const EditProfileDrawer: React.FC<EditProfileDrawerProps> = ({ isOpen, onClose, 
                 setLinks(extractedLinks.length > 0 ? extractedLinks : ['']);
             }
             setIsRendered(true);
-            requestAnimationFrame(() => {
-                requestAnimationFrame(() => {
-                    setIsAnimating(true);
-                });
-            });
         } else {
             setIsAnimating(false);
             timeout = setTimeout(() => setIsRendered(false), 400); // Sync to duration
@@ -50,6 +46,7 @@ const EditProfileDrawer: React.FC<EditProfileDrawerProps> = ({ isOpen, onClose, 
 
         return () => clearTimeout(timeout);
     }, [isOpen]);
+    useOpeningSlide(isOpen && isRendered, isAnimating, setIsAnimating);
 
     const handleTouchStart = (e: React.TouchEvent) => {
         setIsDragging(true);
