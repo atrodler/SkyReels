@@ -41,7 +41,7 @@ Verification = `npx tsc --noEmit` + `npm run test:ui` (it builds first) + a manu
 
 - Branch `testing` on GitHub (`atrodler/SkyReels`); `main` is the stable branch. Last big commit: `3c5cd88` (accounts, dock, back navigation, swipe, UI tests).
 - `npx tsc --noEmit` → 0 errors; `npm run build` passes (warning: main chunk > 500 kB).
-- Last full `npm run test:ui`: 2026-12-03, Settings work: 118/122, the 4 failures were the reviewed, intended screenshot changes (Settings, comment order), since updated; `settings.spec.ts` 9/9.
+- Last full `npm run test:ui`: 131/131 in a cloud session (2026-12-03, Settings work + `@atproto/api` 0.32).
 - **`@types/react` / `@types/react-dom` are NOT installed** → all React APIs are typed as `any`, so TS gives little protection in components. `ErrorBoundary` uses `declare readonly props` as a workaround. Installing the types is the proper fix but will surface many new errors (see Task 13/51).
 - `EMOJI_TAGS` must have unique keys (duplicates silently drop tags — the last one wins). Keep `scripts/patch_tags.mjs` in sync if you edit it.
 - Some actions say they worked but do nothing (block user, mute thread, save post): see Tasks 75–76 in `TASKS.md`. Mute words and Hide Post now really work (Settings, 2026-12-03).
