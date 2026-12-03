@@ -31,7 +31,7 @@ npm run test:ui:update # Re-approve screenshots — ONLY after reviewing an inte
 
 Verification = `npx tsc --noEmit` + `npm run test:ui` (it builds first) + a manual check in the browser. No linter is configured.
 
-`npm run test:ui` uses port 4317 and a fake Bluesky backend (`tests/mockBluesky.ts`): no real account is involved. Browser: the installed Chrome on Windows/macOS, Chromium on Linux/cloud (`/opt/pw-browsers/chromium` when present). Run it before and after every change; failures are shown with `npx playwright show-report`. **Never update screenshots or raise `maxDiffPixels` just to get a pass.** References are kept per OS in `tests/__screenshots__/{win32,linux}/` (fonts render differently); a UI change must update both sets: the one for the OS you are on with `npm run test:ui:update`, and tell the owner the other set needs regenerating there. Tests need the network (Tailwind CDN, Google Fonts). Not covered: animations, video playback, open chats, populated lists.
+`npm run test:ui` uses port 4317 and a fake Bluesky backend (`tests/mockBluesky.ts`): no real account is involved. Browser: the installed Chrome on Windows/macOS, Chromium on Linux/cloud (`/opt/pw-browsers/chromium` when present). Run it before and after every change; failures are shown with `npx playwright show-report`. **Never update screenshots or raise `maxDiffPixels` just to get a pass.** Screenshots are kept **for Linux only** (`tests/__screenshots__/linux/`, decided 2026-12-03): fonts render differently on Windows, so `visual.spec.ts` is skipped there and only the behaviour specs run. Create/update screenshots in a cloud session, after reviewing the diff. Tests need the network (Tailwind CDN, Google Fonts). Not covered: animations, video playback, open chats, populated lists.
 
 ### Git hooks
 
@@ -41,7 +41,7 @@ Verification = `npx tsc --noEmit` + `npm run test:ui` (it builds first) + a manu
 
 - Branch `testing` on GitHub (`atrodler/SkyReels`); `main` is the stable branch. Last big commit: `3c5cd88` (accounts, dock, back navigation, swipe, UI tests).
 - `npx tsc --noEmit` → 0 errors; `npm run build` passes (warning: main chunk > 500 kB).
-- Last full `npm run test:ui`: 88/88 passed on Windows (2026-12-02). **After it, only `tests/swipe.spec.ts` was run** (long-press change, 18/18): a full-suite run is pending.
+- Last full `npm run test:ui`: 92/92 twice in a cloud session (2026-12-03, commit `4ec974f`).
 - **`@types/react` / `@types/react-dom` are NOT installed** → all React APIs are typed as `any`, so TS gives little protection in components. `ErrorBoundary` uses `declare readonly props` as a workaround. Installing the types is the proper fix but will surface many new errors (see Task 13/51).
 - `EMOJI_TAGS` must have unique keys (duplicates silently drop tags — the last one wins). Keep `scripts/patch_tags.mjs` in sync if you edit it.
 - Some actions say they worked but do nothing (block user, mute thread, save post, mute words): see Tasks 75–77 in `TASKS.md`.
@@ -50,7 +50,7 @@ Verification = `npx tsc --noEmit` + `npm run test:ui` (it builds first) + a manu
 
 The owner writes in Spanish: answer in Spanish, in plain language (they are not a developer).
 
-- **Tests per change, full suite on request.** Their PC is slow (4 threads, ~3 GB free RAM; full suite 11–20 min there). After each change run `npx tsc --noEmit` + only the related spec(s), e.g. `npx playwright test swipe`. At the end of a session of changes, list them and remind the owner that a full `npm run test:ui` review is pending; run it when they ask.
+- **Tests per change, full suite periodically** (owner's decision 2026-12-03). After each change run `npx tsc --noEmit` + only the related spec(s) and screenshots, e.g. `npx playwright test swipe` or `npx playwright test visual -g "settings"`. Run the full `npm run test:ui` every few changes (and before anything goes to `main`) to check stability, and when the owner asks. Their PC is slow (full suite 11–20 min there); in the cloud it takes ~8.5 min.
 - **They care most about the UI not breaking.** Check the related screenshots/tests before and after; never update screenshots without reviewing the diff.
 - **Git:** work and push on `testing` only; `main` only when the owner asks. **Never lose work:** in a cloud session, commit and push to `testing` after each finished, verified change without asking (the container is deleted after inactivity) and tell the owner to `git pull origin testing`. In a local session, remind them to push before leaving.
 - **Two ways of working** (decided 2026-12-03):

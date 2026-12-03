@@ -1,6 +1,11 @@
 import { test, expect, type Locator, type Page } from '@playwright/test';
 import { mockBluesky } from './mockBluesky';
 
+// Approved screenshots exist only for Linux (cloud sessions), where they are
+// created and reviewed. Fonts render differently on Windows/macOS, so there
+// these tests are skipped; the behaviour specs still run everywhere.
+test.skip(process.platform !== 'linux', 'Screenshots are only kept for Linux (run them in a cloud session)');
+
 // Compares each screen with its approved screenshot. If a change to the UI is
 // intentional, review the diff first and then run `npm run test:ui:update`.
 

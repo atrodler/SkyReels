@@ -27,7 +27,7 @@
 
 | Spec | Covers |
 |---|---|
-| `visual.spec.ts` | 17 screens × mobile and desktop, compared with approved screenshots (`tests/__screenshots__/win32/` and `linux/`: one set per OS) |
+| `visual.spec.ts` | 17 screens × mobile and desktop, compared with approved screenshots (`tests/__screenshots__/linux/`; skipped on Windows/macOS, where fonts render differently) |
 | `dock.spec.ts` | The bottom bar receives taps on normal screens and never covers menus or drawers |
 | `session.spec.ts` | Token renewal, expired sessions, account switching and logout never act as the wrong account |
 | `back.spec.ts` | Back/forward through tabs, drawers, chats, replies and feeds; exit warning |

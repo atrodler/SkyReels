@@ -18,8 +18,8 @@ const browser =
 export default defineConfig({
   testDir: './tests',
   outputDir: './test-results',
-  // One set per OS: fonts render differently on Windows and Linux.
-  snapshotPathTemplate: '{testDir}/__screenshots__/{platform}/{projectName}/{arg}{ext}',
+  // Screenshots are kept for Linux only (see tests/visual.spec.ts).
+  snapshotPathTemplate: '{testDir}/__screenshots__/linux/{projectName}/{arg}{ext}',
   fullyParallel: false,
   // One browser at a time: parallel runs time out on low-end machines.
   workers: 1,
