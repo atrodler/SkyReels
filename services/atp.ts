@@ -168,10 +168,19 @@ export const getTimeline = async (cursor?: string, feedUri?: string): Promise<{ 
             cursor: cursor || undefined,
             limit: 20
         });
+        const me = agent.session.did;
         const posts = res.data.feed.map((item: any) => {
             const p = mapPostToLocal(item.post);
             if (item.reason?.$type === 'app.bsky.feed.defs#reasonRepost') {
                 p.repostedBy = mapProfileToUser(item.reason.by);
+            }
+            // Replies: who they answer, for the "hide replies" options of this feed.
+            const parentAuthor = item.reply?.parent?.author ?? (item.post?.record?.reply ? undefined : null);
+            if (parentAuthor !== null) {
+                p.feedReply = {
+                    parentAuthorDid: parentAuthor?.did,
+                    parentAuthorFollowed: !!parentAuthor && (parentAuthor.did === me || !!parentAuthor.viewer?.following),
+                };
             }
             return p;
         });
@@ -328,8 +337,9 @@ export const createPost = async (
         embed = imagesEmbed;
     }
 
+    let created: { uri: string; cid: string };
     try {
-        return await agent.post({
+        created = await agent.post({
             text,
             facets,
             reply,
@@ -339,7 +349,39 @@ export const createPost = async (
         logger.error('Failed to create post', e);
         throw e;
     }
+    if (!reply) await applyPostInteractionDefaults(created.uri);
+    return created;
 }
+
+/**
+ * Settings → Posting: who can reply to / quote new posts. Bluesky stores the
+ * choice as a preference; each new post gets a threadgate / postgate record
+ * with the same key, like the official app does. The post itself already
+ * exists, so a failure here is logged but not thrown.
+ */
+const applyPostInteractionDefaults = async (postUri: string) => {
+    try {
+        const prefs = await agent.getPreferences();
+        const settings = prefs.postInteractionSettings;
+        const rkey = postUri.split('/').pop()!;
+        const repo = agent.session!.did;
+        const createdAt = new Date().toISOString();
+        if (settings?.threadgateAllowRules) {
+            await agent.com.atproto.repo.putRecord({
+                repo, collection: 'app.bsky.feed.threadgate', rkey,
+                record: { $type: 'app.bsky.feed.threadgate', post: postUri, allow: settings.threadgateAllowRules, createdAt },
+            });
+        }
+        if (settings?.postgateEmbeddingRules?.length) {
+            await agent.com.atproto.repo.putRecord({
+                repo, collection: 'app.bsky.feed.postgate', rkey,
+                record: { $type: 'app.bsky.feed.postgate', post: postUri, embeddingRules: settings.postgateEmbeddingRules, createdAt },
+            });
+        }
+    } catch (e) {
+        logger.error('Failed to apply reply/quote settings to the new post', e);
+    }
+};
 
 export const followUser = async (did: string) => {
     if (!agent.session) return;
@@ -531,13 +573,42 @@ export const muteThread = async (uri: string) => {
 
 // -- COMMENTS --
 
-export const getPostComments = async (uri: string): Promise<{ comments: Comment[], parentChain: Comment[] }> => {
+type ReplySort = 'oldest' | 'newest' | 'most-likes' | 'hotness' | 'random';
+
+/**
+ * Orders replies like the official app (Settings → Thread Sort Order): the
+ * post author's own replies first, then by the chosen order. Applied at every
+ * level of the thread.
+ */
+export const sortThreadReplies = (replies: any[] | undefined, sort: ReplySort, opDid?: string): any[] => {
+    const list = (replies || []).filter(r => r?.post);
+    const time = (r: any) => new Date(r.post.indexedAt || r.post.record?.createdAt || 0).getTime();
+    const hotness = (r: any) => {
+        const hours = Math.max(0, (Date.now() - time(r)) / 3_600_000);
+        return ((r.post.likeCount || 0) + 1) / Math.pow(hours + 2, 1.8);
+    };
+    const random = new Map(list.map(r => [r, Math.random()]));
+    const compare: Record<ReplySort, (a: any, b: any) => number> = {
+        oldest: (a, b) => time(a) - time(b),
+        newest: (a, b) => time(b) - time(a),
+        'most-likes': (a, b) => (b.post.likeCount || 0) - (a.post.likeCount || 0) || time(a) - time(b),
+        hotness: (a, b) => hotness(b) - hotness(a),
+        random: (a, b) => random.get(a)! - random.get(b)!,
+    };
+    const byOp = (r: any) => (opDid && r.post.author?.did === opDid ? 0 : 1);
+    return [...list]
+        .sort((a, b) => byOp(a) - byOp(b) || (compare[sort] ?? compare.hotness)(a, b))
+        .map(r => ({ ...r, replies: sortThreadReplies(r.replies, sort, opDid) }));
+};
+
+export const getPostComments = async (uri: string, sort?: ReplySort): Promise<{ comments: Comment[], parentChain: Comment[] }> => {
     if (!agent.session || !uri) return { comments: [], parentChain: [] };
     try {
         const res = await agent.getPostThread({ uri, depth: 6, parentHeight: 5 });
         if (res.data.thread) {
             const thread = res.data.thread as any;
-            const comments = thread.replies?.map((r: any) => mapComment(r)) || [];
+            const replies = sort ? sortThreadReplies(thread.replies, sort, thread.post?.author?.did) : thread.replies;
+            const comments = replies?.map((r: any) => mapComment(r)) || [];
 
             // Walk parent chain upward (up to 5 levels)
             const parentChain: Comment[] = [];
@@ -713,46 +784,7 @@ export const markNotificationsSeen = async () => {
     } catch { }
 }
 
-// -- SETTINGS & PREFERENCES --
-
-export const getAtpPreferences = async () => {
-    if (!agent.session) return [];
-    try {
-        const res = await agent.app.bsky.actor.getPreferences();
-        return res.data.preferences;
-    } catch { return []; }
-}
-
-export const setAtpPreference = async (type: string, key: string, value: any) => {
-    if (!agent.session) return;
-    try {
-        const prefs = await agent.app.bsky.actor.getPreferences();
-        const currentPrefs = [...prefs.data.preferences];
-        
-        // Find existing pref by type
-        let found = false;
-        const updatedPrefs = currentPrefs.map(pref => {
-            if (pref.$type === type) {
-                found = true;
-                return { ...pref, [key]: value };
-            }
-            return pref;
-        });
-
-        // If not found, add a new one
-        if (!found) {
-            updatedPrefs.push({ $type: type, [key]: value });
-        }
-
-        await agent.app.bsky.actor.putPreferences({
-            preferences: updatedPrefs
-        });
-        return true;
-    } catch (e) {
-        logger.error("Failed to set ATP preference", e);
-        return false;
-    }
-}
+// -- SETTINGS & PREFERENCES: see services/preferences.ts --
 
 // -- LISTS & GRAPHS --
 
@@ -923,38 +955,6 @@ export const sendChatMessage = async (convoId: string, text: string) => {
     } catch (e) {
         logger.error("Failed to send message", e);
         throw e;
-    }
-};
-
-/** Reads the current DM allow-incoming setting from the chat declaration record. */
-export const getDmAllowIncoming = async (): Promise<'all' | 'none' | 'following'> => {
-    if (!agent.session) return 'following';
-    try {
-        const { data } = await agent.api.com.atproto.repo.getRecord({
-            repo: agent.session.did,
-            collection: 'chat.bsky.actor.declaration',
-            rkey: 'self',
-        });
-        return ((data.value as any)?.allowIncoming ?? 'following') as 'all' | 'none' | 'following';
-    } catch {
-        return 'following';
-    }
-};
-
-/** Persists the DM allow-incoming setting to the chat declaration record. */
-export const setDmAllowIncoming = async (value: 'all' | 'none' | 'following'): Promise<boolean> => {
-    if (!agent.session) return false;
-    try {
-        await agent.api.com.atproto.repo.putRecord({
-            repo: agent.session.did,
-            collection: 'chat.bsky.actor.declaration',
-            rkey: 'self',
-            record: { $type: 'chat.bsky.actor.declaration', allowIncoming: value },
-        });
-        return true;
-    } catch (e) {
-        logger.error('Failed to update DM allow-incoming setting', e);
-        return false;
     }
 };
 

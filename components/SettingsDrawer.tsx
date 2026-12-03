@@ -1,112 +1,394 @@
-
-// ... imports ...
 import React, { useState, useEffect, useRef, useMemo } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import type { BskyPreferences, AppBskyActorDefs } from '@atproto/api';
 import { useOpeningSlide } from '../hooks/useOpeningSlide';
 import { useSheetDrag } from '../hooks/useSheetDrag';
-import { Icons, MOCK_SETTINGS_STRUCTURE } from '../constants';
-import { logout } from '../services/atp';
+import { useBackState } from '../hooks/useBackState';
+import { Icons } from '../constants';
+import { agent, logout } from '../services/atp';
+import { useAppStore } from '../store/useAppStore';
+import {
+    usePreferencesQuery, usePreferencesMutation,
+    useNotificationPreferencesQuery, useNotificationPreferenceMutation,
+    useChatDeclarationQuery, useChatDeclarationMutation,
+} from '../hooks/usePreferences';
+import {
+    CONTENT_LABELS, type LabelVisibility, type ThreadSort, type HomeFeedPrefs, type ReplyAudience, type ChatAudience,
+    setAdultContentEnabled, setContentLabelPref, addMutedWord, removeMutedWord, unhidePost,
+    setVerificationHideBadges, setThreadSort, setHomeFeedPrefs, setPostInteractionDefaults,
+    replyAudienceFromRules, quotesAllowed, type NotificationPrefs,
+} from '../services/preferences';
 
 interface SettingsDrawerProps {
     isOpen: boolean;
     onClose: () => void;
+    /** This app's own settings (e.g. hideTextOnly). */
     settings: Record<string, any>;
+    /** This app's own settings and actions: hideTextOnly, resetTutorial, editProfile, manageFeeds. */
     onUpdateSetting: (id: string, value: any) => void;
 }
 
-const SettingRow: React.FC<{
-    item: any,
-    value: any,
-    onChange: (id: string, val: any) => void,
-    isLast: boolean
-}> = ({ item, value, onChange, isLast }) => {
+type Option = { value: string; label: string };
+
+/** One row. Everything shown here really works: it is either stored on
+ *  Bluesky (and shared with the official app), stored on this device, or
+ *  clearly opens bsky.app. */
+interface SettingItem {
+    id: string;
+    label: string;
+    icon: string;
+    description?: string;
+    kind: 'toggle' | 'choice' | 'page' | 'action' | 'link';
+    value?: any;
+    options?: Option[];
+    /** Toggle → new boolean; choice → option value; page/action/link → true. */
+    onSelect?: (value: any) => void;
+    danger?: boolean;
+    /** Waiting for the stored value. */
+    loading?: boolean;
+}
+
+interface SettingSection { id: string; title: string; icon: string; items: SettingItem[] }
+
+type Page = 'main' | 'labels' | 'mutedWords' | 'hiddenPosts' | 'appState';
+const PAGE_TITLES: Record<Page, string> = {
+    main: 'Settings',
+    labels: 'Content Filters',
+    mutedWords: 'Muted Words & Tags',
+    hiddenPosts: 'Hidden Posts',
+    appState: 'Internal App State',
+};
+
+const BSKY_SETTINGS = 'https://bsky.app/settings';
+const openExternal = (url: string) => window.open(url, '_blank', 'noopener');
+
+const CHAT_AUDIENCE_OPTIONS: Option[] = [
+    { value: 'all', label: 'Everyone' },
+    { value: 'following', label: 'People I follow' },
+    { value: 'none', label: 'No one' },
+];
+const REPLY_AUDIENCE_OPTIONS: { value: ReplyAudience; label: string }[] = [
+    { value: 'everybody', label: 'Everybody' },
+    { value: 'followers', label: 'Your followers' },
+    { value: 'following', label: 'People you follow' },
+    { value: 'mentioned', label: 'Mentioned users' },
+    { value: 'nobody', label: 'Nobody' },
+];
+const THREAD_SORT_OPTIONS: { value: ThreadSort; label: string }[] = [
+    { value: 'hotness', label: 'Hot' },
+    { value: 'oldest', label: 'Oldest' },
+    { value: 'newest', label: 'Newest' },
+    { value: 'most-likes', label: 'Most liked' },
+    { value: 'random', label: 'Random' },
+];
+
+/** Bluesky's notification categories. `include` ones can be limited to
+ *  people you follow; the others are simply on or off. */
+const NOTIFICATION_ROWS: { key: string; label: string; icon: string; include: boolean }[] = [
+    { key: 'like', label: 'Likes', icon: 'Heart', include: true },
+    { key: 'follow', label: 'New Followers', icon: 'UserPlus', include: true },
+    { key: 'reply', label: 'Replies', icon: 'MessageSquare', include: true },
+    { key: 'mention', label: 'Mentions', icon: 'AtSign', include: true },
+    { key: 'quote', label: 'Quotes', icon: 'Quote', include: true },
+    { key: 'repost', label: 'Reposts', icon: 'Repeat', include: true },
+    { key: 'likeViaRepost', label: 'Likes of Your Reposts', icon: 'Heart', include: true },
+    { key: 'repostViaRepost', label: 'Reposts of Your Reposts', icon: 'Repeat', include: true },
+    { key: 'starterpackJoined', label: 'Starter Pack Joins', icon: 'Package', include: false },
+    { key: 'verified', label: 'Verification Updates', icon: 'ShieldCheck', include: false },
+];
+const NOTIFY_INCLUDE_OPTIONS: Option[] = [
+    { value: 'all', label: 'Everyone' },
+    { value: 'follows', label: 'People I follow' },
+    { value: 'off', label: 'Off' },
+];
+const NOTIFY_ONOFF_OPTIONS: Option[] = [
+    { value: 'on', label: 'On' },
+    { value: 'off', label: 'Off' },
+];
+
+const LABEL_CHOICES: { value: LabelVisibility; label: string }[] = [
+    { value: 'ignore', label: 'Show' },
+    { value: 'warn', label: 'Warn' },
+    { value: 'hide', label: 'Hide' },
+];
+
+// -- Rows ------------------------------------------------------------------
+
+const Toggle: React.FC<{ on: boolean; disabled?: boolean }> = ({ on, disabled }) => (
+    <div className={`w-[36px] h-[20px] rounded-full relative transition-all duration-300 border ${disabled ? 'opacity-40' : ''} ${on ? 'bg-blue-600 border-blue-500' : 'bg-zinc-800 border-zinc-600 group-hover:border-zinc-500'}`}>
+        <div className={`absolute top-[1.5px] w-[15px] h-[15px] bg-white rounded-full shadow-sm transition-all duration-300 ${on ? 'translate-x-[17px]' : 'translate-x-[1.5px]'}`} />
+    </div>
+);
+
+const SettingRow: React.FC<{ item: SettingItem; isLast: boolean; expanded: boolean; onExpand: (id: string | null) => void }> = ({ item, isLast, expanded, onExpand }) => {
     const Icon = (Icons as any)[item.icon] || Icons.Settings;
-    const isFunctional = item.isFunctional !== false;
+    const disabled = !!item.loading;
+    const selected = item.options?.find(o => o.value === item.value);
 
     const handleClick = () => {
-        if (!isFunctional) return;
-
-        if (item.type === 'toggle') {
-            onChange(item.id, !value);
-        } else if (item.type === 'value' && item.options) {
-            const currIdx = value !== undefined ? item.options.indexOf(value) : -1;
-            const nextIndex = (currIdx + 1) % item.options.length;
-            onChange(item.id, item.options[nextIndex]);
-        } else if (item.type === 'button') {
-            onChange(item.id, true);
-        }
+        if (disabled) return;
+        if (item.kind === 'toggle') item.onSelect?.(!item.value);
+        else if (item.kind === 'choice') onExpand(expanded ? null : item.id);
+        else item.onSelect?.(true);
     };
 
-    // Styling logic
-    const isDanger = item.danger;
-
-    // Text Color
-    let titleColor = 'text-gray-200 group-hover:text-white';
-    if (isDanger) titleColor = 'text-red-500';
-    else if (!isFunctional) titleColor = 'text-red-400/60 font-medium';
-
-    // Icon Styles
-    let iconBg = 'bg-white/5 border-white/5';
-    let iconColor = 'text-gray-400 group-hover:text-white';
-
-    if (isDanger) {
-        iconBg = 'bg-red-500/10 border-red-500/20';
-        iconColor = 'text-red-500';
-    } else if (!isFunctional) {
-        iconBg = 'bg-red-900/10 border-red-500/10';
-        iconColor = 'text-red-500/40';
-    }
+    const titleColor = item.danger ? 'text-red-500' : 'text-gray-200 group-hover:text-white';
+    const iconStyle = item.danger ? 'bg-red-500/10 border-red-500/20 text-red-500' : 'bg-white/5 border-white/5 text-gray-400 group-hover:text-white';
 
     return (
-        <button
-            onClick={handleClick}
-            disabled={!isFunctional}
-            className={`w-full flex items-center justify-between px-3.5 py-2.5 hover:bg-white/5 transition-colors active:bg-white/10 text-left group ${!isLast ? 'border-b border-white/5' : ''} ${!isFunctional ? 'cursor-not-allowed' : 'cursor-pointer'}`}
-        >
-            <div className="flex items-center gap-3 min-w-0 flex-1 mr-3">
-                <div className={`w-7 h-7 rounded-[10px] flex items-center justify-center flex-shrink-0 ${iconBg} ${iconColor} transition-colors border shadow-sm`}>
-                    <Icon size={15} strokeWidth={2} />
+        <div className={!isLast ? 'border-b border-white/5' : ''}>
+            <button
+                onClick={handleClick}
+                disabled={disabled}
+                aria-expanded={item.kind === 'choice' ? expanded : undefined}
+                aria-pressed={item.kind === 'toggle' ? !!item.value : undefined}
+                className="w-full flex items-center justify-between px-3.5 py-2.5 hover:bg-white/5 transition-colors active:bg-white/10 text-left group cursor-pointer disabled:cursor-wait"
+            >
+                <div className="flex items-center gap-3 min-w-0 flex-1 mr-3">
+                    <div className={`w-7 h-7 rounded-[10px] flex items-center justify-center flex-shrink-0 transition-colors border shadow-sm ${iconStyle}`}>
+                        <Icon size={15} strokeWidth={2} />
+                    </div>
+                    <div className="flex flex-col min-w-0">
+                        <span className={`text-[12.5px] font-bold ${titleColor} truncate leading-tight tracking-tight`}>{item.label}</span>
+                        {item.description && <span className="text-[10px] text-gray-500 leading-tight truncate mt-0.5">{item.description}</span>}
+                    </div>
                 </div>
-                <div className="flex flex-col min-w-0">
-                    <span className={`text-[12.5px] font-bold ${titleColor} truncate leading-tight tracking-tight`}>{item.label}</span>
-                    {!isFunctional ? (
-                        <span className="text-[8px] font-bold text-red-500/40 uppercase tracking-widest leading-none mt-0.5">Unavailable</span>
-                    ) : item.description ? (
-                        <span className="text-[10px] text-gray-500 leading-tight truncate mt-0.5">{item.description}</span>
-                    ) : null}
+                <div className="flex-shrink-0">
+                    {item.kind === 'toggle' ? (
+                        <Toggle on={!!item.value} disabled={disabled} />
+                    ) : item.kind === 'choice' ? (
+                        <div className="flex items-center gap-1.5">
+                            <span className="text-[10px] font-bold text-blue-400 bg-white/5 border border-white/10 px-2 py-0.5 rounded-md truncate max-w-[110px] transition-all group-hover:border-white/20">
+                                {disabled ? '…' : (selected?.label ?? '—')}
+                            </span>
+                            <Icons.ChevronDown size={12} className={`text-gray-500 transition-transform ${expanded ? 'rotate-180' : ''}`} />
+                        </div>
+                    ) : item.kind === 'link' ? (
+                        <Icons.ExternalLink size={13} className={item.danger ? 'text-red-500/50' : 'text-gray-600 group-hover:text-white'} />
+                    ) : (
+                        <div className={`w-5 h-5 rounded-full flex items-center justify-center ${item.danger ? 'text-red-500/50' : 'text-gray-600 group-hover:text-white'} transition-colors`}>
+                            <Icons.ChevronRight size={14} strokeWidth={2.5} />
+                        </div>
+                    )}
                 </div>
-            </div>
-
-            <div className="flex-shrink-0">
-                {item.type === 'toggle' ? (
-                    <div className={`w-[36px] h-[20px] rounded-full relative transition-all duration-300 border ${!isFunctional ? 'bg-red-900/10 border-red-500/10 opacity-60' : (value ? 'bg-blue-600 border-blue-500' : 'bg-zinc-800 border-zinc-600 group-hover:border-zinc-500')}`}>
-                        <div
-                            className={`absolute top-[1.5px] w-[15px] h-[15px] bg-white rounded-full shadow-sm transition-all duration-300 cubic-bezier(0.4, 0.0, 0.2, 1) ${value ? 'translate-x-[17px]' : 'translate-x-[1.5px]'}`}
-                        />
-                    </div>
-                ) : item.type === 'value' ? (
-                    <div className={`flex items-center gap-1.5 ${!isFunctional ? 'opacity-30' : ''}`}>
-                        <span className={`text-[10px] font-bold ${isFunctional ? 'text-blue-400' : 'text-gray-600'} bg-white/5 border border-white/10 px-2 py-0.5 rounded-md truncate max-w-[90px] transition-all group-hover:border-white/20`}>
-                            {value || item.defaultValue}
-                        </span>
-                        <Icons.ChevronRight size={12} className={`${isFunctional ? 'text-gray-500 group-hover:text-gray-400' : 'text-zinc-800'} transition-colors`} />
-                    </div>
-                ) : (
-                    <div className={`w-5 h-5 rounded-full flex items-center justify-center ${isDanger ? 'text-red-500/50' : 'text-gray-600 group-hover:text-white'} transition-colors`}>
-                        <Icons.ChevronRight size={14} strokeWidth={2.5} />
-                    </div>
-                )}
-            </div>
-        </button>
+            </button>
+            {item.kind === 'choice' && expanded && (
+                <div role="listbox" aria-label={item.label} className="flex flex-wrap gap-1.5 px-3.5 pb-3 pl-[52px]">
+                    {item.options!.map(option => {
+                        const isSelected = option.value === item.value;
+                        return (
+                            <button
+                                key={option.value}
+                                role="option"
+                                aria-selected={isSelected}
+                                onClick={() => { onExpand(null); if (!isSelected) item.onSelect?.(option.value); }}
+                                className={`px-2.5 py-1 rounded-full text-[11px] font-bold border transition-colors ${isSelected ? 'bg-white text-black border-white' : 'bg-white/5 text-gray-300 border-white/10 hover:bg-white/10'}`}
+                            >
+                                {option.label}
+                            </button>
+                        );
+                    })}
+                </div>
+            )}
+        </div>
     );
 };
+
+const Section: React.FC<{ title: string; icon: string; children: React.ReactNode }> = ({ title, icon, children }) => {
+    const SectionIcon = (Icons as any)[icon] || Icons.List;
+    return (
+        <div className="animate-slide-up">
+            <div className="px-2 mb-1 flex items-center gap-1.5 opacity-60">
+                <SectionIcon size={10} className="text-blue-400" />
+                <span className="text-[9px] font-black text-blue-100 uppercase tracking-[0.15em]">{title}</span>
+            </div>
+            <div className="bg-[#121212] rounded-xl overflow-hidden border border-white/5 shadow-sm">{children}</div>
+        </div>
+    );
+};
+
+const Note: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+    <p className="px-2 text-[10.5px] leading-snug text-gray-500">{children}</p>
+);
+
+// -- Subpages --------------------------------------------------------------
+
+const LabelsPage: React.FC<{ prefs?: BskyPreferences; save: SaveFn }> = ({ prefs, save }) => {
+    const adult = !!prefs?.moderationPrefs.adultContentEnabled;
+    const labels = prefs?.moderationPrefs.labels ?? {};
+    const setLabel = (id: string, visibility: LabelVisibility) => save(
+        () => setContentLabelPref(id, visibility),
+        p => ({ ...p, moderationPrefs: { ...p.moderationPrefs, labels: { ...p.moderationPrefs.labels, [id]: visibility } } }),
+    );
+    return (
+        <>
+            <Section title="Adult Content" icon="Eye">
+                <SettingRow
+                    isLast expanded={false} onExpand={() => {}}
+                    item={{
+                        id: 'adult', label: 'Enable Adult Content', icon: 'Eye', kind: 'toggle', value: adult, loading: !prefs,
+                        description: 'Lets you choose to see the adult labels below',
+                        onSelect: (on: boolean) => save(() => setAdultContentEnabled(on), p => ({ ...p, moderationPrefs: { ...p.moderationPrefs, adultContentEnabled: on } })),
+                    }}
+                />
+            </Section>
+            <Section title="Labels" icon="Filter">
+                {CONTENT_LABELS.map((label, idx) => {
+                    const locked = label.adult && !adult;
+                    const current = locked ? 'hide' : (labels[label.id] ?? 'warn');
+                    return (
+                        <div key={label.id} className={`px-3.5 py-2.5 ${idx < CONTENT_LABELS.length - 1 ? 'border-b border-white/5' : ''}`}>
+                            <div className="flex items-center justify-between gap-3">
+                                <div className="min-w-0">
+                                    <div className="text-[12.5px] font-bold text-gray-200 leading-tight">{label.title}</div>
+                                    <div className="text-[10px] text-gray-500 leading-tight mt-0.5">{locked ? 'Turn on adult content to change' : label.description}</div>
+                                </div>
+                                <div role="radiogroup" aria-label={label.title} className={`flex bg-white/5 border border-white/10 rounded-full p-0.5 flex-shrink-0 ${locked ? 'opacity-40' : ''}`}>
+                                    {LABEL_CHOICES.map(choice => (
+                                        <button
+                                            key={choice.value}
+                                            role="radio"
+                                            aria-checked={current === choice.value}
+                                            disabled={locked || !prefs}
+                                            onClick={() => current !== choice.value && setLabel(label.id, choice.value)}
+                                            className={`px-2.5 py-1 rounded-full text-[10.5px] font-bold transition-colors ${current === choice.value ? 'bg-white text-black' : 'text-gray-400 hover:text-white'}`}
+                                        >
+                                            {choice.label}
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+                        </div>
+                    );
+                })}
+            </Section>
+            <Note>"Warn" covers the post with a notice you can tap through; "Hide" removes it from your feeds. These settings are shared with every Bluesky app.</Note>
+        </>
+    );
+};
+
+const MutedWordsPage: React.FC<{ prefs?: BskyPreferences; save: SaveFn }> = ({ prefs, save }) => {
+    const [draft, setDraft] = useState('');
+    const [onlyTags, setOnlyTags] = useState(false);
+    const words = prefs?.moderationPrefs.mutedWords ?? [];
+
+    const add = () => {
+        const value = draft.trim().replace(/^#/, '');
+        if (!value) return;
+        const word: AppBskyActorDefs.MutedWord = { value, targets: onlyTags ? ['tag'] : ['content', 'tag'], actorTarget: 'all' };
+        setDraft('');
+        save(() => addMutedWord(word), p => ({ ...p, moderationPrefs: { ...p.moderationPrefs, mutedWords: [...p.moderationPrefs.mutedWords.filter(w => w.value !== value), word] } }));
+    };
+    const remove = (word: AppBskyActorDefs.MutedWord) => save(
+        () => removeMutedWord(word),
+        p => ({ ...p, moderationPrefs: { ...p.moderationPrefs, mutedWords: p.moderationPrefs.mutedWords.filter(w => w !== word && (word.id ? w.id !== word.id : w.value !== word.value)) } }),
+    );
+
+    return (
+        <>
+            <div className="flex flex-col gap-2 no-drag">
+                <div className="flex gap-2">
+                    <input
+                        type="text"
+                        value={draft}
+                        onChange={e => setDraft(e.target.value)}
+                        onKeyDown={e => { if (e.key === 'Enter') add(); }}
+                        placeholder="Word, phrase or #tag"
+                        aria-label="Word to mute"
+                        className="flex-1 min-w-0 bg-[#151515] border border-white/5 focus:border-white/15 text-[13px] font-medium text-white placeholder-gray-600 rounded-xl px-3.5 py-2.5 outline-none"
+                    />
+                    <button onClick={add} disabled={!draft.trim() || !prefs} className="px-4 rounded-xl bg-white text-black text-[12px] font-black disabled:opacity-30 active:scale-95 transition-all">Mute</button>
+                </div>
+                <label className="flex items-center gap-2 px-1 text-[11px] text-gray-400 select-none">
+                    <input type="checkbox" checked={onlyTags} onChange={e => setOnlyTags(e.target.checked)} className="accent-blue-500" />
+                    Only in #tags (not in the text of posts)
+                </label>
+            </div>
+            <Section title={`Muted (${words.length})`} icon="VolumeX">
+                {words.length === 0 ? (
+                    <div className="px-3.5 py-5 text-center text-[11px] text-gray-500">{prefs ? 'You haven\'t muted any words or tags yet.' : 'Loading…'}</div>
+                ) : words.map((word, idx) => (
+                    <div key={word.id ?? word.value} className={`flex items-center justify-between gap-3 px-3.5 py-2.5 ${idx < words.length - 1 ? 'border-b border-white/5' : ''}`}>
+                        <div className="min-w-0">
+                            <div className="text-[12.5px] font-bold text-gray-200 truncate">{word.targets.includes('content') ? word.value : `#${word.value}`}</div>
+                            <div className="text-[10px] text-gray-500">{word.targets.includes('content') ? 'Text & tags' : 'Tags only'}{word.expiresAt ? ` · until ${new Date(word.expiresAt).toLocaleDateString()}` : ''}{word.actorTarget === 'exclude-following' ? ' · not from people you follow' : ''}</div>
+                        </div>
+                        <button onClick={() => remove(word)} aria-label={`Unmute ${word.value}`} className="w-7 h-7 rounded-full bg-white/5 hover:bg-white/10 flex items-center justify-center text-gray-400 hover:text-white flex-shrink-0">
+                            <Icons.X size={13} strokeWidth={2.5} />
+                        </button>
+                    </div>
+                ))}
+            </Section>
+            <Note>Posts with these words are removed from your feeds. Shared with every Bluesky app.</Note>
+        </>
+    );
+};
+
+const HiddenPostsPage: React.FC<{ prefs?: BskyPreferences; save: SaveFn }> = ({ prefs, save }) => {
+    const uris = prefs?.moderationPrefs.hiddenPosts ?? [];
+    const latest = useMemo(() => [...uris].reverse().slice(0, 25), [uris]);
+    const { data: posts } = useQuery({
+        queryKey: ['hiddenPostsPreview', latest.join(',')],
+        queryFn: async () => (await agent.getPosts({ uris: latest })).data.posts,
+        enabled: latest.length > 0,
+        staleTime: 5 * 60_000,
+        retry: 1,
+    });
+    const byUri = new Map((posts ?? []).map((p: any) => [p.uri, p]));
+    const unhide = (uri: string) => save(
+        () => unhidePost(uri),
+        p => ({ ...p, moderationPrefs: { ...p.moderationPrefs, hiddenPosts: p.moderationPrefs.hiddenPosts.filter(u => u !== uri) } }),
+    );
+
+    return (
+        <>
+            <Section title={`Hidden (${uris.length})`} icon="EyeOff">
+                {uris.length === 0 ? (
+                    <div className="px-3.5 py-5 text-center text-[11px] text-gray-500">{prefs ? 'No hidden posts. Use "Hide Post" in a post\'s menu.' : 'Loading…'}</div>
+                ) : latest.map((uri, idx) => {
+                    const post: any = byUri.get(uri);
+                    return (
+                        <div key={uri} className={`flex items-center justify-between gap-3 px-3.5 py-2.5 ${idx < latest.length - 1 ? 'border-b border-white/5' : ''}`}>
+                            <div className="min-w-0">
+                                <div className="text-[12px] font-bold text-gray-200 truncate">{post ? (post.author.displayName || post.author.handle) : 'Post'}</div>
+                                <div className="text-[10.5px] text-gray-500 truncate">{post ? ((post.record as any)?.text || 'Media post') : uri.replace('at://', '')}</div>
+                            </div>
+                            <button onClick={() => unhide(uri)} className="px-3 py-1 rounded-full bg-white/5 border border-white/10 hover:bg-white/10 text-[11px] font-bold text-gray-200 flex-shrink-0">Unhide</button>
+                        </div>
+                    );
+                })}
+            </Section>
+            {uris.length > latest.length && <Note>Showing the latest {latest.length} of {uris.length}.</Note>}
+        </>
+    );
+};
+
+const AppStatePage: React.FC<{ prefs?: BskyPreferences }> = ({ prefs }) => (
+    <>
+        <Note>Your account preferences exactly as Bluesky stores them (read-only). Useful for troubleshooting.</Note>
+        <pre className="no-drag text-[10px] leading-relaxed text-gray-300 bg-[#121212] border border-white/5 rounded-xl p-3 overflow-x-auto whitespace-pre-wrap break-all select-text">
+            {prefs ? JSON.stringify(prefs, null, 2) : 'Loading…'}
+        </pre>
+    </>
+);
+
+// -- Drawer ----------------------------------------------------------------
+
+type SaveFn = (run: () => Promise<unknown>, optimistic?: (prefs: BskyPreferences) => BskyPreferences) => void;
 
 const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settings, onUpdateSetting }) => {
     const [isRendered, setIsRendered] = useState(false);
     const [isAnimating, setIsAnimating] = useState(false);
     const [searchQuery, setSearchQuery] = useState('');
     const [appInfoCopied, setAppInfoCopied] = useState(false);
+    const [expandedId, setExpandedId] = useState<string | null>(null);
+    const [toast, setToast] = useState<string | null>(null);
+    const toastTimer = useRef<ReturnType<typeof setTimeout>>();
+    const { settingsPage, setSettingsPage } = useAppStore();
+    const page = (settingsPage in PAGE_TITLES ? settingsPage : 'main') as Page;
 
     const drawerRef = useRef<HTMLDivElement>(null);
+    const scrollRef = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
         let timeout: ReturnType<typeof setTimeout>;
@@ -114,50 +396,171 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
             setIsRendered(true);
         } else {
             setIsAnimating(false);
-            timeout = setTimeout(() => setIsRendered(false), 400); // 400ms
+            timeout = setTimeout(() => {
+                setIsRendered(false);
+                setSettingsPage('main');
+                setSearchQuery('');
+                setExpandedId(null);
+            }, 400);
         }
         return () => clearTimeout(timeout);
-    }, [isOpen]);
+    }, [isOpen, setSettingsPage]);
     useOpeningSlide(isOpen && isRendered, isAnimating, setIsAnimating);
     useSheetDrag(drawerRef, isRendered, onClose);
 
+    // Each subpage is one step back.
+    useBackState<string>('settingsPage', {
+        kind: 'overlay', key: isOpen && page !== 'main' ? page : '', value: page,
+        restore: (p) => setSettingsPage(p ?? 'main'),
+    });
+    useEffect(() => { scrollRef.current?.scrollTo({ top: 0 }); setExpandedId(null); }, [page]);
 
+    const { data: prefs } = usePreferencesQuery(isRendered);
+    const { data: notificationPrefs } = useNotificationPreferencesQuery(isRendered);
+    const { data: chatDeclaration } = useChatDeclarationQuery(isRendered);
+    const preferencesMutation = usePreferencesMutation();
+    const notificationMutation = useNotificationPreferenceMutation();
+    const chatDeclarationMutation = useChatDeclarationMutation();
 
+    const showToast = (message: string) => {
+        setToast(message);
+        clearTimeout(toastTimer.current);
+        toastTimer.current = setTimeout(() => setToast(null), 2200);
+    };
+    useEffect(() => () => clearTimeout(toastTimer.current), []);
+    const onSaveError = () => showToast('Couldn\'t save. Check your connection and try again.');
 
-    // ... (handlers remain the same) ...
+    const save: SaveFn = (run, optimistic) => preferencesMutation.mutate({ run, optimistic }, { onError: onSaveError });
+
     const handleCopyAppInfo = () => {
-        navigator.clipboard.writeText("SkyReels Core 0.5.2\nAT Protocol Federated");
+        navigator.clipboard?.writeText("SkyReels Core 0.5.2\nAT Protocol Federated");
         setAppInfoCopied(true);
         setTimeout(() => setAppInfoCopied(false), 2000);
     };
 
-    const filteredData = useMemo(() => {
-        let data = MOCK_SETTINGS_STRUCTURE;
+    const sections: SettingSection[] = useMemo(() => {
+        const loading = !prefs;
+        const moderation = prefs?.moderationPrefs;
+        const home: Partial<HomeFeedPrefs> = prefs?.feedViewPrefs?.home ?? {};
+        const interaction = prefs?.postInteractionSettings;
+        const homeToggle = (key: keyof HomeFeedPrefs, label: string, icon: string, description: string): SettingItem => ({
+            id: `home.${key}`, label, icon, description, kind: 'toggle', value: !!home[key], loading,
+            onSelect: (on: boolean) => save(
+                () => setHomeFeedPrefs({ [key]: on }),
+                p => ({ ...p, feedViewPrefs: { ...p.feedViewPrefs, home: { ...p.feedViewPrefs.home, [key]: on } } }),
+            ),
+        });
+        const labelSummary = moderation
+            ? CONTENT_LABELS.filter(l => (moderation.labels[l.id] ?? 'warn') === 'hide' || (l.adult && !moderation.adultContentEnabled)).length + ' hidden · ' +
+              CONTENT_LABELS.filter(l => !(l.adult && !moderation.adultContentEnabled) && (moderation.labels[l.id] ?? 'warn') === 'warn').length + ' with warning'
+            : undefined;
+        const notify = (row: typeof NOTIFICATION_ROWS[number]): SettingItem => {
+            const pref = notificationPrefs?.[row.key];
+            const value = !pref ? undefined : pref.list === false ? 'off' : row.include ? (pref.include === 'follows' ? 'follows' : 'all') : 'on';
+            return {
+                id: `notify.${row.key}`, label: row.label, icon: row.icon, kind: 'choice', value, loading: !notificationPrefs,
+                options: row.include ? NOTIFY_INCLUDE_OPTIONS : NOTIFY_ONOFF_OPTIONS,
+                onSelect: (choice: string) => {
+                    const next = { ...pref, list: choice !== 'off', ...(row.include && choice !== 'off' ? { include: choice } : {}) };
+                    notificationMutation.mutate({ key: row.key, value: next as NotificationPrefs[string] }, { onError: onSaveError });
+                },
+            };
+        };
+        const chatChoice = (key: 'allowIncoming' | 'allowGroupInvites', label: string, icon: string, description: string): SettingItem => ({
+            id: `chat.${key}`, label, icon, description, kind: 'choice', options: CHAT_AUDIENCE_OPTIONS,
+            value: chatDeclaration?.[key], loading: !chatDeclaration,
+            onSelect: (value: ChatAudience) => chatDeclarationMutation.mutate({ [key]: value }, { onError: onSaveError }),
+        });
 
-        // Filter by search
-        if (searchQuery.trim()) {
-            const query = searchQuery.toLowerCase();
-            const flatList: any[] = [];
-            data.forEach(cat => {
-                const matchingItems = cat.items.filter((item: any) =>
-                    item.label.toLowerCase().includes(query) ||
-                    cat.title.toLowerCase().includes(query)
-                );
-                if (matchingItems.length > 0) {
-                    flatList.push({ ...cat, items: matchingItems });
-                }
-            });
-            data = flatList;
-        }
+        return [
+            {
+                id: 'account', title: 'Account & Security', icon: 'Shield', items: [
+                    { id: 'handle', label: 'Change Handle', icon: 'AtSign', kind: 'link', description: 'Opens on bsky.app', onSelect: () => openExternal(`${BSKY_SETTINGS}/account`) },
+                    { id: 'email', label: 'Email', icon: 'Mail', kind: 'link', description: 'Change or verify · opens on bsky.app', onSelect: () => openExternal(`${BSKY_SETTINGS}/account`) },
+                    { id: 'password', label: 'Change Password', icon: 'Key', kind: 'link', description: 'Opens on bsky.app', onSelect: () => openExternal(`${BSKY_SETTINGS}/account`) },
+                    { id: 'appPasswords', label: 'App Passwords', icon: 'Lock', kind: 'link', description: 'Opens on bsky.app', onSelect: () => openExternal(`${BSKY_SETTINGS}/app-passwords`) },
+                ],
+            },
+            {
+                id: 'privacy', title: 'Privacy & Safety', icon: 'EyeOff', items: [
+                    {
+                        id: 'adult', label: 'Show Adult Content', icon: 'Eye', kind: 'toggle', value: !!moderation?.adultContentEnabled, loading,
+                        onSelect: (on: boolean) => save(() => setAdultContentEnabled(on), p => ({ ...p, moderationPrefs: { ...p.moderationPrefs, adultContentEnabled: on } })),
+                    },
+                    { id: 'labels', label: 'Content Filters', icon: 'Filter', kind: 'page', description: labelSummary ?? 'Show, warn or hide labelled posts', onSelect: () => setSettingsPage('labels') },
+                    { id: 'mutedWords', label: 'Muted Words & Tags', icon: 'VolumeX', kind: 'page', description: moderation ? `${moderation.mutedWords.length} muted` : undefined, onSelect: () => setSettingsPage('mutedWords') },
+                    { id: 'hiddenPosts', label: 'Hidden Posts', icon: 'EyeOff', kind: 'page', description: moderation ? `${moderation.hiddenPosts.length} hidden` : undefined, onSelect: () => setSettingsPage('hiddenPosts') },
+                    chatChoice('allowIncoming', 'Allow DMs From', 'Mail', 'Who can start a chat with you'),
+                    chatChoice('allowGroupInvites', 'Group Chat Invites', 'Users', 'Who can add you to group chats'),
+                    {
+                        id: 'hideBadges', label: 'Hide Verification Badges', icon: 'ShieldCheck', kind: 'toggle', value: !!prefs?.verificationPrefs?.hideBadges, loading,
+                        onSelect: (on: boolean) => save(() => setVerificationHideBadges(on), p => ({ ...p, verificationPrefs: { ...p.verificationPrefs, hideBadges: on } })),
+                    },
+                ],
+            },
+            {
+                id: 'posting', title: 'New Posts', icon: 'Edit3', items: [
+                    {
+                        id: 'replyAudience', label: 'Who Can Reply', icon: 'MessageSquare', kind: 'choice', description: 'Default for your new posts', loading,
+                        options: REPLY_AUDIENCE_OPTIONS, value: replyAudienceFromRules(interaction?.threadgateAllowRules as any),
+                        onSelect: (value: ReplyAudience) => interaction !== undefined || prefs ? save(
+                            () => setPostInteractionDefaults(interaction ?? {}, { replies: value }),
+                            p => ({ ...p, postInteractionSettings: { ...p.postInteractionSettings, threadgateAllowRules: (value === 'everybody' ? undefined : value === 'nobody' ? [] : [{ $type: `app.bsky.feed.threadgate#${value === 'followers' ? 'followerRule' : value === 'following' ? 'followingRule' : 'mentionRule'}` }]) as any } }),
+                        ) : undefined,
+                    },
+                    {
+                        id: 'allowQuotes', label: 'Allow Quote Posts', icon: 'Quote', kind: 'toggle', description: 'Default for your new posts', loading,
+                        value: quotesAllowed(interaction?.postgateEmbeddingRules as any),
+                        onSelect: (on: boolean) => save(
+                            () => setPostInteractionDefaults(interaction ?? {}, { allowQuotes: on }),
+                            p => ({ ...p, postInteractionSettings: { ...p.postInteractionSettings, postgateEmbeddingRules: (on ? [] : [{ $type: 'app.bsky.feed.postgate#disableRule' }]) as any } }),
+                        ),
+                    },
+                ],
+            },
+            { id: 'notifications', title: 'Notifications', icon: 'Bell', items: NOTIFICATION_ROWS.map(notify) },
+            {
+                id: 'display', title: 'Content & Display', icon: 'Layout', items: [
+                    {
+                        id: 'threadSort', label: 'Reply Order', icon: 'ArrowDown', kind: 'choice', options: THREAD_SORT_OPTIONS, loading,
+                        value: prefs?.threadViewPrefs?.sort ?? 'hotness', description: 'In the comments of a post',
+                        onSelect: (sort: ThreadSort) => save(() => setThreadSort(sort), p => ({ ...p, threadViewPrefs: { ...p.threadViewPrefs, sort } })),
+                    },
+                    homeToggle('hideReplies', 'Hide Replies', 'MessageSquare', 'Following feed'),
+                    homeToggle('hideRepliesByUnfollowed', 'Only Replies to People I Follow', 'UserX', 'Following feed'),
+                    homeToggle('hideReposts', 'Hide Reposts', 'Repeat', 'Following feed'),
+                    homeToggle('hideQuotePosts', 'Hide Quote Posts', 'Quote', 'Following feed'),
+                    { id: 'hideTextOnly', label: 'Hide Text-Only Posts', icon: 'Type', kind: 'toggle', value: !!settings.hideTextOnly, description: 'Only photos and videos in the feed', onSelect: (on: boolean) => onUpdateSetting('hideTextOnly', on) },
+                    { id: 'resetTutorial', label: 'Show Swipe Tutorial Again', icon: 'RefreshCcw', kind: 'action', onSelect: () => { onUpdateSetting('resetTutorial', true); showToast('The swipe hint will show again'); } },
+                    { id: 'manageFeeds', label: 'Manage Saved Feeds', icon: 'List', kind: 'page', onSelect: () => onUpdateSetting('manageFeeds', true) },
+                ],
+            },
+            {
+                id: 'profile', title: 'Profile', icon: 'User', items: [
+                    { id: 'editProfile', label: 'Edit Profile', icon: 'Edit3', kind: 'page', description: 'Name, bio, picture and banner', onSelect: () => onUpdateSetting('editProfile', true) },
+                ],
+            },
+            {
+                id: 'advanced', title: 'Advanced & Danger Zone', icon: 'Cpu', items: [
+                    { id: 'appState', label: 'Internal App State', icon: 'Database', kind: 'page', description: 'Your stored preferences', onSelect: () => setSettingsPage('appState') },
+                    { id: 'deactivate', label: 'Deactivate Account', icon: 'UserMinus', kind: 'link', danger: true, description: 'Opens on bsky.app', onSelect: () => openExternal(`${BSKY_SETTINGS}/account`) },
+                    { id: 'delete', label: 'Delete Account', icon: 'Trash2', kind: 'link', danger: true, description: 'Opens on bsky.app', onSelect: () => openExternal(`${BSKY_SETTINGS}/account`) },
+                ],
+            },
+        ];
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [prefs, notificationPrefs, chatDeclaration, settings.hideTextOnly]);
 
-        // Filter out Log Out button (id: deleteSession) from the scrolling list
-        // It will be rendered manually at the bottom of the list
-        return data.map(cat => ({
-            ...cat,
-            items: cat.items.filter((item: any) => item.id !== 'deleteSession')
-        })).filter(cat => cat.items.length > 0);
-
-    }, [searchQuery]);
+    const filteredSections = useMemo(() => {
+        const query = searchQuery.trim().toLowerCase();
+        if (!query) return sections;
+        return sections
+            .map(section => ({
+                ...section,
+                items: section.items.filter(item => item.label.toLowerCase().includes(query) || section.title.toLowerCase().includes(query) || item.description?.toLowerCase().includes(query)),
+            }))
+            .filter(section => section.items.length > 0);
+    }, [sections, searchQuery]);
 
     if (!isRendered) return null;
 
@@ -170,16 +573,23 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
 
             <div
                 ref={drawerRef}
-                className={`w-full max-w-md bg-[#0a0a0a]/95 backdrop-blur-3xl saturate-150 rounded-t-[36px] pointer-events-auto border-t border-white/10 shadow-[0_-12px_60px_rgba(0,0,0,0.9)] transform transition-transform duration-[400ms] will-change-transform ease-[cubic-bezier(0.32,0.72,0,1)] ${isAnimating ? 'translate-y-0' : 'translate-y-full'} flex flex-col h-[calc(100dvh-70px)]`}
+                role="dialog"
+                aria-label={PAGE_TITLES[page]}
+                className={`w-full max-w-md bg-[#0a0a0a]/95 backdrop-blur-3xl saturate-150 rounded-t-[36px] pointer-events-auto border-t border-white/10 shadow-[0_-12px_60px_rgba(0,0,0,0.9)] transform transition-transform duration-[400ms] will-change-transform ease-[cubic-bezier(0.32,0.72,0,1)] ${isAnimating ? 'translate-y-0' : 'translate-y-full'} flex flex-col h-[calc(100dvh-70px)] relative`}
             >
                 {/* Sticky Header */}
-                <div
-                    className="flex-shrink-0 pt-2.5 pb-2 px-4 z-20 border-b border-white/5 bg-[#0a0a0a]/80 backdrop-blur-md rounded-t-[36px]"
-                >
+                <div className="flex-shrink-0 pt-2.5 pb-2 px-4 z-20 border-b border-white/5 bg-[#0a0a0a]/80 backdrop-blur-md rounded-t-[36px]">
                     <div className="w-10 h-1 bg-white/20 rounded-full mx-auto mb-3" />
 
                     <div className="flex items-center justify-between mb-3 px-1">
-                        <h2 className="text-[17px] font-black text-white tracking-tight leading-none pl-1">Settings</h2>
+                        <div className="flex items-center gap-1.5 min-w-0">
+                            {page !== 'main' && (
+                                <button onClick={() => setSettingsPage('main')} aria-label="Back to settings" className="no-drag -ml-1.5 w-7 h-7 rounded-full flex items-center justify-center text-gray-300 hover:text-white hover:bg-white/10">
+                                    <Icons.ChevronLeft size={18} strokeWidth={2.5} />
+                                </button>
+                            )}
+                            <h2 className="text-[17px] font-black text-white tracking-tight leading-none pl-1 truncate">{PAGE_TITLES[page]}</h2>
+                        </div>
                         <button
                             onClick={onClose}
                             className="bg-white text-black text-[10px] font-black uppercase tracking-wider px-3.5 py-1.5 rounded-full hover:bg-gray-200 transition-all shadow-lg active:scale-95 no-drag"
@@ -188,89 +598,83 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
                         </button>
                     </div>
 
-                    <div className="relative group no-drag mb-2">
-                        <Icons.Search size={14} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-500 group-focus-within:text-white transition-colors" />
-                        <input
-                            type="text"
-                            value={searchQuery}
-                            onChange={(e) => setSearchQuery(e.target.value)}
-                            placeholder="Search preferences..."
-                            className="w-full bg-[#151515] border border-white/5 focus:border-white/15 text-[13px] font-medium text-white placeholder-gray-600 rounded-xl pl-9 pr-8 py-2.5 outline-none transition-all focus:bg-[#202020]"
-                        />
-                        {searchQuery && (
-                            <button
-                                onClick={() => setSearchQuery('')}
-                                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-600 hover:text-white p-0.5 rounded-full hover:bg-white/10 transition-colors"
-                            >
-                                <Icons.X size={12} strokeWidth={3} />
-                            </button>
-                        )}
-                    </div>
-                </div>
-
-                {/* Scrollable Settings List */}
-                <div className="flex-1 overflow-y-auto no-scrollbar px-3 pt-3 flex flex-col gap-2 pb-8">
-
-                    {filteredData.map((category) => {
-                        const CategoryIcon = (Icons as any)[category.icon] || Icons.List;
-                        return (
-                            <div key={category.id} className="animate-slide-up">
-                                <div className="px-2 mb-1 flex items-center gap-1.5 opacity-60">
-                                    <CategoryIcon size={10} className="text-blue-400" />
-                                    <span className="text-[9px] font-black text-blue-100 uppercase tracking-[0.15em]">{category.title}</span>
-                                </div>
-
-                                <div className="bg-[#121212] rounded-xl overflow-hidden border border-white/5 shadow-sm">
-                                    {category.items.map((item: any, idx: number) => (
-                                        <SettingRow
-                                            key={item.id}
-                                            item={item}
-                                            value={settings[item.id]}
-                                            onChange={onUpdateSetting}
-                                            isLast={idx === category.items.length - 1}
-                                        />
-                                    ))}
-                                </div>
-                            </div>
-                        );
-                    })}
-
-                    {filteredData.length === 0 && (
-                        <div className="text-center py-20 text-gray-700">
-                            <Icons.Search size={32} className="mx-auto mb-3 opacity-10" />
-                            <p className="text-[10px] font-bold uppercase tracking-widest">No matching settings</p>
-                        </div>
-                    )}
-
-                    {/* Footer Content (Scrolls with list) */}
-                    {!searchQuery && (
-                        <div className="mt-3 flex flex-col gap-3 px-1">
-                            {/* Log Out Button */}
-                            <button
-                                onClick={() => logout()}
-                                className="w-full py-2.5 rounded-xl bg-red-500/5 border border-red-500/10 text-red-500 font-bold text-xs flex items-center justify-center gap-2 hover:bg-red-500/10 active:scale-[0.98] transition-all group"
-                            >
-                                <Icons.LogOut size={14} className="group-hover:translate-x-0.5 transition-transform" />
-                                Log Out
-                            </button>
-
-                            {/* Interactive App Info */}
-                            <div className="flex justify-center pb-6 mt-1">
+                    {page === 'main' && (
+                        <div className="relative group no-drag mb-2">
+                            <Icons.Search size={14} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-500 group-focus-within:text-white transition-colors" />
+                            <input
+                                type="text"
+                                value={searchQuery}
+                                onChange={(e) => setSearchQuery(e.target.value)}
+                                placeholder="Search preferences..."
+                                className="w-full bg-[#151515] border border-white/5 focus:border-white/15 text-[13px] font-medium text-white placeholder-gray-600 rounded-xl pl-9 pr-8 py-2.5 outline-none transition-all focus:bg-[#202020]"
+                            />
+                            {searchQuery && (
                                 <button
-                                    onClick={handleCopyAppInfo}
-                                    className="text-center group transition-all active:scale-95"
+                                    onClick={() => setSearchQuery('')}
+                                    aria-label="Clear search"
+                                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-600 hover:text-white p-0.5 rounded-full hover:bg-white/10 transition-colors"
                                 >
-                                    <div className={`text-[9px] font-mono uppercase tracking-[0.25em] transition-all duration-500 ${appInfoCopied ? 'text-green-400 font-bold text-glow-green' : 'text-gray-700 group-hover:text-gray-500'}`}>
-                                        {appInfoCopied ? 'Copied' : 'SkyReels v0.5.2'}
-                                    </div>
-                                    <div className={`text-[8px] font-bold uppercase tracking-[0.1em] mt-0.5 transition-all duration-500 ${appInfoCopied ? 'text-green-500/70' : 'text-gray-800 group-hover:text-gray-600'}`}>
-                                        AT Protocol Federated
-                                    </div>
+                                    <Icons.X size={12} strokeWidth={3} />
                                 </button>
-                            </div>
+                            )}
                         </div>
                     )}
                 </div>
+
+                <div ref={scrollRef} className="flex-1 overflow-y-auto no-scrollbar px-3 pt-3 flex flex-col gap-2 pb-8">
+                    {page === 'labels' && <LabelsPage prefs={prefs} save={save} />}
+                    {page === 'mutedWords' && <MutedWordsPage prefs={prefs} save={save} />}
+                    {page === 'hiddenPosts' && <HiddenPostsPage prefs={prefs} save={save} />}
+                    {page === 'appState' && <AppStatePage prefs={prefs} />}
+
+                    {page === 'main' && (
+                        <>
+                            {filteredSections.map(section => (
+                                <Section key={section.id} title={section.title} icon={section.icon}>
+                                    {section.items.map((item, idx) => (
+                                        <SettingRow key={item.id} item={item} isLast={idx === section.items.length - 1} expanded={expandedId === item.id} onExpand={setExpandedId} />
+                                    ))}
+                                </Section>
+                            ))}
+
+                            {filteredSections.length === 0 && (
+                                <div className="text-center py-20 text-gray-700">
+                                    <Icons.Search size={32} className="mx-auto mb-3 opacity-10" />
+                                    <p className="text-[10px] font-bold uppercase tracking-widest">No matching settings</p>
+                                </div>
+                            )}
+
+                            {!searchQuery && (
+                                <div className="mt-3 flex flex-col gap-3 px-1">
+                                    <button
+                                        onClick={() => logout()}
+                                        className="w-full py-2.5 rounded-xl bg-red-500/5 border border-red-500/10 text-red-500 font-bold text-xs flex items-center justify-center gap-2 hover:bg-red-500/10 active:scale-[0.98] transition-all group"
+                                    >
+                                        <Icons.LogOut size={14} className="group-hover:translate-x-0.5 transition-transform" />
+                                        Log Out
+                                    </button>
+
+                                    <div className="flex justify-center pb-6 mt-1">
+                                        <button onClick={handleCopyAppInfo} className="text-center group transition-all active:scale-95">
+                                            <div className={`text-[9px] font-mono uppercase tracking-[0.25em] transition-all duration-500 ${appInfoCopied ? 'text-green-400 font-bold text-glow-green' : 'text-gray-700 group-hover:text-gray-500'}`}>
+                                                {appInfoCopied ? 'Copied' : 'SkyReels v0.5.2'}
+                                            </div>
+                                            <div className={`text-[8px] font-bold uppercase tracking-[0.1em] mt-0.5 transition-all duration-500 ${appInfoCopied ? 'text-green-500/70' : 'text-gray-800 group-hover:text-gray-600'}`}>
+                                                AT Protocol Federated
+                                            </div>
+                                        </button>
+                                    </div>
+                                </div>
+                            )}
+                        </>
+                    )}
+                </div>
+
+                {toast && (
+                    <div role="status" className="absolute left-1/2 -translate-x-1/2 bottom-6 z-30 px-4 py-2 rounded-full bg-[#1f1f1f] border border-white/10 text-[12px] font-bold text-white shadow-2xl animate-fade-in whitespace-nowrap">
+                        {toast}
+                    </div>
+                )}
             </div>
 
             <style>{`

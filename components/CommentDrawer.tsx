@@ -7,6 +7,7 @@ import { useBackState, useBackOverlay } from '../hooks/useBackState';
 import { Icons, MOCK_COMMENTS, CURRENT_USER, linkifyText } from '../constants';
 import { Post, Comment, User } from '../types';
 import { getPostComments, getProfile } from '../services/atp';
+import { usePreferencesQuery } from '../hooks/usePreferences';
 import { useLikeMutation, useUnlikeMutation } from '../hooks/useQueries';
 import UserHandle from './UserHandle';
 import EmojiDrawer from './EmojiDrawer';
@@ -375,6 +376,10 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
     const [isEmojiDrawerOpen, setIsEmojiDrawerOpen] = useState(false);
 
     const lastPostUriRef = useRef<string | null>(null);
+    // Settings → Thread Sort Order (read when a post's replies load).
+    const { data: accountPrefs } = usePreferencesQuery();
+    const threadSortRef = useRef<any>(undefined);
+    threadSortRef.current = accountPrefs?.threadViewPrefs?.sort;
     // Each level of replies is one step back.
     useBackState<any>('commentThread', {
         kind: 'overlay', key: isOpen ? navigationStack.map(c => c.id).join('|') : '', value: navigationStack,
@@ -419,7 +424,7 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
                     setShowParentChain(true);
                     const load = async () => {
                         if (post.uri && !post.uri.includes('mock')) {
-                            const res = await getPostComments(post.uri);
+                            const res = await getPostComments(post.uri, threadSortRef.current);
                             setRootComments(res.comments);
                             setParentChain(res.parentChain);
                         } else {

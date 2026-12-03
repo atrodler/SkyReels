@@ -1,6 +1,7 @@
 
 import React from 'react';
 import { Icons, PUBLIC_SERVERS } from '../constants';
+import { useHideVerificationBadges } from '../hooks/usePreferences';
 
 interface UserHandleProps {
   handle: string;
@@ -54,9 +55,10 @@ const UserHandle: React.FC<UserHandleProps> = ({ handle, variant = 'default', ti
   const cleanHandle = handle.replace('@', '');
   const hostServer = PUBLIC_SERVERS.find(server => cleanHandle.endsWith(server));
   
-  const isVerified = hostServer 
-    ? VERIFIED_ON_PUBLIC.includes(cleanHandle) 
-    : true;
+  const hideBadges = useHideVerificationBadges();
+  const isVerified = !hideBadges && (hostServer
+    ? VERIFIED_ON_PUBLIC.includes(cleanHandle)
+    : true);
 
   const textClass = "text-[11px] font-bold leading-none tracking-wide text-white drop-shadow-sm pb-px";
   

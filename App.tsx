@@ -16,14 +16,12 @@ import MainHeader from './components/MainHeader';
 import AppDock from './components/AppDock';
 import GlobalModals from './components/GlobalModals';
 
-import { Icons, MOCK_SETTINGS_STRUCTURE } from './constants';
+import { Icons } from './constants';
 import { Post, User, GeminiSuggestion, StoryGroup, Conversation } from './types';
 import {
     agent, getTimeline, getAuthorFeed, getPostByUri, getPostAndIsReply, likePost, unlikePost,
     repostPost, deleteRepost, getPostComments, getSavedFeeds, toggleSaveFeed,
     getCurrentUserProfile, getNotifications, markNotificationsSeen,
-    getAtpPreferences, setAtpPreference,
-    getDmAllowIncoming, setDmAllowIncoming
 } from './services/atp';
 
 import { useAppInitialization } from './hooks/useAppInitialization';
@@ -31,13 +29,15 @@ import { useGestures } from './hooks/useGestures';
 import { RefreshIndicator } from './components/RefreshIndicator';
 import { useSwipePager } from './hooks/useSwipePager';
 import { useImagePreload } from './hooks/useImagePreload';
-import { useAppStore } from './store/useAppStore';
+import { useAppStore, HIDE_TEXT_ONLY_STORAGE_KEY } from './store/useAppStore';
 import { useBackState, useBackOverlay } from './hooks/useBackState';
 import { useTabSwipe, animateValue, type SwipeDirection, type SwipeMover } from './hooks/useTabSwipe';
 import { startBackNavigation, goBack, TAB_STATE_ID, PROFILE_STATE_ID } from './services/backNavigation';
 import ExitHint from './components/ExitHint';
 import { logger } from './services/logger';
 import { useTimelineQuery, useSavedFeedsQuery } from './hooks/useQueries';
+import { usePreferencesQuery, useModerationOpts } from './hooks/usePreferences';
+import { moderateLocalPost, withWarning, passesHomeFeedPrefs } from './utils/moderation';
 import { initCapacitor, hideSplash, onHardwareBack } from './services/capacitor';
 import { TAB_SCROLL_DURATION_MS, INFINITE_SCROLL_ROOT_MARGIN, FEED_VIRTUAL_WINDOW, FOCUS_HOLD_MS, FOCUS_LOCK_HOLD_MS, TAB_SETTLE_MS, OUT_OF_FOCUS_CLASS, TAB_SWIPE_SETTLE_MS } from './config';
 
@@ -189,6 +189,12 @@ const App: React.FC = () => {
 
     const [isAddingAccount, setIsAddingAccount] = useState(false);
 
+    // Account settings stored on Bluesky: moderation (labels, muted words,
+    // hidden posts, muted/blocked accounts) and the Following feed's options.
+    const moderationOpts = useModerationOpts(isAuthenticated);
+    const { data: accountPrefs } = usePreferencesQuery(isAuthenticated);
+    const homeFeedPrefs = accountPrefs?.feedViewPrefs?.home;
+
     const currentFeedPosts = useMemo(() => {
         if (!timelineData) return [];
         const allPosts = timelineData.pages.flatMap(page => page.posts);
@@ -202,8 +208,11 @@ const App: React.FC = () => {
                 if (settings.hideTextOnly && !post.imageUrl && !post.videoUrl && !post.quotedPost) {
                     continue;
                 }
+                if (activeFeedType === 'FOLLOWING' && !passesHomeFeedPrefs(post, homeFeedPrefs)) continue;
+                const moderation = moderateLocalPost(post, moderationOpts);
+                if (moderation.filter) continue;
                 existingUris.add(post.uri);
-                uniquePosts.push(post);
+                uniquePosts.push(withWarning(post, moderation.warning));
             }
         }
         
@@ -215,7 +224,7 @@ const App: React.FC = () => {
             });
         }
         return uniquePosts;
-    }, [timelineData, hiddenPostIds, activeFeedType, followingSort, settings.hideTextOnly]);
+    }, [timelineData, hiddenPostIds, activeFeedType, followingSort, settings.hideTextOnly, moderationOpts, homeFeedPrefs]);
     const isLoadingFeed = isFetching && !isFetchingNextPage && currentFeedPosts.length === 0;
     const isFetchingMore = isFetchingNextPage;
     const feedError = isError ? "Failed to load feed. Tap here to retry." : null;
@@ -415,72 +424,26 @@ const App: React.FC = () => {
 
     useSwipePager(feedContainerRef, !isAuthChecking);
 
-    const [haveSettingsLoaded, setHaveSettingsLoaded] = useState(false);
-
-    // -- SETTINGS FETCHING --
-    useEffect(() => {
-        if (isAuthenticated && !haveSettingsLoaded) {
-            getAtpPreferences().then(prefs => {
-                const atpSettings: Record<string, any> = {};
-                MOCK_SETTINGS_STRUCTURE.forEach(group => {
-                    group.items.forEach((item: any) => {
-                        if (item.atpType) {
-                            const pref = prefs.find((p: any) => p.$type === item.atpType);
-                            if (pref && item.atpKey && pref[item.atpKey] !== undefined) {
-                                atpSettings[item.id] = pref[item.atpKey];
-                            } else if (pref && !item.atpKey) {
-                                atpSettings[item.id] = pref;
-                            }
-                        }
-                    });
-                });
-                setSettings(prev => ({ ...prev, ...atpSettings }));
-                return getDmAllowIncoming();
-            }).then(allowIncoming => {
-                setSettings(prev => ({ ...prev, 'chat.bsky.actor.declaration.allowIncoming': allowIncoming }));
-                setHaveSettingsLoaded(true);
-            });
-        }
-    }, [isAuthenticated, haveSettingsLoaded, setSettings]);
-
+    // Settings that belong to this app (everything else in Settings is stored
+    // on Bluesky and handled by SettingsDrawer itself).
     const handleUpdateSetting = (id: string, value: any) => {
-        if (id === 'resetTutorial') {
-            localStorage.removeItem('skyreels_has_scrolled');
-            logger.info("Tutorial reset");
-            return;
-        }
-
-        if (id === 'chat.bsky.actor.declaration.allowIncoming') {
-            setSettings(prev => ({ ...prev, [id]: value }));
-            setDmAllowIncoming(value as 'all' | 'none' | 'following');
-            return;
-        }
-
-        // --- Handle UI Actions for Buttons ---
-        if (id.startsWith('app.bsky.actor.profile.')) {
-            setIsSettingsOpen(false);
-            setIsEditProfileOpen(true);
-            return;
-        }
-
-        if (id.startsWith('com.atproto.server.') || id.startsWith('com.atproto.identity.')) {
-            // Redirect to Bluesky official settings for complex flows
-            window.open('https://bsky.app/settings', '_blank');
-            return;
-        }
-
-        // Apply locally first
-        setSettings(prev => ({ ...prev, [id]: value }));
-
-        // Persist to ATP if applicable
-        let atpSetting: any = null;
-        MOCK_SETTINGS_STRUCTURE.forEach(group => {
-            const found = group.items.find((i: any) => i.id === id);
-            if (found) atpSetting = found;
-        });
-
-        if (atpSetting?.atpType && atpSetting?.atpKey) {
-            setAtpPreference(atpSetting.atpType, atpSetting.atpKey, value);
+        switch (id) {
+            case 'resetTutorial':
+                localStorage.removeItem('skyreels_has_scrolled');
+                logger.info("Tutorial reset");
+                return;
+            case 'hideTextOnly':
+                try { localStorage.setItem(HIDE_TEXT_ONLY_STORAGE_KEY, value ? '1' : '0'); } catch { /* private mode */ }
+                setSettings(prev => ({ ...prev, hideTextOnly: !!value }));
+                return;
+            case 'editProfile':
+                setIsSettingsOpen(false);
+                setIsEditProfileOpen(true);
+                return;
+            case 'manageFeeds':
+                setIsSettingsOpen(false);
+                setIsManageFeedsOpen(true);
+                return;
         }
     };
 

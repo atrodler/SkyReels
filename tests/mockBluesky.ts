@@ -94,14 +94,6 @@ const reply = (id: string, author: any, text: string) => ({
 
 const responses: Record<string, (params: URLSearchParams) => unknown> = {
   'app.bsky.actor.getProfile': (q) => PROFILES.find((p) => [p.did, p.handle].includes(q.get('actor') ?? '')) ?? BOB,
-  'app.bsky.actor.getPreferences': () => ({
-    preferences: [{
-      $type: 'app.bsky.actor.defs#savedFeedsPrefV2',
-      items: [{ id: 'mockfeed', type: 'feed', value: FEED_URI, pinned: true }],
-    }, {
-      $type: 'app.bsky.actor.defs#savedFeedsPref', pinned: [FEED_URI], saved: [FEED_URI],
-    }],
-  }),
   'app.bsky.feed.getFeedGenerators': () => ({ feeds: [GENERATOR] }),
   'app.bsky.feed.getActorFeeds': () => ({ feeds: [] }),
   'app.bsky.unspecced.getPopularFeedGenerators': () => ({ feeds: [GENERATOR] }),
@@ -130,12 +122,71 @@ const responses: Record<string, (params: URLSearchParams) => unknown> = {
       isRead: true, indexedAt: at(20), labels: [],
     }],
   }),
-  'com.atproto.repo.getRecord': () => ({
-    uri: `at://${ALICE.did}/chat.bsky.actor.declaration/self`, cid: portrait.cid,
-    value: { $type: 'chat.bsky.actor.declaration', allowIncoming: 'following' },
-  }),
   'chat.bsky.convo.listConvos': () => ({ convos: [] }),
 };
+
+const filterable = (push = true) => ({ include: 'all', list: true, push });
+const plain = (push = true) => ({ list: true, push });
+
+/** What the fake server remembers for one page: preferences and settings
+ *  records the app writes are read back as they were stored. */
+export interface MockState {
+  preferences: any[];
+  notificationPreferences: Record<string, any>;
+  chatNotificationPreferences: Record<string, any>;
+  declaration: Record<string, any>;
+  /** Every write the app sent, in order: `method` + JSON body. */
+  writes: { method: string; body: any }[];
+}
+
+const initialState = (): MockState => ({
+  preferences: [{
+    $type: 'app.bsky.actor.defs#savedFeedsPrefV2',
+    items: [{ id: 'mockfeed', type: 'feed', value: FEED_URI, pinned: true }],
+  }, {
+    $type: 'app.bsky.actor.defs#savedFeedsPref', pinned: [FEED_URI], saved: [FEED_URI],
+  }],
+  notificationPreferences: {
+    chat: { include: 'all', push: true },
+    follow: filterable(), like: filterable(), likeViaRepost: filterable(false), mention: filterable(),
+    quote: filterable(), reply: filterable(), repost: filterable(), repostViaRepost: filterable(false),
+    starterpackJoined: plain(false), subscribedPost: plain(), unverified: plain(), verified: plain(),
+  },
+  chatNotificationPreferences: {
+    chat: { include: 'all', push: true },
+    chatRequest: { include: 'all', push: false },
+  },
+  declaration: { $type: 'chat.bsky.actor.declaration', allowIncoming: 'following' },
+  writes: [],
+});
+
+/** Replies that read or change `state` (POST bodies are JSON). */
+const statefulResponses = (state: MockState): Record<string, (q: URLSearchParams, body: any) => unknown> => ({
+  'app.bsky.actor.getPreferences': () => ({ preferences: state.preferences }),
+  'app.bsky.actor.putPreferences': (_q, body) => { state.preferences = body.preferences; return {}; },
+  'app.bsky.notification.getPreferences': () => ({ preferences: state.notificationPreferences }),
+  'app.bsky.notification.putPreferencesV2': (_q, body) => {
+    for (const [key, value] of Object.entries(body ?? {})) {
+      state.notificationPreferences[key] = { ...state.notificationPreferences[key], ...(value as object) };
+    }
+    return { preferences: state.notificationPreferences };
+  },
+  'chat.bsky.notification.getPreferences': () => ({ preferences: state.chatNotificationPreferences }),
+  'chat.bsky.notification.putPreferences': (_q, body) => {
+    for (const [key, value] of Object.entries(body ?? {})) {
+      state.chatNotificationPreferences[key] = { ...state.chatNotificationPreferences[key], ...(value as object) };
+    }
+    return { preferences: state.chatNotificationPreferences };
+  },
+  'com.atproto.repo.getRecord': (q) => {
+    if (q.get('collection') !== 'chat.bsky.actor.declaration') return undefined;
+    return { uri: `at://${ALICE.did}/chat.bsky.actor.declaration/self`, cid: portrait.cid, value: state.declaration };
+  },
+  'com.atproto.repo.putRecord': (_q, body) => {
+    if (body?.collection === 'chat.bsky.actor.declaration') state.declaration = body.record;
+    return { uri: `at://${ALICE.did}/${body?.collection}/${body?.rkey}`, cid: portrait.cid };
+  },
+});
 
 const svg = (name: string) => {
   const hue = [...name].reduce((sum, c) => sum + c.charCodeAt(0) * 7, 0) % 360;
@@ -164,9 +215,12 @@ export interface MockOptions {
   onRefresh?: (did: string, refreshJwt: string) => { status: number; body: unknown } | undefined;
 }
 
-/** Installs the fake backend. Returns the list of calls that had no mock. */
+/** Installs the fake backend. Returns the list of calls that had no mock,
+ *  with `.state`: what the fake server has stored (see `MockState`). */
 export const mockBluesky = async (page: Page, { accounts = [ALICE], activeDid, onRefresh, nestedReplies }: MockOptions = {}) => {
-  const unmocked: string[] = [];
+  const state = initialState();
+  const stateful = statefulResponses(state);
+  const unmocked: string[] & { state: MockState } = Object.assign([] as string[], { state });
   await page.clock.setFixedTime(NOW);
 
   // ProfileTab swaps name and handle every 4 s: freeze only that timer, or the
@@ -218,6 +272,13 @@ export const mockBluesky = async (page: Page, { accounts = [ALICE], activeDid, o
     if (nestedReplies && method === 'app.bsky.feed.getPostThread') {
       const first = { ...reply('r1', ALICE, 'First mock reply.'), replies: [reply('r1a', BOB, 'Nested mock reply.')] };
       return json(route, { thread: { $type: 'app.bsky.feed.defs#threadViewPost', post: portrait, replies: [first] } });
+    }
+    if (method && stateful[method]) {
+      let body: any;
+      try { body = request.postDataJSON(); } catch { body = undefined; }
+      if (request.method() === 'POST') state.writes.push({ method, body });
+      const reply = stateful[method](url.searchParams, body);
+      if (reply !== undefined) return json(route, reply);
     }
     if (method && responses[method]) return json(route, responses[method](url.searchParams));
 

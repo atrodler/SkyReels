@@ -44,7 +44,8 @@ Verification = `npx tsc --noEmit` + `npm run test:ui` (it builds first) + a manu
 - Last full `npm run test:ui`: 120/120 in a cloud session (2026-12-03, drawers drag + pull to refresh).
 - **`@types/react` / `@types/react-dom` are NOT installed** → all React APIs are typed as `any`, so TS gives little protection in components. `ErrorBoundary` uses `declare readonly props` as a workaround. Installing the types is the proper fix but will surface many new errors (see Task 13/51).
 - `EMOJI_TAGS` must have unique keys (duplicates silently drop tags — the last one wins). Keep `scripts/patch_tags.mjs` in sync if you edit it.
-- Some actions say they worked but do nothing (block user, mute thread, save post, mute words): see Tasks 75–77 in `TASKS.md`.
+- Some actions say they worked but do nothing (block user, mute thread, save post): see Tasks 75–76 in `TASKS.md`. Mute words and Hide Post now really work (Settings, 2026-12-03).
+- `@atproto/api` 0.32 (upgraded 2026-12-03 from 0.18): needs **Node 22+**; after pulling run `npm install`.
 
 ## Working on this project
 
@@ -62,7 +63,7 @@ The owner writes in Spanish: answer in Spanish, in plain language (they are not 
 ## Pending work
 
 Full backlog with priorities lives in `TASKS.md` (read the handoff section first). Next, in the owner's order:
-1. Fix actions that pretend to work: block user, mute thread (Task 75), then save post and mute words (76–77).
+1. Fix actions that pretend to work: block user, mute thread (Task 75), then save post (76).
 2. Move Tailwind from CDN to a build step — **must be Tailwind v3**, a v4 attempt was reverted (Task 63). The screenshots now make this safe to verify.
 3. Unit tests for `services/mappers.ts` and `utils/richtext.tsx` (Tasks 57–58).
 4. Virtualize long lists (Task 27); stricter types (Tasks 13, 51 — install `@types/react` first); split `App.tsx` (Task 15).
@@ -121,7 +122,7 @@ AT Proto API (bsky.social)
 | `hooks/useVideoPlayback.ts` | HLS lifecycle (via `hls.js`). **Two separate effects**: (1) HLS init on `videoUrl`/mount change; (2) play/pause on `isActive`/`isPaused`/`isScrubbing` change. This split prevents HLS re-init on every play/pause toggle. |
 | `hooks/useAppInitialization.ts` | Session resume, old-format migration, multi-account profile loading. `switchAccount` reloads the page to flush the query cache. |
 | `hooks/useGestures.ts` + `components/RefreshIndicator.tsx` | Pull to refresh, the same on every screen (Home, Explore/Feeds/Trends, search results, Profile, Messages, Notifications): logarithmic resistance `Math.pow(diff, 0.85)`, 70 px threshold. Starts when the list is at its top and the finger goes down, also mid-gesture (scroll back up, keep going); sideways swipes are ignored. Spread `pullHandlers` on the scroller, move the content with `pullContentStyle` (or `pullY` + `pullTransition`), and put one `RefreshIndicator` next to it, above the content and below any header (`top`, `pillMinY`). Covered by `tests/pullrefresh.spec.ts`. |
-| `tests/` | Playwright tests with a fake Bluesky (`mockBluesky.ts`): `visual` (screenshots), `dock`, `layers`, `session`, `back`, `swipe`, `tabswipe`, `feeds`, `drawerdrag`, `pullrefresh`, `profile`. |
+| `tests/` | Playwright tests with a fake Bluesky (`mockBluesky.ts`): `visual` (screenshots), `dock`, `layers`, `session`, `back`, `swipe`, `tabswipe`, `feeds`, `drawerdrag`, `pullrefresh`, `profile`, `settings`. The fake server keeps the preferences/settings the app writes (`mockBluesky(page)` returns `{ state }`: `preferences`, `notificationPreferences`, `declaration`, `writes`). |
 | `hooks/useImagePreload.ts` | Preloads cover images for the next N posts to prevent black flashes. |
 | `types.ts` | Canonical types: `User`, `Post`, `Comment`, `Notification`, `Conversation`, `StoryGroup`, `Tab` enum. |
 | `constants.tsx` | Lucide icon re-exports, mock/fallback data, `MOCK_SETTINGS_STRUCTURE` (6 declarative categories, `isFunctional` flag, `atpType`/`atpKey` for AT Proto preference mapping). |
@@ -189,6 +190,15 @@ Switching accounts calls `switchAccount(did)` → re-auths the agent → `locati
 2. Add it to the `isAnyDrawerOpen` OR-expression in `App.tsx`
 3. Render `<XxxDrawer>` inside `GlobalModals.tsx`
 4. Add it to the back history in `App.tsx` with `useBackOverlay` (or `useBackState` if it shows an item), **or back will skip it**
+
+### Settings (account preferences)
+
+Everything in `components/SettingsDrawer.tsx` really works; nothing is "Unavailable". Each row is one of:
+- **Stored on Bluesky** (shared with the official app): `services/preferences.ts` (calls, all throw on failure) + `hooks/usePreferences.ts` (queries/mutations per account, optimistic, "Couldn't save" toast on error). Actor preferences (`agent.getPreferences()`), notification filters (`app.bsky.notification.putPreferencesV2`), chat declaration record (who can DM you / add you to group chats).
+- **This app's own** (`onUpdateSetting` in `App.tsx`): Hide Text-Only Posts (localStorage `skyreels_hide_text_only`), swipe tutorial, Edit Profile, Manage Saved Feeds.
+- **Links to bsky.app** (handle, email, password, app passwords, deactivate/delete): marked with an external-link icon.
+
+Where they are applied: moderation (labels, adult content, muted words, hidden posts, muted/blocked accounts) goes through Bluesky's own `moderatePost` in `utils/moderation.ts`, used by `currentFeedPosts` in `App.tsx` — "hide" removes the post, "warn" sets `post.contentWarning` and `FeedItem` covers it (video paused) until "Show". It needs `post.raw` (the original `PostView`, kept by `mapPostToLocal`). Following feed options (`feedViewPrefs.home`) use `post.feedReply`/`repostedBy`/`quotedPost`. Reply order → `sortThreadReplies` (`getPostComments`). Hide badges → `UserHandle`. Who can reply / allow quotes → a threadgate/postgate record written after each new top-level post (`createPost`). Subpages (`settingsPage` in the store) are back steps; the post menu's "Mute words & tags" opens that page. `tests/settings.spec.ts`.
 
 ### Adding a new API call
 

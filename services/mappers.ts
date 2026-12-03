@@ -152,6 +152,7 @@ export const mapPostToLocal = (postView: any): Post => {
       quoterHasOwnMedia: quotedPost ? quoterHasOwnMedia : undefined,
       tags: [],
       labels: postView.labels?.map((l: any) => l.val) || [],
+      raw: postView,
    };
 };
 

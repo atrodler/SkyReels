@@ -67,6 +67,12 @@ export interface Post {
   tags: string[];
   labels?: string[]; // Added for content moderation/filtering
   storyMeta?: StoryMeta; // Added for Story Logic
+  /** The post as Bluesky sent it: moderation (`moderatePost`) needs all of it. */
+  raw?: any;
+  /** In a feed, a reply: who it answers (for the Following feed's reply filters). */
+  feedReply?: { parentAuthorDid?: string; parentAuthorFollowed: boolean };
+  /** Set by moderation: the media is covered by this warning until tapped. */
+  contentWarning?: string;
 }
 
 export enum Tab {

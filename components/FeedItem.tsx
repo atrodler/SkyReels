@@ -139,10 +139,15 @@ const FeedItem: React.FC<FeedItemProps> = ({
 
     const shouldRenderVideo = isActive || isNearActive;
 
+    // Content warning from the account's moderation settings (labels, muted
+    // words...): media stays covered, and a video stays paused, until "Show".
+    const [revealedWarningFor, setRevealedWarningFor] = useState<string | null>(null);
+    const isCoveredByWarning = !!activePost?.contentWarning && revealedWarningFor !== activePost.id;
+
     const { videoRef } = useVideoPlayback({
         videoUrl: activePost?.videoUrl,
         isActive,
-        isPaused,
+        isPaused: isPaused || isCoveredByWarning,
         isScrubbing,
         isStoryMode,
         shouldRenderVideo
@@ -534,6 +539,15 @@ const FeedItem: React.FC<FeedItemProps> = ({
                     </div>
                 </div>
             </div>
+
+            {isCoveredByWarning && (
+                <div data-testid="content-warning" className="absolute inset-0 z-[45] flex flex-col items-center justify-center gap-3 px-10 text-center bg-black/60 backdrop-blur-3xl" onClick={(e) => e.stopPropagation()}>
+                    <Icons.EyeOff size={34} className="text-white/80" />
+                    <div className="text-white font-bold text-[17px]">{activePost.contentWarning}</div>
+                    <div className="text-white/60 text-[13px] leading-snug">Your moderation settings cover this post.</div>
+                    <button onClick={(e) => { e.stopPropagation(); setRevealedWarningFor(activePost.id); }} className="mt-1 px-5 h-10 rounded-full bg-white/15 border border-white/20 text-white text-[14px] font-bold active:scale-95 transition-transform">Show</button>
+                </div>
+            )}
 
             {showHeartAnimation && (
                 <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-30">

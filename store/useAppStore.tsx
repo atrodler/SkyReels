@@ -1,6 +1,9 @@
 import React, { createContext, useContext, useState, ReactNode } from 'react';
 import { User, Post, Conversation } from '../types';
 
+/** Settings → Hide Text-Only Posts (this app's own setting, kept on the device). */
+export const HIDE_TEXT_ONLY_STORAGE_KEY = 'skyreels_hide_text_only';
+
 export interface AppState {
    // Global Overlay/Drawer States
    isMenuOpen: boolean;
@@ -25,6 +28,9 @@ export interface AppState {
    setIsManageFeedsOpen: (open: boolean) => void;
    isSettingsOpen: boolean;
    setIsSettingsOpen: (open: boolean) => void;
+   /** Which page of Settings is shown ('main' or a subpage such as 'mutedWords'). */
+   settingsPage: string;
+   setSettingsPage: (page: string) => void;
    isLibraryDrawerOpen: boolean;
    setIsLibraryDrawerOpen: (open: boolean) => void;
    isProfileMenuOpen: boolean;
@@ -99,6 +105,7 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
    const [isLinksDrawerOpen, setIsLinksDrawerOpen] = useState(false);
    const [isManageFeedsOpen, setIsManageFeedsOpen] = useState(false);
    const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+   const [settingsPage, setSettingsPage] = useState('main');
    const [isLibraryDrawerOpen, setIsLibraryDrawerOpen] = useState(false);
    const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
 
@@ -124,7 +131,11 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
    const [isFocusLocked, setIsFocusLocked] = useState(false);
    const [isScrubbing, setIsScrubbing] = useState(false);
 
-   const [settings, setSettings] = useState<Record<string, any>>({ hideTextOnly: true });
+   const [settings, setSettings] = useState<Record<string, any>>(() => {
+      let hideTextOnly = true;
+      try { hideTextOnly = localStorage.getItem(HIDE_TEXT_ONLY_STORAGE_KEY) !== '0'; } catch { /* private mode */ }
+      return { hideTextOnly };
+   });
 
    const [accounts, setAccounts] = useState<User[]>([]);
    const [switchAccountFn, setSwitchAccountFn] = useState<((did: string) => Promise<void>)>(() => async (did: string) => { console.warn("switchAccount not initialized"); });
@@ -136,7 +147,7 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
          isShareDrawerOpen, setShareDrawerOpen, isContextMenuOpen, setContextMenuOpen,
          isEditProfileOpen, setIsEditProfileOpen, isIdentityDetailsOpen, setIsIdentityDetailsOpen,
          isLinksDrawerOpen, setIsLinksDrawerOpen, isManageFeedsOpen, setIsManageFeedsOpen,
-         isSettingsOpen, setIsSettingsOpen, isLibraryDrawerOpen, setIsLibraryDrawerOpen,
+         isSettingsOpen, setIsSettingsOpen, settingsPage, setSettingsPage, isLibraryDrawerOpen, setIsLibraryDrawerOpen,
          isProfileMenuOpen, setIsProfileMenuOpen,
 
          viewingUser, setViewingUser, profileUser, setProfileUser, profileMenuUser, setProfileMenuUser,

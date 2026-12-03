@@ -6,6 +6,9 @@ import { Icons, CURRENT_USER } from '../constants';
 import { Post } from '../types';
 import UserHandle from './UserHandle';
 import { muteUser, blockUser, reportPost, muteThread, deletePost, pinPost, updateInteractionSettings } from '../services/atp';
+import { hidePost } from '../services/preferences';
+import { usePreferencesMutation } from '../hooks/usePreferences';
+import { useAppStore } from '../store/useAppStore';
 
 interface ContextMenuDrawerProps {
     isOpen: boolean;
@@ -67,6 +70,8 @@ const ContextMenuDrawer: React.FC<ContextMenuDrawerProps> = ({ isOpen, onClose, 
     const scrollContainerRef = useRef(null);
 
     const isOwnPost = post?.author.id === CURRENT_USER.id;
+    const preferencesMutation = usePreferencesMutation();
+    const { setIsSettingsOpen, setSettingsPage } = useAppStore();
 
     useEffect(() => {
         let timeout: ReturnType<typeof setTimeout>;
@@ -131,6 +136,13 @@ const ContextMenuDrawer: React.FC<ContextMenuDrawerProps> = ({ isOpen, onClose, 
     const handleHide = () => {
         if (post && onPostHidden) {
             onPostHidden(post.id);
+            // Saved on Bluesky (Settings → Hidden Posts), so it stays hidden
+            // after a reload and in the official app.
+            const uri = post.uri;
+            preferencesMutation.mutate({
+                run: () => hidePost(uri),
+                optimistic: (prefs) => ({ ...prefs, moderationPrefs: { ...prefs.moderationPrefs, hiddenPosts: [...prefs.moderationPrefs.hiddenPosts.filter(u => u !== uri), uri] } }),
+            });
             showToast('Post hidden');
         } else {
             onClose();
@@ -166,8 +178,9 @@ const ContextMenuDrawer: React.FC<ContextMenuDrawerProps> = ({ isOpen, onClose, 
     };
 
     const handleMuteWords = () => {
-        // This usually opens a modal, simulating action
-        showToast('Opened filter settings');
+        onClose();
+        setSettingsPage('mutedWords');
+        setIsSettingsOpen(true);
     };
 
     const handleMuteUserAction = async () => {
