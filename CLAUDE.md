@@ -41,7 +41,7 @@ Verification = `npx tsc --noEmit` + `npm run test:ui` (it builds first) + a manu
 
 - Branch `testing` on GitHub (`atrodler/SkyReels`); `main` is the stable branch. Last big commit: `3c5cd88` (accounts, dock, back navigation, swipe, UI tests).
 - `npx tsc --noEmit` → 0 errors; `npm run build` passes (warning: main chunk > 500 kB).
-- Last full `npm run test:ui`: 120/120 in a cloud session (2026-12-03, drawers drag + pull to refresh).
+- Last full `npm run test:ui`: 2026-12-03, Settings work: 118/122, the 4 failures were the reviewed, intended screenshot changes (Settings, comment order), since updated; `settings.spec.ts` 9/9.
 - **`@types/react` / `@types/react-dom` are NOT installed** → all React APIs are typed as `any`, so TS gives little protection in components. `ErrorBoundary` uses `declare readonly props` as a workaround. Installing the types is the proper fix but will surface many new errors (see Task 13/51).
 - `EMOJI_TAGS` must have unique keys (duplicates silently drop tags — the last one wins). Keep `scripts/patch_tags.mjs` in sync if you edit it.
 - Some actions say they worked but do nothing (block user, mute thread, save post): see Tasks 75–76 in `TASKS.md`. Mute words and Hide Post now really work (Settings, 2026-12-03).
@@ -198,7 +198,7 @@ Everything in `components/SettingsDrawer.tsx` really works; nothing is "Unavaila
 - **This app's own** (`onUpdateSetting` in `App.tsx`): Hide Text-Only Posts (localStorage `skyreels_hide_text_only`), swipe tutorial, Edit Profile, Manage Saved Feeds.
 - **Links to bsky.app** (handle, email, password, app passwords, deactivate/delete): marked with an external-link icon.
 
-Where they are applied: moderation (labels, adult content, muted words, hidden posts, muted/blocked accounts) goes through Bluesky's own `moderatePost` in `utils/moderation.ts`, used by `currentFeedPosts` in `App.tsx` — "hide" removes the post, "warn" sets `post.contentWarning` and `FeedItem` covers it (video paused) until "Show". It needs `post.raw` (the original `PostView`, kept by `mapPostToLocal`). Following feed options (`feedViewPrefs.home`) use `post.feedReply`/`repostedBy`/`quotedPost`. Reply order → `sortThreadReplies` (`getPostComments`). Hide badges → `UserHandle`. Who can reply / allow quotes → a threadgate/postgate record written after each new top-level post (`createPost`). Subpages (`settingsPage` in the store) are back steps; the post menu's "Mute words & tags" opens that page. `tests/settings.spec.ts`.
+Where they are applied: moderation (labels, adult content, muted words, hidden posts, muted/blocked accounts) goes through Bluesky's own `moderatePost` in `utils/moderation.ts`, used by `currentFeedPosts` in `App.tsx` — "hide" removes the post, "warn" sets `post.contentWarning` and `FeedItem` covers it (video paused) until "Show". It needs `post.raw` (the original `PostView`, kept by `mapPostToLocal`). Bluesky's rules: graphic media counts as adult content (hidden while adult content is off), and your own posts are never removed, only covered. Labels in tests: `mockBluesky(page, { postLabels: { portrait: ['!warn'] } })`. Following feed options (`feedViewPrefs.home`) use `post.feedReply`/`repostedBy`/`quotedPost`. Reply order → `sortThreadReplies` (`getPostComments`). Hide badges → `UserHandle`. Who can reply / allow quotes → a threadgate/postgate record written after each new top-level post (`createPost`). Subpages (`settingsPage` in the store) are back steps; the post menu's "Mute words & tags" opens that page. `tests/settings.spec.ts`.
 
 ### Adding a new API call
 

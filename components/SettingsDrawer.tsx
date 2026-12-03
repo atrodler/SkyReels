@@ -450,10 +450,12 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
                 p => ({ ...p, feedViewPrefs: { ...p.feedViewPrefs, home: { ...p.feedViewPrefs.home, [key]: on } } }),
             ),
         });
-        const labelSummary = moderation
-            ? CONTENT_LABELS.filter(l => (moderation.labels[l.id] ?? 'warn') === 'hide' || (l.adult && !moderation.adultContentEnabled)).length + ' hidden · ' +
-              CONTENT_LABELS.filter(l => !(l.adult && !moderation.adultContentEnabled) && (moderation.labels[l.id] ?? 'warn') === 'warn').length + ' with warning'
-            : undefined;
+        const labelSummary = moderation ? (() => {
+            const setting = (l: typeof CONTENT_LABELS[number]) => (l.adult && !moderation.adultContentEnabled) ? 'hide' : (moderation.labels[l.id] ?? 'warn');
+            const hidden = CONTENT_LABELS.filter(l => setting(l) === 'hide').length;
+            const warned = CONTENT_LABELS.filter(l => setting(l) === 'warn').length;
+            return [hidden && `${hidden} hidden`, warned && `${warned} with warning`].filter(Boolean).join(' · ') || 'Everything shown';
+        })() : undefined;
         const notify = (row: typeof NOTIFICATION_ROWS[number]): SettingItem => {
             const pref = notificationPrefs?.[row.key];
             const value = !pref ? undefined : pref.list === false ? 'off' : row.include ? (pref.include === 'follows' ? 'follows' : 'all') : 'on';
@@ -575,7 +577,7 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
                 ref={drawerRef}
                 role="dialog"
                 aria-label={PAGE_TITLES[page]}
-                className={`w-full max-w-md bg-[#0a0a0a]/95 backdrop-blur-3xl saturate-150 rounded-t-[36px] pointer-events-auto border-t border-white/10 shadow-[0_-12px_60px_rgba(0,0,0,0.9)] transform transition-transform duration-[400ms] will-change-transform ease-[cubic-bezier(0.32,0.72,0,1)] ${isAnimating ? 'translate-y-0' : 'translate-y-full'} flex flex-col h-[calc(100dvh-70px)] relative`}
+                className={`w-full max-w-md bg-[#0a0a0a]/95 backdrop-blur-3xl saturate-150 rounded-t-[36px] pointer-events-auto border-t border-white/10 shadow-[0_-12px_60px_rgba(0,0,0,0.9)] transform transition-transform duration-[400ms] will-change-transform ease-[cubic-bezier(0.32,0.72,0,1)] ${isAnimating ? 'translate-y-0' : 'translate-y-full'} flex flex-col h-[calc(100dvh-70px)]`}
             >
                 {/* Sticky Header */}
                 <div className="flex-shrink-0 pt-2.5 pb-2 px-4 z-20 border-b border-white/5 bg-[#0a0a0a]/80 backdrop-blur-md rounded-t-[36px]">

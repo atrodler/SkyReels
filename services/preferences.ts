@@ -28,7 +28,7 @@ export const CONTENT_LABELS = [
     { id: 'porn', title: 'Adult Content', description: 'Explicit sexual images.', adult: true },
     { id: 'sexual', title: 'Sexually Suggestive', description: 'Does not include nudity.', adult: true },
     { id: 'nudity', title: 'Non-sexual Nudity', description: 'E.g. artistic nudes.', adult: true },
-    { id: 'graphic-media', title: 'Graphic Media', description: 'Explicit or potentially disturbing media.', adult: false },
+    { id: 'graphic-media', title: 'Graphic Media', description: 'Explicit or potentially disturbing media.', adult: true },
 ] as const;
 export type LabelVisibility = 'ignore' | 'warn' | 'hide';
 

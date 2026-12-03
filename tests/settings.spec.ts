@@ -55,8 +55,9 @@ test('a muted word removes matching posts from the feed', async ({ page }) => {
 
   await page.getByRole('button', { name: 'Done' }).click();
   await expect(page.getByPlaceholder('Search preferences...')).toHaveCount(0);
-  await expect(page.getByText('A portrait photo with a caption')).toHaveCount(0);
-  await expect(page.getByText('A landscape photo.').first()).toBeVisible();
+  // The post is gone from the feed (another post quoting it still shows the quote).
+  const firstPost = page.locator('div.overflow-y-scroll.snap-y > div').first();
+  await expect(firstPost).toContainText('A landscape photo.');
 
   // Unmuting brings it back.
   await openSettings(page);
@@ -64,7 +65,7 @@ test('a muted word removes matching posts from the feed', async ({ page }) => {
   await page.getByRole('button', { name: 'Unmute portrait' }).click();
   await expect.poll(() => pref(state, 'mutedWordsPref')?.items?.length).toBe(0);
   await page.getByRole('button', { name: 'Done' }).click();
-  await expect(page.getByText('A portrait photo with a caption').first()).toBeAttached();
+  await expect(firstPost).toContainText('A portrait photo with a caption');
 });
 
 test('back closes a settings page before the drawer', async ({ page }) => {
@@ -88,8 +89,10 @@ test('content filters: adult labels stay hidden until adult content is on', asyn
 
   await row(page, 'Enable Adult Content').click();
   await expect.poll(() => pref(state, 'adultContentPref')?.enabled).toBe(true);
-  await nudity.getByRole('radio', { name: 'Show' }).click();
-  await expect.poll(() => state.preferences.find((p) => p.$type === 'app.bsky.actor.defs#contentLabelPref' && p.label === 'nudity')?.visibility).toBe('ignore');
+  // Bluesky's default for nudity, once adult content is on, is to show it.
+  await expect(nudity.getByRole('radio', { name: 'Show' })).toHaveAttribute('aria-checked', 'true');
+  await nudity.getByRole('radio', { name: 'Warn' }).click();
+  await expect.poll(() => state.preferences.find((p) => p.$type === 'app.bsky.actor.defs#contentLabelPref' && p.label === 'nudity')?.visibility).toBe('warn');
 
   const graphic = settings(page).getByRole('radiogroup', { name: 'Graphic Media' });
   await graphic.getByRole('radio', { name: 'Hide' }).click();
@@ -146,7 +149,7 @@ test('hiding a post from its menu is saved and can be undone in Settings', async
   await page.getByRole('button', { name: 'More options' }).first().click();
   await page.getByText('Hide Post', { exact: true }).click();
   await expect.poll(() => pref(state, 'hiddenPostsPref')?.items).toEqual([expect.stringContaining('/app.bsky.feed.post/portrait')]);
-  await expect(page.getByText('A portrait photo with a caption')).toHaveCount(0);
+  await expect(page.locator('div.overflow-y-scroll.snap-y > div').first()).not.toContainText('A portrait photo with a caption');
 
   await page.waitForTimeout(1800); // the menu closes after its confirmation
   await openSettings(page);
@@ -160,4 +163,19 @@ test('"Mute words & tags" in a post menu opens the muted words page', async ({ p
   await page.getByRole('button', { name: 'More options' }).first().click();
   await page.getByText('Mute words & tags').click();
   await expect(settings(page).getByRole('heading', { name: 'Muted Words & Tags' })).toBeVisible();
+});
+
+test('a labelled post is covered by a warning until "Show"; adult labels are hidden', async ({ page }) => {
+  await mockBluesky(page, { postLabels: { portrait: ['!warn'], gallery: ['graphic-media'] } });
+  await page.goto('/');
+  const warning = page.getByTestId('content-warning');
+  await expect(warning.first()).toBeVisible();
+  await expect(warning.first()).toContainText('Content Warning');
+  // Graphic media counts as adult content: hidden from the feed while that is off.
+  const feed = page.locator('div.overflow-y-scroll.snap-y').first();
+  await expect(feed).toContainText('A landscape photo.');
+  await expect(feed).not.toContainText('A gallery with three images.');
+  await page.getByRole('button', { name: 'Show', exact: true }).first().click();
+  await expect(warning).toHaveCount(0);
+  await expect(page.getByText('A portrait photo with a caption').first()).toBeVisible();
 });

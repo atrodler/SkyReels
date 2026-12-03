@@ -204,6 +204,17 @@ const CORS = {
 const json = (route: Route, body: unknown, status = 200) =>
   route.fulfill({ status, headers: CORS, contentType: 'application/json', body: JSON.stringify(body) });
 
+/** Adds labels from Bluesky's moderation service to the given posts. */
+const withLabels = (body: unknown, postLabels?: Record<string, string[]>): unknown => {
+  if (!postLabels) return body;
+  return JSON.parse(JSON.stringify(body), (_key, value) => {
+    const id = value?.$type === 'app.bsky.feed.defs#postView' ? String(value.uri).split('/').pop() : undefined;
+    if (!id || !postLabels[id]) return value;
+    const labels = postLabels[id].map((val) => ({ src: 'did:plc:ar7c4by46qjdydhdevvrndac', uri: value.uri, val, cts: NOW.toISOString() }));
+    return { ...value, labels };
+  });
+};
+
 export interface MockOptions {
   /** Stored accounts, in order. Empty = logged out. */
   accounts?: (typeof ALICE)[];
@@ -211,13 +222,15 @@ export interface MockOptions {
   activeDid?: string;
   /** Adds a reply to the first comment, to test nested threads. */
   nestedReplies?: boolean;
+  /** Moderation labels on posts, by post id (e.g. `{ portrait: ['graphic-media'] }`). */
+  postLabels?: Record<string, string[]>;
   /** Override the reply to a token refresh, e.g. to simulate an expired session. */
   onRefresh?: (did: string, refreshJwt: string) => { status: number; body: unknown } | undefined;
 }
 
 /** Installs the fake backend. Returns the list of calls that had no mock,
  *  with `.state`: what the fake server has stored (see `MockState`). */
-export const mockBluesky = async (page: Page, { accounts = [ALICE], activeDid, onRefresh, nestedReplies }: MockOptions = {}) => {
+export const mockBluesky = async (page: Page, { accounts = [ALICE], activeDid, onRefresh, nestedReplies, postLabels }: MockOptions = {}) => {
   const state = initialState();
   const stateful = statefulResponses(state);
   const unmocked: string[] & { state: MockState } = Object.assign([] as string[], { state });
@@ -280,7 +293,7 @@ export const mockBluesky = async (page: Page, { accounts = [ALICE], activeDid, o
       const reply = stateful[method](url.searchParams, body);
       if (reply !== undefined) return json(route, reply);
     }
-    if (method && responses[method]) return json(route, responses[method](url.searchParams));
+    if (method && responses[method]) return json(route, withLabels(responses[method](url.searchParams), postLabels));
 
     unmocked.push(`${request.method()} ${url.hostname}${url.pathname}`);
     if (method) return json(route, { error: 'NotMocked', message: method }, 400);
