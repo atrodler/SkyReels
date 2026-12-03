@@ -32,7 +32,9 @@ const openApp = async (page: Page) => {
 
 /** On Linux Chromium draws the "Following" label of the feed header in one of
  *  two ways at random (~0.5 px apart, same layout), so feed screenshots failed
- *  about half the time. It is hidden there; Windows screenshots still check it. */
+ *  about half the time. It is hidden there, only in the feed screenshots (the
+ *  label also exists behind other screens, and a mask paints over it even when
+ *  covered); Windows screenshots still check it. */
 const linuxMask = (page: Page) =>
   process.platform === 'linux'
     ? [page.locator('button[aria-haspopup="listbox"]', { hasText: /^Following/ })]
@@ -40,10 +42,10 @@ const linuxMask = (page: Page) =>
 
 /** `expected` proves we are on the right screen: without it, a screenshot of
  *  the wrong screen would be approved as the reference. */
-const snapshot = async (page: Page, name: string, expected: Locator) => {
+const snapshot = async (page: Page, name: string, expected: Locator, mask: Locator[] = []) => {
   await settle(page);
   await expect(expected).toBeInViewport();
-  await expect(page).toHaveScreenshot(`${name}.png`, { mask: linuxMask(page) });
+  await expect(page).toHaveScreenshot(`${name}.png`, { mask });
 };
 
 test('login', async ({ page }) => {
@@ -54,7 +56,7 @@ test('login', async ({ page }) => {
 
 test('feed portrait', async ({ page }) => {
   await openApp(page);
-  await snapshot(page, 'feed-portrait', page.getByText('A portrait photo with a caption').first());
+  await snapshot(page, 'feed-portrait', page.getByText('A portrait photo with a caption').first(), linuxMask(page));
 });
 
 for (const [index, name, text] of [
@@ -69,7 +71,7 @@ for (const [index, name, text] of [
       await feed.evaluate((el, n) => el.scrollTo({ top: el.clientHeight * n, behavior: 'instant' }), i);
       await page.waitForTimeout(400);
     }
-    await snapshot(page, `feed-${name}`, page.getByText(text).first());
+    await snapshot(page, `feed-${name}`, page.getByText(text).first(), linuxMask(page));
   });
 }
 
