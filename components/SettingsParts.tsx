@@ -28,7 +28,7 @@ export interface SettingItem {
 
 
 export const Toggle: React.FC<{ on: boolean; disabled?: boolean }> = ({ on, disabled }) => (
-    <div className={`w-[36px] h-[20px] rounded-full relative transition-all duration-300 border ${disabled ? 'opacity-40' : ''} ${on ? 'bg-blue-600 border-blue-500' : 'bg-zinc-800 border-zinc-600 group-hover:border-zinc-500'}`}>
+    <div className={`w-[36px] h-[20px] rounded-full relative transition-all duration-300 border ${disabled ? 'opacity-40' : ''} ${on ? 'bg-blue-600 border-blue-500' : 'bg-zinc-800 border-zinc-600 [@media(hover:hover)]:group-hover:border-zinc-500'}`}>
         <div className={`absolute top-[1.5px] w-[15px] h-[15px] bg-white rounded-full shadow-sm transition-all duration-300 ${on ? 'translate-x-[17px]' : 'translate-x-[1.5px]'}`} />
     </div>
 );
@@ -45,8 +45,8 @@ export const SettingRow: React.FC<{ item: SettingItem; isLast: boolean; expanded
         else item.onSelect?.(true);
     };
 
-    const titleColor = item.danger ? 'text-red-500' : 'text-gray-200 group-hover:text-white';
-    const iconStyle = item.danger ? 'bg-red-500/10 border-red-500/20 text-red-500' : 'bg-white/5 border-white/5 text-gray-400 group-hover:text-white';
+    const titleColor = item.danger ? 'text-red-500' : 'text-gray-200 [@media(hover:hover)]:group-hover:text-white';
+    const iconStyle = item.danger ? 'bg-red-500/10 border-red-500/20 text-red-500' : 'bg-white/5 border-white/5 text-gray-400 [@media(hover:hover)]:group-hover:text-white';
 
     return (
         <div className={`${!isLast ? 'border-b border-white/5' : ''} ${expanded ? 'bg-white/[0.025]' : ''} transition-colors`}>
@@ -55,7 +55,7 @@ export const SettingRow: React.FC<{ item: SettingItem; isLast: boolean; expanded
                 disabled={disabled}
                 aria-expanded={item.kind === 'choice' ? expanded : undefined}
                 aria-pressed={item.kind === 'toggle' ? !!item.value : undefined}
-                className="w-full flex items-center justify-between px-3.5 py-2.5 hover:bg-white/5 transition-colors active:bg-white/10 text-left group cursor-pointer disabled:cursor-wait"
+                className="w-full flex items-center justify-between px-3.5 py-2.5 [@media(hover:hover)]:hover:bg-white/5 transition-colors active:bg-white/10 text-left group cursor-pointer disabled:cursor-wait"
             >
                 <div className="flex items-center gap-3 min-w-0 flex-1 mr-3">
                     <div className={`w-7 h-7 rounded-[10px] flex items-center justify-center flex-shrink-0 transition-colors border shadow-sm ${iconStyle}`}>
@@ -71,15 +71,15 @@ export const SettingRow: React.FC<{ item: SettingItem; isLast: boolean; expanded
                         <Toggle on={!!item.value} disabled={disabled} />
                     ) : item.kind === 'choice' ? (
                         <div className="flex items-center gap-1.5">
-                            <span className={`text-[10px] font-bold ${expanded ? 'text-gray-500' : 'text-blue-400'} bg-white/5 border border-white/10 px-2 py-0.5 rounded-md truncate max-w-[110px] transition-all group-hover:border-white/20`}>
+                            <span className={`text-[10px] font-bold ${expanded ? 'text-gray-500' : 'text-blue-400'} bg-white/5 border border-white/10 px-2 py-0.5 rounded-md truncate max-w-[110px] transition-all [@media(hover:hover)]:group-hover:border-white/20`}>
                                 {disabled ? '…' : (selected?.label ?? '—')}
                             </span>
                             <Icons.ChevronDown size={12} className={`text-gray-500 transition-transform ${expanded ? 'rotate-180' : ''}`} />
                         </div>
                     ) : item.kind === 'link' ? (
-                        <Icons.ExternalLink size={13} className={item.danger ? 'text-red-500/50' : 'text-gray-600 group-hover:text-white'} />
+                        <Icons.ExternalLink size={13} className={item.danger ? 'text-red-500/50' : 'text-gray-600 [@media(hover:hover)]:group-hover:text-white'} />
                     ) : (
-                        <div className={`w-5 h-5 rounded-full flex items-center justify-center ${item.danger ? 'text-red-500/50' : 'text-gray-600 group-hover:text-white'} transition-colors`}>
+                        <div className={`w-5 h-5 rounded-full flex items-center justify-center ${item.danger ? 'text-red-500/50' : 'text-gray-600 [@media(hover:hover)]:group-hover:text-white'} transition-colors`}>
                             <Icons.ChevronRight size={14} strokeWidth={2.5} />
                         </div>
                     )}
@@ -102,7 +102,7 @@ export const SettingRow: React.FC<{ item: SettingItem; isLast: boolean; expanded
                                     title={option.label}
                                     onClick={() => { if (!isSelected) item.onSelect?.(option.value); }}
                                     style={{ flexGrow: isSelected ? 2.2 : 1 }}
-                                    className={`basis-0 min-w-0 h-[34px] rounded-[9px] flex items-center justify-center overflow-hidden transition-[flex-grow,background-color,color] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] ${isSelected ? 'bg-white/[0.13] text-white shadow-[0_1px_2px_rgba(0,0,0,.6)]' : 'text-gray-400 hover:bg-white/[0.04] hover:text-gray-200 active:bg-white/[0.08]'}`}
+                                    className={`basis-0 min-w-0 h-[34px] rounded-[9px] flex items-center justify-center overflow-hidden transition-[flex-grow,background-color,color] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] ${isSelected ? 'bg-white/[0.13] text-white shadow-[0_1px_2px_rgba(0,0,0,.6)]' : 'text-gray-400 [@media(hover:hover)]:hover:bg-white/[0.04] [@media(hover:hover)]:hover:text-gray-200 active:bg-white/[0.08]'}`}
                                 >
                                     {option.icon === 'text' ? (
                                         <span aria-hidden="true" className={`text-[11px] font-bold whitespace-nowrap transition-colors duration-300 ${isSelected ? 'text-white' : ''}`}>{option.short}</span>
