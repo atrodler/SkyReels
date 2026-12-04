@@ -159,7 +159,7 @@ const FeedItem: React.FC<FeedItemProps> = ({
     const playbackRate: number = isStoryMode ? 1 : (settings?.playbackRate ?? 1);
     const fit: 'cover' | 'contain' = settings?.videoFit === 'contain' ? 'contain' : (objectFit as 'cover' | 'contain');
     const autoScroll = !isStoryMode && !!settings?.autoScroll;
-    const loopVideo = !isStoryMode && settings?.loopVideos !== false && !autoScroll;
+    const loopVideo = !isStoryMode && !autoScroll;
 
     const { videoRef } = useVideoPlayback({
         videoUrl: activePost?.videoUrl,

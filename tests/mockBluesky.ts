@@ -312,17 +312,22 @@ export interface MockOptions {
   nestedReplies?: boolean;
   /** Moderation labels on posts, by post id (e.g. `{ portrait: ['graphic-media'] }`). */
   postLabels?: Record<string, string[]>;
+  /** Let the page clock run (from NOW) instead of freezing it. A frozen clock
+   *  stops the app from saving its cache on the device more than once (the
+   *  saver waits for time to pass), so tests that reload need a running clock. */
+  runningClock?: boolean;
   /** Override the reply to a token refresh, e.g. to simulate an expired session. */
   onRefresh?: (did: string, refreshJwt: string) => { status: number; body: unknown } | undefined;
 }
 
 /** Installs the fake backend. Returns the list of calls that had no mock,
  *  with `.state`: what the fake server has stored (see `MockState`). */
-export const mockBluesky = async (page: Page, { accounts = [ALICE], activeDid, onRefresh, nestedReplies, postLabels }: MockOptions = {}) => {
+export const mockBluesky = async (page: Page, { accounts = [ALICE], activeDid, onRefresh, nestedReplies, postLabels, runningClock }: MockOptions = {}) => {
   const state = initialState();
   const stateful = statefulResponses(state);
   const unmocked: string[] & { state: MockState } = Object.assign([] as string[], { state });
-  await page.clock.setFixedTime(NOW);
+  if (runningClock) await page.clock.setSystemTime(NOW);
+  else await page.clock.setFixedTime(NOW);
 
   // ProfileTab swaps name and handle every 4 s: freeze only that timer, or the
   // profile screenshot would depend on when it is taken.

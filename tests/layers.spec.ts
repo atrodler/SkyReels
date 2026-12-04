@@ -112,7 +112,9 @@ test("another user's profile: the back arrow is not under the menu button", asyn
   // Other screens (post viewers) also have a Back button, hidden here.
   const back = page.getByRole('button', { name: 'Back' }).filter({ visible: true }).first();
   await expect(back).toBeVisible();
-  await page.waitForTimeout(500);
+  // The profile card stays on top while it stretches into the profile; check
+  // the profile's own buttons once it has gone.
+  await expect(page.locator('div[class*="z-[900]"]')).toHaveCount(0, { timeout: 5000 });
   expect(await buttonOnTop(page, back)).toBe('Back');
 });
 

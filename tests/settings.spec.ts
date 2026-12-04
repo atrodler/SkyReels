@@ -4,8 +4,8 @@ import { mockBluesky, type MockState, MOCK_LABELER_DID, NOW } from './mockBluesk
 // Settings are stored on Bluesky (the fake server remembers them, see
 // MockState) and really change what the app does.
 
-const openApp = async (page: Page) => {
-  const { state } = await mockBluesky(page);
+const openApp = async (page: Page, options: Parameters<typeof mockBluesky>[1] = {}) => {
+  const { state } = await mockBluesky(page, options);
   await page.goto('/');
   await expect(page.getByText('A portrait photo with a caption').first()).toBeVisible();
   await page.waitForLoadState('networkidle');
@@ -26,7 +26,7 @@ const pref = (state: MockState, type: string) => state.preferences.find((p) => p
 const wrote = (state: MockState, method: string) => state.writes.filter((w) => w.method === method);
 
 test('a toggle is saved on Bluesky and read back after a reload', async ({ page }) => {
-  const state = await openApp(page);
+  const state = await openApp(page, { runningClock: true });
   await openSettings(page);
   const badges = row(page, 'Hide Verification Badges');
   await expect(badges).toHaveAttribute('aria-pressed', 'false');
@@ -37,6 +37,8 @@ test('a toggle is saved on Bluesky and read back after a reload', async ({ page 
   // Unrelated preferences are kept.
   expect(pref(state, 'savedFeedsPrefV2')).toBeTruthy();
 
+  // The app saves its copy on the device at most once a second.
+  await page.waitForTimeout(1500);
   await page.reload();
   await expect(page.getByText('A portrait photo with a caption').first()).toBeVisible();
   await openSettings(page);
@@ -386,12 +388,13 @@ test('the post menu adapts to the post: someone else\'s photo', async ({ page })
   await openApp(page);
   await page.getByRole('button', { name: 'More options' }).first().click();
   const menu = postMenu(page);
-  await expect(menu.getByRole('switch', { name: 'Full screen' })).toBeVisible();
-  await expect(menu.getByRole('switch', { name: 'Auto scroll' })).toBeVisible();
-  await expect(menu.getByRole('switch', { name: /Fit/ })).toBeVisible();
+  await expect(menu.getByRole('button', { name: 'Full screen' })).toBeVisible();
+  await expect(menu.getByRole('radiogroup', { name: 'After 6 seconds' })).toBeVisible();
+  await expect(menu.getByRole('radiogroup', { name: 'Picture' })).toBeVisible();
   // Video-only controls are not offered for a photo.
   await expect(menu.getByRole('radiogroup', { name: 'Playback speed' })).toHaveCount(0);
-  await expect(menu.getByRole('switch', { name: 'Loop' })).toHaveCount(0);
+  await expect(menu.getByRole('radiogroup', { name: 'Quality' })).toHaveCount(0);
+  await expect(menu.getByRole('radiogroup', { name: 'When it ends' })).toHaveCount(0);
   await expect(menu.getByRole('button', { name: 'Block @bob.mock.test' })).toBeVisible();
   await expect(menu.getByRole('button', { name: 'Mute this thread' })).toBeVisible();
   await expect(menu.getByRole('button', { name: 'Delete post' })).toHaveCount(0);
@@ -416,13 +419,14 @@ test('playback choices in the post menu are remembered on this device', async ({
   await openApp(page);
   await page.getByRole('button', { name: 'More options' }).first().click();
   const menu = postMenu(page);
-  await menu.getByRole('switch', { name: /Fit/ }).click();
-  await menu.getByRole('switch', { name: 'Auto scroll' }).click();
+  await menu.getByRole('radio', { name: 'Fit' }).click();
+  await menu.getByRole('radio', { name: 'Next' }).click();
   await expect.poll(() => deviceSettings(page)).toMatchObject({ videoFit: 'contain', autoScroll: true });
   await page.reload();
   await expect(page.getByText('A portrait photo with a caption').first()).toBeVisible();
   await page.getByRole('button', { name: 'More options' }).first().click();
-  await expect(postMenu(page).getByRole('switch', { name: 'Auto scroll' })).toHaveAttribute('aria-checked', 'true');
+  await expect(postMenu(page).getByRole('radio', { name: 'Next' })).toHaveAttribute('aria-checked', 'true');
+  await expect(postMenu(page).getByRole('radio', { name: 'Fit' })).toHaveAttribute('aria-checked', 'true');
 });
 
 test('mute thread, mute and block from a post menu are sent to Bluesky', async ({ page }) => {
@@ -442,4 +446,13 @@ test('mute thread, mute and block from a post menu are sent to Bluesky', async (
   await postMenu(page).getByRole('button', { name: 'Block @bob.mock.test' }).click();
   await expect.poll(() => wrote(state, 'com.atproto.repo.createRecord').map((w) => [w.body.collection, w.body.record.subject])).toEqual([['app.bsky.graph.block', 'did:plc:testuser2']]);
   await expect(page.getByText('@bob.mock.test blocked')).toBeVisible();
+});
+
+test('full screen from the post menu closes the menu first, then hides the app controls', async ({ page }) => {
+  await openApp(page);
+  await page.getByRole('button', { name: 'More options' }).first().click();
+  await postMenu(page).getByRole('button', { name: 'Full screen' }).click();
+  await expect(postMenu(page)).toHaveCount(0);
+  // Focus mode: the dock hides (it keeps its size, see CLAUDE.md).
+  await expect(page.locator('div[class*="z-[66]"]').first()).toHaveAttribute('data-hidden', /.*/);
 });

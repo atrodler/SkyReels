@@ -57,69 +57,119 @@ const Rows: React.FC<{ items: SettingItem[]; expandedId?: string | null; onExpan
     </Card>
 );
 
+
+/** One choice of a playback segment: the chosen one shows its name (and grows
+ *  when the others are icons only), like Settings' choices. */
+type Choice<T> = { value: T; label: string; icon?: any };
+function Segment<T>({ name, choices, value, onChange, className = '' }: { name: string; choices: Choice<T>[]; value: T; onChange: (value: T) => void; className?: string }) {
+    return (
+        <div role="radiogroup" aria-label={name} className={`flex gap-[3px] p-[3px] rounded-[12px] bg-black/25 border border-white/[0.06] ${className}`}>
+            {choices.map(choice => {
+                const on = choice.value === value;
+                const Icon = choice.icon;
+                return (
+                    <button
+                        key={String(choice.value)}
+                        role="radio"
+                        aria-checked={on}
+                        aria-label={choice.label}
+                        title={choice.label}
+                        onClick={() => { if (!on) onChange(choice.value); }}
+                        style={{ flexGrow: on && Icon ? 2.2 : 1 }}
+                        className={`basis-0 min-w-0 h-[30px] rounded-[9px] flex items-center justify-center overflow-hidden transition-[flex-grow,background-color,color] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] ${on ? 'bg-white/[0.13] text-white shadow-[0_1px_2px_rgba(0,0,0,.6)]' : 'text-gray-400 [@media(hover:hover)]:hover:text-gray-200 active:bg-white/[0.08]'}`}
+                    >
+                        {Icon && <Icon size={16} className={`flex-shrink-0 transition-colors duration-300 ${on ? 'text-blue-400' : ''}`} />}
+                        <span aria-hidden="true" className={`text-[11px] font-bold whitespace-nowrap overflow-hidden transition-[max-width,opacity,margin] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] ${!Icon || on ? 'max-w-[90px] opacity-100' : 'max-w-0 opacity-0'} ${Icon && on ? 'ml-1.5' : 'ml-0'}`}>{choice.label}</span>
+                    </button>
+                );
+            })}
+        </div>
+    );
+}
+
+/** A playback category: its small name above its control. */
+const Category: React.FC<{ icon: any; name: string; children: React.ReactNode }> = ({ icon: Icon, name, children }) => (
+    <div className="min-w-0">
+        <div className="flex items-center gap-1 px-1 mb-[3px] h-[13px] text-gray-500">
+            <Icon size={11.5} strokeWidth={2.25} className="flex-shrink-0" />
+            <span className="text-[10px] font-bold text-gray-400 whitespace-nowrap leading-none">{name}</span>
+        </div>
+        {children}
+    </div>
+);
+
 type PostKind = 'video' | 'photo' | 'text';
 
 /**
- * Playback: speed (videos) and switches that apply to every post, stored on
- * this device. Like Settings' options, a switch that is on grows and shows
- * its name; the others show only their icon.
+ * Playback, stored on this device and applied to every post (design "X3",
+ * 2026-12-04): Speed and Quality (videos), "When it ends" (repeat or go to the
+ * next post; photos/text: stay or move on after 6 s) and Picture (fill or fit),
+ * with Full screen as its own button next to Picture.
  */
 const PlaybackControls: React.FC<{ kind: PostKind; onFullScreen: () => void }> = ({ kind, onFullScreen }) => {
     const { settings, updateDeviceSettings } = useAppStore();
-    const rate: number = settings.playbackRate ?? 1;
-    const fitWhole = settings.videoFit === 'contain';
-    const autoScroll = !!settings.autoScroll;
-    const loop = settings.loopVideos !== false && !autoScroll;
-    const quality: 'auto' | 'hd' | 'saver' = settings.videoQuality ?? 'auto';
-    const nextQuality = { auto: 'hd', hd: 'saver', saver: 'auto' } as const;
-    const qualityName = { auto: 'Auto', hd: 'HD', saver: 'Data saver' } as const;
-
-    const switches = [
-        { id: 'full', icon: Icons.Maximize, short: 'Full', label: 'Full screen', on: false, onClick: onFullScreen },
-        ...(kind !== 'text' ? [{ id: 'fit', icon: Icons.Proportions || Icons.Scan, short: 'Fit', label: 'Fit: show the whole picture', on: fitWhole, onClick: () => updateDeviceSettings({ videoFit: fitWhole ? 'cover' : 'contain' }) }] : []),
-        { id: 'auto', icon: Icons.ChevronsDown, short: kind === 'video' ? 'Auto' : 'Auto scroll', label: 'Auto scroll', on: autoScroll, onClick: () => updateDeviceSettings({ autoScroll: !autoScroll }) },
-        ...(kind === 'video' ? [
-            { id: 'loop', icon: Icons.Repeat, short: 'Loop', label: 'Loop', on: loop, onClick: () => updateDeviceSettings(loop ? { loopVideos: false } : { loopVideos: true, autoScroll: false }) },
-            { id: 'quality', icon: Icons.Settings2, short: quality === 'hd' ? 'HD' : 'Saver', label: `Quality: ${qualityName[quality]}`, on: quality !== 'auto', onClick: () => updateDeviceSettings({ videoQuality: nextQuality[quality] }) },
-        ] : []),
-    ];
-
-    // Photos and text have room for every name; videos show only the chosen ones.
-    const showNames = switches.length <= 3;
+    const fullScreen = (
+        <button
+            onClick={onFullScreen}
+            aria-label="Full screen"
+            title="Full screen"
+            className={`h-[36px] flex-shrink-0 rounded-[12px] bg-black/25 border border-white/[0.06] flex items-center justify-center gap-1.5 text-gray-300 [@media(hover:hover)]:hover:text-white active:bg-white/[0.08] transition-colors ${kind === 'text' ? 'w-full' : 'w-[36px]'}`}
+        >
+            <Icons.Maximize size={16} />
+            {kind === 'text' && <span className="text-[11px] font-bold">Full screen</span>}
+        </button>
+    );
+    const whenItEnds = (
+        <Category icon={kind === 'video' ? Icons.ChevronsDown : Icons.Timer} name={kind === 'video' ? 'When it ends' : 'After 6 seconds'}>
+            <Segment
+                name={kind === 'video' ? 'When it ends' : 'After 6 seconds'}
+                value={!!settings.autoScroll}
+                onChange={autoScroll => updateDeviceSettings({ autoScroll })}
+                choices={[
+                    kind === 'video' ? { value: false, label: 'Repeat', icon: Icons.Repeat } : { value: false, label: 'Stay', icon: Icons.Timer },
+                    { value: true, label: 'Next', icon: Icons.ChevronsDown },
+                ]}
+            />
+        </Category>
+    );
 
     return (
-        <div className="bg-white/5 rounded-xl border border-white/5 p-2 flex flex-col gap-1.5">
-            {kind === 'video' && (
-                <div className="flex items-center gap-2">
-                    <Icons.Gauge size={16} className="text-gray-400 ml-1 flex-shrink-0" />
-                    <div role="radiogroup" aria-label="Playback speed" className="flex-1 flex bg-black/25 border border-white/[0.06] rounded-[10px] p-[3px] gap-[2px]">
-                        {PLAYBACK_RATES.map(r => (
-                            <button
-                                key={r} role="radio" aria-checked={r === rate} aria-label={`${r}×`}
-                                onClick={() => updateDeviceSettings({ playbackRate: r })}
-                                className={`flex-1 h-[28px] rounded-[7px] text-[11px] font-bold transition-colors ${r === rate ? 'bg-white text-black' : 'text-gray-400 [@media(hover:hover)]:hover:text-white'}`}
-                            >{r}×</button>
-                        ))}
+        <div className="bg-white/5 rounded-xl border border-white/5 px-2.5 py-2 grid grid-cols-2 gap-x-2 gap-y-1.5">
+            {kind === 'video' && <>
+                <Category icon={Icons.Gauge} name="Speed">
+                    <Segment
+                        name="Playback speed"
+                        value={settings.playbackRate ?? 1}
+                        onChange={playbackRate => updateDeviceSettings({ playbackRate })}
+                        choices={PLAYBACK_RATES.map(r => ({ value: r, label: `${r}×` }))}
+                    />
+                </Category>
+                <Category icon={Icons.Sparkles} name="Quality">
+                    <Segment
+                        name="Quality"
+                        value={settings.videoQuality ?? 'auto'}
+                        onChange={videoQuality => updateDeviceSettings({ videoQuality })}
+                        choices={[{ value: 'auto', label: 'Auto' }, { value: 'hd', label: 'HD' }, { value: 'saver', label: 'SD' }]}
+                    />
+                </Category>
+            </>}
+            {whenItEnds}
+            {kind === 'text' ? (
+                <Category icon={Icons.Maximize} name="Screen">{fullScreen}</Category>
+            ) : (
+                <Category icon={Icons.Proportions || Icons.Scan} name="Picture">
+                    <div className="flex gap-1.5">
+                        <Segment
+                            name="Picture"
+                            className="flex-1 min-w-0"
+                            value={settings.videoFit === 'contain' ? 'contain' : 'cover'}
+                            onChange={videoFit => updateDeviceSettings({ videoFit })}
+                            choices={[{ value: 'cover', label: 'Fill', icon: Icons.RectangleVertical }, { value: 'contain', label: 'Fit', icon: Icons.Proportions || Icons.Scan }]}
+                        />
+                        {fullScreen}
                     </div>
-                </div>
+                </Category>
             )}
-            <div className="flex gap-[3px] p-[3px] rounded-[12px] bg-black/25 border border-white/[0.06]">
-                {switches.map(sw => (
-                    <button
-                        key={sw.id}
-                        role="switch"
-                        aria-checked={sw.on}
-                        aria-label={sw.label}
-                        title={sw.label}
-                        onClick={sw.onClick}
-                        style={{ flexGrow: sw.on && !showNames ? 2.2 : 1 }}
-                        className={`basis-0 min-w-0 h-[34px] rounded-[9px] flex items-center justify-center overflow-hidden transition-[flex-grow,background-color,color] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] ${sw.on ? 'bg-white/[0.13] text-white shadow-[0_1px_2px_rgba(0,0,0,.6)]' : 'text-gray-400 [@media(hover:hover)]:hover:text-gray-200 active:bg-white/[0.08]'}`}
-                    >
-                        <sw.icon size={16} className={`flex-shrink-0 transition-colors duration-300 ${sw.on ? 'text-blue-400' : ''}`} />
-                        <span aria-hidden="true" className={`text-[11px] font-bold whitespace-nowrap overflow-hidden transition-[max-width,opacity,margin] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] ${sw.on || showNames ? 'max-w-[90px] opacity-100 ml-1.5' : 'max-w-0 opacity-0 ml-0'}`}>{sw.short}</span>
-                    </button>
-                ))}
-            </div>
         </div>
     );
 };
@@ -182,9 +232,13 @@ const ContextMenuDrawer: React.FC<ContextMenuDrawerProps> = ({ isOpen, onClose, 
      *  browser allows it, its bars too. Leaving one leaves both (App.tsx). */
     const handleFullScreen = () => {
         onClose();
-        setIsFullScreenHeld(true);
-        setIsFocusLocked(true);
-        document.documentElement.requestFullscreen?.().catch(() => { /* not allowed: focus lock only */ });
+        // Wait for the menu to slide away (400 ms): doing both at once made the
+        // screen jump. The tap still counts as the user's gesture for the browser.
+        setTimeout(() => {
+            setIsFullScreenHeld(true);
+            setIsFocusLocked(true);
+            document.documentElement.requestFullscreen?.().catch(() => { /* not allowed: focus lock only */ });
+        }, 420);
     };
 
     const handleReplyAudience = async (value: ReplyAudience) => {
