@@ -461,3 +461,12 @@ test('full screen from the post menu works like holding a finger on the post, an
   await expect(page.getByText('A landscape photo.').first()).toBeInViewport({ timeout: 9000 });
   await expect(page.locator('div[class*="z-[66]"]').first()).toHaveAttribute('data-hidden', /.*/);
 });
+
+test('"Show more / less like this" answers with a face at the top, then the menu closes', async ({ page }) => {
+  await openApp(page);
+  await page.getByRole('button', { name: 'More options' }).first().click();
+  await postMenu(page).getByRole('button', { name: 'Show more like this' }).click();
+  await expect(page.getByRole('status').filter({ hasText: "We'll show more like this" })).toBeAttached();
+  await expect(page.getByText('😊')).toBeVisible();
+  await expect(postMenu(page)).toHaveCount(0, { timeout: 3000 });
+});

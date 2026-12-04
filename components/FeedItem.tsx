@@ -69,7 +69,7 @@ const FeedItem: React.FC<FeedItemProps> = ({
         setIsScrubbing: onScrubStateChange,
         setContextMenuOpen, setSelectedPost,
         setQuotePost, setCreateModalOpen,
-        settings, updateDeviceSettings,
+        settings,
         setShareTarget, setShareDrawerOpen, setCommentDrawerOpen, setViewingUser,
         setViewingQuotedPost
     } = useAppStore();
@@ -430,7 +430,10 @@ const FeedItem: React.FC<FeedItemProps> = ({
     const isQuoteScenarioB = isQuote && quoterHasOwnMedia;
 
     return (
-        <div ref={containerRef} className={`relative w-full h-full snap-start snap-stop-always bg-black overflow-hidden flex-shrink-0 will-change-transform`}>
+        // Each post hides its own top 1 px (clip-path): on phones the feed's
+        // height is not a whole number of screen pixels, so the next post's first
+        // row used to show as a line under this one, near the timeline.
+        <div ref={containerRef} className={`relative w-full h-full snap-start snap-stop-always bg-black overflow-hidden flex-shrink-0 will-change-transform [clip-path:inset(1px_0_0_0)]`}>
             <div className={`absolute inset-0 z-0 bg-black transition-opacity duration-[500ms] cubic-bezier(0.32, 0.72, 0, 1) ${isFocused ? 'opacity-100' : 'opacity-0'}`} />
 
             {isStoryMode && !isFocused && (
@@ -595,16 +598,10 @@ const FeedItem: React.FC<FeedItemProps> = ({
             <div className={`absolute bottom-0 left-0 right-0 h-1/3 bg-gradient-to-t from-black/80 via-black/30 to-transparent pointer-events-none z-40 transition-opacity duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] ${shouldHideOverlay ? 'opacity-0' : 'opacity-100'}`} />
 
             <div className={`absolute inset-0 pointer-events-none z-50 transition-opacity duration-200 ${shouldHideOverlay ? 'opacity-0' : 'opacity-100'}`}>
-                {activePost.videoUrl && (isPaused || playbackRate !== 1) && (
+                {activePost.videoUrl && isPaused && (
                     <div className={`absolute top-[55px] left-[12px] flex flex-col gap-2 z-[60] ${shouldHideOverlay ? 'pointer-events-none opacity-0' : 'pointer-events-auto opacity-100'} animate-slide-down origin-top`}>
-                        {isPaused && <>
                         <button aria-label="Play" onClick={(e) => { e.stopPropagation(); onTogglePause?.(); }} className="w-10 h-10 rounded-full bg-black/40 backdrop-blur-md flex items-center justify-center text-white/80 hover:bg-black/60 transition-colors border border-white/10"><Icons.Play size={18} className="ml-0.5" filled /></button>
                         <button aria-label={isMuted ? 'Unmute' : 'Mute'} onClick={toggleMute} className="w-10 h-10 rounded-full bg-black/40 backdrop-blur-md flex items-center justify-center text-white/80 hover:bg-black/60 transition-colors border border-white/10">{isMuted ? <Icons.VolumeX size={18} /> : <Icons.Volume2 size={18} />}</button>
-                        </>}
-                        {/* Not at normal speed: shown so it isn't forgotten; a tap goes back to 1×. */}
-                        {playbackRate !== 1 && (
-                            <button aria-label={`Speed ${playbackRate}×, tap for normal speed`} onClick={(e) => { e.stopPropagation(); updateDeviceSettings({ playbackRate: 1 }); }} className="w-10 h-10 rounded-full bg-black/40 backdrop-blur-md flex items-center justify-center text-white text-[11px] font-black tracking-tight hover:bg-black/60 transition-colors border border-white/10">{playbackRate}×</button>
-                        )}
                     </div>
                 )}
 

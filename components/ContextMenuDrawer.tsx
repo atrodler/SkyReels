@@ -183,6 +183,8 @@ const ContextMenuDrawer: React.FC<ContextMenuDrawerProps> = ({ isOpen, onClose, 
     const [isRendered, setIsRendered] = useState(false);
     const [isAnimating, setIsAnimating] = useState(false);
     const [toastMessage, setToastMessage] = useState<string | null>(null);
+    /** "Show more / less like this": only a happy or sad face, at the top. */
+    const [feedbackFace, setFeedbackFace] = useState<'more' | 'less' | null>(null);
 
     // Drag State
     const drawerRef = useRef(null);
@@ -205,6 +207,7 @@ const ContextMenuDrawer: React.FC<ContextMenuDrawerProps> = ({ isOpen, onClose, 
         if (isOpen) {
             setIsRendered(true);
             setToastMessage(null);
+            setFeedbackFace(null);
         } else {
             setIsAnimating(false);
             // Wait for transition (400ms) to finish before unmounting
@@ -286,12 +289,9 @@ const ContextMenuDrawer: React.FC<ContextMenuDrawerProps> = ({ isOpen, onClose, 
     };
 
     const handleFeedback = (type: 'more' | 'less') => {
-        if (type === 'less' && post && onPostHidden) {
-            onPostHidden(post.id);
-            showToast('Got it. Showing less like this.');
-        } else {
-            showToast('Thanks! We\'ll show more like this.');
-        }
+        if (type === 'less' && post && onPostHidden) onPostHidden(post.id);
+        setFeedbackFace(type);
+        setTimeout(() => { setFeedbackFace(null); onClose(); }, 900);
     };
 
     const handleMuteThreadAction = async () => {
@@ -402,6 +402,16 @@ const ContextMenuDrawer: React.FC<ContextMenuDrawerProps> = ({ isOpen, onClose, 
                 className={`absolute inset-0 bg-black/60 backdrop-blur-sm pointer-events-auto transition-opacity duration-[400ms] ease-[cubic-bezier(0.32,0.72,0,1)] ${isAnimating ? 'opacity-100' : 'opacity-0'}`}
                 onClick={onClose}
             />
+
+            {/* "Show more / less like this": a face pops up at the top of the screen */}
+            {feedbackFace && (
+                <div className="absolute top-[72px] left-0 right-0 flex justify-center z-10 pointer-events-none" role="status">
+                    <span className="sr-only">{feedbackFace === 'more' ? 'We\'ll show more like this' : 'We\'ll show less like this'}</span>
+                    <div aria-hidden="true" className="w-16 h-16 rounded-full bg-white shadow-xl flex items-center justify-center text-[36px] leading-none animate-heart-beat">
+                        {feedbackFace === 'more' ? '😊' : '😞'}
+                    </div>
+                </div>
+            )}
 
             {/* Drawer */}
             <div
