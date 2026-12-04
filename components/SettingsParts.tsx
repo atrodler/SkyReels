@@ -1,5 +1,6 @@
 import React from 'react';
 import { Icons } from '../constants';
+import type { ReplyAudience } from '../services/preferences';
 
 // Building blocks shared by every Settings page.
 
@@ -24,8 +25,21 @@ export interface SettingItem {
     danger?: boolean;
     /** Waiting for the stored value. */
     loading?: boolean;
+    /** Lighter look for menus: icon without its box, shorter row. */
+    plain?: boolean;
+    /** Shown instead of `label` (which stays the accessible name), e.g. with a @handle. */
+    labelNode?: React.ReactNode;
 }
 
+
+/** Who can reply: Settings (default for new posts) and a post's own menu. */
+export const REPLY_AUDIENCE_OPTIONS: (Option & { value: ReplyAudience })[] = [
+    { value: 'everybody', label: 'Everybody', short: 'Everyone', icon: 'Globe', caption: 'Anyone on Bluesky can reply to your new posts.' },
+    { value: 'followers', label: 'Your followers', short: 'Followers', icon: 'Users', caption: 'Only your followers can reply to your new posts.' },
+    { value: 'following', label: 'People you follow', short: 'Following', icon: 'UserCheck', caption: 'Only people you follow can reply to your new posts.' },
+    { value: 'mentioned', label: 'Mentioned users', short: 'Mentioned', icon: 'AtSign', caption: 'Only people mentioned in a post can reply to it.' },
+    { value: 'nobody', label: 'Nobody', short: 'Nobody', icon: 'Ban', caption: 'Nobody can reply to your new posts.' },
+];
 
 export const Toggle: React.FC<{ on: boolean; disabled?: boolean }> = ({ on, disabled }) => (
     <div className={`w-[36px] h-[20px] rounded-full relative transition-all duration-300 border ${disabled ? 'opacity-40' : ''} ${on ? 'bg-blue-600 border-blue-500' : 'bg-zinc-800 border-zinc-600 [@media(hover:hover)]:group-hover:border-zinc-500'}`}>
@@ -55,14 +69,19 @@ export const SettingRow: React.FC<{ item: SettingItem; isLast: boolean; expanded
                 disabled={disabled}
                 aria-expanded={item.kind === 'choice' ? expanded : undefined}
                 aria-pressed={item.kind === 'toggle' ? !!item.value : undefined}
-                className="w-full flex items-center justify-between px-3.5 py-2.5 [@media(hover:hover)]:hover:bg-white/5 transition-colors active:bg-white/10 text-left group cursor-pointer disabled:cursor-wait"
+                aria-label={item.labelNode ? item.label : undefined}
+                className={`w-full flex items-center justify-between px-3.5 ${item.plain ? 'h-[42px]' : 'py-2.5'} [@media(hover:hover)]:hover:bg-white/5 transition-colors active:bg-white/10 text-left group cursor-pointer disabled:cursor-wait`}
             >
                 <div className="flex items-center gap-3 min-w-0 flex-1 mr-3">
-                    <div className={`w-7 h-7 rounded-[10px] flex items-center justify-center flex-shrink-0 transition-colors border shadow-sm ${iconStyle}`}>
-                        <Icon size={15} strokeWidth={2} />
-                    </div>
+                    {item.plain ? (
+                        <Icon size={18} strokeWidth={2} className={`flex-shrink-0 transition-colors ${item.danger ? 'text-red-500' : 'text-gray-400 [@media(hover:hover)]:group-hover:text-white'}`} />
+                    ) : (
+                        <div className={`w-7 h-7 rounded-[10px] flex items-center justify-center flex-shrink-0 transition-colors border shadow-sm ${iconStyle}`}>
+                            <Icon size={15} strokeWidth={2} />
+                        </div>
+                    )}
                     <div className="flex flex-col min-w-0">
-                        <span className={`text-[12.5px] font-bold ${titleColor} truncate leading-tight tracking-tight`}>{item.label}</span>
+                        <span className={`${item.plain ? 'text-[12px]' : 'text-[12.5px]'} font-bold ${titleColor} truncate leading-tight tracking-tight`}>{item.labelNode ?? item.label}</span>
                         {item.description && <span className="text-[10px] text-gray-500 leading-tight truncate mt-0.5">{item.description}</span>}
                     </div>
                 </div>

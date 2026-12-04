@@ -36,8 +36,8 @@ import { startBackNavigation, goBack, TAB_STATE_ID, PROFILE_STATE_ID } from './s
 import ExitHint from './components/ExitHint';
 import { logger } from './services/logger';
 import { useTimelineQuery, useSavedFeedsQuery } from './hooks/useQueries';
-import { usePreferencesQuery, useModerationOpts } from './hooks/usePreferences';
-import { writeDeviceSettings, type DeviceSettings } from './utils/deviceSettings';
+import { usePreferencesQuery, useModerationOpts, useHiddenPostUris } from './hooks/usePreferences';
+import { type DeviceSettings } from './utils/deviceSettings';
 import { moderateLocalPost, withWarning, passesHomeFeedPrefs } from './utils/moderation';
 import { initCapacitor, hideSplash, onHardwareBack } from './services/capacitor';
 import { TAB_SCROLL_DURATION_MS, INFINITE_SCROLL_ROOT_MARGIN, FEED_VIRTUAL_WINDOW, FOCUS_HOLD_MS, FOCUS_LOCK_HOLD_MS, TAB_SETTLE_MS, OUT_OF_FOCUS_CLASS, TAB_SWIPE_SETTLE_MS } from './config';
@@ -146,7 +146,7 @@ const App: React.FC = () => {
         isFocusLocked, setIsFocusLocked,
         isScrubbing, setIsScrubbing,
 
-        settings, setSettings
+        settings, setSettings, updateDeviceSettings
     } = useAppStore();
 
     const [isFollowsDrawerOpen, setIsFollowsDrawerOpen] = useState(false);
@@ -195,6 +195,7 @@ const App: React.FC = () => {
     const moderationOpts = useModerationOpts(isAuthenticated);
     const { data: accountPrefs } = usePreferencesQuery(isAuthenticated);
     const homeFeedPrefs = accountPrefs?.feedViewPrefs?.home;
+    const hiddenPostUris = useHiddenPostUris();
 
     const currentFeedPosts = useMemo(() => {
         if (!timelineData) return [];
@@ -202,7 +203,7 @@ const App: React.FC = () => {
         const uniquePosts: Post[] = [];
         const existingUris = new Set();
         for (const post of allPosts) {
-            if (!existingUris.has(post.uri) && !hiddenPostIds.has(post.id)) {
+            if (!existingUris.has(post.uri) && !hiddenPostIds.has(post.id) && !hiddenPostUris.has(post.uri)) {
                 // Filter: Hide text-only posts if enabled.
                 // Quote posts (quotedPost present) are never text-only — they
                 // always render a visual card, even if neither post has media.
@@ -225,7 +226,7 @@ const App: React.FC = () => {
             });
         }
         return uniquePosts;
-    }, [timelineData, hiddenPostIds, activeFeedType, followingSort, settings.hideTextOnly, moderationOpts, homeFeedPrefs]);
+    }, [timelineData, hiddenPostIds, hiddenPostUris, activeFeedType, followingSort, settings.hideTextOnly, moderationOpts, homeFeedPrefs]);
     const isLoadingFeed = isFetching && !isFetchingNextPage && currentFeedPosts.length === 0;
     const isFetchingMore = isFetchingNextPage;
     const feedError = isError ? "Failed to load feed. Tap here to retry." : null;
@@ -425,6 +426,19 @@ const App: React.FC = () => {
 
     useSwipePager(feedContainerRef, !isAuthChecking);
 
+    // Full screen from the post menu = focus lock + the browser's full screen.
+    // Leaving either one leaves both.
+    useEffect(() => {
+        if (!isFocusLocked && document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
+    }, [isFocusLocked]);
+    useEffect(() => {
+        const onChange = () => {
+            if (!document.fullscreenElement) { setIsFocusLocked(false); setIsFullScreenHeld(false); }
+        };
+        document.addEventListener('fullscreenchange', onChange);
+        return () => document.removeEventListener('fullscreenchange', onChange);
+    }, [setIsFocusLocked, setIsFullScreenHeld]);
+
     // Settings that belong to this app (everything else in Settings is stored
     // on Bluesky and handled by SettingsDrawer itself).
     const handleUpdateSetting = (id: string, value: any) => {
@@ -438,9 +452,8 @@ const App: React.FC = () => {
                 setSettings(prev => ({ ...prev, hideTextOnly: !!value }));
                 return;
             case 'device': {
-                const next = writeDeviceSettings(value as Partial<DeviceSettings>);
+                const next = updateDeviceSettings(value as Partial<DeviceSettings>);
                 if ('contentLanguages' in value) applyContentLanguages(next.contentLanguages);
-                setSettings(prev => ({ ...prev, ...next }));
                 return;
             }
             case 'editProfile':

@@ -1,8 +1,8 @@
-import React, { createContext, useContext, useState, ReactNode } from 'react';
+import React, { createContext, useContext, useState, useCallback, ReactNode } from 'react';
 import { User, Post, Conversation } from '../types';
 
 /** Settings → Hide Text-Only Posts (this app's own setting, kept on the device). */
-import { readDeviceSettings } from '../utils/deviceSettings';
+import { readDeviceSettings, writeDeviceSettings, type DeviceSettings } from '../utils/deviceSettings';
 
 export const HIDE_TEXT_ONLY_STORAGE_KEY = 'skyreels_hide_text_only';
 
@@ -85,6 +85,8 @@ export interface AppState {
    // Settings
    settings: Record<string, any>;
    setSettings: (settings: Record<string, any>) => void;
+   /** Saves device settings (localStorage) and updates `settings`. */
+   updateDeviceSettings: (changes: Partial<DeviceSettings>) => DeviceSettings;
 
    // Multi-Account
    accounts: User[];
@@ -139,6 +141,12 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
       return { hideTextOnly, ...readDeviceSettings() };
    });
 
+   const updateDeviceSettings = useCallback((changes: Partial<DeviceSettings>) => {
+      const next = writeDeviceSettings(changes);
+      setSettings(prev => ({ ...prev, ...next }));
+      return next;
+   }, []);
+
    const [accounts, setAccounts] = useState<User[]>([]);
    const [switchAccountFn, setSwitchAccountFn] = useState<((did: string) => Promise<void>)>(() => async (did: string) => { console.warn("switchAccount not initialized"); });
 
@@ -164,7 +172,7 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
          isUserPaused, setIsUserPaused, isFullScreenHeld, setIsFullScreenHeld,
          isFocusLocked, setIsFocusLocked, isScrubbing, setIsScrubbing,
 
-         settings, setSettings,
+         settings, setSettings, updateDeviceSettings,
          accounts, setAccounts,
          switchAccount: switchAccountFn,
          setSwitchAccount: setSwitchAccountFn

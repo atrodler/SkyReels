@@ -147,7 +147,7 @@ test('Hide Text-Only Posts is remembered on this device', async ({ page }) => {
 test('hiding a post from its menu is saved and can be undone in Settings', async ({ page }) => {
   const state = await openApp(page);
   await page.getByRole('button', { name: 'More options' }).first().click();
-  await page.getByText('Hide Post', { exact: true }).click();
+  await page.getByRole('button', { name: 'Hide', exact: true }).click();
   await expect.poll(() => pref(state, 'hiddenPostsPref')?.items).toEqual([expect.stringContaining('/app.bsky.feed.post/portrait')]);
   await expect(page.locator('div.overflow-y-scroll.snap-y > div').first()).not.toContainText('A portrait photo with a caption');
 
@@ -361,4 +361,85 @@ test('coming back from a settings page keeps the list where it was', async ({ pa
   const now = before;
   await page.getByRole('button', { name: 'Back to settings' }).click();
   expect(Math.abs((await scroller.evaluate((el) => el.scrollTop)) - now)).toBeLessThanOrEqual(1);
+});
+
+const postMenu = (page: Page) => page.getByRole('dialog', { name: 'Post options' });
+const deviceSettings = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('skyreels_device_settings') ?? '{}'));
+
+test('a post hidden from its menu comes back in the feed after "Unhide"', async ({ page }) => {
+  const state = await openApp(page);
+  const feed = page.locator('div.overflow-y-scroll.snap-y').first();
+  await page.getByRole('button', { name: 'More options' }).first().click();
+  await page.getByRole('button', { name: 'Hide', exact: true }).click();
+  await expect(feed).not.toContainText('A portrait photo with a caption');
+  await page.waitForTimeout(1800);
+  await openSettings(page);
+  await row(page, 'Hidden Posts').click();
+  await settings(page).getByRole('button', { name: 'Unhide' }).click();
+  await expect.poll(() => pref(state, 'hiddenPostsPref')?.items?.length ?? 0).toBe(0);
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await expect(feed).toContainText('A portrait photo with a caption');
+});
+
+test('the post menu adapts to the post: someone else\'s photo', async ({ page }) => {
+  await openApp(page);
+  await page.getByRole('button', { name: 'More options' }).first().click();
+  const menu = postMenu(page);
+  await expect(menu.getByRole('switch', { name: 'Full screen' })).toBeVisible();
+  await expect(menu.getByRole('switch', { name: 'Auto scroll' })).toBeVisible();
+  await expect(menu.getByRole('switch', { name: /Fit/ })).toBeVisible();
+  // Video-only controls are not offered for a photo.
+  await expect(menu.getByRole('radiogroup', { name: 'Playback speed' })).toHaveCount(0);
+  await expect(menu.getByRole('switch', { name: 'Loop' })).toHaveCount(0);
+  await expect(menu.getByRole('button', { name: 'Block @bob.mock.test' })).toBeVisible();
+  await expect(menu.getByRole('button', { name: 'Mute this thread' })).toBeVisible();
+  await expect(menu.getByRole('button', { name: 'Delete post' })).toHaveCount(0);
+  await expect(menu.getByRole('button', { name: 'Pin to profile' })).toHaveCount(0);
+});
+
+test('the post menu adapts to the post: my own post', async ({ page }) => {
+  await openApp(page);
+  const feed = page.locator('div.overflow-y-scroll.snap-y').first();
+  await feed.evaluate((el) => el.scrollTo({ top: el.clientHeight }));
+  await expect(page.getByText('A landscape photo.').first()).toBeInViewport();
+  await page.waitForTimeout(500);
+  await page.getByRole('button', { name: 'More options' }).nth(1).click();
+  const menu = postMenu(page);
+  await expect(menu.getByRole('button', { name: 'Pin to profile' })).toBeVisible();
+  await expect(menu.getByRole('button', { name: 'Delete post' })).toBeVisible();
+  await expect(menu.getByRole('button', { name: /^Block/ })).toHaveCount(0);
+  await expect(menu.getByRole('button', { name: /^Report/ })).toHaveCount(0);
+});
+
+test('playback choices in the post menu are remembered on this device', async ({ page }) => {
+  await openApp(page);
+  await page.getByRole('button', { name: 'More options' }).first().click();
+  const menu = postMenu(page);
+  await menu.getByRole('switch', { name: /Fit/ }).click();
+  await menu.getByRole('switch', { name: 'Auto scroll' }).click();
+  await expect.poll(() => deviceSettings(page)).toMatchObject({ videoFit: 'contain', autoScroll: true });
+  await page.reload();
+  await expect(page.getByText('A portrait photo with a caption').first()).toBeVisible();
+  await page.getByRole('button', { name: 'More options' }).first().click();
+  await expect(postMenu(page).getByRole('switch', { name: 'Auto scroll' })).toHaveAttribute('aria-checked', 'true');
+});
+
+test('mute thread, mute and block from a post menu are sent to Bluesky', async ({ page }) => {
+  const state = await openApp(page);
+  const open = async () => {
+    await page.getByRole('button', { name: 'More options' }).first().click();
+    await page.waitForTimeout(500);
+  };
+  await open();
+  await postMenu(page).getByRole('button', { name: 'Mute this thread' }).click();
+  await expect.poll(() => wrote(state, 'app.bsky.graph.muteThread').map((w) => w.body.root)).toEqual([expect.stringContaining('/app.bsky.feed.post/portrait')]);
+  await expect(page.getByText('Thread muted')).toBeVisible();
+  // A muted thread leaves the feed until the next reload.
+  await page.reload();
+  await expect(page.getByText('A portrait photo with a caption').first()).toBeVisible();
+  await open();
+  await postMenu(page).getByRole('button', { name: 'Block @bob.mock.test' }).click();
+  await expect.poll(() => wrote(state, 'com.atproto.repo.createRecord').map((w) => [w.body.collection, w.body.record.subject])).toEqual([['app.bsky.graph.block', 'did:plc:testuser2']]);
+  await expect(page.getByText('@bob.mock.test blocked')).toBeVisible();
 });

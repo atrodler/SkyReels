@@ -2,6 +2,7 @@
 import React, { useState, useEffect, useRef, useCallback, useId } from 'react';
 import { Post, User } from '../types';
 import { Icons, linkifyText } from '../constants';
+import { AUTO_SCROLL_STILL_MS } from '../utils/deviceSettings';
 import { getProfile } from '../services/atp';
 import { useLikeMutation, useUnlikeMutation, useRepostMutation, useDeleteRepostMutation } from '../hooks/useQueries';
 import UserHandle from './UserHandle';
@@ -68,7 +69,7 @@ const FeedItem: React.FC<FeedItemProps> = ({
         setIsScrubbing: onScrubStateChange,
         setContextMenuOpen, setSelectedPost,
         setQuotePost, setCreateModalOpen,
-        settings,
+        settings, updateDeviceSettings,
         setShareTarget, setShareDrawerOpen, setCommentDrawerOpen, setViewingUser,
         setViewingQuotedPost
     } = useAppStore();
@@ -154,14 +155,36 @@ const FeedItem: React.FC<FeedItemProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [isActive, hasVideo, activePost?.id]);
 
+    // Playback settings from the post menu (stored on this device, for every video).
+    const playbackRate: number = isStoryMode ? 1 : (settings?.playbackRate ?? 1);
+    const fit: 'cover' | 'contain' = settings?.videoFit === 'contain' ? 'contain' : (objectFit as 'cover' | 'contain');
+    const autoScroll = !isStoryMode && !!settings?.autoScroll;
+    const loopVideo = !isStoryMode && settings?.loopVideos !== false && !autoScroll;
+
     const { videoRef } = useVideoPlayback({
         videoUrl: activePost?.videoUrl,
         isActive,
         isPaused: isPaused || isCoveredByWarning,
         isScrubbing,
         isStoryMode,
-        shouldRenderVideo
+        shouldRenderVideo,
+        playbackRate,
+        quality: settings?.videoQuality ?? 'auto',
     });
+
+    /** Auto scroll: snap the feed this post is in to the next post. */
+    const goToNextPost = useCallback(() => {
+        const scroller = containerRef.current?.closest('.snap-y') as HTMLElement | null;
+        if (!scroller) return;
+        scroller.scrollBy({ top: scroller.clientHeight, behavior: 'smooth' });
+    }, []);
+
+    // Photos and text posts move on after a few seconds (videos when they end).
+    useEffect(() => {
+        if (!autoScroll || !isActive || hasVideo || isPaused || isCoveredByWarning || isFocusLocked) return;
+        const timer = setTimeout(goToNextPost, AUTO_SCROLL_STILL_MS);
+        return () => clearTimeout(timer);
+    }, [autoScroll, isActive, hasVideo, isPaused, isCoveredByWarning, isFocusLocked, activePost?.id, goToNextPost]);
 
     const [containerDimensions, setContainerDimensions] = useState({
         width: typeof window !== 'undefined' ? Math.min(window.innerWidth, 480) : 0,
@@ -260,7 +283,7 @@ const FeedItem: React.FC<FeedItemProps> = ({
     const handleNextStory = () => { if (!isStoryMode || !stories) return; if (currentStoryIndex < stories.length - 1) { setCurrentStoryIndex(prev => prev + 1); setStoryProgress(0); storyElapsedTimeRef.current = 0; lastFrameTimeRef.current = null; } else { onStoryComplete?.(); } };
     useEffect(() => { if (!activePost) return; let animationFrameId: number; if (isActive && isStoryMode && !isPaused && !isHolding) { const animate = (time: number) => { if (lastFrameTimeRef.current === null) { lastFrameTimeRef.current = time; } const delta = time - lastFrameTimeRef.current; lastFrameTimeRef.current = time; const video = videoRef.current; if (activePost.videoUrl) { if (video && video.duration > 0) { const currentProgress = (video.currentTime / video.duration) * 100; setStoryProgress(currentProgress); } } else { storyElapsedTimeRef.current += delta; const progress = Math.min((storyElapsedTimeRef.current / STORY_DURATION) * 100, 100); setStoryProgress(progress); if (progress >= 100) { handleNextStory(); return; } } animationFrameId = requestAnimationFrame(animate); }; animationFrameId = requestAnimationFrame(animate); } else { lastFrameTimeRef.current = null; } return () => { if (animationFrameId) cancelAnimationFrame(animationFrameId); }; }, [isActive, isStoryMode, isPaused, isHolding, currentStoryIndex, activePost?.videoUrl]);
     const handlePrevStory = () => { if (!isStoryMode || !stories) return; if (currentStoryIndex > 0) { setCurrentStoryIndex(prev => prev - 1); setStoryProgress(0); storyElapsedTimeRef.current = 0; lastFrameTimeRef.current = null; } else { onStoryPrevUser?.(); } };
-    const handleVideoEnded = () => { if (isStoryMode) { handleNextStory(); } };
+    const handleVideoEnded = () => { if (isStoryMode) { handleNextStory(); } else if (autoScroll && isActive) { goToNextPost(); } };
     const handleTimeUpdate = () => { if (videoRef.current && !isStoryMode && !isScrubbing) { const progress = (videoRef.current.currentTime / videoRef.current.duration) * 100; setVideoProgress(progress); } };
 
     const handleScrubbing = (e: React.PointerEvent | PointerEvent) => {
@@ -463,9 +486,9 @@ const FeedItem: React.FC<FeedItemProps> = ({
                                     key={activePost.id}
                                     ref={videoRef}
                                     poster={activePost.imageUrl}
-                                    className={`pointer-events-none block w-full h-full transition-opacity duration-500 backface-hidden object-cover translate-z-0`}
+                                    className={`pointer-events-none block w-full h-full transition-opacity duration-500 backface-hidden object-${fit} translate-z-0`}
                                     playsInline
-                                    loop={!isStoryMode}
+                                    loop={loopVideo}
                                     muted={isMuted}
                                     onEnded={handleVideoEnded}
                                     onTimeUpdate={handleTimeUpdate}
@@ -474,7 +497,7 @@ const FeedItem: React.FC<FeedItemProps> = ({
                             ) : (
                                 /* Off-screen placeholder — show poster image instead of mounting <video> + HLS */
                                 activePost.imageUrl ? (
-                                    <img src={activePost.imageUrl} alt="" className={`pointer-events-none block w-full h-full object-${objectFit} translate-z-0`} />
+                                    <img src={activePost.imageUrl} alt="" className={`pointer-events-none block w-full h-full object-${fit} translate-z-0`} />
                                 ) : (
                                     <div className="w-full h-full bg-zinc-900" />
                                 )
@@ -493,7 +516,7 @@ const FeedItem: React.FC<FeedItemProps> = ({
                                 src={activePost.imageUrl}
                                 alt={activePost.imageAlts?.[0] || `Post by ${activePost.author.displayName}`}
                                 loading={isActive ? "eager" : "lazy"}
-                                className={`pointer-events-none block w-full h-full transition-opacity duration-200 backface-hidden translate-z-0 ${imageLoaded ? 'opacity-100' : 'opacity-0'} object-${objectFit} ${!isFocused ? 'animate-pan-image' : ''}`}
+                                className={`pointer-events-none block w-full h-full transition-opacity duration-200 backface-hidden translate-z-0 ${imageLoaded ? 'opacity-100' : 'opacity-0'} object-${fit} ${!isFocused ? 'animate-pan-image' : ''}`}
                                 style={{ animationPlayState: isActive ? 'running' : 'paused' }}
                                 onLoad={handleImageLoad}
                             />
@@ -572,10 +595,16 @@ const FeedItem: React.FC<FeedItemProps> = ({
             <div className={`absolute bottom-0 left-0 right-0 h-1/3 bg-gradient-to-t from-black/80 via-black/30 to-transparent pointer-events-none z-40 transition-opacity duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] ${shouldHideOverlay ? 'opacity-0' : 'opacity-100'}`} />
 
             <div className={`absolute inset-0 pointer-events-none z-50 transition-opacity duration-200 ${shouldHideOverlay ? 'opacity-0' : 'opacity-100'}`}>
-                {activePost.videoUrl && isPaused && (
+                {activePost.videoUrl && (isPaused || playbackRate !== 1) && (
                     <div className={`absolute top-[55px] left-[12px] flex flex-col gap-2 z-[60] ${shouldHideOverlay ? 'pointer-events-none opacity-0' : 'pointer-events-auto opacity-100'} animate-slide-down origin-top`}>
+                        {isPaused && <>
                         <button aria-label="Play" onClick={(e) => { e.stopPropagation(); onTogglePause?.(); }} className="w-10 h-10 rounded-full bg-black/40 backdrop-blur-md flex items-center justify-center text-white/80 hover:bg-black/60 transition-colors border border-white/10"><Icons.Play size={18} className="ml-0.5" filled /></button>
                         <button aria-label={isMuted ? 'Unmute' : 'Mute'} onClick={toggleMute} className="w-10 h-10 rounded-full bg-black/40 backdrop-blur-md flex items-center justify-center text-white/80 hover:bg-black/60 transition-colors border border-white/10">{isMuted ? <Icons.VolumeX size={18} /> : <Icons.Volume2 size={18} />}</button>
+                        </>}
+                        {/* Not at normal speed: shown so it isn't forgotten; a tap goes back to 1×. */}
+                        {playbackRate !== 1 && (
+                            <button aria-label={`Speed ${playbackRate}×, tap for normal speed`} onClick={(e) => { e.stopPropagation(); updateDeviceSettings({ playbackRate: 1 }); }} className="w-10 h-10 rounded-full bg-black/40 backdrop-blur-md flex items-center justify-center text-white text-[11px] font-black tracking-tight hover:bg-black/60 transition-colors border border-white/10">{playbackRate}×</button>
+                        )}
                     </div>
                 )}
 

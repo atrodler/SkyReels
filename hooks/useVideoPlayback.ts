@@ -9,6 +9,17 @@ interface UseVideoPlaybackOptions {
     isScrubbing: boolean;
     isStoryMode: boolean;
     shouldRenderVideo: boolean;
+    /** Settings → playback speed (1 = normal). */
+    playbackRate?: number;
+    /** HLS quality: automatic, highest level or lowest level (data saver). */
+    quality?: 'auto' | 'hd' | 'saver';
+}
+
+/** Picks the HLS level for a quality setting (-1 = automatic). */
+const applyQuality = (hls: any, quality: 'auto' | 'hd' | 'saver') => {
+    const levels = hls?.levels?.length ?? 0;
+    if (!levels) return;
+    hls.currentLevel = quality === 'hd' ? levels - 1 : quality === 'saver' ? 0 : -1;
 }
 
 export const useVideoPlayback = ({ 
@@ -17,10 +28,14 @@ export const useVideoPlayback = ({
     isPaused, 
     isScrubbing, 
     isStoryMode,
-    shouldRenderVideo
+    shouldRenderVideo,
+    playbackRate = 1,
+    quality = 'auto',
 }: UseVideoPlaybackOptions) => {
     const videoRef = useRef<HTMLVideoElement>(null);
     const hlsRef = useRef<any>(null);
+    const qualityRef = useRef(quality);
+    qualityRef.current = quality;
 
     // ── HLS initialization — re-runs when URL or mount status changes ──
     useEffect(() => {
@@ -47,6 +62,7 @@ export const useVideoPlayback = ({
                 
                 // Auto-play once data is ready
                 hls.on(Hls.Events.MANIFEST_PARSED, () => {
+                    applyQuality(hls, qualityRef.current);
                     if (isActive && !isPaused && !isScrubbing) {
                         video.play().catch(e => console.debug('HLS auto-play blocked', e));
                     }
@@ -77,6 +93,16 @@ export const useVideoPlayback = ({
             video.pause();
         }
     }, [isActive, isPaused, isScrubbing, videoUrl]);
+
+    // ── Speed and quality — apply without touching the source ──
+    useEffect(() => {
+        const video = videoRef.current;
+        if (!video) return;
+        video.defaultPlaybackRate = playbackRate;
+        video.playbackRate = playbackRate;
+    }, [playbackRate, videoUrl, shouldRenderVideo]);
+
+    useEffect(() => { applyQuality(hlsRef.current, quality); }, [quality]);
 
     return { videoRef };
 };

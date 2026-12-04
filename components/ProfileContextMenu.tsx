@@ -119,8 +119,7 @@ const ProfileContextMenu: React.FC<ProfileContextMenuProps> = ({ isOpen, onClose
     const handleMuteAction = async () => {
         if (user?.id) {
             try {
-                await muteUser(user.id);
-                showFeedback(`${user.handle} muted`);
+                showFeedback(await muteUser(user.id) ? `${user.handle} muted` : 'Failed to mute user');
             } catch {
                 showFeedback('Failed to mute user');
             }
@@ -130,8 +129,7 @@ const ProfileContextMenu: React.FC<ProfileContextMenuProps> = ({ isOpen, onClose
     const handleBlockAction = async () => {
         if (user?.id) {
             try {
-                await blockUser(user.id);
-                showFeedback(`${user.handle} blocked`);
+                showFeedback(await blockUser(user.id) ? `${user.handle} blocked` : 'Failed to block user');
             } catch {
                 showFeedback('Failed to block user');
             }
@@ -141,8 +139,7 @@ const ProfileContextMenu: React.FC<ProfileContextMenuProps> = ({ isOpen, onClose
     const handleMuteThreadAction = async () => {
         if (commentUri) {
             try {
-                await muteThread(commentUri);
-                showFeedback("Thread muted");
+                showFeedback(await muteThread(commentUri) ? "Thread muted" : 'Failed to mute thread');
             } catch {
                 showFeedback('Failed to mute thread');
             }

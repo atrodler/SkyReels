@@ -157,7 +157,7 @@ Tasks 1–12 and Task 19 were **verified already complete** before this session 
 - **IntersectionObserver must not be recreated on fetch state changes** — use refs for `hasNextPage`/`isFetchingNextPage`/`fetchNextPage`; tie the observer's `useEffect` only to the DOM node refs.
 
 ### Recommended starting point for next session
-1. **Task 75** — block user / mute thread pretend to work (user safety).
+1. ~~**Task 75** — block user / mute thread pretend to work~~ ✅ done 2026-12-04 (real `app.bsky.graph.block` record and `muteThread`).
 2. **Task 63** — Tailwind v3 build step, now verifiable with the screenshots.
 3. **Tasks 57–58** — unit tests for `mappers.ts` and `richtext.tsx`.
 4. Then Tasks 27, 13/51, 15 (owner's priority order), and the UI items 79, 39, 45, 28, 71, 74, 78.

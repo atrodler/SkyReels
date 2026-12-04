@@ -238,6 +238,16 @@ const statefulResponses = (state: MockState): Record<string, (q: URLSearchParams
     if (body?.collection === 'app.bsky.actor.profile') state.profileRecord = body.record;
     return { uri: `at://${ALICE.did}/${body?.collection}/${body?.rkey}`, cid: portrait.cid };
   },
+  'com.atproto.repo.createRecord': (_q, body) => {
+    const rkey = `r${state.writes.length}`;
+    if (body?.collection === 'app.bsky.graph.block') {
+      const target = PROFILES.find((p) => p.did === body.record?.subject) ?? { ...BOB, did: body.record?.subject };
+      state.blocks = [...state.blocks, { ...target, viewer: { blocking: `at://${ALICE.did}/app.bsky.graph.block/${rkey}` } }];
+    }
+    return { uri: `at://${ALICE.did}/${body?.collection}/${rkey}`, cid: portrait.cid };
+  },
+  'app.bsky.graph.muteThread': () => ({}),
+  'app.bsky.graph.muteActor': (_q, body) => { const p = PROFILES.find((x) => x.did === body?.actor); if (p) state.mutes = [...state.mutes, p]; return {}; },
   'com.atproto.repo.deleteRecord': (_q, body) => {
     if (body?.collection === 'app.bsky.graph.block') state.blocks = state.blocks.filter((b) => !b.viewer?.blocking?.endsWith(`/${body.rkey}`));
     return {};

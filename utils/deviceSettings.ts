@@ -12,7 +12,22 @@ export interface DeviceSettings {
     contentLanguages: string[];
     /** Language your new posts are tagged with ('' = don't tag). */
     postLanguage: string;
+    // Playback (post menu → three dots). Apply to every video, not just one post.
+    /** 0.5–2. */
+    playbackRate: number;
+    /** 'cover' fills the screen (edges cropped), 'contain' shows the whole picture. */
+    videoFit: 'cover' | 'contain';
+    /** Go to the next post when a video ends (photos/text: after a few seconds). */
+    autoScroll: boolean;
+    /** Repeat videos (off while auto scroll is on). */
+    loopVideos: boolean;
+    /** HLS level: automatic, highest, or lowest (data saver). */
+    videoQuality: 'auto' | 'hd' | 'saver';
 }
+
+export const PLAYBACK_RATES = [0.5, 0.75, 1, 1.25, 1.5, 2];
+/** Auto scroll: how long a photo or text post stays before moving on. */
+export const AUTO_SCROLL_STILL_MS = 6000;
 
 const STORAGE_KEY = 'skyreels_device_settings';
 
@@ -21,6 +36,11 @@ export const DEFAULT_DEVICE_SETTINGS: DeviceSettings = {
     haptics: true,
     contentLanguages: [],
     postLanguage: '',
+    playbackRate: 1,
+    videoFit: 'cover',
+    autoScroll: false,
+    loopVideos: true,
+    videoQuality: 'auto',
 };
 
 export const readDeviceSettings = (): DeviceSettings => {
@@ -33,6 +53,11 @@ export const readDeviceSettings = (): DeviceSettings => {
             haptics: typeof stored.haptics === 'boolean' ? stored.haptics : DEFAULT_DEVICE_SETTINGS.haptics,
             contentLanguages: Array.isArray(stored.contentLanguages) ? stored.contentLanguages.filter((l: unknown) => typeof l === 'string') : [],
             postLanguage: typeof stored.postLanguage === 'string' ? stored.postLanguage : '',
+            playbackRate: PLAYBACK_RATES.includes(stored.playbackRate) ? stored.playbackRate : 1,
+            videoFit: stored.videoFit === 'contain' ? 'contain' : 'cover',
+            autoScroll: stored.autoScroll === true,
+            loopVideos: stored.loopVideos !== false,
+            videoQuality: ['hd', 'saver'].includes(stored.videoQuality) ? stored.videoQuality : 'auto',
         };
     } catch {
         return { ...DEFAULT_DEVICE_SETTINGS };

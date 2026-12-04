@@ -3,6 +3,7 @@ import ReactDOM from 'react-dom/client';
 import { validateEnv } from './services/env';
 import { QUERY_STALE_MS, QUERY_GC_MS } from './config';
 import App from './App';
+import { isSettingQuery } from './hooks/usePreferences';
 import { AppStoreProvider } from './store/useAppStore';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { QueryClient } from '@tanstack/react-query';
@@ -43,6 +44,7 @@ root.render(
       <PersistQueryClientProvider
           client={queryClient}
           persistOptions={{ persister: indexedDBPersister }}
+          onSuccess={() => queryClient.invalidateQueries({ predicate: q => isSettingQuery(q.queryKey) })}
       >
         <AppStoreProvider>
           <App />

@@ -44,7 +44,7 @@ Verification = `npx tsc --noEmit` + `npm run test:ui` (it builds first) + a manu
 - Last full `npm run test:ui`: 136/138 in a cloud session (2026-12-04, all Settings options); the 2 Settings screenshots were reviewed and updated (new rows only).
 - **`@types/react` / `@types/react-dom` are NOT installed** → all React APIs are typed as `any`, so TS gives little protection in components. `ErrorBoundary` uses `declare readonly props` as a workaround. Installing the types is the proper fix but will surface many new errors (see Task 13/51).
 - `EMOJI_TAGS` must have unique keys (duplicates silently drop tags — the last one wins). Keep `scripts/patch_tags.mjs` in sync if you edit it.
-- Some actions say they worked but do nothing (block user, mute thread, save post): see Tasks 75–76 in `TASKS.md`. Mute words and Hide Post now really work (Settings, 2026-12-03).
+- "Save post" still says it worked but does nothing (Task 76). Block user, mute user and mute thread really work since 2026-12-04 (Task 75); Mute words and Hide Post since 2026-12-03.
 - `@atproto/api` 0.32 (upgraded 2026-12-03 from 0.18): needs **Node 22+**; after pulling run `npm install`.
 
 ## Working on this project
@@ -63,7 +63,7 @@ The owner writes in Spanish: answer in Spanish, in plain language (they are not 
 ## Pending work
 
 Full backlog with priorities lives in `TASKS.md` (read the handoff section first). Next, in the owner's order:
-1. Fix actions that pretend to work: block user, mute thread (Task 75), then save post (76).
+1. Fix "save post", which pretends to work (Task 76). Block/mute thread are done (Task 75).
 2. Move Tailwind from CDN to a build step — **must be Tailwind v3**, a v4 attempt was reverted (Task 63). The screenshots now make this safe to verify.
 3. Unit tests for `services/mappers.ts` and `utils/richtext.tsx` (Tasks 57–58).
 4. Virtualize long lists (Task 27); stricter types (Tasks 13, 51 — install `@types/react` first); split `App.tsx` (Task 15).
@@ -183,6 +183,10 @@ Switching accounts calls `switchAccount(did)` → re-auths the agent → `locati
 ---
 
 ## Development Patterns
+
+### Post menu (three dots, `components/ContextMenuDrawer.tsx`)
+
+Design "R2 without titles" (owner, 2026-12-04), top to bottom: 4 quick tiles (Save, Translate, Copy text, Hide) → playback card → for **someone else's post**: more/less like this, rows (mute thread, mute words & tags, mute @handle) and a red group (block, report); for **my own post** (`post.author.id === agent.session.did`): Pin to profile + Who can reply (L1 choice, writes a threadgate), then Delete. Rows reuse Settings' `SettingRow` with `plain: true`. The playback card adapts to the post: **video** = speed (0.5×–2×) + Full, Fit, Auto, Loop, Quality (icons only, the active one grows with its name); **photo** = Full, Fit, Auto scroll; **text** = Full, Auto scroll (photo/text always show names). Playback choices are device settings (`utils/deviceSettings.ts`: `playbackRate`, `videoFit`, `autoScroll`, `loopVideos`, `videoQuality`) applied to every post by `FeedItem`/`useVideoPlayback`: speed ≠ 1× shows a badge under the menu button (tap → 1×); Auto scroll moves on when a video ends or after `AUTO_SCROLL_STILL_MS` on a photo/text, and turns Loop off; Full screen = focus lock + browser full screen (leaving one leaves both, `App.tsx`). Hidden posts come only from Bluesky's `hiddenPostsPref` (`useHiddenPostUris`, also in profiles and search), so Unhide in Settings brings them back at once. Bluesky settings are re-read on every app start (`isSettingQuery` in `index.tsx`). `tests/settings.spec.ts`.
 
 ### Adding a new drawer
 

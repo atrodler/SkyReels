@@ -7,6 +7,7 @@ import { useSwipePager } from '../hooks/useSwipePager';
 import { Icons, CURRENT_USER, linkifyText, extractProfileLinks } from '../constants';
 import { getAuthorFeed, getActorFeeds, getActorLists, followUser, unfollowUser, getProfile } from '../services/atp';
 import { useAuthorFeedQuery, useProfileQuery } from '../hooks/useQueries';
+import { useHiddenPostUris } from '../hooks/usePreferences';
 import ProfileSummary, { PROFILE_ACTION_BUTTON } from './ProfileSummary';
 import UserHandle from './UserHandle';
 import { User, Post } from '../types';
@@ -326,7 +327,8 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
                          currentTabId === 'Media' ? 'posts_with_media' : null;
 
     const { data: feedData, fetchNextPage, hasNextPage, isFetchingNextPage, isFetching, isError, refetch } = useAuthorFeedQuery(user.id, activeFilter || 'posts_no_replies');
-    const RQ_posts = useMemo(() => feedData?.pages.flatMap(p => p.posts) || [], [feedData]);
+    const hiddenPostUris = useHiddenPostUris();
+    const RQ_posts = useMemo(() => (feedData?.pages.flatMap(p => p.posts) || []).filter(p => !hiddenPostUris.has(p.uri)), [feedData, hiddenPostUris]);
 
     const activeList = useMemo(() => {
         if (currentTabId === 'Posts' || currentTabId === 'Media' || currentTabId === 'Replies') return RQ_posts;

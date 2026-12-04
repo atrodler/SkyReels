@@ -198,3 +198,24 @@ export const useHideVerificationBadges = (): boolean => {
     });
     return !!data;
 };
+
+const NO_HIDDEN = new Set<string>();
+/** Posts hidden with "Hide" (Settings → Hidden Posts), for lists that don't
+ *  run the full moderation (profiles, search). Updates as soon as one is hidden or unhidden. */
+export const useHiddenPostUris = (): Set<string> => {
+    const { data } = useQuery({
+        queryKey: preferenceKeys.preferences(),
+        queryFn: fetchPreferences,
+        staleTime: SETTINGS_STALE_MS,
+        enabled: !!agent.session,
+        retry: 2,
+        select: (prefs: BskyPreferences) => prefs.moderationPrefs.hiddenPosts.join('\n'),
+    });
+    return useMemo(() => (data ? new Set(data.split('\n')) : NO_HIDDEN), [data]);
+};
+
+/** Settings stored on Bluesky are read again every time the app starts: the
+ *  copy kept on the device can be older (a change made just before closing,
+ *  or in the official app). */
+export const isSettingQuery = (queryKey: readonly unknown[]): boolean =>
+    Object.values(preferenceKeys).some(key => (key as () => readonly unknown[])()[0] === queryKey[0]);

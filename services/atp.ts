@@ -427,10 +427,16 @@ export const muteUser = async (did: string) => {
     } catch { return false; }
 }
 
-// TODO: Implement via app.bsky.graph.block record creation (agent.com.atproto.repo.createRecord)
+/** Blocks an account: an app.bsky.graph.block record (blocks are public). */
 export const blockUser = async (did: string) => {
     if (!agent.session) return false;
-    return true;
+    try {
+        await agent.app.bsky.graph.block.create({ repo: agent.session.did }, { subject: did, createdAt: new Date().toISOString() });
+        return true;
+    } catch (e) {
+        logger.error('Failed to block user', e);
+        return false;
+    }
 }
 
 export const reportPost = async (uri: string, cid: string, reasonType?: string) => {
@@ -537,7 +543,7 @@ export const pinPost = async (postUri: string, postCid: string): Promise<boolean
 /** Controls who can reply to a post via an AT Proto `threadgate` record.
  *  `everybody` deletes the gate record (open replies). Other values create or
  *  overwrite the gate with the corresponding `allowRule`. */
-export const updateInteractionSettings = async (postUri: string, type: 'nobody' | 'following' | 'mentions' | 'everybody'): Promise<boolean> => {
+export const updateInteractionSettings = async (postUri: string, type: 'nobody' | 'following' | 'followers' | 'mentions' | 'everybody'): Promise<boolean> => {
     if (!agent.session) return false;
     try {
         const rkey = postUri.split('/').pop();
@@ -559,6 +565,8 @@ export const updateInteractionSettings = async (postUri: string, type: 'nobody' 
             allowRules = [];
         } else if (type === 'following') {
             allowRules = [{ $type: 'app.bsky.feed.threadgate#followingRule' }];
+        } else if (type === 'followers') {
+            allowRules = [{ $type: 'app.bsky.feed.threadgate#followerRule' }];
         } else if (type === 'mentions') {
             allowRules = [{ $type: 'app.bsky.feed.threadgate#mentionRule' }];
         }
@@ -581,10 +589,16 @@ export const updateInteractionSettings = async (postUri: string, type: 'nobody' 
     }
 };
 
-// TODO: Implement via app.bsky.feed.threadgate record — mute is stored as a threadgate allow list change
-export const muteThread = async (uri: string) => {
+/** Mutes a thread: no more notifications from it (private, stored by Bluesky). */
+export const muteThread = async (rootUri: string) => {
     if (!agent.session) return false;
-    return true;
+    try {
+        await agent.app.bsky.graph.muteThread({ root: rootUri });
+        return true;
+    } catch (e) {
+        logger.error('Failed to mute thread', e);
+        return false;
+    }
 }
 
 // -- COMMENTS --

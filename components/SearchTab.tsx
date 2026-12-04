@@ -5,6 +5,7 @@ import { Post, User } from '../types';
 import UserHandle from './UserHandle';
 import { getPopularFeeds, getProfile, searchFeeds, searchPosts, searchUsers, agent, getTimeline } from '../services/atp';
 import { useFollowMutation, useUnfollowMutation } from '../hooks/useQueries';
+import { useHiddenPostUris } from '../hooks/usePreferences';
 import { useAppStore } from '../store/useAppStore';
 import { Icons, MOCK_ALL_FEEDS, MOCK_RECENT_SEARCHES, linkifyText } from '../constants';
 import React, { useCallback, useEffect, useRef, useState, forwardRef, useImperativeHandle, useMemo } from 'react';
@@ -637,9 +638,10 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
     }, [isAuthenticated]);
 
     // Use explorePosts directly without re-sorting to ensure stability during infinite scroll
+    const hiddenPostUris = useHiddenPostUris();
     const gridPosts = useMemo(() => {
-        return explorePosts.filter(Boolean);
-    }, [explorePosts]);
+        return explorePosts.filter(p => p && !hiddenPostUris.has(p.uri));
+    }, [explorePosts, hiddenPostUris]);
 
     useImagePreload(gridPosts, activeExploreViewIndex, 10);
 

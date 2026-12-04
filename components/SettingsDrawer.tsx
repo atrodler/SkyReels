@@ -7,7 +7,7 @@ import { useBackState } from '../hooks/useBackState';
 import { Icons } from '../constants';
 import { agent, logout } from '../services/atp';
 import { useAppStore } from '../store/useAppStore';
-import { SettingRow, Section, Note, type Option, type SettingItem } from './SettingsParts';
+import { SettingRow, Section, Note, REPLY_AUDIENCE_OPTIONS, type Option, type SettingItem } from './SettingsParts';
 import {
     type SaveFn, LabelersPage, MutedAccountsPage, BlockedAccountsPage, ModerationListsPage, SubscriptionsPage,
     PushPage, InterestsPage, LanguagesPage, BirthdayPage, TwoFactorPage,
@@ -66,13 +66,6 @@ const chatAudienceOptions = (does: string): Option[] => [
     { value: 'all', label: 'Everyone', short: 'Everyone', icon: 'Globe', caption: `Anyone on Bluesky can ${does}.` },
     { value: 'following', label: 'People I follow', short: 'Following', icon: 'UserCheck', caption: `Only people you follow can ${does}.` },
     { value: 'none', label: 'No one', short: 'No one', icon: 'Ban', caption: `Nobody can ${does}.` },
-];
-const REPLY_AUDIENCE_OPTIONS: (Option & { value: ReplyAudience })[] = [
-    { value: 'everybody', label: 'Everybody', short: 'Everyone', icon: 'Globe', caption: 'Anyone on Bluesky can reply to your new posts.' },
-    { value: 'followers', label: 'Your followers', short: 'Followers', icon: 'Users', caption: 'Only your followers can reply to your new posts.' },
-    { value: 'following', label: 'People you follow', short: 'Following', icon: 'UserCheck', caption: 'Only people you follow can reply to your new posts.' },
-    { value: 'mentioned', label: 'Mentioned users', short: 'Mentioned', icon: 'AtSign', caption: 'Only people mentioned in a post can reply to it.' },
-    { value: 'nobody', label: 'Nobody', short: 'Nobody', icon: 'Ban', caption: 'Nobody can reply to your new posts.' },
 ];
 const THREAD_SORT_OPTIONS: (Option & { value: ThreadSort })[] = [
     { value: 'hotness', label: 'Hot', short: 'Hot', icon: 'Flame', caption: 'Popular and recent replies first.' },
@@ -289,14 +282,27 @@ const MutedWordsPage: React.FC<{ prefs?: BskyPreferences; save: SaveFn }> = ({ p
     );
 };
 
+const HIDDEN_PAGE_SIZE = 25; // getPosts takes at most 25 posts per call
+
+/** Reads posts in groups of 25; a failed group is left out (its rows still show, without a preview). */
+const fetchPostPreviews = async (uris: string[]) => {
+    const groups: string[][] = [];
+    for (let i = 0; i < uris.length; i += HIDDEN_PAGE_SIZE) groups.push(uris.slice(i, i + HIDDEN_PAGE_SIZE));
+    const results = await Promise.all(groups.map(g => agent.getPosts({ uris: g }).then(r => r.data.posts).catch(() => [])));
+    return results.flat();
+};
+
 const HiddenPostsPage: React.FC<{ prefs?: BskyPreferences; save: SaveFn }> = ({ prefs, save }) => {
     const uris = prefs?.moderationPrefs.hiddenPosts ?? [];
-    const latest = useMemo(() => [...uris].reverse().slice(0, 25), [uris]);
-    const { data: posts } = useQuery({
-        queryKey: ['hiddenPostsPreview', latest.join(',')],
-        queryFn: async () => (await agent.getPosts({ uris: latest })).data.posts,
-        enabled: latest.length > 0,
+    const [shown, setShown] = useState(HIDDEN_PAGE_SIZE);
+    // Newest first.
+    const visible = useMemo(() => [...uris].reverse().slice(0, shown), [uris, shown]);
+    const { data: posts, isLoading } = useQuery({
+        queryKey: ['hiddenPostsPreview', agent.session?.did, visible.join(',')],
+        queryFn: () => fetchPostPreviews(visible),
+        enabled: visible.length > 0,
         staleTime: 5 * 60_000,
+        placeholderData: (previous: any) => previous,
         retry: 1,
     });
     const byUri = new Map((posts ?? []).map((p: any) => [p.uri, p]));
@@ -309,21 +315,43 @@ const HiddenPostsPage: React.FC<{ prefs?: BskyPreferences; save: SaveFn }> = ({ 
         <>
             <Section title={`Hidden (${uris.length})`} icon="EyeOff">
                 {uris.length === 0 ? (
-                    <div className="px-3.5 py-5 text-center text-[11px] text-gray-500">{prefs ? 'No hidden posts. Use "Hide Post" in a post\'s menu.' : 'Loading…'}</div>
-                ) : latest.map((uri, idx) => {
+                    <div className="px-3.5 py-5 text-center text-[11px] text-gray-500">{prefs ? 'No hidden posts. Use "Hide" in a post\'s menu.' : 'Loading…'}</div>
+                ) : visible.map((uri, idx) => {
                     const post: any = byUri.get(uri);
+                    const embed = post?.embed;
+                    const thumb = embed?.images?.[0]?.thumb ?? embed?.thumbnail ?? embed?.media?.images?.[0]?.thumb ?? embed?.media?.thumbnail;
+                    const text = (post?.record as any)?.text;
                     return (
-                        <div key={uri} className={`flex items-center justify-between gap-3 px-3.5 py-2.5 ${idx < latest.length - 1 ? 'border-b border-white/5' : ''}`}>
-                            <div className="min-w-0">
-                                <div className="text-[12px] font-bold text-gray-200 truncate">{post ? (post.author.displayName || post.author.handle) : 'Post'}</div>
-                                <div className="text-[10.5px] text-gray-500 truncate">{post ? ((post.record as any)?.text || 'Media post') : uri.replace('at://', '')}</div>
+                        <div key={uri} className={`flex items-center justify-between gap-3 px-3.5 py-2.5 ${idx < visible.length - 1 ? 'border-b border-white/5' : ''}`}>
+                            <div className="flex items-center gap-3 min-w-0">
+                                {post?.author?.avatar ? (
+                                    <img src={post.author.avatar} alt="" className="w-8 h-8 rounded-full object-cover bg-white/5 flex-shrink-0" />
+                                ) : (
+                                    <div className="w-8 h-8 rounded-full bg-white/5 border border-white/5 flex items-center justify-center text-gray-500 flex-shrink-0"><Icons.EyeOff size={13} /></div>
+                                )}
+                                <div className="min-w-0">
+                                    <div className="text-[12px] font-bold text-gray-200 truncate">
+                                        {post ? (post.author.displayName || post.author.handle) : (isLoading ? 'Loading…' : 'Post not available')}
+                                    </div>
+                                    <div className="text-[10.5px] text-gray-500 truncate">
+                                        {post ? (text || (thumb ? 'Photo or video' : 'Post')) : (isLoading ? '' : 'Deleted, or from an account you can\'t see')}
+                                    </div>
+                                </div>
                             </div>
-                            <button onClick={() => unhide(uri)} className="px-3 py-1 rounded-full bg-white/5 border border-white/10 hover:bg-white/10 text-[11px] font-bold text-gray-200 flex-shrink-0">Unhide</button>
+                            <div className="flex items-center gap-2 flex-shrink-0">
+                                {thumb && <img src={thumb} alt="" className="w-9 h-9 rounded-md object-cover bg-white/5" />}
+                                <button onClick={() => unhide(uri)} aria-label="Unhide" className="px-3 py-1 rounded-full bg-white/5 border border-white/10 [@media(hover:hover)]:hover:bg-white/10 active:bg-white/10 text-[11px] font-bold text-gray-200">Unhide</button>
+                            </div>
                         </div>
                     );
                 })}
             </Section>
-            {uris.length > latest.length && <Note>Showing the latest {latest.length} of {uris.length}.</Note>}
+            {uris.length > visible.length && (
+                <button onClick={() => setShown(n => n + HIDDEN_PAGE_SIZE)} className="mx-auto px-4 py-1.5 rounded-full bg-white/5 border border-white/10 text-[11px] font-bold text-gray-300">
+                    Show more ({uris.length - visible.length})
+                </button>
+            )}
+            <Note>Hidden posts are removed from your feeds in every Bluesky app. Unhide brings them back.</Note>
         </>
     );
 };
