@@ -136,7 +136,7 @@ const SettingRow: React.FC<{ item: SettingItem; isLast: boolean; expanded: boole
     const iconStyle = item.danger ? 'bg-red-500/10 border-red-500/20 text-red-500' : 'bg-white/5 border-white/5 text-gray-400 group-hover:text-white';
 
     return (
-        <div className={!isLast ? 'border-b border-white/5' : ''}>
+        <div className={`${!isLast ? 'border-b border-white/5' : ''} ${expanded ? 'bg-white/[0.03]' : ''} transition-colors`}>
             <button
                 onClick={handleClick}
                 disabled={disabled}
@@ -173,21 +173,26 @@ const SettingRow: React.FC<{ item: SettingItem; isLast: boolean; expanded: boole
                 </div>
             </button>
             {item.kind === 'choice' && expanded && (
-                <div role="listbox" aria-label={item.label} className="flex flex-wrap gap-1.5 px-3.5 pb-3 pl-[52px]">
-                    {item.options!.map(option => {
-                        const isSelected = option.value === item.value;
-                        return (
-                            <button
-                                key={option.value}
-                                role="option"
-                                aria-selected={isSelected}
-                                onClick={() => { onExpand(null); if (!isSelected) item.onSelect?.(option.value); }}
-                                className={`px-2.5 py-1 rounded-full text-[11px] font-bold border transition-colors ${isSelected ? 'bg-white text-black border-white' : 'bg-white/5 text-gray-300 border-white/10 hover:bg-white/10'}`}
-                            >
-                                {option.label}
-                            </button>
-                        );
-                    })}
+                // The options sit in a recessed panel aligned with the row's text,
+                // like a small native list: one line per option, a check on the chosen one.
+                <div className="px-3.5 pt-0.5 pb-3 animate-slide-down">
+                    <div role="listbox" aria-label={item.label} className="ml-10 p-1 rounded-[12px] bg-black/50 border border-white/[0.06] flex flex-col gap-0.5">
+                        {item.options!.map(option => {
+                            const isSelected = option.value === item.value;
+                            return (
+                                <button
+                                    key={option.value}
+                                    role="option"
+                                    aria-selected={isSelected}
+                                    onClick={() => { onExpand(null); if (!isSelected) item.onSelect?.(option.value); }}
+                                    className={`w-full h-9 px-3 rounded-[9px] flex items-center justify-between text-left text-[12px] transition-colors ${isSelected ? 'bg-white/[0.08] text-white font-bold' : 'text-gray-400 font-semibold hover:bg-white/[0.04] hover:text-gray-200 active:bg-white/[0.08]'}`}
+                                >
+                                    <span className="truncate">{option.label}</span>
+                                    {isSelected && <Icons.Check size={14} strokeWidth={3} className="text-blue-400 flex-shrink-0" />}
+                                </button>
+                            );
+                        })}
+                    </div>
                 </div>
             )}
         </div>
