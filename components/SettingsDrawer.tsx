@@ -28,7 +28,9 @@ interface SettingsDrawerProps {
     onUpdateSetting: (id: string, value: any) => void;
 }
 
-type Option = { value: string; label: string };
+/** A choice's option: `label` is its full name (pill, screen readers),
+ *  `short` fits next to its icon, `caption` explains it once chosen. */
+type Option = { value: string; label: string; short: string; icon: string; caption: string };
 
 /** One row. Everything shown here really works: it is either stored on
  *  Bluesky (and shared with the official app), stored on this device, or
@@ -62,24 +64,24 @@ const PAGE_TITLES: Record<Page, string> = {
 const BSKY_SETTINGS = 'https://bsky.app/settings';
 const openExternal = (url: string) => window.open(url, '_blank', 'noopener');
 
-const CHAT_AUDIENCE_OPTIONS: Option[] = [
-    { value: 'all', label: 'Everyone' },
-    { value: 'following', label: 'People I follow' },
-    { value: 'none', label: 'No one' },
+const chatAudienceOptions = (does: string): Option[] => [
+    { value: 'all', label: 'Everyone', short: 'Everyone', icon: 'Globe', caption: `Anyone on Bluesky can ${does}.` },
+    { value: 'following', label: 'People I follow', short: 'Following', icon: 'UserCheck', caption: `Only people you follow can ${does}.` },
+    { value: 'none', label: 'No one', short: 'No one', icon: 'Ban', caption: `Nobody can ${does}.` },
 ];
-const REPLY_AUDIENCE_OPTIONS: { value: ReplyAudience; label: string }[] = [
-    { value: 'everybody', label: 'Everybody' },
-    { value: 'followers', label: 'Your followers' },
-    { value: 'following', label: 'People you follow' },
-    { value: 'mentioned', label: 'Mentioned users' },
-    { value: 'nobody', label: 'Nobody' },
+const REPLY_AUDIENCE_OPTIONS: (Option & { value: ReplyAudience })[] = [
+    { value: 'everybody', label: 'Everybody', short: 'Everyone', icon: 'Globe', caption: 'Anyone on Bluesky can reply to your new posts.' },
+    { value: 'followers', label: 'Your followers', short: 'Followers', icon: 'Users', caption: 'Only your followers can reply to your new posts.' },
+    { value: 'following', label: 'People you follow', short: 'Following', icon: 'UserCheck', caption: 'Only people you follow can reply to your new posts.' },
+    { value: 'mentioned', label: 'Mentioned users', short: 'Mentioned', icon: 'AtSign', caption: 'Only people mentioned in a post can reply to it.' },
+    { value: 'nobody', label: 'Nobody', short: 'Nobody', icon: 'Ban', caption: 'Nobody can reply to your new posts.' },
 ];
-const THREAD_SORT_OPTIONS: { value: ThreadSort; label: string }[] = [
-    { value: 'hotness', label: 'Hot' },
-    { value: 'oldest', label: 'Oldest' },
-    { value: 'newest', label: 'Newest' },
-    { value: 'most-likes', label: 'Most liked' },
-    { value: 'random', label: 'Random' },
+const THREAD_SORT_OPTIONS: (Option & { value: ThreadSort })[] = [
+    { value: 'hotness', label: 'Hot', short: 'Hot', icon: 'Flame', caption: 'Popular and recent replies first.' },
+    { value: 'oldest', label: 'Oldest', short: 'Oldest', icon: 'History', caption: 'Replies in the order they were written.' },
+    { value: 'newest', label: 'Newest', short: 'Newest', icon: 'Clock', caption: 'The latest replies first.' },
+    { value: 'most-likes', label: 'Most liked', short: 'Most liked', icon: 'Heart', caption: 'Replies with the most likes first.' },
+    { value: 'random', label: 'Random', short: 'Random', icon: 'Shuffle', caption: 'Replies in a different order each time.' },
 ];
 
 /** Bluesky's notification categories. `include` ones can be limited to
@@ -97,13 +99,13 @@ const NOTIFICATION_ROWS: { key: string; label: string; icon: string; include: bo
     { key: 'verified', label: 'Verification Updates', icon: 'ShieldCheck', include: false },
 ];
 const NOTIFY_INCLUDE_OPTIONS: Option[] = [
-    { value: 'all', label: 'Everyone' },
-    { value: 'follows', label: 'People I follow' },
-    { value: 'off', label: 'Off' },
+    { value: 'all', label: 'Everyone', short: 'Everyone', icon: 'Globe', caption: 'You are notified about everyone.' },
+    { value: 'follows', label: 'People I follow', short: 'Following', icon: 'UserCheck', caption: 'Only about people you follow.' },
+    { value: 'off', label: 'Off', short: 'Off', icon: 'BellOff', caption: 'No notifications of this kind.' },
 ];
 const NOTIFY_ONOFF_OPTIONS: Option[] = [
-    { value: 'on', label: 'On' },
-    { value: 'off', label: 'Off' },
+    { value: 'on', label: 'On', short: 'On', icon: 'Bell', caption: 'You are notified about these.' },
+    { value: 'off', label: 'Off', short: 'Off', icon: 'BellOff', caption: 'No notifications of this kind.' },
 ];
 
 const LABEL_CHOICES: { value: LabelVisibility; label: string }[] = [
@@ -136,7 +138,7 @@ const SettingRow: React.FC<{ item: SettingItem; isLast: boolean; expanded: boole
     const iconStyle = item.danger ? 'bg-red-500/10 border-red-500/20 text-red-500' : 'bg-white/5 border-white/5 text-gray-400 group-hover:text-white';
 
     return (
-        <div className={`${!isLast ? 'border-b border-white/5' : ''} ${expanded ? 'bg-white/[0.03]' : ''} transition-colors`}>
+        <div className={`${!isLast ? 'border-b border-white/5' : ''} ${expanded ? 'bg-white/[0.025]' : ''} transition-colors`}>
             <button
                 onClick={handleClick}
                 disabled={disabled}
@@ -158,7 +160,7 @@ const SettingRow: React.FC<{ item: SettingItem; isLast: boolean; expanded: boole
                         <Toggle on={!!item.value} disabled={disabled} />
                     ) : item.kind === 'choice' ? (
                         <div className="flex items-center gap-1.5">
-                            <span className="text-[10px] font-bold text-blue-400 bg-white/5 border border-white/10 px-2 py-0.5 rounded-md truncate max-w-[110px] transition-all group-hover:border-white/20">
+                            <span className={`text-[10px] font-bold ${expanded ? 'text-gray-500' : 'text-blue-400'} bg-white/5 border border-white/10 px-2 py-0.5 rounded-md truncate max-w-[110px] transition-all group-hover:border-white/20`}>
                                 {disabled ? '…' : (selected?.label ?? '—')}
                             </span>
                             <Icons.ChevronDown size={12} className={`text-gray-500 transition-transform ${expanded ? 'rotate-180' : ''}`} />
@@ -173,26 +175,36 @@ const SettingRow: React.FC<{ item: SettingItem; isLast: boolean; expanded: boole
                 </div>
             </button>
             {item.kind === 'choice' && expanded && (
-                // The options sit in a recessed panel aligned with the row's text,
-                // like a small native list: one line per option, a check on the chosen one.
-                <div className="px-3.5 pt-0.5 pb-3 animate-slide-down">
-                    <div role="listbox" aria-label={item.label} className="ml-10 p-1 rounded-[12px] bg-black/50 border border-white/[0.06] flex flex-col gap-0.5">
+                // Segmented box: the chosen option grows to show its name next to
+                // its icon, the others show only their icon; a line below explains it.
+                <div className="px-3.5 pb-2.5 -mt-0.5 animate-slide-down">
+                    <div role="listbox" aria-label={item.label} className="flex gap-[3px] p-[3px] rounded-[12px] bg-[#0b0b0b] border border-white/[0.06]">
                         {item.options!.map(option => {
                             const isSelected = option.value === item.value;
+                            const OptionIcon = (Icons as any)[option.icon] || Icons.Circle;
                             return (
                                 <button
                                     key={option.value}
                                     role="option"
                                     aria-selected={isSelected}
-                                    onClick={() => { onExpand(null); if (!isSelected) item.onSelect?.(option.value); }}
-                                    className={`w-full h-9 px-3 rounded-[9px] flex items-center justify-between text-left text-[12px] transition-colors ${isSelected ? 'bg-white/[0.08] text-white font-bold' : 'text-gray-400 font-semibold hover:bg-white/[0.04] hover:text-gray-200 active:bg-white/[0.08]'}`}
+                                    aria-label={option.label}
+                                    title={option.label}
+                                    onClick={() => { if (!isSelected) item.onSelect?.(option.value); }}
+                                    style={{ flexGrow: isSelected ? 2.2 : 1 }}
+                                    className={`basis-0 min-w-0 h-[34px] rounded-[9px] flex items-center justify-center overflow-hidden transition-[flex-grow,background-color,color] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] ${isSelected ? 'bg-white/[0.13] text-white shadow-[0_1px_2px_rgba(0,0,0,.6)]' : 'text-gray-400 hover:bg-white/[0.04] hover:text-gray-200 active:bg-white/[0.08]'}`}
                                 >
-                                    <span className="truncate">{option.label}</span>
-                                    {isSelected && <Icons.Check size={14} strokeWidth={3} className="text-blue-400 flex-shrink-0" />}
+                                    <OptionIcon size={15} strokeWidth={2} className={`flex-shrink-0 transition-colors duration-300 ${isSelected ? 'text-blue-400' : ''}`} />
+                                    <span aria-hidden="true" className={`text-[11px] font-bold whitespace-nowrap overflow-hidden transition-[max-width,opacity,margin] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] ${isSelected ? 'max-w-[90px] opacity-100 ml-1.5' : 'max-w-0 opacity-0 ml-0'}`}>{option.short}</span>
                                 </button>
                             );
                         })}
                     </div>
+                    {selected && (
+                        <div className="mt-1.5 px-1 text-[10.5px] text-gray-500 flex items-center gap-1.5">
+                            <Icons.Check size={13} strokeWidth={3} className="text-blue-400 flex-shrink-0" />
+                            <span className="truncate">{selected.caption}</span>
+                        </div>
+                    )}
                 </div>
             )}
         </div>
@@ -203,7 +215,7 @@ const Section: React.FC<{ title: string; icon: string; children: React.ReactNode
     const SectionIcon = (Icons as any)[icon] || Icons.List;
     return (
         <div className="animate-slide-up">
-            <div className="px-2 mb-1 flex items-center gap-1.5 opacity-60">
+            <div className="px-2 pt-[3px] mb-1 flex items-center gap-1.5 opacity-60">
                 <SectionIcon size={10} className="text-blue-400" />
                 <span className="text-[9px] font-black text-blue-100 uppercase tracking-[0.15em]">{title}</span>
             </div>
@@ -473,8 +485,8 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
                 },
             };
         };
-        const chatChoice = (key: 'allowIncoming' | 'allowGroupInvites', label: string, icon: string, description: string): SettingItem => ({
-            id: `chat.${key}`, label, icon, description, kind: 'choice', options: CHAT_AUDIENCE_OPTIONS,
+        const chatChoice = (key: 'allowIncoming' | 'allowGroupInvites', label: string, icon: string, description: string, does: string): SettingItem => ({
+            id: `chat.${key}`, label, icon, description, kind: 'choice', options: chatAudienceOptions(does),
             value: chatDeclaration?.[key], loading: !chatDeclaration,
             onSelect: (value: ChatAudience) => chatDeclarationMutation.mutate({ [key]: value }, { onError: onSaveError }),
         });
@@ -497,8 +509,8 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
                     { id: 'labels', label: 'Content Filters', icon: 'Filter', kind: 'page', description: labelSummary ?? 'Show, warn or hide labelled posts', onSelect: () => setSettingsPage('labels') },
                     { id: 'mutedWords', label: 'Muted Words & Tags', icon: 'VolumeX', kind: 'page', description: moderation ? `${moderation.mutedWords.length} muted` : undefined, onSelect: () => setSettingsPage('mutedWords') },
                     { id: 'hiddenPosts', label: 'Hidden Posts', icon: 'EyeOff', kind: 'page', description: moderation ? `${moderation.hiddenPosts.length} hidden` : undefined, onSelect: () => setSettingsPage('hiddenPosts') },
-                    chatChoice('allowIncoming', 'Allow DMs From', 'Mail', 'Who can start a chat with you'),
-                    chatChoice('allowGroupInvites', 'Group Chat Invites', 'Users', 'Who can add you to group chats'),
+                    chatChoice('allowIncoming', 'Allow DMs From', 'Mail', 'Who can start a chat with you', 'start a chat with you'),
+                    chatChoice('allowGroupInvites', 'Group Chat Invites', 'Users', 'Who can add you to group chats', 'add you to group chats'),
                     {
                         id: 'hideBadges', label: 'Hide Verification Badges', icon: 'ShieldCheck', kind: 'toggle', value: !!prefs?.verificationPrefs?.hideBadges, loading,
                         onSelect: (on: boolean) => save(() => setVerificationHideBadges(on), p => ({ ...p, verificationPrefs: { ...p.verificationPrefs, hideBadges: on } })),
