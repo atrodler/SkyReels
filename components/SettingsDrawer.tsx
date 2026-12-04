@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useMemo } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useRef, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { BskyPreferences, AppBskyActorDefs } from '@atproto/api';
 import { useOpeningSlide } from '../hooks/useOpeningSlide';
@@ -198,10 +198,10 @@ const LabelsPage: React.FC<{ prefs?: BskyPreferences; save: SaveFn }> = ({ prefs
 };
 
 const MUTE_DURATIONS = [
-    { hours: 0, label: 'Forever' },
-    { hours: 24, label: '24 hours' },
-    { hours: 24 * 7, label: '7 days' },
-    { hours: 24 * 30, label: '30 days' },
+    { hours: 0, label: 'Forever', short: 'Forever' },
+    { hours: 24, label: '24 hours', short: '24h' },
+    { hours: 24 * 7, label: '7 days', short: '7d' },
+    { hours: 24 * 30, label: '30 days', short: '30d' },
 ];
 
 const MutedWordsPage: React.FC<{ prefs?: BskyPreferences; save: SaveFn }> = ({ prefs, save }) => {
@@ -241,24 +241,34 @@ const MutedWordsPage: React.FC<{ prefs?: BskyPreferences; save: SaveFn }> = ({ p
                     />
                     <button onClick={add} disabled={!draft.trim() || !prefs} className="px-4 rounded-xl bg-white text-black text-[12px] font-black disabled:opacity-30 active:scale-95 transition-all">Mute</button>
                 </div>
-                <label className="flex items-center gap-2 px-1 text-[11px] text-gray-400 select-none">
-                    <input type="checkbox" checked={onlyTags} onChange={e => setOnlyTags(e.target.checked)} className="accent-blue-500" />
-                    Only in #tags (not in the text of posts)
-                </label>
-                <label className="flex items-center gap-2 px-1 text-[11px] text-gray-400 select-none">
-                    <input type="checkbox" checked={excludeFollowing} onChange={e => setExcludeFollowing(e.target.checked)} className="accent-blue-500" />
-                    Not from people I follow
-                </label>
-                <div role="radiogroup" aria-label="Mute for" className="flex items-center gap-1.5 px-1">
-                    <span className="text-[11px] text-gray-500 mr-0.5">For</span>
-                    {MUTE_DURATIONS.map(d => (
-                        <button
-                            key={d.hours} role="radio" aria-checked={duration === d.hours} onClick={() => setDuration(d.hours)}
-                            className={`px-2.5 py-1 rounded-full text-[10.5px] font-bold border transition-colors ${duration === d.hours ? 'bg-white text-black border-white' : 'bg-white/5 border-white/10 text-gray-400 hover:text-white'}`}
-                        >{d.label}</button>
-                    ))}
-                </div>
             </div>
+            {/* Options for the next word: same rows as the rest of Settings. */}
+            <Section title="Options" icon="SlidersHorizontal">
+                <SettingRow
+                    isLast={false} expanded={false} onExpand={() => {}}
+                    item={{ id: 'onlyTags', label: 'Only in #tags', description: 'Not in the text of posts', icon: 'Hash', kind: 'toggle', value: onlyTags, onSelect: setOnlyTags }}
+                />
+                <SettingRow
+                    isLast={false} expanded={false} onExpand={() => {}}
+                    item={{ id: 'excludeFollowing', label: 'Not from people I follow', description: 'Their posts are never hidden', icon: 'UserCheck', kind: 'toggle', value: excludeFollowing, onSelect: setExcludeFollowing }}
+                />
+                <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+                    <div className="flex items-center gap-3 min-w-0">
+                        <div className="w-7 h-7 rounded-[10px] flex items-center justify-center flex-shrink-0 border shadow-sm bg-white/5 border-white/5 text-gray-400">
+                            <Icons.Clock size={15} strokeWidth={2} />
+                        </div>
+                        <span className="text-[12.5px] font-bold text-gray-200 leading-tight tracking-tight">Mute for</span>
+                    </div>
+                    <div role="radiogroup" aria-label="Mute for" className="no-drag flex bg-white/5 border border-white/10 rounded-full p-0.5 flex-shrink-0">
+                        {MUTE_DURATIONS.map(d => (
+                            <button
+                                key={d.hours} role="radio" aria-checked={duration === d.hours} aria-label={d.label} onClick={() => setDuration(d.hours)}
+                                className={`px-2.5 py-1 rounded-full text-[10.5px] font-bold transition-colors ${duration === d.hours ? 'bg-white text-black' : 'text-gray-400 [@media(hover:hover)]:hover:text-white'}`}
+                            >{d.short}</button>
+                        ))}
+                    </div>
+                </div>
+            </Section>
             <Section title={`Muted (${words.length})`} icon="VolumeX">
                 {words.length === 0 ? (
                     <div className="px-3.5 py-5 text-center text-[11px] text-gray-500">{prefs ? 'You haven\'t muted any words or tags yet.' : 'Loading…'}</div>
@@ -355,6 +365,7 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
                 setSettingsPage('main');
                 setSearchQuery('');
                 setExpandedId(null);
+                mainScrollTop.current = 0;
             }, 400);
         }
         return () => clearTimeout(timeout);
@@ -367,7 +378,15 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
         kind: 'overlay', key: isOpen && page !== 'main' ? page : '', value: page,
         restore: (p) => setSettingsPage(p ?? 'main'),
     });
-    useEffect(() => { scrollRef.current?.scrollTo({ top: 0 }); setExpandedId(null); }, [page]);
+    // Subpages open at their top; coming back shows the main list where you left it.
+    const mainScrollTop = useRef(0);
+    useLayoutEffect(() => {
+        const scroller = scrollRef.current;
+        if (scroller) scroller.scrollTop = page === 'main' ? mainScrollTop.current : 0;
+    }, [page]);
+    const handleScroll = (e: React.UIEvent<HTMLDivElement>) => {
+        if (page === 'main') mainScrollTop.current = e.currentTarget.scrollTop;
+    };
 
     const { data: prefs } = usePreferencesQuery(isRendered);
     const { data: notificationPrefs } = useNotificationPreferencesQuery(isRendered);
@@ -673,7 +692,7 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
                     )}
                 </div>
 
-                <div ref={scrollRef} className="flex-1 overflow-y-auto no-scrollbar px-3 pt-3 flex flex-col gap-2 pb-8">
+                <div ref={scrollRef} onScroll={handleScroll} className="flex-1 overflow-y-auto no-scrollbar px-3 pt-3 flex flex-col gap-2 pb-8">
                     {page === 'labels' && <LabelsPage prefs={prefs} save={save} />}
                     {page === 'mutedWords' && <MutedWordsPage prefs={prefs} save={save} />}
                     {page === 'hiddenPosts' && <HiddenPostsPage prefs={prefs} save={save} />}

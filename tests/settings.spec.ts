@@ -339,3 +339,26 @@ test('a muted word can expire and skip people I follow', async ({ page }) => {
   expect(Math.round((expires - NOW.getTime()) / 86_400_000)).toBe(7);
   await expect(settings(page).getByText('not from people you follow')).toBeVisible();
 });
+
+test('coming back from a settings page keeps the list where it was', async ({ page }) => {
+  await openApp(page);
+  await openSettings(page);
+  const scroller = settings(page).locator('.overflow-y-auto').first();
+  await row(page, 'Moderation Lists').scrollIntoViewIfNeeded();
+  await scroller.evaluate((el) => { el.scrollTop += 120; });
+  const before = await scroller.evaluate((el) => el.scrollTop);
+  expect(before).toBeGreaterThan(200);
+
+  await row(page, 'Moderation Lists').click();
+  await expect(settings(page).getByRole('heading', { name: 'Moderation Lists' })).toBeVisible();
+  expect(await scroller.evaluate((el) => el.scrollTop)).toBe(0);
+  await page.goBack();
+  await expect(settings(page).getByRole('heading', { name: 'Settings' })).toBeVisible();
+  expect(Math.abs((await scroller.evaluate((el) => el.scrollTop)) - before)).toBeLessThanOrEqual(1);
+
+  // Same with the arrow in the header.
+  await row(page, 'Muted Accounts').click();
+  const now = before;
+  await page.getByRole('button', { name: 'Back to settings' }).click();
+  expect(Math.abs((await scroller.evaluate((el) => el.scrollTop)) - now)).toBeLessThanOrEqual(1);
+});
