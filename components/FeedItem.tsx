@@ -181,10 +181,10 @@ const FeedItem: React.FC<FeedItemProps> = ({
 
     // Photos and text posts move on after a few seconds (videos when they end).
     useEffect(() => {
-        if (!autoScroll || !isActive || hasVideo || isPaused || isCoveredByWarning || isFocusLocked) return;
+        if (!autoScroll || !isActive || hasVideo || isPaused || isCoveredByWarning) return;
         const timer = setTimeout(goToNextPost, AUTO_SCROLL_STILL_MS);
         return () => clearTimeout(timer);
-    }, [autoScroll, isActive, hasVideo, isPaused, isCoveredByWarning, isFocusLocked, activePost?.id, goToNextPost]);
+    }, [autoScroll, isActive, hasVideo, isPaused, isCoveredByWarning, activePost?.id, goToNextPost]);
 
     const [containerDimensions, setContainerDimensions] = useState({
         width: typeof window !== 'undefined' ? Math.min(window.innerWidth, 480) : 0,

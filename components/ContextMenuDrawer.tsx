@@ -230,15 +230,12 @@ const ContextMenuDrawer: React.FC<ContextMenuDrawerProps> = ({ isOpen, onClose, 
 
     /** Full screen: the app's controls hide (focus lock) and, where the
      *  browser allows it, its bars too. Leaving one leaves both (App.tsx). */
+    /** The same full screen as holding a finger on the post (focus lock), so
+     *  it looks the same: the menu slides away while the app's controls fade out. */
     const handleFullScreen = () => {
         onClose();
-        // Wait for the menu to slide away (400 ms): doing both at once made the
-        // screen jump. The tap still counts as the user's gesture for the browser.
-        setTimeout(() => {
-            setIsFullScreenHeld(true);
-            setIsFocusLocked(true);
-            document.documentElement.requestFullscreen?.().catch(() => { /* not allowed: focus lock only */ });
-        }, 420);
+        setIsFullScreenHeld(true);
+        setIsFocusLocked(true);
     };
 
     const handleReplyAudience = async (value: ReplyAudience) => {

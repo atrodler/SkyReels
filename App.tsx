@@ -426,19 +426,6 @@ const App: React.FC = () => {
 
     useSwipePager(feedContainerRef, !isAuthChecking);
 
-    // Full screen from the post menu = focus lock + the browser's full screen.
-    // Leaving either one leaves both.
-    useEffect(() => {
-        if (!isFocusLocked && document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
-    }, [isFocusLocked]);
-    useEffect(() => {
-        const onChange = () => {
-            if (!document.fullscreenElement) { setIsFocusLocked(false); setIsFullScreenHeld(false); }
-        };
-        document.addEventListener('fullscreenchange', onChange);
-        return () => document.removeEventListener('fullscreenchange', onChange);
-    }, [setIsFocusLocked, setIsFullScreenHeld]);
-
     // Settings that belong to this app (everything else in Settings is stored
     // on Bluesky and handled by SettingsDrawer itself).
     const handleUpdateSetting = (id: string, value: any) => {

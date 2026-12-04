@@ -448,11 +448,16 @@ test('mute thread, mute and block from a post menu are sent to Bluesky', async (
   await expect(page.getByText('@bob.mock.test blocked')).toBeVisible();
 });
 
-test('full screen from the post menu closes the menu first, then hides the app controls', async ({ page }) => {
+test('full screen from the post menu works like holding a finger on the post, and auto scroll keeps going', async ({ page }) => {
   await openApp(page);
   await page.getByRole('button', { name: 'More options' }).first().click();
+  await postMenu(page).getByRole('radio', { name: 'Next' }).click();
   await postMenu(page).getByRole('button', { name: 'Full screen' }).click();
   await expect(postMenu(page)).toHaveCount(0);
-  // Focus mode: the dock hides (it keeps its size, see CLAUDE.md).
+  // Focus mode: the dock hides (it keeps its size, see CLAUDE.md); no browser full screen.
+  await expect(page.locator('div[class*="z-[66]"]').first()).toHaveAttribute('data-hidden', /.*/);
+  expect(await page.evaluate(() => !!document.fullscreenElement)).toBe(false);
+  // The photo moves on by itself after 6 seconds, also in full screen.
+  await expect(page.getByText('A landscape photo.').first()).toBeInViewport({ timeout: 9000 });
   await expect(page.locator('div[class*="z-[66]"]').first()).toHaveAttribute('data-hidden', /.*/);
 });
