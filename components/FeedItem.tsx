@@ -144,6 +144,16 @@ const FeedItem: React.FC<FeedItemProps> = ({
     const [revealedWarningFor, setRevealedWarningFor] = useState<string | null>(null);
     const isCoveredByWarning = !!activePost?.contentWarning && revealedWarningFor !== activePost.id;
 
+    // Settings → Autoplay Videos off: each video waits, paused, for a tap.
+    const hasVideo = !!activePost?.videoUrl;
+    useEffect(() => {
+        if (isActive && hasVideo && !isStoryMode && settings?.autoplayVideos === false) {
+            setIsPaused(true);
+            setIsUserPaused(true);
+        }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [isActive, hasVideo, activePost?.id]);
+
     const { videoRef } = useVideoPlayback({
         videoUrl: activePost?.videoUrl,
         isActive,

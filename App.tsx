@@ -21,7 +21,7 @@ import { Post, User, GeminiSuggestion, StoryGroup, Conversation } from './types'
 import {
     agent, getTimeline, getAuthorFeed, getPostByUri, getPostAndIsReply, likePost, unlikePost,
     repostPost, deleteRepost, getPostComments, getSavedFeeds, toggleSaveFeed,
-    getCurrentUserProfile, getNotifications, markNotificationsSeen,
+    getCurrentUserProfile, getNotifications, markNotificationsSeen, applyContentLanguages,
 } from './services/atp';
 
 import { useAppInitialization } from './hooks/useAppInitialization';
@@ -37,6 +37,7 @@ import ExitHint from './components/ExitHint';
 import { logger } from './services/logger';
 import { useTimelineQuery, useSavedFeedsQuery } from './hooks/useQueries';
 import { usePreferencesQuery, useModerationOpts } from './hooks/usePreferences';
+import { writeDeviceSettings, type DeviceSettings } from './utils/deviceSettings';
 import { moderateLocalPost, withWarning, passesHomeFeedPrefs } from './utils/moderation';
 import { initCapacitor, hideSplash, onHardwareBack } from './services/capacitor';
 import { TAB_SCROLL_DURATION_MS, INFINITE_SCROLL_ROOT_MARGIN, FEED_VIRTUAL_WINDOW, FOCUS_HOLD_MS, FOCUS_LOCK_HOLD_MS, TAB_SETTLE_MS, OUT_OF_FOCUS_CLASS, TAB_SWIPE_SETTLE_MS } from './config';
@@ -436,6 +437,12 @@ const App: React.FC = () => {
                 try { localStorage.setItem(HIDE_TEXT_ONLY_STORAGE_KEY, value ? '1' : '0'); } catch { /* private mode */ }
                 setSettings(prev => ({ ...prev, hideTextOnly: !!value }));
                 return;
+            case 'device': {
+                const next = writeDeviceSettings(value as Partial<DeviceSettings>);
+                if ('contentLanguages' in value) applyContentLanguages(next.contentLanguages);
+                setSettings(prev => ({ ...prev, ...next }));
+                return;
+            }
             case 'editProfile':
                 setIsSettingsOpen(false);
                 setIsEditProfileOpen(true);

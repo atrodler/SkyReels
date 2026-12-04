@@ -7,16 +7,26 @@ import { useBackState } from '../hooks/useBackState';
 import { Icons } from '../constants';
 import { agent, logout } from '../services/atp';
 import { useAppStore } from '../store/useAppStore';
+import { SettingRow, Section, Note, type Option, type SettingItem } from './SettingsParts';
+import {
+    type SaveFn, LabelersPage, MutedAccountsPage, BlockedAccountsPage, ModerationListsPage, SubscriptionsPage,
+    PushPage, InterestsPage, LanguagesPage, BirthdayPage, TwoFactorPage,
+} from './SettingsPages';
+import { languageName, type DeviceSettings } from '../utils/deviceSettings';
 import {
     usePreferencesQuery, usePreferencesMutation,
     useNotificationPreferencesQuery, useNotificationPreferenceMutation,
     useChatDeclarationQuery, useChatDeclarationMutation,
+    useChatNotificationPreferencesQuery, useChatNotificationPreferenceMutation,
+    useSettingQuery, useSettingMutation, preferenceKeys,
 } from '../hooks/usePreferences';
 import {
     CONTENT_LABELS, type LabelVisibility, type ThreadSort, type HomeFeedPrefs, type ReplyAudience, type ChatAudience,
     setAdultContentEnabled, setContentLabelPref, addMutedWord, removeMutedWord, unhidePost,
     setVerificationHideBadges, setThreadSort, setHomeFeedPrefs, setPostInteractionDefaults,
     replyAudienceFromRules, quotesAllowed, type NotificationPrefs,
+    type SubscriptionAudience, fetchActivityDeclaration, saveActivityDeclaration,
+    fetchHiddenFromLoggedOut, setHiddenFromLoggedOut, setHideRepliesByLikeCount, toggleHideLiveEvents, exportRepository,
 } from '../services/preferences';
 
 interface SettingsDrawerProps {
@@ -28,36 +38,24 @@ interface SettingsDrawerProps {
     onUpdateSetting: (id: string, value: any) => void;
 }
 
-/** A choice's option: `label` is its full name (pill, screen readers),
- *  `short` fits next to its icon, `caption` explains it once chosen. */
-type Option = { value: string; label: string; short: string; icon: string; caption: string };
-
-/** One row. Everything shown here really works: it is either stored on
- *  Bluesky (and shared with the official app), stored on this device, or
- *  clearly opens bsky.app. */
-interface SettingItem {
-    id: string;
-    label: string;
-    icon: string;
-    description?: string;
-    kind: 'toggle' | 'choice' | 'page' | 'action' | 'link';
-    value?: any;
-    options?: Option[];
-    /** Toggle → new boolean; choice → option value; page/action/link → true. */
-    onSelect?: (value: any) => void;
-    danger?: boolean;
-    /** Waiting for the stored value. */
-    loading?: boolean;
-}
-
 interface SettingSection { id: string; title: string; icon: string; items: SettingItem[] }
 
-type Page = 'main' | 'labels' | 'mutedWords' | 'hiddenPosts' | 'appState';
+type Page = 'main' | 'labels' | 'labelers' | 'mutedWords' | 'hiddenPosts' | 'mutedAccounts' | 'blockedAccounts' | 'modLists' | 'subscriptions' | 'push' | 'interests' | 'languages' | 'birthday' | 'twoFactor' | 'appState';
 const PAGE_TITLES: Record<Page, string> = {
     main: 'Settings',
     labels: 'Content Filters',
     mutedWords: 'Muted Words & Tags',
     hiddenPosts: 'Hidden Posts',
+    labelers: 'Moderation Services',
+    mutedAccounts: 'Muted Accounts',
+    blockedAccounts: 'Blocked Accounts',
+    modLists: 'Moderation Lists',
+    subscriptions: 'Post Subscriptions',
+    push: 'Push Notifications',
+    interests: 'Interests',
+    languages: 'Languages',
+    birthday: 'Birthday',
+    twoFactor: 'Two-Factor Authentication',
     appState: 'Internal App State',
 };
 
@@ -95,8 +93,10 @@ const NOTIFICATION_ROWS: { key: string; label: string; icon: string; include: bo
     { key: 'repost', label: 'Reposts', icon: 'Repeat', include: true },
     { key: 'likeViaRepost', label: 'Likes of Your Reposts', icon: 'Heart', include: true },
     { key: 'repostViaRepost', label: 'Reposts of Your Reposts', icon: 'Repeat', include: true },
+    { key: 'subscribedPost', label: 'Posts From Subscriptions', icon: 'BellRing', include: false },
     { key: 'starterpackJoined', label: 'Starter Pack Joins', icon: 'Package', include: false },
-    { key: 'verified', label: 'Verification Updates', icon: 'ShieldCheck', include: false },
+    { key: 'verified', label: 'Verified', icon: 'ShieldCheck', include: false },
+    { key: 'unverified', label: 'Verification Removed', icon: 'ShieldAlert', include: false },
 ];
 const NOTIFY_INCLUDE_OPTIONS: Option[] = [
     { value: 'all', label: 'Everyone', short: 'Everyone', icon: 'Globe', caption: 'You are notified about everyone.' },
@@ -108,6 +108,31 @@ const NOTIFY_ONOFF_OPTIONS: Option[] = [
     { value: 'off', label: 'Off', short: 'Off', icon: 'BellOff', caption: 'No notifications of this kind.' },
 ];
 
+/** Chat alerts (chat service): from everyone or people you follow, or off. */
+const CHAT_NOTIFY_OPTIONS: Option[] = [
+    { value: 'all', label: 'Everyone', short: 'Everyone', icon: 'Globe', caption: 'You are alerted about messages from anyone.' },
+    { value: 'follows', label: 'People I follow', short: 'Following', icon: 'UserCheck', caption: 'Only about messages from people you follow.' },
+    { value: 'off', label: 'Off', short: 'Off', icon: 'BellOff', caption: 'No alerts for these messages.' },
+];
+/** Chat alerts in Bluesky's notification settings: everyone or accepted chats only. */
+const CHAT_ACCEPTED_OPTIONS: Option[] = [
+    { value: 'all', label: 'Everyone', short: 'Everyone', icon: 'Globe', caption: 'Alerts for every chat, including requests.' },
+    { value: 'accepted', label: 'Accepted chats', short: 'Accepted', icon: 'MessageCircle', caption: 'Only alerts for chats you have accepted.' },
+    { value: 'off', label: 'Off', short: 'Off', icon: 'BellOff', caption: 'No chat alerts.' },
+];
+const SUBSCRIBE_OPTIONS: (Option & { value: SubscriptionAudience })[] = [
+    { value: 'followers', label: 'Followers', short: 'Followers', icon: 'Users', caption: 'Your followers can get notified when you post.' },
+    { value: 'mutuals', label: 'Mutuals', short: 'Mutuals', icon: 'ArrowLeftRight', caption: 'Only people you follow back can get notified.' },
+    { value: 'none', label: 'No one', short: 'No one', icon: 'Ban', caption: 'Nobody can get notified when you post.' },
+];
+const REPLY_LIKES_OPTIONS: Option[] = [
+    { value: '0', label: 'All replies', short: 'All', icon: 'text', caption: 'Replies are shown whatever their likes.' },
+    { value: '2', label: '2 likes or more', short: '2+', icon: 'text', caption: 'Hides replies with fewer than 2 likes.' },
+    { value: '5', label: '5 likes or more', short: '5+', icon: 'text', caption: 'Hides replies with fewer than 5 likes.' },
+    { value: '10', label: '10 likes or more', short: '10+', icon: 'text', caption: 'Hides replies with fewer than 10 likes.' },
+    { value: '25', label: '25 likes or more', short: '25+', icon: 'text', caption: 'Hides replies with fewer than 25 likes.' },
+];
+
 const LABEL_CHOICES: { value: LabelVisibility; label: string }[] = [
     { value: 'ignore', label: 'Show' },
     { value: 'warn', label: 'Warn' },
@@ -115,118 +140,6 @@ const LABEL_CHOICES: { value: LabelVisibility; label: string }[] = [
 ];
 
 // -- Rows ------------------------------------------------------------------
-
-const Toggle: React.FC<{ on: boolean; disabled?: boolean }> = ({ on, disabled }) => (
-    <div className={`w-[36px] h-[20px] rounded-full relative transition-all duration-300 border ${disabled ? 'opacity-40' : ''} ${on ? 'bg-blue-600 border-blue-500' : 'bg-zinc-800 border-zinc-600 group-hover:border-zinc-500'}`}>
-        <div className={`absolute top-[1.5px] w-[15px] h-[15px] bg-white rounded-full shadow-sm transition-all duration-300 ${on ? 'translate-x-[17px]' : 'translate-x-[1.5px]'}`} />
-    </div>
-);
-
-const SettingRow: React.FC<{ item: SettingItem; isLast: boolean; expanded: boolean; onExpand: (id: string | null) => void }> = ({ item, isLast, expanded, onExpand }) => {
-    const Icon = (Icons as any)[item.icon] || Icons.Settings;
-    const disabled = !!item.loading;
-    const selected = item.options?.find(o => o.value === item.value);
-
-    const handleClick = () => {
-        if (disabled) return;
-        if (item.kind === 'toggle') item.onSelect?.(!item.value);
-        else if (item.kind === 'choice') onExpand(expanded ? null : item.id);
-        else item.onSelect?.(true);
-    };
-
-    const titleColor = item.danger ? 'text-red-500' : 'text-gray-200 group-hover:text-white';
-    const iconStyle = item.danger ? 'bg-red-500/10 border-red-500/20 text-red-500' : 'bg-white/5 border-white/5 text-gray-400 group-hover:text-white';
-
-    return (
-        <div className={`${!isLast ? 'border-b border-white/5' : ''} ${expanded ? 'bg-white/[0.025]' : ''} transition-colors`}>
-            <button
-                onClick={handleClick}
-                disabled={disabled}
-                aria-expanded={item.kind === 'choice' ? expanded : undefined}
-                aria-pressed={item.kind === 'toggle' ? !!item.value : undefined}
-                className="w-full flex items-center justify-between px-3.5 py-2.5 hover:bg-white/5 transition-colors active:bg-white/10 text-left group cursor-pointer disabled:cursor-wait"
-            >
-                <div className="flex items-center gap-3 min-w-0 flex-1 mr-3">
-                    <div className={`w-7 h-7 rounded-[10px] flex items-center justify-center flex-shrink-0 transition-colors border shadow-sm ${iconStyle}`}>
-                        <Icon size={15} strokeWidth={2} />
-                    </div>
-                    <div className="flex flex-col min-w-0">
-                        <span className={`text-[12.5px] font-bold ${titleColor} truncate leading-tight tracking-tight`}>{item.label}</span>
-                        {item.description && <span className="text-[10px] text-gray-500 leading-tight truncate mt-0.5">{item.description}</span>}
-                    </div>
-                </div>
-                <div className="flex-shrink-0">
-                    {item.kind === 'toggle' ? (
-                        <Toggle on={!!item.value} disabled={disabled} />
-                    ) : item.kind === 'choice' ? (
-                        <div className="flex items-center gap-1.5">
-                            <span className={`text-[10px] font-bold ${expanded ? 'text-gray-500' : 'text-blue-400'} bg-white/5 border border-white/10 px-2 py-0.5 rounded-md truncate max-w-[110px] transition-all group-hover:border-white/20`}>
-                                {disabled ? '…' : (selected?.label ?? '—')}
-                            </span>
-                            <Icons.ChevronDown size={12} className={`text-gray-500 transition-transform ${expanded ? 'rotate-180' : ''}`} />
-                        </div>
-                    ) : item.kind === 'link' ? (
-                        <Icons.ExternalLink size={13} className={item.danger ? 'text-red-500/50' : 'text-gray-600 group-hover:text-white'} />
-                    ) : (
-                        <div className={`w-5 h-5 rounded-full flex items-center justify-center ${item.danger ? 'text-red-500/50' : 'text-gray-600 group-hover:text-white'} transition-colors`}>
-                            <Icons.ChevronRight size={14} strokeWidth={2.5} />
-                        </div>
-                    )}
-                </div>
-            </button>
-            {item.kind === 'choice' && expanded && (
-                // Segmented box: the chosen option grows to show its name next to
-                // its icon, the others show only their icon; a line below explains it.
-                <div className="px-3.5 pb-2.5 -mt-0.5 animate-slide-down">
-                    <div role="listbox" aria-label={item.label} className="flex gap-[3px] p-[3px] rounded-[12px] bg-[#0b0b0b] border border-white/[0.06]">
-                        {item.options!.map(option => {
-                            const isSelected = option.value === item.value;
-                            const OptionIcon = (Icons as any)[option.icon] || Icons.Circle;
-                            return (
-                                <button
-                                    key={option.value}
-                                    role="option"
-                                    aria-selected={isSelected}
-                                    aria-label={option.label}
-                                    title={option.label}
-                                    onClick={() => { if (!isSelected) item.onSelect?.(option.value); }}
-                                    style={{ flexGrow: isSelected ? 2.2 : 1 }}
-                                    className={`basis-0 min-w-0 h-[34px] rounded-[9px] flex items-center justify-center overflow-hidden transition-[flex-grow,background-color,color] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] ${isSelected ? 'bg-white/[0.13] text-white shadow-[0_1px_2px_rgba(0,0,0,.6)]' : 'text-gray-400 hover:bg-white/[0.04] hover:text-gray-200 active:bg-white/[0.08]'}`}
-                                >
-                                    <OptionIcon size={15} strokeWidth={2} className={`flex-shrink-0 transition-colors duration-300 ${isSelected ? 'text-blue-400' : ''}`} />
-                                    <span aria-hidden="true" className={`text-[11px] font-bold whitespace-nowrap overflow-hidden transition-[max-width,opacity,margin] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] ${isSelected ? 'max-w-[90px] opacity-100 ml-1.5' : 'max-w-0 opacity-0 ml-0'}`}>{option.short}</span>
-                                </button>
-                            );
-                        })}
-                    </div>
-                    {selected && (
-                        <div className="mt-1.5 px-1 text-[10.5px] text-gray-500 flex items-center gap-1.5">
-                            <Icons.Check size={13} strokeWidth={3} className="text-blue-400 flex-shrink-0" />
-                            <span className="truncate">{selected.caption}</span>
-                        </div>
-                    )}
-                </div>
-            )}
-        </div>
-    );
-};
-
-const Section: React.FC<{ title: string; icon: string; children: React.ReactNode }> = ({ title, icon, children }) => {
-    const SectionIcon = (Icons as any)[icon] || Icons.List;
-    return (
-        <div className="animate-slide-up">
-            <div className="px-2 pt-[3px] mb-1 flex items-center gap-1.5 opacity-60">
-                <SectionIcon size={10} className="text-blue-400" />
-                <span className="text-[9px] font-black text-blue-100 uppercase tracking-[0.15em]">{title}</span>
-            </div>
-            <div className="bg-[#121212] rounded-xl overflow-hidden border border-white/5 shadow-sm">{children}</div>
-        </div>
-    );
-};
-
-const Note: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-    <p className="px-2 text-[10.5px] leading-snug text-gray-500">{children}</p>
-);
 
 // -- Subpages --------------------------------------------------------------
 
@@ -284,15 +197,27 @@ const LabelsPage: React.FC<{ prefs?: BskyPreferences; save: SaveFn }> = ({ prefs
     );
 };
 
+const MUTE_DURATIONS = [
+    { hours: 0, label: 'Forever' },
+    { hours: 24, label: '24 hours' },
+    { hours: 24 * 7, label: '7 days' },
+    { hours: 24 * 30, label: '30 days' },
+];
+
 const MutedWordsPage: React.FC<{ prefs?: BskyPreferences; save: SaveFn }> = ({ prefs, save }) => {
     const [draft, setDraft] = useState('');
     const [onlyTags, setOnlyTags] = useState(false);
+    const [duration, setDuration] = useState(0);
+    const [excludeFollowing, setExcludeFollowing] = useState(false);
     const words = prefs?.moderationPrefs.mutedWords ?? [];
 
     const add = () => {
         const value = draft.trim().replace(/^#/, '');
         if (!value) return;
-        const word: AppBskyActorDefs.MutedWord = { value, targets: onlyTags ? ['tag'] : ['content', 'tag'], actorTarget: 'all' };
+        const word: AppBskyActorDefs.MutedWord = {
+            value, targets: onlyTags ? ['tag'] : ['content', 'tag'], actorTarget: excludeFollowing ? 'exclude-following' : 'all',
+            ...(duration ? { expiresAt: new Date(Date.now() + duration * 3600_000).toISOString() } : {}),
+        };
         setDraft('');
         save(() => addMutedWord(word), p => ({ ...p, moderationPrefs: { ...p.moderationPrefs, mutedWords: [...p.moderationPrefs.mutedWords.filter(w => w.value !== value), word] } }));
     };
@@ -320,6 +245,19 @@ const MutedWordsPage: React.FC<{ prefs?: BskyPreferences; save: SaveFn }> = ({ p
                     <input type="checkbox" checked={onlyTags} onChange={e => setOnlyTags(e.target.checked)} className="accent-blue-500" />
                     Only in #tags (not in the text of posts)
                 </label>
+                <label className="flex items-center gap-2 px-1 text-[11px] text-gray-400 select-none">
+                    <input type="checkbox" checked={excludeFollowing} onChange={e => setExcludeFollowing(e.target.checked)} className="accent-blue-500" />
+                    Not from people I follow
+                </label>
+                <div role="radiogroup" aria-label="Mute for" className="flex items-center gap-1.5 px-1">
+                    <span className="text-[11px] text-gray-500 mr-0.5">For</span>
+                    {MUTE_DURATIONS.map(d => (
+                        <button
+                            key={d.hours} role="radio" aria-checked={duration === d.hours} onClick={() => setDuration(d.hours)}
+                            className={`px-2.5 py-1 rounded-full text-[10.5px] font-bold border transition-colors ${duration === d.hours ? 'bg-white text-black border-white' : 'bg-white/5 border-white/10 text-gray-400 hover:text-white'}`}
+                        >{d.label}</button>
+                    ))}
+                </div>
             </div>
             <Section title={`Muted (${words.length})`} icon="VolumeX">
                 {words.length === 0 ? (
@@ -391,7 +329,6 @@ const AppStatePage: React.FC<{ prefs?: BskyPreferences }> = ({ prefs }) => (
 
 // -- Drawer ----------------------------------------------------------------
 
-type SaveFn = (run: () => Promise<unknown>, optimistic?: (prefs: BskyPreferences) => BskyPreferences) => void;
 
 const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settings, onUpdateSetting }) => {
     const [isRendered, setIsRendered] = useState(false);
@@ -438,6 +375,13 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
     const preferencesMutation = usePreferencesMutation();
     const notificationMutation = useNotificationPreferenceMutation();
     const chatDeclarationMutation = useChatDeclarationMutation();
+    const { data: chatNotificationPrefs } = useChatNotificationPreferencesQuery(isRendered);
+    const chatNotificationMutation = useChatNotificationPreferenceMutation();
+    const { data: subscribeAudience } = useSettingQuery(preferenceKeys.activityDeclaration(), fetchActivityDeclaration, isRendered);
+    const subscribeMutation = useSettingMutation<SubscriptionAudience, SubscriptionAudience>(preferenceKeys.activityDeclaration, saveActivityDeclaration, (_c, v) => v);
+    const { data: hiddenFromLoggedOut } = useSettingQuery(preferenceKeys.hiddenFromLoggedOut(), fetchHiddenFromLoggedOut, isRendered);
+    const loggedOutMutation = useSettingMutation<boolean, boolean>(preferenceKeys.hiddenFromLoggedOut, setHiddenFromLoggedOut, (_c, v) => v);
+    const [isExporting, setIsExporting] = useState(false);
 
     const showToast = (message: string) => {
         setToast(message);
@@ -448,6 +392,30 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
     const onSaveError = () => showToast('Couldn\'t save. Check your connection and try again.');
 
     const save: SaveFn = (run, optimistic) => preferencesMutation.mutate({ run, optimistic }, { onError: onSaveError });
+
+    const updateDevice = (changes: Partial<DeviceSettings>) => onUpdateSetting('device', changes);
+
+    const handleExport = async () => {
+        if (isExporting) return;
+        setIsExporting(true);
+        showToast('Preparing your data…');
+        try {
+            const blob = await exportRepository();
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `bluesky-${agent.session?.handle ?? 'account'}-${new Date().toISOString().slice(0, 10)}.car`;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 10_000);
+            showToast('Download started');
+        } catch {
+            showToast('Couldn\'t export. Try again later.');
+        } finally {
+            setIsExporting(false);
+        }
+    };
 
     const handleCopyAppInfo = () => {
         navigator.clipboard?.writeText("SkyReels Core 0.5.2\nAT Protocol Federated");
@@ -491,6 +459,33 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
             onSelect: (value: ChatAudience) => chatDeclarationMutation.mutate({ [key]: value }, { onError: onSaveError }),
         });
 
+        const chatNotify = (key: 'chat' | 'chatRequest', label: string, description: string): SettingItem => {
+            const pref = chatNotificationPrefs?.[key];
+            return {
+                id: `chatNotify.${key}`, label, icon: key === 'chat' ? 'MessageCircle' : 'Inbox', description, kind: 'choice', options: CHAT_NOTIFY_OPTIONS,
+                value: !pref ? undefined : pref.push === false ? 'off' : (pref.include === 'follows' ? 'follows' : 'all'), loading: !chatNotificationPrefs,
+                onSelect: (choice: string) => chatNotificationMutation.mutate(
+                    { key, value: choice === 'off' ? { include: pref?.include ?? 'all', push: false } : { include: choice, push: true } },
+                    { onError: onSaveError },
+                ),
+            };
+        };
+        const chatAlerts: SettingItem = (() => {
+            const pref = notificationPrefs?.chat;
+            return {
+                id: 'notify.chat', label: 'Chat Alerts', icon: 'MessageSquareDashed', description: 'In Bluesky\'s notification settings', kind: 'choice', options: CHAT_ACCEPTED_OPTIONS,
+                value: !pref ? undefined : pref.push === false ? 'off' : (pref.include === 'accepted' ? 'accepted' : 'all'), loading: !notificationPrefs,
+                onSelect: (choice: string) => notificationMutation.mutate(
+                    { key: 'chat', value: choice === 'off' ? { include: pref?.include ?? 'all', push: false } : { include: choice, push: true } },
+                    { onError: onSaveError },
+                ),
+            };
+        })();
+        const homePrefs = prefs?.feedViewPrefs?.home;
+        const toggleLive = () => save(toggleHideLiveEvents, p => ({ ...p, liveEventPreferences: { ...p.liveEventPreferences, hideAllFeeds: !p.liveEventPreferences?.hideAllFeeds } }));
+        const languagesSummary = (settings.contentLanguages?.length ? settings.contentLanguages.map(languageName).join(', ') : 'All languages')
+            + (settings.postLanguage ? ` · posts in ${languageName(settings.postLanguage)}` : '');
+
         return [
             {
                 id: 'account', title: 'Account & Security', icon: 'Shield', items: [
@@ -498,6 +493,9 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
                     { id: 'email', label: 'Email', icon: 'Mail', kind: 'link', description: 'Change or verify · opens on bsky.app', onSelect: () => openExternal(`${BSKY_SETTINGS}/account`) },
                     { id: 'password', label: 'Change Password', icon: 'Key', kind: 'link', description: 'Opens on bsky.app', onSelect: () => openExternal(`${BSKY_SETTINGS}/account`) },
                     { id: 'appPasswords', label: 'App Passwords', icon: 'Lock', kind: 'link', description: 'Opens on bsky.app', onSelect: () => openExternal(`${BSKY_SETTINGS}/app-passwords`) },
+                    { id: 'twoFactor', label: 'Two-Factor Authentication', icon: 'KeyRound', kind: 'page', description: 'Email code when you sign in', onSelect: () => setSettingsPage('twoFactor') },
+                    { id: 'birthday', label: 'Birthday', icon: 'Cake', kind: 'page', description: prefs?.birthDate ? prefs.birthDate.toLocaleDateString(undefined, { timeZone: 'UTC' }) : 'Only you can see it', onSelect: () => setSettingsPage('birthday') },
+                    { id: 'export', label: 'Export My Data', icon: 'Download', kind: 'action', description: 'All your posts, likes and follows (.car file)', loading: isExporting, onSelect: handleExport },
                 ],
             },
             {
@@ -509,8 +507,21 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
                     { id: 'labels', label: 'Content Filters', icon: 'Filter', kind: 'page', description: labelSummary ?? 'Show, warn or hide labelled posts', onSelect: () => setSettingsPage('labels') },
                     { id: 'mutedWords', label: 'Muted Words & Tags', icon: 'VolumeX', kind: 'page', description: moderation ? `${moderation.mutedWords.length} muted` : undefined, onSelect: () => setSettingsPage('mutedWords') },
                     { id: 'hiddenPosts', label: 'Hidden Posts', icon: 'EyeOff', kind: 'page', description: moderation ? `${moderation.hiddenPosts.length} hidden` : undefined, onSelect: () => setSettingsPage('hiddenPosts') },
+                    { id: 'labelers', label: 'Moderation Services', icon: 'ShieldCheck', kind: 'page', description: moderation ? `${moderation.labelers.filter(l => l.did !== 'did:plc:ar7c4by46qjdydhdevvrndac').length + 1} in use` : 'Who labels posts for you', onSelect: () => setSettingsPage('labelers') },
+                    { id: 'mutedAccounts', label: 'Muted Accounts', icon: 'VolumeX', kind: 'page', description: 'Accounts you muted', onSelect: () => setSettingsPage('mutedAccounts') },
+                    { id: 'blockedAccounts', label: 'Blocked Accounts', icon: 'UserX', kind: 'page', description: 'Accounts you blocked', onSelect: () => setSettingsPage('blockedAccounts') },
+                    { id: 'modLists', label: 'Moderation Lists', icon: 'ListX', kind: 'page', description: 'Lists you mute or block', onSelect: () => setSettingsPage('modLists') },
                     chatChoice('allowIncoming', 'Allow DMs From', 'Mail', 'Who can start a chat with you', 'start a chat with you'),
                     chatChoice('allowGroupInvites', 'Group Chat Invites', 'Users', 'Who can add you to group chats', 'add you to group chats'),
+                    {
+                        id: 'allowSubscriptions', label: 'Who Can Subscribe', icon: 'BellRing', kind: 'choice', description: 'To be notified when you post', options: SUBSCRIBE_OPTIONS,
+                        value: subscribeAudience, loading: !subscribeAudience,
+                        onSelect: (value: SubscriptionAudience) => subscribeMutation.mutate(value, { onError: onSaveError }),
+                    },
+                    {
+                        id: 'loggedOut', label: 'Hide From Logged-out Visitors', icon: 'EyeOff', kind: 'toggle', description: 'Asks apps and sites not to show your profile', value: !!hiddenFromLoggedOut, loading: hiddenFromLoggedOut === undefined,
+                        onSelect: (on: boolean) => loggedOutMutation.mutate(on, { onError: onSaveError }),
+                    },
                     {
                         id: 'hideBadges', label: 'Hide Verification Badges', icon: 'ShieldCheck', kind: 'toggle', value: !!prefs?.verificationPrefs?.hideBadges, loading,
                         onSelect: (on: boolean) => save(() => setVerificationHideBadges(on), p => ({ ...p, verificationPrefs: { ...p.verificationPrefs, hideBadges: on } })),
@@ -537,7 +548,16 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
                     },
                 ],
             },
-            { id: 'notifications', title: 'Notifications', icon: 'Bell', items: NOTIFICATION_ROWS.map(notify) },
+            {
+                id: 'notifications', title: 'Notifications', icon: 'Bell', items: [
+                    ...NOTIFICATION_ROWS.map(notify),
+                    chatNotify('chat', 'New Messages', 'Chat alerts'),
+                    chatNotify('chatRequest', 'Message Requests', 'Chats from people you don\'t talk to yet'),
+                    chatAlerts,
+                    { id: 'push', label: 'Push Notifications', icon: 'Smartphone', kind: 'page', description: 'Phone alerts, per kind', onSelect: () => setSettingsPage('push') },
+                    { id: 'subscriptions', label: 'Post Subscriptions', icon: 'BellRing', kind: 'page', description: 'Accounts whose posts notify you', onSelect: () => setSettingsPage('subscriptions') },
+                ],
+            },
             {
                 id: 'display', title: 'Content & Display', icon: 'Layout', items: [
                     {
@@ -547,9 +567,22 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
                     },
                     homeToggle('hideReplies', 'Hide Replies', 'MessageSquare', 'Following feed'),
                     homeToggle('hideRepliesByUnfollowed', 'Only Replies to People I Follow', 'UserX', 'Following feed'),
+                    {
+                        id: 'replyLikes', label: 'Hide Replies With Few Likes', icon: 'Heart', kind: 'choice', description: 'Following feed', options: REPLY_LIKES_OPTIONS, loading,
+                        value: String(homePrefs?.hideRepliesByLikeCount ?? 0),
+                        onSelect: (v: string) => {
+                            const count = Number(v);
+                            save(() => setHideRepliesByLikeCount(count), p => ({ ...p, feedViewPrefs: { ...p.feedViewPrefs, home: { ...p.feedViewPrefs.home, hideRepliesByLikeCount: count } } }));
+                        },
+                    },
                     homeToggle('hideReposts', 'Hide Reposts', 'Repeat', 'Following feed'),
                     homeToggle('hideQuotePosts', 'Hide Quote Posts', 'Quote', 'Following feed'),
                     { id: 'hideTextOnly', label: 'Hide Text-Only Posts', icon: 'Type', kind: 'toggle', value: !!settings.hideTextOnly, description: 'Only photos and videos in the feed', onSelect: (on: boolean) => onUpdateSetting('hideTextOnly', on) },
+                    { id: 'hideLive', label: 'Hide Live Events', icon: 'Radio', kind: 'toggle', description: 'Live event banners in Bluesky apps', value: !!prefs?.liveEventPreferences?.hideAllFeeds, loading, onSelect: toggleLive },
+                    { id: 'autoplay', label: 'Autoplay Videos', icon: 'CirclePlay', kind: 'toggle', description: 'Off: tap a video to play it', value: settings.autoplayVideos !== false, onSelect: (on: boolean) => updateDevice({ autoplayVideos: on }) },
+                    { id: 'haptics', label: 'Haptic Feedback', icon: 'Vibrate', kind: 'toggle', description: 'Vibration on likes and long presses (Android)', value: settings.haptics !== false, onSelect: (on: boolean) => updateDevice({ haptics: on }) },
+                    { id: 'languages', label: 'Languages', icon: 'Languages', kind: 'page', description: languagesSummary, onSelect: () => setSettingsPage('languages') },
+                    { id: 'interests', label: 'Interests', icon: 'Sparkles', kind: 'page', description: prefs?.interests?.tags?.length ? `${prefs.interests.tags.length} selected` : 'Topics for suggestions', onSelect: () => setSettingsPage('interests') },
                     { id: 'resetTutorial', label: 'Show Swipe Tutorial Again', icon: 'RefreshCcw', kind: 'action', onSelect: () => { onUpdateSetting('resetTutorial', true); showToast('The swipe hint will show again'); } },
                     { id: 'manageFeeds', label: 'Manage Saved Feeds', icon: 'List', kind: 'page', onSelect: () => onUpdateSetting('manageFeeds', true) },
                 ],
@@ -568,7 +601,7 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
             },
         ];
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [prefs, notificationPrefs, chatDeclaration, settings.hideTextOnly]);
+    }, [prefs, notificationPrefs, chatDeclaration, chatNotificationPrefs, subscribeAudience, hiddenFromLoggedOut, isExporting, settings]);
 
     const filteredSections = useMemo(() => {
         const query = searchQuery.trim().toLowerCase();
@@ -645,6 +678,16 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
                     {page === 'mutedWords' && <MutedWordsPage prefs={prefs} save={save} />}
                     {page === 'hiddenPosts' && <HiddenPostsPage prefs={prefs} save={save} />}
                     {page === 'appState' && <AppStatePage prefs={prefs} />}
+                    {page === 'labelers' && <LabelersPage prefs={prefs} save={save} toast={showToast} />}
+                    {page === 'mutedAccounts' && <MutedAccountsPage toast={showToast} />}
+                    {page === 'blockedAccounts' && <BlockedAccountsPage toast={showToast} />}
+                    {page === 'modLists' && <ModerationListsPage toast={showToast} />}
+                    {page === 'subscriptions' && <SubscriptionsPage toast={showToast} />}
+                    {page === 'push' && <PushPage toast={showToast} />}
+                    {page === 'interests' && <InterestsPage prefs={prefs} save={save} />}
+                    {page === 'languages' && <LanguagesPage settings={settings} update={updateDevice} />}
+                    {page === 'birthday' && <BirthdayPage prefs={prefs} save={save} toast={showToast} />}
+                    {page === 'twoFactor' && <TwoFactorPage toast={showToast} />}
 
                     {page === 'main' && (
                         <>

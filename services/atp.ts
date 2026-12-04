@@ -3,6 +3,7 @@ import { BskyAgent } from '@atproto/api';
 import { Post, User, Comment, Notification, Conversation, ChatMessage } from '../types';
 import { formatRelativeTime, mapProfileToUser, mapPostToLocal, mapComment } from './mappers';
 import { logger } from './logger';
+import { readDeviceSettings } from '../utils/deviceSettings';
 
 // Bluesky replaces the refresh token on every renewal, so each new one must be
 // stored or the next launch starts with an old token that may be rejected.
@@ -19,6 +20,19 @@ const createAgent = () => new BskyAgent({
 });
 
 export const agent = createAgent();
+
+/** Settings → Languages: feeds that support it only return these languages. */
+export const applyContentLanguages = (languages: string[]) => {
+    if (languages.length) agent.setHeader('Accept-Language', languages.join(','));
+    else agent.unsetHeader('Accept-Language');
+};
+applyContentLanguages(readDeviceSettings().contentLanguages);
+
+/** Settings → Moderation services: their labels come back with posts. */
+export const applyLabelers = (dids: string[]) => {
+    const current = agent.labelers.join(',');
+    if (current !== dids.join(',')) agent.configureLabelers(dids);
+};
 
 const PROXY_CHAT_DID = 'did:web:api.bsky.chat#bsky_chat';
 
@@ -339,11 +353,13 @@ export const createPost = async (
 
     let created: { uri: string; cid: string };
     try {
+        const postLanguage = readDeviceSettings().postLanguage;
         created = await agent.post({
             text,
             facets,
             reply,
-            embed
+            embed,
+            ...(postLanguage ? { langs: [postLanguage] } : {}),
         });
     } catch (e) {
         logger.error('Failed to create post', e);

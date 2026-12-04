@@ -74,6 +74,7 @@ export const passesHomeFeedPrefs = (post: Post, prefs?: Partial<HomeFeedPrefs>):
     if (post.feedReply) {
         if (prefs.hideReplies) return false;
         if (prefs.hideRepliesByUnfollowed && !post.feedReply.parentAuthorFollowed) return false;
+        if (prefs.hideRepliesByLikeCount && (post.likesCount ?? 0) < prefs.hideRepliesByLikeCount) return false;
     }
     return true;
 };

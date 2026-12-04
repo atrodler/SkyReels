@@ -47,7 +47,7 @@ export type ThreadSort = 'oldest' | 'newest' | 'most-likes' | 'hotness' | 'rando
 export const setThreadSort = async (sort: ThreadSort) => { requireSession(); await agent.setThreadViewPrefs({ sort }); };
 
 /** Following ("home") feed options, same key as the official app. */
-export type HomeFeedPrefs = { hideReplies: boolean; hideRepliesByUnfollowed: boolean; hideReposts: boolean; hideQuotePosts: boolean };
+export type HomeFeedPrefs = { hideReplies: boolean; hideRepliesByUnfollowed: boolean; hideRepliesByLikeCount?: number; hideReposts: boolean; hideQuotePosts: boolean };
 export const setHomeFeedPrefs = async (changes: Partial<HomeFeedPrefs>) => { requireSession(); await agent.setFeedViewPrefs('home', changes); };
 
 /** Who can reply to / quote new posts by default. */
@@ -147,4 +147,169 @@ export const saveChatDeclaration = async (current: ChatDeclaration, changes: Par
         record: { $type: 'chat.bsky.actor.declaration', ...next },
     });
     return next;
+};
+
+// -- More actor preferences -------------------------------------------------
+
+/** Following feed: hide replies with fewer likes than this (0 = off). */
+export const setHideRepliesByLikeCount = async (count: number) => {
+    requireSession();
+    await agent.setFeedViewPrefs('home', { hideRepliesByLikeCount: count > 0 ? count : undefined } as any);
+};
+
+export const setBirthDate = async (birthDate: string) => { requireSession(); await agent.setPersonalDetails({ birthDate }); };
+
+export const setInterests = async (tags: string[]) => { requireSession(); await agent.setInterestsPref({ tags }); };
+
+export const toggleHideLiveEvents = async () => { requireSession(); await agent.updateLiveEventPreferences({ type: 'toggleHideAllFeeds' }); };
+
+/** Topics Bluesky uses to suggest feeds and accounts (same list as the official app). */
+export const INTEREST_TAGS: { id: string; label: string }[] = [
+    { id: 'animals', label: 'Animals' }, { id: 'art', label: 'Art' }, { id: 'books', label: 'Books' },
+    { id: 'comedy', label: 'Comedy' }, { id: 'comics', label: 'Comics' }, { id: 'culture', label: 'Culture' },
+    { id: 'dev', label: 'Software Dev' }, { id: 'education', label: 'Education' }, { id: 'finance', label: 'Finance' },
+    { id: 'food', label: 'Food' }, { id: 'gaming', label: 'Video Games' }, { id: 'journalism', label: 'Journalism' },
+    { id: 'movies', label: 'Movies' }, { id: 'music', label: 'Music' }, { id: 'nature', label: 'Nature' },
+    { id: 'news', label: 'News' }, { id: 'pets', label: 'Pets' }, { id: 'photography', label: 'Photography' },
+    { id: 'politics', label: 'Politics' }, { id: 'science', label: 'Science' }, { id: 'sports', label: 'Sports' },
+    { id: 'tech', label: 'Tech' }, { id: 'tv', label: 'TV' }, { id: 'writers', label: 'Writers' },
+];
+
+// -- Moderation services (labelers) ---------------------------------------
+
+/** Bluesky's own moderation service: always on, can't be removed. */
+export const BSKY_LABELER_DID = 'did:plc:ar7c4by46qjdydhdevvrndac';
+
+export const fetchLabelers = async (dids: string[]) => {
+    requireSession();
+    if (dids.length === 0) return [];
+    const res = await agent.app.bsky.labeler.getServices({ dids, detailed: true });
+    return res.data.views as any[];
+};
+
+export const addLabeler = async (did: string) => { requireSession(); await agent.addLabeler(did); };
+export const removeLabeler = async (did: string) => { requireSession(); await agent.removeLabeler(did); };
+export const setLabelerLabelPref = async (labelerDid: string, label: string, visibility: LabelVisibility) => {
+    requireSession();
+    await agent.setContentLabelPref(label, visibility, labelerDid);
+};
+
+/** Finds a moderation service by handle (e.g. "moderation.example.com") or DID. */
+export const findLabeler = async (handleOrDid: string) => {
+    requireSession();
+    const input = handleOrDid.trim().replace(/^@/, '');
+    const did = input.startsWith('did:') ? input : (await agent.resolveHandle({ handle: input })).data.did;
+    const res = await agent.app.bsky.labeler.getServices({ dids: [did], detailed: true });
+    return (res.data.views[0] as any) ?? null;
+};
+
+// -- Muted / blocked accounts and moderation lists --------------------------
+
+export const fetchMutedAccounts = async () => { requireSession(); return (await agent.app.bsky.graph.getMutes({ limit: 100 })).data.mutes; };
+export const fetchBlockedAccounts = async () => { requireSession(); return (await agent.app.bsky.graph.getBlocks({ limit: 100 })).data.blocks; };
+export const fetchMutedLists = async () => { requireSession(); return (await agent.app.bsky.graph.getListMutes({ limit: 100 })).data.lists; };
+export const fetchBlockedLists = async () => { requireSession(); return (await agent.app.bsky.graph.getListBlocks({ limit: 100 })).data.lists; };
+
+export const unmuteAccount = async (did: string) => { requireSession(); await agent.unmute(did); };
+export const unblockAccount = async (blockUri: string) => {
+    const session = requireSession();
+    const rkey = blockUri.split('/').pop()!;
+    await agent.app.bsky.graph.block.delete({ repo: session.did, rkey });
+};
+export const unmuteList = async (uri: string) => { requireSession(); await agent.unmuteModList(uri); };
+export const unblockList = async (uri: string) => { requireSession(); await agent.unblockModList(uri); };
+
+// -- Activity subscriptions ("notify me when they post") --------------------
+
+export type SubscriptionAudience = 'followers' | 'mutuals' | 'none';
+
+/** Who may subscribe to your posts. No record = "followers" (Bluesky's default). */
+export const fetchActivityDeclaration = async (): Promise<SubscriptionAudience> => {
+    const session = requireSession();
+    try {
+        const { data } = await agent.com.atproto.repo.getRecord({ repo: session.did, collection: 'app.bsky.notification.declaration', rkey: 'self' });
+        return ((data.value as any)?.allowSubscriptions ?? 'followers') as SubscriptionAudience;
+    } catch (e: any) {
+        if (e?.error === 'RecordNotFound' || /could not locate record/i.test(e?.message || '')) return 'followers';
+        throw e;
+    }
+};
+
+export const saveActivityDeclaration = async (allowSubscriptions: SubscriptionAudience) => {
+    const session = requireSession();
+    await agent.com.atproto.repo.putRecord({
+        repo: session.did, collection: 'app.bsky.notification.declaration', rkey: 'self',
+        record: { $type: 'app.bsky.notification.declaration', allowSubscriptions },
+    });
+    return allowSubscriptions;
+};
+
+export const fetchActivitySubscriptions = async () => {
+    requireSession();
+    return (await agent.app.bsky.notification.listActivitySubscriptions({ limit: 100 })).data.subscriptions;
+};
+
+export const setActivitySubscription = async (did: string, subscription: { post: boolean; reply: boolean }) => {
+    requireSession();
+    await agent.app.bsky.notification.putActivitySubscription({ subject: did, activitySubscription: subscription });
+};
+
+// -- Profile: visibility to logged-out users ---------------------------------
+
+const NO_UNAUTHENTICATED = '!no-unauthenticated';
+
+/** True when the profile asks apps not to show it to people who aren't signed in. */
+export const fetchHiddenFromLoggedOut = async (): Promise<boolean> => {
+    const session = requireSession();
+    try {
+        const { data } = await agent.com.atproto.repo.getRecord({ repo: session.did, collection: 'app.bsky.actor.profile', rkey: 'self' });
+        const labels = (data.value as any)?.labels?.values ?? [];
+        return labels.some((l: any) => l.val === NO_UNAUTHENTICATED);
+    } catch (e: any) {
+        if (e?.error === 'RecordNotFound' || /could not locate record/i.test(e?.message || '')) return false;
+        throw e;
+    }
+};
+
+export const setHiddenFromLoggedOut = async (hidden: boolean) => {
+    requireSession();
+    await agent.upsertProfile((existing: any) => {
+        const profile = { ...(existing ?? {}) };
+        const others = (profile.labels?.values ?? []).filter((l: any) => l.val !== NO_UNAUTHENTICATED);
+        const values = hidden ? [...others, { val: NO_UNAUTHENTICATED }] : others;
+        profile.labels = values.length ? { $type: 'com.atproto.label.defs#selfLabels', values } : undefined;
+        return profile;
+    });
+};
+
+// -- Account: two-factor sign-in by email, data export ----------------------
+
+export type AccountStatus = { email?: string; emailConfirmed: boolean; emailAuthFactor: boolean };
+
+export const fetchAccountStatus = async (): Promise<AccountStatus> => {
+    requireSession();
+    const { data } = await agent.com.atproto.server.getSession();
+    return { email: data.email, emailConfirmed: !!data.emailConfirmed, emailAuthFactor: !!data.emailAuthFactor };
+};
+
+/** Step 1 to change email settings: Bluesky emails a code when the email is confirmed. */
+export const requestEmailCode = async (): Promise<boolean> => {
+    requireSession();
+    const { data } = await agent.com.atproto.server.requestEmailUpdate();
+    return !!data.tokenRequired;
+};
+
+export const setEmailTwoFactor = async (email: string, enabled: boolean, token?: string) => {
+    requireSession();
+    await agent.com.atproto.server.updateEmail({ email, emailAuthFactor: enabled, token: token || undefined });
+};
+
+export const requestEmailConfirmation = async () => { requireSession(); await agent.com.atproto.server.requestEmailConfirmation(); };
+export const confirmEmail = async (email: string, token: string) => { requireSession(); await agent.com.atproto.server.confirmEmail({ email, token }); };
+
+/** Your whole repository (posts, likes, follows, profile...) as a CAR file. */
+export const exportRepository = async (): Promise<Blob> => {
+    const session = requireSession();
+    const { data } = await agent.com.atproto.sync.getRepo({ did: session.did });
+    return new Blob([data as any], { type: 'application/vnd.ipld.car' });
 };

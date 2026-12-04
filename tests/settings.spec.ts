@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { mockBluesky, type MockState } from './mockBluesky';
+import { mockBluesky, type MockState, MOCK_LABELER_DID, NOW } from './mockBluesky';
 
 // Settings are stored on Bluesky (the fake server remembers them, see
 // MockState) and really change what the app does.
@@ -19,7 +19,7 @@ const openSettings = async (page: Page) => {
   await page.waitForTimeout(500); // opening slide
 };
 
-const settings = (page: Page) => page.getByRole('dialog', { name: /Settings|Content Filters|Muted Words|Hidden Posts|Internal App State/ });
+const settings = (page: Page) => page.getByRole('dialog', { name: /Settings|Content Filters|Muted Words|Hidden Posts|Internal App State|Moderation|Muted Accounts|Blocked Accounts|Post Subscriptions|Push Notifications|Interests|Languages|Birthday|Two-Factor/ });
 const row = (page: Page, label: string) => settings(page).getByRole('button', { name: new RegExp(`^${label}`) });
 
 const pref = (state: MockState, type: string) => state.preferences.find((p) => p.$type === `app.bsky.actor.defs#${type}`);
@@ -178,4 +178,164 @@ test('a labelled post is covered by a warning until "Show"; adult labels are hid
   await page.getByRole('button', { name: 'Show', exact: true }).first().click();
   await expect(warning).toHaveCount(0);
   await expect(page.getByText('A portrait photo with a caption').first()).toBeVisible();
+});
+
+test('subscriptions, logged-out visibility, few-likes replies and live events are saved', async ({ page }) => {
+  const state = await openApp(page);
+  await openSettings(page);
+
+  await row(page, 'Who Can Subscribe').click();
+  await settings(page).getByRole('option', { name: 'Mutuals' }).click();
+  await expect.poll(() => state.activityDeclaration?.allowSubscriptions).toBe('mutuals');
+
+  const loggedOut = row(page, 'Hide From Logged-out Visitors');
+  await expect(loggedOut).toHaveAttribute('aria-pressed', 'false');
+  await loggedOut.click();
+  await expect.poll(() => state.profileRecord.labels?.values).toEqual([{ val: '!no-unauthenticated' }]);
+  // The rest of the profile is kept.
+  expect(state.profileRecord.displayName).toBe('Alice Mock');
+
+  await row(page, 'Hide Replies With Few Likes').click();
+  await settings(page).getByRole('option', { name: '5 likes or more', exact: true }).click();
+  await expect.poll(() => state.preferences.find((p) => p.$type === 'app.bsky.actor.defs#feedViewPref' && p.feed === 'home')?.hideRepliesByLikeCount).toBe(5);
+
+  await row(page, 'Hide Live Events').click();
+  await expect.poll(() => pref(state, 'liveEventPreferences')?.hideAllFeeds).toBe(true);
+});
+
+test('chat alerts, new notification kinds and push are saved', async ({ page }) => {
+  const state = await openApp(page);
+  await openSettings(page);
+
+  await row(page, 'New Messages').click();
+  await settings(page).getByRole('option', { name: 'People I follow' }).click();
+  await expect.poll(() => state.chatNotificationPreferences.chat).toEqual({ include: 'follows', push: true });
+  await row(page, 'Message Requests').click();
+  await settings(page).getByRole('option', { name: 'Off' }).click();
+  await expect.poll(() => state.chatNotificationPreferences.chatRequest.push).toBe(false);
+  await row(page, 'Chat Alerts').click();
+  await settings(page).getByRole('option', { name: 'Accepted chats' }).click();
+  await expect.poll(() => state.notificationPreferences.chat).toEqual({ include: 'accepted', push: true });
+
+  await row(page, 'Posts From Subscriptions').click();
+  await settings(page).getByRole('option', { name: 'Off' }).click();
+  await expect.poll(() => state.notificationPreferences.subscribedPost.list).toBe(false);
+
+  await row(page, 'Push Notifications').click();
+  await settings(page).getByRole('button', { name: 'Likes', exact: true }).click();
+  await expect.poll(() => state.notificationPreferences.like.push).toBe(false);
+  // In-app setting untouched.
+  expect(state.notificationPreferences.like.list).toBe(true);
+});
+
+test('muted and blocked accounts, lists and post subscriptions can be undone', async ({ page }) => {
+  const state = await openApp(page);
+  await openSettings(page);
+
+  await row(page, 'Muted Accounts').click();
+  await settings(page).getByRole('button', { name: 'Unmute bob.mock.test' }).click();
+  await expect.poll(() => state.mutes.length).toBe(0);
+  await expect(settings(page).getByText("You haven't muted anyone.")).toBeVisible();
+  await page.goBack();
+
+  await row(page, 'Blocked Accounts').click();
+  await settings(page).getByRole('button', { name: 'Unblock carol.mock.test' }).click();
+  await expect.poll(() => state.blocks.length).toBe(0);
+  await page.goBack();
+
+  await row(page, 'Moderation Lists').click();
+  await settings(page).getByRole('button', { name: 'Unmute list Mock Spam List' }).click();
+  await expect.poll(() => state.mutedLists.length).toBe(0);
+  await page.goBack();
+
+  await row(page, 'Post Subscriptions').click();
+  await settings(page).getByRole('checkbox', { name: 'Replies too' }).click();
+  await expect.poll(() => state.subscriptions[0]?.viewer.activitySubscription).toEqual({ post: true, reply: true });
+  await settings(page).getByRole('button', { name: 'Unsubscribe from bob.mock.test' }).click();
+  await expect.poll(() => state.subscriptions.length).toBe(0);
+});
+
+test('a moderation service can be added, configured and removed', async ({ page }) => {
+  const state = await openApp(page);
+  await openSettings(page);
+  await row(page, 'Moderation Services').click();
+  await expect(settings(page).getByText('Bluesky Moderation Service')).toBeVisible();
+
+  await page.getByRole('textbox', { name: 'Moderation service to add' }).fill('mod.mock.test');
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect.poll(() => pref(state, 'labelersPref')?.labelers).toEqual([{ did: MOCK_LABELER_DID }]);
+  await expect(settings(page).getByText('Mock Moderation')).toBeVisible();
+
+  await settings(page).getByRole('button', { name: 'Labels of mod.mock.test' }).click();
+  await settings(page).getByRole('radiogroup', { name: 'Spoilers' }).getByRole('radio', { name: 'Hide' }).click();
+  await expect.poll(() => state.preferences.find((p) => p.$type === 'app.bsky.actor.defs#contentLabelPref' && p.labelerDid === MOCK_LABELER_DID)?.visibility).toBe('hide');
+
+  await settings(page).getByRole('button', { name: 'Remove mod.mock.test' }).click();
+  await expect.poll(() => pref(state, 'labelersPref')?.labelers ?? []).toEqual([]);
+});
+
+test('interests, birthday and two-factor sign-in are saved', async ({ page }) => {
+  const state = await openApp(page);
+  await openSettings(page);
+
+  await row(page, 'Interests').click();
+  await settings(page).getByRole('checkbox', { name: 'Photography' }).click();
+  await settings(page).getByRole('checkbox', { name: 'Music' }).click();
+  await expect.poll(() => pref(state, 'interestsPref')?.tags).toEqual(['photography', 'music']);
+  await page.goBack();
+
+  await row(page, 'Birthday').click();
+  await settings(page).getByRole('textbox', { name: 'Birthday' }).fill('1990-05-20');
+  await settings(page).getByRole('button', { name: 'Save' }).click();
+  await expect.poll(() => pref(state, 'personalDetailsPref')?.birthDate).toContain('1990-05-20');
+  await page.goBack();
+
+  await row(page, 'Two-Factor Authentication').click();
+  await row(page, 'Email Code at Sign-in').click();
+  await page.getByRole('textbox', { name: 'Code from the email' }).fill('ABCDE-12345');
+  await settings(page).getByRole('button', { name: 'Turn on' }).click();
+  await expect.poll(() => state.emailAuthFactor).toBe(true);
+  await expect(row(page, 'Email Code at Sign-in')).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('device settings: languages, autoplay and haptics are remembered', async ({ page }) => {
+  await openApp(page);
+  await openSettings(page);
+  await row(page, 'Languages').click();
+  await settings(page).getByRole('radiogroup', { name: 'Post language' }).getByRole('radio', { name: 'Español' }).click();
+  await settings(page).getByRole('group', { name: 'Content languages' }).getByRole('checkbox', { name: 'English' }).click();
+  await page.goBack();
+  await expect(row(page, 'Languages')).toContainText('English · posts in Español');
+  await row(page, 'Autoplay Videos').click();
+  await row(page, 'Haptic Feedback').click();
+
+  // Feeds get the chosen languages.
+  const timeline = page.waitForRequest((r) => r.url().includes('app.bsky.feed.getTimeline'));
+  await page.reload();
+  expect((await timeline).headers()['accept-language']).toBe('en');
+  await openSettings(page);
+  await expect(row(page, 'Autoplay Videos')).toHaveAttribute('aria-pressed', 'false');
+  await expect(row(page, 'Haptic Feedback')).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('Export My Data downloads the account repository', async ({ page }) => {
+  await openApp(page);
+  await openSettings(page);
+  const download = page.waitForEvent('download');
+  await row(page, 'Export My Data').click();
+  expect((await download).suggestedFilename()).toMatch(/^bluesky-alice\.mock\.test-.*\.car$/);
+});
+
+test('a muted word can expire and skip people I follow', async ({ page }) => {
+  const state = await openApp(page);
+  await openSettings(page);
+  await row(page, 'Muted Words').click();
+  await page.getByRole('textbox', { name: 'Word to mute' }).fill('spoiler');
+  await page.getByText('Not from people I follow').click();
+  await settings(page).getByRole('radiogroup', { name: 'Mute for' }).getByRole('radio', { name: '7 days' }).click();
+  await page.getByRole('button', { name: 'Mute', exact: true }).click();
+  await expect.poll(() => pref(state, 'mutedWordsPref')?.items?.[0]).toMatchObject({ value: 'spoiler', actorTarget: 'exclude-following' });
+  const expires = new Date(pref(state, 'mutedWordsPref').items[0].expiresAt).getTime();
+  expect(Math.round((expires - NOW.getTime()) / 86_400_000)).toBe(7);
+  await expect(settings(page).getByText('not from people you follow')).toBeVisible();
 });

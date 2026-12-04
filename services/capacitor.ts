@@ -3,6 +3,7 @@ import { StatusBar, Style } from '@capacitor/status-bar';
 import { SplashScreen } from '@capacitor/splash-screen';
 import { App as CapApp } from '@capacitor/app';
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
+import { readDeviceSettings } from '../utils/deviceSettings';
 
 /**
  * Centralized Capacitor native bridge utilities.
@@ -41,21 +42,21 @@ export const hideSplash = async () => {
 // ── Haptics ─────────────────────────────────────────────────────
 
 export const hapticLight = async () => {
-    if (!isNative) return;
+    if (!isNative || !readDeviceSettings().haptics) return;
     try {
         await Haptics.impact({ style: ImpactStyle.Light });
     } catch {}
 };
 
 export const hapticMedium = async () => {
-    if (!isNative) return;
+    if (!isNative || !readDeviceSettings().haptics) return;
     try {
         await Haptics.impact({ style: ImpactStyle.Medium });
     } catch {}
 };
 
 export const hapticHeavy = async () => {
-    if (!isNative) return;
+    if (!isNative || !readDeviceSettings().haptics) return;
     try {
         await Haptics.impact({ style: ImpactStyle.Heavy });
     } catch {}

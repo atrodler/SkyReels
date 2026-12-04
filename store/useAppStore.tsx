@@ -2,6 +2,8 @@ import React, { createContext, useContext, useState, ReactNode } from 'react';
 import { User, Post, Conversation } from '../types';
 
 /** Settings → Hide Text-Only Posts (this app's own setting, kept on the device). */
+import { readDeviceSettings } from '../utils/deviceSettings';
+
 export const HIDE_TEXT_ONLY_STORAGE_KEY = 'skyreels_hide_text_only';
 
 export interface AppState {
@@ -134,7 +136,7 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
    const [settings, setSettings] = useState<Record<string, any>>(() => {
       let hideTextOnly = true;
       try { hideTextOnly = localStorage.getItem(HIDE_TEXT_ONLY_STORAGE_KEY) !== '0'; } catch { /* private mode */ }
-      return { hideTextOnly };
+      return { hideTextOnly, ...readDeviceSettings() };
    });
 
    const [accounts, setAccounts] = useState<User[]>([]);

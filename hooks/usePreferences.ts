@@ -1,7 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import type { BskyPreferences, ModerationOpts } from '@atproto/api';
-import { agent } from '../services/atp';
+import { agent, applyLabelers } from '../services/atp';
 import {
     fetchPreferences, fetchNotificationPreferences, fetchChatNotificationPreferences, fetchChatDeclaration,
     saveNotificationPreference, saveChatNotificationPreference, saveChatDeclaration,
@@ -11,14 +11,52 @@ import {
 /** Per account: a switch reloads the page, but the persisted cache survives it. */
 const did = () => agent.session?.did ?? 'none';
 
+const SETTINGS_STALE_MS = 60_000;
+
 export const preferenceKeys = {
     preferences: () => ['preferences', did()] as const,
     notifications: () => ['notificationPreferences', did()] as const,
     chatNotifications: () => ['chatNotificationPreferences', did()] as const,
     chatDeclaration: () => ['chatDeclaration', did()] as const,
+    activityDeclaration: () => ['activityDeclaration', did()] as const,
+    hiddenFromLoggedOut: () => ['hiddenFromLoggedOut', did()] as const,
+    accountStatus: () => ['accountStatus', did()] as const,
+    mutedAccounts: () => ['mutedAccounts', did()] as const,
+    blockedAccounts: () => ['blockedAccounts', did()] as const,
+    moderationLists: () => ['moderationLists', did()] as const,
+    activitySubscriptions: () => ['activitySubscriptions', did()] as const,
+    labelers: (dids: string[]) => ['labelers', did(), dids.join(',')] as const,
 };
 
-const SETTINGS_STALE_MS = 60_000;
+/** A setting read from Bluesky (re-read each time Settings opens it). */
+export const useSettingQuery = <T,>(queryKey: readonly unknown[], queryFn: () => Promise<T>, enabled = true) => useQuery({
+    queryKey,
+    queryFn,
+    staleTime: SETTINGS_STALE_MS,
+    enabled: enabled && !!agent.session,
+    retry: 2,
+});
+
+/**
+ * Saves a setting and updates the cached value at once (`optimistic`); on
+ * failure the old value comes back. The query is read again afterwards.
+ */
+export const useSettingMutation = <T, V>(queryKey: () => readonly unknown[], run: (value: V) => Promise<unknown>, optimistic?: (current: T | undefined, value: V) => T) => {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: run,
+        onMutate: async (value: V) => {
+            const key = queryKey();
+            await queryClient.cancelQueries({ queryKey: key });
+            const previous = queryClient.getQueryData<T>(key);
+            if (optimistic) queryClient.setQueryData(key, optimistic(previous, value));
+            return { previous };
+        },
+        onError: (_e, _v, context) => { if (context) queryClient.setQueryData(queryKey(), context.previous); },
+        onSettled: () => queryClient.invalidateQueries({ queryKey: queryKey() }),
+    });
+};
+
 
 /** All app.bsky.actor preferences (feeds, moderation, threads, muted words...). */
 export const usePreferencesQuery = (enabled = true) => useQuery({
@@ -131,6 +169,9 @@ export const useChatDeclarationMutation = () => {
  *  label definitions of any extra moderation services it subscribes to. */
 export const useModerationOpts = (enabled = true): ModerationOpts | undefined => {
     const { data: prefs } = usePreferencesQuery(enabled);
+    // Ask Bluesky for the labels of every moderation service you subscribe to.
+    const labelerDids = prefs?.moderationPrefs.labelers.map(l => l.did).join(',');
+    useEffect(() => { if (labelerDids !== undefined) applyLabelers(labelerDids ? labelerDids.split(',') : []); }, [labelerDids]);
     const { data: labelDefs } = useQuery({
         queryKey: ['labelDefinitions', did(), prefs?.moderationPrefs.labelers.map(l => l.did).join(',')],
         queryFn: () => agent.getLabelDefinitions(prefs!),

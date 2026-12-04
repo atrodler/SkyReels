@@ -135,6 +135,17 @@ export interface MockState {
   notificationPreferences: Record<string, any>;
   chatNotificationPreferences: Record<string, any>;
   declaration: Record<string, any>;
+  /** app.bsky.notification.declaration (who can subscribe to your posts); undefined = no record. */
+  activityDeclaration?: Record<string, any>;
+  /** app.bsky.actor.profile record. */
+  profileRecord: Record<string, any>;
+  mutes: any[];
+  blocks: any[];
+  mutedLists: any[];
+  blockedLists: any[];
+  /** Accounts whose posts notify you (with viewer.activitySubscription). */
+  subscriptions: any[];
+  emailAuthFactor: boolean;
   /** Every write the app sent, in order: `method` + JSON body. */
   writes: { method: string; body: any }[];
 }
@@ -157,8 +168,42 @@ const initialState = (): MockState => ({
     chatRequest: { include: 'all', push: false },
   },
   declaration: { $type: 'chat.bsky.actor.declaration', allowIncoming: 'following' },
+  profileRecord: { $type: 'app.bsky.actor.profile', displayName: ALICE.displayName, description: ALICE.description },
+  mutes: [{ ...BOB, viewer: { muted: true } }],
+  blocks: [{ ...BOB, did: 'did:plc:testuser3', handle: 'carol.mock.test', displayName: 'Carol Mock', viewer: { blocking: `at://${ALICE.did}/app.bsky.graph.block/b1` } }],
+  mutedLists: [MOD_LIST],
+  blockedLists: [],
+  subscriptions: [{ ...BOB, viewer: { activitySubscription: { post: true, reply: false } } }],
+  emailAuthFactor: false,
   writes: [],
 });
+
+const MOD_LIST = {
+  uri: `at://${BOB.did}/app.bsky.graph.list/spam`, cid: 'bafyreidfayvfuwqa7qlnopdjiqrxzs6blmoeu4rujcjtnci5beludirz2a',
+  name: 'Mock Spam List', purpose: 'app.bsky.graph.defs#modlist', creator: BOB, listItemCount: 12,
+  indexedAt: at(9999), viewer: { muted: true },
+};
+
+export const MOCK_LABELER_DID = 'did:plc:mocklabeler';
+const BSKY_LABELER_DID = 'did:plc:ar7c4by46qjdydhdevvrndac';
+const labelerView = (did: string) => ({
+  $type: 'app.bsky.labeler.defs#labelerViewDetailed',
+  uri: `at://${did}/app.bsky.labeler.service/self`, cid: 'bafyreidfayvfuwqa7qlnopdjiqrxzs6blmoeu4rujcjtnci5beludirz2a',
+  creator: did === BSKY_LABELER_DID
+    ? { did, handle: 'moderation.bsky.app', displayName: 'Bluesky Moderation Service' }
+    : { did, handle: 'mod.mock.test', displayName: 'Mock Moderation' },
+  policies: {
+    labelValues: ['spoilers'],
+    labelValueDefinitions: did === BSKY_LABELER_DID ? [] : [{
+      identifier: 'spoilers', severity: 'inform', blurs: 'content', defaultSetting: 'warn', adultOnly: false,
+      locales: [{ lang: 'en', name: 'Spoilers', description: 'Plot details of films and shows.' }],
+    }],
+  },
+  likeCount: 0, indexedAt: at(9999), labels: [],
+});
+
+/** A reply with `status` is sent as an XRPC error. */
+const RECORD_NOT_FOUND = { error: 'RecordNotFound', message: 'Could not locate record', status: 400 };
 
 /** Replies that read or change `state` (POST bodies are JSON). */
 const statefulResponses = (state: MockState): Record<string, (q: URLSearchParams, body: any) => unknown> => ({
@@ -179,12 +224,45 @@ const statefulResponses = (state: MockState): Record<string, (q: URLSearchParams
     return { preferences: state.chatNotificationPreferences };
   },
   'com.atproto.repo.getRecord': (q) => {
-    if (q.get('collection') !== 'chat.bsky.actor.declaration') return undefined;
-    return { uri: `at://${ALICE.did}/chat.bsky.actor.declaration/self`, cid: portrait.cid, value: state.declaration };
+    const collection = q.get('collection');
+    const value = collection === 'chat.bsky.actor.declaration' ? state.declaration
+      : collection === 'app.bsky.notification.declaration' ? state.activityDeclaration
+      : collection === 'app.bsky.actor.profile' ? state.profileRecord
+      : undefined;
+    if (!value) return RECORD_NOT_FOUND;
+    return { uri: `at://${ALICE.did}/${collection}/self`, cid: portrait.cid, value };
   },
   'com.atproto.repo.putRecord': (_q, body) => {
     if (body?.collection === 'chat.bsky.actor.declaration') state.declaration = body.record;
+    if (body?.collection === 'app.bsky.notification.declaration') state.activityDeclaration = body.record;
+    if (body?.collection === 'app.bsky.actor.profile') state.profileRecord = body.record;
     return { uri: `at://${ALICE.did}/${body?.collection}/${body?.rkey}`, cid: portrait.cid };
+  },
+  'com.atproto.repo.deleteRecord': (_q, body) => {
+    if (body?.collection === 'app.bsky.graph.block') state.blocks = state.blocks.filter((b) => !b.viewer?.blocking?.endsWith(`/${body.rkey}`));
+    return {};
+  },
+  'app.bsky.graph.getMutes': () => ({ mutes: state.mutes }),
+  'app.bsky.graph.getBlocks': () => ({ blocks: state.blocks }),
+  'app.bsky.graph.getListMutes': () => ({ lists: state.mutedLists }),
+  'app.bsky.graph.getListBlocks': () => ({ lists: state.blockedLists }),
+  'app.bsky.graph.unmuteActor': (_q, body) => { state.mutes = state.mutes.filter((m) => m.did !== body?.actor); return {}; },
+  'app.bsky.graph.unmuteActorList': (_q, body) => { state.mutedLists = state.mutedLists.filter((l) => l.uri !== body?.list); return {}; },
+  'app.bsky.notification.listActivitySubscriptions': () => ({ subscriptions: state.subscriptions }),
+  'app.bsky.notification.putActivitySubscription': (_q, body) => {
+    const sub = body?.activitySubscription ?? {};
+    state.subscriptions = state.subscriptions
+      .map((p) => (p.did === body?.subject ? { ...p, viewer: { ...p.viewer, activitySubscription: sub } } : p))
+      .filter((p) => p.viewer.activitySubscription.post || p.viewer.activitySubscription.reply);
+    return { subject: body?.subject, activitySubscription: sub };
+  },
+  'app.bsky.labeler.getServices': (q) => ({ views: q.getAll('dids').map(labelerView) }),
+  'com.atproto.identity.resolveHandle': (q) => (q.get('handle') === 'mod.mock.test' ? { did: MOCK_LABELER_DID } : RECORD_NOT_FOUND),
+  'com.atproto.server.requestEmailUpdate': () => ({ tokenRequired: true }),
+  'com.atproto.server.updateEmail': (_q, body) => {
+    if (body?.token !== 'ABCDE-12345') return { error: 'InvalidToken', message: 'Token is invalid', status: 400 };
+    state.emailAuthFactor = !!body.emailAuthFactor;
+    return {};
   },
 });
 
@@ -280,7 +358,7 @@ export const mockBluesky = async (page: Page, { accounts = [ALICE], activeDid, o
     if (method === 'com.atproto.server.getSession') {
       const token = request.headers()['authorization'] ?? '';
       const { accessJwt, refreshJwt, ...info } = session(PROFILES.find((p) => token.includes(p.did)) ?? ALICE);
-      return json(route, info);
+      return json(route, { ...info, emailAuthFactor: state.emailAuthFactor });
     }
     if (nestedReplies && method === 'app.bsky.feed.getPostThread') {
       const first = { ...reply('r1', ALICE, 'First mock reply.'), replies: [reply('r1a', BOB, 'Nested mock reply.')] };
@@ -290,8 +368,12 @@ export const mockBluesky = async (page: Page, { accounts = [ALICE], activeDid, o
       let body: any;
       try { body = request.postDataJSON(); } catch { body = undefined; }
       if (request.method() === 'POST') state.writes.push({ method, body });
-      const reply = stateful[method](url.searchParams, body);
+      const reply: any = stateful[method](url.searchParams, body);
+      if (reply?.status) return json(route, { error: reply.error, message: reply.message }, reply.status);
       if (reply !== undefined) return json(route, reply);
+    }
+    if (method === 'com.atproto.sync.getRepo') {
+      return route.fulfill({ status: 200, headers: CORS, contentType: 'application/vnd.ipld.car', body: Buffer.from('mock car file') });
     }
     if (method && responses[method]) return json(route, withLabels(responses[method](url.searchParams), postLabels));
 
