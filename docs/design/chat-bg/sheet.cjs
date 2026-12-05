@@ -1,11 +1,19 @@
 // Chat background options: shots of the real chat (tests/zz-chatbg, deleted after) on one sheet.
-// Run: node docs/design/chat-bg/sheet.cjs [minimal|styles] → options.png / options-minimal.png / options-styles.png
+// Run: node docs/design/chat-bg/sheet.cjs [minimal|styles|s2] → options.png / options-minimal.png / options-styles.png / options-s2.png
 module.paths.unshift('/home/user/SkyReels/node_modules');
 const fs = require('fs'); const path = require('path'); const { chromium } = require('playwright');
 const D = __dirname;
 const MINIMAL = process.argv[2] === 'minimal';
 const STYLES = process.argv[2] === 'styles';
-const OPTIONS = STYLES ? [
+const S2BG = process.argv[2] === 's2';
+const OPTIONS = S2BG ? [
+  ['t1', 'T1 · El de testing', 'Sin globos + el fondo que está hoy en testing: luz de su color arriba y un toque azul a la derecha.'],
+  ['t2', 'T2 · Solo arriba, más suave', 'La misma luz de arriba, más ancha y más tenue, sin el azul.'],
+  ['t3', 'T3 · Atardecer', 'Su color baja en línea recta desde arriba y se apaga a mitad de pantalla. Sin manchas redondas.'],
+  ['t4', 'T4 · Desde abajo', 'La luz sale de donde escribís, detrás de la caja de mensaje, y se apaga hacia arriba.'],
+  ['t5', 'T5 · Dos lados', 'Su color del lado izquierdo (donde están sus mensajes) y azul del derecho (los tuyos). Acompaña el estilo sin globos.'],
+  ['t6', 'T6 · Sus palabras con color', 'La luz de arriba de testing y, además, sus mensajes en un tono claro de su color en vez de gris.'],
+] : STYLES ? [
   ['now', 'Ahora', 'Como referencia.'],
   ['s1', 'S1 · Blanco y negro', 'Sin brillos ni bordes. Mis mensajes blancos con letra negra, los suyos gris oscuro. Lo más limpio y elegante, estilo Apple.'],
   ['s2', 'S2 · Sin globos', 'Como un guion o una transcripción: solo texto, los suyos en gris a la izquierda y los míos en blanco a la derecha, con aire entre bloques.'],
@@ -39,8 +47,8 @@ h1{font-size:34px;margin:0 0 6px} p.lead{color:#9ca3af;font-size:15px;margin:0 0
 .card h2{font-size:18px;margin:10px 0 4px} .card p{font-size:13px;color:#9ca3af;margin:0;line-height:1.4}
 .card img{width:330px;border-radius:22px;border:1px solid rgba(255,255,255,.12);display:block}
 </style></head><body>
-<h1>${STYLES ? 'Chat · estilos completos' : 'Chat · opciones de fondo' + (MINIMAL ? ' · minimalistas' : '')}</h1>
-<p class="lead">Capturas del chat real en un teléfono de 390 px. Para comparar, todas usan la misma foto de ejemplo (tonos de atardecer); en la app el color sale de la foto de cada persona. ${STYLES ? 'Acá cambia todo el chat: mensajes, letra y fondo.' : 'Los mensajes no cambian, solo el fondo.'}</p>
+<h1>${S2BG ? 'Chat sin globos (S2) · fondos' : STYLES ? 'Chat · estilos completos' : 'Chat · opciones de fondo' + (MINIMAL ? ' · minimalistas' : '')}</h1>
+<p class="lead">Capturas del chat real en un teléfono de 390 px. Para comparar, todas usan la misma foto de ejemplo (tonos de atardecer); en la app el color sale de la foto de cada persona. ${S2BG ? 'Todas con el estilo S2 (sin globos).' : STYLES ? 'Acá cambia todo el chat: mensajes, letra y fondo.' : 'Los mensajes no cambian, solo el fondo.'}</p>
 <div class="grid">${OPTIONS.map(([f, t, n]) => `<div class="card"><img src="${img(f)}"><h2>${t}</h2><p>${n}</p></div>`).join('')}</div>
 </body></html>`;
 (async () => {
@@ -48,6 +56,6 @@ h1{font-size:34px;margin:0 0 6px} p.lead{color:#9ca3af;font-size:15px;margin:0 0
   const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--headless', '--no-sandbox'] });
   const page = await browser.newPage({ viewport: { width: 1520, height: 900 }, deviceScaleFactor: 1.5 });
   await page.goto('file://' + file); await page.waitForTimeout(500);
-  await page.screenshot({ path: path.join(D, STYLES ? 'options-styles.png' : MINIMAL ? 'options-minimal.png' : 'options.png'), fullPage: true });
+  await page.screenshot({ path: path.join(D, S2BG ? 'options-s2.png' : STYLES ? 'options-styles.png' : MINIMAL ? 'options-minimal.png' : 'options.png'), fullPage: true });
   await browser.close(); fs.unlinkSync(file);
 })();
