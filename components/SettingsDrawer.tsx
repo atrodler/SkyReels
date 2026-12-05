@@ -541,7 +541,7 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
                     { id: 'password', label: 'Change Password', icon: 'Key', kind: 'link', description: 'Opens on bsky.app', onSelect: () => openExternal(`${BSKY_SETTINGS}/account`) },
                     { id: 'appPasswords', label: 'App Passwords', icon: 'Lock', kind: 'link', description: 'Opens on bsky.app', onSelect: () => openExternal(`${BSKY_SETTINGS}/app-passwords`) },
                     { id: 'twoFactor', label: 'Two-Factor Authentication', icon: 'KeyRound', kind: 'page', description: 'Email code when you sign in', onSelect: () => setSettingsPage('twoFactor') },
-                    { id: 'birthday', label: 'Birthday', icon: 'Cake', kind: 'page', description: prefs?.birthDate ? prefs.birthDate.toLocaleDateString(undefined, { timeZone: 'UTC' }) : 'Only you can see it', onSelect: () => setSettingsPage('birthday') },
+                    { id: 'birthday', label: 'Birthday', icon: 'Cake', kind: 'page', description: prefs?.birthDate && !isNaN(new Date(prefs.birthDate).getTime()) ? new Date(prefs.birthDate).toLocaleDateString(undefined, { timeZone: 'UTC' }) : 'Only you can see it', onSelect: () => setSettingsPage('birthday') },
                     { id: 'export', label: 'Export My Data', icon: 'Download', kind: 'action', description: 'All your posts, likes and follows (.car file)', loading: isExporting, onSelect: handleExport },
                 ],
             },

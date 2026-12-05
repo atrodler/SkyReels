@@ -470,3 +470,17 @@ test('"Show more / less like this" answers with a face at the top, then the menu
   await expect(page.locator('[data-feedback-face="more"] svg')).toBeVisible();
   await expect(postMenu(page)).toHaveCount(0, { timeout: 3000 });
 });
+
+test('a birthday survives the app being reloaded (dates kept in the saved cache)', async ({ page }) => {
+  const { state } = await mockBluesky(page, { runningClock: true });
+  state.preferences.push({ $type: 'app.bsky.actor.defs#personalDetailsPref', birthDate: '1990-05-20T00:00:00.000Z' });
+  await page.goto('/');
+  await expect(page.getByText('A portrait photo with a caption').first()).toBeVisible();
+  await page.waitForLoadState('networkidle');
+  await page.waitForTimeout(1500); // let the cache be saved on the device
+  await page.reload();
+  await expect(page.getByText('A portrait photo with a caption').first()).toBeVisible();
+  await expect(page.getByText('Something went wrong')).toHaveCount(0);
+  await openSettings(page);
+  await expect(row(page, 'Birthday')).toContainText('1990');
+});

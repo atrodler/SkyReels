@@ -30,7 +30,21 @@ const indexedDBPersister = createAsyncStoragePersister({
         setItem: async (key, value) => await set(key, value),
         removeItem: async (key) => await del(key),
     },
+    // Keep dates as dates. Plain JSON turns them into strings, so after the browser reloaded the
+    // app (e.g. a phone discarding it in the background) `prefs.birthDate.toLocaleDateString`
+    // crashed the whole app. `this[key]` is the value before Date.toJSON runs.
+    serialize: (client) => JSON.stringify(client, function (this: any, key: string, value: unknown) {
+        const original = this[key];
+        return original instanceof Date ? { __date: isNaN(original.getTime()) ? null : original.toISOString() } : value;
+    }),
+    deserialize: (text) => JSON.parse(text, (_key, value) =>
+        value && typeof value === 'object' && '__date' in value && Object.keys(value).length === 1
+            ? new Date(value.__date ?? NaN)
+            : value),
 });
+
+/** Changing it discards every cache saved on devices. 'dates-1': caches from before dates were kept as dates. */
+const PERSIST_BUSTER = 'dates-1';
 
 const rootElement = document.getElementById('root');
 if (!rootElement) {
@@ -43,7 +57,7 @@ root.render(
     <ErrorBoundary>
       <PersistQueryClientProvider
           client={queryClient}
-          persistOptions={{ persister: indexedDBPersister }}
+          persistOptions={{ persister: indexedDBPersister, buster: PERSIST_BUSTER }}
           onSuccess={() => queryClient.invalidateQueries({ predicate: q => isSettingQuery(q.queryKey) })}
       >
         <AppStoreProvider>

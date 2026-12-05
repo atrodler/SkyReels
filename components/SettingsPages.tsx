@@ -396,7 +396,10 @@ export const LanguagesPage: React.FC<{ settings: Partial<DeviceSettings>; update
 
 // -- Birthday ------------------------------------------------------------------
 
-const toDateInput = (d?: Date) => (d && !isNaN(d.getTime()) ? d.toISOString().slice(0, 10) : '');
+const toDateInput = (value?: Date | string) => {
+    const d = value ? new Date(value) : undefined;
+    return d && !isNaN(d.getTime()) ? d.toISOString().slice(0, 10) : '';
+};
 
 export const BirthdayPage: React.FC<{ prefs?: BskyPreferences; save: SaveFn; toast: Toast }> = ({ prefs, save, toast }) => {
     const stored = toDateInput(prefs?.birthDate);
