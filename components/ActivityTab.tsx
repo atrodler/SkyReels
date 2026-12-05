@@ -1,9 +1,10 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useBackState, useBackOverlay } from '../hooks/useBackState';
 import { useGestures } from '../hooks/useGestures';
 import { RefreshIndicator } from './RefreshIndicator';
 import { Icons } from '../constants';
-import { getConversations, getChatMessages, sendChatMessage, updateReadStatus, startConversation } from '../services/atp';
+import { getConversations, getChatMessages, sendChatMessage, updateReadStatus, startConversation, markConversationRead, setConversationMuted, leaveConversation } from '../services/atp';
+import { ConversationFilter, ConversationFilterSegment, ConversationGroups, DeleteConversationSheet } from './ConversationList';
 import { Conversation, ChatMessage, User } from '../types';
 import NotificationButton from './NotificationButton';
 import EmojiDrawer from './EmojiDrawer';
@@ -36,6 +37,10 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
     const [isInitializingChat, setIsInitializingChat] = useState(false);
     const [initializationError, setInitializationError] = useState<string | null>(null);
     const [isEmojiDrawerOpen, setIsEmojiDrawerOpen] = useState(false);
+    const [filter, setFilter] = useState<ConversationFilter>('all');
+    const [searchQuery, setSearchQuery] = useState('');
+    const [deleteTarget, setDeleteTarget] = useState<Conversation | null>(null);
+    const [listError, setListError] = useState<string | null>(null);
 
     // Pagination State
     const [cursor, setCursor] = useState<string | undefined>(undefined);
@@ -217,6 +222,39 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
         }
     };
 
+    const showListError = (message: string) => {
+        setListError(message);
+        setTimeout(() => setListError(null), 3000);
+    };
+    const patchConvo = (id: string, patch: Partial<Conversation>) =>
+        setConversations(prev => prev.map(c => (c.id === id ? { ...c, ...patch } : c)));
+
+    const handleMarkRead = async (convo: Conversation) => {
+        patchConvo(convo.id, { unreadCount: 0 });
+        try { await markConversationRead(convo.id); }
+        catch (e) { console.error('Failed to mark read', e); patchConvo(convo.id, { unreadCount: convo.unreadCount }); showListError("Couldn't mark it as read"); }
+    };
+    const handleToggleMute = async (convo: Conversation) => {
+        patchConvo(convo.id, { muted: !convo.muted });
+        try { await setConversationMuted(convo.id, !convo.muted); }
+        catch (e) { console.error('Failed to mute', e); patchConvo(convo.id, { muted: convo.muted }); showListError(convo.muted ? "Couldn't unmute it" : "Couldn't mute it"); }
+    };
+    const handleConfirmDelete = async (convo: Conversation) => {
+        setDeleteTarget(null);
+        const before = conversations;
+        setConversations(prev => prev.filter(c => c.id !== convo.id));
+        try { await leaveConversation(convo.id); }
+        catch (e) { console.error('Failed to delete', e); setConversations(before); showListError("Couldn't delete it"); }
+    };
+    const cancelDelete = useCallback(() => setDeleteTarget(null), []);
+
+    const requests = conversations.filter(c => c.status === 'request');
+    const accepted = conversations.filter(c => c.status !== 'request');
+    const unreadCount = accepted.filter(c => c.unreadCount > 0).length;
+    const query = searchQuery.trim().toLowerCase();
+    const visibleConversations = (filter === 'requests' ? requests : filter === 'unread' ? accepted.filter(c => c.unreadCount > 0) : accepted)
+        .filter(c => !query || [c.peer.displayName, c.peer.handle, c.lastMessage].some(v => (v || '').toLowerCase().includes(query)));
+
     // Loading Overlay
     if (isInitializingChat) {
         return (
@@ -344,21 +382,19 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
     }
 
     // --- RENDER CONVERSATION LIST ---
+    // Design "final" (docs/design/messages): the Settings glass, a soft blue glow at the top.
     return (
-        <div className="w-full h-full bg-black text-white overflow-hidden flex flex-col">
-            {/* Header - With Extra Padding to clear Global Buttons and adjusted offset */}
-            <div className="pl-[72px] pr-[55px] flex items-start justify-between pt-[7px] bg-black/60 backdrop-blur-xl sticky top-0 z-30 h-[52px] shadow-sm border-b border-white/5 shrink-0">
+        <div className="w-full h-full bg-black text-white overflow-hidden flex flex-col relative">
+            <div aria-hidden="true" className="absolute inset-0 pointer-events-none" style={{ background: 'radial-gradient(120% 50% at 50% -10%, rgba(59,130,246,0.16), transparent 60%)' }} />
+            {/* Header on the top grid: menu (x=12) and bell are global; the title at x=72,
+                compose 48 px left of the bell. */}
+            <div className="relative pl-[72px] pr-[60px] flex items-start justify-between pt-[7px] z-30 h-[52px] shrink-0">
                 <div className="h-[40px] flex items-center">
-                    <h1 className="text-xl font-black tracking-tighter flex items-center gap-2">
-                        Messages
-                    </h1>
+                    <h1 className="text-[22px] font-black tracking-tighter">Messages</h1>
                 </div>
-
-                <div className="h-[40px] flex items-center gap-2">
-                    <button className="w-[40px] h-[40px] flex items-center justify-center rounded-full bg-black/60 backdrop-blur-3xl border border-white/20 text-white hover:bg-white/10 transition-colors shadow-2xl">
-                        <Icons.Edit size={20} />
-                    </button>
-                </div>
+                <button aria-label="New message" className="w-[40px] h-[40px] flex items-center justify-center rounded-full bg-black/60 backdrop-blur-3xl border border-white/20 text-white hover:bg-white/10 transition-colors shadow-2xl">
+                    <Icons.SquarePen size={20} />
+                </button>
             </div>
 
             <div className="flex-1 min-h-0 relative flex flex-col">
@@ -366,74 +402,64 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
             <div
                 ref={listScrollRef}
                 onScroll={handleListScroll}
-                className="flex-1 overflow-y-auto no-scrollbar pb-32"
+                className="flex-1 overflow-y-auto no-scrollbar pb-32 px-3"
                 style={{ transform: pullY > 0 ? `translateY(${pullY}px)` : undefined, transition: pullTransition ?? 'none' }}
                 {...pullHandlers}
             >
+                <div className="pt-2">
+                    <ConversationFilterSegment value={filter} onChange={setFilter} unread={unreadCount} requests={requests.length} />
+                </div>
 
-                {/* Search DMs */}
-                <div className="px-4 mt-4 mb-2">
-                    <div className="bg-[#1a1a1a] rounded-xl flex items-center px-4 py-2.5 border border-white/5 focus-within:border-white/10 transition-colors">
-                        <Icons.Search size={16} className="text-gray-500 mr-3" />
-                        <input type="text" placeholder="Search messages..." className="bg-transparent text-sm w-full focus:outline-none placeholder-gray-600 text-gray-300 font-medium" />
+                {/* Search: filters the loaded conversations by name, handle or last message */}
+                <div className="mt-2.5 h-[40px] rounded-[12px] bg-white/5 border border-white/10 flex items-center gap-2.5 px-3.5 focus-within:bg-white/10 transition-colors">
+                    <Icons.Search size={16} className="text-gray-500 flex-shrink-0" />
+                    <input
+                        type="text"
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                        placeholder="Search messages..."
+                        className="bg-transparent text-[14px] w-full focus:outline-none placeholder-gray-500 text-gray-200"
+                    />
+                </div>
+
+                {isLoading && conversations.length === 0 ? (
+                    <div className="py-20 flex justify-center">
+                        <Icons.Loader2 className="animate-spin text-blue-500" size={24} />
                     </div>
-                </div>
-
-                {/* Conversation List */}
-                <div className="mt-1">
-                    {isLoading && conversations.length === 0 ? (
-                        <div className="py-20 flex justify-center">
-                            <Icons.Loader2 className="animate-spin text-blue-500" size={24} />
-                        </div>
-                    ) : conversations.length > 0 ? (
-                        <>
-                            {conversations.map((convo) => (
-                                <div
-                                    key={convo.id}
-                                    onClick={() => setActiveConvo(convo)}
-                                    className="flex items-center px-4 py-3 hover:bg-white/5 transition-colors cursor-pointer group border-b border-white/5 last:border-0"
-                                >
-                                    <div className="relative mr-4">
-                                        <img src={convo.peer.avatarUrl} className="w-12 h-12 rounded-full object-cover border border-white/10 bg-gray-800" alt="Avatar" />
-                                        {convo.unreadCount > 0 && (
-                                            <div className="absolute -top-1 -right-1 w-4 h-4 bg-blue-500 rounded-full border-2 border-black flex items-center justify-center">
-                                                <span className="text-[9px] font-bold text-white">{convo.unreadCount}</span>
-                                            </div>
-                                        )}
-                                    </div>
-
-                                    <div className="flex-1 min-w-0">
-                                        <div className="flex justify-between items-baseline mb-0.5">
-                                            <div className={`text-sm truncate mr-2 ${convo.unreadCount > 0 ? 'font-bold text-white' : 'font-bold text-gray-200'}`}>
-                                                {convo.peer.displayName || convo.peer.handle}
-                                            </div>
-                                            <span className={`text-[10px] ${convo.unreadCount > 0 ? 'text-blue-400 font-bold' : 'text-gray-600'}`}>
-                                                {convo.lastMessageAt}
-                                            </span>
-                                        </div>
-
-                                        <p className={`text-xs truncate leading-relaxed ${convo.unreadCount > 0 ? 'text-white font-medium' : 'text-gray-500'}`}>
-                                            {convo.lastMessage || 'Sent an attachment'}
-                                        </p>
-                                    </div>
-                                </div>
-                            ))}
-                            {isFetchingMore && (
-                                <div className="py-6 flex justify-center">
-                                    <Icons.Loader2 className="animate-spin text-gray-500" size={18} />
-                                </div>
-                            )}
-                        </>
-                    ) : (
-                        <div className="py-20 text-center flex flex-col items-center opacity-40">
-                            <Icons.MessageCircle size={40} className="mb-4 text-gray-500" />
-                            <p className="text-sm font-bold text-gray-400">No messages yet</p>
-                            <p className="text-xs text-gray-600 mt-1">Start a chat with someone!</p>
-                        </div>
-                    )}
-                </div>
+                ) : visibleConversations.length > 0 ? (
+                    <>
+                        <ConversationGroups
+                            conversations={visibleConversations}
+                            onOpen={setActiveConvo}
+                            onMarkRead={handleMarkRead}
+                            onToggleMute={handleToggleMute}
+                            onDelete={setDeleteTarget}
+                        />
+                        {isFetchingMore && (
+                            <div className="py-6 flex justify-center">
+                                <Icons.Loader2 className="animate-spin text-gray-500" size={18} />
+                            </div>
+                        )}
+                    </>
+                ) : (
+                    <div className="py-20 text-center flex flex-col items-center opacity-40">
+                        <Icons.MessageCircle size={40} className="mb-4 text-gray-500" />
+                        <p className="text-sm font-bold text-gray-400">
+                            {query ? 'No matches' : filter === 'unread' ? 'All caught up' : filter === 'requests' ? 'No message requests' : 'No messages yet'}
+                        </p>
+                        {!query && filter === 'all' && <p className="text-xs text-gray-600 mt-1">Start a chat with someone!</p>}
+                    </div>
+                )}
             </div>
             </div>
+
+            {listError && (
+                <div role="alert" className="absolute left-1/2 -translate-x-1/2 bottom-[80px] z-40 px-4 h-[36px] rounded-full bg-[#0a0a0a]/85 backdrop-blur-2xl border border-white/10 text-[13px] font-semibold text-white flex items-center whitespace-nowrap">
+                    {listError}
+                </div>
+            )}
+
+            <DeleteConversationSheet convo={deleteTarget} onCancel={cancelDelete} onConfirm={handleConfirmDelete} />
         </div>
     );
 };

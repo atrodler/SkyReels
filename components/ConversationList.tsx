@@ -1,0 +1,331 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { Icons } from '../constants';
+import { Conversation } from '../types';
+import { useBackOverlay } from '../hooks/useBackState';
+import { useOpeningSlide } from '../hooks/useOpeningSlide';
+import { useSheetDrag } from '../hooks/useSheetDrag';
+
+/*
+ * Messages list, design "final" (owner, 2026-12-05; docs/design/messages):
+ * the Settings glass, an All / Unread / Requests segment, conversations grouped
+ * by day in glass cards. Swiping a row left shows Read / Mute / Delete; Delete
+ * asks first in a glass sheet.
+ */
+
+export type ConversationFilter = 'all' | 'unread' | 'requests';
+
+const ACTION_W = 54;
+const ACTION_GAP = 6;
+const ACTIONS_PAD = 10;
+const actionsWidth = (count: number) => count * ACTION_W + (count - 1) * ACTION_GAP + ACTIONS_PAD;
+
+const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+
+/** "Today", "This week" or "Earlier", from the last message's date. */
+const groupOf = (iso?: string): string => {
+    if (!iso) return 'Earlier';
+    const date = new Date(iso);
+    if (isNaN(date.getTime())) return 'Earlier';
+    const today = startOfDay(new Date());
+    const day = startOfDay(date);
+    if (day >= today) return 'Today';
+    if (today - day < 7 * 86400000) return 'This week';
+    return 'Earlier';
+};
+
+/** All / Unread / Requests, the L1 segment used in Settings and the post menu. */
+export const ConversationFilterSegment: React.FC<{
+    value: ConversationFilter;
+    onChange: (value: ConversationFilter) => void;
+    unread: number;
+    requests: number;
+}> = ({ value, onChange, unread, requests }) => {
+    const choices: { value: ConversationFilter; label: string; icon: any; count: number }[] = [
+        { value: 'all', label: 'All', icon: Icons.Inbox, count: 0 },
+        { value: 'unread', label: 'Unread', icon: Icons.MailOpen, count: unread },
+        { value: 'requests', label: 'Requests', icon: Icons.UserPlus, count: requests },
+    ];
+    return (
+        <div role="radiogroup" aria-label="Show" className="flex gap-[3px] p-[3px] rounded-[12px] bg-black/70 border border-white/[0.06]">
+            {choices.map(choice => {
+                const on = choice.value === value;
+                const Icon = choice.icon;
+                return (
+                    <button
+                        key={choice.value}
+                        role="radio"
+                        aria-checked={on}
+                        aria-label={choice.count ? `${choice.label} (${choice.count})` : choice.label}
+                        onClick={() => { if (!on) onChange(choice.value); }}
+                        style={{ flexGrow: on ? 1.8 : 1 }}
+                        className={`basis-0 min-w-0 h-[34px] rounded-[9px] flex items-center justify-center overflow-hidden transition-[flex-grow,background-color,color] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] ${on ? 'bg-white/[0.13] text-white shadow-[0_1px_2px_rgba(0,0,0,.6)]' : 'text-gray-400 [@media(hover:hover)]:hover:text-gray-200 active:bg-white/[0.08]'}`}
+                    >
+                        <Icon size={16} className={`flex-shrink-0 transition-colors duration-300 ${on ? 'text-blue-400' : ''}`} />
+                        <span aria-hidden="true" className={`text-[12px] font-bold whitespace-nowrap overflow-hidden transition-[max-width,opacity,margin] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] ${on ? 'max-w-[90px] opacity-100 ml-1.5' : 'max-w-0 opacity-0 ml-0'}`}>{choice.label}</span>
+                        {choice.count > 0 && (
+                            <span aria-hidden="true" className={`ml-1.5 min-w-[18px] h-[16px] px-1 rounded-full text-[10px] font-black leading-[16px] text-center flex-shrink-0 ${on ? 'bg-blue-500 text-white shadow-[0_0_10px_rgba(59,130,246,0.6)]' : 'bg-white/10 text-gray-300'}`}>{choice.count}</span>
+                        )}
+                    </button>
+                );
+            })}
+        </div>
+    );
+};
+
+interface RowProps {
+    convo: Conversation;
+    isLast: boolean;
+    isSwipeOpen: boolean;
+    onSwipeOpen: (id: string | null) => void;
+    onOpen: (convo: Conversation) => void;
+    onMarkRead: (convo: Conversation) => void;
+    onToggleMute: (convo: Conversation) => void;
+    onDelete: (convo: Conversation) => void;
+}
+
+/** One conversation. Drag it left (finger or mouse) to show its actions. */
+const ConversationRow: React.FC<RowProps> = ({ convo, isLast, isSwipeOpen, onSwipeOpen, onOpen, onMarkRead, onToggleMute, onDelete }) => {
+    const unread = convo.unreadCount > 0;
+    const actions = [
+        ...(unread ? [{ id: 'read', label: 'Read', icon: Icons.MailOpen, className: 'bg-blue-500/90 shadow-[0_0_14px_rgba(59,130,246,0.6)]', run: () => onMarkRead(convo) }] : []),
+        { id: 'mute', label: convo.muted ? 'Unmute' : 'Mute', icon: convo.muted ? Icons.Bell : Icons.BellOff, className: 'bg-white/15', run: () => onToggleMute(convo) },
+        { id: 'delete', label: 'Delete', icon: Icons.Trash2, className: 'bg-red-500/85', run: () => onDelete(convo) },
+    ];
+    const width = actionsWidth(actions.length);
+
+    const [dragX, setDragX] = useState<number | null>(null);
+    const gesture = useRef<{ id: number; x: number; y: number; t: number; base: number; horizontal: boolean | null } | null>(null);
+    const moved = useRef(false);
+    const offset = dragX ?? (isSwipeOpen ? -width : 0);
+
+    const onPointerDown = (e: React.PointerEvent) => {
+        if (!e.isPrimary || (e.pointerType === 'mouse' && e.button !== 0)) return;
+        gesture.current = { id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp, base: isSwipeOpen ? -width : 0, horizontal: null };
+        moved.current = false;
+    };
+    const onPointerMove = (e: React.PointerEvent) => {
+        const g = gesture.current;
+        if (!g || g.id !== e.pointerId) return;
+        const dx = e.clientX - g.x;
+        const dy = e.clientY - g.y;
+        if (g.horizontal === null) {
+            if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+            g.horizontal = Math.abs(dx) > Math.abs(dy);
+            if (!g.horizontal) { gesture.current = null; return; }
+            moved.current = true;
+            (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+        }
+        // Past the buttons it resists, like a rubber band.
+        let next = g.base + dx;
+        if (next > 0) next = next / 4;
+        if (next < -width) next = -width - (-width - next) / 4;
+        setDragX(next);
+    };
+    const onPointerEnd = (e: React.PointerEvent) => {
+        const g = gesture.current;
+        gesture.current = null;
+        if (!g || g.id !== e.pointerId || !g.horizontal) { setDragX(null); return; }
+        const dx = e.clientX - g.x;
+        const speed = dx / Math.max(1, e.timeStamp - g.t); // px per ms
+        const position = g.base + dx;
+        const open = speed < -0.5 ? true : speed > 0.5 ? false : position < -width / 2;
+        setDragX(null);
+        onSwipeOpen(open ? convo.id : null);
+    };
+
+    const handleClick = () => {
+        if (moved.current) { moved.current = false; return; }
+        if (isSwipeOpen) { onSwipeOpen(null); return; }
+        onOpen(convo);
+    };
+
+    const p = convo.peer;
+    return (
+        <div data-convo-row={convo.id} className={`relative overflow-hidden ${isLast ? '' : 'border-b border-white/[0.06]'}`}>
+            <div className="absolute inset-y-0 right-0 flex items-center pr-2.5" style={{ gap: ACTION_GAP, width, justifyContent: 'flex-end' }} aria-hidden={!isSwipeOpen}>
+                {actions.map(action => {
+                    const Icon = action.icon;
+                    return (
+                        <button
+                            key={action.id}
+                            tabIndex={isSwipeOpen ? 0 : -1}
+                            onClick={() => { onSwipeOpen(null); action.run(); }}
+                            className={`h-[54px] rounded-[14px] text-white flex flex-col items-center justify-center gap-0.5 text-[9.5px] font-bold active:scale-95 transition-transform ${action.className}`}
+                            style={{ width: ACTION_W }}
+                        >
+                            <Icon size={17} />
+                            {action.label}
+                        </button>
+                    );
+                })}
+            </div>
+            <div
+                role="button"
+                tabIndex={0}
+                data-no-tab-swipe
+                aria-label={`${p.displayName || p.handle}${unread ? `, ${convo.unreadCount} unread` : ''}${convo.muted ? ', muted' : ''}`}
+                onClick={handleClick}
+                onKeyDown={(e) => { if (e.key === 'Enter') onOpen(convo); }}
+                onPointerDown={onPointerDown}
+                onPointerMove={onPointerMove}
+                onPointerUp={onPointerEnd}
+                onPointerCancel={onPointerEnd}
+                className="relative flex items-center gap-3 px-3.5 py-3 cursor-pointer select-none bg-[#0f0f10] [@media(hover:hover)]:hover:bg-[#151516]"
+                style={{
+                    touchAction: 'pan-y',
+                    transform: `translateX(${offset}px)`,
+                    transition: dragX === null ? 'transform 350ms cubic-bezier(0.32, 0.72, 0, 1)' : 'none',
+                }}
+            >
+                <div className="relative flex-shrink-0">
+                    <img src={p.avatarUrl} alt="" draggable={false} className="w-12 h-12 rounded-full object-cover bg-gray-800 border border-white/10" />
+                    {unread && <span className="absolute -right-0.5 -bottom-0.5 w-[14px] h-[14px] rounded-full bg-blue-500 border-[2.5px] border-[#0f0f10] shadow-[0_0_10px_rgba(59,130,246,0.9)]" />}
+                </div>
+                <div className="flex-1 min-w-0">
+                    <div className="flex items-baseline justify-between gap-2">
+                        <span className={`text-[15px] font-bold truncate flex items-center gap-1.5 ${unread ? 'text-white' : 'text-gray-200'}`}>
+                            <span className="truncate">{p.displayName || p.handle}</span>
+                            {convo.muted && <Icons.BellOff size={13} className="text-gray-500 flex-shrink-0" aria-hidden="true" />}
+                        </span>
+                        <span className={`text-[11px] flex-shrink-0 ${unread ? 'text-blue-400 font-bold' : 'text-gray-500'}`}>{convo.lastMessageAt}</span>
+                    </div>
+                    <div className="flex items-center justify-between gap-2 mt-0.5">
+                        <span className={`text-[13px] truncate ${unread ? 'text-white font-medium' : 'text-gray-500'}`}>
+                            {convo.lastMessageMine && <span className="text-gray-500 font-normal">You: </span>}
+                            {convo.lastMessageIsPost && <Icons.Clapperboard size={13} className="inline align-[-2px] mr-1 text-gray-400" aria-hidden="true" />}
+                            {convo.lastMessage || 'No messages yet'}
+                        </span>
+                        {unread && (
+                            <span className="flex-shrink-0 min-w-[20px] h-[20px] px-1.5 rounded-full bg-blue-500 text-[11px] font-black text-white flex items-center justify-center shadow-[0_0_12px_rgba(59,130,246,0.6)]">{convo.unreadCount}</span>
+                        )}
+                    </div>
+                </div>
+            </div>
+        </div>
+    );
+};
+
+interface ListProps {
+    conversations: Conversation[];
+    onOpen: (convo: Conversation) => void;
+    onMarkRead: (convo: Conversation) => void;
+    onToggleMute: (convo: Conversation) => void;
+    onDelete: (convo: Conversation) => void;
+}
+
+/** Conversations grouped by day ("Today", "This week", "Earlier") in glass cards. */
+export const ConversationGroups: React.FC<ListProps> = ({ conversations, onOpen, onMarkRead, onToggleMute, onDelete }) => {
+    const [swipeOpenId, setSwipeOpenId] = useState<string | null>(null);
+    const groups = useMemo(() => {
+        const out: { title: string; items: Conversation[] }[] = [];
+        for (const convo of conversations) {
+            const title = groupOf(convo.lastMessageDate);
+            const last = out[out.length - 1];
+            if (last && last.title === title) last.items.push(convo);
+            else out.push({ title, items: [convo] });
+        }
+        return out;
+    }, [conversations]);
+
+    return (
+        <>
+            {groups.map(group => (
+                <section key={group.title} aria-label={group.title}>
+                    <h2 className="px-1 pt-4 pb-2 text-[11px] font-black uppercase tracking-[0.14em] text-gray-500">{group.title}</h2>
+                    <div className="rounded-[20px] bg-white/5 border border-white/10 overflow-hidden">
+                        {group.items.map((convo, i) => (
+                            <ConversationRow
+                                key={convo.id}
+                                convo={convo}
+                                isLast={i === group.items.length - 1}
+                                isSwipeOpen={swipeOpenId === convo.id}
+                                onSwipeOpen={setSwipeOpenId}
+                                onOpen={onOpen}
+                                onMarkRead={onMarkRead}
+                                onToggleMute={onToggleMute}
+                                onDelete={onDelete}
+                            />
+                        ))}
+                    </div>
+                </section>
+            ))}
+        </>
+    );
+};
+
+/** "Delete the conversation with X?" — a glass bottom sheet over everything. */
+export const DeleteConversationSheet: React.FC<{
+    convo: Conversation | null;
+    onCancel: () => void;
+    onConfirm: (convo: Conversation) => void;
+}> = ({ convo, onCancel, onConfirm }) => {
+    const isOpen = !!convo;
+    const [shown, setShown] = useState<Conversation | null>(convo);
+    const [isRendered, setIsRendered] = useState(false);
+    const [isAnimating, setIsAnimating] = useState(false);
+    const sheetRef = useRef<HTMLDivElement>(null);
+
+    useEffect(() => {
+        let timeout: ReturnType<typeof setTimeout>;
+        if (isOpen) {
+            setShown(convo);
+            setIsRendered(true);
+        } else {
+            setIsAnimating(false);
+            timeout = setTimeout(() => setIsRendered(false), 400);
+        }
+        return () => clearTimeout(timeout);
+    }, [isOpen, convo]);
+    useOpeningSlide(isOpen && isRendered, isAnimating, setIsAnimating);
+    useSheetDrag(sheetRef, isRendered, onCancel);
+    useBackOverlay('deleteConversation', isOpen, (open) => { if (!open) onCancel(); }, { tab: 2 });
+
+    useEffect(() => {
+        if (!isOpen) return;
+        const onKey = (e: KeyboardEvent) => {
+            if (e.key !== 'Escape') return;
+            e.stopImmediatePropagation();
+            onCancel();
+        };
+        window.addEventListener('keydown', onKey, true);
+        return () => window.removeEventListener('keydown', onKey, true);
+    }, [isOpen, onCancel]);
+
+    if (!isRendered || !shown) return null;
+    const name = shown.peer.displayName || shown.peer.handle;
+    return createPortal(
+        <div className="fixed inset-0 z-[180] flex items-end justify-center pointer-events-none">
+            <div
+                className={`absolute inset-0 bg-black/55 backdrop-blur-[6px] pointer-events-auto transition-opacity duration-[400ms] ease-out ${isAnimating ? 'opacity-100' : 'opacity-0'}`}
+                onClick={onCancel}
+            />
+            <div
+                ref={sheetRef}
+                role="dialog"
+                aria-modal="true"
+                aria-label="Delete conversation"
+                className={`relative w-full max-w-md rounded-t-[28px] bg-[#0a0a0a]/80 backdrop-blur-3xl border-t border-white/10 px-4 pt-2 pb-[calc(20px+env(safe-area-inset-bottom))] pointer-events-auto transition-transform duration-[400ms] ease-[cubic-bezier(0.32,0.72,0,1)] ${isAnimating ? 'translate-y-0' : 'translate-y-full'}`}
+            >
+                <div className="mx-auto w-10 h-1.5 rounded-full bg-white/20 mb-5" />
+                <div className="flex flex-col items-center text-center">
+                    <div className="relative">
+                        <img src={shown.peer.avatarUrl} alt="" className="w-16 h-16 rounded-full object-cover bg-gray-800 border border-white/10" />
+                        <span className="absolute -right-1 -bottom-1 w-[28px] h-[28px] rounded-full bg-red-500 border-[3px] border-[#0a0a0a] text-white flex items-center justify-center"><Icons.Trash2 size={13} /></span>
+                    </div>
+                    <h2 className="mt-3 text-[18px] font-black text-white">Delete the conversation with {name}?</h2>
+                    <p className="mt-1.5 text-[13px] text-gray-400 leading-snug max-w-[300px]">It's removed from your list. {name} keeps it and, if they write again, it appears again.</p>
+                </div>
+                <div className="mt-5 flex flex-col gap-2">
+                    <button onClick={() => onConfirm(shown)} className="h-[48px] rounded-[14px] bg-red-500 text-white text-[15px] font-bold flex items-center justify-center gap-2 shadow-[0_0_20px_rgba(239,68,68,0.35)] active:scale-[0.98] transition-transform">
+                        <Icons.Trash2 size={17} /> Delete
+                    </button>
+                    <button onClick={onCancel} className="h-[48px] rounded-[14px] bg-white/[0.08] border border-white/10 text-white text-[15px] font-bold flex items-center justify-center active:scale-[0.98] transition-transform">
+                        Cancel
+                    </button>
+                </div>
+            </div>
+        </div>,
+        document.body
+    );
+};

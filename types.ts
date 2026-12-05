@@ -135,4 +135,13 @@ export interface Conversation {
   unreadCount: number;
   messages?: ChatMessage[];
   rev: string; // Revision string for syncing
+  /** ISO date of the last message (groups the list by day). */
+  lastMessageDate?: string;
+  /** The last message was sent by me ("You: " in the list). */
+  lastMessageMine?: boolean;
+  /** The last message shares a post (clapperboard icon in the list). */
+  lastMessageIsPost?: boolean;
+  muted?: boolean;
+  /** 'request' = someone I don't follow wrote first and I haven't accepted yet. */
+  status?: string;
 }

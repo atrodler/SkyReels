@@ -924,16 +924,25 @@ export const getConversations = async (cursor?: string, limit: number = 20): Pro
                 following: 0
             };
 
-            // Extract Last Message safely
-            const lastMsgText = (convo.lastMessage as any)?.text || (convo.lastMessage as any)?.embed ? 'Sent an attachment' : '';
-            const lastMsgTime = ((convo as any).lastMessage?.sentAt) || (convo as any).updatedAt || (convo as any).indexedAt;
+            // Last message: its text, or what it is when it has none.
+            const last = convo.lastMessage as any;
+            const isDeleted = last?.$type === 'chat.bsky.convo.defs#deletedMessageView';
+            const isPost = !!last?.embed && String(last.embed.$type ?? '').startsWith('app.bsky.embed.record');
+            const lastMsgText = isDeleted ? 'Message deleted'
+                : last?.text || (isPost ? 'Shared a post' : last?.embed ? 'Sent an attachment' : '');
+            const lastMsgTime = last?.sentAt || convo.updatedAt || convo.indexedAt;
 
             return {
                 id: convo.id,
                 peer: peer,
                 lastMessage: lastMsgText,
                 lastMessageAt: formatRelativeTime(lastMsgTime),
+                lastMessageDate: lastMsgTime,
+                lastMessageMine: !!last?.sender?.did && last.sender.did === agent.session?.did,
+                lastMessageIsPost: isPost,
                 unreadCount: convo.unreadCount,
+                muted: !!convo.muted,
+                status: convo.status,
                 rev: convo.rev
             };
         });
@@ -1000,6 +1009,19 @@ export const updateReadStatus = async (convoId: string) => {
         logger.warn("Failed to mark read", e);
     }
 };
+
+const chatCall = (method: 'muteConvo' | 'unmuteConvo' | 'leaveConvo' | 'acceptConvo' | 'updateRead', convoId: string) => {
+    if (!agent.session) throw new Error('Not signed in');
+    return (agent.api.chat.bsky.convo as any)[method]({ convoId }, { headers: { 'atproto-proxy': PROXY_CHAT_DID }, encoding: 'application/json' });
+};
+/** Marks a conversation as read. Throws on failure. */
+export const markConversationRead = (convoId: string) => chatCall('updateRead', convoId);
+/** Mutes or unmutes a conversation (no notifications). Throws on failure. */
+export const setConversationMuted = (convoId: string, muted: boolean) => chatCall(muted ? 'muteConvo' : 'unmuteConvo', convoId);
+/** Removes a conversation from my list (the other person keeps it). Throws on failure. */
+export const leaveConversation = (convoId: string) => chatCall('leaveConvo', convoId);
+/** Accepts a message request. Throws on failure. */
+export const acceptConversation = (convoId: string) => chatCall('acceptConvo', convoId);
 
 export const startConversation = async (did: string): Promise<Conversation | null> => {
     if (!agent.session || !did) return null;
