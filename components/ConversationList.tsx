@@ -57,10 +57,12 @@ export const ConversationFilterSegment: React.FC<{
     unread: number;
     requests: number;
 }> = ({ value, onChange, unread, requests }) => {
-    const choices: { value: ConversationFilter; label: string; icon: any; count: number }[] = [
+    // lineShift: the "new" line sits under the icon's figure, not its box (UserPlus's person
+    // is centred at x=9 of 24, the "+" makes the box wider): (9 - 12) / 24 × 18 px.
+    const choices: { value: ConversationFilter; label: string; icon: any; count: number; lineShift?: number }[] = [
         { value: 'all', label: 'All', icon: Icons.Inbox, count: 0 },
         { value: 'unread', label: 'Unread', icon: Icons.MailOpen, count: unread },
-        { value: 'requests', label: 'Requests', icon: Icons.UserPlus, count: requests },
+        { value: 'requests', label: 'Requests', icon: Icons.UserPlus, count: requests, lineShift: -2.25 },
     ];
     const pillRef = useRef<HTMLDivElement>(null);
     const measureRef = useRef<HTMLSpanElement>(null);
@@ -116,7 +118,7 @@ export const ConversationFilterSegment: React.FC<{
                         {named && <span aria-hidden="true" className="text-[13px] font-black">{choice.label}</span>}
                         {on && choice.count > 0 && <ActiveCount n={choice.count} />}
                         {!on && choice.count > 0 && (
-                            <span data-new aria-hidden="true" className="absolute bottom-[3px] left-1/2 -translate-x-1/2 w-[12px] h-[3px] rounded-full bg-blue-500 shadow-[0_0_8px_rgba(59,130,246,0.95)]" />
+                            <span data-new aria-hidden="true" style={{ transform: `translateX(calc(-50% + ${choice.lineShift ?? 0}px))` }} className="absolute bottom-[3px] left-1/2 w-[12px] h-[3px] rounded-full bg-blue-500 shadow-[0_0_8px_rgba(59,130,246,0.95)]" />
                         )}
                     </button>
                 );
