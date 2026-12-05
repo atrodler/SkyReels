@@ -320,7 +320,7 @@ Tasks 1–12 and Task 19 were **verified already complete** before this session 
 - [ ] **82.** Publish over HTTPS (e.g. Cloudflare Pages / Netlify, build `npm run build`, output `dist`, at the root of the domain) so the PWA can be installed on phones. Owner's decision pending.
 - [ ] **83.** To verify (suspected from the code, not reproduced): the persisted query cache (IndexedDB) has no per-account keys, so another account's data may show after switching; a failed "Add account" login clears the current session (`agent.login`); the notifications panel may stay open over a profile opened from it.
 - [x] **85.** Messages redesign — built 2026-12-05 (list, chat, long press, requests, "New message"), see `docs/design/messages/README.md` and `final.png`. Also: demo conversations (Settings → Advanced → Demo Messages), the list no longer shows up empty after a failed load, the chat's emoji drawer covers the whole app. Open question for the owner: Bluesky DMs can't carry photos/videos — what should "+" do (today it explains it)? A "share a post" picker is possible.
-- [ ] **86.** Pull to refresh look — mockups `docs/design/pull-refresh/options.png` (P1/P2/P3, rounded edges). Waiting for the owner's choice.
+- [x] **86.** Pull to refresh look — owner chose P1 (rounded gap), applied to every screen in `RefreshIndicator` (2026-12-05); `docs/design/pull-refresh/`.
 - [ ] **84.** Optional: mouse wheel / keyboard scrolling in the feeds still uses native scroll-snap (only touch uses `useSwipePager`).
 
 ---

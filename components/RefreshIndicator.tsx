@@ -9,19 +9,56 @@ import { PULL_REFRESH_THRESHOLD_PX } from '../config';
  * `top`), and the pill sits in that gap, but never higher than `pillMinY`
  * (e.g. below a header drawn over the content).
  */
+const DOTS: React.CSSProperties = {
+    backgroundColor: '#18181b',
+    backgroundImage: 'radial-gradient(circle at center, rgba(0,0,0,0.8) 1.5px, transparent 2px)',
+    backgroundSize: '12px 12px',
+};
+/** Corner radius of the gap (design "P1", owner 2026-12-05), reached after a short pull. */
+const CORNER_RADIUS = 24;
+
+/**
+ * A dotted corner piece that makes the edge next to the gap look rounded: it
+ * covers the corner of whatever is there (the content below the gap, or the
+ * header above it) outside a circle of radius `r`.
+ */
+const Corner: React.FC<{ r: number; y: number; side: 'left' | 'right'; edge: 'top' | 'bottom' }> = ({ r, y, side, edge }) => {
+    // The circle's centre is the piece's corner that points into the content/header.
+    const at = `${side === 'left' ? '100%' : '0%'} ${edge === 'bottom' ? '100%' : '0%'}`;
+    const mask = `radial-gradient(circle at ${at}, transparent ${r - 0.5}px, #000 ${r}px)`;
+    return (
+        <div
+            aria-hidden="true"
+            className="absolute"
+            style={{
+                ...DOTS,
+                top: y, [side]: 0, width: r, height: r,
+                // Keeps the dots in line with the strip's.
+                backgroundPosition: `${side === 'left' ? '0px' : 'right 0px'} ${-y}px`,
+                WebkitMaskImage: mask, maskImage: mask,
+            }}
+        />
+    );
+};
+
 export const RefreshIndicator: React.FC<{ pullY: number; isRefreshing: boolean; top?: number; pillMinY?: number; className?: string }> = ({ pullY, isRefreshing, top = 0, pillMinY = 6, className = 'z-30' }) => {
     if (pullY <= 0 && !isRefreshing) return null;
     const progress = Math.min(pullY / PULL_REFRESH_THRESHOLD_PX, 1);
+    // Design "P1": the edges on both sides of the gap get round corners, growing with the pull.
+    const r = Math.round(Math.min(CORNER_RADIUS, pullY / 2));
     return (
         <div className={`absolute inset-x-0 pointer-events-none ${className}`} style={{ top }} aria-hidden={!isRefreshing} role="status">
-            <div
-                className="absolute inset-x-0 top-0 bg-[#18181b]"
-                style={{
-                    height: pullY,
-                    backgroundImage: 'radial-gradient(circle at center, rgba(0,0,0,0.8) 1.5px, transparent 2px)',
-                    backgroundSize: '12px 12px',
-                }}
-            />
+            <div data-refresh-gap className="absolute inset-x-0 top-0" style={{ ...DOTS, height: pullY }} />
+            {r > 1 && (
+                <>
+                    {/* The content below the gap */}
+                    <Corner r={r} y={pullY} side="left" edge="bottom" />
+                    <Corner r={r} y={pullY} side="right" edge="bottom" />
+                    {/* The header (or screen edge) above it */}
+                    <Corner r={r} y={-r} side="left" edge="top" />
+                    <Corner r={r} y={-r} side="right" edge="top" />
+                </>
+            )}
             <div className="absolute inset-x-0 top-0 flex justify-center">
                 <div
                     className="bg-black/60 backdrop-blur-md px-4 py-2 rounded-full border border-white/10 shadow-xl flex items-center gap-2"
