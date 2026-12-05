@@ -1,9 +1,19 @@
 // Chat background options: shots of the real chat (tests/zz-chatbg, deleted after) on one sheet.
-// Run: node docs/design/chat-bg/sheet.cjs → options.png
+// Run: node docs/design/chat-bg/sheet.cjs [minimal] → options.png / options-minimal.png
 module.paths.unshift('/home/user/SkyReels/node_modules');
 const fs = require('fs'); const path = require('path'); const { chromium } = require('playwright');
 const D = __dirname;
-const OPTIONS = [
+const MINIMAL = process.argv[2] === 'minimal';
+const OPTIONS = MINIMAL ? [
+  ['now', 'Ahora', 'Como referencia.'],
+  ['m1', 'M1 · Negro y una línea', 'Negro puro. Su color aparece solo en una línea finísima bajo el encabezado.'],
+  ['m2', 'M2 · Grafito cálido', 'Un casi-negro apenas cálido, liso, sin nada más. Como papel oscuro.'],
+  ['m3', 'M3 · Monograma', 'Su inicial enorme en letra serif, solo el contorno, finísimo y de su color. Como la marca de una casa de moda.'],
+  ['m4', 'M4 · Grilla fina', 'Líneas de 1 px casi invisibles formando una cuadrícula, como un plano de arquitectura.'],
+  ['m5', 'M5 · Lomo', 'Negro, con una franja vertical de 2 px de su color en el borde izquierdo, como el lomo de un libro.'],
+  ['m6', 'M6 · Marco', 'Un marco fino de su color alrededor de la conversación, con las esquinas redondeadas.'],
+] : [
+
   ['now', 'Ahora', 'Un brillo del color de su foto arriba y uno azul a la derecha. El resto, negro.'],
   ['f1', 'F1 · Aurora', 'Manchas grandes y difusas de su color, azul y violeta. En la app se moverían muy despacio, como una aurora.'],
   ['f2', 'F2 · Su foto', 'Su foto de perfil enorme y desenfocada detrás de todo, oscureciéndose hacia abajo. Cada chat se ve distinto.'],
@@ -20,7 +30,7 @@ h1{font-size:34px;margin:0 0 6px} p.lead{color:#9ca3af;font-size:15px;margin:0 0
 .card h2{font-size:18px;margin:10px 0 4px} .card p{font-size:13px;color:#9ca3af;margin:0;line-height:1.4}
 .card img{width:330px;border-radius:22px;border:1px solid rgba(255,255,255,.12);display:block}
 </style></head><body>
-<h1>Chat · opciones de fondo</h1>
+<h1>Chat · opciones de fondo${MINIMAL ? ' · minimalistas' : ''}</h1>
 <p class="lead">Capturas del chat real en un teléfono de 390 px. Para comparar, todas usan la misma foto de ejemplo (tonos de atardecer); en la app el color sale de la foto de cada persona. Los mensajes no cambian, solo el fondo.</p>
 <div class="grid">${OPTIONS.map(([f, t, n]) => `<div class="card"><img src="${img(f)}"><h2>${t}</h2><p>${n}</p></div>`).join('')}</div>
 </body></html>`;
@@ -29,6 +39,6 @@ h1{font-size:34px;margin:0 0 6px} p.lead{color:#9ca3af;font-size:15px;margin:0 0
   const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--headless', '--no-sandbox'] });
   const page = await browser.newPage({ viewport: { width: 1520, height: 900 }, deviceScaleFactor: 1.5 });
   await page.goto('file://' + file); await page.waitForTimeout(500);
-  await page.screenshot({ path: path.join(D, 'options.png'), fullPage: true });
+  await page.screenshot({ path: path.join(D, MINIMAL ? 'options-minimal.png' : 'options.png'), fullPage: true });
   await browser.close(); fs.unlinkSync(file);
 })();
