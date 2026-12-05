@@ -38,12 +38,18 @@ const groupOf = (iso?: string): string => {
 /** Space kept free on each side of the centred pill: menu/bell + New message/search + a gap. */
 const PILL_SIDE_ROOM = 106;
 
+/** The number in the white (active) tab. */
+const ActiveCount: React.FC<{ n: number }> = ({ n }) => (
+    <span aria-hidden="true" className="min-w-[18px] h-[18px] px-1 rounded-full bg-blue-500 text-[10px] font-black text-white flex items-center justify-center">{n}</span>
+);
+
 /**
- * The inboxes as the Messages header's pill (design "H4 · A", owner 2026-12-05):
- * exactly Explore's pill (owner: same spacing) — the active one white with its
- * name, the others an icon with a small blue count. Centred on the screen
- * (`[data-pill-area]`) between "New message" and search; when the active name
- * would make it touch them, the active one is only its icon.
+ * The inboxes as the Messages header's pill (design "H4 · A" + counts "B4",
+ * owner 2026-12-05; docs/design/messages/header-badges.png): roomier than
+ * Explore's. An inbox with something new has a blue icon and a glowing blue
+ * line under it; its number shows in the white (active) tab, next to the name.
+ * Centred on the screen (`[data-pill-area]`) between "New message" and search;
+ * when the active name would make it touch them, the active one drops the name.
  */
 export const ConversationFilterSegment: React.FC<{
     value: ConversationFilter;
@@ -58,8 +64,10 @@ export const ConversationFilterSegment: React.FC<{
     ];
     const pillRef = useRef<HTMLDivElement>(null);
     const measureRef = useRef<HTMLSpanElement>(null);
+    const measureIconRef = useRef<HTMLSpanElement>(null);
     const [areaWidth, setAreaWidth] = useState(0);
     const [namedWidth, setNamedWidth] = useState(0);
+    const [iconWidth, setIconWidth] = useState(0);
     useEffect(() => {
         const area = pillRef.current?.closest('[data-pill-area]') as HTMLElement | null;
         if (!area) return;
@@ -68,24 +76,29 @@ export const ConversationFilterSegment: React.FC<{
         observer.observe(area);
         return () => observer.disconnect();
     }, []);
-    // The active tab with its name, measured from a hidden copy (the real one animates its width);
-    // again whenever it changes size (the Tailwind CDN styles and fonts arrive late).
-    useLayoutEffect(() => { setNamedWidth(measureRef.current?.offsetWidth ?? 0); }, [value]);
+    // The active tab with and without its name, measured from hidden copies (the real one
+    // animates its width); again whenever they change size (Tailwind CDN styles and fonts arrive late).
+    const measure = () => {
+        setNamedWidth(measureRef.current?.offsetWidth ?? 0);
+        setIconWidth(measureIconRef.current?.offsetWidth ?? 0);
+    };
+    useLayoutEffect(measure, [value, unread, requests]);
     useEffect(() => {
-        const el = measureRef.current;
-        if (!el) return;
-        const observer = new ResizeObserver(() => setNamedWidth(el.offsetWidth));
-        observer.observe(el);
+        const observer = new ResizeObserver(measure);
+        for (const el of [measureRef.current, measureIconRef.current]) if (el) observer.observe(el);
         return () => observer.disconnect();
     }, []);
-    // p-1 + border on each side, a 4 px gap between tabs, 32 px per other tab.
-    const pillWidth = 2 * 4 + 2 + (choices.length - 1) * (4 + 32) + namedWidth;
-    const compact = !!areaWidth && pillWidth > areaWidth - 2 * PILL_SIDE_ROOM;
+    // Roomy (design B4): px-1.5 + border on each side, 8 px between tabs, 40 px per other tab.
+    // If even without the name it would touch the side buttons (narrow phones): 4 px and 34 px.
+    const room = areaWidth - 2 * PILL_SIDE_ROOM;
+    const others = choices.length - 1;
+    const compact = !!areaWidth && 2 * 6 + 2 + others * (8 + 40) + namedWidth > room;
+    const tight = compact && 2 * 6 + 2 + others * (8 + 40) + iconWidth > room;
     const active = choices.find(c => c.value === value)!;
     const ActiveIcon = active.icon;
 
     return (
-        <div ref={pillRef} role="radiogroup" aria-label="Show" className="relative h-[40px] p-1 gap-1 flex items-center bg-black/60 backdrop-blur-3xl border border-white/20 rounded-full shadow-2xl">
+        <div ref={pillRef} role="radiogroup" aria-label="Show" className={`relative h-[40px] py-1 flex items-center ${tight ? 'px-1 gap-1' : 'px-1.5 gap-2'} bg-black/60 backdrop-blur-3xl border border-white/20 rounded-full shadow-2xl`}>
             {choices.map(choice => {
                 const on = choice.value === value;
                 const Icon = choice.icon;
@@ -97,18 +110,22 @@ export const ConversationFilterSegment: React.FC<{
                         aria-checked={on}
                         aria-label={choice.count ? `${choice.label} (${choice.count})` : choice.label}
                         onClick={() => { if (!on) onChange(choice.value); }}
-                        className={`relative h-full rounded-full flex items-center justify-center gap-2 whitespace-nowrap transition-all duration-300 ${on ? `bg-white text-black shadow-lg ${named ? 'px-4' : 'w-[48px]'}` : 'w-[32px] text-white/70 [@media(hover:hover)]:hover:text-white'}`}
+                        className={`relative h-full rounded-full flex items-center justify-center whitespace-nowrap transition-all duration-300 ${on ? `bg-white text-black shadow-lg ${named ? 'px-4 gap-2' : 'px-3 min-w-[48px] gap-1'}` : `${tight ? 'w-[34px]' : 'w-[40px]'} ${choice.count ? 'text-blue-400' : 'text-white/70 [@media(hover:hover)]:hover:text-white'}`}`}
                     >
                         <Icon size={18} className="flex-shrink-0" />
                         {named && <span aria-hidden="true" className="text-[13px] font-black">{choice.label}</span>}
+                        {on && choice.count > 0 && <ActiveCount n={choice.count} />}
                         {!on && choice.count > 0 && (
-                            <span aria-hidden="true" className="absolute -top-0.5 -right-1 min-w-[15px] h-[15px] px-[3px] rounded-full bg-blue-500 text-[9px] font-black text-white flex items-center justify-center border-2 border-black">{choice.count}</span>
+                            <span data-new aria-hidden="true" className="absolute bottom-[3px] left-1/2 -translate-x-1/2 w-[12px] h-[3px] rounded-full bg-blue-500 shadow-[0_0_8px_rgba(59,130,246,0.95)]" />
                         )}
                     </button>
                 );
             })}
             <span ref={measureRef} aria-hidden="true" className="absolute invisible pointer-events-none px-4 flex items-center gap-2 whitespace-nowrap">
-                <ActiveIcon size={18} /><span className="text-[13px] font-black">{active.label}</span>
+                <ActiveIcon size={18} /><span className="text-[13px] font-black">{active.label}</span>{active.count > 0 && <ActiveCount n={active.count} />}
+            </span>
+            <span ref={measureIconRef} aria-hidden="true" className="absolute invisible pointer-events-none px-3 min-w-[48px] flex items-center justify-center gap-1 whitespace-nowrap">
+                <ActiveIcon size={18} />{active.count > 0 && <ActiveCount n={active.count} />}
             </span>
         </div>
     );

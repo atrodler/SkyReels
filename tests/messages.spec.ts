@@ -185,6 +185,11 @@ for (const phoneWidth of [0, 360]) test(`the header: the inbox pill is centred a
   await openMessages(page);
   const box = async (name: string, role: 'button' | 'radiogroup' = 'button') => (await page.getByRole(role, { name, exact: true }).boundingBox())!;
   const width = page.viewportSize()!.width;
+  // Design "B4": an inbox with something new has a glowing line under its icon;
+  // its number shows in the white tab once it is chosen.
+  const pillGroup = page.getByRole('radiogroup', { name: 'Show' });
+  await expect(pillGroup.getByRole('radio', { name: 'Unread (2)' }).locator('[data-new]')).toHaveCount(1);
+  await expect(pillGroup.getByRole('radio', { name: 'All' }).locator('[data-new]')).toHaveCount(0);
   for (const tab of [/^All/, /^Unread/, /^Requests/]) {
     await page.getByRole('radio', { name: tab }).click();
     await page.waitForTimeout(400);
@@ -194,6 +199,10 @@ for (const phoneWidth of [0, 360]) test(`the header: the inbox pill is centred a
     expect(Math.abs(pill.x + pill.width / 2 - width / 2)).toBeLessThan(1);
     expect(pill.x - (compose.x + compose.width)).toBeGreaterThanOrEqual(4);
     expect(search.x - (pill.x + pill.width)).toBeGreaterThanOrEqual(4);
+    const chosen = pillGroup.getByRole('radio', { checked: true });
+    await expect(chosen.locator('[data-new]')).toHaveCount(0);
+    const count = (await chosen.getAttribute('aria-label'))!.match(/\((\d+)\)/)?.[1];
+    if (count) await expect(chosen).toContainText(count);
   }
 });
 
