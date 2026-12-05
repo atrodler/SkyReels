@@ -154,8 +154,8 @@ test('Unread, Requests and the search field filter the list', async ({ page }) =
   await page.getByRole('radio', { name: /^Unread/ }).click();
   await expect(page.locator('[data-convo-row]')).toHaveCount(2);
   await page.getByRole('radio', { name: /^Requests/ }).click();
-  await expect(page.locator('[data-convo-row]')).toHaveCount(1);
-  await expect(row(page, 'Diego')).toBeVisible();
+  await expect(page.locator('[data-request]')).toHaveCount(1);
+  await expect(page.getByRole('region', { name: 'Request from Diego' })).toBeVisible();
   await page.getByRole('radio', { name: 'All' }).click();
   await expect(page.locator('[data-convo-row]')).toHaveCount(5);
 
@@ -429,8 +429,8 @@ test('demo messages (Settings → Demo Messages): fake chats and requests that n
   await expect(page.getByRole('button', { name: 'Cine Club, muted' })).toBeVisible();
   await expect(page.getByRole('radio', { name: 'Requests (2)' })).toBeVisible();
   await page.getByRole('radio', { name: /^Requests/ }).click();
-  await expect(row(page, 'Galería Norte')).toBeVisible();
-  await expect(row(page, 'Diego')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Request from Galería Norte' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Request from Diego' })).toBeVisible();
   await page.getByRole('radio', { name: /^All/ }).click();
 
   // A chat with a shared photo post; my message gets an answer a few seconds later.
@@ -517,7 +517,7 @@ test('"New message": frequent people, people you follow, search, and a lock for 
   await drawer.getByPlaceholder('Search people').fill('o');
   const people = drawer.getByRole('region', { name: 'People' });
   await expect(people.getByRole('button', { name: "Closed Account, Doesn't take messages" })).toHaveAttribute('aria-disabled', 'true');
-  await people.getByRole('button', { name: "Closed Account, Doesn't take messages" }).click();
+  await people.getByRole('button', { name: "Closed Account, Doesn't take messages" }).click({ force: true });
   await expect(drawer).toBeVisible();
   await people.getByRole('button', { name: 'Bob Mock' }).click();
   await expect(page.getByPlaceholder('Message...')).toBeVisible();
