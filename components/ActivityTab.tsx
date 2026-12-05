@@ -3,9 +3,11 @@ import { useBackState, useBackOverlay } from '../hooks/useBackState';
 import { useGestures } from '../hooks/useGestures';
 import { RefreshIndicator } from './RefreshIndicator';
 import { Icons } from '../constants';
-import { getConversations, getChatMessages, sendChatMessage, updateReadStatus, startConversation, markConversationRead, setConversationMuted, leaveConversation } from '../services/atp';
+import { getConversations, getChatMessages, sendChatMessage, updateReadStatus, startConversation, markConversationRead, setConversationMuted, leaveConversation, setMessageReaction } from '../services/atp';
+import ChatView from './ChatView';
+import { useAppStore } from '../store/useAppStore';
 import { ConversationFilter, ConversationFilterSegment, ConversationGroups, DeleteConversationSheet } from './ConversationList';
-import { Conversation, ChatMessage, User } from '../types';
+import { Conversation, ChatMessage, User, Post } from '../types';
 import NotificationButton from './NotificationButton';
 import EmojiDrawer from './EmojiDrawer';
 
@@ -46,7 +48,6 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
     const [cursor, setCursor] = useState<string | undefined>(undefined);
     const [isFetchingMore, setIsFetchingMore] = useState(false);
 
-    const messagesEndRef = useRef<HTMLDivElement>(null);
     const pollingRef = useRef<ReturnType<typeof setInterval> | null>(null);
     const listScrollRef = useRef<HTMLDivElement>(null);
 
@@ -197,16 +198,6 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
         };
     }, [activeConvo]);
 
-    // Auto-scroll vertically only
-    useEffect(() => {
-        if (messagesEndRef.current) {
-            const container = messagesEndRef.current.parentElement;
-            if (container) {
-                container.scrollTo({ top: container.scrollHeight, behavior: 'smooth' });
-            }
-        }
-    }, [messages]);
-
     const handleSendMessage = async () => {
         if (!inputText.trim() || !activeConvo) return;
         setSending(true);
@@ -221,6 +212,24 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
             setSending(false);
         }
     };
+
+    const { setViewingQuotedPost } = useAppStore();
+    const handleOpenPost = useCallback((post: Post) => setViewingQuotedPost(post), [setViewingQuotedPost]);
+
+    // ❤️ (double tap) and other reactions: shown at once, undone if Bluesky refuses.
+    const handleReact = useCallback(async (message: ChatMessage, value: string) => {
+        if (!activeConvo) return;
+        const has = !!message.reactions?.some(r => r.mine && r.value === value);
+        const update = (on: boolean) => setMessages(prev => prev.map(m => m.id !== message.id ? m : {
+            ...m,
+            reactions: on
+                ? [...(m.reactions ?? []), { value, mine: true }]
+                : (m.reactions ?? []).filter(r => !(r.mine && r.value === value)),
+        }));
+        update(!has);
+        try { await setMessageReaction(activeConvo.id, message.id, value, !has); }
+        catch (e) { console.error('Failed to react', e); update(has); }
+    }, [activeConvo]);
 
     const showListError = (message: string) => {
         setListError(message);
@@ -276,108 +285,31 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
         );
     }
 
-    // --- RENDER CHAT DETAIL VIEW ---
-    // Using fixed with max-w-md mx-auto to respect UI limits
+    // --- RENDER CHAT DETAIL VIEW --- (design "final": components/ChatView.tsx)
     if (activeConvo) {
         return (
-            <div className="w-full h-full bg-black text-white flex flex-col pt-[52px] relative z-[200]">
-                {/* Chat header, on the top grid (CLAUDE.md → Top controls layer): the
-                    global menu (x=12) and bell (right edge) stay visible over it; the
-                    back button sits next to the menu with the same style. */}
-                <div className="absolute top-0 left-0 right-0 z-[200] h-[52px] pl-[60px] pr-[60px] flex items-start pt-[7px] w-full pointer-events-auto bg-black border-b border-white/5">
-                    <button aria-label="Back" onClick={() => onChatConvoChange?.(null)} className="h-[40px] w-[40px] min-w-[40px] flex items-center justify-center rounded-full bg-black/60 backdrop-blur-3xl border border-white/20 text-white hover:bg-white/10 transition-all duration-300 shadow-2xl shrink-0">
-                        <Icons.ChevronLeft size={20} />
-                    </button>
-
-                    <div className="h-[40px] ml-2 flex items-center gap-2 min-w-0 flex-1 cursor-pointer active:opacity-70 transition-opacity" onClick={() => onUserInfoClick?.(activeConvo.peer)}>
-                        <img src={activeConvo.peer.avatarUrl} className="w-[34px] h-[34px] rounded-full bg-gray-800 object-cover border border-white/15 shrink-0" alt="" />
-                        <div className="flex flex-col min-w-0 justify-center">
-                            <span className="text-[13px] font-bold leading-tight text-white truncate">{activeConvo.peer.displayName || activeConvo.peer.handle}</span>
-                            <span className="text-[10px] text-blue-400 font-mono leading-none truncate">@{activeConvo.peer.handle.split('.')[0]}</span>
-                        </div>
-                    </div>
-                </div>
-
-                {/* Messages Area — fills available space between header and input */}
-                <div className="flex-1 overflow-y-auto no-scrollbar p-4 space-y-3 bg-[#0a0a0a]">
-                    {messages.length === 0 && (
-                        <div className="flex flex-col items-center justify-center h-full opacity-30 gap-3">
-                            <Icons.MessageCircle size={36} className="text-gray-500" />
-                            <p className="text-xs font-bold text-gray-500 uppercase tracking-widest">No messages yet</p>
-                        </div>
-                    )}
-                    {messages.map((msg) => {
-                        const isSelf = msg.isSelf;
-                        return (
-                            <div key={msg.id} className={`flex ${isSelf ? 'justify-end' : 'justify-start'}`}>
-                                <div
-                                    className={`max-w-[75%] px-4 py-2.5 text-sm leading-snug break-words shadow-sm ${isSelf
-                                        ? 'bg-blue-600 text-white rounded-2xl rounded-tr-sm'
-                                        : 'bg-[#1f1f1f] text-gray-100 rounded-2xl rounded-tl-sm border border-white/5'
-                                        }`}
-                                >
-                                    {msg.text}
-                                </div>
-                            </div>
-                        );
-                    })}
-                    <div ref={messagesEndRef} />
-                </div>
-
-                {/* Input Area — flush with the bottom dock */}
-                <div className="bg-black/95 backdrop-blur-xl border-t border-white/5 px-3 py-2 shrink-0 relative z-[201]">
-                    <input type="file" id="chat-attachment" className="hidden" accept="image/*,video/*" multiple onChange={(e) => { e.target.value = '' }} />
-                    <div className="flex items-end gap-1 bg-[#1a1a1a] rounded-[24px] pl-1 pr-2 py-1.5 border border-white/10 focus-within:border-blue-500/50 transition-colors">
-                        <button onClick={() => document.getElementById('chat-attachment')?.click()} className="w-8 h-8 rounded-full bg-white/5 text-gray-400 hover:bg-white/10 hover:text-white flex items-center justify-center shrink-0 mb-0.5 transition-colors" title="Attach Media">
-                            <Icons.Paperclip size={16} />
-                        </button>
-                        <button onClick={() => document.getElementById('chat-attachment')?.click()} className="w-8 h-8 rounded-full bg-transparent text-gray-400 hover:bg-white/5 hover:text-white flex items-center justify-center shrink-0 mb-0.5 transition-colors" title="GIFs">
-                            <Icons.Image size={18} />
-                        </button>
-                        <button 
-                            onClick={() => setIsEmojiDrawerOpen(true)} 
-                            className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 mb-0.5 transition-colors ${isEmojiDrawerOpen ? 'bg-yellow-500/20 text-yellow-300' : 'bg-transparent text-gray-400 hover:bg-white/5 hover:text-white'}`} 
-                            title="Emoji"
-                        >
-                            <Icons.Smile size={18} />
-                        </button>
-
-                        <textarea
-                            value={inputText}
-                            onChange={(e) => setInputText(e.target.value)}
-                            onKeyDown={(e) => {
-                                if (e.key === 'Enter' && !e.shiftKey) {
-                                    e.preventDefault();
-                                    handleSendMessage();
-                                }
-                            }}
-                            placeholder="Message..."
-                            className="flex-1 bg-transparent text-white text-sm max-h-32 min-h-[36px] py-2 focus:outline-none resize-none placeholder-gray-600 no-scrollbar"
-                            rows={1}
-                        />
-
-                        {inputText.trim() ? (
-                            <button
-                                onClick={handleSendMessage}
-                                disabled={sending}
-                                className="w-8 h-8 rounded-full bg-blue-600 text-white flex items-center justify-center shrink-0 mb-0.5 active:scale-90 transition-transform shadow-lg shadow-blue-600/20"
-                            >
-                                {sending ? <Icons.Loader2 size={16} className="animate-spin" /> : <Icons.ArrowUp size={18} strokeWidth={3} />}
-                            </button>
-                        ) : (
-                            <button className="w-8 h-8 rounded-full bg-white/5 text-gray-400 flex items-center justify-center shrink-0 mb-0.5">
-                                <Icons.Mic size={18} />
-                            </button>
-                        )}
-                    </div>
-                </div>
-                
-                <EmojiDrawer 
-                    isOpen={isEmojiDrawerOpen} 
-                    onClose={() => setIsEmojiDrawerOpen(false)} 
-                    onSelectEmoji={(emoji) => setInputText(prev => prev + emoji)} 
+            <ChatView
+                convo={activeConvo}
+                messages={messages}
+                inputText={inputText}
+                onInputChange={setInputText}
+                onSend={handleSendMessage}
+                sending={sending}
+                onBack={() => onChatConvoChange?.(null)}
+                onPeerClick={() => onUserInfoClick?.(activeConvo.peer)}
+                onAttach={() => document.getElementById('chat-attachment')?.click()}
+                onOpenEmoji={() => setIsEmojiDrawerOpen(true)}
+                isEmojiOpen={isEmojiDrawerOpen}
+                onReact={handleReact}
+                onOpenPost={handleOpenPost}
+            >
+                <input type="file" id="chat-attachment" className="hidden" accept="image/*,video/*" multiple onChange={(e) => { e.target.value = '' }} />
+                <EmojiDrawer
+                    isOpen={isEmojiDrawerOpen}
+                    onClose={() => setIsEmojiDrawerOpen(false)}
+                    onSelectEmoji={(emoji) => setInputText(prev => prev + emoji)}
                 />
-            </div>
+            </ChatView>
         );
     }
 

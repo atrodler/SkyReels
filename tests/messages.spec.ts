@@ -36,19 +36,52 @@ const CONVOS = [
   { id: 'c5', peer: PEOPLE[5], unread: 1, status: 'request', last: message('m5', 'Hola! Vi tu video del recital', PEOPLE[5].did, 120) },
 ].map((c) => ({ id: c.id, rev: '1', members: [me, c.peer], muted: false, unreadCount: c.unread, status: c.status ?? 'accepted', lastMessage: c.last }));
 
-/** Fake chat service: lists CONVOS and records every chat write. */
+const LUCIA = PEOPLE[0].did;
+const SHARED_POST = {
+  $type: 'app.bsky.embed.record#view',
+  record: {
+    $type: 'app.bsky.embed.record#viewRecord',
+    uri: 'at://did:plc:peer5/app.bsky.feed.post/shared1',
+    cid: 'bafyreidfayvfuwqa7qlnopdjiqrxzs6blmoeu4rujcjtnci5beludirz2a',
+    author: { did: PEOPLE[2].did, handle: PEOPLE[2].handle, displayName: PEOPLE[2].displayName, avatar: PEOPLE[2].avatar },
+    value: { $type: 'app.bsky.feed.post', text: 'The longest single take of the year', createdAt: ago(600) },
+    indexedAt: ago(600),
+    embeds: [{ $type: 'app.bsky.embed.images#view', images: [{ thumb: 'https://img.mock.test/shared-thumb.jpg', fullsize: 'https://img.mock.test/shared-full.jpg', alt: '' }] }],
+  },
+};
+/** Lucía's conversation, oldest first. */
+const chatMessages = (): any[] => [
+  message('x0', 'Holaa! cómo va?', LUCIA, 40),
+  message('x1', 'Bien! recién llego de viaje', me.did, 38),
+  message('x2', 'vos?', me.did, 38),
+  message('x3', 'Todo tranqui. ¿Viste el video que te mandé? 😂', LUCIA, 5),
+  message('x4', '', LUCIA, 5, SHARED_POST),
+  { ...message('x5', 'jajaja sí, lo vi tres veces', me.did, 4), reactions: [{ value: '😂', sender: { did: LUCIA }, createdAt: ago(3) }] },
+  message('x6', 'Es buenísimo', LUCIA, 3),
+];
+
+/** Fake chat service: lists CONVOS, serves `chat.messages` and records every chat write. */
 const mockChat = async (page: Page) => {
   const writes: { method: string; body: any }[] = [];
+  const chat = { messages: chatMessages() };
   await page.route(/chat\.bsky\.convo\.listConvos/, (route) => route.fulfill(reply({ convos: CONVOS })));
-  await page.route(/chat\.bsky\.convo\.getMessages/, (route) => route.fulfill(reply({ messages: [] })));
-  await page.route(/chat\.bsky\.convo\.(muteConvo|unmuteConvo|leaveConvo|updateRead|acceptConvo)/, async (route) => {
+  await page.route(/chat\.bsky\.convo\.getMessages/, (route) => route.fulfill(reply({ messages: [...chat.messages].reverse() })));
+  await page.route(/chat\.bsky\.convo\.(muteConvo|unmuteConvo|leaveConvo|updateRead|acceptConvo|addReaction|removeReaction)/, async (route) => {
     const request = route.request();
     if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS_HEADERS });
     const method = new URL(request.url()).pathname.split('.').pop()!;
     writes.push({ method, body: request.postDataJSON() });
-    return route.fulfill(reply(method === 'leaveConvo' ? { convoId: request.postDataJSON()?.convoId, rev: '2' } : { convo: CONVOS[0] }));
+    const body = request.postDataJSON();
+    if (method === 'addReaction' || method === 'removeReaction') {
+      const target = chat.messages.find((m) => m.id === body.messageId)!;
+      target.reactions = method === 'addReaction'
+        ? [...(target.reactions ?? []), { value: body.value, sender: { did: me.did }, createdAt: NOW.toISOString() }]
+        : (target.reactions ?? []).filter((r: any) => !(r.value === body.value && r.sender.did === me.did));
+      return route.fulfill(reply({ message: target }));
+    }
+    return route.fulfill(reply(method === 'leaveConvo' ? { convoId: body?.convoId, rev: '2' } : { convo: CONVOS[0] }));
   });
-  return writes;
+  return Object.assign(writes, { chat });
 };
 
 const openMessages = async (page: Page) => {
@@ -200,4 +233,68 @@ test('a finger swipe on a conversation opens its actions without changing tab; e
   const header = (await page.getByRole('heading', { name: 'Messages' }).boundingBox())!;
   await fingerSwipe(330, header.y + 60, -200);
   await expect.poll(() => currentTab(page)).toBe(3);
+});
+
+const openLuciaChat = async (page: Page) => {
+  await row(page, 'Lucía Fernández').click();
+  await expect(page.getByPlaceholder('Message...')).toBeVisible();
+  await page.waitForTimeout(500);
+};
+
+test('the chat: grouped bubbles, day pill, reactions, and a shared post that opens like a feed post', async ({ page }) => {
+  await mockBluesky(page);
+  await mockChat(page);
+  await openMessages(page);
+  await openLuciaChat(page);
+
+  await expect(page.getByText('Today', { exact: true })).toBeVisible();
+  await expect(page.locator('[data-message-id]')).toHaveCount(7);
+  await expect(page.locator('[data-message-id="x5"] [data-reaction="😂"]')).toBeVisible();
+  // The glow uses a color read from the photo (the fake avatars are blue-ish SVGs).
+  await expect(page.locator('[data-chat-glow]')).toHaveAttribute('data-chat-glow', /\d+,\d+,\d+/);
+
+  // The shared post is a mini reel; tapping it opens the post viewer, and Close returns to the chat.
+  const shared = page.getByRole('button', { name: 'Shared post by Cine Club' });
+  await expect(shared).toContainText('The longest single take of the year');
+  await shared.click();
+  await expect(page.getByRole('button', { name: 'Close' })).toBeVisible();
+  await page.getByRole('button', { name: 'Close' }).click();
+  await expect(page.getByPlaceholder('Message...')).toBeVisible();
+});
+
+test('double tap on a message sends ❤️ with the heart animation', async ({ page }) => {
+  await mockBluesky(page);
+  const writes = await mockChat(page);
+  await openMessages(page);
+  await openLuciaChat(page);
+
+  await page.locator('[data-message-id="x6"]').getByText('Es buenísimo').dblclick();
+  await expect(page.locator('[data-message-id="x6"] .animate-heart-beat')).toBeVisible();
+  await expect(page.locator('[data-message-id="x6"] [data-reaction="❤️"]')).toBeVisible();
+  await expect.poll(() => writes.find((w) => w.method === 'addReaction')?.body).toEqual({ convoId: 'c0', messageId: 'x6', value: '❤️' });
+  // A second double tap doesn't send it twice.
+  await page.locator('[data-message-id="x6"]').getByText('Es buenísimo').dblclick();
+  await page.waitForTimeout(400);
+  expect(writes.filter((w) => w.method === 'addReaction')).toHaveLength(1);
+});
+
+test('new messages while reading further up show "↓ N new" instead of jumping', async ({ page }) => {
+  await mockBluesky(page, { runningClock: true });
+  const writes = await mockChat(page);
+  // A long conversation, so there is room to scroll up.
+  writes.chat.messages = [...Array.from({ length: 30 }, (_, i) => message(`old${i}`, `Message number ${i}`, i % 2 ? me.did : LUCIA, 200 - i)), ...writes.chat.messages];
+  await openMessages(page);
+  await openLuciaChat(page);
+
+  const scroller = page.locator('[data-message-id]').first().locator('xpath=ancestor::div[contains(@class,"overflow-y-auto")][1]');
+  const atBottom = () => scroller.evaluate((el) => el.scrollHeight - el.scrollTop - el.clientHeight < 5);
+  await expect.poll(atBottom).toBe(true);
+  await scroller.evaluate((el) => { el.scrollTop = 0; });
+  writes.chat.messages.push(message('n1', 'Are you there?', LUCIA, 0), message('n2', 'Hello??', LUCIA, 0));
+  const pill = page.getByRole('button', { name: /2 new/ });
+  await expect(pill).toBeVisible({ timeout: 8000 }); // the chat refreshes every 3 s
+  expect(await scroller.evaluate((el) => el.scrollTop)).toBeLessThan(50);
+  await pill.click();
+  await expect.poll(atBottom).toBe(true);
+  await expect(pill).toHaveCount(0);
 });

@@ -125,6 +125,13 @@ export interface ChatMessage {
   };
   sentAt: string;
   isSelf?: boolean; // Helper for UI
+  /** ISO date (groups messages and shows the time). */
+  sentAtIso?: string;
+  /** Reactions, oldest first: the emoji and whether I sent it. */
+  reactions?: { value: string; mine: boolean }[];
+  /** A shared post (record embed), shown as a mini reel. */
+  post?: Post;
+  deleted?: boolean;
 }
 
 export interface Conversation {

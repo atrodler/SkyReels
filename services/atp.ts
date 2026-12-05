@@ -960,22 +960,35 @@ export const getChatMessages = async (convoId: string): Promise<ChatMessage[]> =
         const { data } = await agent.api.chat.bsky.convo.getMessages({ convoId, limit: 50 }, { headers: { 'atproto-proxy': PROXY_CHAT_DID } });
 
         return data.messages.map((msg: any) => {
+            const me = agent.session?.did;
             if (msg.$type === 'chat.bsky.convo.defs#deletedMessageView') {
                 return {
                     id: msg.id,
                     text: 'Message deleted',
                     sender: { did: msg.sender?.did || '' },
                     sentAt: formatRelativeTime(msg.sentAt),
-                    isSelf: msg.sender?.did === agent.session?.did
+                    sentAtIso: msg.sentAt,
+                    isSelf: msg.sender?.did === me,
+                    deleted: true,
                 };
+            }
+
+            // A shared post: record#view whose record is a viewRecord (mapped like a quoted post).
+            let post: ChatMessage['post'];
+            const shared = msg.embed?.$type === 'app.bsky.embed.record#view' ? msg.embed.record : null;
+            if (shared?.$type === 'app.bsky.embed.record#viewRecord') {
+                try { post = mapPostToLocal({ ...shared, record: shared.value }); } catch { post = undefined; }
             }
 
             return {
                 id: msg.id,
-                text: msg.text || (msg.embed ? 'Sent an attachment' : ''),
+                text: msg.text || (post ? '' : msg.embed ? 'Sent an attachment' : ''),
                 sender: { did: msg.sender?.did },
                 sentAt: formatRelativeTime(msg.sentAt),
-                isSelf: msg.sender?.did === agent.session?.did
+                sentAtIso: msg.sentAt,
+                isSelf: msg.sender?.did === me,
+                reactions: (msg.reactions ?? []).map((r: any) => ({ value: r.value, mine: r.sender?.did === me })),
+                post,
             };
         }).reverse(); // Chat usually expects oldest top, newest bottom (flex-col-reverse or array order)
     } catch (e) {
@@ -1013,6 +1026,12 @@ export const updateReadStatus = async (convoId: string) => {
 const chatCall = (method: 'muteConvo' | 'unmuteConvo' | 'leaveConvo' | 'acceptConvo' | 'updateRead', convoId: string) => {
     if (!agent.session) throw new Error('Not signed in');
     return (agent.api.chat.bsky.convo as any)[method]({ convoId }, { headers: { 'atproto-proxy': PROXY_CHAT_DID }, encoding: 'application/json' });
+};
+/** Adds or removes my emoji reaction on a message. Throws on failure. */
+export const setMessageReaction = (convoId: string, messageId: string, value: string, on: boolean) => {
+    if (!agent.session) throw new Error('Not signed in');
+    const convo = agent.api.chat.bsky.convo as any;
+    return convo[on ? 'addReaction' : 'removeReaction']({ convoId, messageId, value }, { headers: { 'atproto-proxy': PROXY_CHAT_DID }, encoding: 'application/json' });
 };
 /** Marks a conversation as read. Throws on failure. */
 export const markConversationRead = (convoId: string) => chatCall('updateRead', convoId);
