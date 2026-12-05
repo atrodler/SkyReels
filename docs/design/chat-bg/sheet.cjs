@@ -1,10 +1,19 @@
 // Chat background options: shots of the real chat (tests/zz-chatbg, deleted after) on one sheet.
-// Run: node docs/design/chat-bg/sheet.cjs [minimal] → options.png / options-minimal.png
+// Run: node docs/design/chat-bg/sheet.cjs [minimal|styles] → options.png / options-minimal.png / options-styles.png
 module.paths.unshift('/home/user/SkyReels/node_modules');
 const fs = require('fs'); const path = require('path'); const { chromium } = require('playwright');
 const D = __dirname;
 const MINIMAL = process.argv[2] === 'minimal';
-const OPTIONS = MINIMAL ? [
+const STYLES = process.argv[2] === 'styles';
+const OPTIONS = STYLES ? [
+  ['now', 'Ahora', 'Como referencia.'],
+  ['s1', 'S1 · Blanco y negro', 'Sin brillos ni bordes. Mis mensajes blancos con letra negra, los suyos gris oscuro. Lo más limpio y elegante, estilo Apple.'],
+  ['s2', 'S2 · Sin globos', 'Como un guion o una transcripción: solo texto, los suyos en gris a la izquierda y los míos en blanco a la derecha, con aire entre bloques.'],
+  ['s3', 'S3 · Papel', 'El chat en color papel crema con mensajes blancos y negros, como una carta. Un contraste fuerte con el resto de la app, que es negra.'],
+  ['s4', 'S4 · Tono sobre tono', 'Todo el chat en un tono oscuro de su color, mis mensajes en su color pleno. Cada conversación tiene su propio color, sin degradés.'],
+  ['s5', 'S5 · Editorial', 'Letra serif grande, globos casi cuadrados con borde fino, mis mensajes en marfil. Como una revista.'],
+  ['s6', 'S6 · Mono', 'Letra monoespaciada, globos rectos con una rayita: de su color en los suyos y blanca en los míos. Técnico y sobrio.'],
+] : MINIMAL ? [
   ['now', 'Ahora', 'Como referencia.'],
   ['m1', 'M1 · Negro y una línea', 'Negro puro. Su color aparece solo en una línea finísima bajo el encabezado.'],
   ['m2', 'M2 · Grafito cálido', 'Un casi-negro apenas cálido, liso, sin nada más. Como papel oscuro.'],
@@ -30,8 +39,8 @@ h1{font-size:34px;margin:0 0 6px} p.lead{color:#9ca3af;font-size:15px;margin:0 0
 .card h2{font-size:18px;margin:10px 0 4px} .card p{font-size:13px;color:#9ca3af;margin:0;line-height:1.4}
 .card img{width:330px;border-radius:22px;border:1px solid rgba(255,255,255,.12);display:block}
 </style></head><body>
-<h1>Chat · opciones de fondo${MINIMAL ? ' · minimalistas' : ''}</h1>
-<p class="lead">Capturas del chat real en un teléfono de 390 px. Para comparar, todas usan la misma foto de ejemplo (tonos de atardecer); en la app el color sale de la foto de cada persona. Los mensajes no cambian, solo el fondo.</p>
+<h1>${STYLES ? 'Chat · estilos completos' : 'Chat · opciones de fondo' + (MINIMAL ? ' · minimalistas' : '')}</h1>
+<p class="lead">Capturas del chat real en un teléfono de 390 px. Para comparar, todas usan la misma foto de ejemplo (tonos de atardecer); en la app el color sale de la foto de cada persona. ${STYLES ? 'Acá cambia todo el chat: mensajes, letra y fondo.' : 'Los mensajes no cambian, solo el fondo.'}</p>
 <div class="grid">${OPTIONS.map(([f, t, n]) => `<div class="card"><img src="${img(f)}"><h2>${t}</h2><p>${n}</p></div>`).join('')}</div>
 </body></html>`;
 (async () => {
@@ -39,6 +48,6 @@ h1{font-size:34px;margin:0 0 6px} p.lead{color:#9ca3af;font-size:15px;margin:0 0
   const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--headless', '--no-sandbox'] });
   const page = await browser.newPage({ viewport: { width: 1520, height: 900 }, deviceScaleFactor: 1.5 });
   await page.goto('file://' + file); await page.waitForTimeout(500);
-  await page.screenshot({ path: path.join(D, MINIMAL ? 'options-minimal.png' : 'options.png'), fullPage: true });
+  await page.screenshot({ path: path.join(D, STYLES ? 'options-styles.png' : MINIMAL ? 'options-minimal.png' : 'options.png'), fullPage: true });
   await browser.close(); fs.unlinkSync(file);
 })();
