@@ -105,7 +105,7 @@ const openMessages = async (page: Page) => {
   await expect(page.getByText('A portrait photo with a caption').first()).toBeVisible();
   await page.waitForTimeout(1200);
   await page.locator('div[class*="z-[66]"] button').nth(3).click();
-  await expect(page.getByPlaceholder('Search messages...')).toBeInViewport();
+  await expect(page.getByRole('button', { name: 'Search messages' })).toBeInViewport();
   await page.waitForTimeout(400);
 };
 
@@ -159,11 +159,42 @@ test('Unread, Requests and the search field filter the list', async ({ page }) =
   await page.getByRole('radio', { name: 'All' }).click();
   await expect(page.locator('[data-convo-row]')).toHaveCount(5);
 
+  await page.getByRole('button', { name: 'Search messages' }).click();
+  await expect(page.getByPlaceholder('Search messages...')).toBeFocused();
   await page.getByPlaceholder('Search messages...').fill('archivos');
   await expect(page.locator('[data-convo-row]')).toHaveCount(1);
   await expect(row(page, 'Mateo')).toBeVisible();
   await page.getByPlaceholder('Search messages...').fill('nobody');
   await expect(page.getByText('No matches')).toBeVisible();
+  // Closing the search (X or back) clears it and brings the inboxes back.
+  await page.getByRole('button', { name: 'Close search' }).click();
+  await expect(page.getByPlaceholder('Search messages...')).toHaveCount(0);
+  await expect(page.locator('[data-convo-row]')).toHaveCount(5);
+  await page.getByRole('button', { name: 'Search messages' }).click();
+  await page.getByPlaceholder('Search messages...').fill('nobody');
+  await page.goBack();
+  await expect(page.getByPlaceholder('Search messages...')).toHaveCount(0);
+  await expect(page.getByRole('radio', { name: 'All' })).toBeVisible();
+  await expect(page.locator('[data-convo-row]')).toHaveCount(5);
+});
+
+for (const phoneWidth of [0, 360]) test(`the header: the inbox pill is centred and never touches New message or search${phoneWidth ? ` (${phoneWidth} px)` : ''}`, async ({ page }) => {
+  if (phoneWidth) await page.setViewportSize({ width: phoneWidth, height: 760 });
+  await mockBluesky(page);
+  await mockChat(page);
+  await openMessages(page);
+  const box = async (name: string, role: 'button' | 'radiogroup' = 'button') => (await page.getByRole(role, { name, exact: true }).boundingBox())!;
+  const width = page.viewportSize()!.width;
+  for (const tab of [/^All/, /^Unread/, /^Requests/]) {
+    await page.getByRole('radio', { name: tab }).click();
+    await page.waitForTimeout(400);
+    const pill = await box('Show', 'radiogroup');
+    const compose = await box('New message');
+    const search = await box('Search messages');
+    expect(Math.abs(pill.x + pill.width / 2 - width / 2)).toBeLessThan(1);
+    expect(pill.x - (compose.x + compose.width)).toBeGreaterThanOrEqual(4);
+    expect(search.x - (pill.x + pill.width)).toBeGreaterThanOrEqual(4);
+  }
 });
 
 test('swiping a conversation left shows Read, Mute and Delete, and they are sent to Bluesky', async ({ page }) => {
@@ -215,7 +246,7 @@ test('a short drag closes the actions again, and back closes the delete sheet', 
   await expect(content).not.toHaveCSS('transform', closed);
   await content.click(); // tapping an open row closes it instead of opening the chat
   await expect(content).toHaveCSS('transform', closed);
-  await expect(page.getByPlaceholder('Search messages...')).toBeInViewport();
+  await expect(page.getByRole('button', { name: 'Search messages' })).toBeInViewport();
 
   await swipeLeft(page, 'Tomás Ibarra');
   await row(page, 'Tomás Ibarra').getByRole('button', { name: 'Delete', exact: true }).click();
@@ -246,7 +277,7 @@ test('a finger swipe on a conversation opens its actions without changing tab; e
   await expect(row(page, 'Mateo').getByRole('button', { name: 'Mute', exact: true })).toBeInViewport();
 
   // On the header the usual swipe between tabs still works.
-  const header = (await page.getByRole('heading', { name: 'Messages' }).boundingBox())!;
+  const header = (await page.getByRole('radiogroup', { name: 'Show' }).boundingBox())!;
   await fingerSwipe(330, header.y + 60, -200);
   await expect.poll(() => currentTab(page)).toBe(3);
 });

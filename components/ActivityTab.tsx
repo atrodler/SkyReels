@@ -60,6 +60,14 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
     const [isEmojiDrawerOpen, setIsEmojiDrawerOpen] = useState(false);
     const [filter, setFilter] = useState<ConversationFilter>('all');
     const [searchQuery, setSearchQuery] = useState('');
+    // Search opens a field in the header; closing it clears what was typed.
+    const [isSearchOpen, setIsSearchOpenRaw] = useState(false);
+    const searchInputRef = useRef<HTMLInputElement>(null);
+    const setIsSearchOpen = useCallback((open: boolean) => {
+        setIsSearchOpenRaw(open);
+        if (!open) setSearchQuery('');
+    }, []);
+    useEffect(() => { if (isSearchOpen) searchInputRef.current?.focus(); }, [isSearchOpen]);
     const [deleteTarget, setDeleteTarget] = useState<Conversation | null>(null);
     const [listError, setListError] = useState<string | null>(null);
     /** Someone picked in "New message": opened like a profile's Message button. */
@@ -80,6 +88,7 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
         restore: (convo) => setActiveConvo(convo ?? null),
     });
     useBackOverlay('chatEmoji', isEmojiDrawerOpen, setIsEmojiDrawerOpen, { tab: 2 });
+    useBackOverlay('messagesSearch', isSearchOpen, setIsSearchOpen, { tab: 2 });
 
     // Sync active convo state with parent (App.tsx)
     useEffect(() => {
@@ -454,14 +463,39 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
     return (
         <div ref={rootRef} className="w-full h-full bg-black text-white overflow-hidden flex flex-col relative">
             <div aria-hidden="true" className="absolute inset-0 pointer-events-none" style={{ background: 'radial-gradient(120% 50% at 50% -10%, rgba(59,130,246,0.16), transparent 60%)' }} />
-            {/* Header on the top grid: menu (x=12) and bell are global; the title at x=72,
-                compose 48 px left of the bell. */}
-            <div className="relative pl-[72px] pr-[60px] flex items-start justify-between pt-[7px] z-30 h-[52px] shrink-0">
-                <div className="h-[40px] flex items-center">
-                    <h1 className="text-[22px] font-black tracking-tighter">Messages</h1>
-                </div>
-                <button aria-label="New message" onClick={() => setIsNewMessageOpen(true)} className="w-[40px] h-[40px] flex items-center justify-center rounded-full bg-black/60 backdrop-blur-3xl border border-white/20 text-white hover:bg-white/10 transition-colors shadow-2xl">
+            {/* Header on the top grid (design "H4 · A", owner 2026-12-05): menu (x=12) and
+                bell are global; "New message" next to the menu, search next to the bell,
+                the inbox pill centred on the screen. Search opens a field between the two. */}
+            <div className="relative h-[52px] shrink-0 z-30">
+                <h1 className="sr-only">Messages</h1>
+                <button aria-label="New message" onClick={() => setIsNewMessageOpen(true)} className="absolute top-[7px] left-[60px] w-[40px] h-[40px] flex items-center justify-center rounded-full bg-black/60 backdrop-blur-3xl border border-white/20 text-white hover:bg-white/10 transition-colors shadow-2xl">
                     <Icons.SquarePen size={20} />
+                </button>
+                {isSearchOpen ? (
+                    <div className="absolute top-[7px] left-[108px] right-[108px] h-[40px] px-3 flex items-center gap-2 bg-black/60 backdrop-blur-3xl border border-white/20 rounded-full">
+                        <Icons.Search size={16} className="text-gray-500 flex-shrink-0" />
+                        <input
+                            ref={searchInputRef}
+                            type="text"
+                            value={searchQuery}
+                            onChange={(e) => setSearchQuery(e.target.value)}
+                            placeholder="Search messages..."
+                            className="bg-transparent text-[13px] font-bold w-full min-w-0 focus:outline-none placeholder-gray-500 text-white"
+                        />
+                    </div>
+                ) : (
+                    <div className="absolute top-[7px] left-0 right-0 flex justify-center pointer-events-none">
+                        <div className="pointer-events-auto">
+                            <ConversationFilterSegment value={filter} onChange={setFilter} unread={unreadCount} requests={requests.length} />
+                        </div>
+                    </div>
+                )}
+                <button
+                    aria-label={isSearchOpen ? 'Close search' : 'Search messages'}
+                    onClick={() => setIsSearchOpen(!isSearchOpen)}
+                    className="absolute top-[7px] right-[60px] w-[40px] h-[40px] flex items-center justify-center rounded-full bg-black/60 backdrop-blur-3xl border border-white/20 text-white hover:bg-white/10 transition-colors shadow-2xl"
+                >
+                    {isSearchOpen ? <Icons.X size={20} /> : <Icons.Search size={20} />}
                 </button>
             </div>
 
@@ -474,22 +508,6 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
                 style={{ transform: pullY > 0 ? `translateY(${pullY}px)` : undefined, transition: pullTransition ?? 'none' }}
                 {...pullHandlers}
             >
-                <div className="pt-2">
-                    <ConversationFilterSegment value={filter} onChange={setFilter} unread={unreadCount} requests={requests.length} />
-                </div>
-
-                {/* Search: filters the loaded conversations by name, handle or last message */}
-                <div className="mt-2.5 h-[40px] rounded-[12px] bg-white/5 border border-white/10 flex items-center gap-2.5 px-3.5 focus-within:bg-white/10 transition-colors">
-                    <Icons.Search size={16} className="text-gray-500 flex-shrink-0" />
-                    <input
-                        type="text"
-                        value={searchQuery}
-                        onChange={(e) => setSearchQuery(e.target.value)}
-                        placeholder="Search messages..."
-                        className="bg-transparent text-[14px] w-full focus:outline-none placeholder-gray-500 text-gray-200"
-                    />
-                </div>
-
                 {isLoading && conversations.length === 0 ? (
                     <div className="py-20 flex justify-center">
                         <Icons.Loader2 className="animate-spin text-blue-500" size={24} />

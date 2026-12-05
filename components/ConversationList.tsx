@@ -35,6 +35,12 @@ const groupOf = (iso?: string): string => {
 };
 
 /** All / Unread / Requests, the L1 segment used in Settings and the post menu. */
+/**
+ * The inboxes as the Messages header's pill (design "H4 · A", owner 2026-12-05):
+ * like Explore's, the active one white with its name, the others an icon with
+ * a small blue count. Centred on the screen between "New message" and search;
+ * on phones narrower than 375 px the active one is only its icon, so it never touches them.
+ */
 export const ConversationFilterSegment: React.FC<{
     value: ConversationFilter;
     onChange: (value: ConversationFilter) => void;
@@ -47,7 +53,7 @@ export const ConversationFilterSegment: React.FC<{
         { value: 'requests', label: 'Requests', icon: Icons.UserPlus, count: requests },
     ];
     return (
-        <div role="radiogroup" aria-label="Show" className="flex gap-[3px] p-[3px] rounded-[12px] bg-black/70 border border-white/[0.06]">
+        <div role="radiogroup" aria-label="Show" className="h-[40px] p-[3px] gap-1 flex items-center bg-black/60 backdrop-blur-3xl border border-white/20 rounded-full shadow-2xl">
             {choices.map(choice => {
                 const on = choice.value === value;
                 const Icon = choice.icon;
@@ -58,13 +64,12 @@ export const ConversationFilterSegment: React.FC<{
                         aria-checked={on}
                         aria-label={choice.count ? `${choice.label} (${choice.count})` : choice.label}
                         onClick={() => { if (!on) onChange(choice.value); }}
-                        style={{ flexGrow: on ? 1.8 : 1 }}
-                        className={`basis-0 min-w-0 h-[34px] rounded-[9px] flex items-center justify-center overflow-hidden transition-[flex-grow,background-color,color] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] ${on ? 'bg-white/[0.13] text-white shadow-[0_1px_2px_rgba(0,0,0,.6)]' : 'text-gray-400 [@media(hover:hover)]:hover:text-gray-200 active:bg-white/[0.08]'}`}
+                        className={`relative h-full rounded-full flex items-center justify-center whitespace-nowrap transition-all duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] ${on ? 'bg-white text-black shadow-lg px-2.5 gap-1 max-[374px]:w-[44px] max-[374px]:px-0' : 'w-[34px] text-white/70 [@media(hover:hover)]:hover:text-white'}`}
                     >
-                        <Icon size={16} className={`flex-shrink-0 transition-colors duration-300 ${on ? 'text-blue-400' : ''}`} />
-                        <span aria-hidden="true" className={`text-[12px] font-bold whitespace-nowrap overflow-hidden transition-[max-width,opacity,margin] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] ${on ? 'max-w-[90px] opacity-100 ml-1.5' : 'max-w-0 opacity-0 ml-0'}`}>{choice.label}</span>
-                        {choice.count > 0 && (
-                            <span aria-hidden="true" className={`ml-1.5 min-w-[18px] h-[16px] px-1 rounded-full text-[10px] font-black leading-[16px] text-center flex-shrink-0 ${on ? 'bg-blue-500 text-white shadow-[0_0_10px_rgba(59,130,246,0.6)]' : 'bg-white/10 text-gray-300'}`}>{choice.count}</span>
+                        <Icon size={on ? 16 : 18} className="flex-shrink-0" />
+                        {on && <span aria-hidden="true" className="text-[12px] font-black max-[374px]:hidden">{choice.label}</span>}
+                        {!on && choice.count > 0 && (
+                            <span aria-hidden="true" className="absolute -top-0.5 -right-0.5 min-w-[15px] h-[15px] px-[3px] rounded-full bg-blue-500 text-[9px] font-black text-white flex items-center justify-center border-2 border-black">{choice.count}</span>
                         )}
                     </button>
                 );

@@ -251,7 +251,7 @@ test('back leaves an open chat and returns to the conversation list', async ({ p
 
   await dock(page, 3).click();
   await page.waitForTimeout(600);
-  const list = page.getByPlaceholder('Search messages...');
+  const list = page.getByRole('button', { name: 'Search messages' });
   await expect(list).toBeInViewport();
   await page.getByText(/Bob Mock|bob\.mock\.test/).locator('visible=true').last().click();
   await expect(list).toHaveCount(0);
