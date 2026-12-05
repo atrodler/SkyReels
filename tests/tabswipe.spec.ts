@@ -2,7 +2,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { mockBluesky } from './mockBluesky';
 
 // Horizontal swipes go through the app in this order (hooks/useTabSwipe.ts):
-//   side menu ← Home → Explore → Feeds → Trends → Messages
+//   side menu ← Home → Explore → Feeds → Trends → Messages: All → Unread → Requests
 //     → Profile: Posts → Replies → Media → Feeds → Lists → notifications panel
 
 const openApp = async (page: Page) => {
@@ -24,6 +24,10 @@ const where = async (page: Page) => {
   if (!Number.isInteger(tab)) return `moving:${tab}`;
   if (tab === 1) return `search:${section}`;
   if (tab === 3) return `profile:${profileTab}`;
+  if (tab === 2) {
+    const inbox = await page.getByRole('radiogroup', { name: 'Show' }).getByRole('radio', { checked: true }).getAttribute('aria-label');
+    return `messages:${inbox?.replace(/ \(\d+\)$/, '')}`;
+  }
   return ['home', '', 'messages'][tab];
 };
 
@@ -45,9 +49,9 @@ const swipe = async (page: Page, dx: number, { y = 450, steps = 10 } = {}) => {
 
 const notificationsVisible = (page: Page) => page.getByText('followed you').first().isVisible();
 
-test('swiping left goes Home → Explore → Feeds → Trends → Messages → Profile tabs → notifications, and back', async ({ page }) => {
+test('swiping left goes Home → Explore → Feeds → Trends → Messages inboxes → Profile tabs → notifications, and back', async ({ page }) => {
   await openApp(page);
-  const forward = ['search:explore', 'search:feeds', 'search:trends', 'messages',
+  const forward = ['search:explore', 'search:feeds', 'search:trends', 'messages:All', 'messages:Unread', 'messages:Requests',
     'profile:Posts', 'profile:Replies', 'profile:Media', 'profile:Feeds', 'profile:Lists'];
   for (const expected of forward) {
     await swipe(page, -250);
@@ -61,7 +65,7 @@ test('swiping left goes Home → Explore → Feeds → Trends → Messages → P
   expect(await notificationsVisible(page)).toBe(false);
 
   const backward = ['profile:Feeds', 'profile:Media', 'profile:Replies', 'profile:Posts',
-    'messages', 'search:trends', 'search:feeds', 'search:explore', 'home'];
+    'messages:Requests', 'messages:Unread', 'messages:All', 'search:trends', 'search:feeds', 'search:explore', 'home'];
   for (const expected of backward) {
     await swipe(page, 250);
     expect(await where(page)).toBe(expected);

@@ -1,5 +1,7 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { createPortal } from 'react-dom';
+import React, { useState, useEffect, useRef, useCallback, useImperativeHandle } from 'react';
+import { createPortal, flushSync } from 'react-dom';
+import { TAB_SWIPE_SETTLE_MS } from '../config';
+import { animateValue, type SwipeDirection, type SwipeMover } from '../hooks/useTabSwipe';
 import { useBackState, useBackOverlay } from '../hooks/useBackState';
 import { useGestures } from '../hooks/useGestures';
 import { RefreshIndicator } from './RefreshIndicator';
@@ -30,7 +32,16 @@ const LOAD_RETRY_DELAYS_MS = [1000, 3000, 6000];
 /** Coming back to Messages reloads the list when it is older than this. */
 const RELOAD_AFTER_MS = 60_000;
 
+/** Horizontal swipes between the inboxes (All → Unread → Requests), like Explore's sections. */
+export interface MessagesSwipeHandle {
+    subTabMover: (direction: SwipeDirection) => SwipeMover | null;
+    /** Arriving from another tab: its first or last inbox, without animation. */
+    jumpToInbox: (where: 'first' | 'last') => void;
+}
+const INBOXES: ConversationFilter[] = ['all', 'unread', 'requests'];
+
 interface ActivityTabProps {
+    swipeRef?: React.Ref<MessagesSwipeHandle>;
     startChatWithUser?: User | null;
     onChatStarted?: () => void;
     onChatOpen?: (isOpen: boolean) => void;
@@ -41,6 +52,7 @@ interface ActivityTabProps {
 }
 
 const ActivityTab: React.FC<ActivityTabProps> = ({
+    swipeRef,
     startChatWithUser,
     onChatStarted,
     onChatOpen,
@@ -89,6 +101,34 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
     });
     useBackOverlay('chatEmoji', isEmojiDrawerOpen, setIsEmojiDrawerOpen, { tab: 2 });
     useBackOverlay('messagesSearch', isSearchOpen, setIsSearchOpen, { tab: 2 });
+
+    // Only the shown inbox exists: it slides out and the next one slides in (like the profile's tabs).
+    const listContentRef = useRef<HTMLDivElement>(null);
+    useImperativeHandle(swipeRef, () => ({
+        subTabMover: (direction) => {
+            const el = listContentRef.current;
+            if (!el || isSearchOpen) return null;
+            const target = INBOXES.indexOf(filter) + direction;
+            if (target < 0 || target >= INBOXES.length) return null;
+            const width = el.clientWidth;
+            const place = (x: number) => {
+                el.style.transform = x ? `translateX(${x}px)` : '';
+                el.style.opacity = x ? String(1 - Math.min(Math.abs(x) / width, 1) * 0.6) : '';
+            };
+            return {
+                move: (dx) => place(-direction * Math.min(dx, width)),
+                settle: (go) => {
+                    const from = parseFloat(el.style.transform.replace('translateX(', '')) || 0;
+                    if (!go) { animateValue(from, 0, TAB_SWIPE_SETTLE_MS, place); return; }
+                    animateValue(from, -direction * width, TAB_SWIPE_SETTLE_MS / 2, place, () => {
+                        flushSync(() => setFilter(INBOXES[target]));
+                        animateValue(direction * width * 0.35, 0, TAB_SWIPE_SETTLE_MS, place);
+                    });
+                },
+            };
+        },
+        jumpToInbox: (where) => { if (!isSearchOpen) setFilter(where === 'first' ? INBOXES[0] : INBOXES[INBOXES.length - 1]); },
+    }), [filter, isSearchOpen]);
 
     // Sync active convo state with parent (App.tsx)
     useEffect(() => {
@@ -484,7 +524,7 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
                         />
                     </div>
                 ) : (
-                    <div className="absolute top-[7px] left-0 right-0 flex justify-center pointer-events-none">
+                    <div data-pill-area className="absolute top-[7px] left-0 right-0 flex justify-center pointer-events-none">
                         <div className="pointer-events-auto">
                             <ConversationFilterSegment value={filter} onChange={setFilter} unread={unreadCount} requests={requests.length} />
                         </div>
@@ -508,6 +548,7 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
                 style={{ transform: pullY > 0 ? `translateY(${pullY}px)` : undefined, transition: pullTransition ?? 'none' }}
                 {...pullHandlers}
             >
+                <div ref={listContentRef}>
                 {isLoading && conversations.length === 0 ? (
                     <div className="py-20 flex justify-center">
                         <Icons.Loader2 className="animate-spin text-blue-500" size={24} />
@@ -552,6 +593,7 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
                         {!query && filter === 'all' && <p className="text-xs text-gray-600 mt-1">Start a chat with someone!</p>}
                     </div>
                 )}
+                </div>
             </div>
             </div>
 

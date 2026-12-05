@@ -3,6 +3,7 @@ import { HashRouter } from 'react-router-dom';
 import FeedItem from './components/FeedItem';
 import { type SearchTabHandle } from './components/SearchTab';
 import type { ProfileSwipeHandle } from './components/ProfileTab';
+import type { MessagesSwipeHandle } from './components/ActivityTab';
 import AnimatedDropdown from './components/AnimatedDropdown';
 
 // Lazy-loaded tabs — not needed on first paint; each becomes its own JS chunk
@@ -290,6 +291,7 @@ const App: React.FC = () => {
     const feedContainerRef = useRef<HTMLDivElement>(null);
     const searchTabRef = useRef<SearchTabHandle>(null);
     const profileSwipeRef = useRef<ProfileSwipeHandle>(null);
+    const messagesSwipeRef = useRef<MessagesSwipeHandle>(null);
     const infiniteSentinelRef = useRef<HTMLDivElement>(null);
     const followingMenuRef = useRef(null);
     const forYouMenuRef = useRef(null);
@@ -803,7 +805,7 @@ const App: React.FC = () => {
         if (isAuthenticated) startBackNavigation();
     }, [isAuthenticated]);
 
-    // ── Horizontal swipes: menu ← Home → Explore → Feeds → Trends → Messages → Profile ──
+    // ── Horizontal swipes: menu ← Home → Explore → Feeds → Trends → Messages (All → Unread → Requests) → Profile ──
     const pageMover = (direction: SwipeDirection): SwipeMover | null => {
         const el = mainScrollRef.current;
         if (!el) return null;
@@ -813,6 +815,8 @@ const App: React.FC = () => {
         if (target < TAB.HOME || target > TAB.PROFILE) return null;
         // Arriving at Search from the right shows its last section (Trends).
         if (target === TAB.SEARCH) searchTabRef.current?.jumpToSubTab(direction === 1 ? 'EXPLORE' : 'TRENDS');
+        // Same for Messages: from the right it shows its last inbox (Requests).
+        if (target === TAB.ACTIVITY) messagesSwipeRef.current?.jumpToInbox(direction === 1 ? 'first' : 'last');
         el.style.scrollSnapType = 'none';
         return {
             move: (dx) => { el.scrollLeft = page * width + direction * Math.min(dx, width); },
@@ -861,6 +865,7 @@ const App: React.FC = () => {
             const page = mainScrollRef.current ? Math.round(mainScrollRef.current.scrollLeft / mainScrollRef.current.clientWidth) : activeIndex;
             if (page === TAB.HOME && direction === -1) return panelMover('left');
             if (page === TAB.SEARCH) return searchTabRef.current?.subTabMover(direction) ?? pageMover(direction);
+            if (page === TAB.ACTIVITY) return messagesSwipeRef.current?.subTabMover(direction) ?? pageMover(direction);
             if (page === TAB.PROFILE) {
                 // Posts → Replies → Media → Feeds → Lists, then the notifications panel.
                 return profileSwipeRef.current?.subTabMover(direction)
@@ -1219,7 +1224,7 @@ const App: React.FC = () => {
                             </div>
                             <div className="min-w-full h-full snap-start snap-stop-always overflow-hidden z-20">
                                 <Suspense fallback={<div className="w-full h-full bg-black" />}>
-                                <ActivityTab startChatWithUser={pendingChatUser} onChatStarted={() => setPendingChatUser(null)} onChatOpen={setIsChatOpen} onChatConvoChange={setActiveChatConvo} onUserInfoClick={(user) => handleNavigateToProfile(user)} isAuthenticated={isAuthenticated} activeConvoOverride={activeChatConvo} />
+                                <ActivityTab swipeRef={messagesSwipeRef} startChatWithUser={pendingChatUser} onChatStarted={() => setPendingChatUser(null)} onChatOpen={setIsChatOpen} onChatConvoChange={setActiveChatConvo} onUserInfoClick={(user) => handleNavigateToProfile(user)} isAuthenticated={isAuthenticated} activeConvoOverride={activeChatConvo} />
                                 </Suspense>
                             </div>
                             <div className="min-w-full h-full snap-start snap-stop-always overflow-hidden z-20">

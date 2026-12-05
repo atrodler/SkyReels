@@ -257,7 +257,7 @@ test('a short drag closes the actions again, and back closes the delete sheet', 
   expect(await currentTab(page)).toBe(2);
 });
 
-test('a finger swipe on a conversation opens its actions without changing tab; elsewhere it still changes tab', async ({ page }) => {
+test('a finger swipe on a conversation opens its actions without changing tab; elsewhere it changes inbox, then tab', async ({ page }) => {
   await mockBluesky(page);
   await mockChat(page);
   await openMessages(page);
@@ -276,9 +276,20 @@ test('a finger swipe on a conversation opens its actions without changing tab; e
   expect(await currentTab(page)).toBe(2);
   await expect(row(page, 'Mateo').getByRole('button', { name: 'Mute', exact: true })).toBeInViewport();
 
-  // On the header the usual swipe between tabs still works.
+  // Elsewhere a swipe changes inbox (All → Unread → Requests, like Explore's
+  // sections), then the tab after the last one.
   const header = (await page.getByRole('radiogroup', { name: 'Show' }).boundingBox())!;
-  await fingerSwipe(330, header.y + 60, -200);
+  const inbox = page.getByRole('radiogroup', { name: 'Show' }).getByRole('radio', { checked: true });
+  await fingerSwipe(330, header.y + 20, -200);
+  await expect(inbox).toHaveAttribute('aria-label', /^Unread/);
+  expect(await currentTab(page)).toBe(2);
+  await fingerSwipe(330, header.y + 20, -200);
+  await expect(inbox).toHaveAttribute('aria-label', /^Requests/);
+  await expect(page.locator('[data-request]')).toHaveCount(1);
+  await fingerSwipe(60, header.y + 20, 200);
+  await expect(inbox).toHaveAttribute('aria-label', /^Unread/);
+  await fingerSwipe(330, header.y + 20, -200);
+  await fingerSwipe(330, header.y + 20, -200);
   await expect.poll(() => currentTab(page)).toBe(3);
 });
 

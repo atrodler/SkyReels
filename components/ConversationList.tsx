@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icons } from '../constants';
 import { Conversation } from '../types';
@@ -35,11 +35,15 @@ const groupOf = (iso?: string): string => {
 };
 
 /** All / Unread / Requests, the L1 segment used in Settings and the post menu. */
+/** Space kept free on each side of the centred pill: menu/bell + New message/search + a gap. */
+const PILL_SIDE_ROOM = 106;
+
 /**
  * The inboxes as the Messages header's pill (design "H4 · A", owner 2026-12-05):
- * like Explore's, the active one white with its name, the others an icon with
- * a small blue count. Centred on the screen between "New message" and search;
- * on phones narrower than 375 px the active one is only its icon, so it never touches them.
+ * exactly Explore's pill (owner: same spacing) — the active one white with its
+ * name, the others an icon with a small blue count. Centred on the screen
+ * (`[data-pill-area]`) between "New message" and search; when the active name
+ * would make it touch them, the active one is only its icon.
  */
 export const ConversationFilterSegment: React.FC<{
     value: ConversationFilter;
@@ -52,11 +56,40 @@ export const ConversationFilterSegment: React.FC<{
         { value: 'unread', label: 'Unread', icon: Icons.MailOpen, count: unread },
         { value: 'requests', label: 'Requests', icon: Icons.UserPlus, count: requests },
     ];
+    const pillRef = useRef<HTMLDivElement>(null);
+    const measureRef = useRef<HTMLSpanElement>(null);
+    const [areaWidth, setAreaWidth] = useState(0);
+    const [namedWidth, setNamedWidth] = useState(0);
+    useEffect(() => {
+        const area = pillRef.current?.closest('[data-pill-area]') as HTMLElement | null;
+        if (!area) return;
+        setAreaWidth(area.clientWidth);
+        const observer = new ResizeObserver(() => setAreaWidth(area.clientWidth));
+        observer.observe(area);
+        return () => observer.disconnect();
+    }, []);
+    // The active tab with its name, measured from a hidden copy (the real one animates its width);
+    // again whenever it changes size (the Tailwind CDN styles and fonts arrive late).
+    useLayoutEffect(() => { setNamedWidth(measureRef.current?.offsetWidth ?? 0); }, [value]);
+    useEffect(() => {
+        const el = measureRef.current;
+        if (!el) return;
+        const observer = new ResizeObserver(() => setNamedWidth(el.offsetWidth));
+        observer.observe(el);
+        return () => observer.disconnect();
+    }, []);
+    // p-1 + border on each side, a 4 px gap between tabs, 32 px per other tab.
+    const pillWidth = 2 * 4 + 2 + (choices.length - 1) * (4 + 32) + namedWidth;
+    const compact = !!areaWidth && pillWidth > areaWidth - 2 * PILL_SIDE_ROOM;
+    const active = choices.find(c => c.value === value)!;
+    const ActiveIcon = active.icon;
+
     return (
-        <div role="radiogroup" aria-label="Show" className="h-[40px] p-[3px] gap-1 flex items-center bg-black/60 backdrop-blur-3xl border border-white/20 rounded-full shadow-2xl">
+        <div ref={pillRef} role="radiogroup" aria-label="Show" className="relative h-[40px] p-1 gap-1 flex items-center bg-black/60 backdrop-blur-3xl border border-white/20 rounded-full shadow-2xl">
             {choices.map(choice => {
                 const on = choice.value === value;
                 const Icon = choice.icon;
+                const named = on && !compact;
                 return (
                     <button
                         key={choice.value}
@@ -64,16 +97,19 @@ export const ConversationFilterSegment: React.FC<{
                         aria-checked={on}
                         aria-label={choice.count ? `${choice.label} (${choice.count})` : choice.label}
                         onClick={() => { if (!on) onChange(choice.value); }}
-                        className={`relative h-full rounded-full flex items-center justify-center whitespace-nowrap transition-all duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] ${on ? 'bg-white text-black shadow-lg px-2.5 gap-1 max-[374px]:w-[44px] max-[374px]:px-0' : 'w-[34px] text-white/70 [@media(hover:hover)]:hover:text-white'}`}
+                        className={`relative h-full rounded-full flex items-center justify-center gap-2 whitespace-nowrap transition-all duration-300 ${on ? `bg-white text-black shadow-lg ${named ? 'px-4' : 'w-[48px]'}` : 'w-[32px] text-white/70 [@media(hover:hover)]:hover:text-white'}`}
                     >
-                        <Icon size={on ? 16 : 18} className="flex-shrink-0" />
-                        {on && <span aria-hidden="true" className="text-[12px] font-black max-[374px]:hidden">{choice.label}</span>}
+                        <Icon size={18} className="flex-shrink-0" />
+                        {named && <span aria-hidden="true" className="text-[13px] font-black">{choice.label}</span>}
                         {!on && choice.count > 0 && (
-                            <span aria-hidden="true" className="absolute -top-0.5 -right-0.5 min-w-[15px] h-[15px] px-[3px] rounded-full bg-blue-500 text-[9px] font-black text-white flex items-center justify-center border-2 border-black">{choice.count}</span>
+                            <span aria-hidden="true" className="absolute -top-0.5 -right-1 min-w-[15px] h-[15px] px-[3px] rounded-full bg-blue-500 text-[9px] font-black text-white flex items-center justify-center border-2 border-black">{choice.count}</span>
                         )}
                     </button>
                 );
             })}
+            <span ref={measureRef} aria-hidden="true" className="absolute invisible pointer-events-none px-4 flex items-center gap-2 whitespace-nowrap">
+                <ActiveIcon size={18} /><span className="text-[13px] font-black">{active.label}</span>
+            </span>
         </div>
     );
 };
