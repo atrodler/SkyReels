@@ -114,10 +114,27 @@ const h4Search = `
     <div class="absolute top-[7px] right-[60px] z-50">${glassBtn('X')}</div>
     <div class="absolute top-[52px] inset-x-3 bottom-[56px] overflow-hidden">${list(people.slice(0, 1))}</div>`;
 const ONLY_H4 = process.argv[2] === 'h4';
+// H4 with more room between the icons (owner 2026-12-05: "muy pegados").
+// A: wider icon slots; B: same + the active tab only an icon (its name in a small label under the pill).
+const roomyPill = (active) => pill(active).replace('p-1 gap-1', 'p-[3px] gap-1').replaceAll('w-[32px] h-full', 'w-[34px] h-full').replace('px-3 flex items-center gap-1.5', 'px-2.5 flex items-center gap-1');
+const iconPill = (active) => `<div class="h-[40px] p-1 gap-2 flex items-center bg-black/60 backdrop-blur-3xl border border-white/20 rounded-full shadow-2xl">${TABS.map((t) => t[0] === active
+  ? `<div class="w-[44px] h-full rounded-full bg-white text-black shadow-lg flex items-center justify-center">${I(t[1], 18)}</div>`
+  : `<div class="relative w-[38px] h-full flex items-center justify-center text-white/70">${I(t[1], 18)}${dotBadge(t[3])}</div>`).join('')}</div>`;
+const H4_ROOMY = process.argv[2] === 'h4b';
+
 // The centred pill has 174 px (between the two side buttons): a slightly tighter pill.
 const tightPill = (active) => pill(active).replace('p-1 gap-1', 'p-[3px] gap-0').replaceAll('w-[32px] h-full', 'w-[28px] h-full').replace('px-3 flex items-center gap-1.5', 'px-2.5 flex items-center gap-1');
 
-const html = ONLY_H4 ? `<!doctype html><html><head><meta charset="utf-8"><script src="https://cdn.tailwindcss.com"></script>
+const roomyHtml = `<!doctype html><html><head><meta charset="utf-8"><script src="https://cdn.tailwindcss.com"></script>
+<style>body{font-family:Inter,system-ui,sans-serif}</style></head>
+<body class="bg-[#111] text-white p-10">
+<h1 class="text-[34px] font-black mb-1">Mensajes · H4 con más aire entre íconos</h1>
+<p class="text-gray-400 mb-8 text-[15px] max-w-[1300px]">Arriba la versión anterior (apretada). A: más espacio entre íconos, la pestaña activa sigue mostrando su nombre. B: más espacio todavía, la activa es solo un ícono en blanco (sin nombre), así nunca se acerca a los botones de los lados.</p>
+<div class="flex gap-8">
+  ${[['Antes', tightPill], ['A · Más aire + nombre', roomyPill], ['B · Solo íconos', iconPill]].map(([label, fn]) => `<div class="flex flex-col gap-6"><div class="text-[16px] font-black">${label}</div>
+    ${['all', 'requests'].map((a) => `<div><div class="text-[12px] uppercase tracking-wider text-gray-500 font-bold mb-2">"${a === 'all' ? 'All' : 'Requests'}" activo</div>${phone(H4.screen(a).replace(pill(a), fn(a)))}</div>`).join('')}</div>`).join('')}
+</div></body></html>`;
+const html = H4_ROOMY ? roomyHtml : ONLY_H4 ? `<!doctype html><html><head><meta charset="utf-8"><script src="https://cdn.tailwindcss.com"></script>
 <style>body{font-family:Inter,system-ui,sans-serif}</style></head>
 <body class="bg-[#111] text-white p-10">
 <h1 class="text-[34px] font-black mb-1">Mensajes · H4: pill al centro</h1>
@@ -142,7 +159,7 @@ ${OPTIONS.map((o) => `<div class="w-[390px]"><h2 class="text-[20px] font-black">
   const page = await browser.newPage({ viewport: { width: 1780, height: 1800 }, deviceScaleFactor: 1 });
   await page.goto('file://' + path.join(OUT, 'header-options.html'));
   await page.waitForTimeout(1500);
-  await page.screenshot({ path: path.join(OUT, ONLY_H4 ? 'header-h4.png' : 'header-options.png'), fullPage: true });
+  await page.screenshot({ path: path.join(OUT, H4_ROOMY ? 'header-h4-spacing.png' : ONLY_H4 ? 'header-h4.png' : 'header-options.png'), fullPage: true });
   await browser.close();
   fs.unlinkSync(path.join(OUT, 'header-options.html'));
 })();
