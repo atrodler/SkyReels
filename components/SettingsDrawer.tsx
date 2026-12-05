@@ -230,7 +230,7 @@ const MutedWordsPage: React.FC<{ prefs?: BskyPreferences; save: SaveFn }> = ({ p
                         onKeyDown={e => { if (e.key === 'Enter') add(); }}
                         placeholder="Word, phrase or #tag"
                         aria-label="Word to mute"
-                        className="flex-1 min-w-0 bg-[#151515] border border-white/5 focus:border-white/15 text-[13px] font-medium text-white placeholder-gray-600 rounded-xl px-3.5 py-2.5 outline-none"
+                        className="flex-1 min-w-0 bg-white/[0.07] border border-white/5 focus:border-white/15 text-[13px] font-medium text-white placeholder-gray-600 rounded-xl px-3.5 py-2.5 outline-none"
                     />
                     <button onClick={add} disabled={!draft.trim() || !prefs} className="px-4 rounded-xl bg-white text-black text-[12px] font-black disabled:opacity-30 active:scale-95 transition-all">Mute</button>
                 </div>
@@ -359,7 +359,7 @@ const HiddenPostsPage: React.FC<{ prefs?: BskyPreferences; save: SaveFn }> = ({ 
 const AppStatePage: React.FC<{ prefs?: BskyPreferences }> = ({ prefs }) => (
     <>
         <Note>Your account preferences exactly as Bluesky stores them (read-only). Useful for troubleshooting.</Note>
-        <pre className="no-drag text-[10px] leading-relaxed text-gray-300 bg-[#121212] border border-white/5 rounded-xl p-3 overflow-x-auto whitespace-pre-wrap break-all select-text">
+        <pre className="no-drag text-[10px] leading-relaxed text-gray-300 bg-white/[0.07] border border-white/5 rounded-xl p-3 overflow-x-auto whitespace-pre-wrap break-all select-text">
             {prefs ? JSON.stringify(prefs, null, 2) : 'Loading…'}
         </pre>
     </>
@@ -674,10 +674,10 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
                 ref={drawerRef}
                 role="dialog"
                 aria-label={PAGE_TITLES[page]}
-                className={`w-full max-w-md bg-[#0a0a0a]/95 backdrop-blur-3xl saturate-150 rounded-t-[36px] pointer-events-auto border-t border-white/10 shadow-[0_-12px_60px_rgba(0,0,0,0.9)] transform transition-transform duration-[400ms] will-change-transform ease-[cubic-bezier(0.32,0.72,0,1)] ${isAnimating ? 'translate-y-0' : 'translate-y-full'} flex flex-col h-[calc(100dvh-70px)]`}
+                className={`w-full max-w-md bg-[#0a0a0a]/60 backdrop-blur-3xl saturate-150 rounded-t-[36px] pointer-events-auto border-t border-white/10 shadow-[0_-12px_60px_rgba(0,0,0,0.9)] transform transition-transform duration-[400ms] will-change-transform ease-[cubic-bezier(0.32,0.72,0,1)] ${isAnimating ? 'translate-y-0' : 'translate-y-full'} flex flex-col h-[calc(100dvh-70px)]`}
             >
                 {/* Sticky Header */}
-                <div className="flex-shrink-0 pt-2.5 pb-2 px-4 z-20 border-b border-white/5 bg-[#0a0a0a]/80 backdrop-blur-md rounded-t-[36px]">
+                <div className="flex-shrink-0 pt-2.5 pb-2 px-4 z-20 border-b border-white/5 rounded-t-[36px]">
                     <div className="w-10 h-1 bg-white/20 rounded-full mx-auto mb-3" />
 
                     <div className="flex items-center justify-between mb-3 px-1">
@@ -705,7 +705,7 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
                                 value={searchQuery}
                                 onChange={(e) => setSearchQuery(e.target.value)}
                                 placeholder="Search preferences..."
-                                className="w-full bg-[#151515] border border-white/5 focus:border-white/15 text-[13px] font-medium text-white placeholder-gray-600 rounded-xl pl-9 pr-8 py-2.5 outline-none transition-all focus:bg-[#202020]"
+                                className="w-full bg-white/[0.07] border border-white/5 focus:border-white/15 text-[13px] font-medium text-white placeholder-gray-600 rounded-xl pl-9 pr-8 py-2.5 outline-none transition-all focus:bg-white/10"
                             />
                             {searchQuery && (
                                 <button
