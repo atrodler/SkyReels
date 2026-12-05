@@ -153,7 +153,7 @@ export const Section: React.FC<{ title: string; icon: string; children: React.Re
                 <SectionIcon size={10} className="text-blue-400" />
                 <span className="text-[9px] font-black text-blue-100 uppercase tracking-[0.15em]">{title}</span>
             </div>
-            <div className="bg-white/[0.07] rounded-xl overflow-hidden border border-white/5 shadow-sm">{children}</div>
+            <div className="bg-white/5 rounded-xl overflow-hidden border border-white/5 shadow-sm">{children}</div>
         </div>
     );
 };

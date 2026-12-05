@@ -68,13 +68,13 @@ const Chip: React.FC<{ on: boolean; onClick: () => void; children: React.ReactNo
 );
 
 const ChipBox: React.FC<{ children: React.ReactNode; label: string }> = ({ children, label }) => (
-    <div role="group" aria-label={label} className="no-drag flex flex-wrap gap-1.5 p-3 bg-white/[0.07] rounded-xl border border-white/5">{children}</div>
+    <div role="group" aria-label={label} className="no-drag flex flex-wrap gap-1.5 p-3 bg-white/5 rounded-xl border border-white/5">{children}</div>
 );
 
 const TextInput: React.FC<React.InputHTMLAttributes<HTMLInputElement>> = (props) => (
     <input
         {...props}
-        className="flex-1 min-w-0 bg-white/[0.07] border border-white/5 focus:border-white/15 text-[13px] font-medium text-white placeholder-gray-600 rounded-xl px-3.5 py-2.5 outline-none"
+        className="flex-1 min-w-0 bg-white/5 border border-white/5 focus:border-white/15 text-[13px] font-medium text-white placeholder-gray-600 rounded-xl px-3.5 py-2.5 outline-none"
     />
 );
 
