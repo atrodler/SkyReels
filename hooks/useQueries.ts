@@ -46,7 +46,7 @@ export const queryKeys = {
 
 // -- TIMELINE & FEEDS --
 
-export const useTimelineQuery = (feedUri?: string, enabled: boolean = true) => {
+export const useTimelineQuery = (feedUri?: string, enabled: boolean = true, refetchOnMount: boolean = true) => {
     return useInfiniteQuery({
         queryKey: queryKeys.timeline(feedUri),
         queryFn: ({ pageParam }) => getTimeline(pageParam as string | undefined, feedUri),
@@ -56,7 +56,7 @@ export const useTimelineQuery = (feedUri?: string, enabled: boolean = true) => {
         // 30s stale time: fresh enough to show new posts after a short break,
         // long enough to survive a feed switch and back without discarding data.
         staleTime: 30_000,
-        refetchOnMount: true,
+        refetchOnMount,
     });
 };
 

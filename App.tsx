@@ -36,6 +36,7 @@ import { startBackNavigation, goBack, TAB_STATE_ID, PROFILE_STATE_ID } from './s
 import ExitHint from './components/ExitHint';
 import { logger } from './services/logger';
 import { useTimelineQuery, useSavedFeedsQuery } from './hooks/useQueries';
+import { readResumeState, writeResumeState } from './utils/resumeState';
 import { usePreferencesQuery, useModerationOpts, useHiddenPostUris } from './hooks/usePreferences';
 import { type DeviceSettings } from './utils/deviceSettings';
 import { moderateLocalPost, withWarning, passesHomeFeedPrefs } from './utils/moderation';
@@ -95,9 +96,13 @@ const App: React.FC = () => {
 
     const [hiddenPostIds, setHiddenPostIds] = useState<Set<string>>(new Set());
     const [bookmarkedPosts, setBookmarkedPosts] = useState<Record<string, string>>({});
-    const [activeFeedType, setActiveFeedType] = useState<'FOLLOWING' | 'FOR_YOU' | 'STORIES'>('FOR_YOU');
-    const [activeFeedUri, setActiveFeedUri] = useState<string | null>(null);
-    const [selectedFeedTitle, setSelectedFeedTitle] = useState('For You');
+    // Where the user was before the phone reloaded the page in the background (this tab only).
+    const [resume] = useState(readResumeState);
+    // True until the feed is back on the post the user was looking at.
+    const [isResuming, setIsResuming] = useState(() => !!resume?.postId);
+    const [activeFeedType, setActiveFeedType] = useState<'FOLLOWING' | 'FOR_YOU' | 'STORIES'>(resume?.feedType ?? 'FOR_YOU');
+    const [activeFeedUri, setActiveFeedUri] = useState<string | null>(resume?.feedUri ?? null);
+    const [selectedFeedTitle, setSelectedFeedTitle] = useState(resume?.feedTitle ?? 'For You');
     const [activeIndex, setActiveIndex] = useState(0);
     // Destination tab. Unlike activeIndex, it skips the tabs a scroll passes through.
     const [settledTab, setSettledTab] = useState(0);
@@ -162,7 +167,7 @@ const App: React.FC = () => {
 
     // Remembers the last custom (FOR_YOU) feed URI across tab switches so the
     // central tab can restore it when coming back from Following.
-    const lastForYouUriRef = useRef<string | null>(activeFeedUri);
+    const lastForYouUriRef = useRef<string | null>(resume?.feedType === 'FOR_YOU' ? resume.feedUri : null);
 
     // Stable key for the active feed — used as cache key and position map key.
     // FOLLOWING always uses the string 'following'; FOR_YOU uses the AT URI.
@@ -176,7 +181,9 @@ const App: React.FC = () => {
         timelineQueryUri,
         // Disable the query when FOR_YOU but no URI is known yet — wait until
         // savedFeeds loads and sets the initial feed URI.
-        activeFeedType === 'FOR_YOU' && !activeFeedUri ? false : true
+        activeFeedType === 'FOR_YOU' && !activeFeedUri ? false : true,
+        // Coming back after a reload: show the saved posts, not a new batch without our post.
+        !isResuming
     );
 
     const { setAccounts, setSwitchAccount } = useAppStore();
@@ -413,6 +420,31 @@ const App: React.FC = () => {
             fetchNextPage();
         }
     }, [activeFeedItemIndex, currentFeedPosts.length, hasNextPage, isFetchingNextPage, fetchNextPage]);
+
+    // After a reload in the background: go back to the post the user was looking at.
+    useEffect(() => {
+        if (!isResuming || !resume?.postId || currentFeedPosts.length === 0) return;
+        const index = currentFeedPosts.findIndex((p) => p.id === resume.postId);
+        setIsResuming(false);
+        if (index <= 0) return;
+        setActiveFeedItemIndex(index);
+        // The posts can be ready before the feed is on screen (the app is still starting): wait for it.
+        // (No cleanup: this effect re-runs at once because isResuming changed.)
+        const startedAt = performance.now();
+        const place = () => {
+            const el = feedContainerRef.current as HTMLElement | null;
+            if (el && el.clientHeight > 0 && el.scrollHeight > index * el.clientHeight) { el.scrollTop = index * el.clientHeight; return; }
+            if (performance.now() - startedAt < 5000) requestAnimationFrame(place);
+        };
+        requestAnimationFrame(place);
+    }, [isResuming, resume, currentFeedPosts]);
+
+    // Remember where the user is, for the next reload of this tab.
+    const activePostId = currentFeedPosts[activeFeedItemIndex]?.id ?? null;
+    useEffect(() => {
+        if (isResuming || activeFeedType === 'STORIES') return;
+        writeResumeState({ feedType: activeFeedType, feedUri: activeFeedUri, feedTitle: selectedFeedTitle, postId: activePostId });
+    }, [isResuming, activeFeedType, activeFeedUri, selectedFeedTitle, activePostId]);
 
     // Per-feed scroll-position memory: feedKey → saved activeFeedItemIndex.
     // Written synchronously in the switch handlers so the value is never stale.

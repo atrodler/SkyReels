@@ -152,6 +152,10 @@ Keep `FeedItem` props stable (`useCallback`): otherwise every mounted post re-re
 
 On phones the feed's height is rarely a whole number of screen pixels (e.g. 783 css px × 2.625 = 2055.375), so the next post's first pixel row used to show as a line under the active one, near the timeline. Each `FeedItem` hides its own top 1 px with `[clip-path:inset(1px_0_0_0)]`; keep it (a black shadow/z-index on the active post did not cover it). Check with `devices['Pixel 7']` and the bottom rows of a screenshot.
 
+### Coming back after a reload
+
+Phones often reload a page that sat in the background. `utils/resumeState.ts` keeps the home feed (type, URI, title) and the post on screen in `sessionStorage` (this tab only; a new tab starts at the top). On start `App.tsx` reads it, shows the saved feed without refetching (`useTimelineQuery(..., refetchOnMount = !isResuming)`) and scrolls back to the post once the feed is on screen. The saved query cache keeps dates as dates (`serialize`/`deserialize` in `index.tsx`); change `PERSIST_BUSTER` to discard every saved cache. `tests/resume.spec.ts`.
+
 ### Virtual rendering
 
 The vertical feed renders only **±2 posts** around `activeFeedItemIndex` (max 5 `FeedItem` nodes mounted at once). Do not bypass this — it prevents OOM crashes on long scroll sessions.
