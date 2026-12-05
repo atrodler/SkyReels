@@ -486,3 +486,29 @@ test('a birthday survives the app being reloaded (dates kept in the saved cache)
   await openSettings(page);
   await expect(row(page, 'Birthday')).toContainText('1990');
 });
+
+test('the video behind Settings stays paused while it is open, and plays again when it closes', async ({ page }) => {
+  await openApp(page);
+  const post = page.locator('[data-active]');
+  await expect(post).not.toHaveAttribute('data-paused');
+  const settingsGone = () => expect(page.getByPlaceholder('Search preferences...')).not.toBeInViewport();
+
+  // Escape and the Done button close it and the video plays again.
+  for (const close of [() => page.keyboard.press('Escape'), () => settings(page).getByRole('button', { name: 'Done' }).click()]) {
+    await openSettings(page); // the side menu closing on the way must not resume the video
+    await expect(post).toHaveAttribute('data-paused', 'true');
+    await close();
+    await settingsGone();
+    await expect(post).not.toHaveAttribute('data-paused');
+  }
+
+  // Back returns to the side menu it was opened from: still paused until the menu closes too.
+  await openSettings(page);
+  await expect(post).toHaveAttribute('data-paused', 'true');
+  await page.goBack();
+  await settingsGone();
+  await expect(page.getByRole('button', { name: /Close menu/i })).toBeVisible();
+  await expect(post).toHaveAttribute('data-paused', 'true');
+  await page.goBack();
+  await expect(post).not.toHaveAttribute('data-paused');
+});

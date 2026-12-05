@@ -205,7 +205,7 @@ Design "R2 without titles" (owner, 2026-12-04), top to bottom: 4 quick tiles (Sa
 
 ### Settings (account preferences)
 
-Everything in `components/SettingsDrawer.tsx` really works; nothing is "Unavailable". Look (design "T2", owner 2026-12-05): the post menu's see-through glass, a bit darker (`bg-[#0a0a0a]/75 backdrop-blur-3xl`, header without its own background), cards and inputs `bg-white/5`, choice boxes `bg-black/25`; never opaque greys like `#121212`. Each row is one of:
+Everything in `components/SettingsDrawer.tsx` really works; nothing is "Unavailable". Look (design "T2", owner 2026-12-05): the post menu's see-through glass, a bit darker (`bg-[#0a0a0a]/75 backdrop-blur-3xl`, header without its own background), cards and inputs `bg-white/5`, choice boxes `bg-black/70` (owner 2026-12-05: almost black, not solid); never opaque greys like `#121212`. Each row is one of:
 - **Stored on Bluesky** (shared with the official app): `services/preferences.ts` (calls, all throw on failure) + `hooks/usePreferences.ts` (queries/mutations per account, optimistic, "Couldn't save" toast on error). Actor preferences (`agent.getPreferences()`), notification filters (`app.bsky.notification.putPreferencesV2`), chat declaration record (who can DM you / add you to group chats).
 - **This app's own** (`onUpdateSetting` in `App.tsx`): Hide Text-Only Posts (localStorage `skyreels_hide_text_only`), swipe tutorial, Edit Profile, Manage Saved Feeds, and the device settings in `utils/deviceSettings.ts` (`onUpdateSetting('device', changes)`, localStorage `skyreels_device_settings`, merged into the store's `settings`): Autoplay Videos (off → `FeedItem` pauses each video until tapped), Haptic Feedback (`services/capacitor.ts`), content languages (`Accept-Language` header on the agent) and post language (`langs` in `createPost`).
 - **Links to bsky.app** (handle, email, password, app passwords, deactivate/delete): marked with an external-link icon.
@@ -234,7 +234,7 @@ Menu button, notifications button, the feed pill and the back buttons next to th
 
 ### Drawer UI pattern
 
-All drawers follow this interaction contract: backdrop blur → slide-up (`cubic-bezier(0.32, 0.72, 0, 1)`) → swipe-to-close → Escape key → back history (see above). Opening a drawer sets `isPaused = true` in the store to pause video.
+All drawers follow this interaction contract: backdrop blur → slide-up (`cubic-bezier(0.32, 0.72, 0, 1)`) → swipe-to-close → Escape key → back history (see above). Opening a drawer sets `isPaused = true` in the store to pause video (Settings keeps it paused with an effect in `App.tsx`, because the menus that open it resume the video as they close).
 
 Swipe-to-close uses `hooks/useSheetDrag.ts` (`useSheetDrag(drawerRef, isRendered, onClose)`): the drag starts only while everything under the finger is scrolled to its top, so a scrolled list first scrolls back up and then, in the same gesture, the drawer follows the finger and closes (>100 px or a flick). Touches on `.no-drag`, `[data-no-sheet-drag]` and inputs never drag. Don't put the drawer's `transform`/`transition` in a React `style` (the hook sets them inline); open/close with the `translate-y-0`/`translate-y-full` classes. `CommentDrawer` (header drag also maximizes) and `UserCardModal` (drag up opens the profile) have their own handlers with the same scroll handoff. Covered by `tests/drawerdrag.spec.ts`.
 

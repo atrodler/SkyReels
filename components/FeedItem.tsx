@@ -433,7 +433,7 @@ const FeedItem: React.FC<FeedItemProps> = ({
         // Each post hides its own top 1 px (clip-path): on phones the feed's
         // height is not a whole number of screen pixels, so the next post's first
         // row used to show as a line under this one, near the timeline.
-        <div ref={containerRef} className={`relative w-full h-full snap-start snap-stop-always bg-black overflow-hidden flex-shrink-0 will-change-transform [clip-path:inset(1px_0_0_0)]`}>
+        <div ref={containerRef} data-active={isActive || undefined} data-paused={isPaused || undefined} className={`relative w-full h-full snap-start snap-stop-always bg-black overflow-hidden flex-shrink-0 will-change-transform [clip-path:inset(1px_0_0_0)]`}>
             <div className={`absolute inset-0 z-0 bg-black transition-opacity duration-[500ms] cubic-bezier(0.32, 0.72, 0, 1) ${isFocused ? 'opacity-100' : 'opacity-0'}`} />
 
             {isStoryMode && !isFocused && (

@@ -108,7 +108,7 @@ export const SettingRow: React.FC<{ item: SettingItem; isLast: boolean; expanded
                 // Segmented box: the chosen option grows to show its name next to
                 // its icon, the others show only their icon; a line below explains it.
                 <div className="px-3.5 pb-2.5 -mt-0.5 animate-slide-down">
-                    <div role="listbox" aria-label={item.label} className="flex gap-[3px] p-[3px] rounded-[12px] bg-black/25 border border-white/[0.06]">
+                    <div role="listbox" aria-label={item.label} className="flex gap-[3px] p-[3px] rounded-[12px] bg-black/70 border border-white/[0.06]">
                         {item.options!.map(option => {
                             const isSelected = option.value === item.value;
                             const OptionIcon = (Icons as any)[option.icon] || Icons.Circle;

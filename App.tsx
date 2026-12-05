@@ -509,7 +509,7 @@ const App: React.FC = () => {
                 if (isIdentityDetailsOpen) { setIsIdentityDetailsOpen(false); setIsPaused(false); drawerTriggerRef.current?.focus(); drawerTriggerRef.current = null; return; }
                 if (isLinksDrawerOpen) { setIsLinksDrawerOpen(false); setIsPaused(false); drawerTriggerRef.current?.focus(); drawerTriggerRef.current = null; return; }
                 if (isManageFeedsOpen) { setIsManageFeedsOpen(false); setIsPaused(false); return; }
-                if (isSettingsOpen) { setIsSettingsOpen(false); return; }
+                if (isSettingsOpen) { setIsSettingsOpen(false); if (!isUserPaused) setIsPaused(false); return; }
                 if (isLibraryDrawerOpen) { setIsLibraryDrawerOpen(false); setIsPaused(false); return; }
                 if (isProfileMenuOpen) { setIsProfileMenuOpen(false); if (!viewingUser && !isUserPaused) setIsPaused(false); return; }
                 if (isFollowsDrawerOpen) { setIsFollowsDrawerOpen(false); if (!isUserPaused) setIsPaused(false); return; }
@@ -952,15 +952,27 @@ const App: React.FC = () => {
 
     useImagePreload(currentFeedPosts, activeFeedItemIndex, 5);
 
+    // Drawers other than the side menu / notifications panel (see MainHeader).
+    const isOtherDrawerOpen = !!viewingUser || !!selectedFeedInfo || isCreateModalOpen || isCommentDrawerOpen || isShareDrawerOpen || isContextMenuOpen || isEditProfileOpen || isIdentityDetailsOpen || isLinksDrawerOpen || isManageFeedsOpen || isSettingsOpen || isLibraryDrawerOpen || isProfileMenuOpen || isFollowsDrawerOpen;
+    // An open chat is a screen of the Messages tab, not a drawer: the top buttons stay normal.
+    const isAnyDrawerOpen = isMenuOpen || isNotificationsOpen || isOtherDrawerOpen;
+    // Settings opens from menus that resume the video as they close: keep it paused while Settings
+    // is open, and resume it when Settings closes (any way: X, swipe, Escape, back) with nothing else open.
+    const wasSettingsOpenRef = useRef(false);
+    useEffect(() => {
+        if (isSettingsOpen) {
+            if (!isPaused) setIsPaused(true);
+        } else if (wasSettingsOpenRef.current && !isAnyDrawerOpen && !isUserPaused) {
+            setIsPaused(false);
+        }
+        wasSettingsOpenRef.current = isSettingsOpen;
+    }, [isSettingsOpen, isPaused, isAnyDrawerOpen, isUserPaused]);
+
     if (isAuthChecking) return <div className="flex h-screen w-full bg-black items-center justify-center text-white">Loading...</div>;
     const isGlobalFocused = isFullScreenHeld || isFocusLocked;
     const shouldHideBottomNav = isGlobalFocused || !isAuthenticated;
     const shouldHideTopHeader = isGlobalFocused;
     const shouldHideMainHeader = isGlobalFocused;
-    // Drawers other than the side menu / notifications panel (see MainHeader).
-    const isOtherDrawerOpen = !!viewingUser || !!selectedFeedInfo || isCreateModalOpen || isCommentDrawerOpen || isShareDrawerOpen || isContextMenuOpen || isEditProfileOpen || isIdentityDetailsOpen || isLinksDrawerOpen || isManageFeedsOpen || isSettingsOpen || isLibraryDrawerOpen || isProfileMenuOpen || isFollowsDrawerOpen;
-    // An open chat is a screen of the Messages tab, not a drawer: the top buttons stay normal.
-    const isAnyDrawerOpen = isMenuOpen || isNotificationsOpen || isOtherDrawerOpen;
     const headerDockTransition = 'all 450ms cubic-bezier(0.32, 0.72, 0, 1)';
 
     return (
