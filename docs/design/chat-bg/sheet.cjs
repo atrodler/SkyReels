@@ -1,12 +1,20 @@
 // Chat background options: shots of the real chat (tests/zz-chatbg, deleted after) on one sheet.
-// Run: node docs/design/chat-bg/sheet.cjs [minimal|styles|s2] → options.png / options-minimal.png / options-styles.png / options-s2.png
+// Run: node docs/design/chat-bg/sheet.cjs [minimal|styles|s2|s6] → options.png / options-minimal.png / options-styles.png / options-s2.png / options-s6.png
 module.paths.unshift('/home/user/SkyReels/node_modules');
 const fs = require('fs'); const path = require('path'); const { chromium } = require('playwright');
 const D = __dirname;
 const MINIMAL = process.argv[2] === 'minimal';
 const STYLES = process.argv[2] === 'styles';
 const S2BG = process.argv[2] === 's2';
-const OPTIONS = S2BG ? [
+const S6G = process.argv[2] === 's6';
+const OPTIONS = S6G ? [
+  ['g1', 'G1 · Su color / mi azul', 'Su color arriba y el azul de tus mensajes abajo; en el medio, negro. Cada uno "en su lado" de la pantalla.'],
+  ['g2', 'G2 · Su color / violeta', 'Su color arriba y violeta abajo. Más cálido y nocturno.'],
+  ['g3', 'G3 · Su color / su opuesto', 'Abajo, el color opuesto al suyo (para este naranja, un verde agua). Cada chat tendría su propia pareja de colores.'],
+  ['g4', 'G4 · Cielo continuo', 'Un solo degradé de arriba a abajo, sin negro en el medio: de su color, pasando por magenta, a azul profundo.'],
+  ['g5', 'G5 · Como G1, más suave', 'Los mismos colores que G1, a dos tercios de intensidad.'],
+  ['g6', 'G6 · Esquinas', 'Su color en la esquina de arriba a la izquierda (su lado) y azul en la de abajo a la derecha (el tuyo), en diagonal.'],
+] : S2BG ? [
   ['t1', 'T1 · El de testing', 'Sin globos + el fondo que está hoy en testing: luz de su color arriba y un toque azul a la derecha.'],
   ['t2', 'T2 · Solo arriba, más suave', 'La misma luz de arriba, más ancha y más tenue, sin el azul.'],
   ['t3', 'T3 · Atardecer', 'Su color baja en línea recta desde arriba y se apaga a mitad de pantalla. Sin manchas redondas.'],
@@ -47,8 +55,8 @@ h1{font-size:34px;margin:0 0 6px} p.lead{color:#9ca3af;font-size:15px;margin:0 0
 .card h2{font-size:18px;margin:10px 0 4px} .card p{font-size:13px;color:#9ca3af;margin:0;line-height:1.4}
 .card img{width:330px;border-radius:22px;border:1px solid rgba(255,255,255,.12);display:block}
 </style></head><body>
-<h1>${S2BG ? 'Chat sin globos (S2) · fondos' : STYLES ? 'Chat · estilos completos' : 'Chat · opciones de fondo' + (MINIMAL ? ' · minimalistas' : '')}</h1>
-<p class="lead">Capturas del chat real en un teléfono de 390 px. Para comparar, todas usan la misma foto de ejemplo (tonos de atardecer); en la app el color sale de la foto de cada persona. ${S2BG ? 'Todas con el estilo S2 (sin globos).' : STYLES ? 'Acá cambia todo el chat: mensajes, letra y fondo.' : 'Los mensajes no cambian, solo el fondo.'}</p>
+<h1>${S6G ? 'Chat Mono (S6) · degradé de dos colores' : S2BG ? 'Chat sin globos (S2) · fondos' : STYLES ? 'Chat · estilos completos' : 'Chat · opciones de fondo' + (MINIMAL ? ' · minimalistas' : '')}</h1>
+<p class="lead">Capturas del chat real en un teléfono de 390 px. Para comparar, todas usan la misma foto de ejemplo (tonos de atardecer); en la app el color sale de la foto de cada persona. ${S6G ? 'Todas con el estilo S6 (Mono); un color arriba y otro abajo.' : S2BG ? 'Todas con el estilo S2 (sin globos).' : STYLES ? 'Acá cambia todo el chat: mensajes, letra y fondo.' : 'Los mensajes no cambian, solo el fondo.'}</p>
 <div class="grid">${OPTIONS.map(([f, t, n]) => `<div class="card"><img src="${img(f)}"><h2>${t}</h2><p>${n}</p></div>`).join('')}</div>
 </body></html>`;
 (async () => {
@@ -56,6 +64,6 @@ h1{font-size:34px;margin:0 0 6px} p.lead{color:#9ca3af;font-size:15px;margin:0 0
   const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--headless', '--no-sandbox'] });
   const page = await browser.newPage({ viewport: { width: 1520, height: 900 }, deviceScaleFactor: 1.5 });
   await page.goto('file://' + file); await page.waitForTimeout(500);
-  await page.screenshot({ path: path.join(D, S2BG ? 'options-s2.png' : STYLES ? 'options-styles.png' : MINIMAL ? 'options-minimal.png' : 'options.png'), fullPage: true });
+  await page.screenshot({ path: path.join(D, S6G ? 'options-s6.png' : S2BG ? 'options-s2.png' : STYLES ? 'options-styles.png' : MINIMAL ? 'options-minimal.png' : 'options.png'), fullPage: true });
   await browser.close(); fs.unlinkSync(file);
 })();
