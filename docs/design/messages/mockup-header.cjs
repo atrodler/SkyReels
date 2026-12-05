@@ -96,7 +96,37 @@ const OPTIONS = [
   },
 ];
 
-const html = `<!doctype html><html><head><meta charset="utf-8"><script src="https://cdn.tailwindcss.com"></script>
+// H4 (owner's idea, 2026-12-05): pill centred on the screen, "New message" next to
+// the menu and search next to the bell, each a separate round button.
+const H4 = {
+  key: 'H4', title: 'H4 · Pill al centro, botones a los lados',
+  note: 'La pill queda exactamente en el centro de la pantalla. "Nuevo mensaje" al lado del menú y la lupa al lado de la campana, como botones redondos sueltos.',
+  screen: (active) => `
+    <div class="absolute top-[7px] left-[60px] z-50">${glassBtn('SquarePen')}</div>
+    <div class="absolute top-[7px] right-[60px] z-50">${glassBtn('Search')}</div>
+    <div class="absolute top-[7px] left-0 right-0 flex justify-center z-40 pointer-events-none">${pill(active)}</div>
+    <div class="absolute top-[52px] inset-x-3 bottom-[56px] overflow-hidden">${active === 'requests' ? requestsBody : list(people)}</div>`,
+};
+// H4's search: the field opens between the two side buttons (the lupa turns into an X).
+const h4Search = `
+    <div class="absolute top-[7px] left-[60px] z-50">${glassBtn('SquarePen')}</div>
+    <div class="absolute top-[7px] left-[108px] right-[108px] z-40 h-[40px] px-3 flex items-center gap-2 bg-black/60 backdrop-blur-3xl border border-white/20 rounded-full text-[13px] font-bold text-white">${I('Search', 16, 'text-gray-500')}<span>luc</span><span class="w-[1.5px] h-4 bg-blue-400"></span></div>
+    <div class="absolute top-[7px] right-[60px] z-50">${glassBtn('X')}</div>
+    <div class="absolute top-[52px] inset-x-3 bottom-[56px] overflow-hidden">${list(people.slice(0, 1))}</div>`;
+const ONLY_H4 = process.argv[2] === 'h4';
+// The centred pill has 174 px (between the two side buttons): a slightly tighter pill.
+const tightPill = (active) => pill(active).replace('p-1 gap-1', 'p-[3px] gap-0').replaceAll('w-[32px] h-full', 'w-[28px] h-full').replace('px-3 flex items-center gap-1.5', 'px-2.5 flex items-center gap-1');
+
+const html = ONLY_H4 ? `<!doctype html><html><head><meta charset="utf-8"><script src="https://cdn.tailwindcss.com"></script>
+<style>body{font-family:Inter,system-ui,sans-serif}</style></head>
+<body class="bg-[#111] text-white p-10">
+<h1 class="text-[34px] font-black mb-1">Mensajes · H4: pill al centro</h1>
+<p class="text-gray-400 mb-8 text-[15px] max-w-[1200px]">${H4.note} Al lado, H3 para comparar.</p>
+<div class="flex gap-8">
+  ${[['"All" activo', H4.screen('all').replace(pill('all'), tightPill('all'))], ['"Requests" activo', H4.screen('requests').replace(pill('requests'), tightPill('requests'))], ['Al tocar la lupa', h4Search]]
+    .map(([label, inner]) => `<div><div class="text-[12px] uppercase tracking-wider text-gray-500 font-bold mb-2">H4 · ${label}</div>${phone(inner)}</div>`).join('')}
+  <div><div class="text-[12px] uppercase tracking-wider text-gray-500 font-bold mb-2">H3 · para comparar</div>${phone(OPTIONS[3].screen('all'))}</div>
+</div></body></html>` : `<!doctype html><html><head><meta charset="utf-8"><script src="https://cdn.tailwindcss.com"></script>
 <style>body{font-family:Inter,system-ui,sans-serif}</style></head>
 <body class="bg-[#111] text-white p-10">
 <h1 class="text-[34px] font-black mb-1">Mensajes · buzones en el encabezado</h1>
@@ -112,7 +142,7 @@ ${OPTIONS.map((o) => `<div class="w-[390px]"><h2 class="text-[20px] font-black">
   const page = await browser.newPage({ viewport: { width: 1780, height: 1800 }, deviceScaleFactor: 1 });
   await page.goto('file://' + path.join(OUT, 'header-options.html'));
   await page.waitForTimeout(1500);
-  await page.screenshot({ path: path.join(OUT, 'header-options.png'), fullPage: true });
+  await page.screenshot({ path: path.join(OUT, ONLY_H4 ? 'header-h4.png' : 'header-options.png'), fullPage: true });
   await browser.close();
   fs.unlinkSync(path.join(OUT, 'header-options.html'));
 })();
