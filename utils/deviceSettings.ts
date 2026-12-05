@@ -42,7 +42,8 @@ export const DEFAULT_DEVICE_SETTINGS: DeviceSettings = {
     videoFit: 'cover',
     autoScroll: false,
     videoQuality: 'auto',
-    demoMessages: false,
+    // On by default while developing (npm run dev), off in the real app.
+    demoMessages: !!import.meta.env?.DEV,
 };
 
 export const readDeviceSettings = (): DeviceSettings => {
@@ -59,7 +60,7 @@ export const readDeviceSettings = (): DeviceSettings => {
             videoFit: stored.videoFit === 'contain' ? 'contain' : 'cover',
             autoScroll: stored.autoScroll === true,
             videoQuality: ['hd', 'saver'].includes(stored.videoQuality) ? stored.videoQuality : 'auto',
-            demoMessages: stored.demoMessages === true,
+            demoMessages: typeof stored.demoMessages === 'boolean' ? stored.demoMessages : DEFAULT_DEVICE_SETTINGS.demoMessages,
         };
     } catch {
         return { ...DEFAULT_DEVICE_SETTINGS };

@@ -1058,8 +1058,8 @@ export const reportMessage = (convoId: string, messageId: string, senderDid: str
     });
 };
 
-export const startConversation = async (did: string): Promise<Conversation | null> => {
-    if (!agent.session || !did) return null;
+export const startConversation = async (did: string): Promise<Conversation> => {
+    if (!agent.session || !did) throw new Error('Not signed in');
     try {
         const { data } = await agent.api.chat.bsky.convo.getConvoForMembers(
             { members: [did] },
@@ -1088,8 +1088,9 @@ export const startConversation = async (did: string): Promise<Conversation | nul
             rev: convo.rev
         };
     } catch (e) {
+        // Throw: the reason (e.g. they only take messages from people they follow) is shown.
         logger.error("Failed to start conversation", e);
-        return null;
+        throw e;
     }
 };
 

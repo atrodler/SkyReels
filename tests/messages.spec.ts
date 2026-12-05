@@ -332,6 +332,17 @@ test('long press on a message: reactions bar (tap again to take it back) and the
   await openLuciaChat(page);
 
   // React with 😮 from the bar; the chip appears under the message.
+  // A long message: its copy over the blur keeps exactly the same size and line breaks.
+  await longPress(page, 'x3');
+  const sizes = await page.evaluate(() => {
+    const box = (el: Element | null) => { const r = el!.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; };
+    const original = document.querySelector('[data-message-id="x3"] .select-none > div');
+    const copy = document.querySelector('[role="dialog"][aria-label="Message options"] [aria-hidden="true"] .select-none > div');
+    return { original: box(original), copy: box(copy) };
+  });
+  expect(sizes.copy).toEqual(sizes.original);
+  await page.keyboard.press('Escape');
+
   await longPress(page, 'x6');
   const menu = page.getByRole('dialog', { name: 'Message options' });
   await expect(menu.getByRole('menuitem', { name: 'Report message' })).toBeVisible();
@@ -487,7 +498,7 @@ test('"New message": frequent people, people you follow, search, and a lock for 
   await mockChat(page);
   const bob = { did: 'did:plc:testuser2', handle: 'bob.mock.test', displayName: 'Bob Mock' };
   await page.route(/app\.bsky\.actor\.searchActors/, (route) => route.fulfill(reply({ actors: [
-    { ...bob, viewer: {} },
+    { ...bob, viewer: { followedBy: 'at://did:plc:testuser2/app.bsky.graph.follow/1' } },
     { did: 'did:plc:closed', handle: 'closed.mock.test', displayName: 'Closed Account', associated: { chat: { allowIncoming: 'none' } }, viewer: {} },
   ] })));
   await page.route(/chat\.bsky\.convo\.getConvoForMembers/, (route) => route.fulfill(reply({ convo: {
@@ -522,4 +533,43 @@ test('"New message": frequent people, people you follow, search, and a lock for 
   await people.getByRole('button', { name: 'Bob Mock' }).click();
   await expect(page.getByPlaceholder('Message...')).toBeVisible();
   await expect(page.getByRole('button', { name: /Bob Mock/ })).toBeVisible();
+});
+
+test('turning Demo Messages on in Settings fills Messages right away', async ({ page }) => {
+  await mockBluesky(page);
+  await openMessages(page);
+  await expect(page.getByText('No messages yet')).toBeVisible();
+  await page.getByRole('button', { name: 'Open menu' }).first().click();
+  await page.getByText('Settings', { exact: true }).first().click();
+  await expect(page.getByPlaceholder('Search preferences...')).toBeInViewport();
+  await page.getByPlaceholder('Search preferences...').fill('demo');
+  const toggle = page.getByRole('button', { name: /^Demo Messages/ });
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('Escape');
+  await expect(row(page, 'Lucía Fernández')).toBeVisible();
+  await expect(page.getByRole('radio', { name: 'Requests (2)' })).toBeVisible();
+});
+
+test('a person who only takes messages from people they follow shows a lock; a failed start says why', async ({ page }) => {
+  await mockBluesky(page);
+  await mockChat(page);
+  await page.route(/app\.bsky\.actor\.searchActors/, (route) => route.fulfill(reply({ actors: [
+    // No chat setting: Bluesky's default is "people they follow" (and they don't follow me).
+    { did: 'did:plc:quiet', handle: 'quiet.mock.test', displayName: 'Quiet Person', viewer: {} },
+    { did: 'did:plc:friend', handle: 'friend.mock.test', displayName: 'Friend', viewer: { followedBy: 'at://did:plc:friend/app.bsky.graph.follow/1' } },
+  ] })));
+  await page.route(/chat\.bsky\.convo\.getConvoForMembers/, (route) => route.fulfill({
+    status: 400, headers: CORS_HEADERS, contentType: 'application/json',
+    body: JSON.stringify({ error: 'InvalidRequest', message: 'recipient requires incoming messages to come from someone they follow' }),
+  }));
+  await openMessages(page);
+  await page.getByRole('button', { name: 'New message' }).click();
+  const drawer = page.getByRole('dialog', { name: 'New message' });
+  await drawer.getByPlaceholder('Search people').fill('q');
+  const people = drawer.getByRole('region', { name: 'People' });
+  await expect(people.getByRole('button', { name: 'Quiet Person, Only people they follow' })).toHaveAttribute('aria-disabled', 'true');
+  await people.getByRole('button', { name: 'Friend' }).click();
+  await expect(page.getByRole('alert')).toHaveText('They only take messages from people they follow');
 });

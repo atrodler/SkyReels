@@ -16,6 +16,15 @@ import { Conversation, ChatMessage, User, Post } from '../types';
 import NotificationButton from './NotificationButton';
 import EmojiDrawer from './EmojiDrawer';
 
+/** Why Bluesky didn't open a chat, in words (its errors are technical). */
+const startChatErrorText = (e: any) => {
+    const text = String(e?.message ?? '');
+    if (/follow/i.test(text)) return 'They only take messages from people they follow';
+    if (/disabled|not accept|none/i.test(text)) return "They don't take messages";
+    if (/block/i.test(text)) return "You can't message this account";
+    return "Couldn't open the chat";
+};
+
 /** Waits between automatic retries of the conversation list. */
 const LOAD_RETRY_DELAYS_MS = [1000, 3000, 6000];
 /** Coming back to Messages reloads the list when it is older than this. */
@@ -109,21 +118,15 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
                     // 2. Fetch or Create via API
                     try {
                         const newConvo = await startConversation(startChatWithUser.id);
-                        if (newConvo) {
-                            setActiveConvo(newConvo);
-                            setConversations(prev => {
-                                if (prev.find(c => c.id === newConvo.id)) return prev;
-                                return [newConvo, ...prev];
-                            });
-                        } else {
-                            throw new Error("Unable to open conversation.");
-                        }
+                        setActiveConvo(newConvo);
+                        setConversations(prev => {
+                            if (prev.find(c => c.id === newConvo.id)) return prev;
+                            return [newConvo, ...prev];
+                        });
                     } catch (e: any) {
+                        // Shown on the list (the "Opening chat" screen closes right away).
                         console.error("Failed to start chat", e);
-                        setInitializationError(e.message || "Failed to start chat");
-                        setTimeout(() => {
-                            setInitializationError(null);
-                        }, 3000);
+                        showListError(startChatErrorText(e), 4500);
                     } finally {
                         setIsInitializingChat(false);
                         setPickedUser(null); onChatStarted?.();
@@ -316,9 +319,9 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
     useEffect(() => { if (!activeConvo) { setMenuTarget(null); setReactingTo(null); } }, [activeConvo]);
     useEffect(() => { if (!isEmojiDrawerOpen) setReactingTo(null); }, [isEmojiDrawerOpen]);
 
-    const showListError = (message: string) => {
+    const showListError = (message: string, ms = 3000) => {
         setListError(message);
-        setTimeout(() => setListError(null), 3000);
+        setTimeout(() => setListError(null), ms);
     };
     const patchConvo = (id: string, patch: Partial<Conversation>) =>
         setConversations(prev => prev.map(c => (c.id === id ? { ...c, ...patch } : c)));

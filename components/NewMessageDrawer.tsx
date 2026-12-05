@@ -18,7 +18,8 @@ import { agent, getFollowing, searchUsers } from '../services/atp';
 export const messageLock = (user: User): string | null => {
     if (user.viewer?.blocking || user.viewer?.blockedBy) return 'Blocked';
     if (user.chatAllowIncoming === 'none') return "Doesn't take messages";
-    if (user.chatAllowIncoming === 'following' && !user.viewer?.followedBy) return 'Only people they follow';
+    // No setting = Bluesky's default: only people they follow.
+    if ((user.chatAllowIncoming ?? 'following') === 'following' && !user.viewer?.followedBy) return 'Only people they follow';
     return null;
 };
 

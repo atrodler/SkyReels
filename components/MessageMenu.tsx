@@ -92,6 +92,9 @@ const MessageMenu: React.FC<MessageMenuProps> = ({ target, onClose, onReact, onM
         const clone = target.element.cloneNode(true) as HTMLElement;
         clone.removeAttribute('data-message-id');
         clone.style.margin = '0';
+        // Exactly the original's size: its max-width is a % of the chat, not of this box.
+        clone.style.width = `${pos.width}px`;
+        clone.style.maxWidth = 'none';
         cloneHost.current.replaceChildren(clone);
     }, [target, pos]);
 
