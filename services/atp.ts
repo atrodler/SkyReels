@@ -908,7 +908,7 @@ export const getLikedPosts = async (cursor?: string): Promise<{ posts: Post[], c
 // -- REAL CHAT (BSKY.CHAT) --
 
 export const getConversations = async (cursor?: string, limit: number = 20): Promise<{ conversations: Conversation[], cursor?: string }> => {
-    if (!agent.session) return { conversations: [] };
+    if (!agent.session) throw new Error('Not signed in');
     try {
         const { data } = await agent.api.chat.bsky.convo.listConvos({ limit, cursor }, { headers: { 'atproto-proxy': PROXY_CHAT_DID } });
 
@@ -949,13 +949,15 @@ export const getConversations = async (cursor?: string, limit: number = 20): Pro
 
         return { conversations: convos, cursor: data.cursor };
     } catch (e) {
+        // Throw (never "no conversations"): the list retries instead of looking empty.
         logger.error("Failed to load conversations", e);
-        return { conversations: [] };
+        throw e;
     }
 };
 
 export const getChatMessages = async (convoId: string): Promise<ChatMessage[]> => {
-    if (!agent.session || !convoId) return [];
+    if (!convoId) return [];
+    if (!agent.session) throw new Error('Not signed in');
     try {
         const { data } = await agent.api.chat.bsky.convo.getMessages({ convoId, limit: 50 }, { headers: { 'atproto-proxy': PROXY_CHAT_DID } });
 
@@ -992,8 +994,9 @@ export const getChatMessages = async (convoId: string): Promise<ChatMessage[]> =
             };
         }).reverse(); // Chat usually expects oldest top, newest bottom (flex-col-reverse or array order)
     } catch (e) {
+        // Throw: an empty answer would wipe the open chat until the next refresh.
         logger.error("Failed to load messages", e);
-        return [];
+        throw e;
     }
 };
 
@@ -1041,6 +1044,19 @@ export const setConversationMuted = (convoId: string, muted: boolean) => chatCal
 export const leaveConversation = (convoId: string) => chatCall('leaveConvo', convoId);
 /** Accepts a message request. Throws on failure. */
 export const acceptConversation = (convoId: string) => chatCall('acceptConvo', convoId);
+/** Deletes a message for me only (the other person still sees it). Throws on failure. */
+export const deleteMessageForMe = (convoId: string, messageId: string) => {
+    if (!agent.session) throw new Error('Not signed in');
+    return agent.api.chat.bsky.convo.deleteMessageForSelf({ convoId, messageId }, { headers: { 'atproto-proxy': PROXY_CHAT_DID }, encoding: 'application/json' });
+};
+/** Reports someone's message to Bluesky's moderators. Throws on failure. */
+export const reportMessage = (convoId: string, messageId: string, senderDid: string, reasonType: string) => {
+    if (!agent.session) throw new Error('Not signed in');
+    return agent.createModerationReport({
+        reasonType,
+        subject: { $type: 'chat.bsky.convo.defs#messageRef', did: senderDid, convoId, messageId } as { $type: string },
+    });
+};
 
 export const startConversation = async (did: string): Promise<Conversation | null> => {
     if (!agent.session || !did) return null;

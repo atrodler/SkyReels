@@ -1,15 +1,25 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import { useBackState, useBackOverlay } from '../hooks/useBackState';
 import { useGestures } from '../hooks/useGestures';
 import { RefreshIndicator } from './RefreshIndicator';
 import { Icons } from '../constants';
-import { getConversations, getChatMessages, sendChatMessage, updateReadStatus, startConversation, markConversationRead, setConversationMuted, leaveConversation, setMessageReaction } from '../services/atp';
+import { getConversations, getChatMessages, sendChatMessage, updateReadStatus, startConversation, markConversationRead, setConversationMuted, leaveConversation, acceptConversation, setMessageReaction, deleteMessageForMe, reportMessage } from '../services/chat';
+import MessageMenu, { MessageMenuTarget } from './MessageMenu';
 import ChatView from './ChatView';
 import { useAppStore } from '../store/useAppStore';
-import { ConversationFilter, ConversationFilterSegment, ConversationGroups, DeleteConversationSheet } from './ConversationList';
+import { ConversationFilter, ConversationFilterSegment, ConversationGroups, DeleteConversationSheet, RequestCards } from './ConversationList';
+import NewMessageDrawer from './NewMessageDrawer';
+import { blockUser } from '../services/atp';
+import { isDemoId } from '../services/demoChat';
 import { Conversation, ChatMessage, User, Post } from '../types';
 import NotificationButton from './NotificationButton';
 import EmojiDrawer from './EmojiDrawer';
+
+/** Waits between automatic retries of the conversation list. */
+const LOAD_RETRY_DELAYS_MS = [1000, 3000, 6000];
+/** Coming back to Messages reloads the list when it is older than this. */
+const RELOAD_AFTER_MS = 60_000;
 
 interface ActivityTabProps {
     startChatWithUser?: User | null;
@@ -43,6 +53,11 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
     const [searchQuery, setSearchQuery] = useState('');
     const [deleteTarget, setDeleteTarget] = useState<Conversation | null>(null);
     const [listError, setListError] = useState<string | null>(null);
+    /** Someone picked in "New message": opened like a profile's Message button. */
+    const [pickedUser, setPickedUser] = useState<User | null>(null);
+    const requestedUser = startChatWithUser ?? pickedUser;
+    const { settings, setViewingQuotedPost } = useAppStore();
+    const withDemo = !!settings.demoMessages;
 
     // Pagination State
     const [cursor, setCursor] = useState<string | undefined>(undefined);
@@ -74,9 +89,10 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
         return () => onChatOpen?.(false);
     }, [activeConvo, onChatOpen]);
 
-    // Handle Incoming Chat Request
+    // Handle Incoming Chat Request (a profile's Message button, or "New message")
     useEffect(() => {
         const initChat = async () => {
+            const startChatWithUser = requestedUser;
             if (startChatWithUser) {
                 if (isInitializingChat) return;
                 setIsInitializingChat(true);
@@ -88,7 +104,7 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
                 if (existing) {
                     setActiveConvo(existing);
                     setIsInitializingChat(false);
-                    if (onChatStarted) onChatStarted();
+                    setPickedUser(null); onChatStarted?.();
                 } else {
                     // 2. Fetch or Create via API
                     try {
@@ -110,27 +126,42 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
                         }, 3000);
                     } finally {
                         setIsInitializingChat(false);
-                        if (onChatStarted) onChatStarted();
+                        setPickedUser(null); onChatStarted?.();
                     }
                 }
             }
         };
 
         initChat();
-    }, [startChatWithUser, conversations]);
+    }, [requestedUser, conversations]);
 
-    // Load Conversations List (Initial 10)
+    // Load the conversation list. Bluesky's chat service sometimes fails for a
+    // moment (e.g. right after the app starts): retry a few times on our own, then
+    // show "Couldn't load" with a button, never an empty list that looks real.
+    const loadingRef = useRef(false);
+    const lastLoadedAt = useRef(0);
+    const [loadFailed, setLoadFailed] = useState(false);
     const loadConvos = async () => {
-        if (isLoading) return;
+        if (loadingRef.current) return;
+        loadingRef.current = true;
         setIsLoading(true);
         try {
-            // Load 10 initially as requested
-            const { conversations: newConvos, cursor: newCursor } = await getConversations(undefined, 10);
-            setConversations(newConvos);
-            setCursor(newCursor);
-        } catch (e) {
-            console.error("Failed to load conversations list", e);
+            for (let attempt = 0; ; attempt++) {
+                try {
+                    const { conversations: newConvos, cursor: newCursor } = await getConversations(undefined, 20, withDemo);
+                    setConversations(newConvos);
+                    setCursor(newCursor);
+                    setLoadFailed(false);
+                    lastLoadedAt.current = Date.now();
+                    return;
+                } catch (e) {
+                    console.error("Failed to load conversations list", e);
+                    if (attempt >= LOAD_RETRY_DELAYS_MS.length) { setLoadFailed(true); return; }
+                    await new Promise(resolve => setTimeout(resolve, LOAD_RETRY_DELAYS_MS[attempt]));
+                }
+            }
         } finally {
+            loadingRef.current = false;
             setIsLoading(false);
         }
     };
@@ -142,7 +173,7 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
         if (isFetchingMore || !cursor) return;
         setIsFetchingMore(true);
         try {
-            const { conversations: moreConvos, cursor: nextCursor } = await getConversations(cursor, 15);
+            const { conversations: moreConvos, cursor: nextCursor } = await getConversations(cursor, 15, false);
             setConversations(prev => [...prev, ...moreConvos]);
             setCursor(nextCursor);
         } catch (e) {
@@ -164,24 +195,39 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
         if (isAuthenticated !== false) { // Load if true or undefined (fallback)
             loadConvos();
         }
-    }, [isAuthenticated]);
+    }, [isAuthenticated, withDemo]);
+
+    // Leaving a chat: refresh the list (last message, unread).
+    const hadChatOpen = useRef(false);
+    useEffect(() => {
+        if (hadChatOpen.current && !activeConvo) loadConvos();
+        hadChatOpen.current = !!activeConvo;
+    }, [activeConvo]);
+
+    // Coming back to Messages: reload if the last load failed or is a minute old.
+    const rootRef = useRef<HTMLDivElement>(null);
+    useEffect(() => {
+        const el = rootRef.current;
+        if (!el || typeof IntersectionObserver === 'undefined' || isAuthenticated === false) return;
+        const observer = new IntersectionObserver(([entry]) => {
+            if (entry.isIntersecting && Date.now() - lastLoadedAt.current > RELOAD_AFTER_MS) loadConvos();
+        }, { threshold: 0.6 });
+        observer.observe(el);
+        return () => observer.disconnect();
+    }, [isAuthenticated, activeConvo, withDemo]);
 
     // Load Chat Messages
     useEffect(() => {
         if (activeConvo) {
+            // A failed refresh keeps what is on screen (the next one tries again).
             const fetchMessages = async () => {
-                const msgs = await getChatMessages(activeConvo.id);
-                setMessages(msgs);
-                if (activeConvo.unreadCount > 0) {
-                    updateReadStatus(activeConvo.id);
-                }
+                try { setMessages(await getChatMessages(activeConvo.id)); }
+                catch (e) { console.error('Failed to load messages', e); }
             };
             fetchMessages();
+            if (activeConvo.unreadCount > 0) updateReadStatus(activeConvo.id);
 
-            pollingRef.current = setInterval(async () => {
-                const msgs = await getChatMessages(activeConvo.id);
-                setMessages(msgs);
-            }, 3000);
+            pollingRef.current = setInterval(fetchMessages, 3000);
         } else {
             setMessages([]);
             if (pollingRef.current) {
@@ -204,8 +250,7 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
         try {
             await sendChatMessage(activeConvo.id, inputText);
             setInputText('');
-            const msgs = await getChatMessages(activeConvo.id);
-            setMessages(msgs);
+            setMessages(await getChatMessages(activeConvo.id));
         } catch (e) {
             console.error("Failed to send", e);
         } finally {
@@ -213,7 +258,6 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
         }
     };
 
-    const { setViewingQuotedPost } = useAppStore();
     const handleOpenPost = useCallback((post: Post) => setViewingQuotedPost(post), [setViewingQuotedPost]);
 
     // ❤️ (double tap) and other reactions: shown at once, undone if Bluesky refuses.
@@ -230,6 +274,47 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
         try { await setMessageReaction(activeConvo.id, message.id, value, !has); }
         catch (e) { console.error('Failed to react', e); update(has); }
     }, [activeConvo]);
+
+    // Long press on a message: reactions + menu (components/MessageMenu.tsx).
+    const [menuTarget, setMenuTarget] = useState<MessageMenuTarget | null>(null);
+    /** The emoji drawer's pick goes to this message as a reaction (from "+"), else into the text. */
+    const [reactingTo, setReactingTo] = useState<ChatMessage | null>(null);
+    const [chatNotice, setChatNotice] = useState<string | null>(null);
+    const noticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const showChatNotice = useCallback((text: string, ms = 2500) => {
+        setChatNotice(text);
+        if (noticeTimer.current) clearTimeout(noticeTimer.current);
+        noticeTimer.current = setTimeout(() => setChatNotice(null), ms);
+    }, []);
+    const handleLongPress = useCallback((message: ChatMessage, element: HTMLElement) => setMenuTarget({ message, element }), []);
+    const closeMenu = useCallback(() => setMenuTarget(null), []);
+    const handleMoreReactions = useCallback((message: ChatMessage) => {
+        setMenuTarget(null);
+        setReactingTo(message);
+        setIsEmojiDrawerOpen(true);
+    }, []);
+    const handleCopy = useCallback(async (message: ChatMessage) => {
+        try { await navigator.clipboard.writeText(message.text); showChatNotice('Copied'); }
+        catch { showChatNotice("Couldn't copy it"); }
+    }, [showChatNotice]);
+    const handleTranslate = useCallback((message: ChatMessage) => {
+        const lang = (navigator.language || 'en').split('-')[0];
+        window.open(`https://translate.google.com/?sl=auto&tl=${lang}&text=${encodeURIComponent(message.text)}&op=translate`, '_blank');
+    }, []);
+    const handleDeleteMessage = useCallback(async (message: ChatMessage) => {
+        if (!activeConvo) return;
+        let before: ChatMessage[] = [];
+        setMessages(prev => { before = prev; return prev.filter(m => m.id !== message.id); });
+        try { await deleteMessageForMe(activeConvo.id, message.id); showChatNotice('Deleted for you'); }
+        catch (e) { console.error('Failed to delete message', e); setMessages(before); showChatNotice("Couldn't delete it"); }
+    }, [activeConvo, showChatNotice]);
+    const handleReportMessage = useCallback(async (message: ChatMessage, reasonType: string) => {
+        if (!activeConvo) return;
+        try { await reportMessage(activeConvo.id, message.id, message.sender.did, reasonType); showChatNotice('Thanks, it was reported'); }
+        catch (e) { console.error('Failed to report', e); showChatNotice("Couldn't report it"); }
+    }, [activeConvo, showChatNotice]);
+    useEffect(() => { if (!activeConvo) { setMenuTarget(null); setReactingTo(null); } }, [activeConvo]);
+    useEffect(() => { if (!isEmojiDrawerOpen) setReactingTo(null); }, [isEmojiDrawerOpen]);
 
     const showListError = (message: string) => {
         setListError(message);
@@ -256,6 +341,29 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
         catch (e) { console.error('Failed to delete', e); setConversations(before); showListError("Couldn't delete it"); }
     };
     const cancelDelete = useCallback(() => setDeleteTarget(null), []);
+
+    // Requests: Accept moves it to All; Block blocks the account and removes the request.
+    const [blockTarget, setBlockTarget] = useState<Conversation | null>(null);
+    const cancelBlock = useCallback(() => setBlockTarget(null), []);
+    const handleAccept = async (convo: Conversation) => {
+        patchConvo(convo.id, { status: 'accepted' });
+        try { await acceptConversation(convo.id); }
+        catch (e) { console.error('Failed to accept', e); patchConvo(convo.id, { status: convo.status }); showListError("Couldn't accept it"); }
+    };
+    const handleConfirmBlock = async (convo: Conversation) => {
+        setBlockTarget(null);
+        const before = conversations;
+        setConversations(prev => prev.filter(c => c.id !== convo.id));
+        try {
+            if (!isDemoId(convo.id) && !(await blockUser(convo.peer.id))) throw new Error('Block failed');
+            await leaveConversation(convo.id);
+        } catch (e) { console.error('Failed to block', e); setConversations(before); showListError("Couldn't block them"); }
+    };
+
+    // "New message": pick someone → their chat (the existing one, or a new one).
+    const [isNewMessageOpen, setIsNewMessageOpen] = useState(false);
+    const closeNewMessage = useCallback(() => setIsNewMessageOpen(false), []);
+    const frequentPeople = conversations.filter(c => c.status !== 'request').map(c => c.peer);
 
     const requests = conversations.filter(c => c.status === 'request');
     const accepted = conversations.filter(c => c.status !== 'request');
@@ -297,18 +405,43 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
                 sending={sending}
                 onBack={() => onChatConvoChange?.(null)}
                 onPeerClick={() => onUserInfoClick?.(activeConvo.peer)}
-                onAttach={() => document.getElementById('chat-attachment')?.click()}
+                onAttach={() => showChatNotice("Bluesky messages can't carry photos or videos yet. You can share a post instead.", 4000)}
                 onOpenEmoji={() => setIsEmojiDrawerOpen(true)}
                 isEmojiOpen={isEmojiDrawerOpen}
                 onReact={handleReact}
                 onOpenPost={handleOpenPost}
+                onLongPress={handleLongPress}
             >
-                <input type="file" id="chat-attachment" className="hidden" accept="image/*,video/*" multiple onChange={(e) => { e.target.value = '' }} />
-                <EmojiDrawer
-                    isOpen={isEmojiDrawerOpen}
-                    onClose={() => setIsEmojiDrawerOpen(false)}
-                    onSelectEmoji={(emoji) => setInputText(prev => prev + emoji)}
+                <MessageMenu
+                    target={menuTarget}
+                    onClose={closeMenu}
+                    onReact={handleReact}
+                    onMoreReactions={handleMoreReactions}
+                    onCopy={handleCopy}
+                    onTranslate={handleTranslate}
+                    onDelete={handleDeleteMessage}
+                    onReport={handleReportMessage}
                 />
+                {chatNotice && (
+                    <div role="status" className="absolute left-1/2 -translate-x-1/2 bottom-[72px] z-[203] max-w-[calc(100%-32px)] px-4 py-2 rounded-[18px] bg-[#0a0a0a]/85 backdrop-blur-2xl border border-white/10 text-[13px] font-semibold text-white text-center animate-fade-in">
+                        {chatNotice}
+                    </div>
+                )}
+                {/* Over the whole app (like in the post composer), not inside the Messages
+                    page, where the top buttons and the dock were drawn over it. */}
+                {createPortal(
+                    <div className="fixed inset-0 z-[300] pointer-events-none">
+                        <EmojiDrawer
+                            isOpen={isEmojiDrawerOpen}
+                            onClose={() => setIsEmojiDrawerOpen(false)}
+                            onSelectEmoji={(emoji) => {
+                                if (reactingTo) { handleReact(reactingTo, emoji); setIsEmojiDrawerOpen(false); }
+                                else setInputText(prev => prev + emoji);
+                            }}
+                        />
+                    </div>,
+                    document.body,
+                )}
             </ChatView>
         );
     }
@@ -316,7 +449,7 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
     // --- RENDER CONVERSATION LIST ---
     // Design "final" (docs/design/messages): the Settings glass, a soft blue glow at the top.
     return (
-        <div className="w-full h-full bg-black text-white overflow-hidden flex flex-col relative">
+        <div ref={rootRef} className="w-full h-full bg-black text-white overflow-hidden flex flex-col relative">
             <div aria-hidden="true" className="absolute inset-0 pointer-events-none" style={{ background: 'radial-gradient(120% 50% at 50% -10%, rgba(59,130,246,0.16), transparent 60%)' }} />
             {/* Header on the top grid: menu (x=12) and bell are global; the title at x=72,
                 compose 48 px left of the bell. */}
@@ -324,7 +457,7 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
                 <div className="h-[40px] flex items-center">
                     <h1 className="text-[22px] font-black tracking-tighter">Messages</h1>
                 </div>
-                <button aria-label="New message" className="w-[40px] h-[40px] flex items-center justify-center rounded-full bg-black/60 backdrop-blur-3xl border border-white/20 text-white hover:bg-white/10 transition-colors shadow-2xl">
+                <button aria-label="New message" onClick={() => setIsNewMessageOpen(true)} className="w-[40px] h-[40px] flex items-center justify-center rounded-full bg-black/60 backdrop-blur-3xl border border-white/20 text-white hover:bg-white/10 transition-colors shadow-2xl">
                     <Icons.SquarePen size={20} />
                 </button>
             </div>
@@ -358,6 +491,22 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
                     <div className="py-20 flex justify-center">
                         <Icons.Loader2 className="animate-spin text-blue-500" size={24} />
                     </div>
+                ) : loadFailed && conversations.length === 0 ? (
+                    <div className="py-20 text-center flex flex-col items-center">
+                        <Icons.WifiOff size={36} className="mb-3 text-gray-500" />
+                        <p className="text-sm font-bold text-gray-300">Couldn't load your messages</p>
+                        <button onClick={loadConvos} className="mt-4 px-5 h-[38px] rounded-full bg-white/10 border border-white/10 text-[13px] font-bold text-white active:scale-95 transition-transform">
+                            Try again
+                        </button>
+                    </div>
+                ) : filter === 'requests' && visibleConversations.length > 0 ? (
+                    <RequestCards
+                        requests={visibleConversations}
+                        onOpen={setActiveConvo}
+                        onAccept={handleAccept}
+                        onDelete={setDeleteTarget}
+                        onBlock={setBlockTarget}
+                    />
                 ) : visibleConversations.length > 0 ? (
                     <>
                         <ConversationGroups
@@ -392,6 +541,8 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
             )}
 
             <DeleteConversationSheet convo={deleteTarget} onCancel={cancelDelete} onConfirm={handleConfirmDelete} />
+            <DeleteConversationSheet convo={blockTarget} onCancel={cancelBlock} onConfirm={handleConfirmBlock} block />
+            <NewMessageDrawer isOpen={isNewMessageOpen} onClose={closeNewMessage} frequent={frequentPeople} onPick={setPickedUser} />
         </div>
     );
 };

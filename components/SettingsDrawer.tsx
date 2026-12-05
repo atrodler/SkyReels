@@ -641,6 +641,7 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
             },
             {
                 id: 'advanced', title: 'Advanced & Danger Zone', icon: 'Cpu', items: [
+                    { id: 'demoMessages', label: 'Demo Messages', icon: 'MessagesSquare', kind: 'toggle', description: 'Fake chats to try the Messages page', value: !!settings.demoMessages, onSelect: (on: boolean) => updateDevice({ demoMessages: on }) },
                     { id: 'appState', label: 'Internal App State', icon: 'Database', kind: 'page', description: 'Your stored preferences', onSelect: () => setSettingsPage('appState') },
                     { id: 'deactivate', label: 'Deactivate Account', icon: 'UserMinus', kind: 'link', danger: true, description: 'Opens on bsky.app', onSelect: () => openExternal(`${BSKY_SETTINGS}/account`) },
                     { id: 'delete', label: 'Delete Account', icon: 'Trash2', kind: 'link', danger: true, description: 'Opens on bsky.app', onSelect: () => openExternal(`${BSKY_SETTINGS}/account`) },

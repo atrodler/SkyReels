@@ -22,6 +22,9 @@ export interface DeviceSettings {
     autoScroll: boolean;
     /** HLS level: automatic, highest (HD), or lowest (SD). */
     videoQuality: 'auto' | 'hd' | 'saver';
+    /** Fake chats and requests mixed into Messages, to try every part of it
+     *  (services/demoChat.ts; nothing is sent to Bluesky). */
+    demoMessages: boolean;
 }
 
 export const PLAYBACK_RATES = [0.5, 1, 1.5, 2];
@@ -39,6 +42,7 @@ export const DEFAULT_DEVICE_SETTINGS: DeviceSettings = {
     videoFit: 'cover',
     autoScroll: false,
     videoQuality: 'auto',
+    demoMessages: false,
 };
 
 export const readDeviceSettings = (): DeviceSettings => {
@@ -55,6 +59,7 @@ export const readDeviceSettings = (): DeviceSettings => {
             videoFit: stored.videoFit === 'contain' ? 'contain' : 'cover',
             autoScroll: stored.autoScroll === true,
             videoQuality: ['hd', 'saver'].includes(stored.videoQuality) ? stored.videoQuality : 'auto',
+            demoMessages: stored.demoMessages === true,
         };
     } catch {
         return { ...DEFAULT_DEVICE_SETTINGS };

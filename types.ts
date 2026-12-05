@@ -10,6 +10,8 @@ export interface User {
   bannerUrl?: string;
   description?: string;
   cannotMessage?: boolean; // New property to control Message button visibility
+  /** Who may message them (their chat declaration): 'all', 'following' (people they follow) or 'none'. */
+  chatAllowIncoming?: string;
   viewer?: {
     following?: string; // URI of the follow record if the current user follows this person
     followedBy?: string;

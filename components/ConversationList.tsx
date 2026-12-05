@@ -254,12 +254,13 @@ export const ConversationGroups: React.FC<ListProps> = ({ conversations, onOpen,
     );
 };
 
-/** "Delete the conversation with X?" — a glass bottom sheet over everything. */
+/** "Delete the conversation with X?" (or "Block X?") — a glass bottom sheet over everything. */
 export const DeleteConversationSheet: React.FC<{
     convo: Conversation | null;
     onCancel: () => void;
     onConfirm: (convo: Conversation) => void;
-}> = ({ convo, onCancel, onConfirm }) => {
+    block?: boolean;
+}> = ({ convo, onCancel, onConfirm, block = false }) => {
     const isOpen = !!convo;
     const [shown, setShown] = useState<Conversation | null>(convo);
     const [isRendered, setIsRendered] = useState(false);
@@ -279,7 +280,7 @@ export const DeleteConversationSheet: React.FC<{
     }, [isOpen, convo]);
     useOpeningSlide(isOpen && isRendered, isAnimating, setIsAnimating);
     useSheetDrag(sheetRef, isRendered, onCancel);
-    useBackOverlay('deleteConversation', isOpen, (open) => { if (!open) onCancel(); }, { tab: 2 });
+    useBackOverlay(block ? 'blockConversation' : 'deleteConversation', isOpen, (open) => { if (!open) onCancel(); }, { tab: 2 });
 
     useEffect(() => {
         if (!isOpen) return;
@@ -304,21 +305,30 @@ export const DeleteConversationSheet: React.FC<{
                 ref={sheetRef}
                 role="dialog"
                 aria-modal="true"
-                aria-label="Delete conversation"
+                aria-label={block ? 'Block' : 'Delete conversation'}
                 className={`relative w-full max-w-md rounded-t-[28px] bg-[#0a0a0a]/80 backdrop-blur-3xl border-t border-white/10 px-4 pt-2 pb-[calc(20px+env(safe-area-inset-bottom))] pointer-events-auto transition-transform duration-[400ms] ease-[cubic-bezier(0.32,0.72,0,1)] ${isAnimating ? 'translate-y-0' : 'translate-y-full'}`}
             >
                 <div className="mx-auto w-10 h-1.5 rounded-full bg-white/20 mb-5" />
                 <div className="flex flex-col items-center text-center">
                     <div className="relative">
                         <img src={shown.peer.avatarUrl} alt="" className="w-16 h-16 rounded-full object-cover bg-gray-800 border border-white/10" />
-                        <span className="absolute -right-1 -bottom-1 w-[28px] h-[28px] rounded-full bg-red-500 border-[3px] border-[#0a0a0a] text-white flex items-center justify-center"><Icons.Trash2 size={13} /></span>
+                        <span className="absolute -right-1 -bottom-1 w-[28px] h-[28px] rounded-full bg-red-500 border-[3px] border-[#0a0a0a] text-white flex items-center justify-center">{block ? <Icons.Ban size={13} /> : <Icons.Trash2 size={13} />}</span>
                     </div>
-                    <h2 className="mt-3 text-[18px] font-black text-white">Delete the conversation with {name}?</h2>
-                    <p className="mt-1.5 text-[13px] text-gray-400 leading-snug max-w-[300px]">It's removed from your list. {name} keeps it and, if they write again, it appears again.</p>
+                    {block ? (
+                        <>
+                            <h2 className="mt-3 text-[18px] font-black text-white">Block {name}?</h2>
+                            <p className="mt-1.5 text-[13px] text-gray-400 leading-snug max-w-[300px]">They can't message you or see your posts, and their request is removed. You can unblock them in Settings.</p>
+                        </>
+                    ) : (
+                        <>
+                            <h2 className="mt-3 text-[18px] font-black text-white">Delete the conversation with {name}?</h2>
+                            <p className="mt-1.5 text-[13px] text-gray-400 leading-snug max-w-[300px]">It's removed from your list. {name} keeps it and, if they write again, it appears again.</p>
+                        </>
+                    )}
                 </div>
                 <div className="mt-5 flex flex-col gap-2">
                     <button onClick={() => onConfirm(shown)} className="h-[48px] rounded-[14px] bg-red-500 text-white text-[15px] font-bold flex items-center justify-center gap-2 shadow-[0_0_20px_rgba(239,68,68,0.35)] active:scale-[0.98] transition-transform">
-                        <Icons.Trash2 size={17} /> Delete
+                        {block ? <><Icons.Ban size={17} /> Block</> : <><Icons.Trash2 size={17} /> Delete</>}
                     </button>
                     <button onClick={onCancel} className="h-[48px] rounded-[14px] bg-white/[0.08] border border-white/10 text-white text-[15px] font-bold flex items-center justify-center active:scale-[0.98] transition-transform">
                         Cancel
@@ -329,3 +339,50 @@ export const DeleteConversationSheet: React.FC<{
         document.body
     );
 };
+
+/**
+ * Message requests as cards (design "final" → C3): who wrote, their message,
+ * and Accept / Delete / Block. Tapping the card opens the chat to read it all.
+ */
+export const RequestCards: React.FC<{
+    requests: Conversation[];
+    onOpen: (convo: Conversation) => void;
+    onAccept: (convo: Conversation) => void;
+    onDelete: (convo: Conversation) => void;
+    onBlock: (convo: Conversation) => void;
+}> = ({ requests, onOpen, onAccept, onDelete, onBlock }) => (
+    <div className="pt-3">
+        <p className="px-1 pb-3 text-[12px] text-gray-500 leading-snug">People you don't follow. They don't know if you read their message until you accept it.</p>
+        <div className="flex flex-col gap-3">
+            {requests.map(convo => {
+                const p = convo.peer;
+                const name = p.displayName || p.handle;
+                return (
+                    <section key={convo.id} data-request={convo.id} aria-label={`Request from ${name}`} className="rounded-[20px] bg-white/5 border border-white/10 p-3.5">
+                        <button onClick={() => onOpen(convo)} className="w-full text-left" aria-label={`Open the message from ${name}`}>
+                            <span className="flex items-center gap-3">
+                                <img src={p.avatarUrl} alt="" draggable={false} className="w-11 h-11 rounded-full object-cover bg-gray-800 border border-white/10 shrink-0" />
+                                <span className="flex-1 min-w-0 leading-tight">
+                                    <span className="block text-[15px] font-bold text-white truncate">{name}</span>
+                                    <span className="block text-[12px] text-gray-500 truncate">@{p.handle}{p.viewer?.followedBy ? ' · follows you' : ''}</span>
+                                </span>
+                                <span className="text-[11px] text-gray-500 shrink-0 self-start">{convo.lastMessageAt}</span>
+                            </span>
+                            <span className="mt-3 block px-3.5 py-2.5 rounded-[14px] bg-white/[0.06] border border-white/[0.06] text-[14px] text-gray-100 leading-snug line-clamp-3">
+                                {convo.lastMessageIsPost && <Icons.Clapperboard size={13} className="inline align-[-2px] mr-1 text-gray-400" aria-hidden="true" />}
+                                {convo.lastMessage || 'No messages yet'}
+                            </span>
+                        </button>
+                        <div className="mt-3 flex gap-2">
+                            <button onClick={() => onAccept(convo)} className="flex-1 h-[40px] rounded-[12px] bg-white text-black text-[14px] font-bold active:scale-[0.98] transition-transform">Accept</button>
+                            <button onClick={() => onDelete(convo)} className="flex-1 h-[40px] rounded-[12px] bg-white/[0.08] border border-white/10 text-white text-[14px] font-bold active:scale-[0.98] transition-transform">Delete</button>
+                            <button onClick={() => onBlock(convo)} aria-label={`Block ${name}`} className="w-[48px] h-[40px] rounded-[12px] bg-red-500/10 border border-red-500/25 text-red-400 flex items-center justify-center active:scale-95 transition-transform">
+                                <Icons.Ban size={18} />
+                            </button>
+                        </div>
+                    </section>
+                );
+            })}
+        </div>
+    </div>
+);

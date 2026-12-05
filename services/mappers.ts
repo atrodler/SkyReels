@@ -28,6 +28,7 @@ export const mapProfileToUser = (profile: any): User => ({
    bannerUrl: profile.banner,
    description: profile.description,
    viewer: profile.viewer,
+   chatAllowIncoming: profile.associated?.chat?.allowIncoming,
 });
 
 /** Maps a raw AT Proto `PostView` to the app's `Post` type.

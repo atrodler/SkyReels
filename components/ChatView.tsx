@@ -2,6 +2,8 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import { Icons } from '../constants';
 import { ChatMessage, Conversation, Post } from '../types';
 import { useAvatarColor, rgba, RGB } from '../hooks/useAvatarColor';
+import { hapticMedium } from '../services/capacitor';
+import { LONG_PRESS_MOVE_TOLERANCE_PX } from '../config';
 
 /*
  * Open chat, design "final" (owner, 2026-12-05; docs/design/messages):
@@ -101,11 +103,40 @@ interface BubbleProps {
     burst: boolean;
     onDoubleTap: (message: ChatMessage) => void;
     onOpenPost: (post: Post) => void;
+    onLongPress: (message: ChatMessage, element: HTMLElement) => void;
+    onReact: (message: ChatMessage, value: string) => void;
 }
 
-const Bubble: React.FC<BubbleProps> = React.memo(({ message, first, last, peerColor, burst, onDoubleTap, onOpenPost }) => {
+const LONG_PRESS_MS = 450;
+
+const Bubble: React.FC<BubbleProps> = React.memo(({ message, first, last, peerColor, burst, onDoubleTap, onOpenPost, onLongPress, onReact }) => {
     const mine = !!message.isSelf;
     const lastTap = useRef(0);
+    const columnRef = useRef<HTMLDivElement>(null);
+    // Long press (finger held still) opens the reactions + menu; the click that
+    // follows it is ignored (it is not a tap).
+    const press = useRef<{ x: number; y: number; timer: ReturnType<typeof setTimeout> } | null>(null);
+    const pressed = useRef(false);
+    const cancelPress = () => { if (press.current) { clearTimeout(press.current.timer); press.current = null; } };
+    const openMenu = () => {
+        cancelPress();
+        if (message.deleted || !columnRef.current) return;
+        pressed.current = true;
+        lastTap.current = 0;
+        hapticMedium();
+        onLongPress(message, columnRef.current);
+    };
+    const handlePointerDown = (e: React.PointerEvent) => {
+        if (e.button !== 0) return;
+        cancelPress();
+        pressed.current = false;
+        press.current = { x: e.clientX, y: e.clientY, timer: setTimeout(openMenu, LONG_PRESS_MS) };
+    };
+    const handlePointerMove = (e: React.PointerEvent) => {
+        const p = press.current;
+        if (p && Math.hypot(e.clientX - p.x, e.clientY - p.y) > LONG_PRESS_MOVE_TOLERANCE_PX) cancelPress();
+    };
+    useEffect(() => cancelPress, []);
     const big = 20, small = 6;
     const radius = mine
         ? `${big}px ${first ? big : small}px ${last ? big : small}px ${big}px`
@@ -120,6 +151,7 @@ const Bubble: React.FC<BubbleProps> = React.memo(({ message, first, last, peerCo
     }, [message.reactions]);
 
     const handleTap = (e: React.MouseEvent) => {
+        if (pressed.current) return; // the click after a long press
         if (message.deleted) return;
         if (e.timeStamp - lastTap.current < DOUBLE_TAP_MS) {
             lastTap.current = 0;
@@ -135,8 +167,18 @@ const Bubble: React.FC<BubbleProps> = React.memo(({ message, first, last, peerCo
 
     return (
         <div data-message-id={message.id} className={`flex ${mine ? 'justify-end' : 'justify-start'} ${first ? 'mt-3' : 'mt-[3px]'}`}>
-            <div className={`flex flex-col ${mine ? 'items-end' : 'items-start'} max-w-[78%] min-w-0`}>
-                <div className="relative select-none" onClick={handleTap}>
+            <div ref={columnRef} className={`flex flex-col ${mine ? 'items-end' : 'items-start'} max-w-[78%] min-w-0`}>
+                <div
+                    className="relative select-none [-webkit-touch-callout:none]"
+                    onClickCapture={(e) => { if (pressed.current) { e.stopPropagation(); e.preventDefault(); } }}
+                    onClick={handleTap}
+                    onPointerDown={handlePointerDown}
+                    onPointerMove={handlePointerMove}
+                    onPointerUp={cancelPress}
+                    onPointerCancel={cancelPress}
+                    onPointerLeave={cancelPress}
+                    onContextMenu={(e) => { e.preventDefault(); if (!press.current && !pressed.current) openMenu(); }}
+                >
                     {message.post && <div className={message.text ? 'mb-[3px]' : ''}><SharedPost post={message.post} onOpen={onOpenPost} /></div>}
                     {(message.text || !message.post) && (
                         <div
@@ -150,10 +192,17 @@ const Bubble: React.FC<BubbleProps> = React.memo(({ message, first, last, peerCo
                 </div>
                 {reactions.length > 0 && (
                     <div className={`-mt-2 ${mine ? 'mr-2' : 'ml-2'} flex gap-1 relative`}>
+                        {/* Tapping a reaction I sent takes it back; tapping theirs adds the same one. */}
                         {reactions.map(([value, r]) => (
-                            <span key={value} data-reaction={value} className={`px-1.5 h-[22px] rounded-full backdrop-blur border text-[12px] flex items-center gap-0.5 text-white ${r.mine ? 'bg-blue-500/30 border-blue-400/40' : 'bg-[#111]/90 border-white/15'}`}>
+                            <button
+                                key={value}
+                                data-reaction={value}
+                                aria-label={r.mine ? `Remove reaction ${value}` : `React ${value}`}
+                                onClick={(e) => { e.stopPropagation(); onReact(message, value); }}
+                                className={`px-1.5 h-[22px] rounded-full backdrop-blur border text-[12px] flex items-center gap-0.5 text-white active:scale-90 transition-transform ${r.mine ? 'bg-blue-500/30 border-blue-400/40' : 'bg-[#111]/90 border-white/15'}`}
+                            >
                                 {value}{r.count > 1 && <span className="text-[11px] font-semibold">{r.count}</span>}
-                            </span>
+                            </button>
                         ))}
                     </div>
                 )}
@@ -177,11 +226,12 @@ interface ChatViewProps {
     isEmojiOpen: boolean;
     onReact: (message: ChatMessage, value: string) => void;
     onOpenPost: (post: Post) => void;
+    onLongPress: (message: ChatMessage, element: HTMLElement) => void;
     children?: React.ReactNode;
 }
 
 const ChatView: React.FC<ChatViewProps> = ({
-    convo, messages, inputText, onInputChange, onSend, sending, onBack, onPeerClick, onAttach, onOpenEmoji, isEmojiOpen, onReact, onOpenPost, children,
+    convo, messages, inputText, onInputChange, onSend, sending, onBack, onPeerClick, onAttach, onOpenEmoji, isEmojiOpen, onReact, onOpenPost, onLongPress, children,
 }) => {
     const peer = convo.peer;
     const color = useAvatarColor(peer.avatarUrl, peer.id);
@@ -309,6 +359,8 @@ const ChatView: React.FC<ChatViewProps> = ({
                         burst={burstId === item.message.id}
                         onDoubleTap={handleDoubleTap}
                         onOpenPost={onOpenPost}
+                        onLongPress={onLongPress}
+                        onReact={onReact}
                     />
                 ))}
                 </div>

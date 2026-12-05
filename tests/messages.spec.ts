@@ -81,6 +81,22 @@ const mockChat = async (page: Page) => {
     }
     return route.fulfill(reply(method === 'leaveConvo' ? { convoId: body?.convoId, rev: '2' } : { convo: CONVOS[0] }));
   });
+  await page.route(/chat\.bsky\.convo\.deleteMessageForSelf/, async (route) => {
+    const request = route.request();
+    if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS_HEADERS });
+    const body = request.postDataJSON();
+    writes.push({ method: 'deleteMessageForSelf', body });
+    const target = chat.messages.find((m) => m.id === body.messageId)!;
+    chat.messages = chat.messages.filter((m) => m.id !== body.messageId);
+    return route.fulfill(reply({ $type: 'chat.bsky.convo.defs#deletedMessageView', id: target.id, rev: '2', sender: target.sender, sentAt: target.sentAt }));
+  });
+  await page.route(/com\.atproto\.moderation\.createReport/, async (route) => {
+    const request = route.request();
+    if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS_HEADERS });
+    const body = request.postDataJSON();
+    writes.push({ method: 'createReport', body });
+    return route.fulfill(reply({ id: 1, reasonType: body.reasonType, subject: body.subject, reportedBy: me.did, createdAt: NOW.toISOString() }));
+  });
   return Object.assign(writes, { chat });
 };
 
@@ -297,4 +313,213 @@ test('new messages while reading further up show "↓ N new" instead of jumping'
   await pill.click();
   await expect.poll(atBottom).toBe(true);
   await expect(pill).toHaveCount(0);
+});
+
+/** Holds the mouse still on a message, like a finger (long press). */
+const longPress = async (page: Page, id: string) => {
+  const box = (await page.locator(`[data-message-id="${id}"] .select-none`).first().boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.waitForTimeout(650);
+  await page.mouse.up();
+  await expect(page.getByRole('dialog', { name: 'Message options' })).toBeVisible();
+};
+
+test('long press on a message: reactions bar (tap again to take it back) and the glass menu', async ({ page }) => {
+  await mockBluesky(page);
+  const writes = await mockChat(page);
+  await openMessages(page);
+  await openLuciaChat(page);
+
+  // React with 😮 from the bar; the chip appears under the message.
+  await longPress(page, 'x6');
+  const menu = page.getByRole('dialog', { name: 'Message options' });
+  await expect(menu.getByRole('menuitem', { name: 'Report message' })).toBeVisible();
+  await menu.getByRole('button', { name: 'React 😮' }).click();
+  await expect(menu).toHaveCount(0);
+  await expect(page.locator('[data-message-id="x6"] [data-reaction="😮"]')).toBeVisible();
+  await expect.poll(() => writes.find((w) => w.method === 'addReaction')?.body).toEqual({ convoId: 'c0', messageId: 'x6', value: '😮' });
+
+  // The bar shows it as mine; tapping it again takes it back.
+  await longPress(page, 'x6');
+  await expect(menu.getByRole('button', { name: 'React 😮' })).toHaveAttribute('aria-pressed', 'true');
+  await menu.getByRole('button', { name: 'React 😮' }).click();
+  await expect(page.locator('[data-message-id="x6"] [data-reaction="😮"]')).toHaveCount(0);
+  await expect.poll(() => writes.find((w) => w.method === 'removeReaction')?.body).toEqual({ convoId: 'c0', messageId: 'x6', value: '😮' });
+
+  // Tapping my reaction chip under a message also takes it back.
+  await page.locator('[data-message-id="x6"]').getByText('Es buenísimo').dblclick(); // ❤️
+  await expect(page.locator('[data-message-id="x6"] [data-reaction="❤️"]')).toBeVisible();
+  await page.getByRole('button', { name: 'Remove reaction ❤️' }).click();
+  await expect(page.locator('[data-message-id="x6"] [data-reaction="❤️"]')).toHaveCount(0);
+  await expect.poll(() => writes.filter((w) => w.method === 'removeReaction').length).toBe(2);
+
+  // "+" opens the emoji drawer; the emoji picked becomes a reaction (not text).
+  await longPress(page, 'x6');
+  await menu.getByRole('button', { name: 'More reactions' }).click();
+  await page.getByPlaceholder('Search emojis...').fill('rocket');
+  await page.getByRole('button', { name: '🚀', exact: true }).first().click();
+  await expect(page.locator('[data-message-id="x6"] [data-reaction="🚀"]')).toBeVisible();
+  await expect(page.getByPlaceholder('Message...')).toHaveValue('');
+  await expect(page.getByPlaceholder('Search emojis...')).toHaveCount(0);
+
+  // Escape and back close the menu without doing anything.
+  await longPress(page, 'x3');
+  await page.keyboard.press('Escape');
+  await expect(menu).toHaveCount(0);
+  await longPress(page, 'x3');
+  await page.goBack();
+  await expect(menu).toHaveCount(0);
+  await expect(page.getByPlaceholder('Message...')).toBeVisible();
+
+  // My own message: no Report. Delete for me removes it.
+  await longPress(page, 'x1');
+  await expect(menu.getByRole('menuitem', { name: 'Report message' })).toHaveCount(0);
+  await menu.getByRole('menuitem', { name: 'Delete for me' }).click();
+  await expect(page.locator('[data-message-id="x1"]')).toHaveCount(0);
+  await expect.poll(() => writes.find((w) => w.method === 'deleteMessageForSelf')?.body).toEqual({ convoId: 'c0', messageId: 'x1' });
+
+  // Report: pick a reason, it goes to Bluesky's moderators with the message.
+  await longPress(page, 'x3');
+  await menu.getByRole('menuitem', { name: 'Report message' }).click();
+  await menu.getByRole('menuitem', { name: 'Spam' }).click();
+  await expect(page.getByRole('status')).toHaveText('Thanks, it was reported');
+  await expect.poll(() => writes.find((w) => w.method === 'createReport')?.body).toEqual({
+    reasonType: 'com.atproto.moderation.defs#reasonSpam',
+    subject: { $type: 'chat.bsky.convo.defs#messageRef', did: LUCIA, convoId: 'c0', messageId: 'x3' },
+  });
+});
+
+test('the + button explains that Bluesky messages cannot carry photos or videos', async ({ page }) => {
+  await mockBluesky(page);
+  await mockChat(page);
+  await openMessages(page);
+  await openLuciaChat(page);
+  await page.getByRole('button', { name: 'Attach media' }).click();
+  await expect(page.getByRole('status')).toContainText("can't carry photos or videos");
+});
+
+test('the emoji drawer opens over the whole app and adds emojis to the message', async ({ page }) => {
+  await mockBluesky(page);
+  await mockChat(page);
+  await openMessages(page);
+  await openLuciaChat(page);
+  await page.getByRole('button', { name: 'Emoji', exact: true }).click();
+  const search = page.getByPlaceholder('Search emojis...');
+  await expect(search).toBeVisible();
+  // Over the dock and the top buttons: the drawer is what a tap there hits.
+  const hit = await page.evaluate(() => {
+    const el = document.elementFromPoint(window.innerWidth / 2, window.innerHeight - 20);
+    return !!el?.closest('.fixed.inset-0.z-\\[300\\]');
+  });
+  expect(hit).toBe(true);
+  await search.fill('rocket');
+  await page.getByRole('button', { name: '🚀', exact: true }).first().click();
+  await expect(page.getByPlaceholder('Message...')).toHaveValue('🚀');
+  await page.goBack();
+  await expect(search).toHaveCount(0);
+});
+
+test('demo messages (Settings → Demo Messages): fake chats and requests that never reach Bluesky', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('skyreels_device_settings', JSON.stringify({ demoMessages: true })));
+  const { state } = await mockBluesky(page, { runningClock: true });
+  await openMessages(page);
+
+  await expect(row(page, 'Lucía Fernández')).toContainText('Yo voto por el segundo');
+  await expect(page.getByRole('button', { name: 'Cine Club, muted' })).toBeVisible();
+  await expect(page.getByRole('radio', { name: 'Requests (2)' })).toBeVisible();
+  await page.getByRole('radio', { name: /^Requests/ }).click();
+  await expect(row(page, 'Galería Norte')).toBeVisible();
+  await expect(row(page, 'Diego')).toBeVisible();
+  await page.getByRole('radio', { name: /^All/ }).click();
+
+  // A chat with a shared photo post; my message gets an answer a few seconds later.
+  await row(page, 'Mateo Ruiz').click();
+  await expect(page.getByRole('button', { name: 'Shared post by Mateo Ruiz' })).toBeVisible();
+  await page.getByPlaceholder('Message...').fill('Qué lindo!');
+  await page.getByRole('button', { name: 'Send' }).click();
+  await expect(page.getByText('Qué lindo!')).toBeVisible();
+  await expect(page.locator('[data-message-id]')).toHaveCount(4, { timeout: 10_000 });
+  // Nothing was written to Bluesky.
+  expect(state.writes.filter((w) => w.method.includes('chat.bsky.convo'))).toHaveLength(0);
+});
+
+test('requests are cards: Accept moves it to your chats, Block asks first and blocks the account', async ({ page }) => {
+  const { state } = await mockBluesky(page);
+  const writes = await mockChat(page);
+  await openMessages(page);
+  await page.getByRole('radio', { name: /^Requests/ }).click();
+  const card = page.getByRole('region', { name: 'Request from Diego' });
+  await expect(card).toContainText('Hola! Vi tu video del recital');
+  await expect(page.getByText("They don't know if you read their message until you accept it.")).toBeVisible();
+
+  // Block: a confirmation sheet, then the block record and the request removed.
+  await card.getByRole('button', { name: 'Block Diego' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Block' });
+  await expect(sheet).toContainText('Block Diego?');
+  await sheet.getByRole('button', { name: 'Cancel' }).click();
+  await expect(sheet).toHaveCount(0);
+  await expect(card).toBeVisible();
+
+  // Accept: it leaves Requests and shows up in All.
+  await card.getByRole('button', { name: 'Accept' }).click();
+  await expect(page.getByText('No message requests')).toBeVisible();
+  await expect.poll(() => writes.find((w) => w.method === 'acceptConvo')?.body).toEqual({ convoId: 'c5' });
+  await page.getByRole('radio', { name: /^All/ }).click();
+  await expect(row(page, 'Diego')).toBeVisible();
+  expect(state.writes.filter((w) => w.method.includes('createRecord'))).toHaveLength(0);
+});
+
+test('blocking a request writes a block and removes it', async ({ page }) => {
+  const { state } = await mockBluesky(page);
+  const writes = await mockChat(page);
+  await openMessages(page);
+  await page.getByRole('radio', { name: /^Requests/ }).click();
+  await page.getByRole('button', { name: 'Block Diego' }).click();
+  await page.getByRole('dialog', { name: 'Block' }).getByRole('button', { name: 'Block' }).click();
+  await expect(page.getByText('No message requests')).toBeVisible();
+  await expect.poll(() => state.writes.find((w) => w.method.includes('createRecord'))?.body?.record?.subject).toBe('did:plc:peer8');
+  await expect.poll(() => writes.find((w) => w.method === 'leaveConvo')?.body).toEqual({ convoId: 'c5' });
+});
+
+test('"New message": frequent people, people you follow, search, and a lock for who doesn\'t take messages', async ({ page }) => {
+  await mockBluesky(page);
+  await mockChat(page);
+  const bob = { did: 'did:plc:testuser2', handle: 'bob.mock.test', displayName: 'Bob Mock' };
+  await page.route(/app\.bsky\.actor\.searchActors/, (route) => route.fulfill(reply({ actors: [
+    { ...bob, viewer: {} },
+    { did: 'did:plc:closed', handle: 'closed.mock.test', displayName: 'Closed Account', associated: { chat: { allowIncoming: 'none' } }, viewer: {} },
+  ] })));
+  await page.route(/chat\.bsky\.convo\.getConvoForMembers/, (route) => route.fulfill(reply({ convo: {
+    id: 'c9', rev: '1', members: [me, bob], muted: false, unreadCount: 0, status: 'accepted',
+  } })));
+  await openMessages(page);
+
+  await page.getByRole('button', { name: 'New message' }).click();
+  const drawer = page.getByRole('dialog', { name: 'New message' });
+  const frequent = drawer.getByRole('region', { name: 'Frequent' });
+  await expect(frequent.getByRole('button')).toHaveCount(5); // accepted chats only (no request)
+  await expect(drawer.getByRole('region', { name: 'Following' })).toContainText('Bob Mock');
+
+  // Back closes it.
+  await page.goBack();
+  await expect(drawer).toHaveCount(0);
+
+  // A frequent person opens their existing chat.
+  await page.getByRole('button', { name: 'New message' }).click();
+  await frequent.getByRole('button', { name: /Lucía/ }).click();
+  await expect(page.getByPlaceholder('Message...')).toBeVisible();
+  await expect(page.getByRole('button', { name: /Lucía Fernández/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Back' }).click();
+
+  // Search: someone new starts a chat; someone who doesn't take messages is locked.
+  await page.getByRole('button', { name: 'New message' }).click();
+  await drawer.getByPlaceholder('Search people').fill('o');
+  const people = drawer.getByRole('region', { name: 'People' });
+  await expect(people.getByRole('button', { name: "Closed Account, Doesn't take messages" })).toHaveAttribute('aria-disabled', 'true');
+  await people.getByRole('button', { name: "Closed Account, Doesn't take messages" }).click();
+  await expect(drawer).toBeVisible();
+  await people.getByRole('button', { name: 'Bob Mock' }).click();
+  await expect(page.getByPlaceholder('Message...')).toBeVisible();
+  await expect(page.getByRole('button', { name: /Bob Mock/ })).toBeVisible();
 });
