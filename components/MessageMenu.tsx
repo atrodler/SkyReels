@@ -55,7 +55,7 @@ const MessageMenu: React.FC<MessageMenuProps> = ({ target, onClose, onReact, onM
     const [pos, setPos] = useState<{ top: number; left: number; width: number; height: number; menuH: number } | null>(null);
     const open = !!target;
 
-    useBackOverlay('messageMenu', open, (o) => { if (!o) onClose(); }, { tab: 2 });
+    useBackOverlay('messageMenu', open, (o) => { if (!o) onClose(); }, { tab: 2, transient: true });
 
     useEffect(() => {
         if (!open) { setShown(false); setPos(null); return; }

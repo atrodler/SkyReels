@@ -81,7 +81,7 @@ test('a reply is reported from its menu in the comments (its cid is looked up)',
   await page.locator('div[class*="right-[10px]"][class*="w-[44px]"]').first().locator('button').nth(2).click();
   await expect(page.getByText('First mock reply.').first()).toBeInViewport();
   await page.waitForTimeout(500);
-  await page.getByRole('button', { name: 'More options' }).filter({ visible: true }).last().click();
+  await page.locator('div', { hasText: 'First mock reply.' }).getByRole('button', { name: 'More options' }).last().click();
   await page.getByRole('button', { name: 'Report post' }).click();
   const report = page.getByRole('dialog', { name: 'Report post' });
   await expect(report.getByText('First mock reply.')).toBeVisible();

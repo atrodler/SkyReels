@@ -748,8 +748,9 @@ const App: React.FC = () => {
         kind: 'overlay', key: isCommentDrawerOpen ? (selectedPost?.uri ?? 'open') : '', value: isCommentDrawerOpen ? selectedPost : null,
         restore: (post) => { if (post) setSelectedPost(post); setCommentDrawerOpen(!!post); },
     });
+    // Menus are transient: an option that opens another sheet (Report, Settings...) takes the menu's step, so back doesn't reopen it.
     useBackState<any>('contextMenu', {
-        kind: 'overlay', key: isContextMenuOpen ? (selectedPost?.uri ?? 'open') : '', value: isContextMenuOpen ? selectedPost : null,
+        kind: 'overlay', transient: true, key: isContextMenuOpen ? (selectedPost?.uri ?? 'open') : '', value: isContextMenuOpen ? selectedPost : null,
         restore: (post) => { if (post) setSelectedPost(post); setContextMenuOpen(!!post); },
     });
     useBackState<any>('share', {
@@ -765,7 +766,7 @@ const App: React.FC = () => {
         restore: (user) => { if (user) setActiveLinksUser(user); setIsLinksDrawerOpen(!!user); },
     });
     useBackState<any>('profileMenu', {
-        kind: 'overlay', key: isProfileMenuOpen ? (profileMenuUser?.id ?? 'open') : '', value: isProfileMenuOpen ? profileMenuUser : null,
+        kind: 'overlay', transient: true, key: isProfileMenuOpen ? (profileMenuUser?.id ?? 'open') : '', value: isProfileMenuOpen ? profileMenuUser : null,
         restore: (user) => { if (user) setProfileMenuUser(user); setIsProfileMenuOpen(!!user); },
     });
     useBackState<any>('library', {
@@ -1312,8 +1313,8 @@ const App: React.FC = () => {
                         handleOpenIdentityDetails, handleNavigateToProfile, handleMessageUser,
                         handleUserClick, isContextMenuOpen, setContextMenuOpen, selectedPost,
                         handleHidePost, bookmarkedPosts, handleToggleBookmark, isProfileMenuOpen,
-                        setIsProfileMenuOpen, profileMenuUser, contextCommentText: '', contextCommentUri: '',
-                        contextCommentId: '', isEditProfileOpen, setIsEditProfileOpen, isIdentityDetailsOpen,
+                        setIsProfileMenuOpen, profileMenuUser, contextCommentText: contextCommentText ?? '', contextCommentUri: contextCommentUri ?? '',
+                        contextCommentId: contextCommentId ?? '', isEditProfileOpen, setIsEditProfileOpen, isIdentityDetailsOpen,
                         setIsIdentityDetailsOpen, identityUser, isLinksDrawerOpen, setIsLinksDrawerOpen,
                         isManageFeedsOpen, setIsManageFeedsOpen, feeds, setFeeds, handleSwitchFeed,
                         handleDiscoverFeeds: () => {
