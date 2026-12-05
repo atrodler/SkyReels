@@ -69,6 +69,7 @@ Full backlog with priorities lives in `TASKS.md` (read the handoff section first
 4. Virtualize long lists (Task 27); stricter types (Tasks 13, 51 — install `@types/react` first); split `App.tsx` (Task 15).
 - UI/UX backlog: focus trapping (39), skip links (45), drawer closing (28), Stories (71), list viewer (74), alt text when posting (78).
 - Publishing over HTTPS so the PWA can be installed on phones (Task 82).
+- **Messages redesign (Task 85):** the owner approved a main option (`docs/design/messages/README.md` + `final.png`: Settings-style glass list grouped by day, swipe → Read/Mute/Delete, chat tinted with the peer's color, double tap ❤️, long-press reactions + glass menu, requests as cards, glass "New message" drawer) but asked to see other layouts first: **don't build it until they confirm**.
 
 ### Android (Capacitor)
 
