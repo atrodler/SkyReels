@@ -1,14 +1,17 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Icons } from '../constants';
 import { ChatMessage, Conversation, Post } from '../types';
-import { useAvatarColor, rgba, RGB } from '../hooks/useAvatarColor';
+import { useAvatarColor, oppositeColor, rgba, RGB } from '../hooks/useAvatarColor';
 import { hapticMedium } from '../services/capacitor';
 import { LONG_PRESS_MOVE_TOLERANCE_PX } from '../config';
 
 /*
- * Open chat, design "final" (owner, 2026-12-05; docs/design/messages):
- * a glow in the other person's color behind everything, their messages
- * tinted with it, mine blue with a glow; shared posts as mini reels; double
+ * Open chat, design "final" (owner, 2026-12-05; docs/design/messages), with
+ * the look "S6 · Mono" + background "G3" (owner, 2026-12-05;
+ * docs/design/chat-bg/options-s6.png): monospace text in straight dark boxes,
+ * a 2 px line on the outer side (their color on theirs, white on mine); the
+ * background fades from their color at the top and from its opposite color
+ * at the bottom (`oppositeColor`), black in between; shared posts as mini reels; double
  * tap a message to send ❤️ (the feed's heart animation); "↓ N new" when new
  * messages arrive while reading further up; a floating glass composer.
  */
@@ -137,10 +140,6 @@ const Bubble: React.FC<BubbleProps> = React.memo(({ message, first, last, peerCo
         if (p && Math.hypot(e.clientX - p.x, e.clientY - p.y) > LONG_PRESS_MOVE_TOLERANCE_PX) cancelPress();
     };
     useEffect(() => cancelPress, []);
-    const big = 20, small = 6;
-    const radius = mine
-        ? `${big}px ${first ? big : small}px ${last ? big : small}px ${big}px`
-        : `${first ? big : small}px ${big}px ${big}px ${last ? big : small}px`;
     const reactions = useMemo(() => {
         const counts = new Map<string, { count: number; mine: boolean }>();
         for (const r of message.reactions ?? []) {
@@ -161,9 +160,10 @@ const Bubble: React.FC<BubbleProps> = React.memo(({ message, first, last, peerCo
         }
     };
 
+    // S6 · Mono: straight boxes, a line on the outer side.
     const bubbleStyle: React.CSSProperties = mine
-        ? { borderRadius: radius, background: 'linear-gradient(135deg, #3b82f6, #2563eb)' }
-        : { borderRadius: radius, background: `linear-gradient(135deg, ${rgba(peerColor, 0.17)}, ${rgba(peerColor, 0.1)})`, border: `1px solid ${rgba(peerColor, 0.28)}` };
+        ? { borderRadius: 2, background: 'rgba(22, 22, 22, 0.85)', borderRight: '2px solid #fff' }
+        : { borderRadius: 2, background: 'rgba(14, 14, 14, 0.82)', borderLeft: `2px solid ${rgba(peerColor, 1)}` };
 
     return (
         <div data-message-id={message.id} className={`flex ${mine ? 'justify-end' : 'justify-start'} ${first ? 'mt-3' : 'mt-[3px]'}`}>
@@ -182,7 +182,7 @@ const Bubble: React.FC<BubbleProps> = React.memo(({ message, first, last, peerCo
                     {message.post && <div className={message.text ? 'mb-[3px]' : ''}><SharedPost post={message.post} onOpen={onOpenPost} /></div>}
                     {(message.text || !message.post) && (
                         <div
-                            className={`px-3.5 py-[9px] text-[14.5px] leading-snug break-words whitespace-pre-wrap ${mine ? 'text-white shadow-[0_6px_24px_-8px_rgba(59,130,246,0.65)]' : 'text-gray-100 backdrop-blur-xl'} ${message.deleted ? 'italic opacity-60' : ''}`}
+                            className={`px-3.5 py-[9px] font-mono text-[12.5px] leading-[1.55] break-words whitespace-pre-wrap ${mine ? 'text-white' : 'text-neutral-300'} ${message.deleted ? 'italic opacity-60' : ''}`}
                             style={bubbleStyle}
                         >
                             {message.text}
@@ -206,7 +206,7 @@ const Bubble: React.FC<BubbleProps> = React.memo(({ message, first, last, peerCo
                         ))}
                     </div>
                 )}
-                {last && message.sentAtIso && <div className="text-[10px] text-gray-500 px-1 mt-1">{timeOf(message.sentAtIso)}</div>}
+                {last && message.sentAtIso && <div className="font-mono text-[10px] tracking-[0.02em] text-neutral-500 px-1 mt-1">{timeOf(message.sentAtIso)}</div>}
             </div>
         </div>
     );
@@ -312,13 +312,13 @@ const ChatView: React.FC<ChatViewProps> = ({
 
     const name = peer.displayName || peer.handle;
     return (
-        <div className="w-full h-full text-white flex flex-col relative z-[200] bg-[#050505]">
-            {/* The other person's color behind the chat (+ a faint blue glow lower right) */}
+        <div className="w-full h-full text-white flex flex-col relative z-[200] bg-black">
+            {/* Their color fades in from the top, its opposite from the bottom (design G3) */}
             <div
                 aria-hidden="true"
                 data-chat-glow={color.join(',')}
                 className="absolute inset-0 pointer-events-none transition-[background] duration-700"
-                style={{ background: `radial-gradient(90% 40% at 50% 0%, ${rgba(color, 0.34)}, transparent 70%), radial-gradient(70% 30% at 100% 70%, rgba(59,130,246,0.12), transparent 70%)` }}
+                style={{ background: `linear-gradient(to bottom, ${rgba(color, 0.3)}, transparent 50%), linear-gradient(to top, ${rgba(oppositeColor(color), 0.24)}, transparent 50%)` }}
             />
 
             {/* Header on the top grid (CLAUDE.md → Top controls layer): the global
