@@ -530,7 +530,9 @@ const FeedItem: React.FC<FeedItemProps> = ({
                         ) : (
                             <div className="w-full h-full flex items-center justify-center p-8 bg-[#0a0a0a] relative overflow-hidden translate-z-0">
                                 <div className="absolute inset-0 z-0 pointer-events-none">
-                                    <img src={activePost.author.avatarUrl} className="w-full h-full object-cover blur-[80px] scale-[1.5] opacity-50 saturate-200 animate-pulse-slow" style={{ animationPlayState: isActive ? 'running' : 'paused' }} alt="" />
+                                    {/* Screen-sized and centred, so the full screen animation only trims it: resizing an
+                                        80 px blur on every frame made phones redraw it and the text post flickered. */}
+                                    <img src={activePost.author.avatarUrl} className="absolute left-1/2 top-1/2 w-[100vw] h-[100dvh] max-w-none -translate-x-1/2 -translate-y-1/2 object-cover blur-[80px] scale-[1.5] opacity-50 saturate-200 animate-pulse-slow" style={{ animationPlayState: isActive ? 'running' : 'paused' }} alt="" />
                                     <div className="absolute inset-0 bg-gradient-to-b from-black/30 via-transparent to-black/60" />
                                     <div className="absolute inset-0 bg-black/20" />
                                 </div>

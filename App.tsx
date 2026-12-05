@@ -1108,7 +1108,9 @@ const App: React.FC = () => {
 
                 <div className="flex-1 flex flex-col min-h-0 bg-black">
                     <div className="flex-1 min-h-0 rounded-b-[32px] overflow-hidden bg-black relative z-10 transition-all duration-300">
-                        <div ref={mainScrollRef} onScroll={handleHorizontalScroll} className={`h-full w-full flex flex-row ${isGlobalFocused ? 'overflow-x-hidden' : 'overflow-x-auto snap-x snap-mandatory'} no-scrollbar`}>
+                        {/* The pager keeps the same scrolling in full screen (sideways swipes are off there via useTabSwipe):
+                            switching it to overflow-hidden and back made phones redraw every tab, and photos and text posts flickered when leaving full screen. */}
+                        <div ref={mainScrollRef} onScroll={handleHorizontalScroll} className="h-full w-full flex flex-row overflow-x-auto snap-x snap-mandatory no-scrollbar">
                             <div className="min-w-full h-full snap-start snap-stop-always relative bg-black z-10">
                                 <div className="w-full h-full relative">
                                     <div
