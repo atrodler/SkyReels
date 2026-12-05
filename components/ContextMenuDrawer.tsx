@@ -289,9 +289,15 @@ const ContextMenuDrawer: React.FC<ContextMenuDrawerProps> = ({ isOpen, onClose, 
     };
 
     const handleFeedback = (type: 'more' | 'less') => {
-        if (type === 'less' && post && onPostHidden) onPostHidden(post.id);
+        // The post is removed only after the face's animation: removing it closes
+        // this menu at once, which cut the face off halfway.
+        const hiddenId = type === 'less' && onPostHidden ? post?.id : undefined;
         setFeedbackFace(type);
-        setTimeout(() => { setFeedbackFace(null); onClose(); }, 900);
+        setTimeout(() => {
+            setFeedbackFace(null);
+            onClose();
+            if (hiddenId) onPostHidden!(hiddenId);
+        }, 900);
     };
 
     const handleMuteThreadAction = async () => {
@@ -403,12 +409,15 @@ const ContextMenuDrawer: React.FC<ContextMenuDrawerProps> = ({ isOpen, onClose, 
                 onClick={onClose}
             />
 
-            {/* "Show more / less like this": a face pops up at the top of the screen */}
+            {/* "Show more / less like this": the option's face pops up above the menu,
+                with the like heart's animation (design "Y3": blue happy / gray sad) */}
             {feedbackFace && (
-                <div className="absolute top-[72px] left-0 right-0 flex justify-center z-10 pointer-events-none" role="status">
+                <div className="absolute top-[140px] left-0 right-0 flex justify-center z-10 pointer-events-none" role="status">
                     <span className="sr-only">{feedbackFace === 'more' ? 'We\'ll show more like this' : 'We\'ll show less like this'}</span>
-                    <div aria-hidden="true" className="w-16 h-16 rounded-full bg-white shadow-xl flex items-center justify-center text-[36px] leading-none animate-heart-beat">
-                        {feedbackFace === 'more' ? '😊' : '😞'}
+                    <div aria-hidden="true" data-feedback-face={feedbackFace} className="animate-heart-beat">
+                        {feedbackFace === 'more'
+                            ? <Icons.Smile size={80} strokeWidth={2} color="#60a5fa" style={{ filter: 'drop-shadow(0 0 12px rgba(59, 130, 246, 0.85)) drop-shadow(0 0 28px rgba(59, 130, 246, 0.4))' }} />
+                            : <Icons.Frown size={80} strokeWidth={2} color="#d1d5db" style={{ filter: 'drop-shadow(0 0 12px rgba(209, 213, 219, 0.55)) drop-shadow(0 0 28px rgba(209, 213, 219, 0.25))' }} />}
                     </div>
                 </div>
             )}
