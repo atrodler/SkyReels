@@ -58,6 +58,7 @@ The owner writes in Spanish: answer in Spanish, in plain language (they are not 
   - *Local (Remote Control session on their PC):* git, `npm install`, `npm run dev`. They test on their phone at `http://<PC IP>:3000` (was `192.168.1.37`). A dev server started by Claude stops after 2 hours: say so, and give them `npm run dev` to run themselves.
   - *Cloud session (Anthropic servers):* code changes and tests, then push to `testing`; the owner runs `git pull origin testing` (+ `npm install` if dependencies changed) on the PC to try it. Don't work in both places at once.
 - **Tests in the cloud work** (Task 81, 2026-12-03): Chromium + the `linux` screenshot set; full suite 92/92 twice in a row, ~8.5 min. On Linux the header's "Following" label is drawn in one of two ways at random (~0.5 px), so it is masked in the 4 feed screenshots only (`linuxMask` in `tests/visual.spec.ts`); a mask paints over covered elements too, so never apply it to other screens.
+- **Coming back to the app in development:** a phone drops Vite's live connection in the background, and Vite then reloads the page; `index.tsx` skips that reload when the disconnect happens while hidden or within 5 s of showing again (that page stops getting live updates: reload by hand for new code). Restarting the dev server while the page is on screen still reloads it.
 - **Service worker in development:** `public/sw.js` is also active with `npm run dev` and can serve old code. To test changes in a browser: DevTools → Application → Service workers → *Bypass for network*, then `Ctrl+Shift+R` (Task 80).
 
 ## Pending work
@@ -151,7 +152,7 @@ Keep `FeedItem` props stable (`useCallback`): otherwise every mounted post re-re
 
 ### Feed post edges
 
-On phones the feed's height is rarely a whole number of screen pixels (e.g. 783 css px × 2.625 = 2055.375), so the next post's first pixel row used to show as a line under the active one, near the timeline. Each `FeedItem` hides its own top 1 px with `[clip-path:inset(1px_0_0_0)]`; keep it (a black shadow/z-index on the active post did not cover it). Check with `devices['Pixel 7']` and the bottom rows of a screenshot.
+On phones the feed's height is rarely a whole number of screen pixels (e.g. 783 css px × 2.625 = 2055.375), so the next post's first pixel row used to show as a line under the active one, near the timeline. Each `FeedItem` covers its own top 1 px with a black strip (`[data-edge]`, `z-[80]`); keep it (a black shadow/z-index on the active post did not cover it). Don't use `clip-path` for it: phones repainted the whole post on every frame of the full screen animation and it flickered (owner, 2026-12-05). The photo's slow pan (`animate-pan-image`) is paused in full screen, never removed: removing it made the photo jump in and out. Check with `devices['Pixel 7']` and the bottom rows of a screenshot.
 
 ### Coming back after a reload
 

@@ -430,10 +430,13 @@ const FeedItem: React.FC<FeedItemProps> = ({
     const isQuoteScenarioB = isQuote && quoterHasOwnMedia;
 
     return (
-        // Each post hides its own top 1 px (clip-path): on phones the feed's
-        // height is not a whole number of screen pixels, so the next post's first
-        // row used to show as a line under this one, near the timeline.
-        <div ref={containerRef} data-active={isActive || undefined} data-paused={isPaused || undefined} className={`relative w-full h-full snap-start snap-stop-always bg-black overflow-hidden flex-shrink-0 will-change-transform [clip-path:inset(1px_0_0_0)]`}>
+        // Each post covers its own top 1 px with a black strip (data-edge): on
+        // phones the feed's height is not a whole number of screen pixels, so the
+        // next post's first row used to show as a line under this one, near the
+        // timeline. Not clip-path: that made phones repaint the whole post on every
+        // frame of the full screen animation, which flickered.
+        <div ref={containerRef} data-active={isActive || undefined} data-paused={isPaused || undefined} className={`relative w-full h-full snap-start snap-stop-always bg-black overflow-hidden flex-shrink-0 will-change-transform`}>
+            <div aria-hidden="true" data-edge className="absolute top-0 left-0 right-0 h-px bg-black z-[80] pointer-events-none" />
             <div className={`absolute inset-0 z-0 bg-black transition-opacity duration-[500ms] cubic-bezier(0.32, 0.72, 0, 1) ${isFocused ? 'opacity-100' : 'opacity-0'}`} />
 
             {isStoryMode && !isFocused && (
@@ -519,8 +522,9 @@ const FeedItem: React.FC<FeedItemProps> = ({
                                 src={activePost.imageUrl}
                                 alt={activePost.imageAlts?.[0] || `Post by ${activePost.author.displayName}`}
                                 loading={isActive ? "eager" : "lazy"}
-                                className={`pointer-events-none block w-full h-full transition-opacity duration-200 backface-hidden translate-z-0 ${imageLoaded ? 'opacity-100' : 'opacity-0'} object-${fit} ${!isFocused ? 'animate-pan-image' : ''}`}
-                                style={{ animationPlayState: isActive ? 'running' : 'paused' }}
+                                className={`pointer-events-none block w-full h-full transition-opacity duration-200 backface-hidden translate-z-0 ${imageLoaded ? 'opacity-100' : 'opacity-0'} object-${fit} animate-pan-image`}
+                                // The slow pan only pauses in full screen (removing it made the photo jump in and out).
+                                style={{ animationPlayState: isActive && !isFocused ? 'running' : 'paused' }}
                                 onLoad={handleImageLoad}
                             />
                         ) : (

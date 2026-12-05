@@ -77,3 +77,21 @@ if ('serviceWorker' in navigator) {
       });
   });
 }
+
+// Development only (`npm run dev`): when a phone puts the page in the background
+// it drops Vite's live connection, and on return Vite reloads the whole page —
+// the app started from scratch every time it came back. A disconnect while the
+// page is hidden, or right after it shows again, no longer reloads (that page
+// just stops getting live updates; reload it by hand to get new code). Stopping
+// or restarting the dev server while you look at the page still reloads it.
+if (import.meta.hot) {
+  let shownAt = -Infinity;
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') shownAt = performance.now();
+  });
+  import.meta.hot.on('vite:ws:disconnect', () => {
+    const backgrounded = document.visibilityState !== 'visible' || performance.now() - shownAt < 5000;
+    // Vite waits for this listener before reloading: never finishing skips the reload.
+    if (backgrounded) return new Promise<void>(() => {});
+  });
+}
