@@ -4,7 +4,7 @@ import { useOpeningSlide } from '../hooks/useOpeningSlide';
 import { useSheetDrag } from '../hooks/useSheetDrag';
 import { Icons } from '../constants';
 import { Post } from '../types';
-import { agent, muteUser, blockUser, reportPost, muteThread, deletePost, pinPost, updateInteractionSettings } from '../services/atp';
+import { agent, muteUser, blockUser, muteThread, deletePost, pinPost, updateInteractionSettings } from '../services/atp';
 import { hidePost, replyAudienceFromRules, type ReplyAudience } from '../services/preferences';
 import { SettingRow, REPLY_AUDIENCE_OPTIONS, type SettingItem } from './SettingsParts';
 import { PLAYBACK_RATES } from '../utils/deviceSettings';
@@ -226,7 +226,7 @@ const ContextMenuDrawer: React.FC<ContextMenuDrawerProps> = ({ isOpen, onClose, 
         setReplyAudience(replyAudienceFromRules((post?.raw as any)?.threadgate?.record?.allow));
     }, [post?.uri]);
     const preferencesMutation = usePreferencesMutation();
-    const { setIsSettingsOpen, setSettingsPage, setIsFocusLocked, setIsFullScreenHeld } = useAppStore();
+    const { setIsSettingsOpen, setSettingsPage, setIsFocusLocked, setIsFullScreenHeld, setReportTarget } = useAppStore();
 
     useEffect(() => {
         let timeout: ReturnType<typeof setTimeout>;
@@ -379,20 +379,18 @@ const ContextMenuDrawer: React.FC<ContextMenuDrawerProps> = ({ isOpen, onClose, 
         }
     };
 
-    const handleReportAction = async () => {
-        if (post?.uri && post?.cid) {
-            try {
-                const success = await reportPost(post.uri, post.cid);
-                if (success) {
-                    if (onPostHidden) onPostHidden(post.id);
-                    showToast('Report submitted');
-                } else {
-                    showToast('Failed to submit report');
-                }
-            } catch {
-                showToast('Failed to submit report');
-            }
-        }
+    // Opens the Report drawer (Bluesky's categories and reasons) as this menu slides away.
+    const handleReportAction = () => {
+        if (!post?.uri) return;
+        setReportTarget({
+            kind: 'post',
+            subject: { kind: 'record', uri: post.uri, cid: post.cid },
+            collection: 'app.bsky.feed.post',
+            preview: { name: post.author.displayName || post.author.handle, avatarUrl: post.author.avatarUrl, text: post.text },
+            // A reported post leaves the feed, as before.
+            onReported: onPostHidden ? () => onPostHidden(post.id) : undefined,
+        });
+        onClose();
     };
 
     const handleDeleteAction = async () => {

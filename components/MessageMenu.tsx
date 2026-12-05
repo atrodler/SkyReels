@@ -13,13 +13,6 @@ import { useBackOverlay } from '../hooks/useBackState';
 
 export const QUICK_REACTIONS = ['❤️', '😂', '😮', '😢', '👍', '🔥'];
 
-export const REPORT_REASONS: { label: string; reasonType: string }[] = [
-    { label: 'Spam', reasonType: 'com.atproto.moderation.defs#reasonSpam' },
-    { label: 'Rude or harassing', reasonType: 'com.atproto.moderation.defs#reasonRude' },
-    { label: 'Sexual content', reasonType: 'com.atproto.moderation.defs#reasonSexual' },
-    { label: 'Something else', reasonType: 'com.atproto.moderation.defs#reasonOther' },
-];
-
 export interface MessageMenuTarget {
     message: ChatMessage;
     /** The pressed message's element: copied into the menu, sharp over the blur. */
@@ -34,7 +27,8 @@ interface MessageMenuProps {
     onCopy: (message: ChatMessage) => void;
     onTranslate: (message: ChatMessage) => void;
     onDelete: (message: ChatMessage) => void;
-    onReport: (message: ChatMessage, reasonType: string) => void;
+    /** Opens the Report drawer (Bluesky's categories and reasons). */
+    onReport: (message: ChatMessage) => void;
 }
 
 const BAR_H = 52;
@@ -56,7 +50,6 @@ const Row: React.FC<{ label: string; icon: any; danger?: boolean; onClick: () =>
 
 const MessageMenu: React.FC<MessageMenuProps> = ({ target, onClose, onReact, onMoreReactions, onCopy, onTranslate, onDelete, onReport }) => {
     const [shown, setShown] = useState(false);
-    const [reporting, setReporting] = useState(false);
     const cloneHost = useRef<HTMLDivElement>(null);
     const menuRef = useRef<HTMLDivElement>(null);
     const [pos, setPos] = useState<{ top: number; left: number; width: number; height: number; menuH: number } | null>(null);
@@ -65,7 +58,7 @@ const MessageMenu: React.FC<MessageMenuProps> = ({ target, onClose, onReact, onM
     useBackOverlay('messageMenu', open, (o) => { if (!o) onClose(); }, { tab: 2 });
 
     useEffect(() => {
-        if (!open) { setShown(false); setReporting(false); setPos(null); return; }
+        if (!open) { setShown(false); setPos(null); return; }
         const id = requestAnimationFrame(() => setShown(true));
         const onKey = (e: KeyboardEvent) => {
             if (e.key !== 'Escape') return;
@@ -86,7 +79,7 @@ const MessageMenu: React.FC<MessageMenuProps> = ({ target, onClose, onReact, onM
         const wanted = rect.top - BAR_H - GAP;
         const top = Math.max(SAFE_TOP, Math.min(wanted, viewH - SAFE_BOTTOM - total));
         setPos({ top, left: rect.left, width: rect.width, height: rect.height, menuH });
-    }, [target, reporting]);
+    }, [target]);
     useLayoutEffect(() => {
         if (!target || !pos || !cloneHost.current) return;
         const clone = target.element.cloneNode(true) as HTMLElement;
@@ -156,21 +149,10 @@ const MessageMenu: React.FC<MessageMenuProps> = ({ target, onClose, onReact, onM
                         className="absolute w-[230px] rounded-[18px] overflow-hidden bg-[#141414]/80 backdrop-blur-2xl border border-white/10 shadow-[0_12px_40px_rgba(0,0,0,0.6)] transition-all duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]"
                         style={{ top: pos.top + BAR_H + GAP + pos.height + GAP, ...side, opacity: shown ? 1 : 0, transform: shown ? 'scale(1)' : 'scale(0.9)', transformOrigin: mine ? 'right top' : 'left top' }}
                     >
-                        {reporting ? (
-                            <>
-                                <div className="px-4 pt-3 pb-2 text-[11px] font-bold uppercase tracking-wider text-gray-400">Why are you reporting it?</div>
-                                {REPORT_REASONS.map(r => (
-                                    <Row key={r.reasonType} label={r.label} icon={Icons.ChevronRight} onClick={() => { onReport(message, r.reasonType); onClose(); }} />
-                                ))}
-                            </>
-                        ) : (
-                            <>
-                                {!!message.text && <Row label="Copy text" icon={Icons.Copy} onClick={() => { onCopy(message); onClose(); }} />}
-                                {!!message.text && <Row label="Translate" icon={Icons.Languages} onClick={() => { onTranslate(message); onClose(); }} />}
-                                <Row label="Delete for me" icon={Icons.Trash2} onClick={() => { onDelete(message); onClose(); }} />
-                                {!mine && <Row label="Report message" icon={Icons.Flag} danger onClick={() => setReporting(true)} />}
-                            </>
-                        )}
+                        {!!message.text && <Row label="Copy text" icon={Icons.Copy} onClick={() => { onCopy(message); onClose(); }} />}
+                        {!!message.text && <Row label="Translate" icon={Icons.Languages} onClick={() => { onTranslate(message); onClose(); }} />}
+                        <Row label="Delete for me" icon={Icons.Trash2} onClick={() => { onDelete(message); onClose(); }} />
+                        {!mine && <Row label="Report message" icon={Icons.Flag} danger onClick={() => { onReport(message); onClose(); }} />}
                     </div>
                 </>
             )}

@@ -441,13 +441,17 @@ test('long press on a message: reactions bar (tap again to take it back) and the
   await expect(page.locator('[data-message-id="x1"]')).toHaveCount(0);
   await expect.poll(() => writes.find((w) => w.method === 'deleteMessageForSelf')?.body).toEqual({ convoId: 'c0', messageId: 'x1' });
 
-  // Report: pick a reason, it goes to Bluesky's moderators with the message.
+  // Report: the Report drawer asks a category and a reason; messages always go to Bluesky's moderators.
   await longPress(page, 'x3');
   await menu.getByRole('menuitem', { name: 'Report message' }).click();
-  await menu.getByRole('menuitem', { name: 'Spam' }).click();
-  await expect(page.getByRole('status')).toHaveText('Thanks, it was reported');
+  const report = page.getByRole('dialog', { name: 'Report message' });
+  await report.getByRole('group', { name: 'Categories' }).getByRole('button', { name: /^Misleading/ }).click();
+  await report.getByRole('group', { name: 'Reasons' }).getByRole('button', { name: /^Spam/ }).click();
+  await expect(report.getByText('Bluesky Moderation Service')).toBeVisible();
+  await report.getByRole('button', { name: 'Send report' }).click();
+  await expect(report.getByRole('status')).toContainText('Thanks for reporting');
   await expect.poll(() => writes.find((w) => w.method === 'createReport')?.body).toEqual({
-    reasonType: 'com.atproto.moderation.defs#reasonSpam',
+    reasonType: 'tools.ozone.report.defs#reasonMisleadingSpam',
     subject: { $type: 'chat.bsky.convo.defs#messageRef', did: LUCIA, convoId: 'c0', messageId: 'x3' },
   });
 });

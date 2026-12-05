@@ -4,6 +4,7 @@ import FeedItem from './components/FeedItem';
 import { type SearchTabHandle } from './components/SearchTab';
 import type { ProfileSwipeHandle } from './components/ProfileTab';
 import type { MessagesSwipeHandle } from './components/ActivityTab';
+import ReportDrawer from './components/ReportDrawer';
 import AnimatedDropdown from './components/AnimatedDropdown';
 
 // Lazy-loaded tabs — not needed on first paint; each becomes its own JS chunk
@@ -130,6 +131,7 @@ const App: React.FC = () => {
         isSettingsOpen, setIsSettingsOpen,
         isLibraryDrawerOpen, setIsLibraryDrawerOpen,
         isProfileMenuOpen, setIsProfileMenuOpen,
+        reportTarget,
 
         viewingUser, setViewingUser,
         profileUser, setProfileUser,
@@ -958,20 +960,22 @@ const App: React.FC = () => {
     useImagePreload(currentFeedPosts, activeFeedItemIndex, 5);
 
     // Drawers other than the side menu / notifications panel (see MainHeader).
-    const isOtherDrawerOpen = !!viewingUser || !!selectedFeedInfo || isCreateModalOpen || isCommentDrawerOpen || isShareDrawerOpen || isContextMenuOpen || isEditProfileOpen || isIdentityDetailsOpen || isLinksDrawerOpen || isManageFeedsOpen || isSettingsOpen || isLibraryDrawerOpen || isProfileMenuOpen || isFollowsDrawerOpen;
+    const isOtherDrawerOpen = !!viewingUser || !!selectedFeedInfo || isCreateModalOpen || isCommentDrawerOpen || isShareDrawerOpen || isContextMenuOpen || isEditProfileOpen || isIdentityDetailsOpen || isLinksDrawerOpen || isManageFeedsOpen || isSettingsOpen || isLibraryDrawerOpen || isProfileMenuOpen || isFollowsDrawerOpen || !!reportTarget;
     // An open chat is a screen of the Messages tab, not a drawer: the top buttons stay normal.
     const isAnyDrawerOpen = isMenuOpen || isNotificationsOpen || isOtherDrawerOpen;
     // Settings opens from menus that resume the video as they close: keep it paused while Settings
     // is open, and resume it when Settings closes (any way: X, swipe, Escape, back) with nothing else open.
+    // The Report drawer opens from the post menu the same way.
+    const keepsPaused = isSettingsOpen || !!reportTarget;
     const wasSettingsOpenRef = useRef(false);
     useEffect(() => {
-        if (isSettingsOpen) {
+        if (keepsPaused) {
             if (!isPaused) setIsPaused(true);
         } else if (wasSettingsOpenRef.current && !isAnyDrawerOpen && !isUserPaused) {
             setIsPaused(false);
         }
-        wasSettingsOpenRef.current = isSettingsOpen;
-    }, [isSettingsOpen, isPaused, isAnyDrawerOpen, isUserPaused]);
+        wasSettingsOpenRef.current = keepsPaused;
+    }, [keepsPaused, isPaused, isAnyDrawerOpen, isUserPaused]);
 
     if (isAuthChecking) return <div className="flex h-screen w-full bg-black items-center justify-center text-white">Loading...</div>;
     const isGlobalFocused = isFullScreenHeld || isFocusLocked;
@@ -1297,6 +1301,7 @@ const App: React.FC = () => {
                 </div>
 
                 <ExitHint />
+                <ReportDrawer />
 
                 <GlobalModals
                     {...Object.assign({}, {

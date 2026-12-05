@@ -208,7 +208,6 @@ export const demoChat = {
         const convo = find(convoId);
         convo.messages = convo.messages.filter(x => x.id !== messageId);
     },
-    report: async () => { await pause(); },
     /** The demo people, for "New message" suggestions. */
     people: (): User[] => Object.values(PEOPLE),
 };

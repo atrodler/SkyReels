@@ -6,7 +6,7 @@ import { useBackState, useBackOverlay } from '../hooks/useBackState';
 import { useGestures } from '../hooks/useGestures';
 import { RefreshIndicator } from './RefreshIndicator';
 import { Icons } from '../constants';
-import { getConversations, getChatMessages, sendChatMessage, updateReadStatus, startConversation, markConversationRead, setConversationMuted, leaveConversation, acceptConversation, setMessageReaction, deleteMessageForMe, reportMessage } from '../services/chat';
+import { getConversations, getChatMessages, sendChatMessage, updateReadStatus, startConversation, markConversationRead, setConversationMuted, leaveConversation, acceptConversation, setMessageReaction, deleteMessageForMe } from '../services/chat';
 import MessageMenu, { MessageMenuTarget } from './MessageMenu';
 import ChatView from './ChatView';
 import { useAppStore } from '../store/useAppStore';
@@ -85,7 +85,7 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
     /** Someone picked in "New message": opened like a profile's Message button. */
     const [pickedUser, setPickedUser] = useState<User | null>(null);
     const requestedUser = startChatWithUser ?? pickedUser;
-    const { settings, setViewingQuotedPost } = useAppStore();
+    const { settings, setViewingQuotedPost, setReportTarget } = useAppStore();
     const withDemo = !!settings.demoMessages;
 
     // Pagination State
@@ -360,11 +360,16 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
         try { await deleteMessageForMe(activeConvo.id, message.id); showChatNotice('Deleted for you'); }
         catch (e) { console.error('Failed to delete message', e); setMessages(before); showChatNotice("Couldn't delete it"); }
     }, [activeConvo, showChatNotice]);
-    const handleReportMessage = useCallback(async (message: ChatMessage, reasonType: string) => {
+    const handleReportMessage = useCallback((message: ChatMessage) => {
         if (!activeConvo) return;
-        try { await reportMessage(activeConvo.id, message.id, message.sender.did, reasonType); showChatNotice('Thanks, it was reported'); }
-        catch (e) { console.error('Failed to report', e); showChatNotice("Couldn't report it"); }
-    }, [activeConvo, showChatNotice]);
+        const peer = activeConvo.peer;
+        setReportTarget({
+            kind: 'message',
+            subject: { kind: 'message', did: message.sender.did, convoId: activeConvo.id, messageId: message.id },
+            preview: { name: peer.displayName || peer.handle, avatarUrl: peer.avatarUrl, text: message.text },
+            demo: isDemoId(activeConvo.id),
+        });
+    }, [activeConvo, setReportTarget]);
     useEffect(() => { if (!activeConvo) { setMenuTarget(null); setReactingTo(null); } }, [activeConvo]);
     useEffect(() => { if (!isEmojiDrawerOpen) setReactingTo(null); }, [isEmojiDrawerOpen]);
 

@@ -15,6 +15,7 @@
 - **Post menu redesign (R2, X3, S2)** with playback settings (speed, quality, repeat/next, fit, full screen) — CLAUDE.md → *Post menu*. **Task 75 done:** block user / mute thread write real records. **Task 77 done.**
 - **Messages redesign (Task 85, all 4 stages)** + header (design H4 · A: centred inbox pill, "New message" next to the menu, search next to the bell; counts design B4: blue icon + glowing line, number in the active tab), swiping between the inboxes All → Unread → Requests, demo conversations, reliable list loading. `tests/messages.spec.ts`.
 - **Pull to refresh look P1 (Task 86)** on every screen.
+- **Report drawer (R1 compact)** for posts, replies, accounts and chat messages: Bluesky's categories + reasons, choice of moderation service, details (CLAUDE.md → *Report drawer*, `tests/report.spec.ts`). Fixes the old reports: the post menu sent no reason, a reply was sent without its cid, "Report account" only showed a toast.
 - Open question for the owner: what "+" in a chat should do (Bluesky DMs can't carry photos/videos; today it explains it).
 
 **Previous session: Claude Code (cloud session) · 2026-12-03 · Session 7**

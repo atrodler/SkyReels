@@ -439,17 +439,6 @@ export const blockUser = async (did: string) => {
     }
 }
 
-export const reportPost = async (uri: string, cid: string, reasonType?: string) => {
-    if (!agent.session) return false;
-    try {
-        await agent.createModerationReport({
-            reasonType: reasonType || 'com.atproto.moderation.defs#reasonSpam',
-            subject: { $type: 'com.atproto.repo.strongRef', uri, cid }
-        });
-        return true;
-    } catch { return false; }
-}
-
 export const deletePost = async (uri: string): Promise<boolean> => {
     if (!agent.session || !uri) return false;
     try {
@@ -1049,13 +1038,40 @@ export const deleteMessageForMe = (convoId: string, messageId: string) => {
     if (!agent.session) throw new Error('Not signed in');
     return agent.api.chat.bsky.convo.deleteMessageForSelf({ convoId, messageId }, { headers: { 'atproto-proxy': PROXY_CHAT_DID }, encoding: 'application/json' });
 };
-/** Reports someone's message to Bluesky's moderators. Throws on failure. */
-export const reportMessage = (convoId: string, messageId: string, senderDid: string, reasonType: string) => {
+/** What a report is about, as AT Protocol's `createReport` wants it. */
+export type ReportSubject =
+    | { kind: 'account'; did: string }
+    | { kind: 'record'; uri: string; cid?: string }
+    | { kind: 'message'; did: string; convoId: string; messageId: string };
+
+/**
+ * Sends a report to a moderation service (the Report drawer). Bluesky's own
+ * service gets it the usual way; any other one through the `atproto-proxy`
+ * header. A record without its cid is looked up first. Throws on failure.
+ */
+export const submitReport = async (
+    subject: ReportSubject,
+    reasonType: string,
+    details: string,
+    serviceDid: string,
+    bskyServiceDid: string,
+) => {
     if (!agent.session) throw new Error('Not signed in');
-    return agent.createModerationReport({
-        reasonType,
-        subject: { $type: 'chat.bsky.convo.defs#messageRef', did: senderDid, convoId, messageId } as { $type: string },
-    });
+    let body: { $type: string; [key: string]: unknown };
+    if (subject.kind === 'account') body = { $type: 'com.atproto.admin.defs#repoRef', did: subject.did };
+    else if (subject.kind === 'message') body = { $type: 'chat.bsky.convo.defs#messageRef', did: subject.did, convoId: subject.convoId, messageId: subject.messageId };
+    else {
+        let cid = subject.cid;
+        if (!cid) {
+            const [, repo, collection, rkey] = subject.uri.match(/^at:\/\/([^/]+)\/([^/]+)\/([^/]+)$/) ?? [];
+            if (!repo) throw new Error('Not a record');
+            cid = (await agent.com.atproto.repo.getRecord({ repo, collection, rkey })).data.cid;
+            if (!cid) throw new Error('Record not found');
+        }
+        body = { $type: 'com.atproto.repo.strongRef', uri: subject.uri, cid };
+    }
+    const client = serviceDid === bskyServiceDid ? agent : agent.withProxy('atproto_labeler', serviceDid as `did:${string}:${string}`);
+    await client.createModerationReport({ reasonType, reason: details.trim() || undefined, subject: body as any });
 };
 
 export const startConversation = async (did: string): Promise<Conversation> => {

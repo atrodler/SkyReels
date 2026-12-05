@@ -5,7 +5,8 @@ import { useOpeningSlide } from '../hooks/useOpeningSlide';
 import { useSheetDrag } from '../hooks/useSheetDrag';
 import { Icons } from '../constants';
 import { User } from '../types';
-import { muteUser, blockUser, muteThread, reportPost } from '../services/atp';
+import { muteUser, blockUser, muteThread } from '../services/atp';
+import { useAppStore } from '../store/useAppStore';
 import { useFollowMutation } from '../hooks/useQueries';
 interface ProfileContextMenuProps {
     isOpen: boolean;
@@ -57,6 +58,7 @@ const ProfileActionItem: React.FC<{
 );
 
 const ProfileContextMenu: React.FC<ProfileContextMenuProps> = ({ isOpen, onClose, user, commentText, commentUri, commentId }) => {
+    const { setReportTarget } = useAppStore();
     const [isRendered, setIsRendered] = useState(false);
     const [isAnimating, setIsAnimating] = useState(false);
     const [toast, setToast] = useState<string | null>(null);
@@ -146,17 +148,16 @@ const ProfileContextMenu: React.FC<ProfileContextMenuProps> = ({ isOpen, onClose
         }
     };
 
-    const handleReportAction = async () => {
+    // Opens the Report drawer: the reply in comment mode, otherwise the account.
+    const handleReportAction = () => {
+        if (!user) return;
+        const preview = { name: user.displayName || user.handle, avatarUrl: user.avatarUrl };
         if (isCommentMode && commentUri) {
-            try {
-                await reportPost(commentUri, "", "com.atproto.moderation.defs#reasonSpam");
-                showFeedback("Report submitted");
-            } catch {
-                showFeedback('Failed to submit report');
-            }
-        } else if (user?.id) {
-            showFeedback("Account reported");
+            setReportTarget({ kind: 'post', subject: { kind: 'record', uri: commentUri }, collection: 'app.bsky.feed.post', preview: { ...preview, text: commentText } });
+        } else {
+            setReportTarget({ kind: 'account', subject: { kind: 'account', did: user.id }, preview: { ...preview, text: `@${user.handle.replace('@', '')}` } });
         }
+        onClose();
     };
 
     const handleSearchPosts = () => {

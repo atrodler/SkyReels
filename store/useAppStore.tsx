@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useCallback, ReactNode } from 'react';
 import { User, Post, Conversation } from '../types';
+import type { ReportTarget } from '../utils/reportReasons';
 
 /** Settings → Hide Text-Only Posts (this app's own setting, kept on the device). */
 import { readDeviceSettings, writeDeviceSettings, type DeviceSettings } from '../utils/deviceSettings';
@@ -37,6 +38,9 @@ export interface AppState {
    setIsLibraryDrawerOpen: (open: boolean) => void;
    isProfileMenuOpen: boolean;
    setIsProfileMenuOpen: (open: boolean) => void;
+   /** The Report drawer: what is being reported (null = closed). */
+   reportTarget: ReportTarget | null;
+   setReportTarget: (target: ReportTarget | null) => void;
 
    // Global Context Objects
    viewingUser: User | null;
@@ -112,6 +116,7 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
    const [settingsPage, setSettingsPage] = useState('main');
    const [isLibraryDrawerOpen, setIsLibraryDrawerOpen] = useState(false);
    const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
+   const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null);
 
    const [viewingUser, setViewingUser] = useState<User | null>(null);
    const [profileUser, setProfileUser] = useState<User | null>(null);
@@ -159,6 +164,7 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
          isLinksDrawerOpen, setIsLinksDrawerOpen, isManageFeedsOpen, setIsManageFeedsOpen,
          isSettingsOpen, setIsSettingsOpen, settingsPage, setSettingsPage, isLibraryDrawerOpen, setIsLibraryDrawerOpen,
          isProfileMenuOpen, setIsProfileMenuOpen,
+         reportTarget, setReportTarget,
 
          viewingUser, setViewingUser, profileUser, setProfileUser, profileMenuUser, setProfileMenuUser,
          identityUser, setIdentityUser, activeLinksUser, setActiveLinksUser,

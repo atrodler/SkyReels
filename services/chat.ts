@@ -23,8 +23,6 @@ export const setMessageReaction = (convoId: string, messageId: string, value: st
     isDemoId(convoId) ? demoChat.react(convoId, messageId, value, on) : atp.setMessageReaction(convoId, messageId, value, on);
 export const deleteMessageForMe = (convoId: string, messageId: string) =>
     isDemoId(convoId) ? demoChat.deleteMessage(convoId, messageId) : atp.deleteMessageForMe(convoId, messageId);
-export const reportMessage = (convoId: string, messageId: string, senderDid: string, reasonType: string) =>
-    isDemoId(convoId) ? demoChat.report() : atp.reportMessage(convoId, messageId, senderDid, reasonType);
 /** Marks it read without waiting (opening a chat). */
 export const updateReadStatus = (convoId: string) => {
     if (isDemoId(convoId)) { demoChat.markRead(convoId); return; }

@@ -147,7 +147,8 @@ export interface MockState {
   subscriptions: any[];
   emailAuthFactor: boolean;
   /** Every write the app sent, in order: `method` + JSON body. */
-  writes: { method: string; body: any }[];
+  /** POST calls, with the `atproto-proxy` header when one was sent (e.g. reports to a moderation service). */
+  writes: { method: string; body: any; proxy?: string }[];
 }
 
 const initialState = (): MockState => ({
@@ -229,6 +230,8 @@ const statefulResponses = (state: MockState): Record<string, (q: URLSearchParams
       : collection === 'app.bsky.notification.declaration' ? state.activityDeclaration
       : collection === 'app.bsky.actor.profile' ? state.profileRecord
       : undefined;
+    // Posts: only the cid matters (reports need a strongRef).
+    if (collection === 'app.bsky.feed.post') return { uri: `at://${q.get('repo')}/${collection}/${q.get('rkey')}`, cid: portrait.cid, value: { $type: collection, text: '', createdAt: at(0) } };
     if (!value) return RECORD_NOT_FOUND;
     return { uri: `at://${ALICE.did}/${collection}/self`, cid: portrait.cid, value };
   },
@@ -246,6 +249,7 @@ const statefulResponses = (state: MockState): Record<string, (q: URLSearchParams
     }
     return { uri: `at://${ALICE.did}/${body?.collection}/${rkey}`, cid: portrait.cid };
   },
+  'com.atproto.moderation.createReport': (_q, body) => ({ id: state.writes.length, reasonType: body?.reasonType, subject: body?.subject, reportedBy: ALICE.did, createdAt: at(0) }),
   'app.bsky.graph.muteThread': () => ({}),
   'app.bsky.graph.muteActor': (_q, body) => { const p = PROFILES.find((x) => x.did === body?.actor); if (p) state.mutes = [...state.mutes, p]; return {}; },
   'com.atproto.repo.deleteRecord': (_q, body) => {
@@ -382,7 +386,7 @@ export const mockBluesky = async (page: Page, { accounts = [ALICE], activeDid, o
     if (method && stateful[method]) {
       let body: any;
       try { body = request.postDataJSON(); } catch { body = undefined; }
-      if (request.method() === 'POST') state.writes.push({ method, body });
+      if (request.method() === 'POST') state.writes.push({ method, body, proxy: request.headers()['atproto-proxy'] });
       const reply: any = stateful[method](url.searchParams, body);
       if (reply?.status) return json(route, { error: reply.error, message: reply.message }, reply.status);
       if (reply !== undefined) return json(route, reply);
