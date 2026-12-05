@@ -8,7 +8,16 @@
 
 ## 📋 SESSION HANDOFF NOTES — read this first if you are a new session
 
-**Last session: Claude Code (cloud session) · 2026-12-03 · Session 7**
+**Last session: Claude Code (cloud session) · 2026-12-03 → 2026-12-05 · Session 8**
+
+### Session 8 (cloud) — 2026-12-03 → 2026-12-05
+- **Settings (Tasks 73/83/84):** every AT Protocol / Bluesky option is in Settings and really works (see CLAUDE.md → *Settings*); `@atproto/api` 0.18 → 0.32. Moderation via `moderatePost` with a content-warning cover.
+- **Post menu redesign (R2, X3, S2)** with playback settings (speed, quality, repeat/next, fit, full screen) — CLAUDE.md → *Post menu*. **Task 75 done:** block user / mute thread write real records. **Task 77 done.**
+- **Messages redesign (Task 85, all 4 stages)** + header (design H4 · A: centred inbox pill, "New message" next to the menu, search next to the bell; counts design B4: blue icon + glowing line, number in the active tab), swiping between the inboxes All → Unread → Requests, demo conversations, reliable list loading. `tests/messages.spec.ts`.
+- **Pull to refresh look P1 (Task 86)** on every screen.
+- Open question for the owner: what "+" in a chat should do (Bluesky DMs can't carry photos/videos; today it explains it).
+
+**Previous session: Claude Code (cloud session) · 2026-12-03 · Session 7**
 
 ### Session 7 (cloud) — 2026-12-03
 - From now on development happens mainly in a **cloud session**; the owner pulls `testing` on the PC to try changes. Push to `testing` after each verified change so nothing is lost.
@@ -157,7 +166,7 @@ Tasks 1–12 and Task 19 were **verified already complete** before this session 
 - **IntersectionObserver must not be recreated on fetch state changes** — use refs for `hasNextPage`/`isFetchingNextPage`/`fetchNextPage`; tie the observer's `useEffect` only to the DOM node refs.
 
 ### Recommended starting point for next session
-1. ~~**Task 75** — block user / mute thread pretend to work~~ ✅ done 2026-12-04 (real `app.bsky.graph.block` record and `muteThread`).
+1. **Task 76** — "Save post" still pretends to work (block/mute thread, Task 75, done 2026-12-04).
 2. **Task 63** — Tailwind v3 build step, now verifiable with the screenshots.
 3. **Tasks 57–58** — unit tests for `mappers.ts` and `richtext.tsx`.
 4. Then Tasks 27, 13/51, 15 (owner's priority order), and the UI items 79, 39, 45, 28, 71, 74, 78.
@@ -278,7 +287,7 @@ Tasks 1–12 and Task 19 were **verified already complete** before this session 
 - [ ] **57.** Add unit tests for `mappers.ts` — Pure transformation functions are the easiest and highest-value things to test; zero coverage today.
 - [ ] **58.** Add unit tests for `utils/richtext.tsx` — `linkifyText` with facets/byte offsets is complex and easy to regress.
 - [ ] **59.** **[DIFFICULT]** Add integration tests for TanStack Query mutations — Optimistic update rollback paths are untested; a bug here silently corrupts the feed cache.
-- [~] **60.** **[DIFFICULT]** Add E2E tests for critical paths — *partly done in session 6: Playwright covers drawers, back, swipe, sessions and screenshots with a fake backend; login with a real account and like/repost are not covered.* Original: — Login, feed scroll, like/repost, and drawer open/close have no automated verification.
+- [~] **60.** **[DIFFICULT]** Add E2E tests for critical paths — *partly done in sessions 6–8: Playwright covers drawers, back, swipe, tab swipe, sessions, settings, profile, pull to refresh, messages and screenshots with a fake backend; login with a real account and like/repost are not covered.* Original: — Login, feed scroll, like/repost, and drawer open/close have no automated verification.
 - [ ] **61.** Add accessibility testing with axe-core — No automated a11y scanning; WCAG violations go undetected.
 - [~] **62.** Add performance baseline testing — *session 6 measured swipe cost by hand with CDP (4× CPU throttling); not automated.* Original: — Bundle size and Core Web Vitals are never measured; no alert exists for regressions.
 
@@ -308,7 +317,7 @@ Tasks 1–12 and Task 19 were **verified already complete** before this session 
 
 ## NEW ITEMS (session 6, 2026-12)
 
-- [ ] **75.** Block user and mute thread report success but do nothing — `blockUser` / `muteThread` in `services/atp.ts` are stubs returning `true`; the UI says "blocked"/"Thread muted". Implement (`app.bsky.graph.block` record; thread mute via `app.bsky.graph.muteThread`) or show they are unavailable. **High: user safety.**
+- [x] **75.** *(Done 2026-12-04, session 8: real `app.bsky.graph.block` record and `muteThread`.)* Block user and mute thread report success but do nothing — `blockUser` / `muteThread` in `services/atp.ts` are stubs returning `true`; the UI says "blocked"/"Thread muted". Implement (`app.bsky.graph.block` record; thread mute via `app.bsky.graph.muteThread`) or show they are unavailable. **High: user safety.**
 - [ ] **76.** Save post does nothing — `handleToggleBookmark` in `App.tsx` is empty; bookmark functions in `atp.ts` are mocks.
 - [x] **77.** *(Done 2026-12-03, session 8: it opens Settings → Muted Words & Tags, which really mutes.)* "Mute words & tags" in `ContextMenuDrawer` only shows "Opened filter settings".
 - [ ] **78.** Images are posted without alt text (`alt: ''` in `createPost`, `services/atp.ts`); Task 43 only covered viewing.
@@ -318,14 +327,15 @@ Tasks 1–12 and Task 19 were **verified already complete** before this session 
 - [x] **83.** *(Done 2026-12-03, session 8.)* Every Settings option works (stored on Bluesky, on the device, or a clear bsky.app link) and is applied: moderation via `moderatePost` (labels, adult content, muted words, hidden posts) with a content warning cover in `FeedItem`, Following feed options, reply order, hide badges, default who-can-reply/quotes, notification filters (V2), chat declaration incl. group chat invites. `@atproto/api` 0.18 → 0.32. See CLAUDE.md → *Settings*.
 - [~] **84.** Settings follow-ups. *Done 2026-12-04:* every remaining AT Protocol / Bluesky option is in Settings (push toggles, chat alerts, labelers, muted/blocked accounts, mod lists, post subscriptions + who can subscribe, logged-out visibility, replies by likes, live events, interests, languages, birthday, email 2FA, data export, autoplay, haptics). *Still open:* apply moderation to search/profile grids and comments too (today only the home feeds); mute-word expiry and "exclude people I follow" in the add form; "require alt text" needs alt text in the composer first (Task 78); subscribing to a moderation list happens from the list viewer (Task 74).
 - [ ] **82.** Publish over HTTPS (e.g. Cloudflare Pages / Netlify, build `npm run build`, output `dist`, at the root of the domain) so the PWA can be installed on phones. Owner's decision pending.
-- [ ] **83.** To verify (suspected from the code, not reproduced): the persisted query cache (IndexedDB) has no per-account keys, so another account's data may show after switching; a failed "Add account" login clears the current session (`agent.login`); the notifications panel may stay open over a profile opened from it.
-- [x] **85.** Messages redesign — built 2026-12-05 (list, chat, long press, requests, "New message"), see `docs/design/messages/README.md` and `final.png`. Also: demo conversations (Settings → Advanced → Demo Messages), the list no longer shows up empty after a failed load, the chat's emoji drawer covers the whole app. Open question for the owner: Bluesky DMs can't carry photos/videos — what should "+" do (today it explains it)? A "share a post" picker is possible.
+- [ ] **87.** *(was a second "83")* To verify (suspected from the code, not reproduced): the persisted query cache (IndexedDB) has no per-account keys, so another account's data may show after switching; a failed "Add account" login clears the current session (`agent.login`); the notifications panel may stay open over a profile opened from it.
+- [x] **85.** Messages redesign — built 2026-12-05 (list, chat, long press, requests, "New message"), see `docs/design/messages/README.md` and `final.png`. Also: demo conversations (Settings → Advanced → Demo Messages), the list no longer shows up empty after a failed load, the chat's emoji drawer covers the whole app. Header (H4 · A + counts B4) and swiping between inboxes added the same day. Open question for the owner: Bluesky DMs can't carry photos/videos — what should "+" do (today it explains it)? A "share a post" picker is possible.
 - [x] **86.** Pull to refresh look — owner chose P1 (rounded gap), applied to every screen in `RefreshIndicator` (2026-12-05); `docs/design/pull-refresh/`.
-- [ ] **84.** Optional: mouse wheel / keyboard scrolling in the feeds still uses native scroll-snap (only touch uses `useSwipePager`).
+- [ ] **88.** *(was a second "84")* Optional: mouse wheel / keyboard scrolling in the feeds still uses native scroll-snap (only touch uses `useSwipePager`).
 
 ---
 
-*Last updated: 2026-12-03 — 84 items total · ~63 done · ~21 pending · 2 partly done*
+*Last updated: 2026-12-05 — 88 items total · 59 done · 26 pending · 3 partly done (60, 62, 84)*
+*Session 8: Tasks 73 (finished), 75, 77, 83, 85, 86; most of 84.*
 *Completed session 2: Tasks 24, 26, 31, 32, 33, 46, 47, 48, 49, 50. Verified already-done: Tasks 1–12, 19.*
 *Completed session 3: Tasks 14, 16, 17, 18, 23, 29, 34, 35, 36, 37, 38, 40, 41, 42, 43, 44, 53, 55, 56, 64, 65, 66, 67, 68, 69, 70, 72, 73.*
 *Session 4: Bug fixes (feed infinite scroll, feed switching position memory, quote post visibility) + quote post layout redesign. No task numbers — these were untracked bugs. Added `quoterHasOwnMedia` to `Post` type and mapper.*
