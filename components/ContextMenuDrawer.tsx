@@ -10,6 +10,33 @@ import { SettingRow, REPLY_AUDIENCE_OPTIONS, type SettingItem } from './Settings
 import { PLAYBACK_RATES } from '../utils/deviceSettings';
 import { usePreferencesMutation } from '../hooks/usePreferences';
 import { useAppStore } from '../store/useAppStore';
+import { MORE_FACES, LESS_FACES, type ReactionFace } from './reactionFaces';
+
+const FACE_STYLE = {
+    more: { ink: '#60a5fa', glow: 'rgba(59, 130, 246, 0.75)' },
+    less: { ink: '#d1d5db', glow: 'rgba(209, 213, 219, 0.5)' },
+};
+
+/** Eyes, brows and mouth only, glowing like neon; drawn 24 px above the menu. */
+const FeedbackFace = ({ kind, face }: { kind: 'more' | 'less'; face: ReactionFace }) => {
+    const { ink, glow } = FACE_STYLE[kind];
+    return (
+        <div className="absolute bottom-full mb-6 left-0 right-0 flex justify-center pointer-events-none" role="status">
+            <span className="sr-only">{kind === 'more' ? 'We\'ll show more like this' : 'We\'ll show less like this'}</span>
+            <div aria-hidden="true" data-feedback-face={kind} data-face-name={face.name} className="animate-heart-beat">
+                <svg
+                    width="96" height="96" viewBox="0 0 24 24" overflow="visible"
+                    style={{ ['--ink' as string]: ink, ['--zz' as string]: ink, filter: `drop-shadow(0 0 6px ${glow}) drop-shadow(0 0 16px ${glow})` }}
+                >
+                    <g
+                        transform={`rotate(${face.rotate} 12 12) translate(12 12) scale(1.35) translate(-12 -12.6)`}
+                        dangerouslySetInnerHTML={{ __html: face.svg }}
+                    />
+                </svg>
+            </div>
+        </div>
+    );
+};
 
 interface ContextMenuDrawerProps {
     isOpen: boolean;
@@ -184,7 +211,7 @@ const ContextMenuDrawer: React.FC<ContextMenuDrawerProps> = ({ isOpen, onClose, 
     const [isAnimating, setIsAnimating] = useState(false);
     const [toastMessage, setToastMessage] = useState<string | null>(null);
     /** "Show more / less like this": only a happy or sad face, at the top. */
-    const [feedbackFace, setFeedbackFace] = useState<'more' | 'less' | null>(null);
+    const [feedbackFace, setFeedbackFace] = useState<{ kind: 'more' | 'less'; face: ReactionFace } | null>(null);
 
     // Drag State
     const drawerRef = useRef(null);
@@ -292,7 +319,8 @@ const ContextMenuDrawer: React.FC<ContextMenuDrawerProps> = ({ isOpen, onClose, 
         // The post is removed only after the face's animation: removing it closes
         // this menu at once, which cut the face off halfway.
         const hiddenId = type === 'less' && onPostHidden ? post?.id : undefined;
-        setFeedbackFace(type);
+        const faces = type === 'more' ? MORE_FACES : LESS_FACES;
+        setFeedbackFace({ kind: type, face: faces[Math.floor(Math.random() * faces.length)] });
         setTimeout(() => {
             setFeedbackFace(null);
             onClose();
@@ -409,19 +437,6 @@ const ContextMenuDrawer: React.FC<ContextMenuDrawerProps> = ({ isOpen, onClose, 
                 onClick={onClose}
             />
 
-            {/* "Show more / less like this": the option's face pops up above the menu,
-                with the like heart's animation (design "Y3": blue happy / gray sad) */}
-            {feedbackFace && (
-                <div className="absolute top-[140px] left-0 right-0 flex justify-center z-10 pointer-events-none" role="status">
-                    <span className="sr-only">{feedbackFace === 'more' ? 'We\'ll show more like this' : 'We\'ll show less like this'}</span>
-                    <div aria-hidden="true" data-feedback-face={feedbackFace} className="animate-heart-beat">
-                        {feedbackFace === 'more'
-                            ? <Icons.Smile size={80} strokeWidth={2} color="#60a5fa" style={{ filter: 'drop-shadow(0 0 12px rgba(59, 130, 246, 0.85)) drop-shadow(0 0 28px rgba(59, 130, 246, 0.4))' }} />
-                            : <Icons.Frown size={80} strokeWidth={2} color="#d1d5db" style={{ filter: 'drop-shadow(0 0 12px rgba(209, 213, 219, 0.55)) drop-shadow(0 0 28px rgba(209, 213, 219, 0.25))' }} />}
-                    </div>
-                </div>
-            )}
-
             {/* Drawer */}
             <div
                 ref={drawerRef}
@@ -430,6 +445,10 @@ const ContextMenuDrawer: React.FC<ContextMenuDrawerProps> = ({ isOpen, onClose, 
                 aria-label="Post options"
                 className={`w-full max-w-md bg-[#0a0a0a]/60 backdrop-blur-3xl saturate-150 rounded-t-[35px] pointer-events-auto border-t border-white/10 shadow-[0_-10px_40px_rgba(0,0,0,0.6)] transform transition-transform duration-[400ms] will-change-transform ease-[cubic-bezier(0.32,0.72,0,1)] ${isAnimating ? 'translate-y-0' : 'translate-y-full'} pb-4 max-h-[calc(100dvh-70px)] flex flex-col`}
             >
+                {/* "Show more / less like this": a random reaction face pops up just above the menu,
+                    with the like heart's animation (design "S2", owner 2026-12-05) */}
+                {feedbackFace && <FeedbackFace kind={feedbackFace.kind} face={feedbackFace.face} />}
+
                 {/* Toast Notification */}
                 {toastMessage && (
                     <div className="absolute top-[-60px] left-1/2 -translate-x-1/2 bg-white text-black px-4 py-2 rounded-full font-bold text-xs shadow-xl animate-heart-beat z-50 whitespace-nowrap pointer-events-none">
