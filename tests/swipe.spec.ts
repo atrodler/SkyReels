@@ -326,3 +326,57 @@ test('a two-finger tap neither likes the post nor turns on full screen', async (
   expect(likes).toEqual([]);
   expect(await focusOn(page)).toBe(false);
 });
+
+// A tap on a video shows the pause icon at once and pauses once a second tap can
+// no longer come; a double tap likes and never cuts the video (owner 2026-12-06).
+const openVideo = async (page: Page) => {
+  await mockBluesky(page);
+  const BOB = { $type: 'app.bsky.actor.defs#profileViewBasic', did: 'did:plc:testuser2', handle: 'bob.mock.test', displayName: 'Bob Mock', avatar: 'https://img.mock.test/avatar-2.svg', viewer: {}, labels: [] };
+  const cid = 'bafyreidfayvfuwqa7qlnopdjiqrxzs6blmoeu4rujcjtnci5beludirz2a';
+  const video = {
+    $type: 'app.bsky.feed.defs#postView', uri: `at://${BOB.did}/app.bsky.feed.post/video`, cid, author: BOB,
+    record: { $type: 'app.bsky.feed.post', text: 'A short video post.', createdAt: '2026-01-15T11:30:00.000Z' },
+    embed: { $type: 'app.bsky.embed.video#view', cid, playlist: 'https://video.mock.test/v.m3u8', thumbnail: 'https://img.mock.test/v.svg', aspectRatio: { width: 9, height: 16 } },
+    replyCount: 0, repostCount: 0, likeCount: 0, quoteCount: 0, indexedAt: '2026-01-15T11:30:00.000Z', viewer: {}, labels: [],
+  };
+  await page.route(/app\.bsky\.feed\.get(Timeline|Feed)\b/, (route) => route.fulfill({
+    status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*, authorization, atproto-proxy, atproto-accept-labelers, content-type' },
+    body: JSON.stringify({ feed: [{ post: video }] }),
+  }));
+  await page.goto('/');
+  await expect(page.getByText('A short video post.').first()).toBeVisible();
+  await page.waitForLoadState('networkidle');
+  await page.waitForTimeout(1200);
+  return page.context().newCDPSession(page);
+};
+const pausedSamples = (page: Page, ms: number) => page.evaluate((ms) => new Promise<boolean[]>((done) => {
+  const samples: boolean[] = [];
+  const start = performance.now();
+  const tick = () => {
+    samples.push(!!document.querySelector('[data-active][data-paused]'));
+    if (performance.now() - start < ms) requestAnimationFrame(tick); else done(samples);
+  };
+  tick();
+}), ms);
+
+test('a tap on a video shows the pause icon at once, then pauses', async ({ page }) => {
+  const cdp = await openVideo(page);
+  const post = page.locator('[data-active]');
+  await expect(post).not.toHaveAttribute('data-paused');
+  await touch(cdp, 'touchStart', { x: 150, y: 350 });
+  await touch(cdp, 'touchEnd');
+  await expect(post.getByRole('button', { name: 'Play' })).toBeVisible({ timeout: 200 });
+  await expect(post).toHaveAttribute('data-paused', 'true');
+});
+
+test('a double tap on a video likes it without pausing it, not even for a moment', async ({ page }) => {
+  const cdp = await openVideo(page);
+  const samples = pausedSamples(page, 900);
+  for (let i = 0; i < 2; i++) {
+    await touch(cdp, 'touchStart', { x: 150, y: 350 });
+    await touch(cdp, 'touchEnd');
+  }
+  await expect(page.locator('.animate-heart-beat').first()).toBeAttached();
+  expect((await samples).some(Boolean)).toBe(false);
+  await expect(page.locator('[data-active]').getByRole('button', { name: 'Play' })).toHaveCount(0);
+});

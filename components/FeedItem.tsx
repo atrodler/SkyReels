@@ -7,7 +7,7 @@ import { getProfile } from '../services/atp';
 import { useLikeMutation, useUnlikeMutation, useRepostMutation, useDeleteRepostMutation } from '../hooks/useQueries';
 import UserHandle from './UserHandle';
 import { useAppStore } from '../store/useAppStore';
-import { FOCUS_HOLD_MS, FOCUS_LOCK_HOLD_MS, LONG_PRESS_MOVE_TOLERANCE_PX } from '../config';
+import { DOUBLE_TAP_MS, FOCUS_HOLD_MS, FOCUS_LOCK_HOLD_MS, LONG_PRESS_MOVE_TOLERANCE_PX } from '../config';
 import { ActionButton } from './ActionButton';
 import { PostActions } from './PostActions';
 import { ImageGallery } from './ImageGallery';
@@ -195,6 +195,18 @@ const FeedItem: React.FC<FeedItemProps> = ({
     const lockTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const wasLockedOnDownRef = useRef(false);
     const lastTapTimeRef = useRef(0);
+    // A tap pauses/plays only once a second tap can no longer come (owner
+    // 2026-12-06): a double tap likes without cutting the video. The pause icon
+    // shows at once (`pendingPause`).
+    const tapToggleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const skipTapUpRef = useRef(false);
+    const [pendingPause, setPendingPause] = useState(false);
+    const cancelTapToggle = () => {
+        if (tapToggleTimerRef.current) { clearTimeout(tapToggleTimerRef.current); tapToggleTimerRef.current = null; }
+        setPendingPause(false);
+    };
+    useEffect(() => () => { if (tapToggleTimerRef.current) clearTimeout(tapToggleTimerRef.current); }, []);
+    useEffect(() => { if (!isActive) cancelTapToggle(); }, [isActive]);
     /** Fingers on the post right now. A second finger is not a second tap: a
      *  two-finger tap used to count as a double tap (like) and leave the first
      *  finger's hold timer running (full screen). */
@@ -378,8 +390,8 @@ const FeedItem: React.FC<FeedItemProps> = ({
         if (activePointersRef.current.size === 0) multiTouchRef.current = false;
         return wasMulti;
     };
-    const handlePointerDown = (e: React.PointerEvent) => { activePointersRef.current.add(e.pointerId); if (activePointersRef.current.size > 1) { multiTouchRef.current = true; cancelPress(); return; } if ((e.target as HTMLElement).closest('.progress-bar-container')) return; isPointerDownRef.current = true; pressStartRef.current = { x: e.clientX, y: e.clientY }; const now = Date.now(); if (now - lastTapTimeRef.current < 300) { handleDoubleTapLike(); lastTapTimeRef.current = 0; } else { lastTapTimeRef.current = now; } wasLockedOnDownRef.current = isFocusLocked; holdTimerRef.current = setTimeout(() => { setIsHolding(true); onSetFullScreen?.(true); }, FOCUS_HOLD_MS); lockTimerRef.current = setTimeout(() => { onToggleFocusLock?.(true); setIsHolding(false); if (lockTimerRef.current) { lockTimerRef.current = null; } }, FOCUS_LOCK_HOLD_MS); };
-    const handlePointerUp = (e: React.PointerEvent) => { if (releasePointer(e)) { cancelPress(); return; } isPointerDownRef.current = false; if (holdTimerRef.current) { clearTimeout(holdTimerRef.current); holdTimerRef.current = null; } const reachedLockThreshold = lockTimerRef.current === null; if (lockTimerRef.current) { clearTimeout(lockTimerRef.current); lockTimerRef.current = null; } if (isFocusLocked && wasLockedOnDownRef.current && !isHolding && !reachedLockThreshold) { onToggleFocusLock?.(false); onSetFullScreen?.(false); return; } if (isHolding) { setIsHolding(false); if (!isFocusLocked) { onSetFullScreen?.(false); } } else if (!reachedLockThreshold && !isStoryMode && activePost && (activePost.videoUrl || isTextOnly) && !isScrubbing) { onTogglePause?.(); } };
+    const handlePointerDown = (e: React.PointerEvent) => { activePointersRef.current.add(e.pointerId); if (activePointersRef.current.size > 1) { multiTouchRef.current = true; cancelPress(); return; } if ((e.target as HTMLElement).closest('.progress-bar-container')) return; isPointerDownRef.current = true; skipTapUpRef.current = false; pressStartRef.current = { x: e.clientX, y: e.clientY }; const now = Date.now(); if (now - lastTapTimeRef.current < DOUBLE_TAP_MS) { handleDoubleTapLike(); lastTapTimeRef.current = 0; cancelTapToggle(); skipTapUpRef.current = true; } else { lastTapTimeRef.current = now; } wasLockedOnDownRef.current = isFocusLocked; holdTimerRef.current = setTimeout(() => { setIsHolding(true); onSetFullScreen?.(true); }, FOCUS_HOLD_MS); lockTimerRef.current = setTimeout(() => { onToggleFocusLock?.(true); setIsHolding(false); if (lockTimerRef.current) { lockTimerRef.current = null; } }, FOCUS_LOCK_HOLD_MS); };
+    const handlePointerUp = (e: React.PointerEvent) => { if (releasePointer(e)) { cancelPress(); return; } isPointerDownRef.current = false; if (holdTimerRef.current) { clearTimeout(holdTimerRef.current); holdTimerRef.current = null; } const reachedLockThreshold = lockTimerRef.current === null; if (lockTimerRef.current) { clearTimeout(lockTimerRef.current); lockTimerRef.current = null; } if (isFocusLocked && wasLockedOnDownRef.current && !isHolding && !reachedLockThreshold) { onToggleFocusLock?.(false); onSetFullScreen?.(false); return; } if (isHolding) { setIsHolding(false); if (!isFocusLocked) { onSetFullScreen?.(false); } } else if (skipTapUpRef.current) { skipTapUpRef.current = false; } else if (!reachedLockThreshold && !isStoryMode && activePost && (activePost.videoUrl || isTextOnly) && !isScrubbing) { cancelTapToggle(); if (!isPaused) setPendingPause(true); tapToggleTimerRef.current = setTimeout(() => { tapToggleTimerRef.current = null; setPendingPause(false); onTogglePause?.(); }, DOUBLE_TAP_MS); } };
     // A long press must be still. Any movement beyond a tremble is another gesture
     // (scroll, pull to refresh, sideways): cancel the press and the tap/double tap,
     // and leave full screen if it had already turned on. A focus LOCK stays.
@@ -604,7 +616,7 @@ const FeedItem: React.FC<FeedItemProps> = ({
             <div className={`absolute bottom-0 left-0 right-0 h-1/3 bg-gradient-to-t from-black/80 via-black/30 to-transparent pointer-events-none z-40 transition-opacity duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] ${shouldHideOverlay ? 'opacity-0' : 'opacity-100'}`} />
 
             <div className={`absolute inset-0 pointer-events-none z-50 transition-opacity duration-200 ${shouldHideOverlay ? 'opacity-0' : 'opacity-100'}`}>
-                {activePost.videoUrl && isPaused && (
+                {activePost.videoUrl && (isPaused || pendingPause) && (
                     <div className={`absolute top-[55px] left-[12px] flex flex-col gap-2 z-[60] ${shouldHideOverlay ? 'pointer-events-none opacity-0' : 'pointer-events-auto opacity-100'} animate-slide-down origin-top`}>
                         <button aria-label="Play" onClick={(e) => { e.stopPropagation(); onTogglePause?.(); }} className="w-10 h-10 rounded-full bg-black/40 backdrop-blur-md flex items-center justify-center text-white/80 hover:bg-black/60 transition-colors border border-white/10"><Icons.Play size={18} className="ml-0.5" filled /></button>
                         <button aria-label={isMuted ? 'Unmute' : 'Mute'} onClick={toggleMute} className="w-10 h-10 rounded-full bg-black/40 backdrop-blur-md flex items-center justify-center text-white/80 hover:bg-black/60 transition-colors border border-white/10">{isMuted ? <Icons.VolumeX size={18} /> : <Icons.Volume2 size={18} />}</button>

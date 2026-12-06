@@ -94,3 +94,7 @@ export const CHAT_POLL_INTERVAL_MS = 5000;
  *  buttons) look while a menu or drawer is open on top of them. Use this one
  *  value everywhere so controls on the same layer blur the same way. */
 export const OUT_OF_FOCUS_CLASS = 'blur-[2px] opacity-60 pointer-events-none';
+
+/** Two taps closer than this are a double tap (like). A single tap on a video
+ *  pauses/plays only after it, so a double tap never cuts the video. */
+export const DOUBLE_TAP_MS = 280;
