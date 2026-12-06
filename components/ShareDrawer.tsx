@@ -69,30 +69,30 @@ const Preview: React.FC<{ post: Post | null; profile?: User }> = ({ post, profil
     const image = profile ? '' : (post?.thumbUrl || post?.imageUrl || post?.images?.[0] || '');
     const line = profile ? (profile.description || '') : (post?.text || '');
     return (
-        <div data-share-preview className="flex items-center gap-3 p-2.5 rounded-[16px] bg-white/5 border border-white/10">
+        <div data-share-preview className="flex items-center gap-2.5 p-2 rounded-xl bg-white/5 border border-white/5">
             {profile
-                ? <Avatar user={profile} size={44} />
+                ? <Avatar user={profile} size={38} />
                 : image
-                    ? <img src={image} alt="" draggable={false} className="w-[44px] h-[44px] rounded-[10px] object-cover bg-gray-800 shrink-0" />
-                    : <span className="w-[44px] h-[44px] rounded-[10px] bg-gradient-to-br from-blue-500/40 to-violet-600/40 flex items-center justify-center shrink-0"><Icons.AlignLeft size={18} className="text-white/80" /></span>}
+                    ? <img src={image} alt="" draggable={false} className="w-[38px] h-[38px] rounded-lg object-cover bg-gray-800 shrink-0" />
+                    : <span className="w-[38px] h-[38px] rounded-lg bg-gradient-to-br from-blue-500/40 to-violet-600/40 flex items-center justify-center shrink-0"><Icons.AlignLeft size={18} className="text-white/80" /></span>}
             <div className="min-w-0 flex-1 leading-tight">
-                <div className="text-[13px] text-white truncate"><span className="font-bold">{who.displayName || who.handle}</span> <span className="text-gray-400">@{who.handle}</span></div>
-                {line && <div className="text-[12px] text-gray-400 truncate mt-0.5">{line}</div>}
+                <div className="text-[12px] text-white truncate"><span className="font-bold">{who.displayName || who.handle}</span> <span className="text-gray-500">@{who.handle}</span></div>
+                {line && <div className="text-[11px] text-gray-400 truncate mt-0.5">{line}</div>}
             </div>
         </div>
     );
 };
 
 const SheetHeader: React.FC<{ title: string; onBack?: () => void; onClose: () => void }> = ({ title, onBack, onClose }) => (
-    <div className="flex items-center gap-2 h-[40px] px-4 shrink-0">
+    <div className="flex items-center gap-2 h-[30px] px-4 mb-2.5 shrink-0">
         {onBack && (
-            <button type="button" onClick={onBack} aria-label="Back" className="w-[30px] h-[30px] -ml-1 rounded-full bg-white/10 flex items-center justify-center text-white active:scale-90 transition-transform">
-                <Icons.ChevronLeft size={18} />
+            <button type="button" onClick={onBack} aria-label="Back" className="w-[26px] h-[26px] rounded-full bg-white/5 border border-white/5 flex items-center justify-center text-gray-400 active:scale-90 transition-transform">
+                <Icons.ChevronLeft size={15} />
             </button>
         )}
-        <h2 className="flex-1 text-[18px] font-black text-white">{title}</h2>
-        <button type="button" onClick={onClose} aria-label="Close" className="w-[30px] h-[30px] rounded-full bg-white/10 flex items-center justify-center text-white active:scale-90 transition-transform">
-            <Icons.X size={16} />
+        <h2 className="flex-1 text-[13px] font-bold text-white">{title}</h2>
+        <button type="button" onClick={onClose} aria-label="Close" className="w-[26px] h-[26px] rounded-full bg-white/5 border border-white/5 flex items-center justify-center text-gray-400 active:scale-90 transition-transform">
+            <Icons.X size={13} />
         </button>
     </div>
 );
@@ -103,13 +103,13 @@ const WideTile: React.FC<{ icon: any; label: string; sub?: string; onClick: () =
         type="button"
         onClick={onClick}
         aria-label={ariaLabel ?? label}
-        className={`min-w-0 h-[56px] rounded-[16px] border flex items-center gap-2.5 px-2.5 text-left transition-colors duration-300 active:scale-[0.98] ${done ? 'bg-green-500/15 border-green-500/40' : 'bg-white/5 border-white/10'} ${className}`}
+        className={`min-w-0 h-[48px] rounded-xl border flex items-center gap-2.5 px-2.5 text-left transition-colors duration-300 active:scale-[0.98] ${done ? 'bg-emerald-500/10 border-emerald-400/25' : 'bg-white/5 border-white/5 [@media(hover:hover)]:hover:bg-white/10'} ${className}`}
     >
-        <span className={`w-[32px] h-[32px] rounded-[10px] flex items-center justify-center shrink-0 transition-colors duration-300 ${done ? 'bg-green-500/25 text-green-400' : 'bg-white/[0.08] text-white'}`}>
-            {done ? <Icons.Check size={17} strokeWidth={2.5} /> : <Icon size={17} />}
+        <span className={`w-[30px] h-[30px] rounded-lg flex items-center justify-center shrink-0 transition-colors duration-300 ${done ? 'bg-emerald-500/15 text-emerald-400' : 'bg-white/[0.06] text-gray-300'}`}>
+            {done ? <Icons.Check size={16} strokeWidth={2.5} /> : <Icon size={16} />}
         </span>
         <span className="min-w-0 leading-tight">
-            <span className={`block text-[13px] font-bold truncate ${done ? 'text-green-400' : 'text-white'}`}>{label}</span>
+            <span className={`block text-[12.5px] font-bold truncate ${done ? 'text-emerald-300' : 'text-white'}`}>{label}</span>
             {sub && <span className="block text-[10.5px] text-gray-500 truncate">{sub}</span>}
         </span>
     </button>
@@ -122,24 +122,24 @@ const PersonCell: React.FC<{ person: Person; selected: boolean; onTap: (p: Perso
         aria-pressed={selected}
         aria-label={person.user.displayName || person.user.handle}
         onClick={() => onTap(person)}
-        className="flex flex-col items-center gap-1.5 min-w-0 active:scale-95 transition-transform"
+        className="flex flex-col items-center gap-1 min-w-0 active:scale-95 transition-transform"
     >
         <span className="relative">
-            <Avatar user={person.user} size={58} className={`border-2 transition-colors ${selected ? 'border-blue-500' : 'border-transparent'}`} />
-            {selected && <span className="absolute -bottom-0.5 -right-0.5 w-[20px] h-[20px] rounded-full bg-blue-500 border-2 border-[#111] flex items-center justify-center"><Icons.Check size={11} strokeWidth={3.5} className="text-white" /></span>}
+            <Avatar user={person.user} size={46} className={`border-2 transition-colors ${selected ? 'border-blue-500' : 'border-transparent'}`} />
+            {selected && <span className="absolute -bottom-0.5 -right-0.5 w-[18px] h-[18px] rounded-full bg-blue-500 border-2 border-[#151515] flex items-center justify-center"><Icons.Check size={10} strokeWidth={3.5} className="text-white" /></span>}
         </span>
-        <span className={`text-[11px] truncate max-w-[72px] ${selected ? 'text-white font-bold' : 'text-gray-400'}`}>{firstName(person.user)}</span>
+        <span className={`text-[10px] font-bold truncate max-w-[72px] ${selected ? 'text-white' : 'text-gray-400'}`}>{firstName(person.user)}</span>
     </button>
 );
 
 /** The grid's last place when there are more people than fit: opens the long list. */
 const SeeMoreCell: React.FC<{ count: number; onClick: () => void }> = ({ count, onClick }) => (
-    <button type="button" onClick={onClick} aria-label={`See more, ${count} more`} className="flex flex-col items-center gap-1.5 min-w-0 active:scale-95 transition-transform">
-        <span className="w-[58px] h-[58px] rounded-full border border-dashed border-white/30 bg-white/5 flex flex-col items-center justify-center leading-none text-blue-300">
-            <Icons.ChevronsDown size={18} />
-            <span className="text-[10px] font-bold mt-0.5">+{count}</span>
+    <button type="button" onClick={onClick} aria-label={`See more, ${count} more`} className="flex flex-col items-center gap-1 min-w-0 active:scale-95 transition-transform">
+        <span className="w-[46px] h-[46px] rounded-full border border-dashed border-white/25 bg-white/[0.06] flex flex-col items-center justify-center leading-none text-blue-300">
+            <Icons.ChevronsDown size={15} />
+            <span className="text-[9.5px] font-bold mt-0.5">+{count}</span>
         </span>
-        <span className="text-[11px] font-bold text-blue-300">See more</span>
+        <span className="text-[10px] font-bold text-blue-300">See more</span>
     </button>
 );
 
@@ -151,16 +151,16 @@ const PersonRow: React.FC<{ person: Person; selected: boolean; onTap: (p: Person
         aria-pressed={selected}
         aria-label={person.user.displayName || person.user.handle}
         onClick={() => onTap(person)}
-        className="w-full h-[60px] px-3.5 flex items-center gap-3 text-left border-b border-white/[0.06] last:border-b-0 active:bg-white/10 transition-colors"
+        className="w-full h-[52px] px-3 flex items-center gap-3 text-left border-b border-white/5 last:border-b-0 active:bg-white/10 transition-colors"
     >
-        <Avatar user={person.user} size={40} />
+        <Avatar user={person.user} size={34} />
         <span className="flex-1 min-w-0 leading-tight">
-            <span className="block text-[14px] font-bold text-white truncate">{person.user.displayName || person.user.handle}</span>
-            <span className="block text-[12px] text-gray-400 truncate">@{person.user.handle}</span>
+            <span className="block text-[13px] font-bold text-white truncate">{person.user.displayName || person.user.handle}</span>
+            <span className="block text-[11px] text-gray-500 truncate">@{person.user.handle}</span>
         </span>
         {selected
-            ? <span className="w-[24px] h-[24px] rounded-full bg-blue-500 flex items-center justify-center shrink-0"><Icons.Check size={14} strokeWidth={3} className="text-white" /></span>
-            : <span className="w-[24px] h-[24px] rounded-full border-2 border-white/25 shrink-0" />}
+            ? <span className="w-[22px] h-[22px] rounded-full bg-blue-500 flex items-center justify-center shrink-0"><Icons.Check size={13} strokeWidth={3} className="text-white" /></span>
+            : <span className="w-[22px] h-[22px] rounded-full border-2 border-white/20 shrink-0" />}
     </button>
 );
 
@@ -169,16 +169,18 @@ const PersonRow: React.FC<{ person: Person; selected: boolean; onTap: (p: Person
 const APP_LOOK: Record<string, { bg: string; glyph: React.ReactNode }> = {
     whatsapp: { bg: '#25D366', glyph: <Icons.MessageCircle size={20} /> },
     telegram: { bg: '#2AABEE', glyph: <Icons.Send size={18} /> },
-    x: { bg: '#000', glyph: <span className="text-[17px] font-black leading-none">𝕏</span> },
-    facebook: { bg: '#1877F2', glyph: <span className="text-[22px] font-black leading-none">f</span> },
-    threads: { bg: '#000', glyph: <span className="text-[19px] font-black leading-none">@</span> },
+    x: { bg: '#000', glyph: <span className="text-[0.9em] font-black leading-none">𝕏</span> },
+    facebook: { bg: '#1877F2', glyph: <span className="text-[1.2em] font-black leading-none">f</span> },
+    threads: { bg: '#000', glyph: <span className="text-[1em] font-black leading-none">@</span> },
     reddit: { bg: '#FF4500', glyph: <Icons.Bot size={19} /> },
-    linkedin: { bg: '#0A66C2', glyph: <span className="text-[15px] font-black leading-none">in</span> },
+    linkedin: { bg: '#0A66C2', glyph: <span className="text-[0.8em] font-black leading-none">in</span> },
     email: { bg: '#4b5563', glyph: <Icons.Mail size={18} /> },
     sms: { bg: '#16a34a', glyph: <Icons.MessageSquare size={18} /> },
 };
+/** Same size and look as the post menu's quick tiles. */
+const APP_TILE = 'h-[60px] rounded-xl bg-white/5 border border-white/5 flex flex-col items-center justify-center gap-1.5 active:scale-95 transition-transform [@media(hover:hover)]:hover:bg-white/10';
 const AppBadge: React.FC<{ app: ShareApp; size: number }> = ({ app, size }) => (
-    <span className="rounded-full flex items-center justify-center text-white shrink-0 border border-white/10" style={{ width: size, height: size, background: APP_LOOK[app.id]?.bg }}>{APP_LOOK[app.id]?.glyph}</span>
+    <span className="rounded-full flex items-center justify-center text-white shrink-0 border border-white/10 [&_svg]:w-[60%] [&_svg]:h-[60%]" style={{ width: size, height: size, background: APP_LOOK[app.id]?.bg, fontSize: size * 0.5 }}>{APP_LOOK[app.id]?.glyph}</span>
 );
 
 const AppsSheet: React.FC<{ post: Post | null; profile?: User; url: string; text: string; title: string; onNotice: (m: string) => void }> = ({ post, profile, url, text, title, onNotice }) => {
@@ -191,36 +193,36 @@ const AppsSheet: React.FC<{ post: Post | null; profile?: User; url: string; text
     };
     return (
         <div className="flex flex-col min-h-0">
-            <div className={`overflow-y-auto no-scrollbar px-4 ${canSystemShare() ? 'pb-3' : 'pb-[calc(24px+env(safe-area-inset-bottom))]'}`}>
+            <div className={`overflow-y-auto no-scrollbar px-3 ${canSystemShare() ? 'pb-2.5' : 'pb-[calc(16px+env(safe-area-inset-bottom))]'}`}>
                 <Preview post={post} profile={profile} />
                 {recent.length > 0 && (
                     <section aria-label="Recent">
-                        <h3 className="mt-4 mb-2 text-[11px] font-bold uppercase tracking-wider text-gray-500">Recent</h3>
-                        <div className="grid grid-cols-2 gap-2">
+                        <h3 className="mt-2.5 mb-[5px] px-1 h-[13px] flex items-center gap-1 text-gray-500"><Icons.Clock size={11.5} strokeWidth={2.25} /><span className="text-[10px] font-bold text-gray-400 leading-none">Recent</span></h3>
+                        <div className="grid grid-cols-4 gap-1.5">
                             {recent.map(app => (
-                                <button key={app.id} type="button" data-share-app={app.id} onClick={() => open(app)} className="h-[56px] rounded-[16px] bg-white/5 border border-white/10 flex items-center gap-2.5 px-2.5 active:scale-[0.98] transition-transform">
-                                    <AppBadge app={app} size={34} /><span className="text-[13px] font-bold text-white truncate">{app.name}</span>
+                                <button key={app.id} type="button" data-share-app={app.id} onClick={() => open(app)} className={APP_TILE}>
+                                    <AppBadge app={app} size={22} /><span className="text-[10px] font-bold text-gray-300 leading-none">{app.name}</span>
                                 </button>
                             ))}
                         </div>
                     </section>
                 )}
                 <section aria-label="All">
-                    {recent.length > 0 && <h3 className="mt-4 mb-2 text-[11px] font-bold uppercase tracking-wider text-gray-500">All</h3>}
-                    <div className={`grid grid-cols-4 gap-2 ${recent.length ? '' : 'mt-4'}`}>
+                    {recent.length > 0 && <h3 className="mt-2.5 mb-[5px] px-1 h-[13px] flex items-center gap-1 text-gray-500"><Icons.LayoutGrid size={11.5} strokeWidth={2.25} /><span className="text-[10px] font-bold text-gray-400 leading-none">All</span></h3>}
+                    <div className={`grid grid-cols-4 gap-1.5 ${recent.length ? '' : 'mt-2.5'}`}>
                         {rest.map(app => (
-                            <button key={app.id} type="button" data-share-app={app.id} onClick={() => open(app)} className="h-[80px] rounded-[16px] bg-white/5 border border-white/10 flex flex-col items-center justify-center gap-2 active:scale-95 transition-transform">
-                                <AppBadge app={app} size={38} /><span className="text-[11px] font-bold text-white">{app.name}</span>
+                            <button key={app.id} type="button" data-share-app={app.id} onClick={() => open(app)} className={APP_TILE}>
+                                <AppBadge app={app} size={22} /><span className="text-[10px] font-bold text-gray-300 leading-none">{app.name}</span>
                             </button>
                         ))}
                     </div>
                 </section>
             </div>
             {canSystemShare() && (
-                <div className="px-4 pt-1 pb-[calc(20px+env(safe-area-inset-bottom))] shrink-0">
-                    <button type="button" onClick={openSystem} className="w-full h-[56px] rounded-[16px] bg-white/10 border border-white/15 flex items-center justify-center gap-2.5 text-white active:scale-[0.98] transition-transform">
-                        <span className="w-[34px] h-[34px] rounded-full bg-white/10 flex items-center justify-center"><Icons.Smartphone size={18} /></span>
-                        <span className="text-left leading-tight"><span className="block text-[13px] font-bold">All apps</span><span className="block text-[10.5px] text-gray-400">The phone's own menu</span></span>
+                <div className="px-3 pb-[calc(16px+env(safe-area-inset-bottom))] shrink-0">
+                    <button type="button" onClick={openSystem} className="w-full h-[48px] rounded-xl bg-white/5 border border-white/5 flex items-center gap-2.5 px-2.5 text-white active:scale-[0.98] transition-transform">
+                        <span className="w-[30px] h-[30px] rounded-lg bg-white/[0.06] flex items-center justify-center text-gray-300"><Icons.Smartphone size={16} /></span>
+                        <span className="text-left leading-tight"><span className="block text-[12.5px] font-bold">All apps</span><span className="block text-[10.5px] text-gray-500">The phone's own menu</span></span>
                     </button>
                 </div>
             )}
@@ -283,13 +285,13 @@ const QrSheet: React.FC<{ who: User; url: string; colorImage: string; colorKey: 
                 <div className="bg-white" style={{ padding: c.qrPad, borderRadius: c.qrRadius }}><QrSvg text={url} size={c.qr} /></div>
                 <div className="flex items-center gap-1.5 text-white text-[13px] font-black" style={{ height: c.footer }}><Cloud size={20} />SkyReels</div>
             </div>
-            <p className="text-center text-[12px] text-gray-400 mt-4 px-6">Point a phone's camera at it to open the {kind}</p>
-            <div className="mt-auto px-4 pt-5 pb-[calc(20px+env(safe-area-inset-bottom))] flex gap-2 shrink-0">
-                <button type="button" onClick={download} disabled={!!busy} className={`flex-1 h-[48px] rounded-full font-bold text-[14px] flex items-center justify-center gap-2 transition-colors duration-300 active:scale-[0.98] ${saved ? 'bg-green-500/20 text-green-400' : 'bg-white/10 text-white'}`}>
-                    {busy === 'save' ? <Icons.Loader2 size={17} className="animate-spin" /> : saved ? <Icons.Check size={17} strokeWidth={2.5} /> : <Icons.Download size={17} />}{saved ? 'Saved' : 'Download'}
+            <p className="text-center text-[11px] text-gray-500 mt-3 px-6">Point a phone's camera at it to open the {kind}</p>
+            <div className="mt-auto px-3 pt-4 pb-[calc(16px+env(safe-area-inset-bottom))] flex gap-1.5 shrink-0">
+                <button type="button" onClick={download} disabled={!!busy} className={`flex-1 h-[44px] rounded-xl border font-bold text-[12.5px] flex items-center justify-center gap-1.5 transition-colors duration-300 active:scale-[0.98] ${saved ? 'bg-emerald-500/10 border-emerald-400/25 text-emerald-300' : 'bg-white/5 border-white/5 text-white'}`}>
+                    {busy === 'save' ? <Icons.Loader2 size={15} className="animate-spin" /> : saved ? <Icons.Check size={15} strokeWidth={2.5} /> : <Icons.Download size={15} />}{saved ? 'Saved' : 'Download'}
                 </button>
-                <button type="button" onClick={share} disabled={!!busy} className="flex-1 h-[48px] rounded-full bg-white text-black font-bold text-[14px] flex items-center justify-center gap-2 active:scale-[0.98] transition-transform">
-                    {busy === 'share' ? <Icons.Loader2 size={17} className="animate-spin" /> : <Icons.Share size={17} />}Share image
+                <button type="button" onClick={share} disabled={!!busy} className="flex-1 h-[44px] rounded-xl bg-white text-black font-bold text-[12.5px] flex items-center justify-center gap-1.5 active:scale-[0.98] transition-transform">
+                    {busy === 'share' ? <Icons.Loader2 size={15} className="animate-spin" /> : <Icons.Share size={15} />}Share image
                 </button>
             </div>
         </div>
@@ -508,8 +510,8 @@ const ShareDrawer: React.FC<ShareDrawerProps> = ({ isOpen, onClose, post, profil
     const loading = query.trim() ? (searching && matching.length === 0) : people === null;
 
     const searchBox = (
-        <div className="h-[40px] rounded-[12px] bg-white/5 border border-white/10 flex items-center gap-2.5 px-3.5 focus-within:bg-white/10 focus-within:border-white/25 transition-colors shrink-0">
-            <Icons.Search size={16} className="text-gray-500 flex-shrink-0" />
+        <div className="h-[36px] rounded-[12px] bg-black/25 border border-white/[0.06] flex items-center gap-2 px-2.5 focus-within:border-white/20 transition-colors shrink-0">
+            <Icons.Search size={14} className="text-gray-500 flex-shrink-0" />
             <input
                 type="text"
                 value={query}
@@ -528,7 +530,7 @@ const ShareDrawer: React.FC<ShareDrawerProps> = ({ isOpen, onClose, post, profil
     );
 
     const sendBar = (
-        <div className={`px-4 pt-2 flex gap-2 shrink-0 ${keyboard ? 'pb-3' : 'pb-[calc(16px+env(safe-area-inset-bottom))]'}`}>
+        <div className={`px-3 pt-2.5 flex gap-1.5 shrink-0 ${keyboard ? 'pb-3' : 'pb-[calc(16px+env(safe-area-inset-bottom))]'}`}>
             <input
                 type="text"
                 value={message}
@@ -537,16 +539,16 @@ const ShareDrawer: React.FC<ShareDrawerProps> = ({ isOpen, onClose, post, profil
                 onKeyDown={(e) => { if (e.key === 'Enter') send(); }}
                 placeholder="Add a message..."
                 aria-label="Add a message"
-                className="flex-1 min-w-0 h-[44px] rounded-full bg-white/5 border border-white/10 px-4 text-[14px] text-gray-200 placeholder-gray-500 focus:outline-none focus:bg-white/10"
+                className="flex-1 min-w-0 h-[40px] rounded-xl bg-white/5 border border-white/5 px-3 text-[13px] text-gray-200 placeholder-gray-500 focus:outline-none focus:bg-white/10"
             />
             <button
                 type="button"
                 onClick={send}
                 disabled={!count || sending}
                 aria-label={count ? `Send to ${count}` : 'Send'}
-                className={`h-[44px] px-5 rounded-full font-bold text-[14px] flex items-center gap-2 shrink-0 transition-colors duration-300 ${sent ? 'bg-green-500 text-white' : count ? 'bg-blue-500 text-white active:scale-95' : 'bg-white/10 text-white/40'}`}
+                className={`h-[40px] px-4 rounded-xl font-bold text-[12.5px] flex items-center gap-1.5 shrink-0 transition-colors duration-300 ${sent ? 'bg-emerald-500 text-white' : count ? 'bg-blue-500 text-white active:scale-95' : 'bg-white/5 border border-white/5 text-gray-500'}`}
             >
-                {sending ? <Icons.Loader2 size={16} className="animate-spin" /> : sent ? <Icons.Check size={16} strokeWidth={2.5} /> : <Icons.Send size={16} />}
+                {sending ? <Icons.Loader2 size={14} className="animate-spin" /> : sent ? <Icons.Check size={14} strokeWidth={2.5} /> : <Icons.Send size={14} />}
                 {sent ? 'Sent' : count ? `Send (${count})` : 'Send'}
             </button>
         </div>
@@ -556,25 +558,26 @@ const ShareDrawer: React.FC<ShareDrawerProps> = ({ isOpen, onClose, post, profil
 
     const mainView = (
         <>
-            <SheetHeader title={title} onClose={onClose} />
-            <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar px-4 pt-2">
-                {!typing && <div className="mb-3"><Preview post={post} profile={profile} /></div>}
+            <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar px-3 flex flex-col gap-2.5">
+                {!typing && <Preview post={post} profile={profile} />}
+                <div className="rounded-xl bg-white/5 border border-white/5 p-2.5 flex flex-col gap-2.5">
                 {searchBox}
-                <div aria-label="People" className="mt-5 min-h-[190px]">
+                <div aria-label="People" className="min-h-[150px]">
                     {loading ? (
-                        <div className="h-[190px] flex items-center justify-center"><Icons.Loader2 size={20} className="animate-spin text-gray-500" /></div>
+                        <div className="h-[150px] flex items-center justify-center"><Icons.Loader2 size={20} className="animate-spin text-gray-500" /></div>
                     ) : grid.shown.length === 0 ? (
-                        <p className="h-[190px] flex items-center justify-center text-[13px] text-gray-500">{emptyText}</p>
+                        <p className="h-[150px] flex items-center justify-center text-[12px] text-gray-500">{emptyText}</p>
                     ) : (
-                        <div className="grid grid-cols-4 gap-y-3">
+                        <div className="grid grid-cols-4 gap-y-2.5">
                             {grid.shown.map(p => <PersonCell key={p.user.id} person={p} selected={selected.has(p.user.id)} onTap={togglePerson} />)}
                             {grid.more > 0 && <SeeMoreCell count={grid.more} onClick={() => goTo('list')} />}
                         </div>
                     )}
                 </div>
-                <div className="mt-4 flex flex-col gap-2 pb-3">
+                </div>
+                <div className="flex flex-col gap-1.5">
                     <WideTile icon={Icons.Link} label={copied ? 'Link copied' : 'Copy link'} ariaLabel="Copy link" sub={shortLink(url)} onClick={copyLink} done={copied} />
-                    <div className="grid grid-cols-2 gap-2">
+                    <div className="grid grid-cols-2 gap-1.5">
                         <WideTile icon={Icons.Share} label="Share to…" ariaLabel="Share to" sub="Other apps" onClick={() => goTo('apps')} />
                         <WideTile icon={Icons.QrCode} label="QR code" sub="Show it to scan" onClick={() => goTo('qr')} />
                     </div>
@@ -588,9 +591,9 @@ const ShareDrawer: React.FC<ShareDrawerProps> = ({ isOpen, onClose, post, profil
     const listView = (
         <>
             <SheetHeader title={VIEW_TITLES.list} onBack={backToMain} onClose={onClose} />
-            <div className="px-4 pt-2 shrink-0">{searchBox}</div>
+            <div className="px-3 shrink-0">{searchBox}</div>
             {picked.length > 0 && (
-                <div className="px-4 pt-2.5 flex gap-1.5 overflow-x-auto no-scrollbar shrink-0" aria-label="Selected">
+                <div className="px-3 pt-2.5 flex gap-1.5 overflow-x-auto no-scrollbar shrink-0" aria-label="Selected">
                     {picked.map(p => (
                         <button key={p.user.id} type="button" onClick={() => togglePerson(p)} aria-label={`Remove ${p.user.displayName || p.user.handle}`} className="h-[28px] pl-1 pr-2 rounded-full bg-blue-500/20 border border-blue-500/40 flex items-center gap-1.5 text-[12px] font-bold text-white shrink-0">
                             <Avatar user={p.user} size={20} />{firstName(p.user)}<Icons.X size={12} className="text-blue-200" />
@@ -599,13 +602,13 @@ const ShareDrawer: React.FC<ShareDrawerProps> = ({ isOpen, onClose, post, profil
                     <span className="text-[11px] text-gray-500 flex items-center ml-1 shrink-0">{picked.length} selected</span>
                 </div>
             )}
-            <div className="flex-1 min-h-[200px] overflow-y-auto no-scrollbar px-4 pt-3 pb-2" aria-label="All people">
+            <div className="flex-1 min-h-[200px] overflow-y-auto no-scrollbar px-3 pt-2.5" aria-label="All people">
                 {loading ? (
                     <div className="py-10 flex justify-center"><Icons.Loader2 size={20} className="animate-spin text-gray-500" /></div>
                 ) : matching.length === 0 ? (
                     <p className="py-10 text-center text-[13px] text-gray-500">{emptyText}</p>
                 ) : (
-                    <div className="rounded-[18px] bg-white/5 border border-white/10 overflow-hidden">
+                    <div className="rounded-xl bg-white/5 border border-white/5 overflow-hidden">
                         {matching.map(p => <PersonRow key={p.user.id} person={p} selected={selected.has(p.user.id)} onTap={togglePerson} />)}
                     </div>
                 )}
@@ -654,10 +657,10 @@ const ShareDrawer: React.FC<ShareDrawerProps> = ({ isOpen, onClose, post, profil
                 role="dialog"
                 aria-modal="true"
                 aria-label={view === 'main' ? title : VIEW_TITLES[view]}
-                className={`relative w-full max-w-md bg-[#0a0a0a]/75 backdrop-blur-3xl saturate-150 rounded-t-[28px] pointer-events-auto border-t border-white/10 shadow-[0_-10px_40px_rgba(0,0,0,0.6)] transform transition-transform duration-[400ms] will-change-transform ease-[cubic-bezier(0.32,0.72,0,1)] ${isAnimating ? 'translate-y-0' : 'translate-y-full'} flex flex-col overflow-hidden`}
+                className={`relative w-full max-w-md bg-[#0a0a0a]/60 backdrop-blur-3xl saturate-150 rounded-t-[35px] pointer-events-auto border-t border-white/10 shadow-[0_-10px_40px_rgba(0,0,0,0.6)] transform transition-transform duration-[400ms] will-change-transform ease-[cubic-bezier(0.32,0.72,0,1)] ${isAnimating ? 'translate-y-0' : 'translate-y-full'} flex flex-col overflow-hidden`}
                 style={{ maxHeight: keyboard ? `calc(100% - 24px)` : 'calc(100dvh - 70px)' }}
             >
-                <div className="w-10 h-1.5 bg-white/20 rounded-full mx-auto mt-2 mb-2 pointer-events-none flex-shrink-0" />
+                <div className="w-10 h-1 bg-white/20 rounded-full mx-auto mt-3 mb-4 pointer-events-none flex-shrink-0" />
                 <div ref={bodyRef} className="flex flex-col min-h-0">
                     <div
                         key={view}
