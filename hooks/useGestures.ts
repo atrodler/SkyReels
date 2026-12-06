@@ -36,6 +36,22 @@ export const useGestures = (onRefresh: () => Promise<unknown> | void, scrollCont
       return window.scrollY <= 0;
    }, [scrollContainerRef]);
 
+   /** Refreshes with the same look as a pull that was let go (also used by the
+    *  dock: tapping the icon of the page on screen). */
+   const refresh = useCallback(async () => {
+      if (refreshingRef.current) return;
+      refreshingRef.current = true;
+      setIsRefreshing(true);
+      setPullY(PULL_MAX_PX);
+      try {
+         await onRefreshRef.current();
+      } finally {
+         refreshingRef.current = false;
+         setIsRefreshing(false);
+         setPullY(0);
+      }
+   }, []);
+
    const handlePullStart = useCallback((e: React.TouchEvent) => {
       touchRef.current = null;
       if (e.touches.length > 1 || refreshingRef.current) { setPullY(0); return; }
@@ -76,20 +92,8 @@ export const useGestures = (onRefresh: () => Promise<unknown> | void, scrollCont
       touchRef.current = null;
       setIsPulling(false);
       if (!s || s.origin === null) return;
-      if (pullYRef.current > PULL_REFRESH_THRESHOLD_PX) {
-         refreshingRef.current = true;
-         setIsRefreshing(true);
-         setPullY(PULL_MAX_PX);
-         try {
-            await onRefreshRef.current();
-         } finally {
-            refreshingRef.current = false;
-            setIsRefreshing(false);
-            setPullY(0);
-         }
-      } else {
-         setPullY(0);
-      }
+      if (pullYRef.current > PULL_REFRESH_THRESHOLD_PX) await refresh();
+      else setPullY(0);
    }, []);
 
    const handlePullCancel = useCallback(() => {
@@ -112,6 +116,7 @@ export const useGestures = (onRefresh: () => Promise<unknown> | void, scrollCont
          transition: pullTransition ?? 'none',
       } as React.CSSProperties,
       isRefreshing,
+      refresh,
       handlePullStart,
       handlePullMove,
       handlePullEnd,

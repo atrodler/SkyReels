@@ -303,7 +303,7 @@ test('a finger swipe on a conversation opens its actions without changing tab; e
   expect(await currentTab(page)).toBe(2);
 });
 
-test('tapping Messages in the dock again: a chat → its inbox → All, never another page', async ({ page }) => {
+test('tapping Messages in the dock again: a chat → its inbox → refresh → All, never another page', async ({ page }) => {
   await mockBluesky(page);
   await mockChat(page);
   await openMessages(page);
@@ -320,6 +320,13 @@ test('tapping Messages in the dock again: a chat → its inbox → All, never an
   await expect(inbox).toHaveAttribute('aria-label', /^Unread/);
   expect(await currentTab(page)).toBe(2);
 
+  // At the top of Unread: first a refresh, then All.
+  let lists = 0;
+  page.on('request', (r) => { if (r.url().includes('chat.bsky.convo.listConvos')) lists++; });
+  await messagesIcon.click();
+  await expect.poll(() => lists).toBeGreaterThan(0);
+  await expect(inbox).toHaveAttribute('aria-label', /^Unread/);
+  await page.waitForTimeout(600);
   await messagesIcon.click();
   await expect(inbox).toHaveAttribute('aria-label', /^All/);
   expect(await currentTab(page)).toBe(2);

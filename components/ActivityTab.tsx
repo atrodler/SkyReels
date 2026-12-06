@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef, useCallback, useImperativeHandle } 
 import { createPortal, flushSync } from 'react-dom';
 import { TAB_SWIPE_SETTLE_MS } from '../config';
 import { animateValue, type SwipeDirection, type SubTabSwipe } from '../hooks/useTabSwipe';
+import type { DockLevels } from '../utils/dockTap';
 import { useBackState, useBackOverlay } from '../hooks/useBackState';
 import { useGestures } from '../hooks/useGestures';
 import { RefreshIndicator } from './RefreshIndicator';
@@ -36,8 +37,9 @@ const RELOAD_AFTER_MS = 60_000;
 export interface MessagesSwipeHandle {
     subTabMover: (direction: SwipeDirection) => SubTabSwipe;
     /** Tapping Messages in the dock again (with no chat open): closes the
-     *  search, then back to All, then to the top of the list. */
-    goUp: () => void;
+     *  search first (true), otherwise `dock` takes over (utils/dockTap.ts). */
+    popState: () => boolean;
+    dock: DockLevels;
 }
 const INBOXES: ConversationFilter[] = ['all', 'unread', 'requests'];
 
@@ -95,6 +97,8 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
 
     const pollingRef = useRef<ReturnType<typeof setInterval> | null>(null);
     const listScrollRef = useRef<HTMLDivElement>(null);
+    /** Set below, once `useGestures` exists. */
+    const refreshFromDockRef = useRef<() => unknown>(() => {});
 
     useBackState<any>('chat', {
         kind: 'overlay', tab: 2, key: activeConvo?.id ?? '', value: activeConvo,
@@ -128,10 +132,21 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
                 },
             };
         },
-        goUp: () => {
-            if (isSearchOpen) setIsSearchOpen(false);
-            else if (filter !== INBOXES[0]) setFilter(INBOXES[0]);
-            else listScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+        popState: () => {
+            if (!isSearchOpen) return false;
+            setIsSearchOpen(false);
+            return true;
+        },
+        dock: {
+            tab: () => filter,
+            isAtTop: () => (listScrollRef.current?.scrollTop ?? 0) <= 0,
+            scrollToTop: () => listScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' }),
+            refresh: () => { refreshFromDockRef.current(); },
+            goFirstTab: () => {
+                if (filter === INBOXES[0]) return false;
+                setFilter(INBOXES[0]);
+                return true;
+            },
         },
     }), [filter, isSearchOpen, setIsSearchOpen]);
 
@@ -223,7 +238,8 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
         }
     };
 
-    const { pullY, isRefreshing, pullTransition, pullHandlers } = useGestures(loadConvos, listScrollRef);
+    const { pullY, isRefreshing, pullTransition, pullHandlers, refresh: refreshFromDock } = useGestures(loadConvos, listScrollRef);
+    refreshFromDockRef.current = refreshFromDock;
 
     // Load More Conversations
     const handleLoadMore = async () => {

@@ -18,12 +18,15 @@ import { RefreshIndicator } from './RefreshIndicator';
 import { useImagePreload } from '../hooks/useImagePreload';
 import { OUT_OF_FOCUS_CLASS, TAB_SWIPE_SETTLE_MS } from '../config';
 import type { SwipeDirection, SubTabSwipe } from '../hooks/useTabSwipe';
+import type { DockLevels } from '../utils/dockTap';
 
 // ... interfaces
 
 export interface SearchTabHandle {
     scrollToTop: () => void;
     popState: () => boolean;
+    /** Tapping Explore in the dock again (utils/dockTap.ts). */
+    dock: DockLevels;
     /** What a horizontal swipe moves inside this tab (the Explore / Feeds /
      *  Trends sections). */
     subTabMover: (direction: SwipeDirection) => SubTabSwipe;
@@ -512,7 +515,18 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                 return true;
             }
             return false;
-        }
+        },
+        dock: {
+            tab: () => activeTab,
+            isAtTop: () => (activeScrollRef.current?.scrollTop ?? 0) <= 0,
+            scrollToTop: () => activeScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' }),
+            refresh: () => { refreshFromDock(); },
+            goFirstTab: () => {
+                if (activeTab === SUB_TABS[0]) return false;
+                onTabChange(SUB_TABS[0]);
+                return true;
+            },
+        },
     }));
 
     const handleRefresh = async () => {
@@ -539,7 +553,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                            activeTab === 'EXPLORE' ? exploreScrollRef : 
                            activeTab === 'FEEDS' ? feedsScrollRef : trendsScrollRef;
 
-    const { pullY, isRefreshing, pullTransition, pullHandlers } = useGestures(handleRefresh, activeScrollRef);
+    const { pullY, isRefreshing, pullTransition, pullHandlers, refresh: refreshFromDock } = useGestures(handleRefresh, activeScrollRef);
     /** Style of the pane the pull moves (only the visible one moves). */
     const pullPaneStyle = (tab: SubTab, restTransform?: string): React.CSSProperties => {
         const active = activeTab === tab && !isSearchMode;

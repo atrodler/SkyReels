@@ -17,14 +17,15 @@ import { useImagePreload } from "../hooks/useImagePreload";
 import { useAppStore } from '../store/useAppStore';
 import { OUT_OF_FOCUS_CLASS, TAB_SWIPE_SETTLE_MS } from '../config';
 import { animateValue, type SwipeDirection, type SubTabSwipe } from '../hooks/useTabSwipe';
+import type { DockLevels } from '../utils/dockTap';
 
 /** What App's horizontal swipe can ask the profile (hooks/useTabSwipe.ts). */
 export interface ProfileSwipeHandle {
     /** Moves between Posts / Replies / Media / Feeds / Lists; 'edge' at the
      *  ends, null while a post is open. */
     subTabMover: (direction: SwipeDirection) => SubTabSwipe;
-    /** Tapping Profile in the dock again: back to Posts, then to the top. */
-    goUp: () => void;
+    /** Tapping Profile in the dock again (utils/dockTap.ts). */
+    dock: DockLevels;
 }
 
 const PROFILE_TAB_IDS = ['Posts', 'Replies', 'Media', 'Feeds', 'Lists'];
@@ -403,7 +404,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
         refetchProfile(),
         activeFilter ? refetch() : fetchTabData(currentTabId),
     ]);
-    const { pullY, isRefreshing, pullTransition, pullHandlers } = useGestures(refreshProfile, scrollContainerRef);
+    const { pullY, isRefreshing, pullTransition, pullHandlers, refresh: refreshFromDock } = useGestures(refreshProfile, scrollContainerRef);
     const stickyHeaderRef = useRef<HTMLDivElement>(null);
     const isRestoringRef = useRef(false);
 
@@ -442,9 +443,16 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
                 },
             };
         },
-        goUp: () => {
-            if (currentTabId !== PROFILE_TAB_IDS[0]) handleTabChange(PROFILE_TAB_IDS[0]);
-            else scrollContainerRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+        dock: {
+            tab: () => currentTabId,
+            isAtTop: () => (scrollContainerRef.current?.scrollTop ?? 0) <= 0,
+            scrollToTop: () => scrollContainerRef.current?.scrollTo({ top: 0, behavior: 'smooth' }),
+            refresh: () => { refreshFromDock(); },
+            goFirstTab: () => {
+                if (currentTabId === PROFILE_TAB_IDS[0]) return false;
+                handleTabChange(PROFILE_TAB_IDS[0]);
+                return true;
+            },
         },
     }));
 

@@ -33,6 +33,7 @@ import { useSwipePager } from './hooks/useSwipePager';
 import { useImagePreload } from './hooks/useImagePreload';
 import { useAppStore, HIDE_TEXT_ONLY_STORAGE_KEY } from './store/useAppStore';
 import { useBackState, useBackOverlay } from './hooks/useBackState';
+import { createDockTap, type DockLevels } from './utils/dockTap';
 import { useTabSwipe, type SwipeDirection, type SwipeMover } from './hooks/useTabSwipe';
 import { startBackNavigation, goBack, TAB_STATE_ID, PROFILE_STATE_ID } from './services/backNavigation';
 import ExitHint from './components/ExitHint';
@@ -458,7 +459,7 @@ const App: React.FC = () => {
 
 
 
-    const { pullY, isRefreshing, pullContentStyle, pullHandlers } = useGestures(initializeRealData, feedContainerRef);
+    const { pullY, isRefreshing, pullContentStyle, pullHandlers, refresh: refreshHome } = useGestures(initializeRealData, feedContainerRef);
 
     useSwipePager(feedContainerRef, !isAuthChecking);
 
@@ -859,6 +860,10 @@ const App: React.FC = () => {
             return panelMover(direction === 1 ? 'right' : 'left');
         });
 
+    const [dockTap] = useState(createDockTap);
+    // Another page: the dock taps start again from the top step.
+    useEffect(() => { dockTap.reset(); }, [activeIndex, dockTap]);
+
     const handleDockSameTap = (index: number) => {
         // 1. Close any open global drawers/modals first
         if (isMenuOpen) { setIsMenuOpen(false); return; }
@@ -877,27 +882,37 @@ const App: React.FC = () => {
         if (isCreateModalOpen) { setCreateModalOpen(false); return; }
 
         // 2. Same page again: one level up inside this page, never to another page
-        //    (e.g. a chat → its inbox → All; another account's profile → mine → Posts).
+        //    (e.g. a chat → its inbox; another account's profile → mine). Then
+        //    utils/dockTap.ts: top → refresh → first tab → refresh...
         if (index === TAB.HOME) {
             if (viewingUser) { setViewingUser(null); return; }
-            if (feedContainerRef.current) feedContainerRef.current.scrollTo({ top: 0, behavior: 'smooth' });
-            setActiveFeedItemIndex(0);
-            initializeRealData();
+            dockTap.step(index, homeDockLevels);
         } else if (index === TAB.SEARCH) {
             if (viewingUser) { setViewingUser(null); return; }
             if (searchTabRef.current?.popState()) return;
-            if (searchActiveTab !== 'EXPLORE') { setSearchActiveTab('EXPLORE'); return; }
-            searchTabRef.current?.scrollToTop();
+            if (searchTabRef.current) dockTap.step(index, searchTabRef.current.dock);
         } else if (index === TAB.ACTIVITY) {
             if (viewingUser) { setViewingUser(null); return; }
             if (isChatOpen) { setActiveChatConvo(null); return; }
-            messagesSwipeRef.current?.goUp();
+            if (messagesSwipeRef.current?.popState()) return;
+            if (messagesSwipeRef.current) dockTap.step(index, messagesSwipeRef.current.dock);
         } else if (index === TAB.PROFILE) {
             if (viewingUser) { setViewingUser(null); return; }
             if (profileSelectedPost) { setProfileSelectedPost(null); return; }
             if (profileUser) { setProfileUser(null); setPreviousTabIndex(null); return; }
-            profileSwipeRef.current?.goUp();
+            if (profileSwipeRef.current) dockTap.step(index, profileSwipeRef.current.dock);
         }
+    };
+    // Home has one "tab": the feed. Its top is the first post.
+    const homeDockLevels: DockLevels = {
+        tab: () => 'feed',
+        isAtTop: () => activeFeedItemIndex === 0 && (feedContainerRef.current?.scrollTop ?? 0) <= 0,
+        scrollToTop: () => {
+            feedContainerRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+            setActiveFeedItemIndex(0);
+        },
+        refresh: () => { refreshHome(); },
+        goFirstTab: () => false,
     };
 
     const handleToggleBookmark = async (post: Post) => {

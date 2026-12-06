@@ -2,8 +2,16 @@ import { test, expect, type Page } from '@playwright/test';
 import { mockBluesky } from './mockBluesky';
 
 // Tapping the dock icon of the page already on screen goes one level up inside
-// that page, never to another page (handleDockSameTap in App.tsx). Messages: see
-// messages.spec.ts.
+// that page, never to another page (handleDockSameTap in App.tsx, utils/dockTap.ts):
+// closes what is open → back to the top → refresh → first tab → refresh...
+// Messages: see messages.spec.ts.
+
+/** Counts the calls to one XRPC method from now on. */
+const countCalls = (page: Page, method: string) => {
+  const calls = { n: 0 };
+  page.on('request', (r) => { if (r.url().includes(`/xrpc/${method}`)) calls.n++; });
+  return calls;
+};
 
 const dock = (page: Page, position: number) => page.locator('div[class*="z-[66]"] button').nth(position);
 const currentTab = (page: Page) => page.locator('div.snap-x.snap-mandatory').first()
@@ -42,6 +50,11 @@ test('Explore: a search opened from Trends → Trends → Explore; a post → th
   expect(await searchSection(page)).toBe('trends');
   expect(await currentTab(page)).toBe(1);
 
+  // At the top of Trends: first a refresh, then the first section.
+  const trends = countCalls(page, 'app.bsky.unspecced.getTrendingTopics');
+  await tapDock(page, 1);
+  expect(await searchSection(page)).toBe('trends');
+  await expect.poll(() => trends.n).toBeGreaterThan(0);
   await tapDock(page, 1);
   expect(await searchSection(page)).toBe('explore');
   expect(await currentTab(page)).toBe(1);
@@ -75,7 +88,36 @@ test("Profile: another account's profile → my profile → Posts; never another
   await page.getByRole('button', { name: 'Media', exact: true }).click();
   await page.waitForTimeout(500);
   expect(await profileTab(page)).toBe('Media');
+  // Scrolled down → top → refresh → Posts → refresh.
+  const scroller = page.locator('div.overflow-y-auto.overflow-x-hidden').filter({ visible: true }).first();
+  await scroller.evaluate((el) => { el.style.paddingBottom = '2000px'; el.scrollTop = 300; });
+  const feed = countCalls(page, 'app.bsky.feed.getAuthorFeed');
+  await tapDock(page, 4);
+  await expect.poll(() => scroller.evaluate((el) => el.scrollTop)).toBe(0);
+  expect(await profileTab(page)).toBe('Media');
+  expect(feed.n).toBe(0);
+  await tapDock(page, 4);
+  await expect.poll(() => feed.n).toBeGreaterThan(0);
+  expect(await profileTab(page)).toBe('Media');
   await tapDock(page, 4);
   expect(await profileTab(page)).toBe('Posts');
   expect(await currentTab(page)).toBe(3);
+  const before = feed.n;
+  await tapDock(page, 4);
+  await expect.poll(() => feed.n).toBeGreaterThan(before);
+  expect(await profileTab(page)).toBe('Posts');
+});
+
+test('Home: scrolled down → the first post; at the top → refresh', async ({ page }) => {
+  await openApp(page);
+  const feed = page.locator('div.overflow-y-scroll.snap-y').first();
+  await feed.evaluate((el) => el.scrollTo({ top: el.clientHeight, behavior: 'instant' }));
+  await page.waitForTimeout(600);
+  const homeFeed = countCalls(page, 'app.bsky.feed.getFeed?'); // the fake account's home feed
+  await tapDock(page, 0);
+  await expect.poll(() => feed.evaluate((el) => el.scrollTop)).toBe(0);
+  expect(homeFeed.n).toBe(0);
+  await tapDock(page, 0);
+  await expect.poll(() => homeFeed.n).toBeGreaterThan(0);
+  expect(await currentTab(page)).toBe(0);
 });
