@@ -78,6 +78,8 @@ test('with many people the 8th place is "See more": a long list in the same draw
 
   await expect(sheet.locator('[data-share-person]')).toHaveCount(7);
   await sheet.locator('[data-share-person="friend1.mock.test"]').click();
+  // The next people's faces (design M1).
+  await expect(sheet.locator('[data-see-more-faces] img')).toHaveCount(3);
   await sheet.getByRole('button', { name: /^See more, 5 more/ }).click();
 
   const list = page.getByRole('dialog', { name: 'People' });

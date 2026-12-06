@@ -135,14 +135,22 @@ const PersonCell: React.FC<{ person: Person; selected: boolean; onTap: (p: Perso
     </button>
 );
 
-/** The grid's last place when there are more people than fit: opens the long list. */
-const SeeMoreCell: React.FC<{ count: number; onClick: () => void }> = ({ count, onClick }) => (
+/**
+ * The grid's last place when there are more people than fit (design "M1", owner
+ * 2026-12-06, docs/design/share/options-10.png): the next people's faces stacked in a
+ * grey circle, a white "+n" badge; opens the long list.
+ */
+const SeeMoreCell: React.FC<{ count: number; next: Person[]; onClick: () => void }> = ({ count, next, onClick }) => (
     <button type="button" onClick={onClick} aria-label={`See more, ${count} more`} className="flex flex-col items-center gap-1 min-w-0 active:scale-95 transition-transform">
-        <span style={{ width: GRID_AVATAR, height: GRID_AVATAR }} className="rounded-full border border-dashed border-white/25 bg-white/[0.06] flex flex-col items-center justify-center leading-none text-blue-300">
-            <Icons.ChevronsDown size={15} />
-            <span className="text-[9.5px] font-bold mt-0.5">+{count}</span>
+        <span className="relative" style={{ width: GRID_AVATAR, height: GRID_AVATAR }}>
+            <span data-see-more-faces className="w-full h-full rounded-full bg-white/[0.08] border border-white/10 flex items-center justify-center">
+                <span className="flex -space-x-2.5">
+                    {next.slice(0, 3).map(p => <Avatar key={p.user.id} user={p.user} size={22} className="border-2 border-[#1a1a1a]" />)}
+                </span>
+            </span>
+            <span className="absolute -bottom-0.5 -right-1 h-[18px] min-w-[18px] px-1 rounded-full bg-white text-black text-[9.5px] font-black leading-none flex items-center justify-center border-2 border-[#151515]">+{count}</span>
         </span>
-        <span className="text-[10px] font-bold text-blue-300">See more</span>
+        <span className="text-[10px] font-bold text-gray-400">See more</span>
     </button>
 );
 
@@ -467,7 +475,7 @@ const ShareDrawer: React.FC<ShareDrawerProps> = ({ isOpen, onClose, post, profil
             if (extra.length) base = [...extra, ...base.filter(p => !extra.some(x => x.user.id === p.user.id))];
         }
         const more = base.length > GRID_SIZE ? base.length - (GRID_SIZE - 1) : 0;
-        return { shown: more ? base.slice(0, GRID_SIZE - 1) : base, more };
+        return { shown: more ? base.slice(0, GRID_SIZE - 1) : base, more, next: more ? base.slice(GRID_SIZE - 1, GRID_SIZE + 2) : [] };
     }, [matching, query, selected]);
 
     const togglePerson = (p: Person) => {
@@ -581,7 +589,7 @@ const ShareDrawer: React.FC<ShareDrawerProps> = ({ isOpen, onClose, post, profil
                     ) : (
                         <div className="grid grid-cols-4 gap-y-2.5">
                             {grid.shown.map(p => <PersonCell key={p.user.id} person={p} selected={selected.has(p.user.id)} onTap={togglePerson} />)}
-                            {grid.more > 0 && <SeeMoreCell count={grid.more} onClick={() => goTo('list')} />}
+                            {grid.more > 0 && <SeeMoreCell count={grid.more} next={grid.next} onClick={() => goTo('list')} />}
                         </div>
                     )}
                 </div>
