@@ -20,9 +20,11 @@ import { animateValue, type SwipeDirection, type SubTabSwipe } from '../hooks/us
 
 /** What App's horizontal swipe can ask the profile (hooks/useTabSwipe.ts). */
 export interface ProfileSwipeHandle {
-    /** Moves between Posts / Replies / Media / Feeds / Lists, or null at the
-     *  ends (or while a post is open), so the swipe goes on to the next screen. */
+    /** Moves between Posts / Replies / Media / Feeds / Lists; 'edge' at the
+     *  ends, null while a post is open. */
     subTabMover: (direction: SwipeDirection) => SubTabSwipe;
+    /** Tapping Profile in the dock again: back to Posts, then to the top. */
+    goUp: () => void;
 }
 
 const PROFILE_TAB_IDS = ['Posts', 'Replies', 'Media', 'Feeds', 'Lists'];
@@ -439,6 +441,10 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
                     });
                 },
             };
+        },
+        goUp: () => {
+            if (currentTabId !== PROFILE_TAB_IDS[0]) handleTabChange(PROFILE_TAB_IDS[0]);
+            else scrollContainerRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
         },
     }));
 

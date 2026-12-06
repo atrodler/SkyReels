@@ -1,0 +1,81 @@
+import { test, expect, type Page } from '@playwright/test';
+import { mockBluesky } from './mockBluesky';
+
+// Tapping the dock icon of the page already on screen goes one level up inside
+// that page, never to another page (handleDockSameTap in App.tsx). Messages: see
+// messages.spec.ts.
+
+const dock = (page: Page, position: number) => page.locator('div[class*="z-[66]"] button').nth(position);
+const currentTab = (page: Page) => page.locator('div.snap-x.snap-mandatory').first()
+  .evaluate((el) => Math.round(el.scrollLeft / el.clientWidth));
+const searchSection = (page: Page) => page.evaluate(() => [...document.querySelectorAll('button')]
+  .map((b) => b.textContent?.trim()).find((t) => ['explore', 'feeds', 'trends'].includes(t ?? '')));
+const profileTab = (page: Page) => page.evaluate(() => [...document.querySelectorAll('button.bg-white.text-black')]
+  .map((b) => b.textContent?.trim()).find((t) => ['Posts', 'Replies', 'Media', 'Feeds', 'Lists'].includes(t ?? '')));
+
+const openApp = async (page: Page) => {
+  await mockBluesky(page);
+  await page.goto('/');
+  await expect(page.getByText('A portrait photo with a caption').first()).toBeVisible();
+  await page.waitForLoadState('networkidle');
+  await page.waitForTimeout(1200);
+};
+const tapDock = async (page: Page, position: number) => {
+  await dock(page, position).click();
+  await page.waitForTimeout(900);
+};
+
+test('Explore: a search opened from Trends → Trends → Explore; a post → the grid', async ({ page }) => {
+  await openApp(page);
+  await tapDock(page, 1);
+  await page.getByRole('button', { name: 'trends', exact: true }).click();
+  await page.waitForTimeout(600);
+  expect(await searchSection(page)).toBe('trends');
+
+  const search = page.getByPlaceholder('Search protocol...');
+  await page.getByRole('button', { name: 'Search', exact: true }).filter({ visible: true }).first().click();
+  await expect(search).toBeVisible();
+  await search.fill('cats');
+
+  await tapDock(page, 1);
+  await expect(search).toHaveCount(0);
+  expect(await searchSection(page)).toBe('trends');
+  expect(await currentTab(page)).toBe(1);
+
+  await tapDock(page, 1);
+  expect(await searchSection(page)).toBe('explore');
+  expect(await currentTab(page)).toBe(1);
+
+  // A post opened from Explore's grid closes back to the grid.
+  await page.getByLabel('A landscape photo.').first().click();
+  const viewer = page.locator('div.absolute.inset-0.bg-black.animate-slide-up');
+  await expect(viewer.first()).toBeVisible();
+  await tapDock(page, 1);
+  await expect(viewer).toHaveCount(0);
+  expect(await currentTab(page)).toBe(1);
+  expect(await searchSection(page)).toBe('explore');
+});
+
+test("Profile: another account's profile → my profile → Posts; never another page", async ({ page }) => {
+  await openApp(page);
+  const cardPhoto = page.locator('div[class*="z-[900]"] img[alt="Bob Mock"]');
+  await page.getByText('bob.mock.test').first().click();
+  await expect(cardPhoto).toBeInViewport();
+  await page.waitForTimeout(700);
+  await cardPhoto.click();
+  await expect.poll(() => currentTab(page)).toBe(3);
+  await page.waitForTimeout(1200);
+  await expect(page.getByRole('heading', { name: 'Bob Mock' }).first()).toBeAttached();
+
+  await tapDock(page, 4);
+  expect(await currentTab(page)).toBe(3);
+  await expect(page.getByRole('heading', { name: 'Alice Mock' }).first()).toBeAttached();
+  await expect(page.getByRole('heading', { name: 'Bob Mock' })).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Media', exact: true }).click();
+  await page.waitForTimeout(500);
+  expect(await profileTab(page)).toBe('Media');
+  await tapDock(page, 4);
+  expect(await profileTab(page)).toBe('Posts');
+  expect(await currentTab(page)).toBe(3);
+});

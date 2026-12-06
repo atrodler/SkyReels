@@ -35,6 +35,9 @@ const RELOAD_AFTER_MS = 60_000;
 /** Horizontal swipes between the inboxes (All → Unread → Requests), like Explore's sections. */
 export interface MessagesSwipeHandle {
     subTabMover: (direction: SwipeDirection) => SubTabSwipe;
+    /** Tapping Messages in the dock again (with no chat open): closes the
+     *  search, then back to All, then to the top of the list. */
+    goUp: () => void;
 }
 const INBOXES: ConversationFilter[] = ['all', 'unread', 'requests'];
 
@@ -125,7 +128,12 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
                 },
             };
         },
-    }), [filter, isSearchOpen]);
+        goUp: () => {
+            if (isSearchOpen) setIsSearchOpen(false);
+            else if (filter !== INBOXES[0]) setFilter(INBOXES[0]);
+            else listScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+        },
+    }), [filter, isSearchOpen, setIsSearchOpen]);
 
     // Sync active convo state with parent (App.tsx)
     useEffect(() => {

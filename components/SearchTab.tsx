@@ -962,11 +962,11 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                         <>
                             <div className={`flex items-center gap-1 h-full overflow-hidden transition-all duration-300 max-w-[240px] opacity-100`}>
                                 {(['EXPLORE', 'FEEDS', 'TRENDS'] as const).map((tab) => (
-                                    <button key={tab} onClick={() => handleTabClick(tab)} className={`h-full rounded-full flex items-center justify-center gap-2 transition-all duration-300 whitespace-nowrap ${activeTab === tab ? 'bg-white text-black shadow-lg px-4' : 'text-white/70 w-[32px]'}`}>{tab === 'EXPLORE' ? <Icons.Compass size={18} /> : tab === 'FEEDS' ? <Icons.Grid size={18} /> : <Icons.TrendingUp size={18} />}{activeTab === tab && <span className="text-[13px] font-black capitalize">{tab.toLowerCase()}</span>}</button>
+                                    <button key={tab} aria-label={tab.toLowerCase()} onClick={() => handleTabClick(tab)} className={`h-full rounded-full flex items-center justify-center gap-2 transition-all duration-300 whitespace-nowrap ${activeTab === tab ? 'bg-white text-black shadow-lg px-4' : 'text-white/70 w-[32px]'}`}>{tab === 'EXPLORE' ? <Icons.Compass size={18} /> : tab === 'FEEDS' ? <Icons.Grid size={18} /> : <Icons.TrendingUp size={18} />}{activeTab === tab && <span className="text-[13px] font-black capitalize">{tab.toLowerCase()}</span>}</button>
                                 ))}
                             </div>
                             <div className="w-[1px] h-4 bg-white/10 mx-1 flex-shrink-0" />
-                            <button onClick={() => setIsSearchMode(true)} className={`w-9 h-9 rounded-full flex items-center justify-center transition-colors flex-shrink-0 text-white/70 hover:text-white hover:bg-white/10`}>
+                            <button aria-label="Search" onClick={() => setIsSearchMode(true)} className={`w-9 h-9 rounded-full flex items-center justify-center transition-colors flex-shrink-0 text-white/70 hover:text-white hover:bg-white/10`}>
                                 <Icons.Search size={18} />
                             </button>
                         </>

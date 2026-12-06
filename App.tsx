@@ -876,26 +876,27 @@ const App: React.FC = () => {
         if (isSettingsOpen) { setIsSettingsOpen(false); return; }
         if (isCreateModalOpen) { setCreateModalOpen(false); return; }
 
-        // 2. Tab-specific back / reload
+        // 2. Same page again: one level up inside this page, never to another page
+        //    (e.g. a chat → its inbox → All; another account's profile → mine → Posts).
         if (index === TAB.HOME) {
             if (viewingUser) { setViewingUser(null); return; }
-            if (profileSelectedPost) { setProfileSelectedPost(null); return; }
-            if (profileUser) { setProfileUser(null); if (previousTabIndex !== null) { scrollToPage(previousTabIndex); setPreviousTabIndex(null); } return; }
             if (feedContainerRef.current) feedContainerRef.current.scrollTo({ top: 0, behavior: 'smooth' });
             setActiveFeedItemIndex(0);
             initializeRealData();
         } else if (index === TAB.SEARCH) {
+            if (viewingUser) { setViewingUser(null); return; }
             if (searchTabRef.current?.popState()) return;
+            if (searchActiveTab !== 'EXPLORE') { setSearchActiveTab('EXPLORE'); return; }
             searchTabRef.current?.scrollToTop();
         } else if (index === TAB.ACTIVITY) {
             if (viewingUser) { setViewingUser(null); return; }
             if (isChatOpen) { setActiveChatConvo(null); return; }
-            scrollToPage(TAB.ACTIVITY, false);
+            messagesSwipeRef.current?.goUp();
         } else if (index === TAB.PROFILE) {
             if (viewingUser) { setViewingUser(null); return; }
             if (profileSelectedPost) { setProfileSelectedPost(null); return; }
-            if (profileUser) { setProfileUser(null); if (previousTabIndex !== null) { scrollToPage(previousTabIndex); setPreviousTabIndex(null); } return; }
-            scrollToPage(TAB.PROFILE, false);
+            if (profileUser) { setProfileUser(null); setPreviousTabIndex(null); return; }
+            profileSwipeRef.current?.goUp();
         }
     };
 

@@ -303,6 +303,28 @@ test('a finger swipe on a conversation opens its actions without changing tab; e
   expect(await currentTab(page)).toBe(2);
 });
 
+test('tapping Messages in the dock again: a chat → its inbox → All, never another page', async ({ page }) => {
+  await mockBluesky(page);
+  await mockChat(page);
+  await openMessages(page);
+  const pill = page.getByRole('radiogroup', { name: 'Show' });
+  const inbox = pill.getByRole('radio', { checked: true });
+  await pill.getByRole('radio', { name: /^Unread/ }).click();
+  await expect(inbox).toHaveAttribute('aria-label', /^Unread/);
+  await row(page, 'Lucía Fernández').click();
+  await expect(page.getByPlaceholder('Message...')).toBeVisible();
+
+  const messagesIcon = page.locator('div[class*="z-[66]"] button').nth(3);
+  await messagesIcon.click();
+  await expect(page.getByPlaceholder('Message...')).toHaveCount(0);
+  await expect(inbox).toHaveAttribute('aria-label', /^Unread/);
+  expect(await currentTab(page)).toBe(2);
+
+  await messagesIcon.click();
+  await expect(inbox).toHaveAttribute('aria-label', /^All/);
+  expect(await currentTab(page)).toBe(2);
+});
+
 const openLuciaChat = async (page: Page) => {
   await row(page, 'Lucía Fernández').click();
   await expect(page.getByPlaceholder('Message...')).toBeVisible();
