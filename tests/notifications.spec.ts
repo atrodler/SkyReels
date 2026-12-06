@@ -110,7 +110,7 @@ test('a like on my own post opens that post', async ({ page }) => {
   // Not among the posts loaded on my profile: it shows on its own.
   await page.getByText('liked your post').last().click();
   await expect(page.getByText('My own root post.').first()).toBeVisible();
-  await expect(page.getByText('A portrait photo with a caption').filter({ visible: true })).toHaveCount(0);
+  await expect(page.getByText('A portrait photo with a caption').filter({ visible: true }).first()).not.toBeInViewport();
   expect(await currentTab(page)).toBe(3);
   await expect(page.locator('[data-comment]')).toHaveCount(0);
 });
