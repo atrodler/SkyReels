@@ -25,7 +25,18 @@
  * Do not "simplify" this into re-adding one entry on every back: Chrome skips
  * entries added without user interaction, so repeated backs would leave the app.
  * That is also why returning from the guard uses forward, not pushState.
+ *
+ * Chrome on Android (owner, 2026-12-06): going back through history entries can
+ * play Chrome's own "previous page" animation (the whole page slides away), even
+ * though the app only closes a drawer. There the steps are NOT history entries:
+ * the app keeps one `CloseWatcher` (it receives the phone's back without moving
+ * the history, so Chrome animates nothing) and does the step itself. The history
+ * holds only the app's own entry, so the back after "press back again to exit"
+ * really leaves. Escape keeps working through each drawer's own handler.
+ * Elsewhere (desktop, the Android app, browsers without CloseWatcher) the history
+ * entries above are used.
  */
+import { Capacitor } from '@capacitor/core';
 
 /** - overlay: opens and closes on top of a view. Its key is '' when closed.
  *  - view: always has a value, e.g. the current tab. '' means "not loaded yet".
@@ -82,6 +93,16 @@ let pageSwitchAt = -Infinity;
 const pageSteps = new Map<number, Step[]>();
 let lastOp: { type: 'none' | 'push' | 'pop' | 'restore'; at: number } = { type: 'none', at: 0 };
 
+/** Chrome on Android with CloseWatcher: steps live in the app, not in the history. */
+const useWatcher = typeof window !== 'undefined'
+    && typeof (window as any).CloseWatcher === 'function'
+    && /Android/i.test(navigator.userAgent)
+    && !Capacitor.isNativePlatform();
+let watcher: { destroy: () => void; requestClose: () => void; onclose: (() => void) | null } | null = null;
+/** An Escape key also closes a CloseWatcher; the drawers handle Escape themselves. */
+let escapeAt = -Infinity;
+const ESCAPE_WINDOW_MS = 150;
+
 // performance.now() is monotonic, unlike Date.now().
 const now = () => performance.now();
 const setLastOp = (type: typeof lastOp.type) => { lastOp = { type, at: now() }; };
@@ -123,11 +144,42 @@ const setAtGuard = (value: boolean) => {
     atGuard = value;
     clearTimeout(exitTimer);
     exitHintListeners.forEach((listener) => listener(value));
+    syncWatcher();
+};
+
+/** Keeps one CloseWatcher waiting for the phone's back, except while the exit
+ *  warning shows (then back really leaves). */
+const syncWatcher = () => {
+    if (!useWatcher || !started) return;
+    if (atGuard) {
+        watcher?.destroy();
+        watcher = null;
+        return;
+    }
+    if (watcher) return;
+    const created = new (window as any).CloseWatcher();
+    watcher = created;
+    created.onclose = () => {
+        if (watcher === created) watcher = null;
+        if (now() - escapeAt < ESCAPE_WINDOW_MS) { syncWatcher(); return; }
+        stepBack();
+        syncWatcher();
+    };
+};
+
+/** The phone's back in CloseWatcher mode: what a popstate to the previous depth does. */
+const stepBack = () => {
+    if (index > 0) {
+        restoreStep(index - 1);
+        return;
+    }
+    setAtGuard(true);
+    exitTimer = setTimeout(() => setAtGuard(false), EXIT_HINT_MS);
 };
 
 /** Moves through the browser history. Commits wait until it finishes. */
 const traverse = (delta: number, targetDepth: number) => {
-    if (delta === 0) return;
+    if (delta === 0 || useWatcher) return;
     expectedDepth = targetDepth;
     clearTimeout(traversalTimer);
     traversalTimer = setTimeout(() => {
@@ -181,7 +233,7 @@ const switchPage = (current: Step) => {
     steps.push(...next);
     if (target > index) {
         // Right after the user's tap, so the browser keeps these entries.
-        for (let depth = index + 1; depth <= target; depth++) window.history.pushState(withDepth(depth), '');
+        if (!useWatcher) for (let depth = index + 1; depth <= target; depth++) window.history.pushState(withDepth(depth), '');
         index = target;
         setLastOp('push');
     } else if (target < index) {
@@ -205,8 +257,10 @@ const commit = () => {
     if (atGuard) {
         // Return to the root first; this runs again when we get there.
         setAtGuard(false);
-        traverse(1, 0);
-        return;
+        if (!useWatcher) {
+            traverse(1, 0);
+            return;
+        }
     }
 
     if (changed.includes(TAB_STATE_ID) && now() - pageSwitchAt < PAGE_SWITCH_WINDOW_MS) {
@@ -256,7 +310,7 @@ const commit = () => {
     steps.length = index + 1;
     steps.push(current);
     index++;
-    window.history.pushState(withDepth(index), '');
+    if (!useWatcher) window.history.pushState(withDepth(index), '');
     setLastOp('push');
 };
 
@@ -333,6 +387,19 @@ export const startBackNavigation = () => {
     steps[0] = readStep();
     index = 0;
 
+    if (useWatcher) {
+        window.addEventListener('keydown', (e) => { if (e.key === 'Escape') escapeAt = now(); }, { capture: true });
+        for (const type of ['pointerdown', 'touchstart', 'click', 'keydown', 'wheel']) {
+            window.addEventListener(type, () => { lastInputAt = now(); }, { capture: true, passive: true });
+        }
+        // Only the app's own entry: the back after the exit warning leaves.
+        window.history.replaceState(withDepth(0), '');
+        syncWatcher();
+        // Tests can't press the phone's back: they ask the watcher directly.
+        if (navigator.webdriver) (window as any).__skyBack = () => watcher?.requestClose();
+        return;
+    }
+
     window.addEventListener('popstate', handlePopState);
     const onInput = () => { lastInputAt = now(); };
     for (const type of ['pointerdown', 'touchstart', 'click', 'keydown', 'wheel']) {
@@ -362,6 +429,11 @@ export const markNewStep = () => { lastInputAt = now(); };
  *  is nothing left to undo and the user was already warned). */
 export const goBack = (): boolean => {
     if (!started || atGuard) return false;
+    if (useWatcher) {
+        stepBack();
+        syncWatcher();
+        return true;
+    }
     window.history.back();
     return true;
 };

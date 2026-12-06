@@ -47,6 +47,12 @@ export default defineConfig({
     { name: 'mobile', use: { viewport: { width: 390, height: 844 }, hasTouch: true } },
     // Session logic doesn't depend on the screen size: mobile is enough for it.
     { name: 'desktop', testMatch: /visual/, use: { viewport: { width: 1280, height: 800 } } },
+    // Chrome on Android: back is answered by a CloseWatcher, not history entries
+    // (services/backNavigation.ts), so the back tests run there too.
+    {
+      name: 'android', testMatch: /(back|notifications)\.spec/,
+      use: { viewport: { width: 390, height: 844 }, hasTouch: true, userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36' },
+    },
   ],
   // Tests the production build: that is what users get.
   webServer: {

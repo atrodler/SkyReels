@@ -67,7 +67,7 @@ const openNotifications = async (page: Page) => {
   await page.waitForTimeout(700);
 };
 const back = async (page: Page) => {
-  await page.evaluate(() => { history.back(); });
+  await page.evaluate(() => { const w = window as any; if (w.__skyBack) w.__skyBack(); else history.back(); });
   await page.waitForTimeout(900);
 };
 const currentTab = (page: Page) => page.locator('div.snap-x.snap-mandatory').first()

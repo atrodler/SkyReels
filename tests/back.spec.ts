@@ -11,9 +11,11 @@ const exitHint = (page: Page) => page.getByText('Press back again to exit');
 const feedPost = (page: Page) => page.getByText('A portrait photo with a caption').first();
 
 // history.back() like the real button; page.goBack() waits for a page load,
-// which never happens when moving inside the app.
+// which never happens when moving inside the app. On Chrome for Android the
+// phone's back reaches the app's CloseWatcher instead (`__skyBack` asks it).
+const pressBack = () => { const w = window as any; if (w.__skyBack) w.__skyBack(); else history.back(); };
 const back = async (page: Page) => {
-  await page.evaluate(() => { history.back(); });
+  await page.evaluate(pressBack);
   await page.waitForTimeout(900);
 };
 
@@ -267,7 +269,7 @@ test('several quick backs undo several steps and never leave', async ({ page }) 
   // 4 steps to undo, with no input and almost no time in between:
   // post, explore -> trends -> feeds -> explore.
   for (let i = 0; i < 4; i++) {
-    await page.evaluate(() => { history.back(); });
+    await page.evaluate(pressBack);
     await page.waitForTimeout(60);
   }
   await page.waitForTimeout(1000);
@@ -336,7 +338,8 @@ test('back keeps the draft of a post', async ({ page }) => {
   await expect(page.locator('textarea').filter({ visible: true }).first()).toHaveValue('Unfinished draft');
 });
 
-test('forward reopens what back closed', async ({ page }) => {
+test('forward reopens what back closed', async ({ page }, info) => {
+  test.skip(info.project.name === 'android', 'No history entries there, so no forward (phones have none)');
   await openApp(page);
   await postAction(page, 2).click();
   await expect(page.getByText('First mock reply.')).toBeInViewport();
@@ -409,7 +412,7 @@ for (const [name, open, text, edgeX] of [
     const cdp = await page.context().newCDPSession(page);
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: edgeX, y: 400 }] });
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: edgeX + (edgeX > 100 ? -20 : 20), y: 400 }] });
-    await page.evaluate(() => { history.back(); });
+    await page.evaluate(pressBack);
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] });
     await page.waitForTimeout(900);
 
@@ -418,3 +421,25 @@ for (const [name, open, text, edgeX] of [
     await expectStillInApp(page);
   });
 }
+
+test('on Chrome for Android, back never moves the browser history (no page-change animation)', async ({ page }, info) => {
+  test.skip(info.project.name !== 'android', 'Chrome for Android only');
+  await openApp(page);
+  const length = await page.evaluate(() => history.length);
+  await page.evaluate(() => { (window as any).pops = 0; addEventListener('popstate', () => { (window as any).pops++; }); });
+  await dock(page, 1).click();
+  await expect.poll(() => currentTab(page)).toBe(1);
+  await page.waitForTimeout(400);
+  await page.getByRole('button', { name: 'Open notifications' }).first().click();
+  await expect(page.getByText('followed you').first()).toBeInViewport();
+  expect(await page.evaluate(() => history.length)).toBe(length);
+  await back(page); // the panel closes
+  await expect(page.getByText('followed you').first()).not.toBeInViewport();
+  expect(await currentTab(page)).toBe(1);
+  await back(page); // Home
+  expect(await currentTab(page)).toBe(0);
+  await expect(exitHint(page)).toBeHidden();
+  await back(page); // the warning
+  await expect(exitHint(page)).toBeVisible();
+  expect(await page.evaluate(() => [history.length, (window as any).pops])).toEqual([length, 0]);
+});
