@@ -6,9 +6,11 @@ export interface ActionButtonProps {
     active?: boolean;
     color?: 'red' | 'blue' | 'green';
     disabled?: boolean;
+    /** Accessible name (the button only shows an icon). */
+    label?: string;
 }
 
-export const ActionButton: React.FC<ActionButtonProps> = React.memo(({ children, onClick, active, color = 'red', disabled = false }) => {
+export const ActionButton: React.FC<ActionButtonProps> = React.memo(({ children, onClick, active, color = 'red', disabled = false, label }) => {
     let activeStyle = '';
 
     if (color === 'blue') {
@@ -23,6 +25,7 @@ export const ActionButton: React.FC<ActionButtonProps> = React.memo(({ children,
 
     return (
         <button
+            aria-label={label}
             onClick={(e) => { if (!disabled) { e.stopPropagation(); onClick?.(); } }}
             className={`w-11 h-11 rounded-full flex items-center justify-center border transition-all duration-200 active:scale-90 ${disabled ? 'pointer-events-none' : 'pointer-events-auto'} ${active
                 ? activeStyle

@@ -45,6 +45,7 @@ import { type DeviceSettings } from './utils/deviceSettings';
 import { moderateLocalPost, withWarning, passesHomeFeedPrefs } from './utils/moderation';
 import { initCapacitor, hideSplash, onHardwareBack } from './services/capacitor';
 import { TAB_SCROLL_DURATION_MS, INFINITE_SCROLL_ROOT_MARGIN, FEED_VIRTUAL_WINDOW, FOCUS_HOLD_MS, FOCUS_LOCK_HOLD_MS, TAB_SETTLE_MS, OUT_OF_FOCUS_CLASS } from './config';
+import { Cloud } from './components/AppLogo';
 
 const ScrollingTabLabel: React.FC<{
     text: string;
@@ -1005,7 +1006,7 @@ const App: React.FC = () => {
                 {isGlobalFocused && (
                     <div className="absolute top-4 left-4 z-[500] animate-fade-in pointer-events-auto">
                         <button onClick={(e) => { e.stopPropagation(); setIsFocusLocked(false); setIsFullScreenHeld(false); if (!isUserPaused) setIsPaused(false); }} className={`w-9 h-9 rounded-xl flex items-center justify-center backdrop-blur-xl border transition-all duration-[800ms] ease-[cubic-bezier(0.32,0.72,0,1)] active:scale-90 relative overflow-hidden group ${isFocusLocked ? 'bg-blue-600/15 border-blue-400/15 shadow-[0_0_15px_rgba(59,130,246,0.25)]' : 'bg-white/5 border-white/5 opacity-50 hover:opacity-100'}`}>
-                            <Icons.Cloud size={16} filled className={isFocusLocked ? 'text-blue-200' : 'text-white'} />
+                            <Cloud size={16} className={isFocusLocked ? 'text-blue-200' : 'text-white'} />
                         </button>
                     </div>
                 )}

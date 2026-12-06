@@ -256,6 +256,11 @@ const statefulResponses = (state: MockState): Record<string, (q: URLSearchParams
     if (body?.collection === 'app.bsky.graph.block') state.blocks = state.blocks.filter((b) => !b.viewer?.blocking?.endsWith(`/${body.rkey}`));
     return {};
   },
+  // Share drawer: a chat with one person, and the message sent in it (recorded in `writes`).
+  'chat.bsky.convo.getConvoForMembers': (q) => ({
+    convo: { id: `convo-${q.getAll('members').join('-')}`, rev: '1', members: [ALICE, ...PROFILES.filter((p) => q.getAll('members').includes(p.did))], muted: false, unreadCount: 0, status: 'accepted' },
+  }),
+  'chat.bsky.convo.sendMessage': (_q, body) => ({ $type: 'chat.bsky.convo.defs#messageView', id: `m${state.writes.length}`, rev: '2', text: body?.message?.text ?? '', embed: body?.message?.embed, sender: { did: ALICE.did }, sentAt: at(0) }),
   'app.bsky.graph.getMutes': () => ({ mutes: state.mutes }),
   'app.bsky.graph.getBlocks': () => ({ blocks: state.blocks }),
   'app.bsky.graph.getListMutes': () => ({ lists: state.mutedLists }),

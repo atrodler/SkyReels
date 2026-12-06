@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import AppLogo from './AppLogo';
 import { Icons } from '../constants';
 import { loginToBluesky } from '../services/atp';
 
@@ -47,9 +48,7 @@ const LoginOverlay: React.FC<LoginOverlayProps> = ({ onLoginSuccess, showClose, 
 
       <div className="w-full max-w-[380px] sm:max-w-[400px] relative z-10 animate-fade-in flex flex-col items-center justify-center">
         <div className="flex justify-center mb-8">
-          <div className="w-20 h-20 bg-blue-600 rounded-[28px] flex items-center justify-center shadow-[0_20px_50px_rgba(37,99,235,0.4),inset_0_2px_2px_rgba(255,255,255,0.4)] transform hover:scale-105 transition-transform duration-500">
-            <Icons.Cloud size={40} className="text-white drop-shadow-lg" />
-          </div>
+          <AppLogo size={80} style={{ boxShadow: '0 20px 50px rgba(79,70,229,0.45), inset 0 1px 1px rgba(255,255,255,0.35)' }} className="transform hover:scale-105 transition-transform duration-500" />
         </div>
         <div className="text-center mb-8">
           <h1 className="text-4xl font-black text-white tracking-tighter mb-2">

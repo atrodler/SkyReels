@@ -54,7 +54,7 @@ export const PostActions: React.FC<PostActionsProps> = React.memo(({
                 <span className="text-[10px] font-bold leading-none text-white pt-0.5 drop-shadow-[0_1.5px_1.5px_rgba(0,0,0,0.9)]">{repostsCount || 0}</span>
             </div>
             <div className={`flex flex-col items-center gap-1 ${shouldHideOverlay ? 'pointer-events-none' : 'pointer-events-auto'}`}>
-                <ActionButton onClick={() => onShareClick(activePost)} disabled={shouldHideOverlay}><Icons.Share2 size={19} /></ActionButton>
+                <ActionButton label="Share" onClick={() => onShareClick(activePost)} disabled={shouldHideOverlay}><Icons.Share2 size={19} /></ActionButton>
             </div>
         </div>
     );

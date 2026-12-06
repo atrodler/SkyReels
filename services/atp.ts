@@ -1074,6 +1074,18 @@ export const submitReport = async (
     await client.createModerationReport({ reasonType, reason: details.trim() || undefined, subject: body as any });
 };
 
+/**
+ * Sends one message to one person, in my chat with them (Bluesky makes it if it
+ * doesn't exist yet). Used by the Share drawer: `embed` carries the shared post.
+ * Throws on failure (e.g. they don't take messages from me).
+ */
+export const sendDirectMessage = async (did: string, message: { text: string; facets?: any[]; embed?: any }) => {
+    if (!agent.session || !did) throw new Error('Not signed in');
+    const headers = { 'atproto-proxy': PROXY_CHAT_DID };
+    const { data } = await agent.api.chat.bsky.convo.getConvoForMembers({ members: [did] }, { headers });
+    await agent.api.chat.bsky.convo.sendMessage({ convoId: data.convo.id, message }, { headers });
+};
+
 export const startConversation = async (did: string): Promise<Conversation> => {
     if (!agent.session || !did) throw new Error('Not signed in');
     try {

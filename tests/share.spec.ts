@@ -1,0 +1,151 @@
+import { test, expect, type Page } from '@playwright/test';
+import { mockBluesky, BOB } from './mockBluesky';
+
+// Share drawer (components/ShareDrawer.tsx, docs/design/share/options-5.png + options-6.png Q1):
+// send to people as a DM, copy the link, "Share to" other apps, QR code.
+
+const CORS_HEADERS = {
+  'access-control-allow-origin': '*',
+  'access-control-allow-headers': '*, authorization, atproto-proxy, atproto-accept-labelers, content-type',
+};
+const reply = (body: unknown) => ({ status: 200, headers: CORS_HEADERS, contentType: 'application/json', body: JSON.stringify(body) });
+
+const POST_URI = `at://${BOB.did}/app.bsky.feed.post/portrait`;
+const POST_LINK = 'https://bsky.app/profile/bob.mock.test/post/portrait';
+
+// Bob follows me back (I can message him); Carol takes messages from nobody.
+const BOB_FOLLOWS_ME = { ...BOB, $type: 'app.bsky.actor.defs#profileView', viewer: { ...BOB.viewer, followedBy: `at://${BOB.did}/app.bsky.graph.follow/1` } };
+const CAROL = {
+  ...BOB, $type: 'app.bsky.actor.defs#profileView', did: 'did:plc:testuser3', handle: 'carol.mock.test', displayName: 'Carol Mock',
+  avatar: 'https://img.mock.test/avatar-3.svg', associated: { chat: { allowIncoming: 'none' } },
+};
+
+const openShare = async (page: Page) => {
+  const { state } = await mockBluesky(page);
+  await page.route(/app\.bsky\.graph\.getFollows/, (route) => route.fulfill(reply({ subject: { ...BOB, $type: 'app.bsky.actor.defs#profileView' }, follows: [BOB_FOLLOWS_ME, CAROL] })));
+  await page.goto('/');
+  await expect(page.getByText('A portrait photo with a caption').first()).toBeVisible();
+  await page.waitForLoadState('networkidle');
+  await page.getByRole('button', { name: 'Share' }).first().click();
+  const sheet = page.getByRole('dialog', { name: 'Share post' });
+  await expect(sheet).toBeVisible();
+  return { state, sheet };
+};
+const sends = (state: { writes: { method: string; body: any }[] }) => state.writes.filter((w) => w.method === 'chat.bsky.convo.sendMessage');
+
+test('picked people get the post as a message, with the note; then it closes', async ({ page }) => {
+  const { state, sheet } = await openShare(page);
+  await expect(sheet.locator('[data-share-preview]')).toContainText('A portrait photo with a caption');
+
+  // Send stays off until someone is picked.
+  const send = sheet.getByRole('button', { name: /^Send/ });
+  await expect(send).toBeDisabled();
+  await sheet.locator('[data-share-person="bob.mock.test"]').click();
+  await expect(sheet.locator('[data-share-person="bob.mock.test"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(send).toHaveText('Send (1)');
+  await sheet.getByRole('textbox', { name: 'Add a message' }).fill('Look at this!');
+  await send.click();
+
+  await expect.poll(() => sends(state).length).toBe(1);
+  expect(sends(state)[0]).toMatchObject({
+    proxy: 'did:web:api.bsky.chat#bsky_chat',
+    body: {
+      convoId: `convo-${BOB.did}`,
+      message: { text: 'Look at this!', embed: { $type: 'app.bsky.embed.record', record: { uri: POST_URI, cid: expect.any(String) } } },
+    },
+  });
+  await expect(send).toHaveText('Sent');
+  await expect(sheet).toHaveCount(0, { timeout: 3000 });
+});
+
+test('someone who takes no messages shows a lock and why, and cannot be picked', async ({ page }) => {
+  const { sheet } = await openShare(page);
+  const carol = sheet.locator('[data-share-person="carol.mock.test"]');
+  await expect(carol).toHaveAttribute('aria-label', /Doesn't take messages/);
+  await carol.click();
+  await expect(page.getByRole('status')).toContainText("Carol Mock: doesn't take messages");
+  await expect(carol).toHaveAttribute('aria-pressed', 'false');
+  await expect(sheet.getByRole('button', { name: /^Send/ })).toBeDisabled();
+});
+
+test('Copy link copies the bsky.app link and says so for 2 seconds', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  const { sheet } = await openShare(page);
+  const copy = sheet.getByRole('button', { name: 'Copy link' });
+  await expect(copy).toContainText('bsky.app/profile/bob.mock.test/post/portrait');
+  await copy.click();
+  await expect(copy).toContainText('Link copied');
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(POST_LINK);
+  await expect(copy).toContainText('Copy link', { timeout: 3500 });
+});
+
+test('Share to opens the app with the link, remembers it as recent; back returns to the drawer', async ({ page, context }) => {
+  await context.route(/wa\.me|t\.me/, (route) => route.fulfill({ status: 200, contentType: 'text/html', body: 'ok' }));
+  const { sheet } = await openShare(page);
+  await sheet.getByRole('button', { name: 'Share to' }).click();
+  const apps = page.getByRole('dialog', { name: 'Share to' });
+  await expect(apps).toBeVisible();
+  // First time: no "Recent".
+  await expect(apps.getByRole('region', { name: 'Recent' })).toHaveCount(0);
+
+  const popup = page.waitForEvent('popup');
+  await apps.locator('[data-share-app="whatsapp"]').click();
+  const opened = await popup;
+  expect(decodeURIComponent(opened.url())).toContain(`wa.me/?text=`);
+  expect(decodeURIComponent(opened.url())).toContain(POST_LINK);
+  await opened.close();
+
+  await expect(apps.getByRole('region', { name: 'Recent' }).locator('[data-share-app="whatsapp"]')).toBeVisible();
+  await expect(apps.getByRole('region', { name: 'All' }).locator('[data-share-app="whatsapp"]')).toHaveCount(0);
+
+  // Back closes "Share to" only.
+  await page.goBack();
+  await expect(apps).toHaveCount(0);
+  await expect(sheet).toBeVisible();
+  // Escape too.
+  await sheet.getByRole('button', { name: 'Share to' }).click();
+  await expect(apps).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(apps).toHaveCount(0);
+  await expect(sheet).toBeVisible();
+});
+
+test('QR code shows the author and a code, and Download saves the card as an image', async ({ page }) => {
+  const { sheet } = await openShare(page);
+  await sheet.getByRole('button', { name: 'QR code' }).click();
+  const qr = page.getByRole('dialog', { name: 'QR code' });
+  const card = qr.locator('[data-qr-card]');
+  await expect(card).toContainText('Bob Mock');
+  await expect(card).toContainText('@bob.mock.test');
+  await expect(card.getByRole('img', { name: 'QR code' })).toBeVisible();
+
+  const download = page.waitForEvent('download');
+  await qr.getByRole('button', { name: 'Download' }).click();
+  const file = await download;
+  expect(file.suggestedFilename()).toBe('skyreels-qr-portrait.png');
+  const bytes = await (await file.createReadStream()).toArray();
+  expect(Buffer.concat(bytes).subarray(1, 4).toString()).toBe('PNG');
+  await expect(qr.getByRole('button', { name: 'Saved' })).toBeVisible();
+
+  await qr.getByRole('button', { name: 'Back' }).click();
+  await expect(qr).toHaveCount(0);
+  await expect(sheet).toBeVisible();
+});
+
+test('a profile is shared as its link (a DM can only embed posts)', async ({ page }) => {
+  const { state } = await openShare(page);
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog', { name: 'Share post' })).toHaveCount(0);
+  await page.locator('div[class*="z-[66]"] button').nth(4).click();
+  await page.getByRole('button', { name: 'Share' }).last().click();
+  const sheet = page.getByRole('dialog', { name: 'Share profile' });
+  await expect(sheet.locator('[data-share-preview]')).toContainText('@alice.mock.test');
+  await sheet.locator('[data-share-person="bob.mock.test"]').click();
+  await sheet.getByRole('button', { name: /^Send/ }).click();
+  await expect.poll(() => sends(state).length).toBe(1);
+  const link = 'https://bsky.app/profile/alice.mock.test';
+  expect(sends(state)[0].body.message).toEqual({
+    text: link,
+    facets: [{ index: { byteStart: 0, byteEnd: link.length }, features: [{ $type: 'app.bsky.richtext.facet#link', uri: link }] }],
+  });
+});
