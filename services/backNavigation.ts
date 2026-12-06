@@ -15,6 +15,13 @@
  * - Back on the root                        → lands on the guard: we warn, and
  *                                             only a second back really leaves.
  *
+ * Pages (owner, 2026-12-06): changing page with the dock or the side menu
+ * (`markPageSwitch`) doesn't add a step. The history becomes the first page's
+ * steps (Home) + the steps of the page now on screen, as it was left, so back
+ * goes up inside that page, then to Home, then out — never through the pages
+ * visited in between. Back never changes another page's own state, except
+ * someone else's profile (or a post) opened from another page, which closes.
+ *
  * Do not "simplify" this into re-adding one entry on every back: Chrome skips
  * entries added without user interaction, so repeated backs would leave the app.
  * That is also why returning from the guard uses forward, not pushState.
@@ -46,6 +53,10 @@ type Step = Map<string, Saved>;
 export const TAB_STATE_ID = 'tab';
 /** Closing this one also returns to the tab it was opened from. */
 export const PROFILE_STATE_ID = 'profileUser';
+/** Opened on the Profile page from other pages: going back past them closes them. */
+const CLOSE_ON_LEAVE = new Set([PROFILE_STATE_ID, 'profilePost']);
+/** A page switch asked for this recently (ms). */
+const PAGE_SWITCH_WINDOW_MS = 1000;
 
 const GUARD_DEPTH = -1;
 const EXIT_HINT_MS = 2500;
@@ -66,6 +77,9 @@ let expectedDepth: number | null = null;
 let traversalTimer: ReturnType<typeof setTimeout> | undefined;
 let exitTimer: ReturnType<typeof setTimeout> | undefined;
 let lastInputAt = 0;
+let pageSwitchAt = -Infinity;
+/** Each page's own steps, as they were when it was left (by page number). */
+const pageSteps = new Map<number, Step[]>();
 let lastOp: { type: 'none' | 'push' | 'pop' | 'restore'; at: number } = { type: 'none', at: 0 };
 
 // performance.now() is monotonic, unlike Date.now().
@@ -137,6 +151,46 @@ const replaceStep = (step: Step) => {
     else steps[index] = step;
 };
 
+/** Overlays that are not part of any page (drawers, menus, cards...). */
+const globalOverlaysMatch = (step: Step, current: Step) => [...step].every(([id, saved]) =>
+    saved.kind !== 'overlay' || saved.tab !== undefined || saved.key === (current.get(id)?.key ?? ''));
+
+/** The user changed page (dock / side menu): rebuild the history as
+ *  [first page's steps] + [this page's steps], see the top of this file. */
+const switchPage = (current: Step) => {
+    const history = steps.slice(0, index + 1);
+    const rootTab = tabOf(history[0]);
+    const newTab = tabOf(current);
+    for (const tab of new Set(history.map(tabOf))) {
+        pageSteps.set(tab, history.filter((step) => tabOf(step) === tab));
+    }
+    // A step with a drawer or card open belongs to a moment that is gone
+    // (e.g. the card that opened someone's profile).
+    const fits = (step: Step) => globalOverlaysMatch(step, current);
+    const rootSteps = (pageSteps.get(rootTab) ?? []).filter(fits);
+    const ownSteps = newTab === rootTab ? [] : (pageSteps.get(newTab) ?? []).filter(fits);
+    const next: Step[] = [];
+    for (const step of [...rootSteps, ...ownSteps, current]) {
+        if (next.length && isSame(next[next.length - 1], step)) next[next.length - 1] = step;
+        else next.push(step);
+    }
+    if (rootSteps.length === 0 && newTab !== rootTab) next.unshift(history[0]);
+
+    const target = next.length - 1;
+    steps.length = 0;
+    steps.push(...next);
+    if (target > index) {
+        // Right after the user's tap, so the browser keeps these entries.
+        for (let depth = index + 1; depth <= target; depth++) window.history.pushState(withDepth(depth), '');
+        index = target;
+        setLastOp('push');
+    } else if (target < index) {
+        popTo(target, current);
+    } else {
+        setLastOp('push');
+    }
+};
+
 const commit = () => {
     if (!started || expectedDepth !== null) return;
 
@@ -152,6 +206,12 @@ const commit = () => {
         // Return to the root first; this runs again when we get there.
         setAtGuard(false);
         traverse(1, 0);
+        return;
+    }
+
+    if (changed.includes(TAB_STATE_ID) && now() - pageSwitchAt < PAGE_SWITCH_WINDOW_MS) {
+        pageSwitchAt = -Infinity;
+        switchPage(current);
         return;
     }
 
@@ -215,10 +275,15 @@ const restoreStep = (target: number) => {
     setLastOp('restore');
     const step = steps[target];
     const current = readStep();
+    const targetTab = tabOf(step);
     const restoreIds = (wanted: (saved: Saved) => boolean) => {
         registry.forEach((entry, id) => {
             const saved = step.get(id);
             if (!wanted(saved ?? current.get(id)!)) return;
+            // Another page keeps its own state (it is only seen through the dock).
+            // (Someone's profile / a post opened from elsewhere closes as back leaves it.)
+            const leaving = CLOSE_ON_LEAVE.has(id) && entry.tab === tabOf(current);
+            if (entry.tab !== undefined && entry.tab !== targetTab && !leaving) return;
             if (saved) {
                 if (saved.key !== entry.key || saved.kind === 'data') entry.restore(saved.value);
             } else if (entry.kind === 'overlay' && entry.key !== '') {
@@ -285,6 +350,10 @@ export const startBackNavigation = () => {
         traverse(-depth, 0);
     }
 };
+
+/** Call right before changing page from the dock or the side menu: the page
+ *  switch then rebuilds the history instead of adding a step. */
+export const markPageSwitch = () => { pageSwitchAt = now(); };
 
 /** Goes back one step. Returns false when the app should close instead (there
  *  is nothing left to undo and the user was already warned). */

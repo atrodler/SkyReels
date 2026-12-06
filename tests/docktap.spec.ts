@@ -69,7 +69,7 @@ test('Explore: a search opened from Trends → Trends → Explore; a post → th
   expect(await searchSection(page)).toBe('explore');
 });
 
-test("Profile: another account's profile → my profile → Posts; never another page", async ({ page }) => {
+test("Profile: another account's profile → its top → my profile → Posts; never another page", async ({ page }) => {
   await openApp(page);
   const cardPhoto = page.locator('div[class*="z-[900]"] img[alt="Bob Mock"]');
   await page.getByText('bob.mock.test').first().click();
@@ -78,6 +78,13 @@ test("Profile: another account's profile → my profile → Posts; never another
   await cardPhoto.click();
   await expect.poll(() => currentTab(page)).toBe(3);
   await page.waitForTimeout(1200);
+  await expect(page.getByRole('heading', { name: 'Bob Mock' }).first()).toBeAttached();
+
+  // Scrolled down on Bob's profile: first its top, then my own profile.
+  const bobScroller = page.locator('div.overflow-y-auto.overflow-x-hidden').filter({ visible: true }).first();
+  await bobScroller.evaluate((el) => { el.style.paddingBottom = '2000px'; el.scrollTop = 300; });
+  await tapDock(page, 4);
+  await expect.poll(() => bobScroller.evaluate((el) => el.scrollTop)).toBe(0);
   await expect(page.getByRole('heading', { name: 'Bob Mock' }).first()).toBeAttached();
 
   await tapDock(page, 4);

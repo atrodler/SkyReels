@@ -332,6 +332,39 @@ test('tapping Messages in the dock again: a chat → its inbox → refresh → A
   expect(await currentTab(page)).toBe(2);
 });
 
+test('in an open chat a sideways swipe opens the notifications or the menu, never another page', async ({ page }) => {
+  await mockBluesky(page);
+  await mockChat(page);
+  await openMessages(page);
+  await row(page, 'Lucía Fernández').click();
+  await expect(page.getByPlaceholder('Message...')).toBeVisible();
+  await page.waitForTimeout(500);
+  const cdp = await page.context().newCDPSession(page);
+  const swipe = async (dx: number) => {
+    const x = dx < 0 ? 330 : 60;
+    const y = 400;
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+    for (let i = 1; i <= 10; i++) {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x + (dx * i) / 10, y }] });
+      await page.waitForTimeout(16);
+    }
+    await page.waitForTimeout(120);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await page.waitForTimeout(800);
+  };
+  await swipe(-250);
+  await expect(page.getByRole('button', { name: 'Close notifications' })).toBeVisible();
+  expect(await currentTab(page)).toBe(2);
+  await page.getByRole('button', { name: 'Close notifications' }).click();
+  await page.waitForTimeout(800);
+  await swipe(250);
+  await expect(page.getByText('History', { exact: true }).first()).toBeVisible();
+  expect(await currentTab(page)).toBe(2);
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(800);
+  await expect(page.getByPlaceholder('Message...')).toBeVisible();
+});
+
 const openLuciaChat = async (page: Page) => {
   await row(page, 'Lucía Fernández').click();
   await expect(page.getByPlaceholder('Message...')).toBeVisible();

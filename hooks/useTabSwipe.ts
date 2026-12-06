@@ -59,16 +59,22 @@ export const useTabSwipe = (
     const resolveRef = useRef(resolve);
     resolveRef.current = resolve;
 
+    // Vertical scrolling stays native; horizontal is ours. It must be set on
+    // every scroller inside too: each one would otherwise let the browser
+    // pan the pager itself and cancel our touch. Horizontal strips (e.g.
+    // filter chips) keep their own native swipe. Kept while swipes are off
+    // too (a chat, full screen...): the pager must never pan by itself.
+    useEffect(() => {
+        const el = ref.current;
+        if (!el) return;
+        el.classList.add(ROOT_CLASS);
+        ensureTouchActionStyle();
+        return () => el.classList.remove(ROOT_CLASS);
+    }, [ref.current]); // eslint-disable-line react-hooks/exhaustive-deps -- the pager appears after loading
+
     useEffect(() => {
         const el = ref.current;
         if (!enabled || !el) return;
-
-        // Vertical scrolling stays native; horizontal is ours. It must be set on
-        // every scroller inside too: each one would otherwise let the browser
-        // pan the pager itself and cancel our touch. Horizontal strips (e.g.
-        // filter chips) keep their own native swipe.
-        el.classList.add(ROOT_CLASS);
-        ensureTouchActionStyle();
 
         let drag: {
             id: number; x: number; y: number;
@@ -138,7 +144,6 @@ export const useTabSwipe = (
             el.removeEventListener('pointercancel', onPointerCancel);
             if (drag?.mover) drag.mover.settle(false);
             drag = null;
-            el.classList.remove(ROOT_CLASS);
         };
     }, [ref, enabled]);
 };

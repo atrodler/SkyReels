@@ -51,7 +51,7 @@ for (const [name, open, text] of [
   });
 }
 
-test('back goes through tabs in the order they were visited', async ({ page }) => {
+test('back never replays the pages visited with the dock: it goes to Home, then warns', async ({ page }) => {
   await openApp(page);
   // Home -> Search -> Profile -> Home -> Activity
   for (const [position, tab] of [[1, 1], [4, 3], [0, 0], [3, 2]] as const) {
@@ -59,12 +59,53 @@ test('back goes through tabs in the order they were visited', async ({ page }) =
     await expect.poll(() => currentTab(page)).toBe(tab);
     await page.waitForTimeout(400);
   }
-  for (const tab of [0, 3, 1, 0]) {
-    await back(page);
-    expect(await currentTab(page)).toBe(tab);
-  }
-  await expectStillInApp(page);
+  await back(page);
+  expect(await currentTab(page)).toBe(0);
   await expect(exitHint(page)).toBeHidden();
+  await back(page);
+  await expect(exitHint(page)).toBeVisible();
+  await expectStillInApp(page);
+});
+
+test('back goes up inside the page on screen, even after visiting other pages', async ({ page }) => {
+  await openApp(page);
+  const section = () => page.evaluate(() => [...document.querySelectorAll('button')]
+    .map((b) => b.textContent?.trim()).find((t) => ['explore', 'feeds', 'trends'].includes(t ?? '')));
+  const viewer = page.locator('div.absolute.inset-0.bg-black.animate-slide-up');
+  await dock(page, 1).click();
+  await page.waitForTimeout(700);
+  await page.getByRole('button', { name: 'feeds', exact: true }).click();
+  await page.waitForTimeout(500);
+  await page.getByRole('button', { name: 'explore', exact: true }).click();
+  await page.waitForTimeout(500);
+  await page.getByLabel('A landscape photo.').first().click();
+  await expect(viewer.first()).toBeVisible();
+  // Messages and back to Explore, twice: the post is still open.
+  for (let i = 0; i < 2; i++) {
+    await dock(page, 3).click();
+    await expect.poll(() => currentTab(page)).toBe(2);
+    await page.waitForTimeout(500);
+    await dock(page, 1).click();
+    await expect.poll(() => currentTab(page)).toBe(1);
+    await page.waitForTimeout(500);
+  }
+  await expect(viewer.first()).toBeVisible();
+
+  await back(page); // the post closes, Explore stays
+  await expect(viewer).toHaveCount(0);
+  expect(await currentTab(page)).toBe(1);
+  await back(page); // explore -> feeds
+  expect(await section()).toBe('feeds');
+  expect(await currentTab(page)).toBe(1);
+  await back(page); // feeds -> explore
+  expect(await section()).toBe('explore');
+  await back(page); // Explore -> Home, not Messages
+  expect(await currentTab(page)).toBe(0);
+  await expect(exitHint(page)).toBeHidden();
+  // Explore kept its own state.
+  await dock(page, 1).click();
+  await page.waitForTimeout(700);
+  expect(await section()).toBe('explore');
 });
 
 test('swiping to another tab can be undone', async ({ page }) => {
@@ -212,21 +253,30 @@ test('back goes up one level of replies at a time', async ({ page }) => {
 
 test('several quick backs undo several steps and never leave', async ({ page }) => {
   await openApp(page);
-  for (const position of [1, 4, 0]) {
-    await dock(page, position).click();
-    await page.waitForTimeout(600);
+  await dock(page, 4).click();
+  await page.waitForTimeout(600);
+  await dock(page, 1).click();
+  await page.waitForTimeout(600);
+  for (const name of ['feeds', 'trends', 'explore']) {
+    await page.getByRole('button', { name, exact: true }).click();
+    await page.waitForTimeout(400);
   }
-  await postAction(page, 2).click();
-  await expect(page.getByText('First mock reply.')).toBeInViewport();
-  // 4 steps to undo, with no input and almost no time in between.
+  await page.getByLabel('A landscape photo.').first().click();
+  const viewer = page.locator('div.absolute.inset-0.bg-black.animate-slide-up');
+  await expect(viewer.first()).toBeVisible();
+  // 4 steps to undo, with no input and almost no time in between:
+  // post, explore -> trends -> feeds -> explore.
   for (let i = 0; i < 4; i++) {
     await page.evaluate(() => { history.back(); });
     await page.waitForTimeout(60);
   }
   await page.waitForTimeout(1000);
   await expectStillInApp(page);
+  expect(await currentTab(page)).toBe(1);
+  await expect(viewer).toHaveCount(0);
+  await expect(exitHint(page)).toBeHidden();
+  await back(page);
   expect(await currentTab(page)).toBe(0);
-  await expect(page.getByText('First mock reply.')).toHaveCount(0);
   await expect(exitHint(page)).toBeHidden();
   await back(page);
   await expect(exitHint(page)).toBeVisible();

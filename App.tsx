@@ -35,7 +35,7 @@ import { useAppStore, HIDE_TEXT_ONLY_STORAGE_KEY } from './store/useAppStore';
 import { useBackState, useBackOverlay } from './hooks/useBackState';
 import { createDockTap, type DockLevels } from './utils/dockTap';
 import { useTabSwipe, type SwipeDirection, type SwipeMover } from './hooks/useTabSwipe';
-import { startBackNavigation, goBack, TAB_STATE_ID, PROFILE_STATE_ID } from './services/backNavigation';
+import { startBackNavigation, goBack, markPageSwitch, TAB_STATE_ID, PROFILE_STATE_ID } from './services/backNavigation';
 import ExitHint from './components/ExitHint';
 import { logger } from './services/logger';
 import { useTimelineQuery, useSavedFeedsQuery } from './hooks/useQueries';
@@ -695,6 +695,13 @@ const App: React.FC = () => {
         }
     };
 
+    /** The user picks another page (dock, side menu): back then stays inside
+     *  that page instead of replaying the pages visited (services/backNavigation.ts). */
+    const switchToPage = (index: number, immediate: boolean = false) => {
+        if (index !== activeIndex) markPageSwitch();
+        scrollToPage(index, immediate);
+    };
+
     // Swiping between tabs: it only counts once the scroll stops.
     useEffect(() => {
         const timer = setTimeout(() => setSettledTab(activeIndex), TAB_SETTLE_MS);
@@ -848,8 +855,10 @@ const App: React.FC = () => {
         };
     };
     // Only once the pager is on screen (not while "Loading..." shows).
-    useTabSwipe(mainScrollRef, !isAuthChecking && isAuthenticated && !isFullScreenHeld && !isFocusLocked && !isMenuOpen && !isNotificationsOpen && !isChatOpen,
+    useTabSwipe(mainScrollRef, !isAuthChecking && isAuthenticated && !isFullScreenHeld && !isFocusLocked && !isMenuOpen && !isNotificationsOpen,
         (direction) => {
+            // An open chat has no tabs: sideways = menu / notifications.
+            if (isChatOpen) return panelMover(direction === 1 ? 'right' : 'left');
             const page = mainScrollRef.current ? Math.round(mainScrollRef.current.scrollLeft / mainScrollRef.current.clientWidth) : activeIndex;
             const tabs = page === TAB.SEARCH ? searchTabRef.current
                 : page === TAB.ACTIVITY ? messagesSwipeRef.current
@@ -899,7 +908,12 @@ const App: React.FC = () => {
         } else if (index === TAB.PROFILE) {
             if (viewingUser) { setViewingUser(null); return; }
             if (profileSelectedPost) { setProfileSelectedPost(null); return; }
-            if (profileUser) { setProfileUser(null); setPreviousTabIndex(null); return; }
+            if (profileUser) {
+                // Someone else's profile: first its top, then my own profile.
+                const levels = profileSwipeRef.current?.dock;
+                if (levels && !levels.isAtTop()) { levels.scrollToTop(); return; }
+                setProfileUser(null); setPreviousTabIndex(null); return;
+            }
             if (profileSwipeRef.current) dockTap.step(index, profileSwipeRef.current.dock);
         }
     };
@@ -1033,7 +1047,7 @@ const App: React.FC = () => {
                     ref={sideMenuPanelRef}
                     isOpen={isMenuOpen}
                     onClose={() => { setIsMenuOpen(false); if (!isUserPaused) setIsPaused(false); }}
-                    onTabChange={scrollToPage}
+                    onTabChange={switchToPage}
                     onLibrarySelect={handleLibrarySelect}
                     onSearchNavigate={handleSearchNavigate}
                     onOpenSettings={handleOpenSettings}
@@ -1273,7 +1287,7 @@ const App: React.FC = () => {
                         shouldHideBottomNav={shouldHideBottomNav}
                         keepSpace={isAuthenticated}
                         headerDockTransition={headerDockTransition}
-                        scrollToPage={scrollToPage}
+                        scrollToPage={switchToPage}
                         setCreateModalOpen={setCreateModalOpen}
                         setIsPaused={setIsPaused}
                         profileSelectedPost={profileSelectedPost}
