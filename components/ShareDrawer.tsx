@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import { useOpeningSlide } from '../hooks/useOpeningSlide';
 import { useSheetDrag } from '../hooks/useSheetDrag';
 import { useBackState } from '../hooks/useBackState';
-import { useAvatarColor } from '../hooks/useAvatarColor';
+import { useAvatarColorState } from '../hooks/useAvatarColor';
 import { useKeyboardInset } from '../hooks/useKeyboardInset';
 import { Icons } from '../constants';
 import { Post, User } from '../types';
@@ -115,6 +115,9 @@ const WideTile: React.FC<{ icon: any; label: string; sub?: string; onClick: () =
     </button>
 );
 
+/** Avatar size in the main grid (bigger than the See more list's rows). */
+const GRID_AVATAR = 56;
+
 const PersonCell: React.FC<{ person: Person; selected: boolean; onTap: (p: Person) => void }> = ({ person, selected, onTap }) => (
     <button
         type="button"
@@ -125,7 +128,7 @@ const PersonCell: React.FC<{ person: Person; selected: boolean; onTap: (p: Perso
         className="flex flex-col items-center gap-1 min-w-0 active:scale-95 transition-transform"
     >
         <span className="relative">
-            <Avatar user={person.user} size={46} className={`border-2 transition-colors ${selected ? 'border-blue-500' : 'border-transparent'}`} />
+            <Avatar user={person.user} size={GRID_AVATAR} className={`border-2 transition-colors ${selected ? 'border-blue-500' : 'border-transparent'}`} />
             {selected && <span className="absolute -bottom-0.5 -right-0.5 w-[18px] h-[18px] rounded-full bg-blue-500 border-2 border-[#151515] flex items-center justify-center"><Icons.Check size={10} strokeWidth={3.5} className="text-white" /></span>}
         </span>
         <span className={`text-[10px] font-bold truncate max-w-[72px] ${selected ? 'text-white' : 'text-gray-400'}`}>{firstName(person.user)}</span>
@@ -135,7 +138,7 @@ const PersonCell: React.FC<{ person: Person; selected: boolean; onTap: (p: Perso
 /** The grid's last place when there are more people than fit: opens the long list. */
 const SeeMoreCell: React.FC<{ count: number; onClick: () => void }> = ({ count, onClick }) => (
     <button type="button" onClick={onClick} aria-label={`See more, ${count} more`} className="flex flex-col items-center gap-1 min-w-0 active:scale-95 transition-transform">
-        <span className="w-[46px] h-[46px] rounded-full border border-dashed border-white/25 bg-white/[0.06] flex flex-col items-center justify-center leading-none text-blue-300">
+        <span style={{ width: GRID_AVATAR, height: GRID_AVATAR }} className="rounded-full border border-dashed border-white/25 bg-white/[0.06] flex flex-col items-center justify-center leading-none text-blue-300">
             <Icons.ChevronsDown size={15} />
             <span className="text-[9.5px] font-bold mt-0.5">+{count}</span>
         </span>
@@ -183,12 +186,13 @@ const AppBadge: React.FC<{ app: ShareApp; size: number }> = ({ app, size }) => (
     <span className="rounded-full flex items-center justify-center text-white shrink-0 border border-white/10 [&_svg]:w-[60%] [&_svg]:h-[60%]" style={{ width: size, height: size, background: APP_LOOK[app.id]?.bg, fontSize: size * 0.5 }}>{APP_LOOK[app.id]?.glyph}</span>
 );
 
-const AppsSheet: React.FC<{ post: Post | null; profile?: User; url: string; text: string; title: string; onNotice: (m: string) => void }> = ({ post, profile, url, text, title, onNotice }) => {
+const AppsSheet: React.FC<{ post: Post | null; profile?: User; url: string; title: string; onNotice: (m: string) => void }> = ({ post, profile, url, title, onNotice }) => {
     const [recent, setRecent] = useState<ShareApp[]>(() => recentApps());
     const rest = SHARE_APPS.filter(a => !recent.some(r => r.id === a.id));
-    const open = (app: ShareApp) => { openShareApp(app, url, text); setRecent(recentApps()); };
+    // Only the link goes out (owner 2026-12-06), never the post's text.
+    const open = (app: ShareApp) => { openShareApp(app, url); setRecent(recentApps()); };
     const openSystem = async () => {
-        try { if (!(await systemShare({ title, text, url }))) onNotice("This browser can't open the phone's menu"); }
+        try { if (!(await systemShare({ title, url }))) onNotice("This browser can't open the phone's menu"); }
         catch { onNotice("Couldn't open the phone's menu"); }
     };
     return (
@@ -247,7 +251,10 @@ const QrSvg: React.FC<{ text: string; size: number }> = ({ text, size }) => {
 };
 
 const QrSheet: React.FC<{ who: User; url: string; colorImage: string; colorKey: string; fileName: string; kind: 'post' | 'profile'; onNotice: (m: string) => void }> = ({ who, url, colorImage, colorKey, fileName, kind, onNotice }) => {
-    const colors = cardColors(useAvatarColor(colorImage || undefined, colorKey));
+    // The color is read when the sheet opens (see ShareDrawer); if it isn't ready yet,
+    // the card waits for it instead of showing another color first.
+    const { color, ready } = useAvatarColorState(colorImage || undefined, colorKey);
+    const colors = cardColors(color);
     const [busy, setBusy] = useState<'save' | 'share' | null>(null);
     const [saved, setSaved] = useState(false);
     const savedTimer = useRef<ReturnType<typeof setTimeout>>();
@@ -272,7 +279,8 @@ const QrSheet: React.FC<{ who: User; url: string; colorImage: string; colorKey: 
         <div className="flex flex-col min-h-0 overflow-y-auto no-scrollbar">
             <div
                 data-qr-card
-                className="mx-auto mt-2 shrink-0 flex flex-col items-center shadow-[0_10px_40px_rgba(0,0,0,0.5)]"
+                data-ready={ready || undefined}
+                className={`mx-auto mt-2 shrink-0 flex flex-col items-center shadow-[0_10px_40px_rgba(0,0,0,0.5)] transition-opacity duration-200 ${ready ? 'opacity-100' : 'opacity-0'}`}
                 style={{ width: c.width, padding: c.pad, gap: c.gap, borderRadius: c.radius, background: `linear-gradient(170deg, ${colors[0]}, ${colors[1]})` }}
             >
                 <div className="flex flex-col items-center gap-2 text-white text-center max-w-full">
@@ -433,8 +441,11 @@ const ShareDrawer: React.FC<ShareDrawerProps> = ({ isOpen, onClose, post, profil
 
     const who = profile ?? post?.author ?? null;
     const url = profile ? profileLink(profile) : post ? postLink(post) : '';
-    const shareText = profile ? `${profile.displayName || profile.handle} on Bluesky` : (post?.text || '').slice(0, 120);
     const title = profile ? 'Share profile' : 'Share post';
+    // The QR card's color, read as soon as the sheet opens so the card shows it at once.
+    const qrColorImage = profile ? (profile.avatarUrl || '') : (post?.thumbUrl || post?.imageUrl || post?.images?.[0] || who?.avatarUrl || '');
+    const qrColorKey = profile ? profile.id : (post?.id || who?.id || '');
+    useAvatarColorState(isOpen && qrColorImage ? qrColorImage : undefined, qrColorKey);
 
     // Everyone matching: my people that match first, then Bluesky's results.
     const matching = useMemo(() => {
@@ -602,13 +613,14 @@ const ShareDrawer: React.FC<ShareDrawerProps> = ({ isOpen, onClose, post, profil
                     <span className="text-[11px] text-gray-500 flex items-center ml-1 shrink-0">{picked.length} selected</span>
                 </div>
             )}
-            <div className="flex-1 min-h-[200px] overflow-y-auto no-scrollbar px-3 pt-2.5" aria-label="All people">
+            <div className="flex-1 min-h-[200px] px-3 pt-3 flex flex-col">
                 {loading ? (
                     <div className="py-10 flex justify-center"><Icons.Loader2 size={20} className="animate-spin text-gray-500" /></div>
                 ) : matching.length === 0 ? (
                     <p className="py-10 text-center text-[13px] text-gray-500">{emptyText}</p>
                 ) : (
-                    <div className="rounded-xl bg-white/5 border border-white/5 overflow-hidden">
+                    // The rounded card scrolls inside itself, so its corners stay put.
+                    <div data-share-list className="flex-1 min-h-0 overflow-y-auto no-scrollbar rounded-xl bg-white/5 border border-white/5" aria-label="All people">
                         {matching.map(p => <PersonRow key={p.user.id} person={p} selected={selected.has(p.user.id)} onTap={togglePerson} />)}
                     </div>
                 )}
@@ -620,7 +632,7 @@ const ShareDrawer: React.FC<ShareDrawerProps> = ({ isOpen, onClose, post, profil
     const appsView = (
         <>
             <SheetHeader title={VIEW_TITLES.apps} onBack={backToMain} onClose={onClose} />
-            <div className="pt-2 min-h-0 flex flex-col"><AppsSheet post={post} profile={profile} url={url} text={shareText} title={title} onNotice={showNotice} /></div>
+            <div className="pt-2 min-h-0 flex flex-col"><AppsSheet post={post} profile={profile} url={url} title={title} onNotice={showNotice} /></div>
         </>
     );
 
@@ -632,8 +644,8 @@ const ShareDrawer: React.FC<ShareDrawerProps> = ({ isOpen, onClose, post, profil
                     who={who}
                     url={url}
                     kind={profile ? 'profile' : 'post'}
-                    colorImage={profile ? (profile.avatarUrl || '') : (post?.thumbUrl || post?.imageUrl || post?.images?.[0] || who.avatarUrl || '')}
-                    colorKey={profile ? profile.id : (post?.id || who.id)}
+                    colorImage={qrColorImage}
+                    colorKey={qrColorKey}
                     fileName={`skyreels-qr-${(profile ? profile.handle : (post?.uri || '').split('/').pop()) || 'share'}.png`}
                     onNotice={showNotice}
                 />

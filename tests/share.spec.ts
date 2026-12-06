@@ -87,6 +87,13 @@ test('with many people the 8th place is "See more": a long list in the same draw
   await expect(list.getByRole('button', { name: 'Remove Friend 10' })).toBeVisible();
   await expect(list.getByRole('button', { name: /^Send/ })).toHaveText('Send (2)');
 
+  // The rounded list scrolls inside itself: its top edge stays under the search.
+  const card = list.locator('[data-share-list]');
+  const top = (await card.boundingBox())!.y;
+  await card.evaluate((el) => { el.scrollTop = 200; });
+  expect(await card.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+  expect((await card.boundingBox())!.y).toBe(top);
+
   // Typing narrows the list.
   await list.getByRole('textbox', { name: 'Search people' }).fill('friend 11');
   await expect(list.locator('[data-share-row]')).toHaveCount(1);
@@ -135,8 +142,8 @@ test('Share to opens the app with the link, remembers it as recent; back returns
   const popup = page.waitForEvent('popup');
   await apps.locator('[data-share-app="whatsapp"]').click();
   const opened = await popup;
-  expect(decodeURIComponent(opened.url())).toContain(`wa.me/?text=`);
-  expect(decodeURIComponent(opened.url())).toContain(POST_LINK);
+  // Only the link, never the post's text.
+  expect(decodeURIComponent(opened.url())).toBe(`https://wa.me/?text=${POST_LINK}`);
   await opened.close();
 
   await expect(apps.getByRole('region', { name: 'Recent' }).locator('[data-share-app="whatsapp"]')).toBeVisible();
@@ -192,4 +199,37 @@ test('a profile is shared as its link (a DM can only embed posts)', async ({ pag
     text: link,
     facets: [{ index: { byteStart: 0, byteEnd: link.length }, features: [{ $type: 'app.bsky.richtext.facet#link', uri: link }] }],
   });
+});
+
+test('on an Android phone, Share to opens the app itself (falls back to the web page), with only the link', async ({ browser }) => {
+  const context = await browser.newContext({ userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Mobile Safari/537.36' });
+  const page = await context.newPage();
+  const { sheet } = await openShare(page);
+  const cdp = await context.newCDPSession(page);
+  await cdp.send('Page.enable');
+  const navs: string[] = [];
+  cdp.on('Page.frameRequestedNavigation', (e: any) => navs.push(e.url));
+  await sheet.getByRole('button', { name: 'Share to' }).click();
+  await page.locator('[data-share-app="whatsapp"]').click();
+  await expect.poll(() => navs[0]).toBe(
+    `intent://send?text=${encodeURIComponent(POST_LINK)}#Intent;scheme=whatsapp;package=com.whatsapp;` +
+    `S.browser_fallback_url=${encodeURIComponent(`https://wa.me/?text=${encodeURIComponent(POST_LINK)}`)};end`);
+  await context.close();
+});
+
+test('the QR card shows its final color from the first frame', async ({ page }) => {
+  const { sheet } = await openShare(page);
+  await page.evaluate(() => {
+    const seen: string[] = ((window as any).qrColors = []);
+    const tick = () => {
+      const card = document.querySelector<HTMLElement>('[data-qr-card]');
+      if (card && parseFloat(getComputedStyle(card).opacity) > 0 && !seen.includes(card.style.background)) seen.push(card.style.background);
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
+  await sheet.getByRole('button', { name: 'QR code' }).click();
+  await expect(page.locator('[data-qr-card][data-ready]')).toBeVisible();
+  await page.waitForTimeout(800);
+  expect(await page.evaluate(() => (window as any).qrColors)).toHaveLength(1);
 });

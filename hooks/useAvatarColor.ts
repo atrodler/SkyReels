@@ -48,30 +48,48 @@ const readColor = (img: HTMLImageElement): RGB | null => {
  * docs/design/messages). Falls back to a color made from `fallbackKey` (their DID)
  * when the photo can't be read.
  */
-export const useAvatarColor = (url: string | undefined, fallbackKey: string): RGB => {
+export const useAvatarColor = (url: string | undefined, fallbackKey: string): RGB => useAvatarColorState(url, fallbackKey).color;
+
+/**
+ * Same as `useAvatarColor`, plus `ready`: false while the photo is still being read,
+ * so a screen can wait instead of showing the fallback color and then changing it.
+ */
+export const useAvatarColorState = (url: string | undefined, fallbackKey: string): { color: RGB; ready: boolean } => {
     const key = url || fallbackKey;
-    const [color, setColor] = useState<RGB>(() => cache.get(key) ?? colorFromText(fallbackKey));
+    const [state, setState] = useState<{ key: string; color: RGB; ready: boolean }>(() => {
+        const cached = cache.get(key);
+        return { key, color: cached ?? colorFromText(fallbackKey), ready: !!cached || !url };
+    });
 
     useEffect(() => {
         const cached = cache.get(key);
-        if (cached) { setColor(cached); return; }
-        setColor(colorFromText(fallbackKey));
+        if (cached) { setState({ key, color: cached, ready: true }); return; }
+        setState({ key, color: colorFromText(fallbackKey), ready: !url });
         if (!url) return;
         let cancelled = false;
         const img = new Image();
         img.crossOrigin = 'anonymous';
-        img.onload = () => {
+        const done = (read: RGB | null) => {
             if (cancelled) return;
-            try {
-                const read = readColor(img);
-                if (read) { cache.set(key, read); setColor(read); }
-            } catch { /* not readable: keep the fallback */ }
+            if (read) cache.set(key, read);
+            setState({ key, color: read ?? colorFromText(fallbackKey), ready: true });
         };
+        img.onload = () => {
+            let read: RGB | null = null;
+            try { read = readColor(img); } catch { /* not readable: keep the fallback */ }
+            done(read);
+        };
+        img.onerror = () => done(null);
         img.src = url;
         return () => { cancelled = true; };
     }, [key, url, fallbackKey]);
 
-    return color;
+    // Until the effect catches up with a new key, answer for the new key.
+    if (state.key !== key) {
+        const cached = cache.get(key);
+        return { color: cached ?? colorFromText(fallbackKey), ready: !!cached || !url };
+    }
+    return { color: state.color, ready: state.ready };
 };
 
 export const rgba = ([r, g, b]: RGB, alpha: number) => `rgba(${r}, ${g}, ${b}, ${alpha})`;

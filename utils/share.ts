@@ -22,28 +22,51 @@ export const profileLink = (user: User) => `https://bsky.app/profile/${handleOrD
 export interface ShareApp {
     id: string;
     name: string;
-    /** The address that opens the app with the link (and text) ready to send. */
-    href: (url: string, text: string) => string;
+    /** The web address that opens the app (or its site) with the link ready to send. */
+    href: (url: string) => string;
+    /**
+     * On Android: the app's own address, so the phone opens the app directly
+     * instead of a browser tab (it falls back to `href` when the app isn't installed).
+     */
+    android?: { scheme: string; pkg: string; path: (url: string) => string };
 }
 
 const enc = encodeURIComponent;
-const withText = (url: string, text: string) => (text ? `${text} ${url}` : url);
 
+/** Only the link is shared, never the post's text (owner 2026-12-06). */
 export const SHARE_APPS: ShareApp[] = [
-    { id: 'whatsapp', name: 'WhatsApp', href: (u, t) => `https://wa.me/?text=${enc(withText(u, t))}` },
-    { id: 'telegram', name: 'Telegram', href: (u, t) => `https://t.me/share/url?url=${enc(u)}${t ? `&text=${enc(t)}` : ''}` },
-    { id: 'x', name: 'X', href: (u, t) => `https://x.com/intent/post?url=${enc(u)}${t ? `&text=${enc(t)}` : ''}` },
+    { id: 'whatsapp', name: 'WhatsApp', href: (u) => `https://wa.me/?text=${enc(u)}`,
+        android: { scheme: 'whatsapp', pkg: 'com.whatsapp', path: (u) => `send?text=${enc(u)}` } },
+    { id: 'telegram', name: 'Telegram', href: (u) => `https://t.me/share/url?url=${enc(u)}`,
+        android: { scheme: 'tg', pkg: 'org.telegram.messenger', path: (u) => `msg_url?url=${enc(u)}` } },
+    { id: 'x', name: 'X', href: (u) => `https://x.com/intent/post?url=${enc(u)}`,
+        android: { scheme: 'twitter', pkg: 'com.twitter.android', path: (u) => `post?message=${enc(u)}` } },
     { id: 'facebook', name: 'Facebook', href: (u) => `https://www.facebook.com/sharer/sharer.php?u=${enc(u)}` },
-    { id: 'threads', name: 'Threads', href: (u, t) => `https://www.threads.net/intent/post?text=${enc(withText(u, t))}` },
-    { id: 'reddit', name: 'Reddit', href: (u, t) => `https://www.reddit.com/submit?url=${enc(u)}${t ? `&title=${enc(t)}` : ''}` },
+    { id: 'threads', name: 'Threads', href: (u) => `https://www.threads.net/intent/post?text=${enc(u)}` },
+    { id: 'reddit', name: 'Reddit', href: (u) => `https://www.reddit.com/submit?url=${enc(u)}` },
     { id: 'linkedin', name: 'LinkedIn', href: (u) => `https://www.linkedin.com/sharing/share-offsite/?url=${enc(u)}` },
-    { id: 'email', name: 'Email', href: (u, t) => `mailto:?subject=${enc(t || 'SkyReels')}&body=${enc(u)}` },
-    { id: 'sms', name: 'SMS', href: (u, t) => `sms:?&body=${enc(withText(u, t))}` },
+    { id: 'email', name: 'Email', href: (u) => `mailto:?subject=SkyReels&body=${enc(u)}` },
+    { id: 'sms', name: 'SMS', href: (u) => `sms:?&body=${enc(u)}` },
 ];
 
-/** Opens an app's share address: web links in a new tab (the phone hands them to the app), mailto:/sms: in place. */
-export const openShareApp = (app: ShareApp, url: string, text: string) => {
-    const href = app.href(url, text);
+const isAndroidBrowser = () => !isNative && /Android/i.test(navigator.userAgent);
+
+/**
+ * Android's "intent:" address: Chrome opens the installed app straight away, or the
+ * web address when it isn't installed. (A page can't list the apps a phone has.)
+ */
+export const androidIntent = (app: ShareApp, url: string) => {
+    const a = app.android!;
+    return `intent://${a.path(url)}#Intent;scheme=${a.scheme};package=${a.pkg};S.browser_fallback_url=${enc(app.href(url))};end`;
+};
+
+/**
+ * Opens an app with the link: on an Android phone its own app directly when it has
+ * one; otherwise web links in a new tab (the phone may hand them to the app) and
+ * mailto:/sms: in place.
+ */
+export const openShareApp = (app: ShareApp, url: string) => {
+    const href = app.android && isAndroidBrowser() ? androidIntent(app, url) : app.href(url);
     if (/^https?:/.test(href)) window.open(href, '_blank', 'noopener,noreferrer');
     else window.location.href = href;
     rememberApp(app.id);
