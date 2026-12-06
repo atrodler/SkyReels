@@ -1,9 +1,10 @@
 import { test, expect, type Page } from '@playwright/test';
 import { mockBluesky } from './mockBluesky';
 
-// Horizontal swipes go through the app in this order (hooks/useTabSwipe.ts):
-//   side menu ← Home → Explore → Feeds → Trends → Messages: All → Unread → Requests
-//     → Profile: Posts → Replies → Media → Feeds → Lists → notifications panel
+// Horizontal swipes move only between the tabs of the page on screen
+// (hooks/useTabSwipe.ts); pages change with the dock:
+//   Explore → Feeds → Trends · All → Unread → Requests · Posts → Replies → Media → Feeds → Lists
+// Past the first tab the side menu opens, past the last one the notifications panel.
 
 const openApp = async (page: Page) => {
   await mockBluesky(page);
@@ -49,28 +50,53 @@ const swipe = async (page: Page, dx: number, { y = 450, steps = 10 } = {}) => {
 
 const notificationsVisible = (page: Page) => page.getByText('followed you').first().isVisible();
 
-test('swiping left goes Home → Explore → Feeds → Trends → Messages inboxes → Profile tabs → notifications, and back', async ({ page }) => {
-  await openApp(page);
-  const forward = ['search:explore', 'search:feeds', 'search:trends', 'messages:All', 'messages:Unread', 'messages:Requests',
-    'profile:Posts', 'profile:Replies', 'profile:Media', 'profile:Feeds', 'profile:Lists'];
-  for (const expected of forward) {
-    await swipe(page, -250);
-    expect(await where(page)).toBe(expected);
-  }
-  expect(await notificationsVisible(page)).toBe(false);
-  await swipe(page, -250);
-  expect(await notificationsVisible(page)).toBe(true);
+const dock = (page: Page, index: number) => page.locator('div[class*="z-[66]"] button').nth(index);
+const closeNotifications = async (page: Page) => {
   await page.getByRole('button', { name: 'Close notifications' }).click();
   await page.waitForTimeout(800);
-  expect(await notificationsVisible(page)).toBe(false);
+};
+const closeMenu = async (page: Page) => {
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(800);
+};
 
-  const backward = ['profile:Feeds', 'profile:Media', 'profile:Replies', 'profile:Posts',
-    'messages:Requests', 'messages:Unread', 'messages:All', 'search:trends', 'search:feeds', 'search:explore', 'home'];
-  for (const expected of backward) {
+test('swipes change only the tabs of the page on screen; past its ends the menu or notifications open', async ({ page }) => {
+  await openApp(page);
+  // Home has no tabs: left = notifications, never Explore.
+  await swipe(page, -250);
+  expect(await notificationsVisible(page)).toBe(true);
+  expect(await where(page)).toBe('home');
+  await closeNotifications(page);
+
+  const pages: [number, string[]][] = [
+    [1, ['search:explore', 'search:feeds', 'search:trends']],
+    [3, ['messages:All', 'messages:Unread', 'messages:Requests']],
+    [4, ['profile:Posts', 'profile:Replies', 'profile:Media', 'profile:Feeds', 'profile:Lists']],
+  ];
+  for (const [button, tabs] of pages) {
+    await dock(page, button).click();
+    await page.waitForTimeout(900);
+    expect(await where(page)).toBe(tabs[0]);
+    for (const expected of tabs.slice(1)) {
+      await swipe(page, -250);
+      expect(await where(page)).toBe(expected);
+    }
+    // Past the last tab: the notifications panel, the page stays.
+    await swipe(page, -250);
+    expect(await notificationsVisible(page)).toBe(true);
+    expect(await where(page)).toBe(tabs[tabs.length - 1]);
+    await closeNotifications(page);
+    for (const expected of tabs.slice(0, -1).reverse()) {
+      await swipe(page, 250);
+      expect(await where(page)).toBe(expected);
+    }
+    // Past the first tab: the side menu, the page stays.
+    expect(await menuVisible(page)).toBe(false);
     await swipe(page, 250);
-    expect(await where(page)).toBe(expected);
+    expect(await menuVisible(page)).toBe(true);
+    expect(await where(page)).toBe(tabs[0]);
+    await closeMenu(page);
   }
-  expect(await menuVisible(page)).toBe(false);
 });
 
 test('swiping right on Home opens the side menu', async ({ page }) => {
@@ -87,17 +113,24 @@ test('a short slow swipe stays where it was', async ({ page }) => {
   await openApp(page);
   await swipe(page, -60);
   expect(await where(page)).toBe('home');
+  expect(await notificationsVisible(page)).toBe(false);
   await swipe(page, 60);
   expect(await menuVisible(page)).toBe(false);
-  await swipe(page, -250);
+  await dock(page, 1).click();
+  await page.waitForTimeout(900);
   await swipe(page, -60);
   expect(await where(page)).toBe('search:explore');
 });
 
-test('back undoes swipes one screen at a time', async ({ page }) => {
+test('back undoes swipes one section at a time', async ({ page }) => {
   await openApp(page);
+  await dock(page, 1).click();
+  await page.waitForTimeout(900);
   await swipe(page, -250);
   await swipe(page, -250);
+  expect(await where(page)).toBe('search:trends');
+  await page.evaluate(() => { history.back(); });
+  await page.waitForTimeout(900);
   expect(await where(page)).toBe('search:feeds');
   await page.evaluate(() => { history.back(); });
   await page.waitForTimeout(900);
@@ -118,11 +151,12 @@ test('swiping sideways on a photo gallery changes photo, not tab', async ({ page
   await expect(page.getByText('A gallery with three images.').first()).toBeInViewport();
   await swipe(page, -250, { y: 400 });
   expect(await where(page)).toBe('home');
+  expect(await notificationsVisible(page)).toBe(false);
 });
 
 test("back undoes swipes between the profile's tabs", async ({ page }) => {
   await openApp(page);
-  await page.locator('div[class*="z-[66]"] button').nth(4).click();
+  await dock(page, 4).click();
   await page.waitForTimeout(800);
   expect(await where(page)).toBe('profile:Posts');
   await swipe(page, -250);

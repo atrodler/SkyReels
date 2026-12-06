@@ -33,7 +33,7 @@ import { useSwipePager } from './hooks/useSwipePager';
 import { useImagePreload } from './hooks/useImagePreload';
 import { useAppStore, HIDE_TEXT_ONLY_STORAGE_KEY } from './store/useAppStore';
 import { useBackState, useBackOverlay } from './hooks/useBackState';
-import { useTabSwipe, animateValue, type SwipeDirection, type SwipeMover } from './hooks/useTabSwipe';
+import { useTabSwipe, type SwipeDirection, type SwipeMover } from './hooks/useTabSwipe';
 import { startBackNavigation, goBack, TAB_STATE_ID, PROFILE_STATE_ID } from './services/backNavigation';
 import ExitHint from './components/ExitHint';
 import { logger } from './services/logger';
@@ -43,7 +43,7 @@ import { usePreferencesQuery, useModerationOpts, useHiddenPostUris } from './hoo
 import { type DeviceSettings } from './utils/deviceSettings';
 import { moderateLocalPost, withWarning, passesHomeFeedPrefs } from './utils/moderation';
 import { initCapacitor, hideSplash, onHardwareBack } from './services/capacitor';
-import { TAB_SCROLL_DURATION_MS, INFINITE_SCROLL_ROOT_MARGIN, FEED_VIRTUAL_WINDOW, FOCUS_HOLD_MS, FOCUS_LOCK_HOLD_MS, TAB_SETTLE_MS, OUT_OF_FOCUS_CLASS, TAB_SWIPE_SETTLE_MS } from './config';
+import { TAB_SCROLL_DURATION_MS, INFINITE_SCROLL_ROOT_MARGIN, FEED_VIRTUAL_WINDOW, FOCUS_HOLD_MS, FOCUS_LOCK_HOLD_MS, TAB_SETTLE_MS, OUT_OF_FOCUS_CLASS } from './config';
 
 const ScrollingTabLabel: React.FC<{
     text: string;
@@ -808,26 +808,10 @@ const App: React.FC = () => {
         if (isAuthenticated) startBackNavigation();
     }, [isAuthenticated]);
 
-    // ── Horizontal swipes: menu ← Home → Explore → Feeds → Trends → Messages (All → Unread → Requests) → Profile ──
-    const pageMover = (direction: SwipeDirection): SwipeMover | null => {
-        const el = mainScrollRef.current;
-        if (!el) return null;
-        const width = el.clientWidth;
-        const page = Math.round(el.scrollLeft / width);
-        const target = page + direction;
-        if (target < TAB.HOME || target > TAB.PROFILE) return null;
-        // Arriving at Search from the right shows its last section (Trends).
-        if (target === TAB.SEARCH) searchTabRef.current?.jumpToSubTab(direction === 1 ? 'EXPLORE' : 'TRENDS');
-        // Same for Messages: from the right it shows its last inbox (Requests).
-        if (target === TAB.ACTIVITY) messagesSwipeRef.current?.jumpToInbox(direction === 1 ? 'first' : 'last');
-        el.style.scrollSnapType = 'none';
-        return {
-            move: (dx) => { el.scrollLeft = page * width + direction * Math.min(dx, width); },
-            settle: (go) => animateValue(el.scrollLeft, (go ? target : page) * width, TAB_SWIPE_SETTLE_MS,
-                (left) => { el.scrollLeft = left; },
-                () => { el.style.scrollSnapType = ''; }),
-        };
-    };
+    // ── Horizontal swipes: only between the tabs of the page on screen ──
+    // (Explore → Feeds → Trends, All → Unread → Requests, Posts → … → Lists).
+    // Pages change with the dock. Past the first tab the side menu opens, past
+    // the last one the notifications panel; Home has no tabs, so both at once.
     /** The side menu (from the left) or the notifications panel (from the
      *  right) follows the finger, then opens or slides back. */
     const panelMover = (side: 'left' | 'right'): SwipeMover | null => {
@@ -866,15 +850,13 @@ const App: React.FC = () => {
     useTabSwipe(mainScrollRef, !isAuthChecking && isAuthenticated && !isFullScreenHeld && !isFocusLocked && !isMenuOpen && !isNotificationsOpen && !isChatOpen,
         (direction) => {
             const page = mainScrollRef.current ? Math.round(mainScrollRef.current.scrollLeft / mainScrollRef.current.clientWidth) : activeIndex;
-            if (page === TAB.HOME && direction === -1) return panelMover('left');
-            if (page === TAB.SEARCH) return searchTabRef.current?.subTabMover(direction) ?? pageMover(direction);
-            if (page === TAB.ACTIVITY) return messagesSwipeRef.current?.subTabMover(direction) ?? pageMover(direction);
-            if (page === TAB.PROFILE) {
-                // Posts → Replies → Media → Feeds → Lists, then the notifications panel.
-                return profileSwipeRef.current?.subTabMover(direction)
-                    ?? (direction === 1 ? panelMover('right') : pageMover(direction));
-            }
-            return pageMover(direction);
+            const tabs = page === TAB.SEARCH ? searchTabRef.current
+                : page === TAB.ACTIVITY ? messagesSwipeRef.current
+                : page === TAB.PROFILE ? profileSwipeRef.current
+                : null;
+            const sub = page === TAB.HOME ? 'edge' : tabs ? tabs.subTabMover(direction) : null;
+            if (sub !== 'edge') return sub;
+            return panelMover(direction === 1 ? 'right' : 'left');
         });
 
     const handleDockSameTap = (index: number) => {

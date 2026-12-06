@@ -266,7 +266,7 @@ test('a short drag closes the actions again, and back closes the delete sheet', 
   expect(await currentTab(page)).toBe(2);
 });
 
-test('a finger swipe on a conversation opens its actions without changing tab; elsewhere it changes inbox, then tab', async ({ page }) => {
+test('a finger swipe on a conversation opens its actions without changing tab; elsewhere it changes inbox, never the page', async ({ page }) => {
   await mockBluesky(page);
   await mockChat(page);
   await openMessages(page);
@@ -286,7 +286,7 @@ test('a finger swipe on a conversation opens its actions without changing tab; e
   await expect(row(page, 'Mateo').getByRole('button', { name: 'Mute', exact: true })).toBeInViewport();
 
   // Elsewhere a swipe changes inbox (All → Unread → Requests, like Explore's
-  // sections), then the tab after the last one.
+  // sections); past the last one it opens the notifications panel, never the next page.
   const header = (await page.getByRole('radiogroup', { name: 'Show' }).boundingBox())!;
   const inbox = page.getByRole('radiogroup', { name: 'Show' }).getByRole('radio', { checked: true });
   await fingerSwipe(330, header.y + 20, -200);
@@ -299,7 +299,8 @@ test('a finger swipe on a conversation opens its actions without changing tab; e
   await expect(inbox).toHaveAttribute('aria-label', /^Unread/);
   await fingerSwipe(330, header.y + 20, -200);
   await fingerSwipe(330, header.y + 20, -200);
-  await expect.poll(() => currentTab(page)).toBe(3);
+  await expect(page.getByRole('button', { name: 'Close notifications' })).toBeVisible();
+  expect(await currentTab(page)).toBe(2);
 });
 
 const openLuciaChat = async (page: Page) => {

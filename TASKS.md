@@ -18,6 +18,7 @@
 - **No more reload when coming back to the app** in `npm run dev` (Vite reloaded the page after the phone dropped its live connection; `index.tsx`). **Full screen no longer glitches:** the photo pan pauses instead of restarting, and the 1 px top edge is a black strip instead of `clip-path`.
 - **Chat look S6 · Mono + background G3** (owner chose it after several rounds of mockups in `docs/design/chat-bg/`; rejected: soft blurred backgrounds F1–F6, minimal backgrounds M1–M6).
 - **Report drawer (R1 compact)** for posts, replies, accounts and chat messages: Bluesky's categories + reasons, choice of moderation service, details (CLAUDE.md → *Report drawer*, `tests/report.spec.ts`). Fixes the old reports: the post menu sent no reason, a reply was sent without its cid, "Report account" only showed a toast.
+- **Sideways swipes only change tabs of the page on screen (2026-12-06, owner's choice "option 2", like Instagram/X):** pages change with the dock; past the first/last tab the side menu / notifications open (on Home: right = menu, left = notifications). Before, Home → last profile tab took 11 swipes. `tests/tabswipe.spec.ts`.
 - Open question for the owner: what "+" in a chat should do (Bluesky DMs can't carry photos/videos; today it explains it).
 
 **Previous session: Claude Code (cloud session) · 2026-12-03 · Session 7**

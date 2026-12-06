@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback, useImperativeHandle } from 'react';
 import { createPortal, flushSync } from 'react-dom';
 import { TAB_SWIPE_SETTLE_MS } from '../config';
-import { animateValue, type SwipeDirection, type SwipeMover } from '../hooks/useTabSwipe';
+import { animateValue, type SwipeDirection, type SubTabSwipe } from '../hooks/useTabSwipe';
 import { useBackState, useBackOverlay } from '../hooks/useBackState';
 import { useGestures } from '../hooks/useGestures';
 import { RefreshIndicator } from './RefreshIndicator';
@@ -34,9 +34,7 @@ const RELOAD_AFTER_MS = 60_000;
 
 /** Horizontal swipes between the inboxes (All → Unread → Requests), like Explore's sections. */
 export interface MessagesSwipeHandle {
-    subTabMover: (direction: SwipeDirection) => SwipeMover | null;
-    /** Arriving from another tab: its first or last inbox, without animation. */
-    jumpToInbox: (where: 'first' | 'last') => void;
+    subTabMover: (direction: SwipeDirection) => SubTabSwipe;
 }
 const INBOXES: ConversationFilter[] = ['all', 'unread', 'requests'];
 
@@ -109,7 +107,7 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
             const el = listContentRef.current;
             if (!el || isSearchOpen) return null;
             const target = INBOXES.indexOf(filter) + direction;
-            if (target < 0 || target >= INBOXES.length) return null;
+            if (target < 0 || target >= INBOXES.length) return 'edge';
             const width = el.clientWidth;
             const place = (x: number) => {
                 el.style.transform = x ? `translateX(${x}px)` : '';
@@ -127,7 +125,6 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
                 },
             };
         },
-        jumpToInbox: (where) => { if (!isSearchOpen) setFilter(where === 'first' ? INBOXES[0] : INBOXES[INBOXES.length - 1]); },
     }), [filter, isSearchOpen]);
 
     // Sync active convo state with parent (App.tsx)

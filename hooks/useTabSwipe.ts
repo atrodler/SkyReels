@@ -27,6 +27,11 @@ export interface SwipeMover {
     settle: (go: boolean) => void;
 }
 
+/** What a page's tabs answer for a swipe: a mover to the next tab, 'edge' when
+ *  there is no tab that way (the side menu / notifications panel opens instead),
+ *  or null when swipes are off there (e.g. a post viewer is open). */
+export type SubTabSwipe = SwipeMover | 'edge' | null;
+
 /** 1 = finger moving left (towards the next screen), -1 = moving right. */
 export type SwipeDirection = 1 | -1;
 

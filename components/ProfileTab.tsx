@@ -16,13 +16,13 @@ import { TextPostThumbnail } from './TextPostThumbnail';
 import { useImagePreload } from "../hooks/useImagePreload";
 import { useAppStore } from '../store/useAppStore';
 import { OUT_OF_FOCUS_CLASS, TAB_SWIPE_SETTLE_MS } from '../config';
-import { animateValue, type SwipeDirection, type SwipeMover } from '../hooks/useTabSwipe';
+import { animateValue, type SwipeDirection, type SubTabSwipe } from '../hooks/useTabSwipe';
 
 /** What App's horizontal swipe can ask the profile (hooks/useTabSwipe.ts). */
 export interface ProfileSwipeHandle {
     /** Moves between Posts / Replies / Media / Feeds / Lists, or null at the
      *  ends (or while a post is open), so the swipe goes on to the next screen. */
-    subTabMover: (direction: SwipeDirection) => SwipeMover | null;
+    subTabMover: (direction: SwipeDirection) => SubTabSwipe;
 }
 
 const PROFILE_TAB_IDS = ['Posts', 'Replies', 'Media', 'Feeds', 'Lists'];
@@ -421,7 +421,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
             const el = tabContentRef.current;
             if (!el || selectedPost) return null;
             const target = PROFILE_TAB_IDS.indexOf(currentTabId) + direction;
-            if (target < 0 || target >= PROFILE_TAB_IDS.length) return null;
+            if (target < 0 || target >= PROFILE_TAB_IDS.length) return 'edge';
             const width = el.clientWidth;
             const place = (x: number) => {
                 el.style.transform = x ? `translateX(${x}px)` : '';

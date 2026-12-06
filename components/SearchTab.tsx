@@ -17,7 +17,7 @@ import { useGestures } from '../hooks/useGestures';
 import { RefreshIndicator } from './RefreshIndicator';
 import { useImagePreload } from '../hooks/useImagePreload';
 import { OUT_OF_FOCUS_CLASS, TAB_SWIPE_SETTLE_MS } from '../config';
-import type { SwipeDirection, SwipeMover } from '../hooks/useTabSwipe';
+import type { SwipeDirection, SubTabSwipe } from '../hooks/useTabSwipe';
 
 // ... interfaces
 
@@ -25,10 +25,8 @@ export interface SearchTabHandle {
     scrollToTop: () => void;
     popState: () => boolean;
     /** What a horizontal swipe moves inside this tab (the Explore / Feeds /
-     *  Trends sections), or null when the swipe should change tab instead. */
-    subTabMover: (direction: SwipeDirection) => SwipeMover | null;
-    /** Shows a section without its slide (the tab is arriving off screen). */
-    jumpToSubTab: (tab: SubTab) => void;
+     *  Trends sections). */
+    subTabMover: (direction: SwipeDirection) => SubTabSwipe;
 }
 
 type SubTab = 'EXPLORE' | 'FEEDS' | 'TRENDS';
@@ -456,22 +454,16 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
 
     // Sections sit side by side (Explore, Feeds, Trends) and slide horizontally.
     const subTabIndex = SUB_TABS.indexOf(activeTab);
-    const [instantSubTab, setInstantSubTab] = useState(false);
-    useEffect(() => {
-        if (!instantSubTab) return;
-        const frame = requestAnimationFrame(() => setInstantSubTab(false));
-        return () => cancelAnimationFrame(frame);
-    }, [instantSubTab]);
     const paneStyle = (tab: SubTab, extraTransition = ''): React.CSSProperties => ({
         translate: `${(SUB_TABS.indexOf(tab) - subTabIndex) * 100}% 0`,
-        transition: [extraTransition, instantSubTab ? '' : SUB_TAB_TRANSITION].filter(Boolean).join(', ') || 'none',
+        transition: [extraTransition, SUB_TAB_TRANSITION].filter(Boolean).join(', '),
     });
 
     useImperativeHandle(ref, () => ({
         subTabMover: (direction) => {
             if (isSearchMode || isViewingPost) return null;
             const target = subTabIndex + direction;
-            if (target < 0 || target >= SUB_TABS.length) return null;
+            if (target < 0 || target >= SUB_TABS.length) return 'edge';
             const panes = [exploreScrollRef.current, feedsScrollRef.current, trendsScrollRef.current];
             if (panes.some((pane) => !pane)) return null;
             const transitions = panes.map((pane) => pane!.style.transition);
@@ -494,11 +486,6 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                     if (go) onTabChange(SUB_TABS[target]);
                 },
             };
-        },
-        jumpToSubTab: (tab) => {
-            if (tab === activeTab) return;
-            setInstantSubTab(true);
-            onTabChange(tab);
         },
         scrollToTop: () => {
             if (selectedSearchPost !== null || selectedExploreIndex !== null) {
