@@ -354,6 +354,9 @@ export const startBackNavigation = () => {
 /** Call right before changing page from the dock or the side menu: the page
  *  switch then rebuilds the history instead of adding a step. */
 export const markPageSwitch = () => { pageSwitchAt = now(); };
+/** The next change is its own step even without a new tap (e.g. a notification
+ *  that opens a post, then its comments, then each level of a thread). */
+export const markNewStep = () => { lastInputAt = now(); };
 
 /** Goes back one step. Returns false when the app should close instead (there
  *  is nothing left to undo and the user was already warned). */

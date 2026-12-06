@@ -1,0 +1,147 @@
+import { test, expect, type Page } from '@playwright/test';
+import { mockBluesky, ALICE, BOB } from './mockBluesky';
+
+// Tapping a notification (App.tsx onNotificationClick):
+// - someone followed you → their card over the panel; expanding it hides the
+//   panel; back returns to the card over the panel.
+// - a like on my post → the post; on one of my replies → the thread's post
+//   behind, its comments in front at my reply's level (each level a back step).
+// - a reply to me → the same, at the level of that reply.
+
+const CORS_HEADERS = {
+  'access-control-allow-origin': '*',
+  'access-control-allow-headers': '*, authorization, atproto-proxy, atproto-accept-labelers, content-type',
+};
+const reply = (body: unknown) => ({ status: 200, headers: CORS_HEADERS, contentType: 'application/json', body: JSON.stringify(body) });
+const CID = 'bafyreidfayvfuwqa7qlnopdjiqrxzs6blmoeu4rujcjtnci5beludirz2a';
+const AT = '2026-01-15T11:30:00.000Z';
+
+const postView = (id: string, author: any, text: string) => ({
+  $type: 'app.bsky.feed.defs#postView',
+  uri: `at://${author.did}/app.bsky.feed.post/${id}`, cid: CID, author,
+  record: { $type: 'app.bsky.feed.post', text, createdAt: AT },
+  replyCount: 0, repostCount: 0, likeCount: 1, quoteCount: 0, indexedAt: AT, viewer: {}, labels: [],
+});
+// Bob's photo ← Bob "Level one" ← my reply ← Bob's answer to me.
+const ROOT = { ...postView('portrait', BOB, 'A portrait photo with a caption that is long enough to wrap onto a second line.'),
+  embed: { $type: 'app.bsky.embed.images#view', images: [{ thumb: 'https://img.mock.test/portrait.svg', fullsize: 'https://img.mock.test/portrait.svg', alt: '', aspectRatio: { width: 900, height: 1600 } }] } };
+const LEVEL1 = postView('lvl1', BOB, 'Level one comment.');
+const SIBLING = postView('sib', BOB, 'Another first level comment.');
+const MINE = postView('mine', ALICE, 'My liked reply.');
+const ANSWER = postView('answer', BOB, 'Bob answers my reply.');
+// With a photo: text-only posts are hidden by default.
+const MY_POST = { ...postView('own', ALICE, 'My own root post.'), embed: ROOT.embed };
+
+const node = (post: any, extra: any = {}) => ({ $type: 'app.bsky.feed.defs#threadViewPost', post, ...extra });
+const FULL = node(ROOT, { replies: [
+  node(LEVEL1, { replies: [node(MINE, { replies: [node(ANSWER, { replies: [] })] })] }),
+  node(SIBLING, { replies: [] }),
+] });
+const UP: Record<string, any> = {
+  [MINE.uri]: node(MINE, { parent: node(LEVEL1, { parent: node(ROOT) }) }),
+  [ANSWER.uri]: node(ANSWER, { parent: node(MINE, { parent: node(LEVEL1, { parent: node(ROOT) }) }) }),
+  [MY_POST.uri]: node(MY_POST),
+};
+
+const notification = (reason: string, uri: string, record: any, reasonSubject?: string) => ({
+  uri, cid: CID, author: BOB, reason, reasonSubject, record, isRead: true, indexedAt: AT, labels: [],
+});
+
+const openNotifications = async (page: Page) => {
+  await mockBluesky(page);
+  await page.route(/app\.bsky\.notification\.listNotifications/, (route) => route.fulfill(reply({ notifications: [
+    notification('follow', `at://${BOB.did}/app.bsky.graph.follow/f1`, { $type: 'app.bsky.graph.follow', subject: ALICE.did, createdAt: AT }),
+    notification('like', `at://${BOB.did}/app.bsky.feed.like/l1`, { $type: 'app.bsky.feed.like', subject: { uri: MINE.uri, cid: CID }, createdAt: AT }, MINE.uri),
+    notification('reply', ANSWER.uri, ANSWER.record, MINE.uri),
+    notification('like', `at://${BOB.did}/app.bsky.feed.like/l2`, { $type: 'app.bsky.feed.like', subject: { uri: MY_POST.uri, cid: CID }, createdAt: AT }, MY_POST.uri),
+  ] })));
+  await page.route(/app\.bsky\.feed\.getPostThread/, (route) => {
+    const uri = new URL(route.request().url()).searchParams.get('uri') ?? '';
+    return route.fulfill(reply({ thread: uri === ROOT.uri ? FULL : UP[uri] ?? FULL }));
+  });
+  await page.goto('/');
+  await expect(page.getByText('A portrait photo with a caption').first()).toBeVisible();
+  await page.waitForLoadState('networkidle');
+  await page.waitForTimeout(1000);
+  await page.getByRole('button', { name: 'Open notifications' }).first().click();
+  await page.waitForTimeout(700);
+};
+const back = async (page: Page) => {
+  await page.evaluate(() => { history.back(); });
+  await page.waitForTimeout(900);
+};
+const currentTab = (page: Page) => page.locator('div.snap-x.snap-mandatory').first()
+  .evaluate((el) => Math.round(el.scrollLeft / el.clientWidth));
+/** The level of the comments drawer on screen: the reply it shows on top, or 'root'. */
+const level = (page: Page) => page.evaluate(() => {
+  const strip = [...document.querySelectorAll<HTMLElement>('div.absolute.inset-0.flex')].find((el) => el.style.transform.startsWith('translateX'));
+  if (!strip) return null;
+  const depth = Math.round(-parseFloat(strip.style.transform.replace('translateX(', '')) / 100);
+  if (depth === 0) return 'root';
+  return strip.children[depth]?.querySelector('[data-comment]')?.getAttribute('data-comment') ?? null;
+});
+const followed = (page: Page) => page.getByText('followed you').first();
+
+test('a follow opens their card over the panel; expanding hides the panel; back returns to both', async ({ page }) => {
+  await openNotifications(page);
+  await followed(page).click();
+  const cardPhoto = page.locator('div[class*="z-[900]"] img[alt="Bob Mock"]');
+  await expect(cardPhoto).toBeInViewport();
+  await expect(followed(page)).toBeInViewport();
+  await page.waitForTimeout(700);
+
+  await cardPhoto.click();
+  await expect.poll(() => currentTab(page)).toBe(3);
+  await page.waitForTimeout(900);
+  await expect(page.getByRole('heading', { name: 'Bob Mock' }).first()).toBeAttached();
+  await expect(followed(page)).not.toBeInViewport();
+
+  await back(page);
+  expect(await currentTab(page)).toBe(0);
+  await expect(cardPhoto).toBeInViewport();
+  await expect(followed(page)).toBeInViewport();
+  await back(page); // card → panel
+  await expect(cardPhoto).toHaveCount(0);
+  await expect(followed(page)).toBeInViewport();
+});
+
+test('a like on my own post opens that post', async ({ page }) => {
+  await openNotifications(page);
+  // Not among the posts loaded on my profile: it shows on its own.
+  await page.getByText('liked your post').last().click();
+  await expect(page.getByText('My own root post.').first()).toBeVisible();
+  await expect(page.getByText('A portrait photo with a caption').filter({ visible: true })).toHaveCount(0);
+  expect(await currentTab(page)).toBe(3);
+  await expect(page.locator('[data-comment]')).toHaveCount(0);
+});
+
+test('a like on my reply: the post behind, the comments at my reply; back goes up level by level', async ({ page }) => {
+  await openNotifications(page);
+  await page.getByText('liked your post').first().click();
+  // Level one on top, my reply below it, marked.
+  await expect.poll(() => level(page)).toBe(LEVEL1.uri);
+  await expect(page.locator('[data-focused]')).toHaveAttribute('data-comment', MINE.uri);
+  await expect(page.locator('[data-focused]')).toBeInViewport();
+  expect(await currentTab(page)).toBe(3);
+
+  await back(page);
+  expect(await level(page)).toBe('root');
+  await expect(page.getByText('Another first level comment.')).toBeVisible();
+  await back(page); // comments closed, the post stays
+  await expect(page.locator('[data-comment]')).toHaveCount(0);
+  expect(await currentTab(page)).toBe(3);
+  await back(page); // the post closes: where the notification was opened, panel open
+  expect(await currentTab(page)).toBe(0);
+  await expect(followed(page)).toBeInViewport();
+});
+
+test('a reply to me opens the comments at that reply, with my reply above it', async ({ page }) => {
+  await openNotifications(page);
+  await page.getByText('Bob answers my reply.').first().click();
+  await expect.poll(() => level(page)).toBe(MINE.uri);
+  await expect(page.locator('[data-focused]')).toHaveAttribute('data-comment', ANSWER.uri);
+  await back(page);
+  expect(await level(page)).toBe(LEVEL1.uri);
+  await back(page);
+  expect(await level(page)).toBe('root');
+});

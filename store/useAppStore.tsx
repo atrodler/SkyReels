@@ -57,6 +57,10 @@ export interface AppState {
    setProfileSelectedPost: (post: Post | null) => void;
    selectedPost: Post | null;
    setSelectedPost: (post: Post | null) => void;
+   /** The comments drawer opens at this reply's level of the thread (from a
+    *  notification): the replies from the first level down to it, as uris. */
+   commentFocus: string[] | null;
+   setCommentFocus: (path: string[] | null) => void;
    quotePost: Post | null;
    setQuotePost: (post: Post | null) => void;
    viewingQuotedPost: Post | null;
@@ -125,6 +129,7 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
    const [activeLinksUser, setActiveLinksUser] = useState<User | null>(null);
    const [profileSelectedPost, setProfileSelectedPost] = useState<Post | null>(null);
    const [selectedPost, setSelectedPost] = useState<Post | null>(null);
+   const [commentFocus, setCommentFocus] = useState<string[] | null>(null);
    const [quotePost, setQuotePost] = useState<Post | null>(null);
    const [viewingQuotedPost, setViewingQuotedPost] = useState<Post | null>(null);
    const [shareTarget, setShareTarget] = useState<{ type: 'POST' | 'PROFILE', data: Post | User } | null>(null);
@@ -168,7 +173,7 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
 
          viewingUser, setViewingUser, profileUser, setProfileUser, profileMenuUser, setProfileMenuUser,
          identityUser, setIdentityUser, activeLinksUser, setActiveLinksUser,
-         profileSelectedPost, setProfileSelectedPost, selectedPost, setSelectedPost,
+         profileSelectedPost, setProfileSelectedPost, selectedPost, setSelectedPost, commentFocus, setCommentFocus,
          quotePost, setQuotePost, viewingQuotedPost, setViewingQuotedPost, shareTarget, setShareTarget,
 
          isChatOpen, setIsChatOpen, activeChatConvo, setActiveChatConvo,

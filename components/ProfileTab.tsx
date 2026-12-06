@@ -461,7 +461,8 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
     useEffect(() => {
         if (selectedPost && activeList.length > 0) {
             const index = activeList.findIndex(p => p.id === selectedPost.id);
-            if (index !== -1) {
+            if (index === -1) setProfileFeedIndex(0);
+            else {
                 setProfileFeedIndex(index);
                 setTimeout(() => {
                     if (profileFeedRef.current) {
@@ -653,7 +654,9 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
     };
 
     if (selectedPost) {
-        const displayList = activeList.length > 0 ? activeList : [selectedPost];
+        // A post that isn't in this profile's list (from a notification, a search,
+        // an older post) shows on its own, never someone else's first post instead.
+        const displayList = activeList.some(p => p.id === selectedPost.id) ? activeList : [selectedPost];
         return (
             <div className="absolute inset-0 z-50 bg-black animate-slide-up">
                 <div className={`absolute top-[7px] left-[60px] z-[60] transition-opacity duration-300 ${(isFullScreenHeld || isFocusLocked) ? 'opacity-0 pointer-events-none' : 'opacity-100 pointer-events-auto'}`}>

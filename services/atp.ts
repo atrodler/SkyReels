@@ -647,6 +647,48 @@ export const getPostComments = async (uri: string, sort?: ReplySort): Promise<{ 
     }
 }
 
+/** Where a reply sits: the thread's root post and the replies from the first
+ *  level down to it (uris, the reply itself last). Null if it can't be read. */
+export const getReplyContext = async (uri: string): Promise<{ root: Post; path: string[] } | null> => {
+    if (!agent.session || !uri) return null;
+    const res = await agent.getPostThread({ uri, depth: 0, parentHeight: 1000 });
+    let node = res.data.thread as any;
+    if (!node?.post) return null;
+    const path: string[] = [];
+    while (node.parent?.post) { path.unshift(node.post.uri); node = node.parent; }
+    const rootUri = node.post.record?.reply?.root?.uri;
+    if (rootUri && rootUri !== node.post.uri) {
+        // The chain is broken (a deleted or blocked post): open the root anyway.
+        path.unshift(node.post.uri);
+        const root = await getPostByUri(rootUri);
+        return root ? { root, path } : null;
+    }
+    return { root: mapPostToLocal(node.post), path };
+}
+
+/** A post's replies (like getPostComments) plus the levels to open to show the
+ *  reply `path` ends with: the replies above it, each with its own replies. */
+export const getPostCommentsAt = async (uri: string, path: string[], sort?: ReplySort): Promise<{ comments: Comment[], parentChain: Comment[], stack: Comment[] }> => {
+    const res = await getPostComments(uri, sort);
+    const stack: Comment[] = [];
+    let level = res.comments;
+    for (let i = 0; i < path.length - 1; i++) {
+        const node = level.find((c) => c.uri === path[i]);
+        if (!node) break;
+        if (!node.replies?.some((r) => r.uri === path[i + 1])) {
+            // Deeper than the first load: read this reply's own thread.
+            try {
+                const more = await agent.getPostThread({ uri: node.uri!, depth: 6, parentHeight: 0 });
+                const thread = more.data.thread as any;
+                if (thread?.post) node.replies = mapComment(thread).replies;
+            } catch { break; }
+        }
+        stack.push(node);
+        level = node.replies ?? [];
+    }
+    return { ...res, stack };
+}
+
 // -- FEEDS & LISTS --
 
 export const getPopularFeeds = async (cursor?: string, limit: number = 50): Promise<{ feeds: any[], cursor?: string }> => {

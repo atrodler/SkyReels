@@ -21,7 +21,7 @@ import GlobalModals from './components/GlobalModals';
 import { Icons } from './constants';
 import { Post, User, GeminiSuggestion, StoryGroup, Conversation } from './types';
 import {
-    agent, getTimeline, getAuthorFeed, getPostByUri, getPostAndIsReply, likePost, unlikePost,
+    agent, getTimeline, getAuthorFeed, getPostByUri, getReplyContext, likePost, unlikePost,
     repostPost, deleteRepost, getPostComments, getSavedFeeds, toggleSaveFeed,
     getCurrentUserProfile, getNotifications, markNotificationsSeen, applyContentLanguages,
 } from './services/atp';
@@ -35,7 +35,7 @@ import { useAppStore, HIDE_TEXT_ONLY_STORAGE_KEY } from './store/useAppStore';
 import { useBackState, useBackOverlay } from './hooks/useBackState';
 import { createDockTap, type DockLevels } from './utils/dockTap';
 import { useTabSwipe, type SwipeDirection, type SwipeMover } from './hooks/useTabSwipe';
-import { startBackNavigation, goBack, markPageSwitch, TAB_STATE_ID, PROFILE_STATE_ID } from './services/backNavigation';
+import { startBackNavigation, goBack, markPageSwitch, markNewStep, TAB_STATE_ID, PROFILE_STATE_ID } from './services/backNavigation';
 import ExitHint from './components/ExitHint';
 import { logger } from './services/logger';
 import { useTimelineQuery, useSavedFeedsQuery } from './hooks/useQueries';
@@ -141,7 +141,7 @@ const App: React.FC = () => {
         identityUser, setIdentityUser,
         activeLinksUser, setActiveLinksUser,
         profileSelectedPost, setProfileSelectedPost,
-        selectedPost, setSelectedPost, viewingQuotedPost, setViewingQuotedPost,
+        selectedPost, setSelectedPost, setCommentFocus, viewingQuotedPost, setViewingQuotedPost,
         quotePost, setQuotePost,
         shareTarget, setShareTarget,
 
@@ -631,7 +631,8 @@ const App: React.FC = () => {
     const handleOpenSettings = () => { setIsSettingsOpen(true); setIsMenuOpen(false); };
     const handleManageFeeds = () => { setIsManageFeedsOpen(true); setIsMenuOpen(false); setShowForYouMenu(false); };
     const handleOpenSearch = () => { scrollToPage(1, true); setIsMenuOpen(false); };
-    const handleNavigateToProfile = (user: User) => { setViewingUser(null); setProfileUser(user); setPreviousTabIndex(activeIndex); scrollToPage(3, true); };
+    // The notifications panel hides too; back brings back the card over it.
+    const handleNavigateToProfile = (user: User) => { setViewingUser(null); setIsNotificationsOpen(false); setProfileUser(user); setPreviousTabIndex(activeIndex); scrollToPage(3, true); };
     const handleMessageUser = (user: User) => { setViewingUser(null); setPendingChatUser(user); scrollToPage(2, true); };
     // Stable references: otherwise every post re-renders in the middle of a swipe.
     // Safe with no dependencies: they only use state setters and refs.
@@ -872,7 +873,9 @@ const App: React.FC = () => {
 
     const [dockTap] = useState(createDockTap);
     // Another page: the dock taps start again from the top step.
-    useEffect(() => { dockTap.reset(); }, [activeIndex, dockTap]);
+    /** Someone else's profile whose dock tap already refreshed it (next tap: mine). */
+    const otherProfileRefreshed = useRef<string | null>(null);
+    useEffect(() => { dockTap.reset(); otherProfileRefreshed.current = null; }, [activeIndex, dockTap]);
 
     const handleDockSameTap = (index: number) => {
         // 1. Close any open global drawers/modals first
@@ -910,9 +913,15 @@ const App: React.FC = () => {
             if (viewingUser) { setViewingUser(null); return; }
             if (profileSelectedPost) { setProfileSelectedPost(null); return; }
             if (profileUser) {
-                // Someone else's profile: first its top, then my own profile.
+                // Someone else's profile: its top (if scrolled), then refresh it, then my own profile.
                 const levels = profileSwipeRef.current?.dock;
-                if (levels && !levels.isAtTop()) { levels.scrollToTop(); return; }
+                if (levels && !levels.isAtTop()) { levels.scrollToTop(); otherProfileRefreshed.current = null; return; }
+                if (levels && otherProfileRefreshed.current !== profileUser.id) {
+                    otherProfileRefreshed.current = profileUser.id;
+                    levels.refresh();
+                    return;
+                }
+                otherProfileRefreshed.current = null;
                 setProfileUser(null); setPreviousTabIndex(null); return;
             }
             if (profileSwipeRef.current) dockTap.step(index, profileSwipeRef.current.dock);
@@ -1069,32 +1078,34 @@ const App: React.FC = () => {
                             return;
                         }
 
-                        setIsNotificationsOpen(false);
-                        if (!isUserPaused) setIsPaused(false);
+                        // Closing the panel together with what opens keeps it in the back
+                        // history: back returns to it.
+                        const closePanel = () => { setIsNotificationsOpen(false); if (!isUserPaused) setIsPaused(false); };
 
-                        if (notif.type === 'LIKE' && notif.subjectUri) {
+                        // A like on one of my replies, or someone's reply: the thread's
+                        // post behind, its comments in front at that reply's level.
+                        const target = notif.type === 'COMMENT' ? notif.id : notif.type === 'LIKE' ? notif.subjectUri : undefined;
+                        if (target) {
                             try {
-                                const { post, isReply } = await getPostAndIsReply(notif.subjectUri);
-                                if (!post) { handleUserClick(notif.user); return; }
-                                if (!isReply) {
-                                    // Root post — open it in the profile post viewer
-                                    setProfileUser(null);
-                                    setProfileSelectedPost(post);
-                                    setIsPaused(true);
-                                    scrollToPage(TAB.PROFILE, true);
-                                } else {
-                                    // Reply — open CommentDrawer at that thread level
-                                    setSelectedPost(post);
-                                    setCommentDrawerOpen(true);
+                                const context = await getReplyContext(target);
+                                if (!context) { handleUserClick(notif.user); return; }
+                                closePanel();
+                                setProfileUser(null);
+                                setProfileSelectedPost(context.root);
+                                setIsPaused(true);
+                                scrollToPage(TAB.PROFILE, true);
+                                if (context.path.length > 0) {
+                                    // Its own back step: back closes the comments, then the post.
+                                    setTimeout(() => {
+                                        markNewStep();
+                                        setSelectedPost(context.root);
+                                        setCommentFocus(context.path);
+                                        setCommentDrawerOpen(true);
+                                    }, 60);
                                 }
                             } catch { handleUserClick(notif.user); }
-                        } else if (notif.type === 'COMMENT' && notif.subjectUri) {
-                            try {
-                                const post = await getPostByUri(notif.subjectUri);
-                                if (post) { setSelectedPost(post); setCommentDrawerOpen(true); }
-                                else handleUserClick(notif.user);
-                            } catch { handleUserClick(notif.user); }
                         } else if (notif.type === 'QUOTE') {
+                            closePanel();
                             try {
                                 // notif.id is the quote post's URI
                                 const post = await getPostByUri(notif.id);
@@ -1107,6 +1118,7 @@ const App: React.FC = () => {
                             } catch { handleUserClick(notif.user); }
                         } else if (notif.subjectUri) {
                             // REPOST and any other types
+                            closePanel();
                             try {
                                 const post = await getPostByUri(notif.subjectUri);
                                 if (post) { setSelectedPost(post); setCommentDrawerOpen(true); }

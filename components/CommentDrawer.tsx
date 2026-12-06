@@ -6,7 +6,9 @@ import { useOpeningSlide } from '../hooks/useOpeningSlide';
 import { useBackState, useBackOverlay } from '../hooks/useBackState';
 import { Icons, MOCK_COMMENTS, CURRENT_USER, linkifyText } from '../constants';
 import { Post, Comment, User } from '../types';
-import { getPostComments, getProfile } from '../services/atp';
+import { getPostComments, getPostCommentsAt, getProfile } from '../services/atp';
+import { markNewStep } from '../services/backNavigation';
+import { useAppStore } from '../store/useAppStore';
 import { usePreferencesQuery } from '../hooks/usePreferences';
 import { useLikeMutation, useUnlikeMutation } from '../hooks/useQueries';
 import UserHandle from './UserHandle';
@@ -37,6 +39,8 @@ interface CommentItemProps {
     onOpenProfileMenu?: (user: User, text?: string, uri?: string, commentId?: string) => void;
     onImageClick?: (url: string, videoUrl?: string) => void;
     showLine?: boolean;
+    /** The reply a notification pointed at: marked and scrolled into view. */
+    isFocused?: boolean;
 }
 
 const CommentItem: React.FC<CommentItemProps> = ({
@@ -51,8 +55,10 @@ const CommentItem: React.FC<CommentItemProps> = ({
     onTagClick,
     onOpenProfileMenu,
     onImageClick,
-    showLine = false
+    showLine = false,
+    isFocused = false,
 }) => {
+
     const likeMutation = useLikeMutation();
     const unlikeMutation = useUnlikeMutation();
     
@@ -90,7 +96,8 @@ const CommentItem: React.FC<CommentItemProps> = ({
     const bottomSegmentStart = 30;
 
     return (
-        <div className="relative flex flex-col pt-1 pb-0.5 transform translate-z-0">
+        <div data-comment={comment.uri} data-focused={isFocused || undefined}
+            className={`relative flex flex-col pt-1 pb-0.5 transform translate-z-0 ${isFocused ? 'before:absolute before:-inset-x-2 before:inset-y-0 before:rounded-xl before:bg-blue-500/10 before:ring-1 before:ring-blue-400/30 before:pointer-events-none' : ''}`}>
             <div className="flex gap-2 relative">
                 {showLine && (
                     <>
@@ -374,6 +381,10 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
     const [isMaximized, setIsMaximized] = useState(false);
     const [enlargedMedia, setEnlargedMedia] = useState<{ url: string; videoUrl?: string } | null>(null);
     const [isEmojiDrawerOpen, setIsEmojiDrawerOpen] = useState(false);
+    // From a notification: open the thread down to this reply, one level per back step.
+    const { commentFocus, setCommentFocus } = useAppStore();
+    const [focusedId, setFocusedId] = useState<string | null>(null);
+    const [pendingLevels, setPendingLevels] = useState<Comment[]>([]);
 
     const lastPostUriRef = useRef<string | null>(null);
     // Settings → Thread Sort Order (read when a post's replies load).
@@ -409,7 +420,11 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
             setDragOffset(0);
 
             const postUri = post?.uri || 'mock';
-            if (lastPostUriRef.current !== postUri) {
+            const focus = commentFocus;
+            if (lastPostUriRef.current !== postUri || focus) {
+                if (focus) setCommentFocus(null);
+                setFocusedId(focus?.[focus.length - 1] ?? null);
+                setPendingLevels([]);
                 setNavigationStack([]);
                 setIsMaximized(false);
                 lastIsMaximizedRef.current = false;
@@ -423,7 +438,12 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
                     setParentChain([]);
                     setShowParentChain(true);
                     const load = async () => {
-                        if (post.uri && !post.uri.includes('mock')) {
+                        if (post.uri && !post.uri.includes('mock') && focus?.length) {
+                            const res = await getPostCommentsAt(post.uri, focus, threadSortRef.current);
+                            setRootComments(res.comments);
+                            setParentChain(res.parentChain);
+                            setPendingLevels(res.stack);
+                        } else if (post.uri && !post.uri.includes('mock')) {
                             const res = await getPostComments(post.uri, threadSortRef.current);
                             setRootComments(res.comments);
                             setParentChain(res.parentChain);
@@ -452,12 +472,23 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
             timeout = setTimeout(() => {
                 setIsRendered(false);
                 setReplyingTo(null);
+                setFocusedId(null);
                 setNewComment('');
                 setEnlargedMedia(null);
             }, 400);
         }
         return () => clearTimeout(timeout);
-    }, [isOpen, post]);
+    }, [isOpen, post, commentFocus]);
+    // The levels above the focused reply slide in one by one, each its own back step.
+    useEffect(() => {
+        if (!isOpen || isLoadingComments || pendingLevels.length === 0) return;
+        const timer = setTimeout(() => {
+            markNewStep();
+            setNavigationStack(prev => [...prev, pendingLevels[0]]);
+            setPendingLevels(prev => prev.slice(1));
+        }, 320);
+        return () => clearTimeout(timer);
+    }, [isOpen, isLoadingComments, pendingLevels]);
     useOpeningSlide(isOpen && isRendered, isAnimating, setIsAnimating);
 
     // ... (auto-expanding textarea effect) ...
@@ -613,14 +644,21 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
     }, [onOpenProfileMenu]);
 
     useEffect(() => {
-        if (navigationStack.length === 0) {
-            if (rootScrollRef.current) rootScrollRef.current.scrollTop = scrollPositionsRef.current['root'] || 0;
-        } else {
-            const last = navigationStack[navigationStack.length - 1];
-            const el = stackScrollRefs.current[last.id];
-            if (el) (el as HTMLDivElement).scrollTop = scrollPositionsRef.current[last.id] || 0;
+        const last = navigationStack[navigationStack.length - 1];
+        const id = last ? last.id : 'root';
+        const el = (last ? stackScrollRefs.current[last.id] : rootScrollRef.current) as HTMLDivElement | null;
+        if (!el) return;
+        const saved = scrollPositionsRef.current[id];
+        el.scrollTop = saved || 0;
+        // First time on the level of a notification's reply: centre it (not
+        // scrollIntoView, which would also scroll the sideways stack).
+        const focused = el.querySelector<HTMLElement>(':scope [data-focused]');
+        if (saved === undefined && focused && pendingLevels.length === 0) {
+            const box = el.getBoundingClientRect();
+            const item = focused.getBoundingClientRect();
+            el.scrollTop += item.top - box.top - (el.clientHeight - item.height) / 2;
         }
-    }, [navigationStack]);
+    }, [navigationStack, pendingLevels.length, isLoadingComments]);
 
     if (!isRendered) return null;
 
@@ -753,6 +791,7 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
                                                 <CommentItem
                                                     key={comment.id}
                                                     comment={comment}
+                                                    isFocused={comment.id === focusedId}
                                                     onReply={setReplyingTo}
                                                     onViewThread={handleViewThread}
                                                     onHandleClick={handleInTextHandleClick}
@@ -803,6 +842,7 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
                                                 <CommentItem
                                                     key={reply.id}
                                                     comment={reply}
+                                                    isFocused={reply.id === focusedId}
                                                     isReply
                                                     isLast={ridx === filteredReplies.length - 1}
                                                     onReply={setReplyingTo}
