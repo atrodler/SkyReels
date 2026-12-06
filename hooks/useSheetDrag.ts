@@ -39,9 +39,13 @@ export const useSheetDrag = (
     sheetRef: RefObject<HTMLElement | null>,
     enabled: boolean,
     onClose: () => void,
+    /** true: a long pull springs the sheet back and calls `onClose` (e.g. "back to the previous view" inside the sheet). */
+    stay = false,
 ) => {
     const onCloseRef = useRef(onClose);
     onCloseRef.current = onClose;
+    const stayRef = useRef(stay);
+    stayRef.current = stay;
 
     useEffect(() => {
         const sheet = sheetRef.current;
@@ -123,7 +127,7 @@ export const useSheetDrag = (
             sheet.style.transition = `transform ${SETTLE_MS}ms ${SHEET_EASING}`;
             // Closing: keep sliding down even if the sheet's own classes take a
             // moment to switch to "closed" (back navigation closes it a bit later).
-            sheet.style.transform = close ? 'translateY(100%)' : '';
+            sheet.style.transform = close && !stayRef.current ? 'translateY(100%)' : '';
             settleTimer = window.setTimeout(clearInline, SETTLE_MS + 50);
             if (close) onCloseRef.current();
         };

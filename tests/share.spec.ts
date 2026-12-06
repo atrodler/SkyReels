@@ -58,14 +58,58 @@ test('picked people get the post as a message, with the note; then it closes', a
   await expect(sheet).toHaveCount(0, { timeout: 3000 });
 });
 
-test('someone who takes no messages shows a lock and why, and cannot be picked', async ({ page }) => {
+test('people who take no messages from me are not shown', async ({ page }) => {
   const { sheet } = await openShare(page);
-  const carol = sheet.locator('[data-share-person="carol.mock.test"]');
-  await expect(carol).toHaveAttribute('aria-label', /Doesn't take messages/);
-  await carol.click();
-  await expect(page.getByRole('status')).toContainText("Carol Mock: doesn't take messages");
-  await expect(carol).toHaveAttribute('aria-pressed', 'false');
-  await expect(sheet.getByRole('button', { name: /^Send/ })).toBeDisabled();
+  await expect(sheet.locator('[data-share-person="bob.mock.test"]')).toBeVisible();
+  await expect(sheet.locator('[data-share-person="carol.mock.test"]')).toHaveCount(0);
+});
+
+test('with many people the 8th place is "See more": a long list in the same drawer, picks are kept', async ({ page }) => {
+  const { state } = await mockBluesky(page);
+  const many = Array.from({ length: 12 }, (_, i) => ({
+    ...BOB_FOLLOWS_ME, did: `did:plc:friend${i}`, handle: `friend${i}.mock.test`, displayName: `Friend ${i}`,
+  }));
+  await page.route(/app\.bsky\.graph\.getFollows/, (route) => route.fulfill(reply({ subject: { ...BOB, $type: 'app.bsky.actor.defs#profileView' }, follows: [...many, CAROL] })));
+  await page.goto('/');
+  await expect(page.getByText('A portrait photo with a caption').first()).toBeVisible();
+  await page.waitForLoadState('networkidle');
+  await page.getByRole('button', { name: 'Share' }).first().click();
+  const sheet = page.getByRole('dialog', { name: 'Share post' });
+
+  await expect(sheet.locator('[data-share-person]')).toHaveCount(7);
+  await sheet.locator('[data-share-person="friend1.mock.test"]').click();
+  await sheet.getByRole('button', { name: /^See more, 5 more/ }).click();
+
+  const list = page.getByRole('dialog', { name: 'People' });
+  await expect(list.locator('[data-share-row]')).toHaveCount(12);
+  await expect(list.locator('[data-share-row="friend1.mock.test"]')).toHaveAttribute('aria-pressed', 'true');
+  await list.locator('[data-share-row="friend10.mock.test"]').click();
+  await expect(list.getByRole('button', { name: 'Remove Friend 10' })).toBeVisible();
+  await expect(list.getByRole('button', { name: /^Send/ })).toHaveText('Send (2)');
+
+  // Typing narrows the list.
+  await list.getByRole('textbox', { name: 'Search people' }).fill('friend 11');
+  await expect(list.locator('[data-share-row]')).toHaveCount(1);
+  await list.getByRole('textbox', { name: 'Search people' }).fill('');
+
+  // Back: the main view, picks kept (one picked from the list shows up in the grid).
+  await list.getByRole('button', { name: 'Back' }).click();
+  await expect(sheet.getByRole('button', { name: /^Send/ })).toHaveText('Send (2)');
+  await expect(sheet.locator('[data-share-person="friend10.mock.test"]')).toHaveAttribute('aria-pressed', 'true');
+  await sheet.getByRole('button', { name: /^Send/ }).click();
+  await expect.poll(() => sends(state).length).toBe(2);
+});
+
+test('Share to, QR and the list are views of the same drawer (no second sheet)', async ({ page }) => {
+  const { sheet } = await openShare(page);
+  await sheet.getByRole('button', { name: 'Share to' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(1);
+  await expect(page.getByRole('dialog', { name: 'Share to' })).toBeVisible();
+  await page.getByRole('dialog', { name: 'Share to' }).getByRole('button', { name: 'Back' }).click();
+  await expect(sheet).toBeVisible();
+  await sheet.getByRole('button', { name: 'QR code' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(1);
+  await expect(page.getByRole('dialog', { name: 'QR code' })).toBeVisible();
 });
 
 test('Copy link copies the bsky.app link and says so for 2 seconds', async ({ page, context }) => {

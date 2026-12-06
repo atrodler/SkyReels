@@ -1,8 +1,9 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useOpeningSlide } from '../hooks/useOpeningSlide';
 import { useSheetDrag } from '../hooks/useSheetDrag';
 import { useBackState } from '../hooks/useBackState';
 import { useAvatarColor } from '../hooks/useAvatarColor';
+import { useKeyboardInset } from '../hooks/useKeyboardInset';
 import { Icons } from '../constants';
 import { Post, User } from '../types';
 import { agent, getConversations, getFollowing, searchUsers, sendDirectMessage } from '../services/atp';
@@ -15,15 +16,20 @@ import {
 import { QR_CARD, QR_MARGIN, qrModules, cardColors, drawQrCard } from '../utils/qrCard';
 
 /*
- * Share drawer (owner 2026-12-06; docs/design/share/options-5.png, QR = options-6.png Q1).
- * One glass sheet: what is shared on top → search people → a 4 × 2 grid of people
- * (multi-select; a lock on people who don't take messages from me) → Copy link →
- * Share to… / QR code → message + Send. Send really sends a Bluesky DM to each
- * person (the post goes as an embedded post; a profile as its link).
- * "Share to" and "QR code" open a second sheet over it (a back step each).
+ * Share drawer (owner 2026-12-06; docs/design/share/options-5.png, options-6.png Q1,
+ * options-7.png). One glass sheet: what is shared on top → search people → a 4 × 2
+ * grid of people (multi-select; the 8th place is "See more" when there are more) →
+ * Copy link → Share to… / QR code → message + Send. Send really sends a Bluesky DM
+ * to each person (the post goes as an embedded post; a profile as its link).
+ * People who don't take messages from me are never shown.
+ * "Share to", "QR code" and "See more" (a long list of people) are views of the same
+ * sheet: its content slides sideways and its height follows (a back step each;
+ * back / Escape / pulling it down return to the main view).
+ * While the keyboard is open the sheet sits on top of it, and the preview folds away.
  */
 
 const GRID_SIZE = 8;
+const SEARCH_LIMIT = 40;
 const SEARCH_DELAY_MS = 250;
 const COPIED_MS = 2000;
 const NOTICE_MS = 3500;
@@ -35,7 +41,7 @@ interface ShareDrawerProps {
     profile?: User;
 }
 
-type Sub = 'apps' | 'qr' | null;
+type View = 'main' | 'apps' | 'qr' | 'list';
 interface Person { user: User; fromChat: boolean }
 
 /** Why I can't send to them, or null. Someone I already chat with only stops taking messages when blocked or "nobody". */
@@ -109,57 +115,54 @@ const WideTile: React.FC<{ icon: any; label: string; sub?: string; onClick: () =
     </button>
 );
 
-const PersonCell: React.FC<{ person: Person; selected: boolean; onTap: (p: Person) => void }> = ({ person, selected, onTap }) => {
-    const lock = shareLock(person);
-    const name = firstName(person.user);
-    return (
-        <button
-            type="button"
-            data-share-person={person.user.handle}
-            aria-pressed={selected}
-            aria-label={`${person.user.displayName || person.user.handle}${lock ? `, ${lock}` : ''}`}
-            onClick={() => onTap(person)}
-            className="flex flex-col items-center gap-1.5 min-w-0 active:scale-95 transition-transform"
-        >
-            <span className="relative">
-                <Avatar user={person.user} size={58} className={`border-2 transition-colors ${selected ? 'border-blue-500' : 'border-transparent'} ${lock ? 'opacity-40' : ''}`} />
-                {selected && <span className="absolute -bottom-0.5 -right-0.5 w-[20px] h-[20px] rounded-full bg-blue-500 border-2 border-[#111] flex items-center justify-center"><Icons.Check size={11} strokeWidth={3.5} className="text-white" /></span>}
-                {lock && <span className="absolute inset-0 flex items-center justify-center"><Icons.Lock size={16} className="text-white/90" /></span>}
-            </span>
-            <span className={`text-[11px] truncate max-w-[72px] ${selected ? 'text-white font-bold' : lock ? 'text-gray-600' : 'text-gray-400'}`}>{name}</span>
-        </button>
-    );
-};
+const PersonCell: React.FC<{ person: Person; selected: boolean; onTap: (p: Person) => void }> = ({ person, selected, onTap }) => (
+    <button
+        type="button"
+        data-share-person={person.user.handle}
+        aria-pressed={selected}
+        aria-label={person.user.displayName || person.user.handle}
+        onClick={() => onTap(person)}
+        className="flex flex-col items-center gap-1.5 min-w-0 active:scale-95 transition-transform"
+    >
+        <span className="relative">
+            <Avatar user={person.user} size={58} className={`border-2 transition-colors ${selected ? 'border-blue-500' : 'border-transparent'}`} />
+            {selected && <span className="absolute -bottom-0.5 -right-0.5 w-[20px] h-[20px] rounded-full bg-blue-500 border-2 border-[#111] flex items-center justify-center"><Icons.Check size={11} strokeWidth={3.5} className="text-white" /></span>}
+        </span>
+        <span className={`text-[11px] truncate max-w-[72px] ${selected ? 'text-white font-bold' : 'text-gray-400'}`}>{firstName(person.user)}</span>
+    </button>
+);
 
-/** A second sheet over the main one ("Share to", "QR code"): its own slide, drag down = back. */
-const SubSheet: React.FC<{ open: boolean; label: string; onBack: () => void; children: React.ReactNode }> = ({ open, label, onBack, children }) => {
-    const [isRendered, setIsRendered] = useState(false);
-    const [isAnimating, setIsAnimating] = useState(false);
-    const ref = useRef<HTMLDivElement>(null);
-    useEffect(() => {
-        if (open) { setIsRendered(true); return; }
-        setIsAnimating(false);
-        const t = setTimeout(() => setIsRendered(false), 400);
-        return () => clearTimeout(t);
-    }, [open]);
-    useOpeningSlide(open && isRendered, isAnimating, setIsAnimating);
-    useSheetDrag(ref, isRendered, onBack);
-    if (!isRendered) return null;
-    return (
-        <div className="absolute inset-0 z-10 flex items-end justify-center pointer-events-none" data-share-sub>
-            <div className={`absolute inset-0 bg-black/40 pointer-events-auto transition-opacity duration-[400ms] ${isAnimating ? 'opacity-100' : 'opacity-0'}`} onClick={onBack} />
-            <div
-                ref={ref}
-                role="dialog"
-                aria-label={label}
-                className={`relative w-full max-w-md max-h-[calc(100dvh-70px)] flex flex-col rounded-t-[28px] bg-[#0a0a0a]/90 backdrop-blur-3xl border-t border-white/10 pointer-events-auto transition-transform duration-[400ms] ease-[cubic-bezier(0.32,0.72,0,1)] ${isAnimating ? 'translate-y-0' : 'translate-y-full'}`}
-            >
-                <div className="mx-auto w-10 h-1.5 rounded-full bg-white/20 mt-2 mb-2 shrink-0" />
-                {children}
-            </div>
-        </div>
-    );
-};
+/** The grid's last place when there are more people than fit: opens the long list. */
+const SeeMoreCell: React.FC<{ count: number; onClick: () => void }> = ({ count, onClick }) => (
+    <button type="button" onClick={onClick} aria-label={`See more, ${count} more`} className="flex flex-col items-center gap-1.5 min-w-0 active:scale-95 transition-transform">
+        <span className="w-[58px] h-[58px] rounded-full border border-dashed border-white/30 bg-white/5 flex flex-col items-center justify-center leading-none text-blue-300">
+            <Icons.ChevronsDown size={18} />
+            <span className="text-[10px] font-bold mt-0.5">+{count}</span>
+        </span>
+        <span className="text-[11px] font-bold text-blue-300">See more</span>
+    </button>
+);
+
+/** A row of the long list (See more): avatar, name, handle and a round check. */
+const PersonRow: React.FC<{ person: Person; selected: boolean; onTap: (p: Person) => void }> = ({ person, selected, onTap }) => (
+    <button
+        type="button"
+        data-share-row={person.user.handle}
+        aria-pressed={selected}
+        aria-label={person.user.displayName || person.user.handle}
+        onClick={() => onTap(person)}
+        className="w-full h-[60px] px-3.5 flex items-center gap-3 text-left border-b border-white/[0.06] last:border-b-0 active:bg-white/10 transition-colors"
+    >
+        <Avatar user={person.user} size={40} />
+        <span className="flex-1 min-w-0 leading-tight">
+            <span className="block text-[14px] font-bold text-white truncate">{person.user.displayName || person.user.handle}</span>
+            <span className="block text-[12px] text-gray-400 truncate">@{person.user.handle}</span>
+        </span>
+        {selected
+            ? <span className="w-[24px] h-[24px] rounded-full bg-blue-500 flex items-center justify-center shrink-0"><Icons.Check size={14} strokeWidth={3} className="text-white" /></span>
+            : <span className="w-[24px] h-[24px] rounded-full border-2 border-white/25 shrink-0" />}
+    </button>
+);
 
 // ── "Share to": recent apps (wide), all apps (squares), the phone's own menu ──
 
@@ -188,7 +191,7 @@ const AppsSheet: React.FC<{ post: Post | null; profile?: User; url: string; text
     };
     return (
         <div className="flex flex-col min-h-0">
-            <div className="overflow-y-auto no-scrollbar px-4 pb-3">
+            <div className={`overflow-y-auto no-scrollbar px-4 ${canSystemShare() ? 'pb-3' : 'pb-[calc(24px+env(safe-area-inset-bottom))]'}`}>
                 <Preview post={post} profile={profile} />
                 {recent.length > 0 && (
                     <section aria-label="Recent">
@@ -295,13 +298,23 @@ const QrSheet: React.FC<{ who: User; url: string; colorImage: string; colorKey: 
 
 // ── The drawer ──
 
+const VIEW_TITLES: Record<View, string> = { main: '', apps: 'Share to', qr: 'QR code', list: 'People' };
+const SLIDE_MS = 320;
+const EASE = 'cubic-bezier(0.32, 0.72, 0, 1)';
+const SLIDE_KEYFRAMES = `@keyframes share-from-right{from{transform:translateX(28%);opacity:0}to{transform:none;opacity:1}}
+@keyframes share-from-left{from{transform:translateX(-28%);opacity:0}to{transform:none;opacity:1}}`;
+
 const ShareDrawer: React.FC<ShareDrawerProps> = ({ isOpen, onClose, post, profile }) => {
     const [isRendered, setIsRendered] = useState(false);
     const [isAnimating, setIsAnimating] = useState(false);
     const drawerRef = useRef<HTMLDivElement>(null);
+    const bodyRef = useRef<HTMLDivElement>(null);
 
-    const [sub, setSub] = useState<Sub>(null);
+    const [view, setView] = useState<View>('main');
+    const [slideFrom, setSlideFrom] = useState<'right' | 'left' | null>(null);
+    const heightBefore = useRef<number | null>(null);
     const [query, setQuery] = useState('');
+    const [searchFocused, setSearchFocused] = useState(false);
     const [people, setPeople] = useState<Person[] | null>(null);
     const [results, setResults] = useState<Person[] | null>(null);
     const [searching, setSearching] = useState(false);
@@ -313,15 +326,16 @@ const ShareDrawer: React.FC<ShareDrawerProps> = ({ isOpen, onClose, post, profil
     const [notice, setNotice] = useState<string | null>(null);
     const copiedTimer = useRef<ReturnType<typeof setTimeout>>();
     const noticeTimer = useRef<ReturnType<typeof setTimeout>>();
+    const keyboard = useKeyboardInset(isOpen);
 
     useEffect(() => {
         let timeout: ReturnType<typeof setTimeout>;
         if (isOpen) setIsRendered(true);
         else {
             setIsAnimating(false);
-            setSub(null);
             timeout = setTimeout(() => {
                 setIsRendered(false);
+                setView('main'); setSlideFrom(null);
                 setQuery(''); setResults(null); setPeople(null); setSelected(new Map());
                 setMessage(''); setSending(false); setSent(false); setCopied(false); setNotice(null);
             }, 400);
@@ -329,21 +343,49 @@ const ShareDrawer: React.FC<ShareDrawerProps> = ({ isOpen, onClose, post, profil
         return () => clearTimeout(timeout);
     }, [isOpen]);
     useOpeningSlide(isOpen && isRendered, isAnimating, setIsAnimating);
-    useSheetDrag(drawerRef, isRendered && !sub, onClose);
+
+    /** Changes the sheet's view: the content slides sideways and the height follows. */
+    const goTo = useCallback((next: View) => {
+        setView(prev => {
+            if (prev === next) return prev;
+            heightBefore.current = bodyRef.current?.offsetHeight ?? null;
+            setSlideFrom(next === 'main' ? 'left' : 'right');
+            return next;
+        });
+    }, []);
+    const backToMain = useCallback(() => goTo('main'), [goTo]);
+    useLayoutEffect(() => {
+        const el = bodyRef.current, from = heightBefore.current;
+        heightBefore.current = null;
+        if (!el || from == null) return;
+        el.style.transition = '';
+        el.style.height = '';
+        const to = el.offsetHeight;
+        if (Math.abs(to - from) < 2) return;
+        el.style.height = `${from}px`;
+        void el.offsetHeight;
+        el.style.transition = `height ${SLIDE_MS}ms ${EASE}`;
+        el.style.height = `${to}px`;
+        const t = setTimeout(() => { el.style.transition = ''; el.style.height = ''; }, SLIDE_MS + 30);
+        return () => clearTimeout(t);
+    }, [view]);
+
+    // Pulling it down: closes it from the main view, goes back to it from the others.
+    useSheetDrag(drawerRef, isRendered, view === 'main' ? onClose : backToMain, view !== 'main');
     useEffect(() => () => { clearTimeout(copiedTimer.current); clearTimeout(noticeTimer.current); }, []);
 
-    // "Share to" / "QR code" are back steps; Escape closes them first.
-    useBackState<Sub>('shareSub', { kind: 'overlay', key: sub ?? '', value: sub, restore: (v) => setSub(v ?? null) });
+    // The other views are back steps; Escape returns from them first.
+    useBackState<View | null>('shareSub', { kind: 'overlay', key: view === 'main' ? '' : view, value: view === 'main' ? null : view, restore: (v) => goTo(v ?? 'main') });
     useEffect(() => {
-        if (!sub) return;
+        if (view === 'main') return;
         const onKey = (e: KeyboardEvent) => {
             if (e.key !== 'Escape') return;
             e.stopImmediatePropagation();
-            setSub(null);
+            goTo('main');
         };
         window.addEventListener('keydown', onKey, true);
         return () => window.removeEventListener('keydown', onKey, true);
-    }, [sub]);
+    }, [view, goTo]);
 
     const showNotice = useCallback((m: string) => {
         setNotice(m);
@@ -351,7 +393,7 @@ const ShareDrawer: React.FC<ShareDrawerProps> = ({ isOpen, onClose, post, profil
         noticeTimer.current = setTimeout(() => setNotice(null), NOTICE_MS);
     }, []);
 
-    // People: whom I chat with first, then whom I follow — once per opening.
+    // People: whom I chat with first, then whom I follow — once per opening. Only people who take messages from me.
     useEffect(() => {
         if (!isOpen || people) return;
         const me = agent.session?.did;
@@ -359,13 +401,14 @@ const ShareDrawer: React.FC<ShareDrawerProps> = ({ isOpen, onClose, post, profil
         let cancelled = false;
         Promise.all([
             getConversations(undefined, 30).then(r => r.conversations).catch(() => []),
-            getFollowing(me, 50).then(r => r.users).catch(() => [] as User[]),
+            getFollowing(me, 100).then(r => r.users).catch(() => [] as User[]),
         ]).then(([convos, follows]) => {
             if (cancelled) return;
             const seen = new Set<string>([me]);
             const list: Person[] = [];
-            for (const c of convos) if (c.status !== 'request' && c.peer?.id && !seen.has(c.peer.id)) { seen.add(c.peer.id); list.push({ user: c.peer, fromChat: true }); }
-            for (const u of follows) if (!seen.has(u.id)) { seen.add(u.id); list.push({ user: u, fromChat: false }); }
+            const add = (p: Person) => { if (!seen.has(p.user.id)) { seen.add(p.user.id); if (!shareLock(p)) list.push(p); } };
+            for (const c of convos) if (c.status !== 'request' && c.peer?.id) add({ user: c.peer, fromChat: true });
+            for (const u of follows) add({ user: u, fromChat: false });
             setPeople(list);
         });
         return () => { cancelled = true; };
@@ -379,8 +422,8 @@ const ShareDrawer: React.FC<ShareDrawerProps> = ({ isOpen, onClose, post, profil
         let cancelled = false;
         const timer = setTimeout(async () => {
             try {
-                const { items } = await searchUsers(term, GRID_SIZE);
-                if (!cancelled) setResults(items.filter(u => u.id !== agent.session?.did).map(u => ({ user: u, fromChat: false })));
+                const { items } = await searchUsers(term, SEARCH_LIMIT);
+                if (!cancelled) setResults(items.filter(u => u.id !== agent.session?.did).map(u => ({ user: u, fromChat: false })).filter(p => !shareLock(p)));
             } finally { if (!cancelled) setSearching(false); }
         }, SEARCH_DELAY_MS);
         return () => { cancelled = true; clearTimeout(timer); };
@@ -391,28 +434,30 @@ const ShareDrawer: React.FC<ShareDrawerProps> = ({ isOpen, onClose, post, profil
     const shareText = profile ? `${profile.displayName || profile.handle} on Bluesky` : (post?.text || '').slice(0, 120);
     const title = profile ? 'Share profile' : 'Share post';
 
-    // The grid: search matches (mine first, then Bluesky's), or my people; picked people stay visible.
-    const shown = useMemo(() => {
+    // Everyone matching: my people that match first, then Bluesky's results.
+    const matching = useMemo(() => {
         const term = query.trim().toLowerCase();
         const mine = people ?? [];
-        let base: Person[];
-        if (term) {
-            const hit = (p: Person) => [p.user.displayName, p.user.handle].some(v => (v || '').toLowerCase().includes(term));
-            const local = mine.filter(hit);
-            const ids = new Set(local.map(p => p.user.id));
-            base = [...local, ...(results ?? []).filter(p => !ids.has(p.user.id))].slice(0, GRID_SIZE);
-        } else {
-            base = mine.slice(0, GRID_SIZE);
-            const ids = new Set(base.map(p => p.user.id));
+        if (!term) return mine;
+        const hit = (p: Person) => [p.user.displayName, p.user.handle].some(v => (v || '').toLowerCase().includes(term));
+        const local = mine.filter(hit);
+        const ids = new Set(local.map(p => p.user.id));
+        return [...local, ...(results ?? []).filter(p => !ids.has(p.user.id))];
+    }, [query, people, results]);
+
+    // The grid: 8 people, or 7 + "See more"; people picked elsewhere stay visible when not searching.
+    const grid = useMemo(() => {
+        let base = matching;
+        if (!query.trim()) {
+            const ids = new Set(base.slice(0, GRID_SIZE).map(p => p.user.id));
             const extra = [...selected.values()].filter(p => !ids.has(p.user.id));
-            if (extra.length) base = [...extra, ...base].slice(0, GRID_SIZE);
+            if (extra.length) base = [...extra, ...base.filter(p => !extra.some(x => x.user.id === p.user.id))];
         }
-        return base;
-    }, [query, people, results, selected]);
+        const more = base.length > GRID_SIZE ? base.length - (GRID_SIZE - 1) : 0;
+        return { shown: more ? base.slice(0, GRID_SIZE - 1) : base, more };
+    }, [matching, query, selected]);
 
     const togglePerson = (p: Person) => {
-        const lock = shareLock(p);
-        if (lock) { showNotice(`${p.user.displayName || p.user.handle}: ${lock.toLowerCase()}`); return; }
         setSelected(prev => {
             const next = new Map(prev);
             if (next.has(p.user.id)) next.delete(p.user.id); else next.set(p.user.id, p);
@@ -459,10 +504,146 @@ const ShareDrawer: React.FC<ShareDrawerProps> = ({ isOpen, onClose, post, profil
 
     if (!isRendered) return null;
     const count = selected.size;
-    const loading = query.trim() ? (searching && shown.length === 0) : people === null;
+    const typing = searchFocused && keyboard > 0;
+    const loading = query.trim() ? (searching && matching.length === 0) : people === null;
+
+    const searchBox = (
+        <div className="h-[40px] rounded-[12px] bg-white/5 border border-white/10 flex items-center gap-2.5 px-3.5 focus-within:bg-white/10 focus-within:border-white/25 transition-colors shrink-0">
+            <Icons.Search size={16} className="text-gray-500 flex-shrink-0" />
+            <input
+                type="text"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                onFocus={() => setSearchFocused(true)}
+                onBlur={() => setSearchFocused(false)}
+                enterKeyHint="search"
+                placeholder="Search people"
+                aria-label="Search people"
+                className="bg-transparent text-[14px] w-full focus:outline-none placeholder-gray-500 text-gray-200"
+            />
+            {searching
+                ? <Icons.Loader2 size={15} className="animate-spin text-gray-500 shrink-0" />
+                : query && <button type="button" onClick={() => setQuery('')} aria-label="Clear search" className="text-gray-500 shrink-0"><Icons.X size={15} /></button>}
+        </div>
+    );
+
+    const sendBar = (
+        <div className={`px-4 pt-2 flex gap-2 shrink-0 ${keyboard ? 'pb-3' : 'pb-[calc(16px+env(safe-area-inset-bottom))]'}`}>
+            <input
+                type="text"
+                value={message}
+                maxLength={1000}
+                onChange={(e) => setMessage(e.target.value)}
+                onKeyDown={(e) => { if (e.key === 'Enter') send(); }}
+                placeholder="Add a message..."
+                aria-label="Add a message"
+                className="flex-1 min-w-0 h-[44px] rounded-full bg-white/5 border border-white/10 px-4 text-[14px] text-gray-200 placeholder-gray-500 focus:outline-none focus:bg-white/10"
+            />
+            <button
+                type="button"
+                onClick={send}
+                disabled={!count || sending}
+                aria-label={count ? `Send to ${count}` : 'Send'}
+                className={`h-[44px] px-5 rounded-full font-bold text-[14px] flex items-center gap-2 shrink-0 transition-colors duration-300 ${sent ? 'bg-green-500 text-white' : count ? 'bg-blue-500 text-white active:scale-95' : 'bg-white/10 text-white/40'}`}
+            >
+                {sending ? <Icons.Loader2 size={16} className="animate-spin" /> : sent ? <Icons.Check size={16} strokeWidth={2.5} /> : <Icons.Send size={16} />}
+                {sent ? 'Sent' : count ? `Send (${count})` : 'Send'}
+            </button>
+        </div>
+    );
+
+    const emptyText = query.trim() ? 'No one found' : 'No one to send it to yet';
+
+    const mainView = (
+        <>
+            <SheetHeader title={title} onClose={onClose} />
+            <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar px-4 pt-2">
+                {!typing && <div className="mb-3"><Preview post={post} profile={profile} /></div>}
+                {searchBox}
+                <div aria-label="People" className="mt-5 min-h-[190px]">
+                    {loading ? (
+                        <div className="h-[190px] flex items-center justify-center"><Icons.Loader2 size={20} className="animate-spin text-gray-500" /></div>
+                    ) : grid.shown.length === 0 ? (
+                        <p className="h-[190px] flex items-center justify-center text-[13px] text-gray-500">{emptyText}</p>
+                    ) : (
+                        <div className="grid grid-cols-4 gap-y-3">
+                            {grid.shown.map(p => <PersonCell key={p.user.id} person={p} selected={selected.has(p.user.id)} onTap={togglePerson} />)}
+                            {grid.more > 0 && <SeeMoreCell count={grid.more} onClick={() => goTo('list')} />}
+                        </div>
+                    )}
+                </div>
+                <div className="mt-4 flex flex-col gap-2 pb-3">
+                    <WideTile icon={Icons.Link} label={copied ? 'Link copied' : 'Copy link'} ariaLabel="Copy link" sub={shortLink(url)} onClick={copyLink} done={copied} />
+                    <div className="grid grid-cols-2 gap-2">
+                        <WideTile icon={Icons.Share} label="Share to…" ariaLabel="Share to" sub="Other apps" onClick={() => goTo('apps')} />
+                        <WideTile icon={Icons.QrCode} label="QR code" sub="Show it to scan" onClick={() => goTo('qr')} />
+                    </div>
+                </div>
+            </div>
+            {sendBar}
+        </>
+    );
+
+    const picked = [...selected.values()];
+    const listView = (
+        <>
+            <SheetHeader title={VIEW_TITLES.list} onBack={backToMain} onClose={onClose} />
+            <div className="px-4 pt-2 shrink-0">{searchBox}</div>
+            {picked.length > 0 && (
+                <div className="px-4 pt-2.5 flex gap-1.5 overflow-x-auto no-scrollbar shrink-0" aria-label="Selected">
+                    {picked.map(p => (
+                        <button key={p.user.id} type="button" onClick={() => togglePerson(p)} aria-label={`Remove ${p.user.displayName || p.user.handle}`} className="h-[28px] pl-1 pr-2 rounded-full bg-blue-500/20 border border-blue-500/40 flex items-center gap-1.5 text-[12px] font-bold text-white shrink-0">
+                            <Avatar user={p.user} size={20} />{firstName(p.user)}<Icons.X size={12} className="text-blue-200" />
+                        </button>
+                    ))}
+                    <span className="text-[11px] text-gray-500 flex items-center ml-1 shrink-0">{picked.length} selected</span>
+                </div>
+            )}
+            <div className="flex-1 min-h-[200px] overflow-y-auto no-scrollbar px-4 pt-3 pb-2" aria-label="All people">
+                {loading ? (
+                    <div className="py-10 flex justify-center"><Icons.Loader2 size={20} className="animate-spin text-gray-500" /></div>
+                ) : matching.length === 0 ? (
+                    <p className="py-10 text-center text-[13px] text-gray-500">{emptyText}</p>
+                ) : (
+                    <div className="rounded-[18px] bg-white/5 border border-white/10 overflow-hidden">
+                        {matching.map(p => <PersonRow key={p.user.id} person={p} selected={selected.has(p.user.id)} onTap={togglePerson} />)}
+                    </div>
+                )}
+            </div>
+            {sendBar}
+        </>
+    );
+
+    const appsView = (
+        <>
+            <SheetHeader title={VIEW_TITLES.apps} onBack={backToMain} onClose={onClose} />
+            <div className="pt-2 min-h-0 flex flex-col"><AppsSheet post={post} profile={profile} url={url} text={shareText} title={title} onNotice={showNotice} /></div>
+        </>
+    );
+
+    const qrView = (
+        <>
+            <SheetHeader title={VIEW_TITLES.qr} onBack={backToMain} onClose={onClose} />
+            {who && (
+                <QrSheet
+                    who={who}
+                    url={url}
+                    kind={profile ? 'profile' : 'post'}
+                    colorImage={profile ? (profile.avatarUrl || '') : (post?.thumbUrl || post?.imageUrl || post?.images?.[0] || who.avatarUrl || '')}
+                    colorKey={profile ? profile.id : (post?.id || who.id)}
+                    fileName={`skyreels-qr-${(profile ? profile.handle : (post?.uri || '').split('/').pop()) || 'share'}.png`}
+                    onNotice={showNotice}
+                />
+            )}
+        </>
+    );
 
     return (
-        <div className="absolute inset-0 z-[920] flex items-end justify-center pointer-events-none">
+        <div
+            className="absolute inset-0 z-[920] flex items-end justify-center pointer-events-none"
+            style={{ paddingBottom: keyboard, transition: `padding-bottom 250ms ${EASE}` }}
+        >
+            <style>{SLIDE_KEYFRAMES}</style>
             <div
                 className={`absolute inset-0 bg-black/60 backdrop-blur-sm pointer-events-auto transition-opacity duration-[400ms] ease-[cubic-bezier(0.32,0.72,0,1)] ${isAnimating ? 'opacity-100' : 'opacity-0'}`}
                 onClick={onClose}
@@ -472,94 +653,25 @@ const ShareDrawer: React.FC<ShareDrawerProps> = ({ isOpen, onClose, post, profil
                 ref={drawerRef}
                 role="dialog"
                 aria-modal="true"
-                aria-label={title}
-                className={`relative w-full max-w-md bg-[#0a0a0a]/75 backdrop-blur-3xl saturate-150 rounded-t-[28px] pointer-events-auto border-t border-white/10 shadow-[0_-10px_40px_rgba(0,0,0,0.6)] transform transition-transform duration-[400ms] will-change-transform ease-[cubic-bezier(0.32,0.72,0,1)] ${isAnimating ? 'translate-y-0' : 'translate-y-full'} max-h-[calc(100dvh-70px)] flex flex-col`}
+                aria-label={view === 'main' ? title : VIEW_TITLES[view]}
+                className={`relative w-full max-w-md bg-[#0a0a0a]/75 backdrop-blur-3xl saturate-150 rounded-t-[28px] pointer-events-auto border-t border-white/10 shadow-[0_-10px_40px_rgba(0,0,0,0.6)] transform transition-transform duration-[400ms] will-change-transform ease-[cubic-bezier(0.32,0.72,0,1)] ${isAnimating ? 'translate-y-0' : 'translate-y-full'} flex flex-col overflow-hidden`}
+                style={{ maxHeight: keyboard ? `calc(100% - 24px)` : 'calc(100dvh - 70px)' }}
             >
                 <div className="w-10 h-1.5 bg-white/20 rounded-full mx-auto mt-2 mb-2 pointer-events-none flex-shrink-0" />
-                <SheetHeader title={title} onClose={onClose} />
-
-                <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar px-4 pt-2">
-                    <Preview post={post} profile={profile} />
-
-                    <div className="mt-3 h-[40px] rounded-[12px] bg-white/5 border border-white/10 flex items-center gap-2.5 px-3.5 focus-within:bg-white/10 transition-colors">
-                        <Icons.Search size={16} className="text-gray-500 flex-shrink-0" />
-                        <input
-                            type="text"
-                            value={query}
-                            onChange={(e) => setQuery(e.target.value)}
-                            placeholder="Search people"
-                            aria-label="Search people"
-                            className="bg-transparent text-[14px] w-full focus:outline-none placeholder-gray-500 text-gray-200"
-                        />
-                        {searching && <Icons.Loader2 size={15} className="animate-spin text-gray-500 shrink-0" />}
-                    </div>
-
-                    <div aria-label="People" className="mt-5 min-h-[190px]">
-                        {loading ? (
-                            <div className="h-[190px] flex items-center justify-center"><Icons.Loader2 size={20} className="animate-spin text-gray-500" /></div>
-                        ) : shown.length === 0 ? (
-                            <p className="h-[190px] flex items-center justify-center text-[13px] text-gray-500">{query.trim() ? 'No one found' : 'No one to send it to yet'}</p>
-                        ) : (
-                            <div className="grid grid-cols-4 gap-y-3">
-                                {shown.map(p => <PersonCell key={p.user.id} person={p} selected={selected.has(p.user.id)} onTap={togglePerson} />)}
-                            </div>
-                        )}
-                    </div>
-
-                    <div className="mt-4 flex flex-col gap-2 pb-3">
-                        <WideTile icon={Icons.Link} label={copied ? 'Link copied' : 'Copy link'} ariaLabel="Copy link" sub={shortLink(url)} onClick={copyLink} done={copied} />
-                        <div className="grid grid-cols-2 gap-2">
-                            <WideTile icon={Icons.Share} label="Share to…" ariaLabel="Share to" sub="Other apps" onClick={() => setSub('apps')} />
-                            <WideTile icon={Icons.QrCode} label="QR code" sub="Show it to scan" onClick={() => setSub('qr')} />
-                        </div>
-                    </div>
-                </div>
-
-                <div className="px-4 pt-2 pb-[calc(16px+env(safe-area-inset-bottom))] flex gap-2 shrink-0">
-                    <input
-                        type="text"
-                        value={message}
-                        maxLength={1000}
-                        onChange={(e) => setMessage(e.target.value)}
-                        onKeyDown={(e) => { if (e.key === 'Enter') send(); }}
-                        placeholder="Add a message..."
-                        aria-label="Add a message"
-                        className="flex-1 min-w-0 h-[44px] rounded-full bg-white/5 border border-white/10 px-4 text-[14px] text-gray-200 placeholder-gray-500 focus:outline-none focus:bg-white/10"
-                    />
-                    <button
-                        type="button"
-                        onClick={send}
-                        disabled={!count || sending}
-                        aria-label={count ? `Send to ${count}` : 'Send'}
-                        className={`h-[44px] px-5 rounded-full font-bold text-[14px] flex items-center gap-2 shrink-0 transition-colors duration-300 ${sent ? 'bg-green-500 text-white' : count ? 'bg-blue-500 text-white active:scale-95' : 'bg-white/10 text-white/40'}`}
+                <div ref={bodyRef} className="flex flex-col min-h-0">
+                    <div
+                        key={view}
+                        data-share-view={view}
+                        className={`flex flex-col min-h-0 ${view === 'list' ? 'h-[calc(100dvh-110px)]' : ''}`}
+                        style={slideFrom ? { animation: `share-from-${slideFrom} ${SLIDE_MS}ms ${EASE}` } : undefined}
                     >
-                        {sending ? <Icons.Loader2 size={16} className="animate-spin" /> : sent ? <Icons.Check size={16} strokeWidth={2.5} /> : <Icons.Send size={16} />}
-                        {sent ? 'Sent' : count ? `Send (${count})` : 'Send'}
-                    </button>
+                        {view === 'main' ? mainView : view === 'list' ? listView : view === 'apps' ? appsView : qrView}
+                    </div>
                 </div>
-
             </div>
 
-            <SubSheet open={sub === 'apps'} label="Share to" onBack={() => setSub(null)}>
-                <SheetHeader title="Share to" onBack={() => setSub(null)} onClose={onClose} />
-                <div className="pt-2 min-h-0 flex flex-col"><AppsSheet post={post} profile={profile} url={url} text={shareText} title={title} onNotice={showNotice} /></div>
-            </SubSheet>
-            <SubSheet open={sub === 'qr'} label="QR code" onBack={() => setSub(null)}>
-                <SheetHeader title="QR code" onBack={() => setSub(null)} onClose={onClose} />
-                {who && (
-                    <QrSheet
-                        who={who}
-                        url={url}
-                        kind={profile ? 'profile' : 'post'}
-                        colorImage={profile ? (profile.avatarUrl || '') : (post?.thumbUrl || post?.imageUrl || post?.images?.[0] || who.avatarUrl || '')}
-                        colorKey={profile ? profile.id : (post?.id || who.id)}
-                        fileName={`skyreels-qr-${(profile ? profile.handle : (post?.uri || '').split('/').pop()) || 'share'}.png`}
-                        onNotice={showNotice}
-                    />
-                )}
-            </SubSheet>
             {notice && (
-                <div role="status" className="absolute z-20 left-4 right-4 bottom-[calc(72px+env(safe-area-inset-bottom))] px-3 py-2 rounded-[12px] bg-[#1a1a1a]/95 border border-white/10 text-[12.5px] text-white text-center animate-fade-in pointer-events-none">{notice}</div>
+                <div role="status" className="absolute z-20 left-4 right-4 px-3 py-2 rounded-[12px] bg-[#1a1a1a]/95 border border-white/10 text-[12.5px] text-white text-center animate-fade-in pointer-events-none" style={{ bottom: keyboard + 72 }}>{notice}</div>
             )}
         </div>
     );
