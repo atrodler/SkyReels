@@ -631,8 +631,9 @@ const App: React.FC = () => {
     const handleOpenSettings = () => { setIsSettingsOpen(true); setIsMenuOpen(false); };
     const handleManageFeeds = () => { setIsManageFeedsOpen(true); setIsMenuOpen(false); setShowForYouMenu(false); };
     const handleOpenSearch = () => { scrollToPage(1, true); setIsMenuOpen(false); };
-    // The notifications panel hides too; back brings back the card over it.
-    const handleNavigateToProfile = (user: User) => { setViewingUser(null); setIsNotificationsOpen(false); setProfileUser(user); setPreviousTabIndex(activeIndex); scrollToPage(3, true); };
+    // Whatever the card was opened from (notifications panel, comments, a post
+    // open on the Profile page) makes way for the profile; back brings it all back.
+    const handleNavigateToProfile = (user: User) => { setViewingUser(null); setIsNotificationsOpen(false); setCommentDrawerOpen(false); setProfileSelectedPost(null); setProfileUser(user); setPreviousTabIndex(activeIndex); scrollToPage(3, true); };
     const handleMessageUser = (user: User) => { setViewingUser(null); setPendingChatUser(user); scrollToPage(2, true); };
     // Stable references: otherwise every post re-renders in the middle of a swipe.
     // Safe with no dependencies: they only use state setters and refs.
@@ -1071,6 +1072,7 @@ const App: React.FC = () => {
                     ref={notifMenuPanelRef}
                     isOpen={isNotificationsOpen}
                     onClose={() => { setIsNotificationsOpen(false); if (!isUserPaused) setIsPaused(false); }}
+                    onUserClick={handleUserClick}
                     onNotificationClick={async (notif) => {
                         if (notif.type === 'FOLLOW') {
                             // Keep notifications open; open profile on top

@@ -145,3 +145,33 @@ test('a reply to me opens the comments at that reply, with my reply above it', a
   await back(page);
   expect(await level(page)).toBe('root');
 });
+
+test('from those comments, a card expanded to the full profile shows it; back returns to the card over the comments', async ({ page }) => {
+  await openNotifications(page);
+  await page.getByText('Bob answers my reply.').first().click();
+  await expect.poll(() => level(page)).toBe(MINE.uri);
+  await page.locator('[data-focused] img').first().click();
+  const cardPhoto = page.locator('div[class*="z-[900]"] img[alt="Bob Mock"]');
+  await expect(cardPhoto).toBeInViewport();
+  await page.waitForTimeout(700);
+
+  await cardPhoto.click();
+  await expect(page.getByRole('button', { name: 'Follow', exact: true })).toBeInViewport();
+  await expect(page.locator('[data-comment]')).toHaveCount(0);
+  expect(await currentTab(page)).toBe(3);
+
+  await back(page);
+  await expect(cardPhoto).toBeInViewport();
+  expect(await level(page)).toBe(MINE.uri);
+  await back(page); // card closed, the comments stay at that level
+  await expect(cardPhoto).toHaveCount(0);
+  expect(await level(page)).toBe(MINE.uri);
+});
+
+test("a notification's photo opens that person's card, whatever the notification is", async ({ page }) => {
+  await openNotifications(page);
+  await page.getByRole('button', { name: "Open Bob Mock's profile" }).nth(2).click(); // the reply
+  await expect(page.locator('div[class*="z-[900]"] img[alt="Bob Mock"]')).toBeInViewport();
+  await expect(page.locator('[data-comment]')).toHaveCount(0);
+  await expect(followed(page)).toBeInViewport();
+});

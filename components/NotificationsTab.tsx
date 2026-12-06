@@ -11,9 +11,11 @@ interface NotificationsMenuProps {
     isOpen: boolean;
     onClose: () => void;
     onNotificationClick?: (notif: Notification) => void;
+    /** The avatar opens that person's card, whatever the notification is. */
+    onUserClick?: (user: Notification['user']) => void;
 }
 
-const NotificationsMenu = forwardRef<HTMLDivElement, NotificationsMenuProps>(({ isOpen, onClose, onNotificationClick }, ref) => {
+const NotificationsMenu = forwardRef<HTMLDivElement, NotificationsMenuProps>(({ isOpen, onClose, onNotificationClick, onUserClick }, ref) => {
     // Internal Gesture State (For Closing)
     const [internalDragX, setInternalDragX] = useState(0);
     const [internalDragY, setInternalDragY] = useState(0);
@@ -202,7 +204,13 @@ const handleTouchMove = (e: React.TouchEvent) => {
                                 >
 
                                     {/* Avatar with type badge */}
-                                    <div className="mr-3 flex-shrink-0 relative self-center">
+                                    <button
+                                        type="button"
+                                        aria-label={`Open ${notif.user.displayName || notif.user.handle}'s profile`}
+                                        data-notif-avatar
+                                        onClick={(e) => { e.stopPropagation(); onUserClick?.(notif.user); }}
+                                        className="mr-3 flex-shrink-0 relative self-center rounded-full active:scale-95 transition-transform"
+                                    >
                                         <img src={notif.user.avatarUrl} className="w-11 h-11 rounded-full object-cover border border-white/10" alt="" />
                                         <div className={`absolute -bottom-0.5 -right-0.5 w-[18px] h-[18px] rounded-full flex items-center justify-center border-2 border-[#050505] ${
                                             notif.type === 'LIKE' ? 'bg-red-500' :
@@ -217,7 +225,7 @@ const handleTouchMove = (e: React.TouchEvent) => {
                                             {notif.type === 'REPOST' && <Icons.RefreshCw size={9} className="text-white" />}
                                             {notif.type === 'QUOTE' && <Icons.Quote filled size={9} className="text-white" />}
                                         </div>
-                                    </div>
+                                    </button>
 
                                     <div className="flex-1 min-w-0 pt-0.5">
                                         <div className="flex items-center gap-1.5 mb-0.5">
