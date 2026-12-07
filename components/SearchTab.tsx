@@ -507,6 +507,9 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
             if (panes.some((pane) => !pane)) return null;
             const transitions = panes.map((pane) => pane!.style.transition);
             const width = panes[0]!.clientWidth;
+            // Leaving Explore: its glow fades as the finger moves (gone by 40% of the way),
+            // instead of staying until the swipe ends (owner 2026-12-07).
+            const glow = activeTab === 'EXPLORE' ? exploreGlowRef.current : null;
             return {
                 move: (dx) => {
                     const shift = -direction * Math.min(dx, width);
@@ -514,8 +517,18 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                         pane!.style.transition = 'none';
                         pane!.style.translate = `${(i - subTabIndex) * width + shift}px 0`;
                     });
+                    if (glow) {
+                        glow.style.transition = 'none';
+                        glow.style.opacity = String(Math.max(0, 1 - Math.max(0, dx) / (width * 0.4)));
+                    }
                 },
                 settle: (go) => {
+                    if (glow) {
+                        // Finish (or undo) the fade, then hand opacity back to the stylesheet.
+                        glow.style.transition = 'opacity 300ms';
+                        glow.style.opacity = go ? '0' : '1';
+                        setTimeout(() => { glow.style.opacity = ''; }, 320);
+                    }
                     const final = go ? target : subTabIndex;
                     // Back to the stylesheet's slide, which animates from where the finger left it.
                     panes.forEach((pane, i) => {

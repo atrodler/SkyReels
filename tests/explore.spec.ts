@@ -153,6 +153,10 @@ test('topics are listed pinned first, each group alphabetical; pinning moves a t
   for (let i = 1; i <= 8; i++) await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2 - 40 * i);
   await page.mouse.up();
   expect((await names()).slice(0, 3)).toEqual(['travel', 'animals', 'art']);
+  // Only pinned topics have a handle; icons and names line up in both groups.
+  await expect(sheet.getByRole('button', { name: 'Move Architecture' })).toHaveCount(0);
+  const iconX = (id: string) => sheet.locator(`[data-topic="${id}"] > span.rounded-lg`).evaluate((el) => el.getBoundingClientRect().x);
+  expect(await iconX('architecture')).toBe(await iconX('travel'));
   const tabs = await bar(page).getByRole('tab').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')));
   expect(tabs.slice(0, 3)).toEqual(['Mix', 'Travel', 'Animals']);
   // The column titles sit centred over their buttons.
@@ -173,4 +177,26 @@ test('the glow fades out when leaving Explore for Feeds, and back in', async ({ 
   await expect(glow).toHaveCSS('opacity', '0');
   await page.locator('div[class*="z-[60]"] button').nth(0).click();
   await expect(glow).toHaveCSS('opacity', '1');
+});
+
+test('the glow starts fading as soon as the finger slides from Explore towards Feeds', async ({ page }) => {
+  await openExplore(page);
+  const glow = page.locator('[data-explore-glow]');
+  await expect(glow).toHaveCSS('opacity', '1');
+  const cdp = await page.context().newCDPSession(page);
+  const y = 450, x0 = 300;
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: x0, y }] });
+  for (let i = 1; i <= 6; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x0 - 12 * i, y }] });
+  const mid = Number(await glow.evaluate((el) => getComputedStyle(el).opacity));
+  expect(mid).toBeLessThan(0.7);
+  expect(mid).toBeGreaterThan(0);
+  // Back where it started: the swipe is undone and the glow comes back.
+  for (let i = 5; i >= 0; i--) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x0 - 12 * i, y }] });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await expect(glow).toHaveCSS('opacity', '1');
+  // A full swipe: Feeds, glow gone.
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: x0, y }] });
+  for (let i = 1; i <= 10; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x0 - 22 * i, y }] });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await expect(glow).toHaveCSS('opacity', '0');
 });

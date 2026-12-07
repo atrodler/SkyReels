@@ -78,6 +78,8 @@ export const ExploreTopicBar: React.FC<{
 };
 
 const ROW = 46;
+/** The drag handle's room: 20 px, 4 px closer to the icon than the row's other gaps. */
+const HANDLE = 'w-5 -mr-1 shrink-0';
 
 /**
  * Topics (design "K4", owner 2026-12-07, docs/design/explore/options-5.png): a list where
@@ -128,10 +130,10 @@ export const ExploreTopicsSheet: React.FC<{
         if (next.length) onChange({ ...choices, mix: next }); // at least one topic stays in Mix
     };
 
-    // Dragging stays inside the row's group (pinned / the rest).
+    // Only pinned topics move, among themselves.
     const target = drag ? Math.max(0, Math.min(drag.group.length - 1, drag.from + Math.round(drag.dy / ROW))) : 0;
     const startDrag = (e: React.PointerEvent, id: string) => {
-        const group = pinned.includes(id) ? pinnedRows : otherRows;
+        const group = pinnedRows;
         e.currentTarget.setPointerCapture?.(e.pointerId);
         setDrag({ id, group, from: group.indexOf(id), startY: e.clientY, dy: 0 });
     };
@@ -176,19 +178,22 @@ export const ExploreTopicsSheet: React.FC<{
                 className={`relative h-[46px] flex items-center gap-2.5 px-1 border-b border-white/5 ${dragging ? 'z-10 bg-[#1c1c1e] rounded-xl shadow-[0_8px_24px_rgba(0,0,0,0.6)]' : ''}`}
                 style={{ transform: `translateY(${shift(t.id)}px)`, transition: dragging || !drag ? 'none' : 'transform 200ms cubic-bezier(0.32, 0.72, 0, 1)' }}
             >
-                <button
-                    type="button"
-                    aria-label={`Move ${t.label}`}
-                    data-no-sheet-drag
-                    onPointerDown={(e) => startDrag(e, t.id)}
-                    onPointerMove={moveDrag}
-                    onPointerUp={endDrag}
-                    onPointerCancel={endDrag}
-                    className="w-6 h-[40px] flex items-center justify-center shrink-0 text-gray-500 cursor-grab active:cursor-grabbing"
-                    style={{ touchAction: 'none' }}
-                >
-                    <Icons.GripVertical size={16} />
-                </button>
+                {/* Only pinned topics are reordered (owner); the others keep the same room so icons and names line up. */}
+                {isPinned ? (
+                    <button
+                        type="button"
+                        aria-label={`Move ${t.label}`}
+                        data-no-sheet-drag
+                        onPointerDown={(e) => startDrag(e, t.id)}
+                        onPointerMove={moveDrag}
+                        onPointerUp={endDrag}
+                        onPointerCancel={endDrag}
+                        className={`${HANDLE} h-[40px] flex items-center justify-center text-gray-500 cursor-grab active:cursor-grabbing`}
+                        style={{ touchAction: 'none' }}
+                    >
+                        <Icons.GripVertical size={16} />
+                    </button>
+                ) : <span className={HANDLE} />}
                 <span className={`w-[28px] h-[28px] rounded-lg flex items-center justify-center shrink-0 ${inMix || isPinned ? 'bg-white/10 text-white' : 'bg-white/[0.04] text-gray-500'}`}><Icon size={15} /></span>
                 <span className="flex-1 min-w-0 flex items-center gap-1.5">
                     <span className={`text-[12.5px] font-bold truncate ${inMix || isPinned ? 'text-white' : 'text-gray-400'}`}>{t.label}</span>
@@ -230,11 +235,11 @@ export const ExploreTopicsSheet: React.FC<{
                 <div className="w-10 h-1 bg-white/20 rounded-full mx-auto mt-3 mb-3 shrink-0" />
                 <div className="px-1 mb-2.5 shrink-0">
                     <div className="text-[13px] font-bold text-white">Topics</div>
-                    <div className="text-[11px] text-gray-500 leading-snug">Choose what goes in Mix, and pin up to {limit} to the bar. Drag ⠿ to reorder.</div>
+                    <div className="text-[11px] text-gray-500 leading-snug">Choose what goes in Mix, and pin up to {limit} to the bar. Drag ⠿ to reorder the pinned ones.</div>
                 </div>
                 {/* Column titles centred over their buttons: same widths as a row (+ the list's 1 px border). */}
                 <div className="flex items-center gap-2.5 px-[5px] mb-1 shrink-0 text-[9.5px] font-bold uppercase tracking-wider text-gray-500">
-                    <span className="w-6 shrink-0" />
+                    <span className={HANDLE} />
                     <span className="flex-1">Topic</span>
                     <span data-pin-count className="w-[52px] shrink-0 text-center whitespace-nowrap">Bar {pinned.length}/{limit}</span>
                     <span className="w-[48px] shrink-0 text-center">Mix</span>
