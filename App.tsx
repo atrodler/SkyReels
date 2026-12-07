@@ -22,7 +22,7 @@ import { Icons } from './constants';
 import { Post, User, GeminiSuggestion, StoryGroup, Conversation } from './types';
 import {
     agent, getTimeline, getAuthorFeed, getPostByUri, getReplyContext, likePost, unlikePost,
-    repostPost, deleteRepost, getPostComments, getSavedFeeds, toggleSaveFeed,
+    repostPost, deleteRepost, getPostComments, getSavedFeeds, toggleSaveFeed, togglePinFeed, getProfile,
     getCurrentUserProfile, getNotifications, markNotificationsSeen, applyContentLanguages,
 } from './services/atp';
 
@@ -987,7 +987,18 @@ const App: React.FC = () => {
     };
 
     const handleTogglePinFeed = async (uri: string) => {
-        // ATP Pin logic...
+        try {
+            await togglePinFeed(uri);
+            setFeeds([...(await getSavedFeeds())]);
+        } catch { /* the drawer shows the saved state again */ setFeeds(f => [...f]); }
+    };
+
+    /** The creator's name in the feed details drawer → their card. */
+    const handleCreatorClickFromFeed = async (actor: string) => {
+        const user = await getProfile(actor);
+        if (!user) return;
+        setSelectedFeedInfo(null);
+        handleUserClick(user);
     };
 
     const storyGroups: StoryGroup[] = [];
@@ -1352,7 +1363,7 @@ const App: React.FC = () => {
 
                 <GlobalModals
                     {...Object.assign({}, {
-                        selectedFeedInfo, setSelectedFeedInfo, handleCreatorClickFromFeed: () => { },
+                        selectedFeedInfo, setSelectedFeedInfo, handleCreatorClickFromFeed,
                         handleToggleSaveFeed, handleTogglePinFeed, viewingUser, setViewingUser,
                         isUserPaused, setIsPaused, handleOpenProfileMenu, handleShareProfile,
                         setProfileSelectedPost,

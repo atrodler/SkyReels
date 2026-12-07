@@ -123,6 +123,7 @@ const GlobalModals: React.FC<GlobalModalsProps> = (props) => {
             isOpen={!!selectedFeedInfo}
             onClose={() => setSelectedFeedInfo(null)}
             feed={selectedFeedInfo}
+            savedFeeds={feeds}
             onCreatorClick={handleCreatorClickFromFeed}
             onToggleSave={handleToggleSaveFeed}
             onTogglePin={handleTogglePinFeed}

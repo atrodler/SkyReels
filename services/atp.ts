@@ -695,19 +695,7 @@ export const getPopularFeeds = async (cursor?: string, limit: number = 50): Prom
     if (!agent.session) return { feeds: [], cursor: undefined };
     try {
         const res = await agent.app.bsky.unspecced.getPopularFeedGenerators({ limit, cursor });
-        const feeds = res.data.feeds.map((f: any) => ({
-            id: f.uri,
-            name: f.displayName,
-            description: f.description,
-            subscribers: f.likeCount ? `${f.likeCount}` : '0',
-            creatorHandle: f.creator.handle,
-            uri: f.uri,
-            avatar: f.avatar,
-            icon: 'Globe',
-            type: 'Community',
-            created: f.indexedAt,
-            viewerState: f.viewer,
-        }));
+        const feeds = res.data.feeds.map(mapFeedGenerator);
         return { feeds, cursor: res.data.cursor };
     } catch (e: any) {
         return { feeds: [], cursor: undefined };
@@ -716,29 +704,56 @@ export const getPopularFeeds = async (cursor?: string, limit: number = 50): Prom
 
 /** One feed's details (name, avatar, description, creator...), in the shape of `getPopularFeeds`. Throws on failure. */
 export const getFeedInfo = async (uri: string) => {
-    const { data: { view: f } } = await agent.app.bsky.feed.getFeedGenerator({ feed: uri });
-    return {
-        id: f.uri,
-        name: f.displayName,
-        description: f.description,
-        subscribers: f.likeCount ? `${f.likeCount}` : '0',
-        creatorHandle: f.creator.handle,
-        uri: f.uri,
-        avatar: f.avatar,
-        icon: 'Globe',
-        type: 'Community',
-        created: f.indexedAt,
-        viewerState: f.viewer,
-    };
+    const { data: { view } } = await agent.app.bsky.feed.getFeedGenerator({ feed: uri });
+    return mapFeedGenerator(view);
 };
+
+/** Everything the feed details drawer shows: the feed, whether its service answers,
+ *  its record (SkyFeed keeps its rules there, `skyfeedBuilder`) and the names of the
+ *  feeds those rules read from. Throws if the feed itself can't be read; the record
+ *  and the names are optional (null / {} when they can't be read). */
+export const getFeedDetails = async (uri: string) => {
+    const { data } = await agent.app.bsky.feed.getFeedGenerator({ feed: uri });
+    const [, , repo, , rkey] = uri.split('/');
+    let record: any = null;
+    try {
+        record = (await agent.com.atproto.repo.getRecord({ repo, collection: 'app.bsky.feed.generator', rkey })).data.value;
+    } catch { /* the rules stay unknown */ }
+    const feedNames: Record<string, string> = {};
+    const sources = ((record?.skyfeedBuilder?.blocks ?? []) as any[])
+        .filter(b => b?.type === 'input' && b.inputType === 'feed' && typeof b.feedUri === 'string' && b.feedUri.startsWith('at://'))
+        .map(b => b.feedUri as string);
+    if (sources.length) {
+        try {
+            const res = await agent.app.bsky.feed.getFeedGenerators({ feeds: [...new Set(sources)].slice(0, 50) });
+            res.data.feeds.forEach((f: any) => { feedNames[f.uri] = f.displayName; });
+        } catch { /* shown as "a feed" */ }
+    }
+    return { feed: mapFeedGenerator(data.view), isOnline: data.isOnline, isValid: data.isValid, record, feedNames };
+};
+
+/** Likes a feed; returns the like's URI (to take it back). Throws on failure. */
+export const likeFeed = async (uri: string, cid: string) => (await agent.like(uri, cid)).uri;
+/** Takes back a like (its URI). Throws on failure. */
+export const unlikeFeed = async (likeUri: string) => { await agent.deleteLike(likeUri); };
 
 const mapFeedGenerator = (f: any) => ({
     id: f.uri,
     name: f.displayName,
     description: f.description,
     subscribers: f.likeCount ? `${f.likeCount}` : '0',
-    creatorHandle: f.creator.handle,
+    likeCount: f.likeCount ?? 0,
+    creatorHandle: f.creator?.handle,
+    creatorDid: f.creator?.did,
+    creatorName: f.creator?.displayName,
+    creatorAvatar: f.creator?.avatar,
     uri: f.uri,
+    cid: f.cid,
+    /** The service that runs it (e.g. did:web:skyfeed.me). */
+    serviceDid: f.did,
+    acceptsInteractions: !!f.acceptsInteractions,
+    contentMode: f.contentMode as string | undefined,
+    labels: (f.labels ?? []).map((l: any) => l.val as string),
     avatar: f.avatar,
     icon: 'Globe',
     type: 'Community',
@@ -763,18 +778,7 @@ export const searchFeeds = async (term: string, limit: number = 20, cursor?: str
     if (!agent.session) return { items: [] };
     try {
         const res = await agent.app.bsky.unspecced.getPopularFeedGenerators({ limit, cursor, query: term });
-        const items = res.data.feeds.map((f: any) => ({
-            id: f.uri,
-            name: f.displayName,
-            description: f.description,
-            subscribers: f.likeCount ? `${f.likeCount}` : '0',
-            creatorHandle: f.creator.handle,
-            uri: f.uri,
-            avatar: f.avatar,
-            icon: 'Hash',
-            type: 'Search Result',
-            viewerState: f.viewer,
-        }));
+        const items = res.data.feeds.map((f: any) => ({ ...mapFeedGenerator(f), icon: 'Hash', type: 'Search Result' }));
         return { items, cursor: res.data.cursor };
     } catch { return { items: [] }; }
 }
@@ -844,6 +848,19 @@ export const toggleSaveFeed = async (feedUri: string) => {
         return false;
     }
 }
+
+/** Pins a feed to Home (the feed pill), saving it first if needed, or unpins it.
+ *  Stored on Bluesky (`savedFeedsPrefV2`, shared with the official app). Throws on failure. */
+export const togglePinFeed = async (feedUri: string) => {
+    const prefs = await agent.app.bsky.actor.getPreferences();
+    const others = prefs.data.preferences.filter((p: any) => p.$type !== 'app.bsky.actor.defs#savedFeedsPrefV2');
+    const pref = prefs.data.preferences.find((p: any) => p.$type === 'app.bsky.actor.defs#savedFeedsPrefV2') as any;
+    const items = pref ? [...pref.items] : [];
+    const i = items.findIndex((it: any) => it.value === feedUri);
+    if (i >= 0) items[i] = { ...items[i], pinned: !items[i].pinned };
+    else items.push({ type: 'feed', value: feedUri, pinned: true, id: Math.random().toString(36).substring(7) });
+    await agent.app.bsky.actor.putPreferences({ preferences: [...others, { $type: 'app.bsky.actor.defs#savedFeedsPrefV2', items }] });
+};
 
 // -- SEARCH --
 
