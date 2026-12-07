@@ -396,5 +396,105 @@
   "desc": "A Star Trek feed for Bluesky",
   "ai": null,
   "created": "2026-07-10T15:06:04.172Z"
- }
+ },
+ "treklists": [
+  {
+   "type": "remove",
+   "name": "Off Topic Trek",
+   "count": 43,
+   "by": "emlowz.com",
+   "desc": "Used to exclude unrelated posts on the Treksky feed 🖖",
+   "members": [
+    [
+     "ransomware.live",
+     "Ransomware.live",
+     "https://cdn.bsky.app/img/avatar/plain/did:plc:hh3brnksirhma2rymwtpnp5w/bafkreieymesnbg6ea3p7hexfbcpulgjn6drz4girs5pbygpatuya6uwnz4"
+    ],
+    [
+     "news-flows-uk.bsky.social",
+     "UK News 🇬🇧",
+     "https://cdn.bsky.app/img/avatar/plain/did:plc:kjh3kbcy2vmgaiajfof6bz6x/bafkreicpu43s7fftmzcvv72nx6i3ejcmxipzi2ben5yq3es5eapmao723u"
+    ],
+    [
+     "epsteinweb.bsky.social",
+     "Epstein Web",
+     "https://cdn.bsky.app/img/avatar/plain/did:plc:ndjyym3ihrqu3g25gdztefrv/bafkreicmgut7r4qkqqbaztc6xz325zeq5ssd55dakbmboihntpnmyrykgi"
+    ],
+    [
+     "ryanscottbarrett.bsky.social",
+     "bot",
+     "https://cdn.bsky.app/img/avatar/plain/did:plc:4mtxfq26yzncxcitut5uicur/bafkreih7wfuvwuawiklrukca47v3kcf7gili2feomrsnkrzbrih2cebpai"
+    ],
+    [
+     "crypto.at.thenote.app",
+     "Crypto News",
+     "https://cdn.bsky.app/img/avatar/plain/did:plc:ef3pb4ayru3qffqsovyl3kb5/bafkreic2prmai6e3unc2nxmiyqm4iiavhou4lmzj5wl6dzm2ziwhwvb74a"
+    ],
+    [
+     "fundspec.bsky.social",
+     "FundSpec.AI",
+     "https://cdn.bsky.app/img/avatar/plain/did:plc:5i7m7wpf7lstzfau43thfeff/bafkreibmobtdv2b63yjub2zqsgybzb5j6ivp6z6xo62aaog52jsd6uxu3y"
+    ],
+    [
+     "signalbloom.ai",
+     "SignalBloom AI",
+     "https://cdn.bsky.app/img/avatar/plain/did:plc:pin2la4v3cnbrws5fcsut6ko/bafkreifg3rbmryifgm35whc33dm5mf7nsgn34s3cyr3mcsyki5ystpdgbm"
+    ],
+    [
+     "detmerpaul.bsky.social",
+     "",
+     "https://cdn.bsky.app/img/avatar/plain/did:plc:nsne6umacpfxq27brfu27zyf/bafkreih6zwtanynfw4gr67ptxfvqyzytxbkucu4xo7v2ieomoiky5pie54"
+    ]
+   ]
+  },
+  {
+   "type": "input",
+   "name": "Trek Accounts",
+   "count": 16,
+   "by": "emlowz.com",
+   "desc": "Using this to include additional posts on the Treksky feed 🖖",
+   "members": [
+    [
+     "frames.earlgreymemes.club",
+     "Earl Grey Frames Club",
+     "https://cdn.bsky.app/img/avatar/plain/did:plc:dftdtqulejf357zqw4aenrwq/bafkreia454lqgug4w7ji6acwloeyjda5nvheyabw4xgd62brdwciapzgv4"
+    ],
+    [
+     "randomtrekquotes.bsky.social",
+     "Random Star Trek Quotes",
+     "https://cdn.bsky.app/img/avatar/plain/did:plc:bqgrmxcerxohljrj74py4rvu/bafkreiaykyldd63mzerpe66disaps2ljtpip7t3huhl22bjlmthfoqjjmm"
+    ],
+    [
+     "vulcanscience.bsky.social",
+     "Vulcan Science Directorate",
+     "https://cdn.bsky.app/img/avatar/plain/did:plc:j65smeaxy5afbxhkcyq5nlte/bafkreifleg2tuycu3ucqsot7jbpr6ciskx56vxvvxhli7wvgzvbyrdxhmy"
+    ],
+    [
+     "tpolnx01.bsky.social",
+     "T’Pol",
+     "https://cdn.bsky.app/img/avatar/plain/did:plc:dwppuylhqt2llzorl3f74kzp/bafkreibqaijfxj337eve7fppat3ifp2my437bwapalgrsmyyym2tfdmima"
+    ],
+    [
+     "hoshi-sato.bsky.social",
+     "Hoshi Sato",
+     "https://cdn.bsky.app/img/avatar/plain/did:plc:mosvjjnkauwxnkryptu4q6kc/bafkreifh3zv2ishpxdk5kvu5ore5qj654dmfmg56tyamtbtjxlzdzexl4q"
+    ],
+    [
+     "startrekshots.bsky.social",
+     "Star Trek Shots",
+     "https://cdn.bsky.app/img/avatar/plain/did:plc:tfpnhgzmic34fnr3exokksxb/bafkreidvjdgz4dv4f6bfhay7yjwkj7if4btwrzctkdx5w5x3ltsqsaadxi"
+    ],
+    [
+     "startrektarot.bsky.social",
+     "Star Trek Tarot",
+     "https://cdn.bsky.app/img/avatar/plain/did:plc:krnnuzfumtgsehdi2u2p3vuj/bafkreif3mpkwlgv3547uwmybp2ujtourwtaxmakjmek5gjqwdntapmnq5m"
+    ],
+    [
+     "nocontexttrek1.bsky.social",
+     "Star Trek Minus Context",
+     "https://cdn.bsky.app/img/avatar/plain/did:plc:i6ocendj65mmddfndihajsky/bafkreihrqf5fzsaypbgw22s72hogqtliar52k5vs65se4peszhb5ro4tim"
+    ]
+   ]
+  }
+ ]
 }
