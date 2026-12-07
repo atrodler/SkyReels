@@ -200,3 +200,27 @@ test('the glow starts fading as soon as the finger slides from Explore towards F
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   await expect(glow).toHaveCSS('opacity', '0');
 });
+
+// Owner 2026-12-07: the first visit showed nothing until pulled down. When the first
+// answers come back empty (feeds waking up), Explore asks again by itself.
+test('Explore fills in by itself when the first answers come back empty', async ({ page }) => {
+  await mockBluesky(page, { runningClock: true });
+  let empty = false;
+  let emptyAnswers = 0;
+  await page.route(/app\.bsky\.feed\.getFeed\?/, async (route) => {
+    if (route.request().method() === 'OPTIONS' || !empty) return route.fallback();
+    emptyAnswers++;
+    await route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }, contentType: 'application/json', body: JSON.stringify({ feed: [] }) });
+  });
+  await page.goto('/');
+  await expect(page.getByText('A portrait photo with a caption').first()).toBeVisible();
+  // Explore loads when it is first opened: from then on its feeds answer empty.
+  empty = true;
+  await page.locator('div[class*="z-[66]"] button').nth(1).click();
+  // Its first answers are empty (unless it had loaded already, before the click).
+  const grid = page.locator('[data-explore-grid] [role="button"]');
+  await expect.poll(async () => emptyAnswers > 0 || await grid.count() > 0).toBe(true);
+  empty = false;
+  // Nobody pulls down: the next try (a moment later) fills it.
+  await expect(grid.first()).toBeVisible({ timeout: 15000 });
+});

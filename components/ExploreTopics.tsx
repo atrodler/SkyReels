@@ -241,7 +241,8 @@ export const ExploreTopicsSheet: React.FC<{
                     <span className="w-[48px] shrink-0 text-center">Mix</span>
                 </div>
                 {/* Two cards (owner 2026-12-07): the pinned topics, then the rest, a little apart. */}
-                <div data-topics-list className="min-h-0 overflow-y-auto no-scrollbar flex flex-col gap-2">
+                {/* Rounded itself: when scrolled, the cut edges at the top and bottom stay rounded (owner 2026-12-07). */}
+                <div data-topics-list className="min-h-0 overflow-y-auto no-scrollbar flex flex-col gap-2 rounded-xl">
                     {pinnedRows.length > 0 && <div data-topics-pinned className="shrink-0 rounded-xl bg-white/5 border border-white/5">{pinnedRows.map(row)}</div>}
                     {otherRows.length > 0 && <div data-topics-others className="shrink-0 rounded-xl bg-white/5 border border-white/5">{otherRows.map(row)}</div>}
                 </div>

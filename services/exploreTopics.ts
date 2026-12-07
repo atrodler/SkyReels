@@ -1,5 +1,5 @@
 import { Post } from '../types';
-import { getTimeline } from './atp';
+import { agent, getTimeline } from './atp';
 
 /*
  * Explore's content (owner 2026-12-07, design "V3", docs/design/explore/options-3.png):
@@ -222,9 +222,20 @@ export type FeedCursors = Record<string, string | null | undefined>;
  * videos taken in turns (one from each feed, round and round) so no feed fills the
  * screen. Feeds that fail are skipped; if every feed fails, it throws.
  */
+/** How long one community feed may take before Explore shows the others without it. */
+const FEED_TIMEOUT_MS = 8000;
+class FeedTimeout extends Error {}
+const withTimeout = <T,>(promise: Promise<T>, ms: number) => new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new FeedTimeout('Feed timed out')), ms);
+    promise.then(v => { clearTimeout(timer); resolve(v); }, e => { clearTimeout(timer); reject(e); });
+});
+
 export const loadExplorePage = async (feeds: ExploreFeed[], cursors: FeedCursors, seen: Set<string>) => {
     const pending = feeds.filter(f => cursors[f.uri] !== null);
-    const results = await Promise.allSettled(pending.map(f => getTimeline(cursors[f.uri] ?? undefined, f.uri)));
+    // Not signed in yet (the session is still resuming): an error, so the caller tries again.
+    if (!agent.session) throw new Error('No session yet');
+    // A slow feed can't hold the others back: it's skipped this time and asked again next page.
+    const results = await Promise.allSettled(pending.map(f => withTimeout(getTimeline(cursors[f.uri] ?? undefined, f.uri), FEED_TIMEOUT_MS)));
     if (pending.length && results.every(r => r.status === 'rejected')) {
         throw (results[0] as PromiseRejectedResult).reason ?? new Error('Explore failed');
     }
@@ -232,7 +243,11 @@ export const loadExplorePage = async (feeds: ExploreFeed[], cursors: FeedCursors
     const queues: Post[][] = [];
     results.forEach((r, i) => {
         const feed = pending[i];
-        if (r.status !== 'fulfilled') { next[feed.uri] = null; return; }
+        if (r.status !== 'fulfilled') {
+            // Timed out: keep its place to try again; failed: leave it out.
+            next[feed.uri] = r.reason instanceof FeedTimeout ? cursors[feed.uri] : null;
+            return;
+        }
         next[feed.uri] = r.value.cursor ?? null;
         queues.push(r.value.posts.filter(isMedia).map(p => ({ ...p, exploreSource: feed })));
     });

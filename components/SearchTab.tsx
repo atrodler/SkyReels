@@ -69,8 +69,13 @@ interface SearchTabProps {
     onQuoteClick?: (post: Post) => void;
     isDrawerOpen?: boolean;
     onTagClick?: (tag: string) => void;
+    /** This page is the one on screen (the dock's Explore). */
+    isOnScreen?: boolean;
 }
 
+
+/** Waits before Explore's first page is asked again when it came back empty. */
+const EXPLORE_EMPTY_RETRY_MS = [1200, 2500, 5000];
 
 /** The Feeds tab's topic, kept on this device. */
 const FEEDS_TOPIC_KEY = 'skyreels_feeds_topic';
@@ -403,6 +408,7 @@ const ExploreGridItem: React.FC<{ post: Post, index: number, onClick: () => void
 const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
     {
         isAuthenticated,
+        isOnScreen,
         onOpenMenu,
         onOpenNotifications,
         activeTab,
@@ -658,8 +664,17 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
         setExploreCursor(undefined);
         setExploreError(null);
         try {
-            const seen = new Set<string>();
-            const page = await loadExplorePage(feedsFor(topic, mix), {}, seen);
+            let seen = new Set<string>();
+            let page = await loadExplorePage(feedsFor(topic, mix), {}, seen);
+            // The first visit can come back empty (the session still resuming, community
+            // feeds waking up): try again by itself before saying there's nothing.
+            for (const wait of EXPLORE_EMPTY_RETRY_MS) {
+                if (page.posts.length || id !== exploreLoadIdRef.current) break;
+                await new Promise(r => setTimeout(r, wait));
+                if (id !== exploreLoadIdRef.current) return;
+                seen = new Set<string>();
+                page = await loadExplorePage(feedsFor(topic, mix), {}, seen);
+            }
             if (id !== exploreLoadIdRef.current) return;
             exploreSeenRef.current = seen;
             exploreCursorsRef.current = page.cursors;
@@ -747,6 +762,12 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
             });
         }
     }, [isAuthenticated, explorePosts.length, realProtocolTrends.length, discoverFeeds.length]); // Added dependencies for useEffect
+
+    // Opening Explore with nothing in it (the first load came back empty or failed) loads it again,
+    // with fresh tries; a load still running in the background is replaced.
+    useEffect(() => {
+        if (isOnScreen && activeTab === 'EXPLORE' && isAuthenticated && explorePosts.length === 0) fetchExploreContent();
+    }, [isOnScreen, activeTab, isAuthenticated]); // eslint-disable-line react-hooks/exhaustive-deps -- only when it comes on screen
 
     useEffect(() => {
         if (isAuthenticated) {
