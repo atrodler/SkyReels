@@ -169,3 +169,33 @@ test("back undoes swipes between the profile's tabs", async ({ page }) => {
   await page.waitForTimeout(900);
   expect(await where(page)).toBe('profile:Posts');
 });
+
+// Owner 2026-12-07: a swipe sometimes moved to another page. A swipe on a sideways
+// strip (here Explore's topic bar, which has nothing to scroll) was passed on by the
+// browser to the pager itself. The pager can't be scrolled by a finger any more.
+test('a sideways swipe on a strip never moves to another page', async ({ page }) => {
+  await openApp(page);
+  await page.locator('div[class*="z-[66]"] button').nth(1).click();
+  await page.waitForTimeout(800);
+  const strip = (await page.getByRole('tablist', { name: 'Explore topics' }).boundingBox())!;
+  const pager = page.locator('div.snap-x.snap-mandatory').first();
+  const before = await pager.evaluate((el) => el.scrollLeft);
+  for (const dx of [-250, 250]) {
+    const cdp = await page.context().newCDPSession(page);
+    const y = strip.y + strip.height / 2, x0 = dx < 0 ? strip.x + strip.width - 20 : strip.x + 20;
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: x0, y }] });
+    for (let i = 1; i <= 10; i++) {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x0 + (dx * i) / 10, y }] });
+      await page.waitForTimeout(16);
+    }
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await page.waitForTimeout(800);
+    expect(await pager.evaluate((el) => el.scrollLeft)).toBe(before);
+  }
+  // A swipe there never moves: also with the mouse wheel / trackpad sideways.
+  await page.mouse.move(200, 400);
+  await page.mouse.wheel(600, 0);
+  await page.waitForTimeout(600);
+  expect(await pager.evaluate((el) => el.scrollLeft)).toBe(before);
+  expect(await where(page)).toBe('search:explore');
+});

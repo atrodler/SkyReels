@@ -1140,7 +1140,12 @@ const App: React.FC = () => {
                     <div className="flex-1 min-h-0 rounded-b-[32px] overflow-hidden bg-black relative z-10 transition-all duration-300">
                         {/* The pager keeps the same scrolling in full screen (sideways swipes are off there via useTabSwipe):
                             switching it to overflow-hidden and back made phones redraw every tab, and photos and text posts flickered when leaving full screen. */}
-                        <div ref={mainScrollRef} onScroll={handleHorizontalScroll} className="h-full w-full flex flex-row overflow-x-auto snap-x snap-mandatory no-scrollbar">
+                        {/* Pages change only with the dock / the app's own code (owner 2026-12-07), never with a
+                            finger or a sideways wheel: overflow-x hidden can't be scrolled by the user, only by
+                            scrollLeft. Before, a sideways swipe on a strip (topic bar, chips) that couldn't scroll
+                            was passed on by the browser to this pager and moved to another page. Always hidden,
+                            never switched (switching auto ⇄ hidden made phones redraw every tab). */}
+                        <div ref={mainScrollRef} onScroll={handleHorizontalScroll} className="h-full w-full flex flex-row overflow-x-hidden snap-x snap-mandatory no-scrollbar">
                             <div className="min-w-full h-full snap-start snap-stop-always relative bg-black z-10">
                                 <div className="w-full h-full relative">
                                     <div
