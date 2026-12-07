@@ -602,8 +602,8 @@ const FeedInfoModal: React.FC<FeedInfoModalProps> = ({ isOpen, onClose, feed, sa
 
       {/* actions */}
       <div className="flex gap-2 pt-1">
-        <button onClick={toggleSave} className={`flex-1 h-11 rounded-xl font-bold text-[13px] flex items-center justify-center gap-2 active:scale-95 transition-all ${isSaved ? 'bg-white/10 text-white' : 'bg-white text-black'}`}>
-          <Icons.Bookmark size={16} className={isSaved ? 'fill-white' : ''} />{isSaved ? 'Saved' : 'Save'}
+        <button onClick={toggleSave} className={`flex-1 h-11 rounded-xl font-bold text-[13px] flex items-center justify-center gap-2 active:scale-95 transition-all ${isSaved ? 'bg-white text-black' : 'bg-white/10 text-white'}`}>
+          <Icons.Bookmark size={16} className={isSaved ? 'fill-black' : ''} />{isSaved ? 'Saved' : 'Save'}
         </button>
         <button onClick={togglePin} aria-pressed={isPinned} className={`flex-1 h-11 rounded-xl font-bold text-[13px] flex items-center justify-center gap-2 active:scale-95 transition-all ${isPinned ? 'bg-blue-600 text-white' : 'bg-white/10 text-white'}`}>
           <Icons.Pin size={16} className={isPinned ? 'fill-white' : ''} />{isPinned ? 'Pinned' : 'Pin to Home'}
