@@ -1,0 +1,400 @@
+{
+ "Gardening": {
+  "uri": "at://did:plc:5rw2on4i56btlcajojaxwcat/app.bsky.feed.generator/aaao6g552b33o",
+  "avatar": "https://cdn.bsky.app/img/avatar/plain/did:plc:5rw2on4i56btlcajojaxwcat/bafkreihhxqxeayh7vy27d6hv333jgh62tk5vw6crkxyajjwbv7zx357gz4",
+  "likes": 13823,
+  "creator": "eepy.bsky.social",
+  "cname": "eepy 🍂🥧🥀",
+  "cav": "https://cdn.bsky.app/img/avatar/plain/did:plc:5rw2on4i56btlcajojaxwcat/bafkreigwbmi6bgvcyxzjgchs7emrs5atqp2n3gvww6aew3kzf4tmw26sdm",
+  "desc": "Your one-stop-shop for houseplants, chickens, flowers, botany, foraging, and anything related to plants.\n\nv1.6.2 Built with Skyfeed.",
+  "blocks": [
+   {
+    "id": "aaao6g552gowi",
+    "type": "input",
+    "listUri": "at://did:plc:5rw2on4i56btlcajojaxwcat/app.bsky.graph.list/3jz46m4m3322w",
+    "inputType": "list",
+    "historySeconds": 86400
+   },
+   {
+    "id": "aaaagjv3cv3gm",
+    "type": "regex",
+    "value": "🌱|#gardeningfeed",
+    "target": "text",
+    "caseSensitive": false
+   },
+   {
+    "id": "aaao6g552fyxk",
+    "type": "sort",
+    "sortType": "created_at"
+   },
+   {
+    "id": "aaajjyozcavxq",
+    "type": "input",
+    "postUri": "at://did:plc:5rw2on4i56btlcajojaxwcat/app.bsky.feed.post/3kjorckgcwc27",
+    "inputType": "post"
+   }
+  ]
+ },
+ "Women in STEM": {
+  "uri": "at://did:plc:l72uci4styb4jucsgcrrj5ap/app.bsky.feed.generator/aaae7jzakjhkm",
+  "avatar": "https://cdn.bsky.app/img/avatar/plain/did:plc:l72uci4styb4jucsgcrrj5ap/bafkreiah4inc6lgocmgs4auxo2csoxeqs4owtu4x5kgjb5onsuzznxlvna",
+  "likes": 1544,
+  "creator": "afreeparticle.com",
+  "cname": "Michael Freeman",
+  "cav": "https://cdn.bsky.app/img/avatar/plain/did:plc:l72uci4styb4jucsgcrrj5ap/bafkreifewcqvnrivlocqzgnfodypblhmp7sdtuvpdxgeu2ltheq2xcrquu",
+  "desc": "Anyone can post to this feed using #WomenInSTEM.\n\nFollow @afreeparticleemoji.bsky.social to post using only one of these emojis: 👩‍🔬|👩🏻‍🔬|👩🏼‍🔬|👩🏽‍🔬|👩🏾‍🔬|👩🏿‍🔬",
+  "blocks": [
+   {
+    "historySeconds": 604800,
+    "id": "aaaf7yhoyqybo",
+    "inputType": "tags",
+    "tags": [
+     "WomenInSTEM"
+    ],
+    "type": "input"
+   },
+   {
+    "action": "stash",
+    "id": "aaajgob6lz3xw",
+    "key": "2ndbfwy",
+    "type": "stash"
+   },
+   {
+    "id": "aaai7bfafkxw4",
+    "inputType": "list",
+    "listUri": "at://did:plc:4vjdrhro4bxoawbyjgixesij/app.bsky.graph.list/3jzxop3vss32m",
+    "type": "input"
+   },
+   {
+    "id": "aaai6pa3vhy32",
+    "inputType": "list",
+    "listUri": "at://did:plc:hu2obebw3nhfj667522dahfg/app.bsky.graph.list/3jxgot6i5m32l",
+    "type": "input"
+   },
+   {
+    "firehoseSeconds": 604800,
+    "id": "aaai7dlrzc724",
+    "inputType": "list",
+    "listUri": "at://did:plc:jfhpnnst6flqway4eaeqzj2a/app.bsky.graph.list/3jx3w32axax2f",
+    "type": "input"
+   },
+   {
+    "id": "aaaj3d3ewgnry",
+    "inputType": "list",
+    "listUri": "at://did:plc:l72uci4styb4jucsgcrrj5ap/app.bsky.graph.list/3k3haygcjco2f",
+    "type": "input"
+   },
+   {
+    "id": "aaackrxdpzpao",
+    "inputType": "list",
+    "listUri": "list://did:plc:xf7epjflyouubrh2oymtdtrp/followers",
+    "type": "input"
+   },
+   {
+    "caseSensitive": false,
+    "id": "aaai7btiyvmg2",
+    "target": "text",
+    "type": "regex",
+    "value": "👩‍🔬|👩🏻‍🔬|👩🏼‍🔬|👩🏽‍🔬|👩🏾‍🔬|👩🏿‍🔬"
+   },
+   {
+    "action": "pop",
+    "id": "aaajgob6l3c3q",
+    "key": "2ndbfwy",
+    "type": "stash"
+   },
+   {
+    "id": "aaae7jzaklgca",
+    "sortType": "created_at",
+    "type": "sort"
+   },
+   {
+    "action": "stash",
+    "id": "aaapgevsdpcge",
+    "key": "vlovdwy",
+    "type": "stash"
+   },
+   {
+    "did": "did:plc:xlg3n6wnpwhirrtqm7e7gbpl",
+    "id": "aaackpxonx6ge",
+    "inputType": "did",
+    "type": "input"
+   },
+   {
+    "caseSensitive": false,
+    "id": "aaackpy2lncga",
+    "type": "regex",
+    "value": "Anyone can post to this feed using #WomenInSTEM"
+   },
+   {
+    "action": "pop",
+    "id": "aaapgevsdruyc",
+    "key": "vlovdwy",
+    "type": "stash"
+   },
+   {
+    "id": "aaaf7xrjbp2aq",
+    "listUri": "at://did:plc:xlg3n6wnpwhirrtqm7e7gbpl/app.bsky.graph.list/3lbpqrputbu2w",
+    "subject": "list",
+    "type": "remove"
+   }
+  ],
+  "didp": [
+   "physgal.bsky.social",
+   "Physgal ⚛️",
+   "https://cdn.bsky.app/img/avatar/plain/did:plc:xlg3n6wnpwhirrtqm7e7gbpl/bafkreiepz4icjob5nbqwcnh6iketaomoviogjbvg7hy5yjmiwl6pf35gaq"
+  ]
+ },
+ "Fungi Friends": {
+  "avatar": "https://cdn.bsky.app/img/avatar/plain/did:plc:hsqwcidfez66lwm3gxhfv5in/bafkreibxbjcl6osmx4qabbcxlguibjxljfuqvb6qm3bu3ime7ei3eqabre",
+  "likes": 2032,
+  "creator": "goose.art",
+  "cname": "business goose🪿",
+  "cav": "https://cdn.bsky.app/img/avatar/plain/did:plc:hsqwcidfez66lwm3gxhfv5in/bafkreihz5isv2g6klkwminz5gftirdnfycjzkogaqpxbihkvhzddj6tqfy",
+  "desc": "posts about mushrooms (hopefully). either include a 🍄📷 or #fungifriends to be included :3",
+  "ai": true,
+  "created": "2025-10-12T18:54:48.182224+00:00"
+ },
+ "lists": [
+  {
+   "uri": "at://did:plc:4vjdrhro4bxoawbyjgixesij/app.bsky.graph.list/3jzxop3vss32m",
+   "name": "SciArt Feed Artist List 🐡",
+   "count": 1739,
+   "purpose": "app.bsky.graph.defs#modlist",
+   "by": "flyingtrilobite.com",
+   "av": "https://cdn.bsky.app/img/avatar/plain/did:plc:4vjdrhro4bxoawbyjgixesij/bafkreic226qcye2hztogu2py2ii6hdvlq6dzj2cuj5fw6r3oomolyknqzi",
+   "members": [
+    [
+     "fedbybirds.bsky.social",
+     "Emma Payne",
+     "https://cdn.bsky.app/img/avatar/plain/did:plc:7calbviq27ndb3qqe24xxpoc/bafkreihr6twkvhaysfcs24fqzb44ofzx7n2i75zps3qk4lz6safcwxmmsi"
+    ],
+    [
+     "swordfernstudios.bsky.social",
+     "Michelle F Mitchell | Sword Fern Studios",
+     "https://cdn.bsky.app/img/avatar/plain/did:plc:yaiqvuld2tv6cxlobt2ezpdx/bafkreib4n62cvjqcj6qil54v6lspm73sqmijfb2ovkoay4ygzds7imudsy"
+    ],
+    [
+     "andrewellisevans.bsky.social",
+     "Andrew Ellis Evans",
+     "https://cdn.bsky.app/img/avatar/plain/did:plc:a5gjodrfqhon6nts2o75ilas/bafkreihuxvid4lgiccnyy5l6d667kyhygjf2feyair6lkumstyokvcsbbm"
+    ],
+    [
+     "creatureconsultant.bsky.social",
+     "Molly Heady-Carroll",
+     "https://cdn.bsky.app/img/avatar/plain/did:plc:yutmys557hlb44u2f4edlmdh/bafkreieefnwqvpjl3uqnw64hfbd3rb3fbhdw35ti3ura6hb7ojrbh4veim"
+    ],
+    [
+     "alchemicalrat.bsky.social",
+     "Steven Strang",
+     "https://cdn.bsky.app/img/avatar/plain/did:plc:gonh5hvkpafdxncjlk7pvglk/bafkreiavto5xvjgrpjlrkkc6qcbk5bqsxlt2ek375q64wysxclbvkdko5i"
+    ],
+    [
+     "torilart.bsky.social",
+     "toril art",
+     "https://cdn.bsky.app/img/avatar/plain/did:plc:hjm4mp4yekoprqbcginest4r/bafkreig5i6ykuicxgtkuhymm4w54wwoppkhjmtda5zyjbusmquhgsldkfe"
+    ]
+   ]
+  },
+  {
+   "uri": "at://did:plc:hu2obebw3nhfj667522dahfg/app.bsky.graph.list/3jxgot6i5m32l",
+   "name": "Bluesci 🧪",
+   "count": 1733,
+   "purpose": "app.bsky.graph.defs#curatelist",
+   "by": "danirabaiotti.bsky.social",
+   "av": null,
+   "members": [
+    [
+     "heather-sea55.bsky.social",
+     "Heather Shearer",
+     "https://cdn.bsky.app/img/avatar/plain/did:plc:qkfdhgabx5aunhf3moe62qgt/bafkreidv2l7exvvdnq7zz6katmu5zidand43sdco4w77jdlmvzaaenfzf4"
+    ],
+    [
+     "isecdotorg.bsky.social",
+     "International Space Elevator Consortium",
+     "https://cdn.bsky.app/img/avatar/plain/did:plc:t6lizumqi47mb6jgaoyc7md3/bafkreiavsixku5xaxl7wetl267mhomtor5fs7fxc3c7aacue7chhgabrme"
+    ],
+    [
+     "lerrelpinto.com",
+     "Lerrel Pinto",
+     "https://cdn.bsky.app/img/avatar/plain/did:plc:nzvtwgbambz4onxibpuhc6oa/bafkreiapszrf7s46gpjasdzqbwbyw5fwjdaeyn7cqhay5x2d6vhvrqid2y"
+    ],
+    [
+     "carmeldb.bsky.social",
+     "Carmel de Bertaut",
+     "https://cdn.bsky.app/img/avatar/plain/did:plc:ktei5rot7hf6zxptglmjsjsr/bafkreiawnifbwmqcapttc2msba6lpxosd4v2mxraxyjvzncer2den3usim"
+    ],
+    [
+     "gerechtlab.bsky.social",
+     "Gerecht Lab",
+     "https://cdn.bsky.app/img/avatar/plain/did:plc:kxnodznld3qeaprhybyyp6cq/bafkreifewessvderjalqe7anhbvwzv2oebzhuapsxpdqbsui6zdajpbpnq"
+    ],
+    [
+     "emonosson.bsky.social",
+     "Emily Monosson",
+     "https://cdn.bsky.app/img/avatar/plain/did:plc:ovhx5yabgd27wkoql2riqsv5/bafkreiarsasuhcvz75lfazrdyomz7cceeyzdahxb7mg2ma5ew3gtm7ocze"
+    ],
+    [
+     "icips.bsky.social",
+     "Evolution of Plant Sexual Reproduction (DFG_ICIPS)",
+     "https://cdn.bsky.app/img/avatar/plain/did:plc:cxlzjmgaj6ryn3t2ks3jbagy/bafkreif6o5s5naus2sitnubligupdmgd4wg7lxq2wk4ewhklj4733t6lra"
+    ],
+    [
+     "farahway.bsky.social",
+     "farahway.bsky.social",
+     "https://cdn.bsky.app/img/avatar/plain/did:plc:yboi5jc6kd5o2dzwkzzbqjpq/bafkreif43mznutead254cv4cab4qat66kzfm2fb3uf33qqsumqsqtkplxu"
+    ]
+   ],
+   "desc": "The OG list of scientists and science communicators that are able to post in the Science feed.\n\nIf you're on this list and you put a 🧪 in your skeet the skeet will appear in the Science feed."
+  },
+  {
+   "uri": "at://did:plc:jfhpnnst6flqway4eaeqzj2a/app.bsky.graph.list/3jx3w32axax2f",
+   "name": "For Science! 🧪",
+   "count": 186,
+   "purpose": "app.bsky.graph.defs#curatelist",
+   "by": "bossett.social",
+   "av": "https://cdn.bsky.app/img/avatar/plain/did:plc:jfhpnnst6flqway4eaeqzj2a/bafkreiaye7u7r75ba2vg3htqqlrhyyy7kfwlwwzxbwknh5ltjgkqrrylcm",
+   "members": [
+    [
+     "rando.insalubrio.us",
+     "Brandon Moore, PhD",
+     "https://cdn.bsky.app/img/avatar/plain/did:plc:7grd7xlocvsiuj5pvbyp2jud/bafkreigxnidt2ctd5mettactk3zyng327edqj4itmgueg3i5aiziez6ghu"
+    ],
+    [
+     "cosmik.network",
+     "Cosmik Network",
+     "https://cdn.bsky.app/img/avatar/plain/did:plc:b2p6rujcgpenbtcjposmjuc3/bafkreiewka62rtvl43rph7fjfoawotid57welupcuandrthz55gfop6bo4"
+    ],
+    [
+     "atproto.science",
+     "ATProto Science",
+     "https://cdn.bsky.app/img/avatar/plain/did:plc:nncebyouba4ex3775syiyvjy/bafkreifviu2ykqo246lqewox7uvqlzwzksasowxxnahwtulntlcxuneuvy"
+    ],
+    [
+     "ammodoscience.bsky.social",
+     "Ammodo Science",
+     "https://cdn.bsky.app/img/avatar/plain/did:plc:7upqtslqhwosgpbrbshnqjng/bafkreiewlgd77u5rwjwvpr2e4sngp4ei6vw74ctgolxwfyspakfekrchee"
+    ],
+    [
+     "ulresearchinst.bsky.social",
+     "UL Research Institutes",
+     "https://cdn.bsky.app/img/avatar/plain/did:plc:nglf3hvprnququ5tfhjb42fj/bafkreieivj7ke2bf2qrycy3yypx7ssiyouk3hqgjxlwrby3g4yiiwiba5i"
+    ],
+    [
+     "nicolamlow.bsky.social",
+     "Nicola Low",
+     "https://cdn.bsky.app/img/avatar/plain/did:plc:ypwwjt3qdgesdy6fq4q4gymz/bafkreiahed24cue5pawxghdwegtxkefdg2zvf7w2s3ma6wmdsmnemkproa"
+    ]
+   ]
+  },
+  {
+   "uri": "at://did:plc:l72uci4styb4jucsgcrrj5ap/app.bsky.graph.list/3k3haygcjco2f",
+   "name": "#EduSky 🍎",
+   "count": 986,
+   "purpose": "app.bsky.graph.defs#curatelist",
+   "by": "afreeparticle.com",
+   "av": "https://cdn.bsky.app/img/avatar/plain/did:plc:l72uci4styb4jucsgcrrj5ap/bafkreia63cq6zluz24oabvlmtplmba6aodjlaj6zcadru5vb4lnoo6g3pi",
+   "members": [
+    [
+     "nou-k.bsky.social",
+     "Noük",
+     "https://cdn.bsky.app/img/avatar/plain/did:plc:pxzzenlukudxy746jnagxyc6/bafkreicuefmale2fcnhjxovqc6aarjktqyoqzycx4xeruvr3hhldlpdkp4"
+    ],
+    [
+     "meganhg.bsky.social",
+     "Megan HG",
+     "https://cdn.bsky.app/img/avatar/plain/did:plc:dskmxstyn5telsal7upar4lj/bafkreia3br6kwidvl4mnumiweihs7zqyeh363johpc54rev6gtetbqh5py"
+    ],
+    [
+     "helenmyers.bsky.social",
+     "Helen Myers",
+     "https://cdn.bsky.app/img/avatar/plain/did:plc:yc5kikhq6tacc2zyyz6k46eb/bafkreihvshvtrsoqb73jnit72bcwrclgegsl3cej5yrh5pxnwdgnq673di"
+    ],
+    [
+     "bdaley.bsky.social",
+     "Brian Daley",
+     "https://cdn.bsky.app/img/avatar/plain/did:plc:7b4wl3qgmil4xbkrshokmdto/bafkreidpal5cli62su5xx63s6zvhf3q2octtyftzo2rnm4pf3pvan5wexa"
+    ],
+    [
+     "tgoesh.bsky.social",
+     "Tʀᴇʏ Gᴏᴇsʜ.",
+     "https://cdn.bsky.app/img/avatar/plain/did:plc:rmj6jl6ndv75zocacoog2udv/bafkreiacqfojteo6qlypfmbtuyj65rhdbqlk2ql65dptkk4oziwgcrthvm"
+    ],
+    [
+     "angeliquedeberg.bsky.social",
+     "Maia",
+     "https://cdn.bsky.app/img/avatar/plain/did:plc:3o32vtvoxyj4oj5cmqmue5ms/bafkreieafe5chsd2elzxjnh4zxdrcptu4hdcdcoseth5wkswly553kfa6a"
+    ]
+   ]
+  },
+  {
+   "uri": "at://did:plc:xlg3n6wnpwhirrtqm7e7gbpl/app.bsky.graph.list/3lbpqrputbu2w",
+   "name": "Women In STEM Block List",
+   "count": 5,
+   "purpose": "app.bsky.graph.defs#curatelist",
+   "by": "physgal.bsky.social",
+   "av": null,
+   "members": [
+    [
+     "sitinhellwithu.bsky.social",
+     "Saúl San Francisco Gay Boy 🦜🐕",
+     "https://cdn.bsky.app/img/avatar/plain/did:plc:gpnftbvjvnwx5pzvhfujootb/bafkreib7dk5v2r5ryxdjgft7mwufqytzwv24qrnaaatu5a5n2qk6ulsvbu"
+    ]
+   ]
+  }
+ ],
+ "glist": {
+  "name": "Gardeners",
+  "count": 4226,
+  "by": "eepy.bsky.social",
+  "desc": "Do not click the \"subscribe and mute button\"! This is the membership list for the gardening feed. It's only a mod list because it predates user lists. Go to the \"feeds\" tab on my profile and find the gardening feed there. More info: https://write.as/87cxrx9y6xzph02o.md",
+  "members": [
+   [
+    "miski.bsky.social",
+    "🌈miski🌦️",
+    "https://cdn.bsky.app/img/avatar/plain/did:plc:kgjzsib2gx4fowiz3qt7sed2/bafkreich5blwxutb6d6fmyxz6sjc2kwu43msvy2btfi24m75eqn7xbqtte"
+   ],
+   [
+    "zoelouiseimages.bsky.social",
+    "Zoë",
+    "https://cdn.bsky.app/img/avatar/plain/did:plc:f5cchrammrb7hvsw2ufs6hkb/bafkreifi5ppugab6pwh4wrxh4mlwbrk2jbapxuu363gw2xfbyyih3e764a"
+   ],
+   [
+    "sharonstewart.bsky.social",
+    "Sharon Stewart",
+    "https://cdn.bsky.app/img/avatar/plain/did:plc:q5n36pxuktl42stz6vclfeg2/bafkreih72q55nbtqgt3tw5f2bss6vbeoyhnb657rtagdufgeukjfteu4om"
+   ],
+   [
+    "buybuymo.bsky.social",
+    "Sam N 🇵🇭 💚🌱🍜",
+    "https://cdn.bsky.app/img/avatar/plain/did:plc:pcd2hwdxfwsjbasloshzuupp/bafkreidj6b2gt3spdfnjokhqg3kelt5pxulmyd6lsxr367ztfbwd34ad4e"
+   ],
+   [
+    "bjmcgee.bsky.social",
+    "Me and",
+    "https://cdn.bsky.app/img/avatar/plain/did:plc:vwgnbxmxybx7xupghe3n3jje/bafkreidtanky2u2a55tx4jqge2mq3y2t34g5f2smk6dqatyfbwk6zrumb4"
+   ],
+   [
+    "jennrob.bsky.social",
+    "",
+    "https://cdn.bsky.app/img/avatar/plain/did:plc:7zv364wgqozmbrd22vqfpwro/bafkreicfvcanqncake2digef22qew6no3qtqjawuc7ikluhflp5oqd2lvu"
+   ],
+   [
+    "arnorrian.bsky.social",
+    "",
+    "https://cdn.bsky.app/img/avatar/plain/did:plc:x7xvuknlter4cinvf3vtqe25/bafkreihfvhkdkmjfyfhhfvqdmyv6dxm2olyoaote2ybmgd6ueearr4qilq"
+   ]
+  ]
+ },
+ "gpost": "📌 Welcome to the gardening feed! Open this thread for more information about it. 📌",
+ "Treksky": {
+  "avatar": "https://cdn.bsky.app/img/avatar/plain/did:plc:gyegckbmyj7r4vih65j7s5sf/bafkreifdjvzte6pfh63avp5g3yt75x6p2vrggninqso4iny7jrhy2lgeuq",
+  "likes": 1340,
+  "creator": "emlowz.com",
+  "cname": "emlowz",
+  "cav": "https://cdn.bsky.app/img/avatar/plain/did:plc:gyegckbmyj7r4vih65j7s5sf/bafkreigrbqk4r3k7hhstg7pcvda2mevnf322yawp4ryyh7h2mh76zfet24",
+  "desc": "A Star Trek feed for Bluesky",
+  "ai": null,
+  "created": "2026-07-10T15:06:04.172Z"
+ }
+}
