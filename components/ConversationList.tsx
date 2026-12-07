@@ -244,16 +244,16 @@ const ConversationRow: React.FC<RowProps> = ({ convo, isLast, isSwipeOpen, onSwi
                 </div>
                 <div className="flex-1 min-w-0">
                     <div className="flex items-baseline justify-between gap-2">
-                        <span className={`text-[15px] font-bold truncate flex items-center gap-1.5 ${unread ? 'text-white' : 'text-gray-200'}`}>
+                        <span className={`text-[13.5px] font-bold truncate flex items-center gap-1.5 ${unread ? 'text-white' : 'text-gray-200'}`}>
                             <span className="truncate">{p.displayName || p.handle}</span>
                             {convo.muted && <Icons.BellOff size={13} className="text-gray-500 flex-shrink-0" aria-hidden="true" />}
                         </span>
-                        <span className={`text-[11px] flex-shrink-0 ${unread ? 'text-blue-400 font-bold' : 'text-gray-500'}`}>{convo.lastMessageAt}</span>
+                        <span className={`text-[10.5px] flex-shrink-0 ${unread ? 'text-blue-400 font-bold' : 'text-gray-500'}`}>{convo.lastMessageAt}</span>
                     </div>
                     <div className="flex items-center justify-between gap-2 mt-0.5">
-                        <span className={`text-[13px] truncate ${unread ? 'text-white font-medium' : 'text-gray-500'}`}>
+                        <span className={`text-[12px] truncate ${unread ? 'text-white font-medium' : 'text-gray-500'}`}>
                             {convo.lastMessageMine && <span className="text-gray-500 font-normal">You: </span>}
-                            {convo.lastMessageIsPost && <Icons.Clapperboard size={13} className="inline align-[-2px] mr-1 text-gray-400" aria-hidden="true" />}
+                            {convo.lastMessageIsPost && <Icons.Clapperboard size={12} className="inline align-[-2px] mr-1 text-gray-400" aria-hidden="true" />}
                             {convo.lastMessage || 'No messages yet'}
                         </span>
                         {unread && (
@@ -429,7 +429,7 @@ export const RequestCards: React.FC<{
                                 <span className="text-[11px] text-gray-500 shrink-0 self-start">{convo.lastMessageAt}</span>
                             </span>
                             <span className="mt-3 block px-3.5 py-2.5 rounded-[14px] bg-white/[0.06] border border-white/[0.06] text-[14px] text-gray-100 leading-snug line-clamp-3">
-                                {convo.lastMessageIsPost && <Icons.Clapperboard size={13} className="inline align-[-2px] mr-1 text-gray-400" aria-hidden="true" />}
+                                {convo.lastMessageIsPost && <Icons.Clapperboard size={12} className="inline align-[-2px] mr-1 text-gray-400" aria-hidden="true" />}
                                 {convo.lastMessage || 'No messages yet'}
                             </span>
                         </button>

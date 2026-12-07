@@ -154,9 +154,10 @@ const NewMessageDrawer: React.FC<NewMessageDrawerProps> = ({ isOpen, onClose, fr
                     </div>
                 </div>
 
-                <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar px-4 pb-[calc(24px+env(safe-area-inset-bottom))]">
+                {/* Only the list scrolls, inside its own rounded box, so its corners stay (owner 2026-12-07). */}
+                <div className="flex-1 min-h-0 flex flex-col px-4 pb-[calc(16px+env(safe-area-inset-bottom))]">
                     {shownFrequent.length > 0 && (
-                        <section aria-label="Frequent">
+                        <section aria-label="Frequent" className="shrink-0">
                             <h3 className="mt-5 mb-3 text-[11px] font-bold uppercase tracking-wider text-gray-500">Frequent</h3>
                             <div className="grid grid-cols-4 gap-y-4">
                                 {shownFrequent.map(user => (
@@ -169,10 +170,10 @@ const NewMessageDrawer: React.FC<NewMessageDrawerProps> = ({ isOpen, onClose, fr
                         </section>
                     )}
 
-                    <section aria-label={term ? 'People' : 'Following'}>
-                        <h3 className="mt-6 mb-2 text-[11px] font-bold uppercase tracking-wider text-gray-500">{term ? 'People' : 'Following'}</h3>
+                    <section aria-label={term ? 'People' : 'Following'} className="flex-1 min-h-0 flex flex-col">
+                        <h3 className="shrink-0 mt-6 mb-2 text-[11px] font-bold uppercase tracking-wider text-gray-500">{term ? 'People' : 'Following'}</h3>
                         {list.length > 0 ? (
-                            <div className="rounded-[18px] bg-white/5 border border-white/10 overflow-hidden">
+                            <div className="min-h-0 overflow-y-auto no-scrollbar rounded-[18px] bg-white/5 border border-white/10" data-new-message-list>
                                 {list.map(user => <PersonRow key={user.id} user={user} onPick={pick} />)}
                             </div>
                         ) : (term ? searching : following === null) ? (
