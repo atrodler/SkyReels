@@ -175,7 +175,7 @@ export const ExploreTopicsSheet: React.FC<{
             <div
                 key={t.id}
                 data-topic={t.id}
-                className={`relative h-[46px] flex items-center gap-2.5 px-1 border-b border-white/5 ${dragging ? 'z-10 bg-[#1c1c1e] rounded-xl shadow-[0_8px_24px_rgba(0,0,0,0.6)]' : ''}`}
+                className={`relative h-[46px] flex items-center gap-2.5 px-1 border-b border-white/5 last:border-b-0 ${dragging ? 'z-10 bg-[#1c1c1e] rounded-xl shadow-[0_8px_24px_rgba(0,0,0,0.6)]' : ''}`}
                 style={{ transform: `translateY(${shift(t.id)}px)`, transition: dragging || !drag ? 'none' : 'transform 200ms cubic-bezier(0.32, 0.72, 0, 1)' }}
             >
                 {/* Only pinned topics are reordered (owner); the others keep the same room so icons and names line up. */}
@@ -235,7 +235,6 @@ export const ExploreTopicsSheet: React.FC<{
                 <div className="w-10 h-1 bg-white/20 rounded-full mx-auto mt-3 mb-3 shrink-0" />
                 <div className="px-1 mb-2.5 shrink-0">
                     <div className="text-[13px] font-bold text-white">Topics</div>
-                    <div className="text-[11px] text-gray-500 leading-snug">Choose what goes in Mix, and pin up to {limit} to the bar. Drag ⠿ to reorder the pinned ones.</div>
                 </div>
                 {/* Column titles centred over their buttons: same widths as a row (+ the list's 1 px border). */}
                 <div className="flex items-center gap-2.5 px-[5px] mb-1 shrink-0 text-[9.5px] font-bold uppercase tracking-wider text-gray-500">
@@ -244,10 +243,10 @@ export const ExploreTopicsSheet: React.FC<{
                     <span data-pin-count className="w-[52px] shrink-0 text-center whitespace-nowrap">Bar {pinned.length}/{limit}</span>
                     <span className="w-[48px] shrink-0 text-center">Mix</span>
                 </div>
-                <div data-topics-list className="min-h-0 overflow-y-auto no-scrollbar rounded-xl bg-white/5 border border-white/5">
-                    {pinnedRows.map(row)}
-                    {pinnedRows.length > 0 && otherRows.length > 0 && <div className="h-px bg-white/15" />}
-                    {otherRows.map(row)}
+                {/* Two cards (owner 2026-12-07): the pinned topics, then the rest, a little apart. */}
+                <div data-topics-list className="min-h-0 overflow-y-auto no-scrollbar flex flex-col gap-2">
+                    {pinnedRows.length > 0 && <div data-topics-pinned className="shrink-0 rounded-xl bg-white/5 border border-white/5">{pinnedRows.map(row)}</div>}
+                    {otherRows.length > 0 && <div data-topics-others className="shrink-0 rounded-xl bg-white/5 border border-white/5">{otherRows.map(row)}</div>}
                 </div>
             </div>
         </div>
