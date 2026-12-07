@@ -3,12 +3,12 @@ const GRAPH_POINTS = 40;
 
 import { Post, User } from '../types';
 import UserHandle from './UserHandle';
-import { getFeedInfo, getPopularFeeds, getProfile, searchFeeds, searchPosts, searchUsers, agent, getTimeline } from '../services/atp';
+import { getFeedInfo, getPopularFeeds, getTopicFeeds, getProfile, searchFeeds, searchPosts, searchUsers, agent, getTimeline } from '../services/atp';
 import { useFollowMutation, useUnfollowMutation } from '../hooks/useQueries';
 import { useHiddenPostUris, useModerationOpts } from '../hooks/usePreferences';
 import { moderateLocalPost } from '../utils/moderation';
-import { MIX_ID, feedsFor, loadExplorePage, loadTopicChoices, saveTopicChoices, loadTopic, saveTopic, type FeedCursors, type TopicChoices } from '../services/exploreTopics';
-import { ExploreTopicBar, ExploreTopicsSheet } from './ExploreTopics';
+import { EXPLORE_TOPICS, MIX_ID, feedsFor, loadExplorePage, loadTopicChoices, saveTopicChoices, loadTopic, saveTopic, type FeedCursors, type TopicChoices } from '../services/exploreTopics';
+import { ExploreTopicBar, ExploreTopicsSheet, FeedsTopicIsland, ALL_FEEDS_ID } from './ExploreTopics';
 import { useAppStore } from '../store/useAppStore';
 import { createPortal } from 'react-dom';
 import { Icons, MOCK_ALL_FEEDS, MOCK_RECENT_SEARCHES, linkifyText } from '../constants';
@@ -71,6 +71,17 @@ interface SearchTabProps {
     onTagClick?: (tag: string) => void;
 }
 
+
+/** The Feeds tab's topic, kept on this device. */
+const FEEDS_TOPIC_KEY = 'skyreels_feeds_topic';
+const loadFeedsTopic = () => {
+    try {
+        const id = localStorage.getItem(FEEDS_TOPIC_KEY);
+        if (id && EXPLORE_TOPICS.some(t => t.id === id)) return id;
+    } catch { /* storage blocked */ }
+    return ALL_FEEDS_ID;
+};
+const saveFeedsTopic = (id: string) => { try { localStorage.setItem(FEEDS_TOPIC_KEY, id); } catch { /* storage blocked */ } };
 
 const FeedCard: React.FC<{
     feed: any,
@@ -422,7 +433,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
     },
     ref
 ) => {
-    const { isFullScreenHeld, isExploreTopicsOpen: isTopicsSheetOpen, setIsExploreTopicsOpen: setIsTopicsSheetOpen } = useAppStore();
+    const { isFullScreenHeld, isExploreTopicsOpen: isTopicsSheetOpen, setIsExploreTopicsOpen: setIsTopicsSheetOpen, isFeedsTopicsOpen, setIsFeedsTopicsOpen } = useAppStore();
     const [isSearchMode, setIsSearchMode] = useState(false);
     const [searchQuery, setSearchQuery] = useState('');
     const [isSearching, setIsSearching] = useState(false);
@@ -446,6 +457,30 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
     const [discoverFeeds, setDiscoverFeeds] = useState<any[]>([]);
     const [discoverFeedsCursor, setDiscoverFeedsCursor] = useState<string | undefined>(undefined);
     const [isLoadingMoreFeeds, setIsLoadingMoreFeeds] = useState(false);
+    // Feeds tab's topic (design "D3 · Island"): All = Bluesky's popular feeds; a topic =
+    // its hand-picked feeds (Featured) + the popular feeds found by its name (Popular).
+    const [feedsTopic, setFeedsTopic] = useState<string>(loadFeedsTopic);
+    useBackOverlay('feedsTopics', isFeedsTopicsOpen, setIsFeedsTopicsOpen);
+    const [topicFeeds, setTopicFeeds] = useState<{ topic: string; featured: any[]; popular: any[]; cursor?: string } | null>(null);
+    const [topicFeedsError, setTopicFeedsError] = useState(false);
+    const topicFeedsLoadRef = useRef(0);
+    /** Loads a topic's feeds from the start (`fresh`: clears the list first, for a new topic). Never throws. */
+    const loadTopicFeeds = useCallback(async (topicId: string, fresh: boolean) => {
+        const topic = EXPLORE_TOPICS.find(t => t.id === topicId);
+        if (!topic) return;
+        const id = ++topicFeedsLoadRef.current;
+        setTopicFeedsError(false);
+        if (fresh) setTopicFeeds(null);
+        try {
+            const res = await getTopicFeeds(topic.feeds.map(f => f.uri), topic.label);
+            if (id !== topicFeedsLoadRef.current) return;
+            const picked = new Set(res.featured.map(f => f.uri));
+            setTopicFeeds({ topic: topicId, featured: res.featured, popular: res.popular.filter(f => !picked.has(f.uri)), cursor: res.cursor });
+        } catch (e) {
+            console.error('Failed to load topic feeds', e);
+            if (id === topicFeedsLoadRef.current) setTopicFeedsError(true);
+        }
+    }, []);
 
     const [explorePosts, setExplorePosts] = useState<Post[]>([]);
     const [isLoadingExplore, setIsLoadingExplore] = useState(false);
@@ -553,6 +588,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
             }
         },
         popState: () => {
+            if (isFeedsTopicsOpen) { setIsFeedsTopicsOpen(false); return true; }
             if (selectedSearchPost !== null || selectedExploreIndex !== null) {
                 setSelectedSearchPost(null);
                 setSelectedExploreIndex(null);
@@ -583,6 +619,8 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
             await executeSearch(searchQuery);
         } else if (activeTab === 'EXPLORE') {
             await fetchExploreContent();
+        } else if (activeTab === 'FEEDS' && feedsTopic !== ALL_FEEDS_ID) {
+            await loadTopicFeeds(feedsTopic, false);
         } else if (activeTab === 'FEEDS') {
             setFeedsError(null);
             try {
@@ -843,6 +881,25 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
     };
 
     const handleLoadMoreFeeds = async () => {
+        if (feedsTopic !== ALL_FEEDS_ID) {
+            const current = topicFeeds;
+            const topic = EXPLORE_TOPICS.find(t => t.id === feedsTopic);
+            if (isLoadingMoreFeeds || !current?.cursor || !topic || !isAuthenticated) return;
+            const id = topicFeedsLoadRef.current;
+            setIsLoadingMoreFeeds(true);
+            try {
+                const res = await getTopicFeeds([], topic.label, current.cursor);
+                if (id !== topicFeedsLoadRef.current) return;
+                setTopicFeeds(prev => {
+                    if (!prev) return prev;
+                    const seen = new Set([...prev.featured, ...prev.popular].map(f => f.uri));
+                    const more = res.popular.filter(f => !seen.has(f.uri));
+                    return { ...prev, popular: [...prev.popular, ...more], cursor: more.length ? res.cursor : undefined };
+                });
+            } catch (e) { console.error('Failed to load more topic feeds', e); }
+            finally { setIsLoadingMoreFeeds(false); }
+            return;
+        }
         if (isLoadingMoreFeeds || !discoverFeedsCursor || !isAuthenticated) return;
         setIsLoadingMoreFeeds(true);
         try {
@@ -882,6 +939,29 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
             handleLoadMoreExplore();
         }
     }, [handleLoadMoreExplore]);
+
+    useEffect(() => {
+        if (isAuthenticated && feedsTopic !== ALL_FEEDS_ID) loadTopicFeeds(feedsTopic, true);
+    }, [isAuthenticated, feedsTopic, loadTopicFeeds]);
+    // The grid belongs to the Feeds tab: it closes when the tab or the search takes over.
+    useEffect(() => {
+        if (activeTab !== 'FEEDS' || isSearchMode) setIsFeedsTopicsOpen(false);
+    }, [activeTab, isSearchMode]);
+    const closeFeedsTopics = useCallback(() => setIsFeedsTopicsOpen(false), []);
+    const chooseFeedsTopic = (id: string) => {
+        setIsFeedsTopicsOpen(false);
+        if (id === feedsTopic) return;
+        setFeedsTopic(id);
+        saveFeedsTopic(id);
+        feedsScrollRef.current?.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+    };
+    const isTopicFeeds = feedsTopic !== ALL_FEEDS_ID;
+    const featuredFeeds = isTopicFeeds ? (topicFeeds?.featured ?? []) : discoverFeeds.slice(0, 4);
+    const popularFeeds = isTopicFeeds ? (topicFeeds?.popular ?? []) : discoverFeeds.slice(4);
+    const moreFeedsCursor = isTopicFeeds ? topicFeeds?.cursor : discoverFeedsCursor;
+    const feedsLoading = isTopicFeeds && !topicFeeds && !topicFeedsError;
+    const showFeedsError = isTopicFeeds ? topicFeedsError && !topicFeeds : !!feedsError && discoverFeeds.length <= 3;
+    const islandCount = isTopicFeeds ? (topicFeeds ? topicFeeds.featured.length + topicFeeds.popular.length : null) : (discoverFeeds.length || null);
 
     const onFeedsScroll = useCallback((e: React.UIEvent<HTMLDivElement>) => {
         const { scrollTop, scrollHeight, clientHeight } = e.currentTarget;
@@ -1167,6 +1247,9 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                 {activeTab === 'EXPLORE' && !isSearchMode && (
                     <ExploreTopicBar topic={exploreTopic} pinned={topicChoices.pinned} order={topicChoices.order} onChoose={chooseExploreTopic} onEdit={() => setIsTopicsSheetOpen(true)} hidden={!!selectedSearchPost} />
                 )}
+                {activeTab === 'FEEDS' && !isSearchMode && (
+                    <FeedsTopicIsland topic={feedsTopic} count={islandCount} isOpen={isFeedsTopicsOpen} onOpen={() => setIsFeedsTopicsOpen(true)} onClose={closeFeedsTopics} onChoose={chooseFeedsTopic} />
+                )}
                 {/* Over the dock like every drawer: drawn at the top of the page. */}
                 {createPortal(<ExploreTopicsSheet isOpen={isTopicsSheetOpen} choices={topicChoices} onChange={changeTopicChoices} onClose={() => setIsTopicsSheetOpen(false)} />, document.body)}
 
@@ -1177,18 +1260,22 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                     style={{ overflowAnchor: 'none', ...pullPaneStyle('FEEDS', 'translateY(0px)') }}
                     {...(activeTab === 'FEEDS' ? pullHandlers : {})}
                 >
-                    {feedsError && discoverFeeds.length <= 3 ? (
+                    {showFeedsError ? (
                         <div onClick={handleRefresh} className="p-20 mt-10 flex flex-col items-center justify-center cursor-pointer active:scale-95 transition-transform group">
                             <div className="w-14 h-14 rounded-full bg-red-500/10 flex items-center justify-center mb-4 group-hover:bg-red-500/20 transition-colors">
                                 <Icons.WifiOff size={28} className="text-red-500" />
                             </div>
-                            <div className="text-gray-400 text-sm font-bold text-center max-w-[200px] mb-5">{feedsError}</div>
+                            <div className="text-gray-400 text-sm font-bold text-center max-w-[200px] mb-5">{feedsError || "Failed to load feeds"}</div>
                             <button className="px-6 py-2.5 bg-white/5 hover:bg-white/10 rounded-full font-bold text-[11px] text-white uppercase tracking-[0.2em] transition-colors">Try Again</button>
                         </div>
                     ) : (
                         <div className="px-3 py-2 space-y-2">
-                            <div className="animate-slide-up"><SectionHeader title="Featured" count={Math.min(4, discoverFeeds.length)} isCollapsed={!sectionVisibility.featured} onToggleCollapse={() => setSectionVisibility(prev => ({ ...prev, featured: !prev.featured }))} />{sectionVisibility.featured && <div className="space-y-1.5 mt-2 transition-all duration-300">{discoverFeeds.slice(0, 4).map(f => <FeedCard key={f.id} feed={f} isAdded={isFeedSaved(f.uri)} onClick={() => onFeedClick?.(f)} onInfo={onFeedInfo} onToggleSave={onToggleSave} />)}</div>}</div>
-                            <div className="animate-slide-up" style={{ animationDelay: '0.1s' }}><SectionHeader title="Popular" count={Math.max(0, discoverFeeds.length - 4)} isCollapsed={!sectionVisibility.popular} onToggleCollapse={() => setSectionVisibility(prev => ({ ...prev, popular: !prev.popular }))} />{sectionVisibility.popular && <div className="space-y-1.5 mt-2 transition-all duration-300">{discoverFeeds.slice(4).map(f => <FeedCard key={f.id} feed={f} isAdded={isFeedSaved(f.uri)} onClick={() => onFeedClick?.(f)} onInfo={onFeedInfo} onToggleSave={onToggleSave} />)}{discoverFeedsCursor && <div className="py-8 flex justify-center"><Icons.Loader2 className={`animate-spin text-blue-500 ${isLoadingMoreFeeds ? 'opacity-100' : 'opacity-0'}`} size={20} /></div>}</div>}</div>
+                            {feedsLoading ? (
+                                <div data-feeds-loading className="pt-24 flex justify-center"><Icons.Loader2 className="animate-spin text-blue-500" size={22} /></div>
+                            ) : (<>
+                            <div className="animate-slide-up"><SectionHeader title="Featured" count={featuredFeeds.length} isCollapsed={!sectionVisibility.featured} onToggleCollapse={() => setSectionVisibility(prev => ({ ...prev, featured: !prev.featured }))} />{sectionVisibility.featured && <div className="space-y-1.5 mt-2 transition-all duration-300">{featuredFeeds.map(f => <FeedCard key={f.id} feed={f} isAdded={isFeedSaved(f.uri)} onClick={() => onFeedClick?.(f)} onInfo={onFeedInfo} onToggleSave={onToggleSave} />)}</div>}</div>
+                            <div className="animate-slide-up" style={{ animationDelay: '0.1s' }}><SectionHeader title="Popular" count={popularFeeds.length} isCollapsed={!sectionVisibility.popular} onToggleCollapse={() => setSectionVisibility(prev => ({ ...prev, popular: !prev.popular }))} />{sectionVisibility.popular && <div className="space-y-1.5 mt-2 transition-all duration-300">{popularFeeds.map(f => <FeedCard key={f.id} feed={f} isAdded={isFeedSaved(f.uri)} onClick={() => onFeedClick?.(f)} onInfo={onFeedInfo} onToggleSave={onToggleSave} />)}{moreFeedsCursor && <div className="py-8 flex justify-center"><Icons.Loader2 className={`animate-spin text-blue-500 ${isLoadingMoreFeeds ? 'opacity-100' : 'opacity-0'}`} size={20} /></div>}</div>}</div>
+                            </>)}
                         </div>
                     )}
                 </div>

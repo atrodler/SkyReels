@@ -732,6 +732,33 @@ export const getFeedInfo = async (uri: string) => {
     };
 };
 
+const mapFeedGenerator = (f: any) => ({
+    id: f.uri,
+    name: f.displayName,
+    description: f.description,
+    subscribers: f.likeCount ? `${f.likeCount}` : '0',
+    creatorHandle: f.creator.handle,
+    uri: f.uri,
+    avatar: f.avatar,
+    icon: 'Globe',
+    type: 'Community',
+    created: f.indexedAt,
+    viewerState: f.viewer,
+});
+
+/** A topic's feeds for the Feeds tab: its hand-picked feeds (`uris`, in that order)
+ *  and the popular feeds found by its name. Throws on failure. */
+export const getTopicFeeds = async (uris: string[], term: string, cursor?: string): Promise<{ featured: any[]; popular: any[]; cursor?: string }> => {
+    const [picked, found] = await Promise.all([
+        cursor || !uris.length ? Promise.resolve(null) : agent.app.bsky.feed.getFeedGenerators({ feeds: uris }),
+        agent.app.bsky.unspecced.getPopularFeedGenerators({ limit: 50, cursor, query: term }),
+    ]);
+    const featured = picked
+        ? uris.map(u => picked.data.feeds.find((f: any) => f.uri === u)).filter(Boolean).map(mapFeedGenerator)
+        : [];
+    return { featured, popular: found.data.feeds.map(mapFeedGenerator), cursor: found.data.cursor };
+};
+
 export const searchFeeds = async (term: string, limit: number = 20, cursor?: string): Promise<{ items: any[], cursor?: string }> => {
     if (!agent.session) return { items: [] };
     try {
