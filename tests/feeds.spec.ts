@@ -135,30 +135,41 @@ test('the Feeds tab island chooses a topic: its feeds, kept after a reload; back
   await expect(page.getByText('Everything Feed').first()).toBeVisible();
 });
 
-// Design "H2" (owner 2026-12-07, docs/design/feed-info/options-3.png): the feed details
-// drawer — creator, ❤️ with its likes (tap = like), Status · Created · Made with, "How it
-// works" closed until Show details (SkyFeed rules as Sources → Keeps → Order), Pin to Home
-// and Report really work.
-test('feed details drawer: like, rules shown on demand, pin to Home, report', async ({ page }) => {
+// Design "H2" (owner 2026-12-07, docs/design/feed-info/options-3.png) + round 4's content: the
+// feed details drawer — creator, ❤️ with its likes (tap = like), Status · Created · Made with,
+// "How it works" closed until Show details (SkyFeed rules as Sources → Only if → Leaves out →
+// Order, the words it looks for, lists that open their accounts), Pin to Home, Share, Report.
+test('feed details drawer: like, rules shown on demand, a list opens, pin, share, report', async ({ page }) => {
   const NATURE = 'at://did:plc:bobmock/app.bsky.feed.generator/nature';
   const BIRDS = 'at://did:plc:bobmock/app.bsky.feed.generator/birds';
+  const GARDENERS = 'at://did:plc:bobmock/app.bsky.graph.list/gardeners';
+  const CID = 'bafyreidfayvfuwqa7qlnopdjiqrxzs6blmoeu4rujcjtnci5beludirz2a';
   const { state } = await mockBluesky(page);
   const gen = (uri: string, name: string, did = 'did:web:skyfeed.me') => ({
-    $type: 'app.bsky.feed.defs#generatorView', uri, cid: 'bafyreidfayvfuwqa7qlnopdjiqrxzs6blmoeu4rujcjtnci5beludirz2a', did,
+    $type: 'app.bsky.feed.defs#generatorView', uri, cid: CID, did,
     creator: BOB, displayName: name, description: `${name}.`, likeCount: 41, indexedAt: '2024-01-10T00:00:00.000Z', labels: [], viewer: {},
+    acceptsInteractions: true,
   });
   const json = (route: any, body: unknown) => route.fulfill({ status: 200, headers: CORS, contentType: 'application/json', body: JSON.stringify(body) });
-  await page.route(/getPopularFeedGenerators/, (route) => route.request().method() === 'OPTIONS' ? route.fallback() : json(route, { feeds: [gen(NATURE, 'Nature Pics')] }));
-  await page.route(/app\.bsky\.feed\.getFeedGenerator\?/, (route) => route.request().method() === 'OPTIONS' ? route.fallback() : json(route, { view: gen(NATURE, 'Nature Pics'), isOnline: true, isValid: true }));
-  await page.route(/app\.bsky\.feed\.getFeedGenerators\?.*birds/, (route) => route.request().method() === 'OPTIONS' ? route.fallback() : json(route, { feeds: [gen(BIRDS, 'Birds!')] }));
-  await page.route(/com\.atproto\.repo\.getRecord\?.*generator/, (route) => route.request().method() === 'OPTIONS' ? route.fallback() : json(route, {
-    uri: NATURE, cid: 'bafyreidfayvfuwqa7qlnopdjiqrxzs6blmoeu4rujcjtnci5beludirz2a', value: {
+  const answer = (re: RegExp, body: (url: URL) => unknown) => page.route(re, (route) => route.request().method() === 'OPTIONS' ? route.fallback() : json(route, body(new URL(route.request().url()))));
+  await answer(/getPopularFeedGenerators/, () => ({ feeds: [gen(NATURE, 'Nature Pics')] }));
+  await answer(/app\.bsky\.feed\.getFeedGenerator\?/, () => ({ view: gen(NATURE, 'Nature Pics'), isOnline: true, isValid: true }));
+  await answer(/app\.bsky\.feed\.getFeedGenerators\?.*birds/, () => ({ feeds: [gen(BIRDS, 'Birds!')] }));
+  const member = (n: number) => ({ $type: 'app.bsky.graph.defs#listItemView', uri: `at://did:plc:bobmock/app.bsky.graph.listitem/${n}`, subject: { ...BOB, did: `did:plc:member${n}`, handle: `gardener${n}.mock.test`, displayName: `Gardener ${n}` } });
+  await answer(/app\.bsky\.graph\.getList\?/, () => ({
+    list: { uri: GARDENERS, cid: CID, name: 'Gardeners', purpose: 'app.bsky.graph.defs#curatelist', description: 'People who grow things.', creator: BOB, listItemCount: 4226, indexedAt: '2024-01-01T00:00:00.000Z' },
+    items: [member(1), member(2), member(3)],
+  }));
+  await answer(/com\.atproto\.repo\.getRecord\?.*generator/, () => ({
+    uri: NATURE, cid: CID, value: {
       $type: 'app.bsky.feed.generator', did: 'did:web:skyfeed.me', displayName: 'Nature Pics', createdAt: '2024-01-05T00:00:00.000Z',
       skyfeedBuilder: { blocks: [
         { type: 'input', inputType: 'feed', feedUri: BIRDS },
-        { type: 'remove', subject: 'like_count', value: 15 },
-        { type: 'input', inputType: 'tags', tags: ['nature'] },
-        { type: 'remove', subject: 'image_count', value: 0 },
+        { type: 'input', inputType: 'list', listUri: GARDENERS, historySeconds: 604800 },
+        { type: 'regex', value: '🌱|#gardeningfeed|\\bplants?\\b', target: 'text|alt_text', caseSensitive: false },
+        { type: 'regex', value: 'onlyfans', invert: true },
+        { type: 'remove', subject: 'item', value: 'reply' },
+        { type: 'remove', subject: 'image_count' },
         { type: 'sort', sortType: 'created_at', sortDirection: 'desc' },
       ] },
     },
@@ -179,13 +190,27 @@ test('feed details drawer: like, rules shown on demand, pin to Home, report', as
   await expect(sheet.locator('[data-feed-details]')).toHaveCount(0);
   await sheet.getByRole('button', { name: /Show details/ }).click();
   const details = sheet.locator('[data-feed-details]');
-  await expect(details).toContainText('Photos from 1 feed and the #nature tag, newest first.');
-  await expect(details).toContainText('Birds!');
-  await expect(details).toContainText('Likes · 15');
-  await expect(details).toContainText('Posts with photos');
-  await expect(details).toContainText('Doesn\'t take “show more / less”');
-  await sheet.getByRole('button', { name: 'Hide' }).click();
-  await expect(details).toHaveCount(0);
+  await expect(details).toContainText('Photos from Birds! and “Gardeners” that mention one of 3 words, newest first.');
+  await expect(details.locator('[data-feed-step="Sources · 2"]')).toContainText('Birds!');
+  await expect(details.locator('[data-feed-step="Sources · 2"]')).toContainText('4,226 accounts');
+  const only = details.locator('[data-feed-step="Only if"]');
+  await expect(only).toContainText('Has photos');
+  await expect(only).toContainText('Says one of 3');
+  await expect(only).toContainText('in text · photo descriptions');
+  for (const w of ['🌱', '#gardeningfeed', 'plant']) await expect(only.getByText(w, { exact: true })).toBeVisible();
+  const out = details.locator('[data-feed-step="Leaves out"]');
+  await expect(out).toContainText('Replies');
+  await expect(out.getByText('onlyfans', { exact: true })).toBeVisible();
+  await expect(details.locator('[data-feed-also]')).toContainText('Listens to “Show more / less like this”');
+
+  // the list opens its accounts in the same sheet; back returns
+  await details.locator('[data-feed-source="list"]').click();
+  const listView = sheet.locator('[data-feed-list-view]');
+  await expect(listView).toContainText('Gardeners');
+  await expect(listView).toContainText('The feed reads the posts of every account in this list.');
+  await expect(listView.locator('[data-feed-list-member]')).toHaveCount(3);
+  await listView.getByRole('button', { name: 'Back' }).click();
+  await expect(sheet.locator('[data-feed-details]')).toBeVisible();
 
   // like: count goes up, a like record is written
   await sheet.locator('[data-feed-like]').click();
@@ -197,9 +222,15 @@ test('feed details drawer: like, rules shown on demand, pin to Home, report', as
   await expect(sheet.getByRole('button', { name: 'Pinned' })).toBeVisible();
   await expect.poll(() => state.preferences.find((p: any) => p.$type === 'app.bsky.actor.defs#savedFeedsPrefV2')?.items.find((i: any) => i.value === NATURE)?.pinned).toBe(true);
 
-  // ⋯ → Report feed opens the report drawer and closes this one
-  await sheet.getByRole('button', { name: 'More' }).click();
-  await page.getByRole('menuitem', { name: 'Report feed' }).click();
+  // Share opens the same Share sheet as posts, with the feed on top
+  await sheet.getByRole('button', { name: 'Share feed' }).click();
+  await expect(page.locator('[data-share-preview]').first()).toContainText('Feed by @');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('[data-share-preview]')).toHaveCount(0);
+  await expect(sheet).toBeVisible();
+
+  // Report: straight to the report drawer, this one closes
+  await sheet.getByRole('button', { name: 'Report feed' }).click();
   await expect(sheet).toHaveCount(0);
   await expect(page.getByText('Nature Pics').last()).toBeVisible();
 });

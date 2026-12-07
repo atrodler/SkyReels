@@ -1,4 +1,5 @@
 
+import { emptyLookup, feedRuleRefs } from '../utils/feedRules';
 import { BskyAgent } from '@atproto/api';
 import { Post, User, Comment, Notification, Conversation, ChatMessage } from '../types';
 import { formatRelativeTime, mapProfileToUser, mapPostToLocal, mapComment } from './mappers';
@@ -708,10 +709,10 @@ export const getFeedInfo = async (uri: string) => {
     return mapFeedGenerator(view);
 };
 
-/** Everything the feed details drawer shows: the feed, whether its service answers,
- *  its record (SkyFeed keeps its rules there, `skyfeedBuilder`) and the names of the
- *  feeds those rules read from. Throws if the feed itself can't be read; the record
- *  and the names are optional (null / {} when they can't be read). */
+/** Everything the feed details drawer shows: the feed, whether its service answers, its
+ *  record (SkyFeed keeps its rules there, `skyfeedBuilder`; Graze its order) and the names /
+ *  pictures of what the rules point to (lists, accounts, posts, feeds). Throws if the feed itself
+ *  can't be read; the rest is optional (null / left out when it can't be read). */
 export const getFeedDetails = async (uri: string) => {
     const { data } = await agent.app.bsky.feed.getFeedGenerator({ feed: uri });
     const [, , repo, , rkey] = uri.split('/');
@@ -719,17 +720,30 @@ export const getFeedDetails = async (uri: string) => {
     try {
         record = (await agent.com.atproto.repo.getRecord({ repo, collection: 'app.bsky.feed.generator', rkey })).data.value;
     } catch { /* the rules stay unknown */ }
-    const feedNames: Record<string, string> = {};
-    const sources = ((record?.skyfeedBuilder?.blocks ?? []) as any[])
-        .filter(b => b?.type === 'input' && b.inputType === 'feed' && typeof b.feedUri === 'string' && b.feedUri.startsWith('at://'))
-        .map(b => b.feedUri as string);
-    if (sources.length) {
-        try {
-            const res = await agent.app.bsky.feed.getFeedGenerators({ feeds: [...new Set(sources)].slice(0, 50) });
-            res.data.feeds.forEach((f: any) => { feedNames[f.uri] = f.displayName; });
-        } catch { /* shown as "a feed" */ }
-    }
-    return { feed: mapFeedGenerator(data.view), isOnline: data.isOnline, isValid: data.isValid, record, feedNames };
+    const look = emptyLookup();
+    const refs = feedRuleRefs(record);
+    await Promise.all([
+        refs.feeds.length ? agent.app.bsky.feed.getFeedGenerators({ feeds: refs.feeds.slice(0, 50) })
+            .then(r => r.data.feeds.forEach((f: any) => { look.feeds[f.uri] = f.displayName; })).catch(() => {}) : null,
+        refs.dids.length ? agent.getProfiles({ actors: refs.dids.slice(0, 25) })
+            .then(r => r.data.profiles.forEach((p: any) => { look.people[p.did] = { handle: p.handle, name: p.displayName, avatar: p.avatar }; })).catch(() => {}) : null,
+        refs.posts.length ? agent.getPosts({ uris: refs.posts.slice(0, 25) })
+            .then(r => r.data.posts.forEach((p: any) => { look.posts[p.uri] = String((p.record as any)?.text || '').split('\n')[0]; })).catch(() => {}) : null,
+        ...refs.lists.slice(0, 12).map(l => agent.app.bsky.graph.getList({ list: l, limit: 1 })
+            .then(r => { look.lists[l] = { name: r.data.list.name, count: (r.data.list as any).listItemCount, avatar: r.data.list.avatar }; }).catch(() => {})),
+    ]);
+    return { feed: mapFeedGenerator(data.view), isOnline: data.isOnline, isValid: data.isValid, record, look };
+};
+
+/** One page of a list's accounts (the feed details drawer's list view). Throws on failure. */
+export const getListPage = async (uri: string, cursor?: string) => {
+    const { data } = await agent.app.bsky.graph.getList({ list: uri, limit: 50, cursor });
+    const l: any = data.list;
+    return {
+        list: { name: l.name as string, description: (l.description || '') as string, count: l.listItemCount as number | undefined, avatar: l.avatar as string | undefined, creatorHandle: l.creator?.handle as string, purpose: l.purpose as string },
+        members: data.items.map((i: any) => mapProfileToUser(i.subject)),
+        cursor: data.cursor,
+    };
 };
 
 /** Likes a feed; returns the like's URI (to take it back). Throws on failure. */

@@ -1,15 +1,19 @@
-import React, { useEffect, useState, useRef } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useOpeningSlide } from '../hooks/useOpeningSlide';
 import { useSheetDrag } from '../hooks/useSheetDrag';
+import { useBackState } from '../hooks/useBackState';
 import { Icons, linkifyText } from '../constants';
-import { getFeedDetails, likeFeed, unlikeFeed } from '../services/atp';
-import { describeFeed, feedServiceName, FeedChip } from '../utils/feedRules';
+import { User } from '../types';
+import { getFeedDetails, getListPage, likeFeed, unlikeFeed } from '../services/atp';
+import { describeFeed, feedServiceName, FeedBranch, FeedRule, FeedSource } from '../utils/feedRules';
+import { SharedFeed } from '../utils/share';
 import { useAppStore } from '../store/useAppStore';
 
-/** The feed details drawer, design "H2" (owner 2026-12-07, `docs/design/feed-info/options-3.png`):
- *  header (photo, name, creator, ❤️ with its likes) → description → one row of facts
- *  (Status · Created · Made with) → "How it works", closed until "Show details", then
- *  everything at once (sentence, Sources → Keeps → Order, extras) → Save · Pin · Share · ⋯. */
+/** The feed details drawer, design "H2" (owner 2026-12-07, `docs/design/feed-info/options-3.png`)
+ *  with round 4's content (`options-4.png`): header (photo, name, creator, ❤️ with its likes) →
+ *  description → Status · Created · Made with → "How it works", closed until "Show details", then
+ *  the whole flow at once: a sentence, Sources → Only if → Leaves out → Order, every word a feed
+ *  looks for, lists that open their accounts (a view of the same sheet) → Save · Pin · Share · Report. */
 interface FeedInfoModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -19,43 +23,177 @@ interface FeedInfoModalProps {
   onCreatorClick?: (actor: string) => void;
   onToggleSave?: (feedUri: string) => void | Promise<void>;
   onTogglePin?: (feedUri: string) => void | Promise<void>;
+  /** Opens the Share drawer for this feed. */
+  onShare?: (feed: SharedFeed) => void;
+  /** Opens another feed's details (a feed this one reads from). */
+  onOpenFeed?: (uri: string) => void;
 }
 
 type Details = Awaited<ReturnType<typeof getFeedDetails>>;
+/** The list view: a list's accounts, read by the feed ('in') or left out ('out'). */
+interface ListView { uri: string; mode: 'in' | 'out' }
+
+const SLIDE_MS = 320;
+const EASE = 'cubic-bezier(0.32, 0.72, 0, 1)';
+const SLIDE_KEYFRAMES = `@keyframes share-from-right{from{transform:translateX(28%);opacity:0}to{transform:none;opacity:1}}
+@keyframes share-from-left{from{transform:translateX(-28%);opacity:0}to{transform:none;opacity:1}}`;
+/** Words shown before "+n more". */
+const WORDS_SHOWN = 12;
+/** Bottom room under the last row: the same in every view and in the Share drawer. */
+const BOTTOM = 'pb-[calc(16px+env(safe-area-inset-bottom))]';
 
 const monthYear = (iso?: string) => {
   const d = iso ? new Date(iso) : null;
   return d && !isNaN(d.getTime()) ? d.toLocaleDateString('en-US', { month: 'short', year: 'numeric' }) : '—';
 };
+const fmt = (n?: number) => (n ?? 0).toLocaleString('en-US');
+const shortPeriod = (p?: string) => (p ? p.replace(/^last /, '') : undefined);
 
-/** bsky.app link of a feed: /profile/{creator}/feed/{rkey}. */
-export const feedLink = (feed: any) => {
-  const parts = String(feed?.uri || '').split('/');
-  const who = feed?.creatorHandle || parts[2];
-  return `https://bsky.app/profile/${who}/feed/${parts[4] || ''}`;
+const Icon: React.FC<{ name: string; size?: number; className?: string }> = ({ name, size = 11, className = '' }) => {
+  const I = (Icons as any)[name] || Icons.Circle;
+  return <I size={size} className={className} />;
 };
 
-const Chip: React.FC<{ chip: FeedChip }> = ({ chip }) => {
-  const Icon = chip.icon ? (Icons as any)[chip.icon] : null;
+/** A source: a feed, a tag, a list (opens its accounts), an account (opens its card)... */
+const SourceChip: React.FC<{ source: FeedSource; onOpen?: () => void }> = ({ source, onOpen }) => {
+  const note = source.kind === 'list' && source.count != null ? `${fmt(source.count)} accounts`
+    : source.kind === 'everything' || source.kind === 'feed' || source.kind === 'tag' ? shortPeriod(source.period) : undefined;
+  const body = (
+    <>
+      {source.avatar
+        ? <img src={source.avatar} alt="" className={`w-4 h-4 object-cover shrink-0 ${source.kind === 'account' ? 'rounded-full' : 'rounded'}`} />
+        : <Icon name={source.icon} className="text-gray-400 shrink-0" />}
+      <span className="truncate">{source.label}</span>
+      {note && <span className="text-gray-400 font-medium shrink-0">{note}</span>}
+      {onOpen && <Icons.ChevronRight size={12} className="text-gray-500 shrink-0 -mr-0.5" />}
+    </>
+  );
+  const cls = 'h-[24px] px-2 rounded-lg bg-white/10 text-[11px] font-bold text-white flex items-center gap-1 max-w-full';
+  return onOpen
+    ? <button type="button" data-feed-source={source.kind} onClick={onOpen} className={`${cls} active:bg-white/20 no-drag`}>{body}</button>
+    : <span data-feed-source={source.kind} className={cls}>{body}</span>;
+};
+
+/** A condition with words (or a raw pattern): its line, then the words; "+n more" shows them all. */
+const WordsRule: React.FC<{ rule: FeedRule; open: boolean; onToggle: () => void }> = ({ rule, open, onToggle }) => {
+  const words = rule.words || [];
+  const shown = open ? words : words.slice(0, WORDS_SHOWN);
   return (
-    <span className="h-[24px] px-2 rounded-lg bg-white/10 text-[11px] font-bold text-white flex items-center gap-1 max-w-full">
-      {Icon && <Icon size={11} className="text-gray-400 shrink-0" />}
-      <span className="truncate">{chip.label}</span>
-      {chip.note && <span className="text-gray-400 shrink-0">{chip.note}</span>}
-    </span>
+    <div className="rounded-lg bg-white/[0.04] px-2 py-1.5 w-full" data-feed-words={rule.side}>
+      <div className="flex items-center gap-1.5 text-[10.5px] font-bold text-gray-400">
+        <Icon name={rule.icon} />
+        <span>{rule.label}</span>
+        {rule.where && <span className="ml-auto font-medium text-gray-500 truncate">in {rule.where}</span>}
+      </div>
+      {rule.pattern != null ? (
+        <button type="button" onClick={onToggle} className={`mt-1 w-full text-left font-mono text-[10.5px] text-gray-300 break-all no-drag ${open ? '' : 'line-clamp-2'}`}>{rule.pattern}</button>
+      ) : (
+        <div className="flex flex-wrap gap-1 mt-1">
+          {shown.map((w, i) => <span key={i} className="h-[20px] px-1.5 rounded-md bg-white/10 text-[10.5px] font-bold text-white flex items-center max-w-full"><span className="truncate">{w}</span></span>)}
+          {words.length > WORDS_SHOWN && (
+            <button type="button" onClick={onToggle} className="h-[20px] px-1.5 rounded-md border border-white/15 text-[10.5px] font-bold text-gray-300 flex items-center gap-0.5 no-drag">
+              {open ? 'Show less' : `+${fmt(words.length - WORDS_SHOWN)} more`}<Icons.ChevronDown size={11} className={open ? 'rotate-180' : ''} />
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+};
+
+/** A step's conditions: simple ones as chips, a list as a chip that opens it, words as blocks. */
+const Rules: React.FC<{ rules: FeedRule[]; openWords: Set<string>; onToggleWords: (k: string) => void; onOpenList: (uri: string, mode: 'in' | 'out') => void }> = ({ rules, openWords, onToggleWords, onOpenList }) => {
+  const chips = rules.filter(r => !r.words?.length && r.pattern == null);
+  const blocks = rules.filter(r => r.words?.length || r.pattern != null);
+  return (
+    <div className="flex flex-col gap-1">
+      {chips.length > 0 && (
+        <div className="flex flex-wrap gap-1">
+          {chips.map(r => r.uri
+            ? <SourceChip key={r.key} source={{ kind: 'list', label: r.label, icon: r.icon }} onOpen={() => onOpenList(r.uri!, 'out')} />
+            : <span key={r.key} className="h-[24px] px-2 rounded-lg bg-white/10 text-[11px] font-bold text-white flex items-center gap-1"><Icon name={r.icon} className="text-gray-400" />{r.label}</span>)}
+        </div>
+      )}
+      {blocks.map(r => <WordsRule key={r.key} rule={r} open={openWords.has(r.key)} onToggle={() => onToggleWords(r.key)} />)}
+    </div>
   );
 };
 
 const Step: React.FC<{ title: string; children: React.ReactNode; inline?: boolean }> = ({ title, children, inline }) => (
-  <div className={`rounded-lg bg-black/20 p-2.5 ${inline ? 'flex items-center justify-between gap-3' : ''}`}>
+  <div className={`rounded-lg bg-black/20 p-2.5 ${inline ? 'flex items-center justify-between gap-3' : ''}`} data-feed-step={title}>
     <div className={`text-[9.5px] font-bold text-gray-500 uppercase tracking-widest ${inline ? 'shrink-0' : 'mb-1.5'}`}>{title}</div>
-    <div className={`flex flex-wrap gap-1 ${inline ? 'justify-end' : ''}`}>{children}</div>
+    {children}
   </div>
 );
-
 const Arrow = () => <div className="flex justify-center text-gray-600"><Icons.ArrowDown size={13} /></div>;
 
-const FeedInfoModal: React.FC<FeedInfoModalProps> = ({ isOpen, onClose, feed, savedFeeds = [], onCreatorClick, onToggleSave, onTogglePin }) => {
+/** A list's accounts, as a view of the same sheet. */
+const ListPane: React.FC<{ view: ListView; onBack: () => void; onClose: () => void; onUser: (u: User) => void }> = ({ view, onBack, onClose, onUser }) => {
+  const [page, setPage] = useState<{ list: Awaited<ReturnType<typeof getListPage>>['list']; members: User[]; cursor?: string } | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const load = useCallback(() => {
+    setFailed(false);
+    getListPage(view.uri).then(setPage).catch(() => setFailed(true));
+  }, [view.uri]);
+  useEffect(() => { load(); }, [load]);
+  const more = async () => {
+    if (!page?.cursor || loadingMore) return;
+    setLoadingMore(true);
+    try {
+      const next = await getListPage(view.uri, page.cursor);
+      setPage(p => p && ({ ...p, members: [...p.members, ...next.members], cursor: next.cursor }));
+    } catch { /* tried again on the next scroll */ }
+    setLoadingMore(false);
+  };
+  return (
+    <div className="flex flex-col min-h-0 flex-1" data-feed-list-view>
+      <div className="flex items-center gap-2 h-[30px] px-5 mb-2.5 shrink-0">
+        <button type="button" onClick={onBack} aria-label="Back" className="w-[26px] h-[26px] rounded-full bg-white/5 border border-white/5 flex items-center justify-center text-gray-400 active:scale-90"><Icons.ChevronLeft size={15} /></button>
+        <h2 className="flex-1 text-[13px] font-bold text-white">List</h2>
+        <button type="button" onClick={onClose} aria-label="Close" className="w-[26px] h-[26px] rounded-full bg-white/5 border border-white/5 flex items-center justify-center text-gray-400 active:scale-90"><Icons.X size={13} /></button>
+      </div>
+      <div className={`min-h-0 overflow-y-auto no-scrollbar px-5 ${BOTTOM} flex flex-col gap-2.5`} onScroll={e => { const el = e.currentTarget; if (el.scrollHeight - el.scrollTop - el.clientHeight < 300) more(); }}>
+        {failed ? (
+          <div className="py-10 flex flex-col items-center gap-3 text-[12.5px] text-gray-400">Couldn't load this list<button type="button" onClick={load} className="h-9 px-4 rounded-xl bg-white/10 text-white font-bold text-[12px]">Try again</button></div>
+        ) : !page ? (
+          <div className="py-12 flex justify-center"><Icons.Loader2 size={20} className="animate-spin text-gray-500" /></div>
+        ) : (
+          <>
+            <div className="rounded-xl bg-white/5 border border-white/5 p-3 flex gap-3">
+              {page.list.avatar
+                ? <img src={page.list.avatar} alt="" className="w-12 h-12 rounded-xl object-cover shrink-0" />
+                : <div className="w-12 h-12 rounded-xl bg-white/10 flex items-center justify-center text-gray-300 shrink-0"><Icons.Users size={20} /></div>}
+              <div className="min-w-0">
+                <div className="text-[15px] font-black text-white truncate">{page.list.name}</div>
+                <div className="text-[11px] text-gray-400 truncate">{page.list.count != null ? `${fmt(page.list.count)} accounts · ` : ''}by <span className="text-blue-400">@{page.list.creatorHandle}</span></div>
+                {page.list.description && <div className="text-[11px] text-gray-500 leading-snug mt-1 line-clamp-3">{page.list.description}</div>}
+              </div>
+            </div>
+            <p className="text-[10.5px] text-gray-500 px-1">{view.mode === 'in' ? 'The feed reads the posts of every account in this list.' : 'The feed leaves out every account in this list.'}</p>
+            {page.members.length > 0 && (
+              <div className="rounded-xl bg-white/5 border border-white/5">
+                {page.members.map(u => (
+                  <button key={u.id} type="button" data-feed-list-member onClick={() => onUser(u)} className="w-full flex items-center gap-3 px-3 py-2 border-b border-white/5 last:border-0 text-left active:bg-white/5">
+                    {u.avatarUrl ? <img src={u.avatarUrl} alt="" className="w-[34px] h-[34px] rounded-full object-cover shrink-0" /> : <div className="w-[34px] h-[34px] rounded-full bg-white/10 shrink-0" />}
+                    <div className="min-w-0 flex-1">
+                      <div className="text-[12.5px] font-bold text-white truncate">{u.displayName || u.handle}</div>
+                      <div className="text-[10.5px] text-gray-500 truncate">@{u.handle}</div>
+                    </div>
+                    <Icons.ChevronRight size={14} className="text-gray-600 shrink-0" />
+                  </button>
+                ))}
+              </div>
+            )}
+            {page.cursor && <div className="py-3 flex justify-center"><Icons.Loader2 size={16} className={`animate-spin text-gray-500 ${loadingMore ? '' : 'opacity-0'}`} /></div>}
+          </>
+        )}
+      </div>
+    </div>
+  );
+};
+
+const FeedInfoModal: React.FC<FeedInfoModalProps> = ({ isOpen, onClose, feed, savedFeeds = [], onCreatorClick, onToggleSave, onTogglePin, onShare, onOpenFeed }) => {
   const { setReportTarget } = useAppStore();
   const [isRendered, setIsRendered] = useState(false);
   const [isAnimating, setIsAnimating] = useState(false);
@@ -64,9 +202,12 @@ const FeedInfoModal: React.FC<FeedInfoModalProps> = ({ isOpen, onClose, feed, sa
   const [detailsFailed, setDetailsFailed] = useState(false);
   const [like, setLike] = useState<{ uri?: string; count: number } | null>(null);
   const [savedOverride, setSavedOverride] = useState<{ saved: boolean; pinned: boolean } | null>(null);
-  const [isMoreOpen, setIsMoreOpen] = useState(false);
-  const [copied, setCopied] = useState(false);
+  const [openWords, setOpenWords] = useState<Set<string>>(new Set());
+  const [view, setView] = useState<ListView | null>(null);
+  const [slideFrom, setSlideFrom] = useState<'left' | 'right' | null>(null);
   const drawerRef = useRef<HTMLDivElement>(null);
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const heightBefore = useRef<number | null>(null);
   const shownUri = useRef<string | null>(null);
 
   useEffect(() => {
@@ -77,19 +218,54 @@ const FeedInfoModal: React.FC<FeedInfoModalProps> = ({ isOpen, onClose, feed, sa
       timeout = setTimeout(() => {
         setIsRendered(false);
         setShowDetails(false);
-        setIsMoreOpen(false);
+        setView(null); setSlideFrom(null);
       }, 400);
     }
     return () => clearTimeout(timeout);
   }, [isOpen]);
   useOpeningSlide(isOpen && isRendered, isAnimating, setIsAnimating);
-  useSheetDrag(drawerRef, isRendered && !!feed, onClose);
 
-  // Read everything about this feed when it opens (status, record with its rules, source names).
+  /** Changes the sheet's view: the content slides sideways and the height follows (as in Share). */
+  const goTo = useCallback((next: ListView | null) => {
+    setView(prev => {
+      if ((prev?.uri ?? null) === (next?.uri ?? null)) return prev;
+      heightBefore.current = bodyRef.current?.offsetHeight ?? null;
+      setSlideFrom(next ? 'right' : 'left');
+      return next;
+    });
+  }, []);
+  const backToMain = useCallback(() => goTo(null), [goTo]);
+  useLayoutEffect(() => {
+    const el = bodyRef.current, from = heightBefore.current;
+    heightBefore.current = null;
+    if (!el || from == null) return;
+    el.style.transition = '';
+    el.style.height = '';
+    const to = el.offsetHeight;
+    if (Math.abs(to - from) < 2) return;
+    el.style.height = `${from}px`;
+    void el.offsetHeight;
+    el.style.transition = `height ${SLIDE_MS}ms ${EASE}`;
+    el.style.height = `${to}px`;
+    const t = setTimeout(() => { el.style.transition = ''; el.style.height = ''; }, SLIDE_MS + 30);
+    return () => clearTimeout(t);
+  }, [view]);
+
+  // Pulling it down closes it from the main view and goes back to it from a list.
+  useSheetDrag(drawerRef, isRendered && !!feed, view ? backToMain : onClose, !!view);
+  useBackState<ListView | null>('feedSub', { kind: 'overlay', key: view?.uri ?? '', value: view, restore: (v) => goTo(v ?? null) });
+  useEffect(() => {
+    if (!view) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopImmediatePropagation(); goTo(null); } };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [view, goTo]);
+
+  // Read everything about this feed when it opens (status, record with its rules, names of what they use).
   useEffect(() => {
     if (!isOpen || !feed?.uri || shownUri.current === feed.uri) return;
     shownUri.current = feed.uri;
-    setDetails(null); setDetailsFailed(false); setLike(null); setShowDetails(false); setIsMoreOpen(false); setCopied(false);
+    setDetails(null); setDetailsFailed(false); setLike(null); setShowDetails(false); setOpenWords(new Set()); setView(null); setSlideFrom(null);
     let alive = true;
     getFeedDetails(feed.uri)
       .then(d => { if (alive && shownUri.current === feed.uri) setDetails(d); })
@@ -101,13 +277,6 @@ const FeedInfoModal: React.FC<FeedInfoModalProps> = ({ isOpen, onClose, feed, sa
   // A save/pin shows at once; the real list replaces it when it comes back.
   useEffect(() => { setSavedOverride(null); }, [savedFeeds]);
 
-  useEffect(() => {
-    if (!isMoreOpen) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); setIsMoreOpen(false); } };
-    window.addEventListener('keydown', onKey, true);
-    return () => window.removeEventListener('keydown', onKey, true);
-  }, [isMoreOpen]);
-
   if (!isRendered || !feed) return null;
 
   const f = { ...feed, ...(details?.feed || {}) };
@@ -116,7 +285,8 @@ const FeedInfoModal: React.FC<FeedInfoModalProps> = ({ isOpen, onClose, feed, sa
   const savedItem = savedFeeds.find(s => s.uri === f.uri);
   const isSaved = savedOverride ? savedOverride.saved : !!savedItem;
   const isPinned = savedOverride ? savedOverride.pinned : !!savedItem?.viewerState?.isPinned;
-  const rules = details ? describeFeed(details.record, details.feedNames) : null;
+  const rules = details ? describeFeed(details.record, details.look) : null;
+  const service = details || f.serviceDid ? feedServiceName(f.serviceDid) : '…';
   const FallbackIcon = (Icons as any)[f.icon] || Icons.Hash;
 
   const status = !details
@@ -124,7 +294,6 @@ const FeedInfoModal: React.FC<FeedInfoModalProps> = ({ isOpen, onClose, feed, sa
     : details.isValid === false ? { label: 'Broken', cls: 'text-amber-400' }
       : details.isOnline ? { label: '● Online', cls: 'text-green-400' } : { label: '● Offline', cls: 'text-red-400' };
   const created = monthYear(details?.record?.createdAt || f.created);
-  const madeWith = details || f.serviceDid ? feedServiceName(f.serviceDid) : '…';
 
   const toggleLike = async () => {
     if (!f.cid && !likeUri) return;
@@ -138,30 +307,10 @@ const FeedInfoModal: React.FC<FeedInfoModalProps> = ({ isOpen, onClose, feed, sa
       catch { setLike(before); }
     }
   };
-
-  const toggleSave = () => {
-    setSavedOverride({ saved: !isSaved, pinned: isSaved ? false : isPinned });
-    onToggleSave?.(f.uri);
-  };
-  const togglePin = () => {
-    setSavedOverride({ saved: true, pinned: !isPinned });
-    onTogglePin?.(f.uri);
-  };
-
-  const copyLink = async () => {
-    try { await navigator.clipboard.writeText(feedLink(f)); } catch { /* nothing to copy into */ }
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  };
-  const share = async () => {
-    const url = feedLink(f);
-    if (typeof navigator.share === 'function') {
-      try { await navigator.share({ title: f.name, url }); return; } catch (e: any) { if (e?.name === 'AbortError') return; }
-    }
-    copyLink();
-  };
+  const toggleSave = () => { setSavedOverride({ saved: !isSaved, pinned: isSaved ? false : isPinned }); onToggleSave?.(f.uri); };
+  const togglePin = () => { setSavedOverride({ saved: true, pinned: !isPinned }); onTogglePin?.(f.uri); };
+  const share = () => onShare?.({ uri: f.uri, name: f.name, avatar: f.avatar, creatorHandle: f.creatorHandle, creatorDid: f.creatorDid });
   const report = () => {
-    setIsMoreOpen(false);
     setReportTarget({
       kind: 'feed',
       subject: { kind: 'record', uri: f.uri, cid: f.cid },
@@ -170,124 +319,163 @@ const FeedInfoModal: React.FC<FeedInfoModalProps> = ({ isOpen, onClose, feed, sa
     });
     onClose();
   };
+  const toggleWords = (k: string) => setOpenWords(prev => { const n = new Set(prev); if (n.has(k)) n.delete(k); else n.add(k); return n; });
+  const openList = (uri: string, mode: 'in' | 'out') => goTo({ uri, mode });
+  const openSource = (s: FeedSource): (() => void) | undefined => {
+    if (s.kind === 'list' && s.uri) return () => openList(s.uri!, 'in');
+    if ((s.kind === 'account' || s.kind === 'followers' || s.kind === 'likes') && s.did) return () => onCreatorClick?.(s.did!);
+    if (s.kind === 'feed' && s.uri && onOpenFeed) return () => onOpenFeed(s.uri!);
+    return undefined;
+  };
 
-  const extras: { icon: string; label: string }[] = details ? [
-    { icon: 'ThumbsUp', label: f.acceptsInteractions ? 'Takes “show more / less”' : 'Doesn\'t take “show more / less”' },
-    { icon: 'Clapperboard', label: String(f.contentMode || '').endsWith('contentModeVideo') ? 'Videos only' : 'Any kind of post' },
-    { icon: 'Tag', label: f.labels?.length ? `Labels: ${f.labels.join(', ')}` : 'No labels' },
-  ] : [];
-  const Extras = () => (
-    <div className="flex flex-wrap gap-x-3 gap-y-1 text-[10.5px] text-gray-500 px-3 py-2.5 border-t border-white/5" data-feed-extras>
-      {extras.map(x => { const I = (Icons as any)[x.icon]; return <span key={x.icon} className="flex items-center gap-1">{I && <I size={11} />}{x.label}</span>; })}
+  // Facts about the feed itself, said only when they are true (and explained).
+  const also: { icon: string; title: string; text: string }[] = [];
+  if (details && f.acceptsInteractions) also.push({ icon: 'ThumbsUp', title: 'Listens to “Show more / less like this”', text: 'In a post’s menu (⋯), those buttons tell this feed what you want to see more or less of.' });
+  if (details && String(f.contentMode || '').endsWith('contentModeVideo')) also.push({ icon: 'Clapperboard', title: 'Videos only', text: 'It only shows posts with a video.' });
+  if (details && f.labels?.length) also.push({ icon: 'Tag', title: `Labeled: ${f.labels.join(', ')}`, text: 'A moderation service put this label on the feed itself.' });
+  const Also = () => also.length ? (
+    <div className="px-3 py-2.5 border-t border-white/5 flex flex-col gap-2" data-feed-also>
+      {also.map(a => (
+        <div key={a.icon} className="flex gap-2.5">
+          <Icon name={a.icon} size={13} className="text-gray-400 mt-0.5 shrink-0" />
+          <div><div className="text-[11.5px] font-bold text-gray-200">{a.title}</div><div className="text-[10.5px] text-gray-500 leading-snug">{a.text}</div></div>
+        </div>
+      ))}
     </div>
-  );
+  ) : null;
+
+  const pinnedBranch = (b: FeedBranch, all: FeedBranch[]) => all.length > 1 && !b.only.length && !b.out.length && b.sources.every(s => s.kind === 'post');
+  const ruleProps = { openWords, onToggleWords: toggleWords, onOpenList: openList };
   const [lead, ...tail] = (rules?.sentence || '').split(', ');
+  const sourceCount = rules ? rules.branches.reduce((n, b) => n + b.sources.length, 0) : 0;
 
-  return (
-    <div className="absolute inset-0 z-[170] flex items-end justify-center pointer-events-none">
-      <div className={`absolute inset-0 bg-black/60 backdrop-blur-sm pointer-events-auto transition-opacity duration-[400ms] ease-[cubic-bezier(0.32,0.72,0,1)] ${isAnimating ? 'opacity-100' : 'opacity-0'}`} onClick={onClose} />
-      <div ref={drawerRef} role="dialog" aria-label="Feed details" className={`w-full max-w-md bg-[#0a0a0a]/70 backdrop-blur-3xl saturate-150 rounded-t-[35px] pointer-events-auto border-t border-white/10 shadow-[0_-10px_40px_rgba(0,0,0,0.6)] transform transition-transform duration-[400ms] will-change-transform ease-[cubic-bezier(0.32,0.72,0,1)] ${isAnimating ? 'translate-y-0' : 'translate-y-full'} flex flex-col max-h-[90vh]`}>
-        <div className="absolute top-3 left-1/2 -translate-x-1/2 w-10 h-1 bg-white/20 rounded-full pointer-events-none z-20" />
-        <div className="flex-1 overflow-y-auto no-scrollbar px-5 pt-8 pb-[calc(20px+env(safe-area-inset-bottom))] flex flex-col gap-3.5">
-          {/* header */}
-          <div className="flex items-center gap-3">
-            {f.avatar
-              ? <img src={f.avatar} alt="" className="w-14 h-14 rounded-2xl object-cover border border-white/10 shrink-0" />
-              : <div className="w-14 h-14 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-center text-white shrink-0"><FallbackIcon size={26} /></div>}
-            <div className="min-w-0 flex-1">
-              <h2 className="text-[19px] font-black text-white leading-tight truncate">{f.name}</h2>
-              <button data-feed-creator onClick={() => onCreatorClick?.(f.creatorDid || f.creatorHandle)} className="flex items-center gap-1.5 mt-1 max-w-full min-w-0 active:opacity-60">
-                {f.creatorAvatar && <img src={f.creatorAvatar} alt="" className="w-4 h-4 rounded-full shrink-0" />}
-                {f.creatorName && <span className="text-[11px] text-gray-300 font-bold truncate shrink">{f.creatorName}</span>}
-                <span className="text-[11px] text-blue-400 truncate">@{f.creatorHandle}</span>
-              </button>
-            </div>
-            <button
-              data-feed-like
-              aria-label={likeUri ? 'Unlike feed' : 'Like feed'}
-              aria-pressed={!!likeUri}
-              onClick={toggleLike}
-              className={`w-11 h-11 rounded-full border flex flex-col items-center justify-center shrink-0 active:scale-90 transition-all ${likeUri ? 'bg-red-500/15 border-red-500/30 text-red-400' : 'bg-white/5 border-white/10 text-gray-200'}`}
-            >
-              <Icons.Heart size={15} className={likeUri ? 'fill-red-400' : ''} />
-              <span className="text-[8.5px] font-bold leading-tight" data-feed-likes>{likeCount}</span>
-            </button>
-          </div>
-
-          {f.description && <p className="text-[13px] text-gray-300 leading-relaxed">{linkifyText(f.description)}</p>}
-
-          {/* one row of facts */}
-          <div className="rounded-xl bg-white/5 border border-white/5 flex divide-x divide-white/5" data-feed-stats>
-            {[['Status', status.label, status.cls], ['Created', created, 'text-white'], ['Made with', madeWith, 'text-white']].map(([l, v, cls]) => (
-              <div key={l} className="flex-1 min-w-0 flex flex-col items-center py-2 px-1">
-                <span className="text-[9px] font-bold text-gray-500 uppercase tracking-widest">{l}</span>
-                <span className={`text-[12.5px] font-black truncate max-w-full ${cls}`}>{v}</span>
+  const flow = rules && !rules.private && (
+    <>
+      <p className="p-3 pb-0 text-[12.5px] text-gray-200 leading-snug"><b className="text-white">{lead}</b>{tail.length ? `, ${tail.join(', ')}` : ''}</p>
+      <div className="space-y-1.5 p-2.5">
+        <Step title={`Sources · ${sourceCount}`}>
+          <div className="flex flex-col gap-2">
+            {rules.branches.map((b, i) => (
+              <div key={i} className={`flex flex-col gap-1 ${i > 0 ? 'pt-2 border-t border-white/5' : ''}`} data-feed-branch>
+                {pinnedBranch(b, rules.branches) && <div className="text-[9.5px] font-bold text-gray-500">Always shows</div>}
+                <div className="flex flex-wrap gap-1">{b.sources.map((s, k) => <SourceChip key={k} source={s} onOpen={openSource(s)} />)}</div>
+                {b.only.length > 0 && <div className="flex flex-col gap-1"><div className="text-[9.5px] font-bold text-gray-500 mt-0.5">Only if</div><Rules rules={b.only} {...ruleProps} /></div>}
+                {b.out.length > 0 && <div className="flex flex-col gap-1"><div className="text-[9.5px] font-bold text-gray-500 mt-0.5">Leaves out</div><Rules rules={b.out} {...ruleProps} /></div>}
               </div>
             ))}
           </div>
+        </Step>
+        {rules.only.length > 0 && <><Arrow /><Step title="Only if"><Rules rules={rules.only} {...ruleProps} /></Step></>}
+        {rules.out.length > 0 && <><Arrow /><Step title="Leaves out"><Rules rules={rules.out} {...ruleProps} /></Step></>}
+        {rules.order && <><Arrow /><Step title="Order" inline><span className="h-[24px] px-2 rounded-lg bg-white/10 text-[11px] font-bold text-white flex items-center gap-1"><Icon name={rules.order.icon} className="text-gray-400" />{rules.order.label}</span></Step></>}
+      </div>
+      <Also />
+    </>
+  );
 
-          {/* how it works */}
-          <div>
-            <button onClick={() => setShowDetails(v => !v)} aria-expanded={showDetails} className="w-full flex items-center justify-between px-1 h-6 no-drag">
-              <span className="text-[10px] font-bold text-gray-500 uppercase tracking-widest">How it works</span>
-              <span className="flex items-center gap-1 text-[11px] font-bold text-gray-400">
-                {showDetails ? 'Hide' : 'Show details'}
-                <Icons.ChevronDown size={14} className={`transition-transform duration-300 ${showDetails ? 'rotate-180' : ''}`} />
-              </span>
-            </button>
-            {showDetails && (
-              <div className="mt-1.5 rounded-xl bg-white/5 border border-white/5 overflow-hidden animate-slide-down" data-feed-details>
-                {!details ? (
-                  <p className="p-3 text-[12.5px] text-gray-400">{detailsFailed ? 'Couldn\'t load its details.' : 'Loading…'}</p>
-                ) : rules?.private ? (
-                  <>
-                    <div className="p-3 flex gap-3">
-                      <Icons.Lock size={15} className="text-gray-400 mt-0.5 shrink-0" />
-                      <p className="text-[12.5px] text-gray-300 leading-snug">Its rules aren't public: only the people who made it know how it picks posts.</p>
-                    </div>
-                    <Extras />
-                  </>
-                ) : rules && (
-                  <>
-                    <p className="p-3 pb-0 text-[12.5px] text-gray-200 leading-snug"><b className="text-white">{lead}</b>{tail.length ? `, ${tail.join(', ')}` : ''}</p>
-                    <div className="space-y-1.5 p-2.5">
-                      {rules.sources.length > 0 && (
-                        <Step title={`Sources · ${rules.sources.length}`}>{rules.sources.map((c, i) => <Chip key={i} chip={c} />)}</Step>
-                      )}
-                      {rules.keeps.length > 0 && (<><Arrow /><Step title="Keeps" inline>{rules.keeps.map((c, i) => <Chip key={i} chip={c} />)}</Step></>)}
-                      {rules.order && (<><Arrow /><Step title="Order" inline><Chip chip={rules.order} /></Step></>)}
-                    </div>
-                    <Extras />
-                  </>
-                )}
-              </div>
-            )}
+  const privateRules = rules?.private && (
+    <>
+      <div className="p-3 flex gap-3">
+        <Icons.Lock size={15} className="text-gray-400 mt-0.5 shrink-0" />
+        <p className="text-[12.5px] text-gray-300 leading-snug">{rules.order
+          ? `${service} doesn't publish how it picks posts. Only its order is public.`
+          : 'Its rules aren\'t public: only the people who made it know how it picks posts.'}</p>
+      </div>
+      {rules.order && <div className="px-2.5 pb-2.5"><Step title="Order" inline><span className="h-[24px] px-2 rounded-lg bg-white/10 text-[11px] font-bold text-white flex items-center gap-1"><Icon name={rules.order.icon} className="text-gray-400" />{rules.order.label}</span></Step></div>}
+      <Also />
+    </>
+  );
+
+  const mainView = (
+    <div className={`min-h-0 overflow-y-auto no-scrollbar px-5 ${BOTTOM} flex flex-col gap-3.5`}>
+      {/* header */}
+      <div className="flex items-center gap-3">
+        {f.avatar
+          ? <img src={f.avatar} alt="" className="w-14 h-14 rounded-2xl object-cover border border-white/10 shrink-0" />
+          : <div className="w-14 h-14 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-center text-white shrink-0"><FallbackIcon size={26} /></div>}
+        <div className="min-w-0 flex-1">
+          <h2 className="text-[19px] font-black text-white leading-tight truncate">{f.name}</h2>
+          <button data-feed-creator onClick={() => onCreatorClick?.(f.creatorDid || f.creatorHandle)} className="flex items-center gap-1.5 mt-1 max-w-full min-w-0 active:opacity-60">
+            {f.creatorAvatar && <img src={f.creatorAvatar} alt="" className="w-4 h-4 rounded-full shrink-0" />}
+            {f.creatorName && <span className="text-[11px] text-gray-300 font-bold truncate shrink">{f.creatorName}</span>}
+            <span className="text-[11px] text-blue-400 truncate">@{f.creatorHandle}</span>
+          </button>
+        </div>
+        <button
+          data-feed-like
+          aria-label={likeUri ? 'Unlike feed' : 'Like feed'}
+          aria-pressed={!!likeUri}
+          onClick={toggleLike}
+          className={`w-11 h-11 rounded-full border flex flex-col items-center justify-center shrink-0 active:scale-90 transition-all ${likeUri ? 'bg-red-500/15 border-red-500/30 text-red-400' : 'bg-white/5 border-white/10 text-gray-200'}`}
+        >
+          <Icons.Heart size={15} className={likeUri ? 'fill-red-400' : ''} />
+          <span className="text-[8.5px] font-bold leading-tight" data-feed-likes>{likeCount}</span>
+        </button>
+      </div>
+
+      {f.description && <p className="text-[13px] text-gray-300 leading-relaxed">{linkifyText(f.description)}</p>}
+
+      {/* one row of facts */}
+      <div className="rounded-xl bg-white/5 border border-white/5 flex divide-x divide-white/5" data-feed-stats>
+        {[['Status', status.label, status.cls], ['Created', created, 'text-white'], ['Made with', service, 'text-white']].map(([l, v, cls]) => (
+          <div key={l} className="flex-1 min-w-0 flex flex-col items-center py-2 px-1">
+            <span className="text-[9px] font-bold text-gray-500 uppercase tracking-widest">{l}</span>
+            <span className={`text-[12.5px] font-black truncate max-w-full ${cls}`}>{v}</span>
           </div>
+        ))}
+      </div>
 
-          {/* actions */}
-          <div className="relative flex gap-2 pt-1">
-            <button onClick={toggleSave} className={`flex-1 h-11 rounded-xl font-bold text-[13px] flex items-center justify-center gap-2 active:scale-95 transition-all ${isSaved ? 'bg-white/10 text-white' : 'bg-white text-black'}`}>
-              <Icons.Bookmark size={16} className={isSaved ? 'fill-white' : ''} />{isSaved ? 'Saved' : 'Save'}
-            </button>
-            <button onClick={togglePin} aria-pressed={isPinned} className={`flex-1 h-11 rounded-xl font-bold text-[13px] flex items-center justify-center gap-2 active:scale-95 transition-all ${isPinned ? 'bg-blue-600 text-white' : 'bg-white/10 text-white'}`}>
-              <Icons.Pin size={16} className={isPinned ? 'fill-white' : ''} />{isPinned ? 'Pinned' : 'Pin to Home'}
-            </button>
-            <button aria-label="Share feed" onClick={share} className={`w-11 h-11 rounded-xl border flex items-center justify-center active:scale-90 transition-all ${copied ? 'bg-green-500/15 border-green-500/30 text-green-400' : 'bg-white/5 border-white/5 text-white'}`}>
-              {copied ? <Icons.Check size={17} /> : <Icons.Share2 size={17} />}
-            </button>
-            <button aria-label="More" aria-expanded={isMoreOpen} onClick={() => setIsMoreOpen(v => !v)} className="w-11 h-11 rounded-xl bg-white/5 border border-white/5 text-gray-300 flex items-center justify-center active:scale-90">
-              <Icons.Ellipsis size={17} />
-            </button>
-            {isMoreOpen && (
-              <div role="menu" className="absolute right-0 bottom-[52px] w-[190px] rounded-xl bg-[#161616]/95 backdrop-blur-xl border border-white/10 shadow-[0_10px_30px_rgba(0,0,0,0.6)] overflow-hidden animate-slide-up">
-                <button role="menuitem" onClick={() => { copyLink(); setIsMoreOpen(false); }} className="w-full h-11 px-3.5 flex items-center gap-3 text-[13px] font-bold text-white active:bg-white/10">
-                  <Icons.Link size={15} className="text-gray-400" />Copy link
-                </button>
-                <button role="menuitem" onClick={report} className="w-full h-11 px-3.5 flex items-center gap-3 text-[13px] font-bold text-red-400 border-t border-white/5 active:bg-white/10">
-                  <Icons.Flag size={15} />Report feed
-                </button>
-              </div>
-            )}
+      {/* how it works */}
+      <div>
+        <button onClick={() => setShowDetails(v => !v)} aria-expanded={showDetails} className="w-full flex items-center justify-between px-1 h-6 no-drag">
+          <span className="text-[10px] font-bold text-gray-500 uppercase tracking-widest">How it works</span>
+          <span className="flex items-center gap-1 text-[11px] font-bold text-gray-400">
+            {showDetails ? 'Hide' : 'Show details'}
+            <Icons.ChevronDown size={14} className={`transition-transform duration-300 ${showDetails ? 'rotate-180' : ''}`} />
+          </span>
+        </button>
+        {showDetails && (
+          <div className="mt-1.5 rounded-xl bg-white/5 border border-white/5 overflow-hidden animate-slide-down" data-feed-details>
+            {!details
+              ? <p className="p-3 text-[12.5px] text-gray-400">{detailsFailed ? 'Couldn\'t load its details.' : 'Loading…'}</p>
+              : rules?.private ? privateRules : flow}
+          </div>
+        )}
+      </div>
+
+      {/* actions */}
+      <div className="flex gap-2 pt-1">
+        <button onClick={toggleSave} className={`flex-1 h-11 rounded-xl font-bold text-[13px] flex items-center justify-center gap-2 active:scale-95 transition-all ${isSaved ? 'bg-white/10 text-white' : 'bg-white text-black'}`}>
+          <Icons.Bookmark size={16} className={isSaved ? 'fill-white' : ''} />{isSaved ? 'Saved' : 'Save'}
+        </button>
+        <button onClick={togglePin} aria-pressed={isPinned} className={`flex-1 h-11 rounded-xl font-bold text-[13px] flex items-center justify-center gap-2 active:scale-95 transition-all ${isPinned ? 'bg-blue-600 text-white' : 'bg-white/10 text-white'}`}>
+          <Icons.Pin size={16} className={isPinned ? 'fill-white' : ''} />{isPinned ? 'Pinned' : 'Pin to Home'}
+        </button>
+        <button aria-label="Share feed" onClick={share} className="w-11 h-11 rounded-xl bg-white/5 border border-white/5 text-white flex items-center justify-center active:scale-90">
+          <Icons.Share2 size={17} />
+        </button>
+        <button aria-label="Report feed" onClick={report} className="w-11 h-11 rounded-xl bg-white/5 border border-white/5 text-red-400 flex items-center justify-center active:scale-90">
+          <Icons.Flag size={17} />
+        </button>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="absolute inset-0 z-[170] flex items-end justify-center pointer-events-none">
+      <style>{SLIDE_KEYFRAMES}</style>
+      <div className={`absolute inset-0 bg-black/60 backdrop-blur-sm pointer-events-auto transition-opacity duration-[400ms] ease-[cubic-bezier(0.32,0.72,0,1)] ${isAnimating ? 'opacity-100' : 'opacity-0'}`} onClick={onClose} />
+      <div ref={drawerRef} role="dialog" aria-label="Feed details" className={`w-full max-w-md bg-[#0a0a0a]/70 backdrop-blur-3xl saturate-150 rounded-t-[35px] pointer-events-auto border-t border-white/10 shadow-[0_-10px_40px_rgba(0,0,0,0.6)] transform transition-transform duration-[400ms] will-change-transform ease-[cubic-bezier(0.32,0.72,0,1)] ${isAnimating ? 'translate-y-0' : 'translate-y-full'} flex flex-col max-h-[90vh] pt-8 overflow-hidden`}>
+        <div className="absolute top-3 left-1/2 -translate-x-1/2 w-10 h-1 bg-white/20 rounded-full pointer-events-none z-20" />
+        <div ref={bodyRef} className="min-h-0 flex flex-col overflow-hidden">
+          <div
+            key={view?.uri ?? 'main'}
+            className="min-h-0 flex flex-col"
+            style={slideFrom ? { animation: `share-from-${slideFrom} ${SLIDE_MS}ms ${EASE}` } : undefined}
+          >
+            {view
+              ? <ListPane view={view} onBack={backToMain} onClose={onClose} onUser={u => onCreatorClick?.(u.id)} />
+              : mainView}
           </div>
         </div>
       </div>

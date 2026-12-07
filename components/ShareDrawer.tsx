@@ -10,7 +10,7 @@ import { agent, getConversations, getFollowing, searchUsers, sendDirectMessage }
 import { messageLock } from './NewMessageDrawer';
 import { Cloud } from './AppLogo';
 import {
-    postLink, profileLink, SHARE_APPS, ShareApp, openShareApp, recentApps, copyText,
+    postLink, profileLink, feedLink, SharedFeed, SHARE_APPS, ShareApp, openShareApp, recentApps, copyText,
     canSystemShare, systemShare, shareImage, saveImage,
 } from '../utils/share';
 import { QR_CARD, QR_MARGIN, qrModules, cardColors, drawQrCard } from '../utils/qrCard';
@@ -39,6 +39,8 @@ interface ShareDrawerProps {
     onClose: () => void;
     post: Post | null;
     profile?: User;
+    /** A custom feed (from the feed details drawer). */
+    feed?: SharedFeed;
 }
 
 type View = 'main' | 'apps' | 'qr' | 'list';
@@ -63,7 +65,18 @@ const Avatar: React.FC<{ user: User; size: number; className?: string }> = ({ us
 );
 
 /** What is being shared: the post (photo, author, text) or the profile. */
-const Preview: React.FC<{ post: Post | null; profile?: User }> = ({ post, profile }) => {
+const Preview: React.FC<{ post: Post | null; profile?: User; feed?: SharedFeed }> = ({ post, profile, feed }) => {
+    if (feed) return (
+        <div data-share-preview className="flex items-center gap-2.5 p-2 rounded-xl bg-white/5 border border-white/5">
+            {feed.avatar
+                ? <img src={feed.avatar} alt="" draggable={false} className="w-[38px] h-[38px] rounded-lg object-cover bg-gray-800 shrink-0" />
+                : <span className="w-[38px] h-[38px] rounded-lg bg-white/10 flex items-center justify-center shrink-0"><Icons.Hash size={18} className="text-white/80" /></span>}
+            <div className="min-w-0 flex-1 leading-tight">
+                <div className="text-[12px] text-white font-bold truncate">{feed.name}</div>
+                <div className="text-[11px] text-gray-400 truncate mt-0.5">Feed by @{feed.creatorHandle}</div>
+            </div>
+        </div>
+    );
     const who = profile ?? post?.author;
     if (!who) return null;
     const image = profile ? '' : (post?.thumbUrl || post?.imageUrl || post?.images?.[0] || '');
@@ -194,7 +207,7 @@ const AppBadge: React.FC<{ app: ShareApp; size: number }> = ({ app, size }) => (
     <span className="rounded-full flex items-center justify-center text-white shrink-0 border border-white/10 [&_svg]:w-[60%] [&_svg]:h-[60%]" style={{ width: size, height: size, background: APP_LOOK[app.id]?.bg, fontSize: size * 0.5 }}>{APP_LOOK[app.id]?.glyph}</span>
 );
 
-const AppsSheet: React.FC<{ post: Post | null; profile?: User; url: string; title: string; onNotice: (m: string) => void }> = ({ post, profile, url, title, onNotice }) => {
+const AppsSheet: React.FC<{ post: Post | null; profile?: User; feed?: SharedFeed; url: string; title: string; onNotice: (m: string) => void }> = ({ post, profile, feed, url, title, onNotice }) => {
     const [recent, setRecent] = useState<ShareApp[]>(() => recentApps());
     const rest = SHARE_APPS.filter(a => !recent.some(r => r.id === a.id));
     // Only the link goes out (owner 2026-12-06), never the post's text.
@@ -206,7 +219,7 @@ const AppsSheet: React.FC<{ post: Post | null; profile?: User; url: string; titl
     return (
         <div className="flex flex-col min-h-0">
             <div className={`overflow-y-auto no-scrollbar px-3 ${canSystemShare() ? 'pb-2.5' : 'pb-[calc(16px+env(safe-area-inset-bottom))]'}`}>
-                <Preview post={post} profile={profile} />
+                <Preview post={post} profile={profile} feed={feed} />
                 {recent.length > 0 && (
                     <section aria-label="Recent">
                         <h3 className="mt-2.5 mb-[5px] px-1 h-[13px] flex items-center gap-1 text-gray-500"><Icons.Clock size={11.5} strokeWidth={2.25} /><span className="text-[10px] font-bold text-gray-400 leading-none">Recent</span></h3>
@@ -258,7 +271,7 @@ const QrSvg: React.FC<{ text: string; size: number }> = ({ text, size }) => {
     );
 };
 
-const QrSheet: React.FC<{ who: User; url: string; colorImage: string; colorKey: string; fileName: string; kind: 'post' | 'profile'; onNotice: (m: string) => void }> = ({ who, url, colorImage, colorKey, fileName, kind, onNotice }) => {
+const QrSheet: React.FC<{ who: User; url: string; colorImage: string; colorKey: string; fileName: string; kind: 'post' | 'profile' | 'feed'; onNotice: (m: string) => void }> = ({ who, url, colorImage, colorKey, fileName, kind, onNotice }) => {
     // The color is read when the sheet opens (see ShareDrawer); if it isn't ready yet,
     // the card waits for it instead of showing another color first.
     const { color, ready } = useAvatarColorState(colorImage || undefined, colorKey);
@@ -322,7 +335,7 @@ const EASE = 'cubic-bezier(0.32, 0.72, 0, 1)';
 const SLIDE_KEYFRAMES = `@keyframes share-from-right{from{transform:translateX(28%);opacity:0}to{transform:none;opacity:1}}
 @keyframes share-from-left{from{transform:translateX(-28%);opacity:0}to{transform:none;opacity:1}}`;
 
-const ShareDrawer: React.FC<ShareDrawerProps> = ({ isOpen, onClose, post, profile }) => {
+const ShareDrawer: React.FC<ShareDrawerProps> = ({ isOpen, onClose, post, profile, feed }) => {
     const [isRendered, setIsRendered] = useState(false);
     const [isAnimating, setIsAnimating] = useState(false);
     const drawerRef = useRef<HTMLDivElement>(null);
@@ -447,12 +460,15 @@ const ShareDrawer: React.FC<ShareDrawerProps> = ({ isOpen, onClose, post, profil
         return () => { cancelled = true; clearTimeout(timer); };
     }, [query]);
 
-    const who = profile ?? post?.author ?? null;
-    const url = profile ? profileLink(profile) : post ? postLink(post) : '';
-    const title = profile ? 'Share profile' : 'Share post';
+    // A feed's QR card shows the feed (its photo and name) with its creator's handle.
+    const who: User | null = feed
+        ? ({ id: feed.uri, handle: feed.creatorHandle || '', displayName: feed.name, avatarUrl: feed.avatar } as User)
+        : profile ?? post?.author ?? null;
+    const url = feed ? feedLink(feed) : profile ? profileLink(profile) : post ? postLink(post) : '';
+    const title = feed ? 'Share feed' : profile ? 'Share profile' : 'Share post';
     // The QR card's color, read as soon as the sheet opens so the card shows it at once.
-    const qrColorImage = profile ? (profile.avatarUrl || '') : (post?.thumbUrl || post?.imageUrl || post?.images?.[0] || who?.avatarUrl || '');
-    const qrColorKey = profile ? profile.id : (post?.id || who?.id || '');
+    const qrColorImage = feed ? (feed.avatar || '') : profile ? (profile.avatarUrl || '') : (post?.thumbUrl || post?.imageUrl || post?.images?.[0] || who?.avatarUrl || '');
+    const qrColorKey = feed ? feed.uri : profile ? profile.id : (post?.id || who?.id || '');
     useAvatarColorState(isOpen && qrColorImage ? qrColorImage : undefined, qrColorKey);
 
     // Everyone matching: my people that match first, then Bluesky's results.
@@ -497,8 +513,8 @@ const ShareDrawer: React.FC<ShareDrawerProps> = ({ isOpen, onClose, post, profil
 
     const buildMessage = () => {
         const note = message.trim();
-        if (post && !profile) return { text: note, embed: { $type: 'app.bsky.embed.record', record: { uri: post.uri, cid: post.cid } } };
-        // A profile goes as its link (a DM can only embed a post).
+        if (post && !profile && !feed) return { text: note, embed: { $type: 'app.bsky.embed.record', record: { uri: post.uri, cid: post.cid } } };
+        // A profile or a feed goes as its link (a DM can only embed a post).
         const text = note ? `${note}\n${url}` : url;
         const bytes = new TextEncoder();
         const start = bytes.encode(text.slice(0, text.length - url.length)).length;
@@ -578,7 +594,7 @@ const ShareDrawer: React.FC<ShareDrawerProps> = ({ isOpen, onClose, post, profil
     const mainView = (
         <>
             <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar px-3 flex flex-col gap-2.5">
-                {!typing && <Preview post={post} profile={profile} />}
+                {!typing && <Preview post={post} profile={profile} feed={feed} />}
                 <div className="rounded-xl bg-white/5 border border-white/5 p-2.5 flex flex-col gap-2.5">
                 {searchBox}
                 <div aria-label="People" className="min-h-[150px]">
@@ -640,7 +656,7 @@ const ShareDrawer: React.FC<ShareDrawerProps> = ({ isOpen, onClose, post, profil
     const appsView = (
         <>
             <SheetHeader title={VIEW_TITLES.apps} onBack={backToMain} onClose={onClose} />
-            <div className="pt-2 min-h-0 flex flex-col"><AppsSheet post={post} profile={profile} url={url} title={title} onNotice={showNotice} /></div>
+            <div className="pt-2 min-h-0 flex flex-col"><AppsSheet post={post} profile={profile} feed={feed} url={url} title={title} onNotice={showNotice} /></div>
         </>
     );
 
@@ -651,10 +667,10 @@ const ShareDrawer: React.FC<ShareDrawerProps> = ({ isOpen, onClose, post, profil
                 <QrSheet
                     who={who}
                     url={url}
-                    kind={profile ? 'profile' : 'post'}
+                    kind={feed ? 'feed' : profile ? 'profile' : 'post'}
                     colorImage={qrColorImage}
                     colorKey={qrColorKey}
-                    fileName={`skyreels-qr-${(profile ? profile.handle : (post?.uri || '').split('/').pop()) || 'share'}.png`}
+                    fileName={`skyreels-qr-${(feed ? feed.uri.split('/').pop() : profile ? profile.handle : (post?.uri || '').split('/').pop()) || 'share'}.png`}
                     onNotice={showNotice}
                 />
             )}

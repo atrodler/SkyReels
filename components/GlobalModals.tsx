@@ -1,3 +1,4 @@
+import type { SharedFeed } from '../utils/share';
 import React, { Suspense } from 'react';
 import FeedItem from './FeedItem';
 import { useAppStore } from '../store/useAppStore';
@@ -16,6 +17,7 @@ import CommentDrawer from './CommentDrawer';
 import ShareDrawer from './ShareDrawer';
 import FollowsDrawer from './FollowsDrawer';
 import { Post, User } from '../types';
+import { getFeedInfo } from '../services/atp';
 
 interface GlobalModalsProps {
    selectedFeedInfo: any;
@@ -78,7 +80,7 @@ interface GlobalModalsProps {
    setWasDrawerOpenBeforeProfile: (open: boolean) => void;
    isShareDrawerOpen: boolean;
    setShareDrawerOpen: (open: boolean) => void;
-   shareTarget: { type: 'POST' | 'PROFILE', data: Post | User } | null;
+   shareTarget: { type: 'POST' | 'PROFILE' | 'FEED', data: Post | User | (SharedFeed & { id: string }) } | null;
    handleTagClick: (tag: string) => void;
    onProfileUpdated: () => void;
    setProfileSelectedPost: (post: any) => void;
@@ -111,6 +113,7 @@ const GlobalModals: React.FC<GlobalModalsProps> = (props) => {
       isFollowsDrawerOpen, setIsFollowsDrawerOpen, followsDrawerUser, followsDrawerType,
       setProfileSelectedPost
    } = props;
+   const { setShareTarget } = useAppStore();
 
    const commonClose = (stateSetter: (val: boolean) => void) => {
       stateSetter(false);
@@ -124,6 +127,8 @@ const GlobalModals: React.FC<GlobalModalsProps> = (props) => {
             onClose={() => setSelectedFeedInfo(null)}
             feed={selectedFeedInfo}
             savedFeeds={feeds}
+            onShare={(feed) => { setShareTarget({ type: 'FEED', data: { ...feed, id: feed.uri } }); setShareDrawerOpen(true); }}
+            onOpenFeed={(uri) => { getFeedInfo(uri).then(setSelectedFeedInfo).catch(() => { }); }}
             onCreatorClick={handleCreatorClickFromFeed}
             onToggleSave={handleToggleSaveFeed}
             onTogglePin={handleTogglePinFeed}
@@ -214,6 +219,7 @@ const GlobalModals: React.FC<GlobalModalsProps> = (props) => {
             onClose={() => commonClose(setShareDrawerOpen)}
             post={shareTarget?.type === 'POST' ? shareTarget.data as Post : null}
             profile={shareTarget?.type === 'PROFILE' ? shareTarget.data as User : undefined}
+            feed={shareTarget?.type === 'FEED' ? shareTarget.data as SharedFeed : undefined}
          />
          <FollowsDrawer
             isOpen={isFollowsDrawerOpen}

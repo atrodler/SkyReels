@@ -1,3 +1,4 @@
+import type { SharedFeed } from '../utils/share';
 import React, { createContext, useContext, useState, useCallback, ReactNode } from 'react';
 import { User, Post, Conversation } from '../types';
 import type { ReportTarget } from '../utils/reportReasons';
@@ -71,8 +72,8 @@ export interface AppState {
    setQuotePost: (post: Post | null) => void;
    viewingQuotedPost: Post | null;
    setViewingQuotedPost: (post: Post | null) => void;
-   shareTarget: { type: 'POST' | 'PROFILE', data: Post | User } | null;
-   setShareTarget: (target: { type: 'POST' | 'PROFILE', data: Post | User } | null) => void;
+   shareTarget: { type: 'POST' | 'PROFILE' | 'FEED', data: Post | User | (SharedFeed & { id: string }) } | null;
+   setShareTarget: (target: { type: 'POST' | 'PROFILE' | 'FEED', data: Post | User | (SharedFeed & { id: string }) } | null) => void;
 
    // Chat Context
    isChatOpen: boolean;
@@ -140,7 +141,7 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
    const [commentFocus, setCommentFocus] = useState<string[] | null>(null);
    const [quotePost, setQuotePost] = useState<Post | null>(null);
    const [viewingQuotedPost, setViewingQuotedPost] = useState<Post | null>(null);
-   const [shareTarget, setShareTarget] = useState<{ type: 'POST' | 'PROFILE', data: Post | User } | null>(null);
+   const [shareTarget, setShareTarget] = useState<{ type: 'POST' | 'PROFILE' | 'FEED', data: Post | User | (SharedFeed & { id: string }) } | null>(null);
 
    const [isChatOpen, setIsChatOpen] = useState(false);
    const [activeChatConvo, setActiveChatConvo] = useState<Conversation | null>(null);

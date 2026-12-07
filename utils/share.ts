@@ -19,6 +19,15 @@ export const postLink = (post: Post) => {
 };
 export const profileLink = (user: User) => `https://bsky.app/profile/${handleOrDid(user)}`;
 
+/** A custom feed to share: what the Share drawer needs from the feed details drawer. */
+export interface SharedFeed { uri: string; name: string; avatar?: string; creatorHandle?: string; creatorDid?: string }
+/** The feed on bsky.app: /profile/{creator}/feed/{rkey}. */
+export const feedLink = (feed: SharedFeed) => {
+    const parts = String(feed.uri || '').split('/');
+    const who = feed.creatorHandle && feed.creatorHandle !== 'handle.invalid' ? feed.creatorHandle : parts[2];
+    return `https://bsky.app/profile/${who}/feed/${parts[4] || ''}`;
+};
+
 export interface ShareApp {
     id: string;
     name: string;
