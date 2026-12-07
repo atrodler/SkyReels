@@ -133,3 +133,20 @@ test('Home: scrolled down → the first post; at the top → refresh', async ({ 
   await expect.poll(() => homeFeed.n).toBeGreaterThan(0);
   expect(await currentTab(page)).toBe(0);
 });
+
+test("a post opened from Explore follows the post menu's Picture choice (Fill / Fit)", async ({ page }) => {
+  await openApp(page);
+  await tapDock(page, 1);
+  const viewer = page.locator('div.absolute.inset-0.bg-black.animate-slide-up');
+  const picture = () => viewer.locator('img.animate-pan-image').first().evaluate((el) => getComputedStyle(el).objectFit);
+  await page.getByLabel('A landscape photo.').first().click();
+  await expect(viewer.first()).toBeVisible();
+  await expect.poll(picture).toBe('cover'); // Fill, the default
+  await page.evaluate(() => localStorage.setItem('skyreels_device_settings', JSON.stringify({ videoFit: 'contain' })));
+  await page.reload();
+  await page.waitForTimeout(1500);
+  await tapDock(page, 1);
+  await page.getByLabel('A landscape photo.').first().click();
+  await expect(viewer.first()).toBeVisible();
+  await expect.poll(picture).toBe('contain');
+});

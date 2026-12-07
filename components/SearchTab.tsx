@@ -1243,7 +1243,6 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                                         isActive={index === activeExploreViewIndex}
                                         isNearActive={isVirtualVisible}
                                         onUserClick={onUserClick}
-                                        objectFit="contain"
                                     />
                                 );
                             })}
