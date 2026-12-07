@@ -1,6 +1,6 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Icons } from '../constants';
-import { EXPLORE_TOPICS, MIX_ID } from '../services/exploreTopics';
+import { EXPLORE_TOPICS, MIX_ID, pinLimit, type TopicChoices } from '../services/exploreTopics';
 import { useOpeningSlide } from '../hooks/useOpeningSlide';
 import { useSheetDrag } from '../hooks/useSheetDrag';
 
@@ -8,29 +8,51 @@ import { useSheetDrag } from '../hooks/useSheetDrag';
  * Explore's topics (owner 2026-12-07, design "V3", docs/design/explore/options-3.png):
  * a glass bar floating over the content right above the dock (the dock itself is
  * untouched), shaped like the tabs pill at the top: the chosen topic with its name,
- * the others only an icon, then a button to choose which topics show.
+ * the others only an icon, then a button to choose topics. It holds Mix and the pinned
+ * topics (design "K4"); when the chosen topic's name doesn't fit, it shows only its icon.
  */
+
+/** The screen's width, kept up to date (how many topics fit pinned). */
+const useScreenWidth = () => {
+    const [width, setWidth] = useState(() => window.innerWidth);
+    useEffect(() => {
+        const onResize = () => setWidth(window.innerWidth);
+        window.addEventListener('resize', onResize);
+        return () => window.removeEventListener('resize', onResize);
+    }, []);
+    return width;
+};
 
 const MIX = { id: MIX_ID, label: 'Mix', icon: 'Shuffle' };
 
 export const ExploreTopicBar: React.FC<{
     topic: string;
-    shown: string[];
+    pinned: string[];
     onChoose: (id: string) => void;
     onEdit: () => void;
     hidden?: boolean;
-}> = ({ topic, shown, onChoose, onEdit, hidden }) => {
-    const topics = [MIX, ...EXPLORE_TOPICS.filter(t => shown.includes(t.id))];
+}> = ({ topic, pinned, onChoose, onEdit, hidden }) => {
+    const topics = [MIX, ...EXPLORE_TOPICS.filter(t => pinned.includes(t.id))];
+    const width = useScreenWidth();
+    const barRef = useRef<HTMLDivElement>(null);
+    const [compact, setCompact] = useState(false);
+    // Start with the name; drop it if the bar would have to scroll.
+    useLayoutEffect(() => { setCompact(false); }, [topic, pinned, width]);
+    useLayoutEffect(() => {
+        const bar = barRef.current;
+        if (!compact && bar && bar.scrollWidth > bar.clientWidth + 1) setCompact(true);
+    });
     return (
         <div
             data-explore-topics
             data-no-tab-swipe
             className={`absolute left-0 right-0 bottom-3 z-30 flex justify-center px-3 pointer-events-none transition-[opacity,transform] duration-300 ${hidden ? 'opacity-0 translate-y-4' : 'opacity-100 translate-y-0'}`}
         >
-            <div role="tablist" aria-label="Explore topics" className={`max-w-full h-[42px] rounded-full bg-black/50 backdrop-blur-xl border border-white/10 flex items-center gap-0.5 px-1 overflow-x-auto no-scrollbar shadow-[0_8px_30px_rgba(0,0,0,0.45)] ${hidden ? '' : 'pointer-events-auto'}`}>
+            <div ref={barRef} role="tablist" aria-label="Explore topics" className={`max-w-full h-[42px] rounded-full bg-black/50 backdrop-blur-xl border border-white/10 flex items-center gap-0 px-1 overflow-x-auto no-scrollbar shadow-[0_8px_30px_rgba(0,0,0,0.45)] ${hidden ? '' : 'pointer-events-auto'}`}>
                 {topics.map(t => {
                     const Icon = Icons[t.icon] ?? Icons.Hash;
                     const on = t.id === topic;
+                    const named = on && !compact;
                     return (
                         <button
                             key={t.id}
@@ -39,9 +61,9 @@ export const ExploreTopicBar: React.FC<{
                             aria-selected={on}
                             aria-label={t.label}
                             onClick={() => onChoose(t.id)}
-                            className={`h-[32px] shrink-0 rounded-full flex items-center justify-center gap-1.5 text-[12px] font-bold transition-colors duration-200 active:scale-95 ${on ? 'px-3 bg-white text-black' : 'w-[34px] text-gray-300'}`}
+                            className={`h-[32px] shrink-0 rounded-full flex items-center justify-center gap-1.5 text-[12px] font-bold transition-colors duration-200 active:scale-95 ${named ? 'px-3 bg-white text-black' : on ? 'w-[34px] bg-white text-black' : 'w-[34px] text-gray-300'}`}
                         >
-                            <Icon size={on ? 13 : 15} strokeWidth={2.25} />{on && t.label}
+                            <Icon size={named ? 13 : 15} strokeWidth={2.25} />{named && t.label}
                         </button>
                     );
                 })}
@@ -54,16 +76,21 @@ export const ExploreTopicBar: React.FC<{
     );
 };
 
-/** Which topics show in the bar (this device). Mix always stays. */
+/**
+ * Topics (design "K4", owner 2026-12-07, docs/design/explore/options-5.png): a list where
+ * the pin puts a topic in the bar (as many as fit, `pinLimit`) and the switch puts it
+ * in Mix (at least one stays). Topics whose feeds are mostly text say so.
+ */
 export const ExploreTopicsSheet: React.FC<{
     isOpen: boolean;
-    shown: string[];
-    onChange: (ids: string[]) => void;
+    choices: TopicChoices;
+    onChange: (choices: TopicChoices) => void;
     onClose: () => void;
-}> = ({ isOpen, shown, onChange, onClose }) => {
+}> = ({ isOpen, choices, onChange, onClose }) => {
     const [isRendered, setIsRendered] = useState(isOpen);
     const [isAnimating, setIsAnimating] = useState(false);
     const sheetRef = useRef<HTMLDivElement>(null);
+    const limit = pinLimit(useScreenWidth());
 
     useEffect(() => {
         if (isOpen) { setIsRendered(true); return; }
@@ -81,44 +108,70 @@ export const ExploreTopicsSheet: React.FC<{
     }, [isOpen, onClose]);
 
     if (!isRendered) return null;
-    const toggle = (id: string) => {
-        const next = shown.includes(id) ? shown.filter(x => x !== id) : EXPLORE_TOPICS.map(t => t.id).filter(x => x === id || shown.includes(x));
-        if (next.length) onChange(next); // at least one topic stays
+    const ordered = (ids: string[]) => EXPLORE_TOPICS.map(t => t.id).filter(id => ids.includes(id));
+    const { pinned, mix } = choices;
+    const isFull = pinned.length >= limit;
+    const togglePin = (id: string) => {
+        if (pinned.includes(id)) onChange({ pinned: pinned.filter(x => x !== id), mix });
+        else if (!isFull) onChange({ pinned: ordered([...pinned, id]), mix });
+    };
+    const toggleMix = (id: string) => {
+        const next = mix.includes(id) ? mix.filter(x => x !== id) : ordered([...mix, id]);
+        if (next.length) onChange({ pinned, mix: next }); // at least one topic stays in Mix
     };
     return (
         <div className="fixed inset-0 z-[300] flex flex-col justify-end" role="dialog" aria-label="Explore topics">
             <div className={`absolute inset-0 bg-black/40 backdrop-blur-sm transition-opacity duration-300 ${isAnimating ? 'opacity-100' : 'opacity-0'}`} onClick={onClose} />
             <div
                 ref={sheetRef}
-                className={`relative w-full max-w-md mx-auto bg-[#0a0a0a]/60 backdrop-blur-3xl saturate-150 rounded-t-[35px] border-t border-white/10 shadow-[0_-10px_40px_rgba(0,0,0,0.6)] px-3 pb-[calc(16px+env(safe-area-inset-bottom))] transform transition-transform duration-[400ms] ease-[cubic-bezier(0.32,0.72,0,1)] ${isAnimating ? 'translate-y-0' : 'translate-y-full'}`}
+                className={`relative w-full max-w-md mx-auto max-h-[85%] flex flex-col bg-[#0a0a0a]/75 backdrop-blur-3xl saturate-150 rounded-t-[35px] border-t border-white/10 shadow-[0_-10px_40px_rgba(0,0,0,0.6)] px-3 pb-[calc(16px+env(safe-area-inset-bottom))] transform transition-transform duration-[400ms] ease-[cubic-bezier(0.32,0.72,0,1)] ${isAnimating ? 'translate-y-0' : 'translate-y-full'}`}
             >
-                <div className="w-10 h-1 bg-white/20 rounded-full mx-auto mt-3 mb-3" />
-                <div className="px-1 mb-2.5">
+                <div className="w-10 h-1 bg-white/20 rounded-full mx-auto mt-3 mb-3 shrink-0" />
+                <div className="px-1 mb-2.5 shrink-0">
                     <div className="text-[13px] font-bold text-white">Topics</div>
-                    <div className="text-[11px] text-gray-500 leading-snug">Explore mixes photos and videos from community feeds about these. Mix uses all of the ones you pick.</div>
+                    <div className="text-[11px] text-gray-500 leading-snug">Choose what goes in Mix, and pin up to {limit} to the bar.</div>
                 </div>
-                <div className="grid grid-cols-2 gap-1.5">
+                <div className="flex items-center text-[9.5px] font-bold uppercase tracking-wider text-gray-500 px-2.5 mb-1 shrink-0">
+                    <span className="flex-1">Topic</span>
+                    <span data-pin-count className="w-[44px] text-center">Bar {pinned.length}/{limit}</span>
+                    <span className="w-[48px] text-center">Mix</span>
+                </div>
+                <div className="min-h-0 overflow-y-auto no-scrollbar rounded-xl bg-white/5 border border-white/5">
                     {EXPLORE_TOPICS.map(t => {
                         const Icon = Icons[t.icon] ?? Icons.Hash;
-                        const on = shown.includes(t.id);
+                        const isPinned = pinned.includes(t.id);
+                        const inMix = mix.includes(t.id);
+                        const canPin = isPinned || !isFull;
                         return (
-                            <button
-                                key={t.id}
-                                type="button"
-                                role="checkbox"
-                                aria-checked={on}
-                                onClick={() => toggle(t.id)}
-                                className={`h-[48px] rounded-xl border flex items-center gap-2.5 px-2.5 text-left transition-colors active:scale-[0.98] ${on ? 'bg-white/10 border-white/15' : 'bg-white/5 border-white/5'}`}
-                            >
-                                <span className={`w-[30px] h-[30px] rounded-lg flex items-center justify-center shrink-0 ${on ? 'bg-white text-black' : 'bg-white/[0.06] text-gray-400'}`}><Icon size={16} /></span>
-                                <span className="flex-1 min-w-0 leading-tight">
-                                    <span className={`block text-[12.5px] font-bold ${on ? 'text-white' : 'text-gray-400'}`}>{t.label}</span>
-                                    <span className="block text-[10.5px] text-gray-500 truncate">{t.feeds.length} feeds</span>
+                            <div key={t.id} data-topic={t.id} className="h-[46px] flex items-center gap-2.5 pl-2.5 pr-1 border-b border-white/5 last:border-b-0">
+                                <span className={`w-[28px] h-[28px] rounded-lg flex items-center justify-center shrink-0 ${inMix || isPinned ? 'bg-white/10 text-white' : 'bg-white/[0.04] text-gray-500'}`}><Icon size={15} /></span>
+                                <span className="flex-1 min-w-0 flex items-center gap-1.5">
+                                    <span className={`text-[12.5px] font-bold truncate ${inMix || isPinned ? 'text-white' : 'text-gray-400'}`}>{t.label}</span>
+                                    {t.fewMedia && <span className="shrink-0 px-1.5 h-[16px] rounded bg-white/[0.07] text-[9px] font-bold text-gray-400 flex items-center gap-1"><Icons.ImageOff size={9} />few photos</span>}
                                 </span>
-                                {on
-                                    ? <span className="w-[20px] h-[20px] rounded-full bg-blue-500 flex items-center justify-center shrink-0"><Icons.Check size={12} strokeWidth={3} className="text-white" /></span>
-                                    : <span className="w-[20px] h-[20px] rounded-full border-2 border-white/20 shrink-0" />}
-                            </button>
+                                <button
+                                    type="button"
+                                    aria-label={`Pin ${t.label} to the bar`}
+                                    aria-pressed={isPinned}
+                                    disabled={!canPin}
+                                    onClick={() => togglePin(t.id)}
+                                    className={`w-[44px] h-[40px] flex items-center justify-center shrink-0 active:scale-90 transition-transform ${isPinned ? 'text-amber-300' : canPin ? 'text-gray-500' : 'text-gray-700'}`}
+                                >
+                                    <Icons.Pin size={15} strokeWidth={isPinned ? 2.5 : 2} fill={isPinned ? 'currentColor' : 'none'} />
+                                </button>
+                                <button
+                                    type="button"
+                                    role="switch"
+                                    aria-label={`${t.label} in Mix`}
+                                    aria-checked={inMix}
+                                    onClick={() => toggleMix(t.id)}
+                                    className="w-[48px] h-[40px] flex items-center justify-center shrink-0"
+                                >
+                                    <span className={`relative w-[34px] h-[20px] rounded-full transition-colors ${inMix ? 'bg-blue-500' : 'bg-white/15'}`}>
+                                        <span className={`absolute top-[2px] w-[16px] h-[16px] rounded-full bg-white transition-[left] duration-200 ${inMix ? 'left-[16px]' : 'left-[2px]'}`} />
+                                    </span>
+                                </button>
+                            </div>
                         );
                     })}
                 </div>

@@ -50,17 +50,61 @@ test('Mix reads feeds from every topic; a topic reads only its own; the choice i
   await expect(bar(page).getByRole('tab', { name: 'Art' })).toHaveAttribute('aria-selected', 'true');
 });
 
-test('the topics sheet chooses which topics show; back closes it', async ({ page }) => {
-  await openExplore(page);
+const MOVIES_FEED = 'at://did:plc:2hwwem55ce6djnk6bn62cstr/app.bsky.feed.generator/aaaotdzmoni2q';
+const openSheet = async (page: Page) => {
   await bar(page).getByRole('button', { name: 'Choose topics' }).click();
   const sheet = page.getByRole('dialog', { name: 'Explore topics' });
   await expect(sheet).toBeVisible();
-  await sheet.getByRole('checkbox', { name: /Food/ }).click();
-  await expect(sheet.getByRole('checkbox', { name: /Food/ })).toHaveAttribute('aria-checked', 'false');
+  return sheet;
+};
+
+// Design K4 (docs/design/explore/options-5.png): pin = in the bar, switch = in Mix.
+test('the topics list pins topics to the bar and chooses what Mix reads; back closes it', async ({ page }) => {
+  const asked = await openExplore(page);
+  const sheet = await openSheet(page);
+  // Unpinning takes it off the bar only.
+  await sheet.getByRole('button', { name: 'Pin Food to the bar' }).click();
+  await expect(sheet.getByRole('button', { name: 'Pin Food to the bar' })).toHaveAttribute('aria-pressed', 'false');
   await expect(bar(page).getByRole('tab', { name: 'Food' })).toHaveCount(0);
+  await expect(sheet.getByRole('switch', { name: 'Food in Mix' })).toHaveAttribute('aria-checked', 'true');
+  // A new topic in Mix (not pinned): Mix reloads with its feeds.
+  asked.length = 0;
+  await sheet.getByRole('switch', { name: 'Movies in Mix' }).click();
+  await expect(sheet.getByRole('switch', { name: 'Movies in Mix' })).toHaveAttribute('aria-checked', 'true');
+  await expect.poll(() => asked).toContain(MOVIES_FEED);
+  await expect(bar(page).getByRole('tab', { name: 'Movies' })).toHaveCount(0);
+  // Out of Mix: Mix no longer reads it.
+  asked.length = 0;
+  await sheet.getByRole('switch', { name: 'Nature in Mix' }).click();
+  await expect.poll(() => asked.length).toBeGreaterThan(0);
+  expect(asked).not.toContain(NATURE_FEED);
   await page.evaluate(() => { history.back(); });
   await expect(sheet).toHaveCount(0);
   await expect(bar(page)).toBeVisible();
+});
+
+test('only as many topics as fit can be pinned', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openExplore(page);
+  const sheet = await openSheet(page);
+  // 7 fit on a 390 px phone, and the 7 first topics come pinned.
+  await expect(sheet.locator('[data-pin-count]')).toHaveText('Bar 7/7');
+  await expect(sheet.getByRole('button', { name: 'Pin Movies to the bar' })).toBeDisabled();
+  await sheet.getByRole('button', { name: 'Pin Science to the bar' }).click();
+  await sheet.getByRole('button', { name: 'Pin Movies to the bar' }).click();
+  await expect(bar(page).getByRole('tab', { name: 'Movies' })).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  // The bar never scrolls: a long name that doesn't fit shows only its icon.
+  await bar(page).getByRole('tab', { name: 'Photography' }).click();
+  const fits = await bar(page).evaluate((el) => el.scrollWidth <= el.clientWidth + 1);
+  expect(fits).toBe(true);
+});
+
+test('the first photos glow behind the header, and the content starts below it', async ({ page }) => {
+  await openExplore(page);
+  await expect(page.locator('[data-explore-glow] img').first()).toBeAttached();
+  const top = await page.locator('[data-explore-grid] [role="button"]').first().evaluate((el) => el.getBoundingClientRect().top);
+  expect(top).toBeGreaterThanOrEqual(52);
 });
 
 test("a tile's feed label opens that feed's details", async ({ page }) => {

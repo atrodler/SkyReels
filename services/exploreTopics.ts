@@ -12,7 +12,11 @@ import { getTimeline } from './atp';
  */
 
 export interface ExploreFeed { uri: string; name: string }
-export interface ExploreTopic { id: string; label: string; icon: string; feeds: ExploreFeed[] }
+export interface ExploreTopic {
+    id: string; label: string; icon: string; feeds: ExploreFeed[];
+    /** Its feeds are mostly text: it brings few photos and videos (shown in the topics list). */
+    fewMedia?: boolean;
+}
 
 const gen = (did: string, rkey: string) => `at://did:plc:${did}/app.bsky.feed.generator/${rkey}`;
 
@@ -60,44 +64,134 @@ export const EXPLORE_TOPICS: ExploreTopic[] = [
         { uri: gen('ox3zyhuvac4uhodyxjxc7hd5', 'aaaa3qe7reghy'), name: 'Bluesky Travel Lovers' },
         { uri: gen('ima6c2nogzpxj7fdxnuwkaw4', 'toptravelpics'), name: 'Top Travel Pics' },
     ] },
+    { id: 'architecture', label: 'Architecture', icon: 'Building2', feeds: [
+        { uri: gen('dpn35rec72mos7xl77ev7emj', 'architecture'), name: 'Architecture' },
+        { uri: gen('geoqe3qls5mwezckxxsewys2', 'architecture'), name: 'Architecture Photography' },
+        { uri: gen('y3ysdcewyx274v625dsc5h7c', 'aaaf5j54itlkm'), name: 'Architecture' },
+        { uri: gen('vh47ujvk4v5tlix3c7tgjihk', 'aaacf5pqpkr74'), name: 'Architecture' },
+    ] },
+    { id: 'fashion', label: 'Fashion', icon: 'Shirt', feeds: [
+        { uri: gen('dpn35rec72mos7xl77ev7emj', 'fashion'), name: 'Fashion' },
+        { uri: gen('xs6m4zsrcmn5fyjanq6t4sg2', 'aaaauqcg7ulz2'), name: 'Fashion History' },
+        { uri: gen('xenbfv5wf6xharo6epphpyek', 'aaabdxdvaqvoe'), name: 'Sustainable Fashion' },
+        { uri: gen('szp4irbz2ncknd4our3ihbwt', 'aaacqhe34hlv6'), name: 'FashionSky' },
+    ] },
+    { id: 'movies', label: 'Movies', icon: 'Clapperboard', feeds: [
+        { uri: gen('2hwwem55ce6djnk6bn62cstr', 'aaaotdzmoni2q'), name: '📽️ Film' },
+        { uri: gen('lhsks3yedgdbakt4h5j3qsh2', 'aaabomio5bzb6'), name: 'Movies 🎬' },
+        { uri: gen('edjr44ftcvkb5qbuylkiojvu', 'aaamaz7epfzoc'), name: 'Horror Movies' },
+        { uri: gen('xglrcj6gmrpktysohindaqhj', 'MoviesTVShows'), name: 'Movies & TV Shows' },
+    ] },
+    { id: 'books', label: 'Books', icon: 'BookOpen', feeds: [
+        { uri: gen('6tzfuqqmrh6nwlkfsryucfk6', 'aaabggvqj7rfo'), name: 'Books' },
+        { uri: gen('geoqe3qls5mwezckxxsewys2', 'horror-books'), name: 'Horror Books' },
+        { uri: gen('geoqe3qls5mwezckxxsewys2', 'aaaeutyem7dao'), name: 'SciFi-Fantasy-SpecFic' },
+        { uri: gen('geoqe3qls5mwezckxxsewys2', 'aaabrbjcg4hmk'), name: 'BookSky' },
+    ] },
+    { id: 'gaming', label: 'Gaming', icon: 'Gamepad2', feeds: [
+        { uri: gen('lcytlkvzs3wslcgbk7i3ygak', 'aaagupc7dl6se'), name: 'Gaming' },
+        { uri: gen('jiiudq2bb6wpum3crerf4lzx', 'aaacgdnc542hg'), name: 'Gaming illuminaughty' },
+        { uri: gen('rb527q7aefn644mqxrh3oblc', 'aaamvk5y5lf7u'), name: 'RetroGaming 👾' },
+        { uri: gen('4jrld6fwpnwqehtce56qshzv', 'game-news'), name: 'Game News' },
+    ] },
+    { id: 'space', label: 'Space', icon: 'Rocket', feeds: [
+        { uri: gen('umxp6366evn53dvjkrkpcsk2', 'aaao4etzq7fx2'), name: 'Retro, Sci-Fi and Space' },
+        { uri: gen('xlupw2b5v6f7dm5hpvsco4eq', 'aaailriy6pxmo'), name: 'Space 🔭🌌' },
+        { uri: gen('rmam7um3f67luzntewnl2rew', 'space'), name: '#space' },
+        { uri: gen('wplbxzumk7coygyrbah4fy5x', 'aaabqcuv75tfw'), name: 'Space Skeets' },
+    ] },
+    { id: 'music', label: 'Music', icon: 'Music', feeds: [
+        { uri: gen('ek3lqzdgenj4hlhopyqlr3lt', 'gigphotos'), name: 'Concert Photography' },
+        { uri: gen('4qqbl66bw65ishm3crmdzg7t', 'presspass'), name: 'Press Pass Photos' },
+        { uri: gen('asdk6sw3cjy76oewdjtttdtj', 'aaamzfyblu6hg'), name: 'Rock Music 🎸' },
+        { uri: gen('ke6e3skfhjdsnky5d3ojauh3', 'music'), name: 'Music' },
+    ] },
+    { id: 'society', label: 'Society', icon: 'Users', feeds: [
+        { uri: gen('rmam7um3f67luzntewnl2rew', 'protestvideos'), name: '#protest videos' },
+        { uri: gen('s2lvjwdmfw7kiv2sq5xaq7dt', 'aaaevtitnnzeq'), name: 'Photojournalism' },
+        { uri: gen('xmpcty4bvrwkzigiob5fafex', 'aaaizaygbrp64'), name: 'Protest & Direct action' },
+        { uri: gen('6ykt25dsh4nwwtdztk55jnx4', 'civilunrest'), name: 'Protest' },
+    ] },
+    { id: 'politics', label: 'Politics', icon: 'Landmark', feeds: [
+        { uri: gen('udokzlhdfyvnxttm3mdlnpi5', 'aaaiv2j4e5pcu'), name: 'Political Cartoons' },
+        { uri: gen('vaged6uocai4jrd2s5pd2ebo', 'aaadbjmp5q4v4'), name: 'Political Cartoons' },
+        { uri: gen('7mtqkeetxgxqfyhyi2dnyga2', 'aaadhh6hwvaca'), name: 'US Politics' },
+        { uri: gen('mziptt6o2ngf4scj7jiwacde', 'UKPolitics'), name: 'UK Politics' },
+    ] },
+    { id: 'news', label: 'News', icon: 'Newspaper', fewMedia: true, feeds: [
+        { uri: gen('3lnyccexjmfd7bvr46eiq2e2', 'world-news-lr'), name: 'World News' },
+        { uri: gen('dgddajknd46fgmydy6xxrgap', 'aaact4sbaqoqo'), name: 'Photojournalism Feed' },
+        { uri: gen('kkf4naxqmweop7dv4l2iqqf5', 'news-2-0'), name: '📰 Trending News' },
+        { uri: gen('3sn6bogankaicebzdb7liro3', 'aaajaq4ut77am'), name: 'WorldNews' },
+    ] },
+    { id: 'technology', label: 'Technology', icon: 'Cpu', fewMedia: true, feeds: [
+        { uri: gen('fl67s5eg6pugdspdhnhqexww', 'tech-gadgets-re'), name: 'Tech Gadgets and Reviews' },
+        { uri: gen('7exlcsle4mjfhu3wnhcgizz6', 'version-histo'), name: 'Version History' },
+        { uri: gen('jzuirp2oahpmr7keujggosnm', 'aaamcwz7myqc4'), name: 'STS science & technology' },
+        { uri: gen('cng2pnuzkxb4nb5xmq72tojr', 'aaacuoiurwqxk'), name: 'Best Tech News Feed' },
+    ] },
+    { id: 'sports', label: 'Sports', icon: 'Trophy', fewMedia: true, feeds: [
+        { uri: gen('ukwly4246zmbi537o4u36pff', 'aaadbzfr4m6dm'), name: 'Premier League Football' },
+        { uri: gen('lcn5zsz2e7kjwoe4ldf3chr5', 'aaanstr6k5dvo'), name: 'Sports' },
+        { uri: gen('hf7ezrajxadu7v3tzcyij424', 'aaai44jkavvrs'), name: 'NFL+' },
+    ] },
 ];
 
 export const MIX_ID = 'mix';
-/** Feeds per topic used by "Mix". */
-const MIX_FEEDS_PER_TOPIC = 2;
 
-/** The feeds a topic reads: one topic's own, or a couple from every topic shown (Mix). */
-export const feedsFor = (topicId: string, shownTopicIds: string[]): ExploreFeed[] => {
+/**
+ * The feeds a topic reads: one topic's own, or a couple from every topic in Mix
+ * (one each once there are many, so a page stays a reasonable number of requests).
+ */
+export const feedsFor = (topicId: string, mixTopicIds: string[]): ExploreFeed[] => {
     if (topicId !== MIX_ID) return EXPLORE_TOPICS.find(t => t.id === topicId)?.feeds ?? [];
-    return EXPLORE_TOPICS.filter(t => shownTopicIds.includes(t.id)).flatMap(t => t.feeds.slice(0, MIX_FEEDS_PER_TOPIC));
+    const topics = EXPLORE_TOPICS.filter(t => mixTopicIds.includes(t.id));
+    const perTopic = topics.length > 8 ? 1 : 2;
+    return topics.flatMap(t => t.feeds.slice(0, perTopic));
 };
 
-// ── Which topics show in the bar (this device) ──
-const SHOWN_KEY = 'skyreels_explore_topics';
+/*
+ * Topic choices (owner 2026-12-07, design "K4", docs/design/explore/options-5.png): a list
+ * where each topic can be pinned to the bar (as many as fit, `pinLimit`) and, separately,
+ * be part of Mix. Stored on this device.
+ */
+export interface TopicChoices { pinned: string[]; mix: string[] }
+const CHOICES_KEY = 'skyreels_explore_topic_choices';
+const OLD_SHOWN_KEY = 'skyreels_explore_topics'; // before K4: one list for both
 const TOPIC_KEY = 'skyreels_explore_topic';
-export const loadShownTopics = (): string[] => {
+const ORIGINAL = ['nature', 'photography', 'art', 'animals', 'food', 'science', 'travel'];
+const known = (ids: unknown): string[] => Array.isArray(ids) ? EXPLORE_TOPICS.map(t => t.id).filter(id => ids.includes(id)) : [];
+
+export const loadTopicChoices = (): TopicChoices => {
     try {
-        const ids = JSON.parse(localStorage.getItem(SHOWN_KEY) || 'null');
-        if (Array.isArray(ids)) {
-            const known = ids.filter((id: string) => EXPLORE_TOPICS.some(t => t.id === id));
-            if (known.length) return known;
-        }
+        const saved = JSON.parse(localStorage.getItem(CHOICES_KEY) || 'null');
+        if (saved && known(saved.mix).length) return { pinned: known(saved.pinned), mix: known(saved.mix) };
+        const old = known(JSON.parse(localStorage.getItem(OLD_SHOWN_KEY) || 'null'));
+        if (old.length) return { pinned: old, mix: old };
     } catch { /* storage off */ }
-    return EXPLORE_TOPICS.map(t => t.id);
+    return { pinned: ORIGINAL, mix: ORIGINAL };
 };
-export const saveShownTopics = (ids: string[]) => {
-    try { localStorage.setItem(SHOWN_KEY, JSON.stringify(ids)); } catch { /* storage off */ }
+export const saveTopicChoices = (choices: TopicChoices) => {
+    try { localStorage.setItem(CHOICES_KEY, JSON.stringify(choices)); } catch { /* storage off */ }
 };
-export const loadTopic = (shown: string[]): string => {
+/** The topic on screen: Mix or a pinned one. */
+export const loadTopic = (pinned: string[]): string => {
     try {
         const id = localStorage.getItem(TOPIC_KEY);
-        if (id && (id === MIX_ID || shown.includes(id))) return id;
+        if (id && (id === MIX_ID || pinned.includes(id))) return id;
     } catch { /* storage off */ }
     return MIX_ID;
 };
 export const saveTopic = (id: string) => {
     try { localStorage.setItem(TOPIC_KEY, id); } catch { /* storage off */ }
 };
+
+/**
+ * How many topics fit pinned in the bar on a screen this wide: 12 px margins, the bar's
+ * padding, the separator + "Choose topics" button and Mix, then 34 px per icon,
+ * keeping one icon's room for the chosen topic's name (7 on a 390 px phone).
+ */
+export const pinLimit = (screenWidth: number) => Math.max(3, Math.floor((Math.min(screenWidth, 480) - 24 - 8 - 39 - 34) / 34) - 1);
 
 const isMedia = (p: Post) => !!(p.thumbUrl || p.imageUrl || p.videoUrl);
 

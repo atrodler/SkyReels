@@ -7,7 +7,7 @@ import { getFeedInfo, getPopularFeeds, getProfile, searchFeeds, searchPosts, sea
 import { useFollowMutation, useUnfollowMutation } from '../hooks/useQueries';
 import { useHiddenPostUris, useModerationOpts } from '../hooks/usePreferences';
 import { moderateLocalPost } from '../utils/moderation';
-import { EXPLORE_TOPICS, MIX_ID, feedsFor, loadExplorePage, loadShownTopics, saveShownTopics, loadTopic, saveTopic, type FeedCursors } from '../services/exploreTopics';
+import { MIX_ID, feedsFor, loadExplorePage, loadTopicChoices, saveTopicChoices, loadTopic, saveTopic, type FeedCursors, type TopicChoices } from '../services/exploreTopics';
 import { ExploreTopicBar, ExploreTopicsSheet } from './ExploreTopics';
 import { useAppStore } from '../store/useAppStore';
 import { Icons, MOCK_ALL_FEEDS, MOCK_RECENT_SEARCHES, linkifyText } from '../constants';
@@ -292,6 +292,24 @@ const StatCard: React.FC<{
 );
 
 /** E6 mosaic (owner 2026-12-07): a big 2 × 2 tile on the left, then one on the right, every 12 tiles. */
+/**
+ * Explore's "ambient light" (design "H2", owner 2026-12-07, docs/design/explore/options-4.png):
+ * the content starts below the header, and the first photos' colors glow, blurred, behind
+ * the header so its glass buttons always have color behind them. It scrolls away with
+ * the content; then the content itself passes under the buttons (no extra glass band).
+ */
+const ExploreGlow: React.FC<{ posts: Post[] }> = ({ posts }) => {
+    const pics = posts.slice(0, 3).map(p => p.thumbUrl || p.imageUrl).filter(Boolean) as string[];
+    if (!pics.length) return null;
+    return (
+        <div data-explore-glow aria-hidden className="absolute top-0 inset-x-0 h-[150px] overflow-hidden pointer-events-none" style={{ WebkitMaskImage: 'linear-gradient(to bottom, #000 35%, transparent)', maskImage: 'linear-gradient(to bottom, #000 35%, transparent)' }}>
+            <div className="absolute inset-0 flex opacity-60 scale-125" style={{ filter: 'blur(28px) saturate(1.5)' }}>
+                {pics.map((src, i) => <img key={i} src={src} alt="" className={`h-full object-cover ${i === 0 ? 'flex-[2]' : 'flex-1'} min-w-0`} />)}
+            </div>
+        </div>
+    );
+};
+
 const exploreTileSpan = (index: number) => index % 12 === 0 ? 'col-span-2 row-span-2' : index % 12 === 7 ? 'col-span-2 row-span-2 col-start-2' : '';
 
 const ExploreGridItem: React.FC<{ post: Post, index: number, onClick: () => void, onSourceClick?: (source: { uri: string; name: string }) => void }> = ({ post, index, onClick, onSourceClick }) => {
@@ -430,9 +448,9 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
     const [explorePosts, setExplorePosts] = useState<Post[]>([]);
     const [isLoadingExplore, setIsLoadingExplore] = useState(false);
     const [exploreCursor, setExploreCursor] = useState<string | undefined>(undefined);
-    // Topics (design V3): which ones show in the bottom bar, and the one on screen.
-    const [shownTopics, setShownTopics] = useState<string[]>(loadShownTopics);
-    const [exploreTopic, setExploreTopic] = useState<string>(() => loadTopic(loadShownTopics()));
+    // Topics (designs V3 + K4): pinned to the bottom bar / in Mix, and the one on screen.
+    const [topicChoices, setTopicChoices] = useState<TopicChoices>(loadTopicChoices);
+    const [exploreTopic, setExploreTopic] = useState<string>(() => loadTopic(loadTopicChoices().pinned));
     const [isTopicsSheetOpen, setIsTopicsSheetOpen] = useState(false);
     useBackOverlay('exploreTopics', isTopicsSheetOpen, setIsTopicsSheetOpen);
     const exploreCursorsRef = useRef<FeedCursors>({});
@@ -580,7 +598,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
     };
 
     /** Loads Explore from the start: the topic's community feeds, mixed (services/exploreTopics.ts). */
-    const fetchExploreContent = async (topic: string = exploreTopic, shown: string[] = shownTopics) => {
+    const fetchExploreContent = async (topic: string = exploreTopic, mix: string[] = topicChoices.mix) => {
         if (!isAuthenticated) return;
         const id = ++exploreLoadIdRef.current;
         setIsLoadingExplore(true);
@@ -588,7 +606,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
         setExploreError(null);
         try {
             const seen = new Set<string>();
-            const page = await loadExplorePage(feedsFor(topic, shown), {}, seen);
+            const page = await loadExplorePage(feedsFor(topic, mix), {}, seen);
             if (id !== exploreLoadIdRef.current) return;
             exploreSeenRef.current = seen;
             exploreCursorsRef.current = page.cursors;
@@ -621,13 +639,18 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
         catch { onFeedInfo?.({ id: source.uri, uri: source.uri, name: source.name, type: 'Community' }); }
     };
 
-    const changeShownTopics = (ids: string[]) => {
-        setShownTopics(ids);
-        saveShownTopics(ids);
-        const topic = exploreTopic === MIX_ID || ids.includes(exploreTopic) ? exploreTopic : MIX_ID;
+    const changeTopicChoices = (choices: TopicChoices) => {
+        const mixChanged = choices.mix.join() !== topicChoices.mix.join();
+        setTopicChoices(choices);
+        saveTopicChoices(choices);
+        // Unpinning the topic on screen goes back to Mix.
+        const topic = exploreTopic === MIX_ID || choices.pinned.includes(exploreTopic) ? exploreTopic : MIX_ID;
         if (topic !== exploreTopic) { setExploreTopic(topic); saveTopic(topic); }
-        // Mix reads the topics shown, so it changes with them.
-        if (topic === MIX_ID || topic !== exploreTopic) { setExplorePosts([]); fetchExploreContent(topic, ids); }
+        if (topic !== exploreTopic || (topic === MIX_ID && mixChanged)) {
+            setExplorePosts([]);
+            exploreScrollRef.current?.scrollTo({ top: 0 });
+            fetchExploreContent(topic, choices.mix);
+        }
     };
 
     const executeSearch = useCallback(async (query: string) => {
@@ -822,7 +845,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
         const id = exploreLoadIdRef.current;
         setIsExploreLoadingMore(true);
         try {
-            const page = await loadExplorePage(feedsFor(exploreTopic, shownTopics), exploreCursorsRef.current, exploreSeenRef.current);
+            const page = await loadExplorePage(feedsFor(exploreTopic, topicChoices.mix), exploreCursorsRef.current, exploreSeenRef.current);
             if (id !== exploreLoadIdRef.current) return;
             exploreCursorsRef.current = page.cursors;
             if (page.posts.length) setExplorePosts(prev => [...prev, ...page.posts]);
@@ -833,7 +856,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
         } finally {
             setIsExploreLoadingMore(false);
         }
-    }, [isExploreLoadingMore, isLoadingExplore, exploreCursor, isAuthenticated, exploreTopic, shownTopics]);
+    }, [isExploreLoadingMore, isLoadingExplore, exploreCursor, isAuthenticated, exploreTopic, topicChoices.mix]);
 
     const onExploreScroll = useCallback((e: React.UIEvent<HTMLDivElement>) => {
         const { scrollTop, scrollHeight, clientHeight } = e.currentTarget;
@@ -1092,7 +1115,9 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                             <button className="px-6 py-2.5 bg-white/5 hover:bg-white/10 rounded-full font-bold text-[11px] text-white uppercase tracking-[0.2em] transition-colors">Try Again</button>
                         </div>
                     ) : (
-                        <div data-explore-grid className="grid grid-cols-3 grid-flow-dense auto-rows-[128px] gap-1.5 px-1.5 pt-0">
+                        <>
+                        <ExploreGlow posts={gridPosts} />
+                        <div data-explore-grid className="relative grid grid-cols-3 grid-flow-dense auto-rows-[128px] gap-1.5 px-1.5 pt-[52px]">
                             {isLoadingExplore && explorePosts.length === 0 ? (
                                 Array.from({ length: 15 }).map((_, i) => <div key={i} className={`rounded-xl bg-white/5 animate-pulse ${exploreTileSpan(i)}`} />)
                             ) : (
@@ -1115,13 +1140,14 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                             )}
                             {isExploreLoadingMore && <div className="col-span-3 py-10 flex justify-center"><Icons.Loader2 className="animate-spin text-blue-500" size={24} /></div>}
                         </div>
+                        </>
                     )}
                 </div>
 
                 {activeTab === 'EXPLORE' && !isSearchMode && (
-                    <ExploreTopicBar topic={exploreTopic} shown={shownTopics} onChoose={chooseExploreTopic} onEdit={() => setIsTopicsSheetOpen(true)} hidden={!!selectedSearchPost} />
+                    <ExploreTopicBar topic={exploreTopic} pinned={topicChoices.pinned} onChoose={chooseExploreTopic} onEdit={() => setIsTopicsSheetOpen(true)} hidden={!!selectedSearchPost} />
                 )}
-                <ExploreTopicsSheet isOpen={isTopicsSheetOpen} shown={shownTopics} onChange={changeShownTopics} onClose={() => setIsTopicsSheetOpen(false)} />
+                <ExploreTopicsSheet isOpen={isTopicsSheetOpen} choices={topicChoices} onChange={changeTopicChoices} onClose={() => setIsTopicsSheetOpen(false)} />
 
                 <div
                     ref={feedsScrollRef}
