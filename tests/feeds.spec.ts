@@ -190,11 +190,11 @@ test('feed details drawer: like, rules shown on demand, a list opens, pin, share
   await expect(sheet.locator('[data-feed-details]')).toHaveCount(0);
   await sheet.getByRole('button', { name: /Show details/ }).click();
   const details = sheet.locator('[data-feed-details]');
-  await expect(details).toContainText('Photos from Birds! and “Gardeners” that mention one of 3 words, newest first.');
   await expect(details.locator('[data-feed-step="Sources · 2"]')).toContainText('Birds!');
   await expect(details.locator('[data-feed-step="Sources · 2"]')).toContainText('4,226');
   // one group of sources: nothing is marked as "only for one source"
-  await expect(details.locator('[data-feed-dot]')).toHaveCount(0);
+  await expect(details.locator('[data-feed-mark]')).toHaveCount(0);
+  await expect(details.locator('[data-feed-summary]')).toContainText('Photos from Birds! and “Gardeners” that mention one of 3 words, newest first.');
   const only = details.locator('[data-feed-step="Includes"]');
   await expect(only).toContainText('Has photos');
   await expect(only).toContainText('Matching words3');
@@ -221,6 +221,24 @@ test('feed details drawer: like, rules shown on demand, a list opens, pin, share
   await expect(listView.locator('[data-feed-list-member]')).toHaveCount(3);
   await listView.getByRole('button', { name: 'Back' }).click();
   await expect(sheet.locator('[data-feed-details]')).toBeVisible();
+
+  // a profile opened from the drawer, then back: the drawer as it was (list view, then details open)
+  const sysBack = async () => {
+    await page.evaluate(() => { const w = window as any; if (w.__skyBack) w.__skyBack(); else history.back(); });
+    await page.waitForTimeout(900);
+  };
+  await details.locator('[data-feed-source="list"]').click();
+  await listView.locator('[data-feed-list-member]').first().click();
+  await expect(sheet).toHaveCount(0);
+  await sysBack();
+  await expect(sheet.locator('[data-feed-list-view]')).toBeVisible();
+  await sysBack();
+  await expect(sheet.locator('[data-feed-details]')).toBeVisible();
+  await sheet.locator('[data-feed-creator]').click();
+  await expect(sheet).toHaveCount(0);
+  await sysBack();
+  await expect(sheet.locator('[data-feed-details]')).toBeVisible();
+  await expect(sheet.locator('[data-feed-summary]')).toBeVisible();
 
   // like: count goes up, a like record is written
   await sheet.locator('[data-feed-like]').click();

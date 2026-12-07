@@ -40,6 +40,13 @@ type SubView =
   | { id: string; kind: 'words'; rule: FeedRule }
   | { id: string; kind: 'info'; icon: string; title: string; text: string; quote?: string };
 
+/** How the drawer looked when something took the user out of it (a profile, another feed, the
+ *  report sheet): kept on the feed object the back history holds, so back shows it as it was. */
+interface LeftUi { showDetails: boolean; view: SubView | null; scroll: number; like: { uri?: string; count: number } | null }
+const LEFT_UI = '__feedInfoUi';
+/** Details already read, so a return shows them at once (and at the same height). */
+const detailsCache = new Map<string, Awaited<ReturnType<typeof getFeedDetails>>>();
+
 const SLIDE_MS = 320;
 const EASE = 'cubic-bezier(0.32, 0.72, 0, 1)';
 const SLIDE_KEYFRAMES = `@keyframes share-from-right{from{transform:translateX(28%);opacity:0}to{transform:none;opacity:1}}
@@ -67,13 +74,12 @@ const Icon: React.FC<{ name: string; size?: number; className?: string }> = ({ n
 /** One rule or source. `dot`: the source's colour; `edge`: a rule that applies only to that source. */
 const Chip: React.FC<{
   icon: string; label: string; extra?: string; img?: string; round?: boolean;
-  dot?: string; edge?: string; onOpen?: () => void; data?: Record<string, string>;
-}> = ({ icon, label, extra, img, round, dot, edge, onOpen, data }) => {
+  edge?: string; onOpen?: () => void; data?: Record<string, string>;
+}> = ({ icon, label, extra, img, round, edge, onOpen, data }) => {
   const cls = 'h-[26px] px-2 rounded-lg bg-white/10 text-[11px] font-bold text-white flex items-center gap-1 max-w-full';
   const style = edge ? { boxShadow: `inset 2px 0 0 ${edge}` } : undefined;
-  const body = (
+  const content = (
     <>
-      {dot && <span className="w-[7px] h-[7px] rounded-full shrink-0" style={{ background: dot }} data-feed-dot />}
       {img
         ? <img src={img} alt="" className={`w-4 h-4 object-cover shrink-0 ${round ? 'rounded-full' : 'rounded'}`} />
         : <Icon name={icon} className="text-gray-400 shrink-0" />}
@@ -82,9 +88,11 @@ const Chip: React.FC<{
       {onOpen && <Icons.ChevronRight size={12} className="text-gray-500 shrink-0 -mr-0.5" />}
     </>
   );
+  const body = content;
+  const mark = edge ? { 'data-feed-mark': edge } : undefined;
   return onOpen
-    ? <button type="button" onClick={onOpen} className={`${cls} active:bg-white/20 no-drag`} style={style} {...data}>{body}</button>
-    : <span className={cls} style={style} {...data}>{body}</span>;
+    ? <button type="button" onClick={onOpen} className={`${cls} active:bg-white/20 no-drag`} style={style} {...data} {...mark}>{body}</button>
+    : <span className={cls} style={style} {...data} {...mark}>{body}</span>;
 };
 
 /** Chips in rows, each placed in the first row with room for it (owner 2026-12-07: no row keeps a
@@ -168,19 +176,22 @@ const WordsPane: React.FC<{ rule: FeedRule; onBack: () => void; onClose: () => v
   return (
     <div className="flex flex-col min-h-0 flex-1" data-feed-words-view={rule.side}>
       <PaneHeader title={isLabels ? 'Labels' : rule.pattern != null ? 'Text pattern' : 'Matching words'} onBack={onBack} onClose={onClose} />
-      <div className={`min-h-0 overflow-y-auto no-scrollbar px-5 ${BOTTOM} flex flex-col gap-2.5`}>
-        <p className="text-[11.5px] text-gray-400 px-1 leading-snug">
+      <div className={`min-h-0 flex-1 px-5 ${BOTTOM} flex flex-col gap-2.5`}>
+        <p className="text-[11.5px] text-gray-400 px-1 leading-snug shrink-0">
           {text}{rule.where ? <> Looks in <span className="text-gray-200 font-bold">{rule.where}</span>.</> : null}
           {rule.pattern == null && <span className="text-gray-500"> {fmt(words.length)} {what}.</span>}
         </p>
         {rule.pattern != null ? (
-          <div className="rounded-xl bg-white/5 border border-white/5 p-3 font-mono text-[11px] text-gray-200 break-all">{rule.pattern}</div>
+          <div className="min-h-0 overflow-y-auto no-scrollbar rounded-xl bg-white/5 border border-white/5 p-3 font-mono text-[11px] text-gray-200 break-all">{rule.pattern}</div>
         ) : (
           <>
-            {words.length > SEARCH_FROM && <SearchField value={q} onChange={setQ} label="Find a word" />}
-            <div className="rounded-xl bg-white/5 border border-white/5 p-2 flex flex-wrap gap-1">
-              {shown.map((w, i) => <span key={i} className="h-[24px] px-2 rounded-md bg-white/10 text-[11px] font-bold text-white flex items-center max-w-full"><span className="truncate">{w}</span></span>)}
-              {!shown.length && <span className="px-1 py-1 text-[11.5px] text-gray-500">No word matches “{q}”</span>}
+            {words.length > SEARCH_FROM && <div className="shrink-0"><SearchField value={q} onChange={setQ} label="Find a word" /></div>}
+            {/* the box scrolls inside itself, so its rounded corners stay (owner 2026-12-07) */}
+            <div className="min-h-0 overflow-y-auto no-scrollbar rounded-xl bg-white/5 border border-white/5" data-feed-scroll-box>
+              <div className="p-2 flex flex-wrap gap-1">
+                {shown.map((w, i) => <span key={i} className="h-[24px] px-2 rounded-md bg-white/10 text-[11px] font-bold text-white flex items-center max-w-full"><span className="truncate">{w}</span></span>)}
+                {!shown.length && <span className="px-1 py-1 text-[11.5px] text-gray-500">No word matches “{q}”</span>}
+              </div>
             </div>
           </>
         )}
@@ -233,14 +244,14 @@ const ListPane: React.FC<{ view: Extract<SubView, { kind: 'list' }>; onBack: () 
   return (
     <div className="flex flex-col min-h-0 flex-1" data-feed-list-view>
       <PaneHeader title="List" onBack={onBack} onClose={onClose} />
-      <div className={`min-h-0 overflow-y-auto no-scrollbar px-5 ${BOTTOM} flex flex-col gap-2.5`} onScroll={e => { const el = e.currentTarget; if (el.scrollHeight - el.scrollTop - el.clientHeight < 300) more(); }}>
+      <div className={`min-h-0 flex-1 px-5 ${BOTTOM} flex flex-col gap-2.5`}>
         {failed ? (
           <div className="py-10 flex flex-col items-center gap-3 text-[12.5px] text-gray-400">Couldn't load this list<button type="button" onClick={load} className="h-9 px-4 rounded-xl bg-white/10 text-white font-bold text-[12px]">Try again</button></div>
         ) : !page ? (
           <div className="py-12 flex justify-center"><Icons.Loader2 size={20} className="animate-spin text-gray-500" /></div>
         ) : (
           <>
-            <div className="rounded-xl bg-white/5 border border-white/5 p-3 flex gap-3">
+            <div className="rounded-xl bg-white/5 border border-white/5 p-3 flex gap-3 shrink-0">
               {page.list.avatar
                 ? <img src={page.list.avatar} alt="" className="w-12 h-12 rounded-xl object-cover shrink-0" />
                 : <div className="w-12 h-12 rounded-xl bg-white/10 flex items-center justify-center text-gray-300 shrink-0"><Icons.Users size={20} /></div>}
@@ -250,10 +261,14 @@ const ListPane: React.FC<{ view: Extract<SubView, { kind: 'list' }>; onBack: () 
                 {page.list.description && <div className="text-[11px] text-gray-500 leading-snug mt-1 line-clamp-3">{page.list.description}</div>}
               </div>
             </div>
-            <p className="text-[10.5px] text-gray-500 px-1">{view.mode === 'in' ? 'The feed reads the posts of every account in this list.' : 'The feed leaves out every account in this list.'}</p>
-            {searchable && <SearchField value={q} onChange={setQ} label="Find an account" />}
+            <p className="text-[10.5px] text-gray-500 px-1 shrink-0">{view.mode === 'in' ? 'The feed reads the posts of every account in this list.' : 'The feed leaves out every account in this list.'}</p>
+            {searchable && <div className="shrink-0"><SearchField value={q} onChange={setQ} label="Find an account" /></div>}
             {members.length > 0 && (
-              <div className="rounded-xl bg-white/5 border border-white/5">
+              <div
+                className="min-h-0 overflow-y-auto no-scrollbar rounded-xl bg-white/5 border border-white/5"
+                data-feed-scroll-box
+                onScroll={e => { const el = e.currentTarget; if (el.scrollHeight - el.scrollTop - el.clientHeight < 300) more(); }}
+              >
                 {members.map(u => (
                   <button key={u.id} type="button" data-feed-list-member onClick={() => onUser(u)} className="w-full flex items-center gap-3 px-3 py-2 border-b border-white/5 last:border-0 text-left active:bg-white/5">
                     {u.avatarUrl ? <img src={u.avatarUrl} alt="" className="w-[34px] h-[34px] rounded-full object-cover shrink-0" /> : <div className="w-[34px] h-[34px] rounded-full bg-white/10 shrink-0" />}
@@ -264,10 +279,10 @@ const ListPane: React.FC<{ view: Extract<SubView, { kind: 'list' }>; onBack: () 
                     <Icons.ChevronRight size={14} className="text-gray-600 shrink-0" />
                   </button>
                 ))}
+                {page.cursor && <div className="py-3 flex justify-center"><Icons.Loader2 size={16} className={`animate-spin text-gray-500 ${loadingMore ? '' : 'opacity-0'}`} /></div>}
               </div>
             )}
             {needle && !members.length && !page.cursor && <p className="text-[11.5px] text-gray-500 px-1">No account matches “{q}”</p>}
-            {page.cursor && <div className="py-3 flex justify-center"><Icons.Loader2 size={16} className={`animate-spin text-gray-500 ${loadingMore ? '' : 'opacity-0'}`} /></div>}
           </>
         )}
       </div>
@@ -290,6 +305,8 @@ const FeedInfoModal: React.FC<FeedInfoModalProps> = ({ isOpen, onClose, feed, sa
   const bodyRef = useRef<HTMLDivElement>(null);
   const heightBefore = useRef<number | null>(null);
   const shownUri = useRef<string | null>(null);
+  const mainScrollRef = useRef<HTMLDivElement>(null);
+  const pendingScroll = useRef<number | null>(null);
 
   useEffect(() => {
     let timeout: ReturnType<typeof setTimeout>;
@@ -346,14 +363,26 @@ const FeedInfoModal: React.FC<FeedInfoModalProps> = ({ isOpen, onClose, feed, sa
   useEffect(() => {
     if (!isOpen || !feed?.uri || shownUri.current === feed.uri) return;
     shownUri.current = feed.uri;
-    setDetails(null); setDetailsFailed(false); setLike(null); setShowDetails(false); setView(null); setSlideFrom(null);
+    const left: LeftUi | undefined = feed[LEFT_UI];
+    if (left) delete feed[LEFT_UI];
+    heightBefore.current = null;
+    setDetails(detailsCache.get(feed.uri) ?? null); setDetailsFailed(false);
+    setLike(left?.like ?? null); setShowDetails(!!left?.showDetails); setView(left?.view ?? null); setSlideFrom(null);
+    pendingScroll.current = left?.scroll || null;
     let alive = true;
     getFeedDetails(feed.uri)
-      .then(d => { if (alive && shownUri.current === feed.uri) setDetails(d); })
+      .then(d => { detailsCache.set(feed.uri, d); if (alive && shownUri.current === feed.uri) setDetails(d); })
       .catch(() => { if (alive && shownUri.current === feed.uri) setDetailsFailed(true); });
     return () => { alive = false; };
   }, [isOpen, feed?.uri]);
   useEffect(() => { if (!isOpen) shownUri.current = null; }, [isOpen]);
+  // Back to where it was scrolled, once its content is there.
+  useLayoutEffect(() => {
+    const el = mainScrollRef.current;
+    if (pendingScroll.current == null || view || !el || (showDetails && !details)) return;
+    el.scrollTop = pendingScroll.current;
+    pendingScroll.current = null;
+  });
 
   // A save/pin shows at once; the real list replaces it when it comes back.
   useEffect(() => { setSavedOverride(null); }, [savedFeeds]);
@@ -391,7 +420,14 @@ const FeedInfoModal: React.FC<FeedInfoModalProps> = ({ isOpen, onClose, feed, sa
   const toggleSave = () => { setSavedOverride({ saved: !isSaved, pinned: isSaved ? false : isPinned }); onToggleSave?.(f.uri); };
   const togglePin = () => { setSavedOverride({ saved: true, pinned: !isPinned }); onTogglePin?.(f.uri); };
   const share = () => onShare?.({ uri: f.uri, name: f.name, avatar: f.avatar, creatorHandle: f.creatorHandle, creatorDid: f.creatorDid });
+  /** Before something takes the user out of the drawer: back will show it as it is now. */
+  const leaving = () => {
+    if (feed) feed[LEFT_UI] = { showDetails, view, scroll: mainScrollRef.current?.scrollTop ?? 0, like } as LeftUi;
+  };
+  const openCreator = (actor: string) => { leaving(); onCreatorClick?.(actor); };
+  const openFeed = onOpenFeed && ((uri: string) => { leaving(); onOpenFeed(uri); });
   const report = () => {
+    leaving();
     setReportTarget({
       kind: 'feed',
       subject: { kind: 'record', uri: f.uri, cid: f.cid },
@@ -404,8 +440,8 @@ const FeedInfoModal: React.FC<FeedInfoModalProps> = ({ isOpen, onClose, feed, sa
   const openInfo = (icon: string, title: string, text: string, quote?: string) => goTo({ id: `info:${title}:${quote || ''}`, kind: 'info', icon, title, text, quote });
   const openSource = (s: FeedSource): (() => void) | undefined => {
     if (s.kind === 'list' && s.uri) return () => openList(s.uri!, 'in');
-    if ((s.kind === 'account' || s.kind === 'followers' || s.kind === 'likes') && s.did) return () => onCreatorClick?.(s.did!);
-    if (s.kind === 'feed' && s.uri && onOpenFeed) return () => onOpenFeed(s.uri!);
+    if ((s.kind === 'account' || s.kind === 'followers' || s.kind === 'likes') && s.did) return () => openCreator(s.did!);
+    if (s.kind === 'feed' && s.uri && openFeed) return () => openFeed(s.uri!);
     if (s.kind === 'everything') return () => openInfo('Globe', 'All of Bluesky',
       `Every new post published on the network, from Bluesky's servers and any other one${s.period ? `, from the ${s.period}` : ''}. The rules below decide which of them the feed shows.`);
     if (s.kind === 'post') return () => openInfo('Pin', 'Pinned post', 'This post is always in the feed, whatever the rules say.', s.label.startsWith('“') ? s.label : undefined);
@@ -437,24 +473,22 @@ const FeedInfoModal: React.FC<FeedInfoModalProps> = ({ isOpen, onClose, feed, sa
     if (r.uri) return <Chip key={r.key} icon="Users" label={r.label} extra={r.count != null ? fmt(r.count) : undefined} edge={edge} data={{ ...data, 'data-feed-source': 'list-out' }} onOpen={() => openList(r.uri!, 'out')} />;
     return <Chip key={r.key} icon={r.icon} label={r.label} edge={edge} data={data} />;
   };
-  const sourceChip = (s: FeedSource, key: React.Key, dot?: string) => {
+  const sourceChip = (s: FeedSource, key: React.Key, edge?: string) => {
     const pinned = s.kind === 'post';
     const extra = s.kind === 'list' && s.count != null ? fmt(s.count) : s.kind === 'feed' || s.kind === 'tag' ? shortPeriod(s.period) : undefined;
-    return <Chip key={key} icon={pinned ? 'Pin' : s.icon} label={pinned ? 'Pinned post' : s.label} extra={extra} img={s.avatar} round={s.kind === 'account'} dot={dot} onOpen={openSource(s)} data={{ 'data-feed-source': s.kind }} />;
+    return <Chip key={key} icon={pinned ? 'Pin' : s.icon} label={pinned ? 'Pinned post' : s.label} extra={extra} img={s.avatar} round={s.kind === 'account'} edge={edge} onOpen={openSource(s)} data={{ 'data-feed-source': s.kind }} />;
   };
 
-  // Groups of sources with rules of their own get a colour: a dot on their sources, a line on their rules.
+  // Groups of sources with rules of their own get a colour: a line on the left of their sources and rules.
   const colored = rules ? rules.branches.filter(b => b.only.length || b.out.length) : [];
   const colorOf = (i: number) => SOURCE_COLORS[i % SOURCE_COLORS.length];
   const includes = rules ? [...rules.only.map(r => ruleChip(r)), ...colored.flatMap((b, i) => b.only.map(r => ruleChip(r, colorOf(i))))] : [];
   const excludes = rules ? [...rules.out.map(r => ruleChip(r)), ...colored.flatMap((b, i) => b.out.map(r => ruleChip(r, colorOf(i))))] : [];
-  const [lead, ...tail] = (rules?.sentence || '').split(', ');
   const sourceCount = rules ? rules.branches.reduce((n, b) => n + b.sources.length, 0) : 0;
   const orderChip = rules?.order && <Chip icon={rules.order.icon} label={rules.order.label} />;
 
   const flow = rules && !rules.private && (
     <>
-      <p className="px-3 pt-3 text-[12.5px] text-gray-200 leading-snug"><b className="text-white">{lead}</b>{tail.length ? `, ${tail.join(', ')}` : ''}</p>
       <div className="space-y-1.5 p-2.5 pt-2">
         <Step title={`Sources · ${sourceCount}`} first>
           {rules.branches.flatMap((b, i) => {
@@ -466,6 +500,7 @@ const FeedInfoModal: React.FC<FeedInfoModalProps> = ({ isOpen, onClose, feed, sa
         {excludes.length > 0 && <Step title="Excludes">{excludes}</Step>}
         {orderChip && <Step title="Order">{orderChip}</Step>}
       </div>
+      {rules.sentence && <p className="px-3.5 pb-2.5 -mt-0.5 text-[10.5px] text-gray-500 leading-snug" data-feed-summary>{rules.sentence}</p>}
       <Also />
     </>
   );
@@ -484,7 +519,7 @@ const FeedInfoModal: React.FC<FeedInfoModalProps> = ({ isOpen, onClose, feed, sa
   );
 
   const mainView = (
-    <div className={`min-h-0 overflow-y-auto no-scrollbar px-5 ${BOTTOM} flex flex-col gap-3.5`}>
+    <div ref={mainScrollRef} className={`min-h-0 overflow-y-auto no-scrollbar px-5 ${BOTTOM} flex flex-col gap-3.5`}>
       {/* header */}
       <div className="flex items-center gap-3">
         {f.avatar
@@ -492,7 +527,7 @@ const FeedInfoModal: React.FC<FeedInfoModalProps> = ({ isOpen, onClose, feed, sa
           : <div className="w-14 h-14 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-center text-white shrink-0"><FallbackIcon size={26} /></div>}
         <div className="min-w-0 flex-1">
           <h2 className="text-[19px] font-black text-white leading-tight truncate">{f.name}</h2>
-          <button data-feed-creator onClick={() => onCreatorClick?.(f.creatorDid || f.creatorHandle)} className="flex items-center gap-1.5 mt-1 max-w-full min-w-0 active:opacity-60">
+          <button data-feed-creator onClick={() => openCreator(f.creatorDid || f.creatorHandle)} className="flex items-center gap-1.5 mt-1 max-w-full min-w-0 active:opacity-60">
             {f.creatorAvatar && <img src={f.creatorAvatar} alt="" className="w-4 h-4 rounded-full shrink-0" />}
             {f.creatorName && <span className="text-[11px] text-gray-300 font-bold truncate shrink">{f.creatorName}</span>}
             <span className="text-[11px] text-blue-400 truncate">@{f.creatorHandle}</span>
@@ -571,7 +606,7 @@ const FeedInfoModal: React.FC<FeedInfoModalProps> = ({ isOpen, onClose, feed, sa
             style={slideFrom ? { animation: `share-from-${slideFrom} ${SLIDE_MS}ms ${EASE}` } : undefined}
           >
             {!view ? mainView
-              : view.kind === 'list' ? <ListPane view={view} onBack={backToMain} onClose={onClose} onUser={u => onCreatorClick?.(u.id)} />
+              : view.kind === 'list' ? <ListPane view={view} onBack={backToMain} onClose={onClose} onUser={u => openCreator(u.id)} />
                 : view.kind === 'words' ? <WordsPane rule={view.rule} onBack={backToMain} onClose={onClose} />
                   : <InfoPane view={view} onBack={backToMain} onClose={onClose} />}
           </div>
