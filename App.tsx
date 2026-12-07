@@ -132,6 +132,7 @@ const App: React.FC = () => {
         isManageFeedsOpen, setIsManageFeedsOpen,
         isSettingsOpen, setIsSettingsOpen,
         isLibraryDrawerOpen, setIsLibraryDrawerOpen,
+        isExploreTopicsOpen, setIsExploreTopicsOpen,
         isProfileMenuOpen, setIsProfileMenuOpen,
         reportTarget,
 
@@ -517,6 +518,7 @@ const App: React.FC = () => {
                 if (isManageFeedsOpen) { setIsManageFeedsOpen(false); setIsPaused(false); return; }
                 if (isSettingsOpen) { setIsSettingsOpen(false); if (!isUserPaused) setIsPaused(false); return; }
                 if (isLibraryDrawerOpen) { setIsLibraryDrawerOpen(false); setIsPaused(false); return; }
+                if (isExploreTopicsOpen) { setIsExploreTopicsOpen(false); return; }
                 if (isProfileMenuOpen) { setIsProfileMenuOpen(false); if (!viewingUser && !isUserPaused) setIsPaused(false); return; }
                 if (isFollowsDrawerOpen) { setIsFollowsDrawerOpen(false); if (!isUserPaused) setIsPaused(false); return; }
                 if (isMenuOpen) { setIsMenuOpen(false); setIsPaused(false); return; }
@@ -562,7 +564,7 @@ const App: React.FC = () => {
     }, [
         isFocusLocked, isFullScreenHeld, isCreateModalOpen, isCommentDrawerOpen, isShareDrawerOpen,
         isContextMenuOpen, isEditProfileOpen, isIdentityDetailsOpen, isLinksDrawerOpen, isManageFeedsOpen,
-        isSettingsOpen, isLibraryDrawerOpen, isProfileMenuOpen, isMenuOpen, isNotificationsOpen,
+        isSettingsOpen, isLibraryDrawerOpen, isExploreTopicsOpen, isProfileMenuOpen, isMenuOpen, isNotificationsOpen,
         showForYouMenu, showFollowingSortMenu, showStoriesMenu, viewingUser, profileSelectedPost,
         profileUser, previousTabIndex, isChatOpen, isFollowsDrawerOpen
     ]);
@@ -891,6 +893,7 @@ const App: React.FC = () => {
         if (isEditProfileOpen) { setIsEditProfileOpen(false); return; }
         if (isIdentityDetailsOpen) { setIsIdentityDetailsOpen(false); return; }
         if (isLibraryDrawerOpen) { setIsLibraryDrawerOpen(false); return; }
+        if (isExploreTopicsOpen) { setIsExploreTopicsOpen(false); return; }
         if (isManageFeedsOpen) { setIsManageFeedsOpen(false); return; }
         if (isSettingsOpen) { setIsSettingsOpen(false); return; }
         if (isCreateModalOpen) { setCreateModalOpen(false); return; }
@@ -984,7 +987,7 @@ const App: React.FC = () => {
     useImagePreload(currentFeedPosts, activeFeedItemIndex, 5);
 
     // Drawers other than the side menu / notifications panel (see MainHeader).
-    const isOtherDrawerOpen = !!viewingUser || !!selectedFeedInfo || isCreateModalOpen || isCommentDrawerOpen || isShareDrawerOpen || isContextMenuOpen || isEditProfileOpen || isIdentityDetailsOpen || isLinksDrawerOpen || isManageFeedsOpen || isSettingsOpen || isLibraryDrawerOpen || isProfileMenuOpen || isFollowsDrawerOpen || !!reportTarget;
+    const isOtherDrawerOpen = !!viewingUser || !!selectedFeedInfo || isCreateModalOpen || isCommentDrawerOpen || isShareDrawerOpen || isContextMenuOpen || isEditProfileOpen || isIdentityDetailsOpen || isLinksDrawerOpen || isManageFeedsOpen || isSettingsOpen || isLibraryDrawerOpen || isExploreTopicsOpen || isProfileMenuOpen || isFollowsDrawerOpen || !!reportTarget;
     // An open chat is a screen of the Messages tab, not a drawer: the top buttons stay normal.
     const isAnyDrawerOpen = isMenuOpen || isNotificationsOpen || isOtherDrawerOpen;
     // Settings opens from menus that resume the video as they close: keep it paused while Settings

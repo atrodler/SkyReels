@@ -155,21 +155,40 @@ export const feedsFor = (topicId: string, mixTopicIds: string[]): ExploreFeed[] 
  * where each topic can be pinned to the bar (as many as fit, `pinLimit`) and, separately,
  * be part of Mix. Stored on this device.
  */
-export interface TopicChoices { pinned: string[]; mix: string[] }
+export interface TopicChoices {
+    pinned: string[];
+    mix: string[];
+    /** The list's order (owner 2026-12-07): alphabetical until the user drags a topic; pinned
+     *  topics show first (in this order, also in the bar), then the rest (in this order). */
+    order: string[];
+}
 const CHOICES_KEY = 'skyreels_explore_topic_choices';
 const OLD_SHOWN_KEY = 'skyreels_explore_topics'; // before K4: one list for both
 const TOPIC_KEY = 'skyreels_explore_topic';
 const ORIGINAL = ['nature', 'photography', 'art', 'animals', 'food', 'science', 'travel'];
 const known = (ids: unknown): string[] => Array.isArray(ids) ? EXPLORE_TOPICS.map(t => t.id).filter(id => ids.includes(id)) : [];
+const ALPHABETICAL = [...EXPLORE_TOPICS].sort((a, b) => a.label.localeCompare(b.label)).map(t => t.id);
+/** A saved order, completed with any topic it lacks (new topics land in their alphabetical place). */
+const fullOrder = (saved: unknown): string[] => {
+    const order = Array.isArray(saved) ? saved.filter((id: string, i) => ALPHABETICAL.includes(id) && saved.indexOf(id) === i) : [];
+    for (const id of ALPHABETICAL) {
+        if (order.includes(id)) continue;
+        const next = ALPHABETICAL.slice(ALPHABETICAL.indexOf(id) + 1).find(x => order.includes(x));
+        order.splice(next ? order.indexOf(next) : order.length, 0, id);
+    }
+    return order;
+};
+/** Ids sorted by the list's order. */
+export const byOrder = (ids: string[], order: string[]) => order.filter(id => ids.includes(id));
 
 export const loadTopicChoices = (): TopicChoices => {
     try {
         const saved = JSON.parse(localStorage.getItem(CHOICES_KEY) || 'null');
-        if (saved && known(saved.mix).length) return { pinned: known(saved.pinned), mix: known(saved.mix) };
+        if (saved && known(saved.mix).length) return { pinned: known(saved.pinned), mix: known(saved.mix), order: fullOrder(saved.order) };
         const old = known(JSON.parse(localStorage.getItem(OLD_SHOWN_KEY) || 'null'));
-        if (old.length) return { pinned: old, mix: old };
+        if (old.length) return { pinned: old, mix: old, order: ALPHABETICAL };
     } catch { /* storage off */ }
-    return { pinned: ORIGINAL, mix: ORIGINAL };
+    return { pinned: ORIGINAL, mix: ORIGINAL, order: ALPHABETICAL };
 };
 export const saveTopicChoices = (choices: TopicChoices) => {
     try { localStorage.setItem(CHOICES_KEY, JSON.stringify(choices)); } catch { /* storage off */ }

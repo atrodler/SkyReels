@@ -1,6 +1,6 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Icons } from '../constants';
-import { EXPLORE_TOPICS, MIX_ID, pinLimit, type TopicChoices } from '../services/exploreTopics';
+import { EXPLORE_TOPICS, MIX_ID, byOrder, pinLimit, type TopicChoices } from '../services/exploreTopics';
 import { useOpeningSlide } from '../hooks/useOpeningSlide';
 import { useSheetDrag } from '../hooks/useSheetDrag';
 
@@ -28,11 +28,12 @@ const MIX = { id: MIX_ID, label: 'Mix', icon: 'Shuffle' };
 export const ExploreTopicBar: React.FC<{
     topic: string;
     pinned: string[];
+    order: string[];
     onChoose: (id: string) => void;
     onEdit: () => void;
     hidden?: boolean;
-}> = ({ topic, pinned, onChoose, onEdit, hidden }) => {
-    const topics = [MIX, ...EXPLORE_TOPICS.filter(t => pinned.includes(t.id))];
+}> = ({ topic, pinned, order, onChoose, onEdit, hidden }) => {
+    const topics = [MIX, ...byOrder(pinned, order).map(id => EXPLORE_TOPICS.find(t => t.id === id)!)];
     const width = useScreenWidth();
     const barRef = useRef<HTMLDivElement>(null);
     const [compact, setCompact] = useState(false);
@@ -76,10 +77,14 @@ export const ExploreTopicBar: React.FC<{
     );
 };
 
+const ROW = 46;
+
 /**
  * Topics (design "K4", owner 2026-12-07, docs/design/explore/options-5.png): a list where
  * the pin puts a topic in the bar (as many as fit, `pinLimit`) and the switch puts it
- * in Mix (at least one stays). Topics whose feeds are mostly text say so.
+ * in Mix (at least one stays). Pinned topics come first; both groups follow the list's
+ * order (alphabetical until changed), which the handle on the left of every row changes
+ * by dragging — always there, no edit mode (owner). Topics whose feeds are mostly text say so.
  */
 export const ExploreTopicsSheet: React.FC<{
     isOpen: boolean;
@@ -91,6 +96,8 @@ export const ExploreTopicsSheet: React.FC<{
     const [isAnimating, setIsAnimating] = useState(false);
     const sheetRef = useRef<HTMLDivElement>(null);
     const limit = pinLimit(useScreenWidth());
+    // The row being dragged: its group, where it started and how far the finger moved.
+    const [drag, setDrag] = useState<{ id: string; group: string[]; from: number; startY: number; dy: number } | null>(null);
 
     useEffect(() => {
         if (isOpen) { setIsRendered(true); return; }
@@ -108,17 +115,111 @@ export const ExploreTopicsSheet: React.FC<{
     }, [isOpen, onClose]);
 
     if (!isRendered) return null;
-    const ordered = (ids: string[]) => EXPLORE_TOPICS.map(t => t.id).filter(id => ids.includes(id));
-    const { pinned, mix } = choices;
+    const { pinned, mix, order } = choices;
+    const pinnedRows = byOrder(pinned, order);
+    const otherRows = order.filter(id => !pinned.includes(id));
     const isFull = pinned.length >= limit;
     const togglePin = (id: string) => {
-        if (pinned.includes(id)) onChange({ pinned: pinned.filter(x => x !== id), mix });
-        else if (!isFull) onChange({ pinned: ordered([...pinned, id]), mix });
+        if (pinned.includes(id)) onChange({ ...choices, pinned: pinned.filter(x => x !== id) });
+        else if (!isFull) onChange({ ...choices, pinned: [...pinned, id] });
     };
     const toggleMix = (id: string) => {
-        const next = mix.includes(id) ? mix.filter(x => x !== id) : ordered([...mix, id]);
-        if (next.length) onChange({ pinned, mix: next }); // at least one topic stays in Mix
+        const next = mix.includes(id) ? mix.filter(x => x !== id) : [...mix, id];
+        if (next.length) onChange({ ...choices, mix: next }); // at least one topic stays in Mix
     };
+
+    // Dragging stays inside the row's group (pinned / the rest).
+    const target = drag ? Math.max(0, Math.min(drag.group.length - 1, drag.from + Math.round(drag.dy / ROW))) : 0;
+    const startDrag = (e: React.PointerEvent, id: string) => {
+        const group = pinned.includes(id) ? pinnedRows : otherRows;
+        e.currentTarget.setPointerCapture?.(e.pointerId);
+        setDrag({ id, group, from: group.indexOf(id), startY: e.clientY, dy: 0 });
+    };
+    const moveDrag = (e: React.PointerEvent) => {
+        if (!drag) return;
+        const min = -drag.from * ROW, max = (drag.group.length - 1 - drag.from) * ROW;
+        setDrag({ ...drag, dy: Math.max(min, Math.min(max, e.clientY - drag.startY)) });
+    };
+    const endDrag = () => {
+        if (!drag) return;
+        if (target !== drag.from) {
+            const group = drag.group.filter(id => id !== drag.id);
+            group.splice(target, 0, drag.id);
+            // The group's new sequence fills the places it had in the order (the other group keeps its own).
+            const next = [...order];
+            let k = 0;
+            next.forEach((id, i) => { if (drag.group.includes(id)) next[i] = group[k++]; });
+            onChange({ ...choices, order: next });
+        }
+        setDrag(null);
+    };
+    const shift = (id: string) => {
+        if (!drag || !drag.group.includes(id)) return 0;
+        if (id === drag.id) return drag.dy;
+        const i = drag.group.indexOf(id);
+        if (drag.from < i && i <= target) return -ROW;
+        if (target <= i && i < drag.from) return ROW;
+        return 0;
+    };
+
+    const row = (id: string) => {
+        const t = EXPLORE_TOPICS.find(x => x.id === id)!;
+        const Icon = Icons[t.icon] ?? Icons.Hash;
+        const isPinned = pinned.includes(t.id);
+        const inMix = mix.includes(t.id);
+        const canPin = isPinned || !isFull;
+        const dragging = drag?.id === t.id;
+        return (
+            <div
+                key={t.id}
+                data-topic={t.id}
+                className={`relative h-[46px] flex items-center gap-2.5 px-1 border-b border-white/5 ${dragging ? 'z-10 bg-[#1c1c1e] rounded-xl shadow-[0_8px_24px_rgba(0,0,0,0.6)]' : ''}`}
+                style={{ transform: `translateY(${shift(t.id)}px)`, transition: dragging || !drag ? 'none' : 'transform 200ms cubic-bezier(0.32, 0.72, 0, 1)' }}
+            >
+                <button
+                    type="button"
+                    aria-label={`Move ${t.label}`}
+                    data-no-sheet-drag
+                    onPointerDown={(e) => startDrag(e, t.id)}
+                    onPointerMove={moveDrag}
+                    onPointerUp={endDrag}
+                    onPointerCancel={endDrag}
+                    className="w-6 h-[40px] flex items-center justify-center shrink-0 text-gray-500 cursor-grab active:cursor-grabbing"
+                    style={{ touchAction: 'none' }}
+                >
+                    <Icons.GripVertical size={16} />
+                </button>
+                <span className={`w-[28px] h-[28px] rounded-lg flex items-center justify-center shrink-0 ${inMix || isPinned ? 'bg-white/10 text-white' : 'bg-white/[0.04] text-gray-500'}`}><Icon size={15} /></span>
+                <span className="flex-1 min-w-0 flex items-center gap-1.5">
+                    <span className={`text-[12.5px] font-bold truncate ${inMix || isPinned ? 'text-white' : 'text-gray-400'}`}>{t.label}</span>
+                    {t.fewMedia && <span className="shrink-0 px-1.5 h-[16px] rounded bg-white/[0.07] text-[9px] font-bold text-gray-400 flex items-center gap-1"><Icons.ImageOff size={9} />few photos</span>}
+                </span>
+                <button
+                    type="button"
+                    aria-label={`Pin ${t.label} to the bar`}
+                    aria-pressed={isPinned}
+                    disabled={!canPin}
+                    onClick={() => togglePin(t.id)}
+                    className={`w-[52px] h-[40px] flex items-center justify-center shrink-0 active:scale-90 transition-transform ${isPinned ? 'text-amber-300' : canPin ? 'text-gray-500' : 'text-gray-700'}`}
+                >
+                    <Icons.Pin size={15} strokeWidth={isPinned ? 2.5 : 2} fill={isPinned ? 'currentColor' : 'none'} />
+                </button>
+                <button
+                    type="button"
+                    role="switch"
+                    aria-label={`${t.label} in Mix`}
+                    aria-checked={inMix}
+                    onClick={() => toggleMix(t.id)}
+                    className="w-[48px] h-[40px] flex items-center justify-center shrink-0"
+                >
+                    <span className={`relative w-[34px] h-[20px] rounded-full transition-colors ${inMix ? 'bg-blue-500' : 'bg-white/15'}`}>
+                        <span className={`absolute top-[2px] w-[16px] h-[16px] rounded-full bg-white transition-[left] duration-200 ${inMix ? 'left-[16px]' : 'left-[2px]'}`} />
+                    </span>
+                </button>
+            </div>
+        );
+    };
+
     return (
         <div className="fixed inset-0 z-[300] flex flex-col justify-end" role="dialog" aria-label="Explore topics">
             <div className={`absolute inset-0 bg-black/40 backdrop-blur-sm transition-opacity duration-300 ${isAnimating ? 'opacity-100' : 'opacity-0'}`} onClick={onClose} />
@@ -129,51 +230,19 @@ export const ExploreTopicsSheet: React.FC<{
                 <div className="w-10 h-1 bg-white/20 rounded-full mx-auto mt-3 mb-3 shrink-0" />
                 <div className="px-1 mb-2.5 shrink-0">
                     <div className="text-[13px] font-bold text-white">Topics</div>
-                    <div className="text-[11px] text-gray-500 leading-snug">Choose what goes in Mix, and pin up to {limit} to the bar.</div>
+                    <div className="text-[11px] text-gray-500 leading-snug">Choose what goes in Mix, and pin up to {limit} to the bar. Drag ⠿ to reorder.</div>
                 </div>
-                <div className="flex items-center text-[9.5px] font-bold uppercase tracking-wider text-gray-500 px-2.5 mb-1 shrink-0">
+                {/* Column titles centred over their buttons: same widths as a row (+ the list's 1 px border). */}
+                <div className="flex items-center gap-2.5 px-[5px] mb-1 shrink-0 text-[9.5px] font-bold uppercase tracking-wider text-gray-500">
+                    <span className="w-6 shrink-0" />
                     <span className="flex-1">Topic</span>
-                    <span data-pin-count className="w-[44px] text-center">Bar {pinned.length}/{limit}</span>
-                    <span className="w-[48px] text-center">Mix</span>
+                    <span data-pin-count className="w-[52px] shrink-0 text-center whitespace-nowrap">Bar {pinned.length}/{limit}</span>
+                    <span className="w-[48px] shrink-0 text-center">Mix</span>
                 </div>
-                <div className="min-h-0 overflow-y-auto no-scrollbar rounded-xl bg-white/5 border border-white/5">
-                    {EXPLORE_TOPICS.map(t => {
-                        const Icon = Icons[t.icon] ?? Icons.Hash;
-                        const isPinned = pinned.includes(t.id);
-                        const inMix = mix.includes(t.id);
-                        const canPin = isPinned || !isFull;
-                        return (
-                            <div key={t.id} data-topic={t.id} className="h-[46px] flex items-center gap-2.5 pl-2.5 pr-1 border-b border-white/5 last:border-b-0">
-                                <span className={`w-[28px] h-[28px] rounded-lg flex items-center justify-center shrink-0 ${inMix || isPinned ? 'bg-white/10 text-white' : 'bg-white/[0.04] text-gray-500'}`}><Icon size={15} /></span>
-                                <span className="flex-1 min-w-0 flex items-center gap-1.5">
-                                    <span className={`text-[12.5px] font-bold truncate ${inMix || isPinned ? 'text-white' : 'text-gray-400'}`}>{t.label}</span>
-                                    {t.fewMedia && <span className="shrink-0 px-1.5 h-[16px] rounded bg-white/[0.07] text-[9px] font-bold text-gray-400 flex items-center gap-1"><Icons.ImageOff size={9} />few photos</span>}
-                                </span>
-                                <button
-                                    type="button"
-                                    aria-label={`Pin ${t.label} to the bar`}
-                                    aria-pressed={isPinned}
-                                    disabled={!canPin}
-                                    onClick={() => togglePin(t.id)}
-                                    className={`w-[44px] h-[40px] flex items-center justify-center shrink-0 active:scale-90 transition-transform ${isPinned ? 'text-amber-300' : canPin ? 'text-gray-500' : 'text-gray-700'}`}
-                                >
-                                    <Icons.Pin size={15} strokeWidth={isPinned ? 2.5 : 2} fill={isPinned ? 'currentColor' : 'none'} />
-                                </button>
-                                <button
-                                    type="button"
-                                    role="switch"
-                                    aria-label={`${t.label} in Mix`}
-                                    aria-checked={inMix}
-                                    onClick={() => toggleMix(t.id)}
-                                    className="w-[48px] h-[40px] flex items-center justify-center shrink-0"
-                                >
-                                    <span className={`relative w-[34px] h-[20px] rounded-full transition-colors ${inMix ? 'bg-blue-500' : 'bg-white/15'}`}>
-                                        <span className={`absolute top-[2px] w-[16px] h-[16px] rounded-full bg-white transition-[left] duration-200 ${inMix ? 'left-[16px]' : 'left-[2px]'}`} />
-                                    </span>
-                                </button>
-                            </div>
-                        );
-                    })}
+                <div data-topics-list className="min-h-0 overflow-y-auto no-scrollbar rounded-xl bg-white/5 border border-white/5">
+                    {pinnedRows.map(row)}
+                    {pinnedRows.length > 0 && otherRows.length > 0 && <div className="h-px bg-white/15" />}
+                    {otherRows.map(row)}
                 </div>
             </div>
         </div>

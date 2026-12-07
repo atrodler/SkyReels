@@ -35,6 +35,9 @@ export interface AppState {
    settingsPage: string;
    setSettingsPage: (page: string) => void;
    isLibraryDrawerOpen: boolean;
+   /** Explore's topics list (components/ExploreTopics.tsx). */
+   isExploreTopicsOpen: boolean;
+   setIsExploreTopicsOpen: (open: boolean) => void;
    setIsLibraryDrawerOpen: (open: boolean) => void;
    isProfileMenuOpen: boolean;
    setIsProfileMenuOpen: (open: boolean) => void;
@@ -119,6 +122,7 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
    const [isSettingsOpen, setIsSettingsOpen] = useState(false);
    const [settingsPage, setSettingsPage] = useState('main');
    const [isLibraryDrawerOpen, setIsLibraryDrawerOpen] = useState(false);
+   const [isExploreTopicsOpen, setIsExploreTopicsOpen] = useState(false);
    const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
    const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null);
 
@@ -167,7 +171,7 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
          isShareDrawerOpen, setShareDrawerOpen, isContextMenuOpen, setContextMenuOpen,
          isEditProfileOpen, setIsEditProfileOpen, isIdentityDetailsOpen, setIsIdentityDetailsOpen,
          isLinksDrawerOpen, setIsLinksDrawerOpen, isManageFeedsOpen, setIsManageFeedsOpen,
-         isSettingsOpen, setIsSettingsOpen, settingsPage, setSettingsPage, isLibraryDrawerOpen, setIsLibraryDrawerOpen,
+         isSettingsOpen, setIsSettingsOpen, settingsPage, setSettingsPage, isLibraryDrawerOpen, setIsLibraryDrawerOpen, isExploreTopicsOpen, setIsExploreTopicsOpen,
          isProfileMenuOpen, setIsProfileMenuOpen,
          reportTarget, setReportTarget,
 

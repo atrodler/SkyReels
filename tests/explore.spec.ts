@@ -118,3 +118,59 @@ test('posts the account would hide or cover are left out of Explore', async ({ p
   await expect(page.locator('[data-explore-grid] [aria-label^="A landscape photo"]').first()).toBeVisible();
   await expect(page.locator('[data-explore-grid] [aria-label^="A portrait photo"]')).toHaveCount(0);
 });
+
+test('the topics list is drawn over the dock and blurs the menu and bell like every drawer', async ({ page }) => {
+  await openExplore(page);
+  const menu = page.getByRole('button', { name: 'Open menu' }).first();
+  expect(await menu.evaluate((el) => getComputedStyle(el).filter)).toBe('none');
+  const sheet = await openSheet(page);
+  await page.waitForTimeout(500);
+  const blur = await menu.evaluate((el) => getComputedStyle(el).filter);
+  expect(blur).not.toBe('none');
+  expect(await page.getByRole('button', { name: 'Open notifications' }).first().evaluate((el) => getComputedStyle(el).filter)).toBe(blur);
+  // Where the dock is, the sheet is on top.
+  const dock = (await page.locator('div[class*="z-[66]"]').first().boundingBox())!;
+  const onTop = await page.evaluate(({ x, y }) => !!document.elementFromPoint(x, y)?.closest('[role="dialog"]'), { x: dock.x + dock.width / 2, y: dock.y + dock.height / 2 });
+  expect(onTop).toBe(true);
+  await expect(sheet).toBeVisible();
+});
+
+test('topics are listed pinned first, each group alphabetical; pinning moves a topic up; handles reorder', async ({ page }) => {
+  await openExplore(page);
+  const sheet = await openSheet(page);
+  const names = () => sheet.locator('[data-topic]').evaluateAll((rows) => rows.map((r) => r.getAttribute('data-topic')));
+  expect(await names()).toEqual(['animals', 'art', 'food', 'nature', 'photography', 'science', 'travel',
+    'architecture', 'books', 'fashion', 'gaming', 'movies', 'music', 'news', 'politics', 'society', 'space', 'sports', 'technology']);
+  await sheet.getByRole('button', { name: 'Pin Food to the bar' }).click();
+  await sheet.getByRole('button', { name: 'Pin Books to the bar' }).click();
+  expect((await names()).slice(0, 7)).toEqual(['animals', 'art', 'books', 'nature', 'photography', 'science', 'travel']);
+  expect((await names())[7]).toBe('architecture');
+  // Drag Travel (7th) to the top: it goes first in the list and right after Mix in the bar.
+  const handle = sheet.getByRole('button', { name: 'Move Travel' });
+  const box = (await handle.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  for (let i = 1; i <= 8; i++) await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2 - 40 * i);
+  await page.mouse.up();
+  expect((await names()).slice(0, 3)).toEqual(['travel', 'animals', 'art']);
+  const tabs = await bar(page).getByRole('tab').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')));
+  expect(tabs.slice(0, 3)).toEqual(['Mix', 'Travel', 'Animals']);
+  // The column titles sit centred over their buttons.
+  const centre = async (l: import('@playwright/test').Locator) => { const b = (await l.boundingBox())!; return b.x + b.width / 2; };
+  expect(Math.abs(await centre(sheet.locator('[data-pin-count]')) - await centre(sheet.getByRole('button', { name: 'Pin Travel to the bar' })))).toBeLessThan(1.5);
+  expect(Math.abs(await centre(sheet.getByText('Mix', { exact: true })) - await centre(sheet.getByRole('switch', { name: 'Travel in Mix' })))).toBeLessThan(1.5);
+});
+
+test('the glow fades out when leaving Explore for Feeds, and back in', async ({ page }) => {
+  await openExplore(page);
+  const glow = page.locator('[data-explore-glow]');
+  await expect(glow).toHaveCSS('opacity', '1');
+  await page.locator('div[class*="z-[60]"] button').nth(1).click();
+  await page.waitForTimeout(120);
+  const mid = Number(await glow.evaluate((el) => getComputedStyle(el).opacity));
+  expect(mid).toBeGreaterThan(0.05);
+  expect(mid).toBeLessThan(1);
+  await expect(glow).toHaveCSS('opacity', '0');
+  await page.locator('div[class*="z-[60]"] button').nth(0).click();
+  await expect(glow).toHaveCSS('opacity', '1');
+});

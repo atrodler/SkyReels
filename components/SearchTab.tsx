@@ -10,6 +10,7 @@ import { moderateLocalPost } from '../utils/moderation';
 import { MIX_ID, feedsFor, loadExplorePage, loadTopicChoices, saveTopicChoices, loadTopic, saveTopic, type FeedCursors, type TopicChoices } from '../services/exploreTopics';
 import { ExploreTopicBar, ExploreTopicsSheet } from './ExploreTopics';
 import { useAppStore } from '../store/useAppStore';
+import { createPortal } from 'react-dom';
 import { Icons, MOCK_ALL_FEEDS, MOCK_RECENT_SEARCHES, linkifyText } from '../constants';
 import React, { useCallback, useEffect, useRef, useState, forwardRef, useImperativeHandle, useMemo } from 'react';
 import { useBackState, useBackOverlay } from '../hooks/useBackState';
@@ -298,17 +299,18 @@ const StatCard: React.FC<{
  * the header so its glass buttons always have color behind them. It scrolls away with
  * the content; then the content itself passes under the buttons (no extra glass band).
  */
-const ExploreGlow: React.FC<{ posts: Post[] }> = ({ posts }) => {
+const ExploreGlow = React.forwardRef<HTMLDivElement, { posts: Post[]; visible: boolean; style?: React.CSSProperties }>(({ posts, visible, style }, ref) => {
     const pics = posts.slice(0, 3).map(p => p.thumbUrl || p.imageUrl).filter(Boolean) as string[];
     if (!pics.length) return null;
+    // Fades in and out with the header's background (300 ms) as Explore is entered / left.
     return (
-        <div data-explore-glow aria-hidden className="absolute top-0 inset-x-0 h-[150px] overflow-hidden pointer-events-none" style={{ WebkitMaskImage: 'linear-gradient(to bottom, #000 35%, transparent)', maskImage: 'linear-gradient(to bottom, #000 35%, transparent)' }}>
+        <div ref={ref} data-explore-glow data-visible={visible || undefined} aria-hidden className={`absolute top-0 inset-x-0 h-[150px] z-[5] overflow-hidden pointer-events-none transition-opacity duration-300 ${visible ? 'opacity-100' : 'opacity-0'}`} style={{ WebkitMaskImage: 'linear-gradient(to bottom, #000 35%, transparent)', maskImage: 'linear-gradient(to bottom, #000 35%, transparent)', ...style }}>
             <div className="absolute inset-0 flex opacity-60 scale-125" style={{ filter: 'blur(28px) saturate(1.5)' }}>
                 {pics.map((src, i) => <img key={i} src={src} alt="" className={`h-full object-cover ${i === 0 ? 'flex-[2]' : 'flex-1'} min-w-0`} />)}
             </div>
         </div>
     );
-};
+});
 
 const exploreTileSpan = (index: number) => index % 12 === 0 ? 'col-span-2 row-span-2' : index % 12 === 7 ? 'col-span-2 row-span-2 col-start-2' : '';
 
@@ -420,7 +422,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
     },
     ref
 ) => {
-    const { isFullScreenHeld } = useAppStore();
+    const { isFullScreenHeld, isExploreTopicsOpen: isTopicsSheetOpen, setIsExploreTopicsOpen: setIsTopicsSheetOpen } = useAppStore();
     const [isSearchMode, setIsSearchMode] = useState(false);
     const [searchQuery, setSearchQuery] = useState('');
     const [isSearching, setIsSearching] = useState(false);
@@ -451,7 +453,6 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
     // Topics (designs V3 + K4): pinned to the bottom bar / in Mix, and the one on screen.
     const [topicChoices, setTopicChoices] = useState<TopicChoices>(loadTopicChoices);
     const [exploreTopic, setExploreTopic] = useState<string>(() => loadTopic(loadTopicChoices().pinned));
-    const [isTopicsSheetOpen, setIsTopicsSheetOpen] = useState(false);
     useBackOverlay('exploreTopics', isTopicsSheetOpen, setIsTopicsSheetOpen);
     const exploreCursorsRef = useRef<FeedCursors>({});
     const exploreSeenRef = useRef<Set<string>>(new Set());
@@ -469,6 +470,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
     const searchTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
     const exploreScrollRef = useRef<HTMLDivElement>(null);
+    const exploreGlowRef = useRef<HTMLDivElement>(null);
     const feedsScrollRef = useRef<HTMLDivElement>(null);
     const trendsScrollRef = useRef<HTMLDivElement>(null);
     const searchResultsRef = useRef<HTMLDivElement>(null);
@@ -860,6 +862,8 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
 
     const onExploreScroll = useCallback((e: React.UIEvent<HTMLDivElement>) => {
         const { scrollTop, scrollHeight, clientHeight } = e.currentTarget;
+        // The glow behind the header scrolls away with the content.
+        if (exploreGlowRef.current) exploreGlowRef.current.style.translate = `0 ${-scrollTop}px`;
         // Pre-emptive load when near bottom (800px)
         if (scrollHeight - scrollTop - clientHeight < 800) {
             handleLoadMoreExplore();
@@ -1099,6 +1103,12 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                     )}
                 </div>
 
+                <ExploreGlow
+                    ref={exploreGlowRef}
+                    posts={gridPosts}
+                    visible={isTransparentHeader && !exploreError}
+                    style={{ transform: isTransparentHeader && pullY > 0 ? `translateY(${pullY}px)` : undefined, transition: `opacity 300ms${pullTransition ? `, ${pullTransition}` : ''}` }}
+                />
                 <div 
                     ref={exploreScrollRef} 
                     onScroll={onExploreScroll} 
@@ -1115,8 +1125,6 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                             <button className="px-6 py-2.5 bg-white/5 hover:bg-white/10 rounded-full font-bold text-[11px] text-white uppercase tracking-[0.2em] transition-colors">Try Again</button>
                         </div>
                     ) : (
-                        <>
-                        <ExploreGlow posts={gridPosts} />
                         <div data-explore-grid className="relative grid grid-cols-3 grid-flow-dense auto-rows-[128px] gap-1.5 px-1.5 pt-[52px]">
                             {isLoadingExplore && explorePosts.length === 0 ? (
                                 Array.from({ length: 15 }).map((_, i) => <div key={i} className={`rounded-xl bg-white/5 animate-pulse ${exploreTileSpan(i)}`} />)
@@ -1140,14 +1148,14 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                             )}
                             {isExploreLoadingMore && <div className="col-span-3 py-10 flex justify-center"><Icons.Loader2 className="animate-spin text-blue-500" size={24} /></div>}
                         </div>
-                        </>
                     )}
                 </div>
 
                 {activeTab === 'EXPLORE' && !isSearchMode && (
-                    <ExploreTopicBar topic={exploreTopic} pinned={topicChoices.pinned} onChoose={chooseExploreTopic} onEdit={() => setIsTopicsSheetOpen(true)} hidden={!!selectedSearchPost} />
+                    <ExploreTopicBar topic={exploreTopic} pinned={topicChoices.pinned} order={topicChoices.order} onChoose={chooseExploreTopic} onEdit={() => setIsTopicsSheetOpen(true)} hidden={!!selectedSearchPost} />
                 )}
-                <ExploreTopicsSheet isOpen={isTopicsSheetOpen} choices={topicChoices} onChange={changeTopicChoices} onClose={() => setIsTopicsSheetOpen(false)} />
+                {/* Over the dock like every drawer: drawn at the top of the page. */}
+                {createPortal(<ExploreTopicsSheet isOpen={isTopicsSheetOpen} choices={topicChoices} onChange={changeTopicChoices} onClose={() => setIsTopicsSheetOpen(false)} />, document.body)}
 
                 <div
                     ref={feedsScrollRef}
