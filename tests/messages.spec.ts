@@ -220,6 +220,19 @@ test('swiping a conversation left shows Read, Mute and Delete, and they are sent
 
   // Mute
   await swipeLeft(page, 'Mateo');
+  await page.waitForTimeout(450);
+  // The buttons have the same room on both sides, and the slid row keeps rounded corners.
+  const room = await row(page, 'Mateo').evaluate((rowEl) => {
+    const slid = rowEl.querySelector('[data-moved]') as HTMLElement;
+    const buttons = Array.from(rowEl.querySelectorAll('button')).filter((b) => b.textContent && /Read|Mute|Unmute|Delete/.test(b.textContent));
+    const r = rowEl.getBoundingClientRect();
+    const first = buttons[0].getBoundingClientRect();
+    const last = buttons[buttons.length - 1].getBoundingClientRect();
+    return { left: first.left - slid.getBoundingClientRect().right, right: r.right - last.right, radius: getComputedStyle(slid).borderTopRightRadius };
+  });
+  expect(Math.abs(room.left - room.right)).toBeLessThan(1.5);
+  expect(room.left).toBeGreaterThan(4);
+  expect(room.radius).toBe('18px');
   await row(page, 'Mateo').getByRole('button', { name: 'Mute', exact: true }).click();
   await expect.poll(() => writes.find((w) => w.method === 'muteConvo')?.body).toEqual({ convoId: 'c1' });
   await expect(page.getByRole('button', { name: 'Mateo, 1 unread, muted' })).toBeVisible();
@@ -406,6 +419,23 @@ test('double tap on a message sends ❤️ with the heart animation', async ({ p
   await page.locator('[data-message-id="x6"]').getByText('Es buenísimo').dblclick();
   await page.waitForTimeout(400);
   expect(writes.filter((w) => w.method === 'addReaction')).toHaveLength(1);
+});
+
+test('a message that is a single emoji shows big, without a bubble', async ({ page }) => {
+  await mockBluesky(page);
+  const writes = await mockChat(page);
+  writes.chat.messages.push(message('x7', '🔥', LUCIA, 2), message('x8', '👍🏽', me.did, 1));
+  await openMessages(page);
+  await openLuciaChat(page);
+
+  for (const id of ['x7', 'x8']) {
+    const big = page.locator(`[data-message-id="${id}"] [data-big-emoji]`);
+    await expect(big).toBeVisible();
+    expect(parseFloat(await big.evaluate((el) => getComputedStyle(el).fontSize))).toBeGreaterThan(40);
+    await expect(page.locator(`[data-message-id="${id}"] [data-bubble]`)).toHaveCount(0);
+  }
+  // A message with an emoji and text keeps its bubble.
+  await expect(page.locator('[data-message-id="x3"] [data-bubble]')).toBeVisible();
 });
 
 test('new messages while reading further up show "↓ N new" instead of jumping', async ({ page }) => {

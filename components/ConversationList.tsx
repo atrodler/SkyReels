@@ -18,7 +18,8 @@ export type ConversationFilter = 'all' | 'unread' | 'requests';
 const ACTION_W = 54;
 const ACTION_GAP = 6;
 const ACTIONS_PAD = 10;
-const actionsWidth = (count: number) => count * ACTION_W + (count - 1) * ACTION_GAP + ACTIONS_PAD;
+// The same room on both sides of the buttons.
+const actionsWidth = (count: number) => count * ACTION_W + (count - 1) * ACTION_GAP + 2 * ACTIONS_PAD;
 
 const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
 
@@ -203,7 +204,7 @@ const ConversationRow: React.FC<RowProps> = ({ convo, isLast, isSwipeOpen, onSwi
     const p = convo.peer;
     return (
         <div data-convo-row={convo.id} className={`relative overflow-hidden ${isLast ? '' : 'border-b border-white/[0.06]'}`}>
-            <div className="absolute inset-y-0 right-0 flex items-center pr-2.5" style={{ gap: ACTION_GAP, width, justifyContent: 'flex-end' }} aria-hidden={!isSwipeOpen}>
+            <div className="absolute inset-y-0 right-0 flex items-center" style={{ gap: ACTION_GAP, width, paddingRight: ACTIONS_PAD, justifyContent: 'flex-end' }} aria-hidden={!isSwipeOpen}>
                 {actions.map(action => {
                     const Icon = action.icon;
                     return (
@@ -231,11 +232,14 @@ const ConversationRow: React.FC<RowProps> = ({ convo, isLast, isSwipeOpen, onSwi
                 onPointerMove={onPointerMove}
                 onPointerUp={onPointerEnd}
                 onPointerCancel={onPointerEnd}
+                data-moved={offset !== 0 ? '' : undefined}
                 className="relative flex items-center gap-3 px-3.5 py-3 cursor-pointer select-none bg-[#0f0f10] [@media(hover:hover)]:hover:bg-[#151516]"
                 style={{
                     touchAction: 'pan-y',
                     transform: `translateX(${offset}px)`,
-                    transition: dragX === null ? 'transform 350ms cubic-bezier(0.32, 0.72, 0, 1)' : 'none',
+                    // Slid aside, the row keeps rounded corners (owner 2026-12-07).
+                    borderRadius: offset !== 0 ? 18 : 0,
+                    transition: dragX === null ? 'transform 350ms cubic-bezier(0.32, 0.72, 0, 1), border-radius 200ms' : 'border-radius 200ms',
                 }}
             >
                 <div className="relative flex-shrink-0">

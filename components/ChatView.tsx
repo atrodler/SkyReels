@@ -27,6 +27,15 @@ const RING_STYLE: React.CSSProperties = {
     maskComposite: 'exclude',
 } as React.CSSProperties;
 
+// A message that is a single emoji shows on its own, big, without a bubble.
+const segmenter = typeof Intl !== 'undefined' && (Intl as any).Segmenter ? new (Intl as any).Segmenter(undefined, { granularity: 'grapheme' }) : null;
+export const isSingleEmoji = (text?: string) => {
+    const t = (text || '').trim();
+    if (!t || t.length > 32 || !/\p{Extended_Pictographic}|\p{Regional_Indicator}/u.test(t)) return false;
+    const parts = segmenter ? Array.from(segmenter.segment(t)) : Array.from(t);
+    return parts.length === 1;
+};
+
 const GROUP_GAP_MS = 5 * 60 * 1000;
 const NEAR_BOTTOM_PX = 120;
 const DOUBLE_TAP_MS = 300;
@@ -170,6 +179,7 @@ const Bubble: React.FC<BubbleProps> = React.memo(({ message, first, last, burst,
         }
     };
 
+    const bigEmoji = !message.deleted && !message.post && isSingleEmoji(message.text);
     // Rounded bubbles; the last of a group points to its side with a small corner.
     const shape = `rounded-[20px] ${last ? (mine ? 'rounded-br-[6px]' : 'rounded-bl-[6px]') : ''}`;
 
@@ -188,7 +198,9 @@ const Bubble: React.FC<BubbleProps> = React.memo(({ message, first, last, burst,
                     onContextMenu={(e) => { e.preventDefault(); if (!press.current && !pressed.current) openMenu(); }}
                 >
                     {message.post && <div className={message.text ? 'mb-[3px]' : ''}><SharedPost post={message.post} onOpen={onOpenPost} /></div>}
-                    {(message.text || !message.post) && (
+                    {bigEmoji ? (
+                        <div data-big-emoji className="px-1 text-[56px] leading-[1.15] select-none">{message.text!.trim()}</div>
+                    ) : (message.text || !message.post) && (
                         <div
                             data-bubble={mine ? 'mine' : 'theirs'}
                             className={`relative px-3.5 py-2 text-[13.5px] leading-snug break-words whitespace-pre-wrap text-white ${shape} ${mine ? '' : 'bg-white/10 backdrop-blur-xl'} ${message.deleted ? 'italic opacity-60' : ''}`}
