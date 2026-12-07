@@ -38,6 +38,8 @@ export interface FeedRule {
     where?: string;
     /** A list of accounts (opens them). */
     uri?: string;
+    /** How many accounts that list has. */
+    count?: number;
 }
 
 export interface FeedBranch { sources: FeedSource[]; only: FeedRule[]; out: FeedRule[] }
@@ -81,7 +83,7 @@ export const regexWords = (src: string): string[] | null => {
     let s = src;
     // SkyFeed's word edges: (?:^|[^…]) … (?:$|[^…]); separators between words: [^…]+
     s = s.replace(/\(\?:\^\|\[\^[^\]]*\]\)/g, '').replace(/\(\?:\$\|\[\^[^\]]*\]\)/g, '');
-    s = s.replace(/\[\^[^\]]*\][+*]?/g, ' ');
+    s = s.replace(/\[\^[^\]]*\][+*]?/g, '\u0001'); // a separator (SkyFeed also splits words at an apostrophe)
     s = s.replace(/\\[bB]/g, '').replace(/\\s[*+?]?/g, ' ').replace(/\.[?*+]/g, ' ').replace(/[\^$]/g, '');
     s = s.replace(/\(\?:/g, '(').replace(/\([^()|]*\)\?/g, ''); // optional parts: (#)?word → word
     s = s.replace(/([^\\])\?/g, '').replace(/([^\\])\+/g, '$1'); // plants? → plant, o+ → o
@@ -89,7 +91,8 @@ export const regexWords = (src: string): string[] | null => {
     const seen = new Set<string>();
     const words: string[] = [];
     for (const raw of s.split('|')) {
-        const w = raw.replace(/\s+/g, ' ').trim();
+        // you␁ve → you've, don␁t → don't: SkyFeed turns an apostrophe into a separator.
+        const w = raw.replace(/([A-Za-z])\u0001(ve|s|t|re|ll|d|m)(?=\u0001|\s|$)/g, "$1'$2").replace(/\u0001/g, ' ').replace(/\s+/g, ' ').trim();
         if (!w) continue;
         if (/[[\]{}*+?\\]/.test(w)) return null;
         const k = w.toLowerCase();
@@ -152,9 +155,9 @@ const sourceOf = (b: any, look: FeedLookup): FeedSource[] => {
                 return [{ kind: 'followers', label: special[2] === 'followers' ? `Followers of ${who}` : `Accounts ${who} follows`, note: withWhen(), icon: 'Users', did: special[1] }];
             }
             const l = look.lists[uri];
-            return [{ kind: 'list', label: short(l?.name || 'A list'), note: withWhen(l?.count != null ? `A list · ${fmt(l.count)} accounts` : 'A list of accounts'), icon: 'Users', uri, avatar: l?.avatar, count: l?.count, period: when }];
+            return [{ kind: 'list', label: short(l?.name || 'A list of accounts'), note: withWhen(l?.count != null ? `A list · ${fmt(l.count)} accounts` : 'A list of accounts'), icon: 'Users', uri, avatar: l?.avatar, count: l?.count, period: when }];
         }
-        case 'firehose': return [{ kind: 'everything', label: 'Every new post on Bluesky', note: withWhen('From any server'), icon: 'Globe', period: when }];
+        case 'firehose': return [{ kind: 'everything', label: 'All of Bluesky', note: withWhen('Every new post, from any server'), icon: 'Globe', period: when }];
         case 'did': case 'single_did': case 'repo': {
             const p = look.people[b.did];
             const name = p?.name || (p ? `@${p.handle}` : 'One account');
@@ -175,8 +178,8 @@ const ruleOf = (b: any, look: FeedLookup): FeedRule | null => {
         const words = regexWords(b.value);
         const where = whereOf(b.target);
         const key = `re:${side}:${b.target || ''}:${b.value}`;
-        if (!words) return { key, side, label: 'Matches a text pattern', icon: 'TextSearch', pattern: String(b.value || ''), where };
-        return { key, side, label: words.length === 1 ? 'Says' : `Says one of ${fmt(words.length)}`, icon: 'TextSearch', words, where };
+        if (!words) return { key, side, label: 'Text pattern', icon: 'TextSearch', pattern: String(b.value || ''), where };
+        return { key, side, label: 'Matching words', icon: 'TextSearch', words, where };
     }
     if (b.type !== 'remove') return null;
     const v = Number(b.value);
@@ -196,11 +199,11 @@ const ruleOf = (b: any, look: FeedLookup): FeedRule | null => {
             return { key: `embed:${b.value}`, side: 'out', label: EMBED[b.value] || `Posts with ${String(b.value)}`, icon: 'Filter' };
         case 'list': {
             const l = look.lists[b.listUri];
-            return { key: `list:${b.listUri}`, side: 'out', label: l ? `Accounts in “${short(l.name, 26)}”` : 'Accounts in a list', icon: 'UserX', uri: String(b.listUri || '') };
+            return { key: `list:${b.listUri}`, side: 'out', label: short(l?.name || 'A list of accounts', 30), icon: 'UserX', uri: String(b.listUri || ''), count: l?.count };
         }
         case 'labels': {
             const words = (Array.isArray(b.labels) ? b.labels : []).map((l: string) => String(l).split('/').filter(Boolean).pop() || String(l)).filter(Boolean);
-            return { key: `labels:${words.join(',')}`, side: 'out', label: 'Labeled', icon: 'Tag', words };
+            return { key: `labels:${words.join(',')}`, side: 'out', label: 'Labels', icon: 'Tag', words };
         }
         case 'language': {
             const name = langName(String(b.language || ''));
@@ -233,7 +236,7 @@ const mergeWordGroups = (groups: Work[]): Work[] => {
         const all = [...(rule.words || [])];
         const seen = new Set(all.map(w => w.toLowerCase()));
         for (const w of words[0].words || []) if (!seen.has(w.toLowerCase())) { seen.add(w.toLowerCase()); all.push(w); }
-        Object.assign(rule, { words: all, key: `${rule.key}+${words[0].key}`, label: `Says one of ${fmt(all.length)}` });
+        Object.assign(rule, { words: all, key: `${rule.key}+${words[0].key}` });
     }
     return out;
 };

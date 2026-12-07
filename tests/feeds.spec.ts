@@ -192,16 +192,26 @@ test('feed details drawer: like, rules shown on demand, a list opens, pin, share
   const details = sheet.locator('[data-feed-details]');
   await expect(details).toContainText('Photos from Birds! and “Gardeners” that mention one of 3 words, newest first.');
   await expect(details.locator('[data-feed-step="Sources · 2"]')).toContainText('Birds!');
-  await expect(details.locator('[data-feed-step="Sources · 2"]')).toContainText('4,226 accounts');
-  const only = details.locator('[data-feed-step="Only if"]');
+  await expect(details.locator('[data-feed-step="Sources · 2"]')).toContainText('4,226');
+  // one group of sources: nothing is marked as "only for one source"
+  await expect(details.locator('[data-feed-dot]')).toHaveCount(0);
+  const only = details.locator('[data-feed-step="Includes"]');
   await expect(only).toContainText('Has photos');
-  await expect(only).toContainText('Says one of 3');
-  await expect(only).toContainText('in text · photo descriptions');
-  for (const w of ['🌱', '#gardeningfeed', 'plant']) await expect(only.getByText(w, { exact: true })).toBeVisible();
-  const out = details.locator('[data-feed-step="Leaves out"]');
+  await expect(only).toContainText('Matching words3');
+  const out = details.locator('[data-feed-step="Excludes"]');
   await expect(out).toContainText('Replies');
-  await expect(out.getByText('onlyfans', { exact: true })).toBeVisible();
   await expect(details.locator('[data-feed-also]')).toContainText('Listens to “Show more / less like this”');
+
+  // the words open in the same sheet; back returns
+  await only.locator('[data-feed-words="only"]').click();
+  const words = sheet.locator('[data-feed-words-view="only"]');
+  await expect(words).toContainText('Posts must say at least one of these. Looks in text · photo descriptions.');
+  for (const w of ['🌱', '#gardeningfeed', 'plant']) await expect(words.getByText(w, { exact: true })).toBeVisible();
+  await words.getByRole('button', { name: 'Back' }).click();
+  await out.locator('[data-feed-words="out"]').click();
+  await expect(sheet.locator('[data-feed-words-view="out"]').getByText('onlyfans', { exact: true })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(sheet.locator('[data-feed-details]')).toBeVisible();
 
   // the list opens its accounts in the same sheet; back returns
   await details.locator('[data-feed-source="list"]').click();
@@ -233,4 +243,28 @@ test('feed details drawer: like, rules shown on demand, a list opens, pin, share
   await sheet.getByRole('button', { name: 'Report feed' }).click();
   await expect(sheet).toHaveCount(0);
   await expect(page.getByText('Nature Pics').last()).toBeVisible();
+});
+
+test('feed rules: rules of one group of sources stay with it; an apostrophe is kept in words', async () => {
+  const { describeFeed, emptyLookup } = await import('../utils/feedRules');
+  const sep = '[^A-Za-z0-9]+';
+  const r = describeFeed({ skyfeedBuilder: { blocks: [
+    { type: 'input', inputType: 'firehose', firehoseSeconds: 604800 },
+    { type: 'regex', value: `star trek|you${sep}ve${sep}seen`, target: 'text' },
+    { type: 'remove', subject: 'item', value: 'reply' },
+    { type: 'stash', key: 'a' },
+    { type: 'input', inputType: 'list', listUri: 'at://did:plc:x/app.bsky.graph.list/fans' },
+    { type: 'stash', key: 'a', action: 'pop' },
+    { type: 'remove', subject: 'duplicates' },
+    { type: 'sort', sortType: 'created_at' },
+  ] } }, emptyLookup());
+  expect(r.private).toBe(false);
+  const all = r.branches.find((b) => b.sources[0].kind === 'everything')!;
+  const list = r.branches.find((b) => b.sources[0].kind === 'list')!;
+  expect(all.sources[0].label).toBe('All of Bluesky');
+  expect(list.sources[0].label).toBe('A list of accounts');
+  expect(all.only.map((x) => x.words)).toEqual([['star trek', "you've seen"]]);
+  expect(all.out.map((x) => x.label)).toEqual(['Replies']);
+  expect(list.only.length + list.out.length).toBe(0);
+  expect(r.out.map((x) => x.label)).toEqual(['Repeats']);
 });
