@@ -156,7 +156,8 @@ test('feed details drawer: like, rules shown on demand, a list opens, pin, share
   await answer(/app\.bsky\.feed\.getFeedGenerator\?/, () => ({ view: gen(NATURE, 'Nature Pics'), isOnline: true, isValid: true }));
   await answer(/app\.bsky\.feed\.getFeedGenerators\?.*birds/, () => ({ feeds: [gen(BIRDS, 'Birds!')] }));
   const member = (n: number) => ({ $type: 'app.bsky.graph.defs#listItemView', uri: `at://did:plc:bobmock/app.bsky.graph.listitem/${n}`, subject: { ...BOB, did: `did:plc:member${n}`, handle: `gardener${n}.mock.test`, displayName: `Gardener ${n}` } });
-  await answer(/app\.bsky\.graph\.getList\?/, () => ({
+  await answer(/app\.bsky\.graph\.getList\?/, (url) => url.searchParams.get('cursor') ? ({ list: { uri: GARDENERS, cid: CID, name: 'Gardeners', purpose: 'app.bsky.graph.defs#curatelist', creator: BOB, listItemCount: 4226, indexedAt: '2024-01-01T00:00:00.000Z' }, items: [] }) : ({
+    cursor: 'next',
     list: { uri: GARDENERS, cid: CID, name: 'Gardeners', purpose: 'app.bsky.graph.defs#curatelist', description: 'People who grow things.', creator: BOB, listItemCount: 4226, indexedAt: '2024-01-01T00:00:00.000Z' },
     items: [member(1), member(2), member(3)],
   }));
@@ -230,6 +231,16 @@ test('feed details drawer: like, rules shown on demand, a list opens, pin, share
   await details.locator('[data-feed-source="list"]').click();
   await listView.locator('[data-feed-list-member]').first().click();
   await expect(sheet).toHaveCount(0);
+  // the card expanded to the full profile: nothing that was open stays on top of it
+  const cardPhoto = page.locator('div[class*="z-[900]"] img[alt="Bob Mock"]');
+  await expect(cardPhoto).toBeInViewport();
+  await page.waitForTimeout(700);
+  await cardPhoto.click();
+  await page.waitForTimeout(900);
+  await expect(page.getByRole('heading', { name: 'Bob Mock' }).first()).toBeInViewport();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await sysBack();
+  await expect(cardPhoto).toBeInViewport();
   await sysBack();
   await expect(sheet.locator('[data-feed-list-view]')).toBeVisible();
   await sysBack();

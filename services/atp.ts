@@ -729,8 +729,10 @@ export const getFeedDetails = async (uri: string) => {
             .then(r => r.data.profiles.forEach((p: any) => { look.people[p.did] = { handle: p.handle, name: p.displayName, avatar: p.avatar }; })).catch(() => {}) : null,
         refs.posts.length ? agent.getPosts({ uris: refs.posts.slice(0, 25) })
             .then(r => r.data.posts.forEach((p: any) => { look.posts[p.uri] = String((p.record as any)?.text || '').split('\n')[0]; })).catch(() => {}) : null,
-        ...refs.lists.slice(0, 12).map(l => agent.app.bsky.graph.getList({ list: l, limit: 1 })
-            .then(r => { look.lists[l] = { name: r.data.list.name, count: (r.data.list as any).listItemCount, avatar: r.data.list.avatar }; }).catch(() => {})),
+        // A short list is read whole: its count is the accounts it really shows (Bluesky's count also
+        // has deleted, deactivated and blocked ones — "5 accounts" for a list showing 1).
+        ...refs.lists.slice(0, 12).map(l => agent.app.bsky.graph.getList({ list: l, limit: 100 })
+            .then(r => { look.lists[l] = { name: r.data.list.name, count: r.data.cursor ? (r.data.list as any).listItemCount : r.data.items.length, avatar: r.data.list.avatar }; }).catch(() => {})),
     ]);
     return { feed: mapFeedGenerator(data.view), isOnline: data.isOnline, isValid: data.isValid, record, look };
 };
@@ -740,7 +742,7 @@ export const getListPage = async (uri: string, cursor?: string) => {
     const { data } = await agent.app.bsky.graph.getList({ list: uri, limit: 50, cursor });
     const l: any = data.list;
     return {
-        list: { name: l.name as string, description: (l.description || '') as string, count: l.listItemCount as number | undefined, avatar: l.avatar as string | undefined, creatorHandle: l.creator?.handle as string, purpose: l.purpose as string },
+        list: { name: l.name as string, description: (l.description || '') as string, count: (!cursor && !data.cursor ? data.items.length : l.listItemCount) as number | undefined, avatar: l.avatar as string | undefined, creatorHandle: l.creator?.handle as string, purpose: l.purpose as string },
         members: data.items.map((i: any) => mapProfileToUser(i.subject)),
         cursor: data.cursor,
     };

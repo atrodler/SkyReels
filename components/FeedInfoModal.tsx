@@ -47,10 +47,12 @@ const LEFT_UI = '__feedInfoUi';
 /** Details already read, so a return shows them at once (and at the same height). */
 const detailsCache = new Map<string, Awaited<ReturnType<typeof getFeedDetails>>>();
 
-const SLIDE_MS = 320;
+const SLIDE_MS = 260;
+/** The sheet's top edge following a change of height (a view, a list loading, Show details). */
+const RESIZE_MS = 300;
 const EASE = 'cubic-bezier(0.32, 0.72, 0, 1)';
-const SLIDE_KEYFRAMES = `@keyframes share-from-right{from{transform:translateX(28%);opacity:0}to{transform:none;opacity:1}}
-@keyframes share-from-left{from{transform:translateX(-28%);opacity:0}to{transform:none;opacity:1}}`;
+const SLIDE_KEYFRAMES = `@keyframes feed-view-from-right{from{transform:translateX(16%);opacity:0}to{transform:none;opacity:1}}
+@keyframes feed-view-from-left{from{transform:translateX(-16%);opacity:0}to{transform:none;opacity:1}}`;
 /** Bottom room under the last row: the same in every view and in the Share drawer. */
 const BOTTOM = 'pb-[calc(16px+env(safe-area-inset-bottom))]';
 /** One colour per group of sources that has rules of its own (round 8, "M3"). */
@@ -134,7 +136,7 @@ const Step: React.FC<{ title: string; first?: boolean; children: React.ReactNode
   <div data-feed-step={title}>
     <div className="relative h-4 mb-0.5 px-1 flex items-end text-[8.5px] font-bold text-gray-500 uppercase tracking-widest">
       {title}
-      {!first && <Icons.ArrowDown size={12} className="absolute left-1/2 -translate-x-1/2 bottom-0 text-gray-500" />}
+      {!first && <Icons.ArrowDown size={12} className="absolute left-1/2 -translate-x-1/2 top-0 text-gray-500" />}
     </div>
     <div className="rounded-lg bg-black/20 p-1.5"><Packed>{children}</Packed></div>
   </div>
@@ -163,7 +165,7 @@ const SearchField: React.FC<{ value: string; onChange: (v: string) => void; labe
 );
 
 /** The words (or labels, or raw pattern) a rule looks for, with a search when there are many. */
-const WordsPane: React.FC<{ rule: FeedRule; onBack: () => void; onClose: () => void }> = ({ rule, onBack, onClose }) => {
+const WordsPane: React.FC<{ rule: FeedRule; feed: { name?: string; avatar?: string; creatorHandle?: string }; onBack: () => void; onClose: () => void }> = ({ rule, feed, onBack, onClose }) => {
   const [q, setQ] = useState('');
   const words = rule.words || [];
   const isLabels = rule.icon === 'Tag';
@@ -177,9 +179,18 @@ const WordsPane: React.FC<{ rule: FeedRule; onBack: () => void; onClose: () => v
     <div className="flex flex-col min-h-0 flex-1" data-feed-words-view={rule.side}>
       <PaneHeader title={isLabels ? 'Labels' : rule.pattern != null ? 'Text pattern' : 'Matching words'} onBack={onBack} onClose={onClose} />
       <div className={`min-h-0 flex-1 px-5 ${BOTTOM} flex flex-col gap-2.5`}>
-        <p className="text-[11.5px] text-gray-400 px-1 leading-snug shrink-0">
-          {text}{rule.where ? <> Looks in <span className="text-gray-200 font-bold">{rule.where}</span>.</> : null}
-          {rule.pattern == null && <span className="text-gray-500"> {fmt(words.length)} {what}.</span>}
+        {/* the same card as a list's: picture, name, how many, who made it */}
+        <div className="rounded-xl bg-white/5 border border-white/5 p-3 flex items-center gap-3 shrink-0">
+          {feed.avatar
+            ? <img src={feed.avatar} alt="" className="w-12 h-12 rounded-xl object-cover shrink-0" />
+            : <div className="w-12 h-12 rounded-xl bg-white/10 flex items-center justify-center text-gray-300 shrink-0"><Icon name={rule.icon} size={20} /></div>}
+          <div className="min-w-0">
+            <div className="text-[15px] font-black text-white truncate">{feed.name}</div>
+            <div className="text-[11px] text-gray-400 truncate">{rule.pattern == null ? `${fmt(words.length)} ${what} · ` : ''}by <span className="text-blue-400">@{feed.creatorHandle}</span></div>
+          </div>
+        </div>
+        <p className="text-[10.5px] text-gray-500 px-1 leading-snug shrink-0">
+          {text}{rule.where ? <> Looks in <span className="text-gray-300 font-bold">{rule.where}</span>.</> : null}
         </p>
         {rule.pattern != null ? (
           <div className="min-h-0 overflow-y-auto no-scrollbar rounded-xl bg-white/5 border border-white/5 p-3 font-mono text-[11px] text-gray-200 break-all">{rule.pattern}</div>
@@ -251,14 +262,13 @@ const ListPane: React.FC<{ view: Extract<SubView, { kind: 'list' }>; onBack: () 
           <div className="py-12 flex justify-center"><Icons.Loader2 size={20} className="animate-spin text-gray-500" /></div>
         ) : (
           <>
-            <div className="rounded-xl bg-white/5 border border-white/5 p-3 flex gap-3 shrink-0">
+            <div className="rounded-xl bg-white/5 border border-white/5 p-3 flex items-center gap-3 shrink-0">
               {page.list.avatar
                 ? <img src={page.list.avatar} alt="" className="w-12 h-12 rounded-xl object-cover shrink-0" />
                 : <div className="w-12 h-12 rounded-xl bg-white/10 flex items-center justify-center text-gray-300 shrink-0"><Icons.Users size={20} /></div>}
               <div className="min-w-0">
                 <div className="text-[15px] font-black text-white truncate">{page.list.name || 'A list of accounts'}</div>
                 <div className="text-[11px] text-gray-400 truncate">{page.list.count != null ? `${fmt(page.list.count)} accounts · ` : ''}by <span className="text-blue-400">@{page.list.creatorHandle}</span></div>
-                {page.list.description && <div className="text-[11px] text-gray-500 leading-snug mt-1 line-clamp-3">{page.list.description}</div>}
               </div>
             </div>
             <p className="text-[10.5px] text-gray-500 px-1 shrink-0">{view.mode === 'in' ? 'The feed reads the posts of every account in this list.' : 'The feed leaves out every account in this list.'}</p>
@@ -303,7 +313,9 @@ const FeedInfoModal: React.FC<FeedInfoModalProps> = ({ isOpen, onClose, feed, sa
   const [slideFrom, setSlideFrom] = useState<'left' | 'right' | null>(null);
   const drawerRef = useRef<HTMLDivElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
-  const heightBefore = useRef<number | null>(null);
+  const sheetRef = useRef<HTMLDivElement>(null);
+  const isAnimatingRef = useRef(false);
+  isAnimatingRef.current = isAnimating;
   const shownUri = useRef<string | null>(null);
   const mainScrollRef = useRef<HTMLDivElement>(null);
   const pendingScroll = useRef<number | null>(null);
@@ -327,27 +339,41 @@ const FeedInfoModal: React.FC<FeedInfoModalProps> = ({ isOpen, onClose, feed, sa
   const goTo = useCallback((next: SubView | null) => {
     setView(prev => {
       if ((prev?.id ?? null) === (next?.id ?? null)) return prev;
-      heightBefore.current = bodyRef.current?.offsetHeight ?? null;
       setSlideFrom(next ? 'right' : 'left');
       return next;
     });
   }, []);
   const backToMain = useCallback(() => goTo(null), [goTo]);
-  useLayoutEffect(() => {
-    const el = bodyRef.current, from = heightBefore.current;
-    heightBefore.current = null;
-    if (!el || from == null) return;
-    el.style.transition = '';
-    el.style.height = '';
-    const to = el.offsetHeight;
-    if (Math.abs(to - from) < 2) return;
-    el.style.height = `${from}px`;
-    void el.offsetHeight;
-    el.style.transition = `height ${SLIDE_MS}ms ${EASE}`;
-    el.style.height = `${to}px`;
-    const t = setTimeout(() => { el.style.transition = ''; el.style.height = ''; }, SLIDE_MS + 30);
-    return () => clearTimeout(t);
-  }, [view]);
+  // When the sheet's height changes, its top edge slides to the new place. Only a transform moves
+  // (on a wrapper, so the drag's own transform is untouched): animating the height made every frame
+  // lay the sheet out again and the views felt slow (owner 2026-12-07). Taller: the new height at
+  // once, starting lower (its bottom below the screen). Shorter: the old height kept while it slides
+  // down, then the new one in the same frame.
+  useEffect(() => {
+    const el = drawerRef.current, wrap = sheetRef.current;
+    if (!isRendered || !el || !wrap || typeof ResizeObserver === 'undefined' || typeof wrap.animate !== 'function') return;
+    let last = el.offsetHeight;
+    let busy = false;
+    const ro = new ResizeObserver(() => {
+      if (busy) return;
+      const to = el.offsetHeight, from = last;
+      last = to;
+      if (!isAnimatingRef.current || Math.abs(to - from) < 2) return;
+      busy = true;
+      const done = () => { busy = false; last = el.offsetHeight; };
+      if (to > from) {
+        const anim = wrap.animate([{ transform: `translateY(${to - from}px)` }, { transform: 'translateY(0)' }], { duration: RESIZE_MS, easing: EASE });
+        anim.onfinish = done; anim.oncancel = done;
+      } else {
+        el.style.height = `${from}px`;
+        const anim = wrap.animate([{ transform: 'translateY(0)' }, { transform: `translateY(${from - to}px)` }], { duration: RESIZE_MS, easing: EASE, fill: 'forwards' });
+        const end = () => { el.style.height = ''; anim.cancel(); done(); };
+        anim.onfinish = end;
+      }
+    });
+    ro.observe(el);
+    return () => { ro.disconnect(); el.style.height = ''; wrap.getAnimations().forEach(a => a.cancel()); };
+  }, [isRendered]);
 
   // Pulling it down closes it from the main view and goes back to it from a list.
   useSheetDrag(drawerRef, isRendered && !!feed, view ? backToMain : onClose, !!view);
@@ -365,7 +391,6 @@ const FeedInfoModal: React.FC<FeedInfoModalProps> = ({ isOpen, onClose, feed, sa
     shownUri.current = feed.uri;
     const left: LeftUi | undefined = feed[LEFT_UI];
     if (left) delete feed[LEFT_UI];
-    heightBefore.current = null;
     setDetails(detailsCache.get(feed.uri) ?? null); setDetailsFailed(false);
     setLike(left?.like ?? null); setShowDetails(!!left?.showDetails); setView(left?.view ?? null); setSlideFrom(null);
     pendingScroll.current = left?.scroll || null;
@@ -597,20 +622,22 @@ const FeedInfoModal: React.FC<FeedInfoModalProps> = ({ isOpen, onClose, feed, sa
     <div className="absolute inset-0 z-[170] flex items-end justify-center pointer-events-none">
       <style>{SLIDE_KEYFRAMES}</style>
       <div className={`absolute inset-0 bg-black/60 backdrop-blur-sm pointer-events-auto transition-opacity duration-[400ms] ease-[cubic-bezier(0.32,0.72,0,1)] ${isAnimating ? 'opacity-100' : 'opacity-0'}`} onClick={onClose} />
+      <div ref={sheetRef} className="w-full max-w-md flex flex-col pointer-events-none">
       <div ref={drawerRef} role="dialog" aria-label="Feed details" className={`w-full max-w-md bg-[#0a0a0a]/70 backdrop-blur-3xl saturate-150 rounded-t-[35px] pointer-events-auto border-t border-white/10 shadow-[0_-10px_40px_rgba(0,0,0,0.6)] transform transition-transform duration-[400ms] will-change-transform ease-[cubic-bezier(0.32,0.72,0,1)] ${isAnimating ? 'translate-y-0' : 'translate-y-full'} flex flex-col max-h-[90vh] pt-8 overflow-hidden`}>
         <div className="absolute top-3 left-1/2 -translate-x-1/2 w-10 h-1 bg-white/20 rounded-full pointer-events-none z-20" />
         <div ref={bodyRef} className="min-h-0 flex flex-col overflow-hidden">
           <div
             key={view?.id ?? 'main'}
             className="min-h-0 flex flex-col"
-            style={slideFrom ? { animation: `share-from-${slideFrom} ${SLIDE_MS}ms ${EASE}` } : undefined}
+            style={slideFrom ? { animation: `feed-view-from-${slideFrom} ${SLIDE_MS}ms ${EASE}`, willChange: 'transform, opacity' } : undefined}
           >
             {!view ? mainView
               : view.kind === 'list' ? <ListPane view={view} onBack={backToMain} onClose={onClose} onUser={u => openCreator(u.id)} />
-                : view.kind === 'words' ? <WordsPane rule={view.rule} onBack={backToMain} onClose={onClose} />
+                : view.kind === 'words' ? <WordsPane rule={view.rule} feed={{ name: f.name, avatar: f.avatar, creatorHandle: f.creatorHandle }} onBack={backToMain} onClose={onClose} />
                   : <InfoPane view={view} onBack={backToMain} onClose={onClose} />}
           </div>
         </div>
+      </div>
       </div>
     </div>
   );

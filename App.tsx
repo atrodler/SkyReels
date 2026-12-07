@@ -643,12 +643,23 @@ const App: React.FC = () => {
     const handleOpenSearch = () => { scrollToPage(1, true); setIsMenuOpen(false); };
     // Whatever the card was opened from (notifications panel, comments, a post
     // open on the Profile page) makes way for the profile; back brings it all back.
-    const handleNavigateToProfile = (user: User) => { setViewingUser(null); setIsNotificationsOpen(false); setCommentDrawerOpen(false); setProfileSelectedPost(null); setProfileUser(user); setPreviousTabIndex(activeIndex); scrollToPage(3, true); };
-    const handleMessageUser = (user: User) => { setViewingUser(null); setPendingChatUser(user); scrollToPage(2, true); };
+    /** Before an action takes the user to another page (a full profile, a chat, a tag search):
+     *  nothing may stay drawn over that page (owner 2026-12-07: My Feeds → a feed's details → a list →
+     *  an account → its full profile showed My Feeds again on top). Each of them is a back step, so
+     *  back reopens them as they were. The composer stays (it holds a draft). */
+    const closeOverlays = () => {
+        setViewingUser(null); setIsNotificationsOpen(false); setIsMenuOpen(false); setCommentDrawerOpen(false);
+        setShareDrawerOpen(false); setContextMenuOpen(false); setIsIdentityDetailsOpen(false); setIsLinksDrawerOpen(false);
+        setIsManageFeedsOpen(false); setIsSettingsOpen(false); setIsLibraryDrawerOpen(false); setIsExploreTopicsOpen(false);
+        setIsFeedsTopicsOpen(false); setIsProfileMenuOpen(false); setIsFollowsDrawerOpen(false); setSelectedFeedInfo(null);
+        setViewingQuotedPost(null);
+    };
+    const handleNavigateToProfile = (user: User) => { closeOverlays(); setProfileSelectedPost(null); setProfileUser(user); setPreviousTabIndex(activeIndex); scrollToPage(3, true); };
+    const handleMessageUser = (user: User) => { closeOverlays(); setPendingChatUser(user); scrollToPage(2, true); };
     // Stable references: otherwise every post re-renders in the middle of a swipe.
     // Safe with no dependencies: they only use state setters and refs.
     const handleUserClick = useCallback((user: User) => { setViewingUser(user); setIsPaused(true); }, []);
-    const handleTagClick = useCallback((tag: string) => { setExternalSearchQuery(tag); setShouldFocusSearch(true); scrollToPage(1, true); }, []);
+    const handleTagClick = useCallback((tag: string) => { closeOverlays(); setExternalSearchQuery(tag); setShouldFocusSearch(true); scrollToPage(1, true); }, []);
     const handleQuoteClick = useCallback((post: Post) => { setQuotePost(post); setCreateModalOpen(true); setIsPaused(true); }, []);
     const handleOpenComments = (post: Post) => { drawerTriggerRef.current = document.activeElement as HTMLElement; setSelectedPost(post); setCommentDrawerOpen(true); setIsPaused(true); };
     const handleOpenShare = (post: Post) => { drawerTriggerRef.current = document.activeElement as HTMLElement; setShareTarget({ type: 'POST', data: { ...post } }); setShareDrawerOpen(true); setIsPaused(true); };
