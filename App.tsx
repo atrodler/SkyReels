@@ -610,6 +610,13 @@ const App: React.FC = () => {
         setShowForYouMenu(false);
     };
 
+    /** A feed tapped in Search (Feeds tab or results): it plays on Home, which comes to
+     *  the front. A normal back step, so back returns to the list (owner 2026-12-07). */
+    const handleOpenFeedFromSearch = (feed: any) => {
+        handleSelectFeed(feed);
+        scrollToPage(0, true);
+    };
+
     const handleSwitchFeed = (feedName: string) => {
         const feed = feeds.find(f => f.name === feedName);
         if (feed) handleSelectFeed(feed);
@@ -1261,7 +1268,7 @@ const App: React.FC = () => {
                             </div>
                             <div className="min-w-full h-full snap-start snap-stop-always overflow-hidden z-20">
                                 <Suspense fallback={<div className="w-full h-full bg-black" />}>
-                                <SearchTab ref={searchTabRef} isAuthenticated={isAuthenticated} onOpenMenu={handleOpenMenu} onOpenNotifications={handleOpenNotifications} activeTab={searchActiveTab} onTabChange={setSearchActiveTab} shouldFocusSearch={shouldFocusSearch} onSearchFocusHandled={() => setShouldFocusSearch(false)} externalSearchQuery={externalSearchQuery} onExternalSearchHandled={() => setExternalSearchQuery('')} onUserClick={handleUserClick} onPostClick={(post) => { setProfileSelectedPost(post); setIsPaused(true); scrollToPage(3, true); }} onFeedClick={handleSelectFeed} onFeedInfo={setSelectedFeedInfo} savedFeeds={feeds} onToggleSave={handleToggleSaveFeed} isPaused={isPaused} isMuted={isGlobalMuted} onToggleMute={() => setIsGlobalMuted(!isGlobalMuted)} onContextMenuClick={handleOpenContextMenu} isFullScreen={isGlobalFocused} isFocusLocked={isFocusLocked} onToggleFocusLock={setIsFocusLocked} isDrawerOpen={isAnyDrawerOpen} />
+                                <SearchTab ref={searchTabRef} isAuthenticated={isAuthenticated} onOpenMenu={handleOpenMenu} onOpenNotifications={handleOpenNotifications} activeTab={searchActiveTab} onTabChange={setSearchActiveTab} shouldFocusSearch={shouldFocusSearch} onSearchFocusHandled={() => setShouldFocusSearch(false)} externalSearchQuery={externalSearchQuery} onExternalSearchHandled={() => setExternalSearchQuery('')} onUserClick={handleUserClick} onPostClick={(post) => { setProfileSelectedPost(post); setIsPaused(true); scrollToPage(3, true); }} onFeedClick={handleOpenFeedFromSearch} onFeedInfo={setSelectedFeedInfo} savedFeeds={feeds} onToggleSave={handleToggleSaveFeed} isPaused={isPaused} isMuted={isGlobalMuted} onToggleMute={() => setIsGlobalMuted(!isGlobalMuted)} onContextMenuClick={handleOpenContextMenu} isFullScreen={isGlobalFocused} isFocusLocked={isFocusLocked} onToggleFocusLock={setIsFocusLocked} isDrawerOpen={isAnyDrawerOpen} />
                                 </Suspense>
                             </div>
                             <div className="min-w-full h-full snap-start snap-stop-always overflow-hidden z-20">
