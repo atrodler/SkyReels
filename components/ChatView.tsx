@@ -1,20 +1,31 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Icons } from '../constants';
 import { ChatMessage, Conversation, Post } from '../types';
-import { useAvatarColor, oppositeColor, rgba, RGB } from '../hooks/useAvatarColor';
 import { hapticMedium } from '../services/capacitor';
 import { LONG_PRESS_MOVE_TOLERANCE_PX } from '../config';
 
 /*
  * Open chat, design "final" (owner, 2026-12-05; docs/design/messages), with
- * the look "S6 · Mono" + background "G3" (owner, 2026-12-05;
- * docs/design/chat-bg/options-s6.png): monospace text in straight dark boxes,
- * a 2 px line on the outer side (their color on theirs, white on mine); the
- * background fades from their color at the top and from its opposite color
- * at the bottom (`oppositeColor`), black in between; shared posts as mini reels; double
+ * the look chosen 2026-12-07 (docs/design/chat-style/options-4.png): the same
+ * fixed colors in every chat ("F1": blue glow from the top left, violet from
+ * the bottom right); my messages filled with the blue → violet gradient ("G1"),
+ * theirs see-through glass with a thin gradient border ("G6"); shared posts as
+ * mini reels; double
  * tap a message to send ❤️ (the feed's heart animation); "↓ N new" when new
  * messages arrive while reading further up; a floating glass composer.
  */
+
+const GRADIENT = 'linear-gradient(135deg, #3b82f6, #7c3aed)';
+const GLOW = 'radial-gradient(90% 55% at 15% 0%, rgba(59,130,246,.38), transparent 70%), radial-gradient(90% 55% at 90% 100%, rgba(124,58,237,.38), transparent 70%), #050507';
+// A 1.5 px gradient ring: the gradient fills the box, the mask keeps only its padding.
+const RING_STYLE: React.CSSProperties = {
+    padding: 1.5,
+    background: GRADIENT,
+    WebkitMask: 'linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0)',
+    WebkitMaskComposite: 'xor',
+    mask: 'linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0)',
+    maskComposite: 'exclude',
+} as React.CSSProperties;
 
 const GROUP_GAP_MS = 5 * 60 * 1000;
 const NEAR_BOTTOM_PX = 120;
@@ -102,7 +113,6 @@ interface BubbleProps {
     message: ChatMessage;
     first: boolean;
     last: boolean;
-    peerColor: RGB;
     burst: boolean;
     onDoubleTap: (message: ChatMessage) => void;
     onOpenPost: (post: Post) => void;
@@ -112,7 +122,7 @@ interface BubbleProps {
 
 const LONG_PRESS_MS = 450;
 
-const Bubble: React.FC<BubbleProps> = React.memo(({ message, first, last, peerColor, burst, onDoubleTap, onOpenPost, onLongPress, onReact }) => {
+const Bubble: React.FC<BubbleProps> = React.memo(({ message, first, last, burst, onDoubleTap, onOpenPost, onLongPress, onReact }) => {
     const mine = !!message.isSelf;
     const lastTap = useRef(0);
     const columnRef = useRef<HTMLDivElement>(null);
@@ -160,10 +170,8 @@ const Bubble: React.FC<BubbleProps> = React.memo(({ message, first, last, peerCo
         }
     };
 
-    // S6 · Mono: straight boxes, a line on the outer side.
-    const bubbleStyle: React.CSSProperties = mine
-        ? { borderRadius: 2, background: 'rgba(22, 22, 22, 0.85)', borderRight: '2px solid #fff' }
-        : { borderRadius: 2, background: 'rgba(14, 14, 14, 0.82)', borderLeft: `2px solid ${rgba(peerColor, 1)}` };
+    // Rounded bubbles; the last of a group points to its side with a small corner.
+    const shape = `rounded-[20px] ${last ? (mine ? 'rounded-br-[6px]' : 'rounded-bl-[6px]') : ''}`;
 
     return (
         <div data-message-id={message.id} className={`flex ${mine ? 'justify-end' : 'justify-start'} ${first ? 'mt-3' : 'mt-[3px]'}`}>
@@ -182,9 +190,12 @@ const Bubble: React.FC<BubbleProps> = React.memo(({ message, first, last, peerCo
                     {message.post && <div className={message.text ? 'mb-[3px]' : ''}><SharedPost post={message.post} onOpen={onOpenPost} /></div>}
                     {(message.text || !message.post) && (
                         <div
-                            className={`px-3.5 py-[9px] font-mono text-[12.5px] leading-[1.55] break-words whitespace-pre-wrap ${mine ? 'text-white' : 'text-neutral-300'} ${message.deleted ? 'italic opacity-60' : ''}`}
-                            style={bubbleStyle}
+                            data-bubble={mine ? 'mine' : 'theirs'}
+                            className={`relative px-3.5 py-2 text-[13.5px] leading-snug break-words whitespace-pre-wrap text-white ${shape} ${mine ? '' : 'bg-white/10 backdrop-blur-xl'} ${message.deleted ? 'italic opacity-60' : ''}`}
+                            style={mine ? { background: GRADIENT } : undefined}
                         >
+                            {/* Their thin gradient border, drawn as a ring so the glass stays see-through */}
+                            {!mine && <span aria-hidden="true" className="absolute inset-0 rounded-[inherit] pointer-events-none" style={RING_STYLE} />}
                             {message.text}
                         </div>
                     )}
@@ -206,7 +217,7 @@ const Bubble: React.FC<BubbleProps> = React.memo(({ message, first, last, peerCo
                         ))}
                     </div>
                 )}
-                {last && message.sentAtIso && <div className="font-mono text-[10px] tracking-[0.02em] text-neutral-500 px-1 mt-1">{timeOf(message.sentAtIso)}</div>}
+                {last && message.sentAtIso && <div className="text-[10.5px] text-white/40 px-1 mt-1">{timeOf(message.sentAtIso)}</div>}
             </div>
         </div>
     );
@@ -234,7 +245,6 @@ const ChatView: React.FC<ChatViewProps> = ({
     convo, messages, inputText, onInputChange, onSend, sending, onBack, onPeerClick, onAttach, onOpenEmoji, isEmojiOpen, onReact, onOpenPost, onLongPress, children,
 }) => {
     const peer = convo.peer;
-    const color = useAvatarColor(peer.avatarUrl, peer.id);
     const scrollRef = useRef<HTMLDivElement>(null);
     const contentRef = useRef<HTMLDivElement>(null);
     // Follow the bottom while the reader is there (also when photos or fonts load late).
@@ -313,13 +323,8 @@ const ChatView: React.FC<ChatViewProps> = ({
     const name = peer.displayName || peer.handle;
     return (
         <div className="w-full h-full text-white flex flex-col relative z-[200] bg-black">
-            {/* Their color fades in from the top, its opposite from the bottom (design G3) */}
-            <div
-                aria-hidden="true"
-                data-chat-glow={color.join(',')}
-                className="absolute inset-0 pointer-events-none transition-[background] duration-700"
-                style={{ background: `linear-gradient(to bottom, ${rgba(color, 0.3)}, transparent 50%), linear-gradient(to top, ${rgba(oppositeColor(color), 0.24)}, transparent 50%)` }}
-            />
+            {/* The same glow in every chat (design F1): blue from the top left, violet from the bottom right */}
+            <div aria-hidden="true" data-chat-glow className="absolute inset-0 pointer-events-none" style={{ background: GLOW }} />
 
             {/* Header on the top grid (CLAUDE.md → Top controls layer): the global
                 menu (x=12) and bell stay visible over it; back sits next to the menu. */}
@@ -355,7 +360,6 @@ const ChatView: React.FC<ChatViewProps> = ({
                         message={item.message}
                         first={item.first}
                         last={item.last}
-                        peerColor={color}
                         burst={burstId === item.message.id}
                         onDoubleTap={handleDoubleTap}
                         onOpenPost={onOpenPost}

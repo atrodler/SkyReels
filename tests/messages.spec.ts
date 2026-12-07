@@ -380,8 +380,8 @@ test('the chat: grouped bubbles, day pill, reactions, and a shared post that ope
   await expect(page.getByText('Today', { exact: true })).toBeVisible();
   await expect(page.locator('[data-message-id]')).toHaveCount(7);
   await expect(page.locator('[data-message-id="x5"] [data-reaction="😂"]')).toBeVisible();
-  // The glow uses a color read from the photo (the fake avatars are blue-ish SVGs).
-  await expect(page.locator('[data-chat-glow]')).toHaveAttribute('data-chat-glow', /\d+,\d+,\d+/);
+  // The same fixed glow in every chat (design F1).
+  await expect(page.locator('[data-chat-glow]')).toBeAttached();
 
   // The shared post is a mini reel; tapping it opens the post viewer, and Close returns to the chat.
   const shared = page.getByRole('button', { name: 'Shared post by Cine Club' });
