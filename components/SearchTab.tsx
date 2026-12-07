@@ -957,7 +957,9 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
     };
     const isTopicFeeds = feedsTopic !== ALL_FEEDS_ID;
     const featuredFeeds = isTopicFeeds ? (topicFeeds?.featured ?? []) : discoverFeeds.slice(0, 4);
-    const popularFeeds = isTopicFeeds ? (topicFeeds?.popular ?? []) : discoverFeeds.slice(4);
+    // Popular: most subscribers first (owner 2026-12-07); a feed's likes are its subscribers.
+    const popularFeeds = [...(isTopicFeeds ? (topicFeeds?.popular ?? []) : discoverFeeds.slice(4))]
+        .sort((a, b) => (Number(b.subscribers) || 0) - (Number(a.subscribers) || 0));
     const moreFeedsCursor = isTopicFeeds ? topicFeeds?.cursor : discoverFeedsCursor;
     const feedsLoading = isTopicFeeds && !topicFeeds && !topicFeedsError;
     const showFeedsError = isTopicFeeds ? topicFeedsError && !topicFeeds : !!feedsError && discoverFeeds.length <= 3;

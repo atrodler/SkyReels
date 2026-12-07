@@ -88,7 +88,7 @@ const FeedInfoModal: React.FC<FeedInfoModalProps> = ({
               </div>
             </div>
           </div>
-          <p className="text-sm text-gray-300 leading-relaxed font-medium">{linkifyText(feed.description)}</p>
+          <p className="text-[13px] text-gray-300 leading-relaxed font-medium">{linkifyText(feed.description)}</p>
           <div className="flex flex-wrap gap-2">
             <div className="bg-white/5 rounded-lg px-2.5 py-1.5 border border-white/5 flex flex-col items-center min-w-[70px]"><span className="text-[9px] text-gray-500 font-bold uppercase">Type</span><span className={`text-[11px] font-bold ${feed.type ? 'text-white' : 'text-red-500'}`}>{feed.type || 'N/A'}</span></div>
             <div className="bg-white/5 rounded-lg px-2.5 py-1.5 border border-white/5 flex flex-col items-center min-w-[70px]"><span className="text-[9px] text-gray-500 font-bold uppercase">Lang</span><span className={`text-[11px] font-bold ${feed.language ? 'text-white' : 'text-red-500'}`}>{feed.language || 'N/A'}</span></div>

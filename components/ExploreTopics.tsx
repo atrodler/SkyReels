@@ -259,8 +259,9 @@ const ISLAND_DRAG_PX = 24;
 /**
  * Feeds tab's topics (design "D3 · Island", owner 2026-12-07, docs/design/feeds/options-3.png):
  * a small glass capsule above the dock with the chosen topic and how many feeds it has.
- * Tapping it or dragging it up grows it into a grid of every topic; choosing one (or
- * tapping outside, dragging the grid down, Escape, back) shrinks it again.
+ * Tapping it or dragging it up slides it down behind the dock and slides up a grid of
+ * every topic from behind the dock, like a drawer (owner 2026-12-07); choosing one,
+ * tapping outside, dragging the grid down, Escape or back slides it away the same way.
  */
 export const FeedsTopicIsland: React.FC<{
     topic: string;
@@ -269,12 +270,14 @@ export const FeedsTopicIsland: React.FC<{
     onOpen: () => void;
     onClose: () => void;
     onChoose: (id: string) => void;
-    hidden?: boolean;
-}> = ({ topic, count, isOpen, onOpen, onClose, onChoose, hidden }) => {
+}> = ({ topic, count, isOpen, onOpen, onClose, onChoose }) => {
     const topics = [ALL_FEEDS, ...EXPLORE_TOPICS];
     const current = topics.find(t => t.id === topic) ?? ALL_FEEDS;
     const CurrentIcon = Icons[current.icon] ?? Icons.Hash;
     const dragY = useRef<number | null>(null);
+    const gridRef = useRef<HTMLDivElement>(null);
+    // Dragging the grid down follows the finger and closes it, like every drawer.
+    useSheetDrag(gridRef, isOpen, onClose);
 
     useEffect(() => {
         if (!isOpen) return;
@@ -283,25 +286,27 @@ export const FeedsTopicIsland: React.FC<{
         return () => window.removeEventListener('keydown', onKey);
     }, [isOpen, onClose]);
 
-    /** Pointer handlers that call `action` once the finger moved `dir` (-1 up, 1 down) far enough. */
-    const dragTo = (dir: 1 | -1, action: () => void) => ({
+    // Dragging the island up opens the grid.
+    const dragUp = {
         onPointerDown: (e: React.PointerEvent) => { dragY.current = e.clientY; },
         onPointerMove: (e: React.PointerEvent) => {
             if (dragY.current === null) return;
-            if ((e.clientY - dragY.current) * dir > ISLAND_DRAG_PX) { dragY.current = null; action(); }
+            if (dragY.current - e.clientY > ISLAND_DRAG_PX) { dragY.current = null; onOpen(); }
         },
         onPointerUp: () => { dragY.current = null; },
         onPointerCancel: () => { dragY.current = null; },
-    });
+    };
 
+    // The page ends at the dock's top edge and clips (overflow-hidden), so the island
+    // and the grid slide down behind the dock and come back up from behind it.
     return (
-        <div data-feeds-topics data-no-tab-swipe className={`absolute inset-0 z-30 pointer-events-none transition-opacity duration-300 ${hidden ? 'opacity-0' : 'opacity-100'}`}>
+        <div data-feeds-topics data-no-tab-swipe className="absolute inset-0 z-30 pointer-events-none overflow-hidden">
             {/* The list fades out behind the island, so it never sits on text. */}
             <div className="absolute inset-x-0 bottom-0 h-[90px] bg-gradient-to-t from-black via-black/70 to-transparent" />
             <div
                 data-feeds-topics-backdrop
                 onClick={onClose}
-                className={`absolute inset-0 bg-black/30 backdrop-blur-[2px] transition-opacity duration-300 ${isOpen && !hidden ? 'opacity-100 pointer-events-auto' : 'opacity-0'}`}
+                className={`absolute inset-0 bg-black/30 backdrop-blur-[2px] transition-opacity duration-[400ms] ${isOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0'}`}
             />
             <div className="absolute left-0 right-0 bottom-3 flex justify-center">
                 <button
@@ -310,9 +315,10 @@ export const FeedsTopicIsland: React.FC<{
                     aria-expanded={isOpen}
                     data-feeds-island
                     onClick={onOpen}
-                    {...dragTo(-1, onOpen)}
-                    style={{ touchAction: 'none', transition: `opacity 200ms, transform 300ms ${EASE}` }}
-                    className={`h-[40px] pl-[7px] pr-3 rounded-full bg-black/50 backdrop-blur-xl border border-white/10 shadow-[0_8px_30px_rgba(0,0,0,0.45)] flex items-center gap-2 text-[12.5px] font-bold text-white active:scale-95 ${isOpen || hidden ? 'opacity-0 scale-90' : 'opacity-100 scale-100 pointer-events-auto'}`}
+                    {...dragUp}
+                    // Down first when opening; back up a moment after the grid when closing.
+                    style={{ touchAction: 'none', transition: `transform 400ms ${EASE} ${isOpen ? '0ms' : '180ms'}` }}
+                    className={`h-[40px] pl-[7px] pr-3 rounded-full bg-black/50 backdrop-blur-xl border border-white/10 shadow-[0_8px_30px_rgba(0,0,0,0.45)] flex items-center gap-2 text-[12.5px] font-bold text-white ${isOpen ? 'translate-y-[calc(100%+16px)]' : 'translate-y-0 pointer-events-auto'}`}
                 >
                     <span className="w-[26px] h-[26px] rounded-full bg-white text-black flex items-center justify-center"><CurrentIcon size={13} strokeWidth={2.25} /></span>
                     {current.label}
@@ -321,12 +327,11 @@ export const FeedsTopicIsland: React.FC<{
                 </button>
             </div>
             <div
+                ref={gridRef}
                 role="dialog"
                 aria-label="Feed topics"
                 aria-hidden={!isOpen}
-                {...dragTo(1, onClose)}
-                style={{ transformOrigin: '50% 100%', transition: `opacity 250ms, transform 350ms ${EASE}`, touchAction: 'none' }}
-                className={`absolute left-3 right-3 bottom-3 mx-auto max-w-[456px] rounded-[28px] bg-black/60 backdrop-blur-xl border border-white/10 shadow-[0_8px_30px_rgba(0,0,0,0.45)] p-3 ${isOpen && !hidden ? 'opacity-100 scale-100 translate-y-0 pointer-events-auto' : 'opacity-0 scale-[0.4] translate-y-3'}`}
+                className={`absolute left-3 right-3 bottom-3 mx-auto max-w-[456px] rounded-[28px] bg-black/60 backdrop-blur-xl border border-white/10 shadow-[0_8px_30px_rgba(0,0,0,0.45)] p-3 transition-transform duration-[400ms] ease-[cubic-bezier(0.32,0.72,0,1)] will-change-transform ${isOpen ? 'translate-y-0 pointer-events-auto' : 'translate-y-[calc(100%+16px)]'}`}
             >
                 <div className="w-9 h-1 rounded-full bg-white/20 mx-auto mb-3" />
                 <div className="grid grid-cols-4 gap-2">

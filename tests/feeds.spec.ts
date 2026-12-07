@@ -74,7 +74,10 @@ test('the Feeds tab island chooses a topic: its feeds, kept after a reload; back
     if (route.request().method() === 'OPTIONS') return route.fallback();
     const query = new URL(route.request().url()).searchParams.get('query') ?? '';
     queries.push(query);
-    const feeds = query ? [gen(`at://did:plc:bobmock/app.bsky.feed.generator/q-${query}`, `Found ${query}`)] : [gen('at://did:plc:bobmock/app.bsky.feed.generator/any', 'Everything Feed')];
+    // Bluesky's order is not by subscribers: Popular sorts them (most first).
+    const feeds = query
+      ? [{ ...gen(`at://did:plc:bobmock/app.bsky.feed.generator/q2-${query}`, `Small ${query}`), likeCount: 3 }, { ...gen(`at://did:plc:bobmock/app.bsky.feed.generator/q-${query}`, `Found ${query}`), likeCount: 900 }]
+      : [gen('at://did:plc:bobmock/app.bsky.feed.generator/any', 'Everything Feed')];
     await route.fulfill({ status: 200, headers: CORS, contentType: 'application/json', body: JSON.stringify({ feeds }) });
   });
   await page.route(/getFeedGenerators\?/, async (route) => {
@@ -92,21 +95,28 @@ test('the Feeds tab island chooses a topic: its feeds, kept after a reload; back
   await expect(island).toContainText('All');
   await expect(page.getByText('Everything Feed').first()).toBeVisible();
   const grid = page.locator('[aria-label="Feed topics"]');
+  // Closed, the grid waits behind the dock; open, it sits above it.
+  const dockTop = async () => (await page.locator('div[class*="z-[66]"]').first().boundingBox())!.y;
+  expect((await grid.boundingBox())!.y).toBeGreaterThanOrEqual(await dockTop());
   await island.click();
-  await expect(grid).toHaveCSS('opacity', '1');
+  await expect(grid).toHaveAttribute('aria-hidden', 'false');
+  await expect.poll(async () => (await grid.boundingBox())!.y + (await grid.boundingBox())!.height).toBeLessThan(await dockTop());
   // Blurs the menu and the bell like every drawer.
   await expect.poll(() => page.getByRole('button', { name: 'Open notifications' }).first().evaluate((el) => getComputedStyle(el).filter)).not.toBe('none');
   // Back closes the grid, the topic stays.
   await page.evaluate(() => { history.back(); });
-  await expect(grid).toHaveCSS('opacity', '0');
+  await expect(grid).toHaveAttribute('aria-hidden', 'true');
   await expect(island).toContainText('All');
 
   await island.click();
   await grid.locator('[data-feeds-topic="art"]').click();
-  await expect(grid).toHaveCSS('opacity', '0');
+  await expect(grid).toHaveAttribute('aria-hidden', 'true');
   await expect(island).toContainText('Art');
   await expect(page.getByText('Picked 1').first()).toBeVisible();
   await expect(page.getByText('Found Art').first()).toBeVisible();
+  const found = await page.getByText('Found Art').first().boundingBox();
+  const small = await page.getByText('Small Art').first().boundingBox();
+  expect(found!.y).toBeLessThan(small!.y);
   await expect(page.getByText('Everything Feed')).toHaveCount(0);
   expect(queries).toContain('Art');
   const count = await page.locator('[data-feeds-count]').textContent();
