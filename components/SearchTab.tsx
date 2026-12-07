@@ -3,13 +3,16 @@ const GRAPH_POINTS = 40;
 
 import { Post, User } from '../types';
 import UserHandle from './UserHandle';
-import { getPopularFeeds, getProfile, searchFeeds, searchPosts, searchUsers, agent, getTimeline } from '../services/atp';
+import { getFeedInfo, getPopularFeeds, getProfile, searchFeeds, searchPosts, searchUsers, agent, getTimeline } from '../services/atp';
 import { useFollowMutation, useUnfollowMutation } from '../hooks/useQueries';
-import { useHiddenPostUris } from '../hooks/usePreferences';
+import { useHiddenPostUris, useModerationOpts } from '../hooks/usePreferences';
+import { moderateLocalPost } from '../utils/moderation';
+import { EXPLORE_TOPICS, MIX_ID, feedsFor, loadExplorePage, loadShownTopics, saveShownTopics, loadTopic, saveTopic, type FeedCursors } from '../services/exploreTopics';
+import { ExploreTopicBar, ExploreTopicsSheet } from './ExploreTopics';
 import { useAppStore } from '../store/useAppStore';
 import { Icons, MOCK_ALL_FEEDS, MOCK_RECENT_SEARCHES, linkifyText } from '../constants';
 import React, { useCallback, useEffect, useRef, useState, forwardRef, useImperativeHandle, useMemo } from 'react';
-import { useBackState } from '../hooks/useBackState';
+import { useBackState, useBackOverlay } from '../hooks/useBackState';
 import { useSwipePager } from '../hooks/useSwipePager';
 import FeedItem from './FeedItem';
 import { TextPostThumbnail } from './TextPostThumbnail';
@@ -288,31 +291,43 @@ const StatCard: React.FC<{
     </div>
 );
 
-const ExploreGridItem: React.FC<{ post: Post, index: number, onClick: () => void }> = ({ post, index, onClick }) => {
-    const [status, setStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
-    // Fix: Validated access to thumbUrl property after updating Post interface
-    const [displayUrl, setDisplayUrl] = useState<string>(post.thumbUrl || post.imageUrl || '');
+/** E6 mosaic (owner 2026-12-07): a big 2 × 2 tile on the left, then one on the right, every 12 tiles. */
+const exploreTileSpan = (index: number) => index % 12 === 0 ? 'col-span-2 row-span-2' : index % 12 === 7 ? 'col-span-2 row-span-2 col-start-2' : '';
 
-    // Random subtle gradient for fallback
-    const gradientClass = useMemo(() => {
-        const grads = [
-            'from-blue-900/40 to-black',
-            'from-purple-900/40 to-black',
-            'from-emerald-900/40 to-black',
-            'from-rose-900/40 to-black',
-        ];
-        return grads[index % grads.length];
-    }, [index]);
+const ExploreGridItem: React.FC<{ post: Post, index: number, onClick: () => void, onSourceClick?: (source: { uri: string; name: string }) => void }> = ({ post, index, onClick, onSourceClick }) => {
+    const [status, setStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
+    const [displayUrl, setDisplayUrl] = useState<string>(post.thumbUrl || post.imageUrl || '');
+    const span = exploreTileSpan(index);
 
     const handleError = () => {
-        // Fix: Validated safe comparison of displayUrl with post.thumbUrl
-        if (displayUrl === post.thumbUrl && post.imageUrl && post.imageUrl !== post.thumbUrl) {
-            // Try high-res as fallback to thumb
-            setDisplayUrl(post.imageUrl);
-        } else {
-            setStatus('error');
-        }
+        if (displayUrl === post.thumbUrl && post.imageUrl && post.imageUrl !== post.thumbUrl) setDisplayUrl(post.imageUrl);
+        else setStatus('error');
     };
+
+    const source = post.exploreSource;
+    const overlay = (
+        <>
+            {source && (
+                <button
+                    type="button"
+                    data-explore-source={source.uri}
+                    onClick={(e) => { e.stopPropagation(); onSourceClick?.(source); }}
+                    aria-label={`From the feed ${source.name}`}
+                    className="absolute left-1.5 top-1.5 z-10 max-w-[85%] h-[18px] px-1.5 rounded-full bg-black/45 backdrop-blur-md text-[9px] font-bold text-white/90 flex items-center gap-1 active:scale-95"
+                >
+                    <Icons.Rss size={8} strokeWidth={3} className="shrink-0" /><span className="truncate">{source.name}</span>
+                </button>
+            )}
+            {post.videoUrl && <Icons.Play size={11} filled className="absolute right-2 top-2 text-white drop-shadow" />}
+            <div className="absolute left-1.5 right-1.5 bottom-1.5 flex items-center gap-1 text-[10px] font-bold text-white drop-shadow-lg">
+                {post.author.avatarUrl
+                    ? <img src={post.author.avatarUrl} alt="" className="w-[14px] h-[14px] rounded-full object-cover border border-white/40 shrink-0" loading="lazy" />
+                    : <span className="w-[14px] h-[14px] rounded-full bg-gradient-to-br from-blue-500 to-violet-600 shrink-0" />}
+                <span className="flex-1 min-w-0 truncate">{post.author.displayName || post.author.handle}</span>
+                <Icons.Heart size={9} strokeWidth={2.5} className="shrink-0" />{post.likesCount.toLocaleString()}
+            </div>
+        </>
+    );
 
     if (status === 'error' || !displayUrl) {
         return (
@@ -322,9 +337,10 @@ const ExploreGridItem: React.FC<{ post: Post, index: number, onClick: () => void
                 tabIndex={0}
                 aria-label={post.text || "View Explore Post"}
                 onKeyDown={(e) => { if (e.key === 'Enter') onClick(); }}
-                className={`relative overflow-hidden group cursor-pointer border border-white/5 flex flex-col p-3 ${index % 9 === 0 ? 'col-span-2 row-span-2' : ''}`}
+                className={`relative rounded-xl overflow-hidden cursor-pointer bg-white/5 ${span}`}
             >
                 <TextPostThumbnail text={post.text || "View Post"} className="absolute inset-0 z-0" />
+                {overlay}
             </div>
         );
     }
@@ -336,12 +352,9 @@ const ExploreGridItem: React.FC<{ post: Post, index: number, onClick: () => void
             tabIndex={0}
             aria-label={post.text || "View Explore Post"}
             onKeyDown={(e) => { if (e.key === 'Enter') onClick(); }}
-            className={`relative bg-[#09090b] overflow-hidden group cursor-pointer ${index % 9 === 0 ? 'col-span-2 row-span-2' : ''}`}
+            className={`relative rounded-xl bg-[#09090b] overflow-hidden group cursor-pointer ${span}`}
         >
-            {status !== 'success' && (
-                <div className="absolute inset-0 bg-white/[0.05] animate-pulse" />
-            )}
-
+            {status !== 'success' && <div className="absolute inset-0 bg-white/[0.05] animate-pulse" />}
             <img
                 src={displayUrl}
                 className={`w-full h-full object-cover transition-all duration-700 group-hover:scale-105 ${status === 'success' ? 'opacity-100' : 'opacity-0'}`}
@@ -350,13 +363,8 @@ const ExploreGridItem: React.FC<{ post: Post, index: number, onClick: () => void
                 onLoad={() => setStatus('success')}
                 onError={handleError}
             />
-
-            <div className="absolute inset-0 bg-gradient-to-b from-black/10 via-transparent to-black/70 opacity-60" />
-
-            <div className="absolute bottom-2 left-2 flex items-center gap-1.5 text-[9px] font-black text-white drop-shadow-lg">
-                {post.videoUrl ? <Icons.Play size={9} filled /> : <Icons.Image size={9} />}
-                {(post.likesCount + (post.sharesCount || 0)).toLocaleString()}
-            </div>
+            <div className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/60 to-transparent pointer-events-none" />
+            {overlay}
         </div>
     );
 };
@@ -422,7 +430,15 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
     const [explorePosts, setExplorePosts] = useState<Post[]>([]);
     const [isLoadingExplore, setIsLoadingExplore] = useState(false);
     const [exploreCursor, setExploreCursor] = useState<string | undefined>(undefined);
-    const [activeExploreFeedUri, setActiveExploreFeedUri] = useState<string | undefined>(undefined);
+    // Topics (design V3): which ones show in the bottom bar, and the one on screen.
+    const [shownTopics, setShownTopics] = useState<string[]>(loadShownTopics);
+    const [exploreTopic, setExploreTopic] = useState<string>(() => loadTopic(loadShownTopics()));
+    const [isTopicsSheetOpen, setIsTopicsSheetOpen] = useState(false);
+    useBackOverlay('exploreTopics', isTopicsSheetOpen, setIsTopicsSheetOpen);
+    const exploreCursorsRef = useRef<FeedCursors>({});
+    const exploreSeenRef = useRef<Set<string>>(new Set());
+    /** Bumped on every fresh load, so a slower earlier load can't overwrite it. */
+    const exploreLoadIdRef = useRef(0);
     const [isExploreLoadingMore, setIsExploreLoadingMore] = useState(false);
     const [selectedExploreIndex, setSelectedExploreIndex] = useState<number | null>(null);
     const [activeExploreViewIndex, setActiveExploreViewIndex] = useState<number>(0);
@@ -563,31 +579,55 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
         };
     };
 
-    const fetchExploreContent = async () => {
-        if (isLoadingExplore || !isAuthenticated) return;
+    /** Loads Explore from the start: the topic's community feeds, mixed (services/exploreTopics.ts). */
+    const fetchExploreContent = async (topic: string = exploreTopic, shown: string[] = shownTopics) => {
+        if (!isAuthenticated) return;
+        const id = ++exploreLoadIdRef.current;
         setIsLoadingExplore(true);
         setExploreCursor(undefined);
-        setActiveExploreFeedUri(undefined);
         setExploreError(null);
-
         try {
-            // Fetch directly from the official Bluesky Discover algorithm feed
-            const discoverFeedUri = 'at://did:plc:z72i7hdynmk6r22z27h6tvur/app.bsky.feed.generator/whats-hot';
-            const feedData = await getTimeline(undefined, discoverFeedUri);
-            
-            // Filter strictly for media posts for the Explore grid
-            const visualPosts = feedData.posts.filter((p: Post) => !!p.thumbUrl || !!p.imageUrl || !!p.videoUrl);
-
-            setExplorePosts(visualPosts);
-            setExploreCursor(feedData.cursor);
-            setActiveExploreFeedUri(discoverFeedUri);
-
+            const seen = new Set<string>();
+            const page = await loadExplorePage(feedsFor(topic, shown), {}, seen);
+            if (id !== exploreLoadIdRef.current) return;
+            exploreSeenRef.current = seen;
+            exploreCursorsRef.current = page.cursors;
+            setExplorePosts(page.posts);
+            setExploreCursor(page.hasMore ? 'more' : undefined);
         } catch (e: any) {
+            if (id !== exploreLoadIdRef.current) return;
             console.error("Explore fetch error", e);
             setExploreError("Failed to load explore content");
         } finally {
-            setIsLoadingExplore(false);
+            if (id === exploreLoadIdRef.current) setIsLoadingExplore(false);
         }
+    };
+
+    const chooseExploreTopic = (topic: string) => {
+        if (topic === exploreTopic) {
+            exploreScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+            return;
+        }
+        setExploreTopic(topic);
+        saveTopic(topic);
+        setExplorePosts([]);
+        exploreScrollRef.current?.scrollTo({ top: 0 });
+        fetchExploreContent(topic);
+    };
+
+    /** A tile's feed label: that feed's details (save it, open it...). */
+    const openExploreSource = async (source: { uri: string; name: string }) => {
+        try { onFeedInfo?.(await getFeedInfo(source.uri)); }
+        catch { onFeedInfo?.({ id: source.uri, uri: source.uri, name: source.name, type: 'Community' }); }
+    };
+
+    const changeShownTopics = (ids: string[]) => {
+        setShownTopics(ids);
+        saveShownTopics(ids);
+        const topic = exploreTopic === MIX_ID || ids.includes(exploreTopic) ? exploreTopic : MIX_ID;
+        if (topic !== exploreTopic) { setExploreTopic(topic); saveTopic(topic); }
+        // Mix reads the topics shown, so it changes with them.
+        if (topic === MIX_ID || topic !== exploreTopic) { setExplorePosts([]); fetchExploreContent(topic, ids); }
     };
 
     const executeSearch = useCallback(async (query: string) => {
@@ -616,7 +656,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
     useEffect(() => {
         if (!isAuthenticated) return;
 
-        if (explorePosts.length === 0) fetchExploreContent();
+        if (explorePosts.length === 0 && !isLoadingExplore) fetchExploreContent();
         if (realProtocolTrends.length === 0) fetchProtocolTrends();
 
         if (discoverFeeds.length <= 3) {
@@ -640,9 +680,16 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
 
     // Use explorePosts directly without re-sorting to ensure stability during infinite scroll
     const hiddenPostUris = useHiddenPostUris();
+    // Explore mixes feeds from all over the network: the account's moderation applies,
+    // and posts it would cover with a warning are left out of the grid.
+    const moderationOpts = useModerationOpts(isAuthenticated);
     const gridPosts = useMemo(() => {
-        return explorePosts.filter(p => p && !hiddenPostUris.has(p.uri));
-    }, [explorePosts, hiddenPostUris]);
+        return explorePosts.filter(p => {
+            if (!p || hiddenPostUris.has(p.uri)) return false;
+            const moderation = moderateLocalPost(p, moderationOpts);
+            return !moderation.filter && !moderation.warning && !p.contentWarning;
+        });
+    }, [explorePosts, hiddenPostUris, moderationOpts]);
 
     useImagePreload(gridPosts, activeExploreViewIndex, 10);
 
@@ -771,30 +818,22 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
     };
 
     const handleLoadMoreExplore = useCallback(async () => {
-        if (isExploreLoadingMore || !exploreCursor || !isAuthenticated) return;
+        if (isExploreLoadingMore || isLoadingExplore || !exploreCursor || !isAuthenticated) return;
+        const id = exploreLoadIdRef.current;
         setIsExploreLoadingMore(true);
         try {
-            const discoverFeedUri = 'at://did:plc:z72i7hdynmk6r22z27h6tvur/app.bsky.feed.generator/whats-hot';
-            const data = await getTimeline(exploreCursor, discoverFeedUri);
-            const resultPosts = data.posts;
-
-            if (resultPosts.length > 0) {
-                const visualPosts = resultPosts.filter((p: Post) => !!p.thumbUrl || !!p.imageUrl || !!p.videoUrl);
-                setExplorePosts(prev => {
-                    const newPosts = visualPosts.filter(np => !prev.some(p => p.id === np.id));
-                    return [...prev, ...newPosts];
-                });
-                setExploreCursor(data.cursor);
-            } else {
-                setExploreCursor(undefined);
-            }
+            const page = await loadExplorePage(feedsFor(exploreTopic, shownTopics), exploreCursorsRef.current, exploreSeenRef.current);
+            if (id !== exploreLoadIdRef.current) return;
+            exploreCursorsRef.current = page.cursors;
+            if (page.posts.length) setExplorePosts(prev => [...prev, ...page.posts]);
+            setExploreCursor(page.hasMore ? 'more' : undefined);
         } catch (e) {
             console.error(e);
-            setExploreCursor(undefined);
+            if (id === exploreLoadIdRef.current) setExploreCursor(undefined);
         } finally {
             setIsExploreLoadingMore(false);
         }
-    }, [isExploreLoadingMore, exploreCursor, isAuthenticated]);
+    }, [isExploreLoadingMore, isLoadingExplore, exploreCursor, isAuthenticated, exploreTopic, shownTopics]);
 
     const onExploreScroll = useCallback((e: React.UIEvent<HTMLDivElement>) => {
         const { scrollTop, scrollHeight, clientHeight } = e.currentTarget;
@@ -1045,7 +1084,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                     {...(activeTab === 'EXPLORE' ? pullHandlers : {})}
                 >
                     {exploreError && gridPosts.length === 0 ? (
-                        <div onClick={fetchExploreContent} className="p-20 mt-20 flex flex-col items-center justify-center cursor-pointer active:scale-95 transition-transform group">
+                        <div onClick={() => fetchExploreContent()} className="p-20 mt-20 flex flex-col items-center justify-center cursor-pointer active:scale-95 transition-transform group">
                             <div className="w-14 h-14 rounded-full bg-red-500/10 flex items-center justify-center mb-4 group-hover:bg-red-500/20 transition-colors">
                                 <Icons.WifiOff size={28} className="text-red-500" />
                             </div>
@@ -1053,9 +1092,9 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                             <button className="px-6 py-2.5 bg-white/5 hover:bg-white/10 rounded-full font-bold text-[11px] text-white uppercase tracking-[0.2em] transition-colors">Try Again</button>
                         </div>
                     ) : (
-                        <div className="grid grid-cols-3 auto-rows-[160px] gap-0.5 pt-0">
+                        <div data-explore-grid className="grid grid-cols-3 grid-flow-dense auto-rows-[128px] gap-1.5 px-1.5 pt-0">
                             {isLoadingExplore && explorePosts.length === 0 ? (
-                                Array.from({ length: 15 }).map((_, i) => <div key={i} className="bg-white/5 animate-pulse" />)
+                                Array.from({ length: 15 }).map((_, i) => <div key={i} className={`rounded-xl bg-white/5 animate-pulse ${exploreTileSpan(i)}`} />)
                             ) : (
                                 gridPosts.map((post, i) => (
                                     <ExploreGridItem
@@ -1067,13 +1106,22 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                                             setSelectedExploreIndex(i);
                                             setSelectedSearchPost(post);
                                         }}
+                                        onSourceClick={openExploreSource}
                                     />
                                 ))
+                            )}
+                            {!isLoadingExplore && !exploreError && gridPosts.length === 0 && (
+                                <div className="col-span-3 pt-28 text-center text-[13px] text-gray-500">Nothing here right now. Pull down to try again.</div>
                             )}
                             {isExploreLoadingMore && <div className="col-span-3 py-10 flex justify-center"><Icons.Loader2 className="animate-spin text-blue-500" size={24} /></div>}
                         </div>
                     )}
                 </div>
+
+                {activeTab === 'EXPLORE' && !isSearchMode && (
+                    <ExploreTopicBar topic={exploreTopic} shown={shownTopics} onChoose={chooseExploreTopic} onEdit={() => setIsTopicsSheetOpen(true)} hidden={!!selectedSearchPost} />
+                )}
+                <ExploreTopicsSheet isOpen={isTopicsSheetOpen} shown={shownTopics} onChange={changeShownTopics} onClose={() => setIsTopicsSheetOpen(false)} />
 
                 <div
                     ref={feedsScrollRef}

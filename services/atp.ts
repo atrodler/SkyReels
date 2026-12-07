@@ -714,6 +714,24 @@ export const getPopularFeeds = async (cursor?: string, limit: number = 50): Prom
     }
 };
 
+/** One feed's details (name, avatar, description, creator...), in the shape of `getPopularFeeds`. Throws on failure. */
+export const getFeedInfo = async (uri: string) => {
+    const { data: { view: f } } = await agent.app.bsky.feed.getFeedGenerator({ feed: uri });
+    return {
+        id: f.uri,
+        name: f.displayName,
+        description: f.description,
+        subscribers: f.likeCount ? `${f.likeCount}` : '0',
+        creatorHandle: f.creator.handle,
+        uri: f.uri,
+        avatar: f.avatar,
+        icon: 'Globe',
+        type: 'Community',
+        created: f.indexedAt,
+        viewerState: f.viewer,
+    };
+};
+
 export const searchFeeds = async (term: string, limit: number = 20, cursor?: string): Promise<{ items: any[], cursor?: string }> => {
     if (!agent.session) return { items: [] };
     try {

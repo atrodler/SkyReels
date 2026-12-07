@@ -75,6 +75,8 @@ export interface Post {
   feedReply?: { parentAuthorDid?: string; parentAuthorFollowed: boolean };
   /** Set by moderation: the media is covered by this warning until tapped. */
   contentWarning?: string;
+  /** Explore: the community feed this post came from (services/exploreTopics.ts). */
+  exploreSource?: { uri: string; name: string };
 }
 
 export enum Tab {

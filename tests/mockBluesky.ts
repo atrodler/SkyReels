@@ -95,6 +95,7 @@ const reply = (id: string, author: any, text: string) => ({
 const responses: Record<string, (params: URLSearchParams) => unknown> = {
   'app.bsky.actor.getProfile': (q) => PROFILES.find((p) => [p.did, p.handle].includes(q.get('actor') ?? '')) ?? BOB,
   'app.bsky.feed.getFeedGenerators': () => ({ feeds: [GENERATOR] }),
+  'app.bsky.feed.getFeedGenerator': () => ({ view: GENERATOR, isOnline: true, isValid: true }),
   'app.bsky.feed.getActorFeeds': () => ({ feeds: [] }),
   'app.bsky.unspecced.getPopularFeedGenerators': () => ({ feeds: [GENERATOR] }),
   'app.bsky.unspecced.getTrendingTopics': () => ({ topics: [], suggested: [] }),
