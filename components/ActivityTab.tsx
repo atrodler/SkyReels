@@ -9,7 +9,7 @@ import { useBackState, useBackOverlay } from '../hooks/useBackState';
 import { useGestures } from '../hooks/useGestures';
 import { RefreshIndicator } from './RefreshIndicator';
 import { Icons } from '../constants';
-import { getConversations, getChatMessages, sendChatMessage, updateReadStatus, startConversation, markConversationRead, setConversationMuted, leaveConversation, acceptConversation, setMessageReaction, deleteMessageForMe } from '../services/chat';
+import { countUnread, getConversations, getChatMessages, sendChatMessage, updateReadStatus, startConversation, markConversationRead, setConversationMuted, leaveConversation, acceptConversation, setMessageReaction, deleteMessageForMe } from '../services/chat';
 import MessageMenu, { MessageMenuTarget } from './MessageMenu';
 import ChatView from './ChatView';
 import { useAppStore } from '../store/useAppStore';
@@ -456,16 +456,16 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
     const closeNewMessage = useCallback(() => setIsNewMessageOpen(false), []);
     const frequentPeople = conversations.filter(c => c.status !== 'request').map(c => c.peer);
 
-    // The dock's red dot follows what this list knows: something unread → on at once; nothing
-    // unread → off at once, then asked again (a few seconds later, once Bluesky has the read).
+    // The dock's red dot and the menu's badge follow what this list knows at once (when it holds every
+    // conversation), then ask Bluesky again a few seconds later, once it has the read.
     const queryClient = useQueryClient();
-    const hasUnreadHere = conversations.some(c => c.unreadCount > 0 && !c.muted);
+    const unreadHere = countUnread(conversations);
     useEffect(() => {
         if (!lastLoadedAt.current) return;
-        queryClient.setQueriesData({ queryKey: queryKeys.unreadChats() }, hasUnreadHere || (cursor ? undefined : false));
+        if (!cursor) queryClient.setQueriesData({ queryKey: queryKeys.unreadChats() }, unreadHere);
         const t = setTimeout(() => queryClient.invalidateQueries({ queryKey: queryKeys.unreadChats() }), 3000);
         return () => clearTimeout(t);
-    }, [hasUnreadHere, conversations]);
+    }, [unreadHere, conversations]);
 
     const requests = conversations.filter(c => c.status === 'request');
     const accepted = conversations.filter(c => c.status !== 'request');

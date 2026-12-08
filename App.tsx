@@ -206,8 +206,9 @@ const App: React.FC = () => {
     // Account settings stored on Bluesky: moderation (labels, muted words,
     // hidden posts, muted/blocked accounts) and the Following feed's options.
     const moderationOpts = useModerationOpts(isAuthenticated);
-    // The dock's red dot on Messages: only when there really is something unread.
-    const { data: hasUnreadChats = false } = useUnreadChatsQuery(!!isAuthenticated, !!settings.demoMessages);
+    // Unread messages (no requests, no muted chats): the dock's red dot and the menu's badge.
+    const { data: unreadMessages = 0 } = useUnreadChatsQuery(!!isAuthenticated, !!settings.demoMessages);
+    const hasUnreadChats = unreadMessages > 0;
     const { data: accountPrefs } = usePreferencesQuery(isAuthenticated);
     const homeFeedPrefs = accountPrefs?.feedViewPrefs?.home;
     const hiddenPostUris = useHiddenPostUris();
@@ -1097,6 +1098,7 @@ const App: React.FC = () => {
                     isOpen={isMenuOpen}
                     onClose={() => { setIsMenuOpen(false); if (!isUserPaused) setIsPaused(false); }}
                     onTabChange={switchToPage}
+                    unreadMessages={unreadMessages}
                     onLibrarySelect={handleLibrarySelect}
                     onSearchNavigate={handleSearchNavigate}
                     onOpenSettings={handleOpenSettings}

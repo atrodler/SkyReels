@@ -722,19 +722,21 @@ test('a person who only takes messages from people they follow shows a lock; a f
   await expect(page.getByRole('alert')).toHaveText('They only take messages from people they follow');
 });
 
-// Dock design "S1" (owner 2026-12-08, docs/design/dock/options-4.png): the red dot on Messages shows only
-// while a conversation that isn't muted has unread messages, also while Messages is the page on screen.
-test('the dock’s red dot on Messages shows only while something is really unread', async ({ page }) => {
+// Dock design "S1" (owner 2026-12-08, docs/design/dock/options-4.png): the red dot on Messages and the side
+// menu's badge count only unread messages in accepted conversations that aren't muted — never requests.
+test('the dock’s red dot and the menu’s badge count only real unread messages, not requests', async ({ page }) => {
   await mockBluesky(page);
   await mockChat(page);
-  // Lucía: 2 unread; Mateo: 1 unread but muted (doesn't count); the rest read.
-  const convos = CONVOS.map((c) => ({ ...c, unreadCount: c.id === 'c0' ? 2 : c.id === 'c1' ? 1 : 0, muted: c.id === 'c1' }));
-  const reads: string[] = [];
+  // Lucía: 2 unread; Tomás: 1; Mateo: 1 but muted; Diego's request: 1 (neither counts) → 3.
+  const unread: Record<string, number> = { c0: 2, c4: 1, c1: 1, c5: 1 };
+  const convos = CONVOS.map((c) => ({ ...c, unreadCount: unread[c.id] ?? 0, muted: c.id === 'c1' }));
   await page.route(/chat\.bsky\.convo\.listConvos/, (route) => {
     if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS_HEADERS });
-    const unreadOnly = new URL(route.request().url()).searchParams.get('readState') === 'unread';
-    return route.fulfill(reply({ convos: unreadOnly ? convos.filter((c) => c.unreadCount > 0) : convos }));
+    const params = new URL(route.request().url()).searchParams;
+    return route.fulfill(reply({ convos: convos.filter((c) =>
+      (params.get('readState') !== 'unread' || c.unreadCount > 0) && (!params.get('status') || c.status === params.get('status'))) }));
   });
+  const reads: string[] = [];
   await page.route(/chat\.bsky\.convo\.updateRead/, (route) => {
     if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS_HEADERS });
     const { convoId } = route.request().postDataJSON();
@@ -746,9 +748,19 @@ test('the dock’s red dot on Messages shows only while something is really unre
 
   const messagesButton = page.locator('[data-dock-page="2"]');
   const dot = messagesButton.locator('[data-dock-dot]');
+  const menuBadge = async () => {
+    await page.getByRole('button', { name: 'Open menu' }).first().click();
+    const row = page.locator('button').filter({ hasText: /^Messages/ }).first();
+    await expect(row).toBeVisible();
+    const text = (await row.innerText()).replace('Messages', '').trim();
+    await page.keyboard.press('Escape');
+    await expect(row).not.toBeInViewport();
+    return text;
+  };
   await page.goto('/');
   await expect(page.getByText('A portrait photo with a caption').first()).toBeVisible();
   await expect(dot).toBeVisible();
+  await expect.poll(menuBadge).toBe('3');
   // Home is solid, the others thin outlines; no glow.
   const look = await page.locator('[data-dock-page]').evaluateAll((buttons) => buttons.map((b) => {
     const path = b.querySelector('svg path, svg circle')!;
@@ -764,9 +776,15 @@ test('the dock’s red dot on Messages shows only while something is really unre
   await expect(messagesButton).toHaveAttribute('data-active', 'true');
   await expect(dot).toBeVisible();
 
-  // Reading Lucía's chat: nothing unread left that counts → the dot goes away and stays away.
+  // Reading Lucía's chat leaves Tomás's message: still on.
   await row(page, 'Lucía Fernández').locator('[role="button"]').first().click();
   await expect.poll(() => reads).toContain('c0');
+  await page.waitForTimeout(3500);
+  await expect(dot).toBeVisible();
+  await page.goBack();
+  // Reading Tomás's: only the muted chat and the request are unread → off, and it stays off.
+  await row(page, 'Tomás Ibarra').locator('[role="button"]').first().click();
+  await expect.poll(() => reads).toContain('c4');
   await expect(dot).toHaveCount(0);
   await page.waitForTimeout(3500);
   await expect(dot).toHaveCount(0);
@@ -774,4 +792,5 @@ test('the dock’s red dot on Messages shows only while something is really unre
   await expect(page.getByText('A portrait photo with a caption').first()).toBeVisible();
   await page.waitForTimeout(1500);
   await expect(dot).toHaveCount(0);
+  expect(await menuBadge()).toBe('');
 });

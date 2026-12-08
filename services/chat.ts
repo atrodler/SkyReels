@@ -1,5 +1,6 @@
 import * as atp from './atp';
 import { demoChat, isDemoId } from './demoChat';
+import type { Conversation } from '../types';
 
 /*
  * Chat actions for the Messages page. Demo conversations (ids "demo-…",
@@ -29,11 +30,13 @@ export const updateReadStatus = (convoId: string) => {
     atp.updateReadStatus(convoId);
 };
 
-/** The dock's red dot: unread messages in a conversation that isn't muted (demo ones too when they are on). Throws. */
-export const hasUnreadChats = async (withDemo: boolean) => {
-    if (withDemo && (await demoChat.listConversations()).some(c => c.unreadCount > 0 && !c.muted)) return true;
-    return atp.hasUnreadConversations();
-};
+/** Unread messages, not counting requests or muted conversations: the dock's red dot and the menu's badge. */
+export const countUnread = (convos: Conversation[]) =>
+    convos.reduce((n, c) => n + (c.status !== 'request' && !c.muted ? c.unreadCount || 0 : 0), 0);
+
+/** How many unread messages there are (demo ones too when they are on). Throws. */
+export const countUnreadChats = async (withDemo: boolean) =>
+    (withDemo ? countUnread(await demoChat.listConversations()) : 0) + await atp.countUnreadMessages();
 
 /** The list: Bluesky's conversations, plus the demo ones when they are on, newest first. */
 export const getConversations = async (cursor: string | undefined, limit: number, withDemo: boolean) => {

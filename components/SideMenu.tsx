@@ -7,6 +7,8 @@ import { useAppStore } from '../store/useAppStore';
 import { logout as atpLogout } from '../services/atp';
 
 interface SideMenuProps {
+  /** Unread messages (no requests, no muted chats) for the Messages row's badge. */
+  unreadMessages?: number;
     isOpen?: boolean;
     onClose?: () => void;
     // Navigation Handlers
@@ -112,7 +114,8 @@ const SideMenu = forwardRef<HTMLDivElement, SideMenuProps>(({
     onDiscoverFeeds,
     onOpenSearch,
     currentUser,
-    onAddAccount
+    onAddAccount,
+    unreadMessages = 0
 }, ref) => {
   const { accounts, switchAccount } = useAppStore();
   const user = currentUser || CURRENT_USER;
@@ -273,7 +276,7 @@ const SideMenu = forwardRef<HTMLDivElement, SideMenuProps>(({
                         label="Messages" 
                         icon={Icons.MessageCircle} 
                         onClick={() => handleNavigation(() => onTabChange?.(2, true))} 
-                        badge="4"
+                        badge={unreadMessages > 0 ? (unreadMessages > 99 ? '99+' : unreadMessages) : undefined}
                         badgeColor="bg-red-500"
                     />
                     <MenuRow 

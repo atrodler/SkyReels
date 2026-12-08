@@ -25,7 +25,7 @@ import {
 } from '../services/atp';
 import { KEY_TIMELINE, KEY_AUTHOR_FEED, KEY_LIKED_POSTS } from './queryKeys';
 import { updatePostInCache } from '../utils/cacheUtils';
-import { hasUnreadChats } from '../services/chat';
+import { countUnreadChats } from '../services/chat';
 
 // Using constants for query keys to ensure consistency
 export const queryKeys = {
@@ -187,10 +187,10 @@ export const useConversationsQuery = () => {
     });
 };
 
-/** The dock's red dot on Messages. Asked again every minute while the app is on screen and when it comes back. */
+/** Unread messages (no requests, no muted chats): the dock's red dot and the menu's badge. Asked again every minute while the app is on screen and when it comes back. */
 export const useUnreadChatsQuery = (enabled: boolean, withDemo: boolean) => useQuery({
     queryKey: [...queryKeys.unreadChats(), withDemo],
-    queryFn: () => hasUnreadChats(withDemo),
+    queryFn: () => countUnreadChats(withDemo),
     enabled,
     staleTime: 30_000,
     refetchInterval: 60_000,
