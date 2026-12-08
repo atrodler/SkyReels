@@ -1,0 +1,512 @@
+{
+ "takenAt": "2026-12-08T01:13:38.071Z",
+ "series": [
+  {
+   "h": 23.9,
+   "post": 32.75,
+   "like": 238.25,
+   "repost": 35.25,
+   "follow": 36,
+   "all": 355.5
+  },
+  {
+   "h": 22.9,
+   "post": 28,
+   "like": 230.75,
+   "repost": 33.75,
+   "follow": 16.75,
+   "all": 321.25
+  },
+  {
+   "h": 21.9,
+   "post": 32.5,
+   "like": 225.5,
+   "repost": 32.75,
+   "follow": 17,
+   "all": 319.25
+  },
+  {
+   "h": 20.9,
+   "post": 23.75,
+   "like": 189.5,
+   "repost": 31.25,
+   "follow": 17.25,
+   "all": 271.75
+  },
+  {
+   "h": 19.9,
+   "post": 25,
+   "like": 188,
+   "repost": 28.75,
+   "follow": 19.25,
+   "all": 272.5
+  },
+  {
+   "h": 18.9,
+   "post": 21.5,
+   "like": 171,
+   "repost": 22.75,
+   "follow": 15,
+   "all": 247
+  },
+  {
+   "h": 17.9,
+   "post": 22.25,
+   "like": 165,
+   "repost": 19.5,
+   "follow": 13.25,
+   "all": 225.25
+  },
+  {
+   "h": 16.9,
+   "post": 23.25,
+   "like": 158,
+   "repost": 22.5,
+   "follow": 9,
+   "all": 220
+  },
+  {
+   "h": 15.9,
+   "post": 25.75,
+   "like": 139,
+   "repost": 22.25,
+   "follow": 9.5,
+   "all": 206.25
+  },
+  {
+   "h": 14.9,
+   "post": 25,
+   "like": 155.75,
+   "repost": 24.75,
+   "follow": 32.25,
+   "all": 247.5
+  },
+  {
+   "h": 13.9,
+   "post": 35.5,
+   "like": 165.5,
+   "repost": 25.75,
+   "follow": 12,
+   "all": 251.75
+  },
+  {
+   "h": 12.9,
+   "post": 41.75,
+   "like": 210.25,
+   "repost": 32.25,
+   "follow": 14,
+   "all": 308.25
+  },
+  {
+   "h": 11.9,
+   "post": 40,
+   "like": 231.75,
+   "repost": 38.75,
+   "follow": 29,
+   "all": 391.75
+  },
+  {
+   "h": 10.9,
+   "post": 35.5,
+   "like": 263,
+   "repost": 36.25,
+   "follow": 29.25,
+   "all": 375
+  },
+  {
+   "h": 9.9,
+   "post": 43.75,
+   "like": 259.25,
+   "repost": 39.75,
+   "follow": 23.5,
+   "all": 381
+  },
+  {
+   "h": 8.9,
+   "post": 42.75,
+   "like": 288,
+   "repost": 44.5,
+   "follow": 33,
+   "all": 424.5
+  },
+  {
+   "h": 7.9,
+   "post": 44,
+   "like": 285.5,
+   "repost": 49.75,
+   "follow": 40.25,
+   "all": 433.5
+  },
+  {
+   "h": 6.9,
+   "post": 51.75,
+   "like": 310.75,
+   "repost": 47.5,
+   "follow": 26.75,
+   "all": 455.25
+  },
+  {
+   "h": 5.9,
+   "post": 46,
+   "like": 292.25,
+   "repost": 47.25,
+   "follow": 24.25,
+   "all": 421.5
+  },
+  {
+   "h": 4.9,
+   "post": 45,
+   "like": 298,
+   "repost": 49.25,
+   "follow": 30,
+   "all": 442
+  },
+  {
+   "h": 3.9,
+   "post": 37.5,
+   "like": 318.25,
+   "repost": 54.5,
+   "follow": 25.75,
+   "all": 445
+  },
+  {
+   "h": 2.9,
+   "post": 46.75,
+   "like": 300.75,
+   "repost": 50.75,
+   "follow": 28,
+   "all": 435.75
+  },
+  {
+   "h": 1.9,
+   "post": 39.25,
+   "like": 264.25,
+   "repost": 48.5,
+   "follow": 23,
+   "all": 381.5
+  },
+  {
+   "h": 0.9,
+   "post": 31.75,
+   "like": 260,
+   "repost": 45.75,
+   "follow": 20.75,
+   "all": 366.25
+  },
+  {
+   "h": 0,
+   "post": 38,
+   "like": 249,
+   "repost": 37.25,
+   "follow": 29.5,
+   "all": 373.25
+  }
+ ],
+ "langs": {
+  "it": 17,
+  "de": 88,
+  "en": 2175,
+  "es": 97,
+  "?": 360,
+  "ko": 61,
+  "ja": 366,
+  "ne": 7,
+  "pt": 106,
+  "zh": 11,
+  "fr": 65,
+  "nl": 45,
+  "ru": 15,
+  "hu": 1,
+  "th": 5,
+  "tr": 14,
+  "sv": 14,
+  "pl": 8,
+  "fi": 4,
+  "sr": 1,
+  "ca": 4,
+  "da": 6,
+  "nb": 5,
+  "el": 3,
+  "ro": 4,
+  "ar": 13,
+  "vi": 3,
+  "uk": 3,
+  "cs": 4,
+  "et": 1,
+  "hr": 1,
+  "ga": 1
+ },
+ "media": {
+  "image": 512,
+  "video": 85,
+  "link": 530,
+  "quote": 243,
+  "text": 2146
+ },
+ "otherApps": {
+  "fm.teal.feed.play": 3.18,
+  "app.rocksky.scrobble": 0.46,
+  "ai.afrilingua.feed.content": 0.38,
+  "site.standard.document": 0.33,
+  "app.rocksky.song": 0.17,
+  "work.sequential.slice": 0.17,
+  "is.currents.feed.save": 0.16,
+  "net.atmowx.observation": 0.08
+ },
+ "hosts": {
+  "active": 2714,
+  "bsky": 91,
+  "indep": 2623,
+  "accBsky": 31247357,
+  "accIndep": 465275,
+  "top": [
+   [
+    "atproto.brid.gy",
+    69616
+   ],
+   [
+    "pds.wsocial.network",
+    58672
+   ],
+   [
+    "eurosky.social",
+    44165
+   ],
+   [
+    "blacksky.app",
+    44114
+   ],
+   [
+    "goodmkt.id",
+    19297
+   ]
+  ]
+ },
+ "trends": [
+  {
+   "name": "Trump arch and TikTok funds",
+   "desc": "Plan to use money from TikTok child privacy case for Donald Trump's planned triumphal arch",
+   "posts": 1975,
+   "status": "trending",
+   "category": "politics",
+   "startedAt": "2026-12-06T23:24:26.585775+00:00",
+   "actors": 5
+  },
+  {
+   "name": "Trump ties troop pullout to shutdown",
+   "desc": "Donald Trump warns that a Democrat-forced shutdown would end aid to Ukraine and recall troops abroad.",
+   "posts": 846,
+   "status": "trending",
+   "category": "politics",
+   "startedAt": "2026-12-07T18:34:25.941416+00:00",
+   "actors": 5
+  },
+  {
+   "name": "AI-generated games flood storefronts",
+   "desc": "Users say a surge of AI-made titles on Steam and Switch led Valve to cancel the next Next Fest.",
+   "posts": 1565,
+   "status": "saturating",
+   "category": "science-tech",
+   "startedAt": "2026-12-04T16:14:47.738531+00:00",
+   "actors": 5
+  },
+  {
+   "name": "NASA releases Roman telescope's first images",
+   "desc": "The Nancy Grace Roman Space Telescope's debut pictures were unveiled in a live broadcast and press conference.",
+   "posts": 772,
+   "status": "cooling",
+   "category": "science-tech",
+   "startedAt": "2026-12-07T20:34:21.800866+00:00",
+   "actors": 5
+  },
+  {
+   "name": "Dolan gives Trump Knicks ring",
+   "desc": "Knicks owner James Dolan gave President Donald Trump a championship ring and a custom \"4547\" jersey.",
+   "posts": 424,
+   "status": "cooling",
+   "category": "sports",
+   "startedAt": "2026-12-07T19:34:30.457092+00:00",
+   "actors": 5
+  },
+  {
+   "name": "Pearl Harbor attack 85th anniversary",
+   "desc": "Users mark the 1941 Japanese attack on Hawaii with films, survivor stories, and holiday flights.",
+   "posts": 1375,
+   "status": "cooling",
+   "category": "culture",
+   "startedAt": "2026-12-07T00:54:25.223487+00:00",
+   "actors": 5
+  },
+  {
+   "name": "Dolly Parton Harry Potter poster",
+   "desc": "HBO's new show puts Dolly Parton and Prince posters outside Gringotts, hinting they're wizards.",
+   "posts": 607,
+   "status": "cooling",
+   "category": "entertainment",
+   "startedAt": "2026-12-07T16:44:19.113152+00:00",
+   "actors": 5
+  },
+  {
+   "name": "\"Met my spouse the traditional way\" meme",
+   "desc": "Users share odd and funny stories of how they met their partners, from circuses to campaigns.",
+   "posts": 1861,
+   "status": "stale",
+   "category": "culture",
+   "startedAt": "2026-12-07T02:24:19.957382+00:00",
+   "actors": 5
+  },
+  {
+   "name": "Home Christmas tree decorating",
+   "desc": "Users share photos of their own decorated trees and holiday lights as the season gets going.",
+   "posts": 1376,
+   "status": "stale",
+   "category": "culture",
+   "startedAt": "2026-12-03T03:04:25.721362+00:00",
+   "actors": 5
+  },
+  {
+   "name": "Unseasonably warm December weather",
+   "desc": "Temperatures in the 70s and 80s across Georgia and Florida raise users' climate change worries.",
+   "posts": 1163,
+   "status": "stale",
+   "category": "science-tech",
+   "startedAt": "2026-12-05T19:24:27.241341+00:00",
+   "actors": 5
+  },
+  {
+   "name": "Navy suicides during Iran war",
+   "desc": "Records sent to Sen. Tammy Duckworth show 14 deaths and 124 attempts across nine carrier strike groups.",
+   "posts": 424,
+   "status": "saturating",
+   "category": "politics",
+   "startedAt": "2026-12-07T19:44:30.104001+00:00",
+   "actors": 5
+  },
+  {
+   "name": "Rick Scott criticizes Canadian healthcare",
+   "desc": "Republican Sen. Rick Scott says people in Canada are dying while waiting for 'free' care.",
+   "posts": 917,
+   "status": "cooling",
+   "category": "politics",
+   "startedAt": "2026-12-05T20:14:20.890481+00:00",
+   "actors": 5
+  },
+  {
+   "name": "Blanche sees no Nvidia lawbreaking",
+   "desc": "Attorney General Todd Blanche told Meet the Press that Jensen Huang's company broke no laws.",
+   "posts": 3109,
+   "status": "cooling",
+   "category": "politics",
+   "startedAt": "2026-12-06T14:44:19.215432+00:00",
+   "actors": 5
+  },
+  {
+   "name": "Trump posts Kennedy Center renderings",
+   "desc": "Donald Trump shared images on Truth Social showing the venue wrapped in neoclassical columns.",
+   "posts": 171,
+   "status": "cooling",
+   "category": "politics",
+   "startedAt": "2026-12-07T16:24:23.753384+00:00",
+   "actors": 5
+  },
+  {
+   "name": "Supreme Court hears transgender runaway case",
+   "desc": "Parents challenge a Washington state shelter law, and justices weigh whether they have standing to sue.",
+   "posts": 394,
+   "status": "cooling",
+   "category": "politics",
+   "startedAt": "2026-12-07T15:04:23.991660+00:00",
+   "actors": 5
+  },
+  {
+   "name": "ICE plans social media monitoring",
+   "desc": "Immigration and Customs Enforcement reportedly intends to watch users' online posts in real time.",
+   "posts": 7116,
+   "status": "cooling",
+   "category": "politics",
+   "startedAt": "2026-12-01T20:54:25.379397+00:00",
+   "actors": 5
+  },
+  {
+   "name": "Hegseth stalls military assault prevention",
+   "desc": "Pentagon under Pete Hegseth abandons hiring 2,500 specialists to curb sexual violence at bases.",
+   "posts": 420,
+   "status": "cooling",
+   "category": "politics",
+   "startedAt": "2026-12-06T14:14:18.897313+00:00",
+   "actors": 5
+  },
+  {
+   "name": "Arkansas bar exam scores case",
+   "desc": "Arkansas Supreme Court case over the bar exam scores of 82 lawyers",
+   "posts": 113,
+   "status": "stale",
+   "category": "politics",
+   "startedAt": "2026-12-07T18:34:25.941416+00:00",
+   "actors": 5
+  },
+  {
+   "name": "Trump aide Natalie Harp",
+   "desc": "A 2019 photo of Donald Trump embracing Harp resurfaces as a report questions her backstory.",
+   "posts": 144,
+   "status": "stale",
+   "category": "politics",
+   "startedAt": "2026-12-07T17:54:22.746654+00:00",
+   "actors": 5
+  },
+  {
+   "name": "Zelensky visits London",
+   "desc": "Ukrainian President Volodymyr Zelensky makes a surprise UK trip and warns of Russian threats to Britain.",
+   "posts": 269,
+   "status": "stale",
+   "category": "politics",
+   "startedAt": "2026-12-06T15:04:23.433952+00:00",
+   "actors": 5
+  },
+  {
+   "name": "JD Vance healthcare event",
+   "desc": "Users share clips of a quiet crowd and stiff onstage posture at a Vance and Mehmet Oz appearance.",
+   "posts": 600,
+   "status": "stale",
+   "category": "politics",
+   "startedAt": "2026-12-07T18:24:25.088574+00:00",
+   "actors": 5
+  },
+  {
+   "name": "Beyond the Spider-Verse trailer released",
+   "desc": "Sony drops the official trailer for the Miles Morales sequel, including an IMAX version.",
+   "posts": 936,
+   "status": "stale",
+   "category": "entertainment",
+   "startedAt": "2026-12-07T08:14:18.575886+00:00",
+   "actors": 5
+  },
+  {
+   "name": "Data center ballot measures",
+   "desc": "Voters weighed local data center proposals as Gina Hinojosa calls for a Texas moratorium.",
+   "posts": 12329,
+   "status": "stale",
+   "category": "politics",
+   "startedAt": "2026-10-29T12:54:25.916698+00:00",
+   "actors": 5
+  },
+  {
+   "name": "Teen indicted in chef's death",
+   "desc": "A Brooklyn grand jury charged a 17-year-old in Jacky Jie Cai Liang's fatal subway beating.",
+   "posts": 686,
+   "status": "stale",
+   "category": "other",
+   "startedAt": "2026-12-04T22:14:19.190432+00:00",
+   "actors": 5
+  },
+  {
+   "name": "Eisenkot government confidence vote",
+   "desc": "Gadi Eisenkot seeks a Knesset confidence vote this week to replace Benjamin Netanyahu.",
+   "posts": 1651,
+   "status": "stale",
+   "category": "politics",
+   "startedAt": "2026-12-05T20:54:20.547240+00:00",
+   "actors": 5
+  }
+ ]
+}
