@@ -68,7 +68,7 @@ const drawers: [name: string, open: (page: Page) => Promise<void>, text: string]
   ['create post', (page) => dockButtons(page).nth(2).click(), 'Add thread'],
   ['settings', (page) => openMenuItem(page, 'Settings'), 'Change Handle'],
   ['my feeds', (page) => openMenuItem(page, 'My Feeds'), 'Explore more feeds'],
-  ['library', (page) => openMenuItem(page, 'Lists'), 'No Lists Yet'],
+  ['library', (page) => openMenuItem(page, 'Lists'), 'New list'],
   ['edit profile', async (page) => {
     await dockButtons(page).nth(4).click();
     await page.getByText('Edit profile').first().click();

@@ -130,7 +130,7 @@ test('notifications', async ({ page }) => {
 
 for (const [label, name, text] of [
   ['My Feeds', 'manage-feeds', 'Explore more feeds'],
-  ['Lists', 'library-lists', 'No Lists Yet'],
+  ['Lists', 'library-lists', 'New list'],
 ] as const) {
   test(`drawer ${name}`, async ({ page }) => {
     await openApp(page);
