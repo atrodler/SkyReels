@@ -676,6 +676,26 @@ const App: React.FC = () => {
     const [libraryOpenId, setLibraryOpenId] = useState(0);
     const handleLibrarySelect = (tabName: string) => { setLibraryInitialTab(tabName); setLibraryOpenId(n => n + 1); setIsLibraryDrawerOpen(true); };
     /** A post from the Library opens on the Profile page's viewer; back returns to the Library as it was. */
+    /** Profile → Replies: a reply opens its thread like a reply notification does — the thread's post
+     *  behind (the profile's post viewer, the profile stays), the comments drawer in front at the
+     *  reply's level with the reply highlighted. Back: level by level → drawer → post → Replies. */
+    const handleOpenProfileReply = async (reply: Post) => {
+        try {
+            const context = await getReplyContext(reply.uri);
+            if (!context) { setProfileSelectedPost(reply); setIsPaused(true); return; }
+            setProfileSelectedPost(context.root);
+            setIsPaused(true);
+            if (context.path.length > 0) {
+                // Its own back step: back closes the comments, then the post.
+                setTimeout(() => {
+                    markNewStep();
+                    setSelectedPost(context.root);
+                    setCommentFocus(context.path);
+                    setCommentDrawerOpen(true);
+                }, 60);
+            }
+        } catch { setProfileSelectedPost(reply); setIsPaused(true); }
+    };
     const handleOpenLibraryPost = (post: Post) => { closeOverlays(); setProfileSelectedPost(post); setIsPaused(true); scrollToPage(3, true); };
     const handleSearchNavigate = (tab: 'EXPLORE' | 'FEEDS' | 'TRENDS') => { scrollToPage(1, true); setTimeout(() => setSearchActiveTab(tab), 400); };
 
@@ -1352,6 +1372,7 @@ const App: React.FC = () => {
                                     checkIsSaved={isPostSaved}
                                     selectedPost={profileSelectedPost}
                                     onSelectPost={setProfileSelectedPost}
+                                    onCommentClick={handleOpenProfileReply}
                                     onPostClick={(post) => { setProfileSelectedPost(post); setIsPaused(true); }}
                                     onOpenLinks={() => handleOpenLinks(profileUser || currentUserProfile as User)}
                                     onOpenProfileMenu={handleOpenProfileMenu}

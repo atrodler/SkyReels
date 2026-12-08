@@ -12,6 +12,7 @@ import { useHiddenPostUris } from '../hooks/usePreferences';
 import ProfileSummary, { PROFILE_ACTION_BUTTON, PROFILE_ACTION_ICON, profileMainButton } from './ProfileSummary';
 import UserHandle from './UserHandle';
 import { User, Post } from '../types';
+import { formatRelativeTime } from '../services/mappers';
 import FeedItem from './FeedItem';
 import { TextPostThumbnail } from './TextPostThumbnail';
 import { useImagePreload } from "../hooks/useImagePreload";
@@ -191,6 +192,87 @@ const ListRow: React.FC<{ list: any; onOpen?: () => void }> = ({ list, onOpen })
     </button>
 );
 
+/*
+ * Profile → Replies, design "B · Thread" (owner 2026-12-08, docs/design/profile-replies/options-1.png):
+ * the post being answered first — its author's photo with a thin line down to the reply, its text in
+ * grey (2 lines) and a thumbnail of its photo/video on the right when it has one (▶ on videos, 1/n for
+ * several photos); "in X's thread" when that post is itself a reply. Then the reply, with its author's
+ * photo, white text, replies and likes. A tap on the reply opens the thread at it (post + comments
+ * drawer, the reply highlighted); a tap on the post answered opens that post; a photo opens its card.
+ */
+/** "2h", "3d", "now": the comments drawer's times, shorter. */
+const shortTime = (value: any) => {
+    const iso = value instanceof Date ? value.toISOString() : String(value || '');
+    if (!/^\d{4}-\d{2}-\d{2}T/.test(iso)) return iso; // already relative
+    return formatRelativeTime(iso).replace(' ago', '').replace('just now', 'now');
+};
+
+const ReplyThumb: React.FC<{ post: Post }> = ({ post }) => {
+    const src = post.thumbUrl || post.imageUrl;
+    if (!src && !post.videoUrl) return null;
+    const count = post.images?.length ?? 0;
+    return (
+        <div data-reply-thumb className="relative w-[46px] h-[46px] flex-shrink-0 rounded-lg overflow-hidden bg-zinc-900">
+            {src && <img src={src} alt="" className="w-full h-full object-cover" />}
+            {post.videoUrl && (
+                <span className="absolute inset-0 flex items-center justify-center">
+                    <span className="w-5 h-5 rounded-full bg-black/50 backdrop-blur flex items-center justify-center"><Icons.Play size={10} strokeWidth={3} className="fill-white text-white" /></span>
+                </span>
+            )}
+            {count > 1 && <span className="absolute top-1 right-1 text-[8px] font-black text-white bg-black/55 rounded px-1">1/{count}</span>}
+        </div>
+    );
+};
+
+const ReplyRow: React.FC<{ reply: Post; onOpenReply: () => void; onOpenParent: (post: Post) => void; onUserClick?: (user: User) => void }> = ({ reply, onOpenReply, onOpenParent, onUserClick }) => {
+    const parent = reply.replyParent;
+    const face = (u: User) => (
+        <img src={u.avatarUrl} alt="" onClick={(e) => { e.stopPropagation(); onUserClick?.(u); }}
+            className="w-[26px] h-[26px] rounded-full object-cover bg-zinc-900 flex-shrink-0 cursor-pointer" />
+    );
+    return (
+        <div data-reply-row={reply.uri} className="px-3 pt-3 pb-3 border-b border-white/5">
+            {/* The post answered, with the line down to the reply. */}
+            <div className="flex gap-2.5">
+                <div className="flex flex-col items-center flex-shrink-0">
+                    {parent?.post ? face(parent.post.author) : (
+                        <span className="w-[26px] h-[26px] rounded-full bg-white/5 flex items-center justify-center text-zinc-600">
+                            {parent ? <Icons.EyeOff size={12} /> : null}
+                        </span>
+                    )}
+                    <span className="w-px flex-1 bg-white/15 mt-1" />
+                </div>
+                {parent?.post ? (
+                    <button data-reply-parent onClick={() => onOpenParent(parent.post!)} className="flex-1 min-w-0 pb-2.5 flex gap-2.5 text-left">
+                        <div className="flex-1 min-w-0">
+                            <div className="text-[11.5px] truncate"><b className="text-zinc-300">{parent.post.author.displayName || parent.post.author.handle}</b> <span className="text-zinc-600">· {shortTime(parent.post.createdAt)}</span></div>
+                            {parent.threadAuthor && <div className="text-[9.5px] text-zinc-500 truncate">in {parent.threadAuthor}’s thread</div>}
+                            {parent.post.text && <div className="text-[12px] text-zinc-500 leading-snug mt-0.5 line-clamp-2 break-words">{parent.post.text}</div>}
+                        </div>
+                        <ReplyThumb post={parent.post} />
+                    </button>
+                ) : (
+                    <div className="flex-1 min-w-0 pb-2.5 pt-1 flex items-center gap-2 text-[11.5px] text-zinc-500">
+                        {parent ? <><Icons.EyeOff size={13} />Post deleted or not available</> : <span className="h-3 w-32 rounded bg-white/5" />}
+                    </div>
+                )}
+            </div>
+            {/* The reply. */}
+            <div role="button" tabIndex={0} onClick={onOpenReply} onKeyDown={(e) => { if (e.key === 'Enter') onOpenReply(); }} data-reply-own className="flex gap-2.5 cursor-pointer">
+                {face(reply.author)}
+                <div className="flex-1 min-w-0">
+                    <div className="text-[11.5px] truncate"><b className="text-white">{reply.author.displayName || reply.author.handle}</b> <span className="text-zinc-600">· {shortTime(reply.createdAt)}</span></div>
+                    <div className="text-[13.5px] text-white leading-snug mt-0.5 break-words">{linkifyText(reply.text)}</div>
+                    <div className="flex items-center gap-4 mt-1.5 text-zinc-500 text-[10.5px] font-bold">
+                        <span className="flex items-center gap-1"><Icons.MessageCircle size={12} />{reply.commentsCount || 0}</span>
+                        <span className="flex items-center gap-1"><Icons.Heart size={12} />{reply.likesCount || 0}</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    );
+};
+
 const AvatarLightbox: React.FC<{ rect: DOMRect; src: string; onClose: () => void }> = ({ rect, src, onClose }) => {
     const [isActive, setIsActive] = useState(false);
     const [isClosing, setIsClosing] = useState(false);
@@ -361,6 +443,16 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
         if (currentTabId === 'Posts' || currentTabId === 'Media' || currentTabId === 'Replies') return RQ_posts;
         return [];
     }, [currentTabId, RQ_posts]);
+
+    // Replies: only the profile's own replies (Bluesky's "posts_with_replies" also has their posts and reposts).
+    const replyList = useMemo(() => currentTabId === 'Replies'
+        ? RQ_posts.filter(p => !p.repostedBy && (p.replyParent || p.raw?.record?.reply))
+        : [], [currentTabId, RQ_posts]);
+    // Few replies among the posts loaded: read on by itself, so the tab never looks empty or short.
+    useEffect(() => {
+        // (at most 15 pages that way; scrolling reads on as usual)
+        if (currentTabId === 'Replies' && replyList.length < 10 && hasNextPage && !isFetchingNextPage && !isFetching && (feedData?.pages.length ?? 0) < 15) fetchNextPage();
+    }, [currentTabId, replyList.length, hasNextPage, isFetchingNextPage, isFetching, fetchNextPage, feedData?.pages.length]);
 
     const isLoadingActiveTab = activeFilter ? (isFetching && !isFetchingNextPage && activeList.length === 0) : loadingFeedsLists[currentTabId];
 
@@ -601,37 +693,18 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
     };
 
     const renderReplies = () => {
-        if (isLoadingActiveTab && activeList.length === 0) {
+        if (isLoadingActiveTab && replyList.length === 0) {
             return <div className="p-10 text-center text-gray-500 text-xs font-bold uppercase tracking-widest">Loading replies...</div>;
         }
-        if (activeList.length === 0) {
+        if (replyList.length === 0 && !isFetchingNextPage && !(hasNextPage && (feedData?.pages.length ?? 0) < 15)) {
             return <EmptyStateCTA tab="Replies" isCurrentUser={isCurrentUser} onDiscover={onDiscover} />;
         }
         return (
-            <div className="flex flex-col pb-32">
-                {activeList.map((reply) => (
-                    <div key={reply.id} className="p-4 border-b border-white/5 hover:bg-white/5 transition-colors group cursor-pointer flex gap-3 pb-3 pt-4" onClick={() => onCommentClick?.(reply)}>
-                        <div className="flex flex-col items-center flex-shrink-0 relative z-10 pt-0.5">
-                            <img src={reply.author?.avatarUrl || user.avatarUrl} className="w-[36px] h-[36px] rounded-full border border-black/40 object-cover bg-zinc-900" alt="" onClick={(e) => { e.stopPropagation(); onUserClick?.(reply.author || user); }} />
-                        </div>
-                        <div className="flex-1 min-w-0">
-                            <div className="flex items-center justify-between mb-0 h-5">
-                                <div className="flex items-center min-w-0 mt-2">
-                                    <span className="text-white font-bold text-[13px] truncate whitespace-nowrap mr-1.5">{reply.author?.displayName || user.displayName}</span>
-                                    <div className="scale-[0.8] origin-left opacity-60 mt-0.5 max-w-[120px] truncate"><UserHandle handle={reply.author?.handle || user.handle} variant="comment" /></div>
-                                    <span className="text-[9px] text-zinc-600 font-bold whitespace-nowrap ml-1 mt-0.5">· {reply.createdAt}</span>
-                                </div>
-                                <span className="text-[9px] text-zinc-600 uppercase font-black tracking-tight mt-1.5 ml-auto">Replied</span>
-                            </div>
-                            <div className="text-zinc-200 leading-snug font-normal break-words text-[13.5px] pb-1.5 mt-2">
-                                {linkifyText(reply.text)}
-                            </div>
-                            <div className="flex items-center gap-5 mt-1.5 text-zinc-500">
-                                <div className="flex items-center gap-1.5 hover:text-blue-400 transition-colors"><Icons.MessageCircle size={14} /> <span className="text-[11px] font-bold tabular-nums">{reply.commentsCount || 0}</span></div>
-                                <div className="flex items-center gap-1.5 hover:text-pink-600 transition-colors"><Icons.Heart size={14} /> <span className="text-[11px] font-bold tabular-nums">{reply.likesCount || 0}</span></div>
-                            </div>
-                        </div>
-                    </div>
+            <div className="flex flex-col pb-32" data-profile-replies>
+                {replyList.map((reply) => (
+                    <ReplyRow key={reply.id} reply={reply} onUserClick={onUserClick}
+                        onOpenReply={() => onCommentClick?.(reply)}
+                        onOpenParent={(post) => onSelectPost?.(post)} />
                 ))}
                 {isFetchingNextPage && (
                     <div className="py-8 flex justify-center"><Icons.Loader2 className="animate-spin text-gray-700" size={20} /></div>

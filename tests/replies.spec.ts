@@ -1,0 +1,139 @@
+import { test, expect, type Page } from '@playwright/test';
+import { mockBluesky, ALICE, BOB } from './mockBluesky';
+
+// Profile → Replies, design "B · Thread" (owner 2026-12-08, docs/design/profile-replies/options-1.png):
+// the post answered first (its author, 2 lines, a thumbnail when it has media), the reply under it.
+// A tap on a reply opens the thread like a reply notification: the post behind, the comments drawer in
+// front at the reply's level, the reply highlighted; back goes up level by level.
+
+const CORS_HEADERS = {
+  'access-control-allow-origin': '*',
+  'access-control-allow-headers': '*',
+  'access-control-allow-methods': 'GET, POST, OPTIONS',
+};
+const json = (body: unknown) => ({ status: 200, headers: CORS_HEADERS, contentType: 'application/json', body: JSON.stringify(body) });
+const CID = 'bafyreidfayvfuwqa7qlnopdjiqrxzs6blmoeu4rujcjtnci5beludirz2a';
+const AT = '2026-01-15T11:30:00.000Z';
+
+const postView = (id: string, author: any, text: string, reply?: { root: any; parent: any }) => ({
+  $type: 'app.bsky.feed.defs#postView',
+  uri: `at://${author.did}/app.bsky.feed.post/${id}`, cid: CID, author,
+  record: { $type: 'app.bsky.feed.post', text, createdAt: AT, ...(reply ? { reply: { root: { uri: reply.root.uri, cid: CID }, parent: { uri: reply.parent.uri, cid: CID } } } : {}) },
+  replyCount: 0, repostCount: 0, likeCount: 4, quoteCount: 0, indexedAt: AT, viewer: {}, labels: [],
+});
+const IMAGES = { $type: 'app.bsky.embed.images#view', images: [{ thumb: 'https://img.mock.test/portrait.svg', fullsize: 'https://img.mock.test/portrait.svg', alt: '', aspectRatio: { width: 900, height: 1600 } }] };
+// Bob's photo ← Bob "Level one" ← my reply (in Bob's thread); my reply straight to the photo; a reply to a deleted post.
+const ROOT = { ...postView('portrait', BOB, 'A portrait photo with a caption that is long enough to wrap onto a second line.'), embed: IMAGES };
+const LEVEL1 = postView('lvl1', BOB, 'Level one comment.', { root: ROOT, parent: ROOT });
+const DEEP = postView('deep', ALICE, 'My answer deep in the thread.', { root: ROOT, parent: LEVEL1 });
+const DIRECT = postView('direct', ALICE, 'Nice photo!', { root: ROOT, parent: ROOT });
+const GONE_URI = `at://${BOB.did}/app.bsky.feed.post/gone`;
+const ORPHAN = postView('orphan', ALICE, 'Thanks for organising this.', { root: { uri: GONE_URI }, parent: { uri: GONE_URI } });
+const OWN_POST = { ...postView('own', ALICE, 'My own root post.'), embed: IMAGES };
+
+const node = (post: any, extra: any = {}) => ({ $type: 'app.bsky.feed.defs#threadViewPost', post, ...extra });
+const FULL = node(ROOT, { replies: [
+  node(LEVEL1, { replies: [node(DEEP, { replies: [] })] }),
+  node(DIRECT, { replies: [] }),
+] });
+const UP: Record<string, any> = {
+  [DEEP.uri]: node(DEEP, { parent: node(LEVEL1, { parent: node(ROOT) }) }),
+  [DIRECT.uri]: node(DIRECT, { parent: node(ROOT) }),
+};
+
+const openReplies = async (page: Page) => {
+  await mockBluesky(page);
+  await page.route(/app\.bsky\.feed\.getAuthorFeed/, (route) => {
+    if (new URL(route.request().url()).searchParams.get('filter') !== 'posts_with_replies') return route.fallback();
+    return route.fulfill(json({ feed: [
+      { post: DEEP, reply: { root: ROOT, parent: LEVEL1 } },
+      { post: OWN_POST }, // a post of mine: not a reply, not in this tab
+      { post: DIRECT, reply: { root: ROOT, parent: ROOT } },
+      { post: ORPHAN, reply: { root: { $type: 'app.bsky.feed.defs#notFoundPost', uri: GONE_URI, notFound: true }, parent: { $type: 'app.bsky.feed.defs#notFoundPost', uri: GONE_URI, notFound: true } } },
+    ] }));
+  });
+  await page.route(/app\.bsky\.feed\.getPostThread/, (route) => {
+    const uri = new URL(route.request().url()).searchParams.get('uri') ?? '';
+    return route.fulfill(json({ thread: uri === ROOT.uri ? FULL : UP[uri] ?? FULL }));
+  });
+  await page.goto('/');
+  await expect(page.getByText('A portrait photo with a caption').first()).toBeVisible();
+  await page.waitForLoadState('networkidle');
+  await page.waitForTimeout(1000);
+  await page.locator('div[class*="z-[66]"] button').nth(4).click(); // my profile
+  await page.waitForTimeout(900);
+  await page.locator('[data-profile-tabs] button[aria-label="Replies"]').filter({ visible: true }).first().click();
+  await expect(page.locator('[data-reply-row]').first()).toBeVisible();
+};
+const back = async (page: Page) => {
+  await page.evaluate(() => history.back());
+  await page.waitForTimeout(900);
+};
+const currentTab = (page: Page) => page.locator('div.snap-x.snap-mandatory').first()
+  .evaluate((el) => Math.round(el.scrollLeft / el.clientWidth));
+/** The level of the comments drawer on screen: the reply it shows on top, or 'root'. */
+const level = (page: Page) => page.evaluate(() => {
+  const strip = [...document.querySelectorAll<HTMLElement>('div.absolute.inset-0.flex')].find((el) => el.style.transform.startsWith('translateX'));
+  if (!strip) return null;
+  const depth = Math.round(-parseFloat(strip.style.transform.replace('translateX(', '')) / 100);
+  if (depth === 0) return 'root';
+  return strip.children[depth]?.querySelector('[data-comment]')?.getAttribute('data-comment') ?? null;
+});
+const row = (page: Page, post: { uri: string }) => page.locator(`[data-reply-row="${post.uri}"]`);
+
+test('only replies, each under the post it answers: its author, text, thumbnail, thread and deleted posts', async ({ page }) => {
+  await openReplies(page);
+  await expect(page.locator('[data-reply-row]')).toHaveCount(3);
+  await expect(page.getByText('My own root post.')).toHaveCount(0);
+
+  // A reply inside Bob's thread: the comment answered, "in Bob Mock's thread", no thumbnail (no media).
+  const deep = row(page, DEEP);
+  await expect(deep.locator('[data-reply-parent]')).toContainText('Level one comment.');
+  await expect(deep.locator('[data-reply-parent]')).toContainText('in Bob Mock’s thread');
+  await expect(deep.locator('[data-reply-thumb]')).toHaveCount(0);
+  await expect(deep.locator('[data-reply-own]')).toContainText('My answer deep in the thread.');
+  // The post answered comes first.
+  const [p, r] = [await deep.locator('[data-reply-parent]').boundingBox(), await deep.locator('[data-reply-own]').boundingBox()];
+  expect(p!.y).toBeLessThan(r!.y);
+
+  // A reply to the photo: its thumbnail on the right of its text.
+  const direct = row(page, DIRECT);
+  await expect(direct.locator('[data-reply-thumb]')).toBeVisible();
+  await expect(direct.locator('[data-reply-parent]')).not.toContainText('thread');
+
+  // The post answered was deleted.
+  await expect(row(page, ORPHAN)).toContainText('Post deleted or not available');
+});
+
+test('a tap on a reply opens the post and the comments at its level, the reply highlighted; back goes up', async ({ page }) => {
+  await openReplies(page);
+  await row(page, DEEP).locator('[data-reply-own]').click();
+  await expect.poll(() => level(page)).toBe(LEVEL1.uri);
+  await expect(page.locator('[data-focused]')).toHaveAttribute('data-comment', DEEP.uri);
+  await expect(page.locator('[data-focused]')).toBeInViewport();
+  expect(await currentTab(page)).toBe(3);
+
+  await back(page);
+  expect(await level(page)).toBe('root');
+  await back(page); // comments closed, the post stays
+  await expect(page.locator('[data-comment]')).toHaveCount(0);
+  await back(page); // the post closes: the Replies tab, as it was
+  await expect(row(page, DEEP)).toBeInViewport();
+  expect(await currentTab(page)).toBe(3);
+});
+
+test('a tap on the post answered opens that post, without the comments', async ({ page }) => {
+  await openReplies(page);
+  await row(page, DIRECT).locator('[data-reply-parent]').click();
+  await page.waitForTimeout(800);
+  await expect(page.getByRole('button', { name: 'Back' }).filter({ visible: true }).first()).toBeVisible();
+  await expect(page.locator('[data-reply-row]').first()).not.toBeInViewport();
+  await expect(page.locator('[data-comment]')).toHaveCount(0);
+});
+
+test("a photo in a row opens that person's card", async ({ page }) => {
+  await openReplies(page);
+  await row(page, DIRECT).locator('img').first().click();
+  await expect(page.locator('div[class*="z-[900]"] img[alt="Bob Mock"]')).toBeInViewport();
+});
+

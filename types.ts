@@ -77,6 +77,9 @@ export interface Post {
   raw?: any;
   /** In a feed, a reply: who it answers (for the Following feed's reply filters). */
   feedReply?: { parentAuthorDid?: string; parentAuthorFollowed: boolean };
+  /** Profile → Replies: the post this one answers (null when it was deleted or can't be seen), and
+   *  whose thread it is in when that post is itself a reply (`threadAuthor`). */
+  replyParent?: { post: Post | null; threadAuthor?: string };
   /** Set by moderation: the media is covered by this warning until tapped. */
   contentWarning?: string;
   /** Explore: the community feed this post came from (services/exploreTopics.ts). */

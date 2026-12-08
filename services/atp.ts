@@ -213,6 +213,16 @@ export const getAuthorFeed = async (actor: string, filter: string = 'posts_no_re
         if (item.reason?.$type === 'app.bsky.feed.defs#reasonRepost') {
             p.repostedBy = mapProfileToUser(item.reason.by);
         }
+        // A reply (Replies tab): the post it answers, shown above it. Bluesky sends a notFound /
+        // blocked view when that post is gone or hidden from me.
+        if (item.post?.record?.reply) {
+            const parent = item.reply?.parent, root = item.reply?.root;
+            const isView = (v: any) => !!v && (v.$type === 'app.bsky.feed.defs#postView' || (!v.$type && v.record && v.author));
+            const parentPost = isView(parent) ? mapPostToLocal(parent) : null;
+            const threadAuthor = isView(root) && parentPost && root.uri !== parent.uri
+                ? (root.author?.displayName || root.author?.handle) as string : undefined;
+            p.replyParent = { post: parentPost, threadAuthor };
+        }
         return p;
     });
     return { posts, cursor: res.data.cursor };
