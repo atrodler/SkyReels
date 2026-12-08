@@ -2,8 +2,13 @@ import React from 'react';
 import { Icons, linkifyText } from '../constants';
 import UserHandle from './UserHandle';
 
-/** Shared look of the buttons in the profile's action row (44 px squares). */
-export const PROFILE_ACTION_BUTTON = 'h-11 w-11 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-white flex items-center justify-center transition-all active:scale-90 shadow-lg';
+/** Shared look of the buttons in the profile's action row: compact 32 px squares (owner 2026-12-08). */
+export const PROFILE_ACTION_BUTTON = 'h-8 w-8 flex-shrink-0 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-white flex items-center justify-center transition-all active:scale-90';
+/** Size of the icons in those buttons. */
+export const PROFILE_ACTION_ICON = 16;
+/** The wide button of the row (Follow / Following / Edit profile), as tall as the squares. */
+export const profileMainButton = (filled: boolean) =>
+    `h-8 flex-1 rounded-xl font-bold text-[12px] active:scale-95 transition-all ${filled ? 'bg-white text-black' : 'bg-white/10 text-white border border-white/20'}`;
 
 interface ProfileSummaryProps {
     displayName: string;
@@ -16,6 +21,7 @@ interface ProfileSummaryProps {
     isBioExpanded: boolean;
     onToggleBio: () => void;
     onBioHandleClick?: (handle: string) => void;
+    onBioTagClick?: (tag: string) => void;
     /** The handle pill: identity details (DID, PDS host) open only from here. */
     onOpenIdentity?: () => void;
     onAvatarClick?: (e: React.MouseEvent) => void;
@@ -30,79 +36,76 @@ interface ProfileSummaryProps {
 }
 
 const Stat: React.FC<{ value: number; label: string; onClick?: () => void; last?: boolean }> = ({ value, label, onClick, last }) => (
-    <div
-        className={`text-center flex-1 ${last ? '' : 'border-r border-white/5'} ${onClick ? 'cursor-pointer hover:bg-white/5 active:bg-white/10 rounded-lg transition-colors' : ''}`}
+    <button
+        type="button"
+        data-profile-stat={label.toLowerCase()}
+        className={`h-full text-center flex-1 flex flex-col items-center justify-center ${last ? '' : 'border-r border-white/5'} ${onClick ? 'hover:bg-white/5 active:bg-white/10' : 'cursor-default'} transition-colors`}
         onClick={onClick}
     >
-        <div className="text-base font-black text-white">{(value || 0).toLocaleString()}</div>
-        <div className="text-[9px] uppercase font-bold text-gray-500">{label}</div>
-    </div>
+        <span className="text-[13px] font-black text-white leading-tight">{(value || 0).toLocaleString()}</span>
+        <span className="text-[7.5px] uppercase font-bold text-gray-500 leading-none">{label}</span>
+    </button>
 );
 
 /**
  * Name, handle pill, avatar, stats, actions and bio of a profile. The profile
  * card (UserCardModal) and the full profile (ProfileTab) both use it, so going
  * from one to the other keeps every element in the same place.
+ *
+ * Design "B · more compact" (owner 2026-12-08, docs/design/profile/options-3.png): name over the handle
+ * pill on the left, the photo on the right as tall as those two; the stats box full width; the
+ * action row; the real bio (never a made-up one), three lines ending in "…" — a tap anywhere on it
+ * opens it whole, a tap on a link / @handle / #tag opens that instead.
  */
 const ProfileSummary: React.FC<ProfileSummaryProps> = ({
     displayName, handle, avatarUrl, postsCount, followers, following, bio,
-    isBioExpanded, onToggleBio, onBioHandleClick, onOpenIdentity, onAvatarClick, avatarRef,
+    isBioExpanded, onToggleBio, onBioHandleClick, onBioTagClick, onOpenIdentity, onAvatarClick, avatarRef,
     onPostsClick, onFollowersClick, onFollowingClick, actions, children,
 }) => {
-    const shouldTruncate = bio.length > 140;
+    const text = bio.trim();
     return (
-        <div className="flex flex-col">
-            {/* Name + avatar on top, stats below */}
-            <div className="relative w-full h-[146px] mb-1">
-                <div className="absolute top-0 left-0 right-[76px] flex flex-col justify-center items-start text-left">
-                    <h2 className="text-2xl font-black text-white leading-tight truncate tracking-tighter w-full">{displayName}</h2>
+        <div className="flex flex-col gap-2.5">
+            {/* Name + handle pill; the photo as tall as both (20 px name + 6 + 22 px pill = 52). */}
+            <div className="flex items-center gap-3">
+                <div className="flex-1 min-w-0 flex flex-col items-start gap-1.5">
+                    <h2 className="text-[20px] h-6 font-black text-white leading-6 truncate tracking-tight w-full">{displayName}</h2>
                     <button
                         onClick={onOpenIdentity}
                         aria-label="Identity details"
-                        className="mt-1 transform active:scale-[0.95] inline-flex items-center gap-1 cursor-pointer group hover:opacity-80 transition-opacity origin-left"
+                        className="max-w-full transform active:scale-[0.95] inline-flex items-center gap-1 cursor-pointer group hover:opacity-80 transition-opacity origin-left"
                     >
-                        <UserHandle handle={handle} /><Icons.ChevronRight size={12} className="text-white/30 group-hover:text-white/60 transition-colors" />
+                        <UserHandle handle={handle} /><Icons.ChevronRight size={12} className="flex-shrink-0 text-white/30 group-hover:text-white/60 transition-colors" />
                     </button>
                 </div>
-
-                <div className="absolute top-[76px] left-0 w-full">
-                    <div className="flex items-center justify-between bg-white/5 rounded-2xl p-2.5 border border-white/5 shadow-inner h-[58px]">
-                        <Stat value={postsCount} label="Posts" onClick={onPostsClick} />
-                        <Stat value={followers} label="Followers" onClick={onFollowersClick} />
-                        <Stat value={following} label="Following" onClick={onFollowingClick} last />
-                    </div>
-                </div>
-
-                <div className="absolute top-0 right-0 w-16 h-16">
-                    <div
-                        className="w-full h-full rounded-full p-[2px] bg-gradient-to-tr from-white/20 to-white/5 border border-white/10 shadow-xl overflow-hidden active:scale-95 transition-transform cursor-pointer"
-                        onClick={onAvatarClick}
-                    >
-                        <img ref={avatarRef} src={avatarUrl} className="w-full h-full rounded-full object-cover bg-black" alt={displayName} />
-                    </div>
+                <div
+                    data-profile-avatar
+                    className="w-[52px] h-[52px] flex-shrink-0 rounded-full p-[2px] bg-gradient-to-tr from-white/20 to-white/5 border border-white/10 overflow-hidden active:scale-95 transition-transform cursor-pointer"
+                    onClick={onAvatarClick}
+                >
+                    <img ref={avatarRef} src={avatarUrl} className="w-full h-full rounded-full object-cover bg-black" alt={displayName} />
                 </div>
             </div>
 
-            <div className="flex flex-col gap-1.5">
-                <div className="flex items-center gap-2">{actions}</div>
-
-                <div className="px-1 mt-1">
-                    <p className={`text-[13px] text-gray-300 leading-relaxed font-medium ${isBioExpanded ? '' : 'line-clamp-3'}`}>
-                        {linkifyText(bio, onBioHandleClick)}
-                    </p>
-                    {shouldTruncate && (
-                        <button
-                            onClick={onToggleBio}
-                            className="text-[11px] font-bold text-gray-500 hover:text-white mt-1 uppercase tracking-wide flex items-center gap-1"
-                        >
-                            {isBioExpanded ? 'Show less' : 'Show more'}
-                            <Icons.ChevronDown size={10} className={`transition-transform ${isBioExpanded ? 'rotate-180' : ''}`} />
-                        </button>
-                    )}
-                </div>
-
-                {children}
+            <div data-profile-stats className="flex items-stretch bg-white/5 rounded-xl border border-white/5 h-[38px] overflow-hidden">
+                <Stat value={postsCount} label="Posts" onClick={onPostsClick} />
+                <Stat value={followers} label="Followers" onClick={onFollowersClick} />
+                <Stat value={following} label="Following" onClick={onFollowingClick} last />
             </div>
+
+            <div className="flex items-center gap-2">{actions}</div>
+
+            {text && (
+                <p
+                    data-profile-bio
+                    data-expanded={isBioExpanded || undefined}
+                    onClick={onToggleBio}
+                    className={`px-0.5 text-[11.5px] text-gray-300 leading-snug font-medium whitespace-pre-line break-words cursor-pointer ${isBioExpanded ? '' : 'line-clamp-3'}`}
+                >
+                    {linkifyText(text, onBioHandleClick, undefined, onBioTagClick)}
+                </p>
+            )}
+
+            {children}
         </div>
     );
 };

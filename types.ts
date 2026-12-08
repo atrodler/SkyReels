@@ -45,6 +45,8 @@ export interface Post {
   id: string; // Maps to the AT Proto URI
   uri: string; // Explicit URI for API calls (Required for Real Data)
   cid: string; // Content ID (Version hash) for API calls (Required for Real Data)
+  /** The pinned post at the top of its author's profile (author feed, reasonPin). */
+  isPinned?: boolean;
   author: User;
   text: string;
   facets?: any[]; // Rich text facets (links, mentions)

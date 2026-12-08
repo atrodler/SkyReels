@@ -4,7 +4,9 @@ import { useOpeningSlide } from '../hooks/useOpeningSlide';
 import { useSheetDrag } from '../hooks/useSheetDrag';
 import { Icons } from '../constants';
 import { Post } from '../types';
-import { agent, muteUser, blockUser, muteThread, deletePost, pinPost, updateInteractionSettings } from '../services/atp';
+import { agent, muteUser, blockUser, muteThread, deletePost, setPinnedPost, updateInteractionSettings } from '../services/atp';
+import { useQueryClient } from '@tanstack/react-query';
+import { KEY_AUTHOR_FEED } from '../hooks/queryKeys';
 import { hidePost, replyAudienceFromRules, type ReplyAudience } from '../services/preferences';
 import { SettingRow, REPLY_AUDIENCE_OPTIONS, type SettingItem } from './SettingsParts';
 import { PLAYBACK_RATES } from '../utils/deviceSettings';
@@ -409,18 +411,17 @@ const ContextMenuDrawer: React.FC<ContextMenuDrawerProps> = ({ isOpen, onClose, 
         }
     };
 
+    // Pin / unpin on my profile: the post becomes the first of my Posts grid.
+    const queryClient = useQueryClient();
+    const isPinned = !!(post?.isPinned || (post as any)?.raw?.viewer?.pinned);
     const handlePinAction = async () => {
-        if (post?.uri && post.cid) {
-            try {
-                const success = await pinPost(post.uri, post.cid);
-                if (success) {
-                    showToast('Post pinned to profile');
-                } else {
-                    showToast('Failed to pin post');
-                }
-            } catch {
-                showToast('Failed to pin post');
-            }
+        if (!post?.uri || !post.cid) return;
+        try {
+            await setPinnedPost(isPinned ? null : { uri: post.uri, cid: post.cid });
+            showToast(isPinned ? 'Post unpinned' : 'Post pinned to profile');
+            queryClient.invalidateQueries({ queryKey: [KEY_AUTHOR_FEED, agent.session?.did] });
+        } catch {
+            showToast(isPinned ? 'Failed to unpin post' : 'Failed to pin post');
         }
     };
 
@@ -478,7 +479,7 @@ const ContextMenuDrawer: React.FC<ContextMenuDrawerProps> = ({ isOpen, onClose, 
                                 expandedId={expandedId}
                                 onExpand={setExpandedId}
                                 items={[
-                                    { id: 'pin', label: 'Pin to profile', icon: 'Pin', kind: 'action', onSelect: handlePinAction },
+                                    { id: 'pin', label: isPinned ? 'Unpin from profile' : 'Pin to profile', icon: isPinned ? 'PinOff' : 'Pin', kind: 'action', onSelect: handlePinAction },
                                     { id: 'replies', label: 'Who can reply', icon: 'MessageSquare', kind: 'choice', options: REPLY_AUDIENCE_OPTIONS, value: replyAudience, onSelect: handleReplyAudience },
                                 ]}
                             />

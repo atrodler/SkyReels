@@ -3,300 +3,231 @@ import { useOpeningSlide } from '../hooks/useOpeningSlide';
 import { useSheetDrag } from '../hooks/useSheetDrag';
 import { User } from '../types';
 import { Icons } from '../constants';
-import { getFollowers, getFollowing } from '../services/atp';
+import { agent, getFollowers, getFollowing, getKnownFollowers } from '../services/atp';
 import { useFollowMutation, useUnfollowMutation } from '../hooks/useQueries';
+
+/*
+ * Followers / Following of a profile (owner 2026-12-08): two separate drawers (no tabs), each with
+ * its title, in the "New message" drawer's look — glass sheet, a search field, and the people in one
+ * rounded box that scrolls inside itself, so its top and bottom corners stay round while scrolling.
+ * The people I already follow come first: for Followers Bluesky lists them whole
+ * (`getKnownFollowers`); for Following they are moved up as pages load.
+ */
+
 interface FollowsDrawerProps {
     isOpen: boolean;
     onClose: () => void;
     user: User | null;
+    /** Which drawer this is. */
     initialType: 'followers' | 'following';
     onUserClick?: (user: User) => void;
 }
 
-const TABS: { id: 'followers' | 'following'; label: string }[] = [
-    { id: 'followers', label: 'Followers' },
-    { id: 'following', label: 'Following' },
-];
+const PAGE = 100;
+const followedByMe = (u: User) => !!(u as any).viewer?.following;
+
+/** People I follow first, otherwise in Bluesky's order; no one twice. */
+const orderPeople = (known: User[], list: User[]) => {
+    const seen = new Set<string>();
+    const unique = [...known, ...list].filter(u => !seen.has(u.id) && !!seen.add(u.id));
+    return [...unique.filter(followedByMe), ...unique.filter(u => !followedByMe(u))];
+};
 
 const FollowsDrawer: React.FC<FollowsDrawerProps> = ({ isOpen, onClose, user, initialType, onUserClick }) => {
     const [isRendered, setIsRendered] = useState(false);
     const [isAnimating, setIsAnimating] = useState(false);
     const drawerRef = useRef<HTMLDivElement>(null);
-
     const followMutation = useFollowMutation();
     const unfollowMutation = useUnfollowMutation();
 
-    const [activeTab, setActiveTab] = useState<'followers' | 'following'>(initialType);
-    const [users, setUsers] = useState<User[]>([]);
+    const type = initialType;
+    const [known, setKnown] = useState<User[]>([]);
+    const [list, setList] = useState<User[]>([]);
     const [cursor, setCursor] = useState<string | undefined>(undefined);
     const [isLoading, setIsLoading] = useState(false);
     const [isFetchingMore, setIsFetchingMore] = useState(false);
-    const [followingCache, setFollowingCache] = useState<Record<string, boolean>>({});
-    const scrollRef = useRef<HTMLDivElement>(null);
+    const [failed, setFailed] = useState(false);
+    /** My follow record per person (uri), or '' while following without one yet / null when not following. */
+    const [followState, setFollowState] = useState<Record<string, string | null>>({});
+    const [query, setQuery] = useState('');
     const observerTarget = useRef<HTMLDivElement>(null);
-
-    // Search state
-    const [isSearchActive, setIsSearchActive] = useState(false);
-    const [searchQuery, setSearchQuery] = useState('');
-    const searchInputRef = useRef<HTMLInputElement>(null);
-
-    // Sliding pill tab refs
-    const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
-    const pillRef = useRef<HTMLDivElement>(null);
-    const tabsContainerRef = useRef<HTMLDivElement>(null);
-
-    useEffect(() => {
-        const updatePill = () => {
-            const activeEl = tabRefs.current[activeTab];
-            const pillEl = pillRef.current;
-            if (activeEl && pillEl) {
-                pillEl.style.transform = `translateX(${activeEl.offsetLeft}px)`;
-                pillEl.style.width = `${activeEl.offsetWidth}px`;
-            }
-        };
-        requestAnimationFrame(updatePill);
-    }, [activeTab, isRendered]);
+    const loadId = useRef(0);
 
     useEffect(() => {
         let timeout: ReturnType<typeof setTimeout>;
-        if (isOpen) {
-            setIsRendered(true);
-            setIsSearchActive(false);
-            setSearchQuery('');
-        } else {
+        if (isOpen) setIsRendered(true);
+        else {
             setIsAnimating(false);
-            timeout = setTimeout(() => setIsRendered(false), 400);
+            timeout = setTimeout(() => { setIsRendered(false); setQuery(''); }, 400);
         }
         return () => clearTimeout(timeout);
     }, [isOpen]);
     useOpeningSlide(isOpen && isRendered, isAnimating, setIsAnimating);
-    useSheetDrag(drawerRef, isRendered && !isSearchActive, onClose);
+    useSheetDrag(drawerRef, isRendered, onClose);
 
-    useEffect(() => {
-        if (isOpen && user) {
-            setActiveTab(initialType);
-            fetchData(initialType, true);
-        }
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [isOpen, user?.id, initialType]);
+    const remember = (users: User[]) => setFollowState(prev => {
+        const next = { ...prev };
+        users.forEach(u => { if (!(u.id in next)) next[u.id] = (u as any).viewer?.following ?? null; });
+        return next;
+    });
 
-    useEffect(() => {
-        if (isSearchActive) setTimeout(() => searchInputRef.current?.focus(), 50);
-    }, [isSearchActive]);
-
-    const fetchData = async (type: 'followers' | 'following', reset = false) => {
+    const load = async (more: boolean) => {
         if (!user) return;
-        if (reset) { setUsers([]); setCursor(undefined); setIsLoading(true); }
-        else setIsFetchingMore(true);
+        const id = more ? loadId.current : ++loadId.current;
+        if (more) setIsFetchingMore(true);
+        else { setKnown([]); setList([]); setCursor(undefined); setFollowState({}); setFailed(false); setIsLoading(true); }
         try {
-            const prevCursor = reset ? undefined : cursor;
-            const data = type === 'followers'
-                ? await getFollowers(user.handle, 50, prevCursor)
-                : await getFollowing(user.handle, 50, prevCursor);
-            setUsers(prev => reset ? data.users : [...prev, ...data.users]);
-            setCursor(data.cursor);
-            const newCache: Record<string, boolean> = {};
-            data.users.forEach(u => { newCache[u.id] = !!(u as any).viewer?.following; });
-            setFollowingCache(prev => reset ? newCache : { ...prev, ...newCache });
+            const [page, knownPage] = await Promise.all([
+                type === 'followers' ? getFollowers(user.id || user.handle, PAGE, more ? cursor : undefined) : getFollowing(user.id || user.handle, PAGE, more ? cursor : undefined),
+                // The followers I follow, complete, so they can all go first.
+                !more && type === 'followers' ? getKnownFollowers(user.id || user.handle).catch(() => [] as User[]) : Promise.resolve(null),
+            ]);
+            if (id !== loadId.current) return;
+            if (knownPage) setKnown(knownPage);
+            setList(prev => more ? [...prev, ...page.users] : page.users);
+            setCursor(page.cursor);
+            remember([...(knownPage ?? []), ...page.users]);
         } catch (e) {
             console.error('FollowsDrawer fetch error', e);
+            if (id === loadId.current && !more) setFailed(true);
         } finally {
-            setIsLoading(false);
-            setIsFetchingMore(false);
+            if (id === loadId.current) { setIsLoading(false); setIsFetchingMore(false); }
         }
     };
+
+    useEffect(() => {
+        if (isOpen && user) load(false);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [isOpen, user?.id, type]);
 
     useEffect(() => {
         const target = observerTarget.current;
         if (!target) return;
         const observer = new IntersectionObserver(([entry]) => {
-            if (entry.isIntersecting && cursor && !isFetchingMore && !isLoading) fetchData(activeTab, false);
+            if (entry.isIntersecting && cursor && !isFetchingMore && !isLoading) load(true);
         }, { threshold: 0.1 });
         observer.observe(target);
         return () => observer.disconnect();
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [cursor, isFetchingMore, isLoading, activeTab]);
+    }, [cursor, isFetchingMore, isLoading, list.length]);
 
-    const filteredUsers = useMemo(() => {
-        if (!searchQuery.trim()) return users;
-        const q = searchQuery.toLowerCase();
-        return users.filter(u => u.displayName?.toLowerCase().includes(q) || u.handle?.toLowerCase().includes(q));
-    }, [users, searchQuery]);
+    useEffect(() => {
+        if (!isOpen) return;
+        const onKey = (e: KeyboardEvent) => {
+            if (e.key !== 'Escape') return;
+            e.stopImmediatePropagation();
+            onClose();
+        };
+        window.addEventListener('keydown', onKey, true);
+        return () => window.removeEventListener('keydown', onKey, true);
+    }, [isOpen, onClose]);
 
-    const handleTabSwitch = (type: 'followers' | 'following') => {
-        if (activeTab === type) return;
-        setSearchQuery('');
-        setActiveTab(type);
-        if (scrollRef.current) scrollRef.current.scrollTop = 0;
-        fetchData(type, true);
-    };
+    const people = useMemo(() => {
+        const all = orderPeople(known, list);
+        const term = query.trim().toLowerCase();
+        return term ? all.filter(u => [u.displayName, u.handle].some(v => (v || '').toLowerCase().includes(term))) : all;
+    }, [known, list, query]);
 
-    const handleToggleFollow = async (e: React.MouseEvent, targetUser: User) => {
+    const toggleFollow = async (e: React.MouseEvent, person: User) => {
         e.stopPropagation();
-        const isCurrentlyFollowing = followingCache[targetUser.id] || false;
-        setFollowingCache(prev => ({ ...prev, [targetUser.id]: !isCurrentlyFollowing }));
-        try {
-            if (isCurrentlyFollowing && (targetUser as any).viewer?.following) await unfollowMutation.mutateAsync((targetUser as any).viewer.following);
-            else await followMutation.mutateAsync(targetUser.id);
-        } catch {
-            setFollowingCache(prev => ({ ...prev, [targetUser.id]: isCurrentlyFollowing }));
+        const before = followState[person.id] ?? null;
+        if (before !== null) {
+            setFollowState(prev => ({ ...prev, [person.id]: null }));
+            try { if (before) await unfollowMutation.mutateAsync(before); else throw new Error('No follow record'); }
+            catch { setFollowState(prev => ({ ...prev, [person.id]: before })); }
+        } else {
+            setFollowState(prev => ({ ...prev, [person.id]: '' }));
+            try {
+                const res: any = await followMutation.mutateAsync(person.id);
+                setFollowState(prev => ({ ...prev, [person.id]: res?.uri ?? '' }));
+            } catch { setFollowState(prev => ({ ...prev, [person.id]: null })); }
         }
     };
 
-
     if (!isRendered) return null;
+    const title = type === 'followers' ? 'Followers' : 'Following';
+    const me = agent.session?.did;
 
     return (
         <div className="absolute inset-0 z-[950] flex items-end justify-center pointer-events-none">
-            {/* Backdrop */}
             <div
-                className={`absolute inset-0 bg-black/50 backdrop-blur-sm pointer-events-auto transition-opacity duration-[400ms] ease-[cubic-bezier(0.32,0.72,0,1)] ${isAnimating ? 'opacity-100' : 'opacity-0'}`}
+                className={`absolute inset-0 bg-black/55 backdrop-blur-[6px] pointer-events-auto transition-opacity duration-[400ms] ease-out ${isAnimating ? 'opacity-100' : 'opacity-0'}`}
                 onClick={onClose}
             />
-
-            {/* Drawer Panel — upload drawer glass style */}
             <div
                 ref={drawerRef}
-                className={`w-full max-w-md bg-zinc-900/50 backdrop-blur-3xl saturate-150 rounded-t-[35px] pointer-events-auto border-t border-white/20 shadow-[0_-10px_40px_rgba(0,0,0,0.5),inset_0_1px_0_0_rgba(255,255,255,0.1)] transform transition-transform duration-[400ms] ease-[cubic-bezier(0.32,0.72,0,1)] will-change-transform ${isAnimating ? 'translate-y-0' : 'translate-y-full'} relative h-[calc(100dvh-70px)] overflow-hidden`}
+                role="dialog"
+                aria-modal="true"
+                aria-label={title}
+                data-follows-drawer={type}
+                className={`relative w-full max-w-md h-[85dvh] flex flex-col rounded-t-[28px] bg-[#0a0a0a]/80 backdrop-blur-3xl border-t border-white/10 pointer-events-auto transition-transform duration-[400ms] ease-[cubic-bezier(0.32,0.72,0,1)] ${isAnimating ? 'translate-y-0' : 'translate-y-full'}`}
             >
-                {/* Sticky Header */}
-                <div
-                    className="absolute top-0 left-0 right-0 z-30 pt-3 px-5 pb-3 border-b border-white/5"
-                >
-                    <div className="w-12 h-1 bg-white/20 rounded-full mx-auto mb-3 pointer-events-none" />
-                    <div className="flex items-center gap-2 h-[36px]">
-                        {isSearchActive ? (
-                            <>
-                                <div className="flex-1 flex items-center gap-2 bg-white/8 border border-white/10 rounded-full px-3 h-full">
-                                    <Icons.Search size={13} className="text-gray-500 flex-shrink-0" />
-                                    <input
-                                        ref={searchInputRef}
-                                        value={searchQuery}
-                                        onChange={e => setSearchQuery(e.target.value)}
-                                        placeholder={`Search ${activeTab}…`}
-                                        className="flex-1 bg-transparent text-[13px] text-white placeholder-gray-600 outline-none font-medium min-w-0"
-                                    />
-                                    {searchQuery && (
-                                        <button onClick={() => setSearchQuery('')} className="text-gray-500 hover:text-white transition-colors">
-                                            <Icons.X size={12} strokeWidth={3} />
-                                        </button>
-                                    )}
-                                </div>
-                                <button
-                                    onClick={() => { setIsSearchActive(false); setSearchQuery(''); }}
-                                    className="text-[13px] font-bold text-blue-400 hover:text-blue-300 transition-colors px-1 whitespace-nowrap"
-                                >
-                                    Cancel
-                                </button>
-                            </>
-                        ) : (
-                            <>
-                                <div className="flex-1 min-w-0">
-                                    <p className="text-[15px] font-black text-white truncate leading-none">
-                                        {user?.displayName || user?.handle || 'Connections'}
-                                    </p>
-                                    {user?.handle && (
-                                        <p className="text-[11px] text-gray-500 font-medium mt-0.5 truncate">@{user.handle}</p>
-                                    )}
-                                </div>
-                                <button
-                                    onClick={() => setIsSearchActive(true)}
-                                    className="w-8 h-8 rounded-full bg-white/5 hover:bg-white/10 flex items-center justify-center text-gray-400 hover:text-white transition-colors flex-shrink-0"
-                                >
-                                    <Icons.Search size={15} />
-                                </button>
-                                <button
-                                    onClick={onClose}
-                                    className="w-8 h-8 rounded-full bg-white/5 hover:bg-white/10 flex items-center justify-center text-gray-400 hover:text-white transition-colors flex-shrink-0"
-                                >
-                                    <Icons.X size={16} strokeWidth={3} />
-                                </button>
-                            </>
+                <div className="px-4 pt-2 shrink-0">
+                    <div className="mx-auto w-10 h-1.5 rounded-full bg-white/20 mb-3" />
+                    <div className="flex items-center justify-between gap-3 h-[40px]">
+                        <div className="min-w-0">
+                            <h2 className="text-[18px] font-black text-white leading-tight">{title}</h2>
+                            <p className="text-[11.5px] text-gray-500 truncate leading-tight">{user?.displayName || user?.handle}</p>
+                        </div>
+                        <button onClick={onClose} className="h-[30px] px-3.5 rounded-full bg-white text-black text-[12px] font-black uppercase tracking-wide active:scale-95 transition-transform shrink-0">Done</button>
+                    </div>
+                    <div className="mt-3 h-[40px] rounded-[12px] bg-white/5 border border-white/10 flex items-center gap-2.5 px-3.5 focus-within:bg-white/10 transition-colors">
+                        <Icons.Search size={16} className="text-gray-500 flex-shrink-0" />
+                        <input
+                            type="text"
+                            value={query}
+                            onChange={(e) => setQuery(e.target.value)}
+                            placeholder={`Search ${title.toLowerCase()}`}
+                            className="bg-transparent text-[14px] w-full focus:outline-none placeholder-gray-500 text-gray-200"
+                        />
+                        {query && (
+                            <button onClick={() => setQuery('')} aria-label="Clear search" className="text-gray-500 hover:text-white"><Icons.X size={14} strokeWidth={3} /></button>
                         )}
                     </div>
                 </div>
 
-                {/* Scrollable Content */}
-                <div ref={scrollRef} className="absolute top-[84px] bottom-0 left-0 right-0 overflow-y-auto no-scrollbar">
-                    {/* User list */}
+                {/* Only the list scrolls, inside its own rounded box, so its corners stay. */}
+                <div className="flex-1 min-h-0 flex flex-col px-4 pt-4 pb-[calc(16px+env(safe-area-inset-bottom))]">
                     {isLoading ? (
-                        <div className="flex items-center justify-center h-40">
-                            <Icons.Loader2 className="animate-spin text-white/30" size={24} />
-                        </div>
-                    ) : filteredUsers.length === 0 ? (
-                        <div className="flex flex-col items-center justify-center h-40 text-center px-8">
-                            <div className="w-12 h-12 rounded-2xl bg-white/5 border border-white/5 flex items-center justify-center mb-3 text-gray-600">
-                                {searchQuery ? <Icons.Search size={20} /> : <Icons.Users size={20} />}
-                            </div>
-                            <p className="text-white font-bold text-[13px]">
-                                {searchQuery ? 'No results' : `No ${activeTab}`}
-                            </p>
-                            <p className="text-gray-600 text-xs mt-1 font-medium">
-                                {searchQuery ? `Nothing matched "${searchQuery}"` : activeTab === 'followers' ? 'No followers yet.' : 'Not following anyone yet.'}
-                            </p>
-                        </div>
+                        <div className="py-10 flex justify-center"><Icons.Loader2 size={22} className="animate-spin text-gray-500" /></div>
+                    ) : failed ? (
+                        <button onClick={() => load(false)} className="py-8 text-center text-[13px] text-gray-400">Couldn't load. <span className="font-bold text-white">Try again</span></button>
+                    ) : people.length === 0 ? (
+                        <p className="py-8 text-center text-[13px] text-gray-500">
+                            {query ? 'No one found' : type === 'followers' ? 'No followers yet' : 'Not following anyone yet'}
+                        </p>
                     ) : (
-                        <div className="px-3 pt-2 pb-20 flex flex-col gap-px">
-                            {filteredUsers.map(u => {
-                                const isFollowing = followingCache[u.id] || false;
+                        <div className="min-h-0 overflow-y-auto no-scrollbar rounded-[18px] bg-white/5 border border-white/10" data-follows-list>
+                            {people.map(person => {
+                                const following = (followState[person.id] ?? null) !== null;
                                 return (
                                     <div
-                                        key={u.id}
-                                        className="flex items-center gap-3 px-3 py-2.5 rounded-2xl bg-white/[0.04] hover:bg-white/[0.07] transition-colors cursor-pointer active:scale-[0.99]"
-                                        onClick={() => { onUserClick?.(u); onClose(); }}
+                                        key={person.id}
+                                        data-follows-row={person.handle}
+                                        onClick={() => { onUserClick?.(person); onClose(); }}
+                                        className="w-full h-[60px] px-3.5 flex items-center gap-3 text-left border-b border-white/[0.06] last:border-b-0 cursor-pointer active:bg-white/10 transition-colors"
                                     >
-                                        <img
-                                            src={u.avatarUrl || `https://api.dicebear.com/7.x/avatars/svg?seed=${u.handle}`}
-                                            className="w-10 h-10 rounded-full border border-white/10 object-cover bg-black flex-shrink-0"
-                                            alt={u.displayName}
-                                        />
-                                        <div className="flex-1 min-w-0">
-                                            <div className="text-[13px] font-bold text-white truncate leading-tight">{u.displayName || u.handle}</div>
-                                            <div className="text-[11px] text-gray-500 font-medium truncate">@{u.handle}</div>
-                                        </div>
-                                        <button
-                                            onClick={e => handleToggleFollow(e, u)}
-                                            className={`h-7 px-3.5 rounded-full font-bold text-[11px] tracking-wide shrink-0 transition-all active:scale-95 border ${isFollowing
-                                                ? 'bg-transparent text-white border-white/15 hover:border-red-500/50 hover:text-red-400'
-                                                : 'bg-white text-black border-transparent hover:bg-white/90'
-                                            }`}
-                                        >
-                                            {isFollowing ? 'Following' : 'Follow'}
-                                        </button>
+                                        <img src={person.avatarUrl} alt="" className="w-[38px] h-[38px] rounded-full object-cover bg-gray-800 border border-white/10 shrink-0" />
+                                        <span className="flex-1 min-w-0 leading-tight">
+                                            <span className="block text-[14px] font-bold text-white truncate">{person.displayName || person.handle}</span>
+                                            <span className="block text-[12px] text-gray-400 truncate">@{person.handle}</span>
+                                        </span>
+                                        {person.id !== me && (
+                                            <button
+                                                onClick={(e) => toggleFollow(e, person)}
+                                                aria-pressed={following}
+                                                className={`h-7 px-3.5 rounded-full font-bold text-[11px] shrink-0 transition-all active:scale-95 border ${following ? 'bg-transparent text-white border-white/15' : 'bg-white text-black border-transparent'}`}
+                                            >
+                                                {following ? 'Following' : 'Follow'}
+                                            </button>
+                                        )}
                                     </div>
                                 );
                             })}
-                            {isFetchingMore && (
-                                <div className="py-3 flex justify-center">
-                                    <Icons.Loader2 className="animate-spin text-white/30" size={18} />
-                                </div>
-                            )}
-                            <div ref={observerTarget} className="h-4 w-full" />
+                            {isFetchingMore && <div className="py-3 flex justify-center"><Icons.Loader2 className="animate-spin text-white/30" size={18} /></div>}
+                            <div ref={observerTarget} className="h-px w-full" />
                         </div>
                     )}
-                </div>
-
-                {/* Tab bar — always fixed at the bottom of the drawer */}
-                <div className="absolute bottom-0 left-0 right-0 z-30 flex justify-center pb-4 pt-2 bg-gradient-to-t from-zinc-900/80 to-transparent pointer-events-none">
-                    <div ref={tabsContainerRef} className="pointer-events-auto flex items-center h-[40px] bg-black/50 backdrop-blur-3xl border border-white/20 rounded-full p-1 shadow-2xl gap-1 relative">
-                        <div
-                            ref={pillRef}
-                            className="absolute h-[32px] bg-white rounded-full transition-all duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]"
-                        />
-                        {TABS.map(tab => {
-                            const isActive = activeTab === tab.id;
-                            return (
-                                <button
-                                    key={tab.id}
-                                    ref={el => { tabRefs.current[tab.id] = el; }}
-                                    onClick={() => handleTabSwitch(tab.id)}
-                                    className={`relative z-10 h-[32px] px-4 flex items-center rounded-full text-[13px] font-bold transition-colors duration-300 whitespace-nowrap ${isActive ? 'text-black' : 'text-white/70 hover:text-white'}`}
-                                >
-                                    {tab.label}
-                                </button>
-                            );
-                        })}
-                    </div>
                 </div>
             </div>
         </div>

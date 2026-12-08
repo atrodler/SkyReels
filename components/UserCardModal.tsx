@@ -4,7 +4,7 @@ import React, { useEffect, useState, useRef } from 'react';
 import { useOpeningSlide } from '../hooks/useOpeningSlide';
 import { Icons, PUBLIC_SERVERS, linkifyText, extractProfileLinks } from '../constants';
 import { User } from '../types';
-import ProfileSummary, { PROFILE_ACTION_BUTTON } from './ProfileSummary';
+import ProfileSummary, { PROFILE_ACTION_BUTTON, PROFILE_ACTION_ICON, profileMainButton } from './ProfileSummary';
 import { getProfile } from '../services/atp';
 import { useFollowMutation, useUnfollowMutation } from '../hooks/useQueries';
 interface UserCardModalProps {
@@ -18,9 +18,11 @@ interface UserCardModalProps {
     onUserClick?: (user: User) => void;
     onOpenLinks?: (user: User) => void;
     onOpenFollows?: (type: 'followers' | 'following', user: User) => void;
+    /** A #tag in the bio: search it. */
+    onTagClick?: (tag: string) => void;
 }
 
-const UserCardModal: React.FC<UserCardModalProps> = ({ user, onClose, onOpenProfileMenu, onShareProfile, onOpenIdentityDetails, onNavigateToProfile, onMessageUser, onUserClick, onOpenLinks, onOpenFollows }) => {
+const UserCardModal: React.FC<UserCardModalProps> = ({ user, onClose, onOpenProfileMenu, onShareProfile, onOpenIdentityDetails, onNavigateToProfile, onMessageUser, onUserClick, onOpenLinks, onOpenFollows, onTagClick }) => {
     const [internalUser, setInternalUser] = useState<User | null>(null);
     const [isRendered, setIsRendered] = useState(false);
     const [isAnimating, setIsAnimating] = useState(false);
@@ -216,7 +218,8 @@ const UserCardModal: React.FC<UserCardModalProps> = ({ user, onClose, onOpenProf
 
     const transitionString = isDragging ? 'none' : `transform ${ANIMATION_DURATION}ms ${ANIMATION_EASING}, height ${ANIMATION_DURATION}ms ${ANIMATION_EASING}, border-radius ${ANIMATION_DURATION}ms ${ANIMATION_EASING}, background-color 300ms ease`;
 
-    const rawDescription = internalUser.description || "Digital creator exploring the decentralized web. 🌌 Building cool things for the future of social.";
+    // Only the real description: nothing is shown when there is none (owner 2026-12-08).
+    const rawDescription = internalUser.description || '';
     const { cleanBio: bioText, links: bioLinks } = extractProfileLinks(rawDescription);
 
     return (
@@ -288,6 +291,7 @@ const UserCardModal: React.FC<UserCardModalProps> = ({ user, onClose, onOpenProf
                         isBioExpanded={isBioExpanded}
                         onToggleBio={() => setIsBioExpanded(!isBioExpanded)}
                         onBioHandleClick={handleBioHandleClick}
+                        onBioTagClick={onTagClick ? (tag) => { onClose(); onTagClick(tag); } : undefined}
                         onOpenIdentity={() => onOpenIdentityDetails?.(internalUser)}
                         onAvatarClick={() => handleExpandToProfile()}
                         onPostsClick={() => handleExpandToProfile()}
@@ -296,30 +300,30 @@ const UserCardModal: React.FC<UserCardModalProps> = ({ user, onClose, onOpenProf
                         actions={<>
                             {!internalUser.cannotMessage && (
                                 <button onClick={() => onMessageUser?.(internalUser)} aria-label="Message" className={PROFILE_ACTION_BUTTON}>
-                                    <Icons.MessageCircle size={20} />
+                                    <Icons.MessageCircle size={PROFILE_ACTION_ICON} />
                                 </button>
                             )}
                             <button
                                 onClick={handleFollowToggle}
-                                className={`h-11 flex-1 rounded-xl font-bold text-sm shadow-[0_0_15px_rgba(255,255,255,0.15)] hover:scale-[1.01] active:scale-95 transition-all ${isFollowing ? 'bg-white/10 text-white border border-white/20' : 'bg-white text-black'}`}
+                                className={profileMainButton(!isFollowing)}
                             >
                                 {isFollowing ? 'Following' : 'Follow'}
                             </button>
                             {bioLinks.length > 0 && (
                                 <button onClick={(e) => { e.stopPropagation(); onOpenLinks?.(internalUser); }} aria-label="Links" className={PROFILE_ACTION_BUTTON}>
-                                    <Icons.Link size={20} />
+                                    <Icons.Link size={PROFILE_ACTION_ICON} />
                                 </button>
                             )}
                             <button onClick={() => onShareProfile?.(internalUser)} aria-label="Share" className={PROFILE_ACTION_BUTTON}>
-                                <Icons.Share2 size={20} />
+                                <Icons.Share2 size={PROFILE_ACTION_ICON} />
                             </button>
                             {/* On the full profile this button is in the top bar, so it folds away while the card turns into it. */}
                             <div
                                 className="flex-shrink-0 overflow-hidden transition-all"
-                                style={{ width: isNavigating ? 0 : 44, marginLeft: isNavigating ? -8 : 0, opacity: isNavigating ? 0 : 1, transitionDuration: `${ANIMATION_DURATION}ms`, transitionTimingFunction: ANIMATION_EASING }}
+                                style={{ width: isNavigating ? 0 : 32, marginLeft: isNavigating ? -8 : 0, opacity: isNavigating ? 0 : 1, transitionDuration: `${ANIMATION_DURATION}ms`, transitionTimingFunction: ANIMATION_EASING }}
                             >
                                 <button onClick={() => onOpenProfileMenu?.(internalUser)} aria-label="Profile options" className={PROFILE_ACTION_BUTTON}>
-                                    <Icons.MoreHorizontal size={20} />
+                                    <Icons.MoreHorizontal size={PROFILE_ACTION_ICON} />
                                 </button>
                             </div>
                         </>}

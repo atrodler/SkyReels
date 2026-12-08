@@ -8,7 +8,7 @@ import { Icons, CURRENT_USER, linkifyText, extractProfileLinks } from '../consta
 import { getAuthorFeed, getActorFeeds, getActorLists, followUser, unfollowUser, getProfile } from '../services/atp';
 import { useAuthorFeedQuery, useProfileQuery } from '../hooks/useQueries';
 import { useHiddenPostUris } from '../hooks/usePreferences';
-import ProfileSummary, { PROFILE_ACTION_BUTTON } from './ProfileSummary';
+import ProfileSummary, { PROFILE_ACTION_BUTTON, PROFILE_ACTION_ICON, profileMainButton } from './ProfileSummary';
 import UserHandle from './UserHandle';
 import { User, Post } from '../types';
 import FeedItem from './FeedItem';
@@ -126,6 +126,11 @@ const PostGrid: React.FC<{ posts: Post[]; isLoading: boolean; isFetchingMore: bo
                         <TextPostThumbnail text={post.text} className="absolute inset-0 z-0" />
                     )}
                     <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-40 group-hover:opacity-60 transition-opacity" />
+                    {post.isPinned && (
+                        <span data-pinned className="absolute top-1.5 left-1.5 flex items-center gap-1 h-[18px] px-1.5 rounded-full bg-black/55 backdrop-blur text-[9px] font-black text-white">
+                            <Icons.Pin size={9} strokeWidth={3} /> Pinned
+                        </span>
+                    )}
                     <div className="absolute bottom-2 left-2 flex items-center gap-1">
                         {post.videoUrl ? (
                             <Icons.Play size={10} className="text-white fill-white" />
@@ -331,7 +336,15 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
 
     const { data: feedData, fetchNextPage, hasNextPage, isFetchingNextPage, isFetching, isError, refetch } = useAuthorFeedQuery(user.id, activeFilter || 'posts_no_replies');
     const hiddenPostUris = useHiddenPostUris();
-    const RQ_posts = useMemo(() => (feedData?.pages.flatMap(p => p.posts) || []).filter(p => !hiddenPostUris.has(p.uri)), [feedData, hiddenPostUris]);
+    // The pinned post comes first and again in its own place: keep only the first one.
+    const RQ_posts = useMemo(() => {
+        const seen = new Set<string>();
+        return (feedData?.pages.flatMap(p => p.posts) || []).filter(p => {
+            if (hiddenPostUris.has(p.uri) || seen.has(p.uri)) return false;
+            seen.add(p.uri);
+            return true;
+        });
+    }, [feedData, hiddenPostUris]);
 
     const activeList = useMemo(() => {
         if (currentTabId === 'Posts' || currentTabId === 'Media' || currentTabId === 'Replies') return RQ_posts;
@@ -414,6 +427,14 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
 
         if (newTabId === 'Feeds' && feeds.length === 0) fetchTabData('Feeds');
         if (newTabId === 'Lists' && lists.length === 0) fetchTabData('Lists');
+    };
+
+    // "Posts" in the stats: the Posts tab, scrolled so the tabs sit under the top bar.
+    const showPostsTab = () => {
+        if (currentTabId !== 'Posts') handleTabChange('Posts');
+        const el = scrollContainerRef.current;
+        const tabs = stickyHeaderRef.current;
+        if (el && tabs) el.scrollTo({ top: Math.max(0, tabs.offsetTop - 52), behavior: 'smooth' });
     };
 
     // Horizontal swipes: only one tab's content exists at a time, so it follows
@@ -703,15 +724,16 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
         );
     }
 
-    const rawDescription = user.description || "Digital explorer on the open social web. 🌌 Building cool things for the future of social.";
+    // Only the real description: nothing is shown when there is none (owner 2026-12-08).
+    const rawDescription = user.description || '';
     const { cleanBio: bioText, links: bioLinks } = extractProfileLinks(rawDescription);
 
     // When the tabs bar has become sticky (both header + tabs pinned), fuse them into one glass panel
     const tabsStickyThreshold = (stickyHeaderRef.current?.offsetTop ?? 160) - 52;
     const tabsAreFused = scrollY >= tabsStickyThreshold;
-    // The name shows in the top bar once the big one (30 px tall, 8 px below
+    // The name shows in the top bar once the big one (24 px tall, 8 px below
     // the 52 px bar) has gone under it.
-    const showHeaderName = scrollY > 8 + 30;
+    const showHeaderName = scrollY > 8 + 24;
 
     return (
         <div className="w-full h-full bg-black relative overflow-hidden">
@@ -771,37 +793,39 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
                         isBioExpanded={isBioExpanded}
                         onToggleBio={() => setIsBioExpanded(!isBioExpanded)}
                         onBioHandleClick={handleBioHandleClick}
+                        onBioTagClick={onTagClick}
                         onOpenIdentity={() => onOpenIdentityDetails?.(user)}
                         onAvatarClick={handleAvatarClick}
                         avatarRef={avatarRef}
+                        onPostsClick={showPostsTab}
                         onFollowersClick={() => onOpenFollows?.('followers', user)}
                         onFollowingClick={() => onOpenFollows?.('following', user)}
                         actions={<>
                             {!isCurrentUser && !user.cannotMessage && (
                                 <button onClick={() => onMessageUser?.(user)} aria-label="Message" className={PROFILE_ACTION_BUTTON}>
-                                    <Icons.MessageCircle size={20} />
+                                    <Icons.MessageCircle size={PROFILE_ACTION_ICON} />
                                 </button>
                             )}
                             <button
                                 onClick={isCurrentUser ? onEditProfile : handleFollowToggle}
-                                className={`h-11 flex-1 rounded-xl font-bold text-sm shadow-[0_0_15px_rgba(255,255,255,0.15)] hover:scale-[1.01] active:scale-95 transition-all ${isCurrentUser || isFollowing ? 'bg-white/10 text-white border border-white/20' : 'bg-white text-black'}`}
+                                className={profileMainButton(!isCurrentUser && !isFollowing)}
                             >
                                 {isCurrentUser ? 'Edit profile' : (isFollowing ? 'Following' : 'Follow')}
                             </button>
                             {bioLinks.length > 0 && (
                                 <button onClick={onOpenLinks} aria-label="Links" className={PROFILE_ACTION_BUTTON}>
-                                    <Icons.Link size={20} />
+                                    <Icons.Link size={PROFILE_ACTION_ICON} />
                                 </button>
                             )}
                             <button onClick={(e) => { e.stopPropagation(); onShareProfile?.(user); }} aria-label="Share" className={PROFILE_ACTION_BUTTON}>
-                                <Icons.Share2 size={20} />
+                                <Icons.Share2 size={PROFILE_ACTION_ICON} />
                             </button>
                         </>}
                     />
                 </div>
 
                 <div ref={stickyHeaderRef} className="sticky top-[52px] z-20 w-full">
-                    <div ref={tabsScrollRef} className="bg-[#0a0a0a]/75 backdrop-blur-xl border-b border-white/5 w-full flex items-center px-2 py-2 gap-1 relative z-20 shadow-sm transition-all duration-300">
+                    <div ref={tabsScrollRef} className="bg-[#0a0a0a]/75 backdrop-blur-xl border-b border-white/5 w-full flex items-center px-2 py-1.5 gap-1 relative z-20 shadow-sm transition-all duration-300">
                         {PROFILE_TABS.map((tab) => {
                             const isActive = currentTabId === tab.id;
                             return (
@@ -809,10 +833,13 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
                                     key={tab.id}
                                     ref={(el) => { tabRefs.current[tab.id] = el; }}
                                     onClick={() => handleTabChange(tab.id)}
-                                    className={`flex-1 flex justify-center px-2 py-2 text-sm font-bold tracking-wide rounded-full transition-all duration-200 relative items-center gap-1.5 ${isActive ? 'bg-white text-black shadow-lg' : 'bg-transparent text-gray-500 hover:text-white hover:bg-white/5'}`}
+                                    aria-label={tab.label}
+                                    aria-pressed={isActive}
+                                    // Only the active tab shows its name (owner 2026-12-08); the others are icons, sharing the rest.
+                                    className={`flex justify-center h-8 text-[13px] font-bold tracking-wide rounded-full transition-all duration-200 relative items-center gap-1.5 ${isActive ? 'flex-none px-3.5 bg-white text-black shadow-lg' : 'flex-1 px-2 bg-transparent text-gray-500 hover:text-white hover:bg-white/5'}`}
                                 >
                                     <tab.icon size={16} strokeWidth={isActive ? 2.5 : 2} />
-                                    <span>{tab.label}</span>
+                                    {isActive && <span>{tab.label}</span>}
                                 </button>
                             );
                         })}

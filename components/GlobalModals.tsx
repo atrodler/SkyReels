@@ -144,6 +144,7 @@ const GlobalModals: React.FC<GlobalModalsProps> = (props) => {
             onUserClick={handleUserClick}
             onOpenLinks={handleOpenLinks}
             onOpenFollows={onOpenFollows}
+            onTagClick={handleTagClick}
          />
          <ContextMenuDrawer
             isOpen={isContextMenuOpen}

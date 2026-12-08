@@ -117,6 +117,7 @@ const responses: Record<string, (params: URLSearchParams) => unknown> = {
   'app.bsky.actor.searchActors': () => ({ actors: PROFILES }),
   'app.bsky.graph.getFollowers': () => ({ subject: ALICE, followers: [BOB] }),
   'app.bsky.graph.getFollows': () => ({ subject: ALICE, follows: [BOB] }),
+  'app.bsky.graph.getKnownFollowers': () => ({ subject: ALICE, followers: [] }),
   'app.bsky.graph.getLists': () => ({ lists: [] }),
   'app.bsky.notification.listNotifications': () => ({
     notifications: [{
@@ -226,6 +227,12 @@ const statefulResponses = (state: MockState): Record<string, (q: URLSearchParams
       state.chatNotificationPreferences[key] = { ...state.chatNotificationPreferences[key], ...(value as object) };
     }
     return { preferences: state.chatNotificationPreferences };
+  },
+  // The Posts tab asks with includePins: the pinned post (profile record's pinnedPost) comes first.
+  'app.bsky.feed.getAuthorFeed': (q) => {
+    const pinned = q.get('includePins') === 'true' && POSTS.find((p) => p.uri === state.profileRecord?.pinnedPost?.uri);
+    // undefined: the usual answer (with the test's labels).
+    return pinned ? { feed: [{ post: { ...pinned, viewer: { pinned: true } }, reason: { $type: 'app.bsky.feed.defs#reasonPin' } }, ...FEED] } : undefined;
   },
   'com.atproto.repo.getRecord': (q) => {
     const collection = q.get('collection');

@@ -205,9 +205,11 @@ export const getTimeline = async (cursor?: string, feedUri?: string): Promise<{ 
 
 export const getAuthorFeed = async (actor: string, filter: string = 'posts_no_replies', cursor?: string) => {
     if (!agent.session || !actor) return { posts: [] };
-    const res = await agent.getAuthorFeed({ actor, cursor: cursor || undefined, filter, limit: 20 });
+    // The Posts tab starts with the pinned post (Bluesky sends it first, marked with reasonPin).
+    const res = await agent.getAuthorFeed({ actor, cursor: cursor || undefined, filter, limit: 20, includePins: filter === 'posts_no_replies' });
     const posts = res.data.feed.map((item: any) => {
         const p = mapPostToLocal(item.post);
+        if (item.reason?.$type === 'app.bsky.feed.defs#reasonPin') p.isPinned = true;
         if (item.reason?.$type === 'app.bsky.feed.defs#reasonRepost') {
             p.repostedBy = mapProfileToUser(item.reason.by);
         }
@@ -487,47 +489,23 @@ export const updateProfile = async (profileData: { displayName?: string, descrip
     }
 };
 
-export const pinPost = async (postUri: string, postCid: string): Promise<boolean> => {
-    if (!agent.session) return false;
+/**
+ * Pins a post to the top of my profile, or unpins it (null): the profile record's `pinnedPost`.
+ * Only that field changes: the record is written back as it is (its avatar/banner are blobs, never
+ * the image addresses the profile view shows — writing those would break the photo). Throws on failure.
+ */
+export const setPinnedPost = async (post: { uri: string; cid: string } | null): Promise<void> => {
+    if (!agent.session) throw new Error('Not signed in');
+    let record: any = { $type: 'app.bsky.actor.profile' };
+    let swapRecord: string | undefined;
     try {
-        const profile = await agent.getProfile({ actor: agent.session.did });
-        let currentRecord = null;
-        try {
-            const recordRes = await agent.com.atproto.repo.getRecord({
-                repo: agent.session.did,
-                collection: 'app.bsky.actor.profile',
-                rkey: 'self'
-            });
-            currentRecord = recordRes.data.value;
-        } catch (e) {
-            // Profile record might not exist yet
-        }
-
-        const newRecord: any = {
-            $type: 'app.bsky.actor.profile',
-            ...(currentRecord || {}),
-            pinnedPost: {
-                uri: postUri,
-                cid: postCid
-            }
-        };
-
-        if (profile.data.displayName) newRecord.displayName = profile.data.displayName;
-        if (profile.data.description) newRecord.description = profile.data.description;
-        if (profile.data.avatar) newRecord.avatar = profile.data.avatar;
-        if (profile.data.banner) newRecord.banner = profile.data.banner;
-
-        await agent.com.atproto.repo.putRecord({
-            repo: agent.session.did,
-            collection: 'app.bsky.actor.profile',
-            rkey: 'self',
-            record: newRecord
-        });
-        return true;
-    } catch (e) {
-        logger.error("Failed to pin post", e);
-        return false;
-    }
+        const res = await agent.com.atproto.repo.getRecord({ repo: agent.session.did, collection: 'app.bsky.actor.profile', rkey: 'self' });
+        record = { ...(res.data.value as any) };
+        swapRecord = res.data.cid;
+    } catch { /* no profile record yet */ }
+    if (post) record.pinnedPost = { uri: post.uri, cid: post.cid };
+    else delete record.pinnedPost;
+    await agent.com.atproto.repo.putRecord({ repo: agent.session.did, collection: 'app.bsky.actor.profile', rkey: 'self', record, swapRecord });
 };
 
 /** Controls who can reply to a post via an AT Proto `threadgate` record.
@@ -1269,6 +1247,20 @@ export const getFollowers = async (actor: string, limit: number = 50, cursor?: s
         logger.error("Failed to fetch followers", e);
         return { users: [] };
     }
+};
+
+/** The followers of `actor` that I follow (all of them, a few pages). Throws on failure. */
+export const getKnownFollowers = async (actor: string): Promise<User[]> => {
+    if (!agent.session || !actor) return [];
+    const users: User[] = [];
+    let cursor: string | undefined;
+    for (let page = 0; page < 5; page++) {
+        const res = await agent.app.bsky.graph.getKnownFollowers({ actor, limit: 100, cursor });
+        users.push(...res.data.followers.map(mapProfileToUser));
+        cursor = res.data.cursor;
+        if (!cursor) break;
+    }
+    return users;
 };
 
 export const getFollowing = async (actor: string, limit: number = 50, cursor?: string): Promise<{ users: User[], cursor?: string }> => {
