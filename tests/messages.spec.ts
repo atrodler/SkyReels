@@ -721,3 +721,57 @@ test('a person who only takes messages from people they follow shows a lock; a f
   await people.getByRole('button', { name: 'Friend' }).click();
   await expect(page.getByRole('alert')).toHaveText('They only take messages from people they follow');
 });
+
+// Dock design "S1" (owner 2026-12-08, docs/design/dock/options-4.png): the red dot on Messages shows only
+// while a conversation that isn't muted has unread messages, also while Messages is the page on screen.
+test('the dock’s red dot on Messages shows only while something is really unread', async ({ page }) => {
+  await mockBluesky(page);
+  await mockChat(page);
+  // Lucía: 2 unread; Mateo: 1 unread but muted (doesn't count); the rest read.
+  const convos = CONVOS.map((c) => ({ ...c, unreadCount: c.id === 'c0' ? 2 : c.id === 'c1' ? 1 : 0, muted: c.id === 'c1' }));
+  const reads: string[] = [];
+  await page.route(/chat\.bsky\.convo\.listConvos/, (route) => {
+    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS_HEADERS });
+    const unreadOnly = new URL(route.request().url()).searchParams.get('readState') === 'unread';
+    return route.fulfill(reply({ convos: unreadOnly ? convos.filter((c) => c.unreadCount > 0) : convos }));
+  });
+  await page.route(/chat\.bsky\.convo\.updateRead/, (route) => {
+    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS_HEADERS });
+    const { convoId } = route.request().postDataJSON();
+    reads.push(convoId);
+    const convo = convos.find((c) => c.id === convoId)!;
+    convo.unreadCount = 0;
+    return route.fulfill(reply({ convo }));
+  });
+
+  const messagesButton = page.locator('[data-dock-page="2"]');
+  const dot = messagesButton.locator('[data-dock-dot]');
+  await page.goto('/');
+  await expect(page.getByText('A portrait photo with a caption').first()).toBeVisible();
+  await expect(dot).toBeVisible();
+  // Home is solid, the others thin outlines; no glow.
+  const look = await page.locator('[data-dock-page]').evaluateAll((buttons) => buttons.map((b) => {
+    const path = b.querySelector('svg path, svg circle')!;
+    return { active: b.hasAttribute('data-active'), fill: getComputedStyle(path).fill, filter: getComputedStyle(b.querySelector('svg')!).filter };
+  }));
+  expect(look[0]).toMatchObject({ active: true, filter: 'none' });
+  expect(look[0].fill).not.toBe('none');
+  for (const other of look.slice(1)) expect(other).toMatchObject({ active: false, fill: 'none', filter: 'none' });
+
+  // On Messages the dot stays.
+  await messagesButton.click();
+  await expect(page.getByRole('button', { name: 'Search messages' })).toBeInViewport();
+  await expect(messagesButton).toHaveAttribute('data-active', 'true');
+  await expect(dot).toBeVisible();
+
+  // Reading Lucía's chat: nothing unread left that counts → the dot goes away and stays away.
+  await row(page, 'Lucía Fernández').locator('[role="button"]').first().click();
+  await expect.poll(() => reads).toContain('c0');
+  await expect(dot).toHaveCount(0);
+  await page.waitForTimeout(3500);
+  await expect(dot).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByText('A portrait photo with a caption').first()).toBeVisible();
+  await page.waitForTimeout(1500);
+  await expect(dot).toHaveCount(0);
+});

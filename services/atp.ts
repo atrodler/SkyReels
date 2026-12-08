@@ -1122,6 +1122,16 @@ export const sendChatMessage = async (convoId: string, text: string) => {
     }
 };
 
+/**
+ * Is there any conversation with messages I haven't read? Muted conversations don't count (as in
+ * Bluesky's app); requests do. Asks Bluesky only for unread conversations. Throws on failure.
+ */
+export const hasUnreadConversations = async (): Promise<boolean> => {
+    if (!agent.session) throw new Error('Not signed in');
+    const { data } = await agent.api.chat.bsky.convo.listConvos({ readState: 'unread', limit: 50 }, { headers: { 'atproto-proxy': PROXY_CHAT_DID } });
+    return data.convos.some((c: any) => c.unreadCount > 0 && !c.muted);
+};
+
 export const updateReadStatus = async (convoId: string) => {
     if (!agent.session || !convoId) return;
     try {

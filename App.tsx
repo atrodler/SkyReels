@@ -38,7 +38,7 @@ import { useTabSwipe, type SwipeDirection, type SwipeMover } from './hooks/useTa
 import { startBackNavigation, goBack, markPageSwitch, markNewStep, TAB_STATE_ID, PROFILE_STATE_ID } from './services/backNavigation';
 import ExitHint from './components/ExitHint';
 import { logger } from './services/logger';
-import { useTimelineQuery, useSavedFeedsQuery } from './hooks/useQueries';
+import { useTimelineQuery, useSavedFeedsQuery, useUnreadChatsQuery } from './hooks/useQueries';
 import { readResumeState, writeResumeState } from './utils/resumeState';
 import { usePreferencesQuery, useModerationOpts, useHiddenPostUris } from './hooks/usePreferences';
 import { type DeviceSettings } from './utils/deviceSettings';
@@ -206,6 +206,8 @@ const App: React.FC = () => {
     // Account settings stored on Bluesky: moderation (labels, muted words,
     // hidden posts, muted/blocked accounts) and the Following feed's options.
     const moderationOpts = useModerationOpts(isAuthenticated);
+    // The dock's red dot on Messages: only when there really is something unread.
+    const { data: hasUnreadChats = false } = useUnreadChatsQuery(!!isAuthenticated, !!settings.demoMessages);
     const { data: accountPrefs } = usePreferencesQuery(isAuthenticated);
     const homeFeedPrefs = accountPrefs?.feedViewPrefs?.home;
     const hiddenPostUris = useHiddenPostUris();
@@ -1353,6 +1355,7 @@ const App: React.FC = () => {
                         viewingUser={viewingUser}
                         setViewingUser={setViewingUser}
                         isChatOpen={isChatOpen}
+                        hasUnreadChats={hasUnreadChats}
                         onChatClose={() => setActiveChatConvo(null)}
                         onReloadHome={() => {
                             if (feedContainerRef.current) feedContainerRef.current.scrollTo({ top: 0, behavior: 'smooth' });

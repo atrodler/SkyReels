@@ -1,4 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback, useImperativeHandle } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { queryKeys } from '../hooks/useQueries';
 import { createPortal, flushSync } from 'react-dom';
 import { TAB_SWIPE_SETTLE_MS } from '../config';
 import { animateValue, type SwipeDirection, type SubTabSwipe } from '../hooks/useTabSwipe';
@@ -293,12 +295,23 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
     useEffect(() => {
         if (activeConvo) {
             // A failed refresh keeps what is on screen (the next one tries again).
+            // A message arriving while the chat is open is read already: tell Bluesky, so the dock's dot stays off.
+            let lastId: string | undefined;
             const fetchMessages = async () => {
-                try { setMessages(await getChatMessages(activeConvo.id)); }
+                try {
+                    const list = await getChatMessages(activeConvo.id);
+                    setMessages(list);
+                    const newest = list[list.length - 1];
+                    if (lastId !== undefined && newest && newest.id !== lastId && !newest.isSelf) updateReadStatus(activeConvo.id);
+                    lastId = newest?.id ?? '';
+                }
                 catch (e) { console.error('Failed to load messages', e); }
             };
             fetchMessages();
-            if (activeConvo.unreadCount > 0) updateReadStatus(activeConvo.id);
+            if (activeConvo.unreadCount > 0) {
+                updateReadStatus(activeConvo.id);
+                patchConvo(activeConvo.id, { unreadCount: 0 });
+            }
 
             pollingRef.current = setInterval(fetchMessages, 3000);
         } else {
@@ -442,6 +455,17 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
     const [isNewMessageOpen, setIsNewMessageOpen] = useState(false);
     const closeNewMessage = useCallback(() => setIsNewMessageOpen(false), []);
     const frequentPeople = conversations.filter(c => c.status !== 'request').map(c => c.peer);
+
+    // The dock's red dot follows what this list knows: something unread → on at once; nothing
+    // unread → off at once, then asked again (a few seconds later, once Bluesky has the read).
+    const queryClient = useQueryClient();
+    const hasUnreadHere = conversations.some(c => c.unreadCount > 0 && !c.muted);
+    useEffect(() => {
+        if (!lastLoadedAt.current) return;
+        queryClient.setQueriesData({ queryKey: queryKeys.unreadChats() }, hasUnreadHere || (cursor ? undefined : false));
+        const t = setTimeout(() => queryClient.invalidateQueries({ queryKey: queryKeys.unreadChats() }), 3000);
+        return () => clearTimeout(t);
+    }, [hasUnreadHere, conversations]);
 
     const requests = conversations.filter(c => c.status === 'request');
     const accepted = conversations.filter(c => c.status !== 'request');

@@ -18,6 +18,8 @@ interface AppDockProps {
    viewingUser: any;
    setViewingUser: (user: any) => void;
    isChatOpen: boolean;
+   /** Red dot on Messages. */
+   hasUnreadChats?: boolean;
    onChatClose: () => void;
    onReloadHome: () => void;
    previousTabIndex: number | null;
@@ -41,6 +43,7 @@ const AppDock: React.FC<AppDockProps> = ({
    viewingUser,
    setViewingUser,
    isChatOpen,
+   hasUnreadChats = false,
    onChatClose,
    onReloadHome,
    previousTabIndex,
@@ -133,6 +136,7 @@ const AppDock: React.FC<AppDockProps> = ({
             <NavButton
                {...sharedNavProps}
                index={2}
+               hasDot={hasUnreadChats}
                onOpenCreate={() => { }}
             />
             <NavButton

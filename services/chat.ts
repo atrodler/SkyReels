@@ -29,6 +29,12 @@ export const updateReadStatus = (convoId: string) => {
     atp.updateReadStatus(convoId);
 };
 
+/** The dock's red dot: unread messages in a conversation that isn't muted (demo ones too when they are on). Throws. */
+export const hasUnreadChats = async (withDemo: boolean) => {
+    if (withDemo && (await demoChat.listConversations()).some(c => c.unreadCount > 0 && !c.muted)) return true;
+    return atp.hasUnreadConversations();
+};
+
 /** The list: Bluesky's conversations, plus the demo ones when they are on, newest first. */
 export const getConversations = async (cursor: string | undefined, limit: number, withDemo: boolean) => {
     const real = await atp.getConversations(cursor, limit);

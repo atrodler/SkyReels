@@ -25,6 +25,7 @@ import {
 } from '../services/atp';
 import { KEY_TIMELINE, KEY_AUTHOR_FEED, KEY_LIKED_POSTS } from './queryKeys';
 import { updatePostInCache } from '../utils/cacheUtils';
+import { hasUnreadChats } from '../services/chat';
 
 // Using constants for query keys to ensure consistency
 export const queryKeys = {
@@ -39,6 +40,7 @@ export const queryKeys = {
     likedPosts: () => [KEY_LIKED_POSTS] as const,
     notifications: () => ['notifications'] as const,
     conversations: () => ['conversations'] as const,
+    unreadChats: () => ['unreadChats'] as const,
     chatMessages: (convoId: string) => ['chatMessages', convoId] as const,
     followers: (actor: string) => ['followers', actor] as const,
     following: (actor: string) => ['following', actor] as const,
@@ -184,6 +186,16 @@ export const useConversationsQuery = () => {
         getNextPageParam: (lastPage) => lastPage.cursor || undefined,
     });
 };
+
+/** The dock's red dot on Messages. Asked again every minute while the app is on screen and when it comes back. */
+export const useUnreadChatsQuery = (enabled: boolean, withDemo: boolean) => useQuery({
+    queryKey: [...queryKeys.unreadChats(), withDemo],
+    queryFn: () => hasUnreadChats(withDemo),
+    enabled,
+    staleTime: 30_000,
+    refetchInterval: 60_000,
+    refetchOnWindowFocus: true,
+});
 
 export const useChatMessagesQuery = (convoId: string) => {
     return useQuery({
