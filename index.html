@@ -63,8 +63,23 @@
               'grain-jitter': 'grainJitter 0.5s steps(1) infinite',
               'plasma-swirl': 'plasmaSwirl 5s linear infinite',
               'plasma-liquid': 'plasmaLiquid 4s ease-in-out infinite alternate',
+              // Profile header: the name and the handle pill take turns in one line (owner 2026-12-08).
+              'name-turn': 'nameTurn 10s infinite',
+              'pill-turn': 'pillTurn 10s infinite',
             },
             keyframes: {
+              nameTurn: {
+                '0%, 45%': { transform: 'translateY(0)', opacity: 1, 'animation-timing-function': 'cubic-bezier(0.32, 0.72, 0, 1)' },
+                '49%': { transform: 'translateY(-100%)', opacity: 0 },
+                '50%, 95%': { transform: 'translateY(100%)', opacity: 0, 'animation-timing-function': 'cubic-bezier(0.32, 0.72, 0, 1)' },
+                '99%, 100%': { transform: 'translateY(0)', opacity: 1 },
+              },
+              pillTurn: {
+                '0%, 45%': { transform: 'translateY(100%)', opacity: 0, 'animation-timing-function': 'cubic-bezier(0.32, 0.72, 0, 1)' },
+                '49%, 95%': { transform: 'translateY(0)', opacity: 1, 'animation-timing-function': 'cubic-bezier(0.32, 0.72, 0, 1)' },
+                '99%': { transform: 'translateY(-100%)', opacity: 0 },
+                '100%': { transform: 'translateY(100%)', opacity: 0 },
+              },
               lovelyHeart: {
                 '0%': { transform: 'scale(0) rotate(-15deg)', opacity: 0 },
                 '20%': { transform: 'scale(1.5) rotate(10deg)', opacity: 1 },

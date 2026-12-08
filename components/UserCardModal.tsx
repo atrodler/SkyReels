@@ -277,7 +277,7 @@ const UserCardModal: React.FC<UserCardModalProps> = ({ user, onClose, onOpenProf
 
                 <div
                     ref={scrollContainerRef}
-                    className={`flex-1 px-6 pb-10 pt-2 flex flex-col gap-0 overflow-visible transition-[padding] ease-out ${isNavigating ? 'pt-[35px]' : ''}`}
+                    className={`flex-1 px-3 pb-10 pt-2 flex flex-col gap-0 overflow-visible transition-[padding] ease-out ${isNavigating ? 'pt-[35px]' : ''}`}
                     style={{ transitionDuration: `${ANIMATION_DURATION}ms` }}
                 >
                     <ProfileSummary

@@ -3,6 +3,7 @@ import { useGestures } from '../hooks/useGestures';
 import { RefreshIndicator } from './RefreshIndicator';
 import { flushSync } from 'react-dom';
 import { useBackState } from '../hooks/useBackState';
+import ProfileTabsBar from './ProfileTabsBar';
 import { useSwipePager } from '../hooks/useSwipePager';
 import { Icons, CURRENT_USER, linkifyText, extractProfileLinks } from '../constants';
 import { getAuthorFeed, getActorFeeds, getActorLists, followUser, unfollowUser, getProfile } from '../services/atp';
@@ -292,11 +293,8 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
     const avatarRef = useRef<HTMLImageElement>(null);
     const [avatarRect, setAvatarRect] = useState<DOMRect | null>(null);
 
-    // Back undoes swipes/taps between the profile's tabs too.
-    useBackState<string>('profileSubTab', {
-        kind: 'view', tab: 3, key: activeTab || internalTab, value: activeTab || internalTab,
-        restore: (tab) => { if (tab) setInternalTab(tab); },
-    });
+    // Changing between the profile's tabs is not a back step (owner 2026-12-08): back returns to
+    // whatever was before (another page, a profile card...), never to the previous tab.
 
     useBackState<any>('avatar', {
         kind: 'overlay', tab: 3, key: avatarRect ? 'open' : '', value: avatarRect,
@@ -557,15 +555,6 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
         }
     };
 
-    const tabsScrollRef = useRef<HTMLDivElement>(null);
-    const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
-
-    useEffect(() => {
-        const tab = tabRefs.current[currentTabId];
-        const container = tabsScrollRef.current;
-        if (tab && container) container.scrollTo({ left: tab.offsetLeft - (container.clientWidth / 2) + (tab.offsetWidth / 2), behavior: 'smooth' });
-    }, [currentTabId]);
-
     const handleFollowToggle = async () => {
         if (!user) return;
         const originalFollowing = isFollowing;
@@ -781,7 +770,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
                 {/* Everything below the toolbar follows a pull to refresh (the toolbar stays). */}
                 <div style={{ transform: pullY > 0 ? `translateY(${pullY}px)` : undefined, transition: pullTransition ?? 'none' }}>
                 {/* Same layout as the profile card (UserCardModal), so opening it from there is seamless. */}
-                <div className="px-6 pt-2 pb-6">
+                <div className="px-3 pt-2 pb-6">
                     <ProfileSummary
                         displayName={user.displayName}
                         handle={user.handle}
@@ -825,24 +814,8 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
                 </div>
 
                 <div ref={stickyHeaderRef} className="sticky top-[52px] z-20 w-full">
-                    <div ref={tabsScrollRef} className="bg-[#0a0a0a]/75 backdrop-blur-xl border-b border-white/5 w-full flex items-center px-2 py-1.5 gap-1 relative z-20 shadow-sm transition-all duration-300">
-                        {PROFILE_TABS.map((tab) => {
-                            const isActive = currentTabId === tab.id;
-                            return (
-                                <button
-                                    key={tab.id}
-                                    ref={(el) => { tabRefs.current[tab.id] = el; }}
-                                    onClick={() => handleTabChange(tab.id)}
-                                    aria-label={tab.label}
-                                    aria-pressed={isActive}
-                                    // Only the active tab shows its name (owner 2026-12-08); the others are icons, sharing the rest.
-                                    className={`flex justify-center h-8 text-[13px] font-bold tracking-wide rounded-full transition-all duration-200 relative items-center gap-1.5 ${isActive ? 'flex-none px-3.5 bg-white text-black shadow-lg' : 'flex-1 px-2 bg-transparent text-gray-500 hover:text-white hover:bg-white/5'}`}
-                                >
-                                    <tab.icon size={16} strokeWidth={isActive ? 2.5 : 2} />
-                                    {isActive && <span>{tab.label}</span>}
-                                </button>
-                            );
-                        })}
+                    <div className="bg-[#0a0a0a]/75 backdrop-blur-xl border-b border-white/5 w-full relative z-20 shadow-sm transition-all duration-300">
+                        <ProfileTabsBar tabs={PROFILE_TABS} active={currentTabId} onChange={handleTabChange} />
                     </div>
                 </div>
 

@@ -18,8 +18,8 @@ const currentTab = (page: Page) => page.locator('div.snap-x.snap-mandatory').fir
   .evaluate((el) => Math.round(el.scrollLeft / el.clientWidth));
 const searchSection = (page: Page) => page.evaluate(() => [...document.querySelectorAll('button')]
   .map((b) => b.textContent?.trim()).find((t) => ['explore', 'feeds', 'trends'].includes(t ?? '')));
-const profileTab = (page: Page) => page.evaluate(() => [...document.querySelectorAll('button.bg-white.text-black')]
-  .map((b) => b.textContent?.trim()).find((t) => ['Posts', 'Replies', 'Media', 'Feeds', 'Lists'].includes(t ?? '')));
+const profileTab = (page: Page) => page.evaluate(() => [...document.querySelectorAll('[data-profile-tabs] button[aria-pressed="true"]')]
+  .find((b) => b.getBoundingClientRect().width > 0)?.getAttribute('aria-label') ?? undefined);
 
 const openApp = async (page: Page) => {
   await mockBluesky(page);

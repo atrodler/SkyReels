@@ -20,8 +20,8 @@ const where = async (page: Page) => {
     .evaluate((el) => el.scrollLeft / el.clientWidth);
   const section = await page.evaluate(() => [...document.querySelectorAll('button')]
     .map((b) => b.textContent?.trim()).find((t) => ['explore', 'feeds', 'trends'].includes(t ?? '')));
-  const profileTab = await page.evaluate(() => [...document.querySelectorAll('button.bg-white.text-black')]
-    .map((b) => b.textContent?.trim()).find((t) => ['Posts', 'Replies', 'Media', 'Feeds', 'Lists'].includes(t ?? '')));
+  const profileTab = await page.evaluate(() => [...document.querySelectorAll('[data-profile-tabs] button[aria-pressed="true"]')]
+    .find((b) => b.getBoundingClientRect().width > 0)?.getAttribute('aria-label'));
   if (!Number.isInteger(tab)) return `moving:${tab}`;
   if (tab === 1) return `search:${section}`;
   if (tab === 3) return `profile:${profileTab}`;
@@ -154,7 +154,8 @@ test('swiping sideways on a photo gallery changes photo, not tab', async ({ page
   expect(await notificationsVisible(page)).toBe(false);
 });
 
-test("back undoes swipes between the profile's tabs", async ({ page }) => {
+// Owner 2026-12-08: changing the profile's tab is not a back step; back returns to what was before.
+test("back skips the profile's tabs and returns to the page before", async ({ page }) => {
   await openApp(page);
   await dock(page, 4).click();
   await page.waitForTimeout(800);
@@ -164,10 +165,7 @@ test("back undoes swipes between the profile's tabs", async ({ page }) => {
   expect(await where(page)).toBe('profile:Media');
   await page.evaluate(() => { history.back(); });
   await page.waitForTimeout(900);
-  expect(await where(page)).toBe('profile:Replies');
-  await page.evaluate(() => { history.back(); });
-  await page.waitForTimeout(900);
-  expect(await where(page)).toBe('profile:Posts');
+  expect(await where(page)).toBe('home');
 });
 
 // Owner 2026-12-07: a swipe sometimes moved to another page. A swipe on a sideways

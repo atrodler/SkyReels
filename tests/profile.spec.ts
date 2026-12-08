@@ -36,32 +36,47 @@ test('DID and PDS host are not on the profile; the handle pill opens them', asyn
   await expect(page.getByText(/did:plc:/).first()).toBeVisible();
 });
 
-// Design "B · more compact" (owner 2026-12-08, docs/design/profile/options-3.png).
-test('the header: name over the pill, photo as tall as both, compact stats and buttons, active tab named', async ({ page }) => {
+// Design round 4 "A · Tight" (owner 2026-12-08, docs/design/profile/options-4.png).
+test('the header: name and pill take turns, stats under them, photo as tall as both, compact buttons, active tab named', async ({ page }) => {
   await openProfile(page);
   const box = async (sel: string) => (await page.locator(sel).filter({ visible: true }).first().boundingBox())!;
-  const name = await box('h2:text-is("Alice Mock") >> nth=-1');
+  const row = await box('[data-profile-name-row]');
   const avatar = await box('[data-profile-avatar]');
-  const pill = await box('button[aria-label="Identity details"]');
-  expect(avatar.height).toBe(52);
-  expect(Math.abs(avatar.y - name.y)).toBeLessThan(2);
-  expect(Math.abs(avatar.y + avatar.height - (pill.y + pill.height))).toBeLessThan(2);
-  expect((await box('[data-profile-stats]')).height).toBe(38);
+  const stats = await box('[data-profile-stats]');
+  expect(avatar.height).toBe(70);
+  expect(stats.height).toBe(40);
+  expect(row.height).toBe(24);
+  expect(Math.abs(avatar.y - row.y)).toBeLessThan(1);
+  expect(Math.abs(avatar.y + avatar.height - (stats.y + stats.height))).toBeLessThan(1);
+  // Side margins: 12 px (the top grid's edge).
+  expect(Math.round(row.x)).toBe(12);
+  // The name and the handle pill take turns in the same line (a looping animation).
+  const anim = async (sel: string) => page.locator(sel).filter({ visible: true }).first().evaluate((el) => getComputedStyle(el).animationName);
+  expect(await anim('[data-profile-name-row] > span:first-child')).toBe('nameTurn');
+  expect(await anim('[data-profile-pill]')).toBe('pillTurn');
   const edit = await box('button:text-is("Edit profile")');
   const share = (await page.locator('button:text-is("Edit profile")').filter({ visible: true }).first().locator('xpath=..').getByRole('button', { name: 'Share' }).boundingBox())!;
   expect(edit.height).toBe(32);
   expect(share.height).toBe(32);
-  // Only the active tab shows its name.
-  const tabs = page.locator('button[aria-pressed]');
+  // Only the active tab shows its name; the white pill slides to the tab tapped.
+  const tabs = page.locator('[data-profile-tabs] button[aria-pressed]');
   await expect(tabs).toHaveCount(5);
-  await expect(tabs.nth(0)).toHaveText('Posts');
-  for (let i = 1; i < 5; i++) await expect(tabs.nth(i)).toHaveText('');
+  const labelWidth = (i: number) => tabs.nth(i).locator('[data-tab-label]').evaluate((el) => el.getBoundingClientRect().width);
+  await expect(tabs.nth(0)).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(() => labelWidth(0)).toBeGreaterThan(20);
+  for (let i = 1; i < 5; i++) expect(await labelWidth(i)).toBe(0);
   await tabs.nth(2).click();
-  await expect(tabs.nth(2)).toHaveText('Media');
-  await expect(tabs.nth(0)).toHaveText('');
+  await expect(tabs.nth(2)).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(() => labelWidth(0)).toBe(0);
+  await expect.poll(() => labelWidth(2)).toBeGreaterThan(20);
+  const pill = page.locator('[data-tab-pill]');
+  await expect.poll(async () => {
+    const [p, t] = [await pill.boundingBox(), await tabs.nth(2).boundingBox()];
+    return Math.abs(p!.x - t!.x) + Math.abs(p!.width - t!.width);
+  }).toBeLessThan(1);
   // "Posts" in the stats goes back to the Posts tab.
   await page.locator('[data-profile-stat="posts"]').filter({ visible: true }).first().click();
-  await expect(tabs.nth(0)).toHaveText('Posts');
+  await expect(tabs.nth(0)).toHaveAttribute('aria-pressed', 'true');
 });
 
 /** My profile, with this description. */

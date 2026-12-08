@@ -42,8 +42,8 @@ const Stat: React.FC<{ value: number; label: string; onClick?: () => void; last?
         className={`h-full text-center flex-1 flex flex-col items-center justify-center ${last ? '' : 'border-r border-white/5'} ${onClick ? 'hover:bg-white/5 active:bg-white/10' : 'cursor-default'} transition-colors`}
         onClick={onClick}
     >
-        <span className="text-[13px] font-black text-white leading-tight">{(value || 0).toLocaleString()}</span>
-        <span className="text-[7.5px] uppercase font-bold text-gray-500 leading-none">{label}</span>
+        <span className="text-[14px] font-black text-white leading-tight">{(value || 0).toLocaleString()}</span>
+        <span className="text-[8px] uppercase font-bold text-gray-500 leading-none">{label}</span>
     </button>
 );
 
@@ -52,9 +52,9 @@ const Stat: React.FC<{ value: number; label: string; onClick?: () => void; last?
  * card (UserCardModal) and the full profile (ProfileTab) both use it, so going
  * from one to the other keeps every element in the same place.
  *
- * Design "B · more compact" (owner 2026-12-08, docs/design/profile/options-3.png): name over the handle
- * pill on the left, the photo on the right as tall as those two; the stats box full width; the
- * action row; the real bio (never a made-up one), three lines ending in "…" — a tap anywhere on it
+ * Design round 4 "A · Tight" (owner 2026-12-08, docs/design/profile/options-4.png): on the left the
+ * name and the handle pill taking turns in one line, the stats box right under it; the photo on the
+ * right as tall as both; then the action row; the real bio (never a made-up one), three lines ending in "…" — a tap anywhere on it
  * opens it whole, a tap on a link / @handle / #tag opens that instead.
  */
 const ProfileSummary: React.FC<ProfileSummaryProps> = ({
@@ -65,31 +65,39 @@ const ProfileSummary: React.FC<ProfileSummaryProps> = ({
     const text = bio.trim();
     return (
         <div className="flex flex-col gap-2.5">
-            {/* Name + handle pill; the photo as tall as both (20 px name + 6 + 22 px pill = 52). */}
-            <div className="flex items-center gap-3">
-                <div className="flex-1 min-w-0 flex flex-col items-start gap-1.5">
-                    <h2 className="text-[20px] h-6 font-black text-white leading-6 truncate tracking-tight w-full">{displayName}</h2>
+            {/* Line 1: the name and the handle pill take turns, sliding up (`animate-name-turn` /
+                `animate-pill-turn`, index.html); a tap on either opens the identity details. Right under
+                it the stats. The photo on the right is as tall as both (24 + 6 + 40 = 70 px). */}
+            <div className="flex items-stretch gap-3">
+                <div className="flex-1 min-w-0 flex flex-col gap-1.5">
                     <button
+                        type="button"
                         onClick={onOpenIdentity}
                         aria-label="Identity details"
-                        className="max-w-full transform active:scale-[0.95] inline-flex items-center gap-1 cursor-pointer group hover:opacity-80 transition-opacity origin-left"
+                        data-profile-name-row
+                        className="relative h-6 w-full overflow-hidden text-left active:opacity-70 transition-opacity"
                     >
-                        <UserHandle handle={handle} /><Icons.ChevronRight size={12} className="flex-shrink-0 text-white/30 group-hover:text-white/60 transition-colors" />
+                        <span className="absolute inset-0 flex items-center animate-name-turn">
+                            <h2 className="text-[20px] font-black text-white leading-6 truncate tracking-tight">{displayName}</h2>
+                        </span>
+                        {/* Without the animation (reduced motion, screenshots) only the name shows. */}
+                        <span data-profile-pill className="absolute inset-0 flex items-center gap-1 animate-pill-turn" style={{ transform: 'translateY(100%)', opacity: 0 }}>
+                            <UserHandle handle={handle} /><Icons.ChevronRight size={12} className="flex-shrink-0 text-white/30" />
+                        </span>
                     </button>
+                    <div data-profile-stats className="flex items-stretch bg-white/5 rounded-xl border border-white/5 h-10 overflow-hidden">
+                        <Stat value={postsCount} label="Posts" onClick={onPostsClick} />
+                        <Stat value={followers} label="Followers" onClick={onFollowersClick} />
+                        <Stat value={following} label="Following" onClick={onFollowingClick} last />
+                    </div>
                 </div>
                 <div
                     data-profile-avatar
-                    className="w-[52px] h-[52px] flex-shrink-0 rounded-full p-[2px] bg-gradient-to-tr from-white/20 to-white/5 border border-white/10 overflow-hidden active:scale-95 transition-transform cursor-pointer"
+                    className="w-[70px] h-[70px] flex-shrink-0 rounded-full p-[2px] bg-gradient-to-tr from-white/20 to-white/5 border border-white/10 overflow-hidden active:scale-95 transition-transform cursor-pointer"
                     onClick={onAvatarClick}
                 >
                     <img ref={avatarRef} src={avatarUrl} className="w-full h-full rounded-full object-cover bg-black" alt={displayName} />
                 </div>
-            </div>
-
-            <div data-profile-stats className="flex items-stretch bg-white/5 rounded-xl border border-white/5 h-[38px] overflow-hidden">
-                <Stat value={postsCount} label="Posts" onClick={onPostsClick} />
-                <Stat value={followers} label="Followers" onClick={onFollowersClick} />
-                <Stat value={following} label="Following" onClick={onFollowingClick} last />
             </div>
 
             <div className="flex items-center gap-2">{actions}</div>
