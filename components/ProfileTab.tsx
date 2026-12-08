@@ -441,7 +441,10 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
     useImperativeHandle(swipeRef, () => ({
         subTabMover: (direction) => {
             const el = tabContentRef.current;
-            if (!el || selectedPost) return null;
+            // A post open on screen (e.g. from the Library): no tabs to change, but the side menu /
+            // notifications still open with a swipe (owner 2026-12-08).
+            if (selectedPost) return 'edge';
+            if (!el) return null;
             const target = PROFILE_TAB_IDS.indexOf(currentTabId) + direction;
             if (target < 0 || target >= PROFILE_TAB_IDS.length) return 'edge';
             const width = el.clientWidth;

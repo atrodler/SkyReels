@@ -318,14 +318,14 @@ const SideMenu = forwardRef<HTMLDivElement, SideMenuProps>(({
                         onClick={() => handleNavigation(() => onLibrarySelect?.('Saved'))} 
                     />
                     <MenuRow 
-                        label="Lists" 
-                        icon={Icons.List} 
-                        onClick={() => handleNavigation(() => onLibrarySelect?.('Lists'))} 
-                    />
-                    <MenuRow 
                         label="Likes" 
                         icon={Icons.Heart} 
                         onClick={() => handleNavigation(() => onLibrarySelect?.('Likes'))} 
+                    />
+                    <MenuRow 
+                        label="Lists" 
+                        icon={Icons.List} 
+                        onClick={() => handleNavigation(() => onLibrarySelect?.('Lists'))} 
                     />
                     <MenuRow 
                         label="History" 

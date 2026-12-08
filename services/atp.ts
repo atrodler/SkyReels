@@ -1026,6 +1026,43 @@ export const deleteList = async (uri: string) => {
     } catch (e) { logger.error('Could not delete the list members', e); }
 }
 
+/** A list's details and accounts, with the record of each account in it (to take it out). Throws on failure. */
+export const getListMembers = async (uri: string, cursor?: string) => {
+    const { data } = await agent.app.bsky.graph.getList({ list: uri, limit: 50, cursor });
+    const l: any = data.list;
+    return {
+        list: { ...mapLibraryList(l), description: (l.description || '') as string },
+        members: data.items.map((i: any) => ({ user: mapProfileToUser(i.subject), itemUri: i.uri as string })),
+        cursor: data.cursor,
+    };
+};
+
+/** Changes a list of mine's name and description; the rest of its record stays as it is. Throws on failure. */
+export const updateListDetails = async (uri: string, name: string, description: string) => {
+    const repo = agent.session!.did;
+    const rkey = uri.split('/').pop()!;
+    const { data } = await agent.com.atproto.repo.getRecord({ repo, collection: 'app.bsky.graph.list', rkey });
+    const record: any = { ...(data.value as any), name };
+    if (description) record.description = description; else delete record.description;
+    delete record.descriptionFacets;
+    await agent.com.atproto.repo.putRecord({ repo, collection: 'app.bsky.graph.list', rkey, record, swapRecord: data.cid });
+};
+
+/** Adds an account to a list of mine; returns the record's URI (to take it out again). Throws on failure. */
+export const addToList = async (listUri: string, did: string) => {
+    const { data } = await agent.com.atproto.repo.createRecord({
+        repo: agent.session!.did,
+        collection: 'app.bsky.graph.listitem',
+        record: { $type: 'app.bsky.graph.listitem', subject: did, list: listUri, createdAt: new Date().toISOString() },
+    });
+    return data.uri;
+};
+
+/** Takes an account out of a list of mine (its listitem record). Throws on failure. */
+export const removeFromList = async (itemUri: string) => {
+    await agent.com.atproto.repo.deleteRecord({ repo: agent.session!.did, collection: 'app.bsky.graph.listitem', rkey: itemUri.split('/').pop()! });
+};
+
 // -- SAVED POSTS (Bluesky's own bookmarks: private, the same as in the official app) --
 
 /** My saved posts, newest first. Posts that were deleted or are blocked are left out. Throws on failure. */

@@ -33,10 +33,14 @@ test('tabs: Saved shows the bookmarks, Likes the likes; only the active tab is n
   await expect(library(page).getByText('Only you see them')).toBeVisible();
   await expect(tiles(page)).toHaveCount(2);
   await expect(tiles(page).first()).toHaveAttribute('data-library-tile', /portrait$/);
-  // Filters: the quote has its photo too, so "Text" is empty.
-  await library(page).getByRole('button', { name: 'Text', exact: true }).click();
+  // Filters: a pill at the bottom; the quote has its photo too, so "Text" is empty.
+  const filters = library(page).getByRole('radiogroup', { name: 'Show' });
+  const box = await filters.boundingBox();
+  expect(box!.y).toBeGreaterThan((page.viewportSize()!.height) * 0.75);
+  await filters.getByRole('radio', { name: 'Text' }).click();
   await expect(tiles(page)).toHaveCount(0);
-  await library(page).getByRole('button', { name: 'All', exact: true }).click();
+  await expect(library(page).getByText('No text saved yet')).toBeVisible();
+  await filters.getByRole('radio', { name: 'All' }).click();
 
   await tab(page, 'Likes').click();
   await expect(tab(page, 'Likes')).toHaveAttribute('aria-selected', 'true');
@@ -91,7 +95,7 @@ test('lists: mine and saved; a list opens its accounts; deleting mine asks first
   await expect(library(page).locator('[data-library-list="Science communicators"]')).toContainText('by @bob.mock.test');
 
   await library(page).getByText('Photographers I love').click();
-  await expect(library(page).getByText('@bob.mock.test')).toBeVisible();
+  await expect(library(page).locator('[data-member-row="bob.mock.test"]')).toBeVisible();
   await page.evaluate(() => history.back());
   await expect(library(page).getByText('My lists')).toBeVisible();
 
@@ -114,8 +118,92 @@ test('a new list is created from the Lists tab', async ({ page }) => {
   await library(page).getByText('New list').click();
   await library(page).getByPlaceholder('List name').fill('Cats');
   await library(page).getByRole('button', { name: 'Create' }).click();
-  await expect(library(page).locator('[data-library-list="Cats"]')).toBeVisible();
+  // The new list opens at once, to add people.
+  await expect(library(page).getByText('No one here yet')).toBeVisible();
   expect(wrote(state, 'com.atproto.repo.createRecord').find((w) => w.body.collection === 'app.bsky.graph.list')?.body.record.name).toBe('Cats');
+  await library(page).getByPlaceholder('Add people').fill('bob');
+  await library(page).locator('[data-add-row="bob.mock.test"]').getByRole('button', { name: 'Add' }).click();
+  await expect(library(page).locator('[data-member-row="bob.mock.test"]')).toBeVisible();
+  await expect(library(page).locator('[data-add-row="bob.mock.test"]').getByRole('button', { name: 'Added' })).toBeVisible();
+  const item = wrote(state, 'com.atproto.repo.createRecord').find((w) => w.body.collection === 'app.bsky.graph.listitem');
+  expect(item?.body.record.subject).toBe('did:plc:testuser2');
+  await library(page).getByRole('button', { name: 'Back' }).click();
+  await expect(library(page).locator('[data-library-list="Cats"]')).toContainText('1');
+});
+
+test("a list of mine: rename it, change its description, remove an account", async ({ page }) => {
+  const state = await openApp(page);
+  await openLibrary(page, 'Lists');
+  await library(page).getByText('Photographers I love').click();
+  await library(page).getByRole('button', { name: 'Edit name and description' }).click();
+  await library(page).getByRole('textbox', { name: 'List name' }).fill('Great photographers');
+  await library(page).getByRole('textbox', { name: 'Description' }).fill('The best of them');
+  await library(page).getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(library(page).locator('[data-list-details]')).toContainText('Great photographers');
+  await expect(library(page).locator('[data-list-details]')).toContainText('The best of them');
+  await expect.poll(() => wrote(state, 'com.atproto.repo.putRecord').length).toBeGreaterThan(0);
+  const put = wrote(state, 'com.atproto.repo.putRecord').find((w) => w.body.collection === 'app.bsky.graph.list');
+  expect(put?.body.record).toMatchObject({ name: 'Great photographers', description: 'The best of them' });
+
+  await library(page).getByRole('button', { name: 'Remove @bob.mock.test' }).click();
+  await expect(library(page).locator('[data-member-row]')).toHaveCount(0);
+  await expect.poll(() => wrote(state, 'com.atproto.repo.deleteRecord').length).toBeGreaterThan(0);
+  expect(wrote(state, 'com.atproto.repo.deleteRecord').find((w) => w.body.collection === 'app.bsky.graph.listitem')?.body.rkey).toBe('friends-bob');
+
+  // Someone else's list can't be edited.
+  await library(page).getByRole('button', { name: 'Back' }).click();
+  await library(page).getByText('Science communicators').click();
+  await expect(library(page).locator('[data-member-row="bob.mock.test"]')).toBeVisible();
+  await expect(library(page).getByRole('button', { name: 'Edit name and description' })).toHaveCount(0);
+  await expect(library(page).getByPlaceholder('Add people')).toHaveCount(0);
+});
+
+test('a sideways swipe changes tab; manage keeps the content in place with a centred title', async ({ page }) => {
+  await openApp(page);
+  await openLibrary(page, 'Saved');
+  const swipe = async (dx: number) => {
+    const area = await library(page).locator('[data-library-scroll]').boundingBox();
+    const y = area!.y + 120, x0 = area!.x + area!.width / 2 - dx / 2;
+    await page.evaluate(({ x0, y, dx }) => {
+      const el = document.elementFromPoint(x0, y)!;
+      const t = (x: number) => new Touch({ identifier: 1, target: el, clientX: x, clientY: y });
+      el.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, touches: [t(x0)], changedTouches: [t(x0)] }));
+      el.dispatchEvent(new TouchEvent('touchend', { bubbles: true, touches: [], changedTouches: [t(x0 + dx)] }));
+    }, { x0, y, dx });
+  };
+  await swipe(-150);
+  await expect(tab(page, 'Likes')).toHaveAttribute('aria-selected', 'true');
+  await swipe(-150);
+  await expect(tab(page, 'Lists')).toHaveAttribute('aria-selected', 'true');
+  await swipe(150);
+  await swipe(150);
+  await expect(tab(page, 'Saved')).toHaveAttribute('aria-selected', 'true');
+
+  await page.waitForTimeout(400);
+  const before = await tiles(page).first().boundingBox();
+  await library(page).getByRole('button', { name: 'Manage' }).click();
+  const after = await tiles(page).first().boundingBox();
+  expect(Math.abs(after!.y - before!.y)).toBeLessThan(1);
+  await expect(library(page).getByRole('radiogroup', { name: 'Show' })).toHaveCount(0);
+  const title = await library(page).locator('[data-library-manage-title]').boundingBox();
+  const sheet = await library(page).boundingBox();
+  expect(Math.abs(title!.x + title!.width / 2 - (sheet!.x + sheet!.width / 2))).toBeLessThan(1.5);
+});
+
+test('History scrolls inside its rounded box', async ({ page }) => {
+  await mockBluesky(page, { library: true });
+  await page.addInitScript(() => {
+    const entries = Array.from({ length: 40 }, (_, i) => ({ uri: `at://did:plc:x/app.bsky.feed.post/h${i}`, seenAt: Date.now() - i * 60000, authorName: `Person ${i}`, authorHandle: `p${i}.test`, text: `Post number ${i}` }));
+    localStorage.setItem('skyreels_view_history', JSON.stringify(entries));
+  });
+  await page.goto('/');
+  await expect(page.getByText('A portrait photo with a caption').first()).toBeVisible();
+  await openLibrary(page, 'History');
+  const scroller = library(page).locator('[data-library-scroll]');
+  expect(await scroller.evaluate((el) => el.scrollHeight > el.clientHeight + 200)).toBe(true);
+  expect(await scroller.evaluate((el) => getComputedStyle(el).borderTopLeftRadius)).toBe('12px');
+  await scroller.evaluate((el) => { el.scrollTop = el.scrollHeight; });
+  await expect(library(page).getByText('Post number 39')).toBeInViewport();
 });
 
 test('history: the posts seen on this device, newest first; can be cleared and switched off', async ({ page }) => {
@@ -151,4 +239,21 @@ test('a tile opens its post; back returns to the Library on the same tab', async
   await page.evaluate(() => history.back());
   await expect(library(page)).toBeInViewport();
   await expect(tab(page, 'Likes')).toHaveAttribute('aria-selected', 'true');
+});
+
+test('a post opened from the Library still opens the side menu with a sideways swipe', async ({ page }) => {
+  await openApp(page);
+  await openLibrary(page, 'Saved');
+  await tiles(page).first().click(); // the portrait (one photo: a multi-photo gallery keeps the swipe for its photos)
+  await expect(library(page)).toHaveCount(0);
+  await page.waitForTimeout(600);
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 60, y: 450 }] });
+  for (let i = 1; i <= 10; i++) {
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 60 + 24 * i, y: 450 }] });
+    await page.waitForTimeout(16);
+  }
+  await page.waitForTimeout(120);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await expect(page.getByRole('button', { name: 'Close menu' }).first()).toBeVisible();
 });

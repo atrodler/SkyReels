@@ -7,7 +7,8 @@ import { Icons } from '../constants';
 import type { Post, User } from '../types';
 import {
     agent, getBookmarks, deleteBookmark, getLikedPosts, unlikePost, getMyLists, getSavedLists, unsaveList,
-    createList, deleteList, getListPage, getPostByUri, type LibraryList,
+    createList, deleteList, getListMembers, updateListDetails, addToList, removeFromList, searchUsers, getPostByUri,
+    type LibraryList,
 } from '../services/atp';
 import { updatePostInCache } from '../utils/cacheUtils';
 import {
@@ -114,6 +115,31 @@ const RoundButton: React.FC<{ label: string; onClick: () => void; children: Reac
 const PillButton: React.FC<{ onClick: () => void; filled?: boolean; children: React.ReactNode; label?: string }> = ({ onClick, filled, children, label }) => (
     <button onClick={onClick} aria-label={label} className={`h-8 px-3.5 rounded-full text-[12px] font-bold flex-shrink-0 active:scale-95 transition-all ${filled ? 'bg-white text-black' : 'bg-white/10 text-white'}`}>{children}</button>
 );
+
+/** All / Photos / Videos / Text, floating at the bottom like Explore's topic bar (text only). */
+const FilterPill: React.FC<{ value: Filter; onChange: (f: Filter) => void }> = ({ value, onChange }) => {
+    const refs = useRef<Record<string, HTMLButtonElement | null>>({});
+    const [box, setBox] = useState<{ x: number; w: number } | null>(null);
+    useLayoutEffect(() => {
+        const place = () => { const el = refs.current[value]; if (el) setBox({ x: el.offsetLeft, w: el.offsetWidth }); };
+        place();
+        (document as any).fonts?.ready?.then(place);
+    }, [value]);
+    const move = `380ms ${EASE}`;
+    return (
+        <div data-library-filters role="radiogroup" aria-label="Show" className="relative flex items-center p-1 rounded-full bg-black/60 backdrop-blur-xl border border-white/15 shadow-[0_8px_30px_rgba(0,0,0,0.5)]">
+            {box && <div aria-hidden className="absolute top-1 left-0 h-8 rounded-full bg-white" style={{ width: box.w, transform: `translateX(${box.x}px)`, transition: `transform ${move}, width ${move}` }} />}
+            {FILTERS.map(f => (
+                <button key={f} ref={el => { refs.current[f] = el; }} role="radio" aria-checked={value === f} onClick={() => onChange(f)}
+                    className={`relative h-8 px-3.5 rounded-full text-[12px] font-bold transition-colors duration-200 ${value === f ? 'text-black' : 'text-zinc-300'}`}>{f}</button>
+            ))}
+        </div>
+    );
+};
+
+const SLIDE_MS = 260;
+const SLIDE_KEYFRAMES = `@keyframes library-from-right{from{transform:translateX(18%);opacity:0}to{transform:none;opacity:1}}
+@keyframes library-from-left{from{transform:translateX(-18%);opacity:0}to{transform:none;opacity:1}}`;
 
 // ---- Pieces --------------------------------------------------------------------------------------
 
@@ -259,6 +285,13 @@ const Confirm: React.FC<{ title: string; text: string; action: string; onYes: ()
 
 // ---- The drawer ----------------------------------------------------------------------------------
 
+interface Member { user: User; itemUri: string }
+/** Pages read at most, one after another, while a filter looks further back for its kind of post. */
+const FILTER_SEARCH_PAGES = 20;
+/** Enough matches to fill the screen. */
+const FILTER_ENOUGH = 15;
+const SWIPE_MIN_PX = 60;
+
 const LibraryDrawer: React.FC<LibraryDrawerProps> = ({ isOpen, onClose, initialTab = 'Saved', openId, onOpenPost, onUserClick, onBookmarksRemoved }) => {
     const queryClient = useQueryClient();
     const [isRendered, setIsRendered] = useState(false);
@@ -267,6 +300,7 @@ const LibraryDrawer: React.FC<LibraryDrawerProps> = ({ isOpen, onClose, initialT
     const scrollRef = useRef<HTMLDivElement>(null);
 
     const [tab, setTabState] = useState<LibraryTab>('Saved');
+    const [slideFrom, setSlideFrom] = useState<'left' | 'right' | null>(null);
     const [manage, setManage] = useState(false);
     const [selected, setSelected] = useState<Set<string>>(new Set());
     const [filter, setFilter] = useState<Record<'Saved' | 'Likes', Filter>>({ Saved: 'All', Likes: 'All' });
@@ -279,20 +313,33 @@ const LibraryDrawer: React.FC<LibraryDrawerProps> = ({ isOpen, onClose, initialT
     const [confirm, setConfirm] = useState<{ title: string; text: string; action: string; run: () => void } | null>(null);
     const [toast, setToast] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
-    /** A list opened to see its accounts (a view of the same sheet, a back step). */
+    /** A list opened to see (and, if mine, edit) its accounts: a view of the same sheet, a back step. */
     const [openList, setOpenList] = useState<LibraryList | null>(null);
-    const [members, setMembers] = useState<{ users: User[]; cursor?: string; status: 'loading' | 'error' | 'done' | 'more' }>({ users: [], status: 'loading' });
+    const [members, setMembers] = useState<{ items: Member[]; cursor?: string; status: 'loading' | 'error' | 'done' | 'more' }>({ items: [], status: 'loading' });
+    const [listDescription, setListDescription] = useState('');
+    const [editing, setEditing] = useState<{ name: string; description: string } | null>(null);
+    const [addQuery, setAddQuery] = useState('');
+    const [addResults, setAddResults] = useState<User[]>([]);
+    /** Accounts being added / removed right now (by DID). */
+    const [pending, setPending] = useState<Set<string>>(new Set());
+    /** Pages read by the filter's search since it was chosen. */
+    const filterPages = useRef(0);
+    const touch = useRef<{ x: number; y: number } | null>(null);
 
     useBackState<LibraryList | null>('libraryList', {
         kind: 'overlay', key: openList?.uri ?? '', value: openList, restore: (l) => setOpenList(l ?? null),
     });
 
     const setTab = (t: LibraryTab) => {
+        if (t === tab) return;
+        const from = TABS.findIndex(x => x.id === tab), to = TABS.findIndex(x => x.id === t);
+        setSlideFrom(to > from ? 'right' : 'left');
         setTabState(t);
         remembered = { ...remembered, tab: t };
         setManage(false);
         setSelected(new Set());
         setNewListName(null);
+        filterPages.current = 0;
         scrollRef.current?.scrollTo({ top: 0 });
     };
 
@@ -345,10 +392,12 @@ const LibraryDrawer: React.FC<LibraryDrawerProps> = ({ isOpen, onClose, initialT
             remembered = { openId, tab: TABS.some(t => t.id === first) ? first : 'Saved' };
             setIsRendered(true);
             setTabState(remembered.tab);
+            setSlideFrom(null);
             setManage(false);
             setSelected(new Set());
             setConfirm(null);
             setNewListName(null);
+            filterPages.current = 0;
             if (agent.session) {
                 loadPosts('Saved', false);
                 loadPosts('Likes', false);
@@ -365,20 +414,79 @@ const LibraryDrawer: React.FC<LibraryDrawerProps> = ({ isOpen, onClose, initialT
     useOpeningSlide(isOpen && isRendered, isAnimating, setIsAnimating);
     useSheetDrag(drawerRef, isRendered, onClose);
 
-    // A list's accounts.
+    // ---- a list's accounts ----
+    const isMine = (l: LibraryList | null) => !!l && l.uri.startsWith(`at://${agent.session?.did}/`);
     const loadMembers = async (list: LibraryList, more: boolean) => {
-        setMembers(prev => ({ ...(more ? prev : { users: [] }), status: more ? 'more' : 'loading' }));
+        setMembers(prev => ({ ...(more ? prev : { items: [] }), status: more ? 'more' : 'loading' }));
         try {
-            const res = await getListPage(list.uri, more ? members.cursor : undefined);
-            setMembers(prev => ({ users: [...(more ? prev.users : []), ...res.members], cursor: res.cursor, status: 'done' }));
+            const res = await getListMembers(list.uri, more ? members.cursor : undefined);
+            if (!more) setListDescription(res.list.description);
+            setMembers(prev => ({ items: [...(more ? prev.items : []), ...res.members], cursor: res.cursor, status: 'done' }));
         } catch {
             setMembers(prev => ({ ...prev, status: more ? 'done' : 'error' }));
         }
     };
     useEffect(() => {
-        if (openList) loadMembers(openList, false);
+        setEditing(null);
+        setAddQuery('');
+        setAddResults([]);
+        if (openList) { setListDescription(''); loadMembers(openList, false); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [openList?.uri]);
+
+    // People search to add to the list.
+    useEffect(() => {
+        const term = addQuery.trim();
+        if (!term) { setAddResults([]); return; }
+        let live = true;
+        const timer = setTimeout(async () => {
+            const res = await searchUsers(term, 12);
+            if (live) setAddResults(res.items);
+        }, 250);
+        return () => { live = false; clearTimeout(timer); };
+    }, [addQuery]);
+
+    /** Changes the open list (and its row in the Lists tab). */
+    const patchList = (uri: string, change: Partial<LibraryList>) => {
+        setOpenList(l => (l && l.uri === uri ? { ...l, ...change } : l));
+        setLists(prev => ({ ...prev, mine: prev.mine.map(l => (l.uri === uri ? { ...l, ...change } : l)) }));
+    };
+
+    const addMember = async (user: User) => {
+        if (!openList || pending.has(user.id) || members.items.some(m => m.user.id === user.id)) return;
+        const list = openList;
+        setPending(p => new Set(p).add(user.id));
+        try {
+            const itemUri = await addToList(list.uri, user.id);
+            setMembers(prev => ({ ...prev, items: [{ user, itemUri }, ...prev.items] }));
+            patchList(list.uri, { count: list.count + 1 });
+        } catch { showToast(`Couldn't add @${user.handle}`); }
+        setPending(p => { const n = new Set(p); n.delete(user.id); return n; });
+    };
+
+    const removeMember = async (m: Member) => {
+        if (!openList || pending.has(m.user.id)) return;
+        const list = openList;
+        setPending(p => new Set(p).add(m.user.id));
+        try {
+            await removeFromList(m.itemUri);
+            setMembers(prev => ({ ...prev, items: prev.items.filter(x => x.itemUri !== m.itemUri) }));
+            patchList(list.uri, { count: Math.max(0, list.count - 1) });
+        } catch { showToast(`Couldn't remove @${m.user.handle}`); }
+        setPending(p => { const n = new Set(p); n.delete(m.user.id); return n; });
+    };
+
+    const saveDetails = async () => {
+        if (!openList || !editing) return;
+        const name = editing.name.trim(), description = editing.description.trim();
+        if (!name) return;
+        const list = openList, before = { name: list.name, description: listDescription };
+        setEditing(null);
+        patchList(list.uri, { name });
+        setListDescription(description);
+        try { await updateListDetails(list.uri, name, description); }
+        catch { patchList(list.uri, { name: before.name }); setListDescription(before.description); showToast("Couldn't save the list"); }
+    };
 
     useEffect(() => {
         if (!isOpen) return;
@@ -386,25 +494,57 @@ const LibraryDrawer: React.FC<LibraryDrawerProps> = ({ isOpen, onClose, initialT
             if (e.key !== 'Escape') return;
             e.stopImmediatePropagation();
             if (confirm) setConfirm(null);
+            else if (editing) setEditing(null);
             else if (openList) setOpenList(null);
             else if (manage) { setManage(false); setSelected(new Set()); }
             else onClose();
         };
         window.addEventListener('keydown', onKey, true);
         return () => window.removeEventListener('keydown', onKey, true);
-    }, [isOpen, onClose, confirm, openList, manage]);
+    }, [isOpen, onClose, confirm, openList, manage, editing]);
+
+    // ---- what is on screen ----
+    const postsTabState = tab === 'Saved' ? saved : tab === 'Likes' ? likes : null;
+    const activeFilter: Filter = tab === 'Saved' || tab === 'Likes' ? filter[tab] : 'All';
+    const gridPosts = postsTabState ? postsTabState.posts.filter(p => matches(p, activeFilter)) : [];
+    const selectable: string[] = tab === 'History' ? history.map(h => h.uri) : gridPosts.map(p => p.uri);
+
+    // A filter looks through everything saved / liked, not only what is loaded: while it has
+    // few matches, older pages are read one after another (up to FILTER_SEARCH_PAGES at a time).
+    const searchingFurther = !!postsTabState && activeFilter !== 'All' && gridPosts.length < FILTER_ENOUGH
+        && !!postsTabState.cursor && filterPages.current < FILTER_SEARCH_PAGES;
+    useEffect(() => {
+        if (!isOpen || !postsTabState || !searchingFurther || postsTabState.status !== 'idle') return;
+        filterPages.current += 1;
+        loadPosts(tab as 'Saved' | 'Likes', true, postsTabState.cursor);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [isOpen, searchingFurther, postsTabState?.status, postsTabState?.cursor, tab, activeFilter]);
 
     const onScroll = (e: React.UIEvent<HTMLDivElement>) => {
         const el = e.currentTarget;
         if (el.scrollHeight - el.scrollTop - el.clientHeight > 400) return;
         if (openList) { if (members.cursor && members.status === 'done') loadMembers(openList, true); return; }
-        const state = tab === 'Saved' ? saved : tab === 'Likes' ? likes : null;
-        if (state && state.cursor && state.status === 'idle') loadPosts(tab as 'Saved' | 'Likes', true, state.cursor);
+        if (postsTabState && postsTabState.cursor && postsTabState.status === 'idle') {
+            filterPages.current = 0; // scrolling on: the filter may look further again
+            loadPosts(tab as 'Saved' | 'Likes', true, postsTabState.cursor);
+        }
     };
 
-    // ---- what is on screen ----
-    const gridPosts = tab === 'Saved' || tab === 'Likes' ? (tab === 'Saved' ? saved : likes).posts.filter(p => matches(p, filter[tab])) : [];
-    const selectable: string[] = tab === 'History' ? history.map(h => h.uri) : gridPosts.map(p => p.uri);
+    // Sideways swipe = the next / previous tab (nothing else in the Library uses it).
+    const onTouchStart = (e: React.TouchEvent) => {
+        const target = e.target as Element;
+        touch.current = manage || openList || confirm || target.closest('input, textarea, [data-no-tab-swipe]')
+            ? null : { x: e.touches[0].clientX, y: e.touches[0].clientY };
+    };
+    const onTouchEnd = (e: React.TouchEvent) => {
+        const start = touch.current;
+        touch.current = null;
+        if (!start) return;
+        const dx = e.changedTouches[0].clientX - start.x, dy = e.changedTouches[0].clientY - start.y;
+        if (Math.abs(dx) < SWIPE_MIN_PX || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+        const next = TABS[TABS.findIndex(t => t.id === tab) + (dx < 0 ? 1 : -1)];
+        if (next) setTab(next.id);
+    };
 
     const toggle = (id: string) => setSelected(prev => {
         const next = new Set(prev);
@@ -482,7 +622,9 @@ const LibraryDrawer: React.FC<LibraryDrawerProps> = ({ isOpen, onClose, initialT
         setNewListName(null);
         try {
             const res = await createList(name);
-            setLists(prev => ({ ...prev, mine: [{ uri: res.uri, name, purpose: 'curate', count: 0, creatorHandle: agent.session?.handle ?? '' }, ...prev.mine] }));
+            const list: LibraryList = { uri: res.uri, name, purpose: 'curate', count: 0, creatorHandle: agent.session?.handle ?? '' };
+            setLists(prev => ({ ...prev, mine: [list, ...prev.mine] }));
+            setOpenList(list); // straight in, to add people
         } catch { showToast(`Couldn't create ${name}`); }
     };
 
@@ -501,6 +643,9 @@ const LibraryDrawer: React.FC<LibraryDrawerProps> = ({ isOpen, onClose, initialT
         if (last && last[0] === label) last[1].push(h); else historyGroups.push([label, [h]]);
     });
     const canManage = !openList && (tab === 'Lists' ? lists.mine.length + lists.saved.length > 0 : selectable.length > 0);
+    const showFilters = !openList && !manage && (tab === 'Saved' || tab === 'Likes') && !!postsTabState?.posts.length;
+    const bottomRoom = manage && tab !== 'Lists' ? 104 : showFilters ? 64 : 8;
+    const mine = isMine(openList);
 
     const postsTab = (which: 'Saved' | 'Likes') => {
         const state = which === 'Saved' ? saved : likes;
@@ -509,28 +654,143 @@ const LibraryDrawer: React.FC<LibraryDrawerProps> = ({ isOpen, onClose, initialT
         if (!state.posts.length) return which === 'Saved'
             ? <Empty icon={Icons.Bookmark} title="Nothing saved yet" text="Tap Save in a post's menu (•••) to keep it here. Only you see them." />
             : <Empty icon={Icons.Heart} title="No likes yet" text="Posts you like show up here." />;
+        const looking = state.status === 'more' || searchingFurther;
         return (
             <>
-                {!manage && (
-                    <div className="flex gap-1.5 overflow-x-auto no-scrollbar -mx-3 px-3 flex-shrink-0">
-                        {FILTERS.map(f => (
-                            <button key={f} onClick={() => setFilter(prev => ({ ...prev, [which]: f }))} aria-pressed={filter[which] === f}
-                                className={`h-7 px-3 rounded-full text-[11px] font-bold flex-shrink-0 transition-colors ${filter[which] === f ? 'bg-white text-black' : 'bg-white/5 border border-white/10 text-zinc-300'}`}>{f}</button>
-                        ))}
+                {gridPosts.length > 0 && (
+                    <div className="grid grid-cols-3 gap-1.5" data-library-grid={which}>
+                        {gridPosts.map(p => <Tile key={p.uri} post={p} manage={manage} selected={selected.has(p.uri)} onClick={() => manage ? toggle(p.uri) : openPost(p.uri, p)} />)}
                     </div>
                 )}
-                {gridPosts.length === 0
-                    ? <p className="py-10 text-center text-[12.5px] text-zinc-500">No {filter[which].toLowerCase()} here</p>
-                    : <div className="grid grid-cols-3 gap-1.5" data-library-grid={which}>
-                        {gridPosts.map(p => <Tile key={p.uri} post={p} manage={manage} selected={selected.has(p.uri)} onClick={() => manage ? toggle(p.uri) : openPost(p.uri, p)} />)}
-                    </div>}
-                {state.status === 'more' && <Spinner />}
+                {looking
+                    ? <div className="py-6 flex flex-col items-center gap-2 text-[11px] text-zinc-500"><Icons.Loader2 size={18} className="animate-spin" />{activeFilter !== 'All' && <span>Looking further back for {activeFilter.toLowerCase()}…</span>}</div>
+                    : gridPosts.length === 0 && <p className="py-10 text-center text-[12.5px] text-zinc-500">No {activeFilter.toLowerCase()} {which === 'Saved' ? 'saved' : 'liked'} yet</p>}
             </>
         );
     };
 
+    const listView = (list: LibraryList) => (
+        <>
+            <div className="rounded-xl bg-white/5 border border-white/5 p-3 flex flex-col gap-2" data-list-details>
+                {editing ? (
+                    <>
+                        <input autoFocus value={editing.name} maxLength={64} onChange={e => setEditing({ ...editing, name: e.target.value })} aria-label="List name"
+                            className="h-9 rounded-lg bg-black/25 border border-white/10 px-3 text-[13px] font-bold text-white outline-none" />
+                        <textarea value={editing.description} maxLength={300} rows={3} onChange={e => setEditing({ ...editing, description: e.target.value })} aria-label="Description" placeholder="Description (optional)"
+                            className="rounded-lg bg-black/25 border border-white/10 px-3 py-2 text-[12.5px] text-white placeholder-zinc-500 outline-none resize-none" />
+                        <div className="flex justify-end gap-2">
+                            <PillButton onClick={() => setEditing(null)}>Cancel</PillButton>
+                            <PillButton filled onClick={saveDetails}>Save</PillButton>
+                        </div>
+                    </>
+                ) : (
+                    <div className="flex items-start gap-2.5">
+                        <ListIcon list={list} />
+                        <div className="flex-1 min-w-0">
+                            <div className="text-[14px] font-black text-white break-words">{list.name}</div>
+                            <div className="text-[10.5px] text-zinc-500">{listKind(list)} · {list.count} {list.count === 1 ? 'person' : 'people'}{mine ? '' : ` · by @${list.creatorHandle}`}</div>
+                            {listDescription && <div className="text-[12px] text-zinc-300 leading-snug mt-1.5 whitespace-pre-line break-words">{listDescription}</div>}
+                        </div>
+                        {mine && (
+                            <button onClick={() => setEditing({ name: list.name, description: listDescription })} aria-label="Edit name and description"
+                                className="w-8 h-8 flex-shrink-0 rounded-full bg-white/5 border border-white/10 flex items-center justify-center text-zinc-300 active:scale-90 transition-transform"><Icons.Pencil size={14} /></button>
+                        )}
+                    </div>
+                )}
+            </div>
+
+            {mine && (
+                <div className="h-10 rounded-xl bg-white/5 border border-white/5 flex items-center gap-2.5 px-3 focus-within:bg-white/10 transition-colors">
+                    <Icons.UserPlus size={16} className="text-zinc-400 flex-shrink-0" />
+                    <input value={addQuery} onChange={e => setAddQuery(e.target.value)} placeholder="Add people" aria-label="Add people"
+                        className="flex-1 min-w-0 bg-transparent text-[13px] text-white placeholder-zinc-500 outline-none" />
+                    {addQuery && <button onClick={() => setAddQuery('')} aria-label="Clear search" className="text-zinc-500"><Icons.X size={14} strokeWidth={3} /></button>}
+                </div>
+            )}
+            {mine && addResults.length > 0 && (
+                <Card>
+                    {addResults.map(u => {
+                        const inList = members.items.some(m => m.user.id === u.id);
+                        return (
+                            <div key={u.id} data-add-row={u.handle} className="h-[54px] px-2.5 flex items-center gap-2.5">
+                                <Avatar src={u.avatarUrl} size={34} />
+                                <span className="flex-1 min-w-0 leading-tight"><span className="block text-[12.5px] font-bold text-white truncate">{u.displayName || u.handle}</span><span className="block text-[10.5px] text-zinc-500 truncate">@{u.handle}</span></span>
+                                <button onClick={() => (inList ? removeMember(members.items.find(m => m.user.id === u.id)!) : addMember(u))} disabled={pending.has(u.id)} aria-pressed={inList}
+                                    className={`h-7 px-3 rounded-full text-[11px] font-bold flex-shrink-0 transition-all active:scale-95 disabled:opacity-50 ${inList ? 'bg-transparent border border-white/15 text-white' : 'bg-white text-black'}`}>{inList ? 'Added' : 'Add'}</button>
+                            </div>
+                        );
+                    })}
+                </Card>
+            )}
+
+            {members.status === 'loading' ? <Spinner />
+                : members.status === 'error' ? <Retry onRetry={() => loadMembers(list, false)} />
+                : members.items.length === 0 ? <Empty icon={Icons.Users} title="No one here yet" text={mine ? 'Search above to add people to this list.' : 'This list has no accounts.'} />
+                : <>
+                    <Label right={<span className="text-[10px] text-zinc-500">{list.count}</span>}>People</Label>
+                    <Card>{members.items.map(m => (
+                        <div key={m.itemUri} data-member-row={m.user.handle} className="h-[56px] px-2.5 flex items-center gap-2.5">
+                            <button onClick={() => onUserClick?.(m.user)} className="flex-1 min-w-0 flex items-center gap-2.5 text-left">
+                                <Avatar src={m.user.avatarUrl} size={36} />
+                                <span className="flex-1 min-w-0 leading-tight"><span className="block text-[13px] font-bold text-white truncate">{m.user.displayName || m.user.handle}</span><span className="block text-[11px] text-zinc-500 truncate">@{m.user.handle}</span></span>
+                            </button>
+                            {mine && (
+                                <button onClick={() => removeMember(m)} disabled={pending.has(m.user.id)} aria-label={`Remove @${m.user.handle}`}
+                                    className="h-7 px-3 rounded-full text-[11px] font-bold flex-shrink-0 bg-white/10 text-white active:scale-95 transition-all disabled:opacity-50">Remove</button>
+                            )}
+                        </div>
+                    ))}</Card>
+                    {members.status === 'more' && <Spinner />}
+                </>}
+        </>
+    );
+
+    const listsTab = () => lists.status === 'loading' && !lists.mine.length && !lists.saved.length ? <Spinner />
+        : lists.status === 'error' ? <Retry onRetry={loadLists} />
+        : <>
+            <Label right={<span className="text-[10px] text-zinc-500">{lists.mine.length || ''}</span>}>My lists</Label>
+            <Card>
+                {lists.mine.map(l => <ListRow key={l.uri} list={l} mine manage={manage} onOpen={() => setOpenList(l)} onRemove={() => removeList(l, true)} />)}
+                {!manage && (newListName === null ? (
+                    <button onClick={() => setNewListName('')} className="w-full flex items-center gap-2.5 px-2.5 h-[46px] text-blue-400 text-left">
+                        <span className="w-9 h-9 rounded-xl bg-blue-500/15 flex items-center justify-center"><Icons.Plus size={17} strokeWidth={2.5} /></span>
+                        <span className="text-[12.5px] font-bold">New list</span>
+                    </button>
+                ) : (
+                    <div className="flex items-center gap-2 px-2.5 h-[50px]">
+                        <input autoFocus value={newListName} onChange={e => setNewListName(e.target.value)} maxLength={64} placeholder="List name"
+                            onKeyDown={e => { if (e.key === 'Enter') submitNewList(); if (e.key === 'Escape') { e.stopPropagation(); setNewListName(null); } }}
+                            className="flex-1 min-w-0 h-9 rounded-lg bg-black/25 border border-white/10 px-3 text-[13px] text-white placeholder-zinc-500 outline-none" />
+                        <PillButton filled onClick={submitNewList}>Create</PillButton>
+                    </div>
+                ))}
+            </Card>
+            {lists.saved.length > 0 && <>
+                <Label right={<span className="text-[10px] text-zinc-500">{lists.saved.length}</span>}>Saved lists</Label>
+                <Card>{lists.saved.map(l => <ListRow key={l.uri} list={l} mine={false} manage={manage} onOpen={() => setOpenList(l)} onRemove={() => removeList(l, false)} />)}</Card>
+            </>}
+        </>;
+
+    const historyTab = () => <>
+        <button onClick={() => setHistoryOn(!historyOn)} aria-pressed={historyOn} aria-label="Keep history" disabled={manage}
+            className="rounded-xl bg-white/5 border border-white/5 flex items-center gap-2.5 px-3 h-[46px] text-left disabled:opacity-40 transition-opacity">
+            <Icons.History size={16} className="text-zinc-400" />
+            <span className="flex-1 leading-tight"><span className="block text-[12px] font-bold text-white">Keep history</span><span className="block text-[9.5px] text-zinc-500">Only on this device · last {HISTORY_MAX} posts</span></span>
+            <Toggle on={historyOn} />
+        </button>
+        {history.length === 0
+            ? <Empty icon={Icons.History} title={historyOn ? 'Nothing here yet' : 'History is off'} text={historyOn ? 'Posts you look at will show up here, newest first.' : 'Turn it on to find again the posts you saw.'} />
+            : historyGroups.map(([label, entries]) => (
+                <React.Fragment key={label}>
+                    <Label>{label}</Label>
+                    <Card>{entries.map(h => <HistoryRow key={h.uri} entry={h} manage={manage} selected={selected.has(h.uri)} onClick={() => manage ? toggle(h.uri) : openPost(h.uri)} />)}</Card>
+                </React.Fragment>
+            ))}
+    </>;
+
     return (
         <div className="absolute inset-0 z-[160] flex items-end justify-center pointer-events-none">
+            <style>{SLIDE_KEYFRAMES}</style>
             <div className={`absolute inset-0 bg-black/55 backdrop-blur-[6px] pointer-events-auto transition-opacity duration-[400ms] ease-out ${isAnimating ? 'opacity-100' : 'opacity-0'}`} onClick={onClose} />
             <div
                 ref={drawerRef}
@@ -543,21 +803,21 @@ const LibraryDrawer: React.FC<LibraryDrawerProps> = ({ isOpen, onClose, initialT
                 <div className="px-3 pt-2.5 pb-2.5 flex-shrink-0">
                     <div className="mx-auto w-10 h-1.5 rounded-full bg-white/20 mb-2.5" />
                     {openList ? (
-                        <div className="flex items-center gap-2 h-10">
-                            <RoundButton label="Back" onClick={() => setOpenList(null)}><Icons.ArrowLeft size={17} /></RoundButton>
-                            <div className="flex-1 min-w-0 text-center">
-                                <div className="text-[13px] font-black text-white truncate">{openList.name}</div>
-                                <div className="text-[10.5px] text-zinc-400 truncate">{listKind(openList)} · by @{openList.creatorHandle}</div>
-                            </div>
-                            <RoundButton label="Close" onClick={onClose}><Icons.X size={17} /></RoundButton>
+                        <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 h-10">
+                            <div className="justify-self-start"><RoundButton label="Back" onClick={() => setOpenList(null)}><Icons.ArrowLeft size={17} /></RoundButton></div>
+                            <div className="min-w-0 max-w-[220px] text-center text-[13px] font-black text-white truncate">{openList.name}</div>
+                            <div className="justify-self-end"><RoundButton label="Close" onClick={onClose}><Icons.X size={17} /></RoundButton></div>
                         </div>
                     ) : manage ? (
-                        <div className="flex items-center justify-between gap-2 h-10">
-                            <PillButton onClick={() => { setManage(false); setSelected(new Set()); }}>Cancel</PillButton>
-                            <div className="text-center leading-tight min-w-0"><div className="text-[13px] font-black text-white">{manageTitle.title}</div><div className="text-[10.5px] text-zinc-400 truncate">{manageTitle.sub}</div></div>
-                            {tab === 'Lists'
-                                ? <PillButton filled onClick={() => setManage(false)}>Done</PillButton>
-                                : <PillButton filled={allOn} label={allOn ? 'Select none' : 'Select all'} onClick={() => setSelected(allOn ? new Set() : new Set(selectable))}>All</PillButton>}
+                        // Equal sides, so the title is always centred (owner 2026-12-08).
+                        <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 h-10" data-library-manage-header>
+                            <div className="justify-self-start"><PillButton onClick={() => { setManage(false); setSelected(new Set()); }}>Cancel</PillButton></div>
+                            <div className="text-center leading-tight min-w-0" data-library-manage-title><div className="text-[13px] font-black text-white">{manageTitle.title}</div><div className="text-[10.5px] text-zinc-400 truncate">{manageTitle.sub}</div></div>
+                            <div className="justify-self-end">
+                                {tab === 'Lists'
+                                    ? <PillButton filled onClick={() => setManage(false)}>Done</PillButton>
+                                    : <PillButton filled={allOn} label={allOn ? 'Select none' : 'Select all'} onClick={() => setSelected(allOn ? new Set() : new Set(selectable))}>All</PillButton>}
+                            </div>
                         </div>
                     ) : (
                         <div className="flex items-center justify-between h-10">
@@ -571,70 +831,31 @@ const LibraryDrawer: React.FC<LibraryDrawerProps> = ({ isOpen, onClose, initialT
                     )}
                 </div>
 
-                <div ref={scrollRef} onScroll={onScroll} className="flex-1 min-h-0 overflow-y-auto no-scrollbar px-3 flex flex-col gap-2.5" style={{ paddingBottom: manage && tab !== 'Lists' ? 110 : 'calc(16px + env(safe-area-inset-bottom))' }}>
-                    {openList ? (
-                        members.status === 'loading' ? <Spinner />
-                            : members.status === 'error' ? <Retry onRetry={() => loadMembers(openList, false)} />
-                            : members.users.length === 0 ? <Empty icon={Icons.Users} title="No one here yet" text="This list has no accounts." />
-                            : <Card>{members.users.map(u => (
-                                <button key={u.id} onClick={() => onUserClick?.(u)} className="w-full h-[56px] px-2.5 flex items-center gap-2.5 text-left active:bg-white/5">
-                                    <Avatar src={u.avatarUrl} size={36} />
-                                    <span className="flex-1 min-w-0 leading-tight"><span className="block text-[13px] font-bold text-white truncate">{u.displayName || u.handle}</span><span className="block text-[11px] text-zinc-500 truncate">@{u.handle}</span></span>
-                                </button>
-                            ))}</Card>
-                    ) : tab === 'Saved' ? (
-                        <>
-                            {!manage && <div className="flex items-center gap-2 px-1 text-[10.5px] text-zinc-500 flex-shrink-0"><Icons.Lock size={12} /><span>Only you see them · also in the Bluesky app</span></div>}
-                            {postsTab('Saved')}
-                        </>
-                    ) : tab === 'Likes' ? postsTab('Likes')
-                    : tab === 'Lists' ? (
-                        lists.status === 'loading' && !lists.mine.length && !lists.saved.length ? <Spinner />
-                            : lists.status === 'error' ? <Retry onRetry={loadLists} />
-                            : <>
-                                <Label right={<span className="text-[10px] text-zinc-500">{lists.mine.length || ''}</span>}>My lists</Label>
-                                <Card>
-                                    {lists.mine.map(l => <ListRow key={l.uri} list={l} mine manage={manage} onOpen={() => setOpenList(l)} onRemove={() => removeList(l, true)} />)}
-                                    {!manage && (newListName === null ? (
-                                        <button onClick={() => setNewListName('')} className="w-full flex items-center gap-2.5 px-2.5 h-[46px] text-blue-400 text-left">
-                                            <span className="w-9 h-9 rounded-xl bg-blue-500/15 flex items-center justify-center"><Icons.Plus size={17} strokeWidth={2.5} /></span>
-                                            <span className="text-[12.5px] font-bold">New list</span>
-                                        </button>
-                                    ) : (
-                                        <div className="flex items-center gap-2 px-2.5 h-[50px]">
-                                            <input autoFocus value={newListName} onChange={e => setNewListName(e.target.value)} maxLength={64} placeholder="List name"
-                                                onKeyDown={e => { if (e.key === 'Enter') submitNewList(); if (e.key === 'Escape') { e.stopPropagation(); setNewListName(null); } }}
-                                                className="flex-1 min-w-0 h-9 rounded-lg bg-black/25 border border-white/10 px-3 text-[13px] text-white placeholder-zinc-500 outline-none" />
-                                            <PillButton filled onClick={submitNewList}>Create</PillButton>
-                                        </div>
-                                    ))}
-                                </Card>
-                                {lists.saved.length > 0 && <>
-                                    <Label right={<span className="text-[10px] text-zinc-500">{lists.saved.length}</span>}>Saved lists</Label>
-                                    <Card>{lists.saved.map(l => <ListRow key={l.uri} list={l} mine={false} manage={manage} onOpen={() => setOpenList(l)} onRemove={() => removeList(l, false)} />)}</Card>
-                                </>}
-                            </>
-                    ) : (
-                        <>
-                            {!manage && (
-                                <button onClick={() => setHistoryOn(!historyOn)} aria-pressed={historyOn} aria-label="Keep history"
-                                    className="flex-shrink-0 rounded-xl bg-white/5 border border-white/5 flex items-center gap-2.5 px-3 h-[46px] text-left">
-                                    <Icons.History size={16} className="text-zinc-400" />
-                                    <span className="flex-1 leading-tight"><span className="block text-[12px] font-bold text-white">Keep history</span><span className="block text-[9.5px] text-zinc-500">Only on this device · last {HISTORY_MAX} posts</span></span>
-                                    <Toggle on={historyOn} />
-                                </button>
-                            )}
-                            {history.length === 0
-                                ? <Empty icon={Icons.History} title={historyOn ? 'Nothing here yet' : 'History is off'} text={historyOn ? 'Posts you look at will show up here, newest first.' : 'Turn it on to find again the posts you saw.'} />
-                                : historyGroups.map(([label, entries]) => (
-                                    <React.Fragment key={label}>
-                                        <Label>{label}</Label>
-                                        <Card>{entries.map(h => <HistoryRow key={h.uri} entry={h} manage={manage} selected={selected.has(h.uri)} onClick={() => manage ? toggle(h.uri) : openPost(h.uri)} />)}</Card>
-                                    </React.Fragment>
-                                ))}
-                        </>
-                    )}
+                {/* The content scrolls inside a rounded box, so its corners stay round while scrolling. */}
+                <div className="flex-1 min-h-0 px-3 pb-[calc(12px+env(safe-area-inset-bottom))]" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
+                    <div ref={scrollRef} onScroll={onScroll} data-library-scroll className="h-full overflow-y-auto no-scrollbar rounded-xl" style={{ paddingBottom: bottomRoom }}>
+                        <div
+                            key={openList ? `list:${openList.uri}` : tab}
+                            className="flex flex-col gap-2.5 [&>*]:flex-shrink-0"
+                            style={slideFrom && !openList ? { animation: `library-from-${slideFrom} ${SLIDE_MS}ms ${EASE}` } : undefined}
+                        >
+                            {openList ? listView(openList)
+                                : tab === 'Saved' ? <>
+                                    <div className="flex items-center gap-2 px-1 h-4 text-[10.5px] text-zinc-500"><Icons.Lock size={12} /><span>Only you see them · also in the Bluesky app</span></div>
+                                    {postsTab('Saved')}
+                                </>
+                                : tab === 'Likes' ? postsTab('Likes')
+                                : tab === 'Lists' ? listsTab()
+                                : historyTab()}
+                        </div>
+                    </div>
                 </div>
+
+                {showFilters && (
+                    <div className="absolute inset-x-0 bottom-[calc(20px+env(safe-area-inset-bottom))] z-20 flex justify-center pointer-events-none">
+                        <div className="pointer-events-auto"><FilterPill value={activeFilter} onChange={(f) => { filterPages.current = 0; setFilter(prev => ({ ...prev, [tab]: f })); scrollRef.current?.scrollTo({ top: 0 }); }} /></div>
+                    </div>
+                )}
 
                 {manage && tab !== 'Lists' && (
                     <div className="absolute inset-x-0 bottom-0 z-20 px-3 pt-6 pb-[calc(12px+env(safe-area-inset-bottom))] bg-gradient-to-t from-black via-black/90 to-transparent">
@@ -654,7 +875,7 @@ const LibraryDrawer: React.FC<LibraryDrawerProps> = ({ isOpen, onClose, initialT
                 )}
 
                 {toast && (
-                    <div role="status" className="absolute left-1/2 -translate-x-1/2 bottom-[calc(24px+env(safe-area-inset-bottom))] z-50 px-4 py-2 rounded-full bg-white text-black text-[12px] font-bold shadow-xl animate-fade-in whitespace-nowrap">{toast}</div>
+                    <div role="status" className="absolute left-1/2 -translate-x-1/2 bottom-[calc(76px+env(safe-area-inset-bottom))] z-50 px-4 py-2 rounded-full bg-white text-black text-[12px] font-bold shadow-xl animate-fade-in whitespace-nowrap">{toast}</div>
                 )}
                 {confirm && <Confirm title={confirm.title} text={confirm.text} action={confirm.action} onNo={() => setConfirm(null)} onYes={() => { const run = confirm.run; setConfirm(null); run(); }} />}
             </div>

@@ -154,6 +154,8 @@ export interface MockState {
   bookmarks: string[];
   likes: string[];
   myLists: any[];
+  /** Accounts in each list (list uri → listitem records). */
+  listItems: Record<string, { uri: string; subject: any }[]>;
   /** Every write the app sent, in order: `method` + JSON body. */
   /** POST calls, with the `atproto-proxy` header when one was sent (e.g. reports to a moderation service). */
   writes: { method: string; body: any; proxy?: string }[];
@@ -187,6 +189,7 @@ const initialState = (): MockState => ({
   bookmarks: [],
   likes: [],
   myLists: [],
+  listItems: {},
   writes: [],
 });
 
@@ -205,6 +208,7 @@ const withLibrary = (state: MockState) => {
     listView(`at://${ALICE.did}/app.bsky.graph.list/friends`, ALICE, 'Photographers I love', 'curatelist', 1),
     listView(`at://${ALICE.did}/app.bsky.graph.list/bots`, ALICE, 'Spam and bots', 'modlist', 1),
   ];
+  for (const l of [...state.myLists, SAVED_LIST]) state.listItems[l.uri] = [{ uri: `at://${l.creator.did}/app.bsky.graph.listitem/${l.uri.split('/').pop()}-bob`, subject: BOB }];
   const saved = state.preferences.find((p) => p.$type === 'app.bsky.actor.defs#savedFeedsPrefV2');
   saved.items = [...saved.items, { id: 'savedlist', type: 'list', value: SAVED_LIST.uri, pinned: false }];
 };
@@ -266,6 +270,10 @@ const statefulResponses = (state: MockState): Record<string, (q: URLSearchParams
     const value = collection === 'chat.bsky.actor.declaration' ? state.declaration
       : collection === 'app.bsky.notification.declaration' ? state.activityDeclaration
       : collection === 'app.bsky.actor.profile' ? state.profileRecord
+      : collection === 'app.bsky.graph.list' ? (() => {
+        const l = state.myLists.find((x) => x.uri.endsWith(`/${q.get('rkey')}`));
+        return l && { $type: collection, name: l.name, purpose: l.purpose, description: l.description ?? '', createdAt: at(10) };
+      })()
       : undefined;
     // Posts: only the cid matters (reports need a strongRef).
     if (collection === 'app.bsky.feed.post') return { uri: `at://${q.get('repo')}/${collection}/${q.get('rkey')}`, cid: portrait.cid, value: { $type: collection, text: '', createdAt: at(0) } };
@@ -276,6 +284,9 @@ const statefulResponses = (state: MockState): Record<string, (q: URLSearchParams
     if (body?.collection === 'chat.bsky.actor.declaration') state.declaration = body.record;
     if (body?.collection === 'app.bsky.notification.declaration') state.activityDeclaration = body.record;
     if (body?.collection === 'app.bsky.actor.profile') state.profileRecord = body.record;
+    if (body?.collection === 'app.bsky.graph.list') {
+      state.myLists = state.myLists.map((l) => (l.uri.endsWith(`/${body.rkey}`) ? { ...l, name: body.record.name, description: body.record.description } : l));
+    }
     return { uri: `at://${ALICE.did}/${body?.collection}/${body?.rkey}`, cid: portrait.cid };
   },
   'com.atproto.repo.createRecord': (_q, body) => {
@@ -283,6 +294,14 @@ const statefulResponses = (state: MockState): Record<string, (q: URLSearchParams
     if (body?.collection === 'app.bsky.graph.block') {
       const target = PROFILES.find((p) => p.did === body.record?.subject) ?? { ...BOB, did: body.record?.subject };
       state.blocks = [...state.blocks, { ...target, viewer: { blocking: `at://${ALICE.did}/app.bsky.graph.block/${rkey}` } }];
+    }
+    if (body?.collection === 'app.bsky.graph.list') {
+      state.myLists = [listView(`at://${ALICE.did}/app.bsky.graph.list/${rkey}`, ALICE, body.record?.name, 'curatelist', 0), ...state.myLists];
+    }
+    if (body?.collection === 'app.bsky.graph.listitem') {
+      const list = body.record?.list;
+      const subject = PROFILES.find((p) => p.did === body.record?.subject) ?? { ...BOB, did: body.record?.subject };
+      state.listItems[list] = [{ uri: `at://${ALICE.did}/app.bsky.graph.listitem/${rkey}`, subject }, ...(state.listItems[list] ?? [])];
     }
     return { uri: `at://${ALICE.did}/${body?.collection}/${rkey}`, cid: portrait.cid };
   },
@@ -297,7 +316,9 @@ const statefulResponses = (state: MockState): Record<string, (q: URLSearchParams
   'app.bsky.graph.getLists': (q) => ({ lists: q.get('actor') === ALICE.did ? state.myLists : [] }),
   'app.bsky.graph.getList': (q) => {
     const list = [...state.myLists, SAVED_LIST].find((l) => l.uri === q.get('list'));
-    return list ? { list, items: [{ uri: `${list.uri}-item`, subject: BOB }] } : RECORD_NOT_FOUND;
+    if (!list) return RECORD_NOT_FOUND;
+    const items = state.listItems[list.uri] ?? [];
+    return { list: { ...list, listItemCount: items.length }, items };
   },
   'com.atproto.repo.listRecords': () => ({ records: [] }),
   'com.atproto.repo.applyWrites': () => ({}),
@@ -308,6 +329,9 @@ const statefulResponses = (state: MockState): Record<string, (q: URLSearchParams
     if (body?.collection === 'app.bsky.graph.block') state.blocks = state.blocks.filter((b) => !b.viewer?.blocking?.endsWith(`/${body.rkey}`));
     if (body?.collection === 'app.bsky.feed.like') state.likes = state.likes.filter((id) => body.rkey !== `like-${id}`);
     if (body?.collection === 'app.bsky.graph.list') state.myLists = state.myLists.filter((l) => !l.uri.endsWith(`/${body.rkey}`));
+    if (body?.collection === 'app.bsky.graph.listitem') {
+      for (const k of Object.keys(state.listItems)) state.listItems[k] = state.listItems[k].filter((i) => !i.uri.endsWith(`/${body.rkey}`));
+    }
     return {};
   },
   // Share drawer: a chat with one person, and the message sent in it (recorded in `writes`).
