@@ -81,16 +81,16 @@ test('a reply is reported from its menu in the comments (its cid is looked up)',
   await page.locator('div[class*="right-[10px]"][class*="w-[44px]"]').first().locator('button').nth(2).click();
   await expect(page.getByText('First mock reply.').first()).toBeInViewport();
   await page.waitForTimeout(500);
-  await page.locator('div', { hasText: 'First mock reply.' }).getByRole('button', { name: 'More options' }).last().click();
-  await page.getByRole('button', { name: 'Report post' }).click();
+  await page.locator('[data-comment]', { hasText: 'Second mock reply' }).first().getByRole('button', { name: 'More options' }).click();
+  await page.getByRole('button', { name: 'Report reply' }).click();
   const report = page.getByRole('dialog', { name: 'Report post' });
-  await expect(report.getByText('First mock reply.')).toBeVisible();
+  await expect(report.getByText('Second mock reply, a bit longer than the first one.')).toBeVisible();
   await report.getByRole('group', { name: 'Categories' }).getByRole('button', { name: /^Violence/ }).click();
   await report.getByRole('group', { name: 'Reasons' }).getByRole('button', { name: /^Threats or incitement/ }).click();
   await report.getByRole('button', { name: 'Send report' }).click();
   await expect.poll(() => reports(state).length).toBe(1);
   expect(reports(state)[0].body).toMatchObject({
     reasonType: 'tools.ozone.report.defs#reasonViolenceThreats',
-    subject: { $type: 'com.atproto.repo.strongRef', uri: expect.stringContaining('/app.bsky.feed.post/r1'), cid: expect.any(String) },
+    subject: { $type: 'com.atproto.repo.strongRef', uri: expect.stringContaining('/app.bsky.feed.post/r2'), cid: expect.any(String) },
   });
 });

@@ -12,7 +12,7 @@ import { useHiddenPostUris } from '../hooks/usePreferences';
 import ProfileSummary, { PROFILE_ACTION_BUTTON, PROFILE_ACTION_ICON, profileMainButton } from './ProfileSummary';
 import UserHandle from './UserHandle';
 import { User, Post } from '../types';
-import { formatRelativeTime } from '../services/mappers';
+import { shortTime } from '../services/mappers';
 import FeedItem from './FeedItem';
 import { TextPostThumbnail } from './TextPostThumbnail';
 import { useImagePreload } from "../hooks/useImagePreload";
@@ -200,13 +200,6 @@ const ListRow: React.FC<{ list: any; onOpen?: () => void }> = ({ list, onOpen })
  * photo, white text, replies and likes. A tap on the reply opens the thread at it (post + comments
  * drawer, the reply highlighted); a tap on the post answered opens that post; a photo opens its card.
  */
-/** "2h", "3d", "now": the comments drawer's times, shorter. */
-const shortTime = (value: any) => {
-    const iso = value instanceof Date ? value.toISOString() : String(value || '');
-    if (!/^\d{4}-\d{2}-\d{2}T/.test(iso)) return iso; // already relative
-    return formatRelativeTime(iso).replace(' ago', '').replace('just now', 'now');
-};
-
 const ReplyThumb: React.FC<{ post: Post }> = ({ post }) => {
     const src = post.thumbUrl || post.imageUrl;
     if (!src && !post.videoUrl) return null;

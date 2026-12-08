@@ -242,7 +242,7 @@ test('back goes up one level of replies at a time', async ({ page }) => {
   await expect(feedPost(page)).toBeVisible();
   await page.waitForTimeout(1500);
   await postAction(page, 2).click();
-  await page.getByText(/View 1 replies/).first().click();
+  await page.getByText(/View 1 repl/).first().click();
   const nested = page.getByText('Nested mock reply.').first();
   await expect(nested).toBeInViewport();
   await back(page); // replies -> comments

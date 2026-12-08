@@ -301,6 +301,50 @@ export const deleteRepost = async (repostUri: string) => {
     }
 }
 
+/** A picture's size, so Bluesky can reserve its room before it loads. */
+const imageAspectRatio = async (file: File): Promise<{ aspectRatio?: { width: number; height: number } }> => {
+    try {
+        const bmp = await createImageBitmap(file);
+        const out = { aspectRatio: { width: bmp.width, height: bmp.height } };
+        bmp.close();
+        return out;
+    } catch { return {}; }
+};
+
+const VIDEO_SERVICE = 'https://video.bsky.app';
+
+/**
+ * Uploads a video through Bluesky's video service (it checks and converts it, then stores it on my
+ * server): a service token from my server, the upload, then wait for the job. Returns the blob to
+ * embed. Throws (with Bluesky's message) on failure.
+ */
+export const uploadVideo = async (file: File): Promise<any> => {
+    if (!agent.session) throw new Error('Not signed in');
+    const did = agent.session.did;
+    const pdsHost = new URL((agent as any).pdsUrl?.toString?.() || agent.service.toString()).host;
+    const { data: auth } = await agent.com.atproto.server.getServiceAuth({
+        aud: `did:web:${pdsHost}`, lxm: 'com.atproto.repo.uploadBlob', exp: Math.floor(Date.now() / 1000) + 60 * 30,
+    });
+    const name = `${Date.now()}.${(file.type.split('/')[1] || 'mp4').replace('quicktime', 'mov')}`;
+    const up = await fetch(`${VIDEO_SERVICE}/xrpc/app.bsky.video.uploadVideo?did=${encodeURIComponent(did)}&name=${encodeURIComponent(name)}`, {
+        method: 'POST', headers: { Authorization: `Bearer ${auth.token}`, 'Content-Type': file.type || 'video/mp4' }, body: file,
+    });
+    let job: any = await up.json().catch(() => ({}));
+    // Uploaded before: the service answers 409 with the same job.
+    if (!up.ok && !(up.status === 409 && job?.jobId)) throw new Error(job?.message || 'The video could not be uploaded');
+    job = job.jobStatus ?? job;
+    for (let i = 0; i < 180 && !job.blob; i++) {
+        if (job.state === 'JOB_STATE_FAILED') throw new Error(job.error || job.message || 'The video could not be processed');
+        await new Promise((r) => setTimeout(r, 1000));
+        const res = await fetch(`${VIDEO_SERVICE}/xrpc/app.bsky.video.getJobStatus?jobId=${encodeURIComponent(job.jobId)}`);
+        const body = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(body?.message || 'The video could not be processed');
+        job = body.jobStatus ?? body;
+    }
+    if (!job.blob) throw new Error('The video took too long to process');
+    return job.blob;
+};
+
 /** Creates a post, optionally with images, a quote, and/or a reply context.
  *  Images are uploaded as blobs first; the resulting refs are embedded in
  *  the record. Quote + images produce a `recordWithMedia` embed. */
@@ -309,16 +353,21 @@ export const createPost = async (
     facets?: any[],
     reply?: { root: { uri: string, cid: string }, parent: { uri: string, cid: string } },
     quote?: { uri: string, cid: string },
-    images?: File[]
+    images?: File[],
+    media?: { alts?: string[]; video?: { file: File; alt?: string; aspectRatio?: { width: number; height: number } } }
 ) => {
     if (!agent.session) return;
 
     let embed: any = undefined;
     let imagesEmbed: any = undefined;
 
-    if (images && images.length > 0) {
+    if (media?.video) {
+        // Through Bluesky's video service, like the official app; a failure stops the post.
+        const blob = await uploadVideo(media.video.file);
+        imagesEmbed = { $type: 'app.bsky.embed.video', video: blob, ...(media.video.alt ? { alt: media.video.alt } : {}), ...(media.video.aspectRatio ? { aspectRatio: media.video.aspectRatio } : {}) };
+    } else if (images && images.length > 0) {
         const uploadedImages = [];
-        for (const file of images) {
+        for (const [i, file] of images.entries()) {
             try {
                 const buffer = await file.arrayBuffer();
                 const uint8Array = new Uint8Array(buffer);
@@ -326,7 +375,8 @@ export const createPost = async (
                 if (uploadRes.success) {
                     uploadedImages.push({
                         image: uploadRes.data.blob,
-                        alt: '' // TODO: Add alt text support later
+                        alt: media?.alts?.[i] ?? '',
+                        ...(await imageAspectRatio(file)),
                     });
                 }
             } catch (e) {
@@ -524,47 +574,95 @@ export const setPinnedPost = async (post: { uri: string; cid: string } | null): 
 export const updateInteractionSettings = async (postUri: string, type: 'nobody' | 'following' | 'followers' | 'mentions' | 'everybody'): Promise<boolean> => {
     if (!agent.session) return false;
     try {
-        const rkey = postUri.split('/').pop();
-        if (!rkey) return false;
-
-        if (type === 'everybody') {
-            try {
-                await agent.com.atproto.repo.deleteRecord({
-                    repo: agent.session.did,
-                    collection: 'app.bsky.feed.threadgate',
-                    rkey: rkey
-                });
-            } catch (e) { /* ignore if it didn't exist */ }
-            return true;
-        }
-
-        let allowRules: any[] = [];
-        if (type === 'nobody') {
-            allowRules = [];
-        } else if (type === 'following') {
-            allowRules = [{ $type: 'app.bsky.feed.threadgate#followingRule' }];
-        } else if (type === 'followers') {
-            allowRules = [{ $type: 'app.bsky.feed.threadgate#followerRule' }];
-        } else if (type === 'mentions') {
-            allowRules = [{ $type: 'app.bsky.feed.threadgate#mentionRule' }];
-        }
-
-        await agent.com.atproto.repo.putRecord({
-            repo: agent.session.did,
-            collection: 'app.bsky.feed.threadgate',
-            rkey: rkey,
-            record: {
-                $type: 'app.bsky.feed.threadgate',
-                post: postUri,
-                createdAt: new Date().toISOString(),
-                allow: allowRules
-            }
-        });
+        const rules: Record<string, any[] | undefined> = {
+            everybody: undefined,
+            nobody: [],
+            following: [{ $type: 'app.bsky.feed.threadgate#followingRule' }],
+            followers: [{ $type: 'app.bsky.feed.threadgate#followerRule' }],
+            mentions: [{ $type: 'app.bsky.feed.threadgate#mentionRule' }],
+        };
+        await writeThreadgate(postUri, (gate) => ({ ...gate, allow: rules[type] }));
         return true;
     } catch (e) {
         logger.error("Failed to update interaction settings", e);
         return false;
     }
+};
+
+/**
+ * Changes a post's threadgate record (who can reply + the replies its author hid for everyone; same
+ * key as the post). The record is removed when it says nothing any more ("everyone", nothing hidden).
+ * Throws on failure.
+ */
+const writeThreadgate = async (postUri: string, change: (gate: { allow?: any[]; hiddenReplies?: string[] }) => { allow?: any[]; hiddenReplies?: string[] }) => {
+    if (!agent.session) throw new Error('Not signed in');
+    const rkey = postUri.split('/').pop()!;
+    const repo = agent.session.did;
+    let current: any = {};
+    try {
+        const res = await agent.com.atproto.repo.getRecord({ repo, collection: 'app.bsky.feed.threadgate', rkey });
+        current = res.data.value as any;
+    } catch { /* none yet */ }
+    const next = change({ allow: current.allow, hiddenReplies: current.hiddenReplies });
+    const hidden = next.hiddenReplies?.length ? next.hiddenReplies : undefined;
+    if (next.allow === undefined && !hidden) {
+        try { await agent.com.atproto.repo.deleteRecord({ repo, collection: 'app.bsky.feed.threadgate', rkey }); } catch { /* wasn't there */ }
+        return;
+    }
+    const record: any = { $type: 'app.bsky.feed.threadgate', post: postUri, createdAt: current.createdAt || new Date().toISOString() };
+    if (next.allow !== undefined) record.allow = next.allow;
+    if (hidden) record.hiddenReplies = hidden;
+    await agent.com.atproto.repo.putRecord({ repo, collection: 'app.bsky.feed.threadgate', rkey, record });
+};
+
+/** Hides a reply on my post for everyone (Bluesky moves it under "hidden replies"), or shows it again. Throws. */
+export const setReplyHiddenForEveryone = async (rootUri: string, replyUri: string, hidden: boolean) => {
+    await writeThreadgate(rootUri, (gate) => {
+        const list = (gate.hiddenReplies || []).filter((u) => u !== replyUri);
+        return { ...gate, hiddenReplies: hidden ? [...list, replyUri] : list };
+    });
+};
+
+/** Mutes / unmutes a conversation (Bluesky's "mute thread": no notifications from it). Throws. */
+export const setThreadMuted = async (rootUri: string, muted: boolean) => {
+    if (muted) await agent.app.bsky.graph.muteThread({ root: rootUri });
+    else await agent.app.bsky.graph.unmuteThread({ root: rootUri });
+};
+
+/** Whether my post can be quoted (its postgate record has no "disable" rule). Throws. */
+export const getQuotesAllowed = async (postUri: string): Promise<boolean> => {
+    if (!agent.session) throw new Error('Not signed in');
+    try {
+        const res = await agent.com.atproto.repo.getRecord({ repo: agent.session.did, collection: 'app.bsky.feed.postgate', rkey: postUri.split('/').pop()! });
+        return !((res.data.value as any).embeddingRules || []).some((r: any) => r.$type === 'app.bsky.feed.postgate#disableRule');
+    } catch (e: any) {
+        if (e?.status === 400 || /not found|RecordNotFound/i.test(e?.message || '')) return true;
+        throw e;
+    }
+};
+
+/** Allows or stops quotes of my post: its postgate record (quotes already detached stay detached). Throws. */
+export const setQuotesAllowed = async (postUri: string, allowed: boolean) => {
+    if (!agent.session) throw new Error('Not signed in');
+    const repo = agent.session.did, rkey = postUri.split('/').pop()!;
+    let current: any = {};
+    try { current = (await agent.com.atproto.repo.getRecord({ repo, collection: 'app.bsky.feed.postgate', rkey })).data.value; } catch { /* none yet */ }
+    const detached = current.detachedEmbeddingUris?.length ? current.detachedEmbeddingUris : undefined;
+    if (allowed && !detached) {
+        try { await agent.com.atproto.repo.deleteRecord({ repo, collection: 'app.bsky.feed.postgate', rkey }); } catch { /* wasn't there */ }
+        return;
+    }
+    const record: any = { $type: 'app.bsky.feed.postgate', post: postUri, createdAt: current.createdAt || new Date().toISOString(),
+        embeddingRules: allowed ? [] : [{ $type: 'app.bsky.feed.postgate#disableRule' }] };
+    if (detached) record.detachedEmbeddingUris = detached;
+    await agent.com.atproto.repo.putRecord({ repo, collection: 'app.bsky.feed.postgate', rkey, record });
+};
+
+/** The uri of the post pinned to my profile, if any. Throws. */
+export const getMyPinnedPostUri = async (): Promise<string | undefined> => {
+    if (!agent.session) throw new Error('Not signed in');
+    const res = await agent.getProfile({ actor: agent.session.did });
+    return (res.data as any).pinnedPost?.uri;
 };
 
 /** Mutes a thread: no more notifications from it (private, stored by Bluesky). */
@@ -609,7 +707,28 @@ export const sortThreadReplies = (replies: any[] | undefined, sort: ReplySort, o
         .map(r => ({ ...r, replies: sortThreadReplies(r.replies, sort, opDid) }));
 };
 
-export const getPostComments = async (uri: string, sort?: ReplySort): Promise<{ comments: Comment[], parentChain: Comment[] }> => {
+/** What a thread's first post says about the whole conversation. */
+export interface ThreadRootInfo {
+    uri: string;
+    authorDid: string;
+    authorHandle: string;
+    /** Replies its author hid for everyone. */
+    hiddenReplies: string[];
+    /** Who can reply: the threadgate's rules (undefined = everyone). */
+    allow?: { $type: string; list?: string }[];
+    threadMuted: boolean;
+}
+
+const rootInfoOf = (view: any): ThreadRootInfo => ({
+    uri: view.uri,
+    authorDid: view.author?.did,
+    authorHandle: view.author?.handle,
+    hiddenReplies: view.threadgate?.record?.hiddenReplies || [],
+    allow: view.threadgate?.record?.allow,
+    threadMuted: !!view.viewer?.threadMuted,
+});
+
+export const getPostComments = async (uri: string, sort?: ReplySort): Promise<{ comments: Comment[], parentChain: Comment[], root?: ThreadRootInfo }> => {
     if (!agent.session || !uri) return { comments: [], parentChain: [] };
     try {
         const res = await agent.getPostThread({ uri, depth: 6, parentHeight: 5 });
@@ -622,13 +741,17 @@ export const getPostComments = async (uri: string, sort?: ReplySort): Promise<{ 
             const parentChain: Comment[] = [];
             let current = thread.parent;
             let depth = 0;
+            let top = thread;
             while (current && current.post && depth < 5) {
                 parentChain.unshift(mapComment(current));
+                top = current;
                 current = current.parent;
                 depth++;
             }
+            // The conversation's first post: this one, or the top of the chain when it's the root.
+            const root = !top.post?.record?.reply ? rootInfoOf(top.post) : undefined;
 
-            return { comments, parentChain };
+            return { comments, parentChain, root };
         }
         return { comments: [], parentChain: [] };
     } catch (e) {
@@ -657,7 +780,7 @@ export const getReplyContext = async (uri: string): Promise<{ root: Post; path: 
 
 /** A post's replies (like getPostComments) plus the levels to open to show the
  *  reply `path` ends with: the replies above it, each with its own replies. */
-export const getPostCommentsAt = async (uri: string, path: string[], sort?: ReplySort): Promise<{ comments: Comment[], parentChain: Comment[], stack: Comment[] }> => {
+export const getPostCommentsAt = async (uri: string, path: string[], sort?: ReplySort): Promise<{ comments: Comment[], parentChain: Comment[], stack: Comment[], root?: ThreadRootInfo }> => {
     const res = await getPostComments(uri, sort);
     const stack: Comment[] = [];
     let level = res.comments;

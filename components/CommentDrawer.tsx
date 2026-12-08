@@ -6,10 +6,15 @@ import { useOpeningSlide } from '../hooks/useOpeningSlide';
 import { useBackState, useBackOverlay } from '../hooks/useBackState';
 import { Icons, MOCK_COMMENTS, CURRENT_USER, linkifyText } from '../constants';
 import { Post, Comment, User } from '../types';
-import { getPostComments, getPostCommentsAt, getProfile } from '../services/atp';
+import { shortTime, mapPostToLocal } from '../services/mappers';
+import { moderateReply, type ReplyModeration } from '../utils/moderation';
+import { hapticLight, hapticMedium } from '../services/capacitor';
+import { ReplyThumb, ReplyMediaBlock, ReplyLinkCard, ReplyQuoteCard, MediaViewer } from './ReplyMedia';
+import ReplyMenu, { type ReplyChange } from './ReplyMenu';
+import { getPostComments, getPostCommentsAt, getProfile, type ThreadRootInfo } from '../services/atp';
 import { markNewStep } from '../services/backNavigation';
 import { useAppStore } from '../store/useAppStore';
-import { usePreferencesQuery } from '../hooks/usePreferences';
+import { usePreferencesQuery, useModerationOpts, useHiddenPostUris } from '../hooks/usePreferences';
 import { useLikeMutation, useUnlikeMutation } from '../hooks/useQueries';
 import UserHandle from './UserHandle';
 import EmojiDrawer from './EmojiDrawer';
@@ -23,8 +28,21 @@ interface CommentDrawerProps {
     onOpenProfileMenu?: (user: User, text?: string, uri?: string, commentId?: string) => void;
 }
 
-// ... CommentItem and ImageLightbox components remain the same ...
-// ... (I will keep them as is, only updating CommentDrawer component logic) ...
+
+
+
+/** A photo or video waiting to be sent with a reply. */
+interface Attachment { file: File; preview: string; alt: string; kind: 'image' | 'video'; size?: { width: number; height: number } }
+
+/** A picked video's size (for Bluesky's aspect ratio). */
+const videoSize = (src: string): Promise<{ width: number; height: number } | undefined> => new Promise((resolve) => {
+    const v = document.createElement('video');
+    v.preload = 'metadata';
+    v.onloadedmetadata = () => resolve(v.videoWidth && v.videoHeight ? { width: v.videoWidth, height: v.videoHeight } : undefined);
+    v.onerror = () => resolve(undefined);
+    setTimeout(() => resolve(undefined), 3000);
+    v.src = src;
+});
 
 interface CommentItemProps {
     comment: Comment;
@@ -36,12 +54,41 @@ interface CommentItemProps {
     onHandleClick?: (handle: string) => void;
     onUserClick?: (user: User) => void;
     onTagClick?: (tag: string) => void;
-    onOpenProfileMenu?: (user: User, text?: string, uri?: string, commentId?: string) => void;
-    onImageClick?: (url: string, videoUrl?: string) => void;
+    /** Its ⋯ menu (also a long press). */
+    onOpenMenu: (comment: Comment) => void;
+    /** Its photos / video / GIF in the viewer, at that one. */
+    onOpenMedia: (comment: Comment, index: number) => void;
+    onOpenPost?: (post: Post) => void;
+    like: LikeState;
+    onToggleLike: (comment: Comment, onlyLike?: boolean) => void;
+    /** Written by the author of the post the drawer is about. */
+    isAuthor?: boolean;
+    moderation: ReplyModeration;
     showLine?: boolean;
     /** The reply a notification pointed at: marked and scrolled into view. */
     isFocused?: boolean;
 }
+
+export interface LikeState { liked: boolean; count: number; likeUri?: string }
+
+const DOUBLE_TAP_MS = 280;
+const LONG_PRESS_MS = 450;
+const MOVE_TOLERANCE = 10;
+
+/**
+ * "View n replies" with arrow "B" (owner 2026-12-08, docs/design/comments/options-2.png): a thin line
+ * in the words' blue comes down from under the reply's photo, turns with a round corner and ends in an
+ * open chevron pointing at them.
+ */
+const ViewRepliesCurve: React.FC = () => (
+    <div className="flex-1 w-full relative min-h-[14px] pointer-events-none" data-replies-arrow>
+        <div className="absolute left-[12.5px] top-1 bottom-[8px] w-[15px] border-l border-b border-blue-500/70 rounded-bl-[9px]">
+            <svg width="6" height="8" viewBox="0 0 6 8" className="absolute -right-[4px] -bottom-[4.25px] text-blue-500" aria-hidden="true">
+                <path d="M1 1 L5 4 L1 7" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+        </div>
+    </div>
+);
 
 const CommentItem: React.FC<CommentItemProps> = ({
     comment,
@@ -53,51 +100,77 @@ const CommentItem: React.FC<CommentItemProps> = ({
     onHandleClick,
     onUserClick,
     onTagClick,
-    onOpenProfileMenu,
-    onImageClick,
+    onOpenMenu,
+    onOpenMedia,
+    onOpenPost,
+    like,
+    onToggleLike,
+    isAuthor,
+    moderation,
     showLine = false,
     isFocused = false,
 }) => {
+    const [unfolded, setUnfolded] = useState(false);
+    const [burst, setBurst] = useState(0);
+    const press = useRef<{ x: number; y: number; timer?: ReturnType<typeof setTimeout>; long: boolean }>({ x: 0, y: 0, long: false });
+    const lastTap = useRef(0);
 
-    const likeMutation = useLikeMutation();
-    const unlikeMutation = useUnlikeMutation();
-    
-    const [isLiked, setIsLiked] = useState(!!comment.isLiked);
-    const [likesCount, setLikesCount] = useState(comment.likesCount || 0);
-    const [likeUri, setLikeUri] = useState(comment.likeUri);
-
-    const hasReplies = comment.replies && comment.replies.length > 0;
-
-    const handleToggleLike = async () => {
-        if (!comment.uri || !comment.cid) return;
-        const wasLiked = isLiked;
-        const newCount = wasLiked ? likesCount - 1 : likesCount + 1;
-
-        setIsLiked(!wasLiked);
-        setLikesCount(newCount);
-
-        try {
-            if (wasLiked && likeUri) {
-                await unlikeMutation.mutateAsync({ postUri: comment.uri, likeUri });
-                setLikeUri(undefined);
-            } else {
-                const res = await likeMutation.mutateAsync({ uri: comment.uri, cid: comment.cid });
-                if (res && res.uri) setLikeUri(res.uri);
-            }
-        } catch (e) {
-            setIsLiked(wasLiked);
-            setLikesCount(likesCount);
-        }
-    };
+    const replyCount = comment.replies?.length ?? 0;
+    const hasReplies = replyCount > 0;
+    const showsViewReplies = hasReplies && !isParent;
+    const media = comment.media ?? (comment.imageUrl ? [{ kind: comment.videoUrl ? 'video' as const : 'image' as const, thumb: comment.imageUrl, url: comment.videoUrl || comment.imageUrl }] : []);
 
     const lineColor = "bg-zinc-800";
     const lineLeftOffset = "left-[12px]";
     const topSegmentEnd = 4;
     const bottomSegmentStart = 30;
 
+    // Long press = its menu; double tap = like (like a post in the feed). Buttons, links, photos and
+    // the handle keep their own taps.
+    const isOwnControl = (target: EventTarget | null) => !!(target as HTMLElement | null)?.closest('button, a, [role="button"], img, video, input, textarea');
+    const onPointerDown = (e: React.PointerEvent) => {
+        if (e.button !== 0 || isOwnControl(e.target)) return;
+        const p = press.current;
+        clearTimeout(p.timer);
+        p.x = e.clientX; p.y = e.clientY; p.long = false;
+        p.timer = setTimeout(() => { p.long = true; hapticMedium(); onOpenMenu(comment); }, LONG_PRESS_MS);
+    };
+    const onPointerMove = (e: React.PointerEvent) => {
+        const p = press.current;
+        if (p.timer && Math.hypot(e.clientX - p.x, e.clientY - p.y) > MOVE_TOLERANCE) { clearTimeout(p.timer); p.timer = undefined; }
+    };
+    const endPress = () => { clearTimeout(press.current.timer); press.current.timer = undefined; };
+    const onBodyClick = (e: React.MouseEvent) => {
+        if (press.current.long) { press.current.long = false; return; }
+        if (isOwnControl(e.target)) return;
+        const now = Date.now();
+        if (now - lastTap.current < DOUBLE_TAP_MS) {
+            lastTap.current = 0;
+            onToggleLike(comment, true);
+            setBurst(now);
+            hapticLight();
+        } else lastTap.current = now;
+    };
+    useEffect(() => () => clearTimeout(press.current.timer), []);
+
+    if (moderation.fold && !unfolded) {
+        return (
+            <div data-comment={comment.uri} data-folded className="flex items-center gap-2 py-2 pl-[34px] pr-1 text-[10.5px] text-zinc-500">
+                <Icons.EyeOff size={12} className="flex-shrink-0" />
+                <span className="truncate">{moderation.fold}</span>
+                <button onClick={() => setUnfolded(true)} className="ml-auto text-blue-400 font-bold px-1 py-1">Show</button>
+            </div>
+        );
+    }
+
+    const textPart = comment.text ? linkifyText(comment.text, onHandleClick, comment.facets, onTagClick) : null;
+
     return (
         <div data-comment={comment.uri} data-focused={isFocused || undefined}
-            className={`relative flex flex-col pt-1 pb-0.5 transform translate-z-0 ${isFocused ? 'before:absolute before:-inset-x-2 before:inset-y-0 before:rounded-xl before:bg-blue-500/10 before:ring-1 before:ring-blue-400/30 before:pointer-events-none' : ''}`}>
+            onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={endPress} onPointerCancel={endPress} onPointerLeave={endPress}
+            onClick={onBodyClick}
+            onContextMenu={(e) => { if (!isOwnControl(e.target)) { e.preventDefault(); endPress(); onOpenMenu(comment); } }}
+            className={`relative flex flex-col pt-1 pb-0.5 transform translate-z-0 select-none ${isFocused ? 'before:absolute before:-inset-x-2 before:inset-y-0 before:rounded-xl before:bg-blue-500/10 before:ring-1 before:ring-blue-400/30 before:pointer-events-none' : ''}`}>
             <div className="flex gap-2 relative">
                 {showLine && (
                     <>
@@ -126,6 +199,7 @@ const CommentItem: React.FC<CommentItemProps> = ({
                         alt=""
                         onClick={() => onUserClick?.(comment.author)}
                     />
+                    {showsViewReplies && <ViewRepliesCurve />}
                 </div>
 
                 <div className="flex-1 min-w-0">
@@ -139,39 +213,41 @@ const CommentItem: React.FC<CommentItemProps> = ({
                                     <UserHandle handle={comment.author.handle} variant="comment" />
                                 </div>
                             </div>
+                            {isAuthor && (
+                                <span data-author-tag className="-ml-[14px] mr-[22px] text-[8px] font-black uppercase tracking-wide text-blue-400 bg-blue-500/15 rounded px-1 py-px whitespace-nowrap">Author</span>
+                            )}
                             <span className="text-[9px] text-zinc-600 font-bold whitespace-nowrap pt-[1px] -ml-[18px]">
-                                {comment.createdAt}
+                                {shortTime(comment.createdIso ?? comment.createdAt)}
                             </span>
                         </div>
 
-                        <div className="flex items-center gap-0.5 flex-shrink-0">
+                        {/* Owner 2026-12-08: likes · ♥ · reply (no number: "View n replies" says it) · ⋯ */}
+                        <div className="flex items-center flex-shrink-0" data-comment-actions>
+                            <button
+                                onClick={() => onToggleLike(comment)}
+                                className={`flex items-center gap-1 pl-2 pr-1.5 py-2.5 rounded-lg transition-all active:scale-95 ${like.liked ? 'text-pink-600' : 'text-zinc-600'}`}
+                                title="Like"
+                                aria-label={like.liked ? 'Unlike comment' : 'Like comment'}
+                                aria-pressed={like.liked}
+                            >
+                                {like.count > 0 && (
+                                    <span className="text-[9.5px] font-black tabular-nums">{like.count}</span>
+                                )}
+                                <Icons.Heart size={13} className={like.liked ? 'fill-current' : ''} />
+                            </button>
+
                             <button
                                 onClick={() => onReply(comment)}
-                                className="flex items-center gap-1 px-2 py-2.5 rounded-lg text-zinc-600 hover:text-blue-400 active:scale-95"
+                                className="flex items-center px-1.5 py-2.5 rounded-lg text-zinc-600 hover:text-blue-400 active:scale-95"
                                 title="Reply"
                                 aria-label="Reply to comment"
                             >
                                 <Icons.MessageCircle size={13} />
-                                {hasReplies && (
-                                    <span className="text-[9.5px] font-black tabular-nums">{comment.replies?.length}</span>
-                                )}
                             </button>
 
                             <button
-                                onClick={handleToggleLike}
-                                className={`flex items-center gap-1 px-2 py-2.5 rounded-lg transition-all active:scale-95 ${isLiked ? 'text-pink-600' : 'text-zinc-600'}`}
-                                title="Like"
-                                aria-label={isLiked ? 'Unlike comment' : 'Like comment'}
-                            >
-                                <Icons.Heart size={13} filled={isLiked} />
-                                {likesCount > 0 && (
-                                    <span className="text-[9.5px] font-black tabular-nums">{likesCount}</span>
-                                )}
-                            </button>
-
-                            <button
-                                onClick={(e) => { e.stopPropagation(); onOpenProfileMenu?.(comment.author, comment.text, comment.uri, comment.id); }}
-                                className="flex items-center justify-center px-2 py-2.5 text-zinc-600 hover:bg-white/5 rounded-lg active:scale-90"
+                                onClick={(e) => { e.stopPropagation(); onOpenMenu(comment); }}
+                                className="flex items-center justify-center pl-1.5 pr-1 py-2.5 text-zinc-600 hover:bg-white/5 rounded-lg active:scale-90"
                                 aria-label="More options"
                             >
                                 <Icons.MoreHorizontal size={13} />
@@ -179,65 +255,29 @@ const CommentItem: React.FC<CommentItemProps> = ({
                         </div>
                     </div>
 
-                    <div className="flex gap-2.5 items-start mt-0.5 mb-1 pr-1">
-                        {!comment.text && comment.imageUrl && (
-                            <div className="relative group/media cursor-zoom-in" onClick={() => onImageClick?.(comment.imageUrl!, comment.videoUrl)}>
-                                {comment.videoUrl ? (
-                                    <video
-                                        src={comment.videoUrl}
-                                        poster={comment.imageUrl}
-                                        className="w-16 h-16 rounded-lg object-cover border border-white/5 shadow-sm"
-                                        autoPlay
-                                        loop
-                                        muted
-                                        playsInline
-                                    />
-                                ) : (
-                                    <img
-                                        src={comment.imageUrl}
-                                        className="w-16 h-16 rounded-lg object-cover border border-white/5 shadow-sm active:scale-95 transition-transform"
-                                        alt=""
-                                    />
-                                )}
-                            </div>
-                        )}
+                    {textPart && (
+                        <div className="relative flex gap-2.5 items-start mt-0.5 mb-1 pr-1">
+                            <div className="text-zinc-300 leading-snug font-normal break-words text-[12.5px] pb-0 flex-1 min-w-0">{textPart}</div>
+                            {media.length > 0 && <ReplyThumb media={media} warning={moderation.mediaWarning} onOpen={(i) => onOpenMedia(comment, i)} />}
+                        </div>
+                    )}
+                    {!textPart && media.length > 0 && <ReplyMediaBlock media={media} warning={moderation.mediaWarning} onOpen={(i) => onOpenMedia(comment, i)} />}
+                    {comment.external && <ReplyLinkCard external={comment.external} />}
+                    {comment.quote !== undefined && <ReplyQuoteCard quote={comment.quote} onOpen={onOpenPost} />}
 
-                        {comment.text && (
-                            <div className="text-zinc-300 leading-snug font-normal break-words text-[12.5px] pb-0 flex-1">
-                                {linkifyText(comment.text, onHandleClick, comment.facets, onTagClick)}
-                            </div>
-                        )}
+                    {burst > 0 && (
+                        <div key={burst} aria-hidden="true" className="absolute inset-0 flex items-center justify-center pointer-events-none z-20">
+                            <Icons.Heart size={34} className="text-pink-500 fill-current animate-heart-beat drop-shadow-[0_0_12px_rgba(236,72,153,0.6)]" onAnimationEnd={() => setBurst(0)} />
+                        </div>
+                    )}
 
-                        {comment.text && comment.imageUrl && (
-                            <div className="relative group/media cursor-zoom-in ml-1 flex-shrink-0" onClick={() => onImageClick?.(comment.imageUrl!, comment.videoUrl)}>
-                                {comment.videoUrl ? (
-                                    <video
-                                        src={comment.videoUrl}
-                                        poster={comment.imageUrl}
-                                        className="w-14 h-14 rounded-lg object-cover border border-white/5"
-                                        autoPlay
-                                        loop
-                                        muted
-                                        playsInline
-                                    />
-                                ) : (
-                                    <img
-                                        src={comment.imageUrl}
-                                        className="w-14 h-14 rounded-lg object-cover border border-white/5 active:scale-95 transition-transform"
-                                        alt=""
-                                    />
-                                )}
-                            </div>
-                        )}
-                    </div>
-
-                    {hasReplies && !isParent && (
+                    {showsViewReplies && (
                         <button
                             onClick={() => onViewThread(comment)}
-                            className="mt-1 mb-1 flex items-center gap-2 text-blue-500 transition-all no-drag group"
+                            data-view-replies
+                            className="mt-1 mb-1 h-[14px] flex items-center text-blue-500 transition-all no-drag"
                         >
-                            <div className="w-4 h-[1px] bg-blue-900 group-hover:bg-blue-700 transition-colors" />
-                            <span className="text-[9.5px] font-black uppercase tracking-tight">View {comment.replies?.length} replies</span>
+                            <span className="text-[9.5px] font-black uppercase tracking-tight">View {replyCount} {replyCount === 1 ? 'reply' : 'replies'}</span>
                         </button>
                     )}
                 </div>
@@ -246,128 +286,7 @@ const CommentItem: React.FC<CommentItemProps> = ({
     );
 };
 
-const ImageLightbox: React.FC<{ url: string; videoUrl?: string; onClose: () => void }> = ({ url, videoUrl, onClose }) => {
-    const [isAnimating, setIsAnimating] = useState(false);
-    const [scale, setScale] = useState(1);
-    const [position, setPosition] = useState({ x: 0, y: 0 });
-    const lastTapRef = useRef<number>(0);
-    const startDistRef = useRef<number>(0);
-    const startScaleRef = useRef<number>(1);
-    const lastPosRef = useRef({ x: 0, y: 0 });
-    const [isInteracting, setIsInteracting] = useState(false);
-
-    useEffect(() => {
-        requestAnimationFrame(() => setIsAnimating(true));
-    }, []);
-
-    const handleClose = () => {
-        setIsAnimating(false);
-        setTimeout(onClose, 200);
-    };
-
-    const handleDoubleTap = (e: React.MouseEvent) => {
-        const now = Date.now();
-        if (now - lastTapRef.current < 300) {
-            if (scale > 1) {
-                setScale(1);
-                setPosition({ x: 0, y: 0 });
-            } else {
-                setScale(2.5);
-            }
-        }
-        lastTapRef.current = now;
-    };
-
-    const handleTouchStart = (e: React.TouchEvent) => {
-        setIsInteracting(true);
-        if (e.touches.length === 2) {
-            const dx = e.touches[0].clientX - e.touches[1].clientX;
-            const dy = e.touches[0].clientY - e.touches[1].clientY;
-            startDistRef.current = Math.sqrt(dx * dx + dy * dy);
-            startScaleRef.current = scale;
-        } else if (e.touches.length === 1) {
-            lastPosRef.current = { x: e.touches[0].clientX - position.x, y: e.touches[0].clientY - position.y };
-        }
-    };
-
-    const handleTouchMove = (e: React.TouchEvent) => {
-        if (e.touches.length === 2) {
-            const dx = e.touches[0].clientX - e.touches[1].clientX;
-            const dy = e.touches[0].clientY - e.touches[1].clientY;
-            const dist = Math.sqrt(dx * dx + dy * dy);
-            const newScale = Math.max(1, Math.min(5, (dist / startDistRef.current) * startScaleRef.current));
-            setScale(newScale);
-            if (newScale === 1) setPosition({ x: 0, y: 0 });
-        } else if (e.touches.length === 1 && scale > 1) {
-            setPosition({
-                x: e.touches[0].clientX - lastPosRef.current.x,
-                y: e.touches[0].clientY - lastPosRef.current.y
-            });
-        }
-    };
-
-    const handleTouchEnd = () => {
-        setIsInteracting(false);
-    };
-
-    return (
-        <div className="absolute inset-0 z-[1000] flex justify-center pointer-events-auto overflow-hidden" onClick={handleClose}>
-            <div className={`absolute inset-0 bg-black/95 transition-opacity duration-300 ${isAnimating ? 'opacity-100' : 'opacity-0'}`} />
-
-            <div className="relative w-full max-w-md h-full flex items-center justify-center">
-                <div
-                    className={`relative max-w-full max-h-full transition-opacity duration-300 transform allow-zoom ${isAnimating ? 'opacity-100' : 'opacity-0'}`}
-                    style={{
-                        touchAction: 'none',
-                        transform: `translate3d(${position.x}px, ${position.y}px, 0) scale(${scale})`,
-                        transition: (isInteracting || !isAnimating) ? 'none' : 'transform 0.3s cubic-bezier(0.32, 0.72, 0, 1)',
-                        willChange: 'transform'
-                    }}
-                    onTouchStart={handleTouchStart}
-                    onTouchMove={handleTouchMove}
-                    onTouchEnd={handleTouchEnd}
-                    onClick={(e) => { e.stopPropagation(); handleDoubleTap(e); }}
-                >
-                    {videoUrl ? (
-                        <video
-                            src={videoUrl}
-                            poster={url}
-                            className="rounded-2xl shadow-2xl border border-white/5 max-w-[95%] max-h-[85vh] mx-auto object-contain"
-                            autoPlay
-                            loop
-                            muted
-                            playsInline
-                            onClick={(e) => e.stopPropagation()}
-                        />
-                    ) : (
-                        <img
-                            src={url}
-                            className="rounded-2xl shadow-2xl border border-white/5 max-w-[95%] max-h-[85vh] mx-auto object-contain"
-                            alt=""
-                            onClick={(e) => e.stopPropagation()}
-                        />
-                    )}
-                </div>
-
-                <button onClick={handleClose} className="absolute top-6 right-6 w-10 h-10 rounded-full bg-white/10 flex items-center justify-center text-white border border-white/10 backdrop-blur-md z-50">
-                    <Icons.X size={20} strokeWidth={2.5} />
-                </button>
-
-                {scale === 1 && (
-                    <div className="absolute bottom-12 left-1/2 -translate-x-1/2 pointer-events-none z-[1001] animate-fade-in transition-opacity duration-500">
-                        <div className="bg-white/10 backdrop-blur-md px-5 py-2.5 rounded-full border border-white/10 whitespace-nowrap shadow-2xl">
-                            <span className="text-[11px] font-black text-white/70 uppercase tracking-[0.18em] block leading-none">
-                                Double tap or pinch to zoom
-                            </span>
-                        </div>
-                    </div>
-                )}
-            </div>
-        </div>
-    );
-};
-
-const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, currentUser, onUserClick, onTagClick, onOpenProfileMenu }) => {
+const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, currentUser, onUserClick, onTagClick, onOpenPost }) => {
     const [rootComments, setRootComments] = useState<Comment[]>([]);
     const [parentChain, setParentChain] = useState<Comment[]>([]);
     const [showParentChain, setShowParentChain] = useState(true);
@@ -379,7 +298,30 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
     const [isRendered, setIsRendered] = useState(false);
     const [isAnimating, setIsAnimating] = useState(false);
     const [isMaximized, setIsMaximized] = useState(false);
-    const [enlargedMedia, setEnlargedMedia] = useState<{ url: string; videoUrl?: string } | null>(null);
+    // The viewer: a reply's photos / video / GIF, at one of them.
+    const [enlargedMedia, setEnlargedMedia] = useState<{ comment: Comment; index: number } | null>(null);
+    // The ⋯ menu of a reply (also a long press).
+    const [menuComment, setMenuComment] = useState<Comment | null>(null);
+    // What the conversation's first post says (author, hidden replies, who can reply), and what changed here.
+    const [rootInfo, setRootInfo] = useState<ThreadRootInfo | undefined>(undefined);
+    const [hiddenForEveryone, setHiddenForEveryone] = useState<Set<string>>(new Set());
+    const [shownHiddenLevels, setShownHiddenLevels] = useState<Set<string>>(new Set());
+    const [threadMuted, setThreadMutedState] = useState(false);
+    const [mutedDids, setMutedDids] = useState<Set<string>>(new Set());
+    const [blockedDids, setBlockedDids] = useState<Set<string>>(new Set());
+    const [likes, setLikes] = useState<Record<string, LikeState>>({});
+    const [bookmarks, setBookmarks] = useState<Record<string, boolean>>({});
+    // A reply with photos (up to 4, each with its ALT) or one video.
+    const [attachments, setAttachments] = useState<Attachment[]>([]);
+    const [altEditing, setAltEditing] = useState<number | null>(null);
+    const [isSending, setIsSending] = useState(false);
+    const [toast, setToast] = useState<string | null>(null);
+    const fileInputRef = useRef<HTMLInputElement>(null);
+    const moderationOpts = useModerationOpts(isOpen);
+    const hiddenPostUris = useHiddenPostUris();
+    const likeMutation = useLikeMutation();
+    const unlikeMutation = useUnlikeMutation();
+    const { setShareTarget, setShareDrawerOpen } = useAppStore();
     const [isEmojiDrawerOpen, setIsEmojiDrawerOpen] = useState(false);
     // From a notification: open the thread down to this reply, one level per back step.
     const { commentFocus, setCommentFocus } = useAppStore();
@@ -397,8 +339,12 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
         restore: (stack) => setNavigationStack(stack ?? []),
     });
     useBackState<any>('commentMedia', {
-        kind: 'overlay', key: isOpen ? (enlargedMedia?.url ?? '') : '', value: enlargedMedia,
+        kind: 'overlay', key: isOpen && enlargedMedia ? `${enlargedMedia.comment.id}#${enlargedMedia.index}` : '', value: enlargedMedia,
         restore: (media) => setEnlargedMedia(media ?? null),
+    });
+    useBackState<any>('replyMenu', {
+        kind: 'overlay', transient: true, key: isOpen && menuComment ? menuComment.id : '', value: menuComment,
+        restore: (c) => setMenuComment(c ?? null),
     });
     useBackOverlay('commentEmoji', isOpen && isEmojiDrawerOpen, setIsEmojiDrawerOpen);
 
@@ -412,6 +358,12 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
     const [dragOffset, setDragOffset] = useState(0);
     const [isDragging, setIsDragging] = useState(false);
     const startYRef = useRef(0);
+
+    const applyRoot = (root?: ThreadRootInfo) => {
+        setRootInfo(root);
+        setHiddenForEveryone(new Set(root?.hiddenReplies ?? []));
+        setThreadMutedState(!!root?.threadMuted);
+    };
 
     useEffect(() => {
         let timeout: ReturnType<typeof setTimeout>;
@@ -430,6 +382,15 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
                 lastIsMaximizedRef.current = false;
                 scrollPositionsRef.current = {};
                 setHiddenCommentIds(new Set());
+                setRootInfo(undefined);
+                setHiddenForEveryone(new Set());
+                setShownHiddenLevels(new Set());
+                setThreadMutedState(false);
+                setMutedDids(new Set());
+                setBlockedDids(new Set());
+                setLikes({});
+                setBookmarks({});
+                setMenuComment(null);
                 lastPostUriRef.current = postUri;
 
                 if (post) {
@@ -442,11 +403,13 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
                             const res = await getPostCommentsAt(post.uri, focus, threadSortRef.current);
                             setRootComments(res.comments);
                             setParentChain(res.parentChain);
+                            applyRoot(res.root);
                             setPendingLevels(res.stack);
                         } else if (post.uri && !post.uri.includes('mock')) {
                             const res = await getPostComments(post.uri, threadSortRef.current);
                             setRootComments(res.comments);
                             setParentChain(res.parentChain);
+                            applyRoot(res.root);
                         } else {
                             setRootComments(MOCK_COMMENTS);
                         }
@@ -475,6 +438,9 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
                 setFocusedId(null);
                 setNewComment('');
                 setEnlargedMedia(null);
+                setMenuComment(null);
+                setAttachments((list) => { list.forEach((a) => URL.revokeObjectURL(a.preview)); return []; });
+                setAltEditing(null);
             }, 400);
         }
         return () => clearTimeout(timeout);
@@ -514,7 +480,7 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
 
     const handleTouchStart = (e: React.TouchEvent) => {
         dragModeRef.current = null;
-        if (enlargedMedia || e.touches.length > 1 || !drawerRef.current) return;
+        if (enlargedMedia || menuComment || e.touches.length > 1 || !drawerRef.current) return;
         const target = e.target as HTMLElement;
         if (target.closest('.no-drag, input, textarea')) return;
         const { clientX, clientY } = e.touches[0];
@@ -582,31 +548,128 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
         setDragOffset(0);
     };
 
+    const showToast = (text: string) => {
+        setToast(text);
+        setTimeout(() => setToast((t) => (t === text ? null : t)), 2400);
+    };
+
+    const handlePickFiles = async (files: FileList | null) => {
+        if (!files?.length) return;
+        const picked = Array.from(files);
+        const video = picked.find((f) => f.type.startsWith('video/'));
+        if (video) {
+            // One video, on its own (Bluesky's rule).
+            attachments.forEach((a) => URL.revokeObjectURL(a.preview));
+            const preview = URL.createObjectURL(video);
+            const size = await videoSize(preview);
+            setAttachments([{ file: video, preview, alt: '', kind: 'video', size }]);
+            if (picked.length > 1) showToast('A reply can have one video, or up to 4 photos');
+            return;
+        }
+        const images = picked.filter((f) => f.type.startsWith('image/'));
+        const keep = attachments.filter((a) => a.kind === 'image');
+        const room = 4 - keep.length;
+        if (images.length > room) showToast('Up to 4 photos in a reply');
+        const added = images.slice(0, Math.max(0, room)).map((file) => ({ file, preview: URL.createObjectURL(file), alt: '', kind: 'image' as const }));
+        if (keep.length !== attachments.length) attachments.forEach((a) => { if (a.kind === 'video') URL.revokeObjectURL(a.preview); });
+        setAttachments([...keep, ...added]);
+    };
+    const removeAttachment = (index: number) => {
+        setAttachments((list) => { URL.revokeObjectURL(list[index].preview); return list.filter((_, i) => i !== index); });
+        setAltEditing(null);
+    };
+
     const handlePostComment = async () => {
-        if (!newComment.trim() || !post) return;
+        if ((!newComment.trim() && attachments.length === 0) || !post || isSending) return;
         const draftText = newComment;
-        setNewComment('');
-        const comment: Comment = { id: Date.now().toString(), author: currentUser || CURRENT_USER, text: draftText, createdAt: 'now', likesCount: 0, isLiked: false };
-        if (replyingTo) {
-            setRootComments(prev => {
-                const updateReplies = (list: Comment[]): Comment[] => list.map(c => {
-                    if (c.id === replyingTo.id) return { ...c, replies: [comment, ...(c.replies || [])] };
-                    if (c.replies) return { ...c, replies: updateReplies(c.replies) };
-                    return c;
+        const draftFiles = attachments;
+        const target = replyingTo;
+        const tempId = `local-${Date.now()}`;
+        const comment: Comment = {
+            id: tempId, author: currentUser || CURRENT_USER, text: draftText, createdAt: 'now', createdIso: new Date().toISOString(), likesCount: 0, isLiked: false,
+            media: draftFiles.length ? draftFiles.map((a) => ({ kind: a.kind, thumb: a.kind === 'video' ? '' : a.preview, url: a.preview, alt: a.alt || undefined, aspectRatio: a.size ? a.size.width / a.size.height : undefined })) : undefined,
+        };
+        const insert = (c: Comment) => {
+            if (target) {
+                setRootComments(prev => {
+                    const updateReplies = (list: Comment[]): Comment[] => list.map(x => {
+                        if (x.id === target.id) return { ...x, replies: [c, ...(x.replies || [])] };
+                        if (x.replies) return { ...x, replies: updateReplies(x.replies) };
+                        return x;
+                    });
+                    return updateReplies(prev);
                 });
-                return updateReplies(prev);
-            });
-        } else { setRootComments(prev => [comment, ...prev]); }
+                // The level on screen holds its own copy of the reply it is about.
+                setNavigationStack(prev => prev.map(x => x.id === target.id ? { ...x, replies: [c, ...(x.replies || [])] } : x));
+            } else { setRootComments(prev => [c, ...prev]); }
+        };
+        const replace = (id: string, next: Comment | null) => {
+            const walk = (list: Comment[]): Comment[] => list.flatMap(x => x.id === id ? (next ? [next] : []) : [{ ...x, replies: x.replies ? walk(x.replies) : x.replies }]);
+            setRootComments(prev => walk(prev));
+            setNavigationStack(prev => prev.map(x => ({ ...x, replies: x.replies ? walk(x.replies) : x.replies })));
+        };
+        insert(comment);
+        setNewComment('');
+        setAttachments([]);
+        setAltEditing(null);
         setReplyingTo(null);
-        if (post.uri && !post.uri.includes('mock')) {
-            try {
-                const parentUri = replyingTo?.uri || post.uri;
-                const parentCid = replyingTo?.cid || post.cid;
-                const { createPost } = await import('../services/atp');
-                await createPost(draftText, undefined, { root: { uri: post.uri, cid: post.cid }, parent: { uri: parentUri, cid: parentCid } });
-            } catch (e) { console.error("Failed to post comment", e); }
+        if (!post.uri || post.uri.includes('mock')) return;
+        setIsSending(true);
+        try {
+            const parentUri = target?.uri || post.uri;
+            const parentCid = target?.cid || post.cid;
+            // The conversation's first post: this post's own root when it is itself a reply.
+            const threadRoot = (post.raw as any)?.record?.reply?.root ?? { uri: post.uri, cid: post.cid };
+            const { createPost } = await import('../services/atp');
+            const video = draftFiles.find((a) => a.kind === 'video');
+            const created = await createPost(
+                draftText, undefined,
+                { root: { uri: threadRoot.uri, cid: threadRoot.cid }, parent: { uri: parentUri, cid: parentCid } },
+                undefined,
+                video ? undefined : draftFiles.map((a) => a.file),
+                video ? { video: { file: video.file, alt: video.alt || undefined, aspectRatio: video.size } } : { alts: draftFiles.map((a) => a.alt) },
+            );
+            if (created) replace(tempId, { ...comment, id: created.uri, uri: created.uri, cid: created.cid });
+        } catch (e: any) {
+            console.error("Failed to post comment", e);
+            replace(tempId, null);
+            setNewComment(draftText);
+            setAttachments(draftFiles);
+            showToast(e?.message && /video/i.test(e.message) ? e.message : "Couldn't send the reply");
+        } finally {
+            setIsSending(false);
         }
     };
+
+    const likeOf = useCallback((c: Comment): LikeState => likes[c.id] ?? { liked: !!c.isLiked, count: c.likesCount || 0, likeUri: c.likeUri }, [likes]);
+    const handleToggleLike = useCallback(async (c: Comment, onlyLike = false) => {
+        if (!c.uri || !c.cid) return;
+        const was = likeOf(c);
+        if (onlyLike && was.liked) return;
+        setLikes(prev => ({ ...prev, [c.id]: { ...was, liked: !was.liked, count: Math.max(0, was.count + (was.liked ? -1 : 1)) } }));
+        try {
+            if (was.liked && was.likeUri) {
+                await unlikeMutation.mutateAsync({ postUri: c.uri, likeUri: was.likeUri });
+                setLikes(prev => ({ ...prev, [c.id]: { ...prev[c.id], likeUri: undefined } }));
+            } else if (!was.liked) {
+                const res: any = await likeMutation.mutateAsync({ uri: c.uri, cid: c.cid });
+                if (res?.uri) setLikes(prev => ({ ...prev, [c.id]: { ...prev[c.id], likeUri: res.uri } }));
+            }
+        } catch {
+            setLikes(prev => ({ ...prev, [c.id]: was }));
+        }
+    }, [likeOf, likeMutation, unlikeMutation]);
+
+    const handleOpenMenu = useCallback((c: Comment) => setMenuComment(c), []);
+    const handleOpenMedia = useCallback((c: Comment, index: number) => setEnlargedMedia({ comment: c, index }), []);
+
+    const handleReplyChange = useCallback((change: ReplyChange, c: Comment) => {
+        if (change === 'hiddenForMe' || change === 'deleted' || change === 'reported') setHiddenCommentIds(prev => new Set(prev).add(c.id));
+        else if (change === 'hiddenForEveryone') setHiddenForEveryone(prev => new Set(prev).add(c.uri!));
+        else if (change === 'shownForEveryone') setHiddenForEveryone(prev => { const n = new Set(prev); n.delete(c.uri!); return n; });
+        else if (change === 'muted') setMutedDids(prev => new Set(prev).add(c.author.id));
+        else if (change === 'blocked') setBlockedDids(prev => new Set(prev).add(c.author.id));
+    }, []);
 
     const handleInTextHandleClick = useCallback(async (handle: string) => {
         if (onUserClick) {
@@ -637,11 +700,6 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
         setNavigationStack(prev => prev.slice(0, -1));
     };
 
-    const handleOpenMenuSignal = useCallback((user: User, text?: string, uri?: string, commentId?: string) => {
-        if (onOpenProfileMenu) {
-            onOpenProfileMenu(user, text, uri, commentId);
-        }
-    }, [onOpenProfileMenu]);
 
     useEffect(() => {
         const last = navigationStack[navigationStack.length - 1];
@@ -667,7 +725,64 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
     const currentTransform = `translate3d(0, ${isAnimating ? 0 : 100}%, 0) translateY(${dragOffset}px)`;
     const stackDepth = navigationStack.length;
 
-    const filteredRootComments = rootComments.filter(c => !hiddenCommentIds.has(c.id));
+    // Left out: hidden for me (here or in Settings), deleted, reported, blocked accounts, Bluesky's "hide".
+    const moderationOf = (c: Comment): ReplyModeration => {
+        const m = moderateReply(c.raw, moderationOpts);
+        if (!m.fold && mutedDids.has(c.author.id)) return { ...m, fold: 'Reply from an account you muted' };
+        return m;
+    };
+    const isLeftOut = (c: Comment) => hiddenCommentIds.has(c.id) || (!!c.uri && hiddenPostUris.has(c.uri)) || blockedDids.has(c.author.id) || moderationOf(c).remove;
+    const visible = (list: Comment[]) => list.filter(c => !isLeftOut(c));
+    const filteredRootComments = visible(rootComments);
+    const rootAuthorDid = rootInfo?.authorDid ?? post?.author.id;
+
+    const renderItem = (c: Comment, extra: Partial<CommentItemProps> = {}) => (
+        <CommentItem
+            key={c.id}
+            comment={bookmarks[c.id] === undefined ? c : { ...c, isBookmarked: bookmarks[c.id] }}
+            isFocused={c.id === focusedId}
+            onReply={setReplyingTo}
+            onViewThread={handleViewThread}
+            onHandleClick={handleInTextHandleClick}
+            onUserClick={onUserClick}
+            onTagClick={onTagClick}
+            onOpenMenu={handleOpenMenu}
+            onOpenMedia={handleOpenMedia}
+            onOpenPost={onOpenPost}
+            like={likeOf(c)}
+            onToggleLike={handleToggleLike}
+            isAuthor={!!rootAuthorDid && c.author.id === rootAuthorDid}
+            moderation={moderationOf(c)}
+            {...extra}
+        />
+    );
+
+    /** One level: its replies, then the ones the post's author hid for everyone, folded. */
+    const renderLevel = (levelId: string, list: Comment[], extra: (c: Comment, i: number, all: Comment[]) => Partial<CommentItemProps>) => {
+        const shown = list.filter(c => !c.uri || !hiddenForEveryone.has(c.uri));
+        const hidden = list.filter(c => c.uri && hiddenForEveryone.has(c.uri));
+        const open = shownHiddenLevels.has(levelId);
+        return (
+            <>
+                {shown.map((c, i) => renderItem(c, extra(c, i, shown)))}
+                {hidden.length > 0 && (
+                    <button
+                        data-hidden-replies
+                        onClick={() => setShownHiddenLevels(prev => { const n = new Set(prev); open ? n.delete(levelId) : n.add(levelId); return n; })}
+                        className="w-full mt-1 mb-1 flex items-center gap-2 text-zinc-600 py-2"
+                    >
+                        <div className="flex-1 h-px bg-zinc-800" />
+                        <span className="text-[9px] font-black uppercase tracking-[0.18em] flex items-center gap-1.5 whitespace-nowrap">
+                            <Icons.EyeOff size={10} />{hidden.length} {hidden.length === 1 ? 'reply' : 'replies'} hidden by the author
+                        </span>
+                        <Icons.ChevronDown size={10} className={`transition-transform ${open ? 'rotate-180' : ''}`} />
+                        <div className="flex-1 h-px bg-zinc-800" />
+                    </button>
+                )}
+                {open && <div className="opacity-70">{hidden.map((c, i) => renderItem(c, extra(c, i, hidden)))}</div>}
+            </>
+        );
+    };
 
     return (
         <div className="absolute inset-0 z-[250] flex items-end justify-center pointer-events-none overflow-hidden">
@@ -765,43 +880,19 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
 
                                                 {showParentChain && (
                                                     <div className="px-1 pb-2 border-b border-zinc-800/60 mb-2">
-                                                        {parentChain.map((ancestor, idx) => (
-                                                            <CommentItem
-                                                                key={ancestor.id}
-                                                                comment={ancestor}
-                                                                isParent={idx < parentChain.length - 1}
-                                                                isLast={idx === parentChain.length - 1}
-                                                                onReply={setReplyingTo}
-                                                                onViewThread={handleViewThread}
-                                                                onHandleClick={handleInTextHandleClick}
-                                                                onUserClick={onUserClick}
-                                                                onTagClick={onTagClick}
-                                                                onOpenProfileMenu={handleOpenMenuSignal}
-                                                                onImageClick={(url, vid) => setEnlargedMedia({ url, videoUrl: vid })}
-                                                                showLine={idx < parentChain.length - 1}
-                                                            />
-                                                        ))}
+                                                        {parentChain.map((ancestor, idx) => renderItem(ancestor, {
+                                                            isParent: idx < parentChain.length - 1,
+                                                            isLast: idx === parentChain.length - 1,
+                                                            showLine: idx < parentChain.length - 1,
+                                                            isFocused: false,
+                                                        }))}
                                                     </div>
                                                 )}
                                             </div>
                                         )}
 
                                         {filteredRootComments.length > 0 ? (
-                                            filteredRootComments.map((comment) => (
-                                                <CommentItem
-                                                    key={comment.id}
-                                                    comment={comment}
-                                                    isFocused={comment.id === focusedId}
-                                                    onReply={setReplyingTo}
-                                                    onViewThread={handleViewThread}
-                                                    onHandleClick={handleInTextHandleClick}
-                                                    onUserClick={onUserClick}
-                                                    onTagClick={onTagClick}
-                                                    onOpenProfileMenu={handleOpenMenuSignal}
-                                                    onImageClick={(url, vid) => setEnlargedMedia({ url, videoUrl: vid })}
-                                                    showLine={false}
-                                                />
-                                            ))
+                                            renderLevel('root', filteredRootComments, () => ({ showLine: false }))
                                         ) : (
                                             <div className="flex flex-col items-center justify-center h-60 text-zinc-800">
                                                 <Icons.MessageCircle size={32} className="mb-3 opacity-10" />
@@ -814,22 +905,11 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
                         </div>
 
                         {navigationStack.map((parent, idx) => {
-                            const filteredReplies = parent.replies?.filter(r => !hiddenCommentIds.has(r.id)) || [];
+                            const filteredReplies = visible(parent.replies || []);
                             return (
                                 <div key={parent.id} className="w-full flex-shrink-0 h-full flex flex-col border-l border-white/5">
                                     <div className="flex-shrink-0 z-30 bg-zinc-900/90 px-4 border-b border-white/5 py-2 relative overflow-hidden">
-                                        <CommentItem
-                                            comment={parent}
-                                            isParent
-                                            onReply={setReplyingTo}
-                                            onViewThread={handleViewThread}
-                                            onHandleClick={handleInTextHandleClick}
-                                            onUserClick={onUserClick}
-                                            onTagClick={onTagClick}
-                                            onOpenProfileMenu={handleOpenMenuSignal}
-                                            onImageClick={(url, vid) => setEnlargedMedia({ url, videoUrl: vid })}
-                                            showLine={true}
-                                        />
+                                        {renderItem(parent, { isParent: true, showLine: true, isFocused: false })}
                                     </div>
                                     <div
                                         ref={(el) => { stackScrollRefs.current[parent.id] = el; }}
@@ -838,23 +918,7 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
                                         style={{ WebkitOverflowScrolling: 'touch' }}
                                     >
                                         <div className="pb-32 pt-2">
-                                            {filteredReplies.map((reply, ridx) => (
-                                                <CommentItem
-                                                    key={reply.id}
-                                                    comment={reply}
-                                                    isFocused={reply.id === focusedId}
-                                                    isReply
-                                                    isLast={ridx === filteredReplies.length - 1}
-                                                    onReply={setReplyingTo}
-                                                    onViewThread={handleViewThread}
-                                                    onHandleClick={handleInTextHandleClick}
-                                                    onUserClick={onUserClick}
-                                                    onTagClick={onTagClick}
-                                                    onOpenProfileMenu={handleOpenMenuSignal}
-                                                    onImageClick={(url, vid) => setEnlargedMedia({ url, videoUrl: vid })}
-                                                    showLine={true}
-                                                />
-                                            ))}
+                                            {renderLevel(parent.id, filteredReplies, (_c, i, all) => ({ isReply: true, isLast: i === all.length - 1, showLine: true }))}
                                         </div>
                                     </div>
                                 </div>
@@ -877,10 +941,57 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
                         </div>
                     )}
 
+                    {attachments.length > 0 && (
+                        <div data-reply-attachments className="mb-2 px-1">
+                            <div className="flex items-center gap-2">
+                                {attachments.map((a, i) => (
+                                    <div key={a.preview} className="relative w-12 h-12 rounded-lg bg-zinc-900 flex-shrink-0">
+                                        {a.kind === 'video'
+                                            ? <video src={a.preview} muted playsInline className="w-full h-full rounded-lg object-cover" />
+                                            : <img src={a.preview} alt={a.alt} className="w-full h-full rounded-lg object-cover" />}
+                                        {a.kind === 'video' && <span className="absolute inset-0 flex items-center justify-center pointer-events-none"><Icons.Play size={12} className="fill-white text-white" /></span>}
+                                        <button onClick={() => removeAttachment(i)} aria-label="Remove" className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-zinc-800 border border-white/10 flex items-center justify-center text-white">
+                                            <Icons.X size={10} strokeWidth={3} />
+                                        </button>
+                                        <button onClick={() => setAltEditing(altEditing === i ? null : i)} aria-label="Describe it (ALT)"
+                                            className={`absolute bottom-0.5 left-0.5 text-[7.5px] font-black rounded px-1 py-[2px] ${a.alt ? 'bg-white text-black' : 'bg-black/70 text-white'}`}>
+                                            {a.alt ? 'ALT' : '+ALT'}
+                                        </button>
+                                    </div>
+                                ))}
+                                {altEditing === null && <span className="text-[10px] text-zinc-500 leading-tight">{attachments[0].kind === 'video' ? 'Video added' : `${attachments.length} photo${attachments.length > 1 ? 's' : ''}`} · tap ALT to describe {attachments.length > 1 ? 'them' : 'it'}</span>}
+                            </div>
+                            {altEditing !== null && attachments[altEditing] && (
+                                <div className="mt-2 flex items-center gap-2">
+                                    <input
+                                        autoFocus
+                                        aria-label="Description (ALT)"
+                                        value={attachments[altEditing].alt}
+                                        maxLength={2000}
+                                        onChange={(e) => { const v = e.target.value; setAttachments(list => list.map((x, j) => j === altEditing ? { ...x, alt: v } : x)); }}
+                                        onKeyDown={(e) => { if (e.key === 'Enter') setAltEditing(null); }}
+                                        placeholder={attachments[altEditing].kind === 'video' ? 'Describe this video' : 'Describe this photo'}
+                                        className="flex-1 min-w-0 bg-zinc-900 border border-white/10 rounded-xl px-3 h-9 text-[13px] text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-blue-500/40"
+                                    />
+                                    <button onClick={() => setAltEditing(null)} className="h-9 px-3 rounded-xl bg-white/10 text-[12px] font-bold">Done</button>
+                                </div>
+                            )}
+                        </div>
+                    )}
+
                     <div className="flex items-center gap-2">
+                        <input ref={fileInputRef} type="file" accept="image/*,video/*" multiple className="hidden" data-reply-file
+                            onChange={(e) => { handlePickFiles(e.target.files); e.target.value = ''; }} />
+                        <button
+                            onClick={() => fileInputRef.current?.click()}
+                            aria-label="Add photos or a video"
+                            className="p-2 pr-0 rounded-xl text-zinc-400 hover:text-white transition-colors shrink-0"
+                        >
+                            <Icons.ImagePlus size={21} />
+                        </button>
                         <button
                             onClick={() => setIsEmojiDrawerOpen(true)}
-                            className={`p-2 rounded-xl transition-colors shrink-0 ${isEmojiDrawerOpen ? 'bg-yellow-500/20 text-yellow-300' : 'text-yellow-400 hover:bg-yellow-500/10'}`}
+                            className={`p-2 pl-1 rounded-xl transition-colors shrink-0 ${isEmojiDrawerOpen ? 'bg-yellow-500/20 text-yellow-300' : 'text-yellow-400 hover:bg-yellow-500/10'}`}
                         >
                             <Icons.Smile size={22} />
                         </button>
@@ -905,10 +1016,11 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
                         </div>
                         <button
                             onClick={handlePostComment}
-                            disabled={!newComment.trim()}
-                            className={`h-10 w-10 rounded-full flex items-center justify-center transition-all active:scale-90 flex-shrink-0 ${newComment.trim() ? 'bg-blue-600 text-white shadow-lg shadow-blue-900/20' : 'bg-white/5 text-zinc-800 border border-white/5 cursor-not-allowed'}`}
+                            disabled={(!newComment.trim() && attachments.length === 0) || isSending}
+                            aria-label="Send reply"
+                            className={`h-10 w-10 rounded-full flex items-center justify-center transition-all active:scale-90 flex-shrink-0 ${(newComment.trim() || attachments.length > 0) && !isSending ? 'bg-blue-600 text-white shadow-lg shadow-blue-900/20' : 'bg-white/5 text-zinc-800 border border-white/5 cursor-not-allowed'}`}
                         >
-                            <Icons.SendHorizontal size={17} strokeWidth={2.5} />
+                            {isSending ? <Icons.Loader2 size={17} className="animate-spin" /> : <Icons.SendHorizontal size={17} strokeWidth={2.5} />}
                         </button>
                     </div>
                 </div>
@@ -920,7 +1032,35 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
                 onSelectEmoji={(emoji) => setNewComment(prev => prev + emoji)} 
             />
 
-            {enlargedMedia && <ImageLightbox url={enlargedMedia.url} videoUrl={enlargedMedia.videoUrl} onClose={() => setEnlargedMedia(null)} />}
+            {enlargedMedia && (() => {
+                const c = enlargedMedia.comment;
+                const media = c.media ?? (c.imageUrl ? [{ kind: c.videoUrl ? 'video' as const : 'image' as const, thumb: c.imageUrl, url: c.videoUrl || c.imageUrl }] : []);
+                const like = likeOf(c);
+                return (
+                    <MediaViewer
+                        media={media}
+                        index={enlargedMedia.index}
+                        onClose={() => setEnlargedMedia(null)}
+                        likes={c.uri ? { count: like.count, liked: like.liked, onToggle: () => handleToggleLike(c) } : undefined}
+                        onShare={c.raw ? () => { setShareTarget({ type: 'POST', data: mapPostToLocal(c.raw) }); setShareDrawerOpen(true); } : undefined}
+                    />
+                );
+            })()}
+
+            <ReplyMenu
+                comment={menuComment}
+                root={rootInfo}
+                isHiddenForEveryone={!!menuComment?.uri && hiddenForEveryone.has(menuComment.uri)}
+                threadMuted={threadMuted}
+                onThreadMuted={setThreadMutedState}
+                onClose={() => setMenuComment(null)}
+                onChange={handleReplyChange}
+                onBookmarked={(c, saved) => setBookmarks(prev => ({ ...prev, [c.id]: saved }))}
+            />
+
+            {toast && (
+                <div role="status" className="absolute left-1/2 -translate-x-1/2 bottom-[calc(110px+env(safe-area-inset-bottom))] z-[260] px-4 py-2 rounded-full bg-white text-black text-[12px] font-bold shadow-xl animate-fade-in whitespace-nowrap pointer-events-none">{toast}</div>
+            )}
         </div>
     );
 };

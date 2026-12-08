@@ -108,6 +108,29 @@ export interface Comment {
   likeUri?: string;
   imageUrl?: string;
   videoUrl?: string; // Added to support GIFs/Videos in comments
+  /** The reply's own date (ISO); `createdAt` is already written as "10m ago". */
+  createdIso?: string;
+  /** Photos (1-4), each with its description. */
+  media?: CommentMedia[];
+  /** A link with its preview card (not a GIF). */
+  external?: { uri: string; title: string; description?: string; thumb?: string };
+  /** A quoted post; null when it was deleted or can't be seen. */
+  quote?: Post | null;
+  isBookmarked?: boolean;
+  /** The original PostView (moderation, sharing). */
+  raw?: any;
+}
+
+/** One photo, video or GIF in a reply. */
+export interface CommentMedia {
+  kind: 'image' | 'video' | 'gif';
+  /** Small picture (a video's poster). */
+  thumb: string;
+  /** Full picture, a GIF's address or a video's HLS playlist. */
+  url: string;
+  alt?: string;
+  /** width / height */
+  aspectRatio?: number;
 }
 
 export interface Notification {

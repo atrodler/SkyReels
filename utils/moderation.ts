@@ -78,3 +78,30 @@ export const passesHomeFeedPrefs = (post: Post, prefs?: Partial<HomeFeedPrefs>):
     }
     return true;
 };
+
+/** What the account's settings say about one reply in the comments drawer. */
+export interface ReplyModeration {
+    /** Left out (a hidden post, a blocked account). */
+    remove: boolean;
+    /** Folded into one line with "Show": the reason (muted account, muted word, a label). */
+    fold?: string;
+    /** Its photos / video covered until tapped: the reason (adult content, graphic media...). */
+    mediaWarning?: string;
+}
+
+/** Bluesky's own rules (`moderatePost`) for a reply; replies without the original data are left as they are. */
+export const moderateReply = (raw: any, opts?: ModerationOpts): ReplyModeration => {
+    if (!opts || !raw?.author || !raw?.record) return { remove: false };
+    try {
+        const decision = moderatePost(raw, opts);
+        const list = decision.ui('contentList');
+        const cause = list.filters[0] ?? list.blurs[0];
+        if (cause && (cause.type === 'hidden' || cause.type === 'blocking' || cause.type === 'blocked-by' || cause.type === 'block-other')) return { remove: true };
+        if (list.filter || list.blur) return { remove: false, fold: cause?.type === 'muted' ? 'Reply from an account you muted' : describe(cause) };
+        const media = decision.ui('contentMedia');
+        if (media.blur) return { remove: false, mediaWarning: describe(media.blurs[0]) };
+        return { remove: false };
+    } catch {
+        return { remove: false };
+    }
+};

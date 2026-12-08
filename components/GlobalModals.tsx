@@ -222,7 +222,7 @@ const GlobalModals: React.FC<GlobalModalsProps> = (props) => {
             currentUser={currentUserProfile}
             onUserClick={handleUserClick}
             onTagClick={handleTagClick}
-            onOpenProfileMenu={handleOpenProfileMenu}
+            onOpenPost={handleOpenLibraryPost}
          />
          <ShareDrawer
             isOpen={isShareDrawerOpen}

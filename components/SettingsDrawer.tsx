@@ -376,7 +376,7 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
     const [expandedId, setExpandedId] = useState<string | null>(null);
     const [toast, setToast] = useState<string | null>(null);
     const toastTimer = useRef<ReturnType<typeof setTimeout>>();
-    const { settingsPage, setSettingsPage } = useAppStore();
+    const { settingsPage, setSettingsPage, isCommentDrawerOpen } = useAppStore();
     const page = (settingsPage in PAGE_TITLES ? settingsPage : 'main') as Page;
 
     const drawerRef = useRef<HTMLDivElement>(null);
@@ -665,7 +665,8 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
     if (!isRendered) return null;
 
     return (
-        <div className="absolute inset-0 z-[160] flex items-end justify-center pointer-events-none">
+        // Opened from a reply's menu ("Mute words & tags"): above the comments drawer (z-[250]).
+        <div className={`absolute inset-0 ${isCommentDrawerOpen ? 'z-[280]' : 'z-[160]'} flex items-end justify-center pointer-events-none`}>
             <div
                 className={`absolute inset-0 bg-black/70 backdrop-blur-md pointer-events-auto transition-opacity duration-[400ms] ease-out ${isAnimating ? 'opacity-100' : 'opacity-0'}`}
                 onClick={onClose}

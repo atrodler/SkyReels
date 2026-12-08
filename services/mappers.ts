@@ -1,4 +1,4 @@
-import { User, Post, Comment } from '../types';
+import { User, Post, Comment, CommentMedia } from '../types';
 
 export const formatRelativeTime = (dateString: string) => {
    if (!dateString) return '';
@@ -15,6 +15,13 @@ export const formatRelativeTime = (dateString: string) => {
    if (days < 7) return `${days}d ago`;
    const weeks = Math.floor(days / 7);
    return `${weeks}w ago`;
+};
+
+/** "2h", "3d", "now": short times (comments drawer, a profile's Replies). Takes an ISO date, a Date or text already relative. */
+export const shortTime = (value: any) => {
+   const iso = value instanceof Date ? value.toISOString() : String(value || '');
+   if (!/^\d{4}-\d{2}-\d{2}T/.test(iso)) return iso.replace(' ago', '').replace('just now', 'now');
+   return formatRelativeTime(iso).replace(' ago', '').replace('just now', 'now');
 };
 
 export const mapProfileToUser = (profile: any): User => ({
@@ -158,9 +165,49 @@ export const mapPostToLocal = (postView: any): Post => {
    };
 };
 
+/** The photos / video / GIF of a post view's embed (also the media of a quote with media). */
+const commentMediaOf = (embed: any): CommentMedia[] => {
+   if (!embed) return [];
+   const media = embed.$type === 'app.bsky.embed.recordWithMedia#view' ? embed.media : embed;
+   if (media?.$type === 'app.bsky.embed.images#view') {
+      return (media.images || []).map((img: any) => ({
+         kind: 'image' as const, thumb: img.thumb || img.fullsize, url: img.fullsize || img.thumb, alt: img.alt || undefined,
+         aspectRatio: img.aspectRatio ? img.aspectRatio.width / img.aspectRatio.height : undefined,
+      }));
+   }
+   if (media?.$type === 'app.bsky.embed.video#view') {
+      return [{ kind: 'video', thumb: media.thumbnail || '', url: media.playlist, alt: media.alt || undefined,
+         aspectRatio: media.aspectRatio ? media.aspectRatio.width / media.aspectRatio.height : undefined }];
+   }
+   // Bluesky's GIFs are links to Tenor's .gif files (with the size in ?hh=&ww=).
+   const ext = media?.$type === 'app.bsky.embed.external#view' ? media.external : null;
+   if (ext?.uri && /^https:\/\/media\.tenor\.com\//.test(ext.uri)) {
+      const q = (() => { try { return new URL(ext.uri).searchParams; } catch { return null; } })();
+      const w = Number(q?.get('ww')), h = Number(q?.get('hh'));
+      return [{ kind: 'gif', thumb: ext.thumb || ext.uri, url: ext.uri.split('?')[0], alt: ext.title || undefined, aspectRatio: w && h ? w / h : undefined }];
+   }
+   return [];
+};
+
+/** A post quoted in a reply's embed: the post, null if it can't be shown, undefined if none. */
+const commentQuoteOf = (embed: any): Post | null | undefined => {
+   const rec = embed?.$type === 'app.bsky.embed.record#view' ? embed.record
+      : embed?.$type === 'app.bsky.embed.recordWithMedia#view' ? embed.record?.record : undefined;
+   if (!rec) return undefined;
+   if (rec.$type === 'app.bsky.embed.record#viewRecord') {
+      try { return mapPostToLocal({ ...rec, record: rec.value }); } catch { return null; }
+   }
+   if (/#view(NotFound|Blocked|Detached)$/.test(rec.$type || '')) return null;
+   return undefined; // a feed, list... quoted: not a post
+};
+
+const isThreadPost = (node: any) => !!node?.post?.record && !!node?.post?.author;
+
 export const mapComment = (threadView: any): Comment => {
    const post = threadView.post;
    const record = post.record as any;
+   const media = commentMediaOf(post.embed);
+   const ext = post.embed?.$type === 'app.bsky.embed.external#view' && media.length === 0 ? post.embed.external : null;
    return {
       id: post.uri,
       uri: post.uri,
@@ -169,9 +216,17 @@ export const mapComment = (threadView: any): Comment => {
       text: record.text,
       facets: record.facets,
       createdAt: formatRelativeTime(record.createdAt),
+      createdIso: record.createdAt,
       likesCount: post.likeCount || 0,
       isLiked: !!post.viewer?.like,
       likeUri: post.viewer?.like,
-      replies: threadView.replies?.map((r: any) => mapComment(r)) || []
+      isBookmarked: !!post.viewer?.bookmarked,
+      media: media.length ? media : undefined,
+      imageUrl: media[0]?.thumb,
+      external: ext?.uri ? { uri: ext.uri, title: ext.title || ext.uri, description: ext.description || undefined, thumb: ext.thumb || undefined } : undefined,
+      quote: commentQuoteOf(post.embed),
+      raw: post,
+      // Deleted / blocked replies come as other kinds of nodes: left out.
+      replies: (threadView.replies || []).filter(isThreadPost).map((r: any) => mapComment(r)),
    };
 };
