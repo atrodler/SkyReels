@@ -292,6 +292,8 @@ const App: React.FC = () => {
     const [contextCommentUri, setContextCommentUri] = useState<string | undefined>(undefined);
     const [contextCommentId, setContextCommentId] = useState<string | undefined>(undefined);
     const [selectedFeedInfo, setSelectedFeedInfo] = useState<any>(null);
+    /** A list opened from a profile's Lists tab (ListInfoDrawer). */
+    const [selectedListInfo, setSelectedListInfo] = useState<any>(null);
     const [activeFeedItemIndex, setActiveFeedItemIndex] = useState(0);
     const [showFollowingSortMenu, setShowFollowingSortMenu] = useState(false);
     const [showForYouMenu, setShowForYouMenu] = useState(false);
@@ -657,7 +659,7 @@ const App: React.FC = () => {
         setShareDrawerOpen(false); setContextMenuOpen(false); setIsIdentityDetailsOpen(false); setIsLinksDrawerOpen(false);
         setIsManageFeedsOpen(false); setIsSettingsOpen(false); setIsLibraryDrawerOpen(false); setIsExploreTopicsOpen(false);
         setIsFeedsTopicsOpen(false); setIsProfileMenuOpen(false); setIsFollowsDrawerOpen(false); setSelectedFeedInfo(null);
-        setViewingQuotedPost(null);
+        setSelectedListInfo(null); setViewingQuotedPost(null);
     };
     const handleNavigateToProfile = (user: User) => { closeOverlays(); setProfileSelectedPost(null); setProfileUser(user); setPreviousTabIndex(activeIndex); scrollToPage(3, true); };
     const handleMessageUser = (user: User) => { closeOverlays(); setPendingChatUser(user); scrollToPage(2, true); };
@@ -825,6 +827,10 @@ const App: React.FC = () => {
     useBackState<any>('feedInfo', {
         kind: 'overlay', key: selectedFeedInfo?.uri ?? (selectedFeedInfo ? 'open' : ''), value: selectedFeedInfo,
         restore: (feed) => setSelectedFeedInfo(feed ?? null),
+    });
+    useBackState<any>('listInfo', {
+        kind: 'overlay', key: selectedListInfo?.uri ?? '', value: selectedListInfo,
+        restore: (list) => setSelectedListInfo(list ?? null),
     });
     useBackState<any>('userCard', {
         kind: 'overlay', key: viewingUser?.id ?? '', value: viewingUser,
@@ -1038,7 +1044,7 @@ const App: React.FC = () => {
     useImagePreload(currentFeedPosts, activeFeedItemIndex, 5);
 
     // Drawers other than the side menu / notifications panel (see MainHeader).
-    const isOtherDrawerOpen = !!viewingUser || !!selectedFeedInfo || isCreateModalOpen || isCommentDrawerOpen || isShareDrawerOpen || isContextMenuOpen || isEditProfileOpen || isIdentityDetailsOpen || isLinksDrawerOpen || isManageFeedsOpen || isSettingsOpen || isLibraryDrawerOpen || isExploreTopicsOpen || isProfileMenuOpen || isFollowsDrawerOpen || !!reportTarget;
+    const isOtherDrawerOpen = !!viewingUser || !!selectedFeedInfo || !!selectedListInfo || isCreateModalOpen || isCommentDrawerOpen || isShareDrawerOpen || isContextMenuOpen || isEditProfileOpen || isIdentityDetailsOpen || isLinksDrawerOpen || isManageFeedsOpen || isSettingsOpen || isLibraryDrawerOpen || isExploreTopicsOpen || isProfileMenuOpen || isFollowsDrawerOpen || !!reportTarget;
     // The Feeds tab's topic grid (isFeedsTopicsOpen) is not in this list: it is part of the page, so the menu
     // and bell stay sharp over it (owner 2026-12-08).
     // An open chat is a screen of the Messages tab, not a drawer: the top buttons stay normal.
@@ -1333,6 +1339,8 @@ const App: React.FC = () => {
                                     onEditProfile={() => setIsEditProfileOpen(true)}
                                     onUserClick={handleUserClick}
                                     onOpenIdentityDetails={handleOpenIdentityDetails}
+                                    onFeedInfo={setSelectedFeedInfo}
+                                    onListInfo={setSelectedListInfo}
                                     onTagClick={handleTagClick}
                                     isPaused={isPaused}
                                     isMuted={isGlobalMuted}
@@ -1399,6 +1407,7 @@ const App: React.FC = () => {
                 <GlobalModals
                     {...Object.assign({}, {
                         selectedFeedInfo, setSelectedFeedInfo, handleCreatorClickFromFeed,
+                        selectedListInfo, setSelectedListInfo,
                         handleToggleSaveFeed, handleTogglePinFeed, viewingUser, setViewingUser,
                         isUserPaused, setIsPaused, handleOpenProfileMenu, handleShareProfile,
                         setProfileSelectedPost,

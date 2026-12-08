@@ -96,7 +96,8 @@ const responses: Record<string, (params: URLSearchParams) => unknown> = {
   'app.bsky.actor.getProfile': (q) => PROFILES.find((p) => [p.did, p.handle].includes(q.get('actor') ?? '')) ?? BOB,
   'app.bsky.feed.getFeedGenerators': () => ({ feeds: [GENERATOR] }),
   'app.bsky.feed.getFeedGenerator': () => ({ view: GENERATOR, isOnline: true, isValid: true }),
-  'app.bsky.feed.getActorFeeds': () => ({ feeds: [] }),
+  // Bob made one feed (his profile's Feeds tab).
+  'app.bsky.feed.getActorFeeds': (q) => ({ feeds: q.get('actor') === BOB.did ? [GENERATOR] : [] }),
   'app.bsky.unspecced.getPopularFeedGenerators': () => ({ feeds: [GENERATOR] }),
   'app.bsky.unspecced.getTrendingTopics': () => ({ topics: [], suggested: [] }),
   'app.bsky.unspecced.getTrends': () => ({ trends: [] }),
@@ -313,12 +314,14 @@ const statefulResponses = (state: MockState): Record<string, (q: URLSearchParams
   'app.bsky.feed.getActorLikes': () => ({
     feed: state.likes.map((id) => ({ post: { ...postById(id), viewer: { like: `at://${ALICE.did}/app.bsky.feed.like/like-${id}` } } })),
   }),
-  'app.bsky.graph.getLists': (q) => ({ lists: q.get('actor') === ALICE.did ? state.myLists : [] }),
+  // Bob's lists (his profile's Lists tab): a curated one and a moderation one.
+  'app.bsky.graph.getLists': (q) => ({ lists: q.get('actor') === ALICE.did ? state.myLists : q.get('actor') === BOB.did ? [SAVED_LIST, MOD_LIST] : [] }),
   'app.bsky.graph.getList': (q) => {
-    const list = [...state.myLists, SAVED_LIST].find((l) => l.uri === q.get('list'));
+    const list = [...state.myLists, SAVED_LIST, MOD_LIST].find((l) => l.uri === q.get('list'));
     if (!list) return RECORD_NOT_FOUND;
     const items = state.listItems[list.uri] ?? [];
-    return { list: { ...list, listItemCount: items.length }, items };
+    const viewer = list.uri === MOD_LIST.uri ? { muted: state.mutedLists.some((l) => l.uri === list.uri) } : list.viewer;
+    return { list: { ...list, viewer, listItemCount: items.length }, items };
   },
   'com.atproto.repo.listRecords': () => ({ records: [] }),
   'com.atproto.repo.applyWrites': () => ({}),
@@ -344,6 +347,7 @@ const statefulResponses = (state: MockState): Record<string, (q: URLSearchParams
   'app.bsky.graph.getListMutes': () => ({ lists: state.mutedLists }),
   'app.bsky.graph.getListBlocks': () => ({ lists: state.blockedLists }),
   'app.bsky.graph.unmuteActor': (_q, body) => { state.mutes = state.mutes.filter((m) => m.did !== body?.actor); return {}; },
+  'app.bsky.graph.muteActorList': (_q, body) => { if (!state.mutedLists.some((l) => l.uri === body?.list)) state.mutedLists = [...state.mutedLists, MOD_LIST]; return {}; },
   'app.bsky.graph.unmuteActorList': (_q, body) => { state.mutedLists = state.mutedLists.filter((l) => l.uri !== body?.list); return {}; },
   'app.bsky.notification.listActivitySubscriptions': () => ({ subscriptions: state.subscriptions }),
   'app.bsky.notification.putActivitySubscription': (_q, body) => {

@@ -48,6 +48,10 @@ interface ProfileTabProps {
     onOpenFollows?: (type: 'followers' | 'following', user: User) => void;
     // FeedItem Props for Internal Navigation
     selectedPost?: Post | null;
+    /** A feed in the Feeds tab → its details drawer. */
+    onFeedInfo?: (feed: any) => void;
+    /** A list in the Lists tab → ListInfoDrawer. */
+    onListInfo?: (list: any) => void;
     onSelectPost?: (post: Post | null) => void;
     onUserClick?: (user: User) => void;
     onTagClick?: (tag: string) => void;
@@ -151,32 +155,41 @@ const PostGrid: React.FC<{ posts: Post[]; isLoading: boolean; isFetchingMore: bo
     );
 };
 
-interface FeedRowProps { feed: any; onTogglePin?: (id: string) => void; }
-const FeedRow: React.FC<FeedRowProps> = ({ feed }) => {
-    const Icon = Icons.Hash;
-    return (
-        <div className="bg-[#121212] border border-white/5 rounded-2xl p-3 flex items-center justify-between group hover:border-white/10 transition-colors">
-            <div className="flex items-center gap-3 min-w-0">
-                {feed.avatar ? (
-                    <img src={feed.avatar} className="w-10 h-10 rounded-xl object-cover border border-white/5" alt="" />
-                ) : (
-                    <div className="w-10 h-10 rounded-xl flex items-center justify-center bg-blue-500/10 text-blue-400 border border-blue-500/20">
-                        <Icon size={18} strokeWidth={2.5} />
-                    </div>
-                )}
-                <div className="min-w-0">
-                    <h3 className="font-bold text-sm truncate text-white">{feed.name}</h3>
-                    <p className="text-[10px] text-gray-500 line-clamp-1">{feed.description}</p>
-                </div>
+/** A feed in the Feeds tab: a tap opens its details (FeedInfoModal: Save, Pin to Home, like, share...). */
+const FeedRow: React.FC<{ feed: any; onOpen?: () => void }> = ({ feed, onOpen }) => (
+    <button onClick={onOpen} data-profile-feed={feed.name} className="w-full bg-white/5 border border-white/5 rounded-2xl p-3 flex items-center gap-3 text-left active:scale-[0.98] hover:bg-white/10 transition-all">
+        {feed.avatar ? (
+            <img src={feed.avatar} className="w-10 h-10 rounded-xl object-cover border border-white/5 flex-shrink-0" alt="" />
+        ) : (
+            <div className="w-10 h-10 rounded-xl flex items-center justify-center bg-blue-500/10 text-blue-400 border border-blue-500/20 flex-shrink-0">
+                <Icons.Hash size={18} strokeWidth={2.5} />
             </div>
-            <div className="flex items-center gap-2 pl-2">
-                <button className="w-8 h-8 rounded-lg flex items-center justify-center transition-all bg-white/5 text-gray-600 hover:text-white hover:bg-white/10">
-                    <Icons.AtSign size={14} className="rotate-45" />
-                </button>
-            </div>
+        )}
+        <div className="flex-1 min-w-0">
+            <h3 className="font-bold text-sm truncate text-white">{feed.name}</h3>
+            {feed.description && <p className="text-[10.5px] text-gray-500 line-clamp-1">{feed.description}</p>}
         </div>
-    )
-};
+        <Icons.ChevronRight size={16} className="text-white/30 flex-shrink-0" />
+    </button>
+);
+
+/** A list in the Lists tab: a tap opens it (ListInfoDrawer: its accounts, Save / Pin or Mute / Block). */
+const ListRow: React.FC<{ list: any; onOpen?: () => void }> = ({ list, onOpen }) => (
+    <button onClick={onOpen} data-profile-list={list.name} className="w-full bg-white/5 border border-white/5 rounded-2xl p-3 flex items-center gap-3 text-left active:scale-[0.98] hover:bg-white/10 transition-all">
+        {list.avatar ? (
+            <img src={list.avatar} className="w-10 h-10 rounded-xl object-cover flex-shrink-0" alt="" />
+        ) : (
+            <div className={`w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 ${list.purpose === 'mod' ? 'bg-red-500/10 text-red-400' : 'bg-white/5 text-gray-400'}`}>
+                {list.purpose === 'mod' ? <Icons.ShieldAlert size={18} /> : <Icons.List size={18} />}
+            </div>
+        )}
+        <div className="flex-1 min-w-0">
+            <h3 className="font-bold text-white text-sm truncate">{list.name}</h3>
+            <p className="text-[10.5px] text-gray-500 truncate">{list.purpose === 'mod' ? 'Moderation list' : 'Curated list'} · {list.count} {list.count === 1 ? 'person' : 'people'}{list.description ? ` · ${list.description}` : ''}</p>
+        </div>
+        <Icons.ChevronRight size={16} className="text-white/30 flex-shrink-0" />
+    </button>
+);
 
 const AvatarLightbox: React.FC<{ rect: DOMRect; src: string; onClose: () => void }> = ({ rect, src, onClose }) => {
     const [isActive, setIsActive] = useState(false);
@@ -279,7 +292,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
     onBack,
     activeTab, onTabChange, onOpenProfileMenu, onShareProfile, onEditProfile,
     onOpenIdentityDetails, onOpenLinks, onPostClick, onMessageUser, onOpenFollows,
-    selectedPost, onSelectPost, onUserClick, onTagClick,
+    selectedPost, onSelectPost, onUserClick, onTagClick, onFeedInfo, onListInfo,
     onContextMenuClick, onSetFullScreen, onSetPaused, isSaved, checkIsSaved, onQuoteClick, isDrawerOpen, onDiscover, onCommentClick,
     swipeRef,
 }) => {
@@ -417,6 +430,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
     ]);
     const { pullY, isRefreshing, pullTransition, pullHandlers, refresh: refreshFromDock } = useGestures(refreshProfile, scrollContainerRef);
     const stickyHeaderRef = useRef<HTMLDivElement>(null);
+    const summaryRef = useRef<HTMLDivElement>(null);
     const isRestoringRef = useRef(false);
 
     const handleTabChange = (newTabId: string) => {
@@ -430,9 +444,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
     // "Posts" in the stats: the Posts tab, scrolled so the tabs sit under the top bar.
     const showPostsTab = () => {
         if (currentTabId !== 'Posts') handleTabChange('Posts');
-        const el = scrollContainerRef.current;
-        const tabs = stickyHeaderRef.current;
-        if (el && tabs) el.scrollTo({ top: Math.max(0, tabs.offsetTop - 52), behavior: 'smooth' });
+        scrollContainerRef.current?.scrollTo({ top: Math.max(0, tabsJoinAt()), behavior: 'smooth' });
     };
 
     // Horizontal swipes: only one tab's content exists at a time, so it follows
@@ -534,15 +546,21 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
         { id: 'Lists', label: 'Lists', icon: Icons.List }
     ];
 
+    /** Scroll position where the tabs reach the top bar and join it. Measured from the header above
+     *  them, never from the sticky tabs themselves: once stuck, their own position follows the scroll. */
+    const tabsJoinAt = () => {
+        const scrollEl = scrollContainerRef.current, summary = summaryRef.current;
+        if (!scrollEl || !summary) return 160;
+        return summary.getBoundingClientRect().bottom - scrollEl.getBoundingClientRect().top + scrollEl.scrollTop - 52;
+    };
+    // Another tab starts at its beginning (owner 2026-12-08): scrolled past the header, the page goes
+    // back to where the tabs have just joined the top bar; above that, nothing moves.
     useLayoutEffect(() => {
         const scrollEl = scrollContainerRef.current;
-        const stickyEl = stickyHeaderRef.current;
-        if (scrollEl && stickyEl) {
-            const stickyThreshold = stickyEl.offsetTop - 52;
-            if (scrollEl.scrollTop > stickyThreshold) {
-                scrollEl.scrollTo({ top: stickyThreshold, behavior: 'auto' });
-            }
-        }
+        if (!scrollEl) return;
+        const joinAt = tabsJoinAt();
+        if (scrollEl.scrollTop > joinAt) scrollEl.scrollTo({ top: joinAt, behavior: 'auto' });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [currentTabId]);
 
 
@@ -632,7 +650,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
         return (
             <div className="p-4 space-y-3 pb-32">
                 {feeds.map(feed => (
-                    <FeedRow key={feed.id} feed={feed} />
+                    <FeedRow key={feed.id} feed={feed} onOpen={() => onFeedInfo?.(feed)} />
                 ))}
             </div>
         );
@@ -648,19 +666,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
         return (
             <div className="p-4 space-y-3 pb-32">
                 {lists.map(list => (
-                    <div key={list.id} className="bg-[#121212] border border-white/5 rounded-2xl p-4 flex items-center gap-4">
-                        {list.avatar ? (
-                            <img src={list.avatar} className="w-12 h-12 rounded-xl object-cover" alt="" />
-                        ) : (
-                            <div className="w-12 h-12 rounded-xl bg-white/5 flex items-center justify-center text-gray-500">
-                                <Icons.List size={24} />
-                            </div>
-                        )}
-                        <div>
-                            <h3 className="font-bold text-white text-sm">{list.name}</h3>
-                            <p className="text-xs text-gray-500">{list.description || 'No description'}</p>
-                        </div>
-                    </div>
+                    <ListRow key={list.id} list={list} onOpen={() => onListInfo?.(list)} />
                 ))}
             </div>
         );
@@ -721,7 +727,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
     const { cleanBio: bioText, links: bioLinks } = extractProfileLinks(rawDescription);
 
     // When the tabs bar has become sticky (both header + tabs pinned), fuse them into one glass panel
-    const tabsStickyThreshold = (stickyHeaderRef.current?.offsetTop ?? 160) - 52;
+    const tabsStickyThreshold = tabsJoinAt();
     const tabsAreFused = scrollY >= tabsStickyThreshold;
     // The name shows in the top bar once the big one (24 px tall, 8 px below
     // the 52 px bar) has gone under it.
@@ -773,7 +779,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
                 {/* Everything below the toolbar follows a pull to refresh (the toolbar stays). */}
                 <div style={{ transform: pullY > 0 ? `translateY(${pullY}px)` : undefined, transition: pullTransition ?? 'none' }}>
                 {/* Same layout as the profile card (UserCardModal), so opening it from there is seamless. */}
-                <div className="px-3 pt-2 pb-6">
+                <div ref={summaryRef} className="px-[18px] pt-2 pb-6">
                     <ProfileSummary
                         displayName={user.displayName}
                         handle={user.handle}

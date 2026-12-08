@@ -12,6 +12,7 @@ import LinksDrawer from './LinksDrawer';
 import ManageFeedsDrawer from './ManageFeedsDrawer';
 import SettingsDrawer from './SettingsDrawer';
 import LibraryDrawer from './LibraryDrawer';
+import ListInfoDrawer from './ListInfoDrawer';
 import CreatePostModal from './CreatePostModal';
 import CommentDrawer from './CommentDrawer';
 import ShareDrawer from './ShareDrawer';
@@ -22,6 +23,8 @@ import { getFeedInfo } from '../services/atp';
 interface GlobalModalsProps {
    selectedFeedInfo: any;
    setSelectedFeedInfo: (info: any) => void;
+   selectedListInfo: any;
+   setSelectedListInfo: (list: any) => void;
    handleCreatorClickFromFeed: (handle: string) => void;
    handleToggleSaveFeed: (uri: string) => void;
    handleTogglePinFeed: (uri: string) => void;
@@ -96,7 +99,7 @@ interface GlobalModalsProps {
 
 const GlobalModals: React.FC<GlobalModalsProps> = (props) => {
    const {
-      selectedFeedInfo, setSelectedFeedInfo, handleCreatorClickFromFeed,
+      selectedFeedInfo, setSelectedFeedInfo, handleCreatorClickFromFeed, selectedListInfo, setSelectedListInfo,
       handleToggleSaveFeed, handleTogglePinFeed, viewingUser, setViewingUser,
       isUserPaused, setIsPaused, handleOpenProfileMenu, handleShareProfile,
       handleOpenIdentityDetails, handleNavigateToProfile, handleMessageUser,
@@ -136,6 +139,7 @@ const GlobalModals: React.FC<GlobalModalsProps> = (props) => {
             onToggleSave={handleToggleSaveFeed}
             onTogglePin={handleTogglePinFeed}
          />
+         <ListInfoDrawer list={selectedListInfo} onClose={() => setSelectedListInfo(null)} onUserClick={handleUserClick} />
          <UserCardModal
             user={viewingUser}
             onClose={() => { setViewingUser(null); if (!isUserPaused) setIsPaused(false); }}

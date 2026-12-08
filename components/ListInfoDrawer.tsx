@@ -1,0 +1,140 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { useOpeningSlide } from '../hooks/useOpeningSlide';
+import { useSheetDrag } from '../hooks/useSheetDrag';
+import { Icons } from '../constants';
+import type { User } from '../types';
+import { getListSaveState, setListSaved, setModListMuted, setModListBlocked, type LibraryList } from '../services/atp';
+import { ListView } from './LibraryDrawer';
+
+/*
+ * A list opened from a profile's Lists tab (owner 2026-12-08): the Library's list view (details, the
+ * accounts; mine can be edited) in its own glass sheet, with what can be done with it:
+ * - a curated list: Save (grey, white once saved) and Pin to Home (blue once pinned) — Bluesky's
+ *   `savedFeedsPrefV2`, the same as Save / Pin in the official app (a pinned list is a feed of its
+ *   accounts' posts);
+ * - a moderation list: Mute accounts / Block accounts (Bluesky's list subscription).
+ */
+
+interface ListInfoDrawerProps {
+    list: LibraryList | null;
+    onClose: () => void;
+    onUserClick?: (user: User) => void;
+}
+
+const ActionButton: React.FC<{ on: boolean; onClick: () => void; icon: any; label: string; onLabel: string; tone: 'white' | 'blue' | 'red' }> = ({ on, onClick, icon: Icon, label, onLabel, tone }) => {
+    const onClass = tone === 'white' ? 'bg-white text-black' : tone === 'blue' ? 'bg-blue-600 text-white' : 'bg-red-500 text-white';
+    return (
+        <button onClick={onClick} aria-pressed={on}
+            className={`flex-1 h-11 rounded-xl font-bold text-[13px] flex items-center justify-center gap-2 active:scale-95 transition-all ${on ? onClass : 'bg-white/10 text-white'}`}>
+            <Icon size={16} className={on && tone !== 'red' ? (tone === 'white' ? 'fill-black' : 'fill-white') : ''} />{on ? onLabel : label}
+        </button>
+    );
+};
+
+const ListInfoDrawer: React.FC<ListInfoDrawerProps> = ({ list: listProp, onClose, onUserClick }) => {
+    const isOpen = !!listProp;
+    const [list, setList] = useState<LibraryList | null>(listProp);
+    const [isRendered, setIsRendered] = useState(false);
+    const [isAnimating, setIsAnimating] = useState(false);
+    const [state, setState] = useState<{ saved: boolean; pinned: boolean; muted: boolean; blocked: boolean }>({ saved: false, pinned: false, muted: false, blocked: false });
+    const [toast, setToast] = useState<string | null>(null);
+    const drawerRef = useRef<HTMLDivElement>(null);
+
+    useEffect(() => {
+        let t: ReturnType<typeof setTimeout>;
+        if (listProp) {
+            setList(listProp);
+            setIsRendered(true);
+            setState({ saved: false, pinned: false, muted: false, blocked: false });
+            getListSaveState(listProp.uri).then(s => setState(prev => ({ ...prev, ...s }))).catch(() => { });
+        } else {
+            setIsAnimating(false);
+            t = setTimeout(() => setIsRendered(false), 400);
+        }
+        return () => clearTimeout(t);
+    }, [listProp?.uri]); // eslint-disable-line react-hooks/exhaustive-deps
+    useOpeningSlide(isOpen && isRendered, isAnimating, setIsAnimating);
+    useSheetDrag(drawerRef, isRendered, onClose);
+
+    useEffect(() => {
+        if (!isOpen) return;
+        const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopImmediatePropagation(); onClose(); } };
+        window.addEventListener('keydown', onKey, true);
+        return () => window.removeEventListener('keydown', onKey, true);
+    }, [isOpen, onClose]);
+
+    const showToast = (text: string) => {
+        setToast(text);
+        window.setTimeout(() => setToast(t => (t === text ? null : t)), 2200);
+    };
+
+    if (!isRendered || !list) return null;
+
+    /** Optimistic: the buttons change at once and go back if Bluesky says no. */
+    const change = async (next: Partial<typeof state>, run: () => Promise<void>, done: string) => {
+        const before = state;
+        setState(s => ({ ...s, ...next }));
+        try { await run(); showToast(done); }
+        catch { setState(before); showToast("Couldn't change it"); }
+    };
+    const toggleSave = () => {
+        const saved = !state.saved;
+        change({ saved, pinned: saved ? state.pinned : false }, () => setListSaved(list.uri, saved, saved ? state.pinned : false), saved ? 'List saved' : 'List removed from saved');
+    };
+    const togglePin = () => {
+        const pinned = !state.pinned;
+        change({ saved: true, pinned }, () => setListSaved(list.uri, true, pinned), pinned ? 'Pinned to Home' : 'Unpinned');
+    };
+    const toggleMute = () => change({ muted: !state.muted }, () => setModListMuted(list.uri, !state.muted), state.muted ? 'Accounts unmuted' : 'Accounts in this list muted');
+    const toggleBlock = () => change({ blocked: !state.blocked }, () => setModListBlocked(list.uri, !state.blocked), state.blocked ? 'Accounts unblocked' : 'Accounts in this list blocked');
+
+    const actions = list.purpose === 'mod'
+        ? <div className="flex gap-2">
+            <ActionButton on={state.muted} onClick={toggleMute} icon={Icons.VolumeX} label="Mute accounts" onLabel="Muted" tone="white" />
+            <ActionButton on={state.blocked} onClick={toggleBlock} icon={Icons.Ban} label="Block accounts" onLabel="Blocked" tone="red" />
+        </div>
+        : <div className="flex gap-2">
+            <ActionButton on={state.saved} onClick={toggleSave} icon={Icons.Bookmark} label="Save" onLabel="Saved" tone="white" />
+            <ActionButton on={state.pinned} onClick={togglePin} icon={Icons.Pin} label="Pin to Home" onLabel="Pinned" tone="blue" />
+        </div>;
+
+    return (
+        <div className="absolute inset-0 z-[170] flex items-end justify-center pointer-events-none">
+            <div className={`absolute inset-0 bg-black/55 backdrop-blur-[6px] pointer-events-auto transition-opacity duration-[400ms] ease-out ${isAnimating ? 'opacity-100' : 'opacity-0'}`} onClick={onClose} />
+            <div
+                ref={drawerRef}
+                role="dialog"
+                aria-modal="true"
+                aria-label="List"
+                data-list-drawer
+                className={`relative w-full max-w-md max-h-[calc(100dvh-44px)] flex flex-col rounded-t-[35px] bg-[#0a0a0a]/75 backdrop-blur-3xl border-t border-white/10 pointer-events-auto overflow-hidden transition-transform duration-[400ms] ease-[cubic-bezier(0.32,0.72,0,1)] ${isAnimating ? 'translate-y-0' : 'translate-y-full'}`}
+            >
+                <div className="relative px-3 pt-2.5 pb-2 flex-shrink-0">
+                    <div className="mx-auto w-10 h-1.5 rounded-full bg-white/20" />
+                    <button onClick={onClose} aria-label="Close"
+                        className="absolute right-3 top-2.5 w-9 h-9 rounded-full bg-white/5 border border-white/10 flex items-center justify-center text-zinc-300 hover:text-white active:scale-90 transition-all">
+                        <Icons.X size={17} />
+                    </button>
+                    <div className="h-8" />
+                </div>
+                <div className="flex-1 min-h-0 px-3 pb-[calc(16px+env(safe-area-inset-bottom))]">
+                    <div className="max-h-full overflow-y-auto no-scrollbar rounded-xl flex flex-col gap-2.5 [&>*]:flex-shrink-0" data-list-scroll>
+                        <ListView
+                            list={list}
+                            onPatch={(c) => setList(l => (l ? { ...l, ...c } : l))}
+                            onUserClick={onUserClick}
+                            onToast={showToast}
+                            onLoaded={(l) => setState(s => ({ ...s, muted: l.muted, blocked: !!l.blocked }))}
+                            actions={actions}
+                        />
+                    </div>
+                </div>
+                {toast && (
+                    <div role="status" className="absolute left-1/2 -translate-x-1/2 bottom-[calc(24px+env(safe-area-inset-bottom))] z-50 px-4 py-2 rounded-full bg-white text-black text-[12px] font-bold shadow-xl animate-fade-in whitespace-nowrap">{toast}</div>
+                )}
+            </div>
+        </div>
+    );
+};
+
+export default ListInfoDrawer;

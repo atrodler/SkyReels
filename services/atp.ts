@@ -911,9 +911,13 @@ export const getActorFeeds = async (actor: string) => {
         const res = await agent.app.bsky.feed.getActorFeeds({ actor });
         return res.data.feeds.map((f: any) => ({
             id: f.uri,
+            uri: f.uri,
             name: f.displayName,
             avatar: f.avatar,
-            description: f.description
+            description: f.description,
+            creatorHandle: f.creator?.handle,
+            creatorDid: f.creator?.did,
+            likeCount: f.likeCount,
         }));
     } catch { return []; }
 }
@@ -923,11 +927,9 @@ export const getActorLists = async (actor: string) => {
     try {
         const res = await agent.app.bsky.graph.getLists({ actor });
         return res.data.lists.map((l: any) => ({
+            ...mapLibraryList(l),
             id: l.uri,
-            name: l.name,
-            description: l.description,
-            avatar: l.avatar,
-            count: 0
+            description: l.description as string | undefined,
         }));
     } catch { return []; }
 }
@@ -1031,11 +1033,37 @@ export const getListMembers = async (uri: string, cursor?: string) => {
     const { data } = await agent.app.bsky.graph.getList({ list: uri, limit: 50, cursor });
     const l: any = data.list;
     return {
-        list: { ...mapLibraryList(l), description: (l.description || '') as string },
+        list: { ...mapLibraryList(l), description: (l.description || '') as string, muted: !!l.viewer?.muted, blocked: l.viewer?.blocked as string | undefined },
         members: data.items.map((i: any) => ({ user: mapProfileToUser(i.subject), itemUri: i.uri as string })),
         cursor: data.cursor,
     };
 };
+
+/** Whether a list is saved / pinned on Home (`savedFeedsPrefV2`, shared with the official app). Throws on failure. */
+export const getListSaveState = async (uri: string) => {
+    const prefs = await agent.app.bsky.actor.getPreferences();
+    const pref = prefs.data.preferences.find((p: any) => p.$type === 'app.bsky.actor.defs#savedFeedsPrefV2') as any;
+    const item = (pref?.items ?? []).find((it: any) => it.value === uri);
+    return { saved: !!item, pinned: !!item?.pinned };
+};
+
+/** Saves a list (a feed of its accounts' posts in the official app), pins it on Home, or takes it away.
+ *  Pinning saves it too. Throws on failure. */
+export const setListSaved = async (uri: string, saved: boolean, pinned: boolean) => {
+    const prefs = await agent.app.bsky.actor.getPreferences();
+    const others = prefs.data.preferences.filter((p: any) => p.$type !== 'app.bsky.actor.defs#savedFeedsPrefV2');
+    const pref = prefs.data.preferences.find((p: any) => p.$type === 'app.bsky.actor.defs#savedFeedsPrefV2') as any;
+    let items = [...(pref?.items ?? [])];
+    const i = items.findIndex((it: any) => it.value === uri);
+    if (!saved) items = items.filter((it: any) => it.value !== uri);
+    else if (i >= 0) items[i] = { ...items[i], pinned };
+    else items.push({ type: 'list', value: uri, pinned, id: Math.random().toString(36).substring(2, 9) });
+    await agent.app.bsky.actor.putPreferences({ preferences: [...others, { $type: 'app.bsky.actor.defs#savedFeedsPrefV2', items }] });
+};
+
+/** Moderation lists: mute / block every account in them (Bluesky's own list subscription). Throw on failure. */
+export const setModListMuted = async (uri: string, muted: boolean) => { muted ? await agent.muteModList(uri) : await agent.unmuteModList(uri); };
+export const setModListBlocked = async (uri: string, blocked: boolean) => { blocked ? await agent.blockModList(uri) : await agent.unblockModList(uri); };
 
 /** Changes a list of mine's name and description; the rest of its record stays as it is. Throws on failure. */
 export const updateListDetails = async (uri: string, name: string, description: string) => {

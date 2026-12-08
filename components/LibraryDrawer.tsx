@@ -286,6 +286,196 @@ const Confirm: React.FC<{ title: string; text: string; action: string; onYes: ()
 // ---- The drawer ----------------------------------------------------------------------------------
 
 interface Member { user: User; itemUri: string }
+
+/**
+ * A list's details and accounts (Library → Lists, and a profile's Lists tab through ListInfoDrawer).
+ * A list of mine can be edited here: name + description (pencil), "Add people" (search → Add / Added)
+ * and Remove on each account (owner 2026-12-08). `actions` sits under the details card (Save / Pin...).
+ * More accounts load as the end of the list comes into view.
+ */
+export const ListView: React.FC<{
+    list: LibraryList;
+    /** The list changed here (name, count): the caller keeps its own copy in step. */
+    onPatch?: (change: Partial<LibraryList>) => void;
+    onUserClick?: (user: User) => void;
+    onToast?: (text: string) => void;
+    /** Details read from Bluesky (description, mute / block state of a moderation list). */
+    onLoaded?: (list: Awaited<ReturnType<typeof getListMembers>>['list']) => void;
+    actions?: React.ReactNode;
+}> = ({ list, onPatch, onUserClick, onToast, onLoaded, actions }) => {
+    const [members, setMembers] = useState<{ items: Member[]; cursor?: string; status: 'loading' | 'error' | 'done' | 'more' }>({ items: [], status: 'loading' });
+    const [description, setDescription] = useState('');
+    const [editing, setEditing] = useState<{ name: string; description: string } | null>(null);
+    const [addQuery, setAddQuery] = useState('');
+    const [addResults, setAddResults] = useState<User[]>([]);
+    /** Accounts being added / removed right now (by DID). */
+    const [pending, setPending] = useState<Set<string>>(new Set());
+    const endRef = useRef<HTMLDivElement>(null);
+    const mine = list.uri.startsWith(`at://${agent.session?.did}/`);
+    const toast = (t: string) => onToast?.(t);
+
+    const load = async (more: boolean) => {
+        setMembers(prev => ({ ...(more ? prev : { items: [] }), status: more ? 'more' : 'loading' }));
+        try {
+            const res = await getListMembers(list.uri, more ? members.cursor : undefined);
+            if (!more) { setDescription(res.list.description); onLoaded?.(res.list); }
+            setMembers(prev => ({ items: [...(more ? prev.items : []), ...res.members], cursor: res.cursor, status: 'done' }));
+        } catch {
+            setMembers(prev => ({ ...prev, status: more ? 'done' : 'error' }));
+        }
+    };
+    useEffect(() => {
+        setEditing(null); setAddQuery(''); setAddResults([]); setDescription('');
+        load(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [list.uri]);
+
+    // More accounts when the end of the list shows.
+    useEffect(() => {
+        const el = endRef.current;
+        if (!el || !members.cursor || members.status !== 'done') return;
+        const io = new IntersectionObserver((entries) => { if (entries.some(e => e.isIntersecting)) load(true); }, { rootMargin: '400px' });
+        io.observe(el);
+        return () => io.disconnect();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [members.cursor, members.status]);
+
+    // People search to add to the list.
+    useEffect(() => {
+        const term = addQuery.trim();
+        if (!term) { setAddResults([]); return; }
+        let live = true;
+        const timer = setTimeout(async () => {
+            const res = await searchUsers(term, 12);
+            if (live) setAddResults(res.items);
+        }, 250);
+        return () => { live = false; clearTimeout(timer); };
+    }, [addQuery]);
+
+    const busy = (did: string, on: boolean) => setPending(p => { const n = new Set(p); on ? n.add(did) : n.delete(did); return n; });
+
+    const addMember = async (user: User) => {
+        if (pending.has(user.id) || members.items.some(m => m.user.id === user.id)) return;
+        busy(user.id, true);
+        try {
+            const itemUri = await addToList(list.uri, user.id);
+            setMembers(prev => ({ ...prev, items: [{ user, itemUri }, ...prev.items] }));
+            onPatch?.({ count: list.count + 1 });
+        } catch { toast(`Couldn't add @${user.handle}`); }
+        busy(user.id, false);
+    };
+
+    const removeMember = async (m: Member) => {
+        if (pending.has(m.user.id)) return;
+        busy(m.user.id, true);
+        try {
+            await removeFromList(m.itemUri);
+            setMembers(prev => ({ ...prev, items: prev.items.filter(x => x.itemUri !== m.itemUri) }));
+            onPatch?.({ count: Math.max(0, list.count - 1) });
+        } catch { toast(`Couldn't remove @${m.user.handle}`); }
+        busy(m.user.id, false);
+    };
+
+    const saveDetails = async () => {
+        if (!editing) return;
+        const name = editing.name.trim(), text = editing.description.trim();
+        if (!name) return;
+        const before = { name: list.name, description };
+        setEditing(null);
+        onPatch?.({ name });
+        setDescription(text);
+        try { await updateListDetails(list.uri, name, text); }
+        catch { onPatch?.({ name: before.name }); setDescription(before.description); toast("Couldn't save the list"); }
+    };
+
+    // Escape closes the editor first (captured before the drawer's own Escape).
+    useEffect(() => {
+        if (!editing) return;
+        const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopImmediatePropagation(); setEditing(null); } };
+        window.addEventListener('keydown', onKey, true);
+        return () => window.removeEventListener('keydown', onKey, true);
+    }, [editing]);
+
+    return (
+        <>
+            <div className="rounded-xl bg-white/5 border border-white/5 p-3 flex flex-col gap-2" data-list-details>
+                {editing ? (
+                    <>
+                        <input autoFocus value={editing.name} maxLength={64} onChange={e => setEditing({ ...editing, name: e.target.value })} aria-label="List name"
+                            className="h-9 rounded-lg bg-black/25 border border-white/10 px-3 text-[13px] font-bold text-white outline-none" />
+                        <textarea value={editing.description} maxLength={300} rows={3} onChange={e => setEditing({ ...editing, description: e.target.value })} aria-label="Description" placeholder="Description (optional)"
+                            className="rounded-lg bg-black/25 border border-white/10 px-3 py-2 text-[12.5px] text-white placeholder-zinc-500 outline-none resize-none" />
+                        <div className="flex justify-end gap-2">
+                            <PillButton onClick={() => setEditing(null)}>Cancel</PillButton>
+                            <PillButton filled onClick={saveDetails}>Save</PillButton>
+                        </div>
+                    </>
+                ) : (
+                    <div className="flex items-start gap-2.5">
+                        <ListIcon list={list} />
+                        <div className="flex-1 min-w-0">
+                            <div className="text-[14px] font-black text-white break-words">{list.name}</div>
+                            <div className="text-[10.5px] text-zinc-500">{listKind(list)} · {list.count} {list.count === 1 ? 'person' : 'people'}{mine ? '' : ` · by @${list.creatorHandle}`}</div>
+                            {description && <div className="text-[12px] text-zinc-300 leading-snug mt-1.5 whitespace-pre-line break-words">{description}</div>}
+                        </div>
+                        {mine && (
+                            <button onClick={() => setEditing({ name: list.name, description })} aria-label="Edit name and description"
+                                className="w-8 h-8 flex-shrink-0 rounded-full bg-white/5 border border-white/10 flex items-center justify-center text-zinc-300 active:scale-90 transition-transform"><Icons.Pencil size={14} /></button>
+                        )}
+                    </div>
+                )}
+            </div>
+
+            {actions}
+
+            {mine && (
+                <div className="h-10 rounded-xl bg-white/5 border border-white/5 flex items-center gap-2.5 px-3 focus-within:bg-white/10 transition-colors">
+                    <Icons.UserPlus size={16} className="text-zinc-400 flex-shrink-0" />
+                    <input value={addQuery} onChange={e => setAddQuery(e.target.value)} placeholder="Add people" aria-label="Add people"
+                        className="flex-1 min-w-0 bg-transparent text-[13px] text-white placeholder-zinc-500 outline-none" />
+                    {addQuery && <button onClick={() => setAddQuery('')} aria-label="Clear search" className="text-zinc-500"><Icons.X size={14} strokeWidth={3} /></button>}
+                </div>
+            )}
+            {mine && addResults.length > 0 && (
+                <Card>
+                    {addResults.map(u => {
+                        const inList = members.items.some(m => m.user.id === u.id);
+                        return (
+                            <div key={u.id} data-add-row={u.handle} className="h-[54px] px-2.5 flex items-center gap-2.5">
+                                <Avatar src={u.avatarUrl} size={34} />
+                                <span className="flex-1 min-w-0 leading-tight"><span className="block text-[12.5px] font-bold text-white truncate">{u.displayName || u.handle}</span><span className="block text-[10.5px] text-zinc-500 truncate">@{u.handle}</span></span>
+                                <button onClick={() => (inList ? removeMember(members.items.find(m => m.user.id === u.id)!) : addMember(u))} disabled={pending.has(u.id)} aria-pressed={inList}
+                                    className={`h-7 px-3 rounded-full text-[11px] font-bold flex-shrink-0 transition-all active:scale-95 disabled:opacity-50 ${inList ? 'bg-transparent border border-white/15 text-white' : 'bg-white text-black'}`}>{inList ? 'Added' : 'Add'}</button>
+                            </div>
+                        );
+                    })}
+                </Card>
+            )}
+
+            {members.status === 'loading' ? <Spinner />
+                : members.status === 'error' ? <Retry onRetry={() => load(false)} />
+                : members.items.length === 0 ? <Empty icon={Icons.Users} title="No one here yet" text={mine ? 'Search above to add people to this list.' : 'This list has no accounts.'} />
+                : <>
+                    <Label right={<span className="text-[10px] text-zinc-500">{list.count}</span>}>People</Label>
+                    <Card>{members.items.map(m => (
+                        <div key={m.itemUri} data-member-row={m.user.handle} className="h-[56px] px-2.5 flex items-center gap-2.5">
+                            <button onClick={() => onUserClick?.(m.user)} className="flex-1 min-w-0 flex items-center gap-2.5 text-left">
+                                <Avatar src={m.user.avatarUrl} size={36} />
+                                <span className="flex-1 min-w-0 leading-tight"><span className="block text-[13px] font-bold text-white truncate">{m.user.displayName || m.user.handle}</span><span className="block text-[11px] text-zinc-500 truncate">@{m.user.handle}</span></span>
+                            </button>
+                            {mine && (
+                                <button onClick={() => removeMember(m)} disabled={pending.has(m.user.id)} aria-label={`Remove @${m.user.handle}`}
+                                    className="h-7 px-3 rounded-full text-[11px] font-bold flex-shrink-0 bg-white/10 text-white active:scale-95 transition-all disabled:opacity-50">Remove</button>
+                            )}
+                        </div>
+                    ))}</Card>
+                    {members.status === 'more' && <Spinner />}
+                    <div ref={endRef} className="h-px" />
+                </>}
+        </>
+    );
+};
+
 /** Pages read at most, one after another, while a filter looks further back for its kind of post. */
 const FILTER_SEARCH_PAGES = 20;
 /** Enough matches to fill the screen. */
@@ -315,13 +505,6 @@ const LibraryDrawer: React.FC<LibraryDrawerProps> = ({ isOpen, onClose, initialT
     const [busy, setBusy] = useState(false);
     /** A list opened to see (and, if mine, edit) its accounts: a view of the same sheet, a back step. */
     const [openList, setOpenList] = useState<LibraryList | null>(null);
-    const [members, setMembers] = useState<{ items: Member[]; cursor?: string; status: 'loading' | 'error' | 'done' | 'more' }>({ items: [], status: 'loading' });
-    const [listDescription, setListDescription] = useState('');
-    const [editing, setEditing] = useState<{ name: string; description: string } | null>(null);
-    const [addQuery, setAddQuery] = useState('');
-    const [addResults, setAddResults] = useState<User[]>([]);
-    /** Accounts being added / removed right now (by DID). */
-    const [pending, setPending] = useState<Set<string>>(new Set());
     /** Pages read by the filter's search since it was chosen. */
     const filterPages = useRef(0);
     const touch = useRef<{ x: number; y: number } | null>(null);
@@ -414,78 +597,11 @@ const LibraryDrawer: React.FC<LibraryDrawerProps> = ({ isOpen, onClose, initialT
     useOpeningSlide(isOpen && isRendered, isAnimating, setIsAnimating);
     useSheetDrag(drawerRef, isRendered, onClose);
 
-    // ---- a list's accounts ----
-    const isMine = (l: LibraryList | null) => !!l && l.uri.startsWith(`at://${agent.session?.did}/`);
-    const loadMembers = async (list: LibraryList, more: boolean) => {
-        setMembers(prev => ({ ...(more ? prev : { items: [] }), status: more ? 'more' : 'loading' }));
-        try {
-            const res = await getListMembers(list.uri, more ? members.cursor : undefined);
-            if (!more) setListDescription(res.list.description);
-            setMembers(prev => ({ items: [...(more ? prev.items : []), ...res.members], cursor: res.cursor, status: 'done' }));
-        } catch {
-            setMembers(prev => ({ ...prev, status: more ? 'done' : 'error' }));
-        }
-    };
-    useEffect(() => {
-        setEditing(null);
-        setAddQuery('');
-        setAddResults([]);
-        if (openList) { setListDescription(''); loadMembers(openList, false); }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [openList?.uri]);
-
-    // People search to add to the list.
-    useEffect(() => {
-        const term = addQuery.trim();
-        if (!term) { setAddResults([]); return; }
-        let live = true;
-        const timer = setTimeout(async () => {
-            const res = await searchUsers(term, 12);
-            if (live) setAddResults(res.items);
-        }, 250);
-        return () => { live = false; clearTimeout(timer); };
-    }, [addQuery]);
 
     /** Changes the open list (and its row in the Lists tab). */
     const patchList = (uri: string, change: Partial<LibraryList>) => {
         setOpenList(l => (l && l.uri === uri ? { ...l, ...change } : l));
         setLists(prev => ({ ...prev, mine: prev.mine.map(l => (l.uri === uri ? { ...l, ...change } : l)) }));
-    };
-
-    const addMember = async (user: User) => {
-        if (!openList || pending.has(user.id) || members.items.some(m => m.user.id === user.id)) return;
-        const list = openList;
-        setPending(p => new Set(p).add(user.id));
-        try {
-            const itemUri = await addToList(list.uri, user.id);
-            setMembers(prev => ({ ...prev, items: [{ user, itemUri }, ...prev.items] }));
-            patchList(list.uri, { count: list.count + 1 });
-        } catch { showToast(`Couldn't add @${user.handle}`); }
-        setPending(p => { const n = new Set(p); n.delete(user.id); return n; });
-    };
-
-    const removeMember = async (m: Member) => {
-        if (!openList || pending.has(m.user.id)) return;
-        const list = openList;
-        setPending(p => new Set(p).add(m.user.id));
-        try {
-            await removeFromList(m.itemUri);
-            setMembers(prev => ({ ...prev, items: prev.items.filter(x => x.itemUri !== m.itemUri) }));
-            patchList(list.uri, { count: Math.max(0, list.count - 1) });
-        } catch { showToast(`Couldn't remove @${m.user.handle}`); }
-        setPending(p => { const n = new Set(p); n.delete(m.user.id); return n; });
-    };
-
-    const saveDetails = async () => {
-        if (!openList || !editing) return;
-        const name = editing.name.trim(), description = editing.description.trim();
-        if (!name) return;
-        const list = openList, before = { name: list.name, description: listDescription };
-        setEditing(null);
-        patchList(list.uri, { name });
-        setListDescription(description);
-        try { await updateListDetails(list.uri, name, description); }
-        catch { patchList(list.uri, { name: before.name }); setListDescription(before.description); showToast("Couldn't save the list"); }
     };
 
     useEffect(() => {
@@ -494,14 +610,13 @@ const LibraryDrawer: React.FC<LibraryDrawerProps> = ({ isOpen, onClose, initialT
             if (e.key !== 'Escape') return;
             e.stopImmediatePropagation();
             if (confirm) setConfirm(null);
-            else if (editing) setEditing(null);
             else if (openList) setOpenList(null);
             else if (manage) { setManage(false); setSelected(new Set()); }
             else onClose();
         };
         window.addEventListener('keydown', onKey, true);
         return () => window.removeEventListener('keydown', onKey, true);
-    }, [isOpen, onClose, confirm, openList, manage, editing]);
+    }, [isOpen, onClose, confirm, openList, manage]);
 
     // ---- what is on screen ----
     const postsTabState = tab === 'Saved' ? saved : tab === 'Likes' ? likes : null;
@@ -523,7 +638,7 @@ const LibraryDrawer: React.FC<LibraryDrawerProps> = ({ isOpen, onClose, initialT
     const onScroll = (e: React.UIEvent<HTMLDivElement>) => {
         const el = e.currentTarget;
         if (el.scrollHeight - el.scrollTop - el.clientHeight > 400) return;
-        if (openList) { if (members.cursor && members.status === 'done') loadMembers(openList, true); return; }
+        if (openList) return;
         if (postsTabState && postsTabState.cursor && postsTabState.status === 'idle') {
             filterPages.current = 0; // scrolling on: the filter may look further again
             loadPosts(tab as 'Saved' | 'Likes', true, postsTabState.cursor);
@@ -645,7 +760,6 @@ const LibraryDrawer: React.FC<LibraryDrawerProps> = ({ isOpen, onClose, initialT
     const canManage = !openList && (tab === 'Lists' ? lists.mine.length + lists.saved.length > 0 : selectable.length > 0);
     const showFilters = !openList && !manage && (tab === 'Saved' || tab === 'Likes') && !!postsTabState?.posts.length;
     const bottomRoom = manage && tab !== 'Lists' ? 104 : showFilters ? 64 : 8;
-    const mine = isMine(openList);
 
     const postsTab = (which: 'Saved' | 'Likes') => {
         const state = which === 'Saved' ? saved : likes;
@@ -668,82 +782,6 @@ const LibraryDrawer: React.FC<LibraryDrawerProps> = ({ isOpen, onClose, initialT
             </>
         );
     };
-
-    const listView = (list: LibraryList) => (
-        <>
-            <div className="rounded-xl bg-white/5 border border-white/5 p-3 flex flex-col gap-2" data-list-details>
-                {editing ? (
-                    <>
-                        <input autoFocus value={editing.name} maxLength={64} onChange={e => setEditing({ ...editing, name: e.target.value })} aria-label="List name"
-                            className="h-9 rounded-lg bg-black/25 border border-white/10 px-3 text-[13px] font-bold text-white outline-none" />
-                        <textarea value={editing.description} maxLength={300} rows={3} onChange={e => setEditing({ ...editing, description: e.target.value })} aria-label="Description" placeholder="Description (optional)"
-                            className="rounded-lg bg-black/25 border border-white/10 px-3 py-2 text-[12.5px] text-white placeholder-zinc-500 outline-none resize-none" />
-                        <div className="flex justify-end gap-2">
-                            <PillButton onClick={() => setEditing(null)}>Cancel</PillButton>
-                            <PillButton filled onClick={saveDetails}>Save</PillButton>
-                        </div>
-                    </>
-                ) : (
-                    <div className="flex items-start gap-2.5">
-                        <ListIcon list={list} />
-                        <div className="flex-1 min-w-0">
-                            <div className="text-[14px] font-black text-white break-words">{list.name}</div>
-                            <div className="text-[10.5px] text-zinc-500">{listKind(list)} · {list.count} {list.count === 1 ? 'person' : 'people'}{mine ? '' : ` · by @${list.creatorHandle}`}</div>
-                            {listDescription && <div className="text-[12px] text-zinc-300 leading-snug mt-1.5 whitespace-pre-line break-words">{listDescription}</div>}
-                        </div>
-                        {mine && (
-                            <button onClick={() => setEditing({ name: list.name, description: listDescription })} aria-label="Edit name and description"
-                                className="w-8 h-8 flex-shrink-0 rounded-full bg-white/5 border border-white/10 flex items-center justify-center text-zinc-300 active:scale-90 transition-transform"><Icons.Pencil size={14} /></button>
-                        )}
-                    </div>
-                )}
-            </div>
-
-            {mine && (
-                <div className="h-10 rounded-xl bg-white/5 border border-white/5 flex items-center gap-2.5 px-3 focus-within:bg-white/10 transition-colors">
-                    <Icons.UserPlus size={16} className="text-zinc-400 flex-shrink-0" />
-                    <input value={addQuery} onChange={e => setAddQuery(e.target.value)} placeholder="Add people" aria-label="Add people"
-                        className="flex-1 min-w-0 bg-transparent text-[13px] text-white placeholder-zinc-500 outline-none" />
-                    {addQuery && <button onClick={() => setAddQuery('')} aria-label="Clear search" className="text-zinc-500"><Icons.X size={14} strokeWidth={3} /></button>}
-                </div>
-            )}
-            {mine && addResults.length > 0 && (
-                <Card>
-                    {addResults.map(u => {
-                        const inList = members.items.some(m => m.user.id === u.id);
-                        return (
-                            <div key={u.id} data-add-row={u.handle} className="h-[54px] px-2.5 flex items-center gap-2.5">
-                                <Avatar src={u.avatarUrl} size={34} />
-                                <span className="flex-1 min-w-0 leading-tight"><span className="block text-[12.5px] font-bold text-white truncate">{u.displayName || u.handle}</span><span className="block text-[10.5px] text-zinc-500 truncate">@{u.handle}</span></span>
-                                <button onClick={() => (inList ? removeMember(members.items.find(m => m.user.id === u.id)!) : addMember(u))} disabled={pending.has(u.id)} aria-pressed={inList}
-                                    className={`h-7 px-3 rounded-full text-[11px] font-bold flex-shrink-0 transition-all active:scale-95 disabled:opacity-50 ${inList ? 'bg-transparent border border-white/15 text-white' : 'bg-white text-black'}`}>{inList ? 'Added' : 'Add'}</button>
-                            </div>
-                        );
-                    })}
-                </Card>
-            )}
-
-            {members.status === 'loading' ? <Spinner />
-                : members.status === 'error' ? <Retry onRetry={() => loadMembers(list, false)} />
-                : members.items.length === 0 ? <Empty icon={Icons.Users} title="No one here yet" text={mine ? 'Search above to add people to this list.' : 'This list has no accounts.'} />
-                : <>
-                    <Label right={<span className="text-[10px] text-zinc-500">{list.count}</span>}>People</Label>
-                    <Card>{members.items.map(m => (
-                        <div key={m.itemUri} data-member-row={m.user.handle} className="h-[56px] px-2.5 flex items-center gap-2.5">
-                            <button onClick={() => onUserClick?.(m.user)} className="flex-1 min-w-0 flex items-center gap-2.5 text-left">
-                                <Avatar src={m.user.avatarUrl} size={36} />
-                                <span className="flex-1 min-w-0 leading-tight"><span className="block text-[13px] font-bold text-white truncate">{m.user.displayName || m.user.handle}</span><span className="block text-[11px] text-zinc-500 truncate">@{m.user.handle}</span></span>
-                            </button>
-                            {mine && (
-                                <button onClick={() => removeMember(m)} disabled={pending.has(m.user.id)} aria-label={`Remove @${m.user.handle}`}
-                                    className="h-7 px-3 rounded-full text-[11px] font-bold flex-shrink-0 bg-white/10 text-white active:scale-95 transition-all disabled:opacity-50">Remove</button>
-                            )}
-                        </div>
-                    ))}</Card>
-                    {members.status === 'more' && <Spinner />}
-                </>}
-        </>
-    );
 
     const listsTab = () => lists.status === 'loading' && !lists.mine.length && !lists.saved.length ? <Spinner />
         : lists.status === 'error' ? <Retry onRetry={loadLists} />
@@ -839,7 +877,7 @@ const LibraryDrawer: React.FC<LibraryDrawerProps> = ({ isOpen, onClose, initialT
                             className="flex flex-col gap-2.5 [&>*]:flex-shrink-0"
                             style={slideFrom && !openList ? { animation: `library-from-${slideFrom} ${SLIDE_MS}ms ${EASE}` } : undefined}
                         >
-                            {openList ? listView(openList)
+                            {openList ? <ListView list={openList} onPatch={(c) => patchList(openList.uri, c)} onUserClick={onUserClick} onToast={showToast} />
                                 : tab === 'Saved' ? <>
                                     <div className="flex items-center gap-2 px-1 h-4 text-[10.5px] text-zinc-500"><Icons.Lock size={12} /><span>Only you see them · also in the Bluesky app</span></div>
                                     {postsTab('Saved')}

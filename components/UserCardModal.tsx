@@ -243,7 +243,13 @@ const UserCardModal: React.FC<UserCardModalProps> = ({ user, onClose, onOpenProf
                 onTouchEnd={handleTouchEnd}
             >
                 {/* ... Content ... */}
-                <div className="absolute top-[99%] left-0 right-0 h-[100vh] bg-[#0a0a0a]/90 backdrop-blur-3xl pointer-events-none -z-10" />
+                {/* Under the card (dragged up, or growing to the full profile): solid, the card's own black, never
+                    see-through (owner 2026-12-08). Turns pure black with the card while it becomes the profile. */}
+                <div
+                    data-card-underlay
+                    className="absolute top-[99%] left-0 right-0 h-[100vh] pointer-events-none -z-10"
+                    style={{ backgroundColor: isNavigating ? '#000000' : '#0a0a0a', transition: 'background-color 300ms ease' }}
+                />
 
                 {/* FAKE NAV HEADER: the full profile's top bar (ProfileTab), on the same grid:
                     menu x=12, back x=60, profile options 48 px left of the bell. */}
@@ -277,7 +283,7 @@ const UserCardModal: React.FC<UserCardModalProps> = ({ user, onClose, onOpenProf
 
                 <div
                     ref={scrollContainerRef}
-                    className={`flex-1 px-3 pb-10 pt-2 flex flex-col gap-0 overflow-visible transition-[padding] ease-out ${isNavigating ? 'pt-[35px]' : ''}`}
+                    className={`flex-1 px-[18px] pb-10 pt-2 flex flex-col gap-0 overflow-visible transition-[padding] ease-out ${isNavigating ? 'pt-[35px]' : ''}`}
                     style={{ transitionDuration: `${ANIMATION_DURATION}ms` }}
                 >
                     <ProfileSummary

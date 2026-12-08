@@ -43,13 +43,16 @@ test('the header: name and pill take turns, stats under them, photo as tall as b
   const row = await box('[data-profile-name-row]');
   const avatar = await box('[data-profile-avatar]');
   const stats = await box('[data-profile-stats]');
-  expect(avatar.height).toBe(70);
-  expect(stats.height).toBe(40);
+  expect(avatar.height).toBe(80);
+  expect(stats.height).toBe(48);
   expect(row.height).toBe(24);
   expect(Math.abs(avatar.y - row.y)).toBeLessThan(1);
   expect(Math.abs(avatar.y + avatar.height - (stats.y + stats.height))).toBeLessThan(1);
-  // Side margins: 12 px (the top grid's edge).
-  expect(Math.round(row.x)).toBe(12);
+  // Side margins: 18 px (owner 2026-12-08: a bit more than the top grid's 12).
+  expect(Math.round(row.x)).toBe(18);
+  expect(Math.round(avatar.x + avatar.width)).toBe(page.viewportSize()!.width - 18);
+  // The name a bit bigger than before (22 px); the handle pill keeps the app's size.
+  expect(await page.locator('[data-profile-name-row] h2').filter({ visible: true }).first().evaluate((el) => getComputedStyle(el).fontSize)).toBe('22px');
   // The name and the handle pill take turns in the same line (a looping animation).
   const anim = async (sel: string) => page.locator(sel).filter({ visible: true }).first().evaluate((el) => getComputedStyle(el).animationName);
   expect(await anim('[data-profile-name-row] > span:first-child')).toBe('nameTurn');
@@ -187,4 +190,83 @@ test('Followers and Following are two drawers with a title, people I follow firs
   await expect(following.getByRole('heading', { name: 'Following' })).toBeVisible();
   expect(await following.locator('[data-follows-row]').evaluateAll((r) => r.map((x) => x.getAttribute('data-follows-row'))))
     .toEqual(['p41.mock.test', 'p43.mock.test', 'p40.mock.test', 'p42.mock.test']);
+});
+
+/** Bob's full profile, opened from his card (as from the feed). */
+const openBob = async (page: Page) => {
+  await mockBluesky(page);
+  await page.goto('/');
+  await expect(page.getByText('A portrait photo with a caption').first()).toBeVisible();
+  await page.waitForTimeout(1200);
+  await page.getByText('bob.mock.test').first().click();
+  const cardPhoto = page.locator('div[class*="z-[900]"] img[alt="Bob Mock"]');
+  await expect(cardPhoto).toBeInViewport();
+  await page.waitForTimeout(700);
+  return cardPhoto;
+};
+const profileTab = (page: Page, name: string) => page.locator(`[data-profile-tabs] button[aria-label="${name}"]`).filter({ visible: true }).first();
+
+test('dragging the card up to the full profile never shows the page through the gap under it', async ({ page }) => {
+  const cardPhoto = await openBob(page);
+  const under = page.locator('[data-card-underlay]');
+  await expect(under).toHaveCSS('background-color', 'rgb(10, 10, 10)');
+  await cardPhoto.click();
+  await expect(under).toHaveCSS('background-color', 'rgb(0, 0, 0)');
+});
+
+test("someone's Lists tab opens a list: Save / Pin to Home; a moderation list: Mute / Block; Feeds opens the feed's details", async ({ page }) => {
+  const cardPhoto = await openBob(page);
+  await cardPhoto.click();
+  await page.waitForTimeout(1200);
+  await profileTab(page, 'Lists').click();
+  await page.locator('[data-profile-list="Science communicators"]').click();
+  const drawer = page.getByRole('dialog', { name: 'List' });
+  await expect(drawer).toBeInViewport();
+  await expect(drawer.locator('[data-list-details]')).toContainText('by @bob.mock.test');
+  await expect(drawer.getByPlaceholder('Add people')).toHaveCount(0); // not mine: read only
+  await drawer.getByRole('button', { name: 'Pin to Home' }).click();
+  await expect(drawer.getByRole('button', { name: 'Pinned' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(drawer.getByRole('button', { name: 'Saved' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByText('Pinned to Home')).toBeVisible();
+  // Back closes the list, the profile stays.
+  await page.evaluate(() => history.back());
+  await expect(drawer).toHaveCount(0);
+  await expect(profileTab(page, 'Lists')).toHaveAttribute('aria-pressed', 'true');
+
+  await page.locator('[data-profile-list="Mock Spam List"]').click();
+  await expect(drawer.getByRole('button', { name: 'Muted' })).toHaveAttribute('aria-pressed', 'true');
+  await drawer.getByRole('button', { name: 'Muted' }).click();
+  await expect(drawer.getByRole('button', { name: 'Mute accounts' })).toHaveAttribute('aria-pressed', 'false');
+  await expect(drawer.getByRole('button', { name: 'Block accounts' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(drawer).toHaveCount(0);
+
+  await profileTab(page, 'Feeds').click();
+  await page.locator('[data-profile-feed="Mock Photos"]').click();
+  const details = page.getByRole('dialog', { name: 'Feed details' });
+  await expect(details).toBeInViewport();
+  await expect(details.getByRole('button', { name: 'Pinned' })).toHaveAttribute('aria-pressed', 'true'); // already pinned in the fake account
+});
+
+test('another tab starts at its top, even with the tabs joined to the top bar', async ({ page }) => {
+  await openProfile(page);
+  const scroller = page.locator('div.overflow-y-auto.overflow-x-hidden').first();
+  await scroller.evaluate((el) => { el.style.paddingBottom = '3000px'; });
+  const tabsBar = page.locator('[data-profile-tabs]').filter({ visible: true }).first();
+  // Well past the header: the tabs sit under the top bar.
+  await scroller.evaluate((el) => { el.scrollTop = 900; });
+  await page.waitForTimeout(200);
+  await profileTab(page, 'Replies').click();
+  await page.waitForTimeout(300);
+  // The new tab's content starts right under the joined tabs.
+  const bar = (await tabsBar.boundingBox())!;
+  expect(Math.round(bar.y)).toBe(52);
+  const content = (await page.locator('[data-profile-tabs]').filter({ visible: true }).first().locator('xpath=ancestor::div[contains(@class,"sticky")][1]/following-sibling::div[1]').boundingBox())!;
+  expect(Math.abs(content.y - (bar.y + bar.height + 1))).toBeLessThan(3);
+  // Only a little scrolled (the header still showing): nothing moves.
+  await scroller.evaluate((el) => { el.scrollTop = 40; });
+  await page.waitForTimeout(200);
+  await profileTab(page, 'Media').click();
+  await page.waitForTimeout(300);
+  expect(await scroller.evaluate((el) => el.scrollTop)).toBe(40);
 });

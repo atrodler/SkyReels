@@ -67,9 +67,10 @@ const ProfileSummary: React.FC<ProfileSummaryProps> = ({
         <div className="flex flex-col gap-2.5">
             {/* Line 1: the name and the handle pill take turns, sliding up (`animate-name-turn` /
                 `animate-pill-turn`, index.html); a tap on either opens the identity details. Right under
-                it the stats. The photo on the right is as tall as both (24 + 6 + 40 = 70 px). */}
-            <div className="flex items-stretch gap-3">
-                <div className="flex-1 min-w-0 flex flex-col gap-1.5">
+                it the stats. The photo on the right is as tall as both (24 + 8 + 48 = 80 px; owner 2026-12-08:
+                a bigger photo, a narrower and taller stats box, a slightly bigger name). */}
+            <div className="flex items-stretch gap-4">
+                <div className="flex-1 min-w-0 flex flex-col gap-2">
                     <button
                         type="button"
                         onClick={onOpenIdentity}
@@ -78,14 +79,14 @@ const ProfileSummary: React.FC<ProfileSummaryProps> = ({
                         className="relative h-6 w-full overflow-hidden text-left active:opacity-70 transition-opacity"
                     >
                         <span className="absolute inset-0 flex items-center animate-name-turn">
-                            <h2 className="text-[20px] font-black text-white leading-6 truncate tracking-tight">{displayName}</h2>
+                            <h2 className="text-[22px] font-black text-white leading-6 truncate tracking-tight">{displayName}</h2>
                         </span>
                         {/* Without the animation (reduced motion, screenshots) only the name shows. */}
                         <span data-profile-pill className="absolute inset-0 flex items-center gap-1 animate-pill-turn" style={{ transform: 'translateY(100%)', opacity: 0 }}>
                             <UserHandle handle={handle} /><Icons.ChevronRight size={12} className="flex-shrink-0 text-white/30" />
                         </span>
                     </button>
-                    <div data-profile-stats className="flex items-stretch bg-white/5 rounded-xl border border-white/5 h-10 overflow-hidden">
+                    <div data-profile-stats className="flex items-stretch bg-white/5 rounded-xl border border-white/5 h-12 overflow-hidden">
                         <Stat value={postsCount} label="Posts" onClick={onPostsClick} />
                         <Stat value={followers} label="Followers" onClick={onFollowersClick} />
                         <Stat value={following} label="Following" onClick={onFollowingClick} last />
@@ -93,7 +94,7 @@ const ProfileSummary: React.FC<ProfileSummaryProps> = ({
                 </div>
                 <div
                     data-profile-avatar
-                    className="w-[70px] h-[70px] flex-shrink-0 rounded-full p-[2px] bg-gradient-to-tr from-white/20 to-white/5 border border-white/10 overflow-hidden active:scale-95 transition-transform cursor-pointer"
+                    className="w-[80px] h-[80px] flex-shrink-0 rounded-full p-[2px] bg-gradient-to-tr from-white/20 to-white/5 border border-white/10 overflow-hidden active:scale-95 transition-transform cursor-pointer"
                     onClick={onAvatarClick}
                 >
                     <img ref={avatarRef} src={avatarUrl} className="w-full h-full rounded-full object-cover bg-black" alt={displayName} />
