@@ -95,7 +95,7 @@ const NavButton: React.FC<NavButtonProps> = ({
     <button
       onClick={handleClick}
       data-dock-page={index}
-      data-active={isActive || undefined}
+      data-dock-current={isActive || undefined}
       className="relative flex flex-col items-center justify-center w-12 h-12 transition-all active:scale-90"
     >
       {isActive && (

@@ -764,7 +764,7 @@ test('the dock’s red dot and the menu’s badge count only real unread message
   // Home is solid, the others thin outlines; no glow.
   const look = await page.locator('[data-dock-page]').evaluateAll((buttons) => buttons.map((b) => {
     const path = b.querySelector('svg path, svg circle')!;
-    return { active: b.hasAttribute('data-active'), fill: getComputedStyle(path).fill, filter: getComputedStyle(b.querySelector('svg')!).filter };
+    return { active: b.hasAttribute('data-dock-current'), fill: getComputedStyle(path).fill, filter: getComputedStyle(b.querySelector('svg')!).filter };
   }));
   expect(look[0]).toMatchObject({ active: true, filter: 'none' });
   expect(look[0].fill).not.toBe('none');
@@ -773,7 +773,7 @@ test('the dock’s red dot and the menu’s badge count only real unread message
   // On Messages the dot stays.
   await messagesButton.click();
   await expect(page.getByRole('button', { name: 'Search messages' })).toBeInViewport();
-  await expect(messagesButton).toHaveAttribute('data-active', 'true');
+  await expect(messagesButton).toHaveAttribute('data-dock-current', 'true');
   await expect(dot).toBeVisible();
 
   // Reading Lucía's chat leaves Tomás's message: still on.
