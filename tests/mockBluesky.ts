@@ -150,6 +150,10 @@ export interface MockState {
   /** Accounts whose posts notify you (with viewer.activitySubscription). */
   subscriptions: any[];
   emailAuthFactor: boolean;
+  /** Library: saved posts (bookmarks, by post id), liked posts (by post id), my lists. */
+  bookmarks: string[];
+  likes: string[];
+  myLists: any[];
   /** Every write the app sent, in order: `method` + JSON body. */
   /** POST calls, with the `atproto-proxy` header when one was sent (e.g. reports to a moderation service). */
   writes: { method: string; body: any; proxy?: string }[];
@@ -180,8 +184,31 @@ const initialState = (): MockState => ({
   blockedLists: [],
   subscriptions: [{ ...BOB, viewer: { activitySubscription: { post: true, reply: false } } }],
   emailAuthFactor: false,
+  bookmarks: [],
+  likes: [],
+  myLists: [],
   writes: [],
 });
+
+const listView = (uri: string, creator: any, name: string, purpose: string, count: number) => ({
+  uri, cid: 'bafyreidfayvfuwqa7qlnopdjiqrxzs6blmoeu4rujcjtnci5beludirz2a', name, purpose: `app.bsky.graph.defs#${purpose}`,
+  creator, listItemCount: count, indexedAt: at(9999), viewer: {},
+});
+/** Someone else's list, saved in my preferences when `library` is on. */
+export const SAVED_LIST = listView(`at://${BOB.did}/app.bsky.graph.list/science`, BOB, 'Science communicators', 'curatelist', 1);
+
+/** Library data: two saved posts, two liked ones, two lists of mine and one saved list. */
+const withLibrary = (state: MockState) => {
+  state.bookmarks = ['portrait', 'quote'];
+  state.likes = ['gallery', 'landscape'];
+  state.myLists = [
+    listView(`at://${ALICE.did}/app.bsky.graph.list/friends`, ALICE, 'Photographers I love', 'curatelist', 1),
+    listView(`at://${ALICE.did}/app.bsky.graph.list/bots`, ALICE, 'Spam and bots', 'modlist', 1),
+  ];
+  const saved = state.preferences.find((p) => p.$type === 'app.bsky.actor.defs#savedFeedsPrefV2');
+  saved.items = [...saved.items, { id: 'savedlist', type: 'list', value: SAVED_LIST.uri, pinned: false }];
+};
+const postById = (id: string) => POSTS.find((p) => p.uri.endsWith(`/${id}`))!;
 
 const MOD_LIST = {
   uri: `at://${BOB.did}/app.bsky.graph.list/spam`, cid: 'bafyreidfayvfuwqa7qlnopdjiqrxzs6blmoeu4rujcjtnci5beludirz2a',
@@ -259,11 +286,28 @@ const statefulResponses = (state: MockState): Record<string, (q: URLSearchParams
     }
     return { uri: `at://${ALICE.did}/${body?.collection}/${rkey}`, cid: portrait.cid };
   },
+  'app.bsky.bookmark.getBookmarks': () => ({
+    bookmarks: state.bookmarks.map((id) => ({ subject: { uri: postById(id).uri, cid: portrait.cid }, createdAt: at(5), item: { ...postById(id), viewer: { bookmarked: true } } })),
+  }),
+  'app.bsky.bookmark.createBookmark': (_q, body) => { const id = String(body?.uri).split('/').pop()!; if (!state.bookmarks.includes(id)) state.bookmarks = [id, ...state.bookmarks]; return {}; },
+  'app.bsky.bookmark.deleteBookmark': (_q, body) => { state.bookmarks = state.bookmarks.filter((id) => !String(body?.uri).endsWith(`/${id}`)); return {}; },
+  'app.bsky.feed.getActorLikes': () => ({
+    feed: state.likes.map((id) => ({ post: { ...postById(id), viewer: { like: `at://${ALICE.did}/app.bsky.feed.like/like-${id}` } } })),
+  }),
+  'app.bsky.graph.getLists': (q) => ({ lists: q.get('actor') === ALICE.did ? state.myLists : [] }),
+  'app.bsky.graph.getList': (q) => {
+    const list = [...state.myLists, SAVED_LIST].find((l) => l.uri === q.get('list'));
+    return list ? { list, items: [{ uri: `${list.uri}-item`, subject: BOB }] } : RECORD_NOT_FOUND;
+  },
+  'com.atproto.repo.listRecords': () => ({ records: [] }),
+  'com.atproto.repo.applyWrites': () => ({}),
   'com.atproto.moderation.createReport': (_q, body) => ({ id: state.writes.length, reasonType: body?.reasonType, subject: body?.subject, reportedBy: ALICE.did, createdAt: at(0) }),
   'app.bsky.graph.muteThread': () => ({}),
   'app.bsky.graph.muteActor': (_q, body) => { const p = PROFILES.find((x) => x.did === body?.actor); if (p) state.mutes = [...state.mutes, p]; return {}; },
   'com.atproto.repo.deleteRecord': (_q, body) => {
     if (body?.collection === 'app.bsky.graph.block') state.blocks = state.blocks.filter((b) => !b.viewer?.blocking?.endsWith(`/${body.rkey}`));
+    if (body?.collection === 'app.bsky.feed.like') state.likes = state.likes.filter((id) => body.rkey !== `like-${id}`);
+    if (body?.collection === 'app.bsky.graph.list') state.myLists = state.myLists.filter((l) => !l.uri.endsWith(`/${body.rkey}`));
     return {};
   },
   // Share drawer: a chat with one person, and the message sent in it (recorded in `writes`).
@@ -335,14 +379,17 @@ export interface MockOptions {
    *  stops the app from saving its cache on the device more than once (the
    *  saver waits for time to pass), so tests that reload need a running clock. */
   runningClock?: boolean;
+  /** Saved posts, likes, lists of mine and a saved list (Library). */
+  library?: boolean;
   /** Override the reply to a token refresh, e.g. to simulate an expired session. */
   onRefresh?: (did: string, refreshJwt: string) => { status: number; body: unknown } | undefined;
 }
 
 /** Installs the fake backend. Returns the list of calls that had no mock,
  *  with `.state`: what the fake server has stored (see `MockState`). */
-export const mockBluesky = async (page: Page, { accounts = [ALICE], activeDid, onRefresh, nestedReplies, postLabels, runningClock }: MockOptions = {}) => {
+export const mockBluesky = async (page: Page, { accounts = [ALICE], activeDid, onRefresh, nestedReplies, postLabels, runningClock, library }: MockOptions = {}) => {
   const state = initialState();
+  if (library) withLibrary(state);
   const stateful = statefulResponses(state);
   const unmocked: string[] & { state: MockState } = Object.assign([] as string[], { state });
   if (runningClock) await page.clock.setSystemTime(NOW);

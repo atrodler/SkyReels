@@ -63,6 +63,8 @@ export interface Post {
   createdAt: string;
   isLiked: boolean;
   likeUri?: string; // URI of the like record if liked by viewer
+  /** Saved by me (Bluesky's own private bookmarks, `viewer.bookmarked`). */
+  isBookmarked?: boolean;
   isReposted?: boolean;
   repostUri?: string; // URI of the repost record if reposted by viewer
   repostedBy?: User; // User who reposted this post (if applicable)

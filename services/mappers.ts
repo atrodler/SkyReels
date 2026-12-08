@@ -147,6 +147,7 @@ export const mapPostToLocal = (postView: any): Post => {
       createdAt: record.createdAt,
       isLiked: !!postView.viewer?.like,
       likeUri: postView.viewer?.like,
+      isBookmarked: !!postView.viewer?.bookmarked,
       isReposted: !!postView.viewer?.repost,
       repostUri: postView.viewer?.repost,
       quotedPost,

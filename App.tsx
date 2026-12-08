@@ -23,7 +23,7 @@ import { Post, User, GeminiSuggestion, StoryGroup, Conversation } from './types'
 import {
     agent, getTimeline, getAuthorFeed, getPostByUri, getReplyContext, likePost, unlikePost,
     repostPost, deleteRepost, getPostComments, getSavedFeeds, toggleSaveFeed, togglePinFeed, getProfile,
-    getCurrentUserProfile, getNotifications, markNotificationsSeen, applyContentLanguages,
+    getCurrentUserProfile, getNotifications, markNotificationsSeen, applyContentLanguages, createBookmark, deleteBookmark,
 } from './services/atp';
 
 import { useAppInitialization } from './hooks/useAppInitialization';
@@ -99,7 +99,9 @@ const App: React.FC = () => {
     const { isAuthChecking, isAuthenticated, currentUserProfile, accounts: initAccounts, switchAccount: initSwitchAccount, handleLoginSuccess, checkSession } = useAppInitialization();
 
     const [hiddenPostIds, setHiddenPostIds] = useState<Set<string>>(new Set());
-    const [bookmarkedPosts, setBookmarkedPosts] = useState<Record<string, string>>({});
+    /** Saved (bookmarked) state changed in this session, by post uri; otherwise the post's own `isBookmarked`. */
+    const [bookmarkedPosts, setBookmarkedPosts] = useState<Record<string, boolean>>({});
+    const isPostSaved = useCallback((p: Post) => bookmarkedPosts[p.uri] ?? !!p.isBookmarked, [bookmarkedPosts]);
     // Where the user was before the phone reloaded the page in the background (this tab only).
     const [resume] = useState(readResumeState);
     // True until the feed is back on the post the user was looking at.
@@ -669,7 +671,10 @@ const App: React.FC = () => {
     const handleOpenContextMenu = (post: Post) => { drawerTriggerRef.current = document.activeElement as HTMLElement; setSelectedPost(post); setContextMenuOpen(true); setIsPaused(true); };
     const handleOpenIdentityDetails = (user: User) => { drawerTriggerRef.current = document.activeElement as HTMLElement; setIdentityUser(user); setIsIdentityDetailsOpen(true); setIsPaused(true); };
 
-    const handleLibrarySelect = (tabName: string) => { setLibraryInitialTab(tabName); setIsLibraryDrawerOpen(true); };
+    const [libraryOpenId, setLibraryOpenId] = useState(0);
+    const handleLibrarySelect = (tabName: string) => { setLibraryInitialTab(tabName); setLibraryOpenId(n => n + 1); setIsLibraryDrawerOpen(true); };
+    /** A post from the Library opens on the Profile page's viewer; back returns to the Library as it was. */
+    const handleOpenLibraryPost = (post: Post) => { closeOverlays(); setProfileSelectedPost(post); setIsPaused(true); scrollToPage(3, true); };
     const handleSearchNavigate = (tab: 'EXPLORE' | 'FEEDS' | 'TRENDS') => { scrollToPage(1, true); setTimeout(() => setSearchActiveTab(tab), 400); };
 
     const getFeedIcon = (feedName: string, defaultIcon?: string) => {
@@ -966,8 +971,20 @@ const App: React.FC = () => {
         goFirstTab: () => false,
     };
 
-    const handleToggleBookmark = async (post: Post) => {
-        // TODO: implement real bookmark toggle using atp.ts bookmark functions
+    /** Saves / unsaves a post with Bluesky's own bookmarks (private, shared with the official app).
+     *  Optimistic; returns whether it worked (the post menu says so). */
+    const handleToggleBookmark = async (post: Post): Promise<boolean> => {
+        const wasSaved = isPostSaved(post);
+        setBookmarkedPosts(prev => ({ ...prev, [post.uri]: !wasSaved }));
+        try {
+            if (wasSaved) await deleteBookmark(post.uri);
+            else await createBookmark(post.uri, post.cid);
+            return true;
+        } catch (e) {
+            logger.error('Bookmark failed', e);
+            setBookmarkedPosts(prev => ({ ...prev, [post.uri]: wasSaved }));
+            return false;
+        }
     };
 
     const handleOpenProfileMenu = useCallback((user: User, text?: string, uri?: string, commentId?: string) => {
@@ -1324,7 +1341,7 @@ const App: React.FC = () => {
                                     onContextMenuClick={handleOpenContextMenu}
                                     onSetFullScreen={setIsFullScreenHeld}
                                     onSetPaused={setIsPaused}
-                                    checkIsSaved={(p) => !!bookmarkedPosts[p.uri]}
+                                    checkIsSaved={isPostSaved}
                                     selectedPost={profileSelectedPost}
                                     onSelectPost={setProfileSelectedPost}
                                     onPostClick={(post) => { setProfileSelectedPost(post); setIsPaused(true); }}
@@ -1387,7 +1404,7 @@ const App: React.FC = () => {
                         setProfileSelectedPost,
                         handleOpenIdentityDetails, handleNavigateToProfile, handleMessageUser,
                         handleUserClick, isContextMenuOpen, setContextMenuOpen, selectedPost,
-                        handleHidePost, bookmarkedPosts, handleToggleBookmark, isProfileMenuOpen,
+                        handleHidePost, isPostSaved, setBookmarkedPosts, handleToggleBookmark, isProfileMenuOpen,
                         setIsProfileMenuOpen, profileMenuUser, contextCommentText: contextCommentText ?? '', contextCommentUri: contextCommentUri ?? '',
                         contextCommentId: contextCommentId ?? '', isEditProfileOpen, setIsEditProfileOpen, isIdentityDetailsOpen,
                         setIsIdentityDetailsOpen, identityUser, isLinksDrawerOpen, setIsLinksDrawerOpen,
@@ -1399,7 +1416,7 @@ const App: React.FC = () => {
                             scrollToPage(1, true);
                         }, isSettingsOpen, setIsSettingsOpen, settings,
                         handleOpenLinks, activeLinksUser,
-                        handleUpdateSetting, isLibraryDrawerOpen, setIsLibraryDrawerOpen,
+                        handleUpdateSetting, isLibraryDrawerOpen, setIsLibraryDrawerOpen, libraryOpenId, handleOpenLibraryPost,
                         libraryInitialTab, isCreateModalOpen, setCreateModalOpen, quotePost,
                         setQuotePost, currentUserProfile, isCommentDrawerOpen, setCommentDrawerOpen,
                         setWasDrawerOpenBeforeProfile, isShareDrawerOpen, setShareDrawerOpen,

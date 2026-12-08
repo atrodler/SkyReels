@@ -46,7 +46,8 @@ interface ContextMenuDrawerProps {
     post: Post | null;
     onPostHidden?: (postId: string) => void;
     isSaved?: boolean;
-    onToggleSave?: () => void;
+    /** Resolves to whether saving / unsaving worked. */
+    onToggleSave?: () => Promise<boolean> | void;
 }
 
 // -- Pieces of the menu ----------------------------------------------------------
@@ -310,11 +311,12 @@ const ContextMenuDrawer: React.FC<ContextMenuDrawerProps> = ({ isOpen, onClose, 
         }
     };
 
-    const handleToggleSaveAction = () => {
-        if (onToggleSave) {
-            onToggleSave();
-            showToast(isSaved ? 'Removed from saved' : 'Saved to library');
-        }
+    const handleToggleSaveAction = async () => {
+        if (!onToggleSave) return;
+        const wasSaved = isSaved;
+        const ok = await onToggleSave();
+        if (ok === false) showToast(wasSaved ? 'Couldn\'t remove it from saved' : 'Couldn\'t save it', false);
+        else showToast(wasSaved ? 'Removed from saved' : 'Saved to your library');
     };
 
     const handleFeedback = (type: 'more' | 'less') => {

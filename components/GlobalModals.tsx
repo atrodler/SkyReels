@@ -39,8 +39,9 @@ interface GlobalModalsProps {
    setContextMenuOpen: (open: boolean) => void;
    selectedPost: Post | null;
    handleHidePost: (postId: string) => void;
-   bookmarkedPosts: Record<string, any>;
-   handleToggleBookmark: (post: Post) => void;
+   isPostSaved: (post: Post) => boolean;
+   setBookmarkedPosts: React.Dispatch<React.SetStateAction<Record<string, boolean>>>;
+   handleToggleBookmark: (post: Post) => Promise<boolean>;
    isProfileMenuOpen: boolean;
    setIsProfileMenuOpen: (open: boolean) => void;
    profileMenuUser: User | null;
@@ -69,6 +70,8 @@ interface GlobalModalsProps {
    handleUpdateSetting: (id: string, value: any) => void;
    isLibraryDrawerOpen: boolean;
    setIsLibraryDrawerOpen: (open: boolean) => void;
+   libraryOpenId: number;
+   handleOpenLibraryPost: (post: Post) => void;
    libraryInitialTab: string;
    isCreateModalOpen: boolean;
    setCreateModalOpen: (open: boolean) => void;
@@ -98,13 +101,13 @@ const GlobalModals: React.FC<GlobalModalsProps> = (props) => {
       isUserPaused, setIsPaused, handleOpenProfileMenu, handleShareProfile,
       handleOpenIdentityDetails, handleNavigateToProfile, handleMessageUser,
       handleUserClick, isContextMenuOpen, setContextMenuOpen, selectedPost,
-      handleHidePost, bookmarkedPosts, handleToggleBookmark, isProfileMenuOpen,
+      handleHidePost, isPostSaved, setBookmarkedPosts, handleToggleBookmark, isProfileMenuOpen,
       setIsProfileMenuOpen, profileMenuUser, contextCommentText, contextCommentUri,
       contextCommentId, isEditProfileOpen, setIsEditProfileOpen, isIdentityDetailsOpen,
       setIsIdentityDetailsOpen, identityUser, isLinksDrawerOpen, setIsLinksDrawerOpen,
       isManageFeedsOpen, setIsManageFeedsOpen, feeds, setFeeds, handleSwitchFeed,
       handleDiscoverFeeds, isSettingsOpen, setIsSettingsOpen, settings,
-      handleUpdateSetting, isLibraryDrawerOpen, setIsLibraryDrawerOpen,
+      handleUpdateSetting, isLibraryDrawerOpen, setIsLibraryDrawerOpen, libraryOpenId, handleOpenLibraryPost,
       libraryInitialTab, isCreateModalOpen, setCreateModalOpen, quotePost,
       setQuotePost, currentUserProfile, isCommentDrawerOpen, setCommentDrawerOpen,
       setWasDrawerOpenBeforeProfile, isShareDrawerOpen, setShareDrawerOpen,
@@ -151,7 +154,7 @@ const GlobalModals: React.FC<GlobalModalsProps> = (props) => {
             onClose={() => commonClose(setContextMenuOpen)}
             post={selectedPost}
             onPostHidden={handleHidePost}
-            isSaved={selectedPost ? !!bookmarkedPosts[selectedPost.uri] : false}
+            isSaved={selectedPost ? isPostSaved(selectedPost) : false}
             onToggleSave={selectedPost ? () => handleToggleBookmark(selectedPost) : undefined}
          />
          <ProfileContextMenu
@@ -197,8 +200,10 @@ const GlobalModals: React.FC<GlobalModalsProps> = (props) => {
             isOpen={isLibraryDrawerOpen}
             onClose={() => commonClose(setIsLibraryDrawerOpen)}
             initialTab={libraryInitialTab}
-            onDiscover={handleDiscoverFeeds}
-            onOpenPost={setProfileSelectedPost}
+            openId={libraryOpenId}
+            onOpenPost={handleOpenLibraryPost}
+            onUserClick={handleUserClick}
+            onBookmarksRemoved={(uris) => setBookmarkedPosts(prev => ({ ...prev, ...Object.fromEntries(uris.map(u => [u, false])) }))}
          />
          <CreatePostModal
             isOpen={isCreateModalOpen}

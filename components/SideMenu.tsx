@@ -329,7 +329,7 @@ const SideMenu = forwardRef<HTMLDivElement, SideMenuProps>(({
                     />
                     <MenuRow 
                         label="History" 
-                        icon={Icons.Clock} 
+                        icon={Icons.History} 
                         onClick={() => handleNavigation(() => onLibrarySelect?.('History'))} 
                     />
                 </div>

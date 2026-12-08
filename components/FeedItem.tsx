@@ -14,6 +14,7 @@ import { ImageGallery } from './ImageGallery';
 import { useVideoPlayback } from '../hooks/useVideoPlayback';
 import { hapticLight } from '../services/capacitor';
 import { useBackOverlay } from '../hooks/useBackState';
+import { recordView, HISTORY_SEEN_MS } from '../utils/viewHistory';
 
 // Only access localStorage on client-side
 const checkHasScrolled = () => {
@@ -154,6 +155,14 @@ const FeedItem: React.FC<FeedItemProps> = ({
         }
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [isActive, hasVideo, activePost?.id]);
+
+    // History (Library): a post that stays on screen a moment is remembered on this device.
+    useEffect(() => {
+        if (!isActive || isStoryMode || !activePost?.uri) return;
+        const timer = setTimeout(() => recordView(activePost), HISTORY_SEEN_MS);
+        return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [isActive, isStoryMode, activePost?.uri]);
 
     // Playback settings from the post menu (stored on this device, for every video).
     const playbackRate: number = isStoryMode ? 1 : (settings?.playbackRate ?? 1);

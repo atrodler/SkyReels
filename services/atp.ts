@@ -932,64 +932,132 @@ export const getActorLists = async (actor: string) => {
     } catch { return []; }
 }
 
+/** A list as the Library shows it. */
+export interface LibraryList {
+    uri: string;
+    name: string;
+    purpose: 'curate' | 'mod' | 'reference';
+    avatar?: string;
+    /** Accounts in it (Bluesky's own count). */
+    count: number;
+    creatorHandle: string;
+    /** Pinned on Home (saved lists only). */
+    pinned?: boolean;
+}
+const mapLibraryList = (l: any, pinned?: boolean): LibraryList => ({
+    uri: l.uri, name: l.name, avatar: l.avatar, count: l.listItemCount ?? 0, creatorHandle: l.creator?.handle ?? '',
+    purpose: String(l.purpose).endsWith('modlist') ? 'mod' : String(l.purpose).endsWith('referencelist') ? 'reference' : 'curate',
+    pinned,
+});
+
+/** My own lists (curated and moderation). Throws on failure. */
+export const getMyLists = async (): Promise<LibraryList[]> => {
+    if (!agent.session) throw new Error('getMyLists: no session yet');
+    const out: LibraryList[] = [];
+    let cursor: string | undefined;
+    for (let i = 0; i < 5; i++) {
+        const res = await agent.app.bsky.graph.getLists({ actor: agent.session.did, limit: 100, cursor });
+        out.push(...res.data.lists.map((l: any) => mapLibraryList(l)));
+        cursor = res.data.cursor;
+        if (!cursor) break;
+    }
+    return out;
+};
+
+/** Other people's lists I saved (or pinned) — stored with the saved feeds in my Bluesky preferences.
+ *  A list that can't be read any more is skipped. Throws when the preferences can't be read. */
+export const getSavedLists = async (): Promise<LibraryList[]> => {
+    if (!agent.session) throw new Error('getSavedLists: no session yet');
+    const prefs = await agent.app.bsky.actor.getPreferences();
+    const pref = prefs.data.preferences.find((p: any) => p.$type === 'app.bsky.actor.defs#savedFeedsPrefV2') as any;
+    const items = (pref?.items ?? []).filter((i: any) => i.type === 'list');
+    const me = agent.session.did;
+    const lists = await Promise.all(items.map(async (item: any) => {
+        try {
+            const res = await agent.app.bsky.graph.getList({ list: item.value, limit: 1 });
+            return mapLibraryList(res.data.list, !!item.pinned);
+        } catch { return null; }
+    }));
+    return lists.filter((l): l is LibraryList => !!l && !l.uri.startsWith(`at://${me}/`));
+};
+
+/** Stops saving (and pinning) someone else's list. Throws on failure. */
+export const unsaveList = async (uri: string) => {
+    const prefs = await agent.app.bsky.actor.getPreferences();
+    const others = prefs.data.preferences.filter((p: any) => p.$type !== 'app.bsky.actor.defs#savedFeedsPrefV2');
+    const pref = prefs.data.preferences.find((p: any) => p.$type === 'app.bsky.actor.defs#savedFeedsPrefV2') as any;
+    const items = (pref?.items ?? []).filter((it: any) => it.value !== uri);
+    await agent.app.bsky.actor.putPreferences({ preferences: [...others, { $type: 'app.bsky.actor.defs#savedFeedsPrefV2', items }] });
+};
+
+/** Creates a list of mine. Throws on failure. */
 export const createList = async (name: string, purpose: string = 'app.bsky.graph.defs#curatelist') => {
-    if (!agent.session) return null;
-    try {
-        const res = await agent.com.atproto.repo.createRecord({
-            repo: agent.session.did,
-            collection: 'app.bsky.graph.list',
-            record: {
-                $type: 'app.bsky.graph.list',
-                name,
-                purpose,
-                createdAt: new Date().toISOString()
-            }
-        });
-        return res.data;
-    } catch (e) {
-        logger.error('Failed to create list', e);
-        return null;
-    }
+    if (!agent.session) throw new Error('createList: no session');
+    const res = await agent.com.atproto.repo.createRecord({
+        repo: agent.session.did,
+        collection: 'app.bsky.graph.list',
+        record: { $type: 'app.bsky.graph.list', name, purpose, createdAt: new Date().toISOString() },
+    });
+    return res.data;
 }
 
+/** Deletes a list of mine from my profile (for everyone), then, as Bluesky's app does, the records
+ *  of the accounts in it. Throws when the list itself can't be deleted. */
 export const deleteList = async (uri: string) => {
-    if (!agent.session) return false;
+    if (!agent.session) throw new Error('deleteList: no session');
+    const repo = agent.session.did;
+    const rkey = uri.split('/').pop()!;
+    await agent.com.atproto.repo.deleteRecord({ repo, collection: 'app.bsky.graph.list', rkey });
     try {
-        const rkey = uri.split('/').pop();
-        if (!rkey) return false;
-        await agent.com.atproto.repo.deleteRecord({
-            repo: agent.session.did,
-            collection: 'app.bsky.graph.list',
-            rkey
-        });
-        return true;
-    } catch (e) {
-        logger.error('Failed to delete list', e);
-        return false;
-    }
+        let cursor: string | undefined;
+        const items: string[] = [];
+        for (let i = 0; i < 10; i++) {
+            const res = await agent.com.atproto.repo.listRecords({ repo, collection: 'app.bsky.graph.listitem', limit: 100, cursor });
+            items.push(...res.data.records.filter((r: any) => r.value?.list === uri).map((r: any) => r.uri.split('/').pop()));
+            cursor = res.data.cursor;
+            if (!cursor) break;
+        }
+        for (let i = 0; i < items.length; i += 10) {
+            await agent.com.atproto.repo.applyWrites({
+                repo,
+                writes: items.slice(i, i + 10).map(k => ({ $type: 'com.atproto.repo.applyWrites#delete', collection: 'app.bsky.graph.listitem', rkey: k })),
+            });
+        }
+    } catch (e) { logger.error('Could not delete the list members', e); }
 }
 
-// -- BOOKMARKS (MOCK) --
-export const fetchBookmarkedPosts = async () => ({});
-export const addBookmark = async (uri: string, cid: string) => ({ uri: 'mock' });
-export const removeBookmark = async (uri: string) => { };
+// -- SAVED POSTS (Bluesky's own bookmarks: private, the same as in the official app) --
+
+/** My saved posts, newest first. Posts that were deleted or are blocked are left out. Throws on failure. */
+export const getBookmarks = async (cursor?: string): Promise<{ posts: Post[], cursor?: string }> => {
+    if (!agent.session) throw new Error('getBookmarks: no session yet');
+    const res = await agent.app.bsky.bookmark.getBookmarks({ limit: 30, cursor });
+    const posts = res.data.bookmarks
+        .map((b: any) => b.item)
+        .filter((item: any) => item?.author && item?.record)
+        .map((item: any) => ({ ...mapPostToLocal(item), isBookmarked: true }));
+    return { posts, cursor: res.data.cursor };
+};
+
+/** Saves a post. Throws on failure. */
+export const createBookmark = async (uri: string, cid: string) => {
+    await agent.app.bsky.bookmark.createBookmark({ uri, cid });
+};
+
+/** Removes a saved post (the post itself stays). Throws on failure. */
+export const deleteBookmark = async (uri: string) => {
+    await agent.app.bsky.bookmark.deleteBookmark({ uri });
+};
 
 // -- LIKES --
+/** My liked posts, newest like first. Throws on failure. */
 export const getLikedPosts = async (cursor?: string): Promise<{ posts: Post[], cursor?: string }> => {
-    if (!agent.session) return { posts: [] };
-    try {
-        const res = await agent.app.bsky.feed.getActorLikes({
-            actor: agent.session.did,
-            limit: 30,
-            cursor
-        });
-        const posts = res.data.feed
-            .filter((item: any) => item.post)
-            .map((item: any) => mapPostToLocal(item.post));
-        return { posts, cursor: res.data.cursor };
-    } catch (e) {
-        return { posts: [] };
-    }
+    if (!agent.session) throw new Error('getLikedPosts: no session yet');
+    const res = await agent.app.bsky.feed.getActorLikes({ actor: agent.session.did, limit: 30, cursor });
+    const posts = res.data.feed
+        .filter((item: any) => item.post)
+        .map((item: any) => mapPostToLocal(item.post));
+    return { posts, cursor: res.data.cursor };
 };
 
 // -- REAL CHAT (BSKY.CHAT) --
