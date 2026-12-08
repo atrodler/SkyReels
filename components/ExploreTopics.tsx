@@ -259,19 +259,19 @@ const ISLAND_DRAG_PX = 24;
 
 /**
  * Feeds tab's topics (design "D3 · Island", owner 2026-12-07, docs/design/feeds/options-3.png):
- * a small glass capsule above the dock with the chosen topic and how many feeds it has.
+ * a small glass capsule above the dock with the chosen topic only (owner 2026-12-08: no
+ * feed count, no arrow, no shadow under it). It is not a drawer: the menu and bell stay sharp.
  * Tapping it or dragging it up slides it down behind the dock and slides up a grid of
  * every topic from behind the dock, like a drawer (owner 2026-12-07); choosing one,
  * tapping outside, dragging the grid down, Escape or back slides it away the same way.
  */
 export const FeedsTopicIsland: React.FC<{
     topic: string;
-    count: number | null;
     isOpen: boolean;
     onOpen: () => void;
     onClose: () => void;
     onChoose: (id: string) => void;
-}> = ({ topic, count, isOpen, onOpen, onClose, onChoose }) => {
+}> = ({ topic, isOpen, onOpen, onClose, onChoose }) => {
     const topics = [ALL_FEEDS, ...EXPLORE_TOPICS];
     const current = topics.find(t => t.id === topic) ?? ALL_FEEDS;
     const CurrentIcon = Icons[current.icon] ?? Icons.Hash;
@@ -302,8 +302,6 @@ export const FeedsTopicIsland: React.FC<{
     // and the grid slide down behind the dock and come back up from behind it.
     return (
         <div data-feeds-topics data-no-tab-swipe className="absolute inset-0 z-30 pointer-events-none overflow-hidden">
-            {/* The list fades out behind the island, so it never sits on text. */}
-            <div className="absolute inset-x-0 bottom-0 h-[90px] bg-gradient-to-t from-black via-black/70 to-transparent" />
             <div
                 data-feeds-topics-backdrop
                 onClick={onClose}
@@ -323,8 +321,6 @@ export const FeedsTopicIsland: React.FC<{
                 >
                     <span className="w-[26px] h-[26px] rounded-full bg-white text-black flex items-center justify-center"><CurrentIcon size={13} strokeWidth={2.25} /></span>
                     {current.label}
-                    {count !== null && <span data-feeds-count className="text-gray-500 text-[11px] font-medium">· {count} {count === 1 ? 'feed' : 'feeds'}</span>}
-                    <Icons.ChevronsUp size={14} className="text-gray-400" />
                 </button>
             </div>
             <div

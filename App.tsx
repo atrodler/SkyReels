@@ -1018,7 +1018,9 @@ const App: React.FC = () => {
     useImagePreload(currentFeedPosts, activeFeedItemIndex, 5);
 
     // Drawers other than the side menu / notifications panel (see MainHeader).
-    const isOtherDrawerOpen = !!viewingUser || !!selectedFeedInfo || isCreateModalOpen || isCommentDrawerOpen || isShareDrawerOpen || isContextMenuOpen || isEditProfileOpen || isIdentityDetailsOpen || isLinksDrawerOpen || isManageFeedsOpen || isSettingsOpen || isLibraryDrawerOpen || isExploreTopicsOpen || isFeedsTopicsOpen || isProfileMenuOpen || isFollowsDrawerOpen || !!reportTarget;
+    const isOtherDrawerOpen = !!viewingUser || !!selectedFeedInfo || isCreateModalOpen || isCommentDrawerOpen || isShareDrawerOpen || isContextMenuOpen || isEditProfileOpen || isIdentityDetailsOpen || isLinksDrawerOpen || isManageFeedsOpen || isSettingsOpen || isLibraryDrawerOpen || isExploreTopicsOpen || isProfileMenuOpen || isFollowsDrawerOpen || !!reportTarget;
+    // The Feeds tab's topic grid (isFeedsTopicsOpen) is not in this list: it is part of the page, so the menu
+    // and bell stay sharp over it (owner 2026-12-08).
     // An open chat is a screen of the Messages tab, not a drawer: the top buttons stay normal.
     const isAnyDrawerOpen = isMenuOpen || isNotificationsOpen || isOtherDrawerOpen;
     // Settings opens from menus that resume the video as they close: keep it paused while Settings

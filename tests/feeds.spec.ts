@@ -101,8 +101,13 @@ test('the Feeds tab island chooses a topic: its feeds, kept after a reload; back
   await island.click();
   await expect(grid).toHaveAttribute('aria-hidden', 'false');
   await expect.poll(async () => (await grid.boundingBox())!.y + (await grid.boundingBox())!.height).toBeLessThan(await dockTop());
-  // Blurs the menu and the bell like every drawer.
-  await expect.poll(() => page.getByRole('button', { name: 'Open notifications' }).first().evaluate((el) => getComputedStyle(el).filter)).not.toBe('none');
+  // It is part of the page: the menu and the bell stay sharp (owner 2026-12-08).
+  const bell = page.getByRole('button', { name: 'Open notifications' }).first();
+  await page.waitForTimeout(400);
+  expect(await bell.evaluate((el) => getComputedStyle(el).filter)).toBe('none');
+  // No feed count, no arrow and no shadow under the island.
+  await expect(page.locator('[data-feeds-count]')).toHaveCount(0);
+  expect(await island.locator('svg').count()).toBe(1);
   // Back closes the grid, the topic stays.
   await page.evaluate(() => { history.back(); });
   await expect(grid).toHaveAttribute('aria-hidden', 'true');
@@ -119,8 +124,16 @@ test('the Feeds tab island chooses a topic: its feeds, kept after a reload; back
   expect(found!.y).toBeLessThan(small!.y);
   await expect(page.getByText('Everything Feed')).toHaveCount(0);
   expect(queries).toContain('Art');
-  const count = await page.locator('[data-feeds-count]').textContent();
-  expect(count).toMatch(/· \d+ feeds/);
+
+  // Changing page closes the grid, and the top buttons are never left blurred.
+  await island.click();
+  await expect(grid).toHaveAttribute('aria-hidden', 'false');
+  await page.locator('div[class*="z-[66]"] button').nth(0).click();
+  await expect(grid).toHaveAttribute('aria-hidden', 'true');
+  await page.waitForTimeout(400);
+  expect(await bell.evaluate((el) => getComputedStyle(el).filter)).toBe('none');
+  await page.locator('div[class*="z-[66]"] button').nth(1).click();
+  await expect(grid).toHaveAttribute('aria-hidden', 'true');
 
   await page.reload();
   await page.waitForLoadState('networkidle');

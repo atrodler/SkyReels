@@ -964,10 +964,10 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
     useEffect(() => {
         if (isAuthenticated && feedsTopic !== ALL_FEEDS_ID) loadTopicFeeds(feedsTopic, true);
     }, [isAuthenticated, feedsTopic, loadTopicFeeds]);
-    // The grid belongs to the Feeds tab: it closes when the tab or the search takes over.
+    // The grid belongs to the Feeds tab: it closes when the tab, the search or another page takes over.
     useEffect(() => {
-        if (activeTab !== 'FEEDS' || isSearchMode) setIsFeedsTopicsOpen(false);
-    }, [activeTab, isSearchMode]);
+        if (activeTab !== 'FEEDS' || isSearchMode || !isOnScreen) setIsFeedsTopicsOpen(false);
+    }, [activeTab, isSearchMode, isOnScreen]);
     const closeFeedsTopics = useCallback(() => setIsFeedsTopicsOpen(false), []);
     const chooseFeedsTopic = (id: string) => {
         setIsFeedsTopicsOpen(false);
@@ -984,7 +984,6 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
     const moreFeedsCursor = isTopicFeeds ? topicFeeds?.cursor : discoverFeedsCursor;
     const feedsLoading = isTopicFeeds && !topicFeeds && !topicFeedsError;
     const showFeedsError = isTopicFeeds ? topicFeedsError && !topicFeeds : !!feedsError && discoverFeeds.length <= 3;
-    const islandCount = isTopicFeeds ? (topicFeeds ? topicFeeds.featured.length + topicFeeds.popular.length : null) : (discoverFeeds.length || null);
 
     const onFeedsScroll = useCallback((e: React.UIEvent<HTMLDivElement>) => {
         const { scrollTop, scrollHeight, clientHeight } = e.currentTarget;
@@ -1271,7 +1270,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                     <ExploreTopicBar topic={exploreTopic} pinned={topicChoices.pinned} order={topicChoices.order} onChoose={chooseExploreTopic} onEdit={() => setIsTopicsSheetOpen(true)} hidden={!!selectedSearchPost} />
                 )}
                 {activeTab === 'FEEDS' && !isSearchMode && (
-                    <FeedsTopicIsland topic={feedsTopic} count={islandCount} isOpen={isFeedsTopicsOpen} onOpen={() => setIsFeedsTopicsOpen(true)} onClose={closeFeedsTopics} onChoose={chooseFeedsTopic} />
+                    <FeedsTopicIsland topic={feedsTopic} isOpen={isFeedsTopicsOpen} onOpen={() => setIsFeedsTopicsOpen(true)} onClose={closeFeedsTopics} onChoose={chooseFeedsTopic} />
                 )}
                 {/* Over the dock like every drawer: drawn at the top of the page. */}
                 {createPortal(<ExploreTopicsSheet isOpen={isTopicsSheetOpen} choices={topicChoices} onChange={changeTopicChoices} onClose={() => setIsTopicsSheetOpen(false)} />, document.body)}
