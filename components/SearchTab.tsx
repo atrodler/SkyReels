@@ -1,5 +1,4 @@
 // ... imports
-const GRAPH_POINTS = 40;
 
 import { Post, User } from '../types';
 import UserHandle from './UserHandle';
@@ -8,6 +7,8 @@ import { useFollowMutation, useUnfollowMutation } from '../hooks/useQueries';
 import { useHiddenPostUris, useModerationOpts } from '../hooks/usePreferences';
 import { moderateLocalPost } from '../utils/moderation';
 import { EXPLORE_TOPICS, MIX_ID, feedsFor, loadExplorePage, loadTopicChoices, saveTopicChoices, loadTopic, saveTopic, type FeedCursors, type TopicChoices } from '../services/exploreTopics';
+import { NetworkCard, TrendRow } from './NetworkPulse';
+import { JETSTREAM, isCreate, loadNetworkDay, getNetworkHosts, NetworkSample, NetworkHosts } from '../services/networkPulse';
 import { ExploreTopicBar, ExploreTopicsSheet, FeedsTopicIsland, ALL_FEEDS_ID } from './ExploreTopics';
 import { useAppStore } from '../store/useAppStore';
 import { createPortal } from 'react-dom';
@@ -273,38 +274,11 @@ const PostGalleryItem: React.FC<{ post: Post, onClick: () => void }> = ({ post, 
     );
 };
 
-const Sparkline: React.FC<{ data?: number[]; color?: string; thickness?: number }> = ({ data = [], color, thickness = 2.5 }) => (
-    <svg viewBox="0 0 100 30" preserveAspectRatio="none" className={`w-full h-full fill-none stroke-[${thickness}px] ${color || "stroke-blue-500"} opacity-100`}>
-        <path d={`M0 ${30 - (data[0] / 100) * 30} ${data.map((v, i) => `L ${(i / (data.length - 1 || 1)) * 100} ${30 - (v / 100) * 30}`).join(' ')}`} strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
-    </svg>
-);
-
 const ProtocolWordCloud: React.FC<{ trends: any[], onWordClick: (word: string) => void }> = ({ trends, onWordClick }) => (
     <div className="w-full h-full flex flex-wrap content-center justify-center gap-2 p-4">
         {trends.map((t, i) => (
-            <button key={i} onClick={() => onWordClick(t.topic || t.text)} className="text-xs font-bold text-white/60 hover:text-white bg-white/5 px-2 py-1 rounded-lg transition-colors">{t.topic || t.text}</button>
+            <button key={i} onClick={() => onWordClick(t.displayName || t.topic)} className="text-xs font-bold text-white/60 hover:text-white bg-white/5 px-2 py-1 rounded-lg transition-colors">{t.displayName || t.topic}</button>
         ))}
-    </div>
-);
-
-const StatCard: React.FC<{
-    label: string,
-    value: string,
-    subLabel: string,
-    icon: any,
-    colorClass: string
-}> = ({ label, value, subLabel, icon: Icon, colorClass }) => (
-    <div className="bg-[#09090b] border border-white/10 rounded-2xl p-2.5 flex flex-col justify-between h-[64px] relative overflow-hidden group hover:border-white/20 transition-all shadow-lg">
-        <div className={`absolute -right-4 -top-4 w-20 h-20 ${colorClass.replace('text-', 'bg-')}/10 blur-[40px] rounded-full group-hover:scale-125 transition-transform duration-700 pointer-events-none`} />
-
-        <div className="relative z-10 flex justify-between items-start">
-            <span className="text-[8px] font-bold text-zinc-600 uppercase tracking-wider">{label}</span>
-            <Icon size={12} className={`${colorClass} opacity-80 group-hover:scale-110 transition-transform duration-500`} strokeWidth={2.5} />
-        </div>
-        <div className="relative z-10">
-            <div className="text-[16px] font-black text-white leading-none tracking-tight mb-0.5">{value}</div>
-            <div className={`text-[7px] font-bold uppercase tracking-wider ${colorClass}`}>{subLabel}</div>
-        </div>
     </div>
 );
 
@@ -452,11 +426,11 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
 
     const [realProtocolTrends, setRealProtocolTrends] = useState<any[]>([]);
     const [isFetchingTrends, setIsFetchingTrends] = useState(false);
-    const [isDataAvailable, setIsDataAvailable] = useState(true);
-    const [networkOps, setNetworkOps] = useState(0);
-    // Raw ops/sec samples collected since session start (rolls at GRAPH_POINTS)
-    const [networkHistory, setNetworkHistory] = useState<number[]>([]);
-    const [stats, setStats] = useState({ latency: 45, pds: 814, health: 99.9 });
+    // Trends' network card (components/NetworkPulse.tsx): every number is read from the network.
+    const [networkNow, setNetworkNow] = useState<number | null>(null);
+    const [networkDay, setNetworkDay] = useState<NetworkSample[]>([]);
+    const [networkHosts, setNetworkHosts] = useState<NetworkHosts | null>(null);
+    const [latency, setLatency] = useState<number | null>(null);
 
     const [sectionVisibility, setSectionVisibility] = useState({ featured: true, popular: true });
 
@@ -846,47 +820,38 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
         return Math.round(end - start);
     };
 
+    // While Trends is on screen: actions per second from the live stream (records created), the
+    // last 24 h (read once an hour, kept on this device), servers/accounts and the latency.
+    const isTrendsOnScreen = !!isOnScreen && activeTab === 'TRENDS';
     useEffect(() => {
-        let opCount = 0;
-        let ws: WebSocket;
+        if (!isTrendsOnScreen) return;
+        let created = 0;
+        let ws: WebSocket | null = null;
         try {
-            ws = new WebSocket('wss://jetstream2.us-east.bsky.network/subscribe');
-            ws.onopen = () => setIsDataAvailable(true);
-            ws.onmessage = () => { opCount++; };
-        } catch (e) { console.error("Could not connect to Jetstream"); }
-
-        // Every second: record ops/sec into the rolling session history
+            ws = new WebSocket(JETSTREAM);
+            ws.onmessage = (m) => { if (isCreate(m.data)) created++; };
+        } catch { /* no live number */ }
+        // A 3 s window keeps the number steady without hiding real changes.
+        const window: number[] = [];
         const tick = setInterval(() => {
-            const count = opCount;
-            opCount = 0;
-            setNetworkOps(prev => count > 0 ? count : prev);
-            setNetworkHistory(prev => {
-                const next = [...prev, count];
-                return next.length > GRAPH_POINTS ? next.slice(-GRAPH_POINTS) : next;
-            });
+            window.push(created);
+            created = 0;
+            if (window.length > 3) window.shift();
+            if (window.length === 3) setNetworkNow(window.reduce((a, b) => a + b, 0) / 3);
         }, 1000);
-
-        const latencyTimer = setInterval(async () => {
-            if (isAuthenticated) {
-                const ping = await checkLatency();
-                setStats(prev => ({ ...prev, latency: ping }));
-            }
-        }, 10000);
-
+        let alive = true;
+        loadNetworkDay((list) => { if (alive) setNetworkDay(list); }).catch(() => { /* the chart says it is reading */ });
+        getNetworkHosts().then((h) => { if (alive) setNetworkHosts(h); }).catch(() => { /* shows --- */ });
+        const ping = async () => { if (isAuthenticated) { const ms = await checkLatency(); if (alive) setLatency(ms); } };
+        ping();
+        const latencyTimer = setInterval(ping, 10000);
         return () => {
+            alive = false;
             clearInterval(tick);
             clearInterval(latencyTimer);
-            if (ws) ws.close();
+            try { ws?.close(); } catch { /* already closed */ }
         };
-    }, [isAuthenticated]);
-
-    // Normalize session history to 0-100 for the sparkline/bars, padded to GRAPH_POINTS
-    const sparklineData = useMemo(() => {
-        const peak = Math.max(...networkHistory, 1);
-        const normalized = networkHistory.map(v => Math.round((v / peak) * 100));
-        const pad = Array(Math.max(0, GRAPH_POINTS - normalized.length)).fill(0);
-        return [...pad, ...normalized];
-    }, [networkHistory]);
+    }, [isTrendsOnScreen, isAuthenticated]); // eslint-disable-line react-hooks/exhaustive-deps
 
     const handleTabClick = (tab: 'EXPLORE' | 'FEEDS' | 'TRENDS') => {
         if (activeTab === tab) {
@@ -1009,23 +974,11 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
         if (isFetchingTrends || !agent.session || !isAuthenticated) return;
         setIsFetchingTrends(true);
         try {
-            const res = await agent.app.bsky.unspecced.getTrendingTopics({
-                limit: 25,
-                viewer: agent.session.did,
-            });
-            const topics = res?.data?.topics ?? [];
-            const suggested = res?.data?.suggested ?? [];
-            const seen = new Set<string>();
-            const merged = [...topics, ...suggested].filter(t => {
-                if (seen.has(t.topic)) return false;
-                seen.add(t.topic);
-                return true;
-            });
-            setRealProtocolTrends(merged);
-            setIsDataAvailable(true);
+            // getTrends: each trend with its post count, status, category, start and who posts.
+            const res = await agent.app.bsky.unspecced.getTrends({ limit: 25 });
+            setRealProtocolTrends(res?.data?.trends ?? []);
         } catch (e) {
             setRealProtocolTrends([]);
-            setIsDataAvailable(true);
         } finally { setIsFetchingTrends(false); }
     };
 
@@ -1308,73 +1261,13 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
 
                 <div ref={trendsScrollRef} style={pullPaneStyle('TRENDS')} {...(activeTab === 'TRENDS' ? pullHandlers : {})} className={`absolute inset-0 overflow-y-auto no-scrollbar pb-[85px] bg-[#161618] ${activeTab === 'TRENDS' ? 'z-10' : 'z-0 pointer-events-none'}`}>
                     <div className="pt-[52px] flex flex-col min-h-full">
-                        <div className="px-1 py-1">
-                            <div className="bg-[#09090b] border border-white/10 rounded-2xl p-4 overflow-hidden relative group shadow-2xl">
-                                <div className="absolute inset-0 bg-[linear-gradient(rgba(255,255,255,0.02)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.02)_1px,transparent_1px)] bg-[size:40px_40px] opacity-100 pointer-events-none" />
-                                <div className="absolute top-0 right-0 w-[200px] h-[200px] bg-blue-600/5 blur-[80px] rounded-full pointer-events-none" />
-
-                                <div className="relative z-10">
-                                    <div className="flex justify-between items-start mb-1">
-                                        <div className="flex items-center gap-2">
-                                            <div className="relative">
-                                                <div className={`w-2 h-2 rounded-full ${isDataAvailable ? 'bg-emerald-500' : 'bg-amber-500'} z-10 relative`} />
-                                                <div className={`absolute inset-0 rounded-full ${isDataAvailable ? 'bg-emerald-500' : 'bg-amber-500'} animate-ping opacity-75`} />
-                                            </div>
-                                            <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-[0.15em]">Network Load · Session</span>
-                                        </div>
-                                        <div className="flex items-center gap-1.5 bg-white/5 px-2 py-1 rounded-md border border-white/5">
-                                            <Icons.Activity size={10} className="text-blue-400" />
-                                            <span className="text-[9px] font-mono font-bold text-blue-300">REALTIME</span>
-                                        </div>
-                                    </div>
-
-                                    <div className="flex items-end justify-between mb-4">
-                                        <div>
-                                            <div className={`text-4xl sm:text-5xl font-black font-mono tracking-tighter leading-none ${isDataAvailable ? 'text-white' : 'text-amber-500'} tabular-nums`}>
-                                                {isDataAvailable ? networkOps.toLocaleString() : '---'}
-                                            </div>
-                                            <div className="text-[10px] font-bold text-zinc-600 mt-1 uppercase tracking-wide">Operations / Second</div>
-                                        </div>
-
-                                        <div className="text-right mb-1">
-                                            <div className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider mb-0.5">Capacity</div>
-                                            <div className="text-lg font-black text-emerald-400 font-mono leading-none">42%</div>
-                                        </div>
-                                    </div>
-
-                                    <div className="h-20 w-full relative border-t border-white/5 pt-2">
-                                        <div className="absolute inset-0 top-2 flex items-end justify-between gap-0.5 opacity-20 pointer-events-none">
-                                            {sparklineData.map((v, i) => (
-                                                <div
-                                                    key={i}
-                                                    className="w-full bg-blue-500 rounded-t-[1px]"
-                                                    style={{ height: `${Math.max(2, v)}%` }}
-                                                />
-                                            ))}
-                                        </div>
-                                        <div className="absolute inset-0 top-2 flex items-end w-full h-full filter drop-shadow-[0_0_8px_rgba(59,130,246,0.5)]">
-                                            <Sparkline
-                                                data={sparklineData}
-                                                color={isDataAvailable ? "stroke-blue-400" : "stroke-amber-500"}
-                                                thickness={2}
-                                            />
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <div className="grid grid-cols-3 gap-2 mt-2">
-                                <StatCard label="LATENCY" value={`${stats.latency}ms`} subLabel="REALTIME" colorClass="text-emerald-500" icon={Icons.Zap} />
-                                <StatCard label="ACTIVE PDS" value={`${stats.pds}`} subLabel="ESTIMATED" colorClass="text-blue-500" icon={Icons.Layers} />
-                                <StatCard label="HEALTH" value={`${stats.health}%`} subLabel="STABLE" colorClass="text-emerald-500" icon={Icons.Activity} />
-                            </div>
-                        </div>
+                        <NetworkCard samples={networkDay} nowRate={networkNow} latency={latency} servers={networkHosts?.active ?? null} accounts={networkHosts?.accounts ?? null} />
 
                         <div className="flex-1 flex flex-col mt-2">
                             <div className="sticky top-[52px] z-30 bg-black/60 backdrop-blur-3xl border-b border-white/10 px-4 py-3 flex items-center justify-between shadow-lg">
                                 <div className="flex items-center gap-2">
                                     <h3 className="text-[11px] font-black text-white uppercase tracking-[0.2em]">Trending Topics</h3>
-                                    <span className="flex items-center gap-1 bg-blue-500/10 text-blue-400 border border-blue-500/20 px-1.5 py-0.5 rounded-full text-[8px] font-black"><span className={`w-1 h-1 ${isDataAvailable ? 'bg-blue-500 animate-pulse' : 'bg-red-500'} rounded-full shadow-[0_0_5px_#3b82f6]`} />LIVE</span>
+                                    <span className="flex items-center gap-1 bg-blue-500/10 text-blue-400 border border-blue-500/20 px-1.5 py-0.5 rounded-full text-[8px] font-black"><span className="w-1 h-1 bg-blue-500 animate-pulse rounded-full shadow-[0_0_5px_#3b82f6]" />LIVE</span>
                                 </div>
                             </div>
                             <div className="flex flex-col bg-[#121214] min-h-full">
@@ -1383,21 +1276,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                                 ) : realProtocolTrends.length > 0 ? (
                                     <>
                                         {realProtocolTrends.map((item, idx) => (
-                                            <div key={idx} onClick={() => { setSearchQuery(item.displayName || item.topic); setIsSearchMode(true); }} className="flex items-start gap-3 px-4 py-3 bg-transparent hover:bg-white/[0.03] border-b border-white/[0.04] transition-all group cursor-pointer active:bg-white/[0.08]">
-                                                <div className={`w-5 text-center font-black text-xs tabular-nums mt-0.5 ${idx < 3 ? 'text-blue-500 scale-110' : 'text-zinc-600'}`}>{idx + 1}</div>
-                                                <div className="flex-1 min-w-0">
-                                                    <div className="flex items-center gap-1.5">
-                                                        <div className="text-[14px] font-bold text-white tracking-tight group-hover:text-blue-400 transition-colors truncate">{item.displayName || item.topic}</div>
-                                                        {idx < 3 && <div className="w-1.5 h-1.5 rounded-full bg-blue-500 shadow-[0_0_5px_#3b82f6]" />}
-                                                    </div>
-                                                    {item.description && (
-                                                        <div className="text-[11px] text-zinc-400 leading-snug mt-1 line-clamp-2">{item.description}</div>
-                                                    )}
-                                                </div>
-                                                <div className="flex flex-col items-center justify-center w-6 h-full mt-1">
-                                                    <Icons.ArrowUpRight size={14} className="text-zinc-600 group-hover:text-blue-500 transition-colors" />
-                                                </div>
-                                            </div>
+                                            <TrendRow key={item.topic ?? idx} item={item} rank={idx + 1} onOpen={(t) => { setSearchQuery(t.displayName || t.topic); setIsSearchMode(true); }} />
                                         ))}
                                     </>
                                 ) : null}

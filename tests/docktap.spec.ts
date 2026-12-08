@@ -51,7 +51,7 @@ test('Explore: a search opened from Trends → Trends → Explore; a post → th
   expect(await currentTab(page)).toBe(1);
 
   // At the top of Trends: first a refresh, then the first section.
-  const trends = countCalls(page, 'app.bsky.unspecced.getTrendingTopics');
+  const trends = countCalls(page, 'app.bsky.unspecced.getTrends');
   await tapDock(page, 1);
   expect(await searchSection(page)).toBe('trends');
   await expect.poll(() => trends.n).toBeGreaterThan(0);

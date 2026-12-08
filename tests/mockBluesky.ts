@@ -99,6 +99,8 @@ const responses: Record<string, (params: URLSearchParams) => unknown> = {
   'app.bsky.feed.getActorFeeds': () => ({ feeds: [] }),
   'app.bsky.unspecced.getPopularFeedGenerators': () => ({ feeds: [GENERATOR] }),
   'app.bsky.unspecced.getTrendingTopics': () => ({ topics: [], suggested: [] }),
+  'app.bsky.unspecced.getTrends': () => ({ trends: [] }),
+  'com.atproto.sync.listHosts': () => ({ hosts: [] }),
   'app.bsky.feed.getFeed': () => ({ feed: FEED }),
   'app.bsky.feed.getTimeline': () => ({ feed: FEED }),
   'app.bsky.feed.getAuthorFeed': () => ({ feed: FEED }),
