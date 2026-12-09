@@ -70,6 +70,18 @@ test('typing shows suggestions; Enter shows the mixed results and saves the sear
   await expect.poll(() => sorts).toEqual(['top', 'latest']);
   await expect(filters.locator('[data-search-sort]')).toHaveText('Latest');
 
+  // Posts: cards or the gallery grid (remembered); the button shows only in Posts.
+  await filters.getByRole('button', { name: 'Show as grid' }).click();
+  await expect(page.locator('[data-search-grid] [data-search-tile]').first()).toBeVisible();
+  await expect(results.locator('[data-search-result]')).toHaveCount(0);
+  await filters.getByRole('radio', { name: 'All' }).click();
+  await expect(filters.locator('[data-search-view]')).toHaveCount(0);
+  await expect(results.locator('[data-search-result="post"]').first()).toBeVisible();
+  await filters.getByRole('radio', { name: 'Posts' }).click();
+  await expect(page.locator('[data-search-tile]').first()).toBeVisible();
+  await filters.getByRole('button', { name: 'Show as list' }).click();
+  await expect(results.locator('[data-search-result="post"]').first()).toBeVisible();
+
   // Back to the history: the search is there.
   await box(page).fill('');
   await expect(page.locator('[data-history-entry="term"]').filter({ hasText: 'mock' })).toBeVisible();
@@ -95,6 +107,18 @@ test('a tag search, a person opened from the search, removing and clearing the h
   await expect(entries).toHaveCount(1);
   await page.getByRole('button', { name: 'Clear all' }).click();
   await expect(page.locator('[data-search-empty]')).toBeVisible();
+});
+
+test('the filters sit right above the dock', async ({ page }) => {
+  await openSearch(page);
+  await box(page).fill('mock');
+  await box(page).press('Enter');
+  const filters = page.locator('[data-search-filters] [role="radiogroup"]');
+  await expect(filters).toBeVisible();
+  const pill = (await filters.boundingBox())!;
+  const dockTop = (await page.locator('div[class*="z-[66]"]').first().boundingBox())!.y;
+  expect(dockTop - (pill.y + pill.height)).toBeGreaterThanOrEqual(8);
+  expect(dockTop - (pill.y + pill.height)).toBeLessThanOrEqual(16);
 });
 
 test('tapping a history search shows its results again; back closes the search', async ({ page }) => {

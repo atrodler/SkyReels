@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Post, User } from '../types';
 import { Icons } from '../constants';
+import { TextPostThumbnail } from './TextPostThumbnail';
 import { useFollowMutation, useUnfollowMutation } from '../hooks/useQueries';
 import { compactNumber, dayAndAgo } from '../services/mappers';
 import { searchFeeds, searchUsersTypeahead } from '../services/atp';
@@ -16,6 +17,11 @@ import {
 
 export type SearchFilter = 'ALL' | 'USERS' | 'POSTS' | 'FEEDS';
 export type SearchSort = 'top' | 'latest';
+/** How Posts shows: cards, or the 3-column gallery grid (owner 2026-12-09, round 5 "V1"). Remembered. */
+export type PostsView = 'cards' | 'grid';
+const VIEW_KEY = 'SKYREELS_SEARCH_POSTS_VIEW';
+export const loadPostsView = (): PostsView => { try { return localStorage.getItem(VIEW_KEY) === 'grid' ? 'grid' : 'cards'; } catch { return 'cards'; } };
+export const savePostsView = (v: PostsView) => { try { localStorage.setItem(VIEW_KEY, v); } catch { /* storage blocked */ } };
 export type SearchResult = { kind: 'user'; user: User } | { kind: 'post'; post: Post } | { kind: 'feed'; feed: any };
 
 const card = 'flex items-center gap-2.5 h-[60px] px-2 rounded-2xl bg-white/[0.04] border border-white/10 cursor-pointer active:scale-[0.99] transition-transform';
@@ -263,6 +269,24 @@ export const PostResult: React.FC<{ post: Post; onOpen: () => void; blurred?: bo
     );
 };
 
+/** A post in the gallery grid: a 3:4 tile (▶ a video, 1/n several photos, the text for a text-only post). */
+export const PostTile: React.FC<{ post: Post; onOpen: () => void; blurred?: boolean }> = ({ post, onOpen, blurred }) => {
+    const [broken, setBroken] = useState(false);
+    const pic = post.thumbUrl || post.imageUrl;
+    const count = post.images?.length ?? 0;
+    return (
+        <div data-search-tile onClick={onOpen} className="relative aspect-[3/4] rounded-lg overflow-hidden border border-white/5 bg-zinc-900 cursor-pointer active:scale-[0.98] transition-transform">
+            {pic && !broken ? (
+                <>
+                    <img src={pic} alt="" onError={() => setBroken(true)} className={`w-full h-full object-cover ${blurred ? 'blur-md scale-110' : ''}`} />
+                    {post.videoUrl && <span className="absolute top-1.5 right-1.5 p-1 rounded bg-black/50 border border-white/10"><Icons.Play size={10} className="fill-white text-white" /></span>}
+                    {!post.videoUrl && count > 1 && <span className="absolute top-1.5 right-1.5 text-[8px] font-black bg-black/60 rounded px-1 py-0.5">1/{count}</span>}
+                </>
+            ) : <TextPostThumbnail text={post.text || ''} className="absolute inset-0" />}
+        </div>
+    );
+};
+
 /**
  * "All": the best matching person and feed first, then the posts with another person or feed every
  * three posts; what's left of them after the posts goes at the end.
@@ -283,8 +307,10 @@ export const mixResults = (users: User[], posts: Post[], feeds: any[]): SearchRe
 };
 
 /** The filters at the bottom; Top / Latest next to them when posts are shown. */
-export const SearchFilters: React.FC<{ filter: SearchFilter; onFilter: (f: SearchFilter) => void; sort: SearchSort; onSort: (s: SearchSort) => void }> = ({ filter, onFilter, sort, onSort }) => (
-    <div data-search-filters className="absolute bottom-[86px] inset-x-0 flex justify-center gap-1.5 z-30 pointer-events-none">
+export const SearchFilters: React.FC<{
+    filter: SearchFilter; onFilter: (f: SearchFilter) => void; sort: SearchSort; onSort: (s: SearchSort) => void; view: PostsView; onView: (v: PostsView) => void;
+}> = ({ filter, onFilter, sort, onSort, view, onView }) => (
+    <div data-search-filters className="absolute bottom-3 inset-x-0 flex justify-center gap-1.5 z-30 pointer-events-none">
         <div role="radiogroup" aria-label="Show" className="pointer-events-auto h-[40px] rounded-full bg-black/60 backdrop-blur-xl border border-white/15 flex items-center p-1 gap-0.5 shadow-2xl">
             {(['ALL', 'USERS', 'POSTS', 'FEEDS'] as const).map((f) => (
                 <button key={f} role="radio" aria-checked={filter === f} onClick={() => onFilter(f)}
@@ -297,6 +323,13 @@ export const SearchFilters: React.FC<{ filter: SearchFilter; onFilter: (f: Searc
             <button data-search-sort aria-label={`Order: ${sort === 'top' ? 'Top' : 'Latest'}`} onClick={() => onSort(sort === 'top' ? 'latest' : 'top')}
                 className="pointer-events-auto h-[40px] rounded-full bg-black/60 backdrop-blur-xl border border-white/15 flex items-center px-3 gap-1 text-[11px] font-bold shadow-2xl">
                 <Icons.ArrowDownUp size={12} />{sort === 'top' ? 'Top' : 'Latest'}
+            </button>
+        )}
+        {filter === 'POSTS' && (
+            // Shows the view it switches to.
+            <button data-search-view aria-label={view === 'cards' ? 'Show as grid' : 'Show as list'} onClick={() => onView(view === 'cards' ? 'grid' : 'cards')}
+                className="pointer-events-auto w-[40px] h-[40px] rounded-full bg-black/60 backdrop-blur-xl border border-white/15 flex items-center justify-center shadow-2xl flex-shrink-0">
+                {view === 'cards' ? <Icons.LayoutGrid size={16} /> : <Icons.Rows3 size={16} />}
             </button>
         )}
     </div>

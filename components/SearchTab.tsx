@@ -2,7 +2,7 @@
 
 import { Post, User } from '../types';
 import { getFeedInfo, getPopularFeeds, getTopicFeeds, getProfile, searchFeeds, searchPosts, searchUsers, getProfilesOf, agent, getTimeline } from '../services/atp';
-import { SearchHistory, SearchSuggestions, SearchFilters, UserResult, FeedResult, PostResult, mixResults, rememberUser, type SearchFilter, type SearchSort } from './SearchResults';
+import { SearchHistory, SearchSuggestions, SearchFilters, UserResult, FeedResult, PostResult, PostTile, loadPostsView, savePostsView, type PostsView, mixResults, rememberUser, type SearchFilter, type SearchSort } from './SearchResults';
 import { addSearchHistory, getSearchHistory } from '../services/searchHistory';
 
 import { useHiddenPostUris, useModerationOpts } from '../hooks/usePreferences';
@@ -311,6 +311,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
     const [submittedQuery, setSubmittedQuery] = useState('');
     const [searchCategory, setSearchCategory] = useState<SearchFilter>('ALL');
     const [searchSort, setSearchSort] = useState<SearchSort>('top');
+    const [postsView, setPostsView] = useState<PostsView>(loadPostsView);
 
     const [searchResults, setSearchResults] = useState<{ users: User[], feeds: any[], posts: Post[] }>({ users: [], feeds: [], posts: [] });
     const [searchCursors, setSearchCursors] = useState<{ users?: string, feeds?: string, posts?: string }>({});
@@ -1056,11 +1057,15 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                             ref={searchResultsRef}
                             data-search-results
                             onScroll={handleSearchResultsScroll}
-                            className="space-y-1.5 px-3 pb-36 overflow-y-auto no-scrollbar flex-1 scroll-container pt-2.5 relative z-20 bg-[#050505]"
+                            className="space-y-1.5 px-3 pb-20 overflow-y-auto no-scrollbar flex-1 scroll-container pt-2.5 relative z-20 bg-[#050505]"
                             style={{ overflowAnchor: 'none', transform: `translateY(${isSearchMode ? pullY : 0}px)`, transition: pullTransition ?? 'none' }}
                             {...pullHandlers}
                         >
-                            {shownResults.map((r) => r.kind === 'user'
+                            {searchCategory === 'POSTS' && postsView === 'grid' ? (
+                                <div data-search-grid className="grid grid-cols-3 gap-1">
+                                    {shownResults.map((r) => r.kind === 'post' && <PostTile key={`p:${r.post.uri}`} post={r.post} blurred={!!r.post.contentWarning} onOpen={() => onPostClick?.(r.post)} />)}
+                                </div>
+                            ) : shownResults.map((r) => r.kind === 'user'
                                 ? <UserResult key={`u:${r.user.id}`} user={r.user} onOpen={() => openSearchUser(r.user)} />
                                 : r.kind === 'feed'
                                     ? <FeedResult key={`f:${r.feed.uri}`} feed={r.feed} saved={!!isFeedSaved(r.feed.uri)} onOpen={() => onFeedClick?.(r.feed)} onInfo={onFeedInfo} onToggleSave={onToggleSave} />
@@ -1069,7 +1074,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                             {!isSearching && shownResults.length === 0 && <div data-search-nothing className="pt-16 text-center text-[13px] text-gray-500">No {searchCategory === 'ALL' ? 'results' : searchCategory.toLowerCase()} for “{submittedQuery}”.</div>}
                             {(isLoadingMore.posts || isLoadingMore.users || isLoadingMore.feeds) && <div className="py-4 flex justify-center"><Icons.Loader2 className="animate-spin text-gray-500" size={16} /></div>}
                         </div>
-                        <SearchFilters filter={searchCategory} onFilter={(f) => { setSearchCategory(f); searchResultsRef.current?.scrollTo({ top: 0 }); }} sort={searchSort} onSort={changeSort} />
+                        <SearchFilters filter={searchCategory} onFilter={(f) => { setSearchCategory(f); searchResultsRef.current?.scrollTo({ top: 0 }); }} sort={searchSort} onSort={changeSort} view={postsView} onView={(v) => { setPostsView(v); savePostsView(v); }} />
                         </div>
                     )}
                 </div>
