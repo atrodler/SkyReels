@@ -1,0 +1,41 @@
+# Home feed and posts
+
+The vertical feed, a post (`FeedItem`), the post menu, full screen, feed feedback. Moved from CLAUDE.md on 2026-12-09; keep it up to date when this part of the app changes.
+
+## FeedItem decomposition
+
+`components/FeedItem.tsx` delegates to three focused sub-components:
+
+- `components/ActionButton.tsx` — single interaction button (memoized) with haptic feedback
+- `components/PostActions.tsx` — full right-side action bar, composes `ActionButton`
+- `components/ImageGallery.tsx` — touch-swipe multi-image viewer with dot indicators
+
+## Swiping between posts
+
+`hooks/useSwipePager.ts` handles TOUCH swipes in the three vertical feeds (home, profile post viewer, search post viewer): it turns scroll-snap off during the gesture and animates the settle itself, because browsers don't allow changing scroll-snap's speed. Mouse wheel, keyboard and `scrollTo` still use native scroll-snap. Tuning values are in `config.ts` (`FEED_SWIPE_*`). Decisions use the finger's movement, not the scroll position (a swipe can interrupt the previous animation). Elements that must not start a swipe: `.progress-bar-container` or `data-no-swipe`.
+
+Keep `FeedItem` props stable (`useCallback`): otherwise every mounted post re-renders mid-swipe. Off-screen posts pause their animations (`animationPlayState`). `tests/swipe.spec.ts` covers it; on a busy computer quick swipes can arrive late, so its `quickSwipes` helper checks their real timing and retries.
+
+## Virtual rendering
+
+The vertical feed renders only **±2 posts** around `activeFeedItemIndex` (max 5 `FeedItem` nodes mounted at once). Do not bypass this — it prevents OOM crashes on long scroll sessions.
+
+## Feed post edges
+
+On phones the feed's height is rarely a whole number of screen pixels (e.g. 783 css px × 2.625 = 2055.375), so the next post's first pixel row used to show as a line under the active one, near the timeline. Each `FeedItem` covers its own top 1 px with a black strip (`[data-edge]`, `z-[80]`); keep it (a black shadow/z-index on the active post did not cover it). Don't use `clip-path` for it: phones repainted the whole post on every frame of the full screen animation and it flickered (owner, 2026-12-05). The photo's slow pan (`animate-pan-image`) is paused in full screen, never removed: removing it made the photo jump in and out. Likewise the horizontal pager (`mainScrollRef` in `App.tsx`) never switches its overflow in full screen: switching `overflow-x-auto` ⇄ `overflow-x-hidden` made phones redraw every tab, and photos/text posts flickered when leaving full screen. It is always `overflow-x-hidden snap-x snap-mandatory` (2026-12-07, see *Swiping between posts*). Check with `devices['Pixel 7']` and the bottom rows of a screenshot.
+
+## Fullscreen / Focus Lock
+
+A single tap on a video (or text post) plays/pauses only after `DOUBLE_TAP_MS` (280 ms, `config.ts`), so a double tap likes without cutting the video; the pause icon shows at once (`pendingPause` in `FeedItem`), owner 2026-12-06 (`tests/swipe.spec.ts`). Hold the finger **still** 400 ms → Focus mode (headers/dock hide). The dock hides with `transform`/`opacity` only and keeps its 56 px height (`data-hidden` is set while hidden): animating its height resized the feed every frame and made the like button and caption flicker. Moving more than `LONG_PRESS_MOVE_TOLERANCE_PX` (10 px) cancels it, or ends it if it had started, so it never mixes with swipes or pull to refresh. Hold 3 s → Focus Lock (locked until explicit exit). Uses `aspectRatio` from `Post` for container sizing with `object-cover`. Managed via `isFullScreenHeld` / `isFocusLocked` in `useAppStore`.
+
+## Coming back after a reload
+
+Phones often reload a page that sat in the background. `utils/resumeState.ts` keeps the home feed (type, URI, title) and the post on screen in `sessionStorage` (this tab only; a new tab starts at the top). On start `App.tsx` reads it, shows the saved feed without refetching (`useTimelineQuery(..., refetchOnMount = !isResuming)`) and scrolls back to the post once the feed is on screen. The saved query cache keeps dates as dates (`serialize`/`deserialize` in `index.tsx`); change `PERSIST_BUSTER` to discard every saved cache. `tests/resume.spec.ts`.
+
+## Post menu (three dots, `components/ContextMenuDrawer.tsx`)
+
+Design "R2 without titles" (owner, 2026-12-04), top to bottom: 4 quick tiles (Save, Translate, Copy text, Hide) → playback card → for **someone else's post**: more/less like this, rows (mute thread, mute words & tags, mute @handle) and a red group (block, report); for **my own post** (`post.author.id === agent.session.did`): Pin to profile + Who can reply (L1 choice, writes a threadgate), then Delete. Rows reuse Settings' `SettingRow` with `plain: true`. The playback card (design "X3", owner 2026-12-04) is a 2-column grid of categories, each a small name over an L1-style segment (`Segment`/`Category`): **video** = Speed (0.5×/1×/1.5×/2×) · Quality (Auto/HD/SD, always one chosen) · When it ends (Repeat/Next) · Picture (Fill/Fit + a separate square Full screen button); **photo** = After 6 seconds (Stay/Next) · Picture + Full screen; **text** = After 6 seconds · Screen (Full screen). Repeat and Next are one setting (`autoScroll`), never two switches. Playback choices are device settings (`utils/deviceSettings.ts`: `playbackRate`, `videoFit`, `autoScroll`, `videoQuality`) applied to every post by `FeedItem`/`useVideoPlayback` (no speed badge on the post: the owner didn't want it); Next moves on when a video ends or after `AUTO_SCROLL_STILL_MS` on a photo/text, Repeat loops videos. Full screen is exactly the long-press focus lock (`setIsFullScreenHeld` + `setIsFocusLocked`), started while the menu slides away; no browser full screen (`requestFullscreen` resized the page and made it jump). Auto scroll keeps working in focus mode. "Show more / less like this" (only for posts from a feed that takes it, see *Feed feedback*) answers with only a reaction face picked at random from 8 per answer (design "S2", owner 2026-12-05: eyes, brows and mouth only, no circle, glowing blue for more / light gray for less, 96 px, 24 px above the menu's top edge, the like heart's `animate-heart-beat`; `FeedbackFace` + `components/reactionFaces.ts`, generated from the approved mockups), then the menu closes; "less" hides the post only after the animation. Hidden posts come only from Bluesky's `hiddenPostsPref` (`useHiddenPostUris`, also in profiles and search), so Unhide in Settings brings them back at once. Bluesky settings are re-read on every app start (`isSettingQuery` in `index.tsx`). `tests/settings.spec.ts`.
+
+## Feed feedback (`services/feedFeedback.ts`)
+
+Owner 2026-12-09: Bluesky's feeds (e.g. "Video") kept showing the same posts in SkyReels, even after a refresh, while the official app got new ones. Like Bluesky's app (social-app `src/features/feedFeedback`), SkyReels now tells a custom feed what happened to the posts it served, with `app.bsky.feed.sendInteractions` sent **to the feed generator** (`atproto-proxy: <generator's service did>#bsky_fg`, from `getFeedGenerator`), batched every 10 s (`FEEDBACK_FLUSH_MS`) and at once when the app goes to the background or before a refresh: **seen** (the post on screen in the home feed, `App.tsx`), like / repost (`likePost` / `repostPost`), reply / quote (`createPost`), and "Show more / less like this" (`requestMore` / `requestLess`). Each post keeps where it came from (`Post.feedOrigin`: feed uri, the item's `feedContext`, the page's `reqId`, set in `getTimeline`). Bluesky's own ranked feeds (Discover `whats-hot`, Video `thevids`, …) get every event; other feeds only if they say `acceptsInteractions`, and only the events Bluesky sends them. **"Show more / less like this" shows only where it reaches the feed** (never on Following, profiles or search). Bluesky's own feeds also get its app's headers (`bskyFeedHeaders`: the account's interests from Settings → Interests, the time zone). **Refresh** = a fresh first page: the loaded pages are dropped before refetching (`initializeRealData`), not every page asked again with its old cursor. `tests/feedfeedback.spec.ts` (the fake server's `getFeed` gives `feedContext`/`reqId`, `sendInteractions` is recorded in `writes`).
