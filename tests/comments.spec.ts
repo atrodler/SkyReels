@@ -311,6 +311,14 @@ test('the comments of a reply open its whole thread, from the first post down to
   // The system back closes the comments (the levels it opened on aren't back steps).
   await page.evaluate(() => history.back());
   await expect(page.locator('[data-comment]')).toHaveCount(0);
+
+  // Opened again (it was left on the first level): back at the reply's own level, straight away.
+  await page.waitForTimeout(500);
+  await page.locator('div[class*="right-[10px]"][class*="w-[44px]"]').first().locator('button').nth(2).click();
+  await expect(page.getByText('Wow, thanks')).toBeInViewport();
+  await expect(reply(page, T_LINK)).not.toBeInViewport();
+  await page.getByRole('button', { name: 'Up one level' }).click();
+  await expect(page.locator(`[data-comment="${mid.uri}"][data-focused]`)).toBeInViewport();
 });
 
 test('opening the comments again reads the replies again', async ({ page }) => {

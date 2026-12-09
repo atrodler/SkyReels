@@ -335,6 +335,9 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
     const baseDepthRef = useRef(0);
     baseDepthRef.current = baseDepth;
     const [jumpLevels, setJumpLevels] = useState(false);
+    // Those levels and the reply they lead to: every new opening on the same post goes back to them,
+    // wherever the levels were left (owner 2026-12-09).
+    const openingLevelsRef = useRef<{ stack: Comment[]; focus: string | null } | null>(null);
 
     const lastPostUriRef = useRef<string | null>(null);
     // The post whose replies are the first level: the post itself, or the thread's first post when the
@@ -413,6 +416,7 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
                     setParentChain([]);
                     setShowParentChain(true);
                     threadPostRef.current = { uri: post.uri, cid: post.cid };
+                    openingLevelsRef.current = null;
                     const load = async () => {
                         const real = !!post.uri && !post.uri.includes('mock');
                         const sort = threadSortRef.current;
@@ -440,6 +444,8 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
                             setJumpLevels(true);
                             setBaseDepth(res.stack.length);
                             setNavigationStack(res.stack);
+                            // A notification opens its thread once; a reply's own comments, every time.
+                            if (!focus) openingLevelsRef.current = { stack: res.stack, focus: post.uri };
                         } else if (real) {
                             const res = await getPostComments(post.uri, sort);
                             setRootComments(res.comments);
@@ -454,6 +460,14 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
                 }
             } else {
                 setIsMaximized(lastIsMaximizedRef.current);
+                const opening = openingLevelsRef.current;
+                if (!wasOpenRef.current && opening) {
+                    setJumpLevels(true);
+                    setBaseDepth(opening.stack.length);
+                    setNavigationStack(opening.stack);
+                    setFocusedId(opening.focus);
+                    scrollPositionsRef.current = {};
+                }
                 // Opened again on the same post: read its replies again (new ones, ones the first load
                 // missed), keeping the open levels.
                 const thread = threadPostRef.current;
