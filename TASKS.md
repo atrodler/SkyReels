@@ -8,7 +8,27 @@
 
 ## 📋 SESSION HANDOFF NOTES — read this first if you are a new session
 
-**Last session: Claude Code (cloud session) · 2026-12-03 → 2026-12-05 · Session 8**
+**Last session: Claude Code (cloud session) · 2026-12-06 → 2026-12-08 · Session 9**
+
+### Session 9 (cloud) — 2026-12-06 → 2026-12-08
+Every redesign below went through rounds of mockups first (`docs/design/<area>/options-*.png`); details in CLAUDE.md under each area's section.
+- **Navigation:** sideways swipes change only the tabs of the page on screen; pages change only with the dock (the pager is `overflow-x-hidden`). Tapping the dock icon of the page on screen goes up one level inside it, then top → refresh → first tab. Back stays inside the page on screen. **Chrome on Android:** a `CloseWatcher` answers the phone's back, so Chrome no longer plays its page-change animation.
+- **Share drawer** (finished): post-menu look (S2), See more (M1), sub views in the same sheet, above the keyboard. **App icon suite.**
+- **Notifications:** the photo opens the person's card; likes/replies open the thread at the reply's level.
+- **Double tap to like** no longer pauses the video for a moment.
+- **Explore V3:** photos/videos from hand-picked community feeds per topic (19 topics, Mix), E6 mosaic, topic bar above the dock, topics list (pin / Mix / reorder), glow behind the header, loads by itself on the first visit.
+- **Feeds tab:** topic island above the dock + topic grid; Popular sorted by subscribers; tapping a feed opens it on Home.
+- **Feed details drawer** (H2): like, facts, the full rules as a flow (sources → includes → excludes → order) with views for words, lists and explanations; Save / Pin / Share / Report.
+- **Messages:** chat look (fixed blue/violet glow, gradient bubbles), single emoji big, smaller list text; the dock's red dot and the menu badge count only real unread messages (never requests).
+- **Trends:** only real numbers (live actions/s, 24 h chart from Jetstream, servers/accounts from the relay) + richer trend rows.
+- **Dock icons** (S1): thin when inactive, solid when active.
+- **Profile:** compact header (name and handle pill take turns), real bio only, pinned post first (fixed: pinning used to overwrite the avatar), Followers / Following drawers, sliding tab pill (tabs are not back steps), lists and feeds open from a profile, Replies tab design B (the post answered above each reply).
+- **Library drawer:** Saved = Bluesky's real bookmarks (**Task 76 done**), Likes, Lists (create, edit, add/remove people — **Task 74 done**), History (this device only), manage per tab, filters that search everything.
+- **Comments drawer round 2** (arrow B): photos/video/GIF/link/quote in replies, media viewer, new button order, "Author" tag, muted/hidden replies folded, a reply menu where every option works (mute conversation, hide for me / for everyone, pin, quote settings, delete), replying with photos + ALT or a video. `tests/comments.spec.ts`.
+- **Tests:** last full suite 2026-12-08: 276 passed, 2 skipped, 2 failed — the desktop comments screenshot (intended change, reviewed and updated) and `share.spec.ts` "See more" (passed when run again; looks flaky). The full suite now takes ~28 min in the cloud (280 tests), no longer ~8.5.
+- **Not verified:** video replies (Bluesky's video service can't be faked in tests) — the owner should try one with a real account.
+
+**Previous session: Claude Code (cloud session) · 2026-12-03 → 2026-12-05 · Session 8**
 
 ### Session 8 (cloud) — 2026-12-03 → 2026-12-05
 - **Settings (Tasks 73/83/84):** every AT Protocol / Bluesky option is in Settings and really works (see CLAUDE.md → *Settings*); `@atproto/api` 0.18 → 0.32. Moderation via `moderatePost` with a content-warning cover.
@@ -176,10 +196,10 @@ Tasks 1–12 and Task 19 were **verified already complete** before this session 
 - **IntersectionObserver must not be recreated on fetch state changes** — use refs for `hasNextPage`/`isFetchingNextPage`/`fetchNextPage`; tie the observer's `useEffect` only to the DOM node refs.
 
 ### Recommended starting point for next session
-1. **Task 76** — "Save post" still pretends to work (block/mute thread, Task 75, done 2026-12-04).
-2. **Task 63** — Tailwind v3 build step, now verifiable with the screenshots.
-3. **Tasks 57–58** — unit tests for `mappers.ts` and `richtext.tsx`.
-4. Then Tasks 27, 13/51, 15 (owner's priority order), and the UI items 79, 39, 45, 28, 71, 74, 78.
+1. **Task 63** — Tailwind v3 build step, now verifiable with the screenshots.
+2. **Tasks 57–58** — unit tests for `mappers.ts` and `richtext.tsx`.
+3. **Task 78** — alt text when posting (replies have it since 2026-12-08; the main composer `CreatePostModal` still sends `alt: ''`).
+4. Then Tasks 27, 13/51, 15 (owner's priority order), the UI items 39, 45, 28, 71, and the open follow-ups 89–93.
 
 ---
 
@@ -321,30 +341,39 @@ Tasks 1–12 and Task 19 were **verified already complete** before this session 
 - [ ] **71.** Build out `StoriesTab` — Currently a placeholder component. `StoryGroup` and `StoryMeta` types already exist in `types.ts`; the data model is ready but the UI was never built.
 - [x] **72.** Audit `NotificationsTab` vs `NotificationsMenu` — Verified: only one file (`NotificationsTab.tsx`) which exports `NotificationsMenu` (slide-in panel). `ActivityTab.tsx` handles DMs/chat — a different surface. No dead code. Filename/export name mismatch is cosmetic; rename deferred to avoid import churn.
 - [x] **73.** Wire remaining `SettingsDrawer` AT Proto mappings — Settings use `MOCK_SETTINGS_STRUCTURE` with `isFunctional` flags; not all settings with `atpKey`/`atpType` mappings actually persist to AT Protocol preferences.
-- [ ] **74.** Add List viewer for lists created in `LibraryDrawer` — Full CRUD was added in v0.6.2 but there is no component to view the contents (posts/accounts) of a created list.
+- [x] **74.** *(Done 2026-12-08, session 9: the Library's Lists tab and `ListInfoDrawer` show a list's accounts; my lists can be edited, people added/removed; moderation lists can be muted/blocked.)* Add List viewer for lists created in `LibraryDrawer` — Full CRUD was added in v0.6.2 but there is no component to view the contents (posts/accounts) of a created list.
 
 ---
 
 ## NEW ITEMS (session 6, 2026-12)
 
 - [x] **75.** *(Done 2026-12-04, session 8: real `app.bsky.graph.block` record and `muteThread`.)* Block user and mute thread report success but do nothing — `blockUser` / `muteThread` in `services/atp.ts` are stubs returning `true`; the UI says "blocked"/"Thread muted". Implement (`app.bsky.graph.block` record; thread mute via `app.bsky.graph.muteThread`) or show they are unavailable. **High: user safety.**
-- [ ] **76.** Save post does nothing — `handleToggleBookmark` in `App.tsx` is empty; bookmark functions in `atp.ts` are mocks.
+- [x] **76.** *(Done 2026-12-08, session 9: Save uses Bluesky's own bookmarks, shown in the Library's Saved tab.)* Save post does nothing — `handleToggleBookmark` in `App.tsx` is empty; bookmark functions in `atp.ts` are mocks.
 - [x] **77.** *(Done 2026-12-03, session 8: it opens Settings → Muted Words & Tags, which really mutes.)* "Mute words & tags" in `ContextMenuDrawer` only shows "Opened filter settings".
-- [ ] **78.** Images are posted without alt text (`alt: ''` in `createPost`, `services/atp.ts`); Task 43 only covered viewing.
+- [~] **78.** *(Partly done 2026-12-08: replies can carry ALT text; the main composer `CreatePostModal` still sends `alt: ''`.)* Images are posted without alt text (`alt: ''` in `createPost`, `services/atp.ts`); Task 43 only covered viewing.
 - [x] **79.** *(Done 2026-12-03, session 7: back arrow moved right of the menu button, `left-[60px]` like the other back buttons.)* On another user's profile, the back arrow (`ProfileTab` `onBack`) is covered by the menu button: a tap opens the menu. The phone's back button works.
 - [ ] **80.** The service worker (`public/sw.js`, cache-first for scripts) also runs with `npm run dev` and serves old code; register it only in production builds.
 - [x] **81.** *(Done 2026-12-03, session 7: Chromium on Linux; screenshots kept for Linux only.)* Make `npm run test:ui` work in a cloud/Linux session: `channel: 'chrome'` → bundled Chromium where Chrome is missing; per-platform screenshots (`{platform}` in `snapshotPathTemplate`), generated on unchanged code and reviewed. Needs network access to the Tailwind CDN and Google Fonts.
 - [x] **83.** *(Done 2026-12-03, session 8.)* Every Settings option works (stored on Bluesky, on the device, or a clear bsky.app link) and is applied: moderation via `moderatePost` (labels, adult content, muted words, hidden posts) with a content warning cover in `FeedItem`, Following feed options, reply order, hide badges, default who-can-reply/quotes, notification filters (V2), chat declaration incl. group chat invites. `@atproto/api` 0.18 → 0.32. See CLAUDE.md → *Settings*.
-- [~] **84.** Settings follow-ups. *Done 2026-12-04:* every remaining AT Protocol / Bluesky option is in Settings (push toggles, chat alerts, labelers, muted/blocked accounts, mod lists, post subscriptions + who can subscribe, logged-out visibility, replies by likes, live events, interests, languages, birthday, email 2FA, data export, autoplay, haptics). *Still open:* apply moderation to search/profile grids and comments too (today only the home feeds); mute-word expiry and "exclude people I follow" in the add form; "require alt text" needs alt text in the composer first (Task 78); subscribing to a moderation list happens from the list viewer (Task 74).
+- [~] **84.** Settings follow-ups. *Done 2026-12-04:* every remaining AT Protocol / Bluesky option is in Settings (push toggles, chat alerts, labelers, muted/blocked accounts, mod lists, post subscriptions + who can subscribe, logged-out visibility, replies by likes, live events, interests, languages, birthday, email 2FA, data export, autoplay, haptics). *Still open:* apply moderation to search/profile grids too (home feeds, Explore and — since 2026-12-08 — comments have it); mute-word expiry and "exclude people I follow" in the add form; "require alt text" needs alt text in the composer first (Task 78); subscribing to a moderation list: done from a profile's Lists tab (`ListInfoDrawer`, 2026-12-08).
 - [ ] **82.** Publish over HTTPS (e.g. Cloudflare Pages / Netlify, build `npm run build`, output `dist`, at the root of the domain) so the PWA can be installed on phones. Owner's decision pending.
 - [ ] **87.** *(was a second "83")* To verify (suspected from the code, not reproduced): the persisted query cache (IndexedDB) has no per-account keys, so another account's data may show after switching; a failed "Add account" login clears the current session (`agent.login`); the notifications panel may stay open over a profile opened from it.
 - [x] **85.** Messages redesign — built 2026-12-05 (list, chat, long press, requests, "New message"), see `docs/design/messages/README.md` and `final.png`. Also: demo conversations (Settings → Advanced → Demo Messages), the list no longer shows up empty after a failed load, the chat's emoji drawer covers the whole app. Header (H4 · A + counts B4) and swiping between inboxes added the same day. Open question for the owner: Bluesky DMs can't carry photos/videos — what should "+" do (today it explains it)? A "share a post" picker is possible.
 - [x] **86.** Pull to refresh look — owner chose P1 (rounded gap), applied to every screen in `RefreshIndicator` (2026-12-05); `docs/design/pull-refresh/`.
 - [ ] **88.** *(was a second "84")* Optional: mouse wheel / keyboard scrolling in the feeds still uses native scroll-snap (only touch uses `useSwipePager`).
 
+## NEW ITEMS (session 9, 2026-12-06 → 12-08)
+
+- [ ] **89.** Fix sending a photo/video in a chat — Bluesky DMs can't carry media (only a post or a link); decide with the owner what "+" should do (today it explains it). A "share a post" picker is possible.
+- [ ] **90.** Library round 2 follow-ups — wait for the owner's feedback on the Library drawer after trying it on the phone.
+- [ ] **91.** Flaky tests to look into: `share.spec.ts` "See more" (the list's position read mid-animation, 1 failure in the 2026-12-08 full run) and `settings.spec.ts` "coming back from a settings page" (seen 2026-12-06).
+- [ ] **92.** The full suite takes ~28 min in the cloud now (280 tests); consider running specs in parallel workers in the cloud, or splitting slow specs.
+- [ ] **93.** A post opened from search *results* opens on the Profile page (`onPostClick` in `App.tsx`), not inside Explore.
+
 ---
 
-*Last updated: 2026-12-05 — 88 items total · 59 done · 26 pending · 3 partly done (60, 62, 84)*
+*Last updated: 2026-12-09 — 93 items total · 61 done · 28 pending · 4 partly done (60, 62, 78, 84)*
+*Session 9: Tasks 74, 76; part of 78 and 84; new Tasks 89–93. Plus the redesigns listed in the handoff (navigation, Share, Explore, Feeds, Feed details, Messages, Trends, Dock, Profile, Library, Comments).*
 *Session 8: Tasks 73 (finished), 75, 77, 83, 85, 86; most of 84.*
 *Completed session 2: Tasks 24, 26, 31, 32, 33, 46, 47, 48, 49, 50. Verified already-done: Tasks 1–12, 19.*
 *Completed session 3: Tasks 14, 16, 17, 18, 23, 29, 34, 35, 36, 37, 38, 40, 41, 42, 43, 44, 53, 55, 56, 64, 65, 66, 67, 68, 69, 70, 72, 73.*
