@@ -1047,7 +1047,8 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
     return (
         <div className="w-full h-full bg-[#050505] text-white flex flex-col relative overflow-hidden overflow-clip">
             <div className={`absolute top-0 left-0 right-0 z-[60] h-[52px] flex items-start pt-[7px] justify-center pointer-events-none px-[57px] transition-opacity duration-300 ${isFullScreen ? 'opacity-0' : 'opacity-100'}`}>
-                {/* Glass like the full profile's header: the page scrolls under it (owner 2026-12-09). */}
+                {/* Glass like the full profile's header: the page scrolls under it (owner 2026-12-09); the
+                    panes' scroll-padding keeps what is scrolled into view below it and their sticky headers. */}
                 <div data-explore-header className={`absolute inset-0 bg-[#0a0a0a]/60 backdrop-blur-xl border-b border-white/5 transition-all duration-300 pointer-events-auto ${isTransparentHeader ? 'opacity-0 !border-transparent pointer-events-none' : 'opacity-100'}`} />
                 <div className={`pointer-events-auto relative z-10 h-[40px] flex items-center bg-black/60 backdrop-blur-3xl border border-white/20 rounded-full shadow-2xl mx-auto transition-all duration-300 ${isSearchMode ? 'w-full px-2' : 'p-1 gap-1'}`}>
 
@@ -1114,7 +1115,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                             ref={searchResultsRef}
                             data-search-results
                             onScroll={handleSearchResultsScroll}
-                            className="space-y-1.5 px-3 pb-20 overflow-y-auto no-scrollbar flex-1 scroll-container pt-[62px] relative z-20 bg-[#050505]"
+                            className="space-y-1.5 px-3 pb-20 overflow-y-auto no-scrollbar flex-1 scroll-container pt-[62px] scroll-pt-[60px] relative z-20 bg-[#050505]"
                             style={{ overflowAnchor: 'none', transform: `translateY(${isSearchMode ? pullY : 0}px)`, transition: pullTransition ?? 'none' }}
                             {...pullHandlers}
                         >
@@ -1199,12 +1200,12 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                 <div
                     ref={feedsScrollRef}
                     onScroll={onFeedsScroll}
-                    className={`absolute inset-0 pt-[52px] overflow-y-auto no-scrollbar pb-32 z-20 bg-black ${activeTab === 'FEEDS' ? '' : 'pointer-events-none'}`}
+                    className={`absolute inset-0 scroll-pt-[96px] overflow-y-auto no-scrollbar pb-32 z-20 bg-black ${activeTab === 'FEEDS' ? '' : 'pointer-events-none'}`}
                     style={{ overflowAnchor: 'none', ...pullPaneStyle('FEEDS', 'translateY(0px)') }}
                     {...(activeTab === 'FEEDS' ? pullHandlers : {})}
                 >
                     {showFeedsError ? (
-                        <div onClick={handleRefresh} className="p-20 mt-10 flex flex-col items-center justify-center cursor-pointer active:scale-95 transition-transform group">
+                        <div onClick={handleRefresh} className="p-20 mt-[92px] flex flex-col items-center justify-center cursor-pointer active:scale-95 transition-transform group">
                             <div className="w-14 h-14 rounded-full bg-red-500/10 flex items-center justify-center mb-4 group-hover:bg-red-500/20 transition-colors">
                                 <Icons.WifiOff size={28} className="text-red-500" />
                             </div>
@@ -1212,7 +1213,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                             <button className="px-6 py-2.5 bg-white/5 hover:bg-white/10 rounded-full font-bold text-[11px] text-white uppercase tracking-[0.2em] transition-colors">Try Again</button>
                         </div>
                     ) : (
-                        <div className="px-3 py-2 space-y-2">
+                        <div className="px-3 pt-[60px] pb-2 space-y-2">
                             {feedsLoading ? (
                                 <div data-feeds-loading className="pt-24 flex justify-center"><Icons.Loader2 className="animate-spin text-blue-500" size={22} /></div>
                             ) : (<>
@@ -1227,7 +1228,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                     (their pill goes below it). */}
                 {!isSearchMode && <RefreshIndicator pullY={pullY} isRefreshing={isRefreshing} top={0} pillMinY={56} />}
 
-                <div ref={trendsScrollRef} style={pullPaneStyle('TRENDS')} {...(activeTab === 'TRENDS' ? pullHandlers : {})} className={`absolute inset-0 overflow-y-auto no-scrollbar pb-[85px] bg-[#161618] ${activeTab === 'TRENDS' ? 'z-10' : 'z-0 pointer-events-none'}`}>
+                <div ref={trendsScrollRef} style={pullPaneStyle('TRENDS')} {...(activeTab === 'TRENDS' ? pullHandlers : {})} className={`absolute inset-0 scroll-pt-[100px] overflow-y-auto no-scrollbar pb-[85px] bg-[#161618] ${activeTab === 'TRENDS' ? 'z-10' : 'z-0 pointer-events-none'}`}>
                     <div className="pt-[52px] flex flex-col min-h-full">
                         <NetworkCard samples={networkDay} nowRate={networkNow} latency={latency} servers={networkHosts?.active ?? null} accounts={networkHosts?.accounts ?? null} />
 
