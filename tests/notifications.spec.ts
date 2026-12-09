@@ -5,7 +5,8 @@ import { mockBluesky, ALICE, BOB } from './mockBluesky';
 // - someone followed you → their card over the panel; expanding it hides the
 //   panel; back returns to the card over the panel.
 // - a like on my post → the post; on one of my replies → the thread's post
-//   behind, its comments in front at my reply's level (each level a back step).
+//   behind, its comments in front, opened straight at my reply's level (no slide through the levels).
+//   The drawer's ← goes up a level; the system back closes the comments (owner 2026-12-09).
 // - a reply to me → the same, at the level of that reply.
 
 const CORS_HEADERS = {
@@ -115,7 +116,7 @@ test('a like on my own post opens that post', async ({ page }) => {
   await expect(page.locator('[data-comment]')).toHaveCount(0);
 });
 
-test('a like on my reply: the post behind, the comments at my reply; back goes up level by level', async ({ page }) => {
+test('a like on my reply: the post behind, the comments at my reply; back closes the comments', async ({ page }) => {
   await openNotifications(page);
   await page.getByText('liked your post').first().click();
   // Level one on top, my reply below it, marked.
@@ -124,10 +125,7 @@ test('a like on my reply: the post behind, the comments at my reply; back goes u
   await expect(page.locator('[data-focused]')).toBeInViewport();
   expect(await currentTab(page)).toBe(3);
 
-  await back(page);
-  expect(await level(page)).toBe('root');
-  await expect(page.getByText('Another first level comment.')).toBeVisible();
-  await back(page); // comments closed, the post stays
+  await back(page); // comments closed at once, the post stays
   await expect(page.locator('[data-comment]')).toHaveCount(0);
   expect(await currentTab(page)).toBe(3);
   await back(page); // the post closes: where the notification was opened, panel open
@@ -137,13 +135,44 @@ test('a like on my reply: the post behind, the comments at my reply; back goes u
 
 test('a reply to me opens the comments at that reply, with my reply above it', async ({ page }) => {
   await openNotifications(page);
+  // Every level the drawer shows while opening: straight to my reply's, never the ones above it.
+  await page.evaluate(() => {
+    const w = window as any; w.__levels = [];
+    const tick = () => {
+      const strip = [...document.querySelectorAll<HTMLElement>('div.absolute.inset-0.flex')].find((el) => el.style.transform.startsWith('translateX'));
+      if (strip && strip.querySelector('[data-comment]')) w.__levels.push(strip.style.transform + (strip.className.includes('transition-transform') ? ' anim' : ''));
+      if (w.__levels.length < 400) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
   await page.getByText('Bob answers my reply.').first().click();
   await expect.poll(() => level(page)).toBe(MINE.uri);
   await expect(page.locator('[data-focused]')).toHaveAttribute('data-comment', ANSWER.uri);
+  const seen: string[] = await page.evaluate(() => (window as any).__levels);
+  expect(seen[0]).toBe('translateX(-200%)');
+  expect(new Set(seen.map((l) => l.replace(' anim', ''))).size).toBe(1);
+
+  // The drawer's ← goes up a level at a time; then the system back closes the comments.
+  await page.getByRole('button', { name: 'Up one level' }).click();
+  await expect.poll(() => level(page)).toBe(LEVEL1.uri);
+  await page.getByRole('button', { name: 'Up one level' }).click();
+  await expect.poll(() => level(page)).toBe('root');
+  await back(page);
+  await expect(page.locator('[data-comment]')).toHaveCount(0);
+});
+
+test('a level opened by hand after that is a back step; the next back closes the comments', async ({ page }) => {
+  await openNotifications(page);
+  await page.getByText('Bob answers my reply.').first().click();
+  await expect.poll(() => level(page)).toBe(MINE.uri);
+  await page.getByRole('button', { name: 'Up one level' }).click();
+  await expect.poll(() => level(page)).toBe(LEVEL1.uri);
+  await page.locator(`[data-comment="${MINE.uri}"] [data-view-replies]`).last().click();
+  await expect.poll(() => level(page)).toBe(MINE.uri);
   await back(page);
   expect(await level(page)).toBe(LEVEL1.uri);
   await back(page);
-  expect(await level(page)).toBe('root');
+  await expect(page.locator('[data-comment]')).toHaveCount(0);
 });
 
 test('from those comments, a card expanded to the full profile shows it; back returns to the card over the comments', async ({ page }) => {

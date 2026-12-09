@@ -4,7 +4,8 @@ import { mockBluesky, ALICE, BOB } from './mockBluesky';
 // Profile → Replies, design "B · Thread" (owner 2026-12-08, docs/design/profile-replies/options-1.png):
 // the post answered first (its author, 2 lines, a thumbnail when it has media), the reply under it.
 // A tap on a reply opens the thread like a reply notification: the post behind, the comments drawer in
-// front at the reply's level, the reply highlighted; back goes up level by level.
+// front, opened straight at the reply's level, the reply highlighted; the drawer's ← goes up a level,
+// the system back closes the comments (owner 2026-12-09).
 
 const CORS_HEADERS = {
   'access-control-allow-origin': '*',
@@ -105,7 +106,7 @@ test('only replies, each under the post it answers: its author, text, thumbnail,
   await expect(row(page, ORPHAN)).toContainText('Post deleted or not available');
 });
 
-test('a tap on a reply opens the post and the comments at its level, the reply highlighted; back goes up', async ({ page }) => {
+test('a tap on a reply opens the post and the comments at its level, the reply highlighted; back closes them', async ({ page }) => {
   await openReplies(page);
   await row(page, DEEP).locator('[data-reply-own]').click();
   await expect.poll(() => level(page)).toBe(LEVEL1.uri);
@@ -113,8 +114,8 @@ test('a tap on a reply opens the post and the comments at its level, the reply h
   await expect(page.locator('[data-focused]')).toBeInViewport();
   expect(await currentTab(page)).toBe(3);
 
-  await back(page);
-  expect(await level(page)).toBe('root');
+  await page.getByRole('button', { name: 'Up one level' }).click();
+  await expect.poll(() => level(page)).toBe('root');
   await back(page); // comments closed, the post stays
   await expect(page.locator('[data-comment]')).toHaveCount(0);
   await back(page); // the post closes: the Replies tab, as it was

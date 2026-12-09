@@ -12,7 +12,6 @@ import { hapticLight, hapticMedium } from '../services/capacitor';
 import { ReplyThumb, ReplyMediaBlock, ReplyLinkCard, ReplyQuoteCard, MediaViewer } from './ReplyMedia';
 import ReplyMenu, { type ReplyChange } from './ReplyMenu';
 import { getPostComments, getPostCommentsAt, getProfile, getReplyContext, getReplyReplies, hasUnloadedReplies, type ThreadRootInfo } from '../services/atp';
-import { markNewStep } from '../services/backNavigation';
 import { useAppStore } from '../store/useAppStore';
 import { usePreferencesQuery, useModerationOpts, useHiddenPostUris } from '../hooks/usePreferences';
 import { useLikeMutation, useUnlikeMutation } from '../hooks/useQueries';
@@ -329,7 +328,13 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
     // From a notification: open the thread down to this reply, one level per back step.
     const { commentFocus, setCommentFocus } = useAppStore();
     const [focusedId, setFocusedId] = useState<string | null>(null);
-    const [pendingLevels, setPendingLevels] = useState<Comment[]>([]);
+    // Levels opened all at once (a reply deep in a thread, a notification): the drawer opens straight on
+    // them, with no slide. They aren't back steps: the drawer's ← button goes up through them, the
+    // system back closes the drawer (owner 2026-12-09). Levels opened afterwards are back steps.
+    const [baseDepth, setBaseDepth] = useState(0);
+    const baseDepthRef = useRef(0);
+    baseDepthRef.current = baseDepth;
+    const [jumpLevels, setJumpLevels] = useState(false);
 
     const lastPostUriRef = useRef<string | null>(null);
     // The post whose replies are the first level: the post itself, or the thread's first post when the
@@ -341,8 +346,9 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
     threadSortRef.current = accountPrefs?.threadViewPrefs?.sort;
     // Each level of replies is one step back.
     useBackState<any>('commentThread', {
-        kind: 'overlay', key: isOpen ? navigationStack.map(c => c.id).join('|') : '', value: navigationStack,
-        restore: (stack) => setNavigationStack(stack ?? []),
+        kind: 'overlay', key: isOpen ? navigationStack.slice(baseDepth).map(c => c.id).join('|') : '', value: navigationStack,
+        // No stored stack: back to the levels it opened on (or closing: they stay under the closing drawer).
+        restore: (stack) => setNavigationStack(prev => stack ?? prev.slice(0, baseDepthRef.current)),
     });
     useBackState<any>('commentMedia', {
         kind: 'overlay', key: isOpen && enlargedMedia ? `${enlargedMedia.comment.id}#${enlargedMedia.index}` : '', value: enlargedMedia,
@@ -384,7 +390,7 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
             if (lastPostUriRef.current !== postUri || focus) {
                 if (focus) setCommentFocus(null);
                 setFocusedId(focus?.[focus.length - 1] ?? null);
-                setPendingLevels([]);
+                setBaseDepth(0);
                 setNavigationStack([]);
                 setIsMaximized(false);
                 lastIsMaximizedRef.current = false;
@@ -431,7 +437,9 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
                             setRootComments(res.comments);
                             setParentChain(res.parentChain);
                             applyRoot(res.root);
-                            setPendingLevels(res.stack);
+                            setJumpLevels(true);
+                            setBaseDepth(res.stack.length);
+                            setNavigationStack(res.stack);
                         } else if (real) {
                             const res = await getPostComments(post.uri, sort);
                             setRootComments(res.comments);
@@ -492,16 +500,12 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
         }
         return () => clearTimeout(timeout);
     }, [isOpen, post, commentFocus]);
-    // The levels above the focused reply slide in one by one, each its own back step.
+    // Opened straight on its levels: the slide's transition comes back once they're on screen.
     useEffect(() => {
-        if (!isOpen || isLoadingComments || pendingLevels.length === 0) return;
-        const timer = setTimeout(() => {
-            markNewStep();
-            setNavigationStack(prev => [...prev, pendingLevels[0]]);
-            setPendingLevels(prev => prev.slice(1));
-        }, 320);
-        return () => clearTimeout(timer);
-    }, [isOpen, isLoadingComments, pendingLevels]);
+        if (!jumpLevels) return;
+        const frame = requestAnimationFrame(() => requestAnimationFrame(() => setJumpLevels(false)));
+        return () => cancelAnimationFrame(frame);
+    }, [jumpLevels]);
     useOpeningSlide(isOpen && isRendered, isAnimating, setIsAnimating);
 
     // ... (auto-expanding textarea effect) ...
@@ -758,6 +762,7 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
             if (el) scrollPositionsRef.current[last.id] = (el as HTMLDivElement).scrollTop;
         }
         setNavigationStack(prev => prev.slice(0, -1));
+        setBaseDepth(d => Math.min(d, navigationStack.length - 1));
     };
 
 
@@ -771,12 +776,12 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
         // First time on the level of a notification's reply: centre it (not
         // scrollIntoView, which would also scroll the sideways stack).
         const focused = el.querySelector<HTMLElement>(':scope [data-focused]');
-        if (saved === undefined && focused && pendingLevels.length === 0) {
+        if (saved === undefined && focused) {
             const box = el.getBoundingClientRect();
             const item = focused.getBoundingClientRect();
             el.scrollTop += item.top - box.top - (el.clientHeight - item.height) / 2;
         }
-    }, [navigationStack, pendingLevels.length, isLoadingComments]);
+    }, [navigationStack, isLoadingComments]);
 
     if (!isRendered) return null;
 
@@ -866,7 +871,7 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
                     <div className="px-5 w-full flex items-center justify-between h-8">
                         <div className="flex items-center gap-3">
                             {stackDepth > 0 && (
-                                <button onClick={handlePopThread} className="p-1 -ml-1 text-zinc-400 hover:text-white transition-colors no-drag">
+                                <button onClick={handlePopThread} aria-label="Up one level" className="p-1 -ml-1 text-zinc-400 hover:text-white transition-colors no-drag">
                                     <Icons.ChevronLeft size={20} />
                                 </button>
                             )}
@@ -903,7 +908,7 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
 
                 <div className="flex-1 relative overflow-hidden bg-transparent">
                     <div
-                        className="absolute inset-0 flex transition-transform duration-300 ease-out"
+                        className={`absolute inset-0 flex ${jumpLevels ? '' : 'transition-transform duration-300 ease-out'}`}
                         style={{ transform: `translateX(-${stackDepth * 100}%)` }}
                     >
                         <div className="w-full flex-shrink-0 h-full flex flex-col">

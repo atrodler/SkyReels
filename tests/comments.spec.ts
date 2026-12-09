@@ -293,13 +293,12 @@ test('the comments of a reply open its whole thread, from the first post down to
   // Its own level on top: the reply, then its replies; no "parent posts" box.
   await expect(page.getByText('Wow, thanks')).toBeVisible();
   await expect(page.getByText(/parent post/i)).toHaveCount(0);
-  // Back: the level it sits in, with it highlighted; back again: the first post's replies.
-  await page.waitForTimeout(800);
-  await page.evaluate(() => history.back());
-  await expect(page.locator(`[data-comment="${mid.uri}"][data-focused]`)).toBeVisible();
-  await page.evaluate(() => history.back());
-  await expect(reply(page, T_LINK)).toBeVisible();
-  await expect(reply(page, T_PHOTOS)).toBeVisible();
+  // The drawer's ←: the level it sits in, with it highlighted; again: the first post's replies.
+  await page.getByRole('button', { name: 'Up one level' }).click();
+  await expect(page.locator(`[data-comment="${mid.uri}"][data-focused]`)).toBeInViewport();
+  await page.getByRole('button', { name: 'Up one level' }).click();
+  await expect(reply(page, T_LINK)).toBeInViewport();
+  await expect(reply(page, T_PHOTOS)).toBeInViewport();
 
   // A reply written here (no one chosen) answers the first post.
   await page.locator('textarea').fill('Nice thread');
@@ -309,6 +308,9 @@ test('the comments of a reply open its whole thread, from the first post down to
   const record = posted()!.body.record;
   expect(record.reply.parent.uri).toBe(ROOT_URI);
   expect(record.reply.root.uri).toBe(ROOT_URI);
+  // The system back closes the comments (the levels it opened on aren't back steps).
+  await page.evaluate(() => history.back());
+  await expect(page.locator('[data-comment]')).toHaveCount(0);
 });
 
 test('opening the comments again reads the replies again', async ({ page }) => {
