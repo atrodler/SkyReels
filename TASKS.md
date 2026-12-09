@@ -16,16 +16,14 @@
 
 ## 1. Waiting for the owner
 
-1. **What should "+" in a chat do?** [89, 85] Bluesky messages can't carry photos or videos (only a post or a link). Today "+" explains that. Option: "+" opens a picker to send a post.
-2. **Library: your feedback after trying it on the phone.** [90] Round 2 of changes waits for it.
-3. **Try a video reply with a real account.** Replies with a video can't be checked in the tests (Bluesky's video service can't be faked).
-4. **Put the app online with HTTPS, so it can be installed on phones.** [82] A phone only installs the app from an `https://` address. E.g. Cloudflare Pages or Netlify (`npm run build`, folder `dist`). Needs your decision on where.
-5. **Update `DOCUMENTATION.md` when the app reaches version 1.0.** It is out of date since 2026-12-03 (owner's decision 2026-12-09: leave it until then).
+1. **Try a video reply with a real account.** Replies with a video can't be checked in the tests (Bluesky's video service can't be faked).
+2. **Put the app online with HTTPS, so it can be installed on phones.** [82] Owner 2026-12-09: wanted. A phone only installs the app from a real `https://` address (a self-signed certificate on the dev server is not enough — tried before, the app couldn't be installed). The repository is private, so GitHub Pages needs a paid plan; free options: Cloudflare Pages or Netlify connected to the repository (`npm run build`, folder `dist`). Needs the owner to create the site (an account + connecting GitHub), or to allow Claude to set up GitHub Pages.
+3. **Update `DOCUMENTATION.md` when the app reaches version 1.0.** It is out of date since 2026-12-03 (owner's decision 2026-12-09: leave it until then).
 
 ## 2. Bugs and things that may be wrong
 
-1. **Switching accounts may show the other account's data, and a few other suspected bugs.** [87] Suspected from the code, not seen yet — check each one first: the saved cache (IndexedDB) is not separated per account; a failed "Add account" login may log out the current account (`agent.login`); the notifications panel may stay open over a profile opened from it.
-2. **Your moderation settings don't apply on profile grids yet.** [84] Hidden / warned posts are filtered in Home, Explore, search and comments, but not in a profile's Posts / Media / Videos grids (`moderateLocalPost`).
+1. **A few suspected bugs around accounts.** [87] Suspected from the code, not seen — check each one first: a failed "Add account" login may log out the current account (`agent.login`); the notifications panel may stay open over a profile opened from it. (Switching accounts several times works, owner 2026-12-09.)
+2. **Moderation everywhere, like Bluesky (owner 2026-12-09).** [84] Applies in Home, Explore, search (posts and people), comments, profile grids and notifications. Still to check: saved posts and the History in Library, quoted posts inside a post, a labelled profile's header (avatar / banner covered), Followers / Following lists.
 3. **During development the app can show old code.** [80] The service worker also runs with `npm run dev`; register it only in production builds (`index.tsx`).
 4. **Two tests sometimes fail for no real reason.** [91] `share.spec.ts` "See more" (reads the list mid-animation) and `settings.spec.ts` "coming back from a settings page".
 
@@ -33,8 +31,7 @@
 
 1. **Add image descriptions (ALT) when creating a post.** [78] Replies have it; the main "Create post" screen (`CreatePostModal`) still sends empty ALT. After it, Settings' "require alt text" can work [84].
 2. **Muted words: expiry date and "exclude people I follow".** [84] Bluesky has both; our add form doesn't.
-3. **Stories.** [71] `StoriesTab` is still a placeholder; the data types exist.
-4. **Mouse wheel / keyboard in the feeds** (optional, computers only). [88] They use the browser's own snap instead of the touch swipe's feel.
+3. **Mouse wheel / keyboard in the feeds** (optional, computers only). [88] They use the browser's own snap instead of the touch swipe's feel.
 
 ## 4. Speed
 
@@ -51,6 +48,13 @@
 4. **Fewer props passed through many layers** (`ProfileTab`, `SearchTab`, `isAuthenticated`): move shared state to the store. [54, 25]
 5. **One way for drawers to close** (some handle Escape themselves, some rely on the parent). [28]
 6. **Consistent names for props** (`handleX` / `onX` / `setX`). [52]
+
+7. **Big plan for 1.0: a light, modern, secure and well-organised app** (owner 2026-12-09, to plan soon, together): one plan joining these tasks —
+   - **audit the whole code for old and unused code** and remove it;
+   - **make the app lighter without losing any feature, animation or texture** (bundle size, dependencies, CSS; ties in with *Speed* and Tailwind above);
+   - **modern dependencies without known security problems** (`npm audit`, upgrades);
+   - **reorganise the code for the 1.0 release** (folders, names, `App.tsx` split, shared state);
+   - **a full set of mockups of the app as it is at that moment**, in the style of the design mockups, as a visual guide / design system.
 
 ## 6. Tests
 
@@ -89,4 +93,5 @@
 
 ## Recently done
 
+- 2026-12-09: Search redesign (history, suggestions, results, filters, grid / list); glass header on Feeds / Trends / Search; no "+" in chats until Bluesky messages can carry media; adding an account shows only the login and an X; moderation in profile grids, notifications and people search. Dropped: Library round 2 (owner: no more changes needed), Stories (they don't exist in Bluesky).
 - 2026-12-09: Profile tabs Videos and Starter packs; 25 px profile margins; feed feedback ("seen", likes, more/less) so feeds keep sending new posts; CLAUDE.md split into `docs/specs/`; this list cleaned (old one in `docs/history/tasks-archive.md`).

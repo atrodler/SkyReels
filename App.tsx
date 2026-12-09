@@ -1104,8 +1104,9 @@ const App: React.FC = () => {
 
     if (isAuthChecking) return <div className="flex h-screen w-full bg-black items-center justify-center text-white">Loading...</div>;
     const isGlobalFocused = isFullScreenHeld || isFocusLocked;
-    const shouldHideBottomNav = isGlobalFocused || !isAuthenticated;
-    const shouldHideTopHeader = isGlobalFocused;
+    // Adding an account: only the login and an X where the bell is (owner 2026-12-09).
+    const shouldHideBottomNav = isGlobalFocused || !isAuthenticated || isAddingAccount;
+    const shouldHideTopHeader = isGlobalFocused || isAddingAccount;
     const shouldHideMainHeader = isGlobalFocused;
     const headerDockTransition = 'all 450ms cubic-bezier(0.32, 0.72, 0, 1)';
 
@@ -1136,6 +1137,7 @@ const App: React.FC = () => {
                         isAnyDrawerOpen={isAnyDrawerOpen}
                         isOtherDrawerOpen={isOtherDrawerOpen}
                         isAuthenticated={isAuthenticated}
+                        onCancelAddAccount={isAddingAccount ? () => setIsAddingAccount(false) : undefined}
                     />
                 </div>
 
@@ -1167,7 +1169,7 @@ const App: React.FC = () => {
                     onManageFeeds={handleManageFeeds}
                     onOpenSearch={handleOpenSearch}
                     currentUser={currentUserProfile}
-                    onAddAccount={() => { setIsMenuOpen(false); setIsAddingAccount(true); }}
+                    onAddAccount={() => { setIsMenuOpen(false); setIsAddingAccount(true); switchToPage(0, true); }}
                 />
                 </Suspense>
                 <Suspense fallback={null}><NotificationsMenu
@@ -1256,8 +1258,6 @@ const App: React.FC = () => {
                                                     handleLoginSuccess();
                                                     setIsAddingAccount(false);
                                                 }}
-                                                showClose={isAuthenticated}
-                                                onCancel={() => setIsAddingAccount(false)}
                                             />
                                         )}
                                     </div>

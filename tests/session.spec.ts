@@ -111,3 +111,31 @@ test('logging out with another account saved shows that other account', async ({
   await openMenu(page);
   await expect(page.getByRole('button', { name: /(Alice|Bob) Mock/ }).first()).toContainText('Bob Mock');
 });
+
+test('adding an account: no dock, menu or bell, only an X where the bell is; the X cancels', async ({ page }) => {
+  await mockBluesky(page);
+  await page.goto('/');
+  await feedLoaded(page);
+  await page.locator('div[class*="z-[66]"] button').nth(4).click(); // from another page: the login shows anyway
+  await page.waitForTimeout(600);
+  const bell = (await page.getByRole('button', { name: 'Open notifications' }).first().boundingBox())!;
+  await openMenu(page);
+  await page.getByRole('button', { name: /Alice Mock/ }).first().click();
+  await page.getByRole('button', { name: 'Add Account' }).click();
+  const cancel = page.getByRole('button', { name: 'Cancel adding account' });
+  await expect(cancel).toBeVisible();
+  const x = (await cancel.boundingBox())!;
+  expect(Math.abs(x.x - bell.x)).toBeLessThanOrEqual(1);
+  expect(Math.abs(x.y - bell.y)).toBeLessThanOrEqual(1);
+  await expect(page.getByRole('button', { name: 'Open menu' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Open notifications' })).toHaveCount(0);
+  await expect.poll(async () => page.locator('div[class*="z-[66]"]').first().evaluate((el) => {
+    const r = el.getBoundingClientRect(); return r.top >= innerHeight - 1 || getComputedStyle(el).opacity === '0';
+  })).toBe(true);
+  await expect(page.getByPlaceholder('alice.bsky.social').first()).toBeVisible();
+  // The X does what the system's back does too.
+  await cancel.click();
+  await expect(page.getByRole('button', { name: 'Open menu' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Cancel adding account' })).toHaveCount(0);
+  await expect(page.getByPlaceholder('alice.bsky.social')).toHaveCount(0);
+});

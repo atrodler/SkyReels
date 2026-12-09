@@ -549,13 +549,13 @@ test('long press on a message: reactions bar (tap again to take it back) and the
   });
 });
 
-test('the + button explains that Bluesky messages cannot carry photos or videos', async ({ page }) => {
+test('no + in the composer until Bluesky messages can carry photos or videos', async ({ page }) => {
   await mockBluesky(page);
   await mockChat(page);
   await openMessages(page);
   await openLuciaChat(page);
-  await page.getByRole('button', { name: 'Attach media' }).click();
-  await expect(page.getByRole('status')).toContainText("can't carry photos or videos");
+  await expect(page.getByRole('button', { name: 'Emoji', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Attach media' })).toHaveCount(0);
 });
 
 test('the emoji drawer opens over the whole app and adds emojis to the message', async ({ page }) => {

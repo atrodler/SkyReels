@@ -17,6 +17,8 @@ interface MainHeaderProps {
    /** A drawer other than the side menu / notifications panel is open. */
    isOtherDrawerOpen?: boolean;
    isAuthenticated?: boolean;
+   /** Adding an account: no menu or bell, only an X where the bell is, to cancel. */
+   onCancelAddAccount?: () => void;
    title?: string;
    onBack?: () => void;
    showBack?: boolean;
@@ -47,8 +49,18 @@ const MainHeader: React.FC<MainHeaderProps> = ({
    isOtherDrawerOpen = false,
    isAuthenticated = true,
    title,
+   onCancelAddAccount,
 }) => {
    if (!isAuthenticated) return null;
+   if (onCancelAddAccount) {
+      return (
+         <div className="absolute top-0 left-0 right-0 h-[52px] px-3 flex justify-end items-start pt-[7px] pointer-events-none z-[68]">
+            <button data-cancel-add-account aria-label="Cancel adding account" onClick={onCancelAddAccount} className={`${MENU_BUTTON_CLASS} pointer-events-auto animate-fade-in`}>
+               <Icons.X size={20} />
+            </button>
+         </div>
+      );
+   }
 
    const menuCloseOnTop = isMenuOpen && !isOtherDrawerOpen;
    const notificationsCloseOnTop = isNotificationsOpen && !isOtherDrawerOpen;

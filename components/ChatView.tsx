@@ -244,7 +244,6 @@ interface ChatViewProps {
     sending: boolean;
     onBack: () => void;
     onPeerClick: () => void;
-    onAttach: () => void;
     onOpenEmoji: () => void;
     isEmojiOpen: boolean;
     onReact: (message: ChatMessage, value: string) => void;
@@ -254,7 +253,7 @@ interface ChatViewProps {
 }
 
 const ChatView: React.FC<ChatViewProps> = ({
-    convo, messages, inputText, onInputChange, onSend, sending, onBack, onPeerClick, onAttach, onOpenEmoji, isEmojiOpen, onReact, onOpenPost, onLongPress, children,
+    convo, messages, inputText, onInputChange, onSend, sending, onBack, onPeerClick, onOpenEmoji, isEmojiOpen, onReact, onOpenPost, onLongPress, children,
 }) => {
     const peer = convo.peer;
     const scrollRef = useRef<HTMLDivElement>(null);
@@ -394,9 +393,6 @@ const ChatView: React.FC<ChatViewProps> = ({
             {/* Floating glass composer, just above the dock */}
             <div className="absolute left-0 right-0 bottom-0 px-3 pb-2 pt-2 z-[201]">
                 <div className="flex items-end gap-1 min-h-[48px] rounded-[24px] bg-white/[0.07] backdrop-blur-2xl border border-white/10 pl-1.5 pr-1.5 py-1.5 focus-within:border-blue-500/40 transition-colors">
-                    <button onClick={onAttach} aria-label="Attach media" className="w-9 h-9 rounded-full bg-white/[0.06] text-gray-300 hover:text-white flex items-center justify-center shrink-0">
-                        <Icons.Plus size={18} />
-                    </button>
                     <button onClick={onOpenEmoji} aria-label="Emoji" className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 transition-colors ${isEmojiOpen ? 'bg-yellow-500/20 text-yellow-300' : 'text-gray-400 hover:text-white'}`}>
                         <Icons.Smile size={19} />
                     </button>

@@ -507,7 +507,6 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
                 sending={sending}
                 onBack={() => onChatConvoChange?.(null)}
                 onPeerClick={() => onUserInfoClick?.(activeConvo.peer)}
-                onAttach={() => showChatNotice("Bluesky messages can't carry photos or videos yet. You can share a post instead.", 4000)}
                 onOpenEmoji={() => setIsEmojiDrawerOpen(true)}
                 isEmojiOpen={isEmojiDrawerOpen}
                 onReact={handleReact}

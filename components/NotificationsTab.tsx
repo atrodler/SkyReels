@@ -1,11 +1,13 @@
 
-import React, { useState, useEffect, useRef, forwardRef, useImperativeHandle } from 'react';
+import React, { useState, useEffect, useRef, forwardRef, useImperativeHandle, useMemo } from 'react';
 import { useGestures } from '../hooks/useGestures';
 import { RefreshIndicator } from './RefreshIndicator';
 import { Icons, MOCK_NOTIFICATIONS } from '../constants';
 import UserHandle from './UserHandle';
 import { getNotifications, markNotificationsSeen } from '../services/atp';
 import { Notification } from '../types';
+import { useModerationOpts } from '../hooks/usePreferences';
+import { isNotificationFiltered } from '../utils/moderation';
 
 interface NotificationsMenuProps {
     isOpen: boolean;
@@ -120,7 +122,10 @@ const handleTouchMove = (e: React.TouchEvent) => {
     useEffect(() => { if (!isOpen) resetDrag(); }, [isOpen]);
 
     // Filter Logic
-    const filteredNotifications = notifications.filter(notif => {
+    // What the account's moderation leaves out (muted / blocked accounts, muted words...), like Bluesky.
+    const moderationOpts = useModerationOpts(isOpen);
+    const shownNotifications = useMemo(() => notifications.filter((n) => !isNotificationFiltered(n.raw, moderationOpts)), [notifications, moderationOpts]);
+    const filteredNotifications = shownNotifications.filter(notif => {
         if (activeFilter === 'All') return true;
         if (activeFilter === 'Mentions') return notif.type === 'QUOTE';
         if (activeFilter === 'Replies') return notif.type === 'COMMENT';
@@ -129,7 +134,7 @@ const handleTouchMove = (e: React.TouchEvent) => {
         return true;
     });
 
-    const unreadCount = notifications.filter(n => !n.isRead).length;
+    const unreadCount = shownNotifications.filter(n => !n.isRead).length;
 
     return (
         <div className={`absolute inset-0 z-[70] overflow-hidden ${!isOpen ? 'pointer-events-none' : 'pointer-events-auto'}`}>

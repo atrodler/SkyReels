@@ -6,7 +6,7 @@ import { SearchHistory, SearchSuggestions, SearchFilters, UserResult, FeedResult
 import { addSearchHistory, getSearchHistory } from '../services/searchHistory';
 
 import { useHiddenPostUris, useModerationOpts } from '../hooks/usePreferences';
-import { moderateLocalPost } from '../utils/moderation';
+import { moderateLocalPost, isProfileFiltered } from '../utils/moderation';
 import { EXPLORE_TOPICS, MIX_ID, feedsFor, loadExplorePage, loadTopicChoices, saveTopicChoices, loadTopic, saveTopic, type FeedCursors, type TopicChoices } from '../services/exploreTopics';
 import { NetworkCard, TrendRow } from './NetworkPulse';
 import { JETSTREAM, isCreate, loadNetworkDay, getNetworkHosts, NetworkSample, NetworkHosts } from '../services/networkPulse';
@@ -1033,13 +1033,15 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
         );
     };
 
+    // People the account's moderation leaves out of lists (blocks, a "hide" label), like Bluesky.
+    const foundUsers = useMemo(() => searchResults.users.filter((u) => !isProfileFiltered(u, moderationOpts)), [searchResults.users, moderationOpts]);
     const shownResults = useMemo(() => {
         const posts = foundPosts;
-        if (searchCategory === 'USERS') return searchResults.users.map((user) => ({ kind: 'user' as const, user }));
+        if (searchCategory === 'USERS') return foundUsers.map((user) => ({ kind: 'user' as const, user }));
         if (searchCategory === 'FEEDS') return searchResults.feeds.map((feed) => ({ kind: 'feed' as const, feed }));
         if (searchCategory === 'POSTS') return posts.map((post) => ({ kind: 'post' as const, post }));
-        return mixResults(searchResults.users, posts, searchResults.feeds);
-    }, [searchResults.users, searchResults.feeds, foundPosts, searchCategory]);
+        return mixResults(foundUsers, posts, searchResults.feeds);
+    }, [foundUsers, searchResults.feeds, foundPosts, searchCategory]);
 
     const isTransparentHeader = activeTab === 'EXPLORE' && !isSearchMode;
 

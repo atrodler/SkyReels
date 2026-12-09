@@ -1066,7 +1066,8 @@ export const getNotifications = async () => {
             isRead: n.isRead,
             createdAt: formatRelativeTime(n.indexedAt),
             postImage: undefined,
-            subjectUri: n.reasonSubject || (n.reason === 'reply' || n.reason === 'quote' ? n.uri : undefined)
+            subjectUri: n.reasonSubject || (n.reason === 'reply' || n.reason === 'quote' ? n.uri : undefined),
+            raw: n,
         }));
         return { notifications, cursor: res.data.cursor };
     } catch { return { notifications: [] }; }

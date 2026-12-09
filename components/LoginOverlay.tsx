@@ -5,11 +5,9 @@ import { loginToBluesky } from '../services/atp';
 
 interface LoginOverlayProps {
   onLoginSuccess: () => void;
-  showClose?: boolean;
-  onCancel?: () => void;
 }
 
-const LoginOverlay: React.FC<LoginOverlayProps> = ({ onLoginSuccess, showClose, onCancel }) => {
+const LoginOverlay: React.FC<LoginOverlayProps> = ({ onLoginSuccess }) => {
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -37,14 +35,6 @@ const LoginOverlay: React.FC<LoginOverlayProps> = ({ onLoginSuccess, showClose, 
       <div className="absolute top-[-10%] left-[-10%] w-[60%] h-[50%] bg-blue-600/20 rounded-full blur-[120px] pointer-events-none" />
       <div className="absolute bottom-[-10%] right-[-10%] w-[60%] h-[50%] bg-purple-600/10 rounded-full blur-[120px] pointer-events-none" />
       
-      {showClose && (
-          <button 
-            onClick={onCancel}
-            className="absolute top-6 right-6 z-[260] p-3 text-gray-500 hover:text-white transition-colors bg-white/5 hover:bg-white/10 rounded-full"
-          >
-            <Icons.X size={20} />
-          </button>
-      )}
 
       <div className="w-full max-w-[380px] sm:max-w-[400px] relative z-10 animate-fade-in flex flex-col items-center justify-center">
         <div className="flex justify-center mb-8">

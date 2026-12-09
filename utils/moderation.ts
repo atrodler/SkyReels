@@ -1,4 +1,4 @@
-import { moderatePost, type ModerationOpts, type ModerationCause } from '@atproto/api';
+import { moderatePost, moderateNotification, moderateProfile, type ModerationOpts, type ModerationCause } from '@atproto/api';
 import type { Post } from '../types';
 import type { HomeFeedPrefs } from '../services/preferences';
 
@@ -38,16 +38,18 @@ const describe = (cause?: ModerationCause): string => {
  * (`moderatePost`), so the result matches the official app. Posts without
  * the original data (e.g. from an old cache) are left as they are.
  */
-export const moderateLocalPost = (post: Post, opts?: ModerationOpts): PostModeration => {
+export const moderateLocalPost = (post: Post, opts?: ModerationOpts, { onProfile = false } = {}): PostModeration => {
     if (!opts || !post.raw?.author || !post.raw?.record) return { filter: false };
     try {
         const decision = moderatePost(post.raw, opts);
         const list = decision.ui('contentList');
-        if (list.filter) return { filter: true };
+        // On a profile its own posts show even if you muted the account (like Bluesky's profile page).
+        const counts = (c: ModerationCause) => !(onProfile && c.type === 'muted');
+        if (list.filter && list.filters.some(counts)) return { filter: true };
         const media = decision.ui('contentMedia');
         const view = decision.ui('contentView');
-        const blur = list.blurs[0] ?? media.blurs[0] ?? view.blurs[0];
-        if (list.blur || media.blur || view.blur) return { filter: false, warning: describe(blur) };
+        const blur = [...list.blurs, ...media.blurs, ...view.blurs].find(counts);
+        if (blur) return { filter: false, warning: describe(blur) };
         return { filter: false };
     } catch {
         return { filter: false };
@@ -104,4 +106,18 @@ export const moderateReply = (raw: any, opts?: ModerationOpts): ReplyModeration 
     } catch {
         return { remove: false };
     }
+};
+
+/** Notifications Bluesky would leave out (muted / blocked accounts, muted words, hidden posts...). */
+export const isNotificationFiltered = (raw: any, opts?: ModerationOpts): boolean => {
+    if (!opts || !raw?.author) return false;
+    try { return moderateNotification(raw, opts).ui('contentList').filter; } catch { return false; }
+};
+
+/** People Bluesky would leave out of a list of accounts (blocking, a "hide" label...). */
+export const isProfileFiltered = (user: { id: string; handle: string; viewer?: any; labels?: any[] }, opts?: ModerationOpts): boolean => {
+    if (!opts || !user?.id) return false;
+    try {
+        return moderateProfile({ did: user.id, handle: user.handle, viewer: user.viewer, labels: user.labels ?? [] } as any, opts).ui('profileList').filter;
+    } catch { return false; }
 };

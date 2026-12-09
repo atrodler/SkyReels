@@ -8,7 +8,8 @@ import { useSwipePager } from '../hooks/useSwipePager';
 import { Icons, CURRENT_USER, linkifyText, extractProfileLinks } from '../constants';
 import { getAuthorFeed, getActorFeeds, getActorLists, getActorStarterPacks, followUser, unfollowUser, getProfile, type StarterPackInfo } from '../services/atp';
 import { useAuthorFeedQuery, useProfileQuery } from '../hooks/useQueries';
-import { useHiddenPostUris } from '../hooks/usePreferences';
+import { useHiddenPostUris, useModerationOpts } from '../hooks/usePreferences';
+import { moderateLocalPost, withWarning } from '../utils/moderation';
 import ProfileSummary, { PROFILE_ACTION_BUTTON, PROFILE_ACTION_ICON, profileMainButton } from './ProfileSummary';
 import UserHandle from './UserHandle';
 import { User, Post } from '../types';
@@ -124,17 +125,25 @@ const PostGrid: React.FC<{ posts: Post[]; isLoading: boolean; isFetchingMore: bo
     }
 
     return (
-        <div className="grid grid-cols-3 gap-0.5 w-full pb-32">
+        <div data-profile-grid className="grid grid-cols-3 gap-0.5 w-full pb-32">
             {posts.map((post) => (
                 <div
+                    data-profile-tile
                     key={post.id}
                     onClick={() => onPostClick?.(post)}
                     className="relative group cursor-pointer overflow-hidden bg-[#1a1a1a] aspect-[3/4] hover:opacity-100 opacity-95 transition-opacity"
                 >
                     {post.imageUrl ? (
-                        <img loading="lazy" src={post.imageUrl} className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" alt="" />
+                        <img loading="lazy" src={post.imageUrl} className={`w-full h-full object-cover transition-transform duration-500 group-hover:scale-105 ${post.contentWarning ? 'blur-xl scale-110' : ''}`} alt="" />
                     ) : (
-                        <TextPostThumbnail text={post.text} className="absolute inset-0 z-0" />
+                        <TextPostThumbnail text={post.contentWarning ? '' : post.text} className="absolute inset-0 z-0" />
+                    )}
+                    {/* Behind a warning (the account's moderation settings): covered, the reason on it. */}
+                    {post.contentWarning && (
+                        <span data-tile-warning className="absolute inset-0 flex flex-col items-center justify-center gap-1 px-2 text-center bg-black/30">
+                            <Icons.EyeOff size={16} className="text-white/80" />
+                            <span className="text-[9px] font-bold text-white/80 leading-tight">{post.contentWarning}</span>
+                        </span>
                     )}
                     <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-40 group-hover:opacity-60 transition-opacity" />
                     {post.isPinned && (
@@ -448,15 +457,22 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
 
     const { data: feedData, fetchNextPage, hasNextPage, isFetchingNextPage, isFetching, isError, refetch } = useAuthorFeedQuery(user.id, activeFilter || 'posts_no_replies');
     const hiddenPostUris = useHiddenPostUris();
+    // The account's moderation applies here too (owner 2026-12-09): left out or behind a warning,
+    // as in Bluesky — except that a muted account's own profile still shows its posts.
+    const moderationOpts = useModerationOpts();
     // The pinned post comes first and again in its own place: keep only the first one.
     const RQ_posts = useMemo(() => {
         const seen = new Set<string>();
-        return (feedData?.pages.flatMap(p => p.posts) || []).filter(p => {
-            if (hiddenPostUris.has(p.uri) || seen.has(p.uri)) return false;
+        const out: Post[] = [];
+        for (const p of feedData?.pages.flatMap(page => page.posts) || []) {
+            if (hiddenPostUris.has(p.uri) || seen.has(p.uri)) continue;
             seen.add(p.uri);
-            return true;
-        });
-    }, [feedData, hiddenPostUris]);
+            const moderation = moderateLocalPost(p, moderationOpts, { onProfile: true });
+            if (moderation.filter) continue;
+            out.push(withWarning(p, moderation.warning));
+        }
+        return out;
+    }, [feedData, hiddenPostUris, moderationOpts]);
 
     const activeList = useMemo(() => {
         if (currentTabId === 'Posts' || currentTabId === 'Media' || currentTabId === 'Videos' || currentTabId === 'Replies') return RQ_posts;

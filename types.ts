@@ -19,6 +19,7 @@ export interface User {
     blockedBy?: boolean;
     blocking?: string;
   };
+  labels?: any[];
 }
 
 export interface StoryGroup {
@@ -144,6 +145,8 @@ export interface Notification {
   createdAt: string;
   isRead?: boolean;
   subjectUri?: string;
+  /** Bluesky's notification, for the moderation rules (`moderateNotificationItem`). */
+  raw?: any;
 }
 
 // Gemini Types
