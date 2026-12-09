@@ -1014,7 +1014,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
         return (
             <div
                 onClick={onToggleCollapse ? handleToggle : undefined}
-                className={`sticky top-0 z-[40] bg-[#050505]/80 backdrop-blur-2xl border-b border-white/5 py-2.5 px-3 flex items-center justify-between transition-all duration-300 ${onToggleCollapse ? 'cursor-pointer active:bg-[#111]/80' : ''}`}
+                className={`sticky top-[52px] z-[40] bg-[#050505]/80 backdrop-blur-2xl border-b border-white/5 py-2.5 px-3 flex items-center justify-between transition-all duration-300 ${onToggleCollapse ? 'cursor-pointer active:bg-[#111]/80' : ''}`}
             >
                 <div className="flex items-center gap-3">
                     <div className={`w-1 h-3.5 rounded-full ${accentClass}`} />
@@ -1047,7 +1047,8 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
     return (
         <div className="w-full h-full bg-[#050505] text-white flex flex-col relative overflow-hidden overflow-clip">
             <div className={`absolute top-0 left-0 right-0 z-[60] h-[52px] flex items-start pt-[7px] justify-center pointer-events-none px-[57px] transition-opacity duration-300 ${isFullScreen ? 'opacity-0' : 'opacity-100'}`}>
-                <div className={`absolute inset-0 bg-[#0a0a0a]/90 backdrop-blur-xl border-b border-white/5 transition-all duration-300 pointer-events-auto ${isTransparentHeader ? 'opacity-0 !border-transparent pointer-events-none' : 'opacity-100'}`} />
+                {/* Glass like the full profile's header: the page scrolls under it (owner 2026-12-09). */}
+                <div data-explore-header className={`absolute inset-0 bg-[#0a0a0a]/60 backdrop-blur-xl border-b border-white/5 transition-all duration-300 pointer-events-auto ${isTransparentHeader ? 'opacity-0 !border-transparent pointer-events-none' : 'opacity-100'}`} />
                 <div className={`pointer-events-auto relative z-10 h-[40px] flex items-center bg-black/60 backdrop-blur-3xl border border-white/20 rounded-full shadow-2xl mx-auto transition-all duration-300 ${isSearchMode ? 'w-full px-2' : 'p-1 gap-1'}`}>
 
                     {isSearchMode ? (
@@ -1094,26 +1095,26 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
             </div>
 
             <div className="flex-1 relative w-full h-full">
-                <div className={`absolute top-[52px] bottom-0 left-0 right-0 bg-[#050505] z-50 flex flex-col transition-all duration-300 ${isSearchMode ? 'opacity-100 visible translate-y-0' : 'opacity-0 invisible translate-y-4 pointer-events-none'}`}>
+                <div data-search-panel className={`absolute inset-0 bg-[#050505] z-50 flex flex-col transition-all duration-300 ${isSearchMode ? 'opacity-100 visible translate-y-0' : 'opacity-0 invisible translate-y-4 pointer-events-none'}`}>
                     {!searchQuery.trim() ? (
-                        <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar">
+                        <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar pt-[52px]">
                             <SearchHistory onSearch={(q) => submitSearch(q)} onOpenUser={(did) => {
                                 const e = getSearchHistoryUser(did);
                                 if (e) openSearchUser({ id: e.did, handle: e.handle, displayName: e.name, avatarUrl: e.avatar || '', followers: 0, following: 0 });
                             }} />
                         </div>
                     ) : searchQuery.trim() !== submittedQuery ? (
-                        <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar">
+                        <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar pt-[52px]">
                             <SearchSuggestions query={searchQuery} onSearch={(q) => submitSearch(q)} onOpenUser={openSearchUser} onOpenFeed={(f) => onFeedClick?.(f)} />
                         </div>
                     ) : (
                         <div className="flex-1 min-h-0 flex flex-col relative">
-                        {isSearchMode && <RefreshIndicator pullY={pullY} isRefreshing={isRefreshing} />}
+                        {isSearchMode && <RefreshIndicator pullY={pullY} isRefreshing={isRefreshing} pillMinY={56} />}
                         <div
                             ref={searchResultsRef}
                             data-search-results
                             onScroll={handleSearchResultsScroll}
-                            className="space-y-1.5 px-3 pb-20 overflow-y-auto no-scrollbar flex-1 scroll-container pt-2.5 relative z-20 bg-[#050505]"
+                            className="space-y-1.5 px-3 pb-20 overflow-y-auto no-scrollbar flex-1 scroll-container pt-[62px] relative z-20 bg-[#050505]"
                             style={{ overflowAnchor: 'none', transform: `translateY(${isSearchMode ? pullY : 0}px)`, transition: pullTransition ?? 'none' }}
                             {...pullHandlers}
                         >
@@ -1198,7 +1199,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                 <div
                     ref={feedsScrollRef}
                     onScroll={onFeedsScroll}
-                    className={`absolute top-[52px] bottom-0 left-0 right-0 overflow-y-auto no-scrollbar pb-32 z-20 bg-black ${activeTab === 'FEEDS' ? '' : 'pointer-events-none'}`}
+                    className={`absolute inset-0 pt-[52px] overflow-y-auto no-scrollbar pb-32 z-20 bg-black ${activeTab === 'FEEDS' ? '' : 'pointer-events-none'}`}
                     style={{ overflowAnchor: 'none', ...pullPaneStyle('FEEDS', 'translateY(0px)') }}
                     {...(activeTab === 'FEEDS' ? pullHandlers : {})}
                 >
@@ -1222,9 +1223,9 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                     )}
                 </div>
 
-                {/* Pull to refresh of the visible section: Feeds starts below the header,
-                    Explore and Trends start under it (their pill goes below it). */}
-                {!isSearchMode && <RefreshIndicator pullY={pullY} isRefreshing={isRefreshing} top={activeTab === 'FEEDS' ? 52 : 0} pillMinY={activeTab === 'FEEDS' ? 6 : 56} />}
+                {/* Pull to refresh of the visible section: every section starts under the glass header
+                    (their pill goes below it). */}
+                {!isSearchMode && <RefreshIndicator pullY={pullY} isRefreshing={isRefreshing} top={0} pillMinY={56} />}
 
                 <div ref={trendsScrollRef} style={pullPaneStyle('TRENDS')} {...(activeTab === 'TRENDS' ? pullHandlers : {})} className={`absolute inset-0 overflow-y-auto no-scrollbar pb-[85px] bg-[#161618] ${activeTab === 'TRENDS' ? 'z-10' : 'z-0 pointer-events-none'}`}>
                     <div className="pt-[52px] flex flex-col min-h-full">
