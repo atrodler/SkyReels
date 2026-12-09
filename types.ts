@@ -84,6 +84,8 @@ export interface Post {
   contentWarning?: string;
   /** Explore: the community feed this post came from (services/exploreTopics.ts). */
   exploreSource?: { uri: string; name: string };
+  /** The custom feed that served this post, with its feedContext / reqId (services/feedFeedback.ts). */
+  feedOrigin?: { feedUri: string; feedContext?: string; reqId?: string };
 }
 
 export enum Tab {

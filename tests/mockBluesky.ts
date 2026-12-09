@@ -82,7 +82,7 @@ const FEED_URI = `at://${BOB.did}/app.bsky.feed.generator/photos`;
 const GENERATOR = {
   $type: 'app.bsky.feed.defs#generatorView',
   uri: FEED_URI, cid: portrait.cid, did: 'did:web:feed.mock.test', creator: BOB,
-  displayName: 'Mock Photos', description: 'A mock feed.',
+  displayName: 'Mock Photos', description: 'A mock feed.', acceptsInteractions: true,
   avatar: 'https://img.mock.test/feed.svg', likeCount: 99, indexedAt: at(9999), labels: [], viewer: {},
 };
 
@@ -102,7 +102,8 @@ const responses: Record<string, (params: URLSearchParams) => unknown> = {
   'app.bsky.unspecced.getTrendingTopics': () => ({ topics: [], suggested: [] }),
   'app.bsky.unspecced.getTrends': () => ({ trends: [] }),
   'com.atproto.sync.listHosts': () => ({ hosts: [] }),
-  'app.bsky.feed.getFeed': () => ({ feed: FEED }),
+  // Like a real feed: each item carries its feedContext and the page a reqId (feed feedback).
+  'app.bsky.feed.getFeed': () => ({ feed: FEED.map((f, i) => ({ ...f, feedContext: `ctx-${i}` })), reqId: 'req-1' }),
   'app.bsky.feed.getTimeline': () => ({ feed: FEED }),
   'app.bsky.feed.getAuthorFeed': () => ({ feed: FEED }),
   'app.bsky.feed.getActorLikes': () => ({ feed: [] }),
@@ -245,6 +246,7 @@ const RECORD_NOT_FOUND = { error: 'RecordNotFound', message: 'Could not locate r
 /** Replies that read or change `state` (POST bodies are JSON). */
 const statefulResponses = (state: MockState): Record<string, (q: URLSearchParams, body: any) => unknown> => ({
   'app.bsky.actor.getPreferences': () => ({ preferences: state.preferences }),
+  'app.bsky.feed.sendInteractions': () => ({}),
   'app.bsky.actor.putPreferences': (_q, body) => { state.preferences = body.preferences; return {}; },
   'app.bsky.notification.getPreferences': () => ({ preferences: state.notificationPreferences }),
   'app.bsky.notification.putPreferencesV2': (_q, body) => {

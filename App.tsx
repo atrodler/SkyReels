@@ -25,6 +25,7 @@ import {
     repostPost, deleteRepost, getPostComments, getSavedFeeds, toggleSaveFeed, togglePinFeed, getProfile,
     getCurrentUserProfile, getNotifications, markNotificationsSeen, applyContentLanguages, createBookmark, deleteBookmark,
 } from './services/atp';
+import { flushFeedFeedback, rememberFeedOrigin, sendFeedInteraction } from './services/feedFeedback';
 
 import { useAppInitialization } from './hooks/useAppInitialization';
 import { useGestures } from './hooks/useGestures';
@@ -38,7 +39,8 @@ import { useTabSwipe, type SwipeDirection, type SwipeMover } from './hooks/useTa
 import { startBackNavigation, goBack, markPageSwitch, markNewStep, TAB_STATE_ID, PROFILE_STATE_ID } from './services/backNavigation';
 import ExitHint from './components/ExitHint';
 import { logger } from './services/logger';
-import { useTimelineQuery, useSavedFeedsQuery, useUnreadChatsQuery } from './hooks/useQueries';
+import { useTimelineQuery, useSavedFeedsQuery, useUnreadChatsQuery, queryKeys } from './hooks/useQueries';
+import { useQueryClient } from '@tanstack/react-query';
 import { readResumeState, writeResumeState } from './utils/resumeState';
 import { usePreferencesQuery, useModerationOpts, useHiddenPostUris } from './hooks/usePreferences';
 import { type DeviceSettings } from './utils/deviceSettings';
@@ -387,10 +389,17 @@ const App: React.FC = () => {
     const feedsListRef = useRef(null);
     const feedsThumbRef = useRef<HTMLDivElement>(null);
 
+    // Refresh = a fresh first page, like Bluesky's app: the pages already loaded are dropped
+    // first, so the feed is asked for what is new now (not the same pages again, one by one,
+    // with their old cursors). The feed already knows what was seen (feedFeedback.ts).
+    const queryClient = useQueryClient();
     const initializeRealData = useCallback(async () => {
         if (!isAuthenticated) return;
-        refetch();
-    }, [isAuthenticated, refetch]);
+        await flushFeedFeedback();
+        queryClient.setQueryData(queryKeys.timeline(timelineQueryUri), (old: any) =>
+            old?.pages?.length > 1 ? { pages: old.pages.slice(0, 1), pageParams: old.pageParams.slice(0, 1) } : old);
+        await refetch();
+    }, [isAuthenticated, refetch, queryClient, timelineQueryUri]);
 
     // Keep refs so the IntersectionObserver callback always reads the latest
     // values without needing to re-create the observer on every fetch state change.
@@ -452,6 +461,16 @@ const App: React.FC = () => {
         };
         requestAnimationFrame(place);
     }, [isResuming, resume, currentFeedPosts]);
+
+    // Tell the feed this post was seen, as Bluesky's app does: its ranked feeds (Discover,
+    // Video...) use it to stop serving the same posts again on the next refresh.
+    const activeFeedPost = currentFeedPosts[activeFeedItemIndex];
+    useEffect(() => {
+        const origin = activeFeedPost?.feedOrigin;
+        if (!origin || !activeFeedPost.uri) return;
+        rememberFeedOrigin(activeFeedPost.uri, origin);
+        sendFeedInteraction(activeFeedPost.uri, 'interactionSeen', origin);
+    }, [activeFeedPost]);
 
     // Remember where the user is, for the next reload of this tab.
     const activePostId = currentFeedPosts[activeFeedItemIndex]?.id ?? null;

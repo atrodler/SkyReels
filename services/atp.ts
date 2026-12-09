@@ -4,6 +4,7 @@ import { BskyAgent } from '@atproto/api';
 import { Post, User, Comment, Notification, Conversation, ChatMessage } from '../types';
 import { formatRelativeTime, mapProfileToUser, mapPostToLocal, mapComment } from './mappers';
 import { logger } from './logger';
+import { bskyFeedHeaders, rememberFeedOrigin, sendFeedInteraction } from './feedFeedback';
 import { readDeviceSettings } from '../utils/deviceSettings';
 
 // Bluesky replaces the refresh token on every renewal, so each new one must be
@@ -165,13 +166,18 @@ export const getTimeline = async (cursor?: string, feedUri?: string): Promise<{ 
     if (!agent.session) return { posts: [] };
     // Validation to prevent InvalidRequest
     if (feedUri && feedUri.startsWith('at://')) {
+        // Bluesky's own feeds also get the account's interests and time zone, as in its app.
         const res = await agent.app.bsky.feed.getFeed({
             feed: feedUri,
             cursor: cursor || undefined,
             limit: 20
-        });
+        }, { headers: await bskyFeedHeaders(feedUri) });
+        const reqId = (res.data as any).reqId as string | undefined;
         const posts = res.data.feed.map((item: any) => {
             const p = mapPostToLocal(item.post);
+            // Kept so what the user sees / likes is told back to this feed (feedFeedback.ts).
+            p.feedOrigin = { feedUri, ...(item.feedContext ? { feedContext: item.feedContext } : {}), ...(reqId ? { reqId } : {}) };
+            rememberFeedOrigin(p.uri, p.feedOrigin);
             if (item.reason?.$type === 'app.bsky.feed.defs#reasonRepost') {
                 p.repostedBy = mapProfileToUser(item.reason.by);
             }
@@ -264,7 +270,9 @@ export const getPostAndIsReply = async (uri: string): Promise<{ post: Post | nul
 export const likePost = async (uri: string, cid: string) => {
     if (!agent.session) return;
     try {
-        return await agent.like(uri, cid);
+        const res = await agent.like(uri, cid);
+        sendFeedInteraction(uri, 'interactionLike');
+        return res;
     } catch (e) {
         logger.error('Failed to like post', e);
         throw e;
@@ -284,7 +292,9 @@ export const unlikePost = async (likeUri: string) => {
 export const repostPost = async (uri: string, cid: string) => {
     if (!agent.session) return;
     try {
-        return await agent.repost(uri, cid);
+        const res = await agent.repost(uri, cid);
+        sendFeedInteraction(uri, 'interactionRepost');
+        return res;
     } catch (e) {
         logger.error('Failed to repost', e);
         throw e;
@@ -429,6 +439,9 @@ export const createPost = async (
         throw e;
     }
     if (!reply) await applyPostInteractionDefaults(created.uri);
+    // Answering or quoting a post a feed served: tell that feed, as Bluesky's app does.
+    if (reply) sendFeedInteraction(reply.parent.uri, 'interactionReply');
+    if (quote) sendFeedInteraction(quote.uri, 'interactionQuote');
     return created;
 }
 

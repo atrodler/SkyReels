@@ -13,6 +13,7 @@ import { PLAYBACK_RATES } from '../utils/deviceSettings';
 import { usePreferencesMutation } from '../hooks/usePreferences';
 import { useAppStore } from '../store/useAppStore';
 import { MORE_FACES, LESS_FACES, type ReactionFace } from './reactionFaces';
+import { feedTakesFeedback, feedTakesFeedbackNow, sendFeedInteraction, flushFeedFeedback } from '../services/feedFeedback';
 
 const FACE_STYLE = {
     more: { ink: '#60a5fa', glow: 'rgba(59, 130, 246, 0.75)' },
@@ -215,6 +216,18 @@ const ContextMenuDrawer: React.FC<ContextMenuDrawerProps> = ({ isOpen, onClose, 
     const [toastMessage, setToastMessage] = useState<string | null>(null);
     /** "Show more / less like this": only a happy or sad face, at the top. */
     const [feedbackFace, setFeedbackFace] = useState<{ kind: 'more' | 'less'; face: ReactionFace } | null>(null);
+    // "Show more / less like this" only where it really reaches the feed: a feed that accepts
+    // interactions served this post (never Following, a profile or search) — like Bluesky's app.
+    const [takesFeedback, setTakesFeedback] = useState(false);
+    useEffect(() => {
+        if (!isOpen || !post) return;
+        const now = feedTakesFeedbackNow(post.feedOrigin);
+        setTakesFeedback(!!now);
+        if (now !== undefined) return;
+        let alive = true;
+        feedTakesFeedback(post.feedOrigin).then((v) => { if (alive) setTakesFeedback(v); });
+        return () => { alive = false; };
+    }, [isOpen, post]);
 
     // Drag State
     const drawerRef = useRef(null);
@@ -323,6 +336,10 @@ const ContextMenuDrawer: React.FC<ContextMenuDrawerProps> = ({ isOpen, onClose, 
         // The post is removed only after the face's animation: removing it closes
         // this menu at once, which cut the face off halfway.
         const hiddenId = type === 'less' && onPostHidden ? post?.id : undefined;
+        if (post?.uri && post.feedOrigin) {
+            sendFeedInteraction(post.uri, type === 'more' ? 'requestMore' : 'requestLess', post.feedOrigin);
+            void flushFeedFeedback();
+        }
         const faces = type === 'more' ? MORE_FACES : LESS_FACES;
         setFeedbackFace({ kind: type, face: faces[Math.floor(Math.random() * faces.length)] });
         setTimeout(() => {
@@ -489,11 +506,13 @@ const ContextMenuDrawer: React.FC<ContextMenuDrawerProps> = ({ isOpen, onClose, 
                         </>
                     ) : (
                         <>
-                            <div className="bg-white/5 rounded-xl flex border border-white/5 overflow-hidden">
-                                <FeedbackButton icon={Icons.Smile} label="Show more like this" onClick={() => handleFeedback('more')} />
-                                <div className="w-[1px] bg-white/10 my-2"></div>
-                                <FeedbackButton icon={Icons.Frown} label="Show less like this" onClick={() => handleFeedback('less')} />
-                            </div>
+                            {takesFeedback && (
+                                <div className="bg-white/5 rounded-xl flex border border-white/5 overflow-hidden" data-feed-feedback>
+                                    <FeedbackButton icon={Icons.Smile} label="Show more like this" onClick={() => handleFeedback('more')} />
+                                    <div className="w-[1px] bg-white/10 my-2"></div>
+                                    <FeedbackButton icon={Icons.Frown} label="Show less like this" onClick={() => handleFeedback('less')} />
+                                </div>
+                            )}
                             <Rows items={[
                                 { id: 'muteThread', label: 'Mute this thread', icon: 'BellOff', kind: 'action', onSelect: handleMuteThreadAction },
                                 { id: 'muteWords', label: 'Mute words & tags', icon: 'Filter', kind: 'action', onSelect: handleMuteWords },
