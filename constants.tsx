@@ -34,7 +34,6 @@ export const MOCK_PROFILE_TABS_DATA = {
     { id: 'l2', name: 'Tech Favorites', count: 5, avatars: [] }
   ]
 };
-export const MOCK_RECENT_SEARCHES = ["Cyberpunk aesthetics"];
 export const MOCK_ALL_FEEDS = [{ id: 'feed1', name: 'Following', icon: 'Home', description: 'Updates from users you follow.', subscribers: 'You', creator: 'System', creatorHandle: 'system.app', uri: 'at://did:plc:system:feed:following', type: 'Timeline', label: 'Official', created: '2023-01-01', language: 'en-US', tags: ['system', 'timeline'], viewerState: { isPinned: true, isSaved: true }, behavior: { sorting: 'Reverse Chronological', filterRules: ['Muted Accounts'], includedTypes: ['Posts'], replyRules: 'Following Only', muteRules: 'Standard', frequency: 'Real-time' } }];
 export const MOCK_STORIES = [];
 

@@ -1,9 +1,10 @@
 // ... imports
 
 import { Post, User } from '../types';
-import UserHandle from './UserHandle';
-import { getFeedInfo, getPopularFeeds, getTopicFeeds, getProfile, searchFeeds, searchPosts, searchUsers, agent, getTimeline } from '../services/atp';
-import { useFollowMutation, useUnfollowMutation } from '../hooks/useQueries';
+import { getFeedInfo, getPopularFeeds, getTopicFeeds, getProfile, searchFeeds, searchPosts, searchUsers, getProfilesOf, agent, getTimeline } from '../services/atp';
+import { SearchHistory, SearchSuggestions, SearchFilters, UserResult, FeedResult, PostResult, mixResults, rememberUser, type SearchFilter, type SearchSort } from './SearchResults';
+import { addSearchHistory, getSearchHistory } from '../services/searchHistory';
+
 import { useHiddenPostUris, useModerationOpts } from '../hooks/usePreferences';
 import { moderateLocalPost } from '../utils/moderation';
 import { EXPLORE_TOPICS, MIX_ID, feedsFor, loadExplorePage, loadTopicChoices, saveTopicChoices, loadTopic, saveTopic, type FeedCursors, type TopicChoices } from '../services/exploreTopics';
@@ -12,7 +13,7 @@ import { JETSTREAM, isCreate, loadNetworkDay, getNetworkHosts, NetworkSample, Ne
 import { ExploreTopicBar, ExploreTopicsSheet, FeedsTopicIsland, ALL_FEEDS_ID } from './ExploreTopics';
 import { useAppStore } from '../store/useAppStore';
 import { createPortal } from 'react-dom';
-import { Icons, MOCK_ALL_FEEDS, MOCK_RECENT_SEARCHES, linkifyText } from '../constants';
+import { Icons, MOCK_ALL_FEEDS } from '../constants';
 import React, { useCallback, useEffect, useRef, useState, forwardRef, useImperativeHandle, useMemo } from 'react';
 import { useBackState, useBackOverlay } from '../hooks/useBackState';
 import { useSwipePager } from '../hooks/useSwipePager';
@@ -26,6 +27,8 @@ import type { SwipeDirection, SubTabSwipe } from '../hooks/useTabSwipe';
 import type { DockLevels } from '../utils/dockTap';
 
 // ... interfaces
+
+const getSearchHistoryUser = (did: string) => getSearchHistory().find((e): e is Extract<ReturnType<typeof getSearchHistory>[number], { kind: 'user' }> => e.kind === 'user' && e.did === did);
 
 export interface SearchTabHandle {
     scrollToTop: () => void;
@@ -87,6 +90,18 @@ const loadFeedsTopic = () => {
     } catch { /* storage blocked */ }
     return ALL_FEEDS_ID;
 };
+/** Search results carry no counts: they are read with the full profiles (left without them if that fails). */
+const addCounts = async (users: User[]): Promise<User[]> => {
+    if (!users.length) return users;
+    try {
+        const full = new Map((await getProfilesOf(users.map((u) => u.id))).map((u) => [u.id, u]));
+        return users.map((u) => {
+            const f = full.get(u.id);
+            return f ? { ...u, followers: f.followers, following: f.following, postsCount: f.postsCount } : u;
+        });
+    } catch { return users; }
+};
+
 const saveFeedsTopic = (id: string) => { try { localStorage.setItem(FEEDS_TOPIC_KEY, id); } catch { /* storage blocked */ } };
 
 const FeedCard: React.FC<{
@@ -164,131 +179,6 @@ const FeedCard: React.FC<{
     );
 };
 
-const UserResultCard: React.FC<{ user: User, onClick: () => void }> = ({ user, onClick }) => {
-    const [isFollowing, setIsFollowing] = useState(!!user.viewer?.following);
-    const [isLoading, setIsLoading] = useState(false);
-    const followMutation = useFollowMutation();
-    const unfollowMutation = useUnfollowMutation();
-
-    const handleFollow = async (e: React.MouseEvent) => {
-        e.stopPropagation();
-        if (isLoading) return;
-        setIsLoading(true);
-        try {
-            if (isFollowing) {
-                if (user.viewer?.following) await unfollowMutation.mutateAsync(user.viewer.following);
-                setIsFollowing(false);
-            } else {
-                const res = await followMutation.mutateAsync(user.id);
-                setIsFollowing(true);
-                if (res && res.uri) user.viewer = { ...user.viewer, following: res.uri };
-            }
-        } catch (err) {
-            console.error("Follow error", err);
-        } finally {
-            setIsLoading(false);
-        }
-    };
-
-    return (
-        <div onClick={onClick} className="flex items-center gap-3 p-2 bg-white/5 border border-white/5 rounded-xl hover:bg-white/10 transition-all group cursor-pointer active:scale-[0.98]">
-            <img src={user.avatarUrl} className="w-11 h-11 rounded-full border border-white/10 object-cover" alt="" />
-            <div className="flex-1 min-w-0">
-                <h4 className="text-[13px] font-bold text-white truncate tracking-tight">{user.displayName}</h4>
-                <div className="transform scale-[0.8] origin-left opacity-90 -mt-1">
-                    <UserHandle handle={user.handle} />
-                </div>
-            </div>
-            <button
-                onClick={handleFollow}
-                disabled={isLoading}
-                className={`px-4 py-1.5 text-[10px] font-black rounded-full transition-all active:scale-95 ${isFollowing ? 'bg-white/10 text-white border border-white/20' : 'bg-white text-black hover:bg-gray-200'}`}
-            >
-                {isLoading ? '...' : (isFollowing ? 'Following' : 'Follow')}
-            </button>
-        </div>
-    );
-};
-
-const PostResultCard: React.FC<{ post: Post, onClick: () => void, onUserClick?: (u: User) => void }> = ({ post, onClick, onUserClick }) => {
-    const handleAvatarClick = async (e: React.MouseEvent) => {
-        e.stopPropagation();
-        if (onUserClick) {
-            try {
-                const fullProfile = await getProfile(post.author.id);
-                onUserClick(fullProfile || post.author);
-            } catch {
-                onUserClick(post.author);
-            }
-        }
-    };
-
-    return (
-        <div onClick={onClick} className="bg-white/5 border border-white/5 rounded-xl p-2 flex gap-3 group hover:bg-white/10 transition-all cursor-pointer active:scale-[0.99] h-18 items-center overflow-hidden">
-            {post.imageUrl && (
-                <div className="w-14 h-14 rounded-lg overflow-hidden bg-gray-800 flex-shrink-0 relative border border-white/5">
-                    <img src={post.thumbUrl || post.imageUrl} className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" alt="" />
-                    {post.videoUrl && <div className="absolute inset-0 flex items-center justify-center bg-black/20"><Icons.Play size={12} filled className="text-white" /></div>}
-                </div>
-            )}
-            <div className="flex-1 min-w-0 flex-col justify-center gap-0.5 flex">
-                <div className="flex items-center gap-1.5 leading-none mb-0.5">
-                    <img onClick={handleAvatarClick} src={post.author.avatarUrl} className="w-3.5 h-3.5 rounded-full border border-white/10 object-cover cursor-pointer hover:scale-110 transition-transform" alt="" />
-                    <div onClick={handleAvatarClick} className="text-[10px] font-bold text-blue-400 truncate cursor-pointer hover:underline">@{post.author.handle.split('.')[0]}</div>
-                    <span className="text-[8px] text-gray-500 font-bold ml-auto">{post.createdAt}</span>
-                </div>
-                <p className="text-[12px] text-gray-300 leading-snug line-clamp-2 font-medium">
-                    {linkifyText(post.text)}
-                </p>
-            </div>
-        </div>
-    );
-};
-
-const PostGalleryItem: React.FC<{ post: Post, onClick: () => void }> = ({ post, onClick }) => {
-    const [hasError, setHasError] = useState(false);
-
-    if (hasError || (!post.imageUrl && !post.videoUrl)) return (
-        <div onClick={onClick} className="relative aspect-[3/4] bg-[#111] overflow-hidden rounded-lg border border-white/5 group cursor-pointer active:scale-[0.98] flex flex-col p-3">
-            <TextPostThumbnail text={post.text} className="absolute inset-0 z-0" />
-        </div>
-    );
-
-    return (
-        <div onClick={onClick} className="relative aspect-[3/4] bg-gray-900 overflow-hidden rounded-lg border border-white/5 group cursor-pointer active:scale-[0.98]">
-            <img
-                src={post.thumbUrl || post.imageUrl}
-                className="w-full h-full object-cover opacity-90 group-hover:opacity-100 group-hover:scale-105 transition-all duration-500"
-                alt=""
-                onError={() => setHasError(true)}
-            />
-            {post.videoUrl && (
-                <div className="absolute top-1.5 right-1.5 p-1 rounded bg-black/50 backdrop-blur-sm border border-white/10">
-                    <Icons.Play size={10} filled className="text-white" />
-                </div>
-            )}
-            <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity flex flex-col justify-end p-2">
-                <p className="text-[10px] text-white font-bold line-clamp-2 leading-tight">{post.text}</p>
-            </div>
-        </div>
-    );
-};
-
-const ProtocolWordCloud: React.FC<{ trends: any[], onWordClick: (word: string) => void }> = ({ trends, onWordClick }) => (
-    <div className="w-full h-full flex flex-wrap content-center justify-center gap-2 p-4">
-        {trends.map((t, i) => (
-            <button key={i} onClick={() => onWordClick(t.displayName || t.topic)} className="text-xs font-bold text-white/60 hover:text-white bg-white/5 px-2 py-1 rounded-lg transition-colors">{t.displayName || t.topic}</button>
-        ))}
-    </div>
-);
-
-/** E6 mosaic (owner 2026-12-07): a big 2 × 2 tile on the left, then one on the right, every 12 tiles. */
-/**
- * Explore's "ambient light" (design "H2", owner 2026-12-07, docs/design/explore/options-4.png):
- * the content starts below the header, and the first photos' colors glow, blurred, behind
- * the header so its glass buttons always have color behind them. It scrolls away with
- * the content; then the content itself passes under the buttons (no extra glass band).
- */
 const ExploreGlow = React.forwardRef<HTMLDivElement, { posts: Post[]; visible: boolean; style?: React.CSSProperties }>(({ posts, visible, style }, ref) => {
     const pics = posts.slice(0, 3).map(p => p.thumbUrl || p.imageUrl).filter(Boolean) as string[];
     if (!pics.length) return null;
@@ -417,8 +307,10 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
     const [isSearchMode, setIsSearchMode] = useState(false);
     const [searchQuery, setSearchQuery] = useState('');
     const [isSearching, setIsSearching] = useState(false);
-    const [postsViewMode, setPostsViewMode] = useState<'list' | 'gallery'>('list');
-    const [searchCategory, setSearchCategory] = useState<'ALL' | 'FEEDS' | 'USERS' | 'POSTS'>('ALL');
+    /** The search whose results are shown; while the box holds something else, suggestions show. */
+    const [submittedQuery, setSubmittedQuery] = useState('');
+    const [searchCategory, setSearchCategory] = useState<SearchFilter>('ALL');
+    const [searchSort, setSearchSort] = useState<SearchSort>('top');
 
     const [searchResults, setSearchResults] = useState<{ users: User[], feeds: any[], posts: Post[] }>({ users: [], feeds: [], posts: [] });
     const [searchCursors, setSearchCursors] = useState<{ users?: string, feeds?: string, posts?: string }>({});
@@ -482,7 +374,6 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
     const [feedsError, setFeedsError] = useState<string | null>(null);
 
     const inputRef = useRef<HTMLInputElement>(null);
-    const searchTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
     const exploreScrollRef = useRef<HTMLDivElement>(null);
     const exploreGlowRef = useRef<HTMLDivElement>(null);
@@ -494,8 +385,11 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
     const hasInitialJumpedRef = useRef<boolean>(false);
 
     useBackState<any>('searchMode', {
-        kind: 'overlay', tab: 1, key: isSearchMode ? 'open' : '', value: isSearchMode ? { query: searchQuery } : null,
-        restore: (search) => { setIsSearchMode(!!search); setSearchQuery(search?.query ?? ''); },
+        kind: 'overlay', tab: 1, key: isSearchMode ? 'open' : '', value: isSearchMode ? { query: searchQuery, submitted: submittedQuery } : null,
+        restore: (search) => {
+            setIsSearchMode(!!search); setSearchQuery(search?.query ?? '');
+            if ((search?.submitted ?? '') !== submittedQuery) submitSearch(search?.submitted ?? '', false);
+        },
     });
     const isViewingPost = selectedSearchPost !== null || selectedExploreIndex !== null;
     useBackState<any>('searchPost', {
@@ -559,7 +453,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                 // Return to tab content if a video/post is maximized
                 setSelectedSearchPost(null);
                 setSelectedExploreIndex(null);
-            } else if (isSearchMode && searchQuery.trim()) {
+            } else if (isSearchMode && submittedQuery) {
                 searchResultsRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
             } else {
                 if (activeTab === 'EXPLORE') exploreScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
@@ -577,6 +471,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
             if (isSearchMode) {
                 setIsSearchMode(false);
                 setSearchQuery('');
+                submitSearch('', false);
                 return true;
             }
             return false;
@@ -595,8 +490,8 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
     }));
 
     const handleRefresh = async () => {
-        if (isSearchMode && searchQuery.trim()) {
-            await executeSearch(searchQuery);
+        if (isSearchMode && submittedQuery) {
+            await executeSearch(submittedQuery, searchSort);
         } else if (activeTab === 'EXPLORE') {
             await fetchExploreContent();
         } else if (activeTab === 'FEEDS' && feedsTopic !== ALL_FEEDS_ID) {
@@ -695,28 +590,48 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
         }
     };
 
-    const executeSearch = useCallback(async (query: string) => {
-        if (!query.trim() || !isAuthenticated) return;
+    /** Latest search run, so an older answer arriving late is dropped. */
+    const searchRunRef = useRef(0);
+    /** People, posts and feeds at once; then the people's counts (search gives none). */
+    const executeSearch = useCallback(async (query: string, sort: SearchSort) => {
+        const run = ++searchRunRef.current;
+        if (!query.trim() || !isAuthenticated) { setSearchResults({ users: [], feeds: [], posts: [] }); setSearchCursors({}); return; }
         setIsSearching(true);
         try {
-            const limit = searchCategory === 'ALL' ? 5 : 25;
-            let fetchedUsers: { items: User[], cursor?: string } = { items: [] };
-            let fetchedPosts: { items: Post[], cursor?: string } = { items: [] };
-            let fetchedFeeds: { items: any[], cursor?: string } = { items: [] };
-            if (searchCategory === 'ALL' || searchCategory === 'USERS') {
-                fetchedUsers = await searchUsers(query, limit);
-            }
-            if (searchCategory === 'ALL' || searchCategory === 'POSTS') {
-                fetchedPosts = await searchPosts(query, limit);
-            }
-            if (searchCategory === 'ALL' || searchCategory === 'FEEDS') {
-                fetchedFeeds = await searchFeeds(query, limit);
-            }
-            setSearchResults({ users: fetchedUsers.items, posts: fetchedPosts.items, feeds: fetchedFeeds.items });
-            setSearchCursors({ users: fetchedUsers.cursor, posts: fetchedPosts.cursor, feeds: fetchedFeeds.cursor });
+            const none = { items: [] as any[], cursor: undefined as string | undefined };
+            const [users, posts, feeds] = await Promise.all([
+                searchUsers(query, 25).catch(() => none),
+                searchPosts(query, 25, undefined, sort).catch(() => none),
+                searchFeeds(query, 25).catch(() => none),
+            ]);
+            if (run !== searchRunRef.current) return;
+            setSearchResults({ users: users.items, posts: posts.items, feeds: feeds.items });
+            setSearchCursors({ users: users.cursor, posts: posts.cursor, feeds: feeds.cursor });
+            const counted = await addCounts(users.items);
+            if (run === searchRunRef.current) setSearchResults((prev) => ({ ...prev, users: counted }));
         } catch (e) { console.error("Search failed", e); }
-        finally { setIsSearching(false); }
-    }, [searchCategory, isAuthenticated]);
+        finally { if (run === searchRunRef.current) setIsSearching(false); }
+    }, [isAuthenticated]);
+
+    /** Search for `query`: its results show (and it goes in the history when `remember`). */
+    const submitSearch = (query: string, remember = true) => {
+        const q = query.trim();
+        setSubmittedQuery(q);
+        setSearchQuery(q);
+        searchResultsRef.current?.scrollTo({ top: 0 });
+        if (q) {
+            setSearchResults({ users: [], feeds: [], posts: [] });
+            if (remember) addSearchHistory({ kind: q.startsWith('#') ? 'tag' : 'term', q });
+            inputRef.current?.blur();
+        }
+        executeSearch(q, searchSort);
+    };
+    const changeSort = (sort: SearchSort) => {
+        setSearchSort(sort);
+        searchResultsRef.current?.scrollTo({ top: 0 });
+        executeSearch(submittedQuery, sort);
+    };
+    const openSearchUser = (user: User) => { rememberUser(user); onUserClick?.(user); };
 
     useEffect(() => {
         if (!isAuthenticated) return;
@@ -803,7 +718,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
     useEffect(() => {
         if (externalSearchQuery) {
             setIsSearchMode(true);
-            setSearchQuery(externalSearchQuery);
+            submitSearch(externalSearchQuery);
             onExternalSearchHandled?.();
         }
     }, [externalSearchQuery, onExternalSearchHandled]);
@@ -988,16 +903,6 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
         }
     }, [activeTab]);
 
-    useEffect(() => {
-        if (searchTimeoutRef.current) clearTimeout(searchTimeoutRef.current);
-        if (searchQuery.trim()) searchTimeoutRef.current = setTimeout(() => executeSearch(searchQuery), 400);
-        else {
-            setSearchResults({ users: [], feeds: [], posts: [] });
-            setSearchCursors({});
-        }
-        return () => { if (searchTimeoutRef.current) clearTimeout(searchTimeoutRef.current); };
-    }, [searchQuery, executeSearch]);
-
     const handleLoadMoreSearchResults = async (type: 'USERS' | 'FEEDS' | 'POSTS') => {
         if (isLoadingMore[type.toLowerCase() as keyof typeof isLoadingMore] || !isAuthenticated) return;
         const cursor = searchCursors[type.toLowerCase() as keyof typeof searchCursors];
@@ -1005,15 +910,16 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
         setIsLoadingMore(prev => ({ ...prev, [type.toLowerCase()]: true }));
         try {
             if (type === 'USERS') {
-                const res = await searchUsers(searchQuery, 25, cursor);
-                setSearchResults(prev => ({ ...prev, users: [...prev.users, ...res.items] }));
+                const res = await searchUsers(submittedQuery, 25, cursor);
+                const counted = await addCounts(res.items);
+                setSearchResults(prev => ({ ...prev, users: [...prev.users, ...counted] }));
                 setSearchCursors(prev => ({ ...prev, users: res.cursor }));
             } else if (type === 'POSTS') {
-                const res = await searchPosts(searchQuery, 25, cursor);
+                const res = await searchPosts(submittedQuery, 25, cursor, searchSort);
                 setSearchResults(prev => ({ ...prev, posts: [...prev.posts, ...res.items] }));
                 setSearchCursors(prev => ({ ...prev, posts: res.cursor }));
             } else if (type === 'FEEDS') {
-                const res = await searchFeeds(searchQuery, 25, cursor);
+                const res = await searchFeeds(submittedQuery, 25, cursor);
                 setSearchResults(prev => ({ ...prev, feeds: [...prev.feeds, ...res.items] }));
                 setSearchCursors(prev => ({ ...prev, feeds: res.cursor }));
             }
@@ -1025,14 +931,14 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
         const { scrollTop, scrollHeight, clientHeight } = e.currentTarget;
         if (scrollHeight - scrollTop - clientHeight < 200) {
             if (searchCategory === 'USERS') handleLoadMoreSearchResults('USERS');
-            else if (searchCategory === 'POSTS') handleLoadMoreSearchResults('POSTS');
+            else if (searchCategory === 'POSTS' || searchCategory === 'ALL') handleLoadMoreSearchResults('POSTS');
             else if (searchCategory === 'FEEDS') handleLoadMoreSearchResults('FEEDS');
         }
     };
 
     const isFeedSaved = (feedUri: string) => savedFeeds?.some(f => f.uri === feedUri);
 
-    const SectionHeader = ({ title, count, hasViewMode = false, isCollapsed, onToggleCollapse, onSeeAll }: any) => {
+    const SectionHeader = ({ title, count, isCollapsed, onToggleCollapse, onSeeAll }: any) => {
         const handleToggle = (e?: React.MouseEvent) => {
             if (onToggleCollapse) {
                 e?.stopPropagation();
@@ -1060,12 +966,6 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                 </div>
                 <div className="flex items-center gap-1.5">
                     {onSeeAll && <button onClick={(e) => { e.stopPropagation(); onSeeAll(); }} className="text-[9px] font-bold text-blue-400 hover:text-blue-300 uppercase tracking-wider mr-2 transition-colors">See All</button>}
-                    {hasViewMode && !isCollapsed && (
-                        <div className="flex bg-white/5 rounded-lg border border-white/10 h-7 items-center p-[2.5px] gap-0.5 mr-0.5" onClick={(e) => e.stopPropagation()}>
-                            <button onClick={() => setPostsViewMode('list')} className={`h-full w-7 flex items-center justify-center rounded-md transition-all ${postsViewMode === 'list' ? 'bg-white text-black shadow-sm' : 'text-gray-500 hover:text-white'}`}><Icons.List size={11} /></button>
-                            <button onClick={() => setPostsViewMode('gallery')} className={`h-full w-7 flex items-center justify-center rounded-md transition-all ${postsViewMode === 'gallery' ? 'bg-white text-black shadow-sm' : 'text-gray-500 hover:text-white'}`}><Icons.Grid size={11} /></button>
-                        </div>
-                    )}
                     {onToggleCollapse && (
                         <button onClick={handleToggle} className="w-7 h-7 flex items-center justify-center rounded-lg bg-white/5 hover:bg-white/10 text-gray-400 hover:text-white transition-all border border-white/5">
                             {isCollapsed ? <Icons.ChevronDown size={14} /> : <Icons.ChevronUp size={14} />}
@@ -1075,6 +975,15 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
             </div>
         );
     };
+
+    const hiddenUris = hiddenPostUris;
+    const shownResults = useMemo(() => {
+        const posts = searchResults.posts.filter((p) => !hiddenUris.has(p.uri) && !moderateLocalPost(p, moderationOpts).filter);
+        if (searchCategory === 'USERS') return searchResults.users.map((user) => ({ kind: 'user' as const, user }));
+        if (searchCategory === 'FEEDS') return searchResults.feeds.map((feed) => ({ kind: 'feed' as const, feed }));
+        if (searchCategory === 'POSTS') return posts.map((post) => ({ kind: 'post' as const, post }));
+        return mixResults(searchResults.users, posts, searchResults.feeds);
+    }, [searchResults, searchCategory, hiddenUris, moderationOpts]);
 
     const isTransparentHeader = activeTab === 'EXPLORE' && !isSearchMode;
 
@@ -1092,13 +1001,18 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                                 type="text"
                                 value={searchQuery}
                                 onChange={(e) => setSearchQuery(e.target.value)}
-                                placeholder="Search protocol..."
+                                onKeyDown={(e) => { if (e.key === 'Enter' && searchQuery.trim()) submitSearch(searchQuery); }}
+                                enterKeyHint="search"
+                                aria-label="Search"
+                                placeholder="Search Bluesky"
                                 className="bg-transparent text-[13px] font-bold text-white placeholder-zinc-600 focus:outline-none w-full h-full"
                             />
                             <button
+                                aria-label="Close search"
                                 onClick={() => {
                                     setSearchQuery('');
                                     setIsSearchMode(false);
+                                    submitSearch('', false);
                                     setSearchCategory('ALL');
                                 }}
                                 className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-white/10 text-gray-400 hover:text-white transition-colors flex-shrink-0"
@@ -1124,49 +1038,38 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
 
             <div className="flex-1 relative w-full h-full">
                 <div className={`absolute top-[52px] bottom-0 left-0 right-0 bg-[#050505] z-50 flex flex-col transition-all duration-300 ${isSearchMode ? 'opacity-100 visible translate-y-0' : 'opacity-0 invisible translate-y-4 pointer-events-none'}`}>
-                    {searchQuery.trim() && (
-                        <div className="flex items-center gap-1 px-4 py-2 border-b border-white/5 overflow-x-auto no-scrollbar">
-                            {(['ALL', 'FEEDS', 'USERS', 'POSTS'] as const).map(cat => (
-                                <button key={cat} onClick={() => setSearchCategory(cat)} className={`px-3 py-1.5 rounded-lg text-[11px] font-bold border transition-all ${searchCategory === cat ? 'bg-white text-black border-white' : 'bg-white/5 text-gray-400 border-white/5 hover:text-white'}`}>{cat}</button>
-                            ))}
-                        </div>
-                    )}
                     {!searchQuery.trim() ? (
-                        <div className="flex flex-col flex-1 px-3 space-y-5 overflow-hidden pb-4">
-                            <div className="flex-shrink-0 pt-4">
-                                <div className="flex justify-between items-center mb-3 px-1">
-                                    <h3 className="text-[10px] font-black text-white/30 uppercase tracking-[0.2em]">Recent</h3>
-                                    <button className="text-[10px] font-black text-blue-500 hover:text-blue-400 uppercase tracking-widest">Clear</button>
-                                </div>
-                                <div className="flex flex-wrap gap-1.5 px-0.5">
-                                    {MOCK_RECENT_SEARCHES.slice(0, 5).map((term, i) => (
-                                        <button key={i} onClick={() => { setSearchQuery(term); setIsSearchMode(true); }} className="px-3 py-1.5 bg-white/5 rounded-lg text-[11px] font-bold text-gray-400 hover:bg-white/10 hover:text-white border border-white/5 transition-all">{term}</button>
-                                    ))}
-                                </div>
-                            </div>
-                            <div className="flex-1 flex flex-col overflow-hidden min-h-0 relative">
-                                <h3 className="text-[10px] font-black text-white/30 uppercase tracking-[0.2em] mb-2 px-1 flex-shrink-0">Protocol Pulse</h3>
-                                <div className="flex-1 relative isolate overflow-hidden bg-black/5 rounded-3xl">
-                                    {realProtocolTrends.length > 0 ? <ProtocolWordCloud trends={realProtocolTrends} onWordClick={(word) => setSearchQuery(word)} /> : <div className="h-full flex items-center justify-center text-gray-700 font-black text-[11px] uppercase tracking-[0.2em]">Syncing Pulse...</div>}
-                                </div>
-                            </div>
+                        <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar">
+                            <SearchHistory onSearch={(q) => submitSearch(q)} onOpenUser={(did) => {
+                                const e = getSearchHistoryUser(did);
+                                if (e) openSearchUser({ id: e.did, handle: e.handle, displayName: e.name, avatarUrl: e.avatar || '', followers: 0, following: 0 });
+                            }} />
+                        </div>
+                    ) : searchQuery.trim() !== submittedQuery ? (
+                        <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar">
+                            <SearchSuggestions query={searchQuery} onSearch={(q) => submitSearch(q)} onOpenUser={openSearchUser} onOpenFeed={(f) => onFeedClick?.(f)} />
                         </div>
                     ) : (
                         <div className="flex-1 min-h-0 flex flex-col relative">
                         {isSearchMode && <RefreshIndicator pullY={pullY} isRefreshing={isRefreshing} />}
                         <div
                             ref={searchResultsRef}
+                            data-search-results
                             onScroll={handleSearchResultsScroll}
-                            className="space-y-4 px-3 pb-24 overflow-y-auto no-scrollbar flex-1 scroll-container pt-2 relative z-20 bg-black"
+                            className="space-y-1.5 px-3 pb-36 overflow-y-auto no-scrollbar flex-1 scroll-container pt-2.5 relative z-20 bg-[#050505]"
                             style={{ overflowAnchor: 'none', transform: `translateY(${isSearchMode ? pullY : 0}px)`, transition: pullTransition ?? 'none' }}
                             {...pullHandlers}
                         >
-
-                            {isSearching && searchResults.users.length === 0 && searchResults.posts.length === 0 && (<div className="flex justify-center py-10"><Icons.Loader2 className="animate-spin text-blue-500" size={24} /></div>)}
-                            {(searchCategory === 'ALL' || searchCategory === 'FEEDS') && searchResults.feeds.length > 0 && (<div className="animate-slide-up"><SectionHeader title="Feed Generators" count={searchResults.feeds.length} onSeeAll={searchCategory === 'ALL' ? () => setSearchCategory('FEEDS') : undefined} /><div className="space-y-1 mt-1.5">{searchResults.feeds.map(f => <FeedCard key={f.id} feed={f} isAdded={isFeedSaved(f.uri)} onClick={() => onFeedClick?.(f)} onInfo={onFeedInfo} onToggleSave={onToggleSave} />)}{searchCategory === 'FEEDS' && isLoadingMore.feeds && <div className="py-4 flex justify-center"><Icons.Loader2 className="animate-spin text-gray-500" size={16} /></div>}</div></div>)}
-                            {(searchCategory === 'ALL' || searchCategory === 'USERS') && searchResults.users.length > 0 && (<div className="animate-slide-up"><SectionHeader title="Community" count={searchResults.users.length} onSeeAll={searchCategory === 'ALL' ? () => setSearchCategory('USERS') : undefined} /><div className="space-y-1 mt-1.5">{searchResults.users.map(u => <UserResultCard key={u.id} user={u} onClick={() => onUserClick?.(u)} />)}{searchCategory === 'USERS' && isLoadingMore.users && <div className="py-4 flex justify-center"><Icons.Loader2 className="animate-spin text-gray-500" size={16} /></div>}</div></div>)}
-                            {(searchCategory === 'ALL' || searchCategory === 'POSTS') && searchResults.posts.length > 0 && (<div className="animate-slide-up"><SectionHeader title="Public Posts" count={searchResults.posts.length} hasViewMode={true} onSeeAll={searchCategory === 'ALL' ? () => setSearchCategory('POSTS') : undefined} /><div className="mt-1.5">{postsViewMode === 'list' ? (<div className="space-y-1">{searchResults.posts.map(p => <PostResultCard key={p.id} post={p} onClick={() => onPostClick?.(p)} onUserClick={onUserClick} />)}</div>) : (<div className="grid grid-cols-3 gap-1">{searchResults.posts.map(p => <PostGalleryItem key={p.id} post={p} onClick={() => onPostClick?.(p)} />)}</div>)}{searchCategory === 'POSTS' && isLoadingMore.posts && <div className="py-4 flex justify-center"><Icons.Loader2 className="animate-spin text-gray-500" size={16} /></div>}</div></div>)}
+                            {shownResults.map((r) => r.kind === 'user'
+                                ? <UserResult key={`u:${r.user.id}`} user={r.user} onOpen={() => openSearchUser(r.user)} />
+                                : r.kind === 'feed'
+                                    ? <FeedResult key={`f:${r.feed.uri}`} feed={r.feed} saved={!!isFeedSaved(r.feed.uri)} onOpen={() => onFeedClick?.(r.feed)} onInfo={onFeedInfo} onToggleSave={onToggleSave} />
+                                    : <PostResult key={`p:${r.post.uri}`} post={r.post} blurred={!!r.post.contentWarning} onOpen={() => onPostClick?.(r.post)} />)}
+                            {isSearching && shownResults.length === 0 && <div className="flex justify-center py-10"><Icons.Loader2 className="animate-spin text-blue-500" size={24} /></div>}
+                            {!isSearching && shownResults.length === 0 && <div data-search-nothing className="pt-16 text-center text-[13px] text-gray-500">No {searchCategory === 'ALL' ? 'results' : searchCategory.toLowerCase()} for “{submittedQuery}”.</div>}
+                            {(isLoadingMore.posts || isLoadingMore.users || isLoadingMore.feeds) && <div className="py-4 flex justify-center"><Icons.Loader2 className="animate-spin text-gray-500" size={16} /></div>}
                         </div>
+                        <SearchFilters filter={searchCategory} onFilter={(f) => { setSearchCategory(f); searchResultsRef.current?.scrollTo({ top: 0 }); }} sort={searchSort} onSort={changeSort} />
                         </div>
                     )}
                 </div>

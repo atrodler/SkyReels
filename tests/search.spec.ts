@@ -1,0 +1,110 @@
+import { test, expect, type Page } from '@playwright/test';
+import { BOB, mockBluesky } from './mockBluesky';
+
+// The search page (owner 2026-12-09, design "D1" in docs/design/search/): before searching only the
+// history; while typing live suggestions; after searching people, posts and feeds mixed in one list of
+// compact cards, with All · Users · Posts · Feeds and Top / Latest at the bottom.
+
+const dock = (page: Page, position: number) => page.locator('div[class*="z-[66]"] button').nth(position);
+const box = (page: Page) => page.getByRole('textbox', { name: 'Search' });
+const back = async (page: Page) => {
+  await page.evaluate(() => { const w = window as any; if (w.__skyBack) w.__skyBack(); else history.back(); });
+  await page.waitForTimeout(900);
+};
+
+const openSearch = async (page: Page) => {
+  await mockBluesky(page);
+  await page.goto('/');
+  await expect(page.getByText('A portrait photo with a caption').first()).toBeVisible();
+  await dock(page, 1).click();
+  await page.getByLabel('Search', { exact: true }).click();
+  await expect(box(page)).toBeVisible();
+};
+
+/** Records each searchPosts call's `sort`. */
+const recordPostSearches = async (page: Page) => {
+  const sorts: string[] = [];
+  page.on('request', (r) => {
+    if (r.method() === 'GET' && r.url().includes('app.bsky.feed.searchPosts')) sorts.push(new URL(r.url()).searchParams.get('sort') ?? '');
+  });
+  return sorts;
+};
+
+test('nothing searched yet: a short hint, no invented searches', async ({ page }) => {
+  await openSearch(page);
+  await expect(page.locator('[data-search-empty]')).toBeVisible();
+  await expect(page.locator('[data-history-entry]')).toHaveCount(0);
+});
+
+test('typing shows suggestions; Enter shows the mixed results and saves the search', async ({ page }) => {
+  const sorts = await recordPostSearches(page);
+  await openSearch(page);
+  await box(page).fill('mock');
+  const suggestions = page.locator('[data-search-suggestions]');
+  await expect(suggestions.getByText('Search for')).toBeVisible();
+  await expect(suggestions.locator('[data-suggested-user]').first()).toBeVisible();
+  expect(sorts).toHaveLength(0); // typing searches nothing but suggestions
+
+  await box(page).press('Enter');
+  const results = page.locator('[data-search-results]');
+  await expect(results.locator('[data-search-result="user"]').first()).toBeVisible();
+  await expect(results.locator('[data-search-result="feed"]').first()).toBeVisible();
+  await expect(results.locator('[data-search-result="post"]').first()).toBeVisible();
+  // The people's counts come from their full profiles.
+  await expect(results.locator('[data-search-result="user"]').filter({ hasText: 'Bob Mock' })).toContainText('156 posts');
+  // A post's day and how long ago (in English).
+  await expect(results.locator('[data-post-date]').first()).toHaveText(/^[A-Z][a-z]{2} \d{1,2}(, \d{4})? · \S+$/);
+  expect(sorts).toEqual(['top']);
+
+  // Filters at the bottom; Top / Latest only with posts.
+  const filters = page.locator('[data-search-filters]');
+  await filters.getByRole('radio', { name: 'Users' }).click();
+  await expect(results.locator('[data-search-result]').first()).toHaveAttribute('data-search-result', 'user');
+  await expect(results.locator('[data-search-result="post"]')).toHaveCount(0);
+  await expect(filters.locator('[data-search-sort]')).toHaveCount(0);
+  await filters.getByRole('radio', { name: 'Feeds' }).click();
+  await expect(results.locator('[data-search-result="feed"]')).toHaveCount(1);
+  await filters.getByRole('radio', { name: 'Posts' }).click();
+  await expect(results.locator('[data-search-result="user"]')).toHaveCount(0);
+  await filters.locator('[data-search-sort]').click();
+  await expect.poll(() => sorts).toEqual(['top', 'latest']);
+  await expect(filters.locator('[data-search-sort]')).toHaveText('Latest');
+
+  // Back to the history: the search is there.
+  await box(page).fill('');
+  await expect(page.locator('[data-history-entry="term"]').filter({ hasText: 'mock' })).toBeVisible();
+});
+
+test('a tag search, a person opened from the search, removing and clearing the history', async ({ page }) => {
+  await openSearch(page);
+  await box(page).fill('#cats');
+  await page.locator('[data-search-suggestions]').getByText('Search for').click();
+  await expect(page.locator('[data-search-results]')).toBeVisible();
+  await box(page).fill('bob');
+  await page.locator('[data-suggested-user]').filter({ hasText: 'Bob Mock' }).click();
+  await expect(page.getByText(BOB.handle).first()).toBeVisible();
+  await back(page);
+  await box(page).fill('');
+  const entries = page.locator('[data-history-entry]');
+  await expect(entries).toHaveCount(2);
+  await expect(entries.nth(0)).toHaveAttribute('data-history-entry', 'user');
+  await expect(entries.nth(0)).toContainText('Bob Mock');
+  await expect(entries.nth(0)).toContainText(`@${BOB.handle}`);
+  await expect(entries.nth(1)).toHaveAttribute('data-history-entry', 'tag');
+  await entries.nth(1).getByRole('button', { name: 'Remove from history' }).click();
+  await expect(entries).toHaveCount(1);
+  await page.getByRole('button', { name: 'Clear all' }).click();
+  await expect(page.locator('[data-search-empty]')).toBeVisible();
+});
+
+test('tapping a history search shows its results again; back closes the search', async ({ page }) => {
+  await openSearch(page);
+  await box(page).fill('landscape');
+  await box(page).press('Enter');
+  await box(page).fill('');
+  await page.locator('[data-history-entry="term"]').click();
+  await expect(box(page)).toHaveValue('landscape');
+  await expect(page.locator('[data-search-result]').first()).toBeVisible();
+  await back(page);
+  await expect(box(page)).toHaveCount(0);
+});

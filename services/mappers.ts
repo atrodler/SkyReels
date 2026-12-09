@@ -24,6 +24,27 @@ export const shortTime = (value: any) => {
    return formatRelativeTime(iso).replace(' ago', '').replace('just now', 'now');
 };
 
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+/**
+ * A post's day and how long ago, for search results (owner 2026-12-09): "Dec 2 · 1w"; the year when it
+ * isn't this one ("Mar 3, 2025 · 9mo"). Ago: now, m, h, d, w (under 5 weeks), mo, y.
+ */
+export const dayAndAgo = (iso: string | undefined, now: Date = new Date()) => {
+   const date = iso ? new Date(iso) : null;
+   if (!date || isNaN(date.getTime())) return '';
+   const day = `${MONTHS[date.getMonth()]} ${date.getDate()}${date.getFullYear() !== now.getFullYear() ? `, ${date.getFullYear()}` : ''}`;
+   const min = Math.max(0, Math.floor((now.getTime() - date.getTime()) / 60000));
+   const days = Math.floor(min / 1440);
+   const ago = min < 1 ? 'now' : min < 60 ? `${min}m` : min < 1440 ? `${Math.floor(min / 60)}h` : days < 7 ? `${days}d`
+      : days < 35 ? `${Math.floor(days / 7)}w` : days < 365 ? `${Math.max(1, Math.floor(days / 30))}mo` : `${Math.floor(days / 365)}y`;
+   return `${day} · ${ago}`;
+};
+
+/** Short numbers: 980, 1.8K, 12K, 3.4M. */
+export const compactNumber = (n: number) => n < 1000 ? String(n)
+   : n < 1_000_000 ? `${(n / 1000).toFixed(n < 10_000 ? 1 : 0).replace(/\.0$/, '')}K`
+   : `${(n / 1_000_000).toFixed(1).replace(/\.0$/, '')}M`;
+
 export const mapProfileToUser = (profile: any): User => ({
    id: profile.did,
    handle: profile.handle,

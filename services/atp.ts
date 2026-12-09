@@ -1024,13 +1024,33 @@ export const searchUsers = async (term: string, limit: number = 20, cursor?: str
     } catch { return { items: [] }; }
 }
 
-export const searchPosts = async (term: string, limit: number = 20, cursor?: string): Promise<{ items: Post[], cursor?: string }> => {
+export const searchPosts = async (term: string, limit: number = 20, cursor?: string, sort?: 'top' | 'latest'): Promise<{ items: Post[], cursor?: string }> => {
     if (!agent.session) return { items: [] };
     try {
-        const res = await agent.app.bsky.feed.searchPosts({ q: term, limit, cursor });
+        const res = await agent.app.bsky.feed.searchPosts({ q: term, limit, cursor, sort });
         return { items: res.data.posts.map(mapPostToLocal), cursor: res.data.cursor };
     } catch { return { items: [] }; }
 }
+
+/** People whose name or handle starts like `term`, while typing in the search (Bluesky's typeahead). */
+export const searchUsersTypeahead = async (term: string, limit: number = 5): Promise<User[]> => {
+    if (!agent.session || !term.trim()) return [];
+    try {
+        const res = await agent.searchActorsTypeahead({ q: term, limit });
+        return res.data.actors.map(mapProfileToUser);
+    } catch { return []; }
+};
+
+/** The full profiles (posts / followers / following counts) of these people, 25 per request.
+ *  Search gives people without their numbers. Throws. */
+export const getProfilesOf = async (dids: string[]): Promise<User[]> => {
+    const out: User[] = [];
+    for (let i = 0; i < dids.length; i += 25) {
+        const res = await agent.getProfiles({ actors: dids.slice(i, i + 25) });
+        out.push(...res.data.profiles.map(mapProfileToUser));
+    }
+    return out;
+};
 
 // -- NOTIFICATIONS --
 

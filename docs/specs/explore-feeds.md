@@ -1,4 +1,4 @@
-# Explore, Feeds, Trends and feed details
+# Explore, Feeds, Trends, Search and feed details
 
 The Search page sections and the feed details drawer. Moved from CLAUDE.md on 2026-12-09; keep it up to date when this part of the app changes.
 
@@ -13,6 +13,15 @@ Design "D3 · Island" (owner 2026-12-07, `docs/design/feeds/options-3.png`): the
 ## Trends tab (`components/NetworkPulse.tsx`, `services/networkPulse.ts`)
 
 Design "A" (owner 2026-12-08, `docs/design/trends/options-1.png`): the old look, **only real numbers** (the old Capacity 42% / Health 99.9% / "814 PDS" were invented and are gone). Network card: actions per second now (records created, counted from Jetstream's live stream over 3 s, only while Trends is on screen), "vs 24h avg", and a 24 h chart — Jetstream keeps about a day and replays it from a `cursor`: one 1 s slice per hour (`sampleAt`, `loadNetworkDay`), kept on this device (`skyreels_network_day`), so a later visit only reads the new hour (~5 MB the first time). Below, three smaller signal cards (owner: icon on the right, the bottom line in the icon's color, `[data-network-signal]`): Latency (to your server), Servers (active PDS) and Accounts, both from the relay's `com.atproto.sync.listHosts` (kept 6 h). Trends come from `app.bsky.unspecced.getTrends` (`TrendRow`): status chip (Hot / Rising / Peaking / Cooling / Fading), posts, category, age and the faces of who is posting; tapping one searches it. `tests/trends.spec.ts` (a fake Jetstream through `page.routeWebSocket`).
+
+## Search (the magnifier in the Search header; `SearchTab` + `components/SearchResults.tsx`, `services/searchHistory.ts`)
+
+Owner 2026-12-09, design "D1" (`docs/design/search/`: history and suggestions options-2, cards options-4 "D1"). Three states, chosen by the box:
+- **Empty box → the history only**, newest first, as long as it is (100 kept, per account: `SKYREELS_SEARCH_HISTORY_<did>` in localStorage). Rows: 🕘 a term, # a tag, a person icon for a person (name + @handle, photo on the right); each with its ×, and "Clear all". Nothing searched yet → a short hint (no invented searches: the old "Recent" chips and "Protocol Pulse" word cloud were fake/unwanted and are gone, `MOCK_RECENT_SEARCHES` removed).
+- **Typing → live suggestions**, nothing is searched yet: "Search for 'x'", matching history, the `#x` tag for a single word, People (`searchActorsTypeahead`, "You follow" / "Follows you"), Feeds (3). The typed text is blue.
+- **Enter (or a suggestion / history row / a #tag tapped anywhere in the app) → results.** One list mixing people, posts and feeds ("All": best person, best feed, then the posts with another person or feed every 3 posts, `mixResults`). Filters **All · Users · Posts · Feeds** in a floating pill at the bottom; next to it **Top / Latest** (posts' order, `searchPosts sort`) only with All and Posts. More posts load at the end (All and Posts), more people / feeds in their own filter.
+- **Cards (D1):** separate, 60 px, a 44 px picture, at most 3 lines (12 / 10.5 / 9.5 px). Person: round photo · name + small Follow pill top right · @handle + "Follows you" · posts · followers · following (search gives no counts: read with `getProfiles`, `getProfilesOf`). Feed: rounded-square picture · name · description · "by @creator · N likes" (Bluesky has no subscriber count) · ⓘ and the 36 px Save square centred, as in the Feeds tab. Post: still picture (▶ on a video, 1/n with several photos, a text icon for text only) · @handle with the day and how long ago on the right ("Dec 2 · 1w", the year when another year: `dayAndAgo`) · 2 lines of text. The kind shows in the picture's shape: no labels. Hidden posts and posts the moderation filters are left out.
+- History gets a term/tag on each search and a person when opened from the search. Back: closes the search (forward history brings back its query and results). Tests: `tests/search.spec.ts`.
 
 ## Feed details drawer (`components/FeedInfoModal.tsx`)
 

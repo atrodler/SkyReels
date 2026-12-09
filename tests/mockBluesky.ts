@@ -118,6 +118,8 @@ const responses: Record<string, (params: URLSearchParams) => unknown> = {
     },
   }),
   'app.bsky.actor.searchActors': () => ({ actors: PROFILES }),
+  'app.bsky.actor.searchActorsTypeahead': () => ({ actors: PROFILES }),
+  'app.bsky.actor.getProfiles': (q) => ({ profiles: PROFILES.filter((p) => q.getAll('actors').includes(p.did)) }),
   'app.bsky.graph.getFollowers': () => ({ subject: ALICE, followers: [BOB] }),
   'app.bsky.graph.getFollows': () => ({ subject: ALICE, follows: [BOB] }),
   'app.bsky.graph.getKnownFollowers': () => ({ subject: ALICE, followers: [] }),
