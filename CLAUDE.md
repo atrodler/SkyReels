@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository. It is an index: general rules here, the details of each part of the app in `docs/specs/` (see *Specs* below).
 
-> **📋 Before starting work**: Read `TASKS.md` — the top of that file contains a session handoff with the current task backlog, priority order, and lessons from previous sessions (including what NOT to do).
+> **📋 Before starting work**: Read `TASKS.md` — a short handoff, the pending tasks by category (most important first) and lessons learned (including what NOT to do).
 
 ## Specs: read before touching a part of the app
 
@@ -90,14 +90,7 @@ The owner writes in Spanish: answer in Spanish, in plain language (they are not 
 
 ## Pending work
 
-Full backlog with priorities lives in `TASKS.md` (read the handoff section first). Next, in the owner's order:
-1. Save post is done (Library drawer, 2026-12-08). Block/mute thread are done (Task 75).
-2. Move Tailwind from CDN to a build step — **must be Tailwind v3**, a v4 attempt was reverted (Task 63). The screenshots now make this safe to verify.
-3. Unit tests for `services/mappers.ts` and `utils/richtext.tsx` (Tasks 57–58).
-4. Virtualize long lists (Task 27); stricter types (Tasks 13, 51 — install `@types/react` first); split `App.tsx` (Task 15).
-- UI/UX backlog: focus trapping (39), skip links (45), drawer closing (28), Stories (71), list viewer (74), alt text when posting (78).
-- Publishing over HTTPS so the PWA can be installed on phones (Task 82).
-- Messages redesign (Task 85) is done: `docs/specs/messages.md`.
+Everything still to do lives in `TASKS.md`, by category and most important first (read its handoff first). Done tasks and old session notes: `docs/history/tasks-archive.md`.
 
 ### Android (Capacitor)
 
