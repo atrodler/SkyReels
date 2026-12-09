@@ -179,14 +179,38 @@ const commentMediaOf = (embed: any): CommentMedia[] => {
       return [{ kind: 'video', thumb: media.thumbnail || '', url: media.playlist, alt: media.alt || undefined,
          aspectRatio: media.aspectRatio ? media.aspectRatio.width / media.aspectRatio.height : undefined }];
    }
-   // Bluesky's GIFs are links to Tenor's .gif files (with the size in ?hh=&ww=).
    const ext = media?.$type === 'app.bsky.embed.external#view' ? media.external : null;
-   if (ext?.uri && /^https:\/\/media\.tenor\.com\//.test(ext.uri)) {
-      const q = (() => { try { return new URL(ext.uri).searchParams; } catch { return null; } })();
-      const w = Number(q?.get('ww')), h = Number(q?.get('hh'));
-      return [{ kind: 'gif', thumb: ext.thumb || ext.uri, url: ext.uri.split('?')[0], alt: ext.title || undefined, aspectRatio: w && h ? w / h : undefined }];
+   const shown = ext?.uri ? externalImageOf(ext.uri) : null;
+   if (shown) {
+      return [{ kind: shown.gif ? 'gif' : 'image', thumb: ext.thumb || shown.url, url: shown.url, alt: ext.title || undefined, aspectRatio: shown.aspectRatio }];
    }
    return [];
+};
+
+/**
+ * A link that is itself a picture, shown in the reply instead of a link card: Bluesky's GIFs (Tenor's
+ * .gif files, with the size in ?hh=&ww=), GIPHY GIFs (also their page links, whose id gives the file)
+ * and any direct link to a .gif / .png / .jpg / .webp file. Null for any other link.
+ */
+export const externalImageOf = (uri: string): { url: string; gif: boolean; aspectRatio?: number } | null => {
+   let u: URL;
+   try { u = new URL(uri); } catch { return null; }
+   if (u.protocol !== 'https:') return null;
+   const host = u.hostname.toLowerCase();
+   if (host === 'media.tenor.com') {
+      const w = Number(u.searchParams.get('ww')), h = Number(u.searchParams.get('hh'));
+      return { url: uri.split('?')[0], gif: true, aspectRatio: w && h ? w / h : undefined };
+   }
+   if (host === 'giphy.com' || host === 'www.giphy.com') {
+      const id = u.pathname.match(/^\/(?:gifs|stickers)\/(?:[^/]*-)?([A-Za-z0-9]+)\/?$/)?.[1];
+      return id ? { url: `https://i.giphy.com/${id}.gif`, gif: true } : null;
+   }
+   if (/^(media\d*\.giphy\.com|i\.giphy\.com)$/.test(host)) {
+      const id = u.pathname.match(/^\/media\/(?:v1\.[^/]+\/)?([A-Za-z0-9]+)\//)?.[1] ?? u.pathname.match(/^\/([A-Za-z0-9]+)\.(gif|webp)$/)?.[1];
+      return id ? { url: `https://i.giphy.com/${id}.gif`, gif: true } : null;
+   }
+   const ext = u.pathname.toLowerCase().match(/\.(gif|png|jpe?g|webp)$/)?.[1];
+   return ext ? { url: uri, gif: ext === 'gif' } : null;
 };
 
 /** A post quoted in a reply's embed: the post, null if it can't be shown, undefined if none. */

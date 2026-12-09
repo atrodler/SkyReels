@@ -38,9 +38,13 @@ const Cover: React.FC<{ reason: string; onShow: () => void; big?: boolean }> = (
     </button>
 );
 
+/** A GIF plays in place (its file, often on another site, e.g. Tenor or GIPHY); if it can't load, its still picture. */
+const pictureOf = (m: CommentMedia, failed: boolean) => (m.kind === 'gif' && !failed ? m.url : m.thumb);
+
 /** The small picture on the right of a reply's text. */
 export const ReplyThumb: React.FC<{ media: CommentMedia[]; warning?: string; onOpen: (index: number) => void }> = ({ media, warning, onOpen }) => {
     const [shown, setShown] = useState(false);
+    const [failed, setFailed] = useState(false);
     const first = media[0];
     return (
         <div
@@ -50,7 +54,7 @@ export const ReplyThumb: React.FC<{ media: CommentMedia[]; warning?: string; onO
             onClick={(e) => { e.stopPropagation(); onOpen(0); }}
             className="relative w-14 h-14 rounded-lg overflow-hidden flex-shrink-0 border border-white/5 bg-zinc-900 cursor-zoom-in active:scale-95 transition-transform"
         >
-            {first.thumb && <img src={first.thumb} alt={first.alt || ''} className="w-full h-full object-cover" draggable={false} />}
+            {pictureOf(first, failed) && <img src={pictureOf(first, failed)} alt={first.alt || ''} className="w-full h-full object-cover" draggable={false} onError={() => setFailed(true)} />}
             {first.kind === 'video' && <PlayDot />}
             {media.length > 1 && <Badge className="top-1 right-1">1/{media.length}</Badge>}
             {first.kind === 'gif' && <Badge className="bottom-1 left-1">GIF</Badge>}
@@ -64,6 +68,9 @@ const BIG_W = 200, BIG_H = 220;
 /** A photo, video or GIF without text: bigger, keeping its shape; several photos: a small row. */
 export const ReplyMediaBlock: React.FC<{ media: CommentMedia[]; warning?: string; onOpen: (index: number) => void }> = ({ media, warning, onOpen }) => {
     const [shown, setShown] = useState(false);
+    const [failed, setFailed] = useState(false);
+    // A picture from a link doesn't say its size: its shape once it loads.
+    const [natural, setNatural] = useState<number | undefined>(undefined);
     if (media.length > 1) {
         return (
             <div data-reply-media className="mt-1 mb-1.5 flex gap-1 pr-1">
@@ -79,7 +86,7 @@ export const ReplyMediaBlock: React.FC<{ media: CommentMedia[]; warning?: string
         );
     }
     const m = media[0];
-    const ratio = m.aspectRatio || (m.kind === 'video' ? 16 / 9 : 1);
+    const ratio = m.aspectRatio || natural || (m.kind === 'video' ? 16 / 9 : 1);
     let w = BIG_W, h = BIG_W / ratio;
     if (h > BIG_H) { h = BIG_H; w = BIG_H * ratio; }
     if (w < 90) w = 90;
@@ -88,7 +95,9 @@ export const ReplyMediaBlock: React.FC<{ media: CommentMedia[]; warning?: string
             <div role="button" aria-label={m.kind === 'video' ? 'Play video' : 'Open photo'} onClick={(e) => { e.stopPropagation(); onOpen(0); }}
                 className="relative rounded-xl overflow-hidden border border-white/5 bg-zinc-900 cursor-zoom-in active:scale-[0.98] transition-transform"
                 style={{ width: Math.round(w), height: Math.round(h) }}>
-                {m.thumb && <img src={m.thumb} alt={m.alt || ''} className="w-full h-full object-cover" draggable={false} />}
+                {pictureOf(m, failed) && <img src={pictureOf(m, failed)} alt={m.alt || ''} className="w-full h-full object-cover" draggable={false}
+                    onError={() => setFailed(true)}
+                    onLoad={(e) => { const i = e.currentTarget; if (!m.aspectRatio && i.naturalWidth && i.naturalHeight) setNatural(i.naturalWidth / i.naturalHeight); }} />}
                 {m.kind === 'video' && <PlayDot big />}
                 {m.kind === 'gif' && <Badge className="bottom-1.5 left-1.5">GIF</Badge>}
                 {m.kind === 'image' && m.alt && <Badge className="bottom-1.5 left-1.5">ALT</Badge>}

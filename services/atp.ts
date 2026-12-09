@@ -791,22 +791,34 @@ export const getReplyContext = async (uri: string): Promise<{ root: Post; path: 
     return { root: mapPostToLocal(node.post), path };
 }
 
+/** One reply's own replies, read again from Bluesky (the first load stops 6 levels down), in the
+ *  chosen order. `opDid`: the thread's first post's author, whose replies come first. Throws. */
+export const getReplyReplies = async (uri: string, sort?: ReplySort, opDid?: string): Promise<Comment[]> => {
+    const res = await agent.getPostThread({ uri, depth: 6, parentHeight: 0 });
+    const thread = res.data.thread as any;
+    if (!thread?.post) return [];
+    const replies = sort ? sortThreadReplies(thread.replies, sort, opDid) : thread.replies;
+    return (replies || []).filter((r: any) => r?.post?.record && r?.post?.author).map((r: any) => mapComment(r));
+};
+
+/** Whether a reply has replies that weren't loaded with it (it sat at the bottom of the first load). */
+export const hasUnloadedReplies = (c: Comment) => !c.replies?.length && ((c.raw as any)?.replyCount ?? 0) > 0;
+
 /** A post's replies (like getPostComments) plus the levels to open to show the
- *  reply `path` ends with: the replies above it, each with its own replies. */
-export const getPostCommentsAt = async (uri: string, path: string[], sort?: ReplySort): Promise<{ comments: Comment[], parentChain: Comment[], stack: Comment[], root?: ThreadRootInfo }> => {
+ *  reply `path` ends with: the replies above it, each with its own replies.
+ *  `openLast`: also open the last one's own level (its replies). */
+export const getPostCommentsAt = async (uri: string, path: string[], sort?: ReplySort, openLast = false): Promise<{ comments: Comment[], parentChain: Comment[], stack: Comment[], root?: ThreadRootInfo }> => {
     const res = await getPostComments(uri, sort);
     const stack: Comment[] = [];
     let level = res.comments;
-    for (let i = 0; i < path.length - 1; i++) {
+    const levels = openLast ? path.length : path.length - 1;
+    for (let i = 0; i < levels; i++) {
         const node = level.find((c) => c.uri === path[i]);
         if (!node) break;
-        if (!node.replies?.some((r) => r.uri === path[i + 1])) {
+        const next = path[i + 1];
+        if (next ? !node.replies?.some((r) => r.uri === next) : hasUnloadedReplies(node)) {
             // Deeper than the first load: read this reply's own thread.
-            try {
-                const more = await agent.getPostThread({ uri: node.uri!, depth: 6, parentHeight: 0 });
-                const thread = more.data.thread as any;
-                if (thread?.post) node.replies = mapComment(thread).replies;
-            } catch { break; }
+            try { node.replies = await getReplyReplies(node.uri!, sort, res.root?.authorDid); } catch { break; }
         }
         stack.push(node);
         level = node.replies ?? [];

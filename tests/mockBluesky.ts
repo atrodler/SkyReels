@@ -88,7 +88,8 @@ const GENERATOR = {
 
 const reply = (id: string, author: any, text: string) => ({
   $type: 'app.bsky.feed.defs#threadViewPost',
-  post: post(id, author, text, undefined, 10),
+  // No replies of its own (replyCount 0): a reply with a count but none loaded would show "View n replies".
+  post: { ...post(id, author, text, undefined, 10), replyCount: 0 },
   replies: [],
 });
 

@@ -50,15 +50,20 @@ const FULL = () => thread([
   node(T_PHOTOS, [node(T_NESTED)]), node(T_ONLY_PHOTO), node(T_LINK), node(T_QUOTE), node(T_GIF), node(T_STRIP), node(T_HIDDEN), node(T_MUTED), node(T_MINE),
 ], BOB, [T_HIDDEN.uri]);
 
-const openComments = async (page: Page, threadView = FULL()) => {
+/** `threadView`: the thread, or one per request (by the uri asked for). `timeline`: the posts in Home. */
+const openComments = async (page: Page, threadView: any = FULL(), timeline?: any[]) => {
   const mock = await mockBluesky(page);
-  await page.route(/app\.bsky\.feed\.getPostThread/, (route) => route.fulfill(json({ thread: threadView })));
+  await page.route(/app\.bsky\.feed\.getPostThread/, (route) => {
+    const uri = new URL(route.request().url()).searchParams.get('uri');
+    return route.fulfill(json({ thread: typeof threadView === 'function' ? threadView(uri) : threadView }));
+  });
+  if (timeline) await page.route(/app\.bsky\.feed\.get(Timeline|Feed)\b/, (route) => route.fulfill(json({ feed: timeline.map((post) => ({ post })) })));
   await page.route(/com\.atproto\.repo\.uploadBlob/, (route) => {
     mock.state.writes.push({ method: 'com.atproto.repo.uploadBlob', body: null, proxy: undefined });
     return route.fulfill(json({ blob: { $type: 'blob', ref: { $link: CID }, mimeType: 'image/png', size: 70 } }));
   });
   await page.goto('/');
-  await expect(page.getByText('A portrait photo with a caption').first()).toBeVisible();
+  await expect(page.locator('div[class*="right-[10px]"][class*="w-[44px]"]').first()).toBeVisible();
   await page.waitForLoadState('networkidle');
   await page.waitForTimeout(800);
   await page.locator('div[class*="right-[10px]"][class*="w-[44px]"]').first().locator('button').nth(2).click();
@@ -229,4 +234,90 @@ test('reply with a photo and its ALT text', async ({ page }) => {
   expect(writes(state, 'com.atproto.repo.uploadBlob').length).toBe(1);
   const created = writes(state, 'com.atproto.repo.createRecord').find((w: any) => w.body?.collection === 'app.bsky.feed.post')!.body.record;
   expect(created.reply.root.uri).toBe(ROOT_URI);
+});
+
+// Round 3 (owner 2026-12-09).
+
+test('"View n replies": the arrow points at the words, the whole line opens the level; deep replies load then', async ({ page }) => {
+  // A reply at the bottom of the first load: Bluesky says it has 2 replies but didn't send them.
+  const edge = view('edge', CAROL, 'Deep down the thread', undefined, { replyCount: 2 });
+  const below = [node(view('d1', DAN, 'First one below')), node(view('d2', EVE, 'Second one below'))];
+  await openComments(page, (uri: string) => uri === edge.uri ? node(edge, below) : thread([node(T_PHOTOS, [node(T_NESTED)]), node(edge)]));
+
+  // The chevron's middle and the words' middle on the same line (±1.5 px), the line no taller than before.
+  const photos = reply(page, T_PHOTOS);
+  const [tip, words, line] = [await photos.locator('[data-replies-arrow] svg').boundingBox(), await photos.locator('[data-view-replies] span').boundingBox(), await photos.locator('[data-view-replies]').boundingBox()];
+  expect(Math.abs((tip!.y + tip!.height / 2) - (words!.y + words!.height / 2))).toBeLessThan(1.5);
+  expect(line!.height).toBeLessThanOrEqual(14);
+
+  // A tap on the arrow, left of the words, opens the level too; it reads the replies it didn't have.
+  const deep = reply(page, edge);
+  await expect(deep.locator('[data-view-replies]')).toHaveText(/View 2 replies/i);
+  const arrow = await deep.locator('[data-replies-arrow] svg').boundingBox();
+  await page.mouse.click(arrow!.x + 1, arrow!.y + arrow!.height / 2);
+  await expect(page.getByText('First one below')).toBeVisible();
+  await expect(page.getByText('Second one below')).toBeVisible();
+  await expect(page.locator('[data-replies-loading]')).toHaveCount(0);
+});
+
+test('a GIF or picture from another site shows in the reply, not as a link', async ({ page }) => {
+  const giphy = view('giphy', DAN, 'ha', { $type: 'app.bsky.embed.external#view', external: { uri: 'https://giphy.com/gifs/cat-dance-abc123XYZ', title: 'Cat dance', description: '', thumb: 'https://img.mock.test/giphy.svg' } });
+  const picture = view('pic', EVE, '', { $type: 'app.bsky.embed.external#view', external: { uri: 'https://example.org/photos/boat.jpg', title: 'boat.jpg', description: '' } });
+  await openComments(page, thread([node(giphy), node(picture), node(T_GIF), node(T_LINK)]));
+
+  const g = reply(page, giphy);
+  await expect(g.locator('[data-reply-link]')).toHaveCount(0);
+  await expect(g.locator('[data-reply-thumb]')).toContainText('GIF');
+  await expect(g.locator('[data-reply-thumb] img')).toHaveAttribute('src', 'https://i.giphy.com/abc123XYZ.gif');
+  // Bluesky's own GIFs (Tenor) play too: the .gif, not the still picture.
+  await expect(reply(page, T_GIF).locator('[data-reply-thumb] img')).toHaveAttribute('src', 'https://media.tenor.com/abc/dance.gif');
+  // A link to a picture without text: the big picture.
+  const p = reply(page, picture);
+  await expect(p.locator('[data-reply-link]')).toHaveCount(0);
+  await expect(p.locator('[data-reply-media] img')).toHaveAttribute('src', 'https://example.org/photos/boat.jpg');
+  // Any other link keeps its card.
+  await expect(reply(page, T_LINK).locator('[data-reply-link]')).toBeVisible();
+});
+
+test('the comments of a reply open its whole thread, from the first post down to it', async ({ page }) => {
+  // In Home: Bob's photo reply to Carol's reply on the first post.
+  const mid = view('mid', BOB, 'Here is a closer look', { $type: 'app.bsky.embed.images#view', images: [img('closer', '', 900, 1600)] });
+  mid.record.reply = { root: { uri: ROOT_URI, cid: CID }, parent: { uri: T_PHOTOS.uri, cid: CID } };
+  const child = view('child', EVE, 'Wow, thanks');
+  const full = thread([node(T_PHOTOS, [node(mid, [node(child)])]), node(T_LINK)]);
+  const rootNode = { ...full, replies: [] };
+  const state = await openComments(page, (uri: string) => uri === mid.uri
+    ? { ...node(mid, [node(child)]), parent: { ...node(T_PHOTOS), parent: rootNode } }
+    : full, [mid]);
+
+  // Its own level on top: the reply, then its replies; no "parent posts" box.
+  await expect(page.getByText('Wow, thanks')).toBeVisible();
+  await expect(page.getByText(/parent post/i)).toHaveCount(0);
+  // Back: the level it sits in, with it highlighted; back again: the first post's replies.
+  await page.waitForTimeout(800);
+  await page.evaluate(() => history.back());
+  await expect(page.locator(`[data-comment="${mid.uri}"][data-focused]`)).toBeVisible();
+  await page.evaluate(() => history.back());
+  await expect(reply(page, T_LINK)).toBeVisible();
+  await expect(reply(page, T_PHOTOS)).toBeVisible();
+
+  // A reply written here (no one chosen) answers the first post.
+  await page.locator('textarea').fill('Nice thread');
+  await page.getByRole('button', { name: 'Send reply' }).click();
+  const posted = () => writes(state, 'com.atproto.repo.createRecord').find((w: any) => w.body?.collection === 'app.bsky.feed.post');
+  await expect.poll(() => !!posted()).toBe(true);
+  const record = posted()!.body.record;
+  expect(record.reply.parent.uri).toBe(ROOT_URI);
+  expect(record.reply.root.uri).toBe(ROOT_URI);
+});
+
+test('opening the comments again reads the replies again', async ({ page }) => {
+  let replies = [node(T_LINK)];
+  await openComments(page, () => thread(replies));
+  await expect(reply(page, T_LINK)).toBeVisible();
+  replies = [node(T_LINK), node(T_QUOTE)];
+  await page.evaluate(() => history.back());
+  await expect(page.locator('[data-comment]')).toHaveCount(0);
+  await page.locator('div[class*="right-[10px]"][class*="w-[44px]"]').first().locator('button').nth(2).click();
+  await expect(reply(page, T_QUOTE)).toBeVisible();
 });

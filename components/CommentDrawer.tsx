@@ -11,7 +11,7 @@ import { moderateReply, type ReplyModeration } from '../utils/moderation';
 import { hapticLight, hapticMedium } from '../services/capacitor';
 import { ReplyThumb, ReplyMediaBlock, ReplyLinkCard, ReplyQuoteCard, MediaViewer } from './ReplyMedia';
 import ReplyMenu, { type ReplyChange } from './ReplyMenu';
-import { getPostComments, getPostCommentsAt, getProfile, type ThreadRootInfo } from '../services/atp';
+import { getPostComments, getPostCommentsAt, getProfile, getReplyContext, getReplyReplies, hasUnloadedReplies, type ThreadRootInfo } from '../services/atp';
 import { markNewStep } from '../services/backNavigation';
 import { useAppStore } from '../store/useAppStore';
 import { usePreferencesQuery, useModerationOpts, useHiddenPostUris } from '../hooks/usePreferences';
@@ -80,9 +80,10 @@ const MOVE_TOLERANCE = 10;
  * in the words' blue comes down from under the reply's photo, turns with a round corner and ends in an
  * open chevron pointing at them.
  */
-const ViewRepliesCurve: React.FC = () => (
-    <div className="flex-1 w-full relative min-h-[14px] pointer-events-none" data-replies-arrow>
-        <div className="absolute left-[12.5px] top-1 bottom-[8px] w-[15px] border-l border-b border-blue-500/70 rounded-bl-[9px]">
+const ViewRepliesCurve: React.FC<{ onOpen: () => void }> = ({ onOpen }) => (
+    // A tap on the arrow opens the level too (the whole "View n replies" line does).
+    <div className="flex-1 w-full relative min-h-[14px] cursor-pointer" data-replies-arrow role="button" aria-hidden="true" tabIndex={-1} onClick={(e) => { e.stopPropagation(); onOpen(); }}>
+        <div className="absolute left-[12.5px] top-1 bottom-[10.5px] w-[15px] border-l border-b border-blue-500/70 rounded-bl-[9px]">
             <svg width="6" height="8" viewBox="0 0 6 8" className="absolute -right-[4px] -bottom-[4.25px] text-blue-500" aria-hidden="true">
                 <path d="M1 1 L5 4 L1 7" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
@@ -115,7 +116,8 @@ const CommentItem: React.FC<CommentItemProps> = ({
     const press = useRef<{ x: number; y: number; timer?: ReturnType<typeof setTimeout>; long: boolean }>({ x: 0, y: 0, long: false });
     const lastTap = useRef(0);
 
-    const replyCount = comment.replies?.length ?? 0;
+    // Replies 6 levels down aren't loaded with the thread: their number then comes from the post.
+    const replyCount = comment.replies?.length || (comment.raw as any)?.replyCount || 0;
     const hasReplies = replyCount > 0;
     const showsViewReplies = hasReplies && !isParent;
     const media = comment.media ?? (comment.imageUrl ? [{ kind: comment.videoUrl ? 'video' as const : 'image' as const, thumb: comment.imageUrl, url: comment.videoUrl || comment.imageUrl }] : []);
@@ -199,7 +201,7 @@ const CommentItem: React.FC<CommentItemProps> = ({
                         alt=""
                         onClick={() => onUserClick?.(comment.author)}
                     />
-                    {showsViewReplies && <ViewRepliesCurve />}
+                    {showsViewReplies && <ViewRepliesCurve onOpen={() => onViewThread(comment)} />}
                 </div>
 
                 <div className="flex-1 min-w-0">
@@ -271,11 +273,12 @@ const CommentItem: React.FC<CommentItemProps> = ({
                         </div>
                     )}
 
+                    {/* The whole line opens the level, to the right edge (the arrow on the left too). */}
                     {showsViewReplies && (
                         <button
                             onClick={() => onViewThread(comment)}
                             data-view-replies
-                            className="mt-1 mb-1 h-[14px] flex items-center text-blue-500 transition-all no-drag"
+                            className="relative w-full mt-1 mb-1 h-[14px] flex items-center text-blue-500 transition-all no-drag"
                         >
                             <span className="text-[9.5px] font-black uppercase tracking-tight">View {replyCount} {replyCount === 1 ? 'reply' : 'replies'}</span>
                         </button>
@@ -329,6 +332,9 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
     const [pendingLevels, setPendingLevels] = useState<Comment[]>([]);
 
     const lastPostUriRef = useRef<string | null>(null);
+    // The post whose replies are the first level: the post itself, or the thread's first post when the
+    // post is a reply (its thread opens as if from the first post, down to it).
+    const threadPostRef = useRef<{ uri: string; cid: string } | null>(null);
     // Settings → Thread Sort Order (read when a post's replies load).
     const { data: accountPrefs } = usePreferencesQuery();
     const threadSortRef = useRef<any>(undefined);
@@ -365,6 +371,8 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
         setThreadMutedState(!!root?.threadMuted);
     };
 
+    const wasOpenRef = useRef(false);
+    useEffect(() => () => { wasOpenRef.current = isOpen; });
     useEffect(() => {
         let timeout: ReturnType<typeof setTimeout>;
         if (isOpen) {
@@ -398,15 +406,34 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
                     setRootComments([]);
                     setParentChain([]);
                     setShowParentChain(true);
+                    threadPostRef.current = { uri: post.uri, cid: post.cid };
                     const load = async () => {
-                        if (post.uri && !post.uri.includes('mock') && focus?.length) {
-                            const res = await getPostCommentsAt(post.uri, focus, threadSortRef.current);
+                        const real = !!post.uri && !post.uri.includes('mock');
+                        const sort = threadSortRef.current;
+                        // A reply (e.g. saved, or opened from a profile): its whole thread from the first
+                        // post, opened down to it and its own replies; back goes up one level at a time.
+                        const rootRef = (post.raw as any)?.record?.reply?.root;
+                        let path = focus ?? null;
+                        let openLast = false;
+                        if (real && !path && rootRef?.uri && rootRef.uri !== post.uri) {
+                            try {
+                                const context = await getReplyContext(post.uri);
+                                if (context && context.root.uri !== post.uri) {
+                                    threadPostRef.current = { uri: context.root.uri, cid: context.root.cid };
+                                    path = context.path;
+                                    openLast = true;
+                                    setFocusedId(post.uri);
+                                }
+                            } catch { /* opens on the post itself */ }
+                        }
+                        if (real && path?.length) {
+                            const res = await getPostCommentsAt(threadPostRef.current!.uri, path, sort, openLast);
                             setRootComments(res.comments);
                             setParentChain(res.parentChain);
                             applyRoot(res.root);
                             setPendingLevels(res.stack);
-                        } else if (post.uri && !post.uri.includes('mock')) {
-                            const res = await getPostComments(post.uri, threadSortRef.current);
+                        } else if (real) {
+                            const res = await getPostComments(post.uri, sort);
                             setRootComments(res.comments);
                             setParentChain(res.parentChain);
                             applyRoot(res.root);
@@ -419,6 +446,26 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
                 }
             } else {
                 setIsMaximized(lastIsMaximizedRef.current);
+                // Opened again on the same post: read its replies again (new ones, ones the first load
+                // missed), keeping the open levels.
+                const thread = threadPostRef.current;
+                if (!wasOpenRef.current && thread && !thread.uri.includes('mock')) {
+                    getPostComments(thread.uri, threadSortRef.current).then((res) => {
+                        if (lastPostUriRef.current !== postUri || !res.comments.length) return;
+                        setRootComments(res.comments);
+                        const find = (list: Comment[], uri?: string): Comment | undefined => {
+                            for (const c of list) {
+                                if (c.uri === uri) return c;
+                                const inner = c.replies && find(c.replies, uri);
+                                if (inner) return inner;
+                            }
+                        };
+                        setNavigationStack(prev => prev.map(level => {
+                            const fresh = find(res.comments, level.uri);
+                            return fresh && fresh.replies?.length ? fresh : level;
+                        }));
+                    }).catch(() => {});
+                }
             }
 
         } else {
@@ -616,8 +663,9 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
         if (!post.uri || post.uri.includes('mock')) return;
         setIsSending(true);
         try {
-            const parentUri = target?.uri || post.uri;
-            const parentCid = target?.cid || post.cid;
+            // No reply chosen: an answer to the post whose replies are the first level.
+            const parentUri = target?.uri || threadPostRef.current?.uri || post.uri;
+            const parentCid = target?.cid || threadPostRef.current?.cid || post.cid;
             // The conversation's first post: this post's own root when it is itself a reply.
             const threadRoot = (post.raw as any)?.record?.reply?.root ?? { uri: post.uri, cid: post.cid };
             const { createPost } = await import('../services/atp');
@@ -689,6 +737,18 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
             if (el) scrollPositionsRef.current[last.id] = (el as HTMLDivElement).scrollTop;
         }
         setNavigationStack(prev => [...prev, c]);
+        // Six levels down the first load has no replies: read them now.
+        if (hasUnloadedReplies(c) && c.uri) {
+            const settle = (replies: Comment[]) => {
+                // Its count follows what Bluesky gave (deleted or blocked replies aren't shown): no endless loading.
+                const loaded = (x: Comment): Comment => ({ ...x, replies, raw: { ...(x.raw as any), replyCount: replies.length } });
+                const walk = (list: Comment[]): Comment[] => list.map(x => x.id === c.id ? loaded(x) : (x.replies ? { ...x, replies: walk(x.replies) } : x));
+                setRootComments(prev => walk(prev));
+                setNavigationStack(prev => prev.map(x => x.id === c.id ? loaded(x) : { ...x, replies: x.replies ? walk(x.replies) : x.replies }));
+            };
+            getReplyReplies(c.uri, threadSortRef.current, rootInfo?.authorDid).then(settle)
+                .catch(() => { settle([]); showToast("Couldn't load the replies"); });
+        }
     };
 
     const handlePopThread = () => {
@@ -919,6 +979,9 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
                                     >
                                         <div className="pb-32 pt-2">
                                             {renderLevel(parent.id, filteredReplies, (_c, i, all) => ({ isReply: true, isLast: i === all.length - 1, showLine: true }))}
+                                            {hasUnloadedReplies(parent) && (
+                                                <div data-replies-loading className="flex justify-center py-6 opacity-30"><Icons.Loader2 className="animate-spin" size={16} /></div>
+                                            )}
                                         </div>
                                     </div>
                                 </div>
