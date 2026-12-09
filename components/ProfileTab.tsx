@@ -6,7 +6,7 @@ import { useBackState } from '../hooks/useBackState';
 import ProfileTabsBar from './ProfileTabsBar';
 import { useSwipePager } from '../hooks/useSwipePager';
 import { Icons, CURRENT_USER, linkifyText, extractProfileLinks } from '../constants';
-import { getAuthorFeed, getActorFeeds, getActorLists, followUser, unfollowUser, getProfile } from '../services/atp';
+import { getAuthorFeed, getActorFeeds, getActorLists, getActorStarterPacks, followUser, unfollowUser, getProfile, type StarterPackInfo } from '../services/atp';
 import { useAuthorFeedQuery, useProfileQuery } from '../hooks/useQueries';
 import { useHiddenPostUris } from '../hooks/usePreferences';
 import ProfileSummary, { PROFILE_ACTION_BUTTON, PROFILE_ACTION_ICON, profileMainButton } from './ProfileSummary';
@@ -30,7 +30,8 @@ export interface ProfileSwipeHandle {
     dock: DockLevels;
 }
 
-const PROFILE_TAB_IDS = ['Posts', 'Replies', 'Media', 'Feeds', 'Lists'];
+// Bluesky's profile tabs, in its order (owner 2026-12-09).
+const PROFILE_TAB_IDS = ['Posts', 'Replies', 'Media', 'Videos', 'Feeds', 'Lists', 'Starter packs'];
 
 interface ProfileTabProps {
     swipeRef?: React.Ref<ProfileSwipeHandle>;
@@ -83,9 +84,11 @@ const EmptyStateCTA: React.FC<{ tab: string, isCurrentUser: boolean, onDiscover?
                 {tab === 'Feeds' && <Icons.Hash className="text-blue-400" size={28} strokeWidth={2.5} />}
                 {tab === 'Lists' && <Icons.List className="text-blue-400" size={28} strokeWidth={2.5} />}
                 {tab === 'Media' && <Icons.Image className="text-blue-400" size={28} strokeWidth={2.5} />}
+                {tab === 'Videos' && <Icons.Clapperboard className="text-blue-400" size={28} strokeWidth={2.5} />}
+                {tab === 'Starter packs' && <Icons.Package className="text-blue-400" size={28} strokeWidth={2.5} />}
             </div>
             <h3 className="text-xl font-black text-white mb-2 tracking-tight">
-                {tab === 'Replies' ? 'No Replies Yet' : `No ${tab} Yet`}
+                {tab === 'Replies' ? 'No Replies Yet' : tab === 'Starter packs' ? 'No Starter Packs Yet' : `No ${tab} Yet`}
             </h3>
             <p className="text-gray-400 text-[13px] font-medium mb-8 max-w-[240px] leading-relaxed">
                 {tab === 'Posts' && (isCurrentUser ? "Share your first video or post with the world." : "This user hasn't posted anything yet.")}
@@ -93,6 +96,8 @@ const EmptyStateCTA: React.FC<{ tab: string, isCurrentUser: boolean, onDiscover?
                 {tab === 'Feeds' && (isCurrentUser ? "Discover and pin custom algorithmic feeds." : "This user hasn't created or pinned any feeds.")}
                 {tab === 'Lists' && (isCurrentUser ? "Create or follow lists to organize your community." : "This user doesn't have any lists.")}
                 {tab === 'Media' && (isCurrentUser ? "Your photo and video posts will appear here." : "This user hasn't posted any media yet.")}
+                {tab === 'Videos' && (isCurrentUser ? "Your video posts will appear here." : "This user hasn't posted any videos yet.")}
+                {tab === 'Starter packs' && (isCurrentUser ? "Starter packs you make will appear here." : "This user hasn't made any starter packs.")}
             </p>
             {isCurrentUser && onDiscover && (tab === 'Feeds' || tab === 'Lists' || tab === 'Posts' || tab === 'Media') && (
                 <button onClick={onDiscover} className="group relative px-8 py-3.5 bg-white text-black rounded-full font-bold text-sm tracking-wide shadow-[0_0_20px_rgba(255,255,255,0.2)] hover:scale-105 active:scale-95 transition-all outline-none">
@@ -189,6 +194,25 @@ const ListRow: React.FC<{ list: any; onOpen?: () => void }> = ({ list, onOpen })
             <p className="text-[10.5px] text-gray-500 truncate">{list.purpose === 'mod' ? 'Moderation list' : 'Curated list'} · {list.count} {list.count === 1 ? 'person' : 'people'}{list.description ? ` · ${list.description}` : ''}</p>
         </div>
         <Icons.ChevronRight size={16} className="text-white/30 flex-shrink-0" />
+    </button>
+);
+
+/** A starter pack in the Starter packs tab, in the Lists tab's row look: people in it and how many
+ *  joined Bluesky with it (Bluesky's own counts). */
+const StarterPackRow: React.FC<{ pack: StarterPackInfo; onOpen?: () => void }> = ({ pack, onOpen }) => (
+    <button onClick={onOpen} disabled={!onOpen} data-profile-starter-pack={pack.name} className="w-full bg-white/5 border border-white/5 rounded-2xl p-3 flex items-center gap-3 text-left active:scale-[0.98] hover:bg-white/10 transition-all">
+        <div className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 bg-blue-500/15 text-blue-300">
+            <Icons.Package size={18} />
+        </div>
+        <div className="flex-1 min-w-0">
+            <h3 className="font-bold text-white text-sm truncate">{pack.name}</h3>
+            <p className="text-[10.5px] text-gray-500 truncate">
+                {pack.count} {pack.count === 1 ? 'person' : 'people'}
+                {pack.joinedAllTime > 0 ? ` · ${pack.joinedAllTime} joined${pack.joinedWeek > 0 ? ` (${pack.joinedWeek} this week)` : ''}` : ''}
+                {pack.description ? ` · ${pack.description}` : ''}
+            </p>
+        </div>
+        {onOpen && <Icons.ChevronRight size={16} className="text-white/30 flex-shrink-0" />}
     </button>
 );
 
@@ -394,6 +418,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
 
     const [feeds, setFeeds] = useState<any[]>([]);
     const [lists, setLists] = useState<any[]>([]);
+    const [starterPacks, setStarterPacks] = useState<StarterPackInfo[]>([]);
 
     const [loadingFeedsLists, setLoadingFeedsLists] = useState<Record<string, boolean>>({});
     const [tabErrors, setTabErrors] = useState<Record<string, string>>({});
@@ -418,7 +443,8 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
 
     const activeFilter = currentTabId === 'Posts' ? 'posts_no_replies' : 
                          currentTabId === 'Replies' ? 'posts_with_replies' : 
-                         currentTabId === 'Media' ? 'posts_with_media' : null;
+                         currentTabId === 'Media' ? 'posts_with_media' :
+                         currentTabId === 'Videos' ? 'posts_with_video' : null;
 
     const { data: feedData, fetchNextPage, hasNextPage, isFetchingNextPage, isFetching, isError, refetch } = useAuthorFeedQuery(user.id, activeFilter || 'posts_no_replies');
     const hiddenPostUris = useHiddenPostUris();
@@ -433,7 +459,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
     }, [feedData, hiddenPostUris]);
 
     const activeList = useMemo(() => {
-        if (currentTabId === 'Posts' || currentTabId === 'Media' || currentTabId === 'Replies') return RQ_posts;
+        if (currentTabId === 'Posts' || currentTabId === 'Media' || currentTabId === 'Videos' || currentTabId === 'Replies') return RQ_posts;
         return [];
     }, [currentTabId, RQ_posts]);
 
@@ -455,6 +481,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
 
         setFeeds([]);
         setLists([]);
+        setStarterPacks([]);
         setInternalTab('Posts');
         setIsBioExpanded(false);
         setLoadingFeedsLists({});
@@ -468,7 +495,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
     }, [user.id]);
 
     const fetchTabData = async (tabId: string, isLoadMore = false) => {
-        if (tabId !== 'Feeds' && tabId !== 'Lists') {
+        if (tabId !== 'Feeds' && tabId !== 'Lists' && tabId !== 'Starter packs') {
             if (activeFilter && !isLoadMore) refetch();
             else if (isLoadMore && hasNextPage && !isFetchingNextPage) fetchNextPage();
             return;
@@ -488,6 +515,10 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
                 const data = await getActorLists(targetUserId);
                 if (activeUserIdRef.current !== targetUserId) return;
                 setLists(data);
+            } else if (tabId === 'Starter packs') {
+                const data = await getActorStarterPacks(targetUserId);
+                if (activeUserIdRef.current !== targetUserId) return;
+                setStarterPacks(data);
             }
         } catch (e) {
             if (activeUserIdRef.current === targetUserId) {
@@ -524,6 +555,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
 
         if (newTabId === 'Feeds' && feeds.length === 0) fetchTabData('Feeds');
         if (newTabId === 'Lists' && lists.length === 0) fetchTabData('Lists');
+        if (newTabId === 'Starter packs' && starterPacks.length === 0) fetchTabData('Starter packs');
     };
 
     // "Posts" in the stats: the Posts tab, scrolled so the tabs sit under the top bar.
@@ -627,8 +659,10 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
         { id: 'Posts', label: 'Posts', icon: Icons.Grid },
         { id: 'Replies', label: 'Replies', icon: Icons.MessageCircle },
         { id: 'Media', label: 'Media', icon: Icons.Image },
+        { id: 'Videos', label: 'Videos', icon: Icons.Clapperboard },
         { id: 'Feeds', label: 'Feeds', icon: Icons.Hash },
-        { id: 'Lists', label: 'Lists', icon: Icons.List }
+        { id: 'Lists', label: 'Lists', icon: Icons.List },
+        { id: 'Starter packs', label: 'Starter packs', icon: Icons.Package },
     ];
 
     /** Scroll position where the tabs reach the top bar and join it. Measured from the header above
@@ -733,6 +767,26 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
             <div className="p-4 space-y-3 pb-32">
                 {lists.map(list => (
                     <ListRow key={list.id} list={list} onOpen={() => onListInfo?.(list)} />
+                ))}
+            </div>
+        );
+    };
+
+    // A starter pack opens like a list: its people (Bluesky's starter pack list), in the list sheet.
+    const renderStarterPacks = () => {
+        if (loadingFeedsLists['Starter packs'] && starterPacks.length === 0) {
+            return <div className="p-10 text-center text-gray-500 text-xs font-bold uppercase tracking-widest">Loading starter packs...</div>;
+        }
+        if (starterPacks.length === 0) {
+            return <EmptyStateCTA tab="Starter packs" isCurrentUser={isCurrentUser} onDiscover={onDiscover} />;
+        }
+        return (
+            <div className="p-4 space-y-3 pb-32">
+                {starterPacks.map(pack => (
+                    <StarterPackRow key={pack.uri} pack={pack} onOpen={pack.listUri ? () => onListInfo?.({
+                        id: pack.listUri, uri: pack.listUri, name: pack.name, purpose: 'reference',
+                        count: pack.count, creatorHandle: pack.creatorHandle, description: pack.description,
+                    }) : undefined} />
                 ))}
             </div>
         );
@@ -845,7 +899,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
                 {/* Everything below the toolbar follows a pull to refresh (the toolbar stays). */}
                 <div style={{ transform: pullY > 0 ? `translateY(${pullY}px)` : undefined, transition: pullTransition ?? 'none' }}>
                 {/* Same layout as the profile card (UserCardModal), so opening it from there is seamless. */}
-                <div ref={summaryRef} className="px-[31px] pt-2 pb-6">
+                <div ref={summaryRef} className="px-[25px] pt-2 pb-6">
                     <ProfileSummary
                         displayName={user.displayName}
                         handle={user.handle}
@@ -927,9 +981,21 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
                                     tabName="Media"
                                 />
                             )}
+                            {currentTabId === 'Videos' && (
+                                <PostGrid
+                                    posts={activeList}
+                                    isLoading={isLoadingActiveTab}
+                                    isFetchingMore={isFetchingNextPage}
+                                    onPostClick={onSelectPost ? onSelectPost : onPostClick}
+                                    isCurrentUser={isCurrentUser}
+                                    onDiscover={onDiscover}
+                                    tabName="Videos"
+                                />
+                            )}
                             {currentTabId === 'Replies' && renderReplies()}
                             {currentTabId === 'Feeds' && renderFeedsShowcase()}
                             {currentTabId === 'Lists' && renderLists()}
+                            {currentTabId === 'Starter packs' && renderStarterPacks()}
                         </>
                     )}
                 </div>

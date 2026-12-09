@@ -12,7 +12,8 @@ import { ListView } from './LibraryDrawer';
  * - a curated list: Save (grey, white once saved) and Pin to Home (blue once pinned) — Bluesky's
  *   `savedFeedsPrefV2`, the same as Save / Pin in the official app (a pinned list is a feed of its
  *   accounts' posts);
- * - a moderation list: Mute accounts / Block accounts (Bluesky's list subscription).
+ * - a moderation list: Mute accounts / Block accounts (Bluesky's list subscription);
+ * - a starter pack (its list, from Starter packs, owner 2026-12-09): only its people.
  */
 
 interface ListInfoDrawerProps {
@@ -88,7 +89,8 @@ const ListInfoDrawer: React.FC<ListInfoDrawerProps> = ({ list: listProp, onClose
     const toggleMute = () => change({ muted: !state.muted }, () => setModListMuted(list.uri, !state.muted), state.muted ? 'Accounts unmuted' : 'Accounts in this list muted');
     const toggleBlock = () => change({ blocked: !state.blocked }, () => setModListBlocked(list.uri, !state.blocked), state.blocked ? 'Accounts unblocked' : 'Accounts in this list blocked');
 
-    const actions = list.purpose === 'mod'
+    // A starter pack's list (opened from Starter packs): only its people, as in Bluesky.
+    const actions = list.purpose === 'reference' ? null : list.purpose === 'mod'
         ? <div className="flex gap-2">
             <ActionButton on={state.muted} onClick={toggleMute} icon={Icons.VolumeX} label="Mute accounts" onLabel="Muted" tone="white" />
             <ActionButton on={state.blocked} onClick={toggleBlock} icon={Icons.Ban} label="Block accounts" onLabel="Blocked" tone="red" />

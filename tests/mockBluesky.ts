@@ -222,6 +222,15 @@ const MOD_LIST = {
   indexedAt: at(9999), viewer: { muted: true },
 };
 
+/** Bob's starter pack and the list of people in it (a "reference" list). */
+const STARTER_LIST = listView(`at://${BOB.did}/app.bsky.graph.list/starter`, BOB, 'Photo walk crew', 'referencelist', 2);
+const STARTER_ITEMS = [ALICE, BOB].map((p) => ({ uri: `at://${BOB.did}/app.bsky.graph.listitem/starter-${p.handle.split('.')[0]}`, subject: p }));
+const STARTER_PACK = {
+  uri: `at://${BOB.did}/app.bsky.graph.starterpack/walk`, cid: 'bafyreidfayvfuwqa7qlnopdjiqrxzs6blmoeu4rujcjtnci5beludirz2a',
+  record: { $type: 'app.bsky.graph.starterpack', name: 'Photo walk crew', description: 'People who post their walks.', list: STARTER_LIST.uri, createdAt: at(9999) },
+  creator: BOB, listItemCount: 2, joinedWeekCount: 3, joinedAllTimeCount: 41, labels: [], indexedAt: at(9999),
+};
+
 export const MOCK_LABELER_DID = 'did:plc:mocklabeler';
 const BSKY_LABELER_DID = 'did:plc:ar7c4by46qjdydhdevvrndac';
 const labelerView = (did: string) => ({
@@ -317,11 +326,18 @@ const statefulResponses = (state: MockState): Record<string, (q: URLSearchParams
     feed: state.likes.map((id) => ({ post: { ...postById(id), viewer: { like: `at://${ALICE.did}/app.bsky.feed.like/like-${id}` } } })),
   }),
   // Bob's lists (his profile's Lists tab): a curated one and a moderation one.
-  'app.bsky.graph.getLists': (q) => ({ lists: q.get('actor') === ALICE.did ? state.myLists : q.get('actor') === BOB.did ? [SAVED_LIST, MOD_LIST] : [] }),
+  // Bob's lists (his profile's Lists tab): a curated one, a moderation one and his starter pack's
+  // list, which (like Bluesky) only shows when no purposes are asked for.
+  'app.bsky.graph.getLists': (q) => {
+    const all = q.get('actor') === ALICE.did ? state.myLists : q.get('actor') === BOB.did ? [SAVED_LIST, MOD_LIST, STARTER_LIST] : [];
+    const purposes = q.getAll('purposes');
+    return { lists: purposes.length ? all.filter((l) => purposes.some((p) => l.purpose.endsWith(`#${p}`))) : all };
+  },
+  'app.bsky.graph.getActorStarterPacks': (q) => ({ starterPacks: q.get('actor') === BOB.did ? [STARTER_PACK] : [] }),
   'app.bsky.graph.getList': (q) => {
-    const list = [...state.myLists, SAVED_LIST, MOD_LIST].find((l) => l.uri === q.get('list'));
+    const list = [...state.myLists, SAVED_LIST, MOD_LIST, STARTER_LIST].find((l) => l.uri === q.get('list'));
     if (!list) return RECORD_NOT_FOUND;
-    const items = state.listItems[list.uri] ?? [];
+    const items = state.listItems[list.uri] ?? (list === STARTER_LIST ? STARTER_ITEMS : []);
     const viewer = list.uri === MOD_LIST.uri ? { muted: state.mutedLists.some((l) => l.uri === list.uri) } : list.viewer;
     return { list: { ...list, viewer, listItemCount: items.length }, items };
   },

@@ -48,9 +48,10 @@ test('the header: name and pill take turns, stats under them, photo as tall as b
   expect(row.height).toBe(24);
   expect(Math.abs(avatar.y - row.y)).toBeLessThan(1);
   expect(Math.abs(avatar.y + avatar.height - (stats.y + stats.height))).toBeLessThan(1);
-  // Side margins: 31 px (owner 2026-12-09: the same as the content inside the card's DID / PDS box).
-  expect(Math.round(row.x)).toBe(31);
-  expect(Math.round(avatar.x + avatar.width)).toBe(page.viewportSize()!.width - 31);
+  // Side margins: 25 px (owner 2026-12-09: between the old 18 and 31; the content inside the card's
+  // DID / PDS box lines up with them, the box itself 12 px from the edges).
+  expect(Math.round(row.x)).toBe(25);
+  expect(Math.round(avatar.x + avatar.width)).toBe(page.viewportSize()!.width - 25);
   // The name a bit bigger than before (22 px); the handle pill keeps the app's size.
   expect(await page.locator('[data-profile-name-row] h2').filter({ visible: true }).first().evaluate((el) => getComputedStyle(el).fontSize)).toBe('22px');
   // The name and the handle pill take turns in the same line (a looping animation).
@@ -63,7 +64,7 @@ test('the header: name and pill take turns, stats under them, photo as tall as b
   expect(share.height).toBe(32);
   // Only the active tab shows its name; the white pill slides to the tab tapped.
   const tabs = page.locator('[data-profile-tabs] button[aria-pressed]');
-  await expect(tabs).toHaveCount(5);
+  await expect(tabs).toHaveCount(7);
   const labelWidth = (i: number) => tabs.nth(i).locator('[data-tab-label]').evaluate((el) => el.getBoundingClientRect().width);
   await expect(tabs.nth(0)).toHaveAttribute('aria-pressed', 'true');
   await expect.poll(() => labelWidth(0)).toBeGreaterThan(20);
@@ -246,6 +247,42 @@ test("someone's Lists tab opens a list: Save / Pin to Home; a moderation list: M
   const details = page.getByRole('dialog', { name: 'Feed details' });
   await expect(details).toBeInViewport();
   await expect(details.getByRole('button', { name: 'Pinned' })).toHaveAttribute('aria-pressed', 'true'); // already pinned in the fake account
+});
+
+test("the profile's tabs are Bluesky's, in its order; Videos asks for videos, Starter packs opens its people", async ({ page }) => {
+  const filters: string[] = [];
+  page.on('request', (r) => { if (r.url().includes('getAuthorFeed')) filters.push(new URL(r.url()).searchParams.get('filter') ?? ''); });
+  const cardPhoto = await openBob(page);
+  await cardPhoto.click();
+  await page.waitForTimeout(1200);
+  const tabs = page.locator('[data-profile-tabs]').filter({ visible: true }).first().locator('button[aria-pressed]');
+  await expect(tabs).toHaveCount(7);
+  const names = await tabs.evaluateAll((els) => els.map((el) => el.getAttribute('aria-label') || el.textContent?.trim()));
+  expect(names).toEqual(['Posts', 'Replies', 'Media', 'Videos', 'Feeds', 'Lists', 'Starter packs']);
+  // All seven fit on a phone: the last one is fully on screen.
+  await expect(profileTab(page, 'Starter packs')).toBeInViewport({ ratio: 1 });
+
+  await profileTab(page, 'Videos').click();
+  await expect.poll(() => filters).toContain('posts_with_video');
+
+  // The Lists tab shows curated and moderation lists only, never a starter pack's list.
+  await profileTab(page, 'Lists').click();
+  await expect(page.locator('[data-profile-list="Science communicators"]')).toBeVisible();
+  await expect(page.locator('[data-profile-list="Photo walk crew"]')).toHaveCount(0);
+
+  await profileTab(page, 'Starter packs').click();
+  const pack = page.locator('[data-profile-starter-pack="Photo walk crew"]');
+  await expect(pack).toContainText('2 people');
+  await expect(pack).toContainText('41 joined');
+  await pack.click();
+  const drawer = page.getByRole('dialog', { name: 'List' });
+  await expect(drawer).toBeInViewport();
+  await expect(drawer).toContainText('Alice Mock');
+  await expect(drawer.getByRole('button', { name: 'Pin to Home' })).toHaveCount(0); // a starter pack can't be pinned
+  await expect(drawer.getByRole('button', { name: 'Mute accounts' })).toHaveCount(0);
+  await page.evaluate(() => history.back());
+  await expect(drawer).toHaveCount(0);
+  await expect(profileTab(page, 'Starter packs')).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('another tab starts at its top, even with the tabs joined to the top bar', async ({ page }) => {

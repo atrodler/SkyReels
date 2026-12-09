@@ -71,7 +71,7 @@ test('swipes change only the tabs of the page on screen; past its ends the menu 
   const pages: [number, string[]][] = [
     [1, ['search:explore', 'search:feeds', 'search:trends']],
     [3, ['messages:All', 'messages:Unread', 'messages:Requests']],
-    [4, ['profile:Posts', 'profile:Replies', 'profile:Media', 'profile:Feeds', 'profile:Lists']],
+    [4, ['profile:Posts', 'profile:Replies', 'profile:Media', 'profile:Videos', 'profile:Feeds', 'profile:Lists', 'profile:Starter packs']],
   ];
   for (const [button, tabs] of pages) {
     await dock(page, button).click();

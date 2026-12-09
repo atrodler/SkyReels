@@ -1068,16 +1068,56 @@ export const getActorFeeds = async (actor: string) => {
     } catch { return []; }
 }
 
+/** A profile's Lists tab: curated and moderation lists only, like Bluesky (a starter pack's own
+ *  list shows under Starter packs). Throws on failure, so the tab can offer "Try again". */
 export const getActorLists = async (actor: string) => {
-    if (!agent.session || !actor) return [];
-    try {
-        const res = await agent.app.bsky.graph.getLists({ actor });
-        return res.data.lists.map((l: any) => ({
-            ...mapLibraryList(l),
-            id: l.uri,
-            description: l.description as string | undefined,
-        }));
-    } catch { return []; }
+    if (!agent.session || !actor) throw new Error('getActorLists: no session yet');
+    const res = await agent.app.bsky.graph.getLists({ actor, limit: 100, purposes: ['modlist', 'curatelist'] } as any);
+    return res.data.lists.map((l: any) => ({
+        ...mapLibraryList(l),
+        id: l.uri,
+        description: l.description as string | undefined,
+    }));
+}
+
+/** A starter pack as a profile's Starter packs tab shows it (Bluesky's `starterPackViewBasic`). */
+export interface StarterPackInfo {
+    uri: string;
+    name: string;
+    description?: string;
+    /** The list of accounts in it (opens like a list). */
+    listUri?: string;
+    creatorHandle: string;
+    /** People in it, and people who joined Bluesky with it (this week / ever) — Bluesky's own counts. */
+    count: number;
+    joinedWeek: number;
+    joinedAllTime: number;
+}
+
+/** A profile's Starter packs tab (`app.bsky.graph.getActorStarterPacks`). Throws on failure. */
+export const getActorStarterPacks = async (actor: string): Promise<StarterPackInfo[]> => {
+    if (!agent.session || !actor) throw new Error('getActorStarterPacks: no session yet');
+    const out: StarterPackInfo[] = [];
+    let cursor: string | undefined;
+    for (let page = 0; page < 5; page++) {
+        const res = await agent.app.bsky.graph.getActorStarterPacks({ actor, limit: 100, cursor });
+        for (const sp of res.data.starterPacks as any[]) {
+            const record = sp.record ?? {};
+            out.push({
+                uri: sp.uri,
+                name: record.name || 'Starter pack',
+                description: record.description || undefined,
+                listUri: record.list,
+                creatorHandle: sp.creator?.handle ?? '',
+                count: sp.listItemCount ?? 0,
+                joinedWeek: sp.joinedWeekCount ?? 0,
+                joinedAllTime: sp.joinedAllTimeCount ?? 0,
+            });
+        }
+        cursor = res.data.cursor;
+        if (!cursor) break;
+    }
+    return out;
 }
 
 /** A list as the Library shows it. */
