@@ -329,7 +329,7 @@ export const PostTile: React.FC<{ post: Post; onOpen: () => void; blurred?: bool
                 : <TextPostThumbnail text={post.text || ''} className="absolute inset-0" />}
             <span className="absolute inset-x-0 top-0 h-6 bg-gradient-to-b from-black/35 to-transparent pointer-events-none" />
             <span className="absolute inset-x-0 bottom-0 h-7 bg-gradient-to-t from-black/45 to-transparent pointer-events-none" />
-            <span data-tile-kind={kind} className="absolute top-[3px] left-[3px] pointer-events-none">
+            <span data-tile-kind={kind} className="absolute top-[3px] left-[3px] flex pointer-events-none">
                 <Chip>
                     {kind === 'video' ? <Icons.Play size={7} strokeWidth={3} className="fill-white" />
                         : kind === 'text' ? <Icons.TextAlignStart size={8} strokeWidth={2.5} />

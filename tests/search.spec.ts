@@ -218,6 +218,12 @@ test('round 6: filters centred with Top / Latest left and the grid switch right;
   expect(kind.x - t.x).toBeLessThanOrEqual(4);
   expect(kind.y - t.y).toBeLessThanOrEqual(4);
   expect(t.x + t.width - (date.x + date.width)).toBeLessThanOrEqual(10);
+  // The kind and the date: same height, same distance from their edge.
+  const kindChip = (await tile.locator('[data-tile-kind] > span').boundingBox())!;
+  const dateChip = (await tile.locator('[data-tile-date]').locator('..').boundingBox())!;
+  expect(Math.abs(kindChip.y - dateChip.y)).toBeLessThanOrEqual(0.5);
+  expect(Math.abs(kindChip.height - dateChip.height)).toBeLessThanOrEqual(0.5);
+  expect(Math.abs((kindChip.x - t.x) - (t.x + t.width - dateChip.x - dateChip.width))).toBeLessThanOrEqual(0.5);
   expect(t.y + t.height - (who.y + who.height)).toBeLessThanOrEqual(4);
   await expect(tile.locator('[data-tile-author]')).toContainText('@');
 
