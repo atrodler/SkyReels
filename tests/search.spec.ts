@@ -176,3 +176,52 @@ test('links, @handles and #tags in a found post are coloured; a #tag searches it
   await card.getByText('#sunset').click();
   await expect(box(page)).toHaveValue('#sunset');
 });
+
+test('round 6: filters centred with Top / Latest left and the grid switch right; tiles and cards less flat', async ({ page }) => {
+  await openSearch(page);
+  await box(page).fill('mock');
+  await box(page).press('Enter');
+  const filters = page.locator('[data-search-filters]');
+  const centreOf = async () => { const b = (await filters.getByRole('radiogroup').boundingBox())!; return b.x + b.width / 2; };
+  const width = page.viewportSize()!.width;
+  // The main filters stay centred whatever shows next to them.
+  for (const f of ['All', 'Users', 'Posts', 'Feeds']) {
+    await filters.getByRole('radio', { name: f }).click();
+    await expect.poll(async () => Math.abs((await centreOf()) - width / 2)).toBeLessThanOrEqual(1);
+  }
+  await filters.getByRole('radio', { name: 'Posts' }).click();
+  const pill = (await filters.getByRole('radiogroup').boundingBox())!;
+  const sort = (await filters.locator('[data-search-sort]').boundingBox())!;
+  const view = (await filters.locator('[data-search-view]').boundingBox())!;
+  expect(sort.x + sort.width).toBeLessThanOrEqual(pill.x);
+  expect(sort.x).toBeGreaterThanOrEqual(0);
+  expect(view.x).toBeGreaterThanOrEqual(pill.x + pill.width);
+  expect(view.x + view.width).toBeLessThanOrEqual(width);
+
+  // A post card: the author pill on the first line, at the top even with little text.
+  const card = page.locator('[data-search-result="post"]').first();
+  await expect(card.locator('[data-author-pill]')).toBeVisible();
+  const top = (await card.boundingBox())!.y;
+  expect((await card.locator('[data-author-pill]').boundingBox())!.y - top).toBeLessThanOrEqual(8);
+
+  // Grid tiles: kind top left, date top right, author pill at the bottom, close to the edges.
+  await filters.getByRole('button', { name: 'Show as grid' }).click();
+  const tile = page.locator('[data-search-tile]').first();
+  const t = (await tile.boundingBox())!;
+  const kind = (await tile.locator('[data-tile-kind]').boundingBox())!;
+  const date = (await tile.locator('[data-tile-date]').boundingBox())!;
+  const who = (await tile.locator('[data-tile-author]').boundingBox())!;
+  expect(kind.x - t.x).toBeLessThanOrEqual(4);
+  expect(kind.y - t.y).toBeLessThanOrEqual(4);
+  expect(t.x + t.width - (date.x + date.width)).toBeLessThanOrEqual(10);
+  expect(t.y + t.height - (who.y + who.height)).toBeLessThanOrEqual(4);
+  await expect(tile.locator('[data-tile-author]')).toContainText('@');
+
+  // A person: Follow centred on the right.
+  await filters.getByRole('radio', { name: 'Users' }).click();
+  const person = page.locator('[data-search-result="user"]').first();
+  const p = (await person.boundingBox())!;
+  const follow = (await person.locator('[data-follow]').boundingBox())!;
+  expect(Math.abs(follow.y + follow.height / 2 - (p.y + p.height / 2))).toBeLessThanOrEqual(1.5);
+  expect(follow.height).toBe(28);
+});

@@ -34,6 +34,27 @@ const RowIcon: React.FC<{ name: string }> = ({ name }) => {
     return <span className="w-[30px] flex justify-center text-zinc-500 flex-shrink-0"><Icon size={16} /></span>;
 };
 
+/** A small round photo; an empty grey circle when there's none. */
+const Face: React.FC<{ src?: string; size: number }> = ({ src, size }) => src
+    ? <img src={src} alt="" className="rounded-full object-cover flex-shrink-0 bg-zinc-800" style={{ width: size, height: size }} />
+    : <span className="rounded-full flex-shrink-0 bg-zinc-700" style={{ width: size, height: size }} />;
+const pillLight = 'bg-white/[0.07] border border-white/10';
+const pillDark = 'bg-black/55 backdrop-blur-md border border-white/10';
+/** The @handle as a small pill. */
+const HandlePill: React.FC<{ handle: string }> = ({ handle }) => (
+    <span data-handle-pill className={`inline-flex items-center h-4 max-w-full min-w-0 rounded-full px-1.5 text-[9.5px] font-semibold text-zinc-300 ${pillLight}`}>
+        <span className="truncate">@{handle}</span>
+    </span>
+);
+/** Who: photo + (name) + @handle, as a small pill (round 6, owner 2026-12-09). */
+const AuthorPill: React.FC<{ avatar?: string; name?: string; handle: string; dark?: boolean; tiny?: boolean }> = ({ avatar, name, handle, dark, tiny }) => (
+    <span data-author-pill className={`inline-flex items-center gap-1 max-w-full min-w-0 rounded-full pl-[2px] ${tiny ? 'h-[15px] pr-1' : 'h-[18px] pr-1.5'} ${dark ? pillDark : pillLight}`}>
+        <Face src={avatar} size={tiny ? 11 : 14} />
+        {name && <span className="truncate flex-shrink text-[9.5px] font-bold text-white">{name}</span>}
+        <span className={`truncate ${name ? 'flex-shrink-[2] text-[8.5px] text-zinc-400 font-semibold' : tiny ? 'text-[7.5px] tracking-[-0.01em] text-white/90 font-bold' : 'text-[8.5px] text-white/90 font-bold'}`}>@{handle}</span>
+    </span>
+);
+
 /** The part of `text` that matches `query`, in blue. */
 const Highlight: React.FC<{ text: string; query: string }> = ({ text, query }) => {
     const q = query.trim().replace(/^[#@]/, '');
@@ -71,16 +92,25 @@ export const SearchHistory: React.FC<{ onSearch: (q: string) => void; onOpenUser
                     <div key={e.kind === 'user' ? e.did : `${e.kind}:${e.q}`} data-history-entry={e.kind} role="button"
                         onClick={() => e.kind === 'user' ? onOpenUser(e.did) : onSearch(e.q)}
                         className={`${row} cursor-pointer active:bg-white/5`}>
-                        <RowIcon name={e.kind === 'user' ? 'User' : e.kind === 'tag' ? 'Hash' : 'History'} />
                         {e.kind === 'user' ? (
                             <>
+                                <span className="w-[30px] flex justify-center flex-shrink-0"><Face src={e.avatar} size={30} /></span>
                                 <div className="flex-1 min-w-0">
-                                    <div className="text-[13px] font-bold leading-tight truncate">{e.name}</div>
-                                    <div className="text-[10.5px] text-zinc-500 truncate">@{e.handle}</div>
+                                    <div className="text-[13px] font-bold leading-tight truncate">{e.name || e.handle}</div>
+                                    <div className="flex mt-0.5 min-w-0"><HandlePill handle={e.handle} /></div>
                                 </div>
-                                {e.avatar ? <img src={e.avatar} alt="" className="w-[34px] h-[34px] rounded-full object-cover flex-shrink-0" /> : null}
                             </>
-                        ) : <span className="flex-1 min-w-0 truncate text-[13px] font-semibold text-zinc-200">{e.q}</span>}
+                        ) : e.kind === 'tag' ? (
+                            <>
+                                <RowIcon name="Hash" />
+                                <span className="flex-1 min-w-0 flex"><span data-tag-pill className="inline-flex items-center h-5 max-w-full rounded-full bg-blue-500/15 text-blue-300 px-2 text-[12px] font-bold"><span className="truncate">{e.q.startsWith('#') ? e.q : `#${e.q}`}</span></span></span>
+                            </>
+                        ) : (
+                            <>
+                                <RowIcon name="History" />
+                                <span className="flex-1 min-w-0 truncate text-[13px] font-semibold text-zinc-200">{e.q}</span>
+                            </>
+                        )}
                         <button aria-label="Remove from history" onClick={(ev) => { ev.stopPropagation(); removeSearchHistory(e); }} className="text-zinc-600 p-1 -mr-1 flex-shrink-0">
                             <Icons.X size={13} />
                         </button>
@@ -196,20 +226,21 @@ export const UserResult: React.FC<{ user: User; onOpen: () => void }> = ({ user,
     return (
         <div data-search-result="user" onClick={onOpen} className={card}>
             <img src={user.avatarUrl} alt="" className={`${PIC} rounded-full object-cover border border-black/40 bg-zinc-900`} />
-            <div className="flex-1 min-w-0 flex flex-col justify-center">
-                <div className="flex items-center gap-2 h-4">
-                    <span className="flex-1 min-w-0 truncate text-[12px] font-bold">{user.displayName}</span>
-                    <button onClick={toggle} disabled={busy} data-follow
-                        className={`h-[21px] px-3 rounded-full text-[9.5px] font-bold flex items-center flex-shrink-0 active:scale-95 ${followUri ? 'bg-white/10 border border-white/10 text-zinc-300' : 'bg-white text-black'}`}>
-                        {followUri ? 'Following' : 'Follow'}
-                    </button>
+            <div className="flex-1 min-w-0 flex flex-col justify-center gap-px">
+                <div className="truncate text-[12px] font-bold leading-4">{user.displayName}</div>
+                <div className="flex items-center gap-1 min-w-0">
+                    <HandlePill handle={user.handle} />
+                    {user.viewer?.followedBy && <span data-follows-you className="flex-shrink-0 inline-flex items-center h-4 rounded-full px-1.5 text-[8.5px] font-bold text-sky-300 bg-sky-400/15">Follows you</span>}
                 </div>
-                <div className="truncate text-[10.5px] leading-[14px] text-zinc-500">@{user.handle}
-                    {user.viewer?.followedBy && <span data-follows-you className="ml-1 text-[8.5px] font-bold text-zinc-300 bg-white/10 rounded px-1 py-px">Follows you</span>}</div>
-                <div className="truncate text-[9.5px] leading-[14px] text-zinc-500">
-                    {counted ? <>{num(user.postsCount, 'posts')} · {num(user.followers, 'followers')} · {num(user.following, 'following')}</> : ' '}
+                <div className="truncate text-[9.5px] leading-[13px] text-zinc-500">
+                    {counted ? <>{num(user.postsCount, 'posts')} · {num(user.followers, 'followers')} · {num(user.following, 'following')}</> : '\u00a0'}
                 </div>
             </div>
+            {/* Centred on the right (owner 2026-12-09). */}
+            <button onClick={toggle} disabled={busy} data-follow
+                className={`h-7 rounded-full text-[10.5px] font-bold flex items-center flex-shrink-0 active:scale-95 ${followUri ? 'px-3.5 bg-white/10 border border-white/10 text-zinc-300' : 'px-4 bg-white text-black'}`}>
+                {followUri ? 'Following' : 'Follow'}
+            </button>
         </div>
     );
 };
@@ -230,8 +261,12 @@ export const FeedResult: React.FC<{ feed: any; saved: boolean; onOpen: () => voi
                 : <span className={`${PIC} rounded-xl bg-white/5 border border-white/10 flex items-center justify-center text-zinc-500`}><Icons.Rss size={18} /></span>}
             <div className="flex-1 min-w-0 flex flex-col justify-center">
                 <div className="truncate text-[12px] font-bold h-4 leading-4">{feed.name}</div>
-                <div className="truncate text-[10.5px] leading-[14px] text-zinc-400">{feed.description || ' '}</div>
-                <div className="truncate text-[9.5px] leading-[14px] text-zinc-500">by @{feed.creatorHandle}{feed.subscribers ? <> · {num(Number(feed.subscribers), 'likes')}</> : null}</div>
+                <div className="truncate text-[10.5px] leading-[14px] text-zinc-400">{feed.description || '\u00a0'}</div>
+                <div className="flex items-center gap-1 min-w-0 h-[18px] text-[9.5px] text-zinc-500">
+                    <span className="flex-shrink-0">by</span>
+                    <span className="min-w-0 flex"><AuthorPill avatar={feed.creatorAvatar} handle={feed.creatorHandle || ''} /></span>
+                    {feed.subscribers ? <span className="flex-shrink-0">· {num(Number(feed.subscribers), 'likes')}</span> : null}
+                </div>
             </div>
             <button aria-label="Feed info" onClick={(e) => { e.stopPropagation(); onInfo?.(feed); }} className="p-2 text-zinc-500 active:scale-95 flex-shrink-0"><Icons.Info size={18} /></button>
             <button aria-label={saved ? 'Remove feed' : 'Save feed'} aria-pressed={saved} onClick={save} disabled={busy}
@@ -261,36 +296,51 @@ export const PostResult: React.FC<{ post: Post; onOpen: () => void; blurred?: bo
             ) : (
                 <span data-text-only className={`${PIC} rounded-lg bg-white/[0.06] border border-white/10 flex items-center justify-center text-zinc-500`}><Icons.TextAlignStart size={18} /></span>
             )}
-            <div className="flex-1 min-w-0 flex flex-col justify-center">
-                <div className="flex items-center gap-2 h-4">
-                    <span className="flex-1 min-w-0 truncate text-[11px] font-bold text-zinc-300">@{post.author.handle}</span>
+            {/* From the top, also with little text: who and when always on the first line (owner 2026-12-09). */}
+            <div data-post-body className="flex-1 min-w-0 self-stretch pt-[6px] flex flex-col justify-start gap-[2px]">
+                <div className="flex items-center gap-2 h-[18px]">
+                    <span className="flex-1 min-w-0 flex"><AuthorPill avatar={post.author.avatarUrl} name={post.author.displayName} handle={post.author.handle} /></span>
                     <span data-post-date className="text-[9.5px] text-zinc-500 font-semibold flex-shrink-0">{dayAndAgo(post.createdAt)}</span>
                 </div>
-                <div className="text-[11px] leading-[14px] text-zinc-200 line-clamp-2 break-words">{post.text ? linkifyText(post.text, onHandle, post.facets, onTag) : ' '}</div>
+                <div className="text-[11px] leading-[14px] text-zinc-200 line-clamp-2 break-words">{post.text ? linkifyText(post.text, onHandle, post.facets, onTag) : '\u00a0'}</div>
             </div>
         </div>
     );
 };
 
-/** A post in the gallery grid: a 3:4 tile (▶ a video, 1/n several photos, the text for a text-only post). */
+/**
+ * A post in the gallery grid (round 6 "A", owner 2026-12-09): a 3:4 tile with its kind top left (▶ video,
+ * a photo, 1/n photos, text), its date top right and the author's photo + full @handle at the bottom,
+ * all small and close to the edges so the picture shows.
+ */
+const Chip: React.FC<{ children: React.ReactNode; className?: string }> = ({ children, className = '' }) => (
+    <span className={`inline-flex items-center gap-0.5 h-[15px] rounded-full px-1 text-[7.5px] font-bold text-white whitespace-nowrap ${pillDark} ${className}`}>{children}</span>
+);
 export const PostTile: React.FC<{ post: Post; onOpen: () => void; blurred?: boolean }> = ({ post, onOpen, blurred }) => {
     const [broken, setBroken] = useState(false);
     const pic = post.thumbUrl || post.imageUrl;
     const count = post.images?.length ?? 0;
+    const showPic = !!pic && !broken;
+    const kind = post.videoUrl ? 'video' : !showPic ? 'text' : count > 1 ? 'photos' : 'photo';
     return (
         <div data-search-tile onClick={onOpen} className="relative aspect-[3/4] rounded-lg overflow-hidden border border-white/5 bg-zinc-900 cursor-pointer active:scale-[0.98] transition-transform">
-            {pic && !broken ? (
-                <>
-                    <img src={pic} alt="" onError={() => setBroken(true)} className={`w-full h-full object-cover ${blurred ? 'blur-md scale-110' : ''}`} />
-                    {post.videoUrl && <span className="absolute top-1.5 right-1.5 p-1 rounded bg-black/50 border border-white/10"><Icons.Play size={10} className="fill-white text-white" /></span>}
-                    {!post.videoUrl && count > 1 && <span className="absolute top-1.5 right-1.5 text-[8px] font-black bg-black/60 rounded px-1 py-0.5">1/{count}</span>}
-                </>
-            ) : <TextPostThumbnail text={post.text || ''} className="absolute inset-0" />}
-            {/* Who and when, over a shade at the bottom. */}
-            <div className="absolute inset-x-0 bottom-0 pt-6 pb-1.5 px-1.5 bg-gradient-to-t from-black/85 via-black/50 to-transparent pointer-events-none">
-                <div data-tile-author className="truncate text-[10px] font-bold leading-[13px]">@{post.author.handle}</div>
-                <div data-tile-date className="truncate text-[9px] text-white/70 font-semibold leading-[12px]">{dayAndAgo(post.createdAt)}</div>
-            </div>
+            {showPic
+                ? <img src={pic} alt="" onError={() => setBroken(true)} className={`w-full h-full object-cover ${blurred ? 'blur-md scale-110' : ''}`} />
+                : <TextPostThumbnail text={post.text || ''} className="absolute inset-0" />}
+            <span className="absolute inset-x-0 top-0 h-6 bg-gradient-to-b from-black/35 to-transparent pointer-events-none" />
+            <span className="absolute inset-x-0 bottom-0 h-7 bg-gradient-to-t from-black/45 to-transparent pointer-events-none" />
+            <span data-tile-kind={kind} className="absolute top-[3px] left-[3px] pointer-events-none">
+                <Chip>
+                    {kind === 'video' ? <Icons.Play size={7} strokeWidth={3} className="fill-white" />
+                        : kind === 'text' ? <Icons.TextAlignStart size={8} strokeWidth={2.5} />
+                        : kind === 'photos' ? <><Icons.Images size={8} strokeWidth={2.5} />1/{count}</>
+                        : <Icons.Image size={8} strokeWidth={2.5} />}
+                </Chip>
+            </span>
+            <span className="absolute top-[3px] right-[3px] max-w-[calc(100%-30px)] flex pointer-events-none"><Chip className="min-w-0"><span data-tile-date className="truncate">{dayAndAgo(post.createdAt)}</span></Chip></span>
+            <span data-tile-author className="absolute bottom-[3px] left-[3px] right-[3px] flex pointer-events-none">
+                <AuthorPill avatar={post.author.avatarUrl} handle={post.author.handle} dark tiny />
+            </span>
         </div>
     );
 };
@@ -314,31 +364,38 @@ export const mixResults = (users: User[], posts: Post[], feeds: any[]): SearchRe
     return [...out, ...extras];
 };
 
-/** The filters at the bottom; Top / Latest next to them when posts are shown. */
+/**
+ * The filters at the bottom, always centred; Top / Latest on their left (when posts show) and the
+ * list / grid switch on their right (Posts only) — owner 2026-12-09.
+ */
 export const SearchFilters: React.FC<{
     filter: SearchFilter; onFilter: (f: SearchFilter) => void; sort: SearchSort; onSort: (s: SearchSort) => void; view: PostsView; onView: (v: PostsView) => void;
 }> = ({ filter, onFilter, sort, onSort, view, onView }) => (
-    <div data-search-filters className="absolute bottom-3 inset-x-0 flex justify-center gap-1.5 z-30 pointer-events-none">
+    <div data-search-filters className="absolute bottom-3 inset-x-0 px-2 grid grid-cols-[1fr_auto_1fr] items-center gap-1.5 z-30 pointer-events-none">
+        <div className="flex justify-end min-w-0">
+            {(filter === 'ALL' || filter === 'POSTS') && (
+                <button data-search-sort aria-label={`Order: ${sort === 'top' ? 'Top' : 'Latest'}`} onClick={() => onSort(sort === 'top' ? 'latest' : 'top')}
+                    className="pointer-events-auto h-[40px] rounded-full bg-black/60 backdrop-blur-xl border border-white/15 flex items-center px-2.5 gap-1 text-[11px] font-bold shadow-2xl flex-shrink-0">
+                    <Icons.ArrowDownUp size={12} />{sort === 'top' ? 'Top' : 'Latest'}
+                </button>
+            )}
+        </div>
         <div role="radiogroup" aria-label="Show" className="pointer-events-auto h-[40px] rounded-full bg-black/60 backdrop-blur-xl border border-white/15 flex items-center p-1 gap-0.5 shadow-2xl">
             {(['ALL', 'USERS', 'POSTS', 'FEEDS'] as const).map((f) => (
                 <button key={f} role="radio" aria-checked={filter === f} onClick={() => onFilter(f)}
-                    className={`h-full px-3 rounded-full flex items-center text-[11px] font-bold transition-colors ${filter === f ? 'bg-white text-black' : 'text-white/60'}`}>
+                    className={`h-full px-2.5 rounded-full flex items-center text-[11px] font-bold transition-colors ${filter === f ? 'bg-white text-black' : 'text-white/60'}`}>
                     {f === 'ALL' ? 'All' : f === 'USERS' ? 'Users' : f === 'POSTS' ? 'Posts' : 'Feeds'}
                 </button>
             ))}
         </div>
-        {(filter === 'ALL' || filter === 'POSTS') && (
-            <button data-search-sort aria-label={`Order: ${sort === 'top' ? 'Top' : 'Latest'}`} onClick={() => onSort(sort === 'top' ? 'latest' : 'top')}
-                className="pointer-events-auto h-[40px] rounded-full bg-black/60 backdrop-blur-xl border border-white/15 flex items-center px-3 gap-1 text-[11px] font-bold shadow-2xl">
-                <Icons.ArrowDownUp size={12} />{sort === 'top' ? 'Top' : 'Latest'}
-            </button>
-        )}
-        {filter === 'POSTS' && (
-            // Shows the view it switches to.
-            <button data-search-view aria-label={view === 'cards' ? 'Show as grid' : 'Show as list'} onClick={() => onView(view === 'cards' ? 'grid' : 'cards')}
-                className="pointer-events-auto w-[40px] h-[40px] rounded-full bg-black/60 backdrop-blur-xl border border-white/15 flex items-center justify-center shadow-2xl flex-shrink-0">
-                {view === 'cards' ? <Icons.LayoutGrid size={16} /> : <Icons.Rows3 size={16} />}
-            </button>
-        )}
+        <div className="flex justify-start min-w-0">
+            {filter === 'POSTS' && (
+                // Shows the view it switches to.
+                <button data-search-view aria-label={view === 'cards' ? 'Show as grid' : 'Show as list'} onClick={() => onView(view === 'cards' ? 'grid' : 'cards')}
+                    className="pointer-events-auto w-[40px] h-[40px] rounded-full bg-black/60 backdrop-blur-xl border border-white/15 flex items-center justify-center shadow-2xl flex-shrink-0">
+                    {view === 'cards' ? <Icons.LayoutGrid size={16} /> : <Icons.Rows3 size={16} />}
+                </button>
+            )}
+        </div>
     </div>
 );
