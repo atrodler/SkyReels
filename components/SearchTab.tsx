@@ -1017,8 +1017,9 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
 
     const isTransparentHeader = activeTab === 'EXPLORE' && !isSearchMode;
 
+    // overflow: clip, not just hidden: a hidden box can still be scrolled sideways (a tap on a filter left the whole page 115 px off).
     return (
-        <div className="w-full h-full bg-[#050505] text-white flex flex-col relative overflow-hidden">
+        <div className="w-full h-full bg-[#050505] text-white flex flex-col relative overflow-hidden overflow-clip">
             <div className={`absolute top-0 left-0 right-0 z-[60] h-[52px] flex items-start pt-[7px] justify-center pointer-events-none px-[57px] transition-opacity duration-300 ${isFullScreen ? 'opacity-0' : 'opacity-100'}`}>
                 <div className={`absolute inset-0 bg-[#0a0a0a]/90 backdrop-blur-xl border-b border-white/5 transition-all duration-300 pointer-events-auto ${isTransparentHeader ? 'opacity-0 !border-transparent pointer-events-none' : 'opacity-100'}`} />
                 <div className={`pointer-events-auto relative z-10 h-[40px] flex items-center bg-black/60 backdrop-blur-3xl border border-white/20 rounded-full shadow-2xl mx-auto transition-all duration-300 ${isSearchMode ? 'w-full px-2' : 'p-1 gap-1'}`}>
@@ -1103,6 +1104,8 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                             {!isSearching && shownResults.length === 0 && <div data-search-nothing className="pt-16 text-center text-[13px] text-gray-500">No {searchCategory === 'ALL' ? 'results' : searchCategory.toLowerCase()} for “{submittedQuery}”.</div>}
                             {(isLoadingMore.posts || isLoadingMore.users || isLoadingMore.feeds) && <div className="py-4 flex justify-center"><Icons.Loader2 className="animate-spin text-gray-500" size={16} /></div>}
                         </div>
+                        {/* A soft shade rising from the dock, so the filters stand out over the results (owner 2026-12-09). */}
+                        <div data-search-shade aria-hidden="true" className="absolute inset-x-0 bottom-0 h-24 z-20 pointer-events-none bg-gradient-to-t from-black/80 via-black/40 to-transparent" />
                         <SearchFilters filter={searchCategory} onFilter={(f) => { setSearchCategory(f); searchResultsRef.current?.scrollTo({ top: 0 }); }} sort={searchSort} onSort={changeSort} view={postsView} onView={(v) => { setPostsView(v); savePostsView(v); }} />
                         </div>
                     )}

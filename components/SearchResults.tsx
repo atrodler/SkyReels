@@ -365,9 +365,18 @@ export const mixResults = (users: User[], posts: Post[], feeds: any[]): SearchRe
 };
 
 /**
- * The filters at the bottom, always centred; Top / Latest on their left (when posts show) and the
- * list / grid switch on their right (Posts only) — owner 2026-12-09.
+ * The filters at the bottom, always centred, in the style of Explore's topic bar (owner 2026-12-09):
+ * icons, the chosen one white with its name, which opens and closes smoothly as the choice moves.
+ * Top / Latest on their left (when posts show) and the list / grid switch on their right (Posts only).
  */
+const FILTERS = [
+    { value: 'ALL', label: 'All', icon: 'Layers' },
+    { value: 'USERS', label: 'Users', icon: 'Users' },
+    { value: 'POSTS', label: 'Posts', icon: 'MessageSquareText' },
+    { value: 'FEEDS', label: 'Feeds', icon: 'Rss' },
+] as const;
+const glass = 'pointer-events-auto h-[42px] rounded-full bg-black/50 backdrop-blur-xl border border-white/10 shadow-[0_8px_30px_rgba(0,0,0,0.45)] flex items-center flex-shrink-0';
+const EASE = 'cubic-bezier(0.32,0.72,0,1)';
 export const SearchFilters: React.FC<{
     filter: SearchFilter; onFilter: (f: SearchFilter) => void; sort: SearchSort; onSort: (s: SearchSort) => void; view: PostsView; onView: (v: PostsView) => void;
 }> = ({ filter, onFilter, sort, onSort, view, onView }) => (
@@ -375,24 +384,32 @@ export const SearchFilters: React.FC<{
         <div className="flex justify-end min-w-0">
             {(filter === 'ALL' || filter === 'POSTS') && (
                 <button data-search-sort aria-label={`Order: ${sort === 'top' ? 'Top' : 'Latest'}`} onClick={() => onSort(sort === 'top' ? 'latest' : 'top')}
-                    className="pointer-events-auto h-[40px] rounded-full bg-black/60 backdrop-blur-xl border border-white/15 flex items-center px-2.5 gap-1 text-[11px] font-bold shadow-2xl flex-shrink-0">
-                    <Icons.ArrowDownUp size={12} />{sort === 'top' ? 'Top' : 'Latest'}
+                    className={`${glass} px-3 gap-1 text-[12px] font-bold text-gray-200 active:scale-95`}>
+                    <Icons.ArrowDownUp size={13} strokeWidth={2.25} />{sort === 'top' ? 'Top' : 'Latest'}
                 </button>
             )}
         </div>
-        <div role="radiogroup" aria-label="Show" className="pointer-events-auto h-[40px] rounded-full bg-black/60 backdrop-blur-xl border border-white/15 flex items-center p-1 gap-0.5 shadow-2xl">
-            {(['ALL', 'USERS', 'POSTS', 'FEEDS'] as const).map((f) => (
-                <button key={f} role="radio" aria-checked={filter === f} onClick={() => onFilter(f)}
-                    className={`h-full px-2.5 rounded-full flex items-center text-[11px] font-bold transition-colors ${filter === f ? 'bg-white text-black' : 'text-white/60'}`}>
-                    {f === 'ALL' ? 'All' : f === 'USERS' ? 'Users' : f === 'POSTS' ? 'Posts' : 'Feeds'}
-                </button>
-            ))}
+        <div role="radiogroup" aria-label="Show" className={`${glass} px-1`}>
+            {FILTERS.map((f) => {
+                const on = filter === f.value;
+                const Icon = Icons[f.icon];
+                return (
+                    <button key={f.value} role="radio" aria-checked={on} aria-label={f.label} onClick={() => onFilter(f.value)}
+                        style={{ transition: `background-color 250ms ${EASE}, color 250ms ${EASE}, padding 300ms ${EASE}` }}
+                        className={`h-[32px] min-w-[34px] rounded-full flex items-center justify-center text-[12px] font-bold active:scale-95 ${on ? 'bg-white text-black px-3' : 'text-gray-300 px-[9.5px]'}`}>
+                        <Icon size={on ? 13 : 15} strokeWidth={2.25} className="flex-shrink-0" />
+                        {/* The name opens on the chosen filter and closes on the one left. */}
+                        <span aria-hidden="true" style={{ transition: `max-width 300ms ${EASE}, opacity 200ms ${EASE}, margin 300ms ${EASE}` }}
+                            className={`overflow-hidden whitespace-nowrap ${on ? 'max-w-[48px] opacity-100 ml-1.5' : 'max-w-0 opacity-0 ml-0'}`}>{f.label}</span>
+                    </button>
+                );
+            })}
         </div>
         <div className="flex justify-start min-w-0">
             {filter === 'POSTS' && (
                 // Shows the view it switches to.
                 <button data-search-view aria-label={view === 'cards' ? 'Show as grid' : 'Show as list'} onClick={() => onView(view === 'cards' ? 'grid' : 'cards')}
-                    className="pointer-events-auto w-[40px] h-[40px] rounded-full bg-black/60 backdrop-blur-xl border border-white/15 flex items-center justify-center shadow-2xl flex-shrink-0">
+                    className={`${glass} w-[42px] justify-center text-gray-200 active:scale-95`}>
                     {view === 'cards' ? <Icons.LayoutGrid size={16} /> : <Icons.Rows3 size={16} />}
                 </button>
             )}

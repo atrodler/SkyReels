@@ -184,6 +184,8 @@ test('round 6: filters centred with Top / Latest left and the grid switch right;
   const filters = page.locator('[data-search-filters]');
   const centreOf = async () => { const b = (await filters.getByRole('radiogroup').boundingBox())!; return b.x + b.width / 2; };
   const width = page.viewportSize()!.width;
+  // Explore's pages slide to Search first; a tap mid-slide would scroll them.
+  await expect.poll(async () => Math.abs((await centreOf()) - width / 2)).toBeLessThanOrEqual(1);
   // The main filters stay centred whatever shows next to them.
   for (const f of ['All', 'Users', 'Posts', 'Feeds']) {
     await filters.getByRole('radio', { name: f }).click();
