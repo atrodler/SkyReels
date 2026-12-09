@@ -42,7 +42,7 @@ const pillLight = 'bg-white/[0.07] border border-white/10';
 const pillDark = 'bg-black/55 backdrop-blur-md border border-white/10';
 /** The @handle as a small pill. */
 const HandlePill: React.FC<{ handle: string }> = ({ handle }) => (
-    <span data-handle-pill className={`inline-flex items-center h-4 max-w-full min-w-0 rounded-full px-1.5 text-[9.5px] font-semibold text-zinc-300 ${pillLight}`}>
+    <span data-handle-pill className="inline-flex items-center h-4 max-w-full min-w-0 rounded-full px-1.5 text-[9.5px] font-semibold text-blue-400 bg-blue-500/10 border border-blue-400/15">
         <span className="truncate">@{handle}</span>
     </span>
 );
@@ -51,7 +51,7 @@ const AuthorPill: React.FC<{ avatar?: string; name?: string; handle: string; dar
     <span data-author-pill className={`inline-flex items-center gap-1 max-w-full min-w-0 rounded-full pl-[2px] ${tiny ? 'h-[15px] pr-1' : 'h-[18px] pr-1.5'} ${dark ? pillDark : pillLight}`}>
         <Face src={avatar} size={tiny ? 11 : 14} />
         {name && <span className="truncate flex-shrink text-[9.5px] font-bold text-white">{name}</span>}
-        <span className={`truncate ${name ? 'flex-shrink-[2] text-[8.5px] text-zinc-400 font-semibold' : tiny ? 'text-[7.5px] tracking-[-0.01em] text-white/90 font-bold' : 'text-[8.5px] text-white/90 font-bold'}`}>@{handle}</span>
+        <span className={`truncate ${name ? 'flex-shrink-[2] text-[8.5px] text-blue-400 font-semibold' : tiny ? 'text-[7.5px] tracking-[-0.01em] text-white/90 font-bold' : 'text-[8.5px] text-blue-400 font-bold'}`}>@{handle}</span>
     </span>
 );
 
@@ -173,7 +173,7 @@ export const SearchSuggestions: React.FC<{
                             <RowIcon name="User" />
                             <div className="flex-1 min-w-0">
                                 <div className="text-[13px] font-bold leading-tight truncate"><Highlight text={u.displayName} query={q} /></div>
-                                <div className="text-[10.5px] text-zinc-500 truncate">@<Highlight text={u.handle} query={q} />
+                                <div className="text-[10.5px] text-zinc-500 truncate"><span className="text-blue-400">@<Highlight text={u.handle} query={q} /></span>
                                     {u.viewer?.following ? <span className="text-zinc-400"> · You follow</span> : u.viewer?.followedBy ? <span className="text-zinc-400"> · Follows you</span> : null}</div>
                             </div>
                             <img src={u.avatarUrl} alt="" className="w-[34px] h-[34px] rounded-full object-cover flex-shrink-0" />
@@ -189,7 +189,7 @@ export const SearchSuggestions: React.FC<{
                             <RowIcon name="Rss" />
                             <div className="flex-1 min-w-0">
                                 <div className="text-[13px] font-bold leading-tight truncate"><Highlight text={f.name || ''} query={q} /></div>
-                                <div className="text-[10.5px] text-zinc-500 truncate">by @{f.creatorHandle}</div>
+                                <div className="text-[10.5px] text-zinc-500 truncate">by <span className="text-blue-400">@{f.creatorHandle}</span></div>
                             </div>
                             {f.avatar ? <img src={f.avatar} alt="" className="w-[34px] h-[34px] rounded-lg object-cover flex-shrink-0" /> : null}
                         </div>
@@ -302,7 +302,7 @@ export const PostResult: React.FC<{ post: Post; onOpen: () => void; blurred?: bo
                     <span className="flex-1 min-w-0 flex"><AuthorPill avatar={post.author.avatarUrl} name={post.author.displayName} handle={post.author.handle} /></span>
                     <span data-post-date className="text-[9.5px] text-zinc-500 font-semibold flex-shrink-0">{dayAndAgo(post.createdAt)}</span>
                 </div>
-                <div className="text-[11px] leading-[14px] text-zinc-200 line-clamp-2 break-words">{post.text ? linkifyText(post.text, onHandle, post.facets, onTag) : '\u00a0'}</div>
+                <div data-post-text className="text-[11px] leading-[14px] text-zinc-200 line-clamp-2 break-words">{post.text ? linkifyText(post.text, onHandle, post.facets, onTag) : '\u00a0'}</div>
             </div>
         </div>
     );
@@ -367,12 +367,13 @@ export const mixResults = (users: User[], posts: Post[], feeds: any[]): SearchRe
 /**
  * The filters at the bottom, always centred, in the style of Explore's topic bar (owner 2026-12-09):
  * icons, the chosen one white with its name, which opens and closes smoothly as the choice moves.
- * Top / Latest on their left (when posts show) and the list / grid switch on their right (Posts only).
+ * Top / Latest on their left and the list / grid switch on their right, in Posts only (in All the order
+ * would mix people and feeds, owner 2026-12-09); swipes move between the filters too.
  */
-const FILTERS = [
+export const SEARCH_FILTERS = [
     { value: 'ALL', label: 'All', icon: 'Layers' },
     { value: 'USERS', label: 'Users', icon: 'Users' },
-    { value: 'POSTS', label: 'Posts', icon: 'MessageSquareText' },
+    { value: 'POSTS', label: 'Posts', icon: 'GalleryVerticalEnd' },
     { value: 'FEEDS', label: 'Feeds', icon: 'Rss' },
 ] as const;
 const glass = 'pointer-events-auto h-[42px] rounded-full bg-black/50 backdrop-blur-xl border border-white/10 shadow-[0_8px_30px_rgba(0,0,0,0.45)] flex items-center flex-shrink-0';
@@ -382,7 +383,7 @@ export const SearchFilters: React.FC<{
 }> = ({ filter, onFilter, sort, onSort, view, onView }) => (
     <div data-search-filters className="absolute bottom-3 inset-x-0 px-2 grid grid-cols-[1fr_auto_1fr] items-center gap-1.5 z-30 pointer-events-none">
         <div className="flex justify-end min-w-0">
-            {(filter === 'ALL' || filter === 'POSTS') && (
+            {filter === 'POSTS' && (
                 <button data-search-sort aria-label={`Order: ${sort === 'top' ? 'Top' : 'Latest'}`} onClick={() => onSort(sort === 'top' ? 'latest' : 'top')}
                     className={`${glass} px-3 gap-1 text-[12px] font-bold text-gray-200 active:scale-95`}>
                     <Icons.ArrowDownUp size={13} strokeWidth={2.25} />{sort === 'top' ? 'Top' : 'Latest'}
@@ -390,7 +391,7 @@ export const SearchFilters: React.FC<{
             )}
         </div>
         <div role="radiogroup" aria-label="Show" className={`${glass} px-1`}>
-            {FILTERS.map((f) => {
+            {SEARCH_FILTERS.map((f) => {
                 const on = filter === f.value;
                 const Icon = Icons[f.icon];
                 return (

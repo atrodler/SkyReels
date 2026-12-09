@@ -2,7 +2,7 @@
 
 import { Post, User } from '../types';
 import { getFeedInfo, getPopularFeeds, getTopicFeeds, getProfile, searchFeeds, searchPosts, searchUsers, getProfilesOf, agent, getTimeline } from '../services/atp';
-import { SearchHistory, SearchSuggestions, SearchFilters, UserResult, FeedResult, PostResult, PostTile, loadPostsView, savePostsView, type PostsView, mixResults, rememberUser, type SearchFilter, type SearchSort } from './SearchResults';
+import { SearchHistory, SearchSuggestions, SearchFilters, UserResult, FeedResult, PostResult, PostTile, loadPostsView, savePostsView, type PostsView, mixResults, rememberUser, type SearchFilter, type SearchSort, SEARCH_FILTERS } from './SearchResults';
 import { addSearchHistory, getSearchHistory } from '../services/searchHistory';
 
 import { useHiddenPostUris, useModerationOpts } from '../hooks/usePreferences';
@@ -23,7 +23,8 @@ import { useGestures } from '../hooks/useGestures';
 import { RefreshIndicator } from './RefreshIndicator';
 import { useImagePreload } from '../hooks/useImagePreload';
 import { OUT_OF_FOCUS_CLASS, TAB_SWIPE_SETTLE_MS } from '../config';
-import type { SwipeDirection, SubTabSwipe } from '../hooks/useTabSwipe';
+import { animateValue, type SwipeDirection, type SubTabSwipe } from '../hooks/useTabSwipe';
+import { flushSync } from 'react-dom';
 import type { DockLevels } from '../utils/dockTap';
 
 // ... interfaces
@@ -423,6 +424,31 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
 
     useImperativeHandle(ref, () => ({
         subTabMover: (direction) => {
+            if (isSearchMode && !isViewingPost && submittedQuery && searchQuery.trim() === submittedQuery) {
+                // On the results a swipe moves between the filters (owner 2026-12-09); nothing past the ends.
+                const el = searchResultsRef.current;
+                const order = SEARCH_FILTERS.map((f) => f.value);
+                const target = order.indexOf(searchCategory) + direction;
+                if (!el || target < 0 || target >= order.length) return null;
+                const width = el.clientWidth;
+                // `translate`, not `transform`: that one is pull to refresh's.
+                const place = (x: number) => {
+                    el.style.translate = x ? `${x}px 0` : '';
+                    el.style.opacity = x ? String(1 - Math.min(Math.abs(x) / width, 1) * 0.6) : '';
+                };
+                return {
+                    move: (dx) => place(-direction * Math.min(dx, width)),
+                    settle: (go) => {
+                        const from = parseFloat(el.style.translate) || 0;
+                        if (!go) { animateValue(from, 0, TAB_SWIPE_SETTLE_MS, place); return; }
+                        animateValue(from, -direction * width, TAB_SWIPE_SETTLE_MS / 2, place, () => {
+                            flushSync(() => setSearchCategory(order[target]));
+                            el.scrollTo({ top: 0 });
+                            animateValue(direction * width * 0.35, 0, TAB_SWIPE_SETTLE_MS, place);
+                        });
+                    },
+                };
+            }
             if (isSearchMode || isViewingPost) return null;
             const target = subTabIndex + direction;
             if (target < 0 || target >= SUB_TABS.length) return 'edge';

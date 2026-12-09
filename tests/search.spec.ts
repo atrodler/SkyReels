@@ -56,8 +56,9 @@ test('typing shows suggestions; Enter shows the mixed results and saves the sear
   await expect(results.locator('[data-post-date]').first()).toHaveText(/^[A-Z][a-z]{2} \d{1,2}(, \d{4})? · \S+$/);
   expect(sorts).toEqual(['top']);
 
-  // Filters at the bottom; Top / Latest only with posts.
+  // Filters at the bottom; Top / Latest only in Posts (in All it would mix people and feeds).
   const filters = page.locator('[data-search-filters]');
+  await expect(filters.locator('[data-search-sort]')).toHaveCount(0);
   await filters.getByRole('radio', { name: 'Users' }).click();
   await expect(results.locator('[data-search-result]').first()).toHaveAttribute('data-search-result', 'user');
   await expect(results.locator('[data-search-result="post"]')).toHaveCount(0);
@@ -172,7 +173,8 @@ test('links, @handles and #tags in a found post are coloured; a #tag searches it
   await box(page).fill('sunset');
   await box(page).press('Enter');
   const card = page.locator('[data-search-result="post"]').first();
-  await expect(card.locator('.text-blue-400')).toHaveCount(3);
+  await expect(card.locator('[data-post-text] .text-blue-400')).toHaveCount(3);
+  await expect(card.locator('[data-author-pill] .text-blue-400')).toHaveText('@bob.mock.test'); // the author's @handle, blue too
   await card.getByText('#sunset').click();
   await expect(box(page)).toHaveValue('#sunset');
 });
@@ -226,4 +228,46 @@ test('round 6: filters centred with Top / Latest left and the grid switch right;
   const follow = (await person.locator('[data-follow]').boundingBox())!;
   expect(Math.abs(follow.y + follow.height / 2 - (p.y + p.height / 2))).toBeLessThanOrEqual(1.5);
   expect(follow.height).toBe(28);
+});
+
+/** A real finger swipe; dx < 0 = finger moving left (towards the next filter). */
+const swipe = async (page: Page, dx: number, y = 400) => {
+  const cdp = await page.context().newCDPSession(page);
+  const x0 = dx < 0 ? 330 : 60;
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: x0, y }] });
+  for (let i = 1; i <= 10; i++) {
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x0 + (dx * i) / 10, y }] });
+    await page.waitForTimeout(16);
+  }
+  await page.waitForTimeout(120);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await page.waitForTimeout(800);
+};
+
+test('swipes move between the filters; @handles are blue (not on grid tiles)', async ({ page }) => {
+  await openSearch(page);
+  await box(page).fill('mock');
+  await box(page).press('Enter');
+  const filters = page.locator('[data-search-filters]');
+  const chosen = () => filters.locator('[role="radio"][aria-checked="true"]');
+  await expect(chosen()).toHaveAttribute('aria-label', 'All');
+  const width = page.viewportSize()!.width;
+  await expect.poll(async () => { const b = (await filters.getByRole('radiogroup').boundingBox())!; return Math.abs(b.x + b.width / 2 - width / 2); }).toBeLessThanOrEqual(1);
+  await swipe(page, 200); // nothing before All: stays, and no menu opens
+  await expect(chosen()).toHaveAttribute('aria-label', 'All');
+  await expect(box(page)).toBeVisible();
+  await swipe(page, -200);
+  await expect(chosen()).toHaveAttribute('aria-label', 'Users');
+  await expect(page.locator('[data-search-result]').first()).toHaveAttribute('data-search-result', 'user');
+  await expect(page.locator('[data-handle-pill]').first()).toHaveCSS('color', 'rgb(96, 165, 250)');
+  await swipe(page, -200);
+  await expect(chosen()).toHaveAttribute('aria-label', 'Posts');
+  await expect(filters.locator('[data-search-sort]')).toBeVisible();
+  await swipe(page, -200);
+  await expect(chosen()).toHaveAttribute('aria-label', 'Feeds');
+  await swipe(page, -200); // nothing after Feeds
+  await expect(chosen()).toHaveAttribute('aria-label', 'Feeds');
+  await swipe(page, 200);
+  await expect(chosen()).toHaveAttribute('aria-label', 'Posts');
+  await expect(page.locator('[data-search-results]')).toHaveCSS('translate', 'none');
 });
