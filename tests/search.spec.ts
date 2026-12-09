@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { BOB, mockBluesky } from './mockBluesky';
+import { BOB, mockBluesky, mockPost } from './mockBluesky';
 
 // The search page (owner 2026-12-09, design "D1" in docs/design/search/): before searching only the
 // history; while typing live suggestions; after searching people, posts and feeds mixed in one list of
@@ -131,4 +131,48 @@ test('tapping a history search shows its results again; back closes the search',
   await expect(page.locator('[data-search-result]').first()).toBeVisible();
   await back(page);
   await expect(box(page)).toHaveCount(0);
+});
+
+// Owner 2026-12-09: a post opens inside Search (not on the Profile page) and swipes through the other
+// posts found; back and the ← arrow return to the results.
+test('a post found opens in Search and scrolls to the next posts; back returns to the results', async ({ page }) => {
+  await openSearch(page);
+  await box(page).fill('mock');
+  await box(page).press('Enter');
+  await page.locator('[data-search-filters]').getByRole('radio', { name: 'Posts' }).click();
+  await page.locator('[data-search-result="post"]').first().click();
+  const viewer = page.locator('div.absolute.inset-0.bg-black.animate-slide-up');
+  await expect(viewer).toBeVisible();
+  await expect(viewer.getByText('A portrait photo with a caption').first()).toBeVisible();
+  const scroller = viewer.locator('.snap-y').first();
+  await scroller.evaluate((el) => el.scrollTo({ top: el.clientHeight, behavior: 'instant' }));
+  await expect(viewer.getByText('A landscape photo.').first()).toBeInViewport();
+  await back(page);
+  await expect(viewer).toHaveCount(0);
+  await expect(page.locator('[data-search-result="post"]').first()).toBeVisible();
+
+  // From the grid, the third post; the viewer's own ← arrow closes it too.
+  await page.locator('[data-search-filters]').getByRole('button', { name: 'Show as grid' }).click();
+  const tile = page.locator('[data-search-tile]').nth(2);
+  await expect(tile.locator('[data-tile-author]')).toHaveText('@bob.mock.test');
+  await expect(tile.locator('[data-tile-date]')).toHaveText(/^Jan 15 · \S+$/);
+  await tile.click();
+  await expect(viewer.getByText('A gallery with three images.').first()).toBeInViewport();
+  await viewer.locator('button').first().click();
+  await expect(viewer).toHaveCount(0);
+  await expect(page.locator('[data-search-tile]').first()).toBeVisible();
+});
+
+test('links, @handles and #tags in a found post are coloured; a #tag searches it', async ({ page }) => {
+  await openSearch(page);
+  await page.route(/app\.bsky\.feed\.searchPosts/, async (route) => {
+    if (route.request().method() === 'OPTIONS') return route.fallback();
+    await route.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: { posts: [mockPost('sunset', BOB, 'Hi @bob.mock.test look #sunset at example.com')] } });
+  });
+  await box(page).fill('sunset');
+  await box(page).press('Enter');
+  const card = page.locator('[data-search-result="post"]').first();
+  await expect(card.locator('.text-blue-400')).toHaveCount(3);
+  await card.getByText('#sunset').click();
+  await expect(box(page)).toHaveValue('#sunset');
 });

@@ -59,6 +59,9 @@ const post = (id: string, author: any, text: string, embed?: any, minutesAgo = 3
   labels: [],
 });
 
+/** A post view, for tests that answer a call with their own posts. */
+export const mockPost = post;
+
 const imagesEmbed = (...images: any[]) => ({ $type: 'app.bsky.embed.images#view', images });
 
 const portrait = post('portrait', BOB, 'A portrait photo with a caption that is long enough to wrap onto a second line.',

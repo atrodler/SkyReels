@@ -7,9 +7,11 @@ interface ImageGalleryProps {
     isActive: boolean;
     isFocused: boolean;
     onImageLoad?: (e: React.SyntheticEvent<HTMLImageElement>) => void;
+    /** The post menu's Picture choice (Fill / Fit), as for a single photo or a video. */
+    fit?: 'cover' | 'contain';
 }
 
-export const ImageGallery: React.FC<ImageGalleryProps> = React.memo(({ images, alts, isActive, isFocused, onImageLoad }) => {
+export const ImageGallery: React.FC<ImageGalleryProps> = React.memo(({ images, alts, isActive, isFocused, onImageLoad, fit = 'cover' }) => {
     const [activeImageIndex, setActiveImageIndex] = useState(0);
     const [galleryDragOffset, setGalleryDragOffset] = useState(0);
     const isDraggingGallery = useRef(false);
@@ -72,7 +74,7 @@ export const ImageGallery: React.FC<ImageGalleryProps> = React.memo(({ images, a
                         src={src}
                         alt={alts?.[idx] || `Image ${idx + 1}`}
                         loading={isActive && Math.abs(idx - activeImageIndex) <= 1 ? 'eager' : 'lazy'}
-                        className="block h-full object-cover flex-shrink-0 pointer-events-none"
+                        className={`block h-full object-${fit} flex-shrink-0 pointer-events-none`}
                         style={{ width: `${100 / images.length}%` }}
                         onLoad={idx === 0 ? onImageLoad : undefined}
                     />

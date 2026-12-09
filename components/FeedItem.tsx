@@ -537,6 +537,7 @@ const FeedItem: React.FC<FeedItemProps> = ({
                                 isActive={isActive}
                                 isFocused={isFocused}
                                 onImageLoad={handleImageLoad}
+                                fit={fit}
                             />
                         ) : activePost.imageUrl ? (
                             <img

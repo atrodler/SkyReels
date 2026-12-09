@@ -102,6 +102,13 @@ const addCounts = async (users: User[]): Promise<User[]> => {
     } catch { return users; }
 };
 
+/** Bluesky's search can send the same post / person / feed again on a later page: kept once
+ *  (two cards with the same key leave stale cards on screen). */
+const uniqueBy = <T,>(items: T[], key: (t: T) => string): T[] => {
+    const seen = new Set<string>();
+    return items.filter((t) => { const k = key(t); if (seen.has(k)) return false; seen.add(k); return true; });
+};
+
 const saveFeedsTopic = (id: string) => { try { localStorage.setItem(FEEDS_TOPIC_KEY, id); } catch { /* storage blocked */ } };
 
 const FeedCard: React.FC<{
@@ -370,6 +377,8 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
     const [selectedExploreIndex, setSelectedExploreIndex] = useState<number | null>(null);
     const [activeExploreViewIndex, setActiveExploreViewIndex] = useState<number>(0);
     const [selectedSearchPost, setSelectedSearchPost] = useState<Post | null>(null);
+    /** Which list the post viewer scrolls through: Explore's grid or the search's posts. */
+    const [viewerSource, setViewerSource] = useState<'explore' | 'search'>('explore');
 
     const [exploreError, setExploreError] = useState<string | null>(null);
     const [feedsError, setFeedsError] = useState<string | null>(null);
@@ -395,8 +404,12 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
     const isViewingPost = selectedSearchPost !== null || selectedExploreIndex !== null;
     useBackState<any>('searchPost', {
         kind: 'overlay', tab: 1, key: isViewingPost ? 'open' : '',
-        value: isViewingPost ? { post: selectedSearchPost, index: selectedExploreIndex } : null,
-        restore: (viewer) => { setSelectedSearchPost(viewer?.post ?? null); setSelectedExploreIndex(viewer?.index ?? null); },
+        value: isViewingPost ? { post: selectedSearchPost, index: selectedExploreIndex, source: viewerSource } : null,
+        restore: (viewer) => {
+            if (viewer?.source) setViewerSource(viewer.source);
+            if (viewer) setActiveExploreViewIndex(viewer.index ?? 0);
+            setSelectedSearchPost(viewer?.post ?? null); setSelectedExploreIndex(viewer?.index ?? null);
+        },
     });
 
     useSwipePager(exploreFeedOverlayRef, isViewingPost);
@@ -606,7 +619,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                 searchFeeds(query, 25).catch(() => none),
             ]);
             if (run !== searchRunRef.current) return;
-            setSearchResults({ users: users.items, posts: posts.items, feeds: feeds.items });
+            setSearchResults({ users: uniqueBy(users.items as User[], (u) => u.id), posts: uniqueBy(posts.items as Post[], (p) => p.uri), feeds: uniqueBy(feeds.items as any[], (f) => f.uri) });
             setSearchCursors({ users: users.cursor, posts: posts.cursor, feeds: feeds.cursor });
             const counted = await addCounts(users.items);
             if (run === searchRunRef.current) setSearchResults((prev) => ({ ...prev, users: counted }));
@@ -633,6 +646,18 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
         executeSearch(submittedQuery, sort);
     };
     const openSearchUser = (user: User) => { rememberUser(user); onUserClick?.(user); };
+    /** A post from the results opens here, in Search, and scrolls through the other posts found. */
+    const openSearchPost = (post: Post) => {
+        const i = Math.max(0, foundPosts.findIndex((p) => p.uri === post.uri));
+        setViewerSource('search');
+        setActiveExploreViewIndex(i);
+        setSelectedExploreIndex(i);
+        setSelectedSearchPost(post);
+    };
+    const searchLinks = {
+        onTag: (tag: string) => submitSearch(tag),
+        onHandle: (handle: string) => { getProfile(handle).then((u) => { if (u) openSearchUser(u); }).catch(() => {}); },
+    };
 
     useEffect(() => {
         if (!isAuthenticated) return;
@@ -678,7 +703,12 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
         });
     }, [explorePosts, hiddenPostUris, moderationOpts]);
 
-    useImagePreload(gridPosts, activeExploreViewIndex, 10);
+    /** The search's posts as shown (hidden posts and what moderation filters left out). */
+    const foundPosts = useMemo(
+        () => searchResults.posts.filter((p) => !hiddenPostUris.has(p.uri) && !moderateLocalPost(p, moderationOpts).filter),
+        [searchResults.posts, hiddenPostUris, moderationOpts]);
+    const viewerPosts = viewerSource === 'search' ? foundPosts : gridPosts;
+    useImagePreload(viewerPosts, activeExploreViewIndex, 10);
 
     useEffect(() => {
         if (isSearchMode && inputRef.current) setTimeout(() => inputRef.current?.focus(), 100);
@@ -913,15 +943,15 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
             if (type === 'USERS') {
                 const res = await searchUsers(submittedQuery, 25, cursor);
                 const counted = await addCounts(res.items);
-                setSearchResults(prev => ({ ...prev, users: [...prev.users, ...counted] }));
+                setSearchResults(prev => ({ ...prev, users: uniqueBy([...prev.users, ...counted], (u) => u.id) }));
                 setSearchCursors(prev => ({ ...prev, users: res.cursor }));
             } else if (type === 'POSTS') {
                 const res = await searchPosts(submittedQuery, 25, cursor, searchSort);
-                setSearchResults(prev => ({ ...prev, posts: [...prev.posts, ...res.items] }));
+                setSearchResults(prev => ({ ...prev, posts: uniqueBy([...prev.posts, ...res.items], (p) => p.uri) }));
                 setSearchCursors(prev => ({ ...prev, posts: res.cursor }));
             } else if (type === 'FEEDS') {
                 const res = await searchFeeds(submittedQuery, 25, cursor);
-                setSearchResults(prev => ({ ...prev, feeds: [...prev.feeds, ...res.items] }));
+                setSearchResults(prev => ({ ...prev, feeds: uniqueBy([...prev.feeds, ...res.items], (f) => f.uri) }));
                 setSearchCursors(prev => ({ ...prev, feeds: res.cursor }));
             }
         } catch (e) { console.error(`Load more ${type} failed`, e); }
@@ -977,14 +1007,13 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
         );
     };
 
-    const hiddenUris = hiddenPostUris;
     const shownResults = useMemo(() => {
-        const posts = searchResults.posts.filter((p) => !hiddenUris.has(p.uri) && !moderateLocalPost(p, moderationOpts).filter);
+        const posts = foundPosts;
         if (searchCategory === 'USERS') return searchResults.users.map((user) => ({ kind: 'user' as const, user }));
         if (searchCategory === 'FEEDS') return searchResults.feeds.map((feed) => ({ kind: 'feed' as const, feed }));
         if (searchCategory === 'POSTS') return posts.map((post) => ({ kind: 'post' as const, post }));
         return mixResults(searchResults.users, posts, searchResults.feeds);
-    }, [searchResults, searchCategory, hiddenUris, moderationOpts]);
+    }, [searchResults.users, searchResults.feeds, foundPosts, searchCategory]);
 
     const isTransparentHeader = activeTab === 'EXPLORE' && !isSearchMode;
 
@@ -1063,13 +1092,13 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                         >
                             {searchCategory === 'POSTS' && postsView === 'grid' ? (
                                 <div data-search-grid className="grid grid-cols-3 gap-1">
-                                    {shownResults.map((r) => r.kind === 'post' && <PostTile key={`p:${r.post.uri}`} post={r.post} blurred={!!r.post.contentWarning} onOpen={() => onPostClick?.(r.post)} />)}
+                                    {shownResults.map((r) => r.kind === 'post' && <PostTile key={`p:${r.post.uri}`} post={r.post} blurred={!!r.post.contentWarning} onOpen={() => openSearchPost(r.post)} />)}
                                 </div>
                             ) : shownResults.map((r) => r.kind === 'user'
                                 ? <UserResult key={`u:${r.user.id}`} user={r.user} onOpen={() => openSearchUser(r.user)} />
                                 : r.kind === 'feed'
                                     ? <FeedResult key={`f:${r.feed.uri}`} feed={r.feed} saved={!!isFeedSaved(r.feed.uri)} onOpen={() => onFeedClick?.(r.feed)} onInfo={onFeedInfo} onToggleSave={onToggleSave} />
-                                    : <PostResult key={`p:${r.post.uri}`} post={r.post} blurred={!!r.post.contentWarning} onOpen={() => onPostClick?.(r.post)} />)}
+                                    : <PostResult key={`p:${r.post.uri}`} post={r.post} blurred={!!r.post.contentWarning} onOpen={() => openSearchPost(r.post)} {...searchLinks} />)}
                             {isSearching && shownResults.length === 0 && <div className="flex justify-center py-10"><Icons.Loader2 className="animate-spin text-blue-500" size={24} /></div>}
                             {!isSearching && shownResults.length === 0 && <div data-search-nothing className="pt-16 text-center text-[13px] text-gray-500">No {searchCategory === 'ALL' ? 'results' : searchCategory.toLowerCase()} for “{submittedQuery}”.</div>}
                             {(isLoadingMore.posts || isLoadingMore.users || isLoadingMore.feeds) && <div className="py-4 flex justify-center"><Icons.Loader2 className="animate-spin text-gray-500" size={16} /></div>}
@@ -1111,6 +1140,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                                         post={post}
                                         index={i}
                                         onClick={() => {
+                                            setViewerSource('explore');
                                             setActiveExploreViewIndex(i);
                                             setSelectedExploreIndex(i);
                                             setSelectedSearchPost(post);
@@ -1218,11 +1248,12 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                                     setActiveExploreViewIndex(currentIndex);
                                 }
                                 if (el.scrollHeight - el.scrollTop - el.clientHeight < 800) {
-                                    handleLoadMoreExplore();
+                                    if (viewerSource === 'search') handleLoadMoreSearchResults('POSTS');
+                                    else handleLoadMoreExplore();
                                 }
                             }}
                         >
-                            {gridPosts.map((post, index) => {
+                            {viewerPosts.map((post, index) => {
                                 const isVirtualVisible = Math.abs(index - activeExploreViewIndex) <= 2;
                                 if (!isVirtualVisible) {
                                     return <div key={post.id} className="relative w-full h-full bg-black snap-start snap-stop-always flex-shrink-0" />;
@@ -1237,7 +1268,12 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                                     />
                                 );
                             })}
-                            {exploreCursor && !isLoadingExplore && (
+                            {viewerSource === 'search' && searchCursors.posts && (
+                                <div className="w-full h-screen snap-start snap-stop-always flex items-center justify-center bg-black">
+                                    {isLoadingMore.posts ? <Icons.Loader2 className="animate-spin text-white/40" size={28} /> : <div className="w-2 h-2 rounded-full bg-white/10" />}
+                                </div>
+                            )}
+                            {viewerSource === 'explore' && exploreCursor && !isLoadingExplore && (
                                 <div ref={exploreSentinelRef} className="w-full h-screen snap-start snap-stop-always flex items-center justify-center bg-black">
                                     {isExploreLoadingMore
                                         ? <Icons.Loader2 className="animate-spin text-white/40" size={28} />

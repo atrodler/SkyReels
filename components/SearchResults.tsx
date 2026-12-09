@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Post, User } from '../types';
-import { Icons } from '../constants';
+import { Icons, linkifyText } from '../constants';
 import { TextPostThumbnail } from './TextPostThumbnail';
 import { useFollowMutation, useUnfollowMutation } from '../hooks/useQueries';
 import { compactNumber, dayAndAgo } from '../services/mappers';
@@ -243,7 +243,10 @@ export const FeedResult: React.FC<{ feed: any; saved: boolean; onOpen: () => voi
 };
 
 /** A post: its still picture (▶ for a video, 1/n for several photos; a text icon for text only) · @handle + day · text. */
-export const PostResult: React.FC<{ post: Post; onOpen: () => void; blurred?: boolean }> = ({ post, onOpen, blurred }) => {
+/** Taps on a post's @mentions and #tags (links open in the browser). */
+export type TextLinks = { onHandle?: (handle: string) => void; onTag?: (tag: string) => void };
+
+export const PostResult: React.FC<{ post: Post; onOpen: () => void; blurred?: boolean } & TextLinks> = ({ post, onOpen, blurred, onHandle, onTag }) => {
     const [broken, setBroken] = useState(false);
     const pic = post.thumbUrl || post.imageUrl;
     const count = post.images?.length ?? 0;
@@ -263,7 +266,7 @@ export const PostResult: React.FC<{ post: Post; onOpen: () => void; blurred?: bo
                     <span className="flex-1 min-w-0 truncate text-[11px] font-bold text-zinc-300">@{post.author.handle}</span>
                     <span data-post-date className="text-[9.5px] text-zinc-500 font-semibold flex-shrink-0">{dayAndAgo(post.createdAt)}</span>
                 </div>
-                <div className="text-[11px] leading-[14px] text-zinc-200 line-clamp-2 break-words">{post.text || ' '}</div>
+                <div className="text-[11px] leading-[14px] text-zinc-200 line-clamp-2 break-words">{post.text ? linkifyText(post.text, onHandle, post.facets, onTag) : ' '}</div>
             </div>
         </div>
     );
@@ -283,6 +286,11 @@ export const PostTile: React.FC<{ post: Post; onOpen: () => void; blurred?: bool
                     {!post.videoUrl && count > 1 && <span className="absolute top-1.5 right-1.5 text-[8px] font-black bg-black/60 rounded px-1 py-0.5">1/{count}</span>}
                 </>
             ) : <TextPostThumbnail text={post.text || ''} className="absolute inset-0" />}
+            {/* Who and when, over a shade at the bottom. */}
+            <div className="absolute inset-x-0 bottom-0 pt-6 pb-1.5 px-1.5 bg-gradient-to-t from-black/85 via-black/50 to-transparent pointer-events-none">
+                <div data-tile-author className="truncate text-[10px] font-bold leading-[13px]">@{post.author.handle}</div>
+                <div data-tile-date className="truncate text-[9px] text-white/70 font-semibold leading-[12px]">{dayAndAgo(post.createdAt)}</div>
+            </div>
         </div>
     );
 };

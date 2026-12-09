@@ -26,9 +26,8 @@
 
 1. **Switching accounts may show the other account's data, and a few other suspected bugs.** [87] Suspected from the code, not seen yet — check each one first: the saved cache (IndexedDB) is not separated per account; a failed "Add account" login may log out the current account (`agent.login`); the notifications panel may stay open over a profile opened from it.
 2. **Your moderation settings don't apply on profile grids yet.** [84] Hidden / warned posts are filtered in Home, Explore, search and comments, but not in a profile's Posts / Media / Videos grids (`moderateLocalPost`).
-3. **A post opened from search results opens on the Profile page, not inside Search.** [93] `onPostClick` in `App.tsx`; back still returns, but the page changes.
-4. **During development the app can show old code.** [80] The service worker also runs with `npm run dev`; register it only in production builds (`index.tsx`).
-5. **Two tests sometimes fail for no real reason.** [91] `share.spec.ts` "See more" (reads the list mid-animation) and `settings.spec.ts` "coming back from a settings page".
+3. **During development the app can show old code.** [80] The service worker also runs with `npm run dev`; register it only in production builds (`index.tsx`).
+4. **Two tests sometimes fail for no real reason.** [91] `share.spec.ts` "See more" (reads the list mid-animation) and `settings.spec.ts` "coming back from a settings page".
 
 ## 3. Missing features
 

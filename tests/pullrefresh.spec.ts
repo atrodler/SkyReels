@@ -46,6 +46,13 @@ for (const [name, method, open, from] of [
   ['explore', undefined, async (page: Page) => { await dock(page, 1).click(); }, { x: 195, y: 300 }],
   ['profile', 'app.bsky.feed.getAuthorFeed', async (page: Page) => { await dock(page, 4).click(); }, { x: 195, y: 400 }],
   ['messages', 'chat.bsky.convo.listConvos', async (page: Page) => { await dock(page, 3).click(); }, { x: 195, y: 300 }],
+  ['search results', 'app.bsky.feed.searchPosts', async (page: Page) => {
+    await dock(page, 1).click();
+    await page.getByLabel('Search', { exact: true }).click();
+    await page.getByRole('textbox', { name: 'Search' }).fill('mock');
+    await page.getByRole('textbox', { name: 'Search' }).press('Enter');
+    await expect(page.locator('[data-search-result]').first()).toBeVisible();
+  }, { x: 195, y: 300 }],
   ['notifications', 'app.bsky.notification.listNotifications', async (page: Page) => {
     await page.getByRole('button', { name: 'Open notifications' }).first().click();
   }, { x: 195, y: 300 }],
