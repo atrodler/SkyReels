@@ -845,7 +845,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
                 {/* Everything below the toolbar follows a pull to refresh (the toolbar stays). */}
                 <div style={{ transform: pullY > 0 ? `translateY(${pullY}px)` : undefined, transition: pullTransition ?? 'none' }}>
                 {/* Same layout as the profile card (UserCardModal), so opening it from there is seamless. */}
-                <div ref={summaryRef} className="px-[18px] pt-2 pb-6">
+                <div ref={summaryRef} className="px-[31px] pt-2 pb-6">
                     <ProfileSummary
                         displayName={user.displayName}
                         handle={user.handle}

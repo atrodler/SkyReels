@@ -48,9 +48,9 @@ test('the header: name and pill take turns, stats under them, photo as tall as b
   expect(row.height).toBe(24);
   expect(Math.abs(avatar.y - row.y)).toBeLessThan(1);
   expect(Math.abs(avatar.y + avatar.height - (stats.y + stats.height))).toBeLessThan(1);
-  // Side margins: 18 px (owner 2026-12-08: a bit more than the top grid's 12).
-  expect(Math.round(row.x)).toBe(18);
-  expect(Math.round(avatar.x + avatar.width)).toBe(page.viewportSize()!.width - 18);
+  // Side margins: 31 px (owner 2026-12-09: the same as the content inside the card's DID / PDS box).
+  expect(Math.round(row.x)).toBe(31);
+  expect(Math.round(avatar.x + avatar.width)).toBe(page.viewportSize()!.width - 31);
   // The name a bit bigger than before (22 px); the handle pill keeps the app's size.
   expect(await page.locator('[data-profile-name-row] h2').filter({ visible: true }).first().evaluate((el) => getComputedStyle(el).fontSize)).toBe('22px');
   // The name and the handle pill take turns in the same line (a looping animation).
