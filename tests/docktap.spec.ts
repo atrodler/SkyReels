@@ -40,7 +40,7 @@ test('Explore: a search opened from Trends → Trends → Explore; a post → th
   await page.waitForTimeout(600);
   expect(await searchSection(page)).toBe('trends');
 
-  const search = page.getByPlaceholder('Search protocol...');
+  const search = page.getByPlaceholder('Search Bluesky');
   await page.getByRole('button', { name: 'Search', exact: true }).filter({ visible: true }).first().click();
   await expect(search).toBeVisible();
   await search.fill('cats');
