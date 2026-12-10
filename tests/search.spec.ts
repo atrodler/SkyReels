@@ -214,6 +214,9 @@ test('round 6: filters centred with Top / Latest left and the grid switch right;
   expect((await handle.boundingBox())!.height).toBe(20);
   await expect(card.locator('[data-post-name]')).toHaveCSS('font-size', '13.5px');
   await expect(card).toHaveCSS('border-radius', '12px');
+  // The colours of a saved Feeds tab card (owner 2026-12-10).
+  await expect(card).toHaveCSS('background-color', 'rgba(255, 255, 255, 0.05)');
+  await expect(card).toHaveCSS('border-top-color', 'rgba(255, 255, 255, 0.1)');
 
   // Grid tiles: kind top left, date top right, author pill at the bottom, close to the edges.
   await filters.getByRole('button', { name: 'Show as grid' }).click();

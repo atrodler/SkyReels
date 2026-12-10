@@ -27,13 +27,13 @@ export type SearchResult = { kind: 'user'; user: User } | { kind: 'post'; post: 
 
 // Round 7 "A" (owner 2026-12-10, docs/design/search/options-7.png): the Feeds tab card's frame and spacing,
 // bigger titles, the app's username pill (UserHandle) for every @handle.
-const card = 'flex items-center gap-3 p-2.5 rounded-xl bg-black/20 border border-white/5 cursor-pointer active:scale-[0.99] transition-transform';
+const card = 'flex items-center gap-3 p-2.5 rounded-xl bg-white/5 border border-white/10 cursor-pointer active:scale-[0.99] transition-transform';
 const PIC = 'w-10 h-10 flex-shrink-0';
 const TITLE = 'truncate text-[13.5px] font-bold leading-tight text-white';
 /** The app's username pill, small (20 px). */
 const Handle: React.FC<{ handle: string }> = ({ handle }) => <span className="flex min-w-0 max-w-full"><UserHandle handle={handle} size="sm" /></span>;
 const row = 'flex items-center gap-3 px-3 min-h-[48px] py-1.5';
-const box = 'rounded-xl bg-black/20 border border-white/5 overflow-hidden divide-y divide-white/5';
+const box = 'rounded-xl bg-white/5 border border-white/10 overflow-hidden divide-y divide-white/5';
 const cap = 'text-[10px] font-black text-white/35 uppercase tracking-[0.18em]';
 const RowIcon: React.FC<{ name: string }> = ({ name }) => {
     const Icon = Icons[name];
