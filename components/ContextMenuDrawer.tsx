@@ -461,7 +461,7 @@ const ContextMenuDrawer: React.FC<ContextMenuDrawerProps> = ({ isOpen, onClose, 
                 role="dialog"
                 aria-modal="true"
                 aria-label="Post options"
-                className={`w-full max-w-md bg-[#0a0a0a]/60 backdrop-blur-3xl saturate-150 rounded-t-[35px] pointer-events-auto border-t border-white/10 shadow-[0_-10px_40px_rgba(0,0,0,0.6)] transform transition-transform duration-[400ms] will-change-transform ease-[cubic-bezier(0.32,0.72,0,1)] ${isAnimating ? 'translate-y-0' : 'translate-y-full'} pb-4 max-h-[calc(100dvh-70px)] flex flex-col`}
+                className={`w-full md:max-w-md bg-[#0a0a0a]/60 backdrop-blur-3xl saturate-150 rounded-t-[35px] pointer-events-auto border-t border-white/10 shadow-[0_-10px_40px_rgba(0,0,0,0.6)] transform transition-transform duration-[400ms] will-change-transform ease-[cubic-bezier(0.32,0.72,0,1)] ${isAnimating ? 'translate-y-0' : 'translate-y-full'} pb-4 max-h-[calc(100dvh-70px)] flex flex-col`}
             >
                 {/* "Show more / less like this": a random reaction face pops up just above the menu,
                     with the like heart's animation (design "S2", owner 2026-12-05) */}

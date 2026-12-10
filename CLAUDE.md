@@ -197,6 +197,7 @@ A failed call must throw, never return an empty result: TanStack Query caches (a
 | Easing | `cubic-bezier(0.32, 0.72, 0, 1)` |
 | Native feel | `-webkit-touch-callout: none`, `user-select: none`, `overscroll-behavior: none`, `-webkit-tap-highlight-color: transparent` |
 | Safe area | `viewport-fit=cover` + `env(safe-area-inset-*)` |
+| Width | Full width on phones; from 768 px (tablet/desktop) the app and its drawers keep a 448 px phone column: `md:max-w-md`, never plain `max-w-md` (owner 2026-12-10: phones wider than 448 px showed black side bars) |
 
 ### Z-index stack
 

@@ -370,7 +370,7 @@ export const DeleteConversationSheet: React.FC<{
                 role="dialog"
                 aria-modal="true"
                 aria-label={block ? 'Block' : 'Delete conversation'}
-                className={`relative w-full max-w-md rounded-t-[28px] bg-[#0a0a0a]/80 backdrop-blur-3xl border-t border-white/10 px-4 pt-2 pb-[calc(20px+env(safe-area-inset-bottom))] pointer-events-auto transition-transform duration-[400ms] ease-[cubic-bezier(0.32,0.72,0,1)] ${isAnimating ? 'translate-y-0' : 'translate-y-full'}`}
+                className={`relative w-full md:max-w-md rounded-t-[28px] bg-[#0a0a0a]/80 backdrop-blur-3xl border-t border-white/10 px-4 pt-2 pb-[calc(20px+env(safe-area-inset-bottom))] pointer-events-auto transition-transform duration-[400ms] ease-[cubic-bezier(0.32,0.72,0,1)] ${isAnimating ? 'translate-y-0' : 'translate-y-full'}`}
             >
                 <div className="mx-auto w-10 h-1.5 rounded-full bg-white/20 mb-5" />
                 <div className="flex flex-col items-center text-center">

@@ -230,7 +230,7 @@ const UserCardModal: React.FC<UserCardModalProps> = ({ user, onClose, onOpenProf
             />
             <div
                 ref={drawerRef}
-                className={`w-full max-w-md bg-[#0a0a0a]/95 backdrop-blur-3xl backdrop-saturate-150 rounded-t-[35px] pointer-events-auto border-t border-white/10 shadow-[0_-10px_40px_rgba(0,0,0,0.6)] transform will-change-transform flex flex-col`}
+                className={`w-full md:max-w-md bg-[#0a0a0a]/95 backdrop-blur-3xl backdrop-saturate-150 rounded-t-[35px] pointer-events-auto border-t border-white/10 shadow-[0_-10px_40px_rgba(0,0,0,0.6)] transform will-change-transform flex flex-col`}
                 style={{
                     transform: currentTransform,
                     height: isNavigating ? '100%' : 'auto',

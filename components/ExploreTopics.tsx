@@ -230,7 +230,7 @@ export const ExploreTopicsSheet: React.FC<{
             <div className={`absolute inset-0 bg-black/40 backdrop-blur-sm transition-opacity duration-300 ${isAnimating ? 'opacity-100' : 'opacity-0'}`} onClick={onClose} />
             <div
                 ref={sheetRef}
-                className={`relative w-full max-w-md mx-auto max-h-[85%] flex flex-col bg-[#0a0a0a]/75 backdrop-blur-3xl saturate-150 rounded-t-[35px] border-t border-white/10 shadow-[0_-10px_40px_rgba(0,0,0,0.6)] px-3 pb-[calc(16px+env(safe-area-inset-bottom))] transform transition-transform duration-[400ms] ease-[cubic-bezier(0.32,0.72,0,1)] ${isAnimating ? 'translate-y-0' : 'translate-y-full'}`}
+                className={`relative w-full md:max-w-md mx-auto max-h-[85%] flex flex-col bg-[#0a0a0a]/75 backdrop-blur-3xl saturate-150 rounded-t-[35px] border-t border-white/10 shadow-[0_-10px_40px_rgba(0,0,0,0.6)] px-3 pb-[calc(16px+env(safe-area-inset-bottom))] transform transition-transform duration-[400ms] ease-[cubic-bezier(0.32,0.72,0,1)] ${isAnimating ? 'translate-y-0' : 'translate-y-full'}`}
             >
                 <div className="w-10 h-1 bg-white/20 rounded-full mx-auto mt-3 mb-3 shrink-0" />
                 {/* Column titles centred over their buttons: same widths as a row (+ the list's 1 px border). */}

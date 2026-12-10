@@ -338,7 +338,7 @@ const ReplyMenu: React.FC<ReplyMenuProps> = ({ comment: commentProp, root, isHid
                 aria-modal="true"
                 aria-label="Reply options"
                 data-reply-menu
-                className={`relative w-full max-w-md bg-[#0a0a0a]/80 backdrop-blur-3xl saturate-150 rounded-t-[35px] pointer-events-auto border-t border-white/10 shadow-[0_-10px_40px_rgba(0,0,0,0.6)] transition-transform duration-[400ms] ease-[cubic-bezier(0.32,0.72,0,1)] ${isAnimating ? 'translate-y-0' : 'translate-y-full'} max-h-[calc(100dvh-70px)] flex flex-col`}
+                className={`relative w-full md:max-w-md bg-[#0a0a0a]/80 backdrop-blur-3xl saturate-150 rounded-t-[35px] pointer-events-auto border-t border-white/10 shadow-[0_-10px_40px_rgba(0,0,0,0.6)] transition-transform duration-[400ms] ease-[cubic-bezier(0.32,0.72,0,1)] ${isAnimating ? 'translate-y-0' : 'translate-y-full'} max-h-[calc(100dvh-70px)] flex flex-col`}
             >
                 {toast && (
                     <div role="status" className="absolute top-[-56px] left-1/2 -translate-x-1/2 bg-white text-black px-4 py-2 rounded-full font-bold text-xs shadow-xl animate-heart-beat whitespace-nowrap pointer-events-none">{toast}</div>

@@ -72,7 +72,7 @@ const LinksDrawer: React.FC<LinksDrawerProps> = ({ isOpen, onClose, user }) => {
             />
             <div
                 ref={drawerRef}
-                className={`w-full max-w-md bg-[#121212]/80 backdrop-blur-xl border-t border-white/10 rounded-t-[30px] p-6 pb-10 pointer-events-auto transform transition-transform duration-[400ms] ease-[cubic-bezier(0.32,0.72,0,1)] shadow-2xl ${isAnimating ? 'translate-y-0' : 'translate-y-full'}`}
+                className={`w-full md:max-w-md bg-[#121212]/80 backdrop-blur-xl border-t border-white/10 rounded-t-[30px] p-6 pb-10 pointer-events-auto transform transition-transform duration-[400ms] ease-[cubic-bezier(0.32,0.72,0,1)] shadow-2xl ${isAnimating ? 'translate-y-0' : 'translate-y-full'}`}
             >
                 <div className="w-10 h-1 bg-white/20 rounded-full mx-auto mb-6" />
                 {allLinks.length === 0 ? (

@@ -109,7 +109,7 @@ const ListInfoDrawer: React.FC<ListInfoDrawerProps> = ({ list: listProp, onClose
                 aria-modal="true"
                 aria-label="List"
                 data-list-drawer
-                className={`relative w-full max-w-md max-h-[calc(100dvh-44px)] flex flex-col rounded-t-[35px] bg-[#0a0a0a]/75 backdrop-blur-3xl border-t border-white/10 pointer-events-auto overflow-hidden transition-transform duration-[400ms] ease-[cubic-bezier(0.32,0.72,0,1)] ${isAnimating ? 'translate-y-0' : 'translate-y-full'}`}
+                className={`relative w-full md:max-w-md max-h-[calc(100dvh-44px)] flex flex-col rounded-t-[35px] bg-[#0a0a0a]/75 backdrop-blur-3xl border-t border-white/10 pointer-events-auto overflow-hidden transition-transform duration-[400ms] ease-[cubic-bezier(0.32,0.72,0,1)] ${isAnimating ? 'translate-y-0' : 'translate-y-full'}`}
             >
                 <div className="relative px-3 pt-2.5 pb-2 flex-shrink-0">
                     <div className="mx-auto w-10 h-1.5 rounded-full bg-white/20" />

@@ -291,7 +291,7 @@ export const MediaViewer: React.FC<MediaViewerProps> = ({ media, index: startInd
         <div data-media-viewer role="dialog" aria-modal="true" aria-label="Media viewer"
             className="absolute inset-0 z-[1000] flex justify-center pointer-events-auto overflow-hidden" onClick={close}>
             <div className={`absolute inset-0 bg-black/95 transition-opacity duration-300 ${visible ? 'opacity-100' : 'opacity-0'}`} />
-            <div className={`relative w-full max-w-md h-full flex flex-col transition-opacity duration-300 ${visible ? 'opacity-100' : 'opacity-0'}`}>
+            <div className={`relative w-full md:max-w-md h-full flex flex-col transition-opacity duration-300 ${visible ? 'opacity-100' : 'opacity-0'}`}>
                 <div className="flex-shrink-0 h-[76px] flex items-center justify-between px-5 pt-[env(safe-area-inset-top)]">
                     <span data-viewer-count className="text-[11px] font-black text-white/70 tabular-nums">{media.length > 1 ? `${index + 1} / ${media.length}` : ''}</span>
                     <button onClick={(e) => { e.stopPropagation(); close(); }} aria-label="Close"

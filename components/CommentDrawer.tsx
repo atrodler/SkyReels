@@ -872,7 +872,7 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
 
             <div
                 ref={drawerRef}
-                className="w-full max-w-md bg-[#121212] rounded-t-[35px] pointer-events-auto border-t border-white/10 shadow-[0_-10px_50px_rgba(0,0,0,0.8)] flex flex-col transition-all duration-[400ms] ease-[cubic-bezier(0.32,0.72,0,1)] overflow-hidden"
+                className="w-full md:max-w-md bg-[#121212] rounded-t-[35px] pointer-events-auto border-t border-white/10 shadow-[0_-10px_50px_rgba(0,0,0,0.8)] flex flex-col transition-all duration-[400ms] ease-[cubic-bezier(0.32,0.72,0,1)] overflow-hidden"
                 style={{ transform: currentTransform, height: targetHeight, contain: 'strict' }}
                 onTouchStart={handleTouchStart}
                 onTouchMove={handleTouchMove}

@@ -254,7 +254,7 @@ const QuotedPostViewer: React.FC = () => {
 
    return (
       <div className="fixed inset-x-0 top-0 bottom-0 z-[60] flex justify-center">
-         <div className="relative w-full max-w-md h-full">
+         <div className="relative w-full md:max-w-md h-full">
             <FeedItem
                post={viewingQuotedPost}
                isActive={true}

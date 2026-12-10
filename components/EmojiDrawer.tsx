@@ -2004,7 +2004,7 @@ const EmojiDrawer: React.FC<EmojiDrawerProps> = ({ isOpen, onClose, onSelectEmoj
             {/* Bottom Sheet */}
             <div
                 ref={drawerRef}
-                className={`w-full max-w-md bg-zinc-900 rounded-t-[35px] border-t border-white/20 shadow-[0_-10px_40px_rgba(0,0,0,0.5),inset_0_1px_0_0_rgba(255,255,255,0.15)] pointer-events-auto relative overflow-hidden transform transition-transform duration-400 ease-[cubic-bezier(0.32,0.72,0,1)] will-change-transform h-[65dvh] ${isAnimating ? 'translate-y-0' : 'translate-y-full'}`}
+                className={`w-full md:max-w-md bg-zinc-900 rounded-t-[35px] border-t border-white/20 shadow-[0_-10px_40px_rgba(0,0,0,0.5),inset_0_1px_0_0_rgba(255,255,255,0.15)] pointer-events-auto relative overflow-hidden transform transition-transform duration-400 ease-[cubic-bezier(0.32,0.72,0,1)] will-change-transform h-[65dvh] ${isAnimating ? 'translate-y-0' : 'translate-y-full'}`}
                 onClick={(e) => e.stopPropagation()}
             >
                 {/* ── Scroll container fills the entire drawer ──────────────────────
