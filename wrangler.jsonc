@@ -1,0 +1,10 @@
+// Cloudflare (Workers & Pages) hosting: serves the built app from dist/ over HTTPS.
+// Cloudflare runs `npm run build` and then `npx wrangler deploy`, which reads this file.
+{
+  "name": "skyreels",
+  "compatibility_date": "2025-09-01",
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "single-page-application"
+  }
+}
