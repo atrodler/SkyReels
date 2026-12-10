@@ -589,8 +589,9 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
             </div>
 
             <div className="flex-1 min-h-0 relative flex flex-col">
-            {/* From the screen's top: the dots show behind the header's buttons too (owner 2026-12-10). */}
-            <RefreshIndicator pull={pull} isRefreshing={isRefreshing} top={-52} rest={52} className="z-20" />
+            {/* Like Feeds / Trends (owner 2026-12-10): the moving layer starts at the screen's top, behind the
+                header, so its edge keeps the header's height of room above the first conversation. */}
+            <RefreshIndicator pull={pull} isRefreshing={isRefreshing} top={-52} pillFrom={52} className="z-20" />
             <div
                 ref={listScrollRef}
                 onScroll={handleListScroll}

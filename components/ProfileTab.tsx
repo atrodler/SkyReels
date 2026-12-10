@@ -561,9 +561,6 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
         activeFilter ? refetch() : fetchTabData(currentTabId),
     ]);
     const { pull, isRefreshing, pullTransform, pullTransitionCss, pullHandlers, refresh: refreshFromDock } = useGestures(refreshProfile, scrollContainerRef);
-    // While pulled, the toolbar lets the dots show through (set directly: the pull is not React state).
-    const toolbarRef = useRef<HTMLDivElement>(null);
-    useEffect(() => pull.subscribe(() => { toolbarRef.current?.toggleAttribute('data-pulled', pull.y > 0); }), [pull]);
     const stickyHeaderRef = useRef<HTMLDivElement>(null);
     const summaryRef = useRef<HTMLDivElement>(null);
     const isRestoringRef = useRef(false);
@@ -876,9 +873,9 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
         <div className="w-full h-full bg-black relative overflow-hidden">
             <div className="absolute top-[-100px] left-[-20%] right-[-20%] h-[600px] bg-gradient-to-b from-[#1a1a1a] via-[#0a0a0a] to-transparent opacity-80 pointer-events-none rounded-[100%] blur-3xl z-[-1]"></div>
 
-            {/* Pull to refresh: from the screen's top, below the toolbar, which turns see-through while pulling so
-                the dots show behind it too (owner 2026-12-10); drawn above the list. */}
-            <RefreshIndicator pull={pull} isRefreshing={isRefreshing} rest={52} className="z-[100]" />
+            {/* Pull to refresh, like Feeds / Trends (owner 2026-12-10): the gap opens from the screen's top, under
+                the toolbar, so the moving layer keeps the toolbar's height of room above the profile; drawn above the list. */}
+            <RefreshIndicator pull={pull} isRefreshing={isRefreshing} pillFrom={52} className="z-[100]" />
             {/* IMPORTANT: Keyed container to force remount on user switch to clear scroll state */}
             <div
                 key={user.id}
@@ -887,8 +884,8 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
                 onScroll={handleScroll}
                 {...pullHandlers}
             >
-                {/* Header Toolbar (see-through while pulled: data-pulled) */}
-                <div ref={toolbarRef} className={`flex items-start justify-between px-3 pt-[7px] sticky top-0 z-[160] h-[52px] backdrop-blur-xl data-[pulled]:!bg-transparent data-[pulled]:!backdrop-blur-none transition-colors duration-300 ${tabsAreFused ? 'bg-[#0a0a0a]/75' : 'bg-[#0a0a0a]/60'} ${isFocusLocked ? 'opacity-0 pointer-events-none' : 'opacity-100 pointer-events-auto'}`}>
+                {/* Header Toolbar */}
+                <div className={`flex items-start justify-between px-3 pt-[7px] sticky top-0 z-[160] h-[52px] backdrop-blur-xl transition-colors duration-300 ${tabsAreFused ? 'bg-[#0a0a0a]/75' : 'bg-[#0a0a0a]/60'} ${isFocusLocked ? 'opacity-0 pointer-events-none' : 'opacity-100 pointer-events-auto'}`}>
                     <div className="flex items-center gap-1 flex-shrink-0 min-w-[88px]">
                         {onBack && !isCurrentUser && (
                             // ml-[48px]: one grid step right of the menu button (MainHeader, 12-52 px), drawn above this toolbar.
