@@ -272,7 +272,8 @@ test('pulling down on the first post still refreshes', async ({ page }) => {
   await swipe(cdp, page, { x: 150, y: 200 }, { x: 150, y: 500 }, { steps: 8, pause: 30, hold: 100 });
   await refreshed;
   await expectSettledOn(mainFeed(page), 0);
-  await expect.poll(() => mainFeed(page).evaluate((el) => (el as HTMLElement).style.transform)).toBe('translateY(0px)');
+  // Settled back: no offset left (the pull moves it through a CSS variable).
+  await expect.poll(() => mainFeed(page).evaluate((el) => getComputedStyle(el).transform)).toBe('matrix(1, 0, 0, 1, 0, 0)');
 });
 
 test('a second finger ends the swipe cleanly', async ({ page }) => {

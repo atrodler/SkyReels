@@ -555,13 +555,13 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                            activeTab === 'EXPLORE' ? exploreScrollRef : 
                            activeTab === 'FEEDS' ? feedsScrollRef : trendsScrollRef;
 
-    const { pullY, isRefreshing, pullTransition, pullHandlers, refresh: refreshFromDock } = useGestures(handleRefresh, activeScrollRef);
+    const { pull, isRefreshing, pullTransform, pullTransitionCss, pullHandlers, refresh: refreshFromDock } = useGestures(handleRefresh, activeScrollRef);
     /** Style of the pane the pull moves (only the visible one moves). */
     const pullPaneStyle = (tab: SubTab, restTransform?: string): React.CSSProperties => {
         const active = activeTab === tab && !isSearchMode;
         return {
-            transform: active && pullY > 0 ? `translateY(${pullY}px)` : restTransform,
-            ...paneStyle(tab, active ? pullTransition : ''),
+            transform: active ? pullTransform(restTransform ?? 'none') : restTransform,
+            ...paneStyle(tab, active ? pullTransitionCss : ''),
         };
     };
 
@@ -1112,13 +1112,13 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                         </div>
                     ) : (
                         <div className="flex-1 min-h-0 flex flex-col relative">
-                        {isSearchMode && <RefreshIndicator pullY={pullY} isRefreshing={isRefreshing} pillMinY={56} />}
+                        {isSearchMode && <RefreshIndicator pull={pull} isRefreshing={isRefreshing} pillFrom={52} />}
                         <div
                             ref={searchResultsRef}
                             data-search-results
                             onScroll={handleSearchResultsScroll}
                             className="space-y-1.5 px-3 pb-20 overflow-y-auto no-scrollbar flex-1 scroll-container pt-[62px] scroll-pt-[60px] relative z-20 bg-[#050505]"
-                            style={{ overflowAnchor: 'none', transform: `translateY(${isSearchMode ? pullY : 0}px)`, transition: pullTransition ?? 'none' }}
+                            style={{ overflowAnchor: 'none', transform: isSearchMode ? pullTransform('translateY(0px)') : 'translateY(0px)', transition: pullTransitionCss }}
                             {...pullHandlers}
                         >
                             {searchCategory === 'POSTS' && postsView === 'grid' ? (
@@ -1145,7 +1145,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                     ref={exploreGlowRef}
                     posts={gridPosts}
                     visible={isTransparentHeader && !exploreError}
-                    style={{ transform: isTransparentHeader && pullY > 0 ? `translateY(${pullY}px)` : undefined, transition: `opacity 300ms${pullTransition ? `, ${pullTransition}` : ''}` }}
+                    style={{ transform: isTransparentHeader ? pullTransform() : undefined, transition: `opacity 300ms, ${pullTransitionCss}` }}
                 />
                 <div 
                     ref={exploreScrollRef} 
@@ -1228,7 +1228,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
 
                 {/* Pull to refresh of the visible section: every section starts under the glass header
                     (their pill goes below it). */}
-                {!isSearchMode && <RefreshIndicator pullY={pullY} isRefreshing={isRefreshing} top={0} pillMinY={56} />}
+                {!isSearchMode && <RefreshIndicator pull={pull} isRefreshing={isRefreshing} pillFrom={52} />}
 
                 <div ref={trendsScrollRef} style={pullPaneStyle('TRENDS')} {...(activeTab === 'TRENDS' ? pullHandlers : {})} className={`absolute inset-0 scroll-pt-[100px] overflow-y-auto no-scrollbar pb-[85px] bg-[#161618] ${activeTab === 'TRENDS' ? 'z-10' : 'z-0 pointer-events-none'}`}>
                     <div className="pt-[52px] flex flex-col min-h-full">

@@ -487,7 +487,7 @@ const App: React.FC = () => {
 
 
 
-    const { pullY, isRefreshing, pullContentStyle, pullHandlers, refresh: refreshHome } = useGestures(initializeRealData, feedContainerRef);
+    const { pull, isRefreshing, pullContentStyle, pullHandlers, refresh: refreshHome } = useGestures(initializeRealData, feedContainerRef);
 
     useSwipePager(feedContainerRef, !isAuthChecking);
 
@@ -1293,7 +1293,7 @@ const App: React.FC = () => {
                                         </div>
                                     </div>
                                     {/* Pull to refresh: below the feed header and its buttons. */}
-                                    <RefreshIndicator pullY={pullY} isRefreshing={isRefreshing} pillMinY={56} />
+                                    <RefreshIndicator pull={pull} isRefreshing={isRefreshing} pillFrom={52} />
                                     <div
                                         ref={feedContainerRef}
                                         className="w-full h-full overflow-y-scroll snap-y snap-mandatory no-scrollbar overscroll-behavior-y-contain touch-pan-y rounded-b-[20px] relative z-20 bg-black shadow-[0_-20px_60px_rgba(0,0,0,0.8)]"

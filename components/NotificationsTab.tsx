@@ -58,7 +58,7 @@ const NotificationsMenu = forwardRef<HTMLDivElement, NotificationsMenuProps>(({ 
     }, [isOpen]);
 
     const listScrollRef = useRef<HTMLDivElement>(null);
-    const { pullY, isRefreshing, pullTransition, pullHandlers } = useGestures(fetchNotifs, listScrollRef);
+    const { pull, isRefreshing, pullTransform, pullTransitionCss, pullHandlers } = useGestures(fetchNotifs, listScrollRef);
 
     // --- GESTURE HANDLING (Swipe Right or Down to Close) ---
     const handleTouchStart = (e: React.TouchEvent) => {
@@ -186,11 +186,11 @@ const handleTouchMove = (e: React.TouchEvent) => {
 
                 {/* Scrollable Content */}
                 <div className="flex-1 min-h-0 relative flex flex-col">
-                <RefreshIndicator pullY={pullY} isRefreshing={isRefreshing} />
+                <RefreshIndicator pull={pull} isRefreshing={isRefreshing} />
                 <div
                     ref={listScrollRef}
                     className="flex-1 overflow-y-auto no-scrollbar pb-10"
-                    style={{ transform: pullY > 0 ? `translateY(${pullY}px)` : undefined, transition: pullTransition ?? 'none' }}
+                    style={{ transform: pullTransform(), transition: pullTransitionCss }}
                     {...pullHandlers}
                 >
 

@@ -240,7 +240,7 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
         }
     };
 
-    const { pullY, isRefreshing, pullTransition, pullHandlers, refresh: refreshFromDock } = useGestures(loadConvos, listScrollRef);
+    const { pull, isRefreshing, pullTransform, pullTransitionCss, pullHandlers, refresh: refreshFromDock } = useGestures(loadConvos, listScrollRef);
     refreshFromDockRef.current = refreshFromDock;
 
     // Load More Conversations
@@ -589,12 +589,13 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
             </div>
 
             <div className="flex-1 min-h-0 relative flex flex-col">
-            <RefreshIndicator pullY={pullY} isRefreshing={isRefreshing} />
+            {/* From the screen's top: the dots show behind the header's buttons too (owner 2026-12-10). */}
+            <RefreshIndicator pull={pull} isRefreshing={isRefreshing} top={-52} rest={52} className="z-20" />
             <div
                 ref={listScrollRef}
                 onScroll={handleListScroll}
                 className="flex-1 overflow-y-auto no-scrollbar pb-32 px-3"
-                style={{ transform: pullY > 0 ? `translateY(${pullY}px)` : undefined, transition: pullTransition ?? 'none' }}
+                style={{ transform: pullTransform(), transition: pullTransitionCss }}
                 {...pullHandlers}
             >
                 <div ref={listContentRef}>

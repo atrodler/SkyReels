@@ -1,5 +1,72 @@
-import React, { useState, useRef, useCallback } from 'react';
+import React, { useState, useRef, useCallback, useEffect, useMemo } from 'react';
 import { PULL_RESISTANCE_EXPONENT, PULL_REFRESH_THRESHOLD_PX, PULL_MAX_PX, SWIPE_SLOP_PX } from '../config';
+
+/** The settle after letting go (also the indicator's). */
+export const PULL_EASE = 'cubic-bezier(0.32, 0.72, 0, 1)';
+export const PULL_SETTLE_MS = 400;
+
+/**
+ * Where a pull stands. It changes on every finger move, so it is NOT React state
+ * (that redrew the whole screen on each move — owner 2026-12-10: "se traba"):
+ * the moved content reads it from CSS variables (`pullTransform`, `pullTransitionCss`)
+ * and `RefreshIndicator` subscribes to it on its own.
+ */
+export type PullStore = {
+   y: number;
+   pulling: boolean;
+   /** CSS variables: the pull in px, and the settle's duration (0ms while the finger moves). */
+   yVar: string;
+   durVar: string;
+   subscribe: (fn: () => void) => () => void;
+};
+
+let nextPullId = 0;
+const createPullStore = () => {
+   const id = ++nextPullId;
+   const tf = `--pull-${id}`;
+   const tr = `--pull-${id}-tr`;
+   const yVar = `--pull-${id}-y`;
+   const durVar = `--pull-${id}-d`;
+   const listeners = new Set<() => void>();
+   let settleTimer: ReturnType<typeof setTimeout> | undefined;
+   const store: PullStore & { set: (y: number, pulling: boolean) => void; tf: string; tr: string } = {
+      y: 0,
+      pulling: false,
+      tf,
+      tr,
+      yVar,
+      durVar,
+      subscribe: (fn) => { listeners.add(fn); return () => { listeners.delete(fn); }; },
+      set: (y, pulling) => {
+         if (store.y === y && store.pulling === pulling) return;
+         store.y = y;
+         store.pulling = pulling;
+         const root = document.documentElement.style;
+         clearTimeout(settleTimer);
+         // Following the finger: no easing. Let go: the content settles.
+         root.setProperty(tr, pulling ? 'transform 0s' : `transform ${PULL_SETTLE_MS}ms ${PULL_EASE}`);
+         // The same for the indicator's gap and edge, so they move exactly with the content.
+         root.setProperty(durVar, pulling ? '0ms' : `${PULL_SETTLE_MS}ms`);
+         root.setProperty(yVar, `${y}px`);
+         if (y > 0 || pulling) root.setProperty(tf, `translateY(${y}px)`);
+         else if (root.getPropertyValue(tf)) {
+            // Back to 0 with the settle, then no transform at all (a transform also
+            // makes a stacking context, and some panes have their own at rest).
+            root.setProperty(tf, 'translateY(0px)');
+            settleTimer = setTimeout(() => { if (!store.y && !store.pulling) root.removeProperty(tf); }, PULL_SETTLE_MS + 20);
+         }
+         listeners.forEach((fn) => fn());
+      },
+   };
+   return store;
+};
+
+/** The pull's value, for small components that draw it (re-renders only them). */
+export const usePullState = (pull: PullStore) => {
+   const [, force] = useState(0);
+   useEffect(() => pull.subscribe(() => force((n) => n + 1)), [pull]);
+   return { y: pull.y, pulling: pull.pulling };
+};
 
 /**
  * Pull to refresh, the same on every screen: the content follows the finger
@@ -10,24 +77,17 @@ import { PULL_RESISTANCE_EXPONENT, PULL_REFRESH_THRESHOLD_PX, PULL_MAX_PX, SWIPE
  * that starts sideways is left alone (tab swipes).
  *
  * Spread `pullHandlers` on the scrolling element and give the moving content
- * `pullContentStyle`; put a `RefreshIndicator` next to it.
+ * `pullContentStyle` (or `pullTransform` + `pullTransitionCss`); put a
+ * `RefreshIndicator pull={pull}` next to it.
  */
 export const useGestures = (onRefresh: () => Promise<unknown> | void, scrollContainerRef?: React.RefObject<HTMLElement | null>) => {
-   const [pullY, setPullYState] = useState(0);
+   const store = useMemo(createPullStore, []);
+   useEffect(() => () => { [store.tf, store.tr, store.yVar, store.durVar].forEach((v) => document.documentElement.style.removeProperty(v)); }, [store]);
    const [isRefreshing, setIsRefreshing] = useState(false);
-   /** The finger is pulling right now (no easing: the content follows it). */
-   const [isPulling, setIsPulling] = useState(false);
-   const pullYRef = useRef(0);
    const refreshingRef = useRef(false);
    const touchRef = useRef<{ x: number; y: number; lastY: number; decided: boolean; origin: number | null } | null>(null);
    const onRefreshRef = useRef(onRefresh);
    onRefreshRef.current = onRefresh;
-
-   const setPullY = (value: number) => {
-      if (pullYRef.current === value) return;
-      pullYRef.current = value;
-      setPullYState(value);
-   };
 
    const isAtTop = useCallback(() => {
       if (scrollContainerRef?.current) {
@@ -42,22 +102,22 @@ export const useGestures = (onRefresh: () => Promise<unknown> | void, scrollCont
       if (refreshingRef.current) return;
       refreshingRef.current = true;
       setIsRefreshing(true);
-      setPullY(PULL_MAX_PX);
+      store.set(PULL_MAX_PX, false);
       try {
          await onRefreshRef.current();
       } finally {
          refreshingRef.current = false;
          setIsRefreshing(false);
-         setPullY(0);
+         store.set(0, false);
       }
-   }, []);
+   }, [store]);
 
    const handlePullStart = useCallback((e: React.TouchEvent) => {
       touchRef.current = null;
-      if (e.touches.length > 1 || refreshingRef.current) { setPullY(0); return; }
+      if (e.touches.length > 1 || refreshingRef.current) { if (!refreshingRef.current) store.set(0, false); return; }
       const { clientX, clientY } = e.touches[0];
       touchRef.current = { x: clientX, y: clientY, lastY: clientY, decided: false, origin: null };
-   }, []);
+   }, [store]);
 
    const handlePullMove = useCallback((e: React.TouchEvent) => {
       const s = touchRef.current;
@@ -75,45 +135,44 @@ export const useGestures = (onRefresh: () => Promise<unknown> | void, scrollCont
          s.lastY = y;
          if (!goingDown || !isAtTop()) return;
          s.origin = y; // no jump: the pull starts where the finger is now
-         setIsPulling(true);
       }
       const diff = y - s.origin;
       if (diff <= 0) {
-         setPullY(0);
+         store.set(0, true);
          // Back up past the start: the list scrolls again, and can pull again later.
-         if (!isAtTop()) { s.origin = null; s.lastY = y; }
+         if (!isAtTop()) { s.origin = null; s.lastY = y; store.set(0, false); }
          return;
       }
-      setPullY(Math.pow(diff, PULL_RESISTANCE_EXPONENT));
-   }, [isAtTop]);
+      store.set(Math.pow(diff, PULL_RESISTANCE_EXPONENT), true);
+   }, [isAtTop, store]);
 
    const handlePullEnd = useCallback(async () => {
       const s = touchRef.current;
       touchRef.current = null;
-      setIsPulling(false);
-      if (!s || s.origin === null) return;
-      if (pullYRef.current > PULL_REFRESH_THRESHOLD_PX) await refresh();
-      else setPullY(0);
-   }, []);
+      if (!s || s.origin === null) { if (store.pulling) store.set(store.y, false); return; }
+      if (store.y > PULL_REFRESH_THRESHOLD_PX) await refresh();
+      else store.set(0, false);
+   }, [refresh, store]);
 
    const handlePullCancel = useCallback(() => {
       touchRef.current = null;
-      setIsPulling(false);
-      if (!refreshingRef.current) setPullY(0);
-   }, []);
+      if (!refreshingRef.current) store.set(0, false);
+   }, [store]);
 
+   /** The pulled content's transform: `restTransform` when nothing is pulled. */
+   const pullTransform = (restTransform = 'none') => `var(${store.tf}, ${restTransform})`;
    /** Transition for the pulled content's `transform` (compose with others). */
-   const pullTransition = isPulling ? undefined : 'transform 0.4s cubic-bezier(0.32, 0.72, 0, 1)';
+   const pullTransitionCss = `var(${store.tr}, transform ${PULL_SETTLE_MS}ms ${PULL_EASE})`;
 
    return {
-      pullY,
-      isPulling,
-      pullTransition,
+      pull: store as PullStore,
+      pullTransform,
+      pullTransitionCss,
       /** Style for the pulled content (when it has no other transform/transition).
        *  Always a transform, as before: it is also a stacking context. */
       pullContentStyle: {
-         transform: `translateY(${pullY}px)`,
-         transition: pullTransition ?? 'none',
+         transform: pullTransform('translateY(0px)'),
+         transition: pullTransitionCss,
       } as React.CSSProperties,
       isRefreshing,
       refresh,
@@ -128,4 +187,3 @@ export const useGestures = (onRefresh: () => Promise<unknown> | void, scrollCont
       },
    };
 };
-
