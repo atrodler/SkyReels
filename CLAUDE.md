@@ -57,6 +57,8 @@ npm run test:ui        # Playwright: screenshots of the main screens + session, 
 npm run test:ui:update # Re-approve screenshots — ONLY after reviewing an intentional UI change
 ```
 
+**Online (HTTPS):** Cloudflare "Workers & Pages" builds the `testing` branch on every push (`npm run build`, then `npx wrangler deploy`, configured by `wrangler.jsonc`, which serves `dist/`). Without `wrangler.jsonc` in a branch, wrangler tries to auto-configure the Vite project and fails.
+
 Verification = `npx tsc --noEmit` + `npm run test:ui` (it builds first) + a manual check in the browser. No linter is configured.
 
 `npm run test:ui` uses port 4317 and a fake Bluesky backend (`tests/mockBluesky.ts`): no real account is involved. Browser: the installed Chrome on Windows/macOS, Chromium on Linux/cloud (`/opt/pw-browsers/chromium` when present). Run it before and after every change; failures are shown with `npx playwright show-report`. **Never update screenshots or raise `maxDiffPixels` just to get a pass.** Screenshots are kept **for Linux only** (`tests/__screenshots__/linux/`, decided 2026-12-03): fonts render differently on Windows, so `visual.spec.ts` is skipped there and only the behaviour specs run. Create/update screenshots in a cloud session, after reviewing the diff. Tests need the network (Tailwind CDN, Google Fonts). Not covered: animations, video playback, open chats, populated lists.
