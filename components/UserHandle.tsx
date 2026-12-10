@@ -7,6 +7,8 @@ interface UserHandleProps {
   handle: string;
   variant?: 'default' | 'content' | 'comment';
   timestamp?: string;
+  /** 20 px high, 10 px text, and the name may shorten with "…" (search results, owner 2026-12-10). */
+  size?: 'sm';
 }
 
 const CHECK_PATH = "M20 6L9 17l-5-5";
@@ -51,7 +53,8 @@ const formatTimeShort = (ts: string) => {
     return ts;
 };
 
-const UserHandle: React.FC<UserHandleProps> = ({ handle, variant = 'default', timestamp }) => {
+const UserHandle: React.FC<UserHandleProps> = ({ handle, variant = 'default', timestamp, size }) => {
+  const sm = size === 'sm';
   const cleanHandle = handle.replace('@', '');
   const hostServer = PUBLIC_SERVERS.find(server => cleanHandle.endsWith(server));
   
@@ -60,7 +63,7 @@ const UserHandle: React.FC<UserHandleProps> = ({ handle, variant = 'default', ti
     ? VERIFIED_ON_PUBLIC.includes(cleanHandle)
     : true);
 
-  const textClass = "text-[11px] font-bold leading-none tracking-wide text-white drop-shadow-sm pb-px";
+  const textClass = `${sm ? 'text-[10px] truncate' : 'text-[11px]'} font-bold leading-none tracking-wide text-white drop-shadow-sm pb-px`;
   
   // Theme logic for the pill container
   let themeClasses = "bg-[#1a1a1a] border-white/10 shadow-md";
@@ -72,10 +75,10 @@ const UserHandle: React.FC<UserHandleProps> = ({ handle, variant = 'default', ti
     themeClasses = "bg-black/60 border-white/10 shadow-sm";
   }
 
-  const pillContainerClass = `h-[22px] inline-flex items-center rounded-full border ${themeClasses} transition-colors group-hover:border-white/30 overflow-hidden select-none cursor-pointer`;
+  const pillContainerClass = `${sm ? 'h-5 max-w-full' : 'h-[22px]'} inline-flex items-center rounded-full border ${themeClasses} transition-colors group-hover:border-white/30 overflow-hidden select-none cursor-pointer`;
 
   const VerifiedBadgeSegment = () => (
-      <div className="h-full px-1.5 bg-blue-600 flex items-center justify-center">
+      <div className="h-full px-1.5 bg-blue-600 flex items-center justify-center flex-shrink-0">
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" className="text-white">
               <path d={CHECK_PATH} />
           </svg>
@@ -88,16 +91,16 @@ const UserHandle: React.FC<UserHandleProps> = ({ handle, variant = 'default', ti
     const username = cleanHandle.replace(`.${hostServer}`, '');
     
     return (
-      <div className="inline-flex items-center relative group">
+      <div data-username-pill className={`inline-flex items-center relative group${sm ? ' max-w-full min-w-0' : ''}`}>
         <div className={pillContainerClass}>
-            <div className="pl-2.5 pr-1.5 h-full flex items-center justify-center">
+            <div className={`${sm ? 'pl-2 pr-1.5 min-w-0' : 'pl-2.5 pr-1.5'} h-full flex items-center justify-center`}>
                 <span className={textClass}>{username}</span>
             </div>
             
             <div className="h-full w-[1px] bg-white/10"></div>
 
-            <div className="pl-1.5 pr-2.5 h-full flex items-center justify-center">
-                <span className={`text-[11px] font-bold leading-none tracking-wide text-emerald-400 pb-px`}>{hostServer}</span>
+            <div className={`${sm ? 'pl-1.5 pr-2 flex-shrink-0' : 'pl-1.5 pr-2.5'} h-full flex items-center justify-center`}>
+                <span className={`${sm ? 'text-[10px]' : 'text-[11px]'} font-bold leading-none tracking-wide text-emerald-400 pb-px`}>{hostServer}</span>
             </div>
 
             {isVerified && <VerifiedBadgeSegment />}
@@ -113,9 +116,9 @@ const UserHandle: React.FC<UserHandleProps> = ({ handle, variant = 'default', ti
   }
 
   return (
-    <div className="inline-flex items-center relative group">
+    <div data-username-pill className={`inline-flex items-center relative group${sm ? ' max-w-full min-w-0' : ''}`}>
         <div className={pillContainerClass}>
-            <div className="pl-2.5 pr-2.5 h-full flex items-center justify-center">
+            <div className={`${sm ? 'px-2 min-w-0' : 'pl-2.5 pr-2.5'} h-full flex items-center justify-center`}>
                 <span className={textClass}>{cleanHandle}</span>
             </div>
             {isVerified && <VerifiedBadgeSegment />}

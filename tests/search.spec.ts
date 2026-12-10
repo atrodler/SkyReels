@@ -102,7 +102,7 @@ test('a tag search, a person opened from the search, removing and clearing the h
   await expect(entries).toHaveCount(2);
   await expect(entries.nth(0)).toHaveAttribute('data-history-entry', 'user');
   await expect(entries.nth(0)).toContainText('Bob Mock');
-  await expect(entries.nth(0)).toContainText(`@${BOB.handle}`);
+  await expect(entries.nth(0).locator('[data-username-pill]')).toContainText(BOB.handle);
   await expect(entries.nth(1)).toHaveAttribute('data-history-entry', 'tag');
   await entries.nth(1).getByRole('button', { name: 'Remove from history' }).click();
   await expect(entries).toHaveCount(1);
@@ -174,7 +174,7 @@ test('links, @handles and #tags in a found post are coloured; a #tag searches it
   await box(page).press('Enter');
   const card = page.locator('[data-search-result="post"]').first();
   await expect(card.locator('[data-post-text] .text-blue-400')).toHaveCount(3);
-  await expect(card.locator('[data-author-pill] .text-blue-400')).toHaveText('@bob.mock.test'); // the author's @handle, blue too
+  await expect(card.locator('[data-username-pill]')).toContainText('bob.mock.test'); // the author, as the app's username pill
   await card.getByText('#sunset').click();
   await expect(box(page)).toHaveValue('#sunset');
 });
@@ -202,11 +202,18 @@ test('round 6: filters centred with Top / Latest left and the grid switch right;
   expect(view.x).toBeGreaterThanOrEqual(pill.x + pill.width);
   expect(view.x + view.width).toBeLessThanOrEqual(width);
 
-  // A post card: the author pill on the first line, at the top even with little text.
+  // A post card: the author (photo, name as the title, date) on the first line, at the top even with little
+  // text; round 7: the username pill under it, titles 13.5 px, the Feeds tab's frame.
   const card = page.locator('[data-search-result="post"]').first();
-  await expect(card.locator('[data-author-pill]')).toBeVisible();
+  await expect(card.locator('[data-post-author]')).toBeVisible();
   const top = (await card.boundingBox())!.y;
-  expect((await card.locator('[data-author-pill]').boundingBox())!.y - top).toBeLessThanOrEqual(8);
+  expect((await card.locator('[data-post-author]').boundingBox())!.y - top).toBeLessThanOrEqual(12);
+  const author = (await card.locator('[data-post-author]').boundingBox())!;
+  const handle = card.locator('[data-username-pill] > div').first();
+  expect((await handle.boundingBox())!.y).toBeGreaterThanOrEqual(author.y + author.height);
+  expect((await handle.boundingBox())!.height).toBe(20);
+  await expect(card.locator('[data-post-name]')).toHaveCSS('font-size', '13.5px');
+  await expect(card).toHaveCSS('border-radius', '12px');
 
   // Grid tiles: kind top left, date top right, author pill at the bottom, close to the edges.
   await filters.getByRole('button', { name: 'Show as grid' }).click();
@@ -265,7 +272,7 @@ test('swipes move between the filters; @handles are blue (not on grid tiles)', a
   await swipe(page, -200);
   await expect(chosen()).toHaveAttribute('aria-label', 'Users');
   await expect(page.locator('[data-search-result]').first()).toHaveAttribute('data-search-result', 'user');
-  await expect(page.locator('[data-handle-pill]').first()).toHaveCSS('color', 'rgb(96, 165, 250)');
+  await expect(page.locator('[data-search-result="user"] [data-username-pill]').first()).toBeVisible();
   await swipe(page, -200);
   await expect(chosen()).toHaveAttribute('aria-label', 'Posts');
   await expect(filters.locator('[data-search-sort]')).toBeVisible();

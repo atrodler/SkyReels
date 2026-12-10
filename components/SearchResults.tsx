@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Post, User } from '../types';
 import { Icons, linkifyText } from '../constants';
 import { TextPostThumbnail } from './TextPostThumbnail';
+import UserHandle from './UserHandle';
 import { useFollowMutation, useUnfollowMutation } from '../hooks/useQueries';
 import { compactNumber, dayAndAgo } from '../services/mappers';
 import { searchFeeds, searchUsersTypeahead } from '../services/atp';
@@ -24,10 +25,15 @@ export const loadPostsView = (): PostsView => { try { return localStorage.getIte
 export const savePostsView = (v: PostsView) => { try { localStorage.setItem(VIEW_KEY, v); } catch { /* storage blocked */ } };
 export type SearchResult = { kind: 'user'; user: User } | { kind: 'post'; post: Post } | { kind: 'feed'; feed: any };
 
-const card = 'flex items-center gap-2.5 h-[60px] px-2 rounded-2xl bg-white/[0.04] border border-white/10 cursor-pointer active:scale-[0.99] transition-transform';
-const PIC = 'w-11 h-11 flex-shrink-0';
+// Round 7 "A" (owner 2026-12-10, docs/design/search/options-7.png): the Feeds tab card's frame and spacing,
+// bigger titles, the app's username pill (UserHandle) for every @handle.
+const card = 'flex items-center gap-3 p-2.5 rounded-xl bg-black/20 border border-white/5 cursor-pointer active:scale-[0.99] transition-transform';
+const PIC = 'w-10 h-10 flex-shrink-0';
+const TITLE = 'truncate text-[13.5px] font-bold leading-tight text-white';
+/** The app's username pill, small (20 px). */
+const Handle: React.FC<{ handle: string }> = ({ handle }) => <span className="flex min-w-0 max-w-full"><UserHandle handle={handle} size="sm" /></span>;
 const row = 'flex items-center gap-3 px-3 min-h-[48px] py-1.5';
-const box = 'rounded-2xl bg-white/[0.04] border border-white/10 overflow-hidden divide-y divide-white/5';
+const box = 'rounded-xl bg-black/20 border border-white/5 overflow-hidden divide-y divide-white/5';
 const cap = 'text-[10px] font-black text-white/35 uppercase tracking-[0.18em]';
 const RowIcon: React.FC<{ name: string }> = ({ name }) => {
     const Icon = Icons[name];
@@ -40,12 +46,6 @@ const Face: React.FC<{ src?: string; size: number }> = ({ src, size }) => src
     : <span className="rounded-full flex-shrink-0 bg-zinc-700" style={{ width: size, height: size }} />;
 const pillLight = 'bg-white/[0.07] border border-white/10';
 const pillDark = 'bg-black/55 backdrop-blur-md border border-white/10';
-/** The @handle as a small pill. */
-const HandlePill: React.FC<{ handle: string }> = ({ handle }) => (
-    <span data-handle-pill className="inline-flex items-center h-4 max-w-full min-w-0 rounded-full px-1.5 text-[9.5px] font-semibold text-blue-400 bg-blue-500/10 border border-blue-400/15">
-        <span className="truncate">@{handle}</span>
-    </span>
-);
 /** Who: photo + (name) + @handle, as a small pill (round 6, owner 2026-12-09). */
 const AuthorPill: React.FC<{ avatar?: string; name?: string; handle: string; dark?: boolean; tiny?: boolean }> = ({ avatar, name, handle, dark, tiny }) => (
     <span data-author-pill className={`inline-flex items-center gap-1 max-w-full min-w-0 rounded-full pl-[2px] ${tiny ? 'h-[15px] pr-1' : 'h-[18px] pr-1.5'} ${dark ? pillDark : pillLight}`}>
@@ -94,10 +94,10 @@ export const SearchHistory: React.FC<{ onSearch: (q: string) => void; onOpenUser
                         className={`${row} cursor-pointer active:bg-white/5`}>
                         {e.kind === 'user' ? (
                             <>
-                                <span className="w-[30px] flex justify-center flex-shrink-0"><Face src={e.avatar} size={30} /></span>
-                                <div className="flex-1 min-w-0">
-                                    <div className="text-[13px] font-bold leading-tight truncate">{e.name || e.handle}</div>
-                                    <div className="flex mt-0.5 min-w-0"><HandlePill handle={e.handle} /></div>
+                                <span className="w-[30px] flex justify-center flex-shrink-0"><Face src={e.avatar} size={34} /></span>
+                                <div className="flex-1 min-w-0 flex flex-col gap-1 py-0.5">
+                                    <div className="text-[14px] font-bold leading-tight truncate">{e.name || e.handle}</div>
+                                    <Handle handle={e.handle} />
                                 </div>
                             </>
                         ) : e.kind === 'tag' ? (
@@ -226,19 +226,20 @@ export const UserResult: React.FC<{ user: User; onOpen: () => void }> = ({ user,
     return (
         <div data-search-result="user" onClick={onOpen} className={card}>
             <img src={user.avatarUrl} alt="" className={`${PIC} rounded-full object-cover border border-black/40 bg-zinc-900`} />
-            <div className="flex-1 min-w-0 flex flex-col justify-center gap-px">
-                <div className="truncate text-[12px] font-bold leading-4">{user.displayName}</div>
-                <div className="flex items-center gap-1 min-w-0">
-                    <HandlePill handle={user.handle} />
-                    {user.viewer?.followedBy && <span data-follows-you className="flex-shrink-0 inline-flex items-center h-4 rounded-full px-1.5 text-[8.5px] font-bold text-sky-300 bg-sky-400/15">Follows you</span>}
+            <div className="flex-1 min-w-0 flex flex-col gap-[3px]">
+                {/* "Follows you" next to the name: beside the bigger pill there's no room (round 7). */}
+                <div className="flex items-center gap-1.5 min-w-0">
+                    <span className={`min-w-0 ${TITLE}`}>{user.displayName || user.handle}</span>
+                    {user.viewer?.followedBy && <span data-follows-you className="flex-shrink-0 inline-flex items-center h-[18px] rounded-full px-1.5 text-[9px] font-bold text-sky-300 bg-sky-400/15">Follows you</span>}
                 </div>
-                <div className="truncate text-[9.5px] leading-[13px] text-zinc-500">
+                <Handle handle={user.handle} />
+                <div className="truncate text-[10px] leading-[13px] text-zinc-500">
                     {counted ? <>{num(user.postsCount, 'posts')} · {num(user.followers, 'followers')} · {num(user.following, 'following')}</> : '\u00a0'}
                 </div>
             </div>
             {/* Centred on the right (owner 2026-12-09). */}
             <button onClick={toggle} disabled={busy} data-follow
-                className={`h-7 rounded-full text-[10.5px] font-bold flex items-center flex-shrink-0 active:scale-95 ${followUri ? 'px-3.5 bg-white/10 border border-white/10 text-zinc-300' : 'px-4 bg-white text-black'}`}>
+                className={`h-7 rounded-full text-[11px] font-bold flex items-center flex-shrink-0 active:scale-95 ${followUri ? 'px-3.5 bg-white/10 border border-white/10 text-zinc-300' : 'px-4 bg-white text-black'}`}>
                 {followUri ? 'Following' : 'Follow'}
             </button>
         </div>
@@ -259,13 +260,13 @@ export const FeedResult: React.FC<{ feed: any; saved: boolean; onOpen: () => voi
             {feed.avatar
                 ? <img src={feed.avatar} alt="" className={`${PIC} rounded-xl object-cover`} />
                 : <span className={`${PIC} rounded-xl bg-white/5 border border-white/10 flex items-center justify-center text-zinc-500`}><Icons.Rss size={18} /></span>}
-            <div className="flex-1 min-w-0 flex flex-col justify-center">
-                <div className="truncate text-[12px] font-bold h-4 leading-4">{feed.name}</div>
-                <div className="truncate text-[10.5px] leading-[14px] text-zinc-400">{feed.description || '\u00a0'}</div>
-                <div className="flex items-center gap-1 min-w-0 h-[18px] text-[9.5px] text-zinc-500">
+            <div className="flex-1 min-w-0 flex flex-col gap-[3px]">
+                <div className={TITLE}>{feed.name}</div>
+                {feed.description && <div className="truncate text-[10.5px] leading-tight text-zinc-400">{feed.description}</div>}
+                <div className="flex items-center gap-1.5 min-w-0 text-[10px] text-zinc-500">
                     <span className="flex-shrink-0">by</span>
-                    <span className="min-w-0 flex"><AuthorPill avatar={feed.creatorAvatar} handle={feed.creatorHandle || ''} /></span>
-                    {feed.subscribers ? <span className="flex-shrink-0">· {num(Number(feed.subscribers), 'likes')}</span> : null}
+                    {feed.creatorHandle ? <Handle handle={feed.creatorHandle} /> : null}
+                    {feed.subscribers ? <span className="flex-shrink-0 whitespace-nowrap">· {num(Number(feed.subscribers), 'likes')}</span> : null}
                 </div>
             </div>
             <button aria-label="Feed info" onClick={(e) => { e.stopPropagation(); onInfo?.(feed); }} className="p-2 text-zinc-500 active:scale-95 flex-shrink-0"><Icons.Info size={18} /></button>
@@ -297,12 +298,15 @@ export const PostResult: React.FC<{ post: Post; onOpen: () => void; blurred?: bo
                 <span data-text-only className={`${PIC} rounded-lg bg-white/[0.06] border border-white/10 flex items-center justify-center text-zinc-500`}><Icons.TextAlignStart size={18} /></span>
             )}
             {/* From the top, also with little text: who and when always on the first line (owner 2026-12-09). */}
-            <div data-post-body className="flex-1 min-w-0 self-stretch pt-[6px] flex flex-col justify-start gap-[2px]">
-                <div className="flex items-center gap-2 h-[18px]">
-                    <span className="flex-1 min-w-0 flex"><AuthorPill avatar={post.author.avatarUrl} name={post.author.displayName} handle={post.author.handle} /></span>
-                    <span data-post-date className="text-[9.5px] text-zinc-500 font-semibold flex-shrink-0">{dayAndAgo(post.createdAt)}</span>
+            <div data-post-body className="flex-1 min-w-0 self-stretch flex flex-col justify-start gap-[3px]">
+                {/* The author's name is the title, the username pill under it (round 7). */}
+                <div data-post-author className="flex items-center gap-2 min-w-0">
+                    <Face src={post.author.avatarUrl} size={18} />
+                    <span data-post-name className={`flex-1 min-w-0 ${TITLE}`}>{post.author.displayName || post.author.handle}</span>
+                    <span data-post-date className="text-[10px] text-zinc-500 font-semibold flex-shrink-0">{dayAndAgo(post.createdAt)}</span>
                 </div>
-                <div data-post-text className="text-[11px] leading-[14px] text-zinc-200 line-clamp-2 break-words">{post.text ? linkifyText(post.text, onHandle, post.facets, onTag) : '\u00a0'}</div>
+                <Handle handle={post.author.handle} />
+                <div data-post-text className="text-[11.5px] leading-[15px] text-zinc-300 line-clamp-2 break-words">{post.text ? linkifyText(post.text, onHandle, post.facets, onTag) : '\u00a0'}</div>
             </div>
         </div>
     );
