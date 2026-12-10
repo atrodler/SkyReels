@@ -1955,8 +1955,32 @@ const EMOJI_TAGS: Record<string, string> = {
     '🏴󠁧󠁢󠁷󠁬󠁳󠁿': 'wales welsh uk united kingdom britain western europe celtic welsh english speaking cardiff dragon',
 };
 
+/** The fixed row of categories under the search: one icon per category. */
+const CATEGORY_ICONS: Record<string, string> = {
+    'Recent': 'Clock', 'Smileys & Emotion': 'Smile', 'People & Body': 'Hand', 'Animals & Nature': 'PawPrint',
+    'Food & Drink': 'Apple', 'Travel & Places': 'Plane', 'Activities': 'Volleyball', 'Objects': 'Lightbulb',
+    'Symbols': 'Heart', 'Flags': 'Flag',
+};
+const RECENT_KEY = 'skyreels_recent_emojis';
+const RECENT_MAX = 18;
+const readRecent = (): string[] => {
+    try { const v = JSON.parse(localStorage.getItem(RECENT_KEY) || '[]'); return Array.isArray(v) ? v.filter((x) => typeof x === 'string').slice(0, RECENT_MAX) : []; } catch { return []; }
+};
+const rememberEmoji = (char: string) => {
+    const next = [char, ...readRecent().filter((c) => c !== char)].slice(0, RECENT_MAX);
+    try { localStorage.setItem(RECENT_KEY, JSON.stringify(next)); } catch { /* private mode */ }
+    return next;
+};
+const nameOf = (char: string) => {
+    for (const cat of EMOJI_CATEGORIES) { const hit = cat.emojis.find((em) => em.char === char); if (hit) return hit.name; }
+    return '';
+};
+
 const EmojiDrawer: React.FC<EmojiDrawerProps> = ({ isOpen, onClose, onSelectEmoji }) => {
     const [searchTerm, setSearchTerm] = useState('');
+    const [recent, setRecent] = useState<string[]>(readRecent);
+    const [activeCat, setActiveCat] = useState(0);
+    const headerRef = useRef<HTMLDivElement>(null);
     const [isRendered, setIsRendered] = useState(false);
     const [isAnimating, setIsAnimating] = useState(false);
     const inputRef = useRef<HTMLInputElement>(null);
@@ -1968,6 +1992,8 @@ const EmojiDrawer: React.FC<EmojiDrawerProps> = ({ isOpen, onClose, onSelectEmoj
         let timeout: ReturnType<typeof setTimeout>;
         if (isOpen) {
             setIsRendered(true);
+            setRecent(readRecent());
+            setActiveCat(0);
         } else {
             setIsAnimating(false);
             timeout = setTimeout(() => { setIsRendered(false); setSearchTerm(''); }, 400);
@@ -1991,7 +2017,35 @@ const EmojiDrawer: React.FC<EmojiDrawerProps> = ({ isOpen, onClose, onSelectEmoj
                 return haystack.includes(lower);
             }),
           })).filter(cat => cat.emojis.length > 0)
-        : EMOJI_CATEGORIES;
+        : [
+            ...(recent.length ? [{ name: 'Recent', emojis: recent.map((char) => e(char, nameOf(char))) }] : []),
+            ...EMOJI_CATEGORIES,
+          ];
+    const pick = (char: string) => { setRecent(rememberEmoji(char)); onSelectEmoji(char); };
+    const sectionTops = () => {
+        const box = scrollContainerRef.current;
+        if (!box) return [];
+        return Array.from(box.querySelectorAll<HTMLElement>('[data-emoji-category]')).map((el) => (el as HTMLElement).offsetTop);
+    };
+    const headerHeight = () => headerRef.current?.offsetHeight ?? 112;
+    const jumpTo = (idx: number) => {
+        const box = scrollContainerRef.current;
+        const top = sectionTops()[idx];
+        if (!box || top === undefined) return;
+        setActiveCat(idx);
+        box.scrollTo({ top: Math.max(0, top - headerHeight()) });
+    };
+    const onScroll = () => {
+        const box = scrollContainerRef.current;
+        if (!box || searchTerm) return;
+        const y = box.scrollTop + headerHeight() + 2;
+        const tops = sectionTops();
+        let idx = 0;
+        tops.forEach((t, i) => { if (t <= y) idx = i; });
+        // Scrolled to the end: the last category, even if it is short.
+        if (box.scrollTop + box.clientHeight >= box.scrollHeight - 2) idx = tops.length - 1;
+        if (idx !== activeCat) setActiveCat(idx);
+    };
 
     return (
         <div className="absolute inset-0 z-[300] flex flex-col justify-end items-center pointer-events-none">
@@ -2013,7 +2067,8 @@ const EmojiDrawer: React.FC<EmojiDrawerProps> = ({ isOpen, onClose, onSelectEmoj
                     pushes initial content below the header height.              */}
                 <div
                     ref={scrollContainerRef}
-                    className="absolute inset-0 overflow-y-auto no-scrollbar pt-[76px] pb-8"
+                    onScroll={onScroll}
+                    className={`absolute inset-0 overflow-y-auto no-scrollbar pb-8 ${searchTerm ? 'pt-[76px]' : 'pt-[112px]'}`}
                     style={{ fontFamily: "'Apple Color Emoji', 'Noto Color Emoji', 'Segoe UI Emoji', sans-serif" }}
                 >
                     {filteredCategories.length === 0 ? (
@@ -2023,7 +2078,7 @@ const EmojiDrawer: React.FC<EmojiDrawerProps> = ({ isOpen, onClose, onSelectEmoj
                         </div>
                     ) : (
                         filteredCategories.map((category, idx) => (
-                            <div key={idx}>
+                            <div key={category.name} data-emoji-category={category.name}>
                                 {/* Category label — sticky just below the header overlay.
                                     backdrop-blur here blurs emojis scrolling behind the label. */}
                                 <h3 className="text-[10px] font-bold text-gray-300/70 uppercase tracking-widest px-4 py-1.5 sticky top-0 z-10 border-b border-white/[0.06]"
@@ -2034,7 +2089,7 @@ const EmojiDrawer: React.FC<EmojiDrawerProps> = ({ isOpen, onClose, onSelectEmoj
                                     {category.emojis.map((emoji, emojiIdx) => (
                                         <button
                                             key={emojiIdx}
-                                            onClick={(e) => { e.stopPropagation(); onSelectEmoji(emoji.char); }}
+                                            onClick={(e) => { e.stopPropagation(); pick(emoji.char); }}
                                             className="text-[25px] leading-none hover:scale-125 transition-transform active:scale-95 flex items-center justify-center aspect-square min-h-[44px] rounded-lg hover:bg-white/10"
                                             title={emoji.name}
                                         >
@@ -2051,6 +2106,7 @@ const EmojiDrawer: React.FC<EmojiDrawerProps> = ({ isOpen, onClose, onSelectEmoj
                     backdrop-blur blurs the emoji grid content directly behind it,
                     creating the iOS frosted-glass translucency effect.           */}
                 <div
+                    ref={headerRef}
                     className="absolute -top-px left-0 right-0 z-20 border-b border-white/[0.08]"
                     style={{ backgroundColor: 'rgba(18,18,18,0.72)', backdropFilter: 'blur(28px) saturate(180%)', WebkitBackdropFilter: 'blur(28px) saturate(180%)' }}
                 >
@@ -2080,6 +2136,23 @@ const EmojiDrawer: React.FC<EmojiDrawerProps> = ({ isOpen, onClose, onSelectEmoj
                             )}
                         </div>
                     </div>
+                    {/* Categories: always on top; tap one to jump there, the lit one follows the scroll. */}
+                    {!searchTerm && (
+                        <div className="flex justify-between px-3" role="tablist" aria-label="Emoji categories" data-emoji-categories>
+                            {filteredCategories.map((cat, i) => {
+                                const Icon = Icons[CATEGORY_ICONS[cat.name] ?? 'Smile'] ?? Icons.Smile;
+                                const on = i === activeCat;
+                                return (
+                                    <button key={cat.name} role="tab" aria-selected={on} aria-label={cat.name} title={cat.name}
+                                        onClick={(e) => { e.stopPropagation(); jumpTo(i); }}
+                                        className={`relative w-8 h-9 flex items-center justify-center transition-colors ${on ? 'text-white' : 'text-zinc-500'}`}>
+                                        <Icon size={18} />
+                                        <span className={`absolute bottom-0 inset-x-1.5 h-[2.5px] rounded-full bg-yellow-400 transition-opacity ${on ? 'opacity-100' : 'opacity-0'}`} />
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    )}
                 </div>
             </div>
         </div>

@@ -333,7 +333,7 @@ test('back keeps the draft of a post', async ({ page }) => {
   const editor = page.getByPlaceholder(/What's happening/).first();
   await editor.fill('Unfinished draft');
   await back(page);
-  await expect(page.getByText('Add thread')).toHaveCount(0);
+  await expect(page.locator('[data-add-thread]')).toHaveCount(0);
   await dock(page, 2).click();
   await expect(page.locator('textarea').filter({ visible: true }).first()).toHaveValue('Unfinished draft');
 });

@@ -1,0 +1,30 @@
+import { get, set } from 'idb-keyval';
+
+/** One post of a draft (a draft can be a whole thread). Pictures/videos are kept as files. */
+export interface DraftPost { text: string; files: File[]; labels: string[] }
+export interface Draft { id: string; savedAt: number; posts: DraftPost[]; langs: string[] }
+
+/**
+ * Drafts of the post composer, kept on this device (IndexedDB, so pictures
+ * and videos fit). Bluesky has no drafts of its own to sync with.
+ */
+const KEY = 'skyreels_drafts';
+
+export const readDrafts = async (): Promise<Draft[]> => {
+    try {
+        const list = await get<Draft[]>(KEY);
+        return Array.isArray(list) ? [...list].sort((a, b) => b.savedAt - a.savedAt) : [];
+    } catch {
+        return [];
+    }
+};
+
+export const saveDraft = async (draft: Omit<Draft, 'id' | 'savedAt'>): Promise<Draft> => {
+    const full: Draft = { ...draft, id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, savedAt: Date.now() };
+    await set(KEY, [full, ...(await readDrafts())]);
+    return full;
+};
+
+export const deleteDraft = async (id: string) => {
+    await set(KEY, (await readDrafts()).filter((d) => d.id !== id));
+};

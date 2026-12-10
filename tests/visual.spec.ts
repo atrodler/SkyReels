@@ -89,7 +89,7 @@ test('search', async ({ page }) => {
 test('create post', async ({ page }) => {
   await openApp(page);
   await dock(page, 2).click();
-  await snapshot(page, 'create-post', page.getByText('Add thread'));
+  await snapshot(page, 'create-post', page.locator('[data-add-thread]'));
 });
 
 test('activity', async ({ page }) => {

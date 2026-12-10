@@ -1,6 +1,6 @@
 
 import { emptyLookup, feedRuleRefs } from '../utils/feedRules';
-import { BskyAgent } from '@atproto/api';
+import { BskyAgent, RichText } from '@atproto/api';
 import { Post, User, Comment, Notification, Conversation, ChatMessage } from '../types';
 import { formatRelativeTime, mapProfileToUser, mapPostToLocal, mapComment } from './mappers';
 import { logger } from './logger';
@@ -364,9 +364,21 @@ export const createPost = async (
     reply?: { root: { uri: string, cid: string }, parent: { uri: string, cid: string } },
     quote?: { uri: string, cid: string },
     images?: File[],
-    media?: { alts?: string[]; video?: { file: File; alt?: string; aspectRatio?: { width: number; height: number } } }
+    media?: { alts?: string[]; video?: { file: File; alt?: string; aspectRatio?: { width: number; height: number } } },
+    /** The composer's choices: the post's languages (else Settings → post language) and content-warning self-labels. */
+    options?: { langs?: string[]; labels?: string[] }
 ) => {
     if (!agent.session) return;
+    // Links, @mentions and #tags become real links, as in Bluesky's app.
+    if (facets === undefined && text) {
+        try {
+            const rt = new RichText({ text });
+            await rt.detectFacets(agent);
+            facets = rt.facets;
+        } catch (e) {
+            logger.error('Failed to detect links and mentions', e);
+        }
+    }
 
     let embed: any = undefined;
     let imagesEmbed: any = undefined;
@@ -378,20 +390,20 @@ export const createPost = async (
     } else if (images && images.length > 0) {
         const uploadedImages = [];
         for (const [i, file] of images.entries()) {
+            // A picture that can't be uploaded stops the post (never posted without it).
+            let uploadRes;
             try {
-                const buffer = await file.arrayBuffer();
-                const uint8Array = new Uint8Array(buffer);
-                const uploadRes = await agent.uploadBlob(uint8Array, { encoding: file.type });
-                if (uploadRes.success) {
-                    uploadedImages.push({
-                        image: uploadRes.data.blob,
-                        alt: media?.alts?.[i] ?? '',
-                        ...(await imageAspectRatio(file)),
-                    });
-                }
+                uploadRes = await agent.uploadBlob(new Uint8Array(await file.arrayBuffer()), { encoding: file.type });
             } catch (e) {
                 logger.error("Failed to upload image", e);
+                throw new Error('A picture could not be uploaded. Try again.');
             }
+            if (!uploadRes.success) throw new Error('A picture could not be uploaded. Try again.');
+            uploadedImages.push({
+                image: uploadRes.data.blob,
+                alt: media?.alts?.[i] ?? '',
+                ...(await imageAspectRatio(file)),
+            });
         }
 
         if (uploadedImages.length > 0) {
@@ -427,12 +439,15 @@ export const createPost = async (
     let created: { uri: string; cid: string };
     try {
         const postLanguage = readDeviceSettings().postLanguage;
+        const langs = options?.langs?.length ? options.langs : postLanguage ? [postLanguage] : undefined;
+        const labels = embed && options?.labels?.length ? options.labels : undefined;
         created = await agent.post({
             text,
             facets,
             reply,
             embed,
-            ...(postLanguage ? { langs: [postLanguage] } : {}),
+            ...(langs ? { langs } : {}),
+            ...(labels ? { labels: { $type: 'com.atproto.label.defs#selfLabels', values: labels.map((val) => ({ val })) } } : {}),
         });
     } catch (e) {
         logger.error('Failed to create post', e);
