@@ -1,7 +1,8 @@
 import { get, set } from 'idb-keyval';
+import type { Gif } from '../services/gifs';
 
-/** One post of a draft (a draft can be a whole thread). Pictures/videos are kept as files. */
-export interface DraftPost { text: string; files: File[]; labels: string[] }
+/** One post of a draft (a draft can be a whole thread). Pictures/videos are kept as files, with their ALT texts. */
+export interface DraftPost { text: string; files: File[]; labels: string[]; alts?: string[]; gif?: Gif | null; gifAlt?: string }
 export interface Draft { id: string; savedAt: number; posts: DraftPost[]; langs: string[] }
 
 /**

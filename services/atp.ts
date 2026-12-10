@@ -366,7 +366,14 @@ export const createPost = async (
     images?: File[],
     media?: { alts?: string[]; video?: { file: File; alt?: string; aspectRatio?: { width: number; height: number } } },
     /** The composer's choices: the post's languages (else Settings → post language) and content-warning self-labels. */
-    options?: { langs?: string[]; labels?: string[] }
+    options?: {
+        langs?: string[];
+        labels?: string[];
+        /** A GIF (or other link) shown as the post's media; its still picture becomes the thumbnail. */
+        external?: { uri: string; title?: string; description?: string; thumbUrl?: string };
+        /** Who can reply / quote this (first) post. `allow` undefined = anyone, [] = nobody. Else Settings → defaults. */
+        interaction?: { allow?: { $type: string; list?: string }[]; quotes: boolean };
+    }
 ) => {
     if (!agent.session) return;
     // Links, @mentions and #tags become real links, as in Bluesky's app.
@@ -414,6 +421,25 @@ export const createPost = async (
         }
     }
 
+    if (!imagesEmbed && options?.external) {
+        const ext = options.external;
+        let thumb: any;
+        if (ext.thumbUrl) {
+            // The thumbnail is a nicety: the GIF is posted without it if it can't be fetched.
+            try {
+                const res = await fetch(ext.thumbUrl);
+                if (res.ok) {
+                    const data = new Uint8Array(await res.arrayBuffer());
+                    const up = await agent.uploadBlob(data, { encoding: res.headers.get('content-type') || 'image/gif' });
+                    if (up.success) thumb = up.data.blob;
+                }
+            } catch (e) {
+                logger.error('Failed to upload the GIF thumbnail', e);
+            }
+        }
+        imagesEmbed = { $type: 'app.bsky.embed.external', external: { uri: ext.uri, title: ext.title ?? '', description: ext.description ?? '', ...(thumb ? { thumb } : {}) } };
+    }
+
     if (quote) {
         const recordEmbed = {
             $type: 'app.bsky.embed.record',
@@ -453,7 +479,7 @@ export const createPost = async (
         logger.error('Failed to create post', e);
         throw e;
     }
-    if (!reply) await applyPostInteractionDefaults(created.uri);
+    if (!reply) await applyPostInteractionDefaults(created.uri, options?.interaction);
     // Answering or quoting a post a feed served: tell that feed, as Bluesky's app does.
     if (reply) sendFeedInteraction(reply.parent.uri, 'interactionReply');
     if (quote) sendFeedInteraction(quote.uri, 'interactionQuote');
@@ -466,10 +492,29 @@ export const createPost = async (
  * with the same key, like the official app does. The post itself already
  * exists, so a failure here is logged but not thrown.
  */
-const applyPostInteractionDefaults = async (postUri: string) => {
+/** Settings → Posting defaults: who can reply (`undefined` = anyone, [] = nobody, else rules) and quotes. Throws. */
+export const getPostInteractionDefaults = async (): Promise<{ allow?: { $type: string; list?: string }[]; quotes: boolean }> => {
+    const prefs = await agent.getPreferences();
+    const s: any = prefs.postInteractionSettings ?? {};
+    return {
+        allow: s.threadgateAllowRules,
+        quotes: !(s.postgateEmbeddingRules ?? []).some((r: any) => String(r.$type).endsWith('#disableRule')),
+    };
+};
+
+/** Makes these the defaults for new posts (Bluesky's own preference). Throws. */
+export const savePostInteractionDefaults = async (allow: { $type: string; list?: string }[] | undefined, quotes: boolean) => {
+    await agent.setPostInteractionSettings({
+        threadgateAllowRules: allow as any,
+        postgateEmbeddingRules: (quotes ? [] : [{ $type: 'app.bsky.feed.postgate#disableRule' }]) as any,
+    });
+};
+
+const applyPostInteractionDefaults = async (postUri: string, chosen?: { allow?: { $type: string; list?: string }[]; quotes: boolean }) => {
     try {
-        const prefs = await agent.getPreferences();
-        const settings = prefs.postInteractionSettings;
+        const settings = chosen
+            ? { threadgateAllowRules: chosen.allow, postgateEmbeddingRules: chosen.quotes ? [] : [{ $type: 'app.bsky.feed.postgate#disableRule' }] }
+            : (await agent.getPreferences()).postInteractionSettings;
         const rkey = postUri.split('/').pop()!;
         const repo = agent.session!.did;
         const createdAt = new Date().toISOString();

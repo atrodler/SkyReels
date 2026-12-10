@@ -230,7 +230,8 @@ export const externalImageOf = (uri: string): { url: string; gif: boolean; aspec
    }
    if (/^(media\d*\.giphy\.com|i\.giphy\.com)$/.test(host)) {
       const id = u.pathname.match(/^\/media\/(?:v1\.[^/]+\/)?([A-Za-z0-9]+)\//)?.[1] ?? u.pathname.match(/^\/([A-Za-z0-9]+)\.(gif|webp)$/)?.[1];
-      return id ? { url: `https://i.giphy.com/${id}.gif`, gif: true } : null;
+      const w = Number(u.searchParams.get('ww')), h = Number(u.searchParams.get('hh'));
+      return id ? { url: `https://i.giphy.com/${id}.gif`, gif: true, aspectRatio: w && h ? w / h : undefined } : null;
    }
    const ext = u.pathname.toLowerCase().match(/\.(gif|png|jpe?g|webp)$/)?.[1];
    return ext ? { url: uri, gif: ext === 'gif' } : null;

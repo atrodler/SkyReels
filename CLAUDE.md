@@ -13,7 +13,7 @@ Each part of the app has a spec with the owner's decisions (designs, sizes, beha
 | Profile card, full profile, profile tabs, Followers / Following | `docs/specs/profile.md` |
 | Messages: conversation list, chat, message menu, requests, New message | `docs/specs/messages.md` |
 | Home feed, a post (`FeedItem`), swiping between posts, full screen, the post menu, feed feedback, resume after reload | `docs/specs/feed.md` |
-| The post composer (dock "+"): text, media, thread, labels, language, drafts | `docs/specs/composer.md` |
+| The post composer (dock "+"): text, media, ALT, crop, GIFs, thread, labels, language, who can interact, drafts | `docs/specs/composer.md` |
 | Explore, Feeds tab, Trends, Search (history, suggestions, results), feed details drawer | `docs/specs/explore-feeds.md` |
 | Any drawer (contract, adding one), Share, Comments, Report, Library | `docs/specs/drawers.md` |
 | Settings, account preferences, moderation | `docs/specs/settings.md` |

@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { mockBluesky } from './mockBluesky';
+import { ALICE, mockBluesky } from './mockBluesky';
 
 // The post composer (dock "+"): round 2 of the owner's design (2026-12-10),
 // `docs/design/composer/options-2.png` + `docs/specs/composer.md`.
@@ -10,8 +10,20 @@ const text = (page: Page) => page.locator('[data-composer-text]');
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
 const posts = (state: any) => state.writes.filter((w: any) => w.method === 'com.atproto.repo.createRecord' && w.body?.collection === 'app.bsky.feed.post').map((w: any) => w.body.record);
 
-const open = async (page: Page) => {
-  const { state } = await mockBluesky(page);
+const GIPHY = {
+  data: [
+    { id: 'gifA', title: 'Happy dance', images: { fixed_width: { url: 'https://media.giphy.com/media/gifA/200w.gif', width: '200', height: '150' }, original: { url: 'https://media.giphy.com/media/gifA/giphy.gif', width: '400', height: '300' }, original_still: { url: 'https://media.giphy.com/media/gifA/giphy_s.gif' } } },
+    { id: 'gifB', title: 'Cat wave', images: { fixed_width: { url: 'https://media.giphy.com/media/gifB/200w.gif', width: '200', height: '200' }, original: { url: 'https://media.giphy.com/media/gifB/giphy.gif', width: '300', height: '300' } } },
+  ],
+  pagination: { total_count: 2, count: 2, offset: 0 },
+};
+
+const open = async (page: Page, options: { library?: boolean } = {}) => {
+  const { state } = await mockBluesky(page, options);
+  const cors = { 'access-control-allow-origin': '*' };
+  await page.route(/api\.giphy\.com/, (route) => route.fulfill({ status: 200, contentType: 'application/json', headers: cors, body: JSON.stringify(GIPHY) }));
+  await page.route(/media\.giphy\.com/, (route) => route.fulfill({ status: 200, contentType: 'image/png', headers: cors, body: PNG }));
+  await page.addInitScript(() => localStorage.setItem('skyreels_giphy_key', 'test-key'));
   await page.route(/com\.atproto\.repo\.uploadBlob/, (route) => route.fulfill({
     status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' },
     body: JSON.stringify({ blob: { $type: 'blob', ref: { $link: 'bafkreih6d4oyd2yzjnwmrhq6kq3cqsbgnxbudpikkfrqpkmyg5hsw6ce4i' }, mimeType: 'image/png', size: 70 } }),
@@ -47,8 +59,10 @@ test('header keeps its height; grabber, Drafts next to Post; the text box fills 
 
 test('300 characters: the ring counts down and Post is blocked over it', async ({ page }) => {
   await open(page);
+  await expect(page.locator('[data-char-number]')).toHaveText('300');
   await text(page).fill('a'.repeat(290));
   await expect(page.locator('[data-char-count]')).toHaveAttribute('data-char-count', '10');
+  await expect(page.locator('[data-char-number]')).toHaveText('10');
   await text(page).fill('😀'.repeat(301));
   await expect(page.locator('[data-char-count]')).toHaveAttribute('data-char-count', '-1');
   await expect(composer(page).getByRole('button', { name: 'Post', exact: true })).toBeDisabled();
@@ -59,7 +73,7 @@ test('a thread: "+" under the picture, posted in order as replies, with the chos
   await expect(page.locator('[data-add-thread]')).toBeDisabled();
   await text(page).fill('First post');
   await page.locator('[data-add-thread]').click();
-  await expect(page.locator('[data-thread-post]')).toHaveCount(1);
+  await expect(page.locator('[data-thread-post]')).toHaveCount(2);
   await text(page).fill('Second post');
   await page.locator('[data-language-button]').click();
   const langs = page.locator('[data-composer-panel="language"]');
@@ -127,4 +141,116 @@ test('emoji drawer: fixed categories that jump, and Recent first', async ({ page
   await composer(page).getByRole('button', { name: 'Emoji' }).click();
   await expect(tabs.getByRole('tab').first()).toHaveAttribute('aria-label', 'Recent');
   await expect(page.locator('[data-emoji-category="Recent"] button').first()).toHaveText('😀');
+});
+
+test('removing a picture does not crash; ALT text and crop on each picture', async ({ page }) => {
+  const state = await open(page);
+  await page.locator('[data-composer-file]').setInputFiles([{ name: 'a.png', mimeType: 'image/png', buffer: PNG }, { name: 'b.png', mimeType: 'image/png', buffer: PNG }]);
+  await expect(page.locator('[data-media-tile]')).toHaveCount(2);
+  await page.locator('[data-remove-media]').first().click();
+  await expect(page.locator('[data-media-tile]')).toHaveCount(1);
+  await expect(text(page)).toBeVisible();
+  // ALT, with Bluesky's note.
+  await page.locator('[data-alt-button]').click();
+  const alt = page.locator('[data-composer-panel="alt"]');
+  await expect(alt.locator('[data-alt-warning]')).toHaveText('Alt text describes images for blind and low-vision users, and helps give context to everyone.');
+  await alt.getByRole('textbox', { name: 'Alt text' }).fill('A tiny dot');
+  await alt.getByRole('button', { name: 'Save' }).click();
+  await expect(page.locator('[data-alt-button]')).toHaveAttribute('aria-label', 'Edit ALT text');
+  // Crop: the editor opens and gives back a picture.
+  await page.locator('[data-crop-button]').click();
+  await expect(page.locator('[data-crop-editor]')).toBeVisible();
+  await page.locator('[data-crop-editor]').getByRole('radio', { name: '1:1' }).click();
+  await page.locator('[data-crop-editor]').getByRole('button', { name: 'Done' }).click();
+  await expect(page.locator('[data-crop-editor]')).toHaveCount(0);
+  await expect(page.locator('[data-media-tile]')).toHaveCount(1);
+  await composer(page).getByRole('button', { name: 'Post', exact: true }).click();
+  await expect.poll(() => posts(state).length).toBe(1);
+  expect(posts(state)[0].embed).toMatchObject({ $type: 'app.bsky.embed.images', images: [{ alt: 'A tiny dot' }] });
+});
+
+test('earlier posts of a thread can be edited again or deleted', async ({ page }) => {
+  const state = await open(page);
+  await text(page).fill('One');
+  await page.locator('[data-add-thread]').click();
+  await text(page).fill('Two');
+  await page.locator('[data-add-thread]').click();
+  await text(page).fill('Three');
+  await expect(page.locator('[data-thread-post]')).toHaveCount(3);
+  // Back to the first one: it is the one being written now.
+  await page.getByRole('button', { name: 'Edit post 1' }).click();
+  await expect(text(page)).toHaveValue('One');
+  await text(page).fill('One, edited');
+  // Delete the second.
+  await page.getByRole('button', { name: 'Delete post 2' }).click();
+  await expect(page.locator('[data-thread-post]')).toHaveCount(2);
+  await composer(page).getByRole('button', { name: 'Post all' }).click();
+  await expect.poll(() => posts(state).length).toBe(2);
+  expect(posts(state).map((p: any) => p.text)).toEqual(['One, edited', 'Three']);
+});
+
+test('GIFs: picker with categories, posted as a GIF link', async ({ page }) => {
+  const state = await open(page);
+  await page.locator('[data-gif-button]').click();
+  const picker = page.locator('[data-composer-panel="gif"]');
+  await expect(picker.getByRole('tab', { name: 'Trending' })).toHaveAttribute('aria-selected', 'true');
+  await expect(picker.locator('[data-gif]')).toHaveCount(2);
+  await picker.getByRole('tab', { name: 'Happy' }).click();
+  await picker.getByRole('button', { name: 'Happy dance' }).click();
+  await expect(page.locator('[data-composer-gif]')).toBeVisible();
+  await composer(page).getByRole('button', { name: 'Post', exact: true }).click();
+  await expect.poll(() => posts(state).length).toBe(1);
+  expect(posts(state)[0].embed).toMatchObject({ $type: 'app.bsky.embed.external', external: { uri: 'https://i.giphy.com/gifA.gif?hh=300&ww=400', title: 'Happy dance' } });
+});
+
+test('who can interact: lists and quotes are written with the post', async ({ page }) => {
+  const state = await open(page, { library: true });
+  await text(page).fill('Only for my list');
+  await page.locator('[data-interaction-button]').click();
+  const sheet = page.locator('[data-composer-panel="interaction"]');
+  await sheet.getByRole('checkbox', { name: 'Your followers' }).click();
+  await sheet.getByRole('checkbox', { name: 'Photographers I love' }).click();
+  await sheet.getByRole('switch', { name: 'Allow quote posts' }).click();
+  await sheet.getByRole('button', { name: 'Save' }).click();
+  await expect(page.locator('[data-interaction-button]')).toHaveText('Some people can reply');
+  await composer(page).getByRole('button', { name: 'Post', exact: true }).click();
+  const put = (c: string) => state.writes.find((w: any) => w.method === 'com.atproto.repo.putRecord' && w.body?.collection === c)?.body.record;
+  await expect.poll(() => put('app.bsky.feed.threadgate')?.allow).toEqual([
+    { $type: 'app.bsky.feed.threadgate#followerRule' },
+    { $type: 'app.bsky.feed.threadgate#listRule', list: `at://${ALICE.did}/app.bsky.graph.list/friends` },
+  ]);
+  expect(put('app.bsky.feed.postgate')?.embeddingRules).toEqual([{ $type: 'app.bsky.feed.postgate#disableRule' }]);
+});
+
+test('the expanded composer ends just under the top pill', async ({ page }) => {
+  await open(page);
+  await page.locator('[data-composer-grabber]').click();
+  await page.waitForTimeout(500);
+  const top = (await composer(page).boundingBox())!.y;
+  expect(top).toBeGreaterThanOrEqual(50);
+  expect(top).toBeLessThanOrEqual(56);
+});
+
+// Phones shrink the visual viewport for the keyboard: faked here.
+test('with the keyboard open, the top and bottom bars stay in view; only the posts scroll', async ({ page }) => {
+  await mockBluesky(page);
+  await page.addInitScript(() => {
+    const t = new EventTarget() as any;
+    t.height = window.innerHeight; t.offsetTop = 0; t.width = window.innerWidth;
+    Object.defineProperty(window, 'visualViewport', { value: t });
+    (window as any).__kb = (px: number) => { t.height = window.innerHeight - px; t.dispatchEvent(new Event('resize')); };
+  });
+  await page.goto('/');
+  await expect(page.getByText('A portrait photo with a caption').first()).toBeVisible();
+  await page.waitForLoadState('networkidle');
+  await dock(page, 2).click();
+  await page.waitForTimeout(600);
+  await page.locator('[data-composer-text]').fill(Array.from({ length: 14 }, (_, i) => 'Line ' + i).join('\n'));
+  await page.evaluate(() => (window as any).__kb(320));
+  await page.waitForTimeout(600);
+  const sheet = await page.locator('[data-composer]').boundingBox();
+  const vh = page.viewportSize()!.height;
+  expect(sheet!.y + sheet!.height).toBeLessThanOrEqual(vh - 320 + 1);
+  await expect(page.locator('[data-composer-header]')).toBeInViewport();
+  await expect(page.locator('[data-interaction-button]')).toBeInViewport();
 });
