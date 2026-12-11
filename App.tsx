@@ -136,7 +136,7 @@ const App: React.FC = () => {
         isManageFeedsOpen, setIsManageFeedsOpen,
         isSettingsOpen, setIsSettingsOpen,
         isLibraryDrawerOpen, setIsLibraryDrawerOpen,
-        isExploreTopicsOpen, setIsExploreTopicsOpen, isFeedsTopicsOpen, setIsFeedsTopicsOpen,
+        isExploreTopicsOpen, setIsExploreTopicsOpen, isFeedsTopicsOpen, setIsFeedsTopicsOpen, isNotifDetailsOpen, setIsNotifDetailsOpen,
         isProfileMenuOpen, setIsProfileMenuOpen,
         reportTarget,
 
@@ -544,6 +544,7 @@ const App: React.FC = () => {
                 if (isManageFeedsOpen) { setIsManageFeedsOpen(false); setIsPaused(false); return; }
                 if (isSettingsOpen) { setIsSettingsOpen(false); if (!isUserPaused) setIsPaused(false); return; }
                 if (isLibraryDrawerOpen) { setIsLibraryDrawerOpen(false); setIsPaused(false); return; }
+                if (isNotifDetailsOpen) { setIsNotifDetailsOpen(false); return; }
                 if (isExploreTopicsOpen) { setIsExploreTopicsOpen(false); return; }
                 if (isFeedsTopicsOpen) { setIsFeedsTopicsOpen(false); return; }
                 if (isProfileMenuOpen) { setIsProfileMenuOpen(false); if (!viewingUser && !isUserPaused) setIsPaused(false); return; }
@@ -591,7 +592,7 @@ const App: React.FC = () => {
     }, [
         isFocusLocked, isFullScreenHeld, isCreateModalOpen, isCommentDrawerOpen, isShareDrawerOpen,
         isContextMenuOpen, isEditProfileOpen, isIdentityDetailsOpen, isLinksDrawerOpen, isManageFeedsOpen,
-        isSettingsOpen, isLibraryDrawerOpen, isExploreTopicsOpen, isFeedsTopicsOpen, isProfileMenuOpen, isMenuOpen, isNotificationsOpen,
+        isSettingsOpen, isLibraryDrawerOpen, isExploreTopicsOpen, isFeedsTopicsOpen, isNotifDetailsOpen, isProfileMenuOpen, isMenuOpen, isNotificationsOpen,
         showForYouMenu, showFollowingSortMenu, showStoriesMenu, viewingUser, profileSelectedPost,
         profileUser, previousTabIndex, isChatOpen, isFollowsDrawerOpen
     ]);
@@ -676,7 +677,7 @@ const App: React.FC = () => {
     const closeOverlays = () => {
         setViewingUser(null); setIsNotificationsOpen(false); setIsMenuOpen(false); setCommentDrawerOpen(false);
         setShareDrawerOpen(false); setContextMenuOpen(false); setIsIdentityDetailsOpen(false); setIsLinksDrawerOpen(false);
-        setIsManageFeedsOpen(false); setIsSettingsOpen(false); setIsLibraryDrawerOpen(false); setIsExploreTopicsOpen(false);
+        setIsManageFeedsOpen(false); setIsSettingsOpen(false); setIsLibraryDrawerOpen(false); setIsExploreTopicsOpen(false); setIsNotifDetailsOpen(false);
         setIsFeedsTopicsOpen(false); setIsProfileMenuOpen(false); setIsFollowsDrawerOpen(false); setSelectedFeedInfo(null);
         setSelectedListInfo(null); setViewingQuotedPost(null);
     };
@@ -685,6 +686,30 @@ const App: React.FC = () => {
     // Stable references: otherwise every post re-renders in the middle of a swipe.
     // Safe with no dependencies: they only use state setters and refs.
     const handleUserClick = useCallback((user: User) => { setViewingUser(user); setIsPaused(true); }, []);
+    // Closing the panel together with what opens keeps it in the back history: back returns to it.
+    const closeNotificationsPanel = () => { setIsNotificationsOpen(false); setIsNotifDetailsOpen(false); if (!isUserPaused) setIsPaused(false); };
+    /** A post from a notification: the thread's first post behind (Profile page viewer) and, for a reply,
+     *  its comments in front at that reply's level. Someone's card when it can't be read. */
+    const openNotificationThread = async (target: string, user: User) => {
+        try {
+            const context = await getReplyContext(target);
+            if (!context) { handleUserClick(user); return; }
+            closeNotificationsPanel();
+            setProfileUser(null);
+            setProfileSelectedPost(context.root);
+            setIsPaused(true);
+            scrollToPage(TAB.PROFILE, true);
+            if (context.path.length > 0) {
+                // Its own back step: back closes the comments, then the post.
+                setTimeout(() => {
+                    markNewStep();
+                    setSelectedPost(context.root);
+                    setCommentFocus(context.path);
+                    setCommentDrawerOpen(true);
+                }, 60);
+            }
+        } catch { handleUserClick(user); }
+    };
     const handleTagClick = useCallback((tag: string) => { closeOverlays(); setExternalSearchQuery(tag); setShouldFocusSearch(true); scrollToPage(1, true); }, []);
     const handleQuoteClick = useCallback((post: Post) => { setQuotePost(post); setCreateModalOpen(true); setIsPaused(true); }, []);
     const handleOpenComments = (post: Post) => { drawerTriggerRef.current = document.activeElement as HTMLElement; setSelectedPost(post); setCommentDrawerOpen(true); setIsPaused(true); };
@@ -807,6 +832,7 @@ const App: React.FC = () => {
 
     useBackOverlay('menu', isMenuOpen, setIsMenuOpen);
     useBackOverlay('notifications', isNotificationsOpen, setIsNotificationsOpen);
+    useBackOverlay('notifDetails', isNotifDetailsOpen, setIsNotifDetailsOpen);
     useBackOverlay('createPost', isCreateModalOpen, (open) => {
         setCreateModalOpen(open);
         if (!open) setQuotePost(null);
@@ -955,6 +981,7 @@ const App: React.FC = () => {
     const handleDockSameTap = (index: number) => {
         // 1. Close any open global drawers/modals first
         if (isMenuOpen) { setIsMenuOpen(false); return; }
+        if (isNotifDetailsOpen) { setIsNotifDetailsOpen(false); return; }
         if (isNotificationsOpen) { setIsNotificationsOpen(false); return; }
         if (isFollowsDrawerOpen) { setIsFollowsDrawerOpen(false); return; }
         if (isProfileMenuOpen) { setIsProfileMenuOpen(false); return; }
@@ -1083,7 +1110,7 @@ const App: React.FC = () => {
     useImagePreload(currentFeedPosts, activeFeedItemIndex, 5);
 
     // Drawers other than the side menu / notifications panel (see MainHeader).
-    const isOtherDrawerOpen = !!viewingUser || !!selectedFeedInfo || !!selectedListInfo || isCreateModalOpen || isCommentDrawerOpen || isShareDrawerOpen || isContextMenuOpen || isEditProfileOpen || isIdentityDetailsOpen || isLinksDrawerOpen || isManageFeedsOpen || isSettingsOpen || isLibraryDrawerOpen || isExploreTopicsOpen || isProfileMenuOpen || isFollowsDrawerOpen || !!reportTarget;
+    const isOtherDrawerOpen = !!viewingUser || !!selectedFeedInfo || !!selectedListInfo || isCreateModalOpen || isCommentDrawerOpen || isShareDrawerOpen || isContextMenuOpen || isEditProfileOpen || isIdentityDetailsOpen || isLinksDrawerOpen || isManageFeedsOpen || isSettingsOpen || isLibraryDrawerOpen || isExploreTopicsOpen || isNotifDetailsOpen || isProfileMenuOpen || isFollowsDrawerOpen || !!reportTarget;
     // The Feeds tab's topic grid (isFeedsTopicsOpen) is not in this list: it is part of the page, so the menu
     // and bell stay sharp over it (owner 2026-12-08).
     // An open chat is a screen of the Messages tab, not a drawer: the top buttons stay normal.
@@ -1177,6 +1204,8 @@ const App: React.FC = () => {
                     isOpen={isNotificationsOpen}
                     onClose={() => { setIsNotificationsOpen(false); if (!isUserPaused) setIsPaused(false); }}
                     onUserClick={handleUserClick}
+                    onOpenProfile={handleNavigateToProfile}
+                    onOpenPost={(notif) => { if (notif.postUri) openNotificationThread(notif.postUri, notif.user); }}
                     onNotificationClick={async (notif) => {
                         if (notif.type === 'FOLLOW') {
                             // Keep notifications open; open profile on top
@@ -1184,36 +1213,15 @@ const App: React.FC = () => {
                             return;
                         }
 
-                        // Closing the panel together with what opens keeps it in the back
-                        // history: back returns to it.
-                        const closePanel = () => { setIsNotificationsOpen(false); if (!isUserPaused) setIsPaused(false); };
-
                         // A like on one of my replies, or someone's reply: the thread's
                         // post behind, its comments in front at that reply's level.
                         const target = notif.type === 'COMMENT' ? notif.id : notif.type === 'LIKE' ? notif.subjectUri : undefined;
                         if (target) {
+                            await openNotificationThread(target, notif.user);
+                        } else if (notif.type === 'QUOTE' || notif.type === 'MENTION' || notif.type === 'POST') {
+                            closeNotificationsPanel();
                             try {
-                                const context = await getReplyContext(target);
-                                if (!context) { handleUserClick(notif.user); return; }
-                                closePanel();
-                                setProfileUser(null);
-                                setProfileSelectedPost(context.root);
-                                setIsPaused(true);
-                                scrollToPage(TAB.PROFILE, true);
-                                if (context.path.length > 0) {
-                                    // Its own back step: back closes the comments, then the post.
-                                    setTimeout(() => {
-                                        markNewStep();
-                                        setSelectedPost(context.root);
-                                        setCommentFocus(context.path);
-                                        setCommentDrawerOpen(true);
-                                    }, 60);
-                                }
-                            } catch { handleUserClick(notif.user); }
-                        } else if (notif.type === 'QUOTE') {
-                            closePanel();
-                            try {
-                                // notif.id is the quote post's URI
+                                // notif.id is the quote / mention / new post's URI
                                 const post = await getPostByUri(notif.id);
                                 if (post) { setSelectedPost(post); setCommentDrawerOpen(true); }
                                 else if (notif.subjectUri) {
@@ -1224,7 +1232,7 @@ const App: React.FC = () => {
                             } catch { handleUserClick(notif.user); }
                         } else if (notif.subjectUri) {
                             // REPOST and any other types
-                            closePanel();
+                            closeNotificationsPanel();
                             try {
                                 const post = await getPostByUri(notif.subjectUri);
                                 if (post) { setSelectedPost(post); setCommentDrawerOpen(true); }

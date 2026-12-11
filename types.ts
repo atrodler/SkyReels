@@ -136,15 +136,38 @@ export interface CommentMedia {
   aspectRatio?: number;
 }
 
+/** The post a notification is about, as shown in the notifications panel. */
+export interface NotificationPost {
+  uri: string;
+  text: string;
+  /** Picture (or video still) of the post, when it has one. */
+  thumb?: string;
+  isMine: boolean;
+  isReply: boolean;
+  authorName: string;
+  replyCount: number;
+  likeCount: number;
+}
+
 export interface Notification {
   id: string;
-  type: 'LIKE' | 'COMMENT' | 'FOLLOW' | 'REPOST' | 'QUOTE';
+  /** COMMENT = a reply; MENTION = someone mentioned me; POST = a new post from someone I get notified about. */
+  type: 'LIKE' | 'COMMENT' | 'FOLLOW' | 'REPOST' | 'QUOTE' | 'MENTION' | 'POST' | 'STARTERPACK' | 'VERIFIED' | 'OTHER';
   user: User;
   text?: string;
   postImage?: string;
   createdAt: string;
+  /** ISO time Bluesky indexed it (sorting, short times). */
+  indexedAt?: string;
   isRead?: boolean;
   subjectUri?: string;
+  /** Liked / reposted through my repost of the post. */
+  via?: boolean;
+  /** The post it is about (grouping): mine for likes, reposts, replies, quotes; theirs for a mention or a new post. */
+  postUri?: string;
+  post?: NotificationPost;
+  /** This notification's own post (a reply, quote, mention): its replies and likes. */
+  own?: NotificationPost;
   /** Bluesky's notification, for the moderation rules (`moderateNotificationItem`). */
   raw?: any;
 }

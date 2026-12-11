@@ -2,22 +2,42 @@
 import React, { useState, useEffect, useRef, forwardRef, useImperativeHandle, useMemo } from 'react';
 import { useGestures } from '../hooks/useGestures';
 import { RefreshIndicator } from './RefreshIndicator';
-import { Icons, MOCK_NOTIFICATIONS } from '../constants';
-import UserHandle from './UserHandle';
+import { Icons } from '../constants';
 import { getNotifications, markNotificationsSeen } from '../services/atp';
-import { Notification } from '../types';
+import { shortTime } from '../services/mappers';
+import { Notification, User } from '../types';
 import { useModerationOpts } from '../hooks/usePreferences';
 import { isNotificationFiltered } from '../utils/moderation';
+import { useAppStore } from '../store/useAppStore';
+import { groupNotifications, groupCounts, groupPeople, groupSummary, groupTitle, type NotifFilter, type NotifGroup } from '../utils/notificationGroups';
+import { KindIcon } from './notifications/kinds';
+import { GroupTile } from './notifications/GroupTile';
+import NotificationDetails from './notifications/NotificationDetails';
+
+/** Filters at the bottom (owner 2026-12-11): Explore's glass bar, icons only, the chosen one with its name. */
+const FILTERS: { id: NotifFilter; label: string; icon: string }[] = [
+    { id: 'all', label: 'All', icon: 'Layers' },
+    { id: 'likes', label: 'Likes', icon: 'Heart' },
+    { id: 'replies', label: 'Replies', icon: 'MessageCircle' },
+    { id: 'reposts', label: 'Reposts', icon: 'Repeat2' },
+    { id: 'quotes', label: 'Quotes', icon: 'Quote' },
+    { id: 'mentions', label: 'Mentions', icon: 'AtSign' },
+    { id: 'follows', label: 'Follows', icon: 'UserPlus' },
+];
 
 interface NotificationsMenuProps {
     isOpen: boolean;
     onClose: () => void;
     onNotificationClick?: (notif: Notification) => void;
-    /** The avatar opens that person's card, whatever the notification is. */
+    /** A photo opens that person's card. */
     onUserClick?: (user: Notification['user']) => void;
+    /** A repost's "See it": that person's profile. */
+    onOpenProfile?: (user: User) => void;
+    /** The details drawer's "Open post". */
+    onOpenPost?: (notif: Notification) => void;
 }
 
-const NotificationsMenu = forwardRef<HTMLDivElement, NotificationsMenuProps>(({ isOpen, onClose, onNotificationClick, onUserClick }, ref) => {
+const NotificationsMenu = forwardRef<HTMLDivElement, NotificationsMenuProps>(({ isOpen, onClose, onNotificationClick, onUserClick, onOpenProfile, onOpenPost }, ref) => {
     // Internal Gesture State (For Closing)
     const [internalDragX, setInternalDragX] = useState(0);
     const [internalDragY, setInternalDragY] = useState(0);
@@ -28,7 +48,10 @@ const NotificationsMenu = forwardRef<HTMLDivElement, NotificationsMenuProps>(({ 
     // Data State
     const [notifications, setNotifications] = useState<Notification[]>([]);
     const [loading, setLoading] = useState(false);
-    const [activeFilter, setActiveFilter] = useState('All');
+    const [activeFilter, setActiveFilter] = useState<NotifFilter>('all');
+    // The row whose details are open (the drawer's open flag is in the store: it counts as a drawer).
+    const [detailsGroup, setDetailsGroup] = useState<NotifGroup | null>(null);
+    const { isNotifDetailsOpen, setIsNotifDetailsOpen } = useAppStore();
     const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
 
     const menuRef = useRef(null);
@@ -39,11 +62,9 @@ const NotificationsMenu = forwardRef<HTMLDivElement, NotificationsMenuProps>(({ 
         if (!hasLoadedOnce) setLoading(true);
         try {
             const { notifications: newNotifs } = await getNotifications();
-            if (newNotifs.length > 0) {
-                setNotifications(newNotifs);
-                // Mark as seen after loading
-                markNotificationsSeen();
-            }
+            setNotifications(newNotifs);
+            // Mark as seen after loading
+            if (newNotifs.length > 0) markNotificationsSeen();
         } catch (e) {
             console.error('Failed to load notifications', e);
         } finally {
@@ -121,20 +142,65 @@ const handleTouchMove = (e: React.TouchEvent) => {
     };
     useEffect(() => { if (!isOpen) resetDrag(); }, [isOpen]);
 
-    // Filter Logic
     // What the account's moderation leaves out (muted / blocked accounts, muted words...), like Bluesky.
     const moderationOpts = useModerationOpts(isOpen);
     const shownNotifications = useMemo(() => notifications.filter((n) => !isNotificationFiltered(n.raw, moderationOpts)), [notifications, moderationOpts]);
-    const filteredNotifications = shownNotifications.filter(notif => {
-        if (activeFilter === 'All') return true;
-        if (activeFilter === 'Mentions') return notif.type === 'QUOTE';
-        if (activeFilter === 'Replies') return notif.type === 'COMMENT';
-        if (activeFilter === 'Likes') return notif.type === 'LIKE';
-        if (activeFilter === 'Follows') return notif.type === 'FOLLOW';
-        return true;
-    });
+    const groups = useMemo(() => groupNotifications(shownNotifications, activeFilter), [shownNotifications, activeFilter]);
+    const newGroups = groups.filter((g) => g.unread);
+    const earlierGroups = groups.filter((g) => !g.unread);
 
     const unreadCount = shownNotifications.filter(n => !n.isRead).length;
+
+    // The details close with the panel (closing it from anywhere).
+    useEffect(() => { if (!isOpen && isNotifDetailsOpen) setIsNotifDetailsOpen(false); }, [isOpen]);
+
+    /** One thing: straight to it, as before. More: the details drawer. */
+    const openGroup = (g: NotifGroup) => {
+        if (g.items.length === 1) { onNotificationClick?.(g.items[0]); return; }
+        setDetailsGroup(g);
+        setIsNotifDetailsOpen(true);
+    };
+
+    const groupRow = (g: NotifGroup) => {
+        const people = groupPeople(g);
+        const counts = groupCounts(g);
+        return (
+            <div
+                key={g.key}
+                role="button"
+                tabIndex={0}
+                data-notif-group={g.kind}
+                data-unread={g.unread || undefined}
+                onClick={() => openGroup(g)}
+                className={`flex items-center gap-2.5 pl-3.5 pr-3 min-h-[62px] py-2 cursor-pointer active:bg-white/5 transition-colors border-b border-white/[0.04] ${g.unread ? 'bg-blue-500/[0.07]' : ''}`}
+            >
+                <GroupTile group={g} />
+                <div className="flex-1 min-w-0 leading-[1.3]">
+                    <div className="text-[12px] text-white font-semibold truncate" data-notif-title>{groupTitle(g)}</div>
+                    <div className="flex items-center gap-2.5 mt-[3px]">
+                        {counts.map((c) => (
+                            <span key={c.type} data-notif-count={c.type} className="flex items-center gap-[3px] text-[11px] font-bold text-white">
+                                <KindIcon type={c.type} />{c.total}
+                                {c.fresh > 0 && c.fresh < c.total && <span className="ml-0.5 px-1 rounded-[5px] bg-blue-500 text-white text-[8.5px] font-black leading-[13px]">+{c.fresh}</span>}
+                            </span>
+                        ))}
+                    </div>
+                    <div className="text-[11px] text-gray-500 truncate mt-[2px]" data-notif-summary>{groupSummary(g)}</div>
+                </div>
+                {/* Who: always in the same place on the right (owner), the time above. */}
+                <div className="w-[64px] self-stretch shrink-0 flex flex-col items-end justify-between py-0.5">
+                    <span className="text-gray-500 text-[10px] whitespace-nowrap">{shortTime(g.items[0].indexedAt || g.items[0].createdAt)}</span>
+                    <span className="flex" data-notif-faces>
+                        {people.slice(0, 3).map((u, i) => (
+                            <img key={u.id} src={u.avatarUrl} alt="" className="w-[22px] h-[22px] rounded-full object-cover border-2 border-[#0b0b0b] relative" style={{ marginLeft: i ? -8 : 0, zIndex: 3 - i }} />
+                        ))}
+                    </span>
+                    <span className="text-[9px] font-bold text-gray-500 leading-none h-[9px]">{people.length > 3 ? `+${people.length - 3} more` : ''}</span>
+                </div>
+            </div>
+        );
+    };
+    const sectionTitle = (t: string) => <div className="px-4 pt-2.5 pb-1 text-[9.5px] font-black uppercase tracking-[0.15em] text-gray-500">{t}</div>;
 
     return (
         <div className={`absolute inset-0 z-[70] overflow-hidden ${!isOpen ? 'pointer-events-none' : 'pointer-events-auto'}`}>
@@ -171,25 +237,12 @@ const handleTouchMove = (e: React.TouchEvent) => {
                     <div className="w-[40px] h-[40px] flex-shrink-0" />
                 </div>
 
-                {/* Filter Pills */}
-                <div className="flex-shrink-0 px-4 pb-3 flex gap-2 overflow-x-auto no-scrollbar border-b border-white/5">
-                    {['All', 'Mentions', 'Replies', 'Likes', 'Follows'].map((filter, i) => (
-                        <button
-                            key={filter}
-                            onClick={() => setActiveFilter(filter)}
-                            className={`px-3.5 py-1.5 rounded-full text-[11px] font-bold border transition-all active:scale-95 whitespace-nowrap ${activeFilter === filter ? 'bg-white text-black border-white shadow-lg' : 'bg-white/5 text-gray-400 border-white/5 hover:bg-white/10 hover:text-white'}`}
-                        >
-                            {filter}
-                        </button>
-                    ))}
-                </div>
-
                 {/* Scrollable Content */}
                 <div className="flex-1 min-h-0 relative flex flex-col">
                 <RefreshIndicator pull={pull} isRefreshing={isRefreshing} />
                 <div
                     ref={listScrollRef}
-                    className="flex-1 overflow-y-auto no-scrollbar pb-10"
+                    className="flex-1 overflow-y-auto no-scrollbar pb-[76px]"
                     style={{ transform: pullTransform(), transition: pullTransitionCss }}
                     {...pullHandlers}
                 >
@@ -201,62 +254,12 @@ const handleTouchMove = (e: React.TouchEvent) => {
                         </div>
                     ) : (
                         <div className="flex flex-col">
-                            {filteredNotifications.map((notif, idx) => (
-                                <div
-                                    key={notif.id + idx}
-                                    onClick={() => onNotificationClick?.(notif)}
-                                    className={`flex items-start px-4 py-3 hover:bg-white/5 transition-colors cursor-pointer border-b border-white/5 last:border-0 ${!notif.isRead ? 'bg-blue-500/5' : ''}`}
-                                >
+                            {newGroups.length > 0 && sectionTitle('New')}
+                            {newGroups.map(groupRow)}
+                            {earlierGroups.length > 0 && newGroups.length > 0 && sectionTitle('Earlier')}
+                            {earlierGroups.map(groupRow)}
 
-                                    {/* Avatar with type badge */}
-                                    <button
-                                        type="button"
-                                        aria-label={`Open ${notif.user.displayName || notif.user.handle}'s profile`}
-                                        data-notif-avatar
-                                        onClick={(e) => { e.stopPropagation(); onUserClick?.(notif.user); }}
-                                        className="mr-3 flex-shrink-0 relative self-center rounded-full active:scale-95 transition-transform"
-                                    >
-                                        <img src={notif.user.avatarUrl} className="w-11 h-11 rounded-full object-cover border border-white/10" alt="" />
-                                        <div className={`absolute -bottom-0.5 -right-0.5 w-[18px] h-[18px] rounded-full flex items-center justify-center border-2 border-[#050505] ${
-                                            notif.type === 'LIKE' ? 'bg-red-500' :
-                                            notif.type === 'FOLLOW' ? 'bg-blue-500' :
-                                            notif.type === 'COMMENT' ? 'bg-green-500' :
-                                            notif.type === 'REPOST' ? 'bg-purple-500' :
-                                            'bg-yellow-500'
-                                        }`}>
-                                            {notif.type === 'LIKE' && <Icons.Heart filled size={9} className="text-white" />}
-                                            {notif.type === 'FOLLOW' && <Icons.UserPlus size={9} className="text-white" />}
-                                            {notif.type === 'COMMENT' && <Icons.MessageCircle filled size={9} className="text-white" />}
-                                            {notif.type === 'REPOST' && <Icons.RefreshCw size={9} className="text-white" />}
-                                            {notif.type === 'QUOTE' && <Icons.Quote filled size={9} className="text-white" />}
-                                        </div>
-                                    </button>
-
-                                    <div className="flex-1 min-w-0 pt-0.5">
-                                        <div className="flex items-center gap-1.5 mb-0.5">
-                                            <span className="text-[13px] font-bold text-white truncate"><UserHandle handle={notif.user.handle} /></span>
-                                            <span className="text-gray-500 text-[10px] whitespace-nowrap ml-auto">{notif.createdAt}</span>
-                                        </div>
-
-                                        <p className="text-[12px] text-gray-300 leading-snug">
-                                            {notif.type === 'LIKE' && `liked your post`}
-                                            {notif.type === 'FOLLOW' && `followed you`}
-                                            {notif.type === 'COMMENT' && <span className="text-gray-200">replied: <span className="text-white">"{notif.text}"</span></span>}
-                                            {notif.type === 'REPOST' && `reposted your post`}
-                                            {notif.type === 'QUOTE' && <span className="text-gray-200">mentioned you: <span className="text-white">"{notif.text}"</span></span>}
-                                        </p>
-                                    </div>
-
-                                    {/* Post Preview (if applicable) */}
-                                    {notif.postImage && (
-                                        <div className="ml-3 w-10 h-10 rounded-lg overflow-hidden border border-white/10 flex-shrink-0 bg-white/5">
-                                            <img src={notif.postImage} className="w-full h-full object-cover" alt="Post" />
-                                        </div>
-                                    )}
-                                </div>
-                            ))}
-
-                            {filteredNotifications.length === 0 && (
+                            {groups.length === 0 && (
                                 <div className="p-12 text-center flex flex-col items-center justify-center opacity-30 mt-10">
                                     <div className="w-16 h-16 bg-white/5 rounded-full flex items-center justify-center mb-4 border border-white/5">
                                         <Icons.BellOff size={24} className="text-gray-400" />
@@ -267,8 +270,40 @@ const handleTouchMove = (e: React.TouchEvent) => {
                         </div>
                     )}
                 </div>
+                {/* Filters: centred at the bottom, Explore's topic bar (owner 2026-12-11). */}
+                <div className="absolute inset-x-0 bottom-0 h-[90px] bg-gradient-to-t from-black/80 to-transparent pointer-events-none" />
+                <div className="absolute inset-x-0 bottom-3 flex justify-center px-3 pointer-events-none">
+                    <div role="tablist" aria-label="Notification filters" data-notif-filters className="h-[42px] rounded-full bg-black/50 backdrop-blur-xl border border-white/10 flex items-center px-1 shadow-[0_8px_30px_rgba(0,0,0,0.45)] pointer-events-auto">
+                        {FILTERS.map((f) => {
+                            const on = activeFilter === f.id;
+                            const Icon = Icons[f.icon];
+                            return (
+                                <button
+                                    key={f.id}
+                                    type="button"
+                                    role="tab"
+                                    aria-selected={on}
+                                    aria-label={f.label}
+                                    onClick={() => setActiveFilter(f.id)}
+                                    className={`h-[32px] shrink-0 rounded-full flex items-center justify-center gap-1.5 text-[12px] font-bold transition-colors duration-200 active:scale-95 ${on ? 'px-3 bg-white text-black' : 'w-[34px] text-gray-300'}`}
+                                >
+                                    <Icon size={15} />{on && f.label}
+                                </button>
+                            );
+                        })}
+                    </div>
+                </div>
                 </div>
             </div>
+            <NotificationDetails
+                group={detailsGroup}
+                isOpen={isNotifDetailsOpen && isOpen}
+                onClose={() => setIsNotifDetailsOpen(false)}
+                onOpenItem={(n) => onNotificationClick?.(n)}
+                onUserClick={(u) => onUserClick?.(u)}
+                onOpenProfile={(u) => onOpenProfile?.(u)}
+                onOpenPost={(n) => onOpenPost?.(n)}
+            />
         </div>
     );
 });

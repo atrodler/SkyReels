@@ -56,6 +56,10 @@ const openNotifications = async (page: Page) => {
     notification('reply', ANSWER.uri, ANSWER.record, MINE.uri),
     notification('like', `at://${BOB.did}/app.bsky.feed.like/l2`, { $type: 'app.bsky.feed.like', subject: { uri: MY_POST.uri, cid: CID }, createdAt: AT }, MY_POST.uri),
   ] })));
+  await page.route(/app\.bsky\.feed\.getPosts/, (route) => {
+    const uris = new URL(route.request().url()).searchParams.getAll('uris');
+    return route.fulfill(reply({ posts: [MY_POST, MINE, ANSWER, ROOT].filter((p) => uris.includes(p.uri)) }));
+  });
   await page.route(/app\.bsky\.feed\.getPostThread/, (route) => {
     const uri = new URL(route.request().url()).searchParams.get('uri') ?? '';
     return route.fulfill(reply({ thread: uri === ROOT.uri ? FULL : UP[uri] ?? FULL }));
@@ -81,7 +85,16 @@ const level = (page: Page) => page.evaluate(() => {
   if (depth === 0) return 'root';
   return strip.children[depth]?.querySelector('[data-comment]')?.getAttribute('data-comment') ?? null;
 });
-const followed = (page: Page) => page.getByText('followed you').first();
+// Rows (owner 2026-12-11): one per post; new followers in one row. A row with one thing opens it
+// straight away; with more, the details drawer.
+const followed = (page: Page) => page.locator('[data-notif-group="follows"]');
+/** The row of my reply: Bob's like on it + Bob's answer to it. */
+const myReplyRow = (page: Page) => page.locator('[data-notif-group="post"]').filter({ hasText: 'My liked reply.' });
+const openMyReplyRow = async (page: Page) => {
+  await myReplyRow(page).click();
+  await expect(page.locator('[data-notif-details]')).toBeVisible();
+  await page.waitForTimeout(500);
+};
 
 test('a follow opens their card over the panel; expanding hides the panel; back returns to both', async ({ page }) => {
   await openNotifications(page);
@@ -109,16 +122,19 @@ test('a follow opens their card over the panel; expanding hides the panel; back 
 test('a like on my own post opens that post', async ({ page }) => {
   await openNotifications(page);
   // Not among the posts loaded on my profile: it shows on its own.
-  await page.getByText('liked your post').last().click();
+  await page.locator('[data-notif-group="post"]').filter({ hasText: 'My own root post.' }).click();
+  await expect(page.locator('[data-notif-details]')).toHaveCount(0);
+  await expect(followed(page)).not.toBeInViewport();
   await expect(page.getByText('My own root post.').first()).toBeVisible();
   await expect(page.getByText('A portrait photo with a caption').filter({ visible: true }).first()).not.toBeInViewport();
   expect(await currentTab(page)).toBe(3);
   await expect(page.locator('[data-comment]')).toHaveCount(0);
 });
 
-test('a like on my reply: the post behind, the comments at my reply; back closes the comments', async ({ page }) => {
+test('a row with more than one thing opens the details; "Open post" on my reply: the post behind, the comments at my reply', async ({ page }) => {
   await openNotifications(page);
-  await page.getByText('liked your post').first().click();
+  await openMyReplyRow(page);
+  await page.locator('[data-open-post]').click();
   // Level one on top, my reply below it, marked.
   await expect.poll(() => level(page)).toBe(LEVEL1.uri);
   await expect(page.locator('[data-focused]')).toHaveAttribute('data-comment', MINE.uri);
@@ -128,8 +144,11 @@ test('a like on my reply: the post behind, the comments at my reply; back closes
   await back(page); // comments closed at once, the post stays
   await expect(page.locator('[data-comment]')).toHaveCount(0);
   expect(await currentTab(page)).toBe(3);
-  await back(page); // the post closes: where the notification was opened, panel open
+  await back(page); // the post closes: back where it was opened, the details over the panel
   expect(await currentTab(page)).toBe(0);
+  await expect(page.locator('[data-notif-details]')).toBeVisible();
+  await back(page);
+  await expect(page.locator('[data-notif-details]')).toHaveCount(0);
   await expect(followed(page)).toBeInViewport();
 });
 
@@ -145,7 +164,8 @@ test('a reply to me opens the comments at that reply, with my reply above it', a
     };
     requestAnimationFrame(tick);
   });
-  await page.getByText('Bob answers my reply.').first().click();
+  await openMyReplyRow(page);
+  await page.locator('[data-notif-detail="COMMENT"]').click();
   await expect.poll(() => level(page)).toBe(MINE.uri);
   await expect(page.locator('[data-focused]')).toHaveAttribute('data-comment', ANSWER.uri);
   const seen: string[] = await page.evaluate(() => (window as any).__levels);
@@ -163,7 +183,8 @@ test('a reply to me opens the comments at that reply, with my reply above it', a
 
 test('a level opened by hand after that is a back step; the next back closes the comments', async ({ page }) => {
   await openNotifications(page);
-  await page.getByText('Bob answers my reply.').first().click();
+  await openMyReplyRow(page);
+  await page.locator('[data-notif-detail="COMMENT"]').click();
   await expect.poll(() => level(page)).toBe(MINE.uri);
   await page.getByRole('button', { name: 'Up one level' }).click();
   await expect.poll(() => level(page)).toBe(LEVEL1.uri);
@@ -177,7 +198,8 @@ test('a level opened by hand after that is a back step; the next back closes the
 
 test('from those comments, a card expanded to the full profile shows it; back returns to the card over the comments', async ({ page }) => {
   await openNotifications(page);
-  await page.getByText('Bob answers my reply.').first().click();
+  await openMyReplyRow(page);
+  await page.locator('[data-notif-detail="COMMENT"]').click();
   await expect.poll(() => level(page)).toBe(MINE.uri);
   await page.locator('[data-focused] img').first().click();
   const cardPhoto = page.locator('div[class*="z-[900]"] img[alt="Bob Mock"]');
@@ -197,10 +219,45 @@ test('from those comments, a card expanded to the full profile shows it; back re
   expect(await level(page)).toBe(MINE.uri);
 });
 
-test("a notification's photo opens that person's card, whatever the notification is", async ({ page }) => {
+test("in the details, a photo opens that person's card; back closes it, then the details", async ({ page }) => {
   await openNotifications(page);
-  await page.getByRole('button', { name: "Open Bob Mock's profile" }).nth(2).click(); // the reply
-  await expect(page.locator('div[class*="z-[900]"] img[alt="Bob Mock"]')).toBeInViewport();
+  await openMyReplyRow(page);
+  await page.locator('[data-notif-detail="COMMENT"]').getByRole('button', { name: "Open Bob Mock's profile" }).click();
+  const cardPhoto = page.locator('div[class*="z-[900]"] img[alt="Bob Mock"]');
+  await expect(cardPhoto).toBeInViewport();
   await expect(page.locator('[data-comment]')).toHaveCount(0);
+  await page.waitForTimeout(700);
+  await back(page);
+  await expect(cardPhoto).toHaveCount(0);
+  await expect(page.locator('[data-notif-details]')).toBeVisible();
+  await back(page);
+  await expect(page.locator('[data-notif-details]')).toHaveCount(0);
   await expect(followed(page)).toBeInViewport();
+});
+
+test('rows: one per post with its counters, newest first; the details by kind', async ({ page }) => {
+  await openNotifications(page);
+  const rows = page.locator('[data-notif-group]');
+  await expect(rows).toHaveCount(3);
+  await expect(rows.nth(0)).toHaveAttribute('data-notif-group', 'follows');
+  const mine = myReplyRow(page);
+  await expect(mine.locator('[data-notif-count="LIKE"]')).toHaveText('1');
+  await expect(mine.locator('[data-notif-count="COMMENT"]')).toHaveText('1');
+  // The newest reply can be read in the row.
+  await expect(mine.locator('[data-notif-summary]')).toHaveText('Bob Mock: “Bob answers my reply.”');
+  await openMyReplyRow(page);
+  await expect(page.locator('[data-notif-section]')).toHaveText([/1 reply/i, /1 like/i]);
+});
+
+test('filters at the bottom: only that kind; the chosen one shows its name', async ({ page }) => {
+  await openNotifications(page);
+  await page.getByRole('tab', { name: 'Likes' }).click();
+  await expect(page.getByRole('tab', { name: 'Likes' })).toHaveText('Likes');
+  await expect(page.getByRole('tab', { name: 'All' })).toHaveText('');
+  await expect(page.locator('[data-notif-group]')).toHaveCount(2);
+  await expect(myReplyRow(page).locator('[data-notif-count]')).toHaveCount(1);
+  await page.getByRole('tab', { name: 'Follows' }).click();
+  await expect(page.locator('[data-notif-group]')).toHaveCount(1);
+  await page.getByRole('tab', { name: 'Quotes' }).click();
+  await expect(page.getByText('No notifications')).toBeVisible();
 });

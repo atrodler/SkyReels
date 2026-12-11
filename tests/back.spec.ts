@@ -40,7 +40,7 @@ for (const [name, open, text] of [
   ['comments', (page: Page) => postAction(page, 2).click(), 'First mock reply.'],
   ['share', (page: Page) => postAction(page, 4).click(), 'Copy Link'],
   ['post menu', (page: Page) => postAction(page, 0).click(), 'Mute this thread'],
-  ['notifications', (page: Page) => page.getByRole('button', { name: 'Open notifications' }).first().click(), 'followed you'],
+  ['notifications', (page: Page) => page.getByRole('button', { name: 'Open notifications' }).first().click(), 'New follower'],
 ] as const) {
   test(`back closes: ${name}`, async ({ page }) => {
     await openApp(page);
@@ -151,7 +151,7 @@ test('something closed with its own button is not reopened by back', async ({ pa
   await page.waitForTimeout(700);
   await back(page);
   expect(await currentTab(page)).toBe(0);
-  await expect(page.getByText('followed you').first()).not.toBeInViewport();
+  await expect(page.getByText('New follower').first()).not.toBeInViewport();
   await expect(exitHint(page)).toBeHidden();
 });
 
@@ -168,7 +168,7 @@ test('closing and opening something right away keeps the history in order', asyn
   await page.waitForTimeout(700);
   await back(page);
   await expect(page.getByText('History', { exact: true }).first()).not.toBeInViewport();
-  await expect(page.getByText('followed you').first()).not.toBeInViewport();
+  await expect(page.getByText('New follower').first()).not.toBeInViewport();
   await expect(exitHint(page)).toBeHidden();
 });
 
@@ -176,14 +176,14 @@ test('back from a user card returns to notifications, then to the feed', async (
   await openApp(page);
   await page.getByRole('button', { name: 'Open notifications' }).first().click();
   await page.waitForTimeout(700);
-  await page.getByText('followed you').first().click();
+  await page.getByText('New follower').first().click();
   const cardBio = page.getByText('Bio of Bob Mock').first();
   await expect(cardBio).toBeInViewport();
   await back(page); // card -> notifications
-  await expect(page.getByText('followed you').first()).toBeInViewport();
+  await expect(page.getByText('New follower').first()).toBeInViewport();
   await expect(page.getByText('Bio of Bob Mock')).toHaveCount(0);
   await back(page); // notifications -> feed
-  await expect(page.getByText('followed you').first()).not.toBeInViewport();
+  await expect(page.getByText('New follower').first()).not.toBeInViewport();
   await expect(exitHint(page)).toBeHidden();
 });
 
@@ -399,7 +399,7 @@ test('after reloading with something open, back still does not close the page', 
 // touch begins, the browser goes back and cancels it (no touchend). The panel
 // used to stay "held" on screen with no X, and the next back acted underneath.
 for (const [name, open, text, edgeX] of [
-  ['notifications', (page: Page) => page.getByRole('button', { name: 'Open notifications' }).first().click(), 'followed you', 385],
+  ['notifications', (page: Page) => page.getByRole('button', { name: 'Open notifications' }).first().click(), 'New follower', 385],
   ['side menu', (page: Page) => page.getByRole('button', { name: 'Open menu' }).first().click(), 'History', 5],
 ] as const) {
   test(`the back gesture over the ${name} closes it`, async ({ page }) => {
@@ -431,10 +431,10 @@ test('on Chrome for Android, back never moves the browser history (no page-chang
   await expect.poll(() => currentTab(page)).toBe(1);
   await page.waitForTimeout(400);
   await page.getByRole('button', { name: 'Open notifications' }).first().click();
-  await expect(page.getByText('followed you').first()).toBeInViewport();
+  await expect(page.getByText('New follower').first()).toBeInViewport();
   expect(await page.evaluate(() => history.length)).toBe(length);
   await back(page); // the panel closes
-  await expect(page.getByText('followed you').first()).not.toBeInViewport();
+  await expect(page.getByText('New follower').first()).not.toBeInViewport();
   expect(await currentTab(page)).toBe(1);
   await back(page); // Home
   expect(await currentTab(page)).toBe(0);

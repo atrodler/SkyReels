@@ -1,7 +1,7 @@
 
 import { emptyLookup, feedRuleRefs } from '../utils/feedRules';
 import { BskyAgent, RichText } from '@atproto/api';
-import { Post, User, Comment, Notification, Conversation, ChatMessage } from '../types';
+import { Post, User, Comment, Notification, NotificationPost, Conversation, ChatMessage } from '../types';
 import { formatRelativeTime, mapProfileToUser, mapPostToLocal, mapComment } from './mappers';
 import { logger } from './logger';
 import { bskyFeedHeaders, rememberFeedOrigin, sendFeedInteraction } from './feedFeedback';
@@ -1114,23 +1114,66 @@ export const getProfilesOf = async (dids: string[]): Promise<User[]> => {
 
 // -- NOTIFICATIONS --
 
+const NOTIFICATION_TYPE: Record<string, Notification['type']> = {
+    like: 'LIKE', 'like-via-repost': 'LIKE', repost: 'REPOST', 'repost-via-repost': 'REPOST', reply: 'COMMENT',
+    quote: 'QUOTE', mention: 'MENTION', follow: 'FOLLOW', 'starterpack-joined': 'STARTERPACK', 'subscribed-post': 'POST',
+    verified: 'VERIFIED', unverified: 'VERIFIED',
+};
+const isPostUri = (uri?: string) => !!uri && uri.includes('/app.bsky.feed.post/');
+/** The post a notification is about: for a like / repost the post itself (also through my repost),
+ *  for a reply the post replied to, for a quote the quoted one; a mention or a new post is its own. */
+const notificationPostUri = (n: any): string | undefined => {
+    switch (n.reason) {
+        case 'like': case 'repost': case 'like-via-repost': case 'repost-via-repost': return n.record?.subject?.uri || n.reasonSubject;
+        case 'reply': return n.record?.reply?.parent?.uri || n.reasonSubject;
+        case 'quote': { const e = n.record?.embed; return e?.record?.record?.uri || e?.record?.uri || n.reasonSubject; }
+        case 'mention': case 'subscribed-post': return n.uri;
+        default: return undefined;
+    }
+};
+
 export const getNotifications = async () => {
-    if (!agent.session) return { notifications: [] };
-    try {
-        const res = await agent.listNotifications({ limit: 50 });
-        const notifications: Notification[] = res.data.notifications.map((n: any) => ({
+    if (!agent.session) return { notifications: [] as Notification[] };
+    const res = await agent.listNotifications({ limit: 100 });
+    const raw: any[] = res.data.notifications;
+    // The posts shown next to them (picture or text, counts): read in groups of 25. Optional: without
+    // them the panel still works (no picture), so a failed read is not an error here.
+    const uris = [...new Set(raw.flatMap((n) => [notificationPostUri(n), ['reply', 'quote', 'mention', 'subscribed-post'].includes(n.reason) ? n.uri : undefined]).filter(isPostUri) as string[])];
+    const posts = new Map<string, NotificationPost>();
+    const me = agent.session?.did;
+    const batches = await Promise.allSettled(Array.from({ length: Math.ceil(uris.length / 25) }, (_, i) => agent.getPosts({ uris: uris.slice(i * 25, i * 25 + 25) })));
+    for (const batch of batches) {
+        if (batch.status !== 'fulfilled') continue;
+        for (const pv of batch.value.data.posts as any[]) {
+            let thumb: string | undefined;
+            try { const local = mapPostToLocal(pv); thumb = local.thumbUrl || local.imageUrl || undefined; } catch { /* no picture */ }
+            posts.set(pv.uri, {
+                uri: pv.uri, text: (pv.record as any)?.text || '', thumb, isMine: pv.author?.did === me, isReply: !!(pv.record as any)?.reply,
+                authorName: pv.author?.displayName || pv.author?.handle || '', replyCount: pv.replyCount || 0, likeCount: pv.likeCount || 0,
+            });
+        }
+    }
+    const notifications: Notification[] = raw.map((n: any) => {
+        const type = NOTIFICATION_TYPE[n.reason] || 'OTHER';
+        const postUri = notificationPostUri(n);
+        return {
             id: n.uri,
-            type: n.reason === 'quote' ? 'QUOTE' : n.reason === 'repost' ? 'REPOST' : n.reason === 'reply' ? 'COMMENT' : n.reason === 'like' ? 'LIKE' : 'FOLLOW',
+            type,
             user: mapProfileToUser(n.author),
             text: n.record?.text,
             isRead: n.isRead,
             createdAt: formatRelativeTime(n.indexedAt),
+            indexedAt: n.indexedAt,
             postImage: undefined,
-            subjectUri: n.reasonSubject || (n.reason === 'reply' || n.reason === 'quote' ? n.uri : undefined),
+            subjectUri: type === 'LIKE' || type === 'REPOST' ? postUri : n.reasonSubject || (type === 'COMMENT' || type === 'QUOTE' ? n.uri : undefined),
+            via: n.reason?.endsWith('-via-repost'),
+            postUri,
+            post: postUri ? posts.get(postUri) : undefined,
+            own: posts.get(n.uri),
             raw: n,
-        }));
-        return { notifications, cursor: res.data.cursor };
-    } catch { return { notifications: [] }; }
+        };
+    });
+    return { notifications, cursor: res.data.cursor };
 }
 
 export const markNotificationsSeen = async () => {

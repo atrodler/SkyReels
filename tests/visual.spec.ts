@@ -125,7 +125,7 @@ test('side menu', async ({ page }) => {
 test('notifications', async ({ page }) => {
   await openApp(page);
   await page.getByRole('button', { name: 'Open notifications' }).first().click();
-  await snapshot(page, 'notifications', page.getByText('followed you').first());
+  await snapshot(page, 'notifications', page.locator('[data-notif-group]').first());
 });
 
 for (const [label, name, text] of [

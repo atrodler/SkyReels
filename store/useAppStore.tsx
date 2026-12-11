@@ -42,6 +42,9 @@ export interface AppState {
    /** The Feeds tab's topic grid (`FeedsTopicIsland` in components/ExploreTopics.tsx). */
    isFeedsTopicsOpen: boolean;
    setIsFeedsTopicsOpen: (open: boolean) => void;
+   /** The details of one row of the notifications panel (components/notifications/NotificationDetails.tsx). */
+   isNotifDetailsOpen: boolean;
+   setIsNotifDetailsOpen: (open: boolean) => void;
    setIsLibraryDrawerOpen: (open: boolean) => void;
    isProfileMenuOpen: boolean;
    setIsProfileMenuOpen: (open: boolean) => void;
@@ -128,6 +131,7 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
    const [isLibraryDrawerOpen, setIsLibraryDrawerOpen] = useState(false);
    const [isExploreTopicsOpen, setIsExploreTopicsOpen] = useState(false);
    const [isFeedsTopicsOpen, setIsFeedsTopicsOpen] = useState(false);
+   const [isNotifDetailsOpen, setIsNotifDetailsOpen] = useState(false);
    const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
    const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null);
 
@@ -177,6 +181,7 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
          isEditProfileOpen, setIsEditProfileOpen, isIdentityDetailsOpen, setIsIdentityDetailsOpen,
          isLinksDrawerOpen, setIsLinksDrawerOpen, isManageFeedsOpen, setIsManageFeedsOpen,
          isSettingsOpen, setIsSettingsOpen, settingsPage, setSettingsPage, isLibraryDrawerOpen, setIsLibraryDrawerOpen, isExploreTopicsOpen, setIsExploreTopicsOpen, isFeedsTopicsOpen, setIsFeedsTopicsOpen,
+         isNotifDetailsOpen, setIsNotifDetailsOpen,
          isProfileMenuOpen, setIsProfileMenuOpen,
          reportTarget, setReportTarget,
 

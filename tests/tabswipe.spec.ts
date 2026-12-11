@@ -48,7 +48,7 @@ const swipe = async (page: Page, dx: number, { y = 450, steps = 10 } = {}) => {
   await page.waitForTimeout(800);
 };
 
-const notificationsVisible = (page: Page) => page.getByText('followed you').first().isVisible();
+const notificationsVisible = (page: Page) => page.getByText('New follower').first().isVisible();
 
 const dock = (page: Page, index: number) => page.locator('div[class*="z-[66]"] button').nth(index);
 const closeNotifications = async (page: Page) => {

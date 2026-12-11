@@ -65,7 +65,7 @@ const drawers: [name: string, open: (page: Page) => Promise<void>, text: string]
   ['context menu', (page) => postAction(page, 0).click(), 'Mute this thread'],
   ['comments', (page) => postAction(page, 2).click(), 'First mock reply.'],
   ['share', (page) => postAction(page, 4).click(), 'Copy Link'],
-  ['create post', (page) => dockButtons(page).nth(2).click(), 'Add thread'],
+  ['create post', (page) => dockButtons(page).nth(2).click(), '[data-add-thread]'],
   ['settings', (page) => openMenuItem(page, 'Settings'), 'Change Handle'],
   ['my feeds', (page) => openMenuItem(page, 'My Feeds'), 'Explore more feeds'],
   ['library', (page) => openMenuItem(page, 'Lists'), 'New list'],
@@ -79,7 +79,7 @@ for (const [name, open, text] of drawers) {
   test(`the dock does not cover: ${name}`, async ({ page }) => {
     await openApp(page);
     await open(page);
-    await expect(page.getByText(text).first()).toBeVisible();
+    await expect((text.startsWith('[') ? page.locator(text) : page.getByText(text)).first()).toBeVisible();
     await page.waitForTimeout(1000);
     expect(await dockReceivesTaps(page)).toEqual(NONE);
   });
@@ -88,7 +88,7 @@ for (const [name, open, text] of drawers) {
 test('the dock does not cover: notifications', async ({ page }) => {
   await openApp(page);
   await page.getByRole('button', { name: 'Open notifications' }).first().click();
-  await expect(page.getByText('followed you').first()).toBeVisible();
+  await expect(page.getByText('New follower').first()).toBeVisible();
   await page.waitForTimeout(1000);
   expect(await dockReceivesTaps(page)).toEqual(NONE);
 });

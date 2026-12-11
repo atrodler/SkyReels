@@ -17,7 +17,7 @@ Each part of the app has a spec with the owner's decisions (designs, sizes, beha
 | Explore, Feeds tab, Trends, Search (history, suggestions, results), feed details drawer | `docs/specs/explore-feeds.md` |
 | Any drawer (contract, adding one), Share, Comments, Report, Library | `docs/specs/drawers.md` |
 | Settings, account preferences, moderation | `docs/specs/settings.md` |
-| Back button, side swipes, dock, top buttons, tapping a notification | `docs/specs/navigation.md` |
+| Back button, side swipes, dock, top buttons, the notifications panel and tapping a notification | `docs/specs/navigation.md` |
 | Logo, favicon, app icons | `docs/specs/app-icons.md` |
 | Visual mockups approved by the owner | `docs/design/<area>/` |
 
