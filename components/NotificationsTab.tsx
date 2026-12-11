@@ -4,6 +4,8 @@ import { useGestures } from '../hooks/useGestures';
 import { RefreshIndicator } from './RefreshIndicator';
 import { Icons } from '../constants';
 import { getNotifications, markNotificationsSeen } from '../services/atp';
+import { useQueryClient } from '@tanstack/react-query';
+import { queryKeys } from '../hooks/useQueries';
 import { shortTime } from '../services/mappers';
 import { Notification, User } from '../types';
 import { useModerationOpts } from '../hooks/usePreferences';
@@ -57,20 +59,64 @@ const NotificationsMenu = forwardRef<HTMLDivElement, NotificationsMenuProps>(({ 
     const menuRef = useRef(null);
     useImperativeHandle(ref, () => menuRef.current!);
 
+    // Older ones load in batches while scrolling down, with no limit (owner 2026-12-11).
+    const [cursor, setCursor] = useState<string | undefined>();
+    const [loadingMore, setLoadingMore] = useState(false);
+    const loadingMoreRef = useRef(false);
+    const queryClient = useQueryClient();
+
     const fetchNotifs = async () => {
         // Only show loader if we don't have data yet
         if (!hasLoadedOnce) setLoading(true);
         try {
-            const { notifications: newNotifs } = await getNotifications();
+            const { notifications: newNotifs, cursor: next } = await getNotifications();
             setNotifications(newNotifs);
-            // Mark as seen after loading
-            if (newNotifs.length > 0) markNotificationsSeen();
+            setCursor(next);
+            // Mark as seen after loading: the bell's red dot goes away.
+            if (newNotifs.length > 0) {
+                queryClient.setQueryData(queryKeys.unreadNotifications(), 0);
+                markNotificationsSeen().then(() => queryClient.invalidateQueries({ queryKey: queryKeys.unreadNotifications() }));
+            }
         } catch (e) {
             console.error('Failed to load notifications', e);
         } finally {
             setLoading(false);
             setHasLoadedOnce(true);
         }
+    };
+
+    const loadMore = async () => {
+        if (!cursor || loadingMoreRef.current) return;
+        loadingMoreRef.current = true;
+        setLoadingMore(true);
+        try {
+            const { notifications: older, cursor: next } = await getNotifications(cursor);
+            setNotifications((prev) => {
+                const seen = new Set(prev.map((n) => n.id));
+                return [...prev, ...older.filter((n) => !seen.has(n.id))];
+            });
+            setCursor(next);
+        } catch (e) {
+            console.error('Failed to load more notifications', e);
+        } finally {
+            loadingMoreRef.current = false;
+            setLoadingMore(false);
+        }
+    };
+    // A short list (or a filter with little in the loaded batches) can't be scrolled: keep loading.
+    useEffect(() => {
+        if (!isOpen || !hasLoadedOnce || !cursor) return;
+        // Measured a moment later: Tailwind (CDN) styles new rows asynchronously, so right after a render
+        // the height can still be wrong.
+        const t = setTimeout(() => {
+            const el = listScrollRef.current;
+            if (el && el.scrollHeight - el.clientHeight < 600) loadMore();
+        }, 150);
+        return () => clearTimeout(t);
+    }, [isOpen, hasLoadedOnce, cursor, notifications, activeFilter]);
+    const onListScroll = (e: any) => {
+        const el = e.currentTarget as HTMLElement;
+        if (el.scrollHeight - el.scrollTop - el.clientHeight < 600) loadMore();
     };
 
     // Fetch Notifications when opened
@@ -187,15 +233,27 @@ const handleTouchMove = (e: React.TouchEvent) => {
                     </div>
                     <div className="text-[11px] text-gray-500 truncate mt-[2px]" data-notif-summary>{groupSummary(g)}</div>
                 </div>
-                {/* Who: always in the same place on the right (owner), the time above. */}
-                <div className="w-[64px] self-stretch shrink-0 flex flex-col items-end justify-between py-0.5">
-                    <span className="text-gray-500 text-[10px] whitespace-nowrap">{shortTime(g.items[0].indexedAt || g.items[0].createdAt)}</span>
-                    <span className="flex" data-notif-faces>
-                        {people.slice(0, 3).map((u, i) => (
-                            <img key={u.id} src={u.avatarUrl} alt="" className="w-[22px] h-[22px] rounded-full object-cover border-2 border-[#0b0b0b] relative" style={{ marginLeft: i ? -8 : 0, zIndex: 3 - i }} />
-                        ))}
-                    </span>
-                    <span className="text-[9px] font-bold text-gray-500 leading-none h-[9px]">{people.length > 3 ? `+${people.length - 3} more` : ''}</span>
+                {/* Who: always in the same place on the right (owner), the time above; no "+n more" (owner
+                    2026-12-11: bigger faces instead). One person: their photo opens their card. */}
+                <div className="w-[68px] self-stretch shrink-0 flex flex-col items-end justify-between py-0.5">
+                    <span className="text-gray-500 text-[10px] whitespace-nowrap leading-none">{shortTime(g.items[0].indexedAt || g.items[0].createdAt)}</span>
+                    {people.length === 1 ? (
+                        <button
+                            type="button"
+                            data-notif-avatar
+                            aria-label={`Open ${people[0].displayName || people[0].handle}'s profile`}
+                            onClick={(e) => { e.stopPropagation(); onUserClick?.(people[0]); }}
+                            className="rounded-full active:scale-95 transition-transform"
+                        >
+                            <img src={people[0].avatarUrl} alt="" width={30} height={30} className="w-[30px] h-[30px] rounded-full object-cover border-2 border-[#0b0b0b]" />
+                        </button>
+                    ) : (
+                        <span className="flex" data-notif-faces>
+                            {people.slice(0, 3).map((u, i) => (
+                                <img key={u.id} src={u.avatarUrl} alt="" width={30} height={30} className="w-[30px] h-[30px] rounded-full object-cover border-2 border-[#0b0b0b] relative" style={{ marginLeft: i ? -11 : 0, zIndex: 3 - i }} />
+                            ))}
+                        </span>
+                    )}
                 </div>
             </div>
         );
@@ -243,6 +301,7 @@ const handleTouchMove = (e: React.TouchEvent) => {
                 <div
                     ref={listScrollRef}
                     className="flex-1 overflow-y-auto no-scrollbar pb-[76px]"
+                    onScroll={onListScroll}
                     style={{ transform: pullTransform(), transition: pullTransitionCss }}
                     {...pullHandlers}
                 >
@@ -259,7 +318,11 @@ const handleTouchMove = (e: React.TouchEvent) => {
                             {earlierGroups.length > 0 && newGroups.length > 0 && sectionTitle('Earlier')}
                             {earlierGroups.map(groupRow)}
 
-                            {groups.length === 0 && (
+                            {loadingMore && (
+                                <div data-notif-loading-more className="flex justify-center py-4 opacity-60"><Icons.Loader2 className="w-5 h-5 animate-spin text-blue-500" /></div>
+                            )}
+
+                            {groups.length === 0 && !cursor && (
                                 <div className="p-12 text-center flex flex-col items-center justify-center opacity-30 mt-10">
                                     <div className="w-16 h-16 bg-white/5 rounded-full flex items-center justify-center mb-4 border border-white/5">
                                         <Icons.BellOff size={24} className="text-gray-400" />

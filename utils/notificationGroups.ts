@@ -112,3 +112,15 @@ export const groupBreakdown = (g: NotifGroup) => KIND_ORDER
     .filter(([, n]) => n > 0)
     .map(([type, n]) => kindLabel(type, n))
     .join(' · ');
+
+/** The drawer's time titles (owner 2026-12-11): Today, This week, This month, This year, then the year. */
+export const timeBucket = (iso: string | undefined, now: Date = new Date()) => {
+    const d = iso ? new Date(iso) : null;
+    if (!d || isNaN(d.getTime())) return '';
+    const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    if (d.getTime() >= startOfDay) return 'Today';
+    if (now.getTime() - d.getTime() < 7 * 86_400_000) return 'This week';
+    if (d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth()) return 'This month';
+    if (d.getFullYear() === now.getFullYear()) return 'This year';
+    return String(d.getFullYear());
+};

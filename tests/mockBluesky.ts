@@ -134,6 +134,8 @@ const responses: Record<string, (params: URLSearchParams) => unknown> = {
       isRead: true, indexedAt: at(20), labels: [],
     }],
   }),
+  // One unseen: the bell keeps its red dot in the screenshots.
+  'app.bsky.notification.getUnreadCount': () => ({ count: 1 }),
   'chat.bsky.convo.listConvos': () => ({ convos: [] }),
 };
 

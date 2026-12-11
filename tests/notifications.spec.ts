@@ -50,12 +50,19 @@ const notification = (reason: string, uri: string, record: any, reasonSubject?: 
 
 const openNotifications = async (page: Page) => {
   await mockBluesky(page);
-  await page.route(/app\.bsky\.notification\.listNotifications/, (route) => route.fulfill(reply({ notifications: [
-    notification('follow', `at://${BOB.did}/app.bsky.graph.follow/f1`, { $type: 'app.bsky.graph.follow', subject: ALICE.did, createdAt: AT }),
-    notification('like', `at://${BOB.did}/app.bsky.feed.like/l1`, { $type: 'app.bsky.feed.like', subject: { uri: MINE.uri, cid: CID }, createdAt: AT }, MINE.uri),
-    notification('reply', ANSWER.uri, ANSWER.record, MINE.uri),
-    notification('like', `at://${BOB.did}/app.bsky.feed.like/l2`, { $type: 'app.bsky.feed.like', subject: { uri: MY_POST.uri, cid: CID }, createdAt: AT }, MY_POST.uri),
-  ] })));
+  // Two batches: the second one comes with the cursor (older notifications load while scrolling).
+  await page.route(/app\.bsky\.notification\.listNotifications/, (route) => {
+    const cursor = new URL(route.request().url()).searchParams.get('cursor');
+    if (cursor === 'older') return route.fulfill(reply({ notifications: [
+      notification('mention', `at://${BOB.did}/app.bsky.feed.post/older`, { $type: 'app.bsky.feed.post', text: 'An older mention.', createdAt: AT }),
+    ] }));
+    return route.fulfill(reply({ cursor: 'older', notifications: [
+      notification('follow', `at://${BOB.did}/app.bsky.graph.follow/f1`, { $type: 'app.bsky.graph.follow', subject: ALICE.did, createdAt: AT }),
+      notification('like', `at://${BOB.did}/app.bsky.feed.like/l1`, { $type: 'app.bsky.feed.like', subject: { uri: MINE.uri, cid: CID }, createdAt: AT }, MINE.uri),
+      notification('reply', ANSWER.uri, ANSWER.record, MINE.uri),
+      notification('like', `at://${BOB.did}/app.bsky.feed.like/l2`, { $type: 'app.bsky.feed.like', subject: { uri: MY_POST.uri, cid: CID }, createdAt: AT }, MY_POST.uri),
+    ] }));
+  });
   await page.route(/app\.bsky\.feed\.getPosts/, (route) => {
     const uris = new URL(route.request().url()).searchParams.getAll('uris');
     return route.fulfill(reply({ posts: [MY_POST, MINE, ANSWER, ROOT].filter((p) => uris.includes(p.uri)) }));
@@ -238,7 +245,9 @@ test("in the details, a photo opens that person's card; back closes it, then the
 test('rows: one per post with its counters, newest first; the details by kind', async ({ page }) => {
   await openNotifications(page);
   const rows = page.locator('[data-notif-group]');
-  await expect(rows).toHaveCount(3);
+  // The older batch loads by itself (the list is too short to scroll).
+  await expect(rows).toHaveCount(4);
+  await expect(rows.last()).toContainText('An older mention.');
   await expect(rows.nth(0)).toHaveAttribute('data-notif-group', 'follows');
   const mine = myReplyRow(page);
   await expect(mine.locator('[data-notif-count="LIKE"]')).toHaveText('1');
@@ -247,6 +256,36 @@ test('rows: one per post with its counters, newest first; the details by kind', 
   await expect(mine.locator('[data-notif-summary]')).toHaveText('Bob Mock: “Bob answers my reply.”');
   await openMyReplyRow(page);
   await expect(page.locator('[data-notif-section]')).toHaveText([/1 reply/i, /1 like/i]);
+  // Time titles inside each kind (the fake clock: today).
+  await expect(page.locator('[data-notif-time="Today"]')).toHaveCount(2);
+  // A post without a picture: a text icon on the left; with one, its picture.
+  await expect(mine.locator('[data-notif-thumb]')).toHaveAttribute('data-notif-thumb', 'text');
+});
+
+test("a row with one person: the photo opens their card, the rest of the row the post", async ({ page }) => {
+  await openNotifications(page);
+  const row = page.locator('[data-notif-group="post"]').filter({ hasText: 'My own root post.' });
+  await expect(row.locator('img[data-notif-thumb]')).toBeVisible();
+  await row.locator('[data-notif-avatar]').click();
+  await expect(page.locator('div[class*="z-[900]"] img[alt="Bob Mock"]')).toBeInViewport();
+  await expect(page.locator('[data-comment]')).toHaveCount(0);
+  await expect(followed(page)).toBeInViewport();
+});
+
+test("the bell's red dot only while there are unseen notifications", async ({ page }) => {
+  await mockBluesky(page);
+  let unseen = 3;
+  await page.route(/app\.bsky\.notification\.getUnreadCount/, (route) => route.fulfill(reply({ count: unseen })));
+  await page.goto('/');
+  await expect(page.getByText('A portrait photo with a caption').first()).toBeVisible();
+  await expect(page.locator('[data-unread-dot]').first()).toBeAttached();
+  // Opening the panel marks them seen.
+  unseen = 0;
+  await page.getByRole('button', { name: 'Open notifications' }).first().click();
+  await page.waitForTimeout(800);
+  await page.getByRole('button', { name: 'Close notifications' }).first().click();
+  await page.waitForTimeout(800);
+  await expect(page.locator('[data-unread-dot]')).toHaveCount(0);
 });
 
 test('filters at the bottom: only that kind; the chosen one shows its name', async ({ page }) => {
@@ -260,4 +299,14 @@ test('filters at the bottom: only that kind; the chosen one shows its name', asy
   await expect(page.locator('[data-notif-group]')).toHaveCount(1);
   await page.getByRole('tab', { name: 'Quotes' }).click();
   await expect(page.getByText('No notifications')).toBeVisible();
+});
+
+test('no red dot when everything was seen', async ({ page }) => {
+  await mockBluesky(page);
+  await page.route(/app\.bsky\.notification\.getUnreadCount/, (route) => route.fulfill(reply({ count: 0 })));
+  await page.goto('/');
+  await expect(page.getByText('A portrait photo with a caption').first()).toBeVisible();
+  await page.waitForLoadState('networkidle');
+  await expect(page.getByRole('button', { name: 'Open notifications' }).first()).toBeVisible();
+  await expect(page.locator('[data-unread-dot]')).toHaveCount(0);
 });

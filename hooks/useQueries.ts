@@ -17,6 +17,7 @@ import {
     getFollowing,
     followUser,
     unfollowUser,
+    countUnreadNotifications,
     likePost,
     unlikePost,
     repostPost,
@@ -41,6 +42,7 @@ export const queryKeys = {
     notifications: () => ['notifications'] as const,
     conversations: () => ['conversations'] as const,
     unreadChats: () => ['unreadChats'] as const,
+    unreadNotifications: () => ['unreadNotifications'] as const,
     chatMessages: (convoId: string) => ['chatMessages', convoId] as const,
     followers: (actor: string) => ['followers', actor] as const,
     following: (actor: string) => ['following', actor] as const,
@@ -191,6 +193,16 @@ export const useConversationsQuery = () => {
 export const useUnreadChatsQuery = (enabled: boolean, withDemo: boolean) => useQuery({
     queryKey: [...queryKeys.unreadChats(), withDemo],
     queryFn: () => countUnreadChats(withDemo),
+    enabled,
+    staleTime: 30_000,
+    refetchInterval: 60_000,
+    refetchOnWindowFocus: true,
+});
+
+/** Notifications I haven't seen: the bell's red dot (only when there really are some). Asked every minute and when the app comes back. */
+export const useUnreadNotificationsQuery = (enabled: boolean) => useQuery({
+    queryKey: queryKeys.unreadNotifications(),
+    queryFn: countUnreadNotifications,
     enabled,
     staleTime: 30_000,
     refetchInterval: 60_000,

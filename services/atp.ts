@@ -1132,9 +1132,9 @@ const notificationPostUri = (n: any): string | undefined => {
     }
 };
 
-export const getNotifications = async () => {
-    if (!agent.session) return { notifications: [] as Notification[] };
-    const res = await agent.listNotifications({ limit: 100 });
+export const getNotifications = async (cursor?: string) => {
+    if (!agent.session) return { notifications: [] as Notification[], cursor: undefined as string | undefined };
+    const res = await agent.listNotifications({ limit: 50, cursor });
     const raw: any[] = res.data.notifications;
     // The posts shown next to them (picture or text, counts): read in groups of 25. Optional: without
     // them the panel still works (no picture), so a failed read is not an error here.
@@ -1175,6 +1175,13 @@ export const getNotifications = async () => {
     });
     return { notifications, cursor: res.data.cursor };
 }
+
+/** How many notifications I haven't seen yet: the bell's red dot. */
+export const countUnreadNotifications = async (): Promise<number> => {
+    if (!agent.session) return 0;
+    const res = await agent.countUnreadNotifications();
+    return res.data.count || 0;
+};
 
 export const markNotificationsSeen = async () => {
     if (!agent.session) return;

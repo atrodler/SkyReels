@@ -7,7 +7,7 @@ import { useSheetDrag } from '../../hooks/useSheetDrag';
 import { useFollowMutation, useUnfollowMutation } from '../../hooks/useQueries';
 import { shortTime } from '../../services/mappers';
 import { agent } from '../../services/atp';
-import { KIND_ORDER, kindLabel, groupBreakdown, groupTitle, type NotifGroup } from '../../utils/notificationGroups';
+import { KIND_ORDER, kindLabel, groupBreakdown, groupTitle, timeBucket, type NotifGroup } from '../../utils/notificationGroups';
 import { KindIcon } from './kinds';
 import { GroupTile } from './GroupTile';
 
@@ -173,7 +173,14 @@ const NotificationDetails: React.FC<Props> = ({ group, isOpen, onClose, onOpenIt
                             <div className="sticky top-0 z-10 flex items-center gap-1.5 px-4 pt-2.5 pb-1.5 text-[10px] font-black uppercase tracking-widest text-gray-400 bg-[#0d0d0d]">
                                 <KindIcon type={type} />{kindLabel(type, items.length)}
                             </div>
-                            {items.map(row)}
+                            {items.map((n, i) => {
+                                // Time titles inside each kind, its rows still newest first.
+                                const bucket = timeBucket(n.indexedAt);
+                                const title = bucket && bucket !== (i > 0 ? timeBucket(items[i - 1].indexedAt) : '') ? (
+                                    <div data-notif-time={bucket} className="px-4 pt-2 pb-1 text-[9.5px] font-black uppercase tracking-widest text-gray-500">{bucket}</div>
+                                ) : null;
+                                return <React.Fragment key={n.id}>{title}{row(n)}</React.Fragment>;
+                            })}
                         </section>
                     ))}
                 </div>
