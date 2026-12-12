@@ -308,3 +308,14 @@ test('the post’s ← arrow goes back like the system back: to the notification
 });
 
 
+
+test('times: on the line above each row — days, weeks, months, then "Feb 2024"', async ({ page }) => {
+  const at = (n: any, iso: string, k: string) => ({ ...n, uri: n.uri + k, indexedAt: iso });
+  await open(page, [
+    at(own('mention', BOB_MENTION), '2026-01-12T10:00:00.000Z', 'a'),
+    at(own('mention', BOB_MENTION_REPLY), '2025-12-20T10:00:00.000Z', 'b'),
+    at(own('subscribed-post', BOB_NEW), '2025-10-01T10:00:00.000Z', 'c'),
+    at(own('quote', BOB_QUOTE, MY_PHOTO.uri), '2024-02-03T10:00:00.000Z', 'd'),
+  ]);
+  await expect(page.locator('[data-notif-row-time]')).toHaveText(['3d', '3w', '3mo', 'Feb 2024']);
+});

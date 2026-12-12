@@ -26,6 +26,25 @@ export const shortTime = (value: any) => {
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 /**
+ * A notification's time (owner 2026-12-12): now, minutes, hours, days (under 7), weeks (up to 4),
+ * months (up to 11), then the month and year ("Feb 2024").
+ */
+export const notifTime = (iso: string | undefined, now: Date = new Date()) => {
+   const date = iso ? new Date(iso) : null;
+   if (!date || isNaN(date.getTime())) return '';
+   const min = Math.max(0, Math.floor((now.getTime() - date.getTime()) / 60000));
+   const days = Math.floor(min / 1440);
+   if (min < 1) return 'now';
+   if (min < 60) return `${min}m`;
+   if (min < 1440) return `${Math.floor(min / 60)}h`;
+   if (days < 7) return `${days}d`;
+   if (days < 35) return `${Math.floor(days / 7)}w`;
+   const months = (now.getFullYear() - date.getFullYear()) * 12 + now.getMonth() - date.getMonth() - (now.getDate() < date.getDate() ? 1 : 0);
+   if (months < 12) return `${Math.max(1, months)}mo`;
+   return `${MONTHS[date.getMonth()]} ${date.getFullYear()}`;
+};
+
+/**
  * A post's day and how long ago, for search results (owner 2026-12-09): "Dec 2 · 1w"; the year when it
  * isn't this one ("Mar 3, 2025 · 9mo"). Ago: now, m, h, d, w (under 5 weeks), mo, y.
  */

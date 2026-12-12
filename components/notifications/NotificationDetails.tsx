@@ -5,7 +5,7 @@ import type { Notification, User } from '../../types';
 import { useOpeningSlide } from '../../hooks/useOpeningSlide';
 import { useSheetDrag } from '../../hooks/useSheetDrag';
 import { useFollowMutation, useUnfollowMutation } from '../../hooks/useQueries';
-import { shortTime } from '../../services/mappers';
+import { notifTime } from '../../services/mappers';
 import { agent } from '../../services/atp';
 import { KIND_ORDER, kindLabel, groupBreakdown, groupTitle, timeBucket, type NotifGroup } from '../../utils/notificationGroups';
 import { KindIcon } from './kinds';
@@ -103,7 +103,7 @@ const NotificationDetails: React.FC<Props> = ({ group, isOpen, onClose, onOpenIt
     };
     const fresh = (n: Notification) => (!n.isRead ? 'bg-blue-500/[0.08]' : '');
     const name = (n: Notification) => <span className="font-bold text-white">{n.user.displayName || n.user.handle}</span>;
-    const time = (n: Notification) => <span className="text-[10px] text-gray-500 font-normal ml-1">{shortTime(n.indexedAt || n.createdAt)}</span>;
+    const time = (n: Notification) => <span className="text-[10px] text-gray-500 font-normal ml-1">{notifTime(n.indexedAt)}</span>;
 
     // One person's likes on several posts: each post, newest first; a tap opens it (owner 2026-12-12).
     const postRow = (n: Notification) => (
@@ -113,7 +113,7 @@ const NotificationDetails: React.FC<Props> = ({ group, isOpen, onClose, onOpenIt
                 : <span className="w-10 h-10 rounded-lg bg-white/[0.06] border border-white/10 flex items-center justify-center text-gray-300 shrink-0"><Icons.AlignLeft size={18} /></span>}
             <div className="flex-1 min-w-0 leading-snug">
                 <div className="text-[12.5px] text-white line-clamp-2 break-words">{n.post?.text?.trim() || (n.via ? 'Your repost' : 'Your post')}</div>
-                <div className="text-[10px] text-gray-500">{n.via ? 'Your repost · ' : ''}{shortTime(n.indexedAt || n.createdAt)}</div>
+                <div className="text-[10px] text-gray-500">{n.via ? 'Your repost · ' : ''}{notifTime(n.indexedAt)}</div>
             </div>
             <Icons.ChevronRight size={14} className="text-gray-500 shrink-0" />
         </div>

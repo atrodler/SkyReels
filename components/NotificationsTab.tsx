@@ -6,7 +6,7 @@ import { Icons } from '../constants';
 import { getNotifications, markNotificationsSeen } from '../services/atp';
 import { useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '../hooks/useQueries';
-import { shortTime } from '../services/mappers';
+import { notifTime } from '../services/mappers';
 import { Notification, User } from '../types';
 import { useModerationOpts } from '../hooks/usePreferences';
 import { isNotificationFiltered } from '../utils/moderation';
@@ -220,8 +220,17 @@ const handleTouchMove = (e: React.TouchEvent) => {
                 data-notif-group={g.kind}
                 data-unread={g.unread || undefined}
                 onClick={() => openGroup(g)}
-                className={`flex items-center gap-3 pl-3 pr-3 py-3 cursor-pointer active:bg-white/5 transition-colors border-b border-white/[0.04] ${g.unread ? 'bg-blue-500/[0.07]' : ''}`}
+                className={`relative flex items-center gap-3 pl-3 pr-3 py-3 cursor-pointer active:bg-white/5 transition-colors ${g.unread ? 'bg-blue-500/[0.07]' : ''}`}
             >
+                {/* The time, on the line above the row (owner 2026-12-12): a short piece of line, "↓ 2h", then the
+                    line to the end. Drawn over the row's edge, so the row is no taller. */}
+                <div data-notif-time-line aria-hidden="true" className="absolute inset-x-0 top-0 -translate-y-1/2 flex items-center gap-1 pointer-events-none z-[1]" style={{ fontFamily: NOTIF_FONT }}>
+                    <span className="w-3 h-px bg-white/[0.09] shrink-0" />
+                    <span data-notif-row-time className="flex items-center gap-[1px] text-[9px] leading-none font-medium text-zinc-500 whitespace-nowrap">
+                        <Icons.ArrowDown size={8} strokeWidth={2.5} />{notifTime(g.items[0].indexedAt)}
+                    </span>
+                    <span className="flex-1 h-px bg-white/[0.09]" />
+                </div>
                 <GroupTile group={g} size={52} badge />
                 {/* The middle, by kind (owner 2026-12-12, round 7): 3 lines at most — who, what on what (grey),
                     their words (white). 13/17 px, the grey line 12/16 px, in the system's font on Apple devices (SF), else
@@ -257,10 +266,10 @@ const handleTouchMove = (e: React.TouchEvent) => {
                         </div>
                     )}
                 </div>
-                {/* Who: always in the same place on the right (owner), the time above; no "+n more" (owner
-                    2026-12-11: bigger faces instead; 36 px, owner 2026-12-12). One person: their photo opens their card. */}
-                <div className="w-[76px] self-stretch shrink-0 flex flex-col items-end justify-between gap-1 py-0.5">
-                    <span className="text-gray-500 text-[10px] whitespace-nowrap leading-none">{shortTime(g.items[0].indexedAt || g.items[0].createdAt)}</span>
+                {/* Who: always in the same place on the right (owner); no "+n more". The time moved to the line
+                    above the row, so the faces fill the column: 44 px (owner 2026-12-12). One person: their
+                    photo opens their card. */}
+                <div className="w-[92px] self-center shrink-0 flex justify-end">
                     {people.length === 1 ? (
                         <button
                             type="button"
@@ -269,12 +278,12 @@ const handleTouchMove = (e: React.TouchEvent) => {
                             onClick={(e) => { e.stopPropagation(); onUserClick?.(people[0]); }}
                             className="rounded-full active:scale-95 transition-transform"
                         >
-                            <img src={people[0].avatarUrl} alt="" width={36} height={36} className="w-[36px] h-[36px] rounded-full object-cover border-[3px] border-[#0b0b0b]" />
+                            <img src={people[0].avatarUrl} alt="" width={44} height={44} className="w-[44px] h-[44px] rounded-full object-cover border-[3px] border-[#0b0b0b]" />
                         </button>
                     ) : (
                         <span className="flex" data-notif-faces>
                             {people.slice(0, 3).map((u, i) => (
-                                <img key={u.id} src={u.avatarUrl} alt="" width={36} height={36} className="w-[36px] h-[36px] rounded-full object-cover border-[3px] border-[#0b0b0b] relative" style={{ marginLeft: i ? -16 : 0, zIndex: 3 - i }} />
+                                <img key={u.id} src={u.avatarUrl} alt="" width={44} height={44} className="w-[44px] h-[44px] rounded-full object-cover border-[3px] border-[#0b0b0b] relative" style={{ marginLeft: i ? -20 : 0, zIndex: 3 - i }} />
                             ))}
                         </span>
                     )}
@@ -282,7 +291,7 @@ const handleTouchMove = (e: React.TouchEvent) => {
             </div>
         );
     };
-    const sectionTitle = (t: string) => <div className="px-4 pt-2.5 pb-1 text-[9.5px] font-black uppercase tracking-[0.15em] text-gray-500">{t}</div>;
+    const sectionTitle = (t: string) => <div className="px-4 pt-2.5 pb-2 text-[9.5px] font-black uppercase tracking-[0.15em] text-gray-500">{t}</div>;
 
     return (
         <div className={`absolute inset-0 z-[70] overflow-hidden ${!isOpen ? 'pointer-events-none' : 'pointer-events-auto'}`}>
@@ -336,7 +345,7 @@ const handleTouchMove = (e: React.TouchEvent) => {
                             <span className="text-[10px] font-black uppercase tracking-[0.2em]">Checking...</span>
                         </div>
                     ) : (
-                        <div className="flex flex-col">
+                        <div className="flex flex-col pt-1.5">
                             {newGroups.length > 0 && sectionTitle('New')}
                             {newGroups.map(groupRow)}
                             {earlierGroups.length > 0 && newGroups.length > 0 && sectionTitle('Earlier')}
