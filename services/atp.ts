@@ -1141,17 +1141,28 @@ export const getNotifications = async (cursor?: string) => {
     const uris = [...new Set(raw.flatMap((n) => [notificationPostUri(n), ['reply', 'quote', 'mention', 'subscribed-post'].includes(n.reason) ? n.uri : undefined]).filter(isPostUri) as string[])];
     const posts = new Map<string, NotificationPost>();
     const me = agent.session?.did;
-    const batches = await Promise.allSettled(Array.from({ length: Math.ceil(uris.length / 25) }, (_, i) => agent.getPosts({ uris: uris.slice(i * 25, i * 25 + 25) })));
-    for (const batch of batches) {
-        if (batch.status !== 'fulfilled') continue;
-        for (const pv of batch.value.data.posts as any[]) {
-            let thumb: string | undefined;
-            try { const local = mapPostToLocal(pv); thumb = local.thumbUrl || local.imageUrl || undefined; } catch { /* no picture */ }
-            posts.set(pv.uri, {
-                uri: pv.uri, text: (pv.record as any)?.text || '', thumb, isMine: pv.author?.did === me, isReply: !!(pv.record as any)?.reply,
-                authorName: pv.author?.displayName || pv.author?.handle || '', replyCount: pv.replyCount || 0, likeCount: pv.likeCount || 0,
-            });
-        }
+    const readPosts = async (list: string[]) => {
+        const views: any[] = [];
+        const batches = await Promise.allSettled(Array.from({ length: Math.ceil(list.length / 25) }, (_, i) => agent.getPosts({ uris: list.slice(i * 25, i * 25 + 25) })));
+        for (const batch of batches) if (batch.status === 'fulfilled') views.push(...(batch.value.data.posts as any[]));
+        return views;
+    };
+    const pictureOf = (pv: any): string | undefined => {
+        try { const local = mapPostToLocal(pv); return local.thumbUrl || local.imageUrl || undefined; } catch { return undefined; }
+    };
+    const views = await readPosts(uris);
+    // A reply without a picture of its own shows the picture of the post that started its thread
+    // (however deep the reply is), so you can tell where it comes from (owner 2026-12-12).
+    const rootOf = (pv: any): string | undefined => (pv.record as any)?.reply?.root?.uri;
+    const viewByUri = new Map(views.map((pv) => [pv.uri, pv]));
+    const missingRoots = [...new Set(views.filter((pv) => !pictureOf(pv)).map(rootOf).filter((u) => isPostUri(u) && !viewByUri.has(u!)) as string[])];
+    for (const pv of await readPosts(missingRoots)) viewByUri.set(pv.uri, pv);
+    for (const pv of views) {
+        const root = rootOf(pv) ? viewByUri.get(rootOf(pv)!) : undefined;
+        posts.set(pv.uri, {
+            uri: pv.uri, text: (pv.record as any)?.text || '', thumb: pictureOf(pv) || (root && pictureOf(root)), isMine: pv.author?.did === me, isReply: !!(pv.record as any)?.reply,
+            authorName: pv.author?.displayName || pv.author?.handle || '', replyCount: pv.replyCount || 0, likeCount: pv.likeCount || 0,
+        });
     }
     const notifications: Notification[] = raw.map((n: any) => {
         const type = NOTIFICATION_TYPE[n.reason] || 'OTHER';

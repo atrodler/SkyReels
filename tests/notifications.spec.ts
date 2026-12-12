@@ -28,7 +28,8 @@ const ROOT = { ...postView('portrait', BOB, 'A portrait photo with a caption tha
   embed: { $type: 'app.bsky.embed.images#view', images: [{ thumb: 'https://img.mock.test/portrait.svg', fullsize: 'https://img.mock.test/portrait.svg', alt: '', aspectRatio: { width: 900, height: 1600 } }] } };
 const LEVEL1 = postView('lvl1', BOB, 'Level one comment.');
 const SIBLING = postView('sib', BOB, 'Another first level comment.');
-const MINE = postView('mine', ALICE, 'My liked reply.');
+const MINE_BASE = postView('mine', ALICE, 'My liked reply.');
+const MINE = { ...MINE_BASE, record: { ...MINE_BASE.record, reply: { root: { uri: ROOT.uri, cid: CID }, parent: { uri: LEVEL1.uri, cid: CID } } } };
 const ANSWER = postView('answer', BOB, 'Bob answers my reply.');
 // With a photo: text-only posts are hidden by default.
 const MY_POST = { ...postView('own', ALICE, 'My own root post.'), embed: ROOT.embed };
@@ -259,7 +260,8 @@ test('rows: one per post with its counters, newest first; the details by kind', 
   // Time titles inside each kind (the fake clock: today).
   await expect(page.locator('[data-notif-time="Today"]')).toHaveCount(2);
   // A post without a picture: a text icon on the left; with one, its picture.
-  await expect(mine.locator('[data-notif-thumb]')).toHaveAttribute('data-notif-thumb', 'text');
+  // My reply is text, deep in a thread: the picture is the photo that started that thread.
+  await expect(mine.locator('img[data-notif-thumb]')).toHaveAttribute('src', /portrait/);
 });
 
 test("a row with one person: the photo opens their card, the rest of the row the post", async ({ page }) => {
