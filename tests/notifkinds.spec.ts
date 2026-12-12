@@ -255,11 +255,22 @@ test('one post with everything: one row, each kind in the details opens what it 
   await expectCard(page);
 });
 
-test('a reply to my deleted reply: "Deleted post"; it opens under the thread’s first post, saying what it answered', async ({ page }) => {
+test('a reply to my deleted reply: the thread’s first post in the row; it opens under that post, saying what it answered', async ({ page }) => {
   await open(page, [own('reply', ORPHAN, MY_GONE_REPLY)]);
-  await expect(row(page).locator('[data-notif-title]')).toHaveText('Deleted post');
-  await expect(row(page).locator('[data-notif-thumb]')).toHaveAttribute('data-notif-thumb', 'unavailable');
+  // The reply still names the post that started its thread: its picture, and where my reply was.
+  await expect(row(page).locator('[data-notif-title]')).toHaveText('Your deleted reply on Bob Mock’s post');
+  await expect(row(page).locator('img[data-notif-thumb]')).toHaveAttribute('src', /portrait/);
   await row(page).click();
   await expectReplyOpened(page, ORPHAN.uri);
   await expect(page.locator('[data-focused] [data-parent-gone="deleted"]')).toHaveText('Reply to a deleted post');
+});
+
+test('two replies to my deleted reply: the details open the thread’s first post', async ({ page }) => {
+  const second = { ...ORPHAN, uri: `at://${BOB.did}/app.bsky.feed.post/orphan2` };
+  await open(page, [own('reply', ORPHAN, MY_GONE_REPLY), own('reply', second, MY_GONE_REPLY)]);
+  await expect(page.locator('[data-notif-group]')).toHaveCount(1);
+  await row(page).click();
+  await expect(page.locator('[data-notif-details]')).toBeVisible();
+  await page.locator('[data-open-post]').click();
+  await expectPostOpened(page);
 });

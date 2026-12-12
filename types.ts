@@ -173,6 +173,9 @@ export interface Notification {
   own?: NotificationPost;
   /** The post it is about is gone: deleted, or from a blocked account. */
   postGone?: 'deleted' | 'blocked';
+  /** When it is gone: the post that started its thread (still there), and whether the gone one was mine. */
+  goneRoot?: NotificationPost;
+  goneMine?: boolean;
   /** Bluesky's notification, for the moderation rules (`moderateNotificationItem`). */
   raw?: any;
 }

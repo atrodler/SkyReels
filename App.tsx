@@ -1230,7 +1230,7 @@ const App: React.FC = () => {
                     onClose={() => { setIsNotificationsOpen(false); if (!isUserPaused) setIsPaused(false); }}
                     onUserClick={handleUserClick}
                     onOpenProfile={handleNavigateToProfile}
-                    onOpenPost={(notif) => { if (notif.postUri) openNotificationPost(notif.postUri); }}
+                    onOpenPost={(notif) => { const uri = notif.post ? notif.postUri : notif.goneRoot?.uri; if (uri) openNotificationPost(uri); }}
                     onNotificationClick={async (notif) => {
                         if (notif.type === 'FOLLOW') {
                             // Keep notifications open; open profile on top

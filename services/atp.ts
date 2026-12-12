@@ -1201,6 +1201,14 @@ export const getNotifications = async (cursor?: string) => {
     // A reply without a picture of its own shows the picture of the post that started its thread
     // (however deep the reply is), so you can tell where it comes from (owner 2026-12-12).
     const rootOf = (pv: any): string | undefined => (pv.record as any)?.reply?.root?.uri;
+    // A reply to a gone post still names the post that started its thread: read it, so the row can
+    // show where it comes from (owner 2026-12-12: "my deleted reply was on The Verge's post").
+    const goneRootOf = (n: any): string | undefined => {
+        const root = n.reason === 'reply' && goneOfNotif.has(n.uri) ? n.record?.reply?.root?.uri : undefined;
+        return root && root !== notificationPostUri(n) ? root : undefined;
+    };
+    const goneRoots = [...new Set(raw.map(goneRootOf).filter((u) => isPostUri(u) && !viewByUri.has(u!)) as string[])];
+    for (const pv of await readPosts(goneRoots)) viewByUri.set(pv.uri, pv);
     const all = [...viewByUri.values()];
     const missingRoots = [...new Set(all.filter((pv) => !pictureOf(pv)).map(rootOf).filter((u) => isPostUri(u) && !viewByUri.has(u!)) as string[])];
     for (const pv of await readPosts(missingRoots)) viewByUri.set(pv.uri, pv);
@@ -1229,6 +1237,8 @@ export const getNotifications = async (cursor?: string) => {
             post: postUri ? posts.get(postUri) : undefined,
             own: posts.get(n.uri),
             postGone: goneOfNotif.get(n.uri),
+            goneRoot: goneRootOf(n) ? posts.get(goneRootOf(n)!) : undefined,
+            goneMine: goneOfNotif.has(n.uri) ? (notificationPostUri(n) ?? '').split('/')[2] === me : undefined,
             raw: n,
         };
     });

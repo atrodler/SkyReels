@@ -97,6 +97,11 @@ export const groupTitle = (g: NotifGroup) => {
     if (!post) {
         if (first.type === 'MENTION' || first.type === 'POST') return `${firstName(first.user)}’s post`;
         const gone = g.items.find((n) => n.postGone)?.postGone;
+        const goneItem = g.items.find((n) => n.goneRoot);
+        if (gone && goneItem?.goneRoot) {
+            const what = gone === 'blocked' ? 'A reply from a blocked account' : goneItem.goneMine ? 'Your deleted reply' : 'A deleted reply';
+            return `${what} on ${goneItem.goneRoot.isMine ? 'your post' : `${goneItem.goneRoot.authorName}’s post`}`;
+        }
         return gone === 'deleted' ? 'Deleted post' : gone === 'blocked' ? 'Post from a blocked account' : 'Post unavailable';
     }
     if (!post.isMine) return `${post.authorName}’s post`;

@@ -5,7 +5,10 @@ import { Icons } from '../../constants';
 
 /** The left square of a row: the post's picture, a text icon when it has none, or the kind's icon. */
 export const GroupTile: React.FC<{ group: NotifGroup; size?: number }> = ({ group, size = 44 }) => {
-    const first = group.items[0];
+    // A gone post: the picture of the post that started its thread, when there is one.
+    const first0 = group.items[0];
+    const root = !first0.post ? group.items.find((n) => n.goneRoot)?.goneRoot : undefined;
+    const first = root ? { ...first0, post: root } : first0;
     const box = 'rounded-lg shrink-0 border border-white/10 overflow-hidden';
     if (group.kind === 'post' && first.post?.thumb) {
         return <img data-notif-thumb src={first.post.thumb} alt="" className={`${box} object-cover bg-white/5`} style={{ width: size, height: size }} />;
