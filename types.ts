@@ -122,6 +122,9 @@ export interface Comment {
   isBookmarked?: boolean;
   /** The original PostView (moderation, sharing). */
   raw?: any;
+  /** The post it answered is gone (deleted, or from a blocked account): it hangs from the thread's
+   *  first post with a note saying so (owner 2026-12-12). */
+  parentGone?: 'deleted' | 'blocked';
 }
 
 /** One photo, video or GIF in a reply. */
@@ -168,6 +171,8 @@ export interface Notification {
   post?: NotificationPost;
   /** This notification's own post (a reply, quote, mention): its replies and likes. */
   own?: NotificationPost;
+  /** The post it is about is gone: deleted, or from a blocked account. */
+  postGone?: 'deleted' | 'blocked';
   /** Bluesky's notification, for the moderation rules (`moderateNotificationItem`). */
   raw?: any;
 }

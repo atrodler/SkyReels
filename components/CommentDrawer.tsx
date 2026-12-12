@@ -172,6 +172,13 @@ const CommentItem: React.FC<CommentItemProps> = ({
             onClick={onBodyClick}
             onContextMenu={(e) => { if (!isOwnControl(e.target)) { e.preventDefault(); endPress(); onOpenMenu(comment); } }}
             className={`relative flex flex-col pt-1 pb-0.5 transform translate-z-0 select-none ${isFocused ? 'before:absolute before:-inset-x-2 before:inset-y-0 before:rounded-xl before:bg-blue-500/10 before:ring-1 before:ring-blue-400/30 before:pointer-events-none' : ''}`}>
+            {/* It answered a post that is gone: it hangs here, from the thread's first post (owner 2026-12-12). */}
+            {comment.parentGone && (
+                <div data-parent-gone={comment.parentGone} className="flex items-center gap-1.5 pl-[34px] pb-1 text-[10.5px] text-gray-500">
+                    <Icons.CornerDownRight size={12} />
+                    {comment.parentGone === 'deleted' ? 'Reply to a deleted post' : 'Reply to a post from a blocked account'}
+                </div>
+            )}
             <div className="flex gap-2 relative">
                 {showLine && (
                     <>

@@ -42,8 +42,12 @@ const HIDDEN = post('hidden', ALICE, 'My post getPosts leaves out.', { embed: PH
 const ON_HIDDEN = post('onhidden', BOB, 'Bob replies to the left-out post.', { reply: { root: HIDDEN, parent: HIDDEN } });
 const GONE_URI = `at://${ALICE.did}/app.bsky.feed.post/gone`;
 const ON_GONE = post('ongone', BOB, 'Bob replied to a deleted post.', { reply: { root: { uri: GONE_URI }, parent: { uri: GONE_URI } } });
+// The real case (owner 2026-12-12): my reply in someone's thread was deleted; a reply to it is left
+// hanging from the thread's first post, which still exists.
+const MY_GONE_REPLY = `at://${ALICE.did}/app.bsky.feed.post/mygonereply`;
+const ORPHAN = post('orphan', BOB, 'Bob answered my deleted reply.', { reply: { root: BOB_PHOTO, parent: { uri: MY_GONE_REPLY } } });
 
-const POSTS = [MY_PHOTO, MY_TEXT, BOB_REPLY, BOB_PHOTO, BOB_QUOTE, BOB_MENTION, BOB_MENTION_REPLY, BOB_NEW, HIDDEN, ON_HIDDEN, ON_GONE];
+const POSTS = [MY_PHOTO, MY_TEXT, BOB_REPLY, BOB_PHOTO, BOB_QUOTE, BOB_MENTION, BOB_MENTION_REPLY, BOB_NEW, HIDDEN, ON_HIDDEN, ON_GONE, ORPHAN];
 const node = (p: any, extra: any = {}) => ({ $type: 'app.bsky.feed.defs#threadViewPost', post: p, ...extra });
 const notFound = (uri: string) => ({ $type: 'app.bsky.feed.defs#notFoundPost', uri, notFound: true });
 const THREADS: Record<string, any> = {
@@ -54,6 +58,8 @@ const THREADS: Record<string, any> = {
   [ON_HIDDEN.uri]: node(ON_HIDDEN, { parent: node(HIDDEN) }),
   [ON_GONE.uri]: node(ON_GONE, { parent: notFound(GONE_URI) }),
   [GONE_URI]: notFound(GONE_URI),
+  [ORPHAN.uri]: node(ORPHAN, { parent: notFound(MY_GONE_REPLY) }),
+  [MY_GONE_REPLY]: notFound(MY_GONE_REPLY),
 };
 
 const notif = (reason: string, uri: string, record: any, reasonSubject?: string, author: any = BOB) => ({
@@ -214,9 +220,9 @@ test('a post getPosts leaves out is read through its thread: its picture, its te
   await expectReplyOpened(page, ON_HIDDEN.uri);
 });
 
-test('a reply to a deleted post: "Post unavailable", no "Open post"; the reply still opens', async ({ page }) => {
+test('a reply to a deleted post: "Deleted post", no "Open post"; the reply still opens', async ({ page }) => {
   await open(page, [own('reply', ON_GONE, GONE_URI)]);
-  await expect(row(page).locator('[data-notif-title]')).toHaveText('Post unavailable');
+  await expect(row(page).locator('[data-notif-title]')).toHaveText('Deleted post');
   await expect(row(page).locator('[data-notif-thumb]')).toHaveAttribute('data-notif-thumb', 'unavailable');
   await row(page).click();
   // Its thread can't be read: the reply by itself on the viewer.
@@ -247,4 +253,13 @@ test('one post with everything: one row, each kind in the details opens what it 
   // The like: the person's card.
   await page.locator('[data-notif-section="LIKE"] [data-notif-detail]').first().click();
   await expectCard(page);
+});
+
+test('a reply to my deleted reply: "Deleted post"; it opens under the thread’s first post, saying what it answered', async ({ page }) => {
+  await open(page, [own('reply', ORPHAN, MY_GONE_REPLY)]);
+  await expect(row(page).locator('[data-notif-title]')).toHaveText('Deleted post');
+  await expect(row(page).locator('[data-notif-thumb]')).toHaveAttribute('data-notif-thumb', 'unavailable');
+  await row(page).click();
+  await expectReplyOpened(page, ORPHAN.uri);
+  await expect(page.locator('[data-focused] [data-parent-gone="deleted"]')).toHaveText('Reply to a deleted post');
 });

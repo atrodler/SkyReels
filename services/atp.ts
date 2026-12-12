@@ -876,10 +876,10 @@ export const getPostCommentsAt = async (uri: string, path: string[], sort?: Repl
         const found = list.find((c) => c.uri === target);
         if (found) return found;
         try {
-            const thread = (await agent.getPostThread({ uri: target, depth: 6, parentHeight: 0 })).data.thread as any;
+            const thread = (await agent.getPostThread({ uri: target, depth: 6, parentHeight: 1 })).data.thread as any;
             if (!thread?.post?.record || !thread?.post?.author) return undefined;
             const replies = sort ? sortThreadReplies(thread.replies, sort, res.root?.authorDid) : thread.replies;
-            const node = mapComment({ ...thread, replies });
+            const node: Comment = { ...mapComment({ ...thread, parent: undefined, replies }), parentGone: goneOf(thread.parent) };
             list.unshift(node);
             return node;
         } catch { return undefined; }
@@ -1134,6 +1134,9 @@ const NOTIFICATION_TYPE: Record<string, Notification['type']> = {
     quote: 'QUOTE', mention: 'MENTION', follow: 'FOLLOW', 'starterpack-joined': 'STARTERPACK', 'subscribed-post': 'POST',
     verified: 'VERIFIED', unverified: 'VERIFIED',
 };
+/** A thread node that is gone: 'deleted' (not found) or 'blocked'. */
+const goneOf = (n: any): 'deleted' | 'blocked' | undefined =>
+    n?.notFound || String(n?.$type).endsWith('#notFoundPost') ? 'deleted' : n?.blocked || String(n?.$type).endsWith('#blockedPost') ? 'blocked' : undefined;
 const POST_REASONS = new Set(['like', 'like-via-repost', 'repost', 'repost-via-repost', 'reply', 'quote']);
 const isPostUri = (uri?: string) => !!uri && uri.includes('/app.bsky.feed.post/');
 /** The post a notification is about: for a like / repost the post itself (also through my repost),
@@ -1177,6 +1180,7 @@ export const getNotifications = async (cursor?: string) => {
     // open fine): read it the way opening it does, through the thread — for a reply, its parent as
     // Bluesky has it. `postUriOf` keeps the uri that was found, so grouping and opening use it.
     const postUriOf = new Map<string, string>();
+    const goneOfNotif = new Map<string, 'deleted' | 'blocked'>();
     const unresolved = raw.filter((n) => POST_REASONS.has(n.reason) && !viewByUri.has(notificationPostUri(n) ?? ''));
     await Promise.allSettled(unresolved.map(async (n) => {
         const wanted = notificationPostUri(n);
@@ -1184,9 +1188,13 @@ export const getNotifications = async (cursor?: string) => {
             const thread = (await agent.getPostThread({ uri: n.uri, depth: 0, parentHeight: 1 })).data.thread as any;
             const parent = thread?.parent?.post;
             if (parent) { viewByUri.set(parent.uri, parent); postUriOf.set(n.uri, parent.uri); }
+            const gone = goneOf(thread?.parent);
+            if (gone) goneOfNotif.set(n.uri, gone);
         } else if (wanted && isPostUri(wanted)) {
             const thread = (await agent.getPostThread({ uri: wanted, depth: 0, parentHeight: 0 })).data.thread as any;
             if (thread?.post) { viewByUri.set(thread.post.uri, thread.post); postUriOf.set(n.uri, thread.post.uri); }
+            const gone = goneOf(thread);
+            if (gone) goneOfNotif.set(n.uri, gone);
         }
     }));
     if (unresolved.length) console.warn('Notifications: posts read through their thread', unresolved.map((n) => [n.reason, notificationPostUri(n), postUriOf.get(n.uri) ?? 'not found']));
@@ -1220,6 +1228,7 @@ export const getNotifications = async (cursor?: string) => {
             postUri,
             post: postUri ? posts.get(postUri) : undefined,
             own: posts.get(n.uri),
+            postGone: goneOfNotif.get(n.uri),
             raw: n,
         };
     });

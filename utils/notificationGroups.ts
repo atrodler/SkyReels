@@ -94,7 +94,11 @@ export const groupTitle = (g: NotifGroup) => {
     if (first.via) return post ? `Your repost of ${post.authorName}’s post` : 'Your repost';
     // Not readable: deleted, or from an account that blocks you / you block (owner 2026-12-12: it said
     // "Your post" and opened nothing).
-    if (!post) return first.type === 'MENTION' || first.type === 'POST' ? `${firstName(first.user)}’s post` : 'Post unavailable';
+    if (!post) {
+        if (first.type === 'MENTION' || first.type === 'POST') return `${firstName(first.user)}’s post`;
+        const gone = g.items.find((n) => n.postGone)?.postGone;
+        return gone === 'deleted' ? 'Deleted post' : gone === 'blocked' ? 'Post from a blocked account' : 'Post unavailable';
+    }
     if (!post.isMine) return `${post.authorName}’s post`;
     const text = post.text.replace(/\s+/g, ' ').trim();
     return text || (post.isReply ? 'Your reply' : 'Your post');
