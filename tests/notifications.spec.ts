@@ -49,8 +49,11 @@ const UP: Record<string, any> = {
   [LATE.uri]: node(LATE, { parent: node(MY_POST) }),
 };
 
-const notification = (reason: string, uri: string, record: any, reasonSubject?: string) => ({
-  uri, cid: CID, author: BOB, reason, reasonSubject, record, isRead: true, indexedAt: AT, labels: [],
+// A second person, so likes from different people on one post group (owner 2026-12-12: replies never
+// group; a person's likes on several posts the same day group by person).
+const CAROL = { ...BOB, did: 'did:plc:testuser3', handle: 'carol.mock.test', displayName: 'Carol Mock' };
+const notification = (reason: string, uri: string, record: any, reasonSubject?: string, author: any = BOB) => ({
+  uri, cid: CID, author, reason, reasonSubject, record, isRead: true, indexedAt: AT, labels: [],
 });
 
 const openNotifications = async (page: Page, extra: any[] = []) => {
@@ -65,7 +68,8 @@ const openNotifications = async (page: Page, extra: any[] = []) => {
       notification('follow', `at://${BOB.did}/app.bsky.graph.follow/f1`, { $type: 'app.bsky.graph.follow', subject: ALICE.did, createdAt: AT }),
       notification('like', `at://${BOB.did}/app.bsky.feed.like/l1`, { $type: 'app.bsky.feed.like', subject: { uri: MINE.uri, cid: CID }, createdAt: AT }, MINE.uri),
       notification('reply', ANSWER.uri, ANSWER.record, MINE.uri),
-      notification('like', `at://${BOB.did}/app.bsky.feed.like/l2`, { $type: 'app.bsky.feed.like', subject: { uri: MY_POST.uri, cid: CID }, createdAt: AT }, MY_POST.uri),
+      notification('like', `at://${CAROL.did}/app.bsky.feed.like/l2`, { $type: 'app.bsky.feed.like', subject: { uri: MY_POST.uri, cid: CID }, createdAt: AT }, MY_POST.uri, CAROL),
+      notification('like', `at://${CAROL.did}/app.bsky.feed.like/l3`, { $type: 'app.bsky.feed.like', subject: { uri: MINE.uri, cid: CID }, createdAt: AT }, MINE.uri, CAROL),
       ...extra,
     ] }));
   });
@@ -98,11 +102,13 @@ const level = (page: Page) => page.evaluate(() => {
   if (depth === 0) return 'root';
   return strip.children[depth]?.querySelector('[data-comment]')?.getAttribute('data-comment') ?? null;
 });
-// Rows (owner 2026-12-11): one per post; new followers in one row. A row with one thing opens it
-// straight away; with more, the details drawer.
+// Rows (owner 2026-12-12): likes on one post the same day in one row; replies one row each; new
+// followers in one row per day. A row with one thing opens it straight away; with more, the details.
 const followed = (page: Page) => page.locator('[data-notif-group="follows"]');
-/** The row of my reply: Bob's like on it + Bob's answer to it. */
-const myReplyRow = (page: Page) => page.locator('[data-notif-group="post"]').filter({ hasText: 'My liked reply.' });
+/** The likes on my reply: Bob's and Carol's. */
+const myReplyRow = (page: Page) => page.locator('[data-notif-group="post"]:has([data-notif-layout="likes"])').filter({ hasText: 'My liked reply.' });
+/** Bob's answer to my reply: its own row. */
+const answerRow = (page: Page) => page.locator('[data-notif-group="post"]:has([data-notif-layout="reply"])').filter({ hasText: 'Bob answers my reply.' });
 const openMyReplyRow = async (page: Page) => {
   await myReplyRow(page).click();
   await expect(page.locator('[data-notif-details]')).toBeVisible();
@@ -144,7 +150,7 @@ test('a like on my own post opens that post', async ({ page }) => {
   await expect(page.locator('[data-comment]')).toHaveCount(0);
 });
 
-test('a row with more than one thing opens the details; "Open post" and the preview open the post itself, no comments', async ({ page }) => {
+test('a row with more than one like opens the details; "Open post" and the preview open the post itself, no comments', async ({ page }) => {
   await openNotifications(page);
   await openMyReplyRow(page);
   // My reply's post is the photo that started its thread: that one opens, without the comments.
@@ -170,10 +176,7 @@ test('a row with more than one thing opens the details; "Open post" and the prev
 
 test('a first-level reply Bluesky left out of the thread still opens, marked and on screen', async ({ page }) => {
   await openNotifications(page, [notification('reply', LATE.uri, LATE.record, MY_POST.uri)]);
-  await page.locator('[data-notif-group="post"]').filter({ hasText: 'My own root post.' }).click();
-  await expect(page.locator('[data-notif-details]')).toBeVisible();
-  await page.waitForTimeout(500);
-  await page.locator('[data-notif-detail="COMMENT"]').click();
+  await page.locator('[data-notif-group="post"]').filter({ hasText: 'A first level reply Bluesky left out.' }).click();
   await expect(page.locator('[data-focused]')).toHaveAttribute('data-comment', LATE.uri);
   await expect(page.locator('[data-focused]')).toBeInViewport();
   expect(await currentTab(page)).toBe(3);
@@ -191,8 +194,7 @@ test('a reply to me opens the comments at that reply, with my reply above it', a
     };
     requestAnimationFrame(tick);
   });
-  await openMyReplyRow(page);
-  await page.locator('[data-notif-detail="COMMENT"]').click();
+  await answerRow(page).click();
   await expect.poll(() => level(page)).toBe(MINE.uri);
   await expect(page.locator('[data-focused]')).toHaveAttribute('data-comment', ANSWER.uri);
   const seen: string[] = await page.evaluate(() => (window as any).__levels);
@@ -210,8 +212,7 @@ test('a reply to me opens the comments at that reply, with my reply above it', a
 
 test('a level opened by hand after that is a back step; the next back closes the comments', async ({ page }) => {
   await openNotifications(page);
-  await openMyReplyRow(page);
-  await page.locator('[data-notif-detail="COMMENT"]').click();
+  await answerRow(page).click();
   await expect.poll(() => level(page)).toBe(MINE.uri);
   await page.getByRole('button', { name: 'Up one level' }).click();
   await expect.poll(() => level(page)).toBe(LEVEL1.uri);
@@ -225,8 +226,7 @@ test('a level opened by hand after that is a back step; the next back closes the
 
 test('from those comments, a card expanded to the full profile shows it; back returns to the card over the comments', async ({ page }) => {
   await openNotifications(page);
-  await openMyReplyRow(page);
-  await page.locator('[data-notif-detail="COMMENT"]').click();
+  await answerRow(page).click();
   await expect.poll(() => level(page)).toBe(MINE.uri);
   await page.locator('[data-focused] img').first().click();
   const cardPhoto = page.locator('div[class*="z-[900]"] img[alt="Bob Mock"]');
@@ -249,7 +249,7 @@ test('from those comments, a card expanded to the full profile shows it; back re
 test("in the details, a photo opens that person's card; back closes it, then the details", async ({ page }) => {
   await openNotifications(page);
   await openMyReplyRow(page);
-  await page.locator('[data-notif-detail="COMMENT"]').getByRole('button', { name: "Open Bob Mock's profile" }).click();
+  await page.locator('[data-notif-detail="LIKE"]').getByRole('button', { name: "Open Bob Mock's profile" }).click();
   const cardPhoto = page.locator('div[class*="z-[900]"] img[alt="Bob Mock"]');
   await expect(cardPhoto).toBeInViewport();
   await expect(page.locator('[data-comment]')).toHaveCount(0);
@@ -262,25 +262,25 @@ test("in the details, a photo opens that person's card; back closes it, then the
   await expect(followed(page)).toBeInViewport();
 });
 
-test('rows: one per post with its counters, newest first; the details by kind', async ({ page }) => {
+test('rows: likes on one post together, replies alone, newest first; the details by kind', async ({ page }) => {
   await openNotifications(page);
   const rows = page.locator('[data-notif-group]');
   // The older batch loads by itself (the list is too short to scroll).
-  await expect(rows).toHaveCount(4);
+  await expect(rows).toHaveCount(5);
   await expect(rows.last()).toContainText('An older mention.');
   await expect(rows.nth(0)).toHaveAttribute('data-notif-group', 'follows');
   const mine = myReplyRow(page);
-  // More than one kind: who → the counts in words, on what → the newest reply (round 7).
-  await expect(mine.locator('[data-notif-title]')).toHaveText('Bob Mock');
-  await expect(mine.locator('[data-notif-context]')).toHaveText('1 like · 1 reply on “My liked reply.”');
+  // Likes: one sentence → the post in grey; the action's icon on the picture.
+  await expect(mine.locator('[data-notif-title]')).toHaveText('Bob Mock and Carol Mock liked your reply');
+  await expect(mine.locator('[data-notif-context]')).toHaveText('“My liked reply.”');
   await expect(mine.locator('[data-notif-badge="LIKE"]')).toBeVisible();
-  // The newest reply can be read in the row.
-  await expect(mine.locator('[data-notif-summary]')).toHaveText('Bob Mock: Bob answers my reply.');
+  // The reply: its own row, who → ↳ replied to what → the reply.
+  await expect(answerRow(page).locator('[data-notif-context]')).toHaveText('Replied to: “My liked reply.”');
+  await expect(answerRow(page).locator('[data-notif-summary]')).toHaveText('Bob answers my reply.');
   await openMyReplyRow(page);
-  await expect(page.locator('[data-notif-section]')).toHaveText([/1 reply/i, /1 like/i]);
+  await expect(page.locator('[data-notif-section]')).toHaveText([/2 likes/i]);
   // Time titles inside each kind (the fake clock: today).
-  await expect(page.locator('[data-notif-time="Today"]')).toHaveCount(2);
-  // A post without a picture: a text icon on the left; with one, its picture.
+  await expect(page.locator('[data-notif-time="Today"]')).toHaveCount(1);
   // My reply is text, deep in a thread: the picture is the photo that started that thread.
   await expect(mine.locator('img[data-notif-thumb]')).toHaveAttribute('src', /portrait/);
 });
@@ -290,7 +290,7 @@ test("a row with one person: the photo opens their card, the rest of the row the
   const row = page.locator('[data-notif-group="post"]').filter({ hasText: 'My own root post.' });
   await expect(row.locator('img[data-notif-thumb]')).toBeVisible();
   await row.locator('[data-notif-avatar]').click();
-  await expect(page.locator('div[class*="z-[900]"] img[alt="Bob Mock"]')).toBeInViewport();
+  await expect(page.locator('div[class*="z-[900]"] img').first()).toBeInViewport();
   await expect(page.locator('[data-comment]')).toHaveCount(0);
   await expect(followed(page)).toBeInViewport();
 });

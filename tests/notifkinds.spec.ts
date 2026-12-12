@@ -99,7 +99,7 @@ const currentTab = (page: Page) => page.locator('div.snap-x.snap-mandatory').fir
 /** The post opened on the profile page's viewer, without the comments drawer. */
 const expectPostOpened = async (page: Page) => {
   await expect.poll(() => currentTab(page)).toBe(3);
-  await expect(page.locator('[data-notif-group]')).not.toBeInViewport();
+  await expect(page.locator('[data-notif-group]').first()).not.toBeInViewport();
   await page.waitForTimeout(500);
   await expect(page.locator('[data-comment]')).toHaveCount(0);
 };
@@ -218,14 +218,13 @@ test('a starter pack join and a verification: their own rows; open the card', as
 
 test('a post getPosts leaves out is read through its thread: its picture, its text, it opens', async ({ page }) => {
   await open(page, [own('reply', ON_HIDDEN, HIDDEN.uri), like(HIDDEN)]);
-  const r = row(page);
-  await expect(page.locator('[data-notif-group]')).toHaveCount(1);
-  await expect(r.locator('[data-notif-context]')).toHaveText('1 like · 1 reply on “My post getPosts leaves out.”');
-  await expect(r.locator('img[data-notif-thumb]')).toBeVisible();
-  await r.click();
-  await expect(page.locator('[data-notif-details]')).toBeVisible();
-  await expect(page.locator('[data-open-post]')).toBeVisible();
-  await page.locator('[data-notif-detail="COMMENT"]').click();
+  const rows = page.locator('[data-notif-group]');
+  await expect(rows).toHaveCount(2);
+  // The like says which post (read through the thread); the reply opens at itself.
+  await expect(rows.nth(1).locator('[data-notif-context]')).toHaveText('“My post getPosts leaves out.”');
+  await expect(rows.nth(1).locator('img[data-notif-thumb]')).toBeVisible();
+  await expect(rows.nth(0).locator('[data-notif-context]')).toHaveText('Replied to: “My post getPosts leaves out.”');
+  await rows.nth(0).click();
   await expectReplyOpened(page, ON_HIDDEN.uri);
 });
 
@@ -238,30 +237,47 @@ test('a reply to a deleted post: "Deleted post", no "Open post"; the reply still
   await expect.poll(() => currentTab(page)).toBe(3);
 });
 
-test('one post with everything: one row, each kind in the details opens what it should', async ({ page }) => {
+test('one post with everything: a row each (replies, quotes and reposts never join likes), each opens what it should', async ({ page }) => {
   await open(page, [own('reply', BOB_REPLY, MY_PHOTO.uri), own('quote', BOB_QUOTE, MY_PHOTO.uri), repost(MY_PHOTO), like(MY_PHOTO)]);
-  await expect(page.locator('[data-notif-group]')).toHaveCount(1);
-  await expect(row(page).locator('[data-notif-context]')).toHaveText('1 like · 1 reply · 1 repost · 1 quote on “My photo post.”');
-  const details = page.locator('[data-notif-details]');
+  const rows = page.locator('[data-notif-group]');
+  await expect(rows).toHaveCount(4);
+  expect(await rows.locator('[data-notif-layout]').evaluateAll((els) => els.map((e) => e.getAttribute('data-notif-layout')))).toEqual(['reply', 'quote', 'reposts', 'likes']);
   const back = async () => { await page.evaluate(() => { const w = window as any; if (w.__skyBack) w.__skyBack(); else history.back(); }); await page.waitForTimeout(900); };
-  await row(page).click();
-  await expect(details).toBeVisible();
-  // Replies, quotes, reposts, likes: in that order.
-  await expect(page.locator('[data-notif-section]')).toHaveCount(4);
-  expect(await page.locator('[data-notif-section]').evaluateAll((els) => els.map((e) => e.getAttribute('data-notif-section')))).toEqual(['COMMENT', 'QUOTE', 'REPOST', 'LIKE']);
   // The quote: the quote itself.
-  await page.locator('[data-notif-detail="QUOTE"]').click();
+  await rows.nth(1).click();
   await expectPostOpened(page);
   await back();
-  await expect(details).toBeVisible();
   // The reply: the thread at it.
-  await page.locator('[data-notif-detail="COMMENT"]').click();
+  await rows.nth(0).click();
   await expectReplyOpened(page, BOB_REPLY.uri);
-  await back(); await back();
-  await expect(details).toBeVisible();
-  // The like: the person's card.
-  await page.locator('[data-notif-section="LIKE"] [data-notif-detail]').first().click();
-  await expectCard(page);
+});
+
+test('likes: only the same day together; a person’s likes on several posts the same day: one row, "And n more", its details list the posts', async ({ page }) => {
+  const yesterday = (n: any) => ({ ...n, uri: n.uri + 'y', indexedAt: '2026-01-14T09:00:00.000Z' });
+  await open(page, [like(MY_PHOTO), like(MY_TEXT), like(BOB_PHOTO, MY_REPOST), yesterday(like(MY_PHOTO))]);
+  const rows = page.locator('[data-notif-group]');
+  // Today: Bob's 3 likes, each alone on its post → one row for Bob; yesterday's like: its own row.
+  await expect(rows).toHaveCount(2);
+  const bob = page.locator('[data-notif-group="person"]');
+  await expect(bob.locator('[data-notif-title]')).toHaveText('Bob Mock liked your post');
+  await expect(bob.locator('[data-notif-more]')).toHaveText('And 2 more');
+  await bob.click();
+  await expect(page.locator('[data-notif-details]')).toBeVisible();
+  await expect(page.locator('[data-notif-liked-post]')).toHaveCount(3);
+  await page.locator('[data-notif-liked-post]').nth(1).click();
+  await expectPostOpened(page);
+});
+
+test('followers: one row per day', async ({ page }) => {
+  const follow = (i: number, at = AT) => ({ ...notif('follow', `at://${BOB.did}/app.bsky.graph.follow/f${i}`, { $type: 'app.bsky.graph.follow', subject: ALICE.did, createdAt: at }), indexedAt: at });
+  await open(page, [follow(1), follow(2), follow(3, '2026-01-13T09:00:00.000Z')]);
+  await expect(page.locator('[data-notif-group="follows"]')).toHaveCount(2);
+});
+
+test('a repost of my repost: its own row, "reposted your repost"', async ({ page }) => {
+  await open(page, [repost(BOB_PHOTO, MY_REPOST), { ...repost(BOB_PHOTO, MY_REPOST), uri: `at://${BOB.did}/app.bsky.feed.repost/again` }]);
+  await expect(page.locator('[data-notif-group]')).toHaveCount(2);
+  await expect(row(page).locator('[data-notif-badge="REPOST"]')).toBeVisible();
 });
 
 test('a reply to my deleted reply: the thread’s first post in the row; it opens under that post, saying what it answered', async ({ page }) => {
@@ -274,14 +290,11 @@ test('a reply to my deleted reply: the thread’s first post in the row; it open
   await expect(page.locator('[data-focused] [data-parent-gone="deleted"]')).toHaveText('Reply to a deleted post');
 });
 
-test('two replies to my deleted reply: the details open the thread’s first post', async ({ page }) => {
+test('two replies to my deleted reply: a row each (replies never group)', async ({ page }) => {
   const second = { ...ORPHAN, uri: `at://${BOB.did}/app.bsky.feed.post/orphan2` };
   await open(page, [own('reply', ORPHAN, MY_GONE_REPLY), own('reply', second, MY_GONE_REPLY)]);
-  await expect(page.locator('[data-notif-group]')).toHaveCount(1);
-  await row(page).click();
-  await expect(page.locator('[data-notif-details]')).toBeVisible();
-  await page.locator('[data-open-post]').click();
-  await expectPostOpened(page);
+  await expect(page.locator('[data-notif-group]')).toHaveCount(2);
+  await expect(row(page).locator('[data-notif-context]')).toHaveText('Your deleted reply on Bob Mock’s post');
 });
 
 test('the post’s ← arrow goes back like the system back: to the notifications, not the profile', async ({ page }) => {
@@ -293,4 +306,5 @@ test('the post’s ← arrow goes back like the system back: to the notification
   expect(await currentTab(page)).toBe(0);
   await expect(row(page)).toBeInViewport();
 });
+
 

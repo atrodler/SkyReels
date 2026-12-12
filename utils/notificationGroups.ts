@@ -13,7 +13,8 @@ export const FILTER_TYPES: Record<NotifFilter, Notification['type'][] | null> = 
 
 export interface NotifGroup {
     key: string;
-    kind: 'post' | 'follows' | 'single';
+    /** person: one person's likes on several of my posts, the same day. */
+    kind: 'post' | 'follows' | 'single' | 'person';
     /** Newest first. */
     items: Notification[];
     unread: boolean;
@@ -26,22 +27,46 @@ export const COUNTER_ORDER: Notification['type'][] = ['LIKE', 'COMMENT', 'REPOST
 
 const POST_TYPES = new Set<Notification['type']>(['LIKE', 'REPOST', 'COMMENT', 'QUOTE', 'MENTION', 'POST']);
 
-const keyOf = (n: Notification) => {
-    if (n.type === 'FOLLOW') return 'follows';
-    if (n.postUri && POST_TYPES.has(n.type)) return `${n.via ? 'via' : 'post'}:${n.postUri}`;
-    return `one:${n.id}`;
+/** The local day of a notification ("2026-0-15"): likes and followers only group within one day. */
+const dayOf = (n: Notification) => {
+    const d = new Date(n.indexedAt || 0);
+    return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
 };
 
-/** Groups a list that comes newest first: groups keep that order (by their newest item). */
+/**
+ * Groups a list that comes newest first: groups keep that order (by their newest item). The rules
+ * (owner 2026-12-12):
+ * - new followers: one row per day;
+ * - likes (also on my reposts): one row per post and day; a person's likes on several of my posts on
+ *   the same day (each the only like on its post that day): one row for that person, "And n more ›";
+ * - reposts of my post: one row per post and day; reposts of my repost: one row each;
+ * - replies, quotes, mentions, new posts and the rest: one row each.
+ */
 export const groupNotifications = (list: Notification[], filter: NotifFilter = 'all'): NotifGroup[] => {
     const types = FILTER_TYPES[filter];
+    const shown = list.filter((n) => !types || types.includes(n.type));
+    const likeKey = (n: Notification) => `${dayOf(n)}|${n.postUri}`;
+    const likesOnPost = new Map<string, number>();
+    for (const n of shown) if (n.type === 'LIKE' && n.postUri) likesOnPost.set(likeKey(n), (likesOnPost.get(likeKey(n)) || 0) + 1);
+    const lonelyByPerson = new Map<string, number>();
+    const personKey = (n: Notification) => `${dayOf(n)}|${n.user.id}`;
+    for (const n of shown) if (n.type === 'LIKE' && n.postUri && likesOnPost.get(likeKey(n)) === 1) lonelyByPerson.set(personKey(n), (lonelyByPerson.get(personKey(n)) || 0) + 1);
+
+    const keyOf = (n: Notification): [string, NotifGroup['kind']] => {
+        if (n.type === 'FOLLOW') return [`follows:${dayOf(n)}`, 'follows'];
+        if (n.type === 'LIKE' && n.postUri) {
+            if (likesOnPost.get(likeKey(n)) === 1 && (lonelyByPerson.get(personKey(n)) || 0) > 1) return [`person:${personKey(n)}`, 'person'];
+            return [`likes:${likeKey(n)}`, 'post'];
+        }
+        if (n.type === 'REPOST' && n.postUri && !n.via) return [`reposts:${dayOf(n)}|${n.postUri}`, 'post'];
+        return [`one:${n.id}`, POST_TYPES.has(n.type) && (n.postUri || n.post) ? 'post' : 'single'];
+    };
     const groups = new Map<string, NotifGroup>();
-    for (const n of list) {
-        if (types && !types.includes(n.type)) continue;
-        const key = keyOf(n);
+    for (const n of shown) {
+        const [key, kind] = keyOf(n);
         let g = groups.get(key);
         if (!g) {
-            g = { key, kind: key === 'follows' ? 'follows' : key.startsWith('one:') ? 'single' : 'post', items: [], unread: false };
+            g = { key, kind, items: [], unread: false };
             groups.set(key, g);
         }
         g.items.push(n);
@@ -85,6 +110,7 @@ export const groupSummary = (g: NotifGroup) => {
 export const groupTitle = (g: NotifGroup) => {
     const first = g.items[0];
     if (g.kind === 'follows') return g.items.length === 1 ? 'New follower' : 'New followers';
+    if (g.kind === 'person') return `${firstName(first.user)} liked ${g.items.length} of your posts`;
     if (g.kind === 'single') {
         if (first.type === 'STARTERPACK') return `${firstName(first.user)} joined with your starter pack`;
         if (first.type === 'VERIFIED') return first.raw?.reason === 'unverified' ? `${firstName(first.user)} removed your verification` : `${firstName(first.user)} verified your account`;
@@ -147,7 +173,7 @@ export const timeBucket = (iso: string | undefined, now: Date = new Date()) => {
  */
 export type Seg = { t: string; b?: boolean };
 export interface RowLines {
-    layout: 'reply' | 'quote' | 'busy' | 'mention' | 'post' | 'likes' | 'reposts' | 'follows' | 'single';
+    layout: 'reply' | 'quote' | 'busy' | 'mention' | 'post' | 'likes' | 'reposts' | 'follows' | 'single' | 'person';
     head: Seg[];
     /** A sentence that may take two lines (likes, reposts, follows). */
     headWrap: boolean;
@@ -157,6 +183,8 @@ export interface RowLines {
     text?: string;
     /** Grey before the white text (whose words, in a busy post). */
     textBy?: string;
+    /** A person's likes on several posts: "And n more ›" (the others, in the details). */
+    more?: number;
     textLines: 1 | 2;
 }
 const clean = (t?: string) => (t || '').replace(/\s+/g, ' ').trim();
@@ -181,6 +209,18 @@ export const rowLines = (g: NotifGroup): RowLines => {
         const rest = first.type === 'STARTERPACK' ? ' joined with your starter pack'
             : first.type === 'VERIFIED' ? (first.raw?.reason === 'unverified' ? ' removed your verification' : ' verified your account') : '';
         return { layout: 'single', head: [{ t: firstName(first.user), b: true }, { t: rest }], headWrap: true, textLines: 1 };
+    }
+    if (g.kind === 'person') {
+        // The newest like as the sample; the others behind "And n more ›" (owner 2026-12-12).
+        const p = first.post;
+        return {
+            layout: 'person',
+            head: [{ t: firstName(first.user), b: true }, { t: ` liked ${first.via ? 'your repost' : p?.isReply ? 'your reply' : 'your post'}` }],
+            headWrap: false,
+            context: p ? quoted(p.text) || undefined : undefined,
+            more: g.items.length - 1,
+            textLines: 1,
+        };
     }
     const post = first.post;
     // The post, in words: its text, else what it is; a gone one says what happened (groupTitle).

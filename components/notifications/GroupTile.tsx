@@ -9,9 +9,9 @@ export const GroupTile: React.FC<{ group: NotifGroup; size?: number; badge?: boo
     const tile = <Tile group={group} size={size} />;
     if (!badge) return tile;
     return (
-        <span className="relative flex shrink-0 self-start">
+        <span className="relative flex shrink-0">
             {tile}
-            <KindBadge type={group.kind === 'follows' ? 'FOLLOW' : group.items[0].type} />
+            <KindBadge type={group.kind === 'follows' ? 'FOLLOW' : group.items[0].type} size={size >= 52 ? 20 : 18} />
         </span>
     );
 };
@@ -22,11 +22,11 @@ const Tile: React.FC<{ group: NotifGroup; size: number }> = ({ group, size }) =>
     const root = !first0.post ? group.items.find((n) => n.goneRoot)?.goneRoot : undefined;
     const first = root ? { ...first0, post: root } : first0;
     const box = 'rounded-lg shrink-0 border border-white/10 overflow-hidden';
-    if (group.kind === 'post' && first.post?.thumb) {
+    if ((group.kind === 'post' || group.kind === 'person') && first.post?.thumb) {
         return <img data-notif-thumb src={first.post.thumb} alt="" className={`${box} object-cover bg-white/5`} style={{ width: size, height: size }} />;
     }
     // A post without a picture: a text icon (owner 2026-12-11), not a tiny copy of its text.
-    if (group.kind === 'post' && first.post) {
+    if ((group.kind === 'post' || group.kind === 'person') && first.post) {
         return (
             <span data-notif-thumb="text" className={`${box} bg-white/[0.06] flex items-center justify-center text-gray-300`} style={{ width: size, height: size }}>
                 <Icons.AlignLeft size={Math.round(size * 0.45)} />
@@ -34,7 +34,7 @@ const Tile: React.FC<{ group: NotifGroup; size: number }> = ({ group, size }) =>
         );
     }
     // A post that can't be read (deleted, or blocked): say so instead of a kind icon.
-    if (group.kind === 'post' && first.type !== 'MENTION' && first.type !== 'POST') {
+    if ((group.kind === 'post' || group.kind === 'person') && first.type !== 'MENTION' && first.type !== 'POST') {
         return (
             <span data-notif-thumb="unavailable" className={`${box} bg-white/[0.04] flex items-center justify-center text-gray-500`} style={{ width: size, height: size }}>
                 <Icons.EyeOff size={Math.round(size * 0.42)} />

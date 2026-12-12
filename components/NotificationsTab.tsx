@@ -38,6 +38,9 @@ interface NotificationsMenuProps {
     onOpenPost?: (notif: Notification) => void;
 }
 
+/** Readable and modern: San Francisco on Apple devices, Inter (much like it) elsewhere. */
+const NOTIF_FONT = '-apple-system, BlinkMacSystemFont, "SF Pro Text", Inter, system-ui, sans-serif';
+
 const NotificationsMenu = forwardRef<HTMLDivElement, NotificationsMenuProps>(({ isOpen, onClose, onNotificationClick, onUserClick, onOpenProfile, onOpenPost }, ref) => {
     // Internal Gesture State (For Closing)
     const [internalDragX, setInternalDragX] = useState(0);
@@ -217,34 +220,40 @@ const handleTouchMove = (e: React.TouchEvent) => {
                 data-notif-group={g.kind}
                 data-unread={g.unread || undefined}
                 onClick={() => openGroup(g)}
-                className={`flex items-stretch gap-2.5 pl-3.5 pr-3 py-2.5 cursor-pointer active:bg-white/5 transition-colors border-b border-white/[0.04] ${g.unread ? 'bg-blue-500/[0.07]' : ''}`}
+                className={`flex items-center gap-3 pl-3 pr-3 py-3 cursor-pointer active:bg-white/5 transition-colors border-b border-white/[0.04] ${g.unread ? 'bg-blue-500/[0.07]' : ''}`}
             >
-                <GroupTile group={g} badge />
+                <GroupTile group={g} size={52} badge />
                 {/* The middle, by kind (owner 2026-12-12, round 7): 3 lines at most — who, what on what (grey),
-                    their words (white). Sizes as in the mockup: 12/16 px, the grey line 11/15 px. */}
-                <div className="flex-1 min-w-0" data-notif-layout={lines.layout}>
+                    their words (white). 13/17 px, the grey line 12/16 px, in the system's font on Apple devices (SF), else
+                    Inter (owner 2026-12-12: a little bigger, iOS-like). */}
+                <div className="flex-1 min-w-0 self-center" data-notif-layout={lines.layout} style={{ fontFamily: NOTIF_FONT }}>
                     <div
                         data-notif-title
-                        className={`text-[12px] leading-[16px] ${lines.headWrap ? '' : 'truncate'}`}
+                        className={`text-[13px] leading-[17px] ${lines.headWrap ? '' : 'truncate'}`}
                         style={lines.headWrap ? { display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' } : undefined}
                     >
                         {lines.head.map((seg, i) => seg.b
-                            ? <b key={i} className="font-bold text-white">{seg.t}</b>
+                            ? <b key={i} className="font-semibold text-white">{seg.t}</b>
                             : <span key={i} className="text-zinc-500">{seg.t}</span>)}
                     </div>
                     {lines.context && (
-                        <div data-notif-context className="flex items-center gap-0.5 min-w-0 text-[11px] leading-[15px] text-zinc-500 mt-[2px]">
-                            {lines.arrow && <Icons.CornerDownRight size={11} strokeWidth={2} className="text-zinc-600 shrink-0" />}
+                        <div data-notif-context className="flex items-center gap-0.5 min-w-0 text-[12px] leading-[16px] text-zinc-500 mt-[2px]">
+                            {lines.arrow && <Icons.CornerDownRight size={12} strokeWidth={2} className="text-zinc-600 shrink-0" />}
                             <span className="truncate">{lines.context}</span>
                         </div>
                     )}
                     {lines.text && (
                         <div
                             data-notif-summary
-                            className="text-[12px] leading-[16px] text-white mt-[2px]"
+                            className="text-[13px] leading-[17px] text-white mt-[2px]"
                             style={{ display: '-webkit-box', WebkitLineClamp: lines.textLines, WebkitBoxOrient: 'vertical', overflow: 'hidden', wordBreak: 'break-word' }}
                         >
                             {lines.textBy && <span className="text-zinc-400">{lines.textBy} </span>}{lines.text}
+                        </div>
+                    )}
+                    {!!lines.more && (
+                        <div data-notif-more className="flex items-center gap-0.5 text-[12px] leading-[16px] font-semibold text-zinc-300 mt-[3px]">
+                            And {lines.more} more<Icons.ChevronRight size={13} strokeWidth={2.5} />
                         </div>
                     )}
                 </div>
@@ -260,12 +269,12 @@ const handleTouchMove = (e: React.TouchEvent) => {
                             onClick={(e) => { e.stopPropagation(); onUserClick?.(people[0]); }}
                             className="rounded-full active:scale-95 transition-transform"
                         >
-                            <img src={people[0].avatarUrl} alt="" width={36} height={36} className="w-[36px] h-[36px] rounded-full object-cover border-2 border-[#0b0b0b]" />
+                            <img src={people[0].avatarUrl} alt="" width={36} height={36} className="w-[36px] h-[36px] rounded-full object-cover border-[3px] border-[#0b0b0b]" />
                         </button>
                     ) : (
                         <span className="flex" data-notif-faces>
                             {people.slice(0, 3).map((u, i) => (
-                                <img key={u.id} src={u.avatarUrl} alt="" width={36} height={36} className="w-[36px] h-[36px] rounded-full object-cover border-2 border-[#0b0b0b] relative" style={{ marginLeft: i ? -16 : 0, zIndex: 3 - i }} />
+                                <img key={u.id} src={u.avatarUrl} alt="" width={36} height={36} className="w-[36px] h-[36px] rounded-full object-cover border-[3px] border-[#0b0b0b] relative" style={{ marginLeft: i ? -16 : 0, zIndex: 3 - i }} />
                             ))}
                         </span>
                     )}
