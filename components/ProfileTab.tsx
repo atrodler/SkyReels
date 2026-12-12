@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useLayoutEffect, useMemo, useImperativeHandle } from 'react';
+import { goBack } from '../services/backNavigation';
 import { useGestures } from '../hooks/useGestures';
 import { RefreshIndicator } from './RefreshIndicator';
 import { flushSync } from 'react-dom';
@@ -816,7 +817,9 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
             <div className="absolute inset-0 z-50 bg-black animate-slide-up">
                 <div className={`absolute top-[7px] left-[60px] z-[60] transition-opacity duration-300 ${(isFullScreenHeld || isFocusLocked) ? 'opacity-0 pointer-events-none' : 'opacity-100 pointer-events-auto'}`}>
                     <button
-                        onClick={() => onSelectPost?.(null)}
+                        // The same as the system back (owner 2026-12-12): back to wherever the post was
+                        // opened from (notifications, search…), not always to the profile.
+                        onClick={() => { if (!goBack()) onSelectPost?.(null); }}
                         aria-label="Back"
                         className={`w-[40px] h-[40px] min-w-[40px] flex items-center justify-center rounded-full bg-black/60 backdrop-blur-3xl border border-white/20 text-white hover:bg-white/10 transition-all duration-300 shadow-2xl ${isDrawerOpen ? OUT_OF_FOCUS_CLASS : ''}`}
                     >

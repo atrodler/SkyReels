@@ -274,3 +274,13 @@ test('two replies to my deleted reply: the details open the thread’s first pos
   await page.locator('[data-open-post]').click();
   await expectPostOpened(page);
 });
+
+test('the post’s ← arrow goes back like the system back: to the notifications, not the profile', async ({ page }) => {
+  await open(page, [like(MY_PHOTO)]);
+  await row(page).click();
+  await expectPostOpened(page);
+  await page.locator('div.animate-slide-up button[aria-label="Back"]').first().click();
+  await page.waitForTimeout(900);
+  expect(await currentTab(page)).toBe(0);
+  await expect(row(page)).toBeInViewport();
+});
