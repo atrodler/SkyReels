@@ -1238,34 +1238,14 @@ const App: React.FC = () => {
                             return;
                         }
 
-                        // A like on one of my replies, or someone's reply: the thread's
-                        // post behind, its comments in front at that reply's level.
-                        const target = notif.type === 'COMMENT' ? notif.id : notif.type === 'LIKE' ? notif.subjectUri : undefined;
-                        if (target) {
-                            await openNotificationThread(target, notif.user);
-                        } else if (notif.type === 'QUOTE' || notif.type === 'MENTION' || notif.type === 'POST') {
-                            closeNotificationsPanel();
-                            try {
-                                // notif.id is the quote / mention / new post's URI
-                                const post = await getPostByUri(notif.id);
-                                if (post) { setSelectedPost(post); setCommentDrawerOpen(true); }
-                                else if (notif.subjectUri) {
-                                    const orig = await getPostByUri(notif.subjectUri);
-                                    if (orig) { setSelectedPost(orig); setCommentDrawerOpen(true); }
-                                    else handleUserClick(notif.user);
-                                } else handleUserClick(notif.user);
-                            } catch { handleUserClick(notif.user); }
-                        } else if (notif.subjectUri) {
-                            // REPOST and any other types
-                            closeNotificationsPanel();
-                            try {
-                                const post = await getPostByUri(notif.subjectUri);
-                                if (post) { setSelectedPost(post); setCommentDrawerOpen(true); }
-                                else handleUserClick(notif.user);
-                            } catch { handleUserClick(notif.user); }
-                        } else {
-                            handleUserClick(notif.user);
-                        }
+                        // Each kind opens its post the same way (owner 2026-12-12): the post on the profile
+                        // page's viewer; when that post is a reply, its thread behind with the comments in
+                        // front at it, marked. A reply / quote / mention / new post: that post itself. A like /
+                        // repost: the post it was on. Nothing to open: the person's card.
+                        const own = notif.type === 'COMMENT' || notif.type === 'QUOTE' || notif.type === 'MENTION' || notif.type === 'POST';
+                        const target = own ? notif.id : notif.type === 'LIKE' || notif.type === 'REPOST' ? notif.postUri : undefined;
+                        if (target) await openNotificationThread(target, notif.user);
+                        else handleUserClick(notif.user);
                     }}
                 />
                 </Suspense>

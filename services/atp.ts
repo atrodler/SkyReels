@@ -1134,6 +1134,7 @@ const NOTIFICATION_TYPE: Record<string, Notification['type']> = {
     quote: 'QUOTE', mention: 'MENTION', follow: 'FOLLOW', 'starterpack-joined': 'STARTERPACK', 'subscribed-post': 'POST',
     verified: 'VERIFIED', unverified: 'VERIFIED',
 };
+const POST_REASONS = new Set(['like', 'like-via-repost', 'repost', 'repost-via-repost', 'reply', 'quote']);
 const isPostUri = (uri?: string) => !!uri && uri.includes('/app.bsky.feed.post/');
 /** The post a notification is about: for a like / repost the post itself (also through my repost),
  *  for a reply the post replied to, for a quote the quoted one; a mention or a new post is its own. */
@@ -1171,13 +1172,31 @@ export const getNotifications = async (cursor?: string) => {
         try { const local = mapPostToLocal(pv); return local.thumbUrl || local.imageUrl || undefined; } catch { return undefined; }
     };
     const views = await readPosts(uris);
+    const viewByUri = new Map(views.map((pv) => [pv.uri, pv]));
+    // A post getPosts didn't give back (owner 2026-12-12: rows said "Post unavailable" for posts that
+    // open fine): read it the way opening it does, through the thread — for a reply, its parent as
+    // Bluesky has it. `postUriOf` keeps the uri that was found, so grouping and opening use it.
+    const postUriOf = new Map<string, string>();
+    const unresolved = raw.filter((n) => POST_REASONS.has(n.reason) && !viewByUri.has(notificationPostUri(n) ?? ''));
+    await Promise.allSettled(unresolved.map(async (n) => {
+        const wanted = notificationPostUri(n);
+        if (n.reason === 'reply') {
+            const thread = (await agent.getPostThread({ uri: n.uri, depth: 0, parentHeight: 1 })).data.thread as any;
+            const parent = thread?.parent?.post;
+            if (parent) { viewByUri.set(parent.uri, parent); postUriOf.set(n.uri, parent.uri); }
+        } else if (wanted && isPostUri(wanted)) {
+            const thread = (await agent.getPostThread({ uri: wanted, depth: 0, parentHeight: 0 })).data.thread as any;
+            if (thread?.post) { viewByUri.set(thread.post.uri, thread.post); postUriOf.set(n.uri, thread.post.uri); }
+        }
+    }));
+    if (unresolved.length) console.warn('Notifications: posts read through their thread', unresolved.map((n) => [n.reason, notificationPostUri(n), postUriOf.get(n.uri) ?? 'not found']));
     // A reply without a picture of its own shows the picture of the post that started its thread
     // (however deep the reply is), so you can tell where it comes from (owner 2026-12-12).
     const rootOf = (pv: any): string | undefined => (pv.record as any)?.reply?.root?.uri;
-    const viewByUri = new Map(views.map((pv) => [pv.uri, pv]));
-    const missingRoots = [...new Set(views.filter((pv) => !pictureOf(pv)).map(rootOf).filter((u) => isPostUri(u) && !viewByUri.has(u!)) as string[])];
+    const all = [...viewByUri.values()];
+    const missingRoots = [...new Set(all.filter((pv) => !pictureOf(pv)).map(rootOf).filter((u) => isPostUri(u) && !viewByUri.has(u!)) as string[])];
     for (const pv of await readPosts(missingRoots)) viewByUri.set(pv.uri, pv);
-    for (const pv of views) {
+    for (const pv of all) {
         const root = rootOf(pv) ? viewByUri.get(rootOf(pv)!) : undefined;
         posts.set(pv.uri, {
             uri: pv.uri, text: (pv.record as any)?.text || '', thumb: pictureOf(pv) || (root && pictureOf(root)), isMine: pv.author?.did === me, isReply: !!(pv.record as any)?.reply,
@@ -1186,7 +1205,7 @@ export const getNotifications = async (cursor?: string) => {
     }
     const notifications: Notification[] = raw.map((n: any) => {
         const type = NOTIFICATION_TYPE[n.reason] || 'OTHER';
-        const postUri = notificationPostUri(n);
+        const postUri = postUriOf.get(n.uri) ?? notificationPostUri(n);
         return {
             id: n.uri,
             type,
