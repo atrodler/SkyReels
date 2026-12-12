@@ -92,7 +92,9 @@ export const groupTitle = (g: NotifGroup) => {
     }
     const post = first.post;
     if (first.via) return post ? `Your repost of ${post.authorName}’s post` : 'Your repost';
-    if (!post) return first.type === 'MENTION' || first.type === 'POST' ? `${firstName(first.user)}’s post` : 'Your post';
+    // Not readable: deleted, or from an account that blocks you / you block (owner 2026-12-12: it said
+    // "Your post" and opened nothing).
+    if (!post) return first.type === 'MENTION' || first.type === 'POST' ? `${firstName(first.user)}’s post` : 'Post unavailable';
     if (!post.isMine) return `${post.authorName}’s post`;
     const text = post.text.replace(/\s+/g, ' ').trim();
     return text || (post.isReply ? 'Your reply' : 'Your post');

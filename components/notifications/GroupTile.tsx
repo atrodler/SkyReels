@@ -18,6 +18,14 @@ export const GroupTile: React.FC<{ group: NotifGroup; size?: number }> = ({ grou
             </span>
         );
     }
+    // A post that can't be read (deleted, or blocked): say so instead of a kind icon.
+    if (group.kind === 'post' && first.type !== 'MENTION' && first.type !== 'POST') {
+        return (
+            <span data-notif-thumb="unavailable" className={`${box} bg-white/[0.04] flex items-center justify-center text-gray-500`} style={{ width: size, height: size }}>
+                <Icons.EyeOff size={Math.round(size * 0.42)} />
+            </span>
+        );
+    }
     return (
         <span data-notif-thumb className={`${box} bg-white/[0.06] flex items-center justify-center`} style={{ width: size, height: size }}>
             <KindIcon type={group.kind === 'follows' ? 'FOLLOW' : first.type} size={Math.round(size * 0.45)} />

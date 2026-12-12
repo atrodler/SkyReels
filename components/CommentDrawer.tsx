@@ -789,12 +789,21 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
         el.scrollTop = saved || 0;
         // First time on the level of a notification's reply: centre it (not
         // scrollIntoView, which would also scroll the sideways stack).
-        const focused = el.querySelector<HTMLElement>(':scope [data-focused]');
-        if (saved === undefined && focused) {
+        if (saved !== undefined) return;
+        // Centred again a moment later while nobody has scrolled: new rows' sizes can still change
+        // right after they're drawn (styles and pictures arriving), which would move it off screen.
+        let placed: number | null = null;
+        const centre = () => {
+            const focused = el.querySelector<HTMLElement>(':scope [data-focused]');
+            if (!focused || (placed !== null && Math.abs(el.scrollTop - placed) > 2)) return;
             const box = el.getBoundingClientRect();
             const item = focused.getBoundingClientRect();
             el.scrollTop += item.top - box.top - (el.clientHeight - item.height) / 2;
-        }
+            placed = el.scrollTop;
+        };
+        centre();
+        const timers = [150, 400, 900].map((ms) => setTimeout(centre, ms));
+        return () => timers.forEach(clearTimeout);
     }, [navigationStack, isLoadingComments]);
 
     if (!isRendered) return null;

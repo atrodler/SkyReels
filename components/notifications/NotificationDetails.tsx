@@ -72,7 +72,8 @@ const NotificationDetails: React.FC<Props> = ({ group, isOpen, onClose, onOpenIt
 
     if (!isRendered || !group) return null;
     const me = agent.session?.did;
-    const post = group.kind === 'post' ? group.items[0] : null;
+    // Only when the post could be read: a deleted or blocked one has nothing to open.
+    const post = group.kind === 'post' && group.items[0].post ? group.items[0] : null;
 
     const avatar = (n: Notification, size = 30) => (
         <button
@@ -158,10 +159,17 @@ const NotificationDetails: React.FC<Props> = ({ group, isOpen, onClose, onOpenIt
             >
                 <div className="w-10 h-1 bg-white/20 rounded-full mx-auto mt-3 mb-2 shrink-0" />
                 <div className="flex items-center gap-2.5 px-4 pb-2.5 border-b border-white/[0.06] shrink-0">
-                    <GroupTile group={group} size={40} />
-                    <div className="flex-1 min-w-0">
-                        <div className="text-[13px] font-bold text-white truncate">{groupTitle(group)}</div>
-                        <div className="text-[10.5px] text-gray-500 truncate">{groupBreakdown(group)}</div>
+                    {/* The post's preview opens the post, like "Open post" (owner 2026-12-12). */}
+                    <div
+                        data-post-preview
+                        onClick={post ? () => onOpenPost(post) : undefined}
+                        className={`flex-1 min-w-0 flex items-center gap-2.5 ${post ? 'cursor-pointer active:opacity-70' : ''}`}
+                    >
+                        <GroupTile group={group} size={40} />
+                        <div className="flex-1 min-w-0">
+                            <div className="text-[13px] font-bold text-white truncate">{groupTitle(group)}</div>
+                            <div className="text-[10.5px] text-gray-500 truncate">{groupBreakdown(group)}</div>
+                        </div>
                     </div>
                     {post && (
                         <button type="button" data-open-post onClick={() => onOpenPost(post)} className="h-7 px-3 rounded-full bg-white/10 border border-white/15 text-[10.5px] font-bold shrink-0 active:scale-95">Open post</button>

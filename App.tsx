@@ -693,7 +693,17 @@ const App: React.FC = () => {
     const openNotificationThread = async (target: string, user: User) => {
         try {
             const context = await getReplyContext(target);
-            if (!context) { handleUserClick(user); return; }
+            if (!context) {
+                // Its thread can't be read (deleted, or blocked): the reply by itself, else who sent it.
+                const alone = await getPostByUri(target).catch(() => null);
+                if (!alone) { handleUserClick(user); return; }
+                closeNotificationsPanel();
+                setProfileUser(null);
+                setProfileSelectedPost(alone);
+                setIsPaused(true);
+                scrollToPage(TAB.PROFILE, true);
+                return;
+            }
             closeNotificationsPanel();
             setProfileUser(null);
             setProfileSelectedPost(context.root);
@@ -709,6 +719,21 @@ const App: React.FC = () => {
                 }, 60);
             }
         } catch { handleUserClick(user); }
+    };
+    /** "Open post" in a notification's details: the post itself, no comments. A reply's: the post
+     *  that started its thread (the one its picture shows, owner 2026-12-12). */
+    const openNotificationPost = async (uri: string) => {
+        try {
+            const post = await getPostByUri(uri);
+            if (!post) return;
+            const rootUri = (post.raw as any)?.record?.reply?.root?.uri;
+            const target = rootUri && rootUri !== post.uri ? (await getPostByUri(rootUri)) ?? post : post;
+            closeNotificationsPanel();
+            setProfileUser(null);
+            setProfileSelectedPost(target);
+            setIsPaused(true);
+            scrollToPage(TAB.PROFILE, true);
+        } catch { /* stays where it is */ }
     };
     const handleTagClick = useCallback((tag: string) => { closeOverlays(); setExternalSearchQuery(tag); setShouldFocusSearch(true); scrollToPage(1, true); }, []);
     const handleQuoteClick = useCallback((post: Post) => { setQuotePost(post); setCreateModalOpen(true); setIsPaused(true); }, []);
@@ -1205,7 +1230,7 @@ const App: React.FC = () => {
                     onClose={() => { setIsNotificationsOpen(false); if (!isUserPaused) setIsPaused(false); }}
                     onUserClick={handleUserClick}
                     onOpenProfile={handleNavigateToProfile}
-                    onOpenPost={(notif) => { if (notif.postUri) openNotificationThread(notif.postUri, notif.user); }}
+                    onOpenPost={(notif) => { if (notif.postUri) openNotificationPost(notif.postUri); }}
                     onNotificationClick={async (notif) => {
                         if (notif.type === 'FOLLOW') {
                             // Keep notifications open; open profile on top

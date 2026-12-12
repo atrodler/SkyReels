@@ -870,18 +870,33 @@ export const hasUnloadedReplies = (c: Comment) => !c.replies?.length && ((c.raw 
 export const getPostCommentsAt = async (uri: string, path: string[], sort?: ReplySort, openLast = false): Promise<{ comments: Comment[], parentChain: Comment[], stack: Comment[], root?: ThreadRootInfo }> => {
     const res = await getPostComments(uri, sort);
     const stack: Comment[] = [];
+    // Bluesky doesn't always send every reply (long threads, a missing parent): a reply on the path
+    // that isn't in its level is read by itself and put first, so it can always be shown and marked.
+    const ensure = async (list: Comment[], target: string) => {
+        const found = list.find((c) => c.uri === target);
+        if (found) return found;
+        try {
+            const thread = (await agent.getPostThread({ uri: target, depth: 6, parentHeight: 0 })).data.thread as any;
+            if (!thread?.post?.record || !thread?.post?.author) return undefined;
+            const replies = sort ? sortThreadReplies(thread.replies, sort, res.root?.authorDid) : thread.replies;
+            const node = mapComment({ ...thread, replies });
+            list.unshift(node);
+            return node;
+        } catch { return undefined; }
+    };
     let level = res.comments;
     const levels = openLast ? path.length : path.length - 1;
-    for (let i = 0; i < levels; i++) {
-        const node = level.find((c) => c.uri === path[i]);
-        if (!node) break;
+    for (let i = 0; i < path.length; i++) {
+        const node = await ensure(level, path[i]);
+        if (!node || i >= levels) break;
         const next = path[i + 1];
         if (next ? !node.replies?.some((r) => r.uri === next) : hasUnloadedReplies(node)) {
             // Deeper than the first load: read this reply's own thread.
             try { node.replies = await getReplyReplies(node.uri!, sort, res.root?.authorDid); } catch { break; }
         }
+        node.replies = node.replies ?? [];
         stack.push(node);
-        level = node.replies ?? [];
+        level = node.replies;
     }
     return { ...res, stack };
 }
@@ -1143,8 +1158,13 @@ export const getNotifications = async (cursor?: string) => {
     const me = agent.session?.did;
     const readPosts = async (list: string[]) => {
         const views: any[] = [];
-        const batches = await Promise.allSettled(Array.from({ length: Math.ceil(list.length / 25) }, (_, i) => agent.getPosts({ uris: list.slice(i * 25, i * 25 + 25) })));
-        for (const batch of batches) if (batch.status === 'fulfilled') views.push(...(batch.value.data.posts as any[]));
+        const chunks = Array.from({ length: Math.ceil(list.length / 25) }, (_, i) => list.slice(i * 25, i * 25 + 25));
+        const batches = await Promise.allSettled(chunks.map((uris) => agent.getPosts({ uris })));
+        const retry: string[] = [];
+        batches.forEach((batch, i) => { if (batch.status === 'fulfilled') views.push(...(batch.value.data.posts as any[])); else retry.push(...chunks[i]); });
+        // One bad post makes its whole group fail: read that group's posts one by one.
+        const single = await Promise.allSettled(retry.map((u) => agent.getPosts({ uris: [u] })));
+        for (const r of single) if (r.status === 'fulfilled') views.push(...(r.value.data.posts as any[]));
         return views;
     };
     const pictureOf = (pv: any): string | undefined => {

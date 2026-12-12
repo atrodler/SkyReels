@@ -33,6 +33,9 @@ const MINE = { ...MINE_BASE, record: { ...MINE_BASE.record, reply: { root: { uri
 const ANSWER = postView('answer', BOB, 'Bob answers my reply.');
 // With a photo: text-only posts are hidden by default.
 const MY_POST = { ...postView('own', ALICE, 'My own root post.'), embed: ROOT.embed };
+// A first-level reply on my post that Bluesky leaves out of the post's thread.
+const LATE_BASE = postView('late', BOB, 'A first level reply Bluesky left out.');
+const LATE = { ...LATE_BASE, record: { ...LATE_BASE.record, reply: { root: { uri: MY_POST.uri, cid: CID }, parent: { uri: MY_POST.uri, cid: CID } } } };
 
 const node = (post: any, extra: any = {}) => ({ $type: 'app.bsky.feed.defs#threadViewPost', post, ...extra });
 const FULL = node(ROOT, { replies: [
@@ -43,13 +46,14 @@ const UP: Record<string, any> = {
   [MINE.uri]: node(MINE, { parent: node(LEVEL1, { parent: node(ROOT) }) }),
   [ANSWER.uri]: node(ANSWER, { parent: node(MINE, { parent: node(LEVEL1, { parent: node(ROOT) }) }) }),
   [MY_POST.uri]: node(MY_POST),
+  [LATE.uri]: node(LATE, { parent: node(MY_POST) }),
 };
 
 const notification = (reason: string, uri: string, record: any, reasonSubject?: string) => ({
   uri, cid: CID, author: BOB, reason, reasonSubject, record, isRead: true, indexedAt: AT, labels: [],
 });
 
-const openNotifications = async (page: Page) => {
+const openNotifications = async (page: Page, extra: any[] = []) => {
   await mockBluesky(page);
   // Two batches: the second one comes with the cursor (older notifications load while scrolling).
   await page.route(/app\.bsky\.notification\.listNotifications/, (route) => {
@@ -62,11 +66,12 @@ const openNotifications = async (page: Page) => {
       notification('like', `at://${BOB.did}/app.bsky.feed.like/l1`, { $type: 'app.bsky.feed.like', subject: { uri: MINE.uri, cid: CID }, createdAt: AT }, MINE.uri),
       notification('reply', ANSWER.uri, ANSWER.record, MINE.uri),
       notification('like', `at://${BOB.did}/app.bsky.feed.like/l2`, { $type: 'app.bsky.feed.like', subject: { uri: MY_POST.uri, cid: CID }, createdAt: AT }, MY_POST.uri),
+      ...extra,
     ] }));
   });
   await page.route(/app\.bsky\.feed\.getPosts/, (route) => {
     const uris = new URL(route.request().url()).searchParams.getAll('uris');
-    return route.fulfill(reply({ posts: [MY_POST, MINE, ANSWER, ROOT].filter((p) => uris.includes(p.uri)) }));
+    return route.fulfill(reply({ posts: [MY_POST, MINE, ANSWER, ROOT, LATE].filter((p) => uris.includes(p.uri)) }));
   });
   await page.route(/app\.bsky\.feed\.getPostThread/, (route) => {
     const uri = new URL(route.request().url()).searchParams.get('uri') ?? '';
@@ -139,25 +144,39 @@ test('a like on my own post opens that post', async ({ page }) => {
   await expect(page.locator('[data-comment]')).toHaveCount(0);
 });
 
-test('a row with more than one thing opens the details; "Open post" on my reply: the post behind, the comments at my reply', async ({ page }) => {
+test('a row with more than one thing opens the details; "Open post" and the preview open the post itself, no comments', async ({ page }) => {
   await openNotifications(page);
   await openMyReplyRow(page);
+  // My reply's post is the photo that started its thread: that one opens, without the comments.
   await page.locator('[data-open-post]').click();
-  // Level one on top, my reply below it, marked.
-  await expect.poll(() => level(page)).toBe(LEVEL1.uri);
-  await expect(page.locator('[data-focused]')).toHaveAttribute('data-comment', MINE.uri);
-  await expect(page.locator('[data-focused]')).toBeInViewport();
+  await page.waitForTimeout(800);
   expect(await currentTab(page)).toBe(3);
-
-  await back(page); // comments closed at once, the post stays
   await expect(page.locator('[data-comment]')).toHaveCount(0);
-  expect(await currentTab(page)).toBe(3);
   await back(page); // the post closes: back where it was opened, the details over the panel
   expect(await currentTab(page)).toBe(0);
+  await expect(page.locator('[data-notif-details]')).toBeVisible();
+
+  // The same from the preview (picture + title) at the top.
+  await page.locator('[data-post-preview]').click();
+  await page.waitForTimeout(800);
+  expect(await currentTab(page)).toBe(3);
+  await expect(page.locator('[data-comment]')).toHaveCount(0);
+  await back(page);
   await expect(page.locator('[data-notif-details]')).toBeVisible();
   await back(page);
   await expect(page.locator('[data-notif-details]')).toHaveCount(0);
   await expect(followed(page)).toBeInViewport();
+});
+
+test('a first-level reply Bluesky left out of the thread still opens, marked and on screen', async ({ page }) => {
+  await openNotifications(page, [notification('reply', LATE.uri, LATE.record, MY_POST.uri)]);
+  await page.locator('[data-notif-group="post"]').filter({ hasText: 'My own root post.' }).click();
+  await expect(page.locator('[data-notif-details]')).toBeVisible();
+  await page.waitForTimeout(500);
+  await page.locator('[data-notif-detail="COMMENT"]').click();
+  await expect(page.locator('[data-focused]')).toHaveAttribute('data-comment', LATE.uri);
+  await expect(page.locator('[data-focused]')).toBeInViewport();
+  expect(await currentTab(page)).toBe(3);
 });
 
 test('a reply to me opens the comments at that reply, with my reply above it', async ({ page }) => {

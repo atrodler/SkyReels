@@ -218,7 +218,7 @@ const handleTouchMove = (e: React.TouchEvent) => {
                 data-notif-group={g.kind}
                 data-unread={g.unread || undefined}
                 onClick={() => openGroup(g)}
-                className={`flex items-center gap-2.5 pl-3.5 pr-3 min-h-[62px] py-2 cursor-pointer active:bg-white/5 transition-colors border-b border-white/[0.04] ${g.unread ? 'bg-blue-500/[0.07]' : ''}`}
+                className={`flex items-center gap-2.5 pl-3.5 pr-3 min-h-[66px] py-2 cursor-pointer active:bg-white/5 transition-colors border-b border-white/[0.04] ${g.unread ? 'bg-blue-500/[0.07]' : ''}`}
             >
                 <GroupTile group={g} />
                 <div className="flex-1 min-w-0 leading-[1.3]">
@@ -234,8 +234,8 @@ const handleTouchMove = (e: React.TouchEvent) => {
                     <div className="text-[11px] text-gray-500 truncate mt-[2px]" data-notif-summary>{groupSummary(g)}</div>
                 </div>
                 {/* Who: always in the same place on the right (owner), the time above; no "+n more" (owner
-                    2026-12-11: bigger faces instead). One person: their photo opens their card. */}
-                <div className="w-[68px] self-stretch shrink-0 flex flex-col items-end justify-between py-0.5">
+                    2026-12-11: bigger faces instead; 36 px, owner 2026-12-12). One person: their photo opens their card. */}
+                <div className="w-[76px] self-stretch shrink-0 flex flex-col items-end justify-between gap-1 py-0.5">
                     <span className="text-gray-500 text-[10px] whitespace-nowrap leading-none">{shortTime(g.items[0].indexedAt || g.items[0].createdAt)}</span>
                     {people.length === 1 ? (
                         <button
@@ -245,12 +245,12 @@ const handleTouchMove = (e: React.TouchEvent) => {
                             onClick={(e) => { e.stopPropagation(); onUserClick?.(people[0]); }}
                             className="rounded-full active:scale-95 transition-transform"
                         >
-                            <img src={people[0].avatarUrl} alt="" width={30} height={30} className="w-[30px] h-[30px] rounded-full object-cover border-2 border-[#0b0b0b]" />
+                            <img src={people[0].avatarUrl} alt="" width={36} height={36} className="w-[36px] h-[36px] rounded-full object-cover border-2 border-[#0b0b0b]" />
                         </button>
                     ) : (
                         <span className="flex" data-notif-faces>
                             {people.slice(0, 3).map((u, i) => (
-                                <img key={u.id} src={u.avatarUrl} alt="" width={30} height={30} className="w-[30px] h-[30px] rounded-full object-cover border-2 border-[#0b0b0b] relative" style={{ marginLeft: i ? -11 : 0, zIndex: 3 - i }} />
+                                <img key={u.id} src={u.avatarUrl} alt="" width={36} height={36} className="w-[36px] h-[36px] rounded-full object-cover border-2 border-[#0b0b0b] relative" style={{ marginLeft: i ? -16 : 0, zIndex: 3 - i }} />
                             ))}
                         </span>
                     )}
