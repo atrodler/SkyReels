@@ -222,14 +222,14 @@ const handleTouchMove = (e: React.TouchEvent) => {
                 onClick={() => openGroup(g)}
                 className={`relative flex items-center gap-3 pl-3 pr-3 py-3 cursor-pointer active:bg-white/5 transition-colors ${g.unread ? 'bg-blue-500/[0.07]' : ''}`}
             >
-                {/* The time, on the line above the row (owner 2026-12-12): a short piece of line, "↓ 2h", then the
-                    line to the end. Drawn over the row's edge, so the row is no taller. */}
+                {/* The time, on the line above the row, on the right (owner 2026-12-12): the line, "↓ 2h", then a
+                    short piece of line. Drawn over the row's edge, so the row is no taller. */}
                 <div data-notif-time-line aria-hidden="true" className="absolute inset-x-0 top-0 -translate-y-1/2 flex items-center gap-1 pointer-events-none z-[1]" style={{ fontFamily: NOTIF_FONT }}>
-                    <span className="w-3 h-px bg-white/[0.09] shrink-0" />
+                    <span className="flex-1 h-px bg-white/[0.09]" />
                     <span data-notif-row-time className="flex items-center gap-[1px] text-[9px] leading-none font-medium text-zinc-500 whitespace-nowrap">
                         <Icons.ArrowDown size={8} strokeWidth={2.5} />{notifTime(g.items[0].indexedAt)}
                     </span>
-                    <span className="flex-1 h-px bg-white/[0.09]" />
+                    <span className="w-3 h-px bg-white/[0.09] shrink-0" />
                 </div>
                 <GroupTile group={g} size={52} badge />
                 {/* The middle, by kind (owner 2026-12-12, round 7): 3 lines at most — who, what on what (grey),
@@ -268,8 +268,9 @@ const handleTouchMove = (e: React.TouchEvent) => {
                 </div>
                 {/* Who: always in the same place on the right (owner); no "+n more". The time moved to the line
                     above the row, so the faces fill the column: 44 px (owner 2026-12-12). One person: their
-                    photo opens their card. */}
-                <div className="w-[92px] self-center shrink-0 flex justify-end">
+                    photo opens their card. The column is only as wide as its faces, so the text gets the rest (owner
+                    2026-12-12), with the row's 12 px gap as the margin. */}
+                <div className="self-center shrink-0 flex justify-end">
                     {people.length === 1 ? (
                         <button
                             type="button"
