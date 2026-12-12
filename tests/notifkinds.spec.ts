@@ -115,9 +115,10 @@ const expectCard = async (page: Page) => {
 
 test('a like on my post: its picture and text; opens the post', async ({ page }) => {
   await open(page, [like(MY_PHOTO)]);
-  await expect(row(page).locator('[data-notif-title]')).toHaveText('My photo post.');
+  await expect(row(page).locator('[data-notif-title]')).toHaveText('Bob Mock liked your post');
+  await expect(row(page).locator('[data-notif-context]')).toHaveText('“My photo post.”');
   await expect(row(page).locator('img[data-notif-thumb]')).toHaveAttribute('src', /portrait/);
-  await expect(row(page).locator('[data-notif-count="LIKE"]')).toHaveText('1');
+  await expect(row(page).locator('[data-notif-badge="LIKE"]')).toBeVisible();
   await row(page).click();
   await expectPostOpened(page);
 });
@@ -131,7 +132,8 @@ test('a like on a text post: the text icon; opens the post', async ({ page }) =>
 
 test('a like on my repost: "Your repost of …"; opens the post I reposted', async ({ page }) => {
   await open(page, [like(BOB_PHOTO, MY_REPOST)]);
-  await expect(row(page).locator('[data-notif-title]')).toHaveText('Your repost of Bob Mock’s post');
+  await expect(row(page).locator('[data-notif-title]')).toHaveText('Bob Mock liked your repost');
+  await expect(row(page).locator('[data-notif-context]')).toHaveText('“Bob photo I reposted.”');
   await expect(row(page).locator('img[data-notif-thumb]')).toBeVisible();
   await row(page).click();
   await expectPostOpened(page);
@@ -139,37 +141,43 @@ test('a like on my repost: "Your repost of …"; opens the post I reposted', asy
 
 test('a repost of my post: its counter; opens the post (not the comments)', async ({ page }) => {
   await open(page, [repost(MY_PHOTO)]);
-  await expect(row(page).locator('[data-notif-count="REPOST"]')).toHaveText('1');
+  await expect(row(page).locator('[data-notif-title]')).toHaveText('Bob Mock reposted your post');
+  await expect(row(page).locator('[data-notif-badge="REPOST"]')).toBeVisible();
   await row(page).click();
   await expectPostOpened(page);
 });
 
 test('a repost of my repost: "Your repost of …"; opens the post', async ({ page }) => {
   await open(page, [repost(BOB_PHOTO, MY_REPOST)]);
-  await expect(row(page).locator('[data-notif-title]')).toHaveText('Your repost of Bob Mock’s post');
+  await expect(row(page).locator('[data-notif-title]')).toHaveText('Bob Mock reposted your repost');
   await row(page).click();
   await expectPostOpened(page);
 });
 
 test('a reply on my post: the reply in the row; opens the thread at the reply', async ({ page }) => {
   await open(page, [own('reply', BOB_REPLY, MY_PHOTO.uri)]);
-  await expect(row(page).locator('[data-notif-title]')).toHaveText('My photo post.');
-  await expect(row(page).locator('[data-notif-summary]')).toHaveText('Bob Mock: “Bob replies to my photo.”');
+  // Who → ↳ replied to what → their reply.
+  await expect(row(page).locator('[data-notif-title]')).toHaveText('Bob Mock @bob.mock.test');
+  await expect(row(page).locator('[data-notif-context]')).toHaveText('Replied to: “My photo post.”');
+  await expect(row(page).locator('[data-notif-summary]')).toHaveText('Bob replies to my photo.');
   await row(page).click();
   await expectReplyOpened(page, BOB_REPLY.uri);
 });
 
 test('a quote of my post: the quote in the row; opens the quote (not the comments)', async ({ page }) => {
   await open(page, [own('quote', BOB_QUOTE, MY_PHOTO.uri)]);
-  await expect(row(page).locator('[data-notif-count="QUOTE"]')).toHaveText('1');
-  await expect(row(page).locator('[data-notif-summary]')).toHaveText('Bob Mock: “Bob quotes my photo.”');
+  await expect(row(page).locator('[data-notif-title]')).toHaveText('Bob Mock @bob.mock.test');
+  await expect(row(page).locator('[data-notif-context]')).toHaveText('Quoted: “My photo post.”');
+  await expect(row(page).locator('[data-notif-summary]')).toHaveText('Bob quotes my photo.');
+  await expect(row(page).locator('[data-notif-badge="QUOTE"]')).toBeVisible();
   await row(page).click();
   await expectPostOpened(page);
 });
 
 test('a mention in a post: "Bob’s post"; opens it', async ({ page }) => {
   await open(page, [own('mention', BOB_MENTION)]);
-  await expect(row(page).locator('[data-notif-title]')).toHaveText('Bob Mock’s post');
+  await expect(row(page).locator('[data-notif-title]')).toHaveText('Bob Mock mentioned you');
+  await expect(row(page).locator('[data-notif-summary]')).toHaveText('Hello @alice.mock.test');
   await row(page).click();
   await expectPostOpened(page);
 });
@@ -189,7 +197,8 @@ test('a new post from someone I get notified about: opens it', async ({ page }) 
 
 test('a follow: the person’s card', async ({ page }) => {
   await open(page, [notif('follow', `at://${BOB.did}/app.bsky.graph.follow/f1`, { $type: 'app.bsky.graph.follow', subject: ALICE.did, createdAt: AT })]);
-  await expect(row(page).locator('[data-notif-title]')).toHaveText('New follower');
+  await expect(row(page).locator('[data-notif-title]')).toHaveText('Bob Mock followed you');
+  await expect(row(page).locator('[data-notif-badge="FOLLOW"]')).toBeVisible();
   await row(page).click();
   await expectCard(page);
 });
@@ -211,7 +220,7 @@ test('a post getPosts leaves out is read through its thread: its picture, its te
   await open(page, [own('reply', ON_HIDDEN, HIDDEN.uri), like(HIDDEN)]);
   const r = row(page);
   await expect(page.locator('[data-notif-group]')).toHaveCount(1);
-  await expect(r.locator('[data-notif-title]')).toHaveText('My post getPosts leaves out.');
+  await expect(r.locator('[data-notif-context]')).toHaveText('1 like · 1 reply on “My post getPosts leaves out.”');
   await expect(r.locator('img[data-notif-thumb]')).toBeVisible();
   await r.click();
   await expect(page.locator('[data-notif-details]')).toBeVisible();
@@ -222,7 +231,7 @@ test('a post getPosts leaves out is read through its thread: its picture, its te
 
 test('a reply to a deleted post: "Deleted post", no "Open post"; the reply still opens', async ({ page }) => {
   await open(page, [own('reply', ON_GONE, GONE_URI)]);
-  await expect(row(page).locator('[data-notif-title]')).toHaveText('Deleted post');
+  await expect(row(page).locator('[data-notif-context]')).toHaveText('Deleted post');
   await expect(row(page).locator('[data-notif-thumb]')).toHaveAttribute('data-notif-thumb', 'unavailable');
   await row(page).click();
   // Its thread can't be read: the reply by itself on the viewer.
@@ -232,7 +241,7 @@ test('a reply to a deleted post: "Deleted post", no "Open post"; the reply still
 test('one post with everything: one row, each kind in the details opens what it should', async ({ page }) => {
   await open(page, [own('reply', BOB_REPLY, MY_PHOTO.uri), own('quote', BOB_QUOTE, MY_PHOTO.uri), repost(MY_PHOTO), like(MY_PHOTO)]);
   await expect(page.locator('[data-notif-group]')).toHaveCount(1);
-  for (const type of ['LIKE', 'COMMENT', 'REPOST', 'QUOTE']) await expect(row(page).locator(`[data-notif-count="${type}"]`)).toHaveText('1');
+  await expect(row(page).locator('[data-notif-context]')).toHaveText('1 like · 1 reply · 1 repost · 1 quote on “My photo post.”');
   const details = page.locator('[data-notif-details]');
   const back = async () => { await page.evaluate(() => { const w = window as any; if (w.__skyBack) w.__skyBack(); else history.back(); }); await page.waitForTimeout(900); };
   await row(page).click();
@@ -258,7 +267,7 @@ test('one post with everything: one row, each kind in the details opens what it 
 test('a reply to my deleted reply: the thread’s first post in the row; it opens under that post, saying what it answered', async ({ page }) => {
   await open(page, [own('reply', ORPHAN, MY_GONE_REPLY)]);
   // The reply still names the post that started its thread: its picture, and where my reply was.
-  await expect(row(page).locator('[data-notif-title]')).toHaveText('Your deleted reply on Bob Mock’s post');
+  await expect(row(page).locator('[data-notif-context]')).toHaveText('Your deleted reply on Bob Mock’s post');
   await expect(row(page).locator('img[data-notif-thumb]')).toHaveAttribute('src', /portrait/);
   await row(page).click();
   await expectReplyOpened(page, ORPHAN.uri);
@@ -284,3 +293,4 @@ test('the post’s ← arrow goes back like the system back: to the notification
   expect(await currentTab(page)).toBe(0);
   await expect(row(page)).toBeInViewport();
 });
+

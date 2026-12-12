@@ -75,7 +75,7 @@ test('the notifications panel covers the menu button; its X stays on top', async
   await openApp(page);
   const menu = page.getByRole('button', { name: 'Open menu' }).first();
   await page.getByRole('button', { name: 'Open notifications' }).first().click();
-  await expect(page.getByText('New follower').first()).toBeVisible();
+  await expect(page.getByText('followed you').first()).toBeVisible();
   await page.waitForTimeout(500);
 
   expect(await buttonOnTop(page, menu)).not.toBe('Open menu');

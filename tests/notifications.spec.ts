@@ -270,10 +270,12 @@ test('rows: one per post with its counters, newest first; the details by kind', 
   await expect(rows.last()).toContainText('An older mention.');
   await expect(rows.nth(0)).toHaveAttribute('data-notif-group', 'follows');
   const mine = myReplyRow(page);
-  await expect(mine.locator('[data-notif-count="LIKE"]')).toHaveText('1');
-  await expect(mine.locator('[data-notif-count="COMMENT"]')).toHaveText('1');
+  // More than one kind: who → the counts in words, on what → the newest reply (round 7).
+  await expect(mine.locator('[data-notif-title]')).toHaveText('Bob Mock');
+  await expect(mine.locator('[data-notif-context]')).toHaveText('1 like · 1 reply on “My liked reply.”');
+  await expect(mine.locator('[data-notif-badge="LIKE"]')).toBeVisible();
   // The newest reply can be read in the row.
-  await expect(mine.locator('[data-notif-summary]')).toHaveText('Bob Mock: “Bob answers my reply.”');
+  await expect(mine.locator('[data-notif-summary]')).toHaveText('Bob Mock: Bob answers my reply.');
   await openMyReplyRow(page);
   await expect(page.locator('[data-notif-section]')).toHaveText([/1 reply/i, /1 like/i]);
   // Time titles inside each kind (the fake clock: today).
@@ -315,7 +317,8 @@ test('filters at the bottom: only that kind; the chosen one shows its name', asy
   await expect(page.getByRole('tab', { name: 'Likes' })).toHaveText('Likes');
   await expect(page.getByRole('tab', { name: 'All' })).toHaveText('');
   await expect(page.locator('[data-notif-group]')).toHaveCount(2);
-  await expect(myReplyRow(page).locator('[data-notif-count]')).toHaveCount(1);
+  // Only its likes: a likes row.
+  await expect(myReplyRow(page).locator('[data-notif-layout="likes"]')).toHaveCount(1);
   await page.getByRole('tab', { name: 'Follows' }).click();
   await expect(page.locator('[data-notif-group]')).toHaveCount(1);
   await page.getByRole('tab', { name: 'Quotes' }).click();

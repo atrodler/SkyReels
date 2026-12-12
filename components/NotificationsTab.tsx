@@ -11,8 +11,7 @@ import { Notification, User } from '../types';
 import { useModerationOpts } from '../hooks/usePreferences';
 import { isNotificationFiltered } from '../utils/moderation';
 import { useAppStore } from '../store/useAppStore';
-import { groupNotifications, groupCounts, groupPeople, groupSummary, groupTitle, type NotifFilter, type NotifGroup } from '../utils/notificationGroups';
-import { KindIcon } from './notifications/kinds';
+import { groupNotifications, groupPeople, rowLines, type NotifFilter, type NotifGroup } from '../utils/notificationGroups';
 import { GroupTile } from './notifications/GroupTile';
 import NotificationDetails from './notifications/NotificationDetails';
 
@@ -209,7 +208,7 @@ const handleTouchMove = (e: React.TouchEvent) => {
 
     const groupRow = (g: NotifGroup) => {
         const people = groupPeople(g);
-        const counts = groupCounts(g);
+        const lines = rowLines(g);
         return (
             <div
                 key={g.key}
@@ -218,20 +217,36 @@ const handleTouchMove = (e: React.TouchEvent) => {
                 data-notif-group={g.kind}
                 data-unread={g.unread || undefined}
                 onClick={() => openGroup(g)}
-                className={`flex items-center gap-2.5 pl-3.5 pr-3 min-h-[66px] py-2 cursor-pointer active:bg-white/5 transition-colors border-b border-white/[0.04] ${g.unread ? 'bg-blue-500/[0.07]' : ''}`}
+                className={`flex items-stretch gap-2.5 pl-3.5 pr-3 py-2.5 cursor-pointer active:bg-white/5 transition-colors border-b border-white/[0.04] ${g.unread ? 'bg-blue-500/[0.07]' : ''}`}
             >
-                <GroupTile group={g} />
-                <div className="flex-1 min-w-0 leading-[1.3]">
-                    <div className="text-[12px] text-white font-semibold truncate" data-notif-title>{groupTitle(g)}</div>
-                    <div className="flex items-center gap-2.5 mt-[3px]">
-                        {counts.map((c) => (
-                            <span key={c.type} data-notif-count={c.type} className="flex items-center gap-[3px] text-[11px] font-bold text-white">
-                                <KindIcon type={c.type} />{c.total}
-                                {c.fresh > 0 && c.fresh < c.total && <span className="ml-0.5 px-1 rounded-[5px] bg-blue-500 text-white text-[8.5px] font-black leading-[13px]">+{c.fresh}</span>}
-                            </span>
-                        ))}
+                <GroupTile group={g} badge />
+                {/* The middle, by kind (owner 2026-12-12, round 7): 3 lines at most — who, what on what (grey),
+                    their words (white). Sizes as in the mockup: 12/16 px, the grey line 11/15 px. */}
+                <div className="flex-1 min-w-0" data-notif-layout={lines.layout}>
+                    <div
+                        data-notif-title
+                        className={`text-[12px] leading-[16px] ${lines.headWrap ? '' : 'truncate'}`}
+                        style={lines.headWrap ? { display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' } : undefined}
+                    >
+                        {lines.head.map((seg, i) => seg.b
+                            ? <b key={i} className="font-bold text-white">{seg.t}</b>
+                            : <span key={i} className="text-zinc-500">{seg.t}</span>)}
                     </div>
-                    <div className="text-[11px] text-gray-500 truncate mt-[2px]" data-notif-summary>{groupSummary(g)}</div>
+                    {lines.context && (
+                        <div data-notif-context className="flex items-center gap-0.5 min-w-0 text-[11px] leading-[15px] text-zinc-500 mt-[2px]">
+                            {lines.arrow && <Icons.CornerDownRight size={11} strokeWidth={2} className="text-zinc-600 shrink-0" />}
+                            <span className="truncate">{lines.context}</span>
+                        </div>
+                    )}
+                    {lines.text && (
+                        <div
+                            data-notif-summary
+                            className="text-[12px] leading-[16px] text-white mt-[2px]"
+                            style={{ display: '-webkit-box', WebkitLineClamp: lines.textLines, WebkitBoxOrient: 'vertical', overflow: 'hidden', wordBreak: 'break-word' }}
+                        >
+                            {lines.textBy && <span className="text-zinc-400">{lines.textBy} </span>}{lines.text}
+                        </div>
+                    )}
                 </div>
                 {/* Who: always in the same place on the right (owner), the time above; no "+n more" (owner
                     2026-12-11: bigger faces instead; 36 px, owner 2026-12-12). One person: their photo opens their card. */}

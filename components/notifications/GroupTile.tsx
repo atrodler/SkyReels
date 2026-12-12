@@ -1,10 +1,22 @@
 import React from 'react';
 import type { NotifGroup } from '../../utils/notificationGroups';
-import { KindIcon } from './kinds';
+import { KindBadge, KIND_LOOK } from './kinds';
 import { Icons } from '../../constants';
 
 /** The left square of a row: the post's picture, a text icon when it has none, or the kind's icon. */
-export const GroupTile: React.FC<{ group: NotifGroup; size?: number }> = ({ group, size = 44 }) => {
+/** With `badge`: the kind's coloured circle on its corner (the list's rows). */
+export const GroupTile: React.FC<{ group: NotifGroup; size?: number; badge?: boolean }> = ({ group, size = 44, badge = false }) => {
+    const tile = <Tile group={group} size={size} />;
+    if (!badge) return tile;
+    return (
+        <span className="relative flex shrink-0 self-start">
+            {tile}
+            <KindBadge type={group.kind === 'follows' ? 'FOLLOW' : group.items[0].type} />
+        </span>
+    );
+};
+
+const Tile: React.FC<{ group: NotifGroup; size: number }> = ({ group, size }) => {
     // A gone post: the picture of the post that started its thread, when there is one.
     const first0 = group.items[0];
     const root = !first0.post ? group.items.find((n) => n.goneRoot)?.goneRoot : undefined;
@@ -30,8 +42,9 @@ export const GroupTile: React.FC<{ group: NotifGroup; size?: number }> = ({ grou
         );
     }
     return (
-        <span data-notif-thumb className={`${box} bg-white/[0.06] flex items-center justify-center`} style={{ width: size, height: size }}>
-            <KindIcon type={group.kind === 'follows' ? 'FOLLOW' : first.type} size={Math.round(size * 0.45)} />
+        // Not a post: a grey icon of what it is (people for followers); the colour is the badge's.
+        <span data-notif-thumb className={`${box} bg-white/[0.06] flex items-center justify-center text-gray-300`} style={{ width: size, height: size }}>
+            {group.kind === 'follows' ? <Icons.Users size={Math.round(size * 0.45)} /> : (() => { const Icon = Icons[KIND_LOOK[first.type].icon] || Icons.Bell; return <Icon size={Math.round(size * 0.45)} />; })()}
         </span>
     );
 };

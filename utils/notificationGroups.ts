@@ -135,3 +135,96 @@ export const timeBucket = (iso: string | undefined, now: Date = new Date()) => {
     if (d.getFullYear() === now.getFullYear()) return 'This year';
     return String(d.getFullYear());
 };
+
+/**
+ * What a row says, by kind (owner 2026-12-12, round 7 `docs/design/notifications/options-7.png`), in
+ * 3 lines at most:
+ * - reply / quote: who (+ @handle) → "↳ Replied to / Quoted: “…”" (grey) → their words (white);
+ * - mention / new post: "Mika mentioned you" → what they wrote (white, 2 lines);
+ * - likes / reposts: one sentence ("Leo and Pat liked your reply", up to 2 lines) → the post (grey);
+ * - follows and the rest: one sentence;
+ * - a post with more than one kind: who → the counts in words "on “…”" (grey) → the newest reply.
+ */
+export type Seg = { t: string; b?: boolean };
+export interface RowLines {
+    layout: 'reply' | 'quote' | 'busy' | 'mention' | 'post' | 'likes' | 'reposts' | 'follows' | 'single';
+    head: Seg[];
+    /** A sentence that may take two lines (likes, reposts, follows). */
+    headWrap: boolean;
+    context?: string;
+    /** "↳" before the grey line (replies, quotes). */
+    arrow?: boolean;
+    text?: string;
+    /** Grey before the white text (whose words, in a busy post). */
+    textBy?: string;
+    textLines: 1 | 2;
+}
+const clean = (t?: string) => (t || '').replace(/\s+/g, ' ').trim();
+const quoted = (t?: string) => (clean(t) ? `“${clean(t)}”` : '');
+/** "Ana", "Leo and Pat", "Jules, Noor and Pat", "Ana, Ravi and 3 others". */
+const namesSegs = (people: User[]): Seg[] => {
+    const n = people.map(firstName);
+    if (n.length <= 1) return [{ t: n[0] || '', b: true }];
+    if (n.length === 2) return [{ t: n[0], b: true }, { t: ' and ' }, { t: n[1], b: true }];
+    if (n.length === 3) return [{ t: n[0], b: true }, { t: ', ' }, { t: n[1], b: true }, { t: ' and ' }, { t: n[2], b: true }];
+    return [{ t: n[0], b: true }, { t: ', ' }, { t: n[1], b: true }, { t: ` and ${n.length - 2} others` }];
+};
+const whoSegs = (people: User[]): Seg[] => people.length === 1 && people[0].handle
+    ? [{ t: firstName(people[0]), b: true }, { t: ` @${people[0].handle}` }]
+    : namesSegs(people);
+
+export const rowLines = (g: NotifGroup): RowLines => {
+    const first = g.items[0];
+    const people = groupPeople(g);
+    if (g.kind === 'follows') return { layout: 'follows', head: [...namesSegs(people), { t: ' followed you' }], headWrap: true, textLines: 1 };
+    if (g.kind === 'single') {
+        const rest = first.type === 'STARTERPACK' ? ' joined with your starter pack'
+            : first.type === 'VERIFIED' ? (first.raw?.reason === 'unverified' ? ' removed your verification' : ' verified your account') : '';
+        return { layout: 'single', head: [{ t: firstName(first.user), b: true }, { t: rest }], headWrap: true, textLines: 1 };
+    }
+    const post = first.post;
+    // The post, in words: its text, else what it is; a gone one says what happened (groupTitle).
+    const postText = post ? quoted(post.text) : '';
+    const what = first.via ? 'your repost' : post && !post.isMine ? `${post.authorName}’s post` : post?.isReply ? 'your reply' : 'your post';
+    const gone = !post ? groupTitle(g) : '';
+    const kinds = new Set(g.items.map((n) => n.type));
+    const said = g.items.find((n) => WITH_TEXT.has(n.type) && clean(n.text));
+
+    if (kinds.size > 1) {
+        const counts = groupCounts(g).map((c) => kindLabel(c.type, c.total)).join(' · ');
+        const others = people.length - 1;
+        return {
+            layout: 'busy',
+            head: [{ t: firstName(people[0]), b: true }, ...(others > 0 ? [{ t: ` and ${others} ${others === 1 ? 'other' : 'others'}` }] : [])],
+            headWrap: false,
+            context: `${counts} on ${postText || gone || what}`,
+            text: said ? clean(said.text) : undefined,
+            textBy: said ? `${firstName(said.user)}:` : undefined,
+            textLines: 1,
+        };
+    }
+    const type = first.type;
+    if (type === 'COMMENT' || type === 'QUOTE') {
+        const verb = type === 'COMMENT' ? 'Replied to' : 'Quoted';
+        return {
+            layout: type === 'COMMENT' ? 'reply' : 'quote',
+            head: whoSegs(people),
+            headWrap: false,
+            arrow: true,
+            context: gone ? gone : postText ? `${verb}: ${postText}` : `${verb} ${what}`,
+            text: said ? clean(said.text) : undefined,
+            textLines: 1,
+        };
+    }
+    if (type === 'MENTION' || type === 'POST') {
+        return { layout: type === 'MENTION' ? 'mention' : 'post', head: [...namesSegs(people), { t: type === 'MENTION' ? ' mentioned you' : ' posted' }], headWrap: false, text: said ? clean(said.text) : undefined, textLines: 2 };
+    }
+    // Likes / reposts.
+    return {
+        layout: type === 'REPOST' ? 'reposts' : 'likes',
+        head: [...namesSegs(people), { t: ` ${type === 'REPOST' ? 'reposted' : 'liked'} ${gone ? 'a post' : what}` }],
+        headWrap: true,
+        context: postText || gone || undefined,
+        textLines: 1,
+    };
+};
