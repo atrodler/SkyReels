@@ -227,11 +227,8 @@ const ExploreGridItem: React.FC<{ post: Post, index: number, onClick: () => void
                 </button>
             )}
             {post.videoUrl && <Icons.Play size={11} filled className="absolute right-2 top-2 text-white drop-shadow" />}
-            <div className="absolute left-1.5 right-1.5 bottom-1.5 flex items-center gap-1 text-[10px] font-bold text-white drop-shadow-lg">
-                {post.author.avatarUrl
-                    ? <img src={post.author.avatarUrl} alt="" className="w-[14px] h-[14px] rounded-full object-cover border border-white/40 shrink-0" loading="lazy" />
-                    : <span className="w-[14px] h-[14px] rounded-full bg-gradient-to-br from-blue-500 to-violet-600 shrink-0" />}
-                <span className="flex-1 min-w-0 truncate">{post.author.displayName || post.author.handle}</span>
+            {/* Only the feed's name (top) and the likes; no author (owner 2026-12-13). */}
+            <div data-explore-likes className="absolute right-1.5 bottom-1.5 flex items-center gap-1 text-[10px] font-bold text-white drop-shadow-lg">
                 <Icons.Heart size={9} strokeWidth={2.5} className="shrink-0" />{post.likesCount.toLocaleString()}
             </div>
         </>
