@@ -47,7 +47,7 @@ const ProfileActionItem: React.FC<{
 /** The ⋯ menu of a profile (full profile and profile card). Comments have their own menu
  *  (CommentDrawer). Mute / block show the account's real state and undo it. */
 const ProfileContextMenu: React.FC<ProfileContextMenuProps> = ({ isOpen, onClose, user, onSearchPosts }) => {
-    const { setReportTarget } = useAppStore();
+    const { setReportTarget, setMembershipTarget } = useAppStore();
     const queryClient = useQueryClient();
     const [isRendered, setIsRendered] = useState(false);
     const [isAnimating, setIsAnimating] = useState(false);
@@ -161,8 +161,8 @@ const ProfileContextMenu: React.FC<ProfileContextMenuProps> = ({ isOpen, onClose
                     </div>
 
                     <div className="bg-white/5 rounded-2xl overflow-hidden border border-white/5">
-                        <ProfileActionItem icon={Icons.Sparkles} label="Add to starter packs" onClick={() => showFeedback("Opening starter packs...")} />
-                        <ProfileActionItem icon={Icons.ListPlus} label="Add/remove from Lists" onClick={() => showFeedback("Lists updated")} />
+                        <ProfileActionItem icon={Icons.Sparkles} label="Add to starter packs" onClick={() => { setMembershipTarget({ kind: 'packs', user }); onClose(); }} />
+                        <ProfileActionItem icon={Icons.ListPlus} label="Add to lists" onClick={() => { setMembershipTarget({ kind: 'lists', user }); onClose(); }} />
                     </div>
 
                     <div className="bg-white/5 rounded-2xl overflow-hidden border border-white/5">

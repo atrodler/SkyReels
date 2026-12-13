@@ -1489,6 +1489,51 @@ export const removeFromList = async (itemUri: string) => {
     await agent.com.atproto.repo.deleteRecord({ repo: agent.session!.did, collection: 'app.bsky.graph.listitem', rkey: itemUri.split('/').pop()! });
 };
 
+// -- ADDING SOMEONE TO MY LISTS / STARTER PACKS (profile ⋯ menu) --
+
+/** One of my lists or starter packs, and whether an account is in it (`itemUri`: its record, to take it out). */
+export interface Membership {
+    uri: string;
+    /** The list the account goes into (a starter pack's own list). */
+    listUri: string;
+    name: string;
+    kind: 'list' | 'modlist' | 'pack';
+    count: number;
+    avatar?: string;
+    itemUri?: string;
+}
+
+/** My lists (normal and moderation), each saying whether `did` is in it. Throws on failure. */
+export const getMyListsFor = async (did: string): Promise<Membership[]> => {
+    const { data } = await agent.app.bsky.graph.getListsWithMembership({ actor: did, limit: 100 });
+    return data.listsWithMembership.map(({ list, listItem }: any) => ({
+        uri: list.uri, listUri: list.uri, name: list.name,
+        kind: list.purpose === 'app.bsky.graph.defs#modlist' ? 'modlist' : 'list',
+        count: list.listItemCount ?? 0, avatar: list.avatar, itemUri: listItem?.uri,
+    }));
+};
+
+/** My starter packs, each saying whether `did` is in it. Throws on failure. */
+export const getMyStarterPacksFor = async (did: string): Promise<Membership[]> => {
+    const { data } = await agent.app.bsky.graph.getStarterPacksWithMembership({ actor: did, limit: 100 });
+    return data.starterPacksWithMembership.map(({ starterPack, listItem }: any) => ({
+        uri: starterPack.uri, listUri: starterPack.list?.uri ?? starterPack.record?.list, name: starterPack.record?.name ?? 'Starter pack',
+        kind: 'pack' as const, count: starterPack.list?.listItemCount ?? starterPack.listItemCount ?? 0, itemUri: listItem?.uri,
+    }));
+};
+
+/** A new starter pack named `name` with `did` in it (and me, as Bluesky's app does). Throws on failure. */
+export const createStarterPackWith = async (name: string, did: string) => {
+    const repo = agent.session!.did;
+    const list = await createList(name, 'app.bsky.graph.defs#referencelist');
+    await agent.com.atproto.repo.createRecord({
+        repo, collection: 'app.bsky.graph.starterpack',
+        record: { $type: 'app.bsky.graph.starterpack', name, list: list.uri, createdAt: new Date().toISOString() },
+    });
+    await addToList(list.uri, repo);
+    if (did !== repo) await addToList(list.uri, did);
+};
+
 // -- SAVED POSTS (Bluesky's own bookmarks: private, the same as in the official app) --
 
 /** My saved posts, newest first. Posts that were deleted or are blocked are left out. Throws on failure. */

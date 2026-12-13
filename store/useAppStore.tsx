@@ -50,6 +50,9 @@ export interface AppState {
    setIsProfileMenuOpen: (open: boolean) => void;
    /** The Report drawer: what is being reported (null = closed). */
    reportTarget: ReportTarget | null;
+   /** "Add to lists / starter packs" from a profile's ⋯ menu (MembershipDrawer). */
+   membershipTarget: { kind: 'lists' | 'packs'; user: User } | null;
+   setMembershipTarget: (target: { kind: 'lists' | 'packs'; user: User } | null) => void;
    setReportTarget: (target: ReportTarget | null) => void;
 
    // Global Context Objects
@@ -134,6 +137,7 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
    const [isNotifDetailsOpen, setIsNotifDetailsOpen] = useState(false);
    const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
    const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null);
+   const [membershipTarget, setMembershipTarget] = useState<{ kind: 'lists' | 'packs'; user: User } | null>(null);
 
    const [viewingUser, setViewingUser] = useState<User | null>(null);
    const [profileUser, setProfileUser] = useState<User | null>(null);
@@ -183,7 +187,7 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
          isSettingsOpen, setIsSettingsOpen, settingsPage, setSettingsPage, isLibraryDrawerOpen, setIsLibraryDrawerOpen, isExploreTopicsOpen, setIsExploreTopicsOpen, isFeedsTopicsOpen, setIsFeedsTopicsOpen,
          isNotifDetailsOpen, setIsNotifDetailsOpen,
          isProfileMenuOpen, setIsProfileMenuOpen,
-         reportTarget, setReportTarget,
+         reportTarget, setReportTarget, membershipTarget, setMembershipTarget,
 
          viewingUser, setViewingUser, profileUser, setProfileUser, profileMenuUser, setProfileMenuUser,
          identityUser, setIdentityUser, activeLinksUser, setActiveLinksUser,

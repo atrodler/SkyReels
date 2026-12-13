@@ -164,6 +164,8 @@ export interface MockState {
   bookmarks: string[];
   likes: string[];
   myLists: any[];
+  /** My starter packs (starterpack records, each with its own list in `myLists`). */
+  myPacks: { uri: string; name: string; list: string }[];
   /** Accounts in each list (list uri → listitem records). */
   listItems: Record<string, { uri: string; subject: any }[]>;
   /** Every write the app sent, in order: `method` + JSON body. */
@@ -199,6 +201,7 @@ const initialState = (): MockState => ({
   bookmarks: [],
   likes: [],
   myLists: [],
+  myPacks: [],
   listItems: {},
   writes: [],
 });
@@ -316,7 +319,11 @@ const statefulResponses = (state: MockState): Record<string, (q: URLSearchParams
       state.blocks = [...state.blocks, { ...target, viewer: { blocking: `at://${ALICE.did}/app.bsky.graph.block/${rkey}` } }];
     }
     if (body?.collection === 'app.bsky.graph.list') {
-      state.myLists = [listView(`at://${ALICE.did}/app.bsky.graph.list/${rkey}`, ALICE, body.record?.name, 'curatelist', 0), ...state.myLists];
+      const purpose = String(body.record?.purpose ?? '#curatelist').split('#').pop()!;
+      state.myLists = [listView(`at://${ALICE.did}/app.bsky.graph.list/${rkey}`, ALICE, body.record?.name, purpose, 0), ...state.myLists];
+    }
+    if (body?.collection === 'app.bsky.graph.starterpack') {
+      state.myPacks = [{ uri: `at://${ALICE.did}/app.bsky.graph.starterpack/${rkey}`, name: body.record?.name, list: body.record?.list }, ...state.myPacks];
     }
     if (body?.collection === 'app.bsky.graph.listitem') {
       const list = body.record?.list;
@@ -341,6 +348,24 @@ const statefulResponses = (state: MockState): Record<string, (q: URLSearchParams
     const purposes = q.getAll('purposes');
     return { lists: purposes.length ? all.filter((l) => purposes.some((p) => l.purpose.endsWith(`#${p}`))) : all };
   },
+  // "Add to lists / starter packs" (profile ⋯ menu): mine, with the account's record when it is in one.
+  'app.bsky.graph.getListsWithMembership': (q) => ({
+    listsWithMembership: state.myLists.filter((l) => !l.purpose.endsWith('#referencelist')).map((l) => {
+      const items = state.listItems[l.uri] ?? [];
+      const listItem = items.find((i) => i.subject.did === q.get('actor'));
+      return { list: { ...l, listItemCount: items.length }, ...(listItem ? { listItem: { uri: listItem.uri, subject: listItem.subject } } : {}) };
+    }),
+  }),
+  'app.bsky.graph.getStarterPacksWithMembership': (q) => ({
+    starterPacksWithMembership: state.myPacks.map((p) => {
+      const items = state.listItems[p.list] ?? [];
+      const listItem = items.find((i) => i.subject.did === q.get('actor'));
+      return {
+        starterPack: { uri: p.uri, cid: portrait.cid, record: { $type: 'app.bsky.graph.starterpack', name: p.name, list: p.list, createdAt: at(10) }, creator: ALICE, list: { uri: p.list, cid: portrait.cid, name: p.name, purpose: 'app.bsky.graph.defs#referencelist', listItemCount: items.length }, indexedAt: at(10) },
+        ...(listItem ? { listItem: { uri: listItem.uri, subject: listItem.subject } } : {}),
+      };
+    }),
+  }),
   'app.bsky.graph.getActorStarterPacks': (q) => ({ starterPacks: q.get('actor') === BOB.did ? [STARTER_PACK] : [] }),
   'app.bsky.graph.getList': (q) => {
     const list = [...state.myLists, SAVED_LIST, MOD_LIST, STARTER_LIST].find((l) => l.uri === q.get('list'));

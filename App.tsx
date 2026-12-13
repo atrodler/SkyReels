@@ -5,6 +5,7 @@ import { type SearchTabHandle } from './components/SearchTab';
 import type { ProfileSwipeHandle } from './components/ProfileTab';
 import type { MessagesSwipeHandle } from './components/ActivityTab';
 import ReportDrawer from './components/ReportDrawer';
+import MembershipDrawer from './components/MembershipDrawer';
 import AnimatedDropdown from './components/AnimatedDropdown';
 
 // Lazy-loaded tabs — not needed on first paint; each becomes its own JS chunk
@@ -140,6 +141,7 @@ const App: React.FC = () => {
         isExploreTopicsOpen, setIsExploreTopicsOpen, isFeedsTopicsOpen, setIsFeedsTopicsOpen, isNotifDetailsOpen, setIsNotifDetailsOpen,
         isProfileMenuOpen, setIsProfileMenuOpen,
         reportTarget,
+        membershipTarget, setMembershipTarget,
 
         viewingUser, setViewingUser,
         profileUser, setProfileUser,
@@ -681,7 +683,7 @@ const App: React.FC = () => {
         setShareDrawerOpen(false); setContextMenuOpen(false); setIsIdentityDetailsOpen(false); setIsLinksDrawerOpen(false);
         setIsManageFeedsOpen(false); setIsSettingsOpen(false); setIsLibraryDrawerOpen(false); setIsExploreTopicsOpen(false); setIsNotifDetailsOpen(false);
         setIsFeedsTopicsOpen(false); setIsProfileMenuOpen(false); setIsFollowsDrawerOpen(false); setSelectedFeedInfo(null);
-        setSelectedListInfo(null); setViewingQuotedPost(null);
+        setSelectedListInfo(null); setViewingQuotedPost(null); setMembershipTarget(null);
     };
     const handleNavigateToProfile = (user: User) => { closeOverlays(); setProfileSelectedPost(null); setProfileUser(user); setPreviousTabIndex(activeIndex); scrollToPage(3, true); };
     const handleMessageUser = (user: User) => { closeOverlays(); setPendingChatUser(user); scrollToPage(2, true); };
@@ -1137,7 +1139,7 @@ const App: React.FC = () => {
     useImagePreload(currentFeedPosts, activeFeedItemIndex, 5);
 
     // Drawers other than the side menu / notifications panel (see MainHeader).
-    const isOtherDrawerOpen = !!viewingUser || !!selectedFeedInfo || !!selectedListInfo || isCreateModalOpen || isCommentDrawerOpen || isShareDrawerOpen || isContextMenuOpen || isEditProfileOpen || isIdentityDetailsOpen || isLinksDrawerOpen || isManageFeedsOpen || isSettingsOpen || isLibraryDrawerOpen || isExploreTopicsOpen || isNotifDetailsOpen || isProfileMenuOpen || isFollowsDrawerOpen || !!reportTarget;
+    const isOtherDrawerOpen = !!viewingUser || !!selectedFeedInfo || !!selectedListInfo || isCreateModalOpen || isCommentDrawerOpen || isShareDrawerOpen || isContextMenuOpen || isEditProfileOpen || isIdentityDetailsOpen || isLinksDrawerOpen || isManageFeedsOpen || isSettingsOpen || isLibraryDrawerOpen || isExploreTopicsOpen || isNotifDetailsOpen || isProfileMenuOpen || isFollowsDrawerOpen || !!reportTarget || !!membershipTarget;
     // The Feeds tab's topic grid (isFeedsTopicsOpen) is not in this list: it is part of the page, so the menu
     // and bell stay sharp over it (owner 2026-12-08).
     // An open chat is a screen of the Messages tab, not a drawer: the top buttons stay normal.
@@ -1458,6 +1460,7 @@ const App: React.FC = () => {
 
                 <ExitHint />
                 <ReportDrawer />
+                <MembershipDrawer />
 
                 <GlobalModals
                     {...Object.assign({}, {
