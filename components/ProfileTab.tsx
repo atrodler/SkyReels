@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useLayoutEffect, useMemo, useImperativeHandle } from 'react';
+import { useProfileLinks } from '../hooks/useProfileLinks';
 import { goBack } from '../services/backNavigation';
 import { useGestures } from '../hooks/useGestures';
 import { RefreshIndicator } from './RefreshIndicator';
@@ -836,6 +837,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
     };
 
     // A hook: before the early return for an open post.
+    const profileLinks = useProfileLinks(user);
     const glow = useGlow(fullProfile ? { ...user, bannerUrl: fullProfile.bannerUrl ?? user.bannerUrl, avatarUrl: fullProfile.avatarUrl || user.avatarUrl } : user);
 
     if (selectedPost) {
@@ -891,8 +893,8 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
     }
 
     // Only the real description: nothing is shown when there is none (owner 2026-12-08).
-    const rawDescription = user.description || '';
-    const { cleanBio: bioText, links: bioLinks } = extractProfileLinks(rawDescription);
+    // Shown as it is (owner 2026-12-14): links, hashtags and mentions stay in it.
+    const bioText = user.description || '';
 
     // The glow (owner 2026-12-13, design "G1"): the banner's colours, or the photo's when there is no banner.
     // The glow fades slowly to black, reaching it just before the grid (52 px bar + the header + GLOW_OVERLAP),
@@ -988,7 +990,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
                             >
                                 {isCurrentUser ? 'Edit profile' : (isFollowing ? 'Following' : 'Follow')}
                             </button>
-                            {bioLinks.length > 0 && (
+                            {profileLinks.total > 0 && (
                                 <button onClick={onOpenLinks} aria-label="Links" className={PROFILE_ACTION_BUTTON}>
                                     <Icons.Link size={PROFILE_ACTION_ICON} />
                                 </button>

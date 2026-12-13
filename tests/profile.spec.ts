@@ -84,8 +84,9 @@ test('the header: name and pill take turns, stats under them, photo as tall as b
 });
 
 /** My profile, with this description. */
-const openProfileWithBio = async (page: Page, description: string) => {
+const openProfileWithBio = async (page: Page, description: string, more?: () => Promise<void>) => {
   await mockBluesky(page);
+  await more?.();
   await page.route(/app\.bsky\.actor\.getProfile\b/, (route) => {
     if (route.request().method() === 'OPTIONS') return route.fallback();
     if (!(new URL(route.request().url()).searchParams.get('actor') ?? '').match(/alice|plc:testuser1/)) return route.fallback();
@@ -412,4 +413,40 @@ test("the glow is a mix of the profile photo's colours, not the photo itself", a
   await expect(glow).toHaveAttribute('data-glow-source', ALICE.avatar);
   await expect(glow).toHaveAttribute('data-glow-mix', 'true');
   await expect(glow.locator('img')).toHaveCount(0);
+});
+
+// Owner 2026-12-14: the description is shown as it is; the Links button gathers the description's links,
+// hashtags and mentions and the links of the latest posts; mentions and hashtags open inside SkyReels.
+test('the description keeps its links, hashtags and mentions; Links gathers them and the latest posts\' links', async ({ page }) => {
+  const description = 'Film photos. Prints at bobrivera.com\nFriends: @bob.mock.test #filmphotography';
+  await openProfileWithBio(page, description, async () => {
+    // One of her latest posts has a link in its text.
+    const own = mockPost('withlink', ALICE, 'Night walk.');
+    (own.record as any).facets = [{ index: { byteStart: 0, byteEnd: 5 }, features: [{ $type: 'app.bsky.richtext.facet#link', uri: 'https://photos.example.org/night' }] }];
+    await page.route(/app\.bsky\.feed\.getAuthorFeed\b/, (route) => {
+      if (route.request().method() === 'OPTIONS') return route.fallback();
+      return route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' }, contentType: 'application/json', body: JSON.stringify({ feed: [{ post: own }] }) });
+    });
+  });
+  const bio = page.locator('[data-profile-bio]').filter({ visible: true }).first();
+  await expect(bio).toContainText('Prints at bobrivera.com');
+  await expect(bio).toContainText('@bob.mock.test');
+  await expect(bio).toContainText('#filmphotography');
+  await page.getByRole('button', { name: 'Links', exact: true }).filter({ visible: true }).first().click();
+  const list = page.locator('[data-profile-links]');
+  await expect(list.locator('[data-profile-link="Link"]')).toContainText('bobrivera.com');
+  await expect(list.locator('[data-profile-link="From a post"]')).toContainText('photos.example.org');
+  await expect(list.locator('[data-profile-link="Mention"]')).toContainText('bob.mock.test');
+  await expect(list.locator('[data-profile-link="Hashtag"]')).toContainText('#filmphotography');
+  // A hashtag searches it in SkyReels.
+  await list.locator('[data-profile-link="Hashtag"]').click();
+  await expect(page.getByLabel('Search', { exact: true })).toHaveValue('#filmphotography');
+});
+
+test("a mention in the Links drawer opens that account's card inside SkyReels", async ({ page }) => {
+  await openProfileWithBio(page, 'Shooting with @bob.mock.test');
+  await page.getByRole('button', { name: 'Links', exact: true }).filter({ visible: true }).first().click();
+  await page.locator('[data-profile-links] [data-profile-link="Mention"]').click();
+  await expect(page.locator('[data-profile-links]')).toHaveCount(0);
+  await expect(page.getByText('bob.mock.test').filter({ visible: true }).first()).toBeVisible();
 });

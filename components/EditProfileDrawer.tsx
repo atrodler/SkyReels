@@ -32,10 +32,10 @@ const EditProfileDrawer: React.FC<EditProfileDrawerProps> = ({ isOpen, onClose, 
         if (isOpen) {
             if (user) {
                 setDisplayName(user.displayName || '');
-                const rawDesc = user.description || '';
-                const { cleanBio, links: extractedLinks } = extractProfileLinks(rawDesc);
-                setBio(cleanBio);
-                setLinks(extractedLinks.length > 0 ? extractedLinks : ['']);
+                // The description as it is (owner 2026-12-14): its links stay where they are. Taking them out and
+                // adding them back at the end on saving moved them and lost the line breaks. The link fields add new ones.
+                setBio(user.description || '');
+                setLinks(['']);
             }
             setIsRendered(true);
         } else {
@@ -179,7 +179,7 @@ const EditProfileDrawer: React.FC<EditProfileDrawerProps> = ({ isOpen, onClose, 
                     {/* 3. Links Section */}
                     <div className="space-y-1.5">
                         <div className="flex items-center justify-between">
-                            <label className="text-[10px] font-bold text-gray-500 uppercase tracking-wider ml-1">Links ({links.length}/3)</label>
+                            <label className="text-[10px] font-bold text-gray-500 uppercase tracking-wider ml-1">Add links ({links.length}/3)</label>
                         </div>
 
                         <div className="space-y-2">

@@ -18,6 +18,8 @@ import CommentDrawer from './CommentDrawer';
 import ShareDrawer from './ShareDrawer';
 import FollowsDrawer from './FollowsDrawer';
 import { Post, User } from '../types';
+import { getProfile } from '../services/atp';
+import { notify } from '../services/notices';
 import { getFeedInfo } from '../services/atp';
 
 interface GlobalModalsProps {
@@ -183,6 +185,12 @@ const GlobalModals: React.FC<GlobalModalsProps> = (props) => {
             isOpen={isLinksDrawerOpen}
             onClose={() => commonClose(setIsLinksDrawerOpen)}
             user={activeLinksUser}
+            onOpenMention={async (handle) => {
+               commonClose(setIsLinksDrawerOpen);
+               const profile = await getProfile(handle).catch(() => null);
+               if (profile) handleUserClick(profile); else notify("Couldn't open that account");
+            }}
+            onOpenTag={(tag) => { commonClose(setIsLinksDrawerOpen); handleTagClick(tag); }}
          />
          <ManageFeedsDrawer
             isOpen={isManageFeedsOpen}

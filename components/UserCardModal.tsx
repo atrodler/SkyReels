@@ -1,4 +1,5 @@
 
+import { useProfileLinks } from '../hooks/useProfileLinks';
 // ... imports ...
 import React, { useEffect, useState, useRef } from 'react';
 import { useOpeningSlide } from '../hooks/useOpeningSlide';
@@ -210,6 +211,7 @@ const UserCardModal: React.FC<UserCardModalProps> = ({ user, onClose, onOpenProf
     };
 
     const glow = useGlow(internalUser);
+    const profileLinks = useProfileLinks(internalUser);
     if (!isRendered || !internalUser) return null;
 
     const cleanHandle = internalUser.handle.replace('@', '');
@@ -233,8 +235,8 @@ const UserCardModal: React.FC<UserCardModalProps> = ({ user, onClose, onOpenProf
     const transitionString = isDragging ? 'none' : `transform ${ANIMATION_DURATION}ms ${ANIMATION_EASING}, height ${ANIMATION_DURATION}ms ${ANIMATION_EASING}, border-radius ${ANIMATION_DURATION}ms ${ANIMATION_EASING}, background-color 300ms ease`;
 
     // Only the real description: nothing is shown when there is none (owner 2026-12-08).
-    const rawDescription = internalUser.description || '';
-    const { cleanBio: bioText, links: bioLinks } = extractProfileLinks(rawDescription);
+    // Shown as it is (owner 2026-12-14): links, hashtags and mentions stay in it.
+    const bioText = internalUser.description || '';
 
     return (
         <div className={`absolute inset-0 z-[900] flex items-end justify-center overflow-hidden ${isNavigating ? 'pointer-events-auto' : 'pointer-events-none'}`}>
@@ -341,7 +343,7 @@ const UserCardModal: React.FC<UserCardModalProps> = ({ user, onClose, onOpenProf
                             >
                                 {isFollowing ? 'Following' : 'Follow'}
                             </button>
-                            {bioLinks.length > 0 && (
+                            {profileLinks.total > 0 && (
                                 <button onClick={(e) => { e.stopPropagation(); onOpenLinks?.(internalUser); }} aria-label="Links" className={PROFILE_ACTION_BUTTON}>
                                     <Icons.Link size={PROFILE_ACTION_ICON} />
                                 </button>
