@@ -563,12 +563,12 @@ export const muteUser = async (did: string) => {
     } catch { return false; }
 }
 
-/** Blocks an account: an app.bsky.graph.block record (blocks are public). */
-export const blockUser = async (did: string) => {
+/** Blocks an account: an app.bsky.graph.block record (blocks are public). Gives the block's uri (to undo it). */
+export const blockUser = async (did: string): Promise<string | false> => {
     if (!agent.session) return false;
     try {
-        await agent.app.bsky.graph.block.create({ repo: agent.session.did }, { subject: did, createdAt: new Date().toISOString() });
-        return true;
+        const { uri } = await agent.app.bsky.graph.block.create({ repo: agent.session.did }, { subject: did, createdAt: new Date().toISOString() });
+        return uri;
     } catch (e) {
         logger.error('Failed to block user', e);
         return false;

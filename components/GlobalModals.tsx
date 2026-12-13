@@ -165,9 +165,7 @@ const GlobalModals: React.FC<GlobalModalsProps> = (props) => {
             isOpen={isProfileMenuOpen}
             onClose={() => { setIsProfileMenuOpen(false); if (!viewingUser && !isUserPaused) setIsPaused(false); }}
             user={profileMenuUser}
-            commentText={contextCommentText}
-            commentUri={contextCommentUri}
-            commentId={contextCommentId}
+            onSearchPosts={handleTagClick}
          />
          <EditProfileDrawer
             isOpen={isEditProfileOpen}
