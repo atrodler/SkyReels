@@ -33,6 +33,8 @@ for (const size of [192, 512]) {
     await webp(svg({ size }), join(pub, `icon-${size}.webp`), size);
     // Maskable: full bleed, cloud inside the 80 % safe circle.
     await png(svg({ size, shape: 'full', box: 0.5 }), join(pub, `icon-maskable-${size}.png`), size);
+    // Monochrome (Android themed icons, icon packs): the cloud alone, white on transparent, same place as the maskable.
+    await png(svg({ size, shape: 'none', box: 0.5 }), join(pub, `icon-monochrome-${size}.png`), size);
 }
 await png(svg({ size: 180, shape: 'full', box: 0.56, stroke: 1.8 }), join(pub, 'apple-touch-icon.png'), 180);
 
@@ -45,5 +47,30 @@ for (const [d, size] of Object.entries(DENSITIES)) {
     await png(svg({ size: 512, shape: 'circle', box: 0.52, stroke: 1.8 }), join(dir, 'ic_launcher_round.png'), size);
     // Adaptive icon foreground: 108 dp canvas, the visible part is the middle 66 dp.
     await png(svg({ size: 432, shape: 'none', box: 0.42, stroke: 1.7 }), join(dir, 'ic_launcher_foreground.png'), size * 2.25);
+}
+// The cloud as a real vector (VectorDrawable), used as the adaptive icon's foreground and its monochrome layer
+// (Android 13+ themed icons; icon pack apps restyle this layer). 108 × 108 canvas, the cloud in the middle 42 %.
+{
+    const box = 108 * 0.42, k = box / 24, off = (108 - box) / 2;
+    const r = (n) => +n.toFixed(3);
+    writeFileSync(join(res, 'drawable/ic_launcher_cloud.xml'), `<?xml version="1.0" encoding="utf-8"?>
+<!-- SkyReels cloud (scripts/make-icons.mjs): adaptive icon foreground and monochrome layer. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <group android:translateX="${r(off)}" android:translateY="${r(off)}" android:scaleX="${r(k)}" android:scaleY="${r(k)}">
+        <path android:pathData="${CLOUD}" android:fillColor="#00000000" android:strokeColor="#FFFFFFFF"
+            android:strokeWidth="1.7" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    </group>
+</vector>
+`);
+    const adaptive = `<?xml version="1.0" encoding="utf-8"?>
+<!-- scripts/make-icons.mjs -->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@drawable/ic_launcher_background"/>
+    <foreground android:drawable="@drawable/ic_launcher_cloud"/>
+    <monochrome android:drawable="@drawable/ic_launcher_cloud"/>
+</adaptive-icon>
+`;
+    for (const f of ['ic_launcher.xml', 'ic_launcher_round.xml']) writeFileSync(join(res, 'mipmap-anydpi-v26', f), adaptive);
 }
 console.log('icons written');
