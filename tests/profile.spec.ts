@@ -381,28 +381,32 @@ test('no pictures at all: a neutral glow in whites and greys, never none', async
   await expect(glow).toHaveAttribute('data-glow-neutral', 'true');
 });
 
-test('the glow keeps its colour to the grid and fades out over its first row (design C); tiles still open', async ({ page }) => {
+test('the glow is black just before the grid (and the same before the posts load); tiles open', async ({ page }) => {
   await openProfile(page);
   const glow = (await page.locator('[data-profile-glow]').filter({ visible: true }).first().boundingBox())!;
   const grid = (await page.locator('[data-profile-tab-content]').boundingBox())!;
-  expect(Math.abs(glow.y + glow.height - (grid.y + 140))).toBeLessThan(2);
-  // The glow lies over the first row but lets taps through.
+  expect(Math.abs(glow.y + glow.height - (grid.y - 8))).toBeLessThan(2);
   await page.locator('[data-profile-tab-content] [data-profile-tile]').first().click();
   await expect(page.locator('[data-profile-tab-content] [data-profile-tile]').first()).toBeHidden();
 });
 
-test('a nearly black banner is skipped: the glow uses the photo instead', async ({ page }) => {
+test('the glow comes from the photo; a nearly black photo is skipped for the banner', async ({ page }) => {
   await mockBluesky(page);
-  await page.route(/img\.mock\.test\/black-banner/, (route) => route.fulfill({ headers: { 'access-control-allow-origin': '*' }, contentType: 'image/svg+xml',
+  await page.route(/img\.mock\.test\/black-photo/, (route) => route.fulfill({ headers: { 'access-control-allow-origin': '*' }, contentType: 'image/svg+xml',
     body: '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><rect width="100" height="100" fill="#050505"/></svg>' }));
   await page.route(/app\.bsky\.actor\.getProfile\b/, (route) => {
     if (route.request().method() === 'OPTIONS') return route.fallback();
     if (!(new URL(route.request().url()).searchParams.get('actor') ?? '').match(/alice|plc:testuser1/)) return route.fallback();
-    return route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' }, contentType: 'application/json', body: JSON.stringify({ ...ALICE, banner: 'https://img.mock.test/black-banner.svg' }) });
+    return route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' }, contentType: 'application/json', body: JSON.stringify({ ...ALICE, avatar: 'https://img.mock.test/black-photo.svg' }) });
   });
   await page.goto('/');
   await expect(page.getByText('A portrait photo with a caption').first()).toBeVisible();
   await page.waitForTimeout(1200);
   await dock(page, 4).click();
+  await expect(page.locator('[data-profile-glow]').filter({ visible: true }).first().locator('img')).toHaveAttribute('src', ALICE.banner);
+});
+
+test('the glow is made from the profile photo first', async ({ page }) => {
+  await openProfile(page);
   await expect(page.locator('[data-profile-glow]').filter({ visible: true }).first().locator('img')).toHaveAttribute('src', ALICE.avatar);
 });

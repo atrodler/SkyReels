@@ -7,17 +7,16 @@ import type { User } from '../types';
  * options-8.png): the person's own pictures, very blurred, fading to nothing exactly where the grid starts
  * (`height`), so the profile looks the same before and after its posts load. `amount` 0..1: the profile card
  * has none and gains it as it stretches into the full profile (design "T1").
- * Every profile has one (owner 2026-12-13): banner → profile photo → the picture of their latest post with
+ * Every profile has one (owner 2026-12-13): profile photo → banner → the picture of their latest post with
  * media → with none of those, a neutral one in whites and greys.
  */
 export const GLOW_HEIGHT = 300;
 export const GLOW_OPACITY = 0.8;
 /**
- * Design "C" (owner 2026-12-13, docs/design/profile/options-9-glow-fade.png): the glow keeps its full colour
- * down to the header's end and fades out over the top of the grid, tinting its first row, so there is no
- * line where the colour stops. GLOW_OVERLAP is how far past the grid's top it goes.
+ * The glow is black a few pixels before the tabs' content starts (owner 2026-12-13), after a long fade, so
+ * there is no line where the colour stops. GLOW_OVERLAP is where it ends relative to the grid's top.
  */
-export const GLOW_OVERLAP = 140;
+export const GLOW_OVERLAP = -8;
 
 /**
  * How bright a picture is, 0..1 (its average luminance, from a 16×16 copy), or null when it can't be
@@ -60,13 +59,14 @@ const usable = (url: string) => { const b = brightness.get(url); return b === un
 
 /**
  * What the glow is made of (the same in the card and the full profile, which share the posts query and the
- * brightness memory): the banner → the profile photo → the pictures of their latest own posts — the first
+ * brightness memory): the profile photo → the banner → the pictures of their latest own posts — the first
  * that isn't nearly black; none → undefined (the neutral glow).
  */
 export const useGlowSrc = (user?: Pick<User, 'id' | 'bannerUrl' | 'avatarUrl'> | null): string | undefined => {
     // A missing photo is drawn by ui-avatars.com (mapProfileToUser): not the person's own picture.
     const avatar = user?.avatarUrl && !user.avatarUrl.includes('ui-avatars.com') ? user.avatarUrl : undefined;
-    const own = [user?.bannerUrl, avatar].filter(Boolean) as string[];
+    // The photo first (owner 2026-12-13: the first version's colours, which came from the photo), then the banner.
+    const own = [avatar, user?.bannerUrl].filter(Boolean) as string[];
     const [, setVersion] = useState(0);
     const ownUsable = own.filter(usable);
     // Posts only when the profile's own pictures are missing or too dark.
@@ -87,9 +87,9 @@ export const useGlowSrc = (user?: Pick<User, 'id' | 'bannerUrl' | 'avatarUrl'> |
     return candidates.find(usable);
 };
 
-/** Full colour down to 45 %, then easing out to nothing at the bottom (smoothstep, so no visible start or end). */
-const EASED_FADE = `linear-gradient(to bottom, ${[0, 0.1, 0.2, 0.3, 0.4, 0.45, 0.5, 0.6, 0.7, 0.8, 0.9, 1]
-    .map((t) => { const x = Math.max(0, (t - 0.45) / 0.55); const a = 1 - x * x * (3 - 2 * x); return `rgba(0,0,0,${a.toFixed(3)}) ${Math.round(t * 100)}%`; }).join(', ')})`;
+/** Full colour down to 20 %, then a long ease out to nothing at the bottom (smoothstep, so no visible start or end). */
+const EASED_FADE = `linear-gradient(to bottom, ${[0, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 0.95, 1]
+    .map((t) => { const x = Math.max(0, (t - 0.2) / 0.8); const a = 1 - x * x * (3 - 2 * x); return `rgba(0,0,0,${a.toFixed(3)}) ${Math.round(t * 100)}%`; }).join(', ')})`;
 
 /** The neutral glow: soft whites and greys. */
 const NEUTRAL = 'radial-gradient(90% 70% at 25% 15%, rgba(255,255,255,0.55), rgba(160,160,160,0.35) 45%, rgba(60,60,60,0.2) 75%, transparent), radial-gradient(70% 60% at 85% 30%, rgba(200,200,200,0.4), transparent 70%)';
