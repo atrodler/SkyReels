@@ -5,7 +5,7 @@ import { RefreshIndicator } from './RefreshIndicator';
 import { flushSync } from 'react-dom';
 import { useBackState } from '../hooks/useBackState';
 import ProfileTabsBar from './ProfileTabsBar';
-import ProfileGlow, { useGlowSrc, useHeightOf } from './ProfileGlow';
+import ProfileGlow, { GLOW_OVERLAP, useGlowSrc, useHeightOf } from './ProfileGlow';
 import { useSwipePager } from '../hooks/useSwipePager';
 import { Icons, CURRENT_USER, linkifyText, extractProfileLinks } from '../constants';
 import { getAuthorFeed, getActorFeeds, getActorLists, getActorStarterPacks, followUser, unfollowUser, getProfile, type StarterPackInfo } from '../services/atp';
@@ -895,8 +895,9 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
     const { cleanBio: bioText, links: bioLinks } = extractProfileLinks(rawDescription);
 
     // The glow (owner 2026-12-13, design "G1"): the banner's colours, or the photo's when there is no banner.
-    // The glow fades out exactly where the grid starts (52 px bar + the header), before and after the posts load.
-    const glowHeight = 52 + summaryHeight;
+    // The glow keeps its colour down to where the grid starts (52 px bar + the header) and fades out over the
+    // grid's top (design "C"), the same before and after the posts load.
+    const glowHeight = 52 + summaryHeight + GLOW_OVERLAP;
     // At the very top the bar is see-through over the glow; once anything scrolls under it, it turns to
     // glass and keeps a strip of the glow behind the name (owner 2026-12-13: "bar keeps the glow").
     const barIsGlass = scrollY > 2;
@@ -954,9 +955,9 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
                 {/* Everything below the toolbar follows a pull to refresh (the toolbar stays). */}
                 <div className="relative" style={{ transform: pullTransform(), transition: pullTransitionCss }}>
                 {/* The glow starts at the screen's top, behind the bar (this layer starts under it). */}
-                <ProfileGlow src={glowSrc} top={-52} height={glowHeight} />
+                <ProfileGlow src={glowSrc} top={-52} height={glowHeight} className="z-[5]" />
                 {/* Same layout as the profile card (UserCardModal), so opening it from there is seamless. */}
-                <div ref={summaryRef} className="relative px-[25px] pt-2 pb-6">
+                <div ref={summaryRef} className="relative z-10 px-[25px] pt-2 pb-6">
                     <ProfileSummary
                         displayName={user.displayName}
                         handle={user.handle}

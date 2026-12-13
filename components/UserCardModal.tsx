@@ -4,7 +4,7 @@ import React, { useEffect, useState, useRef } from 'react';
 import { useOpeningSlide } from '../hooks/useOpeningSlide';
 import { Icons, PUBLIC_SERVERS, linkifyText, extractProfileLinks } from '../constants';
 import { User } from '../types';
-import ProfileGlow, { useGlowSrc } from './ProfileGlow';
+import ProfileGlow, { GLOW_OVERLAP, useGlowSrc } from './ProfileGlow';
 import ProfileSummary, { PROFILE_ACTION_BUTTON, PROFILE_ACTION_ICON, profileMainButton } from './ProfileSummary';
 import { getProfile } from '../services/atp';
 import { useFollowMutation, useUnfollowMutation } from '../hooks/useQueries';
@@ -56,7 +56,7 @@ const UserCardModal: React.FC<UserCardModalProps> = ({ user, onClose, onOpenProf
         const h = Math.round(id.getBoundingClientRect().top - box.getBoundingClientRect().top - 10); // gap-2.5
         if (h > 0 && h !== headerHeight) setHeaderHeight(h);
     });
-    const glowHeight = 52 + 8 + headerHeight + 24;
+    const glowHeight = 52 + 8 + headerHeight + 24 + GLOW_OVERLAP;
 
     // Constants for Animation
     const ANIMATION_DURATION = 500;

@@ -381,11 +381,14 @@ test('no pictures at all: a neutral glow in whites and greys, never none', async
   await expect(glow).toHaveAttribute('data-glow-neutral', 'true');
 });
 
-test('the glow fades out exactly where the grid starts, so loading the posts does not change it', async ({ page }) => {
+test('the glow keeps its colour to the grid and fades out over its first row (design C); tiles still open', async ({ page }) => {
   await openProfile(page);
   const glow = (await page.locator('[data-profile-glow]').filter({ visible: true }).first().boundingBox())!;
   const grid = (await page.locator('[data-profile-tab-content]').boundingBox())!;
-  expect(Math.abs(glow.y + glow.height - grid.y)).toBeLessThan(2);
+  expect(Math.abs(glow.y + glow.height - (grid.y + 140))).toBeLessThan(2);
+  // The glow lies over the first row but lets taps through.
+  await page.locator('[data-profile-tab-content] [data-profile-tile]').first().click();
+  await expect(page.locator('[data-profile-tab-content] [data-profile-tile]').first()).toBeHidden();
 });
 
 test('a nearly black banner is skipped: the glow uses the photo instead', async ({ page }) => {
