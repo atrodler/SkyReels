@@ -450,6 +450,21 @@ test('mute thread, mute and block from a post menu are sent to Bluesky', async (
   await expect(page.getByText('@bob.mock.test blocked')).toBeVisible();
 });
 
+test('muting someone from a post menu takes all their posts off the feed at once', async ({ page }) => {
+  const state = await openApp(page);
+  const feed = page.locator('div.overflow-y-scroll.snap-y').first();
+  await expect(feed.getByText('A gallery with three images.')).toHaveCount(1);
+  await page.getByRole('button', { name: 'More options' }).first().click();
+  await page.waitForTimeout(500);
+  await postMenu(page).getByRole('button', { name: 'Mute @bob.mock.test' }).click();
+  await expect.poll(() => wrote(state, 'app.bsky.graph.muteActor').map((w) => w.body.actor)).toEqual(['did:plc:testuser2']);
+  await expect(page.getByText('@bob.mock.test muted')).toBeVisible();
+  // Bob's other post, already loaded, leaves too.
+  await expect(feed.getByText('A gallery with three images.')).toHaveCount(0);
+  await expect(feed.getByText('A landscape photo.').first()).toBeVisible();
+  await expect(postMenu(page)).toHaveCount(0);
+});
+
 test('full screen from the post menu works like holding a finger on the post, and auto scroll keeps going', async ({ page }) => {
   await openApp(page);
   await page.getByRole('button', { name: 'More options' }).first().click();

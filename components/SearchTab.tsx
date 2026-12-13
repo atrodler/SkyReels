@@ -6,6 +6,7 @@ import { SearchHistory, SearchSuggestions, SearchFilters, UserResult, FeedResult
 import { addSearchHistory, getSearchHistory } from '../services/searchHistory';
 
 import { useHiddenPostUris, useModerationOpts } from '../hooks/usePreferences';
+import { useSessionHides } from '../utils/sessionHides';
 import { moderateLocalPost, isProfileFiltered } from '../utils/moderation';
 import { EXPLORE_TOPICS, MIX_ID, feedsFor, loadExplorePage, loadTopicChoices, saveTopicChoices, loadTopic, saveTopic, type FeedCursors, type TopicChoices } from '../services/exploreTopics';
 import { NetworkCard, TrendRow } from './NetworkPulse';
@@ -715,21 +716,22 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
 
     // Use explorePosts directly without re-sorting to ensure stability during infinite scroll
     const hiddenPostUris = useHiddenPostUris();
+    const isSessionHidden = useSessionHides();
     // Explore mixes feeds from all over the network: the account's moderation applies,
     // and posts it would cover with a warning are left out of the grid.
     const moderationOpts = useModerationOpts(isAuthenticated);
     const gridPosts = useMemo(() => {
         return explorePosts.filter(p => {
-            if (!p || hiddenPostUris.has(p.uri)) return false;
+            if (!p || hiddenPostUris.has(p.uri) || isSessionHidden(p)) return false;
             const moderation = moderateLocalPost(p, moderationOpts);
             return !moderation.filter && !moderation.warning && !p.contentWarning;
         });
-    }, [explorePosts, hiddenPostUris, moderationOpts]);
+    }, [explorePosts, hiddenPostUris, isSessionHidden, moderationOpts]);
 
     /** The search's posts as shown (hidden posts and what moderation filters left out). */
     const foundPosts = useMemo(
-        () => searchResults.posts.filter((p) => !hiddenPostUris.has(p.uri) && !moderateLocalPost(p, moderationOpts).filter),
-        [searchResults.posts, hiddenPostUris, moderationOpts]);
+        () => searchResults.posts.filter((p) => !hiddenPostUris.has(p.uri) && !isSessionHidden(p) && !moderateLocalPost(p, moderationOpts).filter),
+        [searchResults.posts, hiddenPostUris, isSessionHidden, moderationOpts]);
     const viewerPosts = viewerSource === 'search' ? foundPosts : gridPosts;
     useImagePreload(viewerPosts, activeExploreViewIndex, 10);
 

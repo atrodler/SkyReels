@@ -10,7 +10,8 @@ import { KEY_AUTHOR_FEED } from '../hooks/queryKeys';
 import { hidePost, replyAudienceFromRules, type ReplyAudience } from '../services/preferences';
 import { SettingRow, REPLY_AUDIENCE_OPTIONS, type SettingItem } from './SettingsParts';
 import { PLAYBACK_RATES } from '../utils/deviceSettings';
-import { usePreferencesMutation } from '../hooks/usePreferences';
+import { usePreferencesMutation, preferenceKeys } from '../hooks/usePreferences';
+import { hideAuthorNow, hideThreadNow, threadRootOf } from '../utils/sessionHides';
 import { useAppStore } from '../store/useAppStore';
 import { MORE_FACES, LESS_FACES, type ReactionFace } from './reactionFaces';
 import { feedTakesFeedback, feedTakesFeedbackNow, sendFeedInteraction, flushFeedFeedback } from '../services/feedFeedback';
@@ -242,6 +243,7 @@ const ContextMenuDrawer: React.FC<ContextMenuDrawerProps> = ({ isOpen, onClose, 
         setReplyAudience(replyAudienceFromRules((post?.raw as any)?.threadgate?.record?.allow));
     }, [post?.uri]);
     const preferencesMutation = usePreferencesMutation();
+    const queryClient = useQueryClient();
     const { setIsSettingsOpen, setSettingsPage, setIsFocusLocked, setIsFullScreenHeld, setReportTarget } = useAppStore();
 
     useEffect(() => {
@@ -349,16 +351,17 @@ const ContextMenuDrawer: React.FC<ContextMenuDrawerProps> = ({ isOpen, onClose, 
         }, 900);
     };
 
+    // The whole thread leaves every list on screen, not only this post (utils/sessionHides).
     const handleMuteThreadAction = async () => {
-        if (post && onPostHidden) {
-            try {
-                const root = (post.raw as any)?.record?.reply?.root?.uri ?? post.uri;
-                if (!(await muteThread(root))) throw new Error('mute thread');
-                onPostHidden(post.id);
-                showToast('Thread muted');
-            } catch {
-                showToast('Failed to mute thread');
-            }
+        if (!post) return;
+        try {
+            const root = threadRootOf(post);
+            if (!(await muteThread(root))) throw new Error('mute thread');
+            hideThreadNow(root);
+            onPostHidden?.(post.id);
+            showToast('Thread muted');
+        } catch {
+            showToast('Failed to mute thread', false);
         }
     };
 
@@ -368,37 +371,20 @@ const ContextMenuDrawer: React.FC<ContextMenuDrawerProps> = ({ isOpen, onClose, 
         setIsSettingsOpen(true);
     };
 
-    const handleMuteUserAction = async () => {
-        if (post?.author.id) {
-            try {
-                const success = await muteUser(post.author.id);
-                if (success) {
-                    if (onPostHidden) onPostHidden(post.id);
-                    showToast(`@${post.author.handle} muted`);
-                } else {
-                    showToast('Failed to mute user');
-                }
-            } catch {
-                showToast('Failed to mute user');
-            }
-        }
+    // Muting / blocking takes every post of that account off the lists already on screen
+    // (utils/sessionHides) and refreshes Settings' lists of muted / blocked accounts.
+    const handleAccountAction = async (action: 'mute' | 'block') => {
+        if (!post?.author.id) return;
+        const did = post.author.id;
+        const ok = await (action === 'mute' ? muteUser(did) : blockUser(did)).catch(() => false);
+        if (!ok) { showToast(action === 'mute' ? 'Failed to mute user' : 'Failed to block user', false); return; }
+        hideAuthorNow(did);
+        queryClient.invalidateQueries({ queryKey: action === 'mute' ? preferenceKeys.mutedAccounts() : preferenceKeys.blockedAccounts() });
+        onPostHidden?.(post.id);
+        showToast(`@${post.author.handle} ${action === 'mute' ? 'muted' : 'blocked'}`);
     };
-
-    const handleBlockUserAction = async () => {
-        if (post?.author.id) {
-            try {
-                const success = await blockUser(post.author.id);
-                if (success) {
-                    if (onPostHidden) onPostHidden(post.id);
-                    showToast(`@${post.author.handle} blocked`);
-                } else {
-                    showToast('Failed to block user');
-                }
-            } catch {
-                showToast('Failed to block user');
-            }
-        }
-    };
+    const handleMuteUserAction = () => handleAccountAction('mute');
+    const handleBlockUserAction = () => handleAccountAction('block');
 
     // Opens the Report drawer (Bluesky's categories and reasons) as this menu slides away.
     const handleReportAction = () => {
@@ -431,7 +417,6 @@ const ContextMenuDrawer: React.FC<ContextMenuDrawerProps> = ({ isOpen, onClose, 
     };
 
     // Pin / unpin on my profile: the post becomes the first of my Posts grid.
-    const queryClient = useQueryClient();
     const isPinned = !!(post?.isPinned || (post as any)?.raw?.viewer?.pinned);
     const handlePinAction = async () => {
         if (!post?.uri || !post.cid) return;

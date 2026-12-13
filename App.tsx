@@ -43,6 +43,7 @@ import { useTimelineQuery, useSavedFeedsQuery, useUnreadChatsQuery, queryKeys } 
 import { useQueryClient } from '@tanstack/react-query';
 import { readResumeState, writeResumeState } from './utils/resumeState';
 import { usePreferencesQuery, useModerationOpts, useHiddenPostUris } from './hooks/usePreferences';
+import { useSessionHides } from './utils/sessionHides';
 import { type DeviceSettings } from './utils/deviceSettings';
 import { moderateLocalPost, withWarning, passesHomeFeedPrefs } from './utils/moderation';
 import { initCapacitor, hideSplash, onHardwareBack } from './services/capacitor';
@@ -216,6 +217,7 @@ const App: React.FC = () => {
     const { data: accountPrefs } = usePreferencesQuery(isAuthenticated);
     const homeFeedPrefs = accountPrefs?.feedViewPrefs?.home;
     const hiddenPostUris = useHiddenPostUris();
+    const isSessionHidden = useSessionHides();
 
     const currentFeedPosts = useMemo(() => {
         if (!timelineData) return [];
@@ -223,7 +225,7 @@ const App: React.FC = () => {
         const uniquePosts: Post[] = [];
         const existingUris = new Set();
         for (const post of allPosts) {
-            if (!existingUris.has(post.uri) && !hiddenPostIds.has(post.id) && !hiddenPostUris.has(post.uri)) {
+            if (!existingUris.has(post.uri) && !hiddenPostIds.has(post.id) && !hiddenPostUris.has(post.uri) && !isSessionHidden(post)) {
                 // Filter: Hide text-only posts if enabled.
                 // Quote posts (quotedPost present) are never text-only — they
                 // always render a visual card, even if neither post has media.
@@ -246,7 +248,7 @@ const App: React.FC = () => {
             });
         }
         return uniquePosts;
-    }, [timelineData, hiddenPostIds, hiddenPostUris, activeFeedType, followingSort, settings.hideTextOnly, moderationOpts, homeFeedPrefs]);
+    }, [timelineData, hiddenPostIds, hiddenPostUris, isSessionHidden, activeFeedType, followingSort, settings.hideTextOnly, moderationOpts, homeFeedPrefs]);
     const isLoadingFeed = isFetching && !isFetchingNextPage && currentFeedPosts.length === 0;
     const isFetchingMore = isFetchingNextPage;
     const feedError = isError ? "Failed to load feed. Tap here to retry." : null;
