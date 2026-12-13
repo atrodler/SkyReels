@@ -117,6 +117,9 @@ const chip = 'h-7 rounded-full bg-black/65 backdrop-blur-md border border-white/
 
 type PanelId = '' | 'interaction' | 'labels' | 'language' | 'drafts' | 'alt' | 'gif' | 'confirm';
 
+/** The header buttons' common shape: Post's pill (32 px tall, 14 px bold). */
+const HEADER_PILL = 'h-8 px-4 rounded-full text-[14px] font-bold flex items-center gap-1.5 whitespace-nowrap transition-all active:scale-95';
+
 const CreatePostModal: React.FC<CreatePostModalProps> = ({ isOpen, onClose, currentUser, quotedPost }) => {
     const [posts, setPosts] = useState<ComposerPost[]>(() => [newPost()]);
     const [active, setActive] = useState(0);
@@ -523,19 +526,22 @@ const CreatePostModal: React.FC<CreatePostModalProps> = ({ isOpen, onClose, curr
                     >
                         <span className="w-9 h-1 rounded-full bg-white/25" />
                     </button>
-                    <button onClick={handleCancel} className="text-white/70 hover:text-white text-[15px] font-medium transition-colors">Cancel</button>
+                    {/* The three header buttons share one pill shape (owner 2026-12-13, docs/design/composer/options-4.png "B"):
+                        Cancel tinted red, Drafts tinted white, Post solid white; no icons. */}
+                    <button onClick={handleCancel} className={`${HEADER_PILL} bg-red-500/15 border border-red-400/40 text-red-300 hover:bg-red-500/25`} data-cancel-button>Cancel</button>
                     <div className="flex items-center gap-2">
                         <button
                             onClick={openDrafts}
-                            className="h-[30px] px-3 rounded-full bg-white/10 border border-white/10 text-white text-[13px] font-bold flex items-center gap-1.5 active:scale-95 transition-transform"
+                            className={`${HEADER_PILL} bg-white/10 border border-white/15 text-white hover:bg-white/15`}
                             data-drafts-button
                         >
-                            <Icons.FileText size={14} />Drafts
+                            Drafts
                         </button>
                         <button
                             onClick={handlePost}
                             disabled={isPosting || anyOverLimit}
-                            className="bg-white text-black hover:bg-gray-200 text-[14px] font-bold px-5 py-1.5 rounded-full transition-all shadow-[0_0_15px_rgba(255,255,255,0.3)] transform active:scale-95 disabled:opacity-50 disabled:active:scale-100 flex items-center gap-2"
+                            className={`${HEADER_PILL} border border-white bg-white text-black hover:bg-gray-200 shadow-[0_0_15px_rgba(255,255,255,0.3)] disabled:opacity-50 disabled:active:scale-100`}
+                            data-post-button
                         >
                             {isPosting && <Icons.Loader2 size={14} className="animate-spin" />}
                             {isPosting ? 'Posting...' : posts.length > 1 ? 'Post all' : 'Post'}

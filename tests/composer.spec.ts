@@ -45,6 +45,10 @@ test('header keeps its height; grabber, Drafts next to Post; the text box fills 
   const drafts = await page.locator('[data-drafts-button]').boundingBox();
   const post = await composer(page).getByRole('button', { name: 'Post', exact: true }).boundingBox();
   expect(post!.x - (drafts!.x + drafts!.width)).toBeLessThan(12);
+  // Cancel, Drafts and Post: one pill shape, the same height, no icons (owner 2026-12-13).
+  const cancel = await page.locator('[data-cancel-button]').boundingBox();
+  for (const b of [cancel, drafts]) expect(Math.round(b!.height)).toBe(Math.round(post!.height));
+  await expect(page.locator('[data-composer-header] button svg')).toHaveCount(0);
   // The writing area reaches down to the thread "+".
   const box = await text(page).boundingBox();
   const plus = await page.locator('[data-add-thread]').boundingBox();
