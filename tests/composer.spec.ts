@@ -10,20 +10,22 @@ const text = (page: Page) => page.locator('[data-composer-text]');
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
 const posts = (state: any) => state.writes.filter((w: any) => w.method === 'com.atproto.repo.createRecord' && w.body?.collection === 'app.bsky.feed.post').map((w: any) => w.body.record);
 
-const GIPHY = {
-  data: [
-    { id: 'gifA', title: 'Happy dance', images: { fixed_width: { url: 'https://media.giphy.com/media/gifA/200w.gif', width: '200', height: '150' }, original: { url: 'https://media.giphy.com/media/gifA/giphy.gif', width: '400', height: '300' }, original_still: { url: 'https://media.giphy.com/media/gifA/giphy_s.gif' } } },
-    { id: 'gifB', title: 'Cat wave', images: { fixed_width: { url: 'https://media.giphy.com/media/gifB/200w.gif', width: '200', height: '200' }, original: { url: 'https://media.giphy.com/media/gifB/giphy.gif', width: '300', height: '300' } } },
+// KLIPY's answer (Tenor-style: media_formats with url + dims, `next` for the next page).
+const fmt = (id: string, name: string, w: number, h: number) => ({ url: `https://static.klipy.com/${id}/${name}`, dims: [w, h], size: 1000 });
+const KLIPY = {
+  results: [
+    { id: 'gifA', title: 'Happy dance', media_formats: { mediumgif: fmt('gifA', 'md.gif', 400, 300), tinygif: fmt('gifA', 'sm.gif', 200, 150), gifpreview: fmt('gifA', 'still.jpg', 400, 300) } },
+    { id: 'gifB', title: 'Cat wave', media_formats: { mediumgif: fmt('gifB', 'md.gif', 300, 300), tinygif: fmt('gifB', 'sm.gif', 200, 200) } },
   ],
-  pagination: { total_count: 2, count: 2, offset: 0 },
+  next: '',
 };
 
 const open = async (page: Page, options: { library?: boolean } = {}) => {
   const { state } = await mockBluesky(page, options);
   const cors = { 'access-control-allow-origin': '*' };
-  await page.route(/api\.giphy\.com/, (route) => route.fulfill({ status: 200, contentType: 'application/json', headers: cors, body: JSON.stringify(GIPHY) }));
-  await page.route(/media\.giphy\.com/, (route) => route.fulfill({ status: 200, contentType: 'image/png', headers: cors, body: PNG }));
-  await page.addInitScript(() => localStorage.setItem('skyreels_giphy_key', 'test-key'));
+  await page.route(/api\.klipy\.com/, (route) => route.fulfill({ status: 200, contentType: 'application/json', headers: cors, body: JSON.stringify(KLIPY) }));
+  await page.route(/static\.klipy\.com/, (route) => route.fulfill({ status: 200, contentType: 'image/png', headers: cors, body: PNG }));
+  await page.addInitScript(() => localStorage.setItem('skyreels_klipy_key', 'test-key'));
   await page.route(/com\.atproto\.repo\.uploadBlob/, (route) => route.fulfill({
     status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' },
     body: JSON.stringify({ blob: { $type: 'blob', ref: { $link: 'bafkreih6d4oyd2yzjnwmrhq6kq3cqsbgnxbudpikkfrqpkmyg5hsw6ce4i' }, mimeType: 'image/png', size: 70 } }),
@@ -199,12 +201,14 @@ test('GIFs: picker with categories, posted as a GIF link', async ({ page }) => {
   const picker = page.locator('[data-composer-panel="gif"]');
   await expect(picker.getByRole('tab', { name: 'Trending' })).toHaveAttribute('aria-selected', 'true');
   await expect(picker.locator('[data-gif]')).toHaveCount(2);
+  // The search box is at the top and says it searches KLIPY.
+  await expect(picker.getByRole('textbox', { name: 'Search GIFs' })).toHaveAttribute('placeholder', 'Search KLIPY');
   await picker.getByRole('tab', { name: 'Happy' }).click();
   await picker.getByRole('button', { name: 'Happy dance' }).click();
   await expect(page.locator('[data-composer-gif]')).toBeVisible();
   await composer(page).getByRole('button', { name: 'Post', exact: true }).click();
   await expect.poll(() => posts(state).length).toBe(1);
-  expect(posts(state)[0].embed).toMatchObject({ $type: 'app.bsky.embed.external', external: { uri: 'https://i.giphy.com/gifA.gif?hh=300&ww=400', title: 'Happy dance' } });
+  expect(posts(state)[0].embed).toMatchObject({ $type: 'app.bsky.embed.external', external: { uri: 'https://static.klipy.com/gifA/md.gif?hh=300&ww=400', title: 'Happy dance' } });
 });
 
 test('who can interact: lists and quotes are written with the post', async ({ page }) => {

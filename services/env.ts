@@ -32,6 +32,6 @@ export const env = {
     /** Gemini API key — optional, feature is a stub. */
     geminiApiKey: import.meta.env.VITE_GEMINI_API_KEY as string | undefined,
 
-    /** GIPHY API key for the composer's GIFs (free at developers.giphy.com). Without it the GIF picker says so. */
-    giphyApiKey: import.meta.env.VITE_GIPHY_API_KEY as string | undefined,
+    /** Replaces the app's own KLIPY key for GIFs (services/gifs.ts), if ever needed. */
+    klipyApiKey: import.meta.env.VITE_KLIPY_API_KEY as string | undefined,
 } as const;

@@ -1,9 +1,11 @@
 import { env } from './env';
 
 /**
- * GIFs for the post composer, from GIPHY (https://developers.giphy.com).
- * Posted the way Bluesky's app posts GIFs: an external link to the .gif file
- * (with its size in ?hh=&ww=), which SkyReels and Bluesky show as the GIF.
+ * GIFs for the post composer and replies, from KLIPY (owner 2026-12-13). Its Tenor-style API
+ * (`https://api.klipy.com/v2/featured|search`, key in `?key=`, pages by `pos` / `next`), as used by
+ * Zulip and Fluxer — KLIPY's own docs can't be read from the cloud sessions.
+ * Posted the way Bluesky's app posts GIFs: an external link to the .gif file (with its size in
+ * ?hh=&ww=), which SkyReels shows as the GIF.
  */
 export interface Gif {
     id: string;
@@ -18,47 +20,87 @@ export interface Gif {
     height: number;
 }
 
-const API = 'https://api.giphy.com/v1/gifs';
+const API = 'https://api.klipy.com/v2';
 
-/** The key: VITE_GIPHY_API_KEY at build time (a key saved on the device wins, used by tests). */
-export const giphyKey = (): string => {
-    try { const k = localStorage.getItem('skyreels_giphy_key'); if (k) return k; } catch { /* private mode */ }
-    return env.giphyApiKey || '';
+/**
+ * The app's KLIPY key (made by the owner, 2026-12-13). A GIF key always ships inside the app's code —
+ * every browser that asks for GIFs sends it — so it is not a secret. VITE_KLIPY_API_KEY replaces it;
+ * a key saved on the device wins (tests).
+ */
+const APP_KEY = 'okYe2K2sYwJBTemD0BxkUEuCSuiXDmuIikGpnZxhkRpd4D7iF6P99FK09nu2EMKa';
+export const klipyKey = (): string => {
+    try { const k = localStorage.getItem('skyreels_klipy_key'); if (k) return k; } catch { /* private mode */ }
+    return env.klipyApiKey || APP_KEY;
 };
 
 /** The picker's categories: trending first, then moods (searched by name). */
 export const GIF_CATEGORIES = ['Trending', 'Happy', 'LOL', 'Love', 'Sad', 'Wow', 'Angry', 'Yes', 'No', 'Thank you', 'Dance', 'Excited', 'Hugs', 'Cats'];
 
+/** KLIPY wants the locale as xx_YY. */
+const locale = () => {
+    try {
+        const l = new Intl.Locale(navigator.language || 'en-US').maximize();
+        return `${l.language}_${l.region || 'US'}`;
+    } catch { return 'en_US'; }
+};
+
+type Media = { url: string; width: number; height: number };
+/** One format, in either of the shapes KLIPY answers with ({url, dims:[w,h]} or {url, width, height}). */
+const media = (m: any): Media | null => {
+    const url = typeof m === 'string' ? m : m?.url;
+    if (!url) return null;
+    const [w, h] = Array.isArray(m?.dims) ? m.dims : [m?.width, m?.height];
+    return { url, width: Number(w) || 0, height: Number(h) || 0 };
+};
+
 const mapGif = (g: any): Gif | null => {
-    const img = g?.images ?? {};
-    const small = img.fixed_width ?? img.fixed_width_downsampled ?? img.downsized ?? img.original;
-    const orig = img.downsized_medium?.url ? img.downsized_medium : img.original;
-    if (!g?.id || !small?.url || !orig?.url) return null;
+    const f = g?.media_formats ?? {};
+    const file = g?.file ?? {};
+    const big = media(f.mediumgif) ?? media(f.gif) ?? media(file.md?.gif) ?? media(file.hd?.gif);
+    const small = media(f.tinygif) ?? media(file.sm?.gif) ?? media(file.sm?.webp) ?? big;
+    const still = media(f.gifpreview) ?? media(f.tinygifpreview) ?? media(file.sm?.jpg) ?? media(file.md?.jpg) ?? small;
+    if (g?.id == null || !big || !small) return null;
+    const size = big.width && big.height ? big : small;
     return {
         id: String(g.id),
-        title: String(g.title || '').trim(),
-        preview: small.webp || small.url,
-        url: `https://i.giphy.com/${g.id}.gif`,
-        still: img.original_still?.url || img.fixed_width_still?.url || small.url,
-        width: Number(orig.width) || Number(small.width) || 1,
-        height: Number(orig.height) || Number(small.height) || 1,
+        title: String(g.title || g.content_description || '').trim(),
+        preview: small.url,
+        url: big.url,
+        still: still?.url || small.url,
+        width: size.width || 1,
+        height: size.height || 1,
     };
 };
 
-/** One page of GIFs: trending (no query) or a search. Throws on failure. */
-export const fetchGifs = async (query: string, offset = 0, limit = 24): Promise<{ gifs: Gif[]; next: number | null }> => {
-    const key = giphyKey();
-    if (!key) throw new Error('NO_KEY');
-    const params = new URLSearchParams({ api_key: key, limit: String(limit), offset: String(offset), rating: 'pg-13', bundle: 'messaging_non_clips' });
+/** One page of GIFs: trending (no query) or a search. `pos` is the page cursor KLIPY gave. Throws on failure. */
+export const fetchGifs = async (query: string, pos = '', limit = 24): Promise<{ gifs: Gif[]; next: string | null }> => {
+    const params = new URLSearchParams({ key: klipyKey(), limit: String(limit), locale: locale(), contentfilter: 'low', media_filter: 'gif,mediumgif,tinygif,gifpreview' });
     if (query) params.set('q', query);
-    const res = await fetch(`${API}/${query ? 'search' : 'trending'}?${params}`);
-    if (!res.ok) throw new Error(`GIPHY answered ${res.status}`);
+    if (pos) params.set('pos', pos);
+    const res = await fetch(`${API}/${query ? 'search' : 'featured'}?${params}`);
+    if (!res.ok) throw new Error(`KLIPY answered ${res.status}`);
     const body = await res.json();
-    const gifs = (body?.data ?? []).map(mapGif).filter(Boolean) as Gif[];
-    const total = Number(body?.pagination?.total_count) || 0;
-    const nextOffset = offset + (Number(body?.pagination?.count) || gifs.length);
-    return { gifs, next: gifs.length && nextOffset < total ? nextOffset : null };
+    const gifs = (body?.results ?? []).map(mapGif).filter(Boolean) as Gif[];
+    const next = body?.next ? String(body.next) : '';
+    return { gifs, next: gifs.length && next && next !== '0' && next !== pos ? next : null };
+};
+
+/** Tells KLIPY a GIF was chosen (asked by Tenor-style APIs, it improves their results). Never fails. */
+export const registerGifShare = (gif: Gif, query: string) => {
+    const params = new URLSearchParams({ key: klipyKey(), id: gif.id, locale: locale() });
+    if (query) params.set('q', query);
+    fetch(`${API}/registershare?${params}`).catch(() => { /* only a statistic */ });
 };
 
 /** The link that is posted for a GIF (Bluesky's way: the size rides along). */
-export const gifLink = (gif: Gif) => `${gif.url}?hh=${gif.height}&ww=${gif.width}`;
+export const gifLink = (gif: Gif) => {
+    try {
+        const u = new URL(gif.url);
+        u.searchParams.set('hh', String(gif.height));
+        u.searchParams.set('ww', String(gif.width));
+        return u.toString();
+    } catch { return gif.url; }
+};
+
+/** The reply / post fields for a GIF (an external link with its still as thumbnail). */
+export const gifExternal = (gif: Gif, alt: string) => ({ uri: gifLink(gif), title: gif.title, description: alt ? `Alt: ${alt}` : '', thumbUrl: gif.still });

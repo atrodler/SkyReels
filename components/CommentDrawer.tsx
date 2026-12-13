@@ -17,6 +17,9 @@ import { usePreferencesQuery, useModerationOpts, useHiddenPostUris } from '../ho
 import { useLikeMutation, useUnlikeMutation } from '../hooks/useQueries';
 import UserHandle from './UserHandle';
 import EmojiDrawer from './EmojiDrawer';
+import SubDrawer from './composer/SubDrawer';
+import GifPicker from './composer/GifPicker';
+import { gifExternal, type Gif } from '../services/gifs';
 interface CommentDrawerProps {
     isOpen: boolean;
     onClose: () => void;
@@ -332,6 +335,10 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
     const unlikeMutation = useUnlikeMutation();
     const { setShareTarget, setShareDrawerOpen } = useAppStore();
     const [isEmojiDrawerOpen, setIsEmojiDrawerOpen] = useState(false);
+    // A GIF from KLIPY instead of photos / a video (owner 2026-12-13); its ALT starts as its title.
+    const [isGifOpen, setIsGifOpen] = useState(false);
+    const [gif, setGif] = useState<{ gif: Gif; alt: string } | null>(null);
+    const [gifAltEditing, setGifAltEditing] = useState(false);
     // From a notification: open the thread down to this reply, one level per back step.
     const { commentFocus, setCommentFocus } = useAppStore();
     const [focusedId, setFocusedId] = useState<string | null>(null);
@@ -369,6 +376,7 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
         restore: (c) => setMenuComment(c ?? null),
     });
     useBackOverlay('commentEmoji', isOpen && isEmojiDrawerOpen, setIsEmojiDrawerOpen);
+    useBackOverlay('commentGif', isOpen && isGifOpen, setIsGifOpen);
 
     const scrollPositionsRef = useRef<Record<string, number>>({});
     const lastIsMaximizedRef = useRef(false);
@@ -517,6 +525,9 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
                 setMenuComment(null);
                 setAttachments((list) => { list.forEach((a) => URL.revokeObjectURL(a.preview)); return []; });
                 setAltEditing(null);
+                setIsGifOpen(false);
+                setGif(null);
+                setGifAltEditing(false);
             }, 400);
         }
         return () => clearTimeout(timeout);
@@ -628,6 +639,8 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
     const handlePickFiles = async (files: FileList | null) => {
         if (!files?.length) return;
         const picked = Array.from(files);
+        setGif(null);
+        setGifAltEditing(false);
         const video = picked.find((f) => f.type.startsWith('video/'));
         if (video) {
             // One video, on its own (Bluesky's rule).
@@ -652,14 +665,17 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
     };
 
     const handlePostComment = async () => {
-        if ((!newComment.trim() && attachments.length === 0) || !post || isSending) return;
+        if ((!newComment.trim() && attachments.length === 0 && !gif) || !post || isSending) return;
         const draftText = newComment;
         const draftFiles = attachments;
+        const draftGif = gif;
+        const gifLinkCard = draftGif ? gifExternal(draftGif.gif, draftGif.alt.trim()) : undefined;
         const target = replyingTo;
         const tempId = `local-${Date.now()}`;
         const comment: Comment = {
             id: tempId, author: currentUser || CURRENT_USER, text: draftText, createdAt: 'now', createdIso: new Date().toISOString(), likesCount: 0, isLiked: false,
             media: draftFiles.length ? draftFiles.map((a) => ({ kind: a.kind, thumb: a.kind === 'video' ? '' : a.preview, url: a.preview, alt: a.alt || undefined, aspectRatio: a.size ? a.size.width / a.size.height : undefined })) : undefined,
+            external: gifLinkCard ? { uri: gifLinkCard.uri, title: gifLinkCard.title || gifLinkCard.uri, description: gifLinkCard.description || undefined, thumb: gifLinkCard.thumbUrl } : undefined,
         };
         const insert = (c: Comment) => {
             if (target) {
@@ -684,6 +700,8 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
         setNewComment('');
         setAttachments([]);
         setAltEditing(null);
+        setGif(null);
+        setGifAltEditing(false);
         setReplyingTo(null);
         if (!post.uri || post.uri.includes('mock')) return;
         setIsSending(true);
@@ -701,6 +719,7 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
                 undefined,
                 video ? undefined : draftFiles.map((a) => a.file),
                 video ? { video: { file: video.file, alt: video.alt || undefined, aspectRatio: video.size } } : { alts: draftFiles.map((a) => a.alt) },
+                gifLinkCard ? { external: gifLinkCard } : undefined,
             );
             if (created) replace(tempId, { ...comment, id: created.uri, uri: created.uri, cid: created.cid });
         } catch (e: any) {
@@ -708,6 +727,7 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
             replace(tempId, null);
             setNewComment(draftText);
             setAttachments(draftFiles);
+            setGif(draftGif);
             showToast(e?.message && /video/i.test(e.message) ? e.message : "Couldn't send the reply");
         } finally {
             setIsSending(false);
@@ -1039,6 +1059,39 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
                         </div>
                     )}
 
+                    {gif && (
+                        <div data-reply-gif className="mb-2 px-1">
+                            <div className="flex items-center gap-2">
+                                <div className="relative h-12 rounded-lg bg-zinc-900 flex-shrink-0" style={{ aspectRatio: `${gif.gif.width} / ${gif.gif.height}`, maxWidth: 96 }}>
+                                    <img src={gif.gif.preview} alt={gif.alt} className="w-full h-full rounded-lg object-cover" />
+                                    <button onClick={() => { setGif(null); setGifAltEditing(false); }} aria-label="Remove GIF" className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-zinc-800 border border-white/10 flex items-center justify-center text-white">
+                                        <Icons.X size={10} strokeWidth={3} />
+                                    </button>
+                                    <button onClick={() => setGifAltEditing((v) => !v)} aria-label="Describe it (ALT)"
+                                        className={`absolute bottom-0.5 left-0.5 text-[7.5px] font-black rounded px-1 py-[2px] ${gif.alt ? 'bg-white text-black' : 'bg-black/70 text-white'}`}>
+                                        {gif.alt ? 'ALT' : '+ALT'}
+                                    </button>
+                                </div>
+                                {!gifAltEditing && <span className="text-[10px] text-zinc-500 leading-tight">GIF · tap ALT to describe it</span>}
+                            </div>
+                            {gifAltEditing && (
+                                <div className="mt-2 flex items-center gap-2">
+                                    <input
+                                        autoFocus
+                                        aria-label="Description (ALT)"
+                                        value={gif.alt}
+                                        maxLength={2000}
+                                        onChange={(e) => { const v = e.target.value; setGif((g) => g && { ...g, alt: v }); }}
+                                        onKeyDown={(e) => { if (e.key === 'Enter') setGifAltEditing(false); }}
+                                        placeholder="Describe this GIF"
+                                        className="flex-1 min-w-0 bg-zinc-900 border border-white/10 rounded-xl px-3 h-9 text-[13px] text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-blue-500/40"
+                                    />
+                                    <button onClick={() => setGifAltEditing(false)} className="h-9 px-3 rounded-xl bg-white/10 text-[12px] font-bold">Done</button>
+                                </div>
+                            )}
+                        </div>
+                    )}
+
                     {attachments.length > 0 && (
                         <div data-reply-attachments className="mb-2 px-1">
                             <div className="flex items-center gap-2">
@@ -1088,13 +1141,21 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
                             <Icons.ImagePlus size={21} />
                         </button>
                         <button
+                            onClick={() => setIsGifOpen(true)}
+                            aria-label="GIF"
+                            data-reply-gif-button
+                            className="h-9 px-1 rounded-xl flex items-center justify-center shrink-0 hover:bg-emerald-500/10 transition-colors"
+                        >
+                            <span className="text-[10px] font-black border-2 border-emerald-400 text-emerald-400 rounded-[5px] px-[3px] leading-[13px]">GIF</span>
+                        </button>
+                        <button
                             onClick={() => setIsEmojiDrawerOpen(true)}
                             className={`p-2 pl-1 rounded-xl transition-colors shrink-0 ${isEmojiDrawerOpen ? 'bg-yellow-500/20 text-yellow-300' : 'text-yellow-400 hover:bg-yellow-500/10'}`}
                         >
                             <Icons.Smile size={22} />
                         </button>
 
-                        <div className="flex-1 bg-zinc-900 border border-white/10 rounded-[22px] px-4 py-2 flex items-center focus-within:border-blue-500/40 transition-all min-h-[42px]">
+                        <div className="flex-1 min-w-0 bg-zinc-900 border border-white/10 rounded-[22px] px-4 py-2 flex items-center focus-within:border-blue-500/40 transition-all min-h-[42px]">
                             <label htmlFor="comment-input" className="sr-only">Add a comment</label>
                             <textarea
                                 id="comment-input"
@@ -1103,7 +1164,7 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
                                 value={newComment}
                                 onChange={(e) => setNewComment(e.target.value)}
                                 placeholder="Join the discussion..."
-                                className="flex-1 bg-transparent text-[15px] text-zinc-100 focus:outline-none placeholder-zinc-700 resize-none max-h-80 leading-tight font-medium py-1"
+                                className="flex-1 min-w-0 w-full bg-transparent text-[15px] text-zinc-100 focus:outline-none placeholder-zinc-700 resize-none max-h-80 leading-tight font-medium py-1"
                                 onKeyDown={(e) => {
                                     if (e.key === 'Enter' && !e.shiftKey) {
                                         e.preventDefault();
@@ -1114,9 +1175,9 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
                         </div>
                         <button
                             onClick={handlePostComment}
-                            disabled={(!newComment.trim() && attachments.length === 0) || isSending}
+                            disabled={(!newComment.trim() && attachments.length === 0 && !gif) || isSending}
                             aria-label="Send reply"
-                            className={`h-10 w-10 rounded-full flex items-center justify-center transition-all active:scale-90 flex-shrink-0 ${(newComment.trim() || attachments.length > 0) && !isSending ? 'bg-blue-600 text-white shadow-lg shadow-blue-900/20' : 'bg-white/5 text-zinc-800 border border-white/5 cursor-not-allowed'}`}
+                            className={`h-10 w-10 rounded-full flex items-center justify-center transition-all active:scale-90 flex-shrink-0 ${(newComment.trim() || attachments.length > 0 || gif) && !isSending ? 'bg-blue-600 text-white shadow-lg shadow-blue-900/20' : 'bg-white/5 text-zinc-800 border border-white/5 cursor-not-allowed'}`}
                         >
                             {isSending ? <Icons.Loader2 size={17} className="animate-spin" /> : <Icons.SendHorizontal size={17} strokeWidth={2.5} />}
                         </button>
@@ -1129,6 +1190,16 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
                 onClose={() => setIsEmojiDrawerOpen(false)} 
                 onSelectEmoji={(emoji) => setNewComment(prev => prev + emoji)} 
             />
+
+            <SubDrawer id="replyGif" isOpen={isOpen && isGifOpen} onClose={() => setIsGifOpen(false)} title="Choose a GIF" height="78%">
+                {isGifOpen && <GifPicker onPick={(g) => {
+                    attachments.forEach((a) => URL.revokeObjectURL(a.preview));
+                    setAttachments([]);
+                    setAltEditing(null);
+                    setGif({ gif: g, alt: g.title });
+                    setIsGifOpen(false);
+                }} />}
+            </SubDrawer>
 
             {enlargedMedia && (() => {
                 const c = enlargedMedia.comment;

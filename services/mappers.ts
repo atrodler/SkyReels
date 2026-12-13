@@ -253,7 +253,10 @@ export const externalImageOf = (uri: string): { url: string; gif: boolean; aspec
       return id ? { url: `https://i.giphy.com/${id}.gif`, gif: true, aspectRatio: w && h ? w / h : undefined } : null;
    }
    const ext = u.pathname.toLowerCase().match(/\.(gif|png|jpe?g|webp)$/)?.[1];
-   return ext ? { url: uri, gif: ext === 'gif' } : null;
+   if (!ext) return null;
+   // KLIPY's GIFs (and others posted Bluesky's way) carry their size in ?hh=&ww=.
+   const w = Number(u.searchParams.get('ww')), h = Number(u.searchParams.get('hh'));
+   return { url: uri, gif: ext === 'gif', aspectRatio: w && h ? w / h : undefined };
 };
 
 /** A post quoted in a reply's embed: the post, null if it can't be shown, undefined if none. */

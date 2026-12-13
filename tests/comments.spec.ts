@@ -331,3 +331,24 @@ test('opening the comments again reads the replies again', async ({ page }) => {
   await page.locator('div[class*="right-[10px]"][class*="w-[44px]"]').first().locator('button').nth(2).click();
   await expect(reply(page, T_QUOTE)).toBeVisible();
 });
+
+test('a reply can be a GIF from KLIPY: picker from the GIF button, shown at once, posted as a GIF link', async ({ page }) => {
+  const state = await openComments(page);
+  // After the fake Bluesky's routes, so these win.
+  const fmt = (name: string, w: number, h: number) => ({ url: `https://static.klipy.com/gifC/${name}`, dims: [w, h] });
+  await page.route(/api\.klipy\.com/, (route) => route.fulfill(json({ results: [{ id: 'gifC', title: 'Thumbs up', media_formats: { mediumgif: fmt('md.gif', 300, 200), tinygif: fmt('sm.gif', 150, 100), gifpreview: fmt('still.jpg', 300, 200) } }], next: '' })));
+  await page.route(/static\.klipy\.com/, (route) => route.fulfill({ status: 200, headers: CORS, contentType: 'image/png', body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64') }));
+  await page.locator('[data-reply-gif-button]').click();
+  const picker = page.locator('[data-composer-panel="replyGif"]');
+  await expect(picker.getByRole('textbox', { name: 'Search GIFs' })).toHaveAttribute('placeholder', 'Search KLIPY');
+  await picker.getByRole('button', { name: 'Thumbs up' }).click();
+  await expect(picker).toHaveCount(0);
+  await expect(page.locator('[data-reply-gif]')).toBeVisible();
+  await page.getByRole('button', { name: 'Send reply' }).click();
+  const posted = () => writes(state, 'com.atproto.repo.createRecord').find((w: any) => w.body?.collection === 'app.bsky.feed.post');
+  await expect.poll(() => posted()?.body.record.embed).toMatchObject({
+    $type: 'app.bsky.embed.external',
+    external: { uri: 'https://static.klipy.com/gifC/md.gif?hh=200&ww=300', title: 'Thumbs up', description: 'Alt: Thumbs up' },
+  });
+  expect(posted()!.body.record.reply).toBeTruthy();
+});
