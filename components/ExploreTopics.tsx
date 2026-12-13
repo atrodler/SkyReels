@@ -316,8 +316,10 @@ export const FeedsTopicIsland: React.FC<{
                     onClick={onOpen}
                     {...dragUp}
                     // Down first when opening; back up a moment after the grid when closing.
-                    style={{ touchAction: 'none', transition: `transform 400ms ${EASE} ${isOpen ? '0ms' : '180ms'}` }}
-                    className={`h-[40px] pl-[7px] pr-3 rounded-full bg-black/50 backdrop-blur-xl border border-white/10 shadow-[0_8px_30px_rgba(0,0,0,0.45)] flex items-center gap-2 text-[12.5px] font-bold text-white ${isOpen ? 'translate-y-[calc(100%+16px)]' : 'translate-y-0 pointer-events-auto'}`}
+                    // Inline transforms: Tailwind's CDN writes a class's CSS only after it first appears,
+                    // which made the hidden grid start open and slide down when the page opened.
+                    style={{ touchAction: 'none', transform: isOpen ? 'translateY(calc(100% + 16px))' : 'translateY(0)', transition: `transform 400ms ${EASE} ${isOpen ? '0ms' : '180ms'}` }}
+                    className={`h-[40px] pl-[7px] pr-3 rounded-full bg-black/50 backdrop-blur-xl border border-white/10 shadow-[0_8px_30px_rgba(0,0,0,0.45)] flex items-center gap-2 text-[12.5px] font-bold text-white ${isOpen ? '' : 'pointer-events-auto'}`}
                 >
                     <span className="w-[26px] h-[26px] rounded-full bg-white text-black flex items-center justify-center"><CurrentIcon size={13} strokeWidth={2.25} /></span>
                     {current.label}
@@ -328,7 +330,8 @@ export const FeedsTopicIsland: React.FC<{
                 role="dialog"
                 aria-label="Feed topics"
                 aria-hidden={!isOpen}
-                className={`absolute left-3 right-3 bottom-3 mx-auto max-w-[456px] rounded-[28px] bg-black/60 backdrop-blur-xl border border-white/10 shadow-[0_8px_30px_rgba(0,0,0,0.45)] p-3 transition-transform duration-[400ms] ease-[cubic-bezier(0.32,0.72,0,1)] will-change-transform ${isOpen ? 'translate-y-0 pointer-events-auto' : 'translate-y-[calc(100%+16px)]'}`}
+                className={`absolute left-3 right-3 bottom-3 mx-auto max-w-[456px] rounded-[28px] bg-black/60 backdrop-blur-xl border border-white/10 shadow-[0_8px_30px_rgba(0,0,0,0.45)] p-3 transition-transform duration-[400ms] ease-[cubic-bezier(0.32,0.72,0,1)] will-change-transform ${isOpen ? 'pointer-events-auto' : ''}`}
+                style={{ transform: isOpen ? 'translateY(0)' : 'translateY(calc(100% + 16px))' }}
             >
                 <div className="w-9 h-1 rounded-full bg-white/20 mx-auto mb-3" />
                 <div className="grid grid-cols-4 gap-2">
