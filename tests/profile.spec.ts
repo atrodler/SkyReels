@@ -373,7 +373,7 @@ const openBareProfile = async (page: Page, feed?: any[]) => {
 
 test('no photo or banner: the glow comes from the latest post with a picture', async ({ page }) => {
   const glow = await openBareProfile(page);
-  await expect(glow.locator('img')).toHaveAttribute('src', /img\.mock\.test\/(portrait|landscape)/);
+  await expect(glow).toHaveAttribute('data-glow-source', /img\.mock\.test\/(portrait|landscape)/);
 });
 
 test('no pictures at all: a neutral glow in whites and greys, never none', async ({ page }) => {
@@ -403,10 +403,13 @@ test('the glow comes from the photo; a nearly black photo is skipped for the ban
   await expect(page.getByText('A portrait photo with a caption').first()).toBeVisible();
   await page.waitForTimeout(1200);
   await dock(page, 4).click();
-  await expect(page.locator('[data-profile-glow]').filter({ visible: true }).first().locator('img')).toHaveAttribute('src', ALICE.banner);
+  await expect(page.locator('[data-profile-glow]').filter({ visible: true }).first()).toHaveAttribute('data-glow-source', ALICE.banner);
 });
 
-test('the glow is made from the profile photo first', async ({ page }) => {
+test("the glow is a mix of the profile photo's colours, not the photo itself", async ({ page }) => {
   await openProfile(page);
-  await expect(page.locator('[data-profile-glow]').filter({ visible: true }).first().locator('img')).toHaveAttribute('src', ALICE.avatar);
+  const glow = page.locator('[data-profile-glow]').filter({ visible: true }).first();
+  await expect(glow).toHaveAttribute('data-glow-source', ALICE.avatar);
+  await expect(glow).toHaveAttribute('data-glow-mix', 'true');
+  await expect(glow.locator('img')).toHaveCount(0);
 });

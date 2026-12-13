@@ -4,7 +4,7 @@ import React, { useEffect, useState, useRef } from 'react';
 import { useOpeningSlide } from '../hooks/useOpeningSlide';
 import { Icons, PUBLIC_SERVERS, linkifyText, extractProfileLinks } from '../constants';
 import { User } from '../types';
-import ProfileGlow, { GLOW_OVERLAP, useGlowSrc } from './ProfileGlow';
+import ProfileGlow, { GLOW_OVERLAP, useGlow } from './ProfileGlow';
 import ProfileSummary, { PROFILE_ACTION_BUTTON, PROFILE_ACTION_ICON, profileMainButton } from './ProfileSummary';
 import { getProfile } from '../services/atp';
 import { useFollowMutation, useUnfollowMutation } from '../hooks/useQueries';
@@ -209,7 +209,7 @@ const UserCardModal: React.FC<UserCardModalProps> = ({ user, onClose, onOpenProf
         }
     };
 
-    const glowSrc = useGlowSrc(internalUser);
+    const glow = useGlow(internalUser);
     if (!isRendered || !internalUser) return null;
 
     const cleanHandle = internalUser.handle.replace('@', '');
@@ -269,7 +269,7 @@ const UserCardModal: React.FC<UserCardModalProps> = ({ user, onClose, onOpenProf
                     is dragged up and is complete once the card has become the full profile. */}
                 <div className="absolute inset-x-0 top-0 overflow-hidden pointer-events-none -z-10" style={{ borderRadius: 'inherit', height: glowHeight }}>
                     <ProfileGlow
-                        src={glowSrc}
+                        glow={glow}
                         height={glowHeight}
                         amount={isNavigating ? 1 : Math.max(0, -dragOffset) / Math.max(1, drawerMetricsRef.current.top)}
                         transition={isDragging ? 'none' : `opacity ${ANIMATION_DURATION}ms ${ANIMATION_EASING}`}

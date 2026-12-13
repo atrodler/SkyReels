@@ -5,7 +5,7 @@ import { RefreshIndicator } from './RefreshIndicator';
 import { flushSync } from 'react-dom';
 import { useBackState } from '../hooks/useBackState';
 import ProfileTabsBar from './ProfileTabsBar';
-import ProfileGlow, { GLOW_OVERLAP, useGlowSrc, useHeightOf } from './ProfileGlow';
+import ProfileGlow, { GLOW_OVERLAP, useGlow, useHeightOf } from './ProfileGlow';
 import { useSwipePager } from '../hooks/useSwipePager';
 import { Icons, CURRENT_USER, linkifyText, extractProfileLinks } from '../constants';
 import { getAuthorFeed, getActorFeeds, getActorLists, getActorStarterPacks, followUser, unfollowUser, getProfile, type StarterPackInfo } from '../services/atp';
@@ -836,7 +836,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
     };
 
     // A hook: before the early return for an open post.
-    const glowSrc = useGlowSrc(fullProfile ? { ...user, bannerUrl: fullProfile.bannerUrl ?? user.bannerUrl, avatarUrl: fullProfile.avatarUrl || user.avatarUrl } : user);
+    const glow = useGlow(fullProfile ? { ...user, bannerUrl: fullProfile.bannerUrl ?? user.bannerUrl, avatarUrl: fullProfile.avatarUrl || user.avatarUrl } : user);
 
     if (selectedPost) {
         // A post that isn't in this profile's list (from a notification, a search,
@@ -923,7 +923,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
                 {/* Header Toolbar */}
                 <div data-profile-bar data-glass={barIsGlass || undefined} className={`flex items-start justify-between px-3 pt-[7px] sticky top-0 z-[160] h-[52px] transition-colors duration-300 ${barIsGlass ? 'bg-[#0a0a0a]/60 backdrop-blur-xl' : 'bg-transparent'} ${isFocusLocked ? 'opacity-0 pointer-events-none' : 'opacity-100 pointer-events-auto'}`}>
                     <div aria-hidden data-bar-glow className={`absolute inset-0 overflow-hidden -z-10 pointer-events-none transition-opacity duration-300 ${barIsGlass ? 'opacity-[0.55]' : 'opacity-0'}`}>
-                        <ProfileGlow src={glowSrc} height={52} strip />
+                        <ProfileGlow glow={glow} height={52} strip />
                     </div>
                     <div className="flex items-center gap-1 flex-shrink-0 min-w-[88px]">
                         {onBack && !isCurrentUser && (
@@ -955,7 +955,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
                 {/* Everything below the toolbar follows a pull to refresh (the toolbar stays). */}
                 <div className="relative" style={{ transform: pullTransform(), transition: pullTransitionCss }}>
                 {/* The glow starts at the screen's top, behind the bar (this layer starts under it). */}
-                <ProfileGlow src={glowSrc} top={-52} height={glowHeight} />
+                <ProfileGlow glow={glow} top={-52} height={glowHeight} />
                 {/* Same layout as the profile card (UserCardModal), so opening it from there is seamless. */}
                 <div ref={summaryRef} className="relative z-10 px-[25px] pt-2 pb-6">
                     <ProfileSummary
