@@ -138,6 +138,32 @@ const mixOf = (colors: [number, number, number][]) => {
     ].filter(Boolean).join(', ');
 };
 
+/**
+ * The aura (owner 2026-12-13, design "B", docs/design/profile/options-9-aura.png): each colour is its own soft
+ * layer that fades out at its own depth, with a curved, slightly leaning lower edge, so the glow has no straight
+ * line where it ends. [colour, x %, y %, width %, height %, reach (share of the glow's height), lean %].
+ * The colours: 0 top left, 1 top right, 2 bottom left, 3 bottom right, 4 the most vivid, in the middle.
+ */
+const AURA: [number, number, number, number, number, number, number][] = [
+    [0, 10, 12, 60, 120, 0.55, -10], [1, 90, 10, 60, 120, 1, 8], [4, 48, 36, 45, 120, 0.8, -6],
+    [2, 24, 70, 50, 130, 1, 12], [3, 78, 66, 45, 130, 0.66, -12],
+];
+/** Whatever reaches furthest is black a little before the bottom (the grid). */
+const AURA_GUARD = 'linear-gradient(to bottom, black 92%, transparent 100%)';
+const NEUTRAL_COLOURS = ['rgba(255,255,255,0.5)', 'rgba(205,205,205,0.42)', 'rgba(150,150,150,0.32)', 'rgba(110,110,110,0.28)', 'rgba(235,235,235,0.38)'];
+const Aura: React.FC<{ colours: (string | undefined)[]; blur: number }> = ({ colours, blur }) => (
+    <>
+        {AURA.filter(([i]) => colours[i]).map(([i, x, y, w, h, reach, lean]) => {
+            const edge = `radial-gradient(${w * 1.4}% ${reach * 100}% at ${x + lean}% 0%, black 35%, transparent 100%)`;
+            return (
+                <div key={i} data-aura-layer className="absolute inset-0" style={{ WebkitMaskImage: edge, maskImage: edge }}>
+                    <div className="absolute -inset-[12%]" style={{ background: `radial-gradient(${w}% ${h}% at ${x}% ${y}%, ${colours[i]}, transparent 72%)`, filter: `blur(${blur}px) saturate(1.25)` }} />
+                </div>
+            );
+        })}
+    </>
+);
+
 /** Full colour down to 20 %, then a long ease out to nothing at the bottom (smoothstep, so no visible start or end). */
 const EASED_FADE = `linear-gradient(to bottom, ${[0, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 0.95, 1]
     .map((t) => { const x = Math.max(0, (t - 0.2) / 0.8); const a = 1 - x * x * (3 - 2 * x); return `rgba(0,0,0,${a.toFixed(3)}) ${Math.round(t * 100)}%`; }).join(', ')})`;
@@ -149,8 +175,10 @@ const ProfileGlow: React.FC<{ glow?: Glow | null; amount?: number; className?: s
     const [failed, setFailed] = useState(false);
     useEffect(() => setFailed(false), [glow?.src]);
     // An eased fade to black (owner 2026-12-13: smooth, like the card's, never a line where it ends).
-    const fade = strip ? 'none' : EASED_FADE;
     const neutral = glow === null || failed;
+    // The aura ends by itself; only the colour wash (colours that couldn't be read) needs the straight fade.
+    const aura = !strip && (neutral || !!glow?.colors);
+    const fade = strip ? 'none' : aura ? AURA_GUARD : EASED_FADE;
     return (
         <div
             aria-hidden
@@ -162,7 +190,9 @@ const ProfileGlow: React.FC<{ glow?: Glow | null; amount?: number; className?: s
             className={`absolute inset-x-0 overflow-hidden pointer-events-none ${className}`}
             style={{ top, height, opacity: strip ? 1 : GLOW_OPACITY * Math.max(0, Math.min(1, amount)), transition, WebkitMaskImage: fade, maskImage: fade }}
         >
-            {glow === undefined ? null : neutral
+            {glow === undefined ? null : aura
+                ? <Aura colours={neutral ? NEUTRAL_COLOURS : glow!.colors!.map(tone)} blur={neutral ? 20 : 26} />
+                : neutral
                 ? <div className="absolute inset-0" style={{ background: NEUTRAL, filter: 'blur(20px)' }} />
                 : glow!.colors
                     ? <div className="absolute -inset-[10%]" style={{ background: mixOf(glow!.colors), filter: 'blur(24px) saturate(1.25)' }} />
