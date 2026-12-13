@@ -1,5 +1,5 @@
 import type { SharedFeed } from '../utils/share';
-import React, { createContext, useContext, useState, useCallback, ReactNode } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, ReactNode } from 'react';
 import { User, Post, Conversation } from '../types';
 import type { ReportTarget } from '../utils/reportReasons';
 
@@ -156,6 +156,16 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
    const [pendingChatUser, setPendingChatUser] = useState<User | null>(null);
 
    const [isGlobalMuted, setIsGlobalMuted] = useState(true);
+   // Owner 2026-12-13: videos start muted, and turning the device's volume up turns the sound on.
+   // The Android app tells the page (MainActivity → "skyreelsvolumeup"); a computer's volume key
+   // reaches the page as a key. A phone's browser never tells a web page about its volume keys.
+   useEffect(() => {
+      const unmute = () => setIsGlobalMuted(false);
+      const onKey = (e: KeyboardEvent) => { if (e.key === 'AudioVolumeUp') unmute(); };
+      window.addEventListener('skyreelsvolumeup', unmute);
+      window.addEventListener('keydown', onKey);
+      return () => { window.removeEventListener('skyreelsvolumeup', unmute); window.removeEventListener('keydown', onKey); };
+   }, []);
    const [isPaused, setIsPaused] = useState(false);
    const [isUserPaused, setIsUserPaused] = useState(false);
    const [isFullScreenHeld, setIsFullScreenHeld] = useState(false);

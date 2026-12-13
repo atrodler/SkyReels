@@ -381,3 +381,16 @@ test('a double tap on a video likes it without pausing it, not even for a moment
   expect((await samples).some(Boolean)).toBe(false);
   await expect(page.locator('[data-active]').getByRole('button', { name: 'Play' })).toHaveCount(0);
 });
+
+test('videos start muted; turning the volume up turns the sound on (Android app event, or a volume key)', async ({ page }) => {
+  await openApp(page);
+  const root = page.locator('[data-sound]');
+  await expect(root).toHaveAttribute('data-sound', 'off');
+  await page.evaluate(() => window.dispatchEvent(new Event('skyreelsvolumeup')));
+  await expect(root).toHaveAttribute('data-sound', 'on');
+  await page.reload();
+  await expect(page.getByText('A portrait photo with a caption').first()).toBeVisible();
+  await expect(root).toHaveAttribute('data-sound', 'off');
+  await page.evaluate(() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'AudioVolumeUp' })));
+  await expect(root).toHaveAttribute('data-sound', 'on');
+});
