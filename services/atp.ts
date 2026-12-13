@@ -1046,7 +1046,9 @@ export const getSavedFeeds = async (): Promise<any[]> => {
     if (feedUris.length === 0) return [];
 
     const gens = await agent.app.bsky.feed.getFeedGenerators({ feeds: feedUris });
-    return gens.data.feeds.map((f: any) => {
+    // In the order they are saved (the order Manage feeds stores), not the server's.
+    const at = (uri: string) => feedUris.indexOf(uri);
+    return [...gens.data.feeds].sort((a: any, b: any) => at(a.uri) - at(b.uri)).map((f: any) => {
         const item = items.find((i: any) => i.value === f.uri);
         return {
             id: f.uri,
@@ -1103,6 +1105,30 @@ export const togglePinFeed = async (feedUri: string) => {
     const i = items.findIndex((it: any) => it.value === feedUri);
     if (i >= 0) items[i] = { ...items[i], pinned: !items[i].pinned };
     else items.push({ type: 'feed', value: feedUri, pinned: true, id: Math.random().toString(36).substring(7) });
+    await agent.app.bsky.actor.putPreferences({ preferences: [...others, { $type: 'app.bsky.actor.defs#savedFeedsPrefV2', items }] });
+};
+
+/** Stores what Manage feeds shows: which feeds stay saved, which are pinned, and their order
+ *  (`savedFeedsPrefV2`, shared with the official app). Lists and Following keep their places.
+ *  `feeds` = the drawer's feeds (custom feeds only, in order); `shown` = the feeds it opened with
+ *  (a saved feed it never showed, e.g. one that failed to load, is left as it is). Throws on failure. */
+export const saveFeedLayout = async (feeds: { uri: string; pinned: boolean }[], shown: string[]) => {
+    const prefs = await agent.app.bsky.actor.getPreferences();
+    const others = prefs.data.preferences.filter((p: any) => p.$type !== 'app.bsky.actor.defs#savedFeedsPrefV2');
+    const pref = prefs.data.preferences.find((p: any) => p.$type === 'app.bsky.actor.defs#savedFeedsPrefV2') as any;
+    const old: any[] = pref ? pref.items : [];
+    const next = feeds.map((f) => {
+        const item = old.find((i) => i.type === 'feed' && i.value === f.uri);
+        return item ? { ...item, pinned: f.pinned } : { type: 'feed', value: f.uri, pinned: f.pinned, id: Math.random().toString(36).substring(7) };
+    });
+    // Each feed slot takes the next feed in the new order; removed feeds leave no slot.
+    const items: any[] = [];
+    let n = 0;
+    for (const item of old) {
+        if (item.type !== 'feed' || !shown.includes(item.value)) items.push(item);
+        else if (n < next.length) items.push(next[n++]);
+    }
+    items.push(...next.slice(n));
     await agent.app.bsky.actor.putPreferences({ preferences: [...others, { $type: 'app.bsky.actor.defs#savedFeedsPrefV2', items }] });
 };
 

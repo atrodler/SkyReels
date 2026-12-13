@@ -224,3 +224,20 @@ test('Explore fills in by itself when the first answers come back empty', async 
   // Nobody pulls down: the next try (a moment later) fills it.
   await expect(grid.first()).toBeVisible({ timeout: 15000 });
 });
+
+test('pins and Mix choices are kept when the app is opened again', async ({ page }) => {
+  await openExplore(page);
+  const sheet = await openSheet(page);
+  await sheet.getByRole('button', { name: 'Pin Food to the bar' }).click();
+  await sheet.getByRole('switch', { name: 'Movies in Mix' }).click();
+  await expect(sheet.getByRole('switch', { name: 'Movies in Mix' })).toHaveAttribute('aria-checked', 'true');
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(500);
+  await page.reload();
+  await expect(page.getByText('A portrait photo with a caption').first()).toBeVisible();
+  await page.locator('div[class*="z-[66]"] button').nth(1).click();
+  await expect(bar(page).getByRole('tab', { name: 'Art' })).toBeVisible();
+  await expect(bar(page).getByRole('tab', { name: 'Food' })).toHaveCount(0);
+  const again = await openSheet(page);
+  await expect(again.getByRole('switch', { name: 'Movies in Mix' })).toHaveAttribute('aria-checked', 'true');
+});

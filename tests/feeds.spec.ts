@@ -310,3 +310,27 @@ test('feed rules: rules of one group of sources stay with it; an apostrophe is k
   expect(list.only.length + list.out.length).toBe(0);
   expect(r.out.map((x) => x.label)).toEqual(['Repeats']);
 });
+
+test('My Feeds: a feed unpinned there is stored on Bluesky and stays unpinned when the app opens again', async ({ page }) => {
+  const { state } = await mockBluesky(page) as any;
+  await page.goto('/');
+  await expect(page.getByText('A portrait photo with a caption').first()).toBeVisible();
+  await page.waitForLoadState('networkidle');
+  const openMyFeeds = async () => {
+    await page.getByRole('button', { name: 'Open menu' }).first().click();
+    await page.getByText('My Feeds', { exact: true }).first().click();
+    await expect(page.getByText('Explore more feeds').first()).toBeVisible();
+  };
+  await openMyFeeds();
+  await page.getByRole('button', { name: 'Manage', exact: true }).click();
+  await page.getByRole('button', { name: 'Unpin Mock Photos' }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await page.getByRole('button', { name: 'Done', exact: true }).click();
+  await expect.poll(() => state.preferences.find((p: any) => p.$type === 'app.bsky.actor.defs#savedFeedsPrefV2')?.items[0]?.pinned).toBe(false);
+  await page.waitForTimeout(1500); // the device copy is written
+  await page.reload();
+  await expect(page.getByText('A portrait photo with a caption').first()).toBeVisible();
+  await openMyFeeds();
+  await page.getByRole('button', { name: 'Manage', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Pin Mock Photos' })).toHaveAttribute('aria-pressed', 'false');
+});

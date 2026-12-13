@@ -13,8 +13,12 @@ interface ManageFeedsDrawerProps {
     onFeedInfo?: (feed: any) => void;
     onFeedSelect?: (feedName: string) => void;
     onDiscoverFeeds?: () => void;
-    onSave?: (feeds: any[]) => void;
+    /** Called when the drawer closes with feeds pinned, unpinned, moved or removed: the new list and the feeds it opened with. */
+    onSave?: (feeds: any[], openedWith: any[]) => void;
 }
+
+/** What is stored: order, pins, which feeds. */
+const layoutOf = (feeds: any[]) => JSON.stringify(feeds.map(f => [f.uri ?? f.id, !!f.viewerState?.isPinned]));
 
 const ManageFeedsDrawer: React.FC<ManageFeedsDrawerProps> = ({ isOpen, onClose, feeds, setFeeds, onFeedInfo, onFeedSelect, onDiscoverFeeds, onSave }) => {
     const [isRendered, setIsRendered] = useState(false);
@@ -26,6 +30,9 @@ const ManageFeedsDrawer: React.FC<ManageFeedsDrawerProps> = ({ isOpen, onClose, 
 
     // Undo / Snapshot State
     const initialFeedsRef = useRef<any[]>([]);
+    const openedWithRef = useRef<any[]>([]);
+    const feedsRef = useRef(feeds);
+    feedsRef.current = feeds;
 
     // Drag State (Drawer)
     const drawerRef = useRef<HTMLDivElement>(null);
@@ -46,8 +53,11 @@ const ManageFeedsDrawer: React.FC<ManageFeedsDrawerProps> = ({ isOpen, onClose, 
             if (JSON.stringify(sorted.map(f => f.id)) !== JSON.stringify(feeds.map(f => f.id))) {
                 setFeeds(sorted);
             }
+            openedWithRef.current = sorted;
 
-        } else {
+        } else if (isRendered) {
+            // Owner 2026-12-13: pins and order came back after reopening the app; they were never stored.
+            if (layoutOf(feedsRef.current) !== layoutOf(openedWithRef.current)) onSave?.(feedsRef.current, openedWithRef.current);
             setIsAnimating(false);
             timeout = setTimeout(() => setIsRendered(false), 400); // 400ms
         }
@@ -157,7 +167,6 @@ const ManageFeedsDrawer: React.FC<ManageFeedsDrawerProps> = ({ isOpen, onClose, 
     const handleDone = () => {
         setIsManageMode(false);
         setSelectedFeedIds(new Set());
-        if (onSave) onSave(feeds);
         if (!isManageMode) onClose();
     };
 
@@ -306,7 +315,7 @@ const ManageFeedsDrawer: React.FC<ManageFeedsDrawerProps> = ({ isOpen, onClose, 
                                             {isManageMode ? (
                                                 isFollowing ? <div className="px-2 text-gray-600 text-[8px] font-bold uppercase tracking-tight">Main Tab</div> : (
                                                     <>
-                                                        <button onClick={(e) => handleIndividualPinToggle(feed.id, e)} className={`p-1.5 rounded-lg transition-colors ${isPinned ? 'text-blue-500' : 'text-gray-600'}`}><Icons.Pin size={16} className={isPinned ? 'fill-current' : ''} /></button>
+                                                        <button onClick={(e) => handleIndividualPinToggle(feed.id, e)} aria-label={`${isPinned ? "Unpin" : "Pin"} ${feed.name}`} aria-pressed={!!isPinned} className={`p-1.5 rounded-lg transition-colors ${isPinned ? 'text-blue-500' : 'text-gray-600'}`}><Icons.Pin size={16} className={isPinned ? 'fill-current' : ''} /></button>
                                                         <div className="text-gray-600 p-1.5"><Icons.GripVertical size={18} /></div>
                                                     </>
                                                 )

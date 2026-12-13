@@ -28,6 +28,7 @@ interface GlobalModalsProps {
    handleCreatorClickFromFeed: (handle: string) => void;
    handleToggleSaveFeed: (uri: string) => void;
    handleTogglePinFeed: (uri: string) => void;
+   handleSaveFeedLayout: (feeds: any[], openedWith: any[]) => void;
    viewingUser: User | null;
    setViewingUser: (user: User | null) => void;
    isUserPaused: boolean;
@@ -100,7 +101,7 @@ interface GlobalModalsProps {
 const GlobalModals: React.FC<GlobalModalsProps> = (props) => {
    const {
       selectedFeedInfo, setSelectedFeedInfo, handleCreatorClickFromFeed, selectedListInfo, setSelectedListInfo,
-      handleToggleSaveFeed, handleTogglePinFeed, viewingUser, setViewingUser,
+      handleToggleSaveFeed, handleTogglePinFeed, handleSaveFeedLayout, viewingUser, setViewingUser,
       isUserPaused, setIsPaused, handleOpenProfileMenu, handleShareProfile,
       handleOpenIdentityDetails, handleNavigateToProfile, handleMessageUser,
       handleUserClick, isContextMenuOpen, setContextMenuOpen, selectedPost,
@@ -191,6 +192,7 @@ const GlobalModals: React.FC<GlobalModalsProps> = (props) => {
             onFeedInfo={setSelectedFeedInfo}
             onFeedSelect={handleSwitchFeed}
             onDiscoverFeeds={handleDiscoverFeeds}
+            onSave={handleSaveFeedLayout}
          />
          <SettingsDrawer
             isOpen={isSettingsOpen}
