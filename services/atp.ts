@@ -23,9 +23,26 @@ const createAgent = () => new BskyAgent({
 
 export const agent = createAgent();
 
-/** Settings → Languages: feeds that support it only return these languages. */
+/**
+ * The device's languages as Bluesky's app takes them by default (social-app `deviceLanguageCodes`): the
+ * plain language codes, in order, once each ("es-AR, es, en-US" → "es,en").
+ */
+const deviceLanguageCodes = (): string[] => {
+    const tags = (typeof navigator !== 'undefined' && (navigator.languages?.length ? navigator.languages : [navigator.language])) || [];
+    const fix: Record<string, string> = { in: 'id', iw: 'he', ji: 'yi' };
+    const codes = tags.filter(Boolean).map((t) => { const c = t.split('-')[0].toLowerCase(); return fix[c] ?? c; });
+    return [...new Set(codes)];
+};
+
+/**
+ * Settings → Languages: feeds that support it only return these languages. Like Bluesky's app, every
+ * request says them; with none chosen, the device's languages (Bluesky's default) — never the browser's
+ * own header with regions and weights, which feeds read differently (owner 2026-12-13: a feed showed
+ * other things than in Bluesky).
+ */
 export const applyContentLanguages = (languages: string[]) => {
-    if (languages.length) agent.setHeader('Accept-Language', languages.join(','));
+    const langs = languages.length ? languages : deviceLanguageCodes();
+    if (langs.length) agent.setHeader('Accept-Language', langs.join(','));
     else agent.unsetHeader('Accept-Language');
 };
 applyContentLanguages(readDeviceSettings().contentLanguages);

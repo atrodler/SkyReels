@@ -8,7 +8,8 @@ import { agent } from './atp';
 import { logger } from './logger';
 
 /** The accounts that publish Bluesky's own feeds (prod + staging). */
-export const BSKY_FEED_OWNER_DIDS = ['did:plc:z72i7hdynmk6r22z27h6tvur', 'did:plc:yofh3kx63drvfljkibw5zuxo'];
+/** Bluesky's own feeds (social-app `BSKY_FEED_OWNER_DIDS`, checked 2026-12-13). */
+export const BSKY_FEED_OWNER_DIDS = ['did:plc:z72i7hdynmk6r22z27h6tvur', 'did:plc:vpkhqolt662uhesyj6nxm7ys', 'did:plc:q6gjnaw2blty4crticxkmujt'];
 const TRENDING_DID = 'did:plc:qrz3lhbyuxbeilrc6nekdqme';
 /** Bluesky's feeds that always take every kind of feedback (social-app `FEEDBACK_FEEDS`). */
 const FEEDBACK_FEEDS = ['whats-hot', 'thevids', 'atmosphere-activity', 'atmosphere-articles', 'atmosphere-publications', 'atmosphere-galleries'];
@@ -127,9 +128,30 @@ if (typeof document !== 'undefined') {
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') void flushFeedFeedback(); });
 }
 
-// Headers Bluesky's app sends to its own feeds: the account's interests (Settings → Interests)
-// and the time zone, so ranking can use them. Third-party feeds never get them.
+// Headers Bluesky's app sends to its own feeds (social-app `createBskyFeedHeaders` + `createBskyTopicsHeader`,
+// checked 2026-12-13), so they rank for this account the way they do in Bluesky: the platform, the place
+// Bluesky's own service finds for this connection (ip.bsky.app, as the app asks it at start), the time zone,
+// and the account's interests with when they were last changed. Third-party feeds never get them.
 let interests: { did: string; value: Promise<string> } | null = null;
+
+type Geo = { countryCode?: string; regionCode?: string; city?: string; ip?: string };
+const GEO_KEY = 'skyreels_bsky_geolocation';
+let geo: Promise<Geo | null> | null = null;
+/** Bluesky's geolocation service, asked once per launch (the last answer is used while it answers). */
+const geolocation = (): Promise<Geo | null> => {
+    if (!geo) {
+        let cached: Geo | null = null;
+        try { cached = JSON.parse(localStorage.getItem(GEO_KEY) || 'null'); } catch { /* none */ }
+        const fresh = fetch('https://ip.bsky.app/geolocation')
+            .then((r) => (r.ok ? r.json() : null))
+            .then((g: Geo | null) => { if (g) { try { localStorage.setItem(GEO_KEY, JSON.stringify(g)); } catch { /* private mode */ } } return g; })
+            .catch(() => null);
+        geo = cached ? Promise.resolve(cached) : fresh;
+        if (cached) fresh.then((g) => { if (g) geo = Promise.resolve(g); });
+    }
+    return geo;
+};
+
 export const bskyFeedHeaders = async (feedUri: string): Promise<Record<string, string>> => {
     if (!isBlueskyOwnedFeed(feedUri) || !agent.session) return {};
     const did = agent.session.did;
@@ -139,14 +161,19 @@ export const bskyFeedHeaders = async (feedUri: string): Promise<Record<string, s
             value: agent.getPreferences()
                 .then((p: any) => {
                     const tags: string[] = p?.interests?.tags ?? [];
-                    return tags.join(',');
+                    const updatedAt: string | undefined = p?.interests?.updatedAt;
+                    return updatedAt ? `${tags.join(',')};${updatedAt}` : tags.join(',');
                 })
                 .catch(() => { interests = null; return ''; }),
         };
     }
     const headers: Record<string, string> = { 'x-atproto-bsky-platform': 'web' };
-    const topics = await interests.value;
+    const [topics, place] = await Promise.all([interests.value, geolocation()]);
     if (topics) headers['x-atproto-bsky-topics'] = topics;
+    if (place?.countryCode) headers['x-atproto-bsky-geo-country'] = place.countryCode;
+    if (place?.regionCode) headers['x-atproto-bsky-geo-region'] = place.regionCode;
+    if (place?.city) headers['x-atproto-bsky-geo-city'] = encodeURIComponent(place.city);
+    if (place?.ip) headers['x-atproto-bsky-geo-ip'] = place.ip;
     try {
         const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
         if (tz) headers['x-atproto-bsky-timezone'] = tz;

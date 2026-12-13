@@ -67,3 +67,33 @@ test('a feed that does not accept interactions gets nothing, and its posts have 
   await page.waitForTimeout(1000);
   expect(sentInteractions(state)).toHaveLength(0);
 });
+
+test("Bluesky's own feeds are asked like Bluesky's app asks them: languages, interests with their date, place and time zone", async ({ page }) => {
+  // Owner 2026-12-13: Bluesky's "Video" feed showed other things than in Bluesky.
+  const { state } = await mockBluesky(page) as any;
+  const THEVIDS = 'at://did:plc:z72i7hdynmk6r22z27h6tvur/app.bsky.feed.generator/thevids';
+  const saved = state.preferences.find((p: any) => p.$type === 'app.bsky.actor.defs#savedFeedsPrefV2');
+  saved.items = [{ id: 'vids', type: 'feed', value: THEVIDS, pinned: true }];
+  state.preferences = state.preferences.filter((p: any) => p.$type !== 'app.bsky.actor.defs#savedFeedsPref');
+  state.preferences.push({ $type: 'app.bsky.actor.defs#interestsPref', tags: ['art', 'video'], updatedAt: '2026-12-01T10:00:00.000Z' });
+  const generator = { uri: THEVIDS, cid: 'bafyreidfayvfuwqa7qlnopdjiqrxzs6blmoeu4rujcjtnci5beludirz2a', did: 'did:web:video.bsky.app',
+    creator: { did: 'did:plc:z72i7hdynmk6r22z27h6tvur', handle: 'bsky.app', displayName: 'Bluesky' }, displayName: 'Video',
+    likeCount: 1, indexedAt: '2026-01-01T00:00:00.000Z', labels: [], viewer: {} };
+  const json = (body: any) => ({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(body) });
+  await page.route(/app\.bsky\.feed\.getFeedGenerators\b/, (route) => route.fulfill(json({ feeds: [generator] })));
+  await page.route(/app\.bsky\.feed\.getFeedGenerator\?/, (route) => route.fulfill(json({ view: generator, isOnline: true, isValid: true })));
+  await page.route(/ip\.bsky\.app\/geolocation/, (route) => route.fulfill({ status: 200, contentType: 'application/json',
+    headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ countryCode: 'AR', regionCode: 'C', city: 'Buenos Aires', ip: '203.0.113.7' }) }));
+  const request = page.waitForRequest((r) => r.url().includes('app.bsky.feed.getFeed?') && r.url().includes('thevids'));
+  await page.goto('/');
+  const h = (await request).headers();
+  expect(h['accept-language']).toBeTruthy();
+  expect(h['accept-language']).not.toMatch(/[;-]/); // plain language codes, like Bluesky's app
+  expect(h['x-atproto-bsky-topics']).toBe('art,video;2026-12-01T10:00:00.000Z');
+  expect(h['x-atproto-bsky-geo-country']).toBe('AR');
+  expect(h['x-atproto-bsky-geo-region']).toBe('C');
+  expect(h['x-atproto-bsky-geo-city']).toBe('Buenos%20Aires');
+  expect(h['x-atproto-bsky-geo-ip']).toBe('203.0.113.7');
+  expect(h['x-atproto-bsky-timezone']).toBeTruthy();
+  expect(h['x-atproto-bsky-platform']).toBe('web');
+});
