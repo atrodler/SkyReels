@@ -387,3 +387,19 @@ test('the glow fades out exactly where the grid starts, so loading the posts doe
   const grid = (await page.locator('[data-profile-tab-content]').boundingBox())!;
   expect(Math.abs(glow.y + glow.height - grid.y)).toBeLessThan(2);
 });
+
+test('a nearly black banner is skipped: the glow uses the photo instead', async ({ page }) => {
+  await mockBluesky(page);
+  await page.route(/img\.mock\.test\/black-banner/, (route) => route.fulfill({ headers: { 'access-control-allow-origin': '*' }, contentType: 'image/svg+xml',
+    body: '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><rect width="100" height="100" fill="#050505"/></svg>' }));
+  await page.route(/app\.bsky\.actor\.getProfile\b/, (route) => {
+    if (route.request().method() === 'OPTIONS') return route.fallback();
+    if (!(new URL(route.request().url()).searchParams.get('actor') ?? '').match(/alice|plc:testuser1/)) return route.fallback();
+    return route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' }, contentType: 'application/json', body: JSON.stringify({ ...ALICE, banner: 'https://img.mock.test/black-banner.svg' }) });
+  });
+  await page.goto('/');
+  await expect(page.getByText('A portrait photo with a caption').first()).toBeVisible();
+  await page.waitForTimeout(1200);
+  await dock(page, 4).click();
+  await expect(page.locator('[data-profile-glow]').filter({ visible: true }).first().locator('img')).toHaveAttribute('src', ALICE.avatar);
+});

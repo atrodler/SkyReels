@@ -13,16 +13,77 @@ import type { User } from '../types';
 export const GLOW_HEIGHT = 300;
 export const GLOW_OPACITY = 0.7;
 
-/** What the glow is made of (the same in the card and the full profile, which share the posts query). */
+/**
+ * How bright a picture is, 0..1 (its average luminance, from a 16×16 copy), or null when it can't be
+ * read (the site doesn't allow it). Remembered per address. A nearly black banner or photo makes an
+ * invisible glow (owner 2026-12-13: "my profile has no glow"), so those are skipped.
+ */
+const brightness = new Map<string, number | null>();
+const measuring = new Map<string, Promise<number | null>>();
+const measure = (url: string): Promise<number | null> => {
+    if (brightness.has(url)) return Promise.resolve(brightness.get(url)!);
+    if (!measuring.has(url)) {
+        measuring.set(url, new Promise<number | null>((resolve) => {
+            const img = new Image();
+            img.crossOrigin = 'anonymous';
+            img.onload = () => {
+                try {
+                    const c = document.createElement('canvas');
+                    c.width = c.height = 16;
+                    const ctx = c.getContext('2d', { willReadFrequently: true } as any) as CanvasRenderingContext2D;
+                    ctx.drawImage(img, 0, 0, 16, 16);
+                    const d = ctx.getImageData(0, 0, 16, 16).data;
+                    let sum = 0, n = 0;
+                    for (let k = 0; k < d.length; k += 4) {
+                        const a = d[k + 3] / 255;
+                        sum += a * (0.2126 * d[k] + 0.7152 * d[k + 1] + 0.0722 * d[k + 2]) / 255;
+                        n++;
+                    }
+                    resolve(n ? sum / n : null);
+                } catch { resolve(null); } // a picture from a site that doesn't allow reading it
+            };
+            img.onerror = () => resolve(0); // can't load: no use for a glow
+            img.src = url;
+        }).then((b) => { brightness.set(url, b); measuring.delete(url); return b; }));
+    }
+    return measuring.get(url)!;
+};
+/** Too dark to show as a glow. Unknown brightness counts as usable. */
+const DARK = 0.1;
+const usable = (url: string) => { const b = brightness.get(url); return b === undefined || b === null || b >= DARK; };
+
+/**
+ * What the glow is made of (the same in the card and the full profile, which share the posts query and the
+ * brightness memory): the banner → the profile photo → the pictures of their latest own posts — the first
+ * that isn't nearly black; none → undefined (the neutral glow).
+ */
 export const useGlowSrc = (user?: Pick<User, 'id' | 'bannerUrl' | 'avatarUrl'> | null): string | undefined => {
     // A missing photo is drawn by ui-avatars.com (mapProfileToUser): not the person's own picture.
     const avatar = user?.avatarUrl && !user.avatarUrl.includes('ui-avatars.com') ? user.avatarUrl : undefined;
-    const own = user?.bannerUrl || avatar;
-    const { data } = useAuthorFeedQuery(own ? '' : user?.id || '', 'posts_no_replies');
-    if (own) return own;
-    const post = (data?.pages ?? []).flatMap((p: any) => p.posts ?? []).find((p: any) => !p.repostedBy && (p.thumbUrl || p.imageUrl));
-    return post?.thumbUrl || post?.imageUrl || undefined;
+    const own = [user?.bannerUrl, avatar].filter(Boolean) as string[];
+    const [, setVersion] = useState(0);
+    const ownUsable = own.filter(usable);
+    // Posts only when the profile's own pictures are missing or too dark.
+    const needPosts = ownUsable.length === 0 || own.every((u) => brightness.get(u) !== undefined && !usable(u));
+    const { data } = useAuthorFeedQuery(needPosts ? user?.id || '' : '', 'posts_no_replies');
+    const fromPosts = needPosts
+        ? ((data?.pages ?? []).flatMap((p: any) => p.posts ?? []).filter((p: any) => !p.repostedBy && (p.thumbUrl || p.imageUrl)).slice(0, 6)
+            .map((p: any) => (p.thumbUrl || p.imageUrl) as string))
+        : [];
+    const candidates = [...own, ...fromPosts];
+    const key = candidates.join('|');
+    useEffect(() => {
+        let alive = true;
+        candidates.forEach((u) => { if (!brightness.has(u)) measure(u).then(() => { if (alive) setVersion((v) => v + 1); }); });
+        return () => { alive = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [key]);
+    return candidates.find(usable);
 };
+
+/** Opaque at the top, then easing out to nothing at the bottom (smoothstep, so no visible start or end). */
+const EASED_FADE = `linear-gradient(to bottom, ${[0, 0.15, 0.25, 0.35, 0.45, 0.55, 0.65, 0.75, 0.85, 0.93, 1]
+    .map((t) => { const x = Math.max(0, (t - 0.15) / 0.85); const a = 1 - x * x * (3 - 2 * x); return `rgba(0,0,0,${a.toFixed(3)}) ${Math.round(t * 100)}%`; }).join(', ')})`;
 
 /** The neutral glow: soft whites and greys. */
 const NEUTRAL = 'radial-gradient(90% 70% at 25% 15%, rgba(255,255,255,0.55), rgba(160,160,160,0.35) 45%, rgba(60,60,60,0.2) 75%, transparent), radial-gradient(70% 60% at 85% 30%, rgba(200,200,200,0.4), transparent 70%)';
@@ -30,7 +91,8 @@ const NEUTRAL = 'radial-gradient(90% 70% at 25% 15%, rgba(255,255,255,0.55), rgb
 const ProfileGlow: React.FC<{ src?: string; amount?: number; className?: string; height?: number; top?: number; transition?: string; /** The top bar's strip: no fade, full strength (the bar sets it). */ strip?: boolean }> = ({ src, amount = 1, className = '', height = GLOW_HEIGHT, top = 0, transition, strip }) => {
     const [failed, setFailed] = useState(false);
     useEffect(() => setFailed(false), [src]);
-    const fade = strip ? 'none' : 'linear-gradient(to bottom, #000 35%, transparent)';
+    // An eased fade to black (owner 2026-12-13: smooth, like the card's, never a line where it ends).
+    const fade = strip ? 'none' : EASED_FADE;
     return (
         <div
             aria-hidden
