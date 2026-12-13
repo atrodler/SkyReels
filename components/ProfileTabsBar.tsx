@@ -14,7 +14,12 @@ const MS = 380;
 const PAD = 8;  // px-2
 const GAP = 4;  // gap-1
 
-const ProfileTabsBar: React.FC<{ tabs: ProfileTabDef[]; active: string; onChange: (id: string) => void }> = ({ tabs, active, onChange }) => {
+/** Floating (owner 2026-12-13, docs/design/profile/options-6.png): a glass pill over the grid, right above
+ *  the dock, like Explore's topic bar; as wide as its tabs (the others 30 px, icon only). */
+const FLOAT_OTHER = 30;
+const FLOAT_PAD = 4;
+
+const ProfileTabsBar: React.FC<{ tabs: ProfileTabDef[]; active: string; onChange: (id: string) => void; floating?: boolean }> = ({ tabs, active, onChange, floating }) => {
     const rowRef = useRef<HTMLDivElement>(null);
     const copiesRef = useRef<HTMLDivElement>(null);
     const [rowWidth, setRowWidth] = useState(0);
@@ -41,20 +46,31 @@ const ProfileTabsBar: React.FC<{ tabs: ProfileTabDef[]; active: string; onChange
         return () => ro.disconnect();
     }, []);
 
-    const ready = !!sizes && rowWidth > 0;
+    const ready = !!sizes && (floating || rowWidth > 0);
     const activeWidth = ready ? sizes!.tab[active] : 0;
-    const otherWidth = ready ? (rowWidth - 2 * PAD - GAP * (tabs.length - 1) - activeWidth) / (tabs.length - 1) : 0;
+    const pad = floating ? FLOAT_PAD : PAD, gap = floating ? 0 : GAP;
+    const otherWidth = !ready ? 0 : floating ? FLOAT_OTHER : (rowWidth - 2 * PAD - GAP * (tabs.length - 1) - activeWidth) / (tabs.length - 1);
     const index = Math.max(0, tabs.findIndex(t => t.id === active));
-    const pillLeft = PAD + index * (otherWidth + GAP);
+    const pillLeft = pad + index * (otherWidth + gap);
     const move = `${MS}ms ${EASE}`;
+    const floatWidth = ready && floating ? 2 * FLOAT_PAD + activeWidth + (tabs.length - 1) * FLOAT_OTHER : undefined;
 
     return (
-        <div ref={rowRef} data-profile-tabs className="relative w-full flex items-center px-2 py-1.5 gap-1">
+        <div
+            ref={rowRef}
+            data-profile-tabs
+            role="tablist"
+            aria-label="Profile tabs"
+            className={floating
+                ? 'relative h-[42px] flex items-center px-1 rounded-full bg-black/55 backdrop-blur-xl border border-white/10 shadow-[0_8px_30px_rgba(0,0,0,0.45)]'
+                : 'relative w-full flex items-center px-2 py-1.5 gap-1'}
+            style={floating ? { width: floatWidth, transition: `width ${move}` } : undefined}
+        >
             {ready && (
                 <div
                     aria-hidden
                     data-tab-pill
-                    className="absolute top-1.5 left-0 h-8 rounded-full bg-white shadow-lg"
+                    className={`absolute ${floating ? 'top-[4px]' : 'top-1.5'} left-0 h-8 rounded-full bg-white shadow-lg`}
                     style={{ width: activeWidth, transform: `translateX(${pillLeft}px)`, transition: `transform ${move}, width ${move}` }}
                 />
             )}
@@ -66,10 +82,10 @@ const ProfileTabsBar: React.FC<{ tabs: ProfileTabDef[]; active: string; onChange
                         onClick={() => onChange(tab.id)}
                         aria-label={tab.label}
                         aria-pressed={isActive}
-                        className={`relative h-8 flex items-center justify-center overflow-hidden rounded-full text-[13px] font-bold tracking-wide whitespace-nowrap ${ready ? '' : (isActive ? 'flex-none px-3.5 bg-white' : 'flex-1')} ${isActive ? 'text-black' : 'text-gray-500 hover:text-white'}`}
+                        className={`relative h-8 flex items-center justify-center overflow-hidden rounded-full ${floating ? 'text-[12px]' : 'text-[13px]'} font-bold tracking-wide whitespace-nowrap ${ready ? '' : (isActive ? 'flex-none px-3.5 bg-white' : floating ? 'w-[30px] flex-none' : 'flex-1')} ${isActive ? 'text-black' : floating ? 'text-gray-300 hover:text-white' : 'text-gray-500 hover:text-white'}`}
                         style={ready ? { width: isActive ? activeWidth : otherWidth, flex: 'none', transition: `width ${move}, color 200ms ease-out` } : undefined}
                     >
-                        <tab.icon size={16} strokeWidth={isActive ? 2.5 : 2} className="flex-shrink-0" />
+                        <tab.icon size={floating ? 15 : 16} strokeWidth={isActive ? 2.5 : 2} className="flex-shrink-0" />
                         <span
                             data-tab-label
                             aria-hidden={!isActive}
@@ -89,8 +105,8 @@ const ProfileTabsBar: React.FC<{ tabs: ProfileTabDef[]; active: string; onChange
             {/* Hidden copies of each tab as the active one, to measure. */}
             <div ref={copiesRef} aria-hidden className="absolute left-0 top-0 flex invisible pointer-events-none">
                 {tabs.map(tab => (
-                    <div key={tab.id} data-copy={tab.id} className="flex-none h-8 px-3.5 flex items-center gap-1.5 text-[13px] font-bold tracking-wide whitespace-nowrap">
-                        <tab.icon size={16} strokeWidth={2.5} /><span data-copy-label>{tab.label}</span>
+                    <div key={tab.id} data-copy={tab.id} className={`flex-none h-8 ${floating ? 'px-3 text-[12px]' : 'px-3.5 text-[13px]'} flex items-center gap-1.5 font-bold tracking-wide whitespace-nowrap`}>
+                        <tab.icon size={floating ? 15 : 16} strokeWidth={2.5} /><span data-copy-label>{tab.label}</span>
                     </div>
                 ))}
             </div>

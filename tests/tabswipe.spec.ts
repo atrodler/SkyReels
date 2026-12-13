@@ -71,7 +71,7 @@ test('swipes change only the tabs of the page on screen; past its ends the menu 
   const pages: [number, string[]][] = [
     [1, ['search:explore', 'search:feeds', 'search:trends']],
     [3, ['messages:All', 'messages:Unread', 'messages:Requests']],
-    [4, ['profile:Posts', 'profile:Replies', 'profile:Media', 'profile:Videos', 'profile:Feeds', 'profile:Lists', 'profile:Starter packs']],
+    [4, ['profile:Posts', 'profile:Reposts', 'profile:Replies', 'profile:Media', 'profile:Videos', 'profile:Feeds', 'profile:Lists', 'profile:Starter packs']],
   ];
   for (const [button, tabs] of pages) {
     await dock(page, button).click();
@@ -162,7 +162,7 @@ test("back skips the profile's tabs and returns to the page before", async ({ pa
   expect(await where(page)).toBe('profile:Posts');
   await swipe(page, -250);
   await swipe(page, -250);
-  expect(await where(page)).toBe('profile:Media');
+  expect(await where(page)).toBe('profile:Replies');
   await page.evaluate(() => { history.back(); });
   await page.waitForTimeout(900);
   expect(await where(page)).toBe('home');

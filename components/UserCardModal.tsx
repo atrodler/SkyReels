@@ -4,6 +4,7 @@ import React, { useEffect, useState, useRef } from 'react';
 import { useOpeningSlide } from '../hooks/useOpeningSlide';
 import { Icons, PUBLIC_SERVERS, linkifyText, extractProfileLinks } from '../constants';
 import { User } from '../types';
+import ProfileGlow from './ProfileGlow';
 import ProfileSummary, { PROFILE_ACTION_BUTTON, PROFILE_ACTION_ICON, profileMainButton } from './ProfileSummary';
 import { getProfile } from '../services/atp';
 import { useFollowMutation, useUnfollowMutation } from '../hooks/useQueries';
@@ -251,10 +252,20 @@ const UserCardModal: React.FC<UserCardModalProps> = ({ user, onClose, onOpenProf
                     style={{ backgroundColor: isNavigating ? '#000000' : '#0a0a0a', transition: 'background-color 300ms ease' }}
                 />
 
+                {/* The full profile's glow (design "T1", owner 2026-12-13): the card has none; it fades in as the card
+                    is dragged up and is complete once the card has become the full profile. */}
+                <div className="absolute inset-x-0 top-0 h-[300px] overflow-hidden pointer-events-none -z-10" style={{ borderRadius: 'inherit' }}>
+                    <ProfileGlow
+                        src={internalUser.bannerUrl || internalUser.avatarUrl}
+                        amount={isNavigating ? 1 : Math.max(0, -dragOffset) / Math.max(1, drawerMetricsRef.current.top)}
+                        transition={isDragging ? 'none' : `opacity ${ANIMATION_DURATION}ms ${ANIMATION_EASING}`}
+                    />
+                </div>
+
                 {/* FAKE NAV HEADER: the full profile's top bar (ProfileTab), on the same grid:
                     menu x=12, back x=60, profile options 48 px left of the bell. */}
                 <div
-                    className={`flex items-start justify-between px-3 pt-[7px] absolute top-0 left-0 right-0 z-30 h-[52px] backdrop-blur-xl bg-[#0a0a0a]/60 transition-opacity ease-out ${isNavigating ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
+                    className={`flex items-start justify-between px-3 pt-[7px] absolute top-0 left-0 right-0 z-30 h-[52px] transition-opacity ease-out ${isNavigating ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
                     style={{ transitionDuration: `${ANIMATION_DURATION}ms` }}
                     aria-hidden
                 >

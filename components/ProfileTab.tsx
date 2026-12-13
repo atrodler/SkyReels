@@ -5,6 +5,7 @@ import { RefreshIndicator } from './RefreshIndicator';
 import { flushSync } from 'react-dom';
 import { useBackState } from '../hooks/useBackState';
 import ProfileTabsBar from './ProfileTabsBar';
+import ProfileGlow from './ProfileGlow';
 import { useSwipePager } from '../hooks/useSwipePager';
 import { Icons, CURRENT_USER, linkifyText, extractProfileLinks } from '../constants';
 import { getAuthorFeed, getActorFeeds, getActorLists, getActorStarterPacks, followUser, unfollowUser, getProfile, type StarterPackInfo } from '../services/atp';
@@ -33,7 +34,7 @@ export interface ProfileSwipeHandle {
 }
 
 // Bluesky's profile tabs, in its order (owner 2026-12-09).
-const PROFILE_TAB_IDS = ['Posts', 'Replies', 'Media', 'Videos', 'Feeds', 'Lists', 'Starter packs'];
+const PROFILE_TAB_IDS = ['Posts', 'Reposts', 'Replies', 'Media', 'Videos', 'Feeds', 'Lists', 'Starter packs'];
 
 interface ProfileTabProps {
     swipeRef?: React.Ref<ProfileSwipeHandle>;
@@ -83,6 +84,7 @@ const EmptyStateCTA: React.FC<{ tab: string, isCurrentUser: boolean, onDiscover?
             <div className="w-16 h-16 rounded-full bg-blue-500/10 flex items-center justify-center mb-6 shadow-[0_0_30px_rgba(59,130,246,0.15)]">
                 {tab === 'Posts' && <Icons.VideoOff className="text-blue-400" size={28} strokeWidth={2.5} />}
                 {tab === 'Replies' && <Icons.MessageCircle className="text-blue-400" size={28} strokeWidth={2.5} />}
+                {tab === 'Reposts' && <Icons.Repeat2 className="text-blue-400" size={28} strokeWidth={2.5} />}
                 {tab === 'Feeds' && <Icons.Hash className="text-blue-400" size={28} strokeWidth={2.5} />}
                 {tab === 'Lists' && <Icons.List className="text-blue-400" size={28} strokeWidth={2.5} />}
                 {tab === 'Media' && <Icons.Image className="text-blue-400" size={28} strokeWidth={2.5} />}
@@ -95,6 +97,7 @@ const EmptyStateCTA: React.FC<{ tab: string, isCurrentUser: boolean, onDiscover?
             <p className="text-gray-400 text-[13px] font-medium mb-8 max-w-[240px] leading-relaxed">
                 {tab === 'Posts' && (isCurrentUser ? "Share your first video or post with the world." : "This user hasn't posted anything yet.")}
                 {tab === 'Replies' && (isCurrentUser ? "Join the conversation! Your replies will appear here." : "This user hasn't replied to anything yet.")}
+                {tab === 'Reposts' && (isCurrentUser ? "Posts you repost will appear here." : "This user hasn't reposted anything yet.")}
                 {tab === 'Feeds' && (isCurrentUser ? "Discover and pin custom algorithmic feeds." : "This user hasn't created or pinned any feeds.")}
                 {tab === 'Lists' && (isCurrentUser ? "Create or follow lists to organize your community." : "This user doesn't have any lists.")}
                 {tab === 'Media' && (isCurrentUser ? "Your photo and video posts will appear here." : "This user hasn't posted any media yet.")}
@@ -111,6 +114,8 @@ const EmptyStateCTA: React.FC<{ tab: string, isCurrentUser: boolean, onDiscover?
 };
 
 const PostGrid: React.FC<{ posts: Post[]; isLoading: boolean; isFetchingMore: boolean; onPostClick?: (post: Post) => void; isCurrentUser: boolean; onDiscover?: () => void; tabName: string }> = ({ posts, isLoading, isFetchingMore, onPostClick, isCurrentUser, onDiscover, tabName }) => {
+    // Reposts (owner 2026-12-13, docs/design/profile/options-6.png): whose post it is on top, its reposts below.
+    const reposts = tabName === 'Reposts';
     if (isLoading && posts.length === 0) {
         return (
             <div className="grid grid-cols-3 gap-0.5 w-full">
@@ -130,6 +135,7 @@ const PostGrid: React.FC<{ posts: Post[]; isLoading: boolean; isFetchingMore: bo
             {posts.map((post) => (
                 <div
                     data-profile-tile
+                    data-post-uri={post.uri}
                     key={post.id}
                     onClick={() => onPostClick?.(post)}
                     className="relative group cursor-pointer overflow-hidden bg-[#1a1a1a] aspect-[3/4] hover:opacity-100 opacity-95 transition-opacity"
@@ -147,20 +153,30 @@ const PostGrid: React.FC<{ posts: Post[]; isLoading: boolean; isFetchingMore: bo
                         </span>
                     )}
                     <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-40 group-hover:opacity-60 transition-opacity" />
-                    {post.isPinned && (
+                    {reposts && (
+                        <span data-repost-author className="absolute top-1.5 left-1.5 max-w-[90%] flex items-center gap-1 h-[18px] pl-0.5 pr-1.5 rounded-full bg-black/55 backdrop-blur text-[9px] font-bold text-white">
+                            {post.author.avatarUrl
+                                ? <img src={post.author.avatarUrl} alt="" className="w-3.5 h-3.5 rounded-full object-cover shrink-0" />
+                                : <span className="w-3.5 h-3.5 rounded-full bg-gradient-to-br from-blue-500 to-violet-600 shrink-0" />}
+                            <span className="truncate">@{post.author.handle.replace('@', '')}</span>
+                        </span>
+                    )}
+                    {!reposts && post.isPinned && (
                         <span data-pinned className="absolute top-1.5 left-1.5 flex items-center gap-1 h-[18px] px-1.5 rounded-full bg-black/55 backdrop-blur text-[9px] font-black text-white">
                             <Icons.Pin size={9} strokeWidth={3} /> Pinned
                         </span>
                     )}
                     <div className="absolute bottom-2 left-2 flex items-center gap-1">
-                        {post.videoUrl ? (
+                        {reposts ? (
+                            <Icons.Repeat2 size={11} className="text-white" />
+                        ) : post.videoUrl ? (
                             <Icons.Play size={10} className="text-white fill-white" />
                         ) : post.imageUrl ? (
                             <Icons.Image size={10} className="text-white" />
                         ) : (
                             <Icons.MessageSquare size={10} className="text-white" />
                         )}
-                        <span className="text-[10px] font-bold text-white drop-shadow-md">{post.likesCount}</span>
+                        <span className="text-[10px] font-bold text-white drop-shadow-md">{reposts ? (post.sharesCount ?? 0) : post.likesCount}</span>
                     </div>
                 </div>
             ))}
@@ -451,7 +467,8 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
 
     const currentTabId = activeTab || internalTab;
 
-    const activeFilter = currentTabId === 'Posts' ? 'posts_no_replies' : 
+    // Posts and Reposts share one list (Bluesky's "posts_no_replies" has both), split below (owner 2026-12-13).
+    const activeFilter = currentTabId === 'Posts' || currentTabId === 'Reposts' ? 'posts_no_replies' : 
                          currentTabId === 'Replies' ? 'posts_with_replies' : 
                          currentTabId === 'Media' ? 'posts_with_media' :
                          currentTabId === 'Videos' ? 'posts_with_video' : null;
@@ -476,9 +493,16 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
     }, [feedData, hiddenPostUris, moderationOpts]);
 
     const activeList = useMemo(() => {
-        if (currentTabId === 'Posts' || currentTabId === 'Media' || currentTabId === 'Videos' || currentTabId === 'Replies') return RQ_posts;
+        // Posts: only their own; Reposts: only what they reposted (owner 2026-12-13).
+        if (currentTabId === 'Posts') return RQ_posts.filter(p => !p.repostedBy);
+        if (currentTabId === 'Reposts') return RQ_posts.filter(p => !!p.repostedBy);
+        if (currentTabId === 'Media' || currentTabId === 'Videos' || currentTabId === 'Replies') return RQ_posts;
         return [];
     }, [currentTabId, RQ_posts]);
+    // Few of them among the posts loaded: read on by itself (at most 15 pages that way), as Replies does.
+    useEffect(() => {
+        if ((currentTabId === 'Posts' || currentTabId === 'Reposts') && activeList.length < 12 && hasNextPage && !isFetchingNextPage && !isFetching && (feedData?.pages.length ?? 0) < 15) fetchNextPage();
+    }, [currentTabId, activeList.length, hasNextPage, isFetchingNextPage, isFetching, fetchNextPage, feedData?.pages.length]);
 
     // Replies: only the profile's own replies (Bluesky's "posts_with_replies" also has their posts and reposts).
     const replyList = useMemo(() => currentTabId === 'Replies'
@@ -674,6 +698,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
 
     const PROFILE_TABS = [
         { id: 'Posts', label: 'Posts', icon: Icons.Grid },
+        { id: 'Reposts', label: 'Reposts', icon: Icons.Repeat2 || Icons.Repeat },
         { id: 'Replies', label: 'Replies', icon: Icons.MessageCircle },
         { id: 'Media', label: 'Media', icon: Icons.Image },
         { id: 'Videos', label: 'Videos', icon: Icons.Clapperboard },
@@ -865,9 +890,11 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
     const rawDescription = user.description || '';
     const { cleanBio: bioText, links: bioLinks } = extractProfileLinks(rawDescription);
 
-    // When the tabs bar has become sticky (both header + tabs pinned), fuse them into one glass panel
-    const tabsStickyThreshold = tabsJoinAt();
-    const tabsAreFused = scrollY >= tabsStickyThreshold;
+    // The glow (owner 2026-12-13, design "G1"): the banner's colours, or the photo's when there is no banner.
+    const glowSrc = user.bannerUrl || user.avatarUrl;
+    // At the very top the bar is see-through over the glow; once anything scrolls under it, it turns to
+    // glass and keeps a strip of the glow behind the name (owner 2026-12-13: "bar keeps the glow").
+    const barIsGlass = scrollY > 2;
     // The name shows in the top bar once the big one (24 px tall, 8 px below
     // the 52 px bar) has gone under it.
     const showHeaderName = scrollY > 8 + 24;
@@ -883,12 +910,17 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
             <div
                 key={user.id}
                 ref={scrollContainerRef}
-                className="w-full h-full overflow-y-auto overflow-x-hidden no-scrollbar pb-20 overscroll-behavior-y-contain"
+                className="relative w-full h-full overflow-y-auto overflow-x-hidden no-scrollbar pb-20 overscroll-behavior-y-contain"
                 onScroll={handleScroll}
                 {...pullHandlers}
             >
                 {/* Header Toolbar */}
-                <div className={`flex items-start justify-between px-3 pt-[7px] sticky top-0 z-[160] h-[52px] backdrop-blur-xl transition-colors duration-300 ${tabsAreFused ? 'bg-[#0a0a0a]/75' : 'bg-[#0a0a0a]/60'} ${isFocusLocked ? 'opacity-0 pointer-events-none' : 'opacity-100 pointer-events-auto'}`}>
+                <div data-profile-bar data-glass={barIsGlass || undefined} className={`flex items-start justify-between px-3 pt-[7px] sticky top-0 z-[160] h-[52px] transition-colors duration-300 ${barIsGlass ? 'bg-[#0a0a0a]/60 backdrop-blur-xl' : 'bg-transparent'} ${isFocusLocked ? 'opacity-0 pointer-events-none' : 'opacity-100 pointer-events-auto'}`}>
+                    {glowSrc && (
+                        <div aria-hidden data-bar-glow className={`absolute inset-0 overflow-hidden -z-10 pointer-events-none transition-opacity duration-300 ${barIsGlass ? 'opacity-[0.55]' : 'opacity-0'}`}>
+                            <img src={glowSrc} alt="" className="absolute -inset-[30%] w-[160%] h-[160%] max-w-none object-cover" style={{ filter: 'blur(28px) saturate(1.3)' }} />
+                        </div>
+                    )}
                     <div className="flex items-center gap-1 flex-shrink-0 min-w-[88px]">
                         {onBack && !isCurrentUser && (
                             // ml-[48px]: one grid step right of the menu button (MainHeader, 12-52 px), drawn above this toolbar.
@@ -918,8 +950,10 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
 
                 {/* Everything below the toolbar follows a pull to refresh (the toolbar stays). */}
                 <div style={{ transform: pullTransform(), transition: pullTransitionCss }}>
+                {/* The glow starts at the screen's top, behind the bar (this layer starts under it). */}
+                <ProfileGlow src={glowSrc} top={-52} />
                 {/* Same layout as the profile card (UserCardModal), so opening it from there is seamless. */}
-                <div ref={summaryRef} className="px-[25px] pt-2 pb-6">
+                <div ref={summaryRef} className="relative px-[25px] pt-2 pb-6">
                     <ProfileSummary
                         displayName={user.displayName}
                         handle={user.handle}
@@ -962,13 +996,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
                     />
                 </div>
 
-                <div ref={stickyHeaderRef} className="sticky top-[52px] z-20 w-full">
-                    <div className="bg-[#0a0a0a]/75 backdrop-blur-xl border-b border-white/5 w-full relative z-20 shadow-sm transition-all duration-300">
-                        <ProfileTabsBar tabs={PROFILE_TABS} active={currentTabId} onChange={handleTabChange} />
-                    </div>
-                </div>
-
-                <div ref={tabContentRef} className="w-full min-h-screen">
+                <div ref={tabContentRef} data-profile-tab-content className="relative w-full min-h-screen">
                     {tabErrors[currentTabId] ? (
                         <div onClick={() => fetchTabData(currentTabId)} className="p-20 mt-10 flex flex-col items-center justify-center cursor-pointer active:scale-95 transition-transform group">
                             <div className="w-14 h-14 rounded-full bg-red-500/10 flex items-center justify-center mb-4 group-hover:bg-red-500/20 transition-colors">
@@ -988,6 +1016,17 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
                                     isCurrentUser={isCurrentUser}
                                     onDiscover={onDiscover}
                                     tabName="Posts"
+                                />
+                            )}
+                            {currentTabId === 'Reposts' && (
+                                <PostGrid
+                                    posts={activeList}
+                                    isLoading={isLoadingActiveTab}
+                                    isFetchingMore={isFetchingNextPage}
+                                    onPostClick={onSelectPost ? onSelectPost : onPostClick}
+                                    isCurrentUser={isCurrentUser}
+                                    onDiscover={onDiscover}
+                                    tabName="Reposts"
                                 />
                             )}
                             {currentTabId === 'Media' && (
@@ -1019,6 +1058,13 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
                         </>
                     )}
                 </div>
+                </div>
+            </div>
+            {/* The tabs: a glass pill floating over the grid, right above the dock, like Explore's topic bar
+                (owner 2026-12-13, docs/design/profile/options-6.png). */}
+            <div ref={stickyHeaderRef} className={`absolute left-0 right-0 bottom-3 z-30 flex justify-center px-3 pointer-events-none transition-[opacity,transform] duration-300 ${isFocusLocked ? 'opacity-0 translate-y-4' : 'opacity-100 translate-y-0'}`}>
+                <div className={`max-w-full ${isFocusLocked ? '' : 'pointer-events-auto'}`}>
+                    <ProfileTabsBar floating tabs={PROFILE_TABS} active={currentTabId} onChange={handleTabChange} />
                 </div>
             </div>
             {avatarRect && <AvatarLightbox rect={avatarRect} src={user.avatarUrl} onClose={() => setAvatarRect(null)} />}

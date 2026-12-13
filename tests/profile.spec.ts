@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { mockBluesky, ALICE } from './mockBluesky';
+import { mockBluesky, ALICE, BOB, mockPost } from './mockBluesky';
 
 // The full profile uses the profile card's layout (components/ProfileSummary.tsx).
 
@@ -64,7 +64,7 @@ test('the header: name and pill take turns, stats under them, photo as tall as b
   expect(share.height).toBe(32);
   // Only the active tab shows its name; the white pill slides to the tab tapped.
   const tabs = page.locator('[data-profile-tabs] button[aria-pressed]');
-  await expect(tabs).toHaveCount(7);
+  await expect(tabs).toHaveCount(8);
   const labelWidth = (i: number) => tabs.nth(i).locator('[data-tab-label]').evaluate((el) => el.getBoundingClientRect().width);
   await expect(tabs.nth(0)).toHaveAttribute('aria-pressed', 'true');
   await expect.poll(() => labelWidth(0)).toBeGreaterThan(20);
@@ -256,10 +256,10 @@ test("the profile's tabs are Bluesky's, in its order; Videos asks for videos, St
   await cardPhoto.click();
   await page.waitForTimeout(1200);
   const tabs = page.locator('[data-profile-tabs]').filter({ visible: true }).first().locator('button[aria-pressed]');
-  await expect(tabs).toHaveCount(7);
+  await expect(tabs).toHaveCount(8);
   const names = await tabs.evaluateAll((els) => els.map((el) => el.getAttribute('aria-label') || el.textContent?.trim()));
-  expect(names).toEqual(['Posts', 'Replies', 'Media', 'Videos', 'Feeds', 'Lists', 'Starter packs']);
-  // All seven fit on a phone: the last one is fully on screen.
+  expect(names).toEqual(['Posts', 'Reposts', 'Replies', 'Media', 'Videos', 'Feeds', 'Lists', 'Starter packs']);
+  // All eight fit on a phone: the last one is fully on screen.
   await expect(profileTab(page, 'Starter packs')).toBeInViewport({ ratio: 1 });
 
   await profileTab(page, 'Videos').click();
@@ -285,25 +285,69 @@ test("the profile's tabs are Bluesky's, in its order; Videos asks for videos, St
   await expect(profileTab(page, 'Starter packs')).toHaveAttribute('aria-pressed', 'true');
 });
 
-test('another tab starts at its top, even with the tabs joined to the top bar', async ({ page }) => {
+test('another tab starts at its top; the tabs float at the bottom', async ({ page }) => {
   await openProfile(page);
   const scroller = page.locator('div.overflow-y-auto.overflow-x-hidden').first();
   await scroller.evaluate((el) => { el.style.paddingBottom = '3000px'; });
   const tabsBar = page.locator('[data-profile-tabs]').filter({ visible: true }).first();
-  // Well past the header: the tabs sit under the top bar.
+  // The tabs are a pill floating near the bottom of the screen, whatever the scroll.
+  const vh = page.viewportSize()!.height;
+  const atTop = (await tabsBar.boundingBox())!;
+  expect(atTop.y + atTop.height).toBeGreaterThan(vh - 80);
+  // Well past the header.
   await scroller.evaluate((el) => { el.scrollTop = 900; });
   await page.waitForTimeout(200);
+  expect((await tabsBar.boundingBox())!.y).toBe(atTop.y);
   await profileTab(page, 'Replies').click();
   await page.waitForTimeout(300);
-  // The new tab's content starts right under the joined tabs.
-  const bar = (await tabsBar.boundingBox())!;
-  expect(Math.round(bar.y)).toBe(52);
-  const content = (await page.locator('[data-profile-tabs]').filter({ visible: true }).first().locator('xpath=ancestor::div[contains(@class,"sticky")][1]/following-sibling::div[1]').boundingBox())!;
-  expect(Math.abs(content.y - (bar.y + bar.height + 1))).toBeLessThan(3);
+  // The new tab's content starts right under the top bar.
+  const content = (await page.locator('[data-profile-tab-content]').boundingBox())!;
+  expect(Math.abs(content.y - 52)).toBeLessThan(3);
   // Only a little scrolled (the header still showing): nothing moves.
   await scroller.evaluate((el) => { el.scrollTop = 40; });
   await page.waitForTimeout(200);
   await profileTab(page, 'Media').click();
   await page.waitForTimeout(300);
   expect(await scroller.evaluate((el) => el.scrollTop)).toBe(40);
+});
+
+test("Posts shows only the profile's own posts; Reposts shows what they reposted, with its author and repost count", async ({ page }) => {
+  await mockBluesky(page);
+  // Alice's feed: two posts of her own and two of Bob's she reposted (as Bluesky sends them).
+  const repost = (p: any) => ({ post: p, reason: { $type: 'app.bsky.feed.defs#reasonRepost', by: ALICE, indexedAt: p.indexedAt } });
+  const feed = [
+    { post: mockPost('own1', ALICE, 'My own post.') },
+    repost(mockPost('rep1', BOB, 'Something Bob wrote.')),
+    { post: mockPost('own2', ALICE, 'Another post of mine.') },
+    repost(mockPost('rep2', BOB, 'More from Bob.')),
+  ];
+  await page.route(/app\.bsky\.feed\.getAuthorFeed\b/, (route) => {
+    if (route.request().method() === 'OPTIONS') return route.fallback();
+    return route.fulfill({ json: { feed }, headers: { 'access-control-allow-origin': '*' } });
+  });
+  await page.goto('/');
+  await expect(page.getByText('A portrait photo with a caption').first()).toBeVisible();
+  await page.waitForTimeout(1200);
+  await dock(page, 4).click();
+  await page.waitForTimeout(1000);
+  const tiles = () => page.locator('[data-profile-tab-content] [data-profile-tile]');
+  const ids = () => tiles().evaluateAll((els) => els.map((e) => e.getAttribute('data-post-uri')!.split('/').pop()));
+  await expect.poll(ids).toEqual(['own1', 'own2']);
+  await profileTab(page, 'Reposts').click();
+  await expect.poll(ids).toEqual(['rep1', 'rep2']);
+  await expect(page.locator('[data-repost-author]').first()).toContainText('@bob.mock.test');
+  await expect(tiles().first()).toContainText('12');
+});
+
+test('the glow: the banner (or photo) behind the header; the bar keeps a strip of it when scrolled', async ({ page }) => {
+  await openProfile(page);
+  const glow = page.locator('[data-profile-glow]').filter({ visible: true }).first();
+  await expect(glow).toBeVisible();
+  expect((await glow.boundingBox())!.y).toBeLessThanOrEqual(0);
+  const bar = page.locator('[data-profile-bar]').filter({ visible: true }).first();
+  await expect(bar).not.toHaveAttribute('data-glass');
+  const scroller = page.locator('div.overflow-y-auto.overflow-x-hidden').first();
+  await scroller.evaluate((el) => { el.style.paddingBottom = '3000px'; el.scrollTop = 400; });
+  await expect(bar).toHaveAttribute('data-glass', 'true');
+  await expect.poll(() => bar.locator('[data-bar-glow]').evaluate((el) => getComputedStyle(el).opacity)).toBe('0.55');
 });

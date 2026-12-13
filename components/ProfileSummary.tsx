@@ -39,7 +39,7 @@ const Stat: React.FC<{ value: number; label: string; onClick?: () => void; last?
     <button
         type="button"
         data-profile-stat={label.toLowerCase()}
-        className={`h-full text-center flex-1 flex flex-col items-center justify-center ${last ? '' : 'border-r border-white/5'} ${onClick ? 'hover:bg-white/5 active:bg-white/10' : 'cursor-default'} transition-colors`}
+        className={`h-full text-center flex-1 flex flex-col items-center justify-center ${last ? '' : 'border-r border-white/10'} ${onClick ? 'hover:bg-white/5 active:bg-white/10' : 'cursor-default'} transition-colors`}
         onClick={onClick}
     >
         <span className="text-[14px] font-black text-white leading-tight">{(value || 0).toLocaleString()}</span>
@@ -86,7 +86,9 @@ const ProfileSummary: React.FC<ProfileSummaryProps> = ({
                             <UserHandle handle={handle} /><Icons.ChevronRight size={12} className="flex-shrink-0 text-white/30" />
                         </span>
                     </button>
-                    <div data-profile-stats className="flex items-stretch bg-white/5 rounded-xl border border-white/5 h-12 overflow-hidden">
+                    {/* Dark grey glass (owner 2026-12-13): dark enough to stand out on the profile's glow, grey enough
+                        to still show on the plain black card. */}
+                    <div data-profile-stats className="flex items-stretch bg-zinc-900/70 backdrop-blur-md rounded-xl border border-white/15 h-12 overflow-hidden">
                         <Stat value={postsCount} label="Posts" onClick={onPostsClick} />
                         <Stat value={followers} label="Followers" onClick={onFollowersClick} />
                         <Stat value={following} label="Following" onClick={onFollowingClick} last />
