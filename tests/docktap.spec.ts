@@ -138,7 +138,7 @@ test("a post opened from Explore follows the post menu's Picture choice (Fill / 
   await openApp(page);
   await tapDock(page, 1);
   const viewer = page.locator('div.absolute.inset-0.bg-black.animate-slide-up');
-  const picture = () => viewer.locator('img.animate-pan-image').first().evaluate((el) => getComputedStyle(el).objectFit);
+  const picture = () => viewer.locator('[data-photo-frame] img').first().evaluate((el) => getComputedStyle(el).objectFit);
   await page.getByLabel('A landscape photo.').first().click();
   await expect(viewer.first()).toBeVisible();
   await expect.poll(picture).toBe('cover'); // Fill, the default

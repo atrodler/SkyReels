@@ -1,5 +1,5 @@
 
-import React, { useState, useEffect, useRef, useCallback, useId } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useRef, useCallback, useId } from 'react';
 import { Post, User } from '../types';
 import { Icons, linkifyText } from '../constants';
 import { AUTO_SCROLL_STILL_MS } from '../utils/deviceSettings';
@@ -17,6 +17,8 @@ import { useBackOverlay } from '../hooks/useBackState';
 import { recordView, HISTORY_SEEN_MS } from '../utils/viewHistory';
 
 // Only access localStorage on client-side
+const FOCUS_EASE = 'cubic-bezier(0.32, 0.72, 0, 1)';
+
 const checkHasScrolled = () => {
     try {
         return typeof window !== 'undefined' ? localStorage.getItem('skyreels_has_scrolled') : null;
@@ -134,6 +136,7 @@ const FeedItem: React.FC<FeedItemProps> = ({
     const [imageLoaded, setImageLoaded] = useState(false);
     const [isHolding, setIsHolding] = useState(false);
     const [aspectRatio, setAspectRatio] = useState<number | null>(null);
+    const panRef = useRef<HTMLImageElement>(null);
     const [showTutorial, setShowTutorial] = useState(false);
 
     const containerRef = useRef<HTMLDivElement>(null);
@@ -274,7 +277,8 @@ const FeedItem: React.FC<FeedItemProps> = ({
         });
         observer.observe(containerRef.current);
         return () => observer.disconnect();
-    }, []);
+        // Again once the post is drawn: before that there is no element to measure.
+    }, [!!activePost]);
 
     useEffect(() => {
         if (!activePost) return;
@@ -286,7 +290,10 @@ const FeedItem: React.FC<FeedItemProps> = ({
         setRepostUri(activePost.repostUri);
         setVideoProgress(0);
         setIsExpanded(false);
-        setAspectRatio(activePost.aspectRatio || null);
+        // A photo already loaded (from the cache, before this ran) keeps the shape it was read with.
+        const shown = panRef.current;
+        const loadedShape = shown?.complete && shown.naturalWidth && shown.src === activePost.imageUrl ? shown.naturalWidth / shown.naturalHeight : null;
+        setAspectRatio(loadedShape || activePost.aspectRatio || null);
         if (activePost.imageUrl !== prevImageRef.current) {
             setImageLoaded(false);
             prevImageRef.current = activePost.imageUrl;
@@ -418,22 +425,71 @@ const FeedItem: React.FC<FeedItemProps> = ({
     const handleVideoMetadata = (e: React.SyntheticEvent<HTMLVideoElement>) => { const v = e.currentTarget; if (v.videoWidth && v.videoHeight) { setAspectRatio(v.videoWidth / v.videoHeight); } };
     const handleImageLoad = (e: React.SyntheticEvent<HTMLImageElement>) => { setImageLoaded(true); const img = e.currentTarget; if (img.naturalWidth && img.naturalHeight) { setAspectRatio(img.naturalWidth / img.naturalHeight); } };
 
+    // Full screen shows the whole photo: the pan glides back to the middle from where it was
+    // (stopping it at once made the photo jump), and starts again from the middle afterwards.
+    const wasFocusedRef = useRef(false);
+    const focusedNow = isHolding || isFocusLocked;
+    useLayoutEffect(() => {
+        const img = panRef.current;
+        const was = wasFocusedRef.current;
+        wasFocusedRef.current = focusedNow;
+        if (!img || !img.classList.contains('photo-pan') || was === focusedNow) return;
+        if (focusedNow) {
+            const at = getComputedStyle(img).transform;
+            img.style.animation = 'none';
+            img.style.transition = 'none';
+            img.style.transform = at === 'none' ? '' : at;
+            void img.offsetWidth;
+            img.style.transition = `transform 600ms ${FOCUS_EASE}, opacity 200ms`;
+            img.style.transform = 'translateX(0px)';
+        } else {
+            img.style.transition = '';
+            img.style.transform = '';
+            img.style.animation = 'photo-pan 20s linear -10s infinite alternate';
+        }
+    }, [focusedNow]);
+
     if (!activePost) return null;
 
     const isFocused = isHolding || isFocusLocked;
     const shouldHideOverlay = hideOverlay || isFocused || isScrubbing;
 
-    const getContainerStyle = () => {
-        if (!isFocused) return { width: '100%', height: '100%' };
-        const currentAR = aspectRatio || (isTextOnly ? 0.8 : 9 / 16);
-        const horizontalMargin = 24; const verticalMargin = 24;
-        const maxW = containerDimensions.width - horizontalMargin; const maxH = containerDimensions.height - verticalMargin;
+    const currentAR = aspectRatio || (isTextOnly ? 0.8 : 9 / 16);
+    /** The post's box in full screen: its whole picture, 12 px from the edges. */
+    const focusSize = () => {
+        const maxW = containerDimensions.width - 24; const maxH = containerDimensions.height - 24;
         let w = maxW; let h = w / currentAR;
         if (h > maxH) { h = maxH; w = h * currentAR; }
+        return { w, h };
+    };
+    const getContainerStyle = () => {
+        if (!isFocused) return { width: '100%', height: '100%' };
+        const { w, h } = focusSize();
         return { width: `${w}px`, height: `${h}px` };
     };
+    // Owner 2026-12-13: photos flickered entering and leaving full screen. Layers whose size
+    // changes on every frame are drawn again on every frame, and phones can't keep up. So the
+    // auras keep the full-screen box's size (they only fade), and the photo keeps one size and
+    // is scaled (`photoFrame`): only the black box with rounded corners changes size.
+    const focusBoxStyle = (() => {
+        const { w, h } = focusSize();
+        return { left: '50%', top: '50%', width: `${w}px`, height: `${h}px`, transform: 'translate(-50%, -50%)' } as React.CSSProperties;
+    })();
+    const photoFrame = (() => {
+        const W = containerDimensions.width, H = containerDimensions.height;
+        if (!W || !H) return null;
+        const cover = fit === 'cover';
+        const wide = currentAR > W / H;
+        // The photo at its own shape: covering the post (cut on the sides or top/bottom) or inside it.
+        // Sized by CSS against the post (`container-type: size` on it), so it is right before any measuring.
+        // Shape not known yet: the whole post, like a plain photo.
+        if (!aspectRatio) return { width: '100cqw', height: '100cqh', ratio: undefined, scale: 1, pan: '0px', pans: false };
+        const width = `${cover ? 'max' : 'min'}(100cqw, calc(100cqh * ${currentAR}))`;
+        const pw = cover ? (wide ? H * currentAR : W) : (wide ? W : H * currentAR);
+        return { width, height: undefined, ratio: `${currentAR}`, scale: focusSize().w / pw, pan: cover ? `calc((${width} - 100cqw) / 2)` : '0px', pans: cover };
+    })();
 
-    const focusTransition = 'all 600ms cubic-bezier(0.32, 0.72, 0, 1)';
+    const focusTransition = `all 600ms ${FOCUS_EASE}`;
     const isRepost = !!activePost.repostedBy;
     const isQuote = !!activePost.quotedPost;
     const reposterHandle = activePost.repostedBy?.handle;
@@ -456,7 +512,7 @@ const FeedItem: React.FC<FeedItemProps> = ({
         // next post's first row used to show as a line under this one, near the
         // timeline. Not clip-path: that made phones repaint the whole post on every
         // frame of the full screen animation, which flickered.
-        <div ref={containerRef} data-active={isActive || undefined} data-paused={isPaused || undefined} className={`relative w-full h-full snap-start snap-stop-always bg-black overflow-hidden flex-shrink-0 will-change-transform`}>
+        <div ref={containerRef} data-active={isActive || undefined} data-paused={isPaused || undefined} style={{ containerType: 'size' }} className={`relative w-full h-full snap-start snap-stop-always bg-black overflow-hidden flex-shrink-0 will-change-transform`}>
             <div aria-hidden="true" data-edge className="absolute top-0 left-0 right-0 h-px bg-black z-[80] pointer-events-none" />
             <div className={`absolute inset-0 z-0 bg-black transition-opacity duration-[500ms] cubic-bezier(0.32, 0.72, 0, 1) ${isFocused ? 'opacity-100' : 'opacity-0'}`} />
 
@@ -495,8 +551,8 @@ const FeedItem: React.FC<FeedItemProps> = ({
                 >
                     {/* Background Aura */}
                     <div
-                        className={`absolute inset-0 z-0 transition-opacity pointer-events-none translate-z-0`}
-                        style={{ transition: focusTransition, opacity: isFocused ? 1 : 0, visibility: isFocused ? 'visible' : 'hidden' }}
+                        className={`absolute z-0 transition-opacity pointer-events-none translate-z-0`}
+                        style={{ ...focusBoxStyle, transition: focusTransition, opacity: isFocused ? 1 : 0, visibility: isFocused ? 'visible' : 'hidden' }}
                     >
                         <div className="absolute inset-[-6px] rounded-[32px] overflow-hidden blur-[14px] opacity-40 will-change-opacity">
                             <div className="absolute inset-[-150%] w-[400%] h-[400%] animate-plasma-swirl" style={{ animationPlayState: isFocused ? 'running' : 'paused' }}>
@@ -539,14 +595,29 @@ const FeedItem: React.FC<FeedItemProps> = ({
                                 onImageLoad={handleImageLoad}
                                 fit={fit}
                             />
+                        ) : activePost.imageUrl && photoFrame ? (
+                            <div
+                                data-photo-frame
+                                className="absolute pointer-events-none will-change-transform"
+                                style={{ left: '50%', top: '50%', width: photoFrame.width, height: photoFrame.height, aspectRatio: photoFrame.ratio, transform: `translate(-50%, -50%) scale(${isFocused ? photoFrame.scale : 1})`, transition: `transform 600ms ${FOCUS_EASE}` }}
+                            >
+                                <img
+                                    ref={panRef}
+                                    src={activePost.imageUrl}
+                                    alt={activePost.imageAlts?.[0] || `Post by ${activePost.author.displayName}`}
+                                    loading={isActive ? "eager" : "lazy"}
+                                    className={`pointer-events-none block w-full h-full transition-opacity duration-200 backface-hidden ${imageLoaded ? 'opacity-100' : 'opacity-0'} object-${fit} ${photoFrame.pans ? 'photo-pan' : ''}`}
+                                    // The slow pan moves the photo (a transform, not object-position: no redraw per frame).
+                                    style={{ ['--pan' as any]: photoFrame.pan, animationPlayState: isActive && !isFocused ? 'running' : 'paused' }}
+                                    onLoad={handleImageLoad}
+                                />
+                            </div>
                         ) : activePost.imageUrl ? (
                             <img
                                 src={activePost.imageUrl}
                                 alt={activePost.imageAlts?.[0] || `Post by ${activePost.author.displayName}`}
                                 loading={isActive ? "eager" : "lazy"}
-                                className={`pointer-events-none block w-full h-full transition-opacity duration-200 backface-hidden translate-z-0 ${imageLoaded ? 'opacity-100' : 'opacity-0'} object-${fit} animate-pan-image`}
-                                // The slow pan only pauses in full screen (removing it made the photo jump in and out).
-                                style={{ animationPlayState: isActive && !isFocused ? 'running' : 'paused' }}
+                                className={`pointer-events-none block w-full h-full transition-opacity duration-200 backface-hidden translate-z-0 ${imageLoaded ? 'opacity-100' : 'opacity-0'} object-${fit}`}
                                 onLoad={handleImageLoad}
                             />
                         ) : (
@@ -589,8 +660,8 @@ const FeedItem: React.FC<FeedItemProps> = ({
 
                     {/* Border Aura */}
                     <div
-                        className={`absolute inset-0 z-20 transition-opacity pointer-events-none translate-z-0`}
-                        style={{ transition: focusTransition, opacity: isFocused ? 1 : 0, visibility: isFocused ? 'visible' : 'hidden' }}
+                        className={`absolute z-20 transition-opacity pointer-events-none translate-z-0`}
+                        style={{ ...focusBoxStyle, transition: focusTransition, opacity: isFocused ? 1 : 0, visibility: isFocused ? 'visible' : 'hidden' }}
                     >
                         <div
                             className="absolute inset-[-3px] rounded-[31px] will-change-opacity"

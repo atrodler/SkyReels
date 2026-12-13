@@ -145,6 +145,9 @@
       }
     </script>
     <style>
+      /* The photo's slow pan in the feed (FeedItem): a transform, drawn by the GPU. */
+      @keyframes photo-pan { from { transform: translateX(var(--pan, 0px)); } to { transform: translateX(calc(-1 * var(--pan, 0px))); } }
+      .photo-pan { animation: photo-pan 20s linear infinite alternate; }
       .no-scrollbar::-webkit-scrollbar {
         display: none;
       }
