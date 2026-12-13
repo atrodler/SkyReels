@@ -97,3 +97,37 @@ test('comments: dragging down on the comments (not only the header) closes the d
   await page.waitForTimeout(800);
   await expect(reply).not.toBeInViewport();
 });
+
+test('comments: stretching the drawer up or shrinking it down keeps the reply bar at the bottom; full height = the composer\'s', async ({ page }) => {
+  const cdp = await openApp(page);
+  await page.locator('div[class*="right-[10px]"][class*="w-[44px]"]').first().locator('button').nth(2).click();
+  const input = page.getByPlaceholder('Join the discussion...');
+  const title = page.getByText('Comments', { exact: true }).first();
+  await expect(input).toBeInViewport();
+  await page.waitForTimeout(700);
+  const barY = (await input.boundingBox())!.y;
+  const t = (await title.boundingBox())!;
+  const at = { x: t.x + t.width + 60, y: t.y + t.height / 2 };
+  // Halfway up: the top follows the finger, the bar does not move.
+  await touch(cdp, 'touchStart', at);
+  for (let i = 1; i <= 10; i++) { await touch(cdp, 'touchMove', { x: at.x, y: at.y - 4 * i }); await page.waitForTimeout(16); }
+  await page.waitForTimeout(100);
+  expect(Math.abs((await input.boundingBox())!.y - barY)).toBeLessThan(1);
+  expect((await title.boundingBox())!.y).toBeLessThan(t.y - 30);
+  for (let i = 1; i <= 10; i++) { await touch(cdp, 'touchMove', { x: at.x, y: at.y - 40 - 6 * i }); await page.waitForTimeout(16); }
+  await touch(cdp, 'touchEnd');
+  await page.waitForTimeout(700);
+  // Full height ends under the top pill, like the composer's (52 px from the top here).
+  const drawerTop = (await title.boundingBox())!.y;
+  expect(drawerTop).toBeGreaterThan(52);
+  expect(drawerTop).toBeLessThan(52 + 40);
+  expect(Math.abs((await input.boundingBox())!.y - barY)).toBeLessThan(1);
+  // Shrinking it a little: the bar stays put again.
+  const t2 = (await title.boundingBox())!;
+  const at2 = { x: at.x, y: t2.y + t2.height / 2 };
+  await touch(cdp, 'touchStart', at2);
+  for (let i = 1; i <= 10; i++) { await touch(cdp, 'touchMove', { x: at2.x, y: at2.y + 5 * i }); await page.waitForTimeout(16); }
+  await page.waitForTimeout(100);
+  expect(Math.abs((await input.boundingBox())!.y - barY)).toBeLessThan(1);
+  await touch(cdp, 'touchEnd');
+});

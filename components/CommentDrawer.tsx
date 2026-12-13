@@ -74,6 +74,19 @@ interface CommentItemProps {
 export interface LikeState { liked: boolean; count: number; likeUri?: string }
 
 const DOUBLE_TAP_MS = 280;
+/** The sheet's two heights. Full = the composer's full height (owner 2026-12-13): it ends under the top pill. */
+const SMALL_FRACTION = 0.8;
+const MAX_HEIGHT = 'calc(100% - 52px - env(safe-area-inset-top, 0px))';
+const SMALL_HEIGHT = `min(80dvh, ${MAX_HEIGHT})`;
+const safeTopPx = () => {
+    const probe = document.createElement('div');
+    probe.style.cssText = 'position:fixed;visibility:hidden;padding-top:env(safe-area-inset-top, 0px)';
+    document.body.appendChild(probe);
+    const top = parseFloat(getComputedStyle(probe).paddingTop) || 0;
+    probe.remove();
+    return top;
+};
+const maxHeightPx = (box: number) => box - 52 - safeTopPx();
 const LONG_PRESS_MS = 450;
 const MOVE_TOLERANCE = 10;
 
@@ -220,14 +233,15 @@ const CommentItem: React.FC<CommentItemProps> = ({
                                 onClick={(e) => { e.stopPropagation(); onUserClick?.(comment.author); }}
                                 className="cursor-pointer active:opacity-70 transition-opacity flex items-center shrink-0"
                             >
-                                <div className="scale-[0.8] origin-left">
+                                {/* zoom, not scale: a scaled name kept its full width, so what followed sat far from it. */}
+                                <div style={{ zoom: 0.8 }}>
                                     <UserHandle handle={comment.author.handle} variant="comment" />
                                 </div>
                             </div>
                             {isAuthor && (
-                                <span data-author-tag className="-ml-[14px] mr-[22px] text-[8px] font-black uppercase tracking-wide text-blue-400 bg-blue-500/15 rounded px-1 py-px whitespace-nowrap">Author</span>
+                                <span data-author-tag className="ml-1.5 text-[8px] font-black uppercase tracking-wide text-blue-400 bg-blue-500/15 rounded px-1 py-px whitespace-nowrap">Author</span>
                             )}
-                            <span className="text-[9px] text-zinc-600 font-bold whitespace-nowrap pt-[1px] -ml-[18px]">
+                            <span className="text-[9px] text-zinc-600 font-bold whitespace-nowrap pt-[1px] ml-2">
                                 {shortTime(comment.createdIso ?? comment.createdAt)}
                             </span>
                         </div>
@@ -552,6 +566,7 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
     // comments were at their top and the finger kept going down. 'pending': a
     // touch on the comments that may still turn into a drag.
     const dragModeRef = useRef<null | 'pending' | 'header' | 'content'>(null);
+    const sizesRef = useRef({ small: 0, max: 0 });
     const contentTouchRef = useRef({ x: 0, y: 0, lastY: 0, decided: false, scrollers: [] as HTMLElement[] });
 
     const beginDrag = (mode: 'header' | 'content', y: number) => {
@@ -559,6 +574,9 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
         startYRef.current = y;
         setIsDragging(true);
         if (drawerRef.current) drawerRef.current.style.transition = 'none';
+        // The two heights in pixels, so a drag can stretch the sheet between them.
+        const box = drawerRef.current?.parentElement?.clientHeight ?? window.innerHeight;
+        sizesRef.current = { small: Math.min(window.innerHeight * SMALL_FRACTION, maxHeightPx(box)), max: maxHeightPx(box) };
     };
 
     const handleTouchStart = (e: React.TouchEvent) => {
@@ -615,10 +633,10 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
             drawerRef.current.style.transition = 'transform 0.4s cubic-bezier(0.32, 0.72, 0, 1), height 0.4s cubic-bezier(0.32, 0.72, 0, 1)';
         }
 
+        const range = sizesRef.current.max - sizesRef.current.small;
         if (isMaximized) {
-            if (dragOffset > 100) {
-                setIsMaximized(false);
-            }
+            if (dragOffset > range + 150) onClose();
+            else if (dragOffset > 100) setIsMaximized(false);
         } else {
             if (dragOffset > 150) {
                 onClose();
@@ -836,8 +854,19 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
     if (!isRendered) return null;
 
     // Use consistent height to prevent jumpiness, relying on transform for slide
-    const targetHeight = isMaximized ? '96dvh' : '80dvh';
-    const currentTransform = `translate3d(0, ${isAnimating ? 0 : 100}%, 0) translateY(${dragOffset}px)`;
+    // Owner 2026-12-13: stretching or shrinking the sheet by hand changes its height from the
+    // top; the reply bar stays at the bottom. Only a drag past the small height moves it down.
+    const { small, max } = sizesRef.current;
+    let targetHeight = isMaximized ? MAX_HEIGHT : SMALL_HEIGHT;
+    let slide = dragOffset;
+    if (isDragging && dragOffset < 0 && !isMaximized) {
+        targetHeight = `${Math.min(small - dragOffset, max)}px`;
+        slide = 0;
+    } else if (isDragging && dragOffset > 0 && isMaximized) {
+        targetHeight = `${Math.max(max - dragOffset, small)}px`;
+        slide = Math.max(0, dragOffset - (max - small));
+    }
+    const currentTransform = `translate3d(0, ${isAnimating ? 0 : 100}%, 0) translateY(${slide}px)`;
     const stackDepth = navigationStack.length;
 
     // Left out: hidden for me (here or in Settings), deleted, reported, blocked accounts, Bluesky's "hide".
