@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useLayoutEffect, useRef, useMemo } from 'react';
+import { notify } from '../services/notices';
 import { useQuery } from '@tanstack/react-query';
 import type { BskyPreferences, AppBskyActorDefs } from '@atproto/api';
 import { useOpeningSlide } from '../hooks/useOpeningSlide';
@@ -374,8 +375,6 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
     const [searchQuery, setSearchQuery] = useState('');
     const [appInfoCopied, setAppInfoCopied] = useState(false);
     const [expandedId, setExpandedId] = useState<string | null>(null);
-    const [toast, setToast] = useState<string | null>(null);
-    const toastTimer = useRef<ReturnType<typeof setTimeout>>();
     const { settingsPage, setSettingsPage, isCommentDrawerOpen } = useAppStore();
     const page = (settingsPage in PAGE_TITLES ? settingsPage : 'main') as Page;
 
@@ -430,12 +429,7 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
     const loggedOutMutation = useSettingMutation<boolean, boolean>(preferenceKeys.hiddenFromLoggedOut, setHiddenFromLoggedOut, (_c, v) => v);
     const [isExporting, setIsExporting] = useState(false);
 
-    const showToast = (message: string) => {
-        setToast(message);
-        clearTimeout(toastTimer.current);
-        toastTimer.current = setTimeout(() => setToast(null), 2200);
-    };
-    useEffect(() => () => clearTimeout(toastTimer.current), []);
+    const showToast = (message: string) => notify(message);
     const onSaveError = () => showToast('Couldn\'t save. Check your connection and try again.');
 
     const save: SaveFn = (run, optimistic) => preferencesMutation.mutate({ run, optimistic }, { onError: onSaveError });
@@ -781,11 +775,6 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
                     )}
                 </div>
 
-                {toast && (
-                    <div role="status" className="absolute left-1/2 -translate-x-1/2 bottom-6 z-30 px-4 py-2 rounded-full bg-[#1f1f1f] border border-white/10 text-[12px] font-bold text-white shadow-2xl animate-fade-in whitespace-nowrap">
-                        {toast}
-                    </div>
-                )}
             </div>
 
             <style>{`

@@ -257,3 +257,21 @@ test('a post opened from the Library still opens the side menu with a sideways s
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   await expect(page.getByRole('button', { name: 'Close menu' }).first()).toBeVisible();
 });
+
+// Text notices (owner 2026-12-13, design "N2", docs/design/toasts/options-1.png): a small glass pill at the
+// top right under the top buttons; it fades in, then rises a little while fading out, and is gone.
+test('a text notice shows at the top right under the top buttons, then rises and fades away', async ({ page }) => {
+  await openApp(page, {});
+  await page.getByRole('button', { name: 'More options' }).filter({ visible: true }).first().click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  const notice = page.locator('[data-notices] [role="status"]').filter({ hasText: 'Saved to your library' });
+  await expect(notice).toHaveAttribute('data-notice', 'on');
+  const box = (await notice.boundingBox())!;
+  const bell = (await page.getByRole('button', { name: 'Open notifications' }).first().boundingBox())!;
+  expect(box.y).toBeGreaterThan(bell.y + bell.height); // under the top buttons
+  expect(box.x + box.width).toBeGreaterThan(page.viewportSize()!.width - 20); // at the right edge
+  expect(box.height).toBeLessThanOrEqual(26);
+  expect(await notice.locator('svg').count()).toBe(1); // with its icon
+  await expect(notice).toHaveAttribute('data-notice', 'out', { timeout: 4000 });
+  await expect(notice).toHaveCount(0, { timeout: 2000 });
+});

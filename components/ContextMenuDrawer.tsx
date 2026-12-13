@@ -10,6 +10,7 @@ import { KEY_AUTHOR_FEED } from '../hooks/queryKeys';
 import { hidePost, replyAudienceFromRules, type ReplyAudience } from '../services/preferences';
 import { SettingRow, REPLY_AUDIENCE_OPTIONS, type SettingItem } from './SettingsParts';
 import { PLAYBACK_RATES } from '../utils/deviceSettings';
+import { notify } from '../services/notices';
 import { usePreferencesMutation, preferenceKeys } from '../hooks/usePreferences';
 import { hideAuthorNow, hideThreadNow, threadRootOf } from '../utils/sessionHides';
 import { useAppStore } from '../store/useAppStore';
@@ -214,7 +215,6 @@ const AUDIENCE_TO_GATE: Record<ReplyAudience, 'everybody' | 'followers' | 'follo
 const ContextMenuDrawer: React.FC<ContextMenuDrawerProps> = ({ isOpen, onClose, post, onPostHidden, isSaved, onToggleSave }) => {
     const [isRendered, setIsRendered] = useState(false);
     const [isAnimating, setIsAnimating] = useState(false);
-    const [toastMessage, setToastMessage] = useState<string | null>(null);
     /** "Show more / less like this": only a happy or sad face, at the top. */
     const [feedbackFace, setFeedbackFace] = useState<{ kind: 'more' | 'less'; face: ReactionFace } | null>(null);
     // "Show more / less like this" only where it really reaches the feed: a feed that accepts
@@ -251,7 +251,6 @@ const ContextMenuDrawer: React.FC<ContextMenuDrawerProps> = ({ isOpen, onClose, 
 
         if (isOpen) {
             setIsRendered(true);
-            setToastMessage(null);
             setFeedbackFace(null);
         } else {
             setIsAnimating(false);
@@ -268,12 +267,10 @@ const ContextMenuDrawer: React.FC<ContextMenuDrawerProps> = ({ isOpen, onClose, 
 
 
 
+    // The notice shows at the top right on its own (services/notices.ts), so the menu can close at once.
     const showToast = (message: string, close = true) => {
-        setToastMessage(message);
-        setTimeout(() => {
-            setToastMessage(null);
-            if (close) onClose();
-        }, 1500);
+        notify(message);
+        if (close) onClose();
     };
 
     /** Full screen: the app's controls hide (focus lock) and, where the
@@ -451,13 +448,6 @@ const ContextMenuDrawer: React.FC<ContextMenuDrawerProps> = ({ isOpen, onClose, 
                 {/* "Show more / less like this": a random reaction face pops up just above the menu,
                     with the like heart's animation (design "S2", owner 2026-12-05) */}
                 {feedbackFace && <FeedbackFace kind={feedbackFace.kind} face={feedbackFace.face} />}
-
-                {/* Toast Notification */}
-                {toastMessage && (
-                    <div className="absolute top-[-60px] left-1/2 -translate-x-1/2 bg-white text-black px-4 py-2 rounded-full font-bold text-xs shadow-xl animate-heart-beat z-50 whitespace-nowrap pointer-events-none">
-                        {toastMessage}
-                    </div>
-                )}
 
                 {/* Handle */}
                 <div className="w-10 h-1 bg-white/20 rounded-full mx-auto mt-3 mb-4 pointer-events-none flex-shrink-0" />

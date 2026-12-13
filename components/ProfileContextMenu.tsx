@@ -12,6 +12,7 @@ import { preferenceKeys } from '../hooks/usePreferences';
 import { queryKeys } from '../hooks/useQueries';
 import { hideAuthorNow, showAuthorAgain } from '../utils/sessionHides';
 import { useAppStore } from '../store/useAppStore';
+import { notify } from '../services/notices';
 interface ProfileContextMenuProps {
     isOpen: boolean;
     onClose: () => void;
@@ -51,7 +52,6 @@ const ProfileContextMenu: React.FC<ProfileContextMenuProps> = ({ isOpen, onClose
     const queryClient = useQueryClient();
     const [isRendered, setIsRendered] = useState(false);
     const [isAnimating, setIsAnimating] = useState(false);
-    const [toast, setToast] = useState<string | null>(null);
     /** Muted / blocked as changed here (the profile object on screen keeps the state it was read with). */
     const [state, setState] = useState<{ did?: string; muted: boolean; blocking?: string }>({ muted: false });
     const drawerRef = useRef(null);
@@ -65,7 +65,6 @@ const ProfileContextMenu: React.FC<ProfileContextMenuProps> = ({ isOpen, onClose
             setIsAnimating(false);
             timeout = setTimeout(() => {
                 setIsRendered(false);
-                setToast(null);
             }, 400); // 400ms
         }
         return () => clearTimeout(timeout);
@@ -74,8 +73,8 @@ const ProfileContextMenu: React.FC<ProfileContextMenuProps> = ({ isOpen, onClose
     useSheetDrag(drawerRef, isRendered, onClose);
 
     const showFeedback = (msg: string, close = true) => {
-        setToast(msg);
-        setTimeout(() => { setToast(null); if (close) onClose(); }, 1200);
+        notify(msg);
+        if (close) onClose();
     };
 
     if (!isRendered || !user) return null;
@@ -140,12 +139,6 @@ const ProfileContextMenu: React.FC<ProfileContextMenuProps> = ({ isOpen, onClose
     return (
         <div className="absolute inset-0 z-[930] flex items-end justify-center pointer-events-none">
             <div className={`absolute inset-0 bg-black/60 backdrop-blur-sm pointer-events-auto transition-opacity duration-[400ms] ${isAnimating ? 'opacity-100' : 'opacity-0'}`} onClick={onClose} />
-
-            {toast && (
-                <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 bg-white text-black font-black text-xs px-6 py-3 rounded-full shadow-2xl z-[1000] animate-heart-beat border border-white/20">
-                    {toast}
-                </div>
-            )}
 
             <div
                 ref={drawerRef}

@@ -44,8 +44,8 @@ test('notifications from a muted account are left out', async ({ page }) => {
   await page.goto('/');
   await loaded(page);
   await page.getByRole('button', { name: 'Open notifications' }).click();
-  await expect(page.getByRole('button', { name: "Open Bob Mock's profile" })).toBeVisible();
-  await expect(page.getByRole('button', { name: "Open Loud Mock's profile" })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: "Open Bob Mock's profile", exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: "Open Loud Mock's profile", exact: true })).toHaveCount(0);
 });
 
 test('people with a "hide" label are left out of the search', async ({ page }) => {

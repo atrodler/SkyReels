@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useLayoutEffect, useCallback } from 'react';
+import { notify } from '../services/notices';
 import { useQueryClient } from '@tanstack/react-query';
 import { useOpeningSlide } from '../hooks/useOpeningSlide';
 import { useSheetDrag } from '../hooks/useSheetDrag';
@@ -501,7 +502,6 @@ const LibraryDrawer: React.FC<LibraryDrawerProps> = ({ isOpen, onClose, initialT
     const [historyOn, setHistoryOnState] = useState(true);
     const [newListName, setNewListName] = useState<string | null>(null);
     const [confirm, setConfirm] = useState<{ title: string; text: string; action: string; run: () => void } | null>(null);
-    const [toast, setToast] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
     /** A list opened to see (and, if mine, edit) its accounts: a view of the same sheet, a back step. */
     const [openList, setOpenList] = useState<LibraryList | null>(null);
@@ -527,8 +527,7 @@ const LibraryDrawer: React.FC<LibraryDrawerProps> = ({ isOpen, onClose, initialT
     };
 
     const showToast = (text: string) => {
-        setToast(text);
-        window.setTimeout(() => setToast(t => (t === text ? null : t)), 2200);
+        notify(text);
     };
 
     // ---- loading ----
@@ -910,10 +909,6 @@ const LibraryDrawer: React.FC<LibraryDrawerProps> = ({ isOpen, onClose, initialT
                         </div>
                         <div className="text-center text-[10px] text-zinc-500 mt-1.5">{actionNote}</div>
                     </div>
-                )}
-
-                {toast && (
-                    <div role="status" className="absolute left-1/2 -translate-x-1/2 bottom-[calc(76px+env(safe-area-inset-bottom))] z-50 px-4 py-2 rounded-full bg-white text-black text-[12px] font-bold shadow-xl animate-fade-in whitespace-nowrap">{toast}</div>
                 )}
                 {confirm && <Confirm title={confirm.title} text={confirm.text} action={confirm.action} onNo={() => setConfirm(null)} onYes={() => { const run = confirm.run; setConfirm(null); run(); }} />}
             </div>

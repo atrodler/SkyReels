@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { notify } from '../services/notices';
 import { useOpeningSlide } from '../hooks/useOpeningSlide';
 import { useSheetDrag } from '../hooks/useSheetDrag';
 import { useBackState } from '../hooks/useBackState';
@@ -32,7 +33,6 @@ const GRID_SIZE = 8;
 const SEARCH_LIMIT = 40;
 const SEARCH_DELAY_MS = 250;
 const COPIED_MS = 2000;
-const NOTICE_MS = 3500;
 
 interface ShareDrawerProps {
     isOpen: boolean;
@@ -354,9 +354,7 @@ const ShareDrawer: React.FC<ShareDrawerProps> = ({ isOpen, onClose, post, profil
     const [sending, setSending] = useState(false);
     const [sent, setSent] = useState(false);
     const [copied, setCopied] = useState(false);
-    const [notice, setNotice] = useState<string | null>(null);
     const copiedTimer = useRef<ReturnType<typeof setTimeout>>();
-    const noticeTimer = useRef<ReturnType<typeof setTimeout>>();
     const keyboard = useKeyboardInset(isOpen);
 
     useEffect(() => {
@@ -368,7 +366,7 @@ const ShareDrawer: React.FC<ShareDrawerProps> = ({ isOpen, onClose, post, profil
                 setIsRendered(false);
                 setView('main'); setSlideFrom(null);
                 setQuery(''); setResults(null); setPeople(null); setSelected(new Map());
-                setMessage(''); setSending(false); setSent(false); setCopied(false); setNotice(null);
+                setMessage(''); setSending(false); setSent(false); setCopied(false);
             }, 400);
         }
         return () => clearTimeout(timeout);
@@ -403,7 +401,7 @@ const ShareDrawer: React.FC<ShareDrawerProps> = ({ isOpen, onClose, post, profil
 
     // Pulling it down: closes it from the main view, goes back to it from the others.
     useSheetDrag(drawerRef, isRendered, view === 'main' ? onClose : backToMain, view !== 'main');
-    useEffect(() => () => { clearTimeout(copiedTimer.current); clearTimeout(noticeTimer.current); }, []);
+    useEffect(() => () => { clearTimeout(copiedTimer.current); }, []);
 
     // The other views are back steps; Escape returns from them first.
     useBackState<View | null>('shareSub', { kind: 'overlay', key: view === 'main' ? '' : view, value: view === 'main' ? null : view, restore: (v) => goTo(v ?? 'main') });
@@ -418,11 +416,7 @@ const ShareDrawer: React.FC<ShareDrawerProps> = ({ isOpen, onClose, post, profil
         return () => window.removeEventListener('keydown', onKey, true);
     }, [view, goTo]);
 
-    const showNotice = useCallback((m: string) => {
-        setNotice(m);
-        clearTimeout(noticeTimer.current);
-        noticeTimer.current = setTimeout(() => setNotice(null), NOTICE_MS);
-    }, []);
+    const showNotice = useCallback((m: string) => notify(m), []);
 
     // People: whom I chat with first, then whom I follow — once per opening. Only people who take messages from me.
     useEffect(() => {
@@ -708,10 +702,6 @@ const ShareDrawer: React.FC<ShareDrawerProps> = ({ isOpen, onClose, post, profil
                     </div>
                 </div>
             </div>
-
-            {notice && (
-                <div role="status" className="absolute z-20 left-4 right-4 px-3 py-2 rounded-[12px] bg-[#1a1a1a]/95 border border-white/10 text-[12.5px] text-white text-center animate-fade-in pointer-events-none" style={{ bottom: keyboard + 72 }}>{notice}</div>
-            )}
         </div>
     );
 };

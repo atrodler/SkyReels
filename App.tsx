@@ -18,6 +18,7 @@ import LoginOverlay from './components/LoginOverlay';
 import MainHeader from './components/MainHeader';
 import AppDock from './components/AppDock';
 import GlobalModals from './components/GlobalModals';
+import Notices from './components/Notices';
 
 import { Icons } from './constants';
 import { Post, User, GeminiSuggestion, StoryGroup, Conversation } from './types';
@@ -1476,6 +1477,7 @@ const App: React.FC = () => {
                 <ReportDrawer />
                 <MembershipDrawer />
 
+                <Notices />
                 <GlobalModals
                     {...Object.assign({}, {
                         selectedFeedInfo, setSelectedFeedInfo, handleCreatorClickFromFeed,

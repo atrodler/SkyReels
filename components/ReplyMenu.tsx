@@ -15,6 +15,7 @@ import { hidePost } from '../services/preferences';
 import { usePreferencesMutation } from '../hooks/usePreferences';
 import { useAppStore } from '../store/useAppStore';
 import { KEY_AUTHOR_FEED } from '../hooks/queryKeys';
+import { notify } from '../services/notices';
 
 /*
  * The ⋯ menu of a reply in the comments drawer (design round 2, owner 2026-12-08,
@@ -85,7 +86,6 @@ const ReplyMenu: React.FC<ReplyMenuProps> = ({ comment: commentProp, root, isHid
     const [comment, setComment] = useState<Comment | null>(commentProp);
     const [isRendered, setIsRendered] = useState(false);
     const [isAnimating, setIsAnimating] = useState(false);
-    const [toast, setToast] = useState<string | null>(null);
     const [view, setView] = useState<'main' | 'interaction'>('main');
     const [confirmDelete, setConfirmDelete] = useState(false);
     const [saved, setSaved] = useState(false);
@@ -106,7 +106,6 @@ const ReplyMenu: React.FC<ReplyMenuProps> = ({ comment: commentProp, root, isHid
         if (commentProp) {
             setComment(commentProp);
             setIsRendered(true);
-            setToast(null);
             setView('main');
             setConfirmDelete(false);
             setSaved(!!commentProp.isBookmarked);
@@ -142,8 +141,8 @@ const ReplyMenu: React.FC<ReplyMenuProps> = ({ comment: commentProp, root, isHid
     if (!isRendered || !comment) return null;
 
     const done = (message: string, close = true) => {
-        setToast(message);
-        setTimeout(() => { setToast(null); if (close) onClose(); }, 1300);
+        notify(message);
+        if (close) onClose();
     };
     const run = async (work: () => Promise<unknown>, ok: string, fail: string, after?: () => void) => {
         try { await work(); after?.(); done(ok); } catch { done(fail, false); }
@@ -340,9 +339,6 @@ const ReplyMenu: React.FC<ReplyMenuProps> = ({ comment: commentProp, root, isHid
                 data-reply-menu
                 className={`relative w-full md:max-w-md bg-[#0a0a0a]/80 backdrop-blur-3xl saturate-150 rounded-t-[35px] pointer-events-auto border-t border-white/10 shadow-[0_-10px_40px_rgba(0,0,0,0.6)] transition-transform duration-[400ms] ease-[cubic-bezier(0.32,0.72,0,1)] ${isAnimating ? 'translate-y-0' : 'translate-y-full'} max-h-[calc(100dvh-70px)] flex flex-col`}
             >
-                {toast && (
-                    <div role="status" className="absolute top-[-56px] left-1/2 -translate-x-1/2 bg-white text-black px-4 py-2 rounded-full font-bold text-xs shadow-xl animate-heart-beat whitespace-nowrap pointer-events-none">{toast}</div>
-                )}
                 <div className="w-10 h-1 bg-white/20 rounded-full mx-auto mt-3 mb-3 flex-shrink-0 pointer-events-none" />
                 <div key={view + String(confirmDelete)} className="px-3 pb-[calc(16px+env(safe-area-inset-bottom))] overflow-y-auto no-scrollbar animate-fade-in">
                     {view === 'interaction' ? interactionView : mainView}

@@ -1,4 +1,5 @@
 
+import { notify } from '../services/notices';
 // ... existing imports ...
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { scrollersBetween } from '../hooks/useSheetDrag';
@@ -341,7 +342,6 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
     const [attachments, setAttachments] = useState<Attachment[]>([]);
     const [altEditing, setAltEditing] = useState<number | null>(null);
     const [isSending, setIsSending] = useState(false);
-    const [toast, setToast] = useState<string | null>(null);
     const fileInputRef = useRef<HTMLInputElement>(null);
     const moderationOpts = useModerationOpts(isOpen);
     const hiddenPostUris = useHiddenPostUris();
@@ -650,8 +650,7 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
     };
 
     const showToast = (text: string) => {
-        setToast(text);
-        setTimeout(() => setToast((t) => (t === text ? null : t)), 2400);
+        notify(text);
     };
 
     const handlePickFiles = async (files: FileList | null) => {
@@ -1255,10 +1254,6 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
                 onChange={handleReplyChange}
                 onBookmarked={(c, saved) => setBookmarks(prev => ({ ...prev, [c.id]: saved }))}
             />
-
-            {toast && (
-                <div role="status" className="absolute left-1/2 -translate-x-1/2 bottom-[calc(110px+env(safe-area-inset-bottom))] z-[260] px-4 py-2 rounded-full bg-white text-black text-[12px] font-bold shadow-xl animate-fade-in whitespace-nowrap pointer-events-none">{toast}</div>
-            )}
         </div>
     );
 };

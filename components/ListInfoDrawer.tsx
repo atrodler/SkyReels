@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { notify } from '../services/notices';
 import { useOpeningSlide } from '../hooks/useOpeningSlide';
 import { useSheetDrag } from '../hooks/useSheetDrag';
 import { Icons } from '../constants';
@@ -38,7 +39,6 @@ const ListInfoDrawer: React.FC<ListInfoDrawerProps> = ({ list: listProp, onClose
     const [isRendered, setIsRendered] = useState(false);
     const [isAnimating, setIsAnimating] = useState(false);
     const [state, setState] = useState<{ saved: boolean; pinned: boolean; muted: boolean; blocked: boolean }>({ saved: false, pinned: false, muted: false, blocked: false });
-    const [toast, setToast] = useState<string | null>(null);
     const drawerRef = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
@@ -65,8 +65,7 @@ const ListInfoDrawer: React.FC<ListInfoDrawerProps> = ({ list: listProp, onClose
     }, [isOpen, onClose]);
 
     const showToast = (text: string) => {
-        setToast(text);
-        window.setTimeout(() => setToast(t => (t === text ? null : t)), 2200);
+        notify(text);
     };
 
     if (!isRendered || !list) return null;
@@ -131,9 +130,6 @@ const ListInfoDrawer: React.FC<ListInfoDrawerProps> = ({ list: listProp, onClose
                         />
                     </div>
                 </div>
-                {toast && (
-                    <div role="status" className="absolute left-1/2 -translate-x-1/2 bottom-[calc(24px+env(safe-area-inset-bottom))] z-50 px-4 py-2 rounded-full bg-white text-black text-[12px] font-bold shadow-xl animate-fade-in whitespace-nowrap">{toast}</div>
-                )}
             </div>
         </div>
     );

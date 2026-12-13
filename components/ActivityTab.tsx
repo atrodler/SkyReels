@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback, useImperativeHandle } from 'react';
+import { notify } from '../services/notices';
 import { useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '../hooks/useQueries';
 import { createPortal, flushSync } from 'react-dom';
@@ -365,13 +366,7 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
     const [menuTarget, setMenuTarget] = useState<MessageMenuTarget | null>(null);
     /** The emoji drawer's pick goes to this message as a reaction (from "+"), else into the text. */
     const [reactingTo, setReactingTo] = useState<ChatMessage | null>(null);
-    const [chatNotice, setChatNotice] = useState<string | null>(null);
-    const noticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-    const showChatNotice = useCallback((text: string, ms = 2500) => {
-        setChatNotice(text);
-        if (noticeTimer.current) clearTimeout(noticeTimer.current);
-        noticeTimer.current = setTimeout(() => setChatNotice(null), ms);
-    }, []);
+    const showChatNotice = useCallback((text: string) => notify(text), []);
     const handleLongPress = useCallback((message: ChatMessage, element: HTMLElement) => setMenuTarget({ message, element }), []);
     const closeMenu = useCallback(() => setMenuTarget(null), []);
     const handleMoreReactions = useCallback((message: ChatMessage) => {
@@ -523,11 +518,6 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
                     onDelete={handleDeleteMessage}
                     onReport={handleReportMessage}
                 />
-                {chatNotice && (
-                    <div role="status" className="absolute left-1/2 -translate-x-1/2 bottom-[72px] z-[203] max-w-[calc(100%-32px)] px-4 py-2 rounded-[18px] bg-[#0a0a0a]/85 backdrop-blur-2xl border border-white/10 text-[13px] font-semibold text-white text-center animate-fade-in">
-                        {chatNotice}
-                    </div>
-                )}
                 {/* Over the whole app (like in the post composer), not inside the Messages
                     page, where the top buttons and the dock were drawn over it. */}
                 {createPortal(
