@@ -1191,7 +1191,7 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
                 onSelectEmoji={(emoji) => setNewComment(prev => prev + emoji)} 
             />
 
-            <SubDrawer id="replyGif" isOpen={isOpen && isGifOpen} onClose={() => setIsGifOpen(false)} title="Choose a GIF" height="78%">
+            <SubDrawer id="replyGif" isOpen={isOpen && isGifOpen} onClose={() => setIsGifOpen(false)} label="Choose a GIF" height="78%">
                 {isGifOpen && <GifPicker onPick={(g) => {
                     attachments.forEach((a) => URL.revokeObjectURL(a.preview));
                     setAttachments([]);

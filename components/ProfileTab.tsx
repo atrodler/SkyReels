@@ -5,7 +5,7 @@ import { RefreshIndicator } from './RefreshIndicator';
 import { flushSync } from 'react-dom';
 import { useBackState } from '../hooks/useBackState';
 import ProfileTabsBar from './ProfileTabsBar';
-import ProfileGlow from './ProfileGlow';
+import ProfileGlow, { useGlowSrc, useHeightOf } from './ProfileGlow';
 import { useSwipePager } from '../hooks/useSwipePager';
 import { Icons, CURRENT_USER, linkifyText, extractProfileLinks } from '../constants';
 import { getAuthorFeed, getActorFeeds, getActorLists, getActorStarterPacks, followUser, unfollowUser, getProfile, type StarterPackInfo } from '../services/atp';
@@ -588,6 +588,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
     const { pull, isRefreshing, pullTransform, pullTransitionCss, pullHandlers, refresh: refreshFromDock } = useGestures(refreshProfile, scrollContainerRef);
     const stickyHeaderRef = useRef<HTMLDivElement>(null);
     const summaryRef = useRef<HTMLDivElement>(null);
+    const summaryHeight = useHeightOf(summaryRef, 180);
     const isRestoringRef = useRef(false);
 
     const handleTabChange = (newTabId: string) => {
@@ -834,6 +835,9 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
         );
     };
 
+    // A hook: before the early return for an open post.
+    const glowSrc = useGlowSrc(fullProfile ? { ...user, bannerUrl: fullProfile.bannerUrl ?? user.bannerUrl, avatarUrl: fullProfile.avatarUrl || user.avatarUrl } : user);
+
     if (selectedPost) {
         // A post that isn't in this profile's list (from a notification, a search,
         // an older post) shows on its own, never someone else's first post instead.
@@ -891,7 +895,8 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
     const { cleanBio: bioText, links: bioLinks } = extractProfileLinks(rawDescription);
 
     // The glow (owner 2026-12-13, design "G1"): the banner's colours, or the photo's when there is no banner.
-    const glowSrc = user.bannerUrl || user.avatarUrl;
+    // The glow fades out exactly where the grid starts (52 px bar + the header), before and after the posts load.
+    const glowHeight = 52 + summaryHeight;
     // At the very top the bar is see-through over the glow; once anything scrolls under it, it turns to
     // glass and keeps a strip of the glow behind the name (owner 2026-12-13: "bar keeps the glow").
     const barIsGlass = scrollY > 2;
@@ -916,11 +921,9 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
             >
                 {/* Header Toolbar */}
                 <div data-profile-bar data-glass={barIsGlass || undefined} className={`flex items-start justify-between px-3 pt-[7px] sticky top-0 z-[160] h-[52px] transition-colors duration-300 ${barIsGlass ? 'bg-[#0a0a0a]/60 backdrop-blur-xl' : 'bg-transparent'} ${isFocusLocked ? 'opacity-0 pointer-events-none' : 'opacity-100 pointer-events-auto'}`}>
-                    {glowSrc && (
-                        <div aria-hidden data-bar-glow className={`absolute inset-0 overflow-hidden -z-10 pointer-events-none transition-opacity duration-300 ${barIsGlass ? 'opacity-[0.55]' : 'opacity-0'}`}>
-                            <img src={glowSrc} alt="" className="absolute -inset-[30%] w-[160%] h-[160%] max-w-none object-cover" style={{ filter: 'blur(28px) saturate(1.3)' }} />
-                        </div>
-                    )}
+                    <div aria-hidden data-bar-glow className={`absolute inset-0 overflow-hidden -z-10 pointer-events-none transition-opacity duration-300 ${barIsGlass ? 'opacity-[0.55]' : 'opacity-0'}`}>
+                        <ProfileGlow src={glowSrc} height={52} strip />
+                    </div>
                     <div className="flex items-center gap-1 flex-shrink-0 min-w-[88px]">
                         {onBack && !isCurrentUser && (
                             // ml-[48px]: one grid step right of the menu button (MainHeader, 12-52 px), drawn above this toolbar.
@@ -949,9 +952,9 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
                 </div>
 
                 {/* Everything below the toolbar follows a pull to refresh (the toolbar stays). */}
-                <div style={{ transform: pullTransform(), transition: pullTransitionCss }}>
+                <div className="relative" style={{ transform: pullTransform(), transition: pullTransitionCss }}>
                 {/* The glow starts at the screen's top, behind the bar (this layer starts under it). */}
-                <ProfileGlow src={glowSrc} top={-52} />
+                <ProfileGlow src={glowSrc} top={-52} height={glowHeight} />
                 {/* Same layout as the profile card (UserCardModal), so opening it from there is seamless. */}
                 <div ref={summaryRef} className="relative px-[25px] pt-2 pb-6">
                     <ProfileSummary

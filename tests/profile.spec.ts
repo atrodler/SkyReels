@@ -351,3 +351,39 @@ test('the glow: the banner (or photo) behind the header; the bar keeps a strip o
   await expect(bar).toHaveAttribute('data-glass', 'true');
   await expect.poll(() => bar.locator('[data-bar-glow]').evaluate((el) => getComputedStyle(el).opacity)).toBe('0.55');
 });
+
+/** My profile without a photo or banner (owner 2026-12-13: every profile still has a glow). */
+const openBareProfile = async (page: Page, feed?: any[]) => {
+  await mockBluesky(page);
+  const { avatar, banner, ...bare } = ALICE as any;
+  await page.route(/app\.bsky\.actor\.getProfile\b/, (route) => {
+    if (route.request().method() === 'OPTIONS') return route.fallback();
+    if (!(new URL(route.request().url()).searchParams.get('actor') ?? '').match(/alice|plc:testuser1/)) return route.fallback();
+    return route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' }, contentType: 'application/json', body: JSON.stringify(bare) });
+  });
+  if (feed) await page.route(/app\.bsky\.feed\.getAuthorFeed\b/, (route) => (route.request().method() === 'OPTIONS' ? route.fallback()
+    : route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' }, contentType: 'application/json', body: JSON.stringify({ feed }) })));
+  await page.goto('/');
+  await expect(page.getByText('A portrait photo with a caption').first()).toBeVisible();
+  await page.waitForTimeout(1200);
+  await dock(page, 4).click();
+  await page.waitForTimeout(1000);
+  return page.locator('[data-profile-glow]').filter({ visible: true }).first();
+};
+
+test('no photo or banner: the glow comes from the latest post with a picture', async ({ page }) => {
+  const glow = await openBareProfile(page);
+  await expect(glow.locator('img')).toHaveAttribute('src', /img\.mock\.test\/(portrait|landscape)/);
+});
+
+test('no pictures at all: a neutral glow in whites and greys, never none', async ({ page }) => {
+  const glow = await openBareProfile(page, [{ post: mockPost('t1', ALICE, 'Only words here.') }]);
+  await expect(glow).toHaveAttribute('data-glow-neutral', 'true');
+});
+
+test('the glow fades out exactly where the grid starts, so loading the posts does not change it', async ({ page }) => {
+  await openProfile(page);
+  const glow = (await page.locator('[data-profile-glow]').filter({ visible: true }).first().boundingBox())!;
+  const grid = (await page.locator('[data-profile-tab-content]').boundingBox())!;
+  expect(Math.abs(glow.y + glow.height - grid.y)).toBeLessThan(2);
+});

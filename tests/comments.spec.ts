@@ -340,7 +340,7 @@ test('a reply can be a GIF from KLIPY: picker from the GIF button, shown at once
   await page.route(/static\.klipy\.com/, (route) => route.fulfill({ status: 200, headers: CORS, contentType: 'image/png', body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64') }));
   await page.locator('[data-reply-gif-button]').click();
   const picker = page.locator('[data-composer-panel="replyGif"]');
-  await expect(picker.getByRole('textbox', { name: 'Search GIFs' })).toHaveAttribute('placeholder', 'Search KLIPY');
+  await expect(picker.getByRole('textbox', { name: 'Search GIFs' })).toHaveAttribute('placeholder', 'Search a GIF from KLIPY');
   await picker.getByRole('button', { name: 'Thumbs up' }).click();
   await expect(picker).toHaveCount(0);
   await expect(page.locator('[data-reply-gif]')).toBeVisible();

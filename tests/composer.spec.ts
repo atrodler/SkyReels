@@ -202,7 +202,7 @@ test('GIFs: picker with categories, posted as a GIF link', async ({ page }) => {
   await expect(picker.getByRole('tab', { name: 'Trending' })).toHaveAttribute('aria-selected', 'true');
   await expect(picker.locator('[data-gif]')).toHaveCount(2);
   // The search box is at the top and says it searches KLIPY.
-  await expect(picker.getByRole('textbox', { name: 'Search GIFs' })).toHaveAttribute('placeholder', 'Search KLIPY');
+  await expect(picker.getByRole('textbox', { name: 'Search GIFs' })).toHaveAttribute('placeholder', 'Search a GIF from KLIPY');
   await picker.getByRole('tab', { name: 'Happy' }).click();
   await picker.getByRole('button', { name: 'Happy dance' }).click();
   await expect(page.locator('[data-composer-gif]')).toBeVisible();

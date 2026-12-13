@@ -14,10 +14,12 @@ const SubDrawer: React.FC<{
     isOpen: boolean;
     onClose: () => void;
     title?: string;
+    /** The name read out when there is no visible title (the GIF picker: its search box says it all). */
+    label?: string;
     children: React.ReactNode;
     /** Fixed height (e.g. the GIF picker); otherwise as tall as the content. */
     height?: string;
-}> = ({ id, isOpen, onClose, title, children, height }) => {
+}> = ({ id, isOpen, onClose, title, label, children, height }) => {
     const [isRendered, setIsRendered] = useState(false);
     const [isAnimating, setIsAnimating] = useState(false);
     const drawerRef = useRef<HTMLDivElement>(null);
@@ -46,7 +48,7 @@ const SubDrawer: React.FC<{
                 ref={drawerRef}
                 role="dialog"
                 aria-modal="true"
-                aria-label={title}
+                aria-label={title || label}
                 className={`w-full md:max-w-md bg-[#0a0a0a]/60 backdrop-blur-3xl saturate-150 rounded-t-[35px] pointer-events-auto border-t border-white/10 shadow-[0_-10px_40px_rgba(0,0,0,0.6)] transform transition-transform duration-[400ms] will-change-transform ease-[cubic-bezier(0.32,0.72,0,1)] ${isAnimating ? 'translate-y-0' : 'translate-y-full'} pb-4 max-h-[calc(100%-60px)] flex flex-col relative`}
                 style={height ? { height } : undefined}
             >

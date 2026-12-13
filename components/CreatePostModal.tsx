@@ -527,12 +527,13 @@ const CreatePostModal: React.FC<CreatePostModalProps> = ({ isOpen, onClose, curr
                         <span className="w-9 h-1 rounded-full bg-white/25" />
                     </button>
                     {/* The three header buttons share one pill shape (owner 2026-12-13, docs/design/composer/options-4.png "B"):
-                        Cancel tinted red, Drafts tinted white, Post solid white; no icons. */}
-                    <button onClick={handleCancel} className={`${HEADER_PILL} bg-red-500/15 border border-red-400/40 text-red-300 hover:bg-red-500/25`} data-cancel-button>Cancel</button>
+                        Cancel tinted red, Drafts tinted white, Post solid white; no icons. Same 32 px height; Post has
+                        no glow and the tinted ones a clear border, so they also look the same size (owner 2026-12-13). */}
+                    <button onClick={handleCancel} className={`${HEADER_PILL} bg-red-500/15 border border-red-400/60 text-red-300 hover:bg-red-500/25`} data-cancel-button>Cancel</button>
                     <div className="flex items-center gap-2">
                         <button
                             onClick={openDrafts}
-                            className={`${HEADER_PILL} bg-white/10 border border-white/15 text-white hover:bg-white/15`}
+                            className={`${HEADER_PILL} bg-white/10 border border-white/30 text-white hover:bg-white/15`}
                             data-drafts-button
                         >
                             Drafts
@@ -540,7 +541,7 @@ const CreatePostModal: React.FC<CreatePostModalProps> = ({ isOpen, onClose, curr
                         <button
                             onClick={handlePost}
                             disabled={isPosting || anyOverLimit}
-                            className={`${HEADER_PILL} border border-white bg-white text-black hover:bg-gray-200 shadow-[0_0_15px_rgba(255,255,255,0.3)] disabled:opacity-50 disabled:active:scale-100`}
+                            className={`${HEADER_PILL} border border-white bg-white text-black hover:bg-gray-200 disabled:opacity-50 disabled:active:scale-100`}
                             data-post-button
                         >
                             {isPosting && <Icons.Loader2 size={14} className="animate-spin" />}
@@ -839,7 +840,7 @@ const CreatePostModal: React.FC<CreatePostModalProps> = ({ isOpen, onClose, curr
                 </div>
             </SubDrawer>
 
-            <SubDrawer id="gif" isOpen={panel === 'gif'} onClose={() => setPanel('')} title="Choose a GIF" height="78%">
+            <SubDrawer id="gif" isOpen={panel === 'gif'} onClose={() => setPanel('')} label="Choose a GIF" height="78%">
                 {panel === 'gif' && <GifPicker onPick={pickGif} />}
             </SubDrawer>
 

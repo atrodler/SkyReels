@@ -4,8 +4,8 @@ import { fetchGifs, registerGifShare, GIF_CATEGORIES, type Gif } from '../../ser
 
 /**
  * The GIF picker (inside a composer SubDrawer): search, categories (Trending
- * + moods), a two-column grid that loads more at the end. KLIPY (owner 2026-12-13: the search box
- * at the top says it searches KLIPY). Used by the post composer and the comments drawer.
+ * + moods), a two-column grid that loads more at the end. KLIPY (owner 2026-12-13: no title; the search box
+ * at the top says "Search a GIF from KLIPY"). Used by the post composer and the comments drawer.
  */
 const GifPicker: React.FC<{ onPick: (gif: Gif) => void }> = ({ onPick }) => {
     const [query, setQuery] = useState('');
@@ -59,7 +59,7 @@ const GifPicker: React.FC<{ onPick: (gif: Gif) => void }> = ({ onPick }) => {
             <div className="px-3 flex-shrink-0">
                 <div className="h-10 rounded-full bg-white/[0.07] border border-white/10 flex items-center gap-2 px-3">
                     <Icons.Search size={15} className="text-zinc-500 flex-shrink-0" />
-                    <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search KLIPY" aria-label="Search GIFs"
+                    <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search a GIF from KLIPY" aria-label="Search GIFs"
                         className="flex-1 min-w-0 bg-transparent text-[14px] text-white placeholder:text-zinc-500 focus:outline-none" />
                     {query && <button onClick={() => setQuery('')} aria-label="Clear search" className="text-zinc-400"><Icons.X size={14} /></button>}
                 </div>
