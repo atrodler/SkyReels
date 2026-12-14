@@ -334,3 +334,40 @@ test('My Feeds: a feed unpinned there is stored on Bluesky and stays unpinned wh
   await page.getByRole('button', { name: 'Manage', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Pin Mock Photos' })).toHaveAttribute('aria-pressed', 'false');
 });
+
+// Owner 2026-12-14: the pinned feeds dropdown is as long as its feeds: shorter with few, longer with many,
+// limited only by the screen (it stops above the dock and scrolls inside itself).
+test('the pinned feeds dropdown grows with the pinned feeds and stops above the dock', async ({ page }) => {
+  const heightWith = async (count: number) => {
+    const uris = Array.from({ length: count }, (_, i) => `at://${BOB.did}/app.bsky.feed.generator/f${i}`);
+    const { state } = await mockBluesky(page);
+    state.preferences = [{ $type: 'app.bsky.actor.defs#savedFeedsPrefV2', items: uris.map((value, i) => ({ id: `f${i}`, type: 'feed', value, pinned: true })) }];
+    await page.route(/app\.bsky\.feed\.getFeedGenerators\b/, (route) => {
+      if (route.request().method() === 'OPTIONS') return route.fallback();
+      const feeds = uris.map((uri, i) => ({
+        $type: 'app.bsky.feed.defs#generatorView', uri, cid: 'bafyreidfayvfuwqa7qlnopdjiqrxzs6blmoeu4rujcjtnci5beludirz2a', did: 'did:web:feed.mock.test',
+        creator: BOB, displayName: `Feed ${i}`, description: '', likeCount: 1, indexedAt: '2026-01-01T00:00:00.000Z', labels: [], viewer: {},
+      }));
+      return route.fulfill({ status: 200, headers: CORS, contentType: 'application/json', body: JSON.stringify({ feeds }) });
+    });
+    await page.goto('/');
+    await expect(pill(page)).toContainText('Feed 0', { timeout: 15_000 });
+    await page.waitForTimeout(800);
+    await pill(page).locator('button[aria-haspopup="listbox"]').nth(1).click();
+    const list = page.locator('[data-pinned-feeds-list]');
+    await expect(list.getByRole('option')).toHaveCount(count);
+    await page.waitForTimeout(400);
+    const box = (await list.boundingBox())!;
+    const dockTop = (await page.locator('div[class*="z-[66]"]').first().boundingBox())!.y;
+    return { height: box.height, bottom: box.y + box.height, dockTop, scrolls: await list.evaluate((el) => el.scrollHeight > el.clientHeight) };
+  };
+  const few = await heightWith(3);
+  expect(few.scrolls).toBe(false);
+  const some = await heightWith(9);
+  expect(some.scrolls).toBe(false);
+  expect(some.height).toBeGreaterThan(few.height * 2.5);
+  const many = await heightWith(30);
+  expect(many.scrolls).toBe(true);
+  expect(many.height).toBeGreaterThan(some.height);
+  expect(many.bottom).toBeLessThan(many.dockTop);
+});

@@ -471,9 +471,14 @@ const FeedItem: React.FC<FeedItemProps> = ({
     // changes on every frame are drawn again on every frame, and phones can't keep up. So the
     // auras keep the full-screen box's size (they only fade), and the photo keeps one size and
     // is scaled (`photoFrame`): only the black box with rounded corners changes size.
+    // Owner 2026-12-14: the coloured border showed at its final size before the photo got there. Out of full
+    // screen the auras are scaled up to the whole post (a transform, still no redraw), so entering they shrink
+    // with the photo on the same curve, and leaving they grow with it while they fade.
     const focusBoxStyle = (() => {
         const { w, h } = focusSize();
-        return { left: '50%', top: '50%', width: `${w}px`, height: `${h}px`, transform: 'translate(-50%, -50%)' } as React.CSSProperties;
+        const W = containerDimensions.width, H = containerDimensions.height;
+        const grow = !isFocused && w > 0 && h > 0 && W > 0 && H > 0 ? ` scale(${W / w}, ${H / h})` : '';
+        return { left: '50%', top: '50%', width: `${w}px`, height: `${h}px`, transform: `translate(-50%, -50%)${grow}` } as React.CSSProperties;
     })();
     const photoFrame = (() => {
         const W = containerDimensions.width, H = containerDimensions.height;
