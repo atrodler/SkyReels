@@ -94,7 +94,7 @@ const NewMessageDrawer: React.FC<NewMessageDrawerProps> = ({ isOpen, onClose, fr
     // The accounts I follow, once per opening.
     useEffect(() => {
         if (!isOpen || following) return;
-        const me = agent.session?.did;
+        const me = agent.did;
         if (!me) { setFollowing([]); return; }
         let cancelled = false;
         getFollowing(me, 50).then(({ users }) => { if (!cancelled) setFollowing(users); });

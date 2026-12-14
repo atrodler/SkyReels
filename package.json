@@ -16,7 +16,7 @@
     "test:ui:update": "playwright test visual --update-snapshots"
   },
   "dependencies": {
-    "@atproto/api": "^0.32.11",
+    "@atproto/api": "^0.34.0",
     "@capacitor/android": "^8.7.1",
     "@capacitor/app": "^8.1.2",
     "@capacitor/core": "^8.7.1",

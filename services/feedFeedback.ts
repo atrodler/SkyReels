@@ -95,7 +95,7 @@ export const flushFeedFeedback = (waitMs = 1500): Promise<void> => {
 
 /** Queues one interaction with a post served by a feed. Posts not from a feed are ignored. */
 export const sendFeedInteraction = (postUri: string, event: FeedEvent, origin = feedOriginOf(postUri)) => {
-    if (!origin?.feedUri || !agent.session) return;
+    if (!origin?.feedUri || !agent.did) return;
     const key = JSON.stringify([origin.feedUri, postUri, event, origin.feedContext ?? '', origin.reqId ?? '']);
     if (sent.has(key)) return;
     sent.add(key);
@@ -153,8 +153,8 @@ const geolocation = (): Promise<Geo | null> => {
 };
 
 export const bskyFeedHeaders = async (feedUri: string): Promise<Record<string, string>> => {
-    if (!isBlueskyOwnedFeed(feedUri) || !agent.session) return {};
-    const did = agent.session.did;
+    if (!isBlueskyOwnedFeed(feedUri) || !agent.did) return {};
+    const did = agent.did;
     if (interests?.did !== did) {
         interests = {
             did,

@@ -9,7 +9,7 @@ import {
 } from '../services/preferences';
 
 /** Per account: a switch reloads the page, but the persisted cache survives it. */
-const did = () => agent.session?.did ?? 'none';
+const did = () => agent.did ?? 'none';
 
 const SETTINGS_STALE_MS = 60_000;
 
@@ -33,7 +33,7 @@ export const useSettingQuery = <T,>(queryKey: readonly unknown[], queryFn: () =>
     queryKey,
     queryFn,
     staleTime: SETTINGS_STALE_MS,
-    enabled: enabled && !!agent.session,
+    enabled: enabled && !!agent.did,
     retry: 2,
 });
 
@@ -63,7 +63,7 @@ export const usePreferencesQuery = (enabled = true) => useQuery({
     queryKey: preferenceKeys.preferences(),
     queryFn: fetchPreferences,
     staleTime: SETTINGS_STALE_MS,
-    enabled: enabled && !!agent.session,
+    enabled: enabled && !!agent.did,
     retry: 2,
 });
 
@@ -93,7 +93,7 @@ export const useNotificationPreferencesQuery = (enabled = true) => useQuery({
     queryKey: preferenceKeys.notifications(),
     queryFn: fetchNotificationPreferences,
     staleTime: SETTINGS_STALE_MS,
-    enabled: enabled && !!agent.session,
+    enabled: enabled && !!agent.did,
     retry: 2,
 });
 
@@ -117,7 +117,7 @@ export const useChatNotificationPreferencesQuery = (enabled = true) => useQuery(
     queryKey: preferenceKeys.chatNotifications(),
     queryFn: fetchChatNotificationPreferences,
     staleTime: SETTINGS_STALE_MS,
-    enabled: enabled && !!agent.session,
+    enabled: enabled && !!agent.did,
     retry: 2,
 });
 
@@ -141,7 +141,7 @@ export const useChatDeclarationQuery = (enabled = true) => useQuery({
     queryKey: preferenceKeys.chatDeclaration(),
     queryFn: fetchChatDeclaration,
     staleTime: SETTINGS_STALE_MS,
-    enabled: enabled && !!agent.session,
+    enabled: enabled && !!agent.did,
     retry: 2,
 });
 
@@ -180,7 +180,7 @@ export const useModerationOpts = (enabled = true): ModerationOpts | undefined =>
         retry: 1,
     });
     return useMemo(() => prefs ? {
-        userDid: agent.session?.did,
+        userDid: agent.did,
         prefs: prefs.moderationPrefs,
         labelDefs: labelDefs ?? {},
     } : undefined, [prefs, labelDefs]);
@@ -192,7 +192,7 @@ export const useHideVerificationBadges = (): boolean => {
         queryKey: preferenceKeys.preferences(),
         queryFn: fetchPreferences,
         staleTime: SETTINGS_STALE_MS,
-        enabled: !!agent.session,
+        enabled: !!agent.did,
         retry: 2,
         select: (prefs: BskyPreferences) => !!prefs.verificationPrefs?.hideBadges,
     });
@@ -207,7 +207,7 @@ export const useHiddenPostUris = (): Set<string> => {
         queryKey: preferenceKeys.preferences(),
         queryFn: fetchPreferences,
         staleTime: SETTINGS_STALE_MS,
-        enabled: !!agent.session,
+        enabled: !!agent.did,
         retry: 2,
         select: (prefs: BskyPreferences) => prefs.moderationPrefs.hiddenPosts.join('\n'),
     });

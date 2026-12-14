@@ -421,7 +421,7 @@ const ShareDrawer: React.FC<ShareDrawerProps> = ({ isOpen, onClose, post, profil
     // People: whom I chat with first, then whom I follow — once per opening. Only people who take messages from me.
     useEffect(() => {
         if (!isOpen || people) return;
-        const me = agent.session?.did;
+        const me = agent.did;
         if (!me) { setPeople([]); return; }
         let cancelled = false;
         Promise.all([
@@ -448,7 +448,7 @@ const ShareDrawer: React.FC<ShareDrawerProps> = ({ isOpen, onClose, post, profil
         const timer = setTimeout(async () => {
             try {
                 const { items } = await searchUsers(term, SEARCH_LIMIT);
-                if (!cancelled) setResults(items.filter(u => u.id !== agent.session?.did).map(u => ({ user: u, fromChat: false })).filter(p => !shareLock(p)));
+                if (!cancelled) setResults(items.filter(u => u.id !== agent.did).map(u => ({ user: u, fromChat: false })).filter(p => !shareLock(p)));
             } finally { if (!cancelled) setSearching(false); }
         }, SEARCH_DELAY_MS);
         return () => { cancelled = true; clearTimeout(timer); };

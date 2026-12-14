@@ -233,7 +233,7 @@ const withTimeout = <T,>(promise: Promise<T>, ms: number) => new Promise<T>((res
 export const loadExplorePage = async (feeds: ExploreFeed[], cursors: FeedCursors, seen: Set<string>) => {
     const pending = feeds.filter(f => cursors[f.uri] !== null);
     // Not signed in yet (the session is still resuming): an error, so the caller tries again.
-    if (!agent.session) throw new Error('No session yet');
+    if (!agent.did) throw new Error('No session yet');
     // A slow feed can't hold the others back: it's skipped this time and asked again next page.
     const results = await Promise.allSettled(pending.map(f => withTimeout(getTimeline(cursors[f.uri] ?? undefined, f.uri), FEED_TIMEOUT_MS)));
     if (pending.length && results.every(r => r.status === 'rejected')) {

@@ -708,12 +708,6 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
         if (isOnScreen && activeTab === 'EXPLORE' && isAuthenticated && explorePosts.length === 0) fetchExploreContent();
     }, [isOnScreen, activeTab, isAuthenticated]); // eslint-disable-line react-hooks/exhaustive-deps -- only when it comes on screen
 
-    useEffect(() => {
-        if (isAuthenticated) {
-            agent.resumeSession(agent.sessionManager.session).catch(console.error);
-        }
-    }, [isAuthenticated]);
-
     // Use explorePosts directly without re-sorting to ensure stability during infinite scroll
     const hiddenPostUris = useHiddenPostUris();
     const isSessionHidden = useSessionHides();
@@ -942,7 +936,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
     }, [selectedExploreIndex, isExploreLoadingMore, exploreCursor, handleLoadMoreExplore]);
 
     const fetchProtocolTrends = async () => {
-        if (isFetchingTrends || !agent.session || !isAuthenticated) return;
+        if (isFetchingTrends || !agent.did || !isAuthenticated) return;
         setIsFetchingTrends(true);
         try {
             // getTrends: each trend with its post count, status, category, start and who posts.

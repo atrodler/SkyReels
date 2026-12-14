@@ -10,8 +10,8 @@ import { agent } from './atp';
 const CHAT_PROXY = { headers: { 'atproto-proxy': 'did:web:api.bsky.chat#bsky_chat' } };
 
 const requireSession = () => {
-    if (!agent.session) throw new Error('Not signed in');
-    return agent.session;
+    if (!agent.did) throw new Error('Not signed in');
+    return { did: agent.did };
 };
 
 // -- app.bsky.actor preferences (feeds, moderation, threads, muted words...) --

@@ -234,7 +234,7 @@ const ContextMenuDrawer: React.FC<ContextMenuDrawerProps> = ({ isOpen, onClose, 
     const drawerRef = useRef(null);
     const scrollContainerRef = useRef(null);
 
-    const isOwnPost = !!post && post.author.id === agent.session?.did;
+    const isOwnPost = !!post && post.author.id === agent.did;
     const postKind: PostKind = post?.videoUrl ? 'video' : (post?.imageUrl || post?.images?.length) ? 'photo' : 'text';
     const [expandedId, setExpandedId] = useState<string | null>(null);
     const [replyAudience, setReplyAudience] = useState<ReplyAudience>('everybody');
@@ -420,7 +420,7 @@ const ContextMenuDrawer: React.FC<ContextMenuDrawerProps> = ({ isOpen, onClose, 
         try {
             await setPinnedPost(isPinned ? null : { uri: post.uri, cid: post.cid });
             showToast(isPinned ? 'Post unpinned' : 'Post pinned to profile');
-            queryClient.invalidateQueries({ queryKey: [KEY_AUTHOR_FEED, agent.session?.did] });
+            queryClient.invalidateQueries({ queryKey: [KEY_AUTHOR_FEED, agent.did] });
         } catch {
             showToast(isPinned ? 'Failed to unpin post' : 'Failed to pin post');
         }

@@ -10,6 +10,7 @@ import {
     agent, getBookmarks, deleteBookmark, getLikedPosts, unlikePost, getMyLists, getSavedLists, unsaveList,
     createList, deleteList, getListMembers, updateListDetails, addToList, removeFromList, searchUsers, getPostByUri,
     type LibraryList,
+    currentHandle,
 } from '../services/atp';
 import { updatePostInCache } from '../utils/cacheUtils';
 import {
@@ -312,7 +313,7 @@ export const ListView: React.FC<{
     /** Accounts being added / removed right now (by DID). */
     const [pending, setPending] = useState<Set<string>>(new Set());
     const endRef = useRef<HTMLDivElement>(null);
-    const mine = list.uri.startsWith(`at://${agent.session?.did}/`);
+    const mine = list.uri.startsWith(`at://${agent.did}/`);
     const toast = (t: string) => onToast?.(t);
 
     const load = async (more: boolean) => {
@@ -580,7 +581,7 @@ const LibraryDrawer: React.FC<LibraryDrawerProps> = ({ isOpen, onClose, initialT
             setConfirm(null);
             setNewListName(null);
             filterPages.current = 0;
-            if (agent.session) {
+            if (agent.did) {
                 loadPosts('Saved', false);
                 loadPosts('Likes', false);
                 loadLists();
@@ -736,7 +737,7 @@ const LibraryDrawer: React.FC<LibraryDrawerProps> = ({ isOpen, onClose, initialT
         setNewListName(null);
         try {
             const res = await createList(name);
-            const list: LibraryList = { uri: res.uri, name, purpose: 'curate', count: 0, creatorHandle: agent.session?.handle ?? '' };
+            const list: LibraryList = { uri: res.uri, name, purpose: 'curate', count: 0, creatorHandle: currentHandle() ?? '' };
             setLists(prev => ({ ...prev, mine: [list, ...prev.mine] }));
             setOpenList(list); // straight in, to add people
         } catch { showToast(`Couldn't create ${name}`); }

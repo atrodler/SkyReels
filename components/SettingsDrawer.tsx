@@ -6,7 +6,7 @@ import { useOpeningSlide } from '../hooks/useOpeningSlide';
 import { useSheetDrag } from '../hooks/useSheetDrag';
 import { useBackState } from '../hooks/useBackState';
 import { Icons } from '../constants';
-import { agent, logout } from '../services/atp';
+import { agent, currentHandle, logout } from '../services/atp';
 import { useAppStore } from '../store/useAppStore';
 import { SettingRow, Section, Note, REPLY_AUDIENCE_OPTIONS, type Option, type SettingItem } from './SettingsParts';
 import {
@@ -299,7 +299,7 @@ const HiddenPostsPage: React.FC<{ prefs?: BskyPreferences; save: SaveFn }> = ({ 
     // Newest first.
     const visible = useMemo(() => [...uris].reverse().slice(0, shown), [uris, shown]);
     const { data: posts, isLoading } = useQuery({
-        queryKey: ['hiddenPostsPreview', agent.session?.did, visible.join(',')],
+        queryKey: ['hiddenPostsPreview', agent.did, visible.join(',')],
         queryFn: () => fetchPostPreviews(visible),
         enabled: visible.length > 0,
         staleTime: 5 * 60_000,
@@ -445,7 +445,7 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
             a.href = url;
-            a.download = `bluesky-${agent.session?.handle ?? 'account'}-${new Date().toISOString().slice(0, 10)}.car`;
+            a.download = `bluesky-${currentHandle() ?? 'account'}-${new Date().toISOString().slice(0, 10)}.car`;
             document.body.appendChild(a);
             a.click();
             a.remove();

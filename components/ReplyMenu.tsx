@@ -96,7 +96,7 @@ const ReplyMenu: React.FC<ReplyMenuProps> = ({ comment: commentProp, root, isHid
     const preferencesMutation = usePreferencesMutation();
     const { setIsSettingsOpen, setSettingsPage, setReportTarget, setShareTarget, setShareDrawerOpen } = useAppStore();
 
-    const me = agent.session?.did;
+    const me = agent.did;
     const isMine = !!comment && comment.author.id === me;
     const onMyPost = !!root && root.authorDid === me && !isMine;
     const handle = comment?.author.handle.replace('@', '') ?? '';
@@ -111,7 +111,7 @@ const ReplyMenu: React.FC<ReplyMenuProps> = ({ comment: commentProp, root, isHid
             setSaved(!!commentProp.isBookmarked);
             setPinned(null);
             setQuotes(null);
-            if (commentProp.author.id === agent.session?.did && commentProp.uri) {
+            if (commentProp.author.id === agent.did && commentProp.uri) {
                 getMyPinnedPostUri().then((uri) => setPinned(uri === commentProp.uri)).catch(() => setPinned(false));
             }
         } else {

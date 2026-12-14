@@ -146,7 +146,7 @@ const FollowsDrawer: React.FC<FollowsDrawerProps> = ({ isOpen, onClose, user, in
 
     if (!isRendered) return null;
     const title = type === 'followers' ? 'Followers' : 'Following';
-    const me = agent.session?.did;
+    const me = agent.did;
 
     return (
         <div className="absolute inset-0 z-[950] flex items-end justify-center pointer-events-none">

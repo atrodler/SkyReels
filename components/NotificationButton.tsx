@@ -14,7 +14,7 @@ interface NotificationButtonProps {
 
 const NotificationButton: React.FC<NotificationButtonProps> = ({ onClick, className = "", isOpen = false, ariaHidden = false }) => {
   // The red dot only when Bluesky says there are notifications I haven't seen (owner 2026-12-11).
-  const { data: unread = 0 } = useUnreadNotificationsQuery(!!agent.session);
+  const { data: unread = 0 } = useUnreadNotificationsQuery(!!agent.did);
   return (
     <button
         aria-label={isOpen ? 'Close notifications' : 'Open notifications'}

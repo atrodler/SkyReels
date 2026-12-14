@@ -71,7 +71,7 @@ const NotificationDetails: React.FC<Props> = ({ group, isOpen, onClose, onOpenIt
     };
 
     if (!isRendered || !group) return null;
-    const me = agent.session?.did;
+    const me = agent.did;
     // Only when the post could be read; a gone one opens the post that started its thread.
     const post = group.kind === 'post' && (group.items[0].post || group.items[0].goneRoot) ? group.items[0] : null;
 

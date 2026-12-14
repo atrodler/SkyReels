@@ -1,27 +1,49 @@
 
 import { emptyLookup, feedRuleRefs } from '../utils/feedRules';
-import { BskyAgent, RichText } from '@atproto/api';
+import { Agent, CredentialSession, RichText } from '@atproto/api';
 import { Post, User, Comment, Notification, NotificationPost, Conversation, ChatMessage } from '../types';
 import { formatRelativeTime, mapProfileToUser, mapPostToLocal, mapComment } from './mappers';
 import { logger } from './logger';
 import { bskyFeedHeaders, rememberFeedOrigin, sendFeedInteraction } from './feedFeedback';
 import { readDeviceSettings } from '../utils/deviceSettings';
 
+const SERVICE = 'https://bsky.social';
+
 // Bluesky replaces the refresh token on every renewal, so each new one must be
 // stored or the next launch starts with an old token that may be rejected.
 // Only updates accounts that are still stored: a late renewal must not bring
 // back an account that was logged out.
-const createAgent = () => new BskyAgent({
-    service: 'https://bsky.social',
-    persistSession: (event, session) => {
-        if (event !== 'update' || !session) return;
-        const sessions = getStoredSessions();
-        if (!sessions.some(s => s.did === session.did)) return;
-        saveSessions(sessions.map(s => (s.did === session.did ? { ...s, ...session } : s)));
-    },
+const passwordSession = () => new CredentialSession(new URL(SERVICE), undefined, (event, session) => {
+    if (event !== 'update' || !session) return;
+    const sessions = getStoredSessions();
+    if (!sessions.some(s => s.did === session.did)) return;
+    saveSessions(sessions.map(s => (s.did === session.did ? { ...s, ...session } : s)));
 });
 
-export const agent = createAgent();
+/** The signed-in account's session behind the shared agent: a password (app password) session today. The
+ *  agent stays the same object for the whole page, so modules can keep importing it. */
+interface SessionLike {
+    readonly did?: string;
+    fetchHandler(path: `/${string}`, init?: RequestInit): Promise<Response>;
+}
+class AccountSession implements SessionLike {
+    current: SessionLike = passwordSession();
+    get did() { return this.current.did; }
+    fetchHandler(path: `/${string}`, init?: RequestInit) { return this.current.fetchHandler(path, init); }
+    /** The account's own server (PDS): where its data lives and video service tokens are made for. */
+    async pdsUrl(): Promise<URL> {
+        const c = this.current;
+        return c instanceof CredentialSession ? (c.pdsUrl ?? c.serviceUrl) : new URL(SERVICE);
+    }
+}
+const accountSession = new AccountSession();
+
+/** The shared client (`Agent`, as the AT Protocol docs say; `BskyAgent` is deprecated). `agent.did` is the
+ *  signed-in account, or undefined before sign-in. */
+export const agent = new Agent(accountSession);
+
+/** The signed-in account's handle, as stored with its session. */
+export const currentHandle = (): string | undefined => getStoredSessions().find((s) => s.did === agent.did)?.handle;
 
 /**
  * The device's languages as Bluesky's app takes them by default (social-app `deviceLanguageCodes`): the
@@ -93,7 +115,9 @@ export const resumeSession = async () => {
     if (sessions.length > 0) {
         const session = sessions.find(s => s.did === activeDid) || sessions[0];
         try {
-            await agent.resumeSession(session);
+            const password = passwordSession();
+            accountSession.current = password;
+            await password.resumeSession(session);
             setActiveDid(session.did);
             return true;
         } catch (e) {
@@ -106,7 +130,9 @@ export const resumeSession = async () => {
 
 export const loginToBluesky = async (identifier: string, password: string) => {
     try {
-        const res = await agent.login({ identifier, password });
+        const session = passwordSession();
+        const res = await session.login({ identifier, password });
+        accountSession.current = session;
         if (res.success) {
             const sessions = getStoredSessions();
             const filtered = sessions.filter(s => s.did !== res.data.did);
@@ -130,7 +156,7 @@ export const switchAccount = async (did: string) => {
     if (!target) return false;
 
     try {
-        await createAgent().resumeSession(target);
+        await passwordSession().resumeSession(target);
         setActiveDid(did);
         return true;
     } catch (e) {
@@ -140,7 +166,7 @@ export const switchAccount = async (did: string) => {
 };
 
 export const logout = async (did?: string) => {
-    const targetDid = did || agent.session?.did;
+    const targetDid = did || agent.did;
     if (!targetDid) return;
 
     const sessions = getStoredSessions();
@@ -148,7 +174,7 @@ export const logout = async (did?: string) => {
     saveSessions(filtered);
 
     if (filtered.length > 0) {
-        if (targetDid === agent.session?.did) {
+        if (targetDid === agent.did) {
             // Reload so the UI and the agent move to the next account together.
             setActiveDid(filtered[0].did);
             window.location.reload();
@@ -162,7 +188,7 @@ export const logout = async (did?: string) => {
 // -- DATA FETCHING --
 
 export const getProfile = async (handle: string): Promise<User | null> => {
-    if (!agent.session || !handle) return null;
+    if (!agent.did || !handle) return null;
     try {
         const res = await agent.getProfile({ actor: handle });
         return mapProfileToUser(res.data);
@@ -172,15 +198,15 @@ export const getProfile = async (handle: string): Promise<User | null> => {
 }
 
 export const getCurrentUserProfile = async (): Promise<User | null> => {
-    if (!agent.session) return null;
-    return getProfile(agent.session.did);
+    if (!agent.did) return null;
+    return getProfile(agent.did);
 }
 
 /** Fetches the next page of posts. When `feedUri` is an `at://` URI the
  *  custom feed generator endpoint is used; otherwise falls back to the
  *  authenticated user's Following timeline. */
 export const getTimeline = async (cursor?: string, feedUri?: string): Promise<{ posts: Post[], cursor?: string }> => {
-    if (!agent.session) return { posts: [] };
+    if (!agent.did) return { posts: [] };
     // Validation to prevent InvalidRequest
     if (feedUri && feedUri.startsWith('at://')) {
         // Bluesky's own feeds also get the account's interests and time zone, as in its app.
@@ -206,7 +232,7 @@ export const getTimeline = async (cursor?: string, feedUri?: string): Promise<{ 
             cursor: cursor || undefined,
             limit: 20
         });
-        const me = agent.session.did;
+        const me = agent.did;
         const posts = res.data.feed.map((item: any) => {
             const p = mapPostToLocal(item.post);
             if (item.reason?.$type === 'app.bsky.feed.defs#reasonRepost') {
@@ -227,7 +253,7 @@ export const getTimeline = async (cursor?: string, feedUri?: string): Promise<{ 
 }
 
 export const getAuthorFeed = async (actor: string, filter: string = 'posts_no_replies', cursor?: string) => {
-    if (!agent.session || !actor) return { posts: [] };
+    if (!agent.did || !actor) return { posts: [] };
     // The Posts tab starts with the pinned post (Bluesky sends it first, marked with reasonPin).
     const res = await agent.getAuthorFeed({ actor, cursor: cursor || undefined, filter, limit: 20, includePins: filter === 'posts_no_replies' });
     const posts = res.data.feed.map((item: any) => {
@@ -252,7 +278,7 @@ export const getAuthorFeed = async (actor: string, filter: string = 'posts_no_re
 }
 
 export const getPostByUri = async (uri: string): Promise<Post | null> => {
-    if (!agent.session || !uri) return null;
+    if (!agent.did || !uri) return null;
     try {
         const res = await agent.getPosts({ uris: [uri] });
         if (res.data.posts.length > 0) {
@@ -268,7 +294,7 @@ export const getPostByUri = async (uri: string): Promise<Post | null> => {
  *  whether the post has a parent. Falls back to a plain post fetch if the
  *  thread endpoint fails (e.g. deleted parent). */
 export const getPostAndIsReply = async (uri: string): Promise<{ post: Post | null; isReply: boolean }> => {
-    if (!agent.session || !uri) return { post: null, isReply: false };
+    if (!agent.did || !uri) return { post: null, isReply: false };
     try {
         const res = await agent.getPostThread({ uri, depth: 0, parentHeight: 1 });
         const thread = res.data.thread as any;
@@ -285,7 +311,7 @@ export const getPostAndIsReply = async (uri: string): Promise<{ post: Post | nul
 // -- INTERACTIONS --
 
 export const likePost = async (uri: string, cid: string) => {
-    if (!agent.session) return;
+    if (!agent.did) return;
     try {
         const res = await agent.like(uri, cid);
         sendFeedInteraction(uri, 'interactionLike');
@@ -297,7 +323,7 @@ export const likePost = async (uri: string, cid: string) => {
 }
 
 export const unlikePost = async (likeUri: string) => {
-    if (!agent.session) return;
+    if (!agent.did) return;
     try {
         return await agent.deleteLike(likeUri);
     } catch (e) {
@@ -307,7 +333,7 @@ export const unlikePost = async (likeUri: string) => {
 }
 
 export const repostPost = async (uri: string, cid: string) => {
-    if (!agent.session) return;
+    if (!agent.did) return;
     try {
         const res = await agent.repost(uri, cid);
         sendFeedInteraction(uri, 'interactionRepost');
@@ -319,7 +345,7 @@ export const repostPost = async (uri: string, cid: string) => {
 }
 
 export const deleteRepost = async (repostUri: string) => {
-    if (!agent.session) return;
+    if (!agent.did) return;
     try {
         return await agent.deleteRepost(repostUri);
     } catch (e) {
@@ -346,9 +372,9 @@ const VIDEO_SERVICE = 'https://video.bsky.app';
  * embed. Throws (with Bluesky's message) on failure.
  */
 export const uploadVideo = async (file: File): Promise<any> => {
-    if (!agent.session) throw new Error('Not signed in');
-    const did = agent.session.did;
-    const pdsHost = new URL((agent as any).pdsUrl?.toString?.() || agent.service.toString()).host;
+    if (!agent.did) throw new Error('Not signed in');
+    const did = agent.did;
+    const pdsHost = (await accountSession.pdsUrl()).host;
     const { data: auth } = await agent.com.atproto.server.getServiceAuth({
         aud: `did:web:${pdsHost}`, lxm: 'com.atproto.repo.uploadBlob', exp: Math.floor(Date.now() / 1000) + 60 * 30,
     });
@@ -392,7 +418,7 @@ export const createPost = async (
         interaction?: { allow?: { $type: string; list?: string }[]; quotes: boolean };
     }
 ) => {
-    if (!agent.session) return;
+    if (!agent.did) return;
     // Links, @mentions and #tags become real links, as in Bluesky's app.
     if (facets === undefined && text) {
         try {
@@ -533,7 +559,7 @@ const applyPostInteractionDefaults = async (postUri: string, chosen?: { allow?: 
             ? { threadgateAllowRules: chosen.allow, postgateEmbeddingRules: chosen.quotes ? [] : [{ $type: 'app.bsky.feed.postgate#disableRule' }] }
             : (await agent.getPreferences()).postInteractionSettings;
         const rkey = postUri.split('/').pop()!;
-        const repo = agent.session!.did;
+        const repo = agent.did;
         const createdAt = new Date().toISOString();
         if (settings?.threadgateAllowRules) {
             await agent.com.atproto.repo.putRecord({
@@ -553,7 +579,7 @@ const applyPostInteractionDefaults = async (postUri: string, chosen?: { allow?: 
 };
 
 export const followUser = async (did: string) => {
-    if (!agent.session) return;
+    if (!agent.did) return;
     try {
         return await agent.follow(did);
     } catch (e) {
@@ -563,7 +589,7 @@ export const followUser = async (did: string) => {
 }
 
 export const unfollowUser = async (followUri: string) => {
-    if (!agent.session) return;
+    if (!agent.did) return;
     try {
         return await agent.deleteFollow(followUri);
     } catch (e) {
@@ -573,7 +599,7 @@ export const unfollowUser = async (followUri: string) => {
 }
 
 export const muteUser = async (did: string) => {
-    if (!agent.session) return false;
+    if (!agent.did) return false;
     try {
         await agent.mute(did);
         return true;
@@ -582,9 +608,9 @@ export const muteUser = async (did: string) => {
 
 /** Blocks an account: an app.bsky.graph.block record (blocks are public). Gives the block's uri (to undo it). */
 export const blockUser = async (did: string): Promise<string | false> => {
-    if (!agent.session) return false;
+    if (!agent.did) return false;
     try {
-        const { uri } = await agent.app.bsky.graph.block.create({ repo: agent.session.did }, { subject: did, createdAt: new Date().toISOString() });
+        const { uri } = await agent.app.bsky.graph.block.create({ repo: agent.did }, { subject: did, createdAt: new Date().toISOString() });
         return uri;
     } catch (e) {
         logger.error('Failed to block user', e);
@@ -593,7 +619,7 @@ export const blockUser = async (did: string): Promise<string | false> => {
 }
 
 export const deletePost = async (uri: string): Promise<boolean> => {
-    if (!agent.session || !uri) return false;
+    if (!agent.did || !uri) return false;
     try {
         await agent.deletePost(uri);
         return true;
@@ -604,12 +630,12 @@ export const deletePost = async (uri: string): Promise<boolean> => {
 };
 
 export const updateProfile = async (profileData: { displayName?: string, description?: string }): Promise<boolean> => {
-    if (!agent.session) return false;
+    if (!agent.did) return false;
     try {
         let currentRecord = null;
         try {
             const recordRes = await agent.com.atproto.repo.getRecord({
-                repo: agent.session.did,
+                repo: agent.did,
                 collection: 'app.bsky.actor.profile',
                 rkey: 'self'
             });
@@ -627,7 +653,7 @@ export const updateProfile = async (profileData: { displayName?: string, descrip
         if (profileData.description !== undefined) newRecord.description = profileData.description;
 
         await agent.com.atproto.repo.putRecord({
-            repo: agent.session.did,
+            repo: agent.did,
             collection: 'app.bsky.actor.profile',
             rkey: 'self',
             record: newRecord
@@ -645,24 +671,24 @@ export const updateProfile = async (profileData: { displayName?: string, descrip
  * the image addresses the profile view shows — writing those would break the photo). Throws on failure.
  */
 export const setPinnedPost = async (post: { uri: string; cid: string } | null): Promise<void> => {
-    if (!agent.session) throw new Error('Not signed in');
+    if (!agent.did) throw new Error('Not signed in');
     let record: any = { $type: 'app.bsky.actor.profile' };
     let swapRecord: string | undefined;
     try {
-        const res = await agent.com.atproto.repo.getRecord({ repo: agent.session.did, collection: 'app.bsky.actor.profile', rkey: 'self' });
+        const res = await agent.com.atproto.repo.getRecord({ repo: agent.did, collection: 'app.bsky.actor.profile', rkey: 'self' });
         record = { ...(res.data.value as any) };
         swapRecord = res.data.cid;
     } catch { /* no profile record yet */ }
     if (post) record.pinnedPost = { uri: post.uri, cid: post.cid };
     else delete record.pinnedPost;
-    await agent.com.atproto.repo.putRecord({ repo: agent.session.did, collection: 'app.bsky.actor.profile', rkey: 'self', record, swapRecord });
+    await agent.com.atproto.repo.putRecord({ repo: agent.did, collection: 'app.bsky.actor.profile', rkey: 'self', record, swapRecord });
 };
 
 /** Controls who can reply to a post via an AT Proto `threadgate` record.
  *  `everybody` deletes the gate record (open replies). Other values create or
  *  overwrite the gate with the corresponding `allowRule`. */
 export const updateInteractionSettings = async (postUri: string, type: 'nobody' | 'following' | 'followers' | 'mentions' | 'everybody'): Promise<boolean> => {
-    if (!agent.session) return false;
+    if (!agent.did) return false;
     try {
         const rules: Record<string, any[] | undefined> = {
             everybody: undefined,
@@ -685,9 +711,9 @@ export const updateInteractionSettings = async (postUri: string, type: 'nobody' 
  * Throws on failure.
  */
 const writeThreadgate = async (postUri: string, change: (gate: { allow?: any[]; hiddenReplies?: string[] }) => { allow?: any[]; hiddenReplies?: string[] }) => {
-    if (!agent.session) throw new Error('Not signed in');
+    if (!agent.did) throw new Error('Not signed in');
     const rkey = postUri.split('/').pop()!;
-    const repo = agent.session.did;
+    const repo = agent.did;
     let current: any = {};
     try {
         const res = await agent.com.atproto.repo.getRecord({ repo, collection: 'app.bsky.feed.threadgate', rkey });
@@ -721,9 +747,9 @@ export const setThreadMuted = async (rootUri: string, muted: boolean) => {
 
 /** Whether my post can be quoted (its postgate record has no "disable" rule). Throws. */
 export const getQuotesAllowed = async (postUri: string): Promise<boolean> => {
-    if (!agent.session) throw new Error('Not signed in');
+    if (!agent.did) throw new Error('Not signed in');
     try {
-        const res = await agent.com.atproto.repo.getRecord({ repo: agent.session.did, collection: 'app.bsky.feed.postgate', rkey: postUri.split('/').pop()! });
+        const res = await agent.com.atproto.repo.getRecord({ repo: agent.did, collection: 'app.bsky.feed.postgate', rkey: postUri.split('/').pop()! });
         return !((res.data.value as any).embeddingRules || []).some((r: any) => r.$type === 'app.bsky.feed.postgate#disableRule');
     } catch (e: any) {
         if (e?.status === 400 || /not found|RecordNotFound/i.test(e?.message || '')) return true;
@@ -733,8 +759,8 @@ export const getQuotesAllowed = async (postUri: string): Promise<boolean> => {
 
 /** Allows or stops quotes of my post: its postgate record (quotes already detached stay detached). Throws. */
 export const setQuotesAllowed = async (postUri: string, allowed: boolean) => {
-    if (!agent.session) throw new Error('Not signed in');
-    const repo = agent.session.did, rkey = postUri.split('/').pop()!;
+    if (!agent.did) throw new Error('Not signed in');
+    const repo = agent.did, rkey = postUri.split('/').pop()!;
     let current: any = {};
     try { current = (await agent.com.atproto.repo.getRecord({ repo, collection: 'app.bsky.feed.postgate', rkey })).data.value; } catch { /* none yet */ }
     const detached = current.detachedEmbeddingUris?.length ? current.detachedEmbeddingUris : undefined;
@@ -750,14 +776,14 @@ export const setQuotesAllowed = async (postUri: string, allowed: boolean) => {
 
 /** The uri of the post pinned to my profile, if any. Throws. */
 export const getMyPinnedPostUri = async (): Promise<string | undefined> => {
-    if (!agent.session) throw new Error('Not signed in');
-    const res = await agent.getProfile({ actor: agent.session.did });
+    if (!agent.did) throw new Error('Not signed in');
+    const res = await agent.getProfile({ actor: agent.did });
     return (res.data as any).pinnedPost?.uri;
 };
 
 /** Mutes a thread: no more notifications from it (private, stored by Bluesky). */
 export const muteThread = async (rootUri: string) => {
-    if (!agent.session) return false;
+    if (!agent.did) return false;
     try {
         await agent.app.bsky.graph.muteThread({ root: rootUri });
         return true;
@@ -819,7 +845,7 @@ const rootInfoOf = (view: any): ThreadRootInfo => ({
 });
 
 export const getPostComments = async (uri: string, sort?: ReplySort): Promise<{ comments: Comment[], parentChain: Comment[], root?: ThreadRootInfo }> => {
-    if (!agent.session || !uri) return { comments: [], parentChain: [] };
+    if (!agent.did || !uri) return { comments: [], parentChain: [] };
     try {
         const res = await agent.getPostThread({ uri, depth: 6, parentHeight: 5 });
         if (res.data.thread) {
@@ -852,7 +878,7 @@ export const getPostComments = async (uri: string, sort?: ReplySort): Promise<{ 
 /** Where a reply sits: the thread's root post and the replies from the first
  *  level down to it (uris, the reply itself last). Null if it can't be read. */
 export const getReplyContext = async (uri: string): Promise<{ root: Post; path: string[] } | null> => {
-    if (!agent.session || !uri) return null;
+    if (!agent.did || !uri) return null;
     const res = await agent.getPostThread({ uri, depth: 0, parentHeight: 1000 });
     let node = res.data.thread as any;
     if (!node?.post) return null;
@@ -921,7 +947,7 @@ export const getPostCommentsAt = async (uri: string, path: string[], sort?: Repl
 // -- FEEDS & LISTS --
 
 export const getPopularFeeds = async (cursor?: string, limit: number = 50): Promise<{ feeds: any[], cursor?: string }> => {
-    if (!agent.session) return { feeds: [], cursor: undefined };
+    if (!agent.did) return { feeds: [], cursor: undefined };
     try {
         const res = await agent.app.bsky.unspecced.getPopularFeedGenerators({ limit, cursor });
         const feeds = res.data.feeds.map(mapFeedGenerator);
@@ -1019,7 +1045,7 @@ export const getTopicFeeds = async (uris: string[], term: string, cursor?: strin
 };
 
 export const searchFeeds = async (term: string, limit: number = 20, cursor?: string): Promise<{ items: any[], cursor?: string }> => {
-    if (!agent.session) return { items: [] };
+    if (!agent.did) return { items: [] };
     try {
         const res = await agent.app.bsky.unspecced.getPopularFeedGenerators({ limit, cursor, query: term });
         const items = res.data.feeds.map((f: any) => ({ ...mapFeedGenerator(f), icon: 'Hash', type: 'Search Result' }));
@@ -1034,7 +1060,7 @@ export const searchFeeds = async (term: string, limit: number = 20, cursor?: str
  *  returning [] there was stored as "the user has no feeds", and they only
  *  came back after a few reloads. */
 export const getSavedFeeds = async (): Promise<any[]> => {
-    if (!agent.session) throw new Error('getSavedFeeds: no session yet');
+    if (!agent.did) throw new Error('getSavedFeeds: no session yet');
     const prefs = await agent.app.bsky.actor.getPreferences();
     const savedFeedsPref = prefs.data.preferences.find((p: any) => p.$type === 'app.bsky.actor.defs#savedFeedsPrefV2') as any;
 
@@ -1068,7 +1094,7 @@ export const getSavedFeeds = async (): Promise<any[]> => {
 }
 
 export const toggleSaveFeed = async (feedUri: string) => {
-    if (!agent.session) return false;
+    if (!agent.did) return false;
     try {
         const prefs = await agent.app.bsky.actor.getPreferences();
         const currentPrefs = prefs.data.preferences.filter((p: any) => p.$type !== 'app.bsky.actor.defs#savedFeedsPrefV2');
@@ -1135,7 +1161,7 @@ export const saveFeedLayout = async (feeds: { uri: string; pinned: boolean }[], 
 // -- SEARCH --
 
 export const searchUsers = async (term: string, limit: number = 20, cursor?: string): Promise<{ items: User[], cursor?: string }> => {
-    if (!agent.session) return { items: [] };
+    if (!agent.did) return { items: [] };
     try {
         const res = await agent.searchActors({ term, limit, cursor });
         return { items: res.data.actors.map(mapProfileToUser), cursor: res.data.cursor };
@@ -1143,7 +1169,7 @@ export const searchUsers = async (term: string, limit: number = 20, cursor?: str
 }
 
 export const searchPosts = async (term: string, limit: number = 20, cursor?: string, sort?: 'top' | 'latest'): Promise<{ items: Post[], cursor?: string }> => {
-    if (!agent.session) return { items: [] };
+    if (!agent.did) return { items: [] };
     try {
         const res = await agent.app.bsky.feed.searchPosts({ q: term, limit, cursor, sort });
         return { items: res.data.posts.map(mapPostToLocal), cursor: res.data.cursor };
@@ -1152,7 +1178,7 @@ export const searchPosts = async (term: string, limit: number = 20, cursor?: str
 
 /** People whose name or handle starts like `term`, while typing in the search (Bluesky's typeahead). */
 export const searchUsersTypeahead = async (term: string, limit: number = 5): Promise<User[]> => {
-    if (!agent.session || !term.trim()) return [];
+    if (!agent.did || !term.trim()) return [];
     try {
         const res = await agent.searchActorsTypeahead({ q: term, limit });
         return res.data.actors.map(mapProfileToUser);
@@ -1195,14 +1221,14 @@ const notificationPostUri = (n: any): string | undefined => {
 };
 
 export const getNotifications = async (cursor?: string) => {
-    if (!agent.session) return { notifications: [] as Notification[], cursor: undefined as string | undefined };
+    if (!agent.did) return { notifications: [] as Notification[], cursor: undefined as string | undefined };
     const res = await agent.listNotifications({ limit: 50, cursor });
     const raw: any[] = res.data.notifications;
     // The posts shown next to them (picture or text, counts): read in groups of 25. Optional: without
     // them the panel still works (no picture), so a failed read is not an error here.
     const uris = [...new Set(raw.flatMap((n) => [notificationPostUri(n), ['reply', 'quote', 'mention', 'subscribed-post'].includes(n.reason) ? n.uri : undefined]).filter(isPostUri) as string[])];
     const posts = new Map<string, NotificationPost>();
-    const me = agent.session?.did;
+    const me = agent.did;
     const readPosts = async (list: string[]) => {
         const views: any[] = [];
         const chunks = Array.from({ length: Math.ceil(list.length / 25) }, (_, i) => list.slice(i * 25, i * 25 + 25));
@@ -1290,13 +1316,13 @@ export const getNotifications = async (cursor?: string) => {
 
 /** How many notifications I haven't seen yet: the bell's red dot. */
 export const countUnreadNotifications = async (): Promise<number> => {
-    if (!agent.session) return 0;
+    if (!agent.did) return 0;
     const res = await agent.countUnreadNotifications();
     return res.data.count || 0;
 };
 
 export const markNotificationsSeen = async () => {
-    if (!agent.session) return;
+    if (!agent.did) return;
     try {
         await agent.updateSeenNotifications(new Date().toISOString());
     } catch { }
@@ -1307,7 +1333,7 @@ export const markNotificationsSeen = async () => {
 // -- LISTS & GRAPHS --
 
 export const getActorFeeds = async (actor: string) => {
-    if (!agent.session || !actor) return [];
+    if (!agent.did || !actor) return [];
     try {
         const res = await agent.app.bsky.feed.getActorFeeds({ actor });
         return res.data.feeds.map((f: any) => ({
@@ -1326,7 +1352,7 @@ export const getActorFeeds = async (actor: string) => {
 /** A profile's Lists tab: curated and moderation lists only, like Bluesky (a starter pack's own
  *  list shows under Starter packs). Throws on failure, so the tab can offer "Try again". */
 export const getActorLists = async (actor: string) => {
-    if (!agent.session || !actor) throw new Error('getActorLists: no session yet');
+    if (!agent.did || !actor) throw new Error('getActorLists: no session yet');
     const res = await agent.app.bsky.graph.getLists({ actor, limit: 100, purposes: ['modlist', 'curatelist'] } as any);
     return res.data.lists.map((l: any) => ({
         ...mapLibraryList(l),
@@ -1351,7 +1377,7 @@ export interface StarterPackInfo {
 
 /** A profile's Starter packs tab (`app.bsky.graph.getActorStarterPacks`). Throws on failure. */
 export const getActorStarterPacks = async (actor: string): Promise<StarterPackInfo[]> => {
-    if (!agent.session || !actor) throw new Error('getActorStarterPacks: no session yet');
+    if (!agent.did || !actor) throw new Error('getActorStarterPacks: no session yet');
     const out: StarterPackInfo[] = [];
     let cursor: string | undefined;
     for (let page = 0; page < 5; page++) {
@@ -1395,11 +1421,11 @@ const mapLibraryList = (l: any, pinned?: boolean): LibraryList => ({
 
 /** My own lists (curated and moderation). Throws on failure. */
 export const getMyLists = async (): Promise<LibraryList[]> => {
-    if (!agent.session) throw new Error('getMyLists: no session yet');
+    if (!agent.did) throw new Error('getMyLists: no session yet');
     const out: LibraryList[] = [];
     let cursor: string | undefined;
     for (let i = 0; i < 5; i++) {
-        const res = await agent.app.bsky.graph.getLists({ actor: agent.session.did, limit: 100, cursor });
+        const res = await agent.app.bsky.graph.getLists({ actor: agent.did, limit: 100, cursor });
         out.push(...res.data.lists.map((l: any) => mapLibraryList(l)));
         cursor = res.data.cursor;
         if (!cursor) break;
@@ -1410,11 +1436,11 @@ export const getMyLists = async (): Promise<LibraryList[]> => {
 /** Other people's lists I saved (or pinned) — stored with the saved feeds in my Bluesky preferences.
  *  A list that can't be read any more is skipped. Throws when the preferences can't be read. */
 export const getSavedLists = async (): Promise<LibraryList[]> => {
-    if (!agent.session) throw new Error('getSavedLists: no session yet');
+    if (!agent.did) throw new Error('getSavedLists: no session yet');
     const prefs = await agent.app.bsky.actor.getPreferences();
     const pref = prefs.data.preferences.find((p: any) => p.$type === 'app.bsky.actor.defs#savedFeedsPrefV2') as any;
     const items = (pref?.items ?? []).filter((i: any) => i.type === 'list');
-    const me = agent.session.did;
+    const me = agent.did;
     const lists = await Promise.all(items.map(async (item: any) => {
         try {
             const res = await agent.app.bsky.graph.getList({ list: item.value, limit: 1 });
@@ -1435,9 +1461,9 @@ export const unsaveList = async (uri: string) => {
 
 /** Creates a list of mine. Throws on failure. */
 export const createList = async (name: string, purpose: string = 'app.bsky.graph.defs#curatelist') => {
-    if (!agent.session) throw new Error('createList: no session');
+    if (!agent.did) throw new Error('createList: no session');
     const res = await agent.com.atproto.repo.createRecord({
-        repo: agent.session.did,
+        repo: agent.did,
         collection: 'app.bsky.graph.list',
         record: { $type: 'app.bsky.graph.list', name, purpose, createdAt: new Date().toISOString() },
     });
@@ -1447,8 +1473,8 @@ export const createList = async (name: string, purpose: string = 'app.bsky.graph
 /** Deletes a list of mine from my profile (for everyone), then, as Bluesky's app does, the records
  *  of the accounts in it. Throws when the list itself can't be deleted. */
 export const deleteList = async (uri: string) => {
-    if (!agent.session) throw new Error('deleteList: no session');
-    const repo = agent.session.did;
+    if (!agent.did) throw new Error('deleteList: no session');
+    const repo = agent.did;
     const rkey = uri.split('/').pop()!;
     await agent.com.atproto.repo.deleteRecord({ repo, collection: 'app.bsky.graph.list', rkey });
     try {
@@ -1508,7 +1534,7 @@ export const setModListBlocked = async (uri: string, blocked: boolean) => { bloc
 
 /** Changes a list of mine's name and description; the rest of its record stays as it is. Throws on failure. */
 export const updateListDetails = async (uri: string, name: string, description: string) => {
-    const repo = agent.session!.did;
+    const repo = agent.did;
     const rkey = uri.split('/').pop()!;
     const { data } = await agent.com.atproto.repo.getRecord({ repo, collection: 'app.bsky.graph.list', rkey });
     const record: any = { ...(data.value as any), name };
@@ -1520,7 +1546,7 @@ export const updateListDetails = async (uri: string, name: string, description: 
 /** Adds an account to a list of mine; returns the record's URI (to take it out again). Throws on failure. */
 export const addToList = async (listUri: string, did: string) => {
     const { data } = await agent.com.atproto.repo.createRecord({
-        repo: agent.session!.did,
+        repo: agent.did,
         collection: 'app.bsky.graph.listitem',
         record: { $type: 'app.bsky.graph.listitem', subject: did, list: listUri, createdAt: new Date().toISOString() },
     });
@@ -1529,7 +1555,7 @@ export const addToList = async (listUri: string, did: string) => {
 
 /** Takes an account out of a list of mine (its listitem record). Throws on failure. */
 export const removeFromList = async (itemUri: string) => {
-    await agent.com.atproto.repo.deleteRecord({ repo: agent.session!.did, collection: 'app.bsky.graph.listitem', rkey: itemUri.split('/').pop()! });
+    await agent.com.atproto.repo.deleteRecord({ repo: agent.did, collection: 'app.bsky.graph.listitem', rkey: itemUri.split('/').pop()! });
 };
 
 // -- ADDING SOMEONE TO MY LISTS / STARTER PACKS (profile ⋯ menu) --
@@ -1567,7 +1593,7 @@ export const getMyStarterPacksFor = async (did: string): Promise<Membership[]> =
 
 /** A new starter pack named `name` with `did` in it (and me, as Bluesky's app does). Throws on failure. */
 export const createStarterPackWith = async (name: string, did: string) => {
-    const repo = agent.session!.did;
+    const repo = agent.did;
     const list = await createList(name, 'app.bsky.graph.defs#referencelist');
     await agent.com.atproto.repo.createRecord({
         repo, collection: 'app.bsky.graph.starterpack',
@@ -1581,7 +1607,7 @@ export const createStarterPackWith = async (name: string, did: string) => {
 
 /** My saved posts, newest first. Posts that were deleted or are blocked are left out. Throws on failure. */
 export const getBookmarks = async (cursor?: string): Promise<{ posts: Post[], cursor?: string }> => {
-    if (!agent.session) throw new Error('getBookmarks: no session yet');
+    if (!agent.did) throw new Error('getBookmarks: no session yet');
     const res = await agent.app.bsky.bookmark.getBookmarks({ limit: 30, cursor });
     const posts = res.data.bookmarks
         .map((b: any) => b.item)
@@ -1603,8 +1629,8 @@ export const deleteBookmark = async (uri: string) => {
 // -- LIKES --
 /** My liked posts, newest like first. Throws on failure. */
 export const getLikedPosts = async (cursor?: string): Promise<{ posts: Post[], cursor?: string }> => {
-    if (!agent.session) throw new Error('getLikedPosts: no session yet');
-    const res = await agent.app.bsky.feed.getActorLikes({ actor: agent.session.did, limit: 30, cursor });
+    if (!agent.did) throw new Error('getLikedPosts: no session yet');
+    const res = await agent.app.bsky.feed.getActorLikes({ actor: agent.did, limit: 30, cursor });
     const posts = res.data.feed
         .filter((item: any) => item.post)
         .map((item: any) => mapPostToLocal(item.post));
@@ -1614,13 +1640,13 @@ export const getLikedPosts = async (cursor?: string): Promise<{ posts: Post[], c
 // -- REAL CHAT (BSKY.CHAT) --
 
 export const getConversations = async (cursor?: string, limit: number = 20): Promise<{ conversations: Conversation[], cursor?: string }> => {
-    if (!agent.session) throw new Error('Not signed in');
+    if (!agent.did) throw new Error('Not signed in');
     try {
         const { data } = await agent.api.chat.bsky.convo.listConvos({ limit, cursor }, { headers: { 'atproto-proxy': PROXY_CHAT_DID } });
 
         const convos = data.convos.map((convo: any) => {
             // Identify the peer (the member who is NOT me)
-            const peerMember = convo.members.find((m: any) => m.did !== agent.session?.did);
+            const peerMember = convo.members.find((m: any) => m.did !== agent.did);
             const peer: User = peerMember ? mapProfileToUser(peerMember) : {
                 id: 'unknown',
                 handle: 'unknown',
@@ -1644,7 +1670,7 @@ export const getConversations = async (cursor?: string, limit: number = 20): Pro
                 lastMessage: lastMsgText,
                 lastMessageAt: formatRelativeTime(lastMsgTime),
                 lastMessageDate: lastMsgTime,
-                lastMessageMine: !!last?.sender?.did && last.sender.did === agent.session?.did,
+                lastMessageMine: !!last?.sender?.did && last.sender.did === agent.did,
                 lastMessageIsPost: isPost,
                 unreadCount: convo.unreadCount,
                 muted: !!convo.muted,
@@ -1663,12 +1689,12 @@ export const getConversations = async (cursor?: string, limit: number = 20): Pro
 
 export const getChatMessages = async (convoId: string): Promise<ChatMessage[]> => {
     if (!convoId) return [];
-    if (!agent.session) throw new Error('Not signed in');
+    if (!agent.did) throw new Error('Not signed in');
     try {
         const { data } = await agent.api.chat.bsky.convo.getMessages({ convoId, limit: 50 }, { headers: { 'atproto-proxy': PROXY_CHAT_DID } });
 
         return data.messages.map((msg: any) => {
-            const me = agent.session?.did;
+            const me = agent.did;
             if (msg.$type === 'chat.bsky.convo.defs#deletedMessageView') {
                 return {
                     id: msg.id,
@@ -1707,7 +1733,7 @@ export const getChatMessages = async (convoId: string): Promise<ChatMessage[]> =
 };
 
 export const sendChatMessage = async (convoId: string, text: string) => {
-    if (!agent.session || !convoId || !text.trim()) return;
+    if (!agent.did || !convoId || !text.trim()) return;
     try {
         await agent.api.chat.bsky.convo.sendMessage(
             { convoId, message: { text } },
@@ -1724,7 +1750,7 @@ export const sendChatMessage = async (convoId: string, text: string) => {
  * conversations don't count). Asks Bluesky only for unread conversations. Throws on failure.
  */
 export const countUnreadMessages = async (): Promise<number> => {
-    if (!agent.session) throw new Error('Not signed in');
+    if (!agent.did) throw new Error('Not signed in');
     let total = 0;
     let cursor: string | undefined;
     for (let page = 0; page < 5; page++) {
@@ -1737,7 +1763,7 @@ export const countUnreadMessages = async (): Promise<number> => {
 };
 
 export const updateReadStatus = async (convoId: string) => {
-    if (!agent.session || !convoId) return;
+    if (!agent.did || !convoId) return;
     try {
         // We generally don't need to await this to block UI
         agent.api.chat.bsky.convo.updateRead(
@@ -1750,12 +1776,12 @@ export const updateReadStatus = async (convoId: string) => {
 };
 
 const chatCall = (method: 'muteConvo' | 'unmuteConvo' | 'leaveConvo' | 'acceptConvo' | 'updateRead', convoId: string) => {
-    if (!agent.session) throw new Error('Not signed in');
+    if (!agent.did) throw new Error('Not signed in');
     return (agent.api.chat.bsky.convo as any)[method]({ convoId }, { headers: { 'atproto-proxy': PROXY_CHAT_DID }, encoding: 'application/json' });
 };
 /** Adds or removes my emoji reaction on a message. Throws on failure. */
 export const setMessageReaction = (convoId: string, messageId: string, value: string, on: boolean) => {
-    if (!agent.session) throw new Error('Not signed in');
+    if (!agent.did) throw new Error('Not signed in');
     const convo = agent.api.chat.bsky.convo as any;
     return convo[on ? 'addReaction' : 'removeReaction']({ convoId, messageId, value }, { headers: { 'atproto-proxy': PROXY_CHAT_DID }, encoding: 'application/json' });
 };
@@ -1769,7 +1795,7 @@ export const leaveConversation = (convoId: string) => chatCall('leaveConvo', con
 export const acceptConversation = (convoId: string) => chatCall('acceptConvo', convoId);
 /** Deletes a message for me only (the other person still sees it). Throws on failure. */
 export const deleteMessageForMe = (convoId: string, messageId: string) => {
-    if (!agent.session) throw new Error('Not signed in');
+    if (!agent.did) throw new Error('Not signed in');
     return agent.api.chat.bsky.convo.deleteMessageForSelf({ convoId, messageId }, { headers: { 'atproto-proxy': PROXY_CHAT_DID }, encoding: 'application/json' });
 };
 /** What a report is about, as AT Protocol's `createReport` wants it. */
@@ -1790,7 +1816,7 @@ export const submitReport = async (
     serviceDid: string,
     bskyServiceDid: string,
 ) => {
-    if (!agent.session) throw new Error('Not signed in');
+    if (!agent.did) throw new Error('Not signed in');
     let body: { $type: string; [key: string]: unknown };
     if (subject.kind === 'account') body = { $type: 'com.atproto.admin.defs#repoRef', did: subject.did };
     else if (subject.kind === 'message') body = { $type: 'chat.bsky.convo.defs#messageRef', did: subject.did, convoId: subject.convoId, messageId: subject.messageId };
@@ -1814,14 +1840,14 @@ export const submitReport = async (
  * Throws on failure (e.g. they don't take messages from me).
  */
 export const sendDirectMessage = async (did: string, message: { text: string; facets?: any[]; embed?: any }) => {
-    if (!agent.session || !did) throw new Error('Not signed in');
+    if (!agent.did || !did) throw new Error('Not signed in');
     const headers = { 'atproto-proxy': PROXY_CHAT_DID };
     const { data } = await agent.api.chat.bsky.convo.getConvoForMembers({ members: [did] }, { headers });
     await agent.api.chat.bsky.convo.sendMessage({ convoId: data.convo.id, message }, { headers });
 };
 
 export const startConversation = async (did: string): Promise<Conversation> => {
-    if (!agent.session || !did) throw new Error('Not signed in');
+    if (!agent.did || !did) throw new Error('Not signed in');
     try {
         const { data } = await agent.api.chat.bsky.convo.getConvoForMembers(
             { members: [did] },
@@ -1831,7 +1857,7 @@ export const startConversation = async (did: string): Promise<Conversation> => {
         const convo = data.convo;
 
         // Map Result to Conversation Object
-        const peerMember = convo.members.find((m: any) => m.did !== agent.session?.did);
+        const peerMember = convo.members.find((m: any) => m.did !== agent.did);
         const peer: User = peerMember ? mapProfileToUser(peerMember) : {
             id: did,
             handle: 'unknown',
@@ -1857,7 +1883,7 @@ export const startConversation = async (did: string): Promise<Conversation> => {
 };
 
 export const getFollowers = async (actor: string, limit: number = 50, cursor?: string): Promise<{ users: User[], cursor?: string }> => {
-    if (!agent.session || !actor) return { users: [] };
+    if (!agent.did || !actor) return { users: [] };
     try {
         const res = await agent.getFollowers({ actor, limit, cursor: cursor || undefined });
         const users = res.data.followers.map(mapProfileToUser);
@@ -1870,7 +1896,7 @@ export const getFollowers = async (actor: string, limit: number = 50, cursor?: s
 
 /** The followers of `actor` that I follow (all of them, a few pages). Throws on failure. */
 export const getKnownFollowers = async (actor: string): Promise<User[]> => {
-    if (!agent.session || !actor) return [];
+    if (!agent.did || !actor) return [];
     const users: User[] = [];
     let cursor: string | undefined;
     for (let page = 0; page < 5; page++) {
@@ -1883,7 +1909,7 @@ export const getKnownFollowers = async (actor: string): Promise<User[]> => {
 };
 
 export const getFollowing = async (actor: string, limit: number = 50, cursor?: string): Promise<{ users: User[], cursor?: string }> => {
-    if (!agent.session || !actor) return { users: [] };
+    if (!agent.did || !actor) return { users: [] };
     try {
         const res = await agent.getFollows({ actor, limit, cursor: cursor || undefined });
         const users = res.data.follows.map(mapProfileToUser);
