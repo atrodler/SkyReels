@@ -2,15 +2,17 @@
 
 > Only what is **still to do**, by category, most important first inside each one. Each task says in plain words what it means for the app, then a short technical note.
 > Numbers in brackets are the old task numbers (details and everything already done: `docs/history/tasks-archive.md`).
-> When a task is done, delete it here and add one line to *Recently done*. Last cleaned: 2026-12-09.
+> When a task is done, delete it here and add one line to *Recently done*. Last cleaned: 2026-12-14.
 
 ---
 
 ## Handoff (read first)
 
-- **State:** branch `testing` (`atrodler/SkyReels`), `npx tsc --noEmit` at 0 errors, build passes. The related tests pass after each change; the full suite (~28 min, 280 tests) only runs when the owner confirms it — last full run 2026-12-08: all passed except one flaky test.
-- **How to work:** `CLAUDE.md` (rules + which spec to read) and `docs/specs/` (one file per part of the app).
-- **Last session (9, 2026-12-06 → 12-09):** redesigns of navigation, Share, Explore, Feeds, feed details, Messages, Trends, dock, Profile (+ Videos / Starter packs tabs), Library, Comments; feeds now get "seen" feedback so they keep sending new posts; CLAUDE.md split into `docs/specs/`.
+- **State (2026-12-14):** branch `testing` (`atrodler/SkyReels`), all pushed. `npx tsc --noEmit` 0 errors, `npm run test:unit` 32 passed, `npx knip` clean, build passes (< 1 s). Last full suite 2026-12-14 (`PW_WORKERS=3`, ~12 min): 379 passed, 1 timing test failed under load and passed alone. `npm audit`: only zod via `@atproto/*` (16 "high" entries, one cause, see 2.7).
+- **The modernisation plan for 1.0 is finished** (`docs/plans/modernization-1.0.md`, phases 0–8): latest versions (React 19.3, Vite 8, TypeScript 7, Tailwind 4 in the build, `@atproto/api` 0.34, lucide 1.x), Sign in with Bluesky, much lighter start (first JS −51 %, start ~3× faster, memory −14 % / −36 %), unused code and sample data removed, unit tests, APK built on GitHub. No UI change: every screenshot identical.
+- **Owner is now trying the app on the phone** (the plan's last step). Next big job: section 0 (moving to `main`), only when the owner says so and after a plan they approve.
+- **How to work:** `CLAUDE.md` (rules, commands, which spec to read) and `docs/specs/` (one file per part of the app). Unit tests `npm run test:unit`; screens `npm run test:ui` (in the cloud `PW_WORKERS=3`); weight `npm run perf`; unused code `npx knip`.
+- **Last sessions (10–11, 2026-12-10 → 12-14):** composer, notifications, pull to refresh, search results and profile redesigns; GIFs from KLIPY; text notices; app icon for Android themed icons; then the whole modernisation plan (see *Recently done*).
 
 ---
 
@@ -30,8 +32,10 @@
 
 0. **The Stories button (⚡ in the Home pill) stays for now** (owner 2026-12-14). Bluesky has no stories, so its menu is always empty and its feed shows nothing; `FeedItem` still carries the story mode. Revisit later: remove it, or give it real content.
 1. **Try a video reply with a real account.** Replies with a video can't be checked in the tests (Bluesky's video service can't be faked).
-2. **Put the app online with HTTPS, so it can be installed on phones.** [82] Owner 2026-12-09: wanted. A phone only installs the app from a real `https://` address (a self-signed certificate on the dev server is not enough — tried before, the app couldn't be installed). The repository is private, so GitHub Pages needs a paid plan; free options: Cloudflare Pages or Netlify connected to the repository (`npm run build`, folder `dist`). Needs the owner to create the site (an account + connecting GitHub), or to allow Claude to set up GitHub Pages. 2026-12-10: owner chose Cloudflare; its new "Workers & Pages" flow deploys with `npx wrangler deploy`, configured by `wrangler.jsonc` (serves `dist/`). Settings: build `npm run build`, variable `NODE_VERSION=22`, production branch `testing` until `main` also has `wrangler.jsonc`. Waiting for the first deploy / the address.
-3. **Update `DOCUMENTATION.md` when the app reaches version 1.0.** It is out of date since 2026-12-03 (owner's decision 2026-12-09: leave it until then).
+2. **Put the app online with HTTPS, so it can be installed on phones.** [82] Owner 2026-12-09: wanted. A phone only installs the app from a real `https://` address (a self-signed certificate on the dev server is not enough — tried before, the app couldn't be installed). The repository is private, so GitHub Pages needs a paid plan; free options: Cloudflare Pages or Netlify connected to the repository (`npm run build`, folder `dist`). Needs the owner to create the site (an account + connecting GitHub). 2026-12-10: owner chose Cloudflare; its new "Workers & Pages" flow deploys with `npx wrangler deploy`, configured by `wrangler.jsonc` (serves `dist/`). Settings: build `npm run build`, variable `NODE_VERSION=22`, production branch `testing` until `main` also has `wrangler.jsonc`. Waiting for the first deploy / the address. Since 2026-12-14 the deploy also runs a small worker (`worker/index.ts`, `wrangler.jsonc` `main`) that Sign in with Bluesky needs on that address; checked with `wrangler deploy --dry-run`, not yet live.
+3. **Check the app on the phone after the modernisation** (owner, 2026-12-14): everything should look and work as before, only lighter and faster. Anything odd → section 2.
+4. **First APK from GitHub.** Actions → *Android APK* → *Run workflow* (branch `testing`); download `SkyReels-debug-apk`. It has never run yet (Claude can't start GitHub Actions from a cloud session): if it fails, give Claude the error.
+(`DOCUMENTATION.md` moved to section 0: rewritten with the 1.0 mockups.)
 
 ## 2. Bugs and things that may be wrong
 
@@ -41,6 +45,10 @@
 4. **Three tests sometimes fail for no real reason.** [91] `share.spec.ts` "See more" (reads the list mid-animation; ~1 in 2 runs on 2026-12-14), `settings.spec.ts` "coming back from a settings page" and `profile.spec.ts` "the description keeps its links…" (the hashtag click in Links; ~1 in 6, also before the modernization).
 5. **A deactivated, suspended or taken-down account just shows an empty app.** The AT Protocol docs ask apps to say so (the session comes back with `active: false` and a `status`). Needs a small screen or notice: mockup first.
 6. **"Sign in with Bluesky" accounts can't use a few Settings pages.** Bluesky doesn't let apps signed in this way change the email, two-factor sign-in, app passwords or delete the account (`transition:generic` excludes them): those pages should say "Do this in Bluesky" for such accounts (`oauth: true` in the account list).
+7. **`npm audit` shows 16 "high" entries, all one cause:** zod 3 inside `@atproto/api` / `@atproto/oauth-client-browser` (a crafted, oversized input could make validation use a lot of memory). Only fixed in zod 4, which atproto doesn't use yet; the app only validates Bluesky's own answers, so low real risk. Update `@atproto/*` when a release moves to zod 4.
+8. **A profile without a photo gets one drawn by ui-avatars.com** (`mapProfileToUser`): an invented picture (against "only real data") and each handle is sent to that outside site. Bluesky's app draws its own default avatar. Needs the owner's choice of what to show instead (mockup first).
+9. **Sign in with Bluesky is hidden in the Android app** (and on `localhost` / a LAN address). Android needs the app to receive the sign-in return (a custom URL scheme or app link, plus native client metadata). The app password works everywhere.
+10. **Capacitor 9 when Cloudflare builds with Node 24.** Its command-line tool needs Node 24; Cloudflare uses 22 (`NODE_VERSION=22`). Nothing needs it today. Then also `@types/node` 24.
 
 ## 3. Missing features
 
@@ -51,31 +59,25 @@
 
 ## 4. Speed
 
+Measured by `npm run perf` (budgets that fail if it gets heavier; numbers per phase in `docs/plans/modernization-1.0.md`).
+
 1. **Long lists (followers, following, search) render every row.** [27] Very long lists could make the phone slow or crash; only the main feed renders a few posts at a time.
 2. **The whole app redraws on some changes** (e.g. entering full screen has one heavy frame). [20, 21, 22] Group `App.tsx`'s many states and memoize the big pages (`ProfileTab`, `SearchTab`).
-3. **The main code file is over 500 kB.** Split more of it so the app opens faster (build warning).
-4. **Measure speed automatically** (bundle size, load time) so a slowdown is noticed. [62]
+3. **The Stories mode costs a little even unused:** `FeedItem` sets its progress state on every animation frame while a story plays, and `NavButton` still receives props it no longer uses. Goes away with the Stories decision (1.0).
 
 ## 5. Code health (invisible for users, fewer future bugs)
 
-1. ~~Move Tailwind from the CDN into the build~~ — done 2026-12-14 with Tailwind v4 keeping v3's look (modernization plan, phase 3).
-2. **Stricter types.** [13, 51] `@types/react` and `@types/react-dom` are installed and every error they showed is fixed (2026-12-14, modernization phase 6). Still `"strict": false`, so many values are `any`; turning strict on is a later, separate job.
-3. **Split `App.tsx` further** (~1,320 lines). [15] Started 2026-12-14 (modernization phase 7): the feed pill and the drawers' back steps are out. Next candidates: the global Escape handler, the Home feed (posts, infinite scroll, resume) as a hook, the dock taps.
-4. **Fewer props passed through many layers** (`ProfileTab`, `SearchTab`, `isAuthenticated`): move shared state to the store. [54, 25]
-5. **One way for drawers to close** (some handle Escape themselves, some rely on the parent). [28]
-6. **Consistent names for props** (`handleX` / `onX` / `setX`). [52]
-
-7. **→ Now planned in `docs/plans/modernization-1.0.md` (2026-12-14), which absorbs Speed 1–4 and Code health 1–4.** Big plan for 1.0: a light, modern, secure and well-organised app (owner 2026-12-09, to plan soon, together): one plan joining these tasks —
-   - **audit the whole code for old and unused code** and remove it;
-   - **make the app lighter without losing any feature, animation or texture** (bundle size, dependencies, CSS; ties in with *Speed* and Tailwind above);
-   - **modern dependencies without known security problems** (`npm audit`, upgrades);
-   - **reorganise the code for the 1.0 release** (folders, names, `App.tsx` split, shared state);
-   - **a full set of mockups of the app as it is at that moment**, in the style of the design mockups, as a visual guide / design system.
+1. **Stricter types.** [13, 51] `@types/react` and `@types/react-dom` are installed and every error they showed is fixed (2026-12-14). Still `"strict": false`, so many values are `any`; turning strict on is a later, separate job.
+2. **Split `App.tsx` further** (~1,320 lines). [15] Started 2026-12-14: the feed pill (`HomeFeedSelector`) and the store drawers' back steps (`useDrawerBackHistory`) are out. Next candidates: the global Escape handler, the Home feed (posts, infinite scroll, resume) as a hook, the dock taps.
+3. **Fewer props passed through many layers** (`ProfileTab`, `SearchTab`, `isAuthenticated`): move shared state to the store. [54, 25]
+4. **One way for drawers to close** (some handle Escape themselves, some rely on the parent). [28]
+5. **Consistent names for props** (`handleX` / `onX` / `setX`). [52]
+6. **`CLAUDE.md` has a few stale lines:** `@atproto/api` 0.32 (now 0.34), `BskyAgent` in *Key files* (now one `Agent` over `AccountSession`), `constants.tsx` "mock data / `MOCK_SETTINGS_STRUCTURE`" (gone: it holds the icons), `types.ts` "`Tab` enum" (removed), `npm run icons` (one-shot, see section 0), "full suite ~8.5 min" (now ~30, or ~12 with 3 workers). Fix together with the 1.0 docs, or before if they mislead.
 
 ## 6. Tests
 
-1. ~~Unit tests for `services/mappers.ts` and `utils/richtext.tsx`~~ — done 2026-12-14 (`npm run test:unit`, Vitest, `tests/unit/`; also `imageSize` and notification grouping). More pure helpers can get theirs (`feedRules`, `moderation`, `share`).
-2. ~~Make the full suite faster~~ — 2026-12-14: `PW_WORKERS=3 npm run test:ui` in the cloud, ~12 min instead of ~30 (the owner's PC keeps 1). Timing tests (animations measured mid-way) can fail under that load: rerun one alone before believing it.
+1. **More unit tests** for other pure helpers: `utils/feedRules.ts`, `utils/moderation.ts`, `utils/share.ts`, `utils/drafts.ts`, `utils/resumeState.ts` (Vitest, `tests/unit/*.unit.ts`; mappers, richtext, image size and notification grouping have theirs since 2026-12-14).
+2. **Tests that fail for no real reason** — see 2.4; also, with `PW_WORKERS=3`, tests that measure an animation half-way (`explore.spec.ts` glow fade) can fail under load: make them wait for a state instead of a fixed time, as `resume.spec.ts` now does.
 3. **Test that a failed like / follow / repost undoes itself correctly.** [59]
 4. **Test with a real account:** login, like, repost (today only the fake server). [60]
 5. **Automatic accessibility check** (axe-core). [61]
@@ -106,8 +108,22 @@
 - **Don't infer an embed's shape from already-mapped `Post` fields**: stamp derived facts (like `quoterHasOwnMedia`) in the mapper, where the raw `$type` is visible.
 - **A catch that returns an empty result breaks things** (no cursor → infinite scroll stops; `[]` gets cached as "nothing"). Let errors throw.
 - **IntersectionObserver must not be recreated on fetch state changes**: use refs for `hasNextPage` / `isFetchingNextPage` / `fetchNextPage`.
+- **A library's major version can change the look without any error.** lucide 1.x redrew 27 of the app's icons; found by rendering every icon with both versions and by the screenshots. Old drawings kept in `components/icons/legacyLucide.ts`.
+- **TypeScript 7 turns `strict` on by default**: `tsconfig.json` sets `"strict": false` on purpose (the code was never strict).
+- **Bluesky's CDN serves each photo twice** (`feed_thumbnail` ≤ 1000 px, `feed_fullsize` up to 4000 px, checked live): `utils/imageSize.ts` picks the small one only when it looks the same.
+- **Bluesky refuses pictures over its limits** (2 MB post images, 1 MB link thumbnails and avatars): `utils/fitImage.ts` shrinks them before upload.
+- **Fixed waits in tests break when the machine is busy** (e.g. 3 workers): wait for the state with `expect.poll` / `toBeVisible` instead of `waitForTimeout`.
+- **`npm run perf`'s saved-cache size needs a running clock** (`runningClock: true`); a frozen clock stops the saver after its first write.
+- **Sign in with Bluesky only works on `https://` or `http://127.0.0.1`** (not `localhost` or a LAN address): test it there.
+- **Capacitor 9's command-line tool needs Node 24**: keep 8 while Cloudflare builds with Node 22.
+- **After a scripted edit, read the diff**: a text that appears twice in a file can be replaced in the wrong place.
 
 ## Recently done
 
+- 2026-12-14: **Modernisation plan for 1.0, phases 0–8** (`docs/plans/modernization-1.0.md`): weight measurement with budgets (`npm run perf`); same-major updates and audit fixes; lighter start (icons by name, hls.js and closed drawers on demand, vendor files); Tailwind 4 compiled in the build (no CDN), keeping v3's look; less memory (the photo copy that fits the screen, lists saved with their first page, neighbour videos buffer less); `@atproto/api` 0.34 with one `Agent`, Sign in with Bluesky (option C, the butterfly), pictures fitted to Bluesky's limits, waiting for rate-limit resets; Vite 8, TypeScript 7, React types, lucide 1.x (old drawings kept); APK workflow on GitHub; unused code and sample data ("Sky Walker") removed, `knip`; `App.tsx` split started; unit tests (Vitest); full suite in ~12 min with `PW_WORKERS=3`. Done from the old list: Tailwind out of the CDN (5.1), React types (5.2, errors fixed), main file under 500 kB (4.3), speed measured automatically (4.4), unit tests for mappers / richtext (6.1), faster suite (6.2).
+- 2026-12-14: Profile round 10 (paper text tiles, rounded spaced grid, glow from the photo and first posts, handle pill in the top bar); the feeds dropdown grows with pinned feeds; notices pop in and out.
+- 2026-12-13: Profile rounds 6–9 (glow header as an aura, dark glass numbers, floating bottom tabs, Reposts tab, card → profile transition); profile menu (lists / starter packs really work, search their posts, mute / block show the real state); post menu mute / block clear the screen; text notices like desktop notifications; GIFs from KLIPY (also in comments); composer header pills; volume up unmutes; full screen photo fixes; My Feeds pins / order stored on Bluesky; Bluesky's own feeds asked like Bluesky's app; Android themed / monochrome app icon.
+- 2026-12-12 → 12-11: Notifications redesign (one row per post, a layout per kind, details drawer by kind, filters at the bottom, time titles, endless loading, deleted posts explained); the post viewer's back arrow.
+- 2026-12-10: Composer redesign (drafts, threads, ALT, crop, GIFs, labels, language, who can interact); pull to refresh round 2 everywhere; search results round 7; full width on phones wider than 448 px; Cloudflare hosting config.
 - 2026-12-09: Search redesign (history, suggestions, results, filters, grid / list); glass header on Feeds / Trends / Search; no "+" in chats until Bluesky messages can carry media; adding an account shows only the login and an X; moderation in profile grids, notifications and people search. Dropped: Library round 2 (owner: no more changes needed), Stories (they don't exist in Bluesky).
 - 2026-12-09: Profile tabs Videos and Starter packs; 25 px profile margins; feed feedback ("seen", likes, more/less) so feeds keep sending new posts; CLAUDE.md split into `docs/specs/`; this list cleaned (old one in `docs/history/tasks-archive.md`).
