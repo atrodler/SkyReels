@@ -8,8 +8,9 @@
  * No imports: the worker bundles this file on its own.
  */
 
-/** What the app may do with the account: everything a Bluesky app does (`transition:generic`), plus messages. */
-export const OAUTH_SCOPE = 'atproto transition:generic transition:chat.bsky';
+/** What the app may do with the account: everything a Bluesky app does (`transition:generic`), messages
+ *  (`transition:chat.bsky`) and reading the account's email for Settings (`transition:email`). */
+export const OAUTH_SCOPE = 'atproto transition:generic transition:chat.bsky transition:email';
 
 export const OAUTH_METADATA_PATH = '/oauth-client-metadata.json';
 

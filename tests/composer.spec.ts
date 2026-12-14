@@ -262,3 +262,26 @@ test('with the keyboard open, the top and bottom bars stay in view; only the pos
   await expect(page.locator('[data-composer-header]')).toBeInViewport();
   await expect(page.locator('[data-interaction-button]')).toBeInViewport();
 });
+
+// Bluesky takes pictures of up to 2 MB (the lexicon's maxSize): a bigger photo is made to fit before it is
+// uploaded (utils/fitImage.ts), a small one is sent untouched.
+test('a big photo is made to fit Bluesky\'s 2 MB; a small picture is sent as it is', async ({ page }) => {
+  const { default: sharp } = await import('sharp');
+  const big = await sharp({ create: { width: 3000, height: 4000, channels: 3, background: '#808080', noise: { type: 'gaussian', mean: 128, sigma: 60 } } }).jpeg({ quality: 95 }).toBuffer();
+  expect(big.length).toBeGreaterThan(2_000_000);
+  const state = await open(page);
+  const uploads: { bytes: number; type: string }[] = [];
+  await page.route(/com\.atproto\.repo\.uploadBlob/, (route) => {
+    if (route.request().method() === 'POST') uploads.push({ bytes: route.request().postDataBuffer()?.length ?? 0, type: route.request().headers()['content-type'] });
+    return route.fallback();
+  });
+  await page.locator('[data-composer-file]').setInputFiles([{ name: 'big.jpg', mimeType: 'image/jpeg', buffer: big }, { name: 'dot.png', mimeType: 'image/png', buffer: PNG }]);
+  await expect(page.locator('[data-composer-media] img')).toHaveCount(2);
+  await composer(page).getByRole('button', { name: 'Post', exact: true }).click();
+  await expect.poll(() => posts(state).length, { timeout: 20_000 }).toBe(1);
+  expect(uploads).toHaveLength(2);
+  expect(uploads[0].bytes).toBeLessThanOrEqual(2_000_000);
+  expect(uploads[0].type).toBe('image/jpeg');
+  expect(uploads[1]).toEqual({ bytes: PNG.length, type: 'image/png' });
+  expect(posts(state)[0].embed.images.map((i: any) => i.aspectRatio)).toEqual([{ width: 3000, height: 4000 }, { width: 1, height: 1 }]);
+});

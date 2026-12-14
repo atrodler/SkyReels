@@ -7,6 +7,7 @@ import { logger } from './logger';
 import { bskyFeedHeaders, rememberFeedOrigin, sendFeedInteraction } from './feedFeedback';
 import { readDeviceSettings } from '../utils/deviceSettings';
 import * as oauth from './oauth';
+import { fitImage, POST_IMAGE_MAX_BYTES, LINK_THUMB_MAX_BYTES } from '../utils/fitImage';
 
 const SERVICE = 'https://bsky.social';
 
@@ -485,7 +486,8 @@ export const createPost = async (
             // A picture that can't be uploaded stops the post (never posted without it).
             let uploadRes;
             try {
-                uploadRes = await agent.uploadBlob(new Uint8Array(await file.arrayBuffer()), { encoding: file.type });
+                const fitted = await fitImage(file, POST_IMAGE_MAX_BYTES);
+                uploadRes = await agent.uploadBlob(new Uint8Array(await fitted.arrayBuffer()), { encoding: fitted.type || file.type });
             } catch (e) {
                 logger.error("Failed to upload image", e);
                 throw new Error('A picture could not be uploaded. Try again.');
@@ -514,8 +516,8 @@ export const createPost = async (
             try {
                 const res = await fetch(ext.thumbUrl);
                 if (res.ok) {
-                    const data = new Uint8Array(await res.arrayBuffer());
-                    const up = await agent.uploadBlob(data, { encoding: res.headers.get('content-type') || 'image/gif' });
+                    const fitted = await fitImage(await res.blob(), LINK_THUMB_MAX_BYTES);
+                    const up = await agent.uploadBlob(new Uint8Array(await fitted.arrayBuffer()), { encoding: fitted.type || res.headers.get('content-type') || 'image/gif' });
                     if (up.success) thumb = up.data.blob;
                 }
             } catch (e) {
