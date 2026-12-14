@@ -39,7 +39,7 @@ This replaces TASKS.md 5.7 and absorbs 4.1–4.4, 5.1–5.4, 2.3.
 ## Phases
 
 Every phase: small commits; `npx tsc --noEmit` + the related specs + screenshots after each change; the **full suite at
-the end of each phase** (with the owner's OK); push to `testing`; the owner tries it on the phone. Screenshots are never
+the end of each phase** (owner: without asking); push to `testing`; the owner tries it on the phone. Screenshots are never
 re-approved without reviewing the diff.
 
 0. **Measure first** — a repeatable script (bundle size per chunk, start time, JS heap and DOM nodes after scrolling 200
@@ -52,7 +52,7 @@ re-approved without reviewing the diff.
    emoji data, composer, QR, Settings and every drawer loaded when first opened; Vite chunks for vendors. Target: first
    file under ~600 kB (from 3.3 MB).
 3. **Tailwind in the build** (TASKS 5.1): CSS generated once at build time, only the classes used; no runtime compiler, no
-   CDN, strict CSP. Decide v3 or v4 (below). Checked with every screenshot.
+   CDN, strict CSP. Latest stable (v4). Checked with every screenshot.
 4. **Less RAM**:
    - cache: infinite feeds keep a limited number of pages (`maxPages`), shorter `gcTime` for lists, only small things
      persisted (settings, saved feeds, profile, resume point), not whole feeds; persisting throttled;
@@ -62,12 +62,12 @@ re-approved without reviewing the diff.
    - blur: keep the exact look but stop re-drawing it — semi-opaque backgrounds where a live blur shows nothing behind it,
      no `will-change` left on idle layers, the huge blurs (80/120 px) only while visible (each change checked with screenshots);
    - re-renders: split `App.tsx` state, memoise the big pages, virtualise long lists (TASKS 4.1, 4.2).
-5. **AT Protocol up to date**: `@atproto/api` 0.34; `BskyAgent` → `AtpAgent`/`Agent`; OAuth login (decision below);
+5. **AT Protocol up to date**: `@atproto/api` 0.34; `BskyAgent` → `AtpAgent`/`Agent`; OAuth login (owner's decisions above);
    review each area against the docs (identity/handle resolution, account states — deactivated / taken down, labels and
    labeler headers, rate-limit errors with retry, video upload service, blob limits); evaluate `@atproto/lex` for the
    request layer once the moderation helpers allow it.
 6. **Tooling to the latest majors**: Vite 8 + plugin-react 6, TypeScript 7, `@types/react` + `@types/react-dom` and fix
-   every error they show (TASKS 5.2), lucide 1.x, Node 22+, Capacitor 9 (decision below).
+   every error they show (TASKS 5.2), lucide 1.x, Node 22+, Capacitor 9 if needed + a GitHub Actions APK build (owner's decisions).
 7. **Clean code**: find unused files/exports/dependencies (e.g. `knip`) and remove them; remove leftover mock data from
    the app (`MOCK_*`, `CURRENT_USER` with picsum images — only real data); split `App.tsx` (TASKS 5.3), shared state in
    the store (5.4), consistent names (5.6), one way to close drawers (5.5); update CLAUDE.md, specs and `DOCUMENTATION.md`.
