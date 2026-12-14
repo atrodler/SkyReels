@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import Hls from 'hls.js';
+import { loadHls } from '../utils/loadHls';
 import { Icons } from '../constants';
 import type { Comment, CommentMedia, Post } from '../types';
 import { saveImage } from '../utils/share';
@@ -166,11 +166,16 @@ const HlsVideo: React.FC<{ src: string; poster?: string; active: boolean }> = ({
         const video = ref.current;
         if (!video) return;
         if (!/\.m3u8(\?|$)/.test(src) || video.canPlayType('application/vnd.apple.mpegurl')) { video.src = src; return; }
-        if (!Hls.isSupported()) { video.src = src; return; }
-        const hls = new Hls({ maxBufferLength: 20 });
-        hls.loadSource(src);
-        hls.attachMedia(video);
-        return () => { try { hls.destroy(); } catch { /* gone */ } };
+        let hls: { destroy: () => void } | null = null, cancelled = false;
+        loadHls().then((Hls) => {
+            if (cancelled) return;
+            if (!Hls.isSupported()) { video.src = src; return; }
+            const h = new Hls({ maxBufferLength: 20 });
+            h.loadSource(src);
+            h.attachMedia(video);
+            hls = h;
+        }).catch(() => { if (!cancelled) video.src = src; });
+        return () => { cancelled = true; try { hls?.destroy(); } catch { /* gone */ } };
     }, [src]);
     useEffect(() => {
         const video = ref.current;

@@ -107,3 +107,12 @@ the CDN, then at the cache.
    when needed.
 8. Nothing in the UI/UX or the features may change; the app only has to feel lighter. Storing each post twice
    (`Post.raw`) is a priority.
+
+## Progress
+
+| Step | Start (MB) | After tour (MB) | First JS / all JS (kB) | Start (ms) |
+|---|---|---|---|---|
+| Baseline | 437 | 768 | 3,229 / 3,429 | 1,956 |
+| Phase 1 + phase 2 part 1 (icons by name, hls.js on demand, emoji + closed drawers lazy, preloaded when idle) | 435 | 760 | 1,599 / 2,771 | 946 |
+
+Phase 1 left in `npm audit`: zod via `@atproto/api` (phase 5) and glob via `@capacitor/cli` (dev only, phase 6).

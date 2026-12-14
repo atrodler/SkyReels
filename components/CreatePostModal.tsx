@@ -8,7 +8,8 @@ import { createPost, getMyLists, getPostInteractionDefaults, savePostInteraction
 import { gifLink, type Gif } from '../services/gifs';
 import { LANGUAGES, languageName, readDeviceSettings } from '../utils/deviceSettings';
 import { readDrafts, saveDraft, deleteDraft, type Draft, type DraftPost } from '../utils/drafts';
-import EmojiDrawer from './EmojiDrawer';
+import { lazyOnOpen } from '../utils/lazyOnOpen';
+const EmojiDrawer = lazyOnOpen(() => import('./EmojiDrawer'));
 import SubDrawer, { Group, GroupTitle } from './composer/SubDrawer';
 import CropEditor from './composer/CropEditor';
 import GifPicker from './composer/GifPicker';

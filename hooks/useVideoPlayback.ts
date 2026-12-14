@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 // @ts-ignore
-import Hls from 'hls.js';
+import { loadHls } from '../utils/loadHls';
 
 interface UseVideoPlaybackOptions {
     videoUrl?: string;
@@ -36,45 +36,52 @@ export const useVideoPlayback = ({
     const hlsRef = useRef<any>(null);
     const qualityRef = useRef(quality);
     qualityRef.current = quality;
+    const playRef = useRef(false);
+    playRef.current = !!(isActive && !isPaused && !isScrubbing);
 
     // ── HLS initialization — re-runs when URL or mount status changes ──
     useEffect(() => {
         const video = videoRef.current;
         if (!video || !videoUrl || !shouldRenderVideo) return;
 
+        let cancelled = false;
         if (videoUrl.includes('.m3u8')) {
-            if (Hls.isSupported()) {
-                if (hlsRef.current) { try { hlsRef.current.destroy(); } catch {} }
-                const hls = new Hls({
-                    enableWorker: true,
-                    lowLatencyMode: false,
-                    startLevel: 1,
-                    capLevelToPlayerSize: true,
-                    maxBufferLength: 15,
-                    maxMaxBufferLength: 30,
-                    backBufferLength: 30,
-                    abrEwmaDefaultEstimate: 2000000,
-                    progressive: true,
-                });
-                hlsRef.current = hls;
-                hls.loadSource(videoUrl);
-                hls.attachMedia(video);
-                
-                // Auto-play once data is ready
-                hls.on(Hls.Events.MANIFEST_PARSED, () => {
-                    applyQuality(hls, qualityRef.current);
-                    if (isActive && !isPaused && !isScrubbing) {
-                        video.play().catch(e => console.debug('HLS auto-play blocked', e));
-                    }
-                });
-            } else if (video.canPlayType('application/vnd.apple.mpegurl')) { 
-                video.src = videoUrl; 
-            }
-        } else { 
-            video.src = videoUrl; 
+            loadHls().then((Hls) => {
+                if (cancelled) return;
+                if (Hls.isSupported()) {
+                    if (hlsRef.current) { try { hlsRef.current.destroy(); } catch {} }
+                    const hls = new Hls({
+                        enableWorker: true,
+                        lowLatencyMode: false,
+                        startLevel: 1,
+                        capLevelToPlayerSize: true,
+                        maxBufferLength: 15,
+                        maxMaxBufferLength: 30,
+                        backBufferLength: 30,
+                        abrEwmaDefaultEstimate: 2000000,
+                        progressive: true,
+                    });
+                    hlsRef.current = hls;
+                    hls.loadSource(videoUrl);
+                    hls.attachMedia(video);
+
+                    // Auto-play once data is ready (reads the latest play state, the load was async)
+                    hls.on(Hls.Events.MANIFEST_PARSED, () => {
+                        applyQuality(hls, qualityRef.current);
+                        if (playRef.current) {
+                            video.play().catch(e => console.debug('HLS auto-play blocked', e));
+                        }
+                    });
+                } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
+                    video.src = videoUrl;
+                }
+            }).catch(() => { if (!cancelled) video.src = videoUrl; });
+        } else {
+            video.src = videoUrl;
         }
 
         return () => {
+            cancelled = true;
             if (hlsRef.current) {
                 try { hlsRef.current.destroy(); } catch {}
                 hlsRef.current = null;

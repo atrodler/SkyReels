@@ -1,26 +1,29 @@
 import type { SharedFeed } from '../utils/share';
-import React, { Suspense } from 'react';
+import React, { Suspense, useEffect } from 'react';
 import FeedItem from './FeedItem';
 import { useAppStore } from '../store/useAppStore';
-import FeedInfoModal from './FeedInfoModal';
 import UserCardModal from './UserCardModal';
 import ContextMenuDrawer from './ContextMenuDrawer';
-import ProfileContextMenu from './ProfileContextMenu';
-import EditProfileDrawer from './EditProfileDrawer';
-import IdentityDetailsDrawer from './IdentityDetailsDrawer';
-import LinksDrawer from './LinksDrawer';
-import ManageFeedsDrawer from './ManageFeedsDrawer';
-import SettingsDrawer from './SettingsDrawer';
 import LibraryDrawer from './LibraryDrawer';
 import ListInfoDrawer from './ListInfoDrawer';
-import CreatePostModal from './CreatePostModal';
-import CommentDrawer from './CommentDrawer';
-import ShareDrawer from './ShareDrawer';
-import FollowsDrawer from './FollowsDrawer';
 import { Post, User } from '../types';
 import { getProfile } from '../services/atp';
 import { notify } from '../services/notices';
 import { getFeedInfo } from '../services/atp';
+import { lazyOnOpen, preloadLazyDrawers } from '../utils/lazyOnOpen';
+
+// Closed at start: their code is downloaded when the app is idle (see lazyOnOpen).
+const FeedInfoModal = lazyOnOpen(() => import('./FeedInfoModal'));
+const ProfileContextMenu = lazyOnOpen(() => import('./ProfileContextMenu'));
+const EditProfileDrawer = lazyOnOpen(() => import('./EditProfileDrawer'));
+const IdentityDetailsDrawer = lazyOnOpen(() => import('./IdentityDetailsDrawer'));
+const LinksDrawer = lazyOnOpen(() => import('./LinksDrawer'));
+const ManageFeedsDrawer = lazyOnOpen(() => import('./ManageFeedsDrawer'));
+const SettingsDrawer = lazyOnOpen(() => import('./SettingsDrawer'));
+const CreatePostModal = lazyOnOpen(() => import('./CreatePostModal'));
+const CommentDrawer = lazyOnOpen(() => import('./CommentDrawer'));
+const ShareDrawer = lazyOnOpen(() => import('./ShareDrawer'));
+const FollowsDrawer = lazyOnOpen(() => import('./FollowsDrawer'));
 
 interface GlobalModalsProps {
    selectedFeedInfo: any;
@@ -123,6 +126,7 @@ const GlobalModals: React.FC<GlobalModalsProps> = (props) => {
       setProfileSelectedPost
    } = props;
    const { setShareTarget } = useAppStore();
+   useEffect(preloadLazyDrawers, []);
 
    const commonClose = (stateSetter: (val: boolean) => void) => {
       stateSetter(false);

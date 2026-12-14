@@ -15,8 +15,8 @@ import { mockBluesky, BOB, ALICE, mockPost } from './mockBluesky';
 
 /** The last accepted numbers (raise them only on purpose; lower them as the app gets lighter). */
 const BUDGET = {
-  firstJsKB: 3400,     // the JS file loaded first (minified, not gzipped)
-  totalJsKB: 3600,
+  firstJsKB: 1700,     // the JS file loaded first (minified, not gzipped)
+  totalJsKB: 2900,
   startMemoryMB: 480,  // baseline 2026-12-14: 437 (lower each phase as the app gets lighter)
   afterTourMemoryMB: 820, // baseline 2026-12-14: 768
 };
