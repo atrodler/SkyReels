@@ -34,6 +34,8 @@ export default defineConfig(({ mode }) => {
       postcss: { plugins: [tailwindV3Compat()] },
     },
     build: {
+      // Tailwind already minifies its CSS; a second pass would round colours like rgb(255 255 255 / 0.05) to #ffffff0d.
+      cssMinify: false,
       rollupOptions: {
         output: {
           // Libraries in their own files: they change rarely, so after an app update the phone keeps them cached

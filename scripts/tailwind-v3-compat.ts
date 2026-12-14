@@ -10,6 +10,8 @@
  * - space-x/y-*, divide-*: v4 puts the gap AFTER every child but the last (`:where(.space-y-4 > :not(:last-child))`,
  *   no specificity); v3 put it BEFORE every child but the first (`.space-y-4 > :not([hidden]) ~ :not([hidden])`), which
  *   also works when the first child is inline (a label) and overrides the children's own margins, as before.
+ * - colours with an opacity (`bg-white/5`): v4 mixes them in oklab (`color-mix(in oklab, #fff 5%, transparent)`);
+ *   written as v3's plain `rgb(255 255 255 / 0.05)`, the same colour and the same value scripts and tests read.
  * - drop-shadow with two shadows (v3 `drop-shadow`, `-md`, `-lg`, `-xl`): v4 4.3 wraps both in one `drop-shadow()`,
  *   which is invalid; use the per-shadow list it already computes.
  */
@@ -35,9 +37,31 @@ const V3_TRANSITIONS: Record<string, string> = {
 /** The utility's name without its variants: `.md\:hover\:transition:hover` → `transition`. */
 const utilityName = (selector: string) => /\.((?:\\.|[\w-])+)/.exec(selector)?.[1]?.replace(/\\/g, '').split(':').pop();
 
+/** `#fff`, `#ffffff80`, `rgb(1 2 3)`, `rgba(1, 2, 3, 0.5)` → [r, g, b, a]; anything else → null. */
+const parseColor = (c: string): number[] | null => {
+    c = c.trim();
+    const hex = /^#([0-9a-f]{3,8})$/i.exec(c)?.[1];
+    if (hex && [3, 4, 6, 8].includes(hex.length)) {
+        const full = hex.length <= 4 ? [...hex].map((h) => h + h).join('') : hex;
+        const n = full.match(/../g)!.map((h) => parseInt(h, 16));
+        return [n[0], n[1], n[2], n.length === 4 ? n[3] / 255 : 1];
+    }
+    const rgb = /^rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)(?:\s*[,/]\s*([\d.]+)(%?))?\s*\)$/i.exec(c);
+    if (rgb) return [+rgb[1], +rgb[2], +rgb[3], rgb[4] === undefined ? 1 : rgb[5] ? +rgb[4] / 100 : +rgb[4]];
+    return null;
+};
+const round = (n: number) => Math.round(n * 10000) / 10000;
+const COLOR_MIX = /color-mix\(in oklab,\s*(var\(--color-[\w-]+\)|#[0-9a-fA-F]{3,8}|rgba?\([^()]*\))\s+([\d.]+)%,\s*transparent\)/g;
+
 export const tailwindV3Compat = () => ({
     postcssPlugin: 'tailwind-v3-compat',
     Once(root: any) {
+        const theme: Record<string, string> = {};
+        root.walkDecls(/^--color-/, (d: any) => { theme[d.prop] = d.value; });
+        const toRgb = (value: string) => value.replace(COLOR_MIX, (all: string, color: string, pct: string) => {
+            const rgba = parseColor(color.startsWith('var(') ? theme[color.slice(4, -1)] ?? '' : color);
+            return rgba ? `rgb(${rgba[0]} ${rgba[1]} ${rgba[2]} / ${round(rgba[3] * +pct / 100)})` : all;
+        });
         root.walkRules((rule: any) => {
             if (BETWEEN_CHILDREN.test(rule.selector)) {
                 BETWEEN_CHILDREN.lastIndex = 0;
@@ -47,6 +71,7 @@ export const tailwindV3Compat = () => ({
             BETWEEN_CHILDREN.lastIndex = 0;
             rule.walkDecls((decl: any) => {
                 if (decl.parent !== rule) return;
+                if (decl.value.includes('color-mix(')) decl.value = toRgb(decl.value);
                 const { prop, value } = decl;
                 if (prop === 'translate' && value.startsWith('var(--tw-translate-x)')) {
                     decl.replaceWith({ prop: 'transform', value: V3_TRANSFORM, source: decl.source });

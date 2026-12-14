@@ -116,6 +116,8 @@ test('the filters sit right above the dock', async ({ page }) => {
   await box(page).press('Enter');
   const filters = page.locator('[data-search-filters] [role="radiogroup"]');
   await expect(filters).toBeVisible();
+  // The search panel slides up as it opens (0.3 s): measure once it is in place.
+  await expect(page.locator('[data-search-panel]')).toHaveCSS('transform', 'matrix(1, 0, 0, 1, 0, 0)');
   const pill = (await filters.boundingBox())!;
   const dockTop = (await page.locator('div[class*="z-[66]"]').first().boundingBox())!.y;
   expect(dockTop - (pill.y + pill.height)).toBeGreaterThanOrEqual(8);
