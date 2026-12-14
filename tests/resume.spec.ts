@@ -61,19 +61,23 @@ test('a long feed: only the pages needed to come back are saved, and it comes ba
   await expect(page.getByText('Long feed post 25.').first()).toBeInViewport();
   await feed.evaluate((el) => el.scrollTo({ top: 5 * el.clientHeight }));
   await expect(page.getByText('Long feed post 5.').first()).toBeInViewport();
-  await page.waitForTimeout(1500); // let the cache be saved on the device
-
-  const saved = await page.evaluate(() => new Promise<any>((resolve) => {
+  // Saved on the device a moment later (throttled): wait for it, longer when the machine is busy.
+  const saved = () => page.evaluate(() => new Promise<any>((resolve) => {
     const open = indexedDB.open('keyval-store');
     open.onsuccess = () => {
       const req = open.result.transaction('keyval').objectStore('keyval').get('REACT_QUERY_OFFLINE_CACHE');
-      req.onsuccess = () => resolve(JSON.parse(req.result).clientState.queries
+      req.onsuccess = () => resolve(req.result ? JSON.parse(req.result).clientState.queries
         .filter((q: any) => Array.isArray(q.state?.data?.pages))
-        .map((q: any) => ({ key: q.queryKey.join(' '), pages: q.state.data.pages.length })));
+        .map((q: any) => ({ key: q.queryKey.join(' '), pages: q.state.data.pages.length })) : []);
     };
   }));
   // The feed on screen (Mock Photos): up to post 5's page and one more. Every other list: its first page.
-  for (const q of saved) expect(q.pages, q.key).toBe(q.key.endsWith('/photos') ? 2 : 1);
+  const expected = (q: any) => (q.key.endsWith('/photos') ? 2 : 1);
+  await expect.poll(async () => {
+    const list = await saved();
+    return list.some((q: any) => q.key.endsWith('/photos')) && list.every((q: any) => q.pages === expected(q));
+  }, { timeout: 10_000 }).toBe(true);
+  for (const q of await saved()) expect(q.pages, q.key).toBe(expected(q));
 
   await page.reload();
   await expect(page.getByText('Long feed post 5.').first()).toBeInViewport();
