@@ -6,6 +6,7 @@ import { formatRelativeTime, mapProfileToUser, mapPostToLocal, mapComment } from
 import { logger } from './logger';
 import { bskyFeedHeaders, rememberFeedOrigin, sendFeedInteraction } from './feedFeedback';
 import { readDeviceSettings } from '../utils/deviceSettings';
+import * as oauth from './oauth';
 
 const SERVICE = 'https://bsky.social';
 
@@ -20,8 +21,9 @@ const passwordSession = () => new CredentialSession(new URL(SERVICE), undefined,
     saveSessions(sessions.map(s => (s.did === session.did ? { ...s, ...session } : s)));
 });
 
-/** The signed-in account's session behind the shared agent: a password (app password) session today. The
- *  agent stays the same object for the whole page, so modules can keep importing it. */
+/** The signed-in account's session behind the shared agent: an app-password session (`CredentialSession`) or a
+ *  "Sign in with Bluesky" one (OAuth, `services/oauth.ts`). The agent stays the same object for the whole page,
+ *  so modules can keep importing it. */
 interface SessionLike {
     readonly did?: string;
     fetchHandler(path: `/${string}`, init?: RequestInit): Promise<Response>;
@@ -32,8 +34,10 @@ class AccountSession implements SessionLike {
     fetchHandler(path: `/${string}`, init?: RequestInit) { return this.current.fetchHandler(path, init); }
     /** The account's own server (PDS): where its data lives and video service tokens are made for. */
     async pdsUrl(): Promise<URL> {
-        const c = this.current;
-        return c instanceof CredentialSession ? (c.pdsUrl ?? c.serviceUrl) : new URL(SERVICE);
+        const c: any = this.current;
+        if (c instanceof CredentialSession) return c.pdsUrl ?? c.serviceUrl;
+        if (typeof c.getTokenInfo === 'function') return new URL((await c.getTokenInfo()).aud); // OAuth: the PDS the tokens are for
+        return new URL(SERVICE);
     }
 }
 const accountSession = new AccountSession();
@@ -109,15 +113,30 @@ export const listSessions = () => getStoredSessions();
  *  resumed. It never falls back to a different account after a failure: the
  *  user could end up posting as someone else without noticing. */
 export const resumeSession = async () => {
+    // Coming back from Bluesky's sign-in page: that account is the one to use (also when it was added as another one).
+    if (oauth.isSignInReturn()) {
+        try {
+            await finishBlueskySignIn();
+            return true;
+        } catch (e) {
+            logger.error("Sign in with Bluesky failed", e);
+            // Cancelled or failed: carry on with the accounts already signed in, if any.
+        }
+    }
+
     const sessions = getStoredSessions();
     const activeDid = getActiveDid();
     
     if (sessions.length > 0) {
         const session = sessions.find(s => s.did === activeDid) || sessions[0];
         try {
-            const password = passwordSession();
-            accountSession.current = password;
-            await password.resumeSession(session);
+            if (session.oauth) {
+                accountSession.current = await oauth.restoreSession(session.did);
+            } else {
+                const password = passwordSession();
+                accountSession.current = password;
+                await password.resumeSession(session);
+            }
             setActiveDid(session.did);
             return true;
         } catch (e) {
@@ -126,6 +145,24 @@ export const resumeSession = async () => {
         }
     }
     return false;
+};
+
+/** Whether "Sign in with Bluesky" can be offered where the app is open (`services/oauth.ts`). */
+export const blueskySignInAvailable = oauth.oauthAvailable;
+
+/** Goes to Bluesky's own sign-in page; the app is loaded again when it comes back (`resumeSession`). */
+export const signInWithBluesky = () => oauth.startSignIn();
+
+/** Stores the account that just signed in on Bluesky's page and makes it the active one. */
+const finishBlueskySignIn = async () => {
+    const session = await oauth.finishSignIn();
+    accountSession.current = session;
+    let handle: string | undefined;
+    try { handle = (await agent.com.atproto.repo.describeRepo({ repo: session.did })).data.handle; } catch { /* shown from the profile anyway */ }
+    const sessions = getStoredSessions().filter(s => s.did !== session.did);
+    sessions.push({ did: session.did, handle, oauth: true });
+    saveSessions(sessions);
+    setActiveDid(session.did);
 };
 
 export const loginToBluesky = async (identifier: string, password: string) => {
@@ -156,7 +193,8 @@ export const switchAccount = async (did: string) => {
     if (!target) return false;
 
     try {
-        await passwordSession().resumeSession(target);
+        if (target.oauth) await oauth.restoreSession(did);
+        else await passwordSession().resumeSession(target);
         setActiveDid(did);
         return true;
     } catch (e) {
@@ -172,6 +210,10 @@ export const logout = async (did?: string) => {
     const sessions = getStoredSessions();
     const filtered = sessions.filter(s => s.did !== targetDid);
     saveSessions(filtered);
+    // Signed in with Bluesky: end the session on Bluesky's side too (best effort, offline still signs out here).
+    if (sessions.find(s => s.did === targetDid)?.oauth) {
+        try { await oauth.revokeSession(targetDid); } catch (e) { logger.error("Bluesky sign-out failed", e); }
+    }
 
     if (filtered.length > 0) {
         if (targetDid === agent.did) {

@@ -1,10 +1,15 @@
 // Cloudflare (Workers & Pages) hosting: serves the built app from dist/ over HTTPS.
 // Cloudflare runs `npm run build` and then `npx wrangler deploy`, which reads this file.
+// worker/index.ts only answers /oauth-client-metadata.json ("Sign in with Bluesky"); every other address is a
+// file from dist/ (or index.html), served without running the worker.
 {
   "name": "skyreels",
+  "main": "worker/index.ts",
   "compatibility_date": "2025-09-01",
   "assets": {
     "directory": "./dist",
-    "not_found_handling": "single-page-application"
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/oauth-client-metadata.json"]
   }
 }

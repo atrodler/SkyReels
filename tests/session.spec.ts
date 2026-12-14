@@ -139,3 +139,13 @@ test('adding an account: no dock, menu or bell, only an X where the bell is; the
   await expect(page.getByRole('button', { name: 'Cancel adding account' })).toHaveCount(0);
   await expect(page.getByPlaceholder('alice.bsky.social')).toHaveCount(0);
 });
+
+// Sign in with Bluesky (services/oauth.ts): Bluesky sends the browser back with `?state=…&error=…` when the person
+// cancels on its page. The accounts already signed in carry on, and the answer leaves the address bar.
+test('coming back from a cancelled Bluesky sign-in keeps the account on screen and cleans the address', async ({ page }) => {
+  await mockBluesky(page);
+  await page.goto('/?state=cancelled-test&error=access_denied&iss=https%3A%2F%2Fbsky.social');
+  await feedLoaded(page);
+  expect(new URL(page.url()).search).toBe('');
+  expect((await stored(page)).active).toBe(ALICE.did);
+});

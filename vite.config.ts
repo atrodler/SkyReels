@@ -42,6 +42,8 @@ export default defineConfig(({ mode }) => {
           // and downloads only the app's own code again.
           manualChunks(id: string) {
             if (!id.includes('node_modules')) return;
+            // "Sign in with Bluesky" (services/oauth.ts) is loaded only when used: keep its packages out of the first files.
+            if (/node_modules\/(@atproto\/(oauth-[a-z-]+|jwk[a-z-]*|did)|@atproto-labs)\//.test(id)) return;
             if (/node_modules\/(@atproto|multiformats|zod|uint8arrays|@ipld|tlds|iso-datestring-validator|await-lock)\//.test(id)) return 'vendor-atproto';
             if (/node_modules\/(react|react-dom|scheduler|react-router|react-router-dom|@tanstack|idb-keyval|lucide-react)\//.test(id)) return 'vendor-react';
           },
