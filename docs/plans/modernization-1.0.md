@@ -149,3 +149,19 @@ Phase 4 notes:
   (`bufferFor` in `hooks/useVideoPlayback.ts`). A single shared player would make the next video start later.
 - What is left is mostly Chrome itself (browser, GPU and helper processes: ~250 MB in an empty tab of this app) and
   decoded photos, which on phones need the original size.
+
+Phase 5 notes:
+- `@atproto/api` 0.34.0 (checked: latest, 2026-12-11; its only breaking change, `fetchHandler` taking a path, does not
+  touch the app). `BskyAgent` (deprecated) is gone: one `Agent` over `AccountSession` (`services/atp.ts`), whose
+  session is a `CredentialSession` (app password) or an OAuth session; `agent.did` replaces `agent.session`.
+- Sign in with Bluesky: `@atproto/oauth-client-browser` 0.6.0, loaded only when used (own 155 kB chunk);
+  `services/oauth.ts`, `services/oauthMetadata.ts`, `worker/index.ts` (+ `wrangler.jsonc`: `main`,
+  `run_worker_first` for the metadata only). Button: option C (`docs/design/login/`). Checked against Bluesky:
+  the app reaches its real sign-in page, and Cancel comes back cleanly. Not on Android yet (phase 6).
+- Checked against the docs: picture size limits (lexicon `maxSize`: 2 MB images, 1 MB link thumbnails — the app
+  sent photos as they were, so phone photos would fail; now `utils/fitImage.ts`); rate limits (429 waits for
+  `ratelimit-reset` before the retry, `index.tsx`); video upload already follows guides/video-handling (service
+  auth for the PDS, `uploadVideo`, job status); labelers are sent with `configureLabelers`. Left for later
+  (TASKS 2.5, 2.6): deactivated / taken-down accounts, Settings pages OAuth can't use.
+- `npm audit`: zod 3 via `@atproto/*` (fixed only in zod 4, which atproto does not use yet; client-side, low risk);
+  glob / minimatch via `@capacitor/cli` (phase 6).

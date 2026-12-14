@@ -15,6 +15,16 @@ import { readResumeState } from './utils/resumeState';
 
 validateEnv();
 
+/** Before the one retry: Bluesky's rate limit (429) says when it resets (`ratelimit-reset`, seconds since 1970);
+ *  wait until then (at most 30 s), as the AT Protocol docs ask. Other errors keep TanStack's own delay. */
+const retryDelay = (attempt: number, error: any) => {
+  if (error?.status === 429) {
+    const reset = Number(error.headers?.['ratelimit-reset']);
+    return reset ? Math.min(Math.max(reset * 1000 - Date.now(), 1000), 30_000) : 5_000;
+  }
+  return Math.min(1000 * 2 ** attempt, 30_000);
+};
+
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
@@ -22,6 +32,7 @@ const queryClient = new QueryClient({
       gcTime: QUERY_GC_MS,
       refetchOnWindowFocus: false,
       retry: 1,
+      retryDelay: retryDelay,
     },
   },
 });

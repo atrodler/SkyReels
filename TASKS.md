@@ -22,10 +22,12 @@
 
 ## 2. Bugs and things that may be wrong
 
-1. **A few suspected bugs around accounts.** [87] Suspected from the code, not seen — check each one first: a failed "Add account" login may log out the current account (`agent.login`); the notifications panel may stay open over a profile opened from it. (Switching accounts several times works, owner 2026-12-09.)
+1. **A suspected bug around accounts.** [87] Suspected from the code, not seen — check it first: the notifications panel may stay open over a profile opened from it. (A failed "Add account" login no longer touches the current account since 2026-12-14: the login uses its own session. Switching accounts several times works, owner 2026-12-09.)
 2. **Moderation everywhere, like Bluesky (owner 2026-12-09).** [84] Applies in Home, Explore, search (posts and people), comments, profile grids and notifications. Still to check: saved posts and the History in Library, quoted posts inside a post, a labelled profile's header (avatar / banner covered), Followers / Following lists.
 3. **During development the app can show old code.** [80] The service worker also runs with `npm run dev`; register it only in production builds (`index.tsx`).
-4. **Two tests sometimes fail for no real reason.** [91] `share.spec.ts` "See more" (reads the list mid-animation) and `settings.spec.ts` "coming back from a settings page".
+4. **Three tests sometimes fail for no real reason.** [91] `share.spec.ts` "See more" (reads the list mid-animation; ~1 in 2 runs on 2026-12-14), `settings.spec.ts` "coming back from a settings page" and `profile.spec.ts` "the description keeps its links…" (the hashtag click in Links; ~1 in 6, also before the modernization).
+5. **A deactivated, suspended or taken-down account just shows an empty app.** The AT Protocol docs ask apps to say so (the session comes back with `active: false` and a `status`). Needs a small screen or notice: mockup first.
+6. **"Sign in with Bluesky" accounts can't use a few Settings pages.** Bluesky doesn't let apps signed in this way change the email, two-factor sign-in, app passwords or delete the account (`transition:generic` excludes them): those pages should say "Do this in Bluesky" for such accounts (`oauth: true` in the account list).
 
 ## 3. Missing features
 
