@@ -120,7 +120,7 @@ the CDN, then at the cache.
 | Phase 4 part 1 (the photo copy that fits the screen; thumbnails in the profile grid and quoted posts) | 386 | 618 | 1,600 / 2,775 | ~550 |
 | Phase 4 part 2 (lists saved with their first page; lists left behind freed after 30 min; neighbour videos buffer 6 s) | 389 | 621 | 1,601 / 2,776 | ~550 |
 | Phase 5 (`@atproto/api` 0.34, `Agent`, Sign in with Bluesky loaded only when used) | 391 | 625 | 1,600 / 2,926 | ~630 |
-| Phase 6 (Vite 8, TypeScript 7, React types, lucide 1.x) | 393 | 624 | 1,579 / 2,872 | ~1,100 (one run; was ~550–630) |
+| Phase 6 (Vite 8, TypeScript 7, React types, lucide 1.x) | 393 | 624 | 1,579 / 2,872 | ~650 |
 
 Phase 1 left in `npm audit`: zod via `@atproto/api` (phase 5) and glob via `@capacitor/cli` (dev only, phase 6).
 
