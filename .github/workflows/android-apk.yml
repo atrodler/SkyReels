@@ -1,0 +1,46 @@
+# Builds the Android app (a debug APK) on GitHub's servers, so no Android Studio
+# is needed on the owner's PC. Run it by hand: GitHub → Actions → "Android APK" →
+# "Run workflow" (choose the branch). When it ends, the APK is in the run's
+# "Artifacts" section (SkyReels-debug-apk, a zip with app-debug.apk inside).
+name: Android APK
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      # Same Node as the Cloudflare build.
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      # Capacitor 8 builds with JDK 21. The runner already has the Android SDK
+      # (ANDROID_HOME); Gradle downloads any missing SDK parts itself.
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+
+      - run: npm ci
+      - run: npm run build
+      - run: npx cap sync android
+
+      - name: Build the debug APK
+        working-directory: android
+        run: ./gradlew assembleDebug --no-daemon
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: SkyReels-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
