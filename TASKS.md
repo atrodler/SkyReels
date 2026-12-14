@@ -50,7 +50,7 @@
 5. **One way for drawers to close** (some handle Escape themselves, some rely on the parent). [28]
 6. **Consistent names for props** (`handleX` / `onX` / `setX`). [52]
 
-7. **Big plan for 1.0: a light, modern, secure and well-organised app** (owner 2026-12-09, to plan soon, together): one plan joining these tasks —
+7. **→ Now planned in `docs/plans/modernization-1.0.md` (2026-12-14), which absorbs Speed 1–4 and Code health 1–4.** Big plan for 1.0: a light, modern, secure and well-organised app (owner 2026-12-09, to plan soon, together): one plan joining these tasks —
    - **audit the whole code for old and unused code** and remove it;
    - **make the app lighter without losing any feature, animation or texture** (bundle size, dependencies, CSS; ties in with *Speed* and Tailwind above);
    - **modern dependencies without known security problems** (`npm audit`, upgrades);
