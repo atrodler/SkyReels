@@ -28,7 +28,7 @@ const API = 'https://api.klipy.com/v2';
  * a key saved on the device wins (tests).
  */
 const APP_KEY = 'okYe2K2sYwJBTemD0BxkUEuCSuiXDmuIikGpnZxhkRpd4D7iF6P99FK09nu2EMKa';
-export const klipyKey = (): string => {
+const klipyKey = (): string => {
     try { const k = localStorage.getItem('skyreels_klipy_key'); if (k) return k; } catch { /* private mode */ }
     return env.klipyApiKey || APP_KEY;
 };

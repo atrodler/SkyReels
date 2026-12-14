@@ -21,9 +21,6 @@ export const fetchPreferences = async (): Promise<BskyPreferences> => {
     return agent.getPreferences();
 };
 
-/** The labels Bluesky's own moderation service applies that users can
- *  choose to show, warn about or hide (same list as the official app). */
-export const ADULT_LABELS = ['porn', 'sexual', 'nudity'] as const;
 export const CONTENT_LABELS = [
     { id: 'porn', title: 'Adult Content', description: 'Explicit sexual images.', adult: true },
     { id: 'sexual', title: 'Sexually Suggestive', description: 'Does not include nudity.', adult: true },
@@ -52,7 +49,6 @@ export const setHomeFeedPrefs = async (changes: Partial<HomeFeedPrefs>) => { req
 
 /** Who can reply to / quote new posts by default. */
 export type ReplyAudience = 'everybody' | 'nobody' | 'mentioned' | 'following' | 'followers';
-export const REPLY_AUDIENCES: ReplyAudience[] = ['everybody', 'followers', 'following', 'mentioned', 'nobody'];
 
 /** threadgate allow rules → one simple choice (several rules show as the first). */
 export const replyAudienceFromRules = (rules?: { $type: string }[]): ReplyAudience => {
@@ -65,7 +61,7 @@ export const replyAudienceFromRules = (rules?: { $type: string }[]): ReplyAudien
     return 'everybody';
 };
 
-export const rulesFromReplyAudience = (audience: ReplyAudience): { $type: string }[] | undefined => {
+const rulesFromReplyAudience = (audience: ReplyAudience): { $type: string }[] | undefined => {
     switch (audience) {
         case 'everybody': return undefined;
         case 'nobody': return [];

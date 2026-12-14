@@ -61,33 +61,3 @@ export const linkifyText = (
     return part;
   });
 };
-
-/**
- * Extracts all URLs from a profile description, returning the links as an array 
- * and a cleaned biography string with the URLs (and any trailing dot delimiters) removed.
- */
-/** Extracts bare URLs from a bio description and returns both the cleaned
- *  text (URLs removed) and the URL list for rendering as tappable chips.
- *  Input is capped at 2000 chars before regex runs to prevent ReDoS. */
-export const extractProfileLinks = (description: string | undefined): { cleanBio: string, links: string[] } => {
-  if (!description) return { cleanBio: '', links: [] };
-
-  const urlRegex = /((?:https?:\/\/|www\.)[^\s/$.?#].[^\s]*|(?:\b[a-z0-9][a-z0-9-]*\.)+(?:com|org|net|io|me|app|social|blue|xyz|dev|ai|gov|edu|uk|ca|de|jp|fr|au|us|ru|ch|it|nl|se|no|es|br)\b(?:\/[^\s]*)?)/gi;
-
-  // Extract matches
-  const matches = description.match(urlRegex) || [];
-  const links = matches.map(url => url.replace(/[.,!?;:)]+$/, '').replace(/\.\.\.$/, ''));
-
-  // Remove links from bio
-  let cleanBio = description;
-  links.forEach(link => {
-    cleanBio = cleanBio.replace(link, '');
-  });
-
-  // Cleanup hanging workaround delimiters, empty newlines, or trailing spaces left behind
-  cleanBio = cleanBio.replace(/·/g, '').trim();
-  // Reduce multiple spaces into a single space
-  cleanBio = cleanBio.replace(/\s{2,}/g, ' ');
-
-  return { cleanBio, links };
-};

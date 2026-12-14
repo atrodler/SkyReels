@@ -1,10 +1,10 @@
 
 import React, { useState, useRef, forwardRef, useImperativeHandle, useEffect } from 'react';
-import { Icons, CURRENT_USER, MOCK_ACCOUNTS } from '../constants';
+import { Icons } from '../constants';
 import AnimatedDropdown from './AnimatedDropdown';
 import { User } from '../types';
 import { useAppStore } from '../store/useAppStore';
-import { logout as atpLogout } from '../services/atp';
+import { logout as atpLogout, signedInUser } from '../services/atp';
 
 interface SideMenuProps {
   /** Unread messages (no requests, no muted chats) for the Messages row's badge. */
@@ -119,8 +119,7 @@ const SideMenu = forwardRef<HTMLDivElement, SideMenuProps>(({
     unreadMessages = 0
 }, ref) => {
   const { accounts, switchAccount } = useAppStore();
-  const user = currentUser || CURRENT_USER;
-  const [activeAccount, setActiveAccount] = useState(user.id);
+  const user = currentUser || signedInUser();
   const [showUserSwitcher, setShowUserSwitcher] = useState(false);
   
   const [internalDragX, setInternalDragX] = useState(0); 

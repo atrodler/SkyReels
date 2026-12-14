@@ -62,7 +62,7 @@ export const RefreshIndicator: React.FC<{
     pillFrom?: number;
     className?: string;
 }> = ({ pull, isRefreshing, top = 0, rest = 0, pillFrom = rest, className = 'z-30' }) => {
-    const { y, pulling } = usePullState(pull);
+    const { y } = usePullState(pull);
     const live = y > 0 || isRefreshing;
     // Stays drawn while the content settles back, so the gap closes with it.
     const [settling, setSettling] = useState(false);

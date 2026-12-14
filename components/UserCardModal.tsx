@@ -3,7 +3,7 @@ import { useProfileLinks } from '../hooks/useProfileLinks';
 // ... imports ...
 import React, { useEffect, useState, useRef } from 'react';
 import { useOpeningSlide } from '../hooks/useOpeningSlide';
-import { Icons, PUBLIC_SERVERS, linkifyText, extractProfileLinks } from '../constants';
+import { Icons, PUBLIC_SERVERS } from '../constants';
 import { User } from '../types';
 import ProfileGlow, { GLOW_OVERLAP, useGlow } from './ProfileGlow';
 import ProfileSummary, { PROFILE_ACTION_BUTTON, PROFILE_ACTION_ICON, profileMainButton } from './ProfileSummary';
@@ -157,8 +157,6 @@ const UserCardModal: React.FC<UserCardModalProps> = ({ user, onClose, onOpenProf
         pendingDragYRef.current = null;
         if (!isDragging || isNavigating) return;
         setIsDragging(false);
-
-        const limit = drawerMetricsRef.current.top;
 
         if (dragOffset > 120) {
             if (drawerRef.current) {

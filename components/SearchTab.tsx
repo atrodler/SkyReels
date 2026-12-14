@@ -1,7 +1,7 @@
 // ... imports
 
 import { Post, User } from '../types';
-import { getFeedInfo, getPopularFeeds, getTopicFeeds, getProfile, searchFeeds, searchPosts, searchUsers, getProfilesOf, agent, getTimeline } from '../services/atp';
+import { getFeedInfo, getPopularFeeds, getTopicFeeds, getProfile, searchFeeds, searchPosts, searchUsers, getProfilesOf, agent } from '../services/atp';
 import { SearchHistory, SearchSuggestions, SearchFilters, UserResult, FeedResult, PostResult, PostTile, loadPostsView, savePostsView, type PostsView, mixResults, rememberUser, type SearchFilter, type SearchSort, SEARCH_FILTERS } from './SearchResults';
 import { addSearchHistory, getSearchHistory } from '../services/searchHistory';
 
@@ -14,7 +14,7 @@ import { JETSTREAM, isCreate, loadNetworkDay, getNetworkHosts, NetworkSample, Ne
 import { ExploreTopicBar, ExploreTopicsSheet, FeedsTopicIsland, ALL_FEEDS_ID } from './ExploreTopics';
 import { useAppStore } from '../store/useAppStore';
 import { createPortal } from 'react-dom';
-import { Icons, MOCK_ALL_FEEDS } from '../constants';
+import { Icons } from '../constants';
 import React, { useCallback, useEffect, useRef, useState, forwardRef, useImperativeHandle, useMemo } from 'react';
 import { useBackState, useBackOverlay } from '../hooks/useBackState';
 import { useSwipePager } from '../hooks/useSwipePager';

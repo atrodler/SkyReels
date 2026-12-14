@@ -7,7 +7,7 @@ import type { Notification, User } from '../types';
  * the details drawer (by kind, newest first).
  */
 export type NotifFilter = 'all' | 'likes' | 'replies' | 'reposts' | 'quotes' | 'mentions' | 'follows';
-export const FILTER_TYPES: Record<NotifFilter, Notification['type'][] | null> = {
+const FILTER_TYPES: Record<NotifFilter, Notification['type'][] | null> = {
     all: null, likes: ['LIKE'], replies: ['COMMENT'], reposts: ['REPOST'], quotes: ['QUOTE'], mentions: ['MENTION'], follows: ['FOLLOW'],
 };
 
@@ -23,7 +23,7 @@ export interface NotifGroup {
 /** Kinds in the order the counters and the drawer's sections show them. */
 export const KIND_ORDER: Notification['type'][] = ['COMMENT', 'QUOTE', 'MENTION', 'POST', 'REPOST', 'LIKE', 'FOLLOW', 'STARTERPACK', 'VERIFIED', 'OTHER'];
 /** The counters in a row: likes first (they are the most). */
-export const COUNTER_ORDER: Notification['type'][] = ['LIKE', 'COMMENT', 'REPOST', 'QUOTE', 'MENTION', 'POST', 'FOLLOW'];
+const COUNTER_ORDER: Notification['type'][] = ['LIKE', 'COMMENT', 'REPOST', 'QUOTE', 'MENTION', 'POST', 'FOLLOW'];
 
 const POST_TYPES = new Set<Notification['type']>(['LIKE', 'REPOST', 'COMMENT', 'QUOTE', 'MENTION', 'POST']);
 
@@ -76,7 +76,7 @@ export const groupNotifications = (list: Notification[], filter: NotifFilter = '
 };
 
 /** How many of each kind, and how many of those are new. */
-export const groupCounts = (g: NotifGroup) => COUNTER_ORDER
+const groupCounts = (g: NotifGroup) => COUNTER_ORDER
     .map((type) => {
         const of = g.items.filter((n) => n.type === type);
         return { type, total: of.length, fresh: of.filter((n) => !n.isRead).length };
@@ -92,20 +92,8 @@ export const groupPeople = (g: NotifGroup): User[] => {
 };
 
 const firstName = (u: User) => u.displayName || u.handle;
-export const namesLine = (people: User[]) => {
-    const names = people.slice(0, 3).map(firstName);
-    if (people.length <= 1) return names[0] || '';
-    if (people.length <= 3) return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
-    return `${names.join(', ')} and ${people.length - 3} others`;
-};
 
 const WITH_TEXT = new Set<Notification['type']>(['COMMENT', 'QUOTE', 'MENTION', 'POST']);
-/** The row's last line: the newest reply / quote / mention, so it can be read without opening; otherwise who. */
-export const groupSummary = (g: NotifGroup) => {
-    const said = g.items.find((n) => WITH_TEXT.has(n.type) && n.text);
-    if (said) return `${firstName(said.user)}: “${said.text!.replace(/\s+/g, ' ').trim()}”`;
-    return namesLine(groupPeople(g));
-};
 
 export const groupTitle = (g: NotifGroup) => {
     const first = g.items[0];
@@ -171,7 +159,7 @@ export const timeBucket = (iso: string | undefined, now: Date = new Date()) => {
  * - follows and the rest: one sentence;
  * - a post with more than one kind: who → the counts in words "on “…”" (grey) → the newest reply.
  */
-export type Seg = { t: string; b?: boolean };
+type Seg = { t: string; b?: boolean };
 export interface RowLines {
     layout: 'reply' | 'quote' | 'busy' | 'mention' | 'post' | 'likes' | 'reposts' | 'follows' | 'single' | 'person';
     head: Seg[];

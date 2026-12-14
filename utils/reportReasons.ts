@@ -108,7 +108,7 @@ export const REPORT_CATEGORIES: ReportCategory[] = [
 export const OTHER_REASON: ReportReason = { type: `${OZ}reasonOther`, label: 'Other', caption: 'An issue not included in these options' };
 
 /** The labeler's subject type for what is reported (`app.bsky.labeler.defs` subjectTypes). */
-export const labelerSubjectType = (kind: ReportSubjectKind) => kind === 'account' ? 'account' : kind === 'message' ? 'chat' : 'record';
+const labelerSubjectType = (kind: ReportSubjectKind) => kind === 'account' ? 'account' : kind === 'message' ? 'chat' : 'record';
 
 /**
  * The reason type to send to a moderation service: the new one when it lists

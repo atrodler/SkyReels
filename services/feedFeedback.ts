@@ -9,7 +9,7 @@ import { logger } from './logger';
 
 /** The accounts that publish Bluesky's own feeds (prod + staging). */
 /** Bluesky's own feeds (social-app `BSKY_FEED_OWNER_DIDS`, checked 2026-12-13). */
-export const BSKY_FEED_OWNER_DIDS = ['did:plc:z72i7hdynmk6r22z27h6tvur', 'did:plc:vpkhqolt662uhesyj6nxm7ys', 'did:plc:q6gjnaw2blty4crticxkmujt'];
+const BSKY_FEED_OWNER_DIDS = ['did:plc:z72i7hdynmk6r22z27h6tvur', 'did:plc:vpkhqolt662uhesyj6nxm7ys', 'did:plc:q6gjnaw2blty4crticxkmujt'];
 const TRENDING_DID = 'did:plc:qrz3lhbyuxbeilrc6nekdqme';
 /** Bluesky's feeds that always take every kind of feedback (social-app `FEEDBACK_FEEDS`). */
 const FEEDBACK_FEEDS = ['whats-hot', 'thevids', 'atmosphere-activity', 'atmosphere-articles', 'atmosphere-publications', 'atmosphere-galleries'];
@@ -19,7 +19,7 @@ const THIRD_PARTY_EVENTS = new Set([
     'interactionRepost', 'interactionFollow', 'interactionSeen',
 ]);
 /** Like Bluesky's app: interactions are sent in batches, at most every 10 s. */
-export const FEEDBACK_FLUSH_MS = 10_000;
+const FEEDBACK_FLUSH_MS = 10_000;
 
 export type FeedEvent = 'interactionSeen' | 'interactionLike' | 'interactionRepost' | 'interactionReply'
     | 'interactionQuote' | 'interactionShare' | 'requestMore' | 'requestLess';
@@ -28,7 +28,7 @@ export type FeedEvent = 'interactionSeen' | 'interactionLike' | 'interactionRepo
 export interface FeedOrigin { feedUri: string; feedContext?: string; reqId?: string }
 
 const host = (uri: string) => uri.replace('at://', '').split('/')[0];
-export const isBlueskyOwnedFeed = (feedUri: string) => BSKY_FEED_OWNER_DIDS.includes(host(feedUri));
+const isBlueskyOwnedFeed = (feedUri: string) => BSKY_FEED_OWNER_DIDS.includes(host(feedUri));
 const isFeedbackFeed = (feedUri: string) =>
     (isBlueskyOwnedFeed(feedUri) && FEEDBACK_FEEDS.includes(feedUri.split('/').pop() || '')) || host(feedUri) === TRENDING_DID;
 
@@ -57,7 +57,7 @@ export const rememberFeedOrigin = (postUri: string, origin: FeedOrigin) => {
     void generatorOf(origin.feedUri); // known before the post menu asks (no jump when it opens)
     if (origins.size > 2000) origins.delete(origins.keys().next().value as string);
 };
-export const feedOriginOf = (postUri: string) => origins.get(postUri);
+const feedOriginOf = (postUri: string) => origins.get(postUri);
 
 // One queue per feed; the same interaction is sent once.
 const queues = new Map<string, Map<string, any>>();
@@ -180,5 +180,3 @@ export const bskyFeedHeaders = async (feedUri: string): Promise<Record<string, s
     } catch { /* no time zone: fine */ }
     return headers;
 };
-/** Settings changed the interests: read them again on the next request. */
-export const forgetFeedInterests = () => { interests = null; };

@@ -41,7 +41,7 @@ import { Capacitor } from '@capacitor/core';
 /** - overlay: opens and closes on top of a view. Its key is '' when closed.
  *  - view: always has a value, e.g. the current tab. '' means "not loaded yet".
  *  - data: restored along with a step but never creates one. */
-export type BackStateKind = 'overlay' | 'view' | 'data';
+type BackStateKind = 'overlay' | 'view' | 'data';
 
 export interface BackStateOptions<T> {
     kind: BackStateKind;

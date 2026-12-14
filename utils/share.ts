@@ -64,7 +64,7 @@ const isAndroidBrowser = () => !isNative && /Android/i.test(navigator.userAgent)
  * Android's "intent:" address: Chrome opens the installed app straight away, or the
  * web address when it isn't installed. (A page can't list the apps a phone has.)
  */
-export const androidIntent = (app: ShareApp, url: string) => {
+const androidIntent = (app: ShareApp, url: string) => {
     const a = app.android!;
     return `intent://${a.path(url)}#Intent;scheme=${a.scheme};package=${a.pkg};S.browser_fallback_url=${enc(app.href(url))};end`;
 };
@@ -83,7 +83,7 @@ export const openShareApp = (app: ShareApp, url: string) => {
 
 // ── The apps used last (this device only) ──
 const RECENT_KEY = 'skyreels_share_recent';
-export const RECENT_SHOWN = 2;
+const RECENT_SHOWN = 2;
 
 export const recentApps = (): ShareApp[] => {
     try {

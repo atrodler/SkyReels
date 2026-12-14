@@ -29,7 +29,7 @@ export interface StoryGroup {
   lastUpdated: string;
 }
 
-export interface StoryMeta {
+interface StoryMeta {
   index: number;
   total: number;
   prevPostId?: string;
@@ -90,14 +90,6 @@ export interface Post {
   exploreSource?: { uri: string; name: string };
   /** The custom feed that served this post, with its feedContext / reqId (services/feedFeedback.ts). */
   feedOrigin?: { feedUri: string; feedContext?: string; reqId?: string };
-}
-
-export enum Tab {
-  HOME = 'HOME',
-  SEARCH = 'SEARCH',
-  CREATE = 'CREATE',
-  ACTIVITY = 'ACTIVITY',
-  PROFILE = 'PROFILE'
 }
 
 export interface Comment {
@@ -181,12 +173,6 @@ export interface Notification {
   goneMine?: boolean;
   /** Bluesky's notification, for the moderation rules (`moderateNotificationItem`). */
   raw?: any;
-}
-
-// Gemini Types
-export interface GeminiSuggestion {
-  text: string;
-  tags: string[];
 }
 
 // Chat Types

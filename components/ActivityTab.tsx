@@ -19,7 +19,6 @@ import NewMessageDrawer from './NewMessageDrawer';
 import { blockUser } from '../services/atp';
 import { isDemoId } from '../services/demoChat';
 import { Conversation, ChatMessage, User, Post } from '../types';
-import NotificationButton from './NotificationButton';
 import { lazyOnOpen } from '../utils/lazyOnOpen';
 const EmojiDrawer = lazyOnOpen(() => import('./EmojiDrawer'));
 

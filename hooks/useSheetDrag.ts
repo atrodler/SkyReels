@@ -9,7 +9,7 @@ const CLOSE_DISTANCE_PX = 100;
 const CLOSE_VELOCITY = 0.5;
 const SLOP_PX = 6;
 const VELOCITY_WINDOW_MS = 80;
-export const SHEET_EASING = 'cubic-bezier(0.32, 0.72, 0, 1)';
+const SHEET_EASING = 'cubic-bezier(0.32, 0.72, 0, 1)';
 const SETTLE_MS = 400;
 
 /** Scrollable elements between the touch and the sheet (the sheet included). */

@@ -1,28 +1,17 @@
 import { useQuery, useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { PROFILE_STALE_MS, SAVED_FEEDS_STALE_MS, CHAT_POLL_INTERVAL_MS } from '../config';
+import { PROFILE_STALE_MS, SAVED_FEEDS_STALE_MS } from '../config';
 import {
     getTimeline,
     getAuthorFeed,
     getProfile,
-    searchUsers,
-    searchPosts,
-    searchFeeds,
-    getPostComments,
     getSavedFeeds,
-    getLikedPosts,
-    getNotifications,
-    getConversations,
-    getChatMessages,
-    getFollowers,
-    getFollowing,
     followUser,
     unfollowUser,
     countUnreadNotifications,
     likePost,
     unlikePost,
     repostPost,
-    deleteRepost,
-    toggleSaveFeed
+    deleteRepost
 } from '../services/atp';
 import { KEY_TIMELINE, KEY_AUTHOR_FEED, KEY_LIKED_POSTS } from './queryKeys';
 import { updatePostInCache } from '../utils/cacheUtils';
@@ -98,96 +87,11 @@ export const useProfileQuery = (handleOrDid: string) => {
     });
 };
 
-export const useFollowersQuery = (actor: string) => {
-    return useInfiniteQuery({
-        queryKey: queryKeys.followers(actor),
-        queryFn: ({ pageParam }) => getFollowers(actor, 50, pageParam as string | undefined),
-        initialPageParam: undefined as string | undefined,
-        getNextPageParam: (lastPage) => lastPage.cursor || undefined,
-        enabled: !!actor,
-    });
-};
-
-export const useFollowingQuery = (actor: string) => {
-    return useInfiniteQuery({
-        queryKey: queryKeys.following(actor),
-        queryFn: ({ pageParam }) => getFollowing(actor, 50, pageParam as string | undefined),
-        initialPageParam: undefined as string | undefined,
-        getNextPageParam: (lastPage) => lastPage.cursor || undefined,
-        enabled: !!actor,
-    });
-};
-
 // -- SEARCH --
-
-export const useSearchUsersQuery = (term: string) => {
-    return useInfiniteQuery({
-        queryKey: queryKeys.searchUsers(term),
-        queryFn: ({ pageParam }) => searchUsers(term, 20, pageParam as string | undefined),
-        initialPageParam: undefined as string | undefined,
-        getNextPageParam: (lastPage) => lastPage.cursor || undefined,
-        enabled: !!term,
-    });
-};
-
-export const useSearchPostsQuery = (term: string) => {
-    return useInfiniteQuery({
-        queryKey: queryKeys.searchPosts(term),
-        queryFn: ({ pageParam }) => searchPosts(term, 20, pageParam as string | undefined),
-        initialPageParam: undefined as string | undefined,
-        getNextPageParam: (lastPage) => lastPage.cursor || undefined,
-        enabled: !!term,
-    });
-};
-
-export const useSearchFeedsQuery = (term: string) => {
-    return useInfiniteQuery({
-        queryKey: queryKeys.searchFeeds(term),
-        queryFn: ({ pageParam }) => searchFeeds(term, 20, pageParam as string | undefined),
-        initialPageParam: undefined as string | undefined,
-        getNextPageParam: (lastPage) => lastPage.cursor || undefined,
-        enabled: !!term,
-    });
-};
 
 // -- POSTS & INTERACTIONS --
 
-export const usePostCommentsQuery = (uri: string) => {
-    return useQuery({
-        queryKey: queryKeys.postComments(uri),
-        queryFn: () => getPostComments(uri),
-        enabled: !!uri,
-    });
-};
-
-export const useLikedPostsQuery = () => {
-    return useInfiniteQuery({
-        queryKey: queryKeys.likedPosts(),
-        queryFn: ({ pageParam }) => getLikedPosts(pageParam as string | undefined),
-        initialPageParam: undefined as string | undefined,
-        getNextPageParam: (lastPage) => lastPage.cursor || undefined,
-    });
-};
-
-export const useNotificationsQuery = () => {
-    return useInfiniteQuery({
-        queryKey: queryKeys.notifications(),
-        queryFn: ({ pageParam }) => getNotifications(),
-        initialPageParam: undefined as string | undefined,
-        getNextPageParam: (lastPage) => (lastPage as any).cursor || undefined,
-    });
-};
-
 // -- CHAT --
-
-export const useConversationsQuery = () => {
-    return useInfiniteQuery({
-        queryKey: queryKeys.conversations(),
-        queryFn: ({ pageParam }) => getConversations(pageParam as string | undefined),
-        initialPageParam: undefined as string | undefined,
-        getNextPageParam: (lastPage) => lastPage.cursor || undefined,
-    });
-};
 
 /** Unread messages (no requests, no muted chats): the dock's red dot and the menu's badge. Asked again every minute while the app is on screen and when it comes back. */
 export const useUnreadChatsQuery = (enabled: boolean, withDemo: boolean) => useQuery({
@@ -208,15 +112,6 @@ export const useUnreadNotificationsQuery = (enabled: boolean) => useQuery({
     refetchInterval: 60_000,
     refetchOnWindowFocus: true,
 });
-
-export const useChatMessagesQuery = (convoId: string) => {
-    return useQuery({
-        queryKey: queryKeys.chatMessages(convoId),
-        queryFn: () => getChatMessages(convoId),
-        enabled: !!convoId,
-        refetchInterval: CHAT_POLL_INTERVAL_MS,
-    });
-};
 
 // -- MUTATIONS --
 
@@ -341,16 +236,6 @@ export const useDeleteRepostMutation = () => {
         onError: () => {
             queryClient.invalidateQueries({ queryKey: [KEY_TIMELINE] });
             queryClient.invalidateQueries({ queryKey: [KEY_AUTHOR_FEED] });
-        }
-    });
-};
-
-export const useToggleSaveFeedMutation = () => {
-    const queryClient = useQueryClient();
-    return useMutation({
-        mutationFn: (feedUri: string) => toggleSaveFeed(feedUri),
-        onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: queryKeys.savedFeeds() });
         }
     });
 };

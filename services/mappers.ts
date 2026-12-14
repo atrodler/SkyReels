@@ -246,7 +246,7 @@ const commentMediaOf = (embed: any): CommentMedia[] => {
  * .gif files, with the size in ?hh=&ww=), GIPHY GIFs (also their page links, whose id gives the file)
  * and any direct link to a .gif / .png / .jpg / .webp file. Null for any other link.
  */
-export const externalImageOf = (uri: string): { url: string; gif: boolean; aspectRatio?: number } | null => {
+const externalImageOf = (uri: string): { url: string; gif: boolean; aspectRatio?: number } | null => {
    let u: URL;
    try { u = new URL(uri); } catch { return null; }
    if (u.protocol !== 'https:') return null;

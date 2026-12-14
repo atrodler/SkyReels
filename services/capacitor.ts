@@ -16,7 +16,7 @@ const isNative = Capacitor.isNativePlatform();
 // ── Status Bar ──────────────────────────────────────────────────
 
 /** Make the status bar transparent and overlay it over the WebView. */
-export const initStatusBar = async () => {
+const initStatusBar = async () => {
     if (!isNative) return;
     try {
         await StatusBar.setStyle({ style: Style.Dark });
@@ -52,13 +52,6 @@ export const hapticMedium = async () => {
     if (!isNative || !readDeviceSettings().haptics) return;
     try {
         await Haptics.impact({ style: ImpactStyle.Medium });
-    } catch {}
-};
-
-export const hapticHeavy = async () => {
-    if (!isNative || !readDeviceSettings().haptics) return;
-    try {
-        await Haptics.impact({ style: ImpactStyle.Heavy });
     } catch {}
 };
 

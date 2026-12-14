@@ -41,7 +41,7 @@ export const REPLY_AUDIENCE_OPTIONS: (Option & { value: ReplyAudience })[] = [
     { value: 'nobody', label: 'Nobody', short: 'Nobody', icon: 'Ban', caption: 'Nobody can reply to your new posts.' },
 ];
 
-export const Toggle: React.FC<{ on: boolean; disabled?: boolean }> = ({ on, disabled }) => (
+const Toggle: React.FC<{ on: boolean; disabled?: boolean }> = ({ on, disabled }) => (
     <div className={`w-[36px] h-[20px] rounded-full relative transition-all duration-300 border ${disabled ? 'opacity-40' : ''} ${on ? 'bg-blue-600 border-blue-500' : 'bg-zinc-800 border-zinc-600 [@media(hover:hover)]:group-hover:border-zinc-500'}`}>
         <div className={`absolute top-[1.5px] w-[15px] h-[15px] bg-white rounded-full shadow-sm transition-all duration-300 ${on ? 'translate-x-[17px]' : 'translate-x-[1.5px]'}`} />
     </div>

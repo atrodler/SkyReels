@@ -6,7 +6,7 @@ export type RGB = [number, number, number];
 const cache = new Map<string, RGB>();
 
 /** A stable, pleasant color from any text (used when the photo can't be read). */
-export const colorFromText = (text: string): RGB => {
+const colorFromText = (text: string): RGB => {
     let hash = 0;
     for (let i = 0; i < text.length; i++) hash = (hash * 31 + text.charCodeAt(i)) | 0;
     const hue = Math.abs(hash) % 360;
@@ -42,13 +42,6 @@ const readColor = (img: HTMLImageElement): RGB | null => {
     if (max < 150) color = color.map(c => c * (150 / Math.max(1, max))) as RGB;
     return color.map(c => Math.round(Math.min(255, c))) as RGB;
 };
-
-/**
- * The main color of someone's avatar, for tinting their chat (design "final",
- * docs/design/messages). Falls back to a color made from `fallbackKey` (their DID)
- * when the photo can't be read.
- */
-export const useAvatarColor = (url: string | undefined, fallbackKey: string): RGB => useAvatarColorState(url, fallbackKey).color;
 
 /**
  * Same as `useAvatarColor`, plus `ready`: false while the photo is still being read,
@@ -90,27 +83,4 @@ export const useAvatarColorState = (url: string | undefined, fallbackKey: string
         return { color: cached ?? colorFromText(fallbackKey), ready: !!cached || !url };
     }
     return { color: state.color, ready: state.ready };
-};
-
-export const rgba = ([r, g, b]: RGB, alpha: number) => `rgba(${r}, ${g}, ${b}, ${alpha})`;
-
-/**
- * The color opposite to this one on the color wheel, a bit deep (e.g. coral →
- * teal): the bottom of the chat's background (design "S6 · G3").
- */
-export const oppositeColor = ([r, g, b]: RGB): RGB => {
-    const R = r / 255, G = g / 255, B = b / 255;
-    const max = Math.max(R, G, B), min = Math.min(R, G, B), d = max - min;
-    let hue = 0;
-    if (d > 0) {
-        hue = max === R ? ((G - B) / d) % 6 : max === G ? (B - R) / d + 2 : (R - G) / d + 4;
-        hue *= 60;
-    }
-    hue = (hue + 180 + 360) % 360;
-    // HSL(hue, 80%, 40%) → RGB
-    const s = 0.8, l = 0.4;
-    const k = (n: number) => (n + hue / 30) % 12;
-    const a = s * Math.min(l, 1 - l);
-    const f = (n: number) => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
-    return [Math.round(f(0) * 255), Math.round(f(8) * 255), Math.round(f(4) * 255)];
 };

@@ -12,8 +12,8 @@ import type { Post, User } from '../types';
  * black just before the grid (`height`). With no picture at all: a neutral glow in whites and greys.
  * `amount` 0..1: the profile card has none and gains it as it stretches into the full profile (design "T1").
  */
-export const GLOW_HEIGHT = 300;
-export const GLOW_OPACITY = 0.8;
+const GLOW_HEIGHT = 300;
+const GLOW_OPACITY = 0.8;
 /**
  * The glow is black a few pixels before the tabs' content starts (owner 2026-12-13), after a long fade, so
  * there is no line where the colour stops. GLOW_OVERLAP is where it ends relative to the grid's top.

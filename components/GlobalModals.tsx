@@ -89,7 +89,6 @@ interface GlobalModalsProps {
    currentUserProfile: User | null;
    isCommentDrawerOpen: boolean;
    setCommentDrawerOpen: (open: boolean) => void;
-   setWasDrawerOpenBeforeProfile: (open: boolean) => void;
    isShareDrawerOpen: boolean;
    setShareDrawerOpen: (open: boolean) => void;
    shareTarget: { type: 'POST' | 'PROFILE' | 'FEED', data: Post | User | (SharedFeed & { id: string }) } | null;
@@ -111,19 +110,17 @@ const GlobalModals: React.FC<GlobalModalsProps> = (props) => {
       handleOpenIdentityDetails, handleNavigateToProfile, handleMessageUser,
       handleUserClick, isContextMenuOpen, setContextMenuOpen, selectedPost,
       handleHidePost, isPostSaved, setBookmarkedPosts, handleToggleBookmark, isProfileMenuOpen,
-      setIsProfileMenuOpen, profileMenuUser, contextCommentText, contextCommentUri,
-      contextCommentId, isEditProfileOpen, setIsEditProfileOpen, isIdentityDetailsOpen,
+      setIsProfileMenuOpen, profileMenuUser, isEditProfileOpen, setIsEditProfileOpen, isIdentityDetailsOpen,
       setIsIdentityDetailsOpen, identityUser, isLinksDrawerOpen, setIsLinksDrawerOpen,
       isManageFeedsOpen, setIsManageFeedsOpen, feeds, setFeeds, handleSwitchFeed,
       handleDiscoverFeeds, isSettingsOpen, setIsSettingsOpen, settings,
       handleUpdateSetting, isLibraryDrawerOpen, setIsLibraryDrawerOpen, libraryOpenId, handleOpenLibraryPost,
       libraryInitialTab, isCreateModalOpen, setCreateModalOpen, quotePost,
       setQuotePost, currentUserProfile, isCommentDrawerOpen, setCommentDrawerOpen,
-      setWasDrawerOpenBeforeProfile, isShareDrawerOpen, setShareDrawerOpen,
+      isShareDrawerOpen, setShareDrawerOpen,
       shareTarget, handleTagClick, onProfileUpdated, profileUser,
       handleOpenLinks, activeLinksUser, onOpenFollows,
       isFollowsDrawerOpen, setIsFollowsDrawerOpen, followsDrawerUser, followsDrawerType,
-      setProfileSelectedPost
    } = props;
    const { setShareTarget } = useAppStore();
    useEffect(preloadLazyDrawers, []);
@@ -229,7 +226,7 @@ const GlobalModals: React.FC<GlobalModalsProps> = (props) => {
          />
          <CommentDrawer
             isOpen={isCommentDrawerOpen}
-            onClose={() => { setCommentDrawerOpen(false); if (!isUserPaused) setIsPaused(false); setWasDrawerOpenBeforeProfile(false); }}
+            onClose={() => { setCommentDrawerOpen(false); if (!isUserPaused) setIsPaused(false); }}
             post={selectedPost}
             currentUser={currentUserProfile}
             onUserClick={handleUserClick}
@@ -256,13 +253,8 @@ const GlobalModals: React.FC<GlobalModalsProps> = (props) => {
 };
 
 const QuotedPostViewer: React.FC = () => {
-   const { viewingQuotedPost, setViewingQuotedPost, setIsPaused, isUserPaused } = useAppStore();
+   const { viewingQuotedPost } = useAppStore();
    if (!viewingQuotedPost) return null;
-
-   const close = () => {
-      setViewingQuotedPost(null);
-      if (!isUserPaused) setIsPaused(false);
-   };
 
    return (
       <div className="fixed inset-x-0 top-0 bottom-0 z-[60] flex justify-center">

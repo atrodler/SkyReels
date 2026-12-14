@@ -8,7 +8,7 @@ import { readDeviceSettings, writeDeviceSettings, type DeviceSettings } from '..
 
 export const HIDE_TEXT_ONLY_STORAGE_KEY = 'skyreels_hide_text_only';
 
-export interface AppState {
+interface AppState {
    // Global Overlay/Drawer States
    isMenuOpen: boolean;
    setIsMenuOpen: (open: boolean) => void;

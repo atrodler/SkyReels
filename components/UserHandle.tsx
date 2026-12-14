@@ -1,6 +1,6 @@
 
 import React from 'react';
-import { Icons, PUBLIC_SERVERS } from '../constants';
+import { PUBLIC_SERVERS } from '../constants';
 import { useHideVerificationBadges } from '../hooks/usePreferences';
 
 interface UserHandleProps {

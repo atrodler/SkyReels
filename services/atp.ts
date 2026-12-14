@@ -51,6 +51,15 @@ export const agent = new Agent(accountSession);
 export const currentHandle = (): string | undefined => getStoredSessions().find((s) => s.did === agent.did)?.handle;
 
 /**
+ * The signed-in account while its profile hasn't loaded (or failed to): only what the session knows, its DID and
+ * handle, nothing invented. Screens use it so they never have to handle a missing user.
+ */
+export const signedInUser = (): User => {
+    const handle = currentHandle() ?? '';
+    return { id: agent.did ?? '', handle, displayName: handle, avatarUrl: '', followers: 0, following: 0 };
+};
+
+/**
  * The device's languages as Bluesky's app takes them by default (social-app `deviceLanguageCodes`): the
  * plain language codes, in order, once each ("es-AR, es, en-US" → "es,en").
  */
@@ -87,7 +96,7 @@ const PROXY_CHAT_DID = 'did:web:api.bsky.chat#bsky_chat';
 const SESSIONS_STORAGE_KEY = 'SKYREELS_SESSIONS';
 const ACTIVE_DID_STORAGE_KEY = 'SKYREELS_ACTIVE_DID';
 
-export const getStoredSessions = (): any[] => {
+const getStoredSessions = (): any[] => {
     try {
         const sessions = localStorage.getItem(SESSIONS_STORAGE_KEY);
         return sessions ? JSON.parse(sessions) : [];
@@ -103,7 +112,7 @@ const saveSessions = (sessions: any[]) => {
 
 export const getActiveDid = () => localStorage.getItem(ACTIVE_DID_STORAGE_KEY);
 
-export const setActiveDid = (did: string) => {
+const setActiveDid = (did: string) => {
     localStorage.setItem(ACTIVE_DID_STORAGE_KEY, did);
 };
 
@@ -333,24 +342,6 @@ export const getPostByUri = async (uri: string): Promise<Post | null> => {
     }
 }
 
-/** Fetches a post thread with `depth:0, parentHeight:1` to cheaply detect
- *  whether the post has a parent. Falls back to a plain post fetch if the
- *  thread endpoint fails (e.g. deleted parent). */
-export const getPostAndIsReply = async (uri: string): Promise<{ post: Post | null; isReply: boolean }> => {
-    if (!agent.did || !uri) return { post: null, isReply: false };
-    try {
-        const res = await agent.getPostThread({ uri, depth: 0, parentHeight: 1 });
-        const thread = res.data.thread as any;
-        const post = thread.post ? mapPostToLocal(thread.post) : null;
-        const isReply = !!(thread.parent?.post);
-        return { post, isReply };
-    } catch {
-        // Fallback: just fetch the post, assume root
-        const post = await getPostByUri(uri);
-        return { post, isReply: false };
-    }
-}
-
 // -- INTERACTIONS --
 
 export const likePost = async (uri: string, cid: string) => {
@@ -414,7 +405,7 @@ const VIDEO_SERVICE = 'https://video.bsky.app';
  * server): a service token from my server, the upload, then wait for the job. Returns the blob to
  * embed. Throws (with Bluesky's message) on failure.
  */
-export const uploadVideo = async (file: File): Promise<any> => {
+const uploadVideo = async (file: File): Promise<any> => {
     if (!agent.did) throw new Error('Not signed in');
     const did = agent.did;
     const pdsHost = (await accountSession.pdsUrl()).host;
@@ -846,7 +837,7 @@ type ReplySort = 'oldest' | 'newest' | 'most-likes' | 'hotness' | 'random';
  * post author's own replies first, then by the chosen order. Applied at every
  * level of the thread.
  */
-export const sortThreadReplies = (replies: any[] | undefined, sort: ReplySort, opDid?: string): any[] => {
+const sortThreadReplies = (replies: any[] | undefined, sort: ReplySort, opDid?: string): any[] => {
     const list = (replies || []).filter(r => r?.post);
     const time = (r: any) => new Date(r.post.indexedAt || r.post.record?.createdAt || 0).getTime();
     const hotness = (r: any) => {

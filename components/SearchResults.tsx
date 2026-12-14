@@ -63,7 +63,7 @@ const Highlight: React.FC<{ text: string; query: string }> = ({ text, query }) =
     return <>{text.slice(0, i)}<span className="text-blue-300">{text.slice(i, i + q.length)}</span>{text.slice(i + q.length)}</>;
 };
 
-export const useSearchHistory = () => {
+const useSearchHistory = () => {
     const [list, setList] = useState(getSearchHistory);
     useEffect(() => onSearchHistoryChange(() => setList(getSearchHistory())), []);
     return list;

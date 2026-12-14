@@ -33,7 +33,7 @@ export const AUTO_SCROLL_STILL_MS = 6000;
 
 const STORAGE_KEY = 'skyreels_device_settings';
 
-export const DEFAULT_DEVICE_SETTINGS: DeviceSettings = {
+const DEFAULT_DEVICE_SETTINGS: DeviceSettings = {
     autoplayVideos: true,
     haptics: true,
     contentLanguages: [],

@@ -28,7 +28,7 @@ const linksOfPost = (p: Post): string[] => [
     ...[p.raw?.embed?.external?.uri, p.raw?.embed?.media?.external?.uri].filter((u): u is string => typeof u === 'string' && /^https?:/i.test(u) && !GIF_HOSTS.test(u)),
 ];
 
-export const profileLinksOf = (description: string, posts: Post[], ownerId: string): ProfileLinks => {
+const profileLinksOf = (description: string, posts: Post[], ownerId: string): ProfileLinks => {
     const text = description.slice(0, 2000);
     const seen = new Set<string>();
     const links: ProfileLinks['links'] = [];

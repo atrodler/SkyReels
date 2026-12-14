@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { resumeSession, getCurrentUserProfile, agent, listSessions, getProfile, switchAccount } from '../services/atp';
+import { resumeSession, getCurrentUserProfile, listSessions, getProfile, switchAccount } from '../services/atp';
 import { User } from '../types';
 import { logger } from '../services/logger';
 

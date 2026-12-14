@@ -8,8 +8,8 @@ import { useBackState } from '../hooks/useBackState';
 import ProfileTabsBar from './ProfileTabsBar';
 import ProfileGlow, { GLOW_OVERLAP, useGlow, useHeightOf, useProfileAccent } from './ProfileGlow';
 import { useSwipePager } from '../hooks/useSwipePager';
-import { Icons, CURRENT_USER, linkifyText, extractProfileLinks } from '../constants';
-import { getAuthorFeed, getActorFeeds, getActorLists, getActorStarterPacks, followUser, unfollowUser, getProfile, type StarterPackInfo } from '../services/atp';
+import { Icons, linkifyText } from '../constants';
+import { getActorFeeds, getActorLists, getActorStarterPacks, followUser, unfollowUser, getProfile, signedInUser, agent, type StarterPackInfo } from '../services/atp';
 import { useAuthorFeedQuery, useProfileQuery } from '../hooks/useQueries';
 import { useHiddenPostUris, useModerationOpts } from '../hooks/usePreferences';
 import { moderateLocalPost, withWarning } from '../utils/moderation';
@@ -434,7 +434,6 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
     swipeRef,
 }) => {
     const { isFullScreenHeld, isFocusLocked } = useAppStore();
-    const [stats, setStats] = useState<any>(null);
     const [internalTab, setInternalTab] = useState('Posts');
     const [isFollowing, setIsFollowing] = useState(false);
     const [isBioExpanded, setIsBioExpanded] = useState(false);
@@ -465,8 +464,8 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
     const profileFeedRef = useRef<HTMLDivElement>(null);
     useSwipePager(profileFeedRef, !!selectedPost);
 
-    const user = propUser || currentUser || CURRENT_USER;
-    const isCurrentUser = (currentUser && user.id === currentUser.id) || (!currentUser && user.id === CURRENT_USER.id);
+    const user = propUser || currentUser || signedInUser();
+    const isCurrentUser = user.id === (currentUser?.id ?? agent.did);
     const activeUserIdRef = useRef<string>(user.id);
 
     const { data: profileQueryData, refetch: refetchProfile } = useProfileQuery(user.handle || user.id);
@@ -485,7 +484,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
                          currentTabId === 'Media' ? 'posts_with_media' :
                          currentTabId === 'Videos' ? 'posts_with_video' : null;
 
-    const { data: feedData, fetchNextPage, hasNextPage, isFetchingNextPage, isFetching, isError, refetch } = useAuthorFeedQuery(user.id, activeFilter || 'posts_no_replies');
+    const { data: feedData, fetchNextPage, hasNextPage, isFetchingNextPage, isFetching, refetch } = useAuthorFeedQuery(user.id, activeFilter || 'posts_no_replies');
     const hiddenPostUris = useHiddenPostUris();
     // The account's moderation applies here too (owner 2026-12-09): left out or behind a warning,
     // as in Bluesky — except that a muted account's own profile still shows its posts.

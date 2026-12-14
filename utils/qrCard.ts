@@ -61,7 +61,7 @@ const roundRect = (ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
 
 const FONT = 'Inter, system-ui, -apple-system, sans-serif';
 
-export const qrCardHeight = () => {
+const qrCardHeight = () => {
     const c = QR_CARD;
     return c.pad + c.avatar + 8 + 20 + 16 + c.gap + (c.qr + c.qrPad * 2) + c.gap + c.footer + c.pad;
 };

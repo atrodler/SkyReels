@@ -42,7 +42,7 @@ export interface FeedRule {
     count?: number;
 }
 
-export interface FeedBranch { sources: FeedSource[]; only: FeedRule[]; out: FeedRule[] }
+interface FeedBranch { sources: FeedSource[]; only: FeedRule[]; out: FeedRule[] }
 
 export interface FeedRules {
     /** True when the record says nothing about how posts are picked. */
@@ -78,7 +78,7 @@ export const feedServiceName = (serviceDid?: string): string => {
 };
 
 /** What a SkyFeed text pattern (regex) looks for, as words; null when it can't be read as words. */
-export const regexWords = (src: string): string[] | null => {
+const regexWords = (src: string): string[] | null => {
     if (!src || typeof src !== 'string') return null;
     let s = src;
     // SkyFeed's word edges: (?:^|[^…]) … (?:$|[^…]); separators between words: [^…]+

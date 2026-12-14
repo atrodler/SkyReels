@@ -55,7 +55,7 @@ const write = (key: string, value: unknown) => { try { localStorage.setItem(key,
 export const isCreate = (data: unknown) => typeof data === 'string' && data.includes('"operation":"create"');
 
 /** Reads `SLICE_S` seconds of the network starting at `startMs` and counts what was created. Null if it can't. */
-export const sampleAt = (startMs: number): Promise<NetworkSample | null> => new Promise((resolve) => {
+const sampleAt = (startMs: number): Promise<NetworkSample | null> => new Promise((resolve) => {
     let ws: WebSocket;
     try { ws = new WebSocket(`${JETSTREAM}?cursor=${Math.round(startMs * 1000)}`); } catch { resolve(null); return; }
     const counts = { all: 0, post: 0, like: 0, repost: 0, follow: 0 };

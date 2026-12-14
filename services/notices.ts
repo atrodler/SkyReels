@@ -12,7 +12,7 @@ const listeners = new Set<Listener>();
 let next = 1;
 
 /** The icon that says what happened, from the notice's words. */
-export const iconFor = (text: string): NoticeIcon => {
+const iconFor = (text: string): NoticeIcon => {
     const t = text.toLowerCase();
     if (/couldn|didn.t|can.t|failed|error|wrong|not found|isn.t|try again|already/.test(t)) return 'CircleAlert';
     if (/removed from saved|unsaved/.test(t)) return 'Bookmark';

@@ -8,7 +8,7 @@ import { ChatMessage, Conversation, Post, User } from '../types';
  * every action on them here instead of to Bluesky. Reloading the page starts over.
  */
 
-export const DEMO_PREFIX = 'demo-';
+const DEMO_PREFIX = 'demo-';
 export const isDemoId = (id?: string | null) => !!id && id.startsWith(DEMO_PREFIX);
 
 const ME = 'demo-me';

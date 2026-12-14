@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useState } from 'react';
+import { Suspense, lazy, useState } from 'react';
 
 type DrawerProps = { isOpen: boolean; [prop: string]: any };
 type Loader = () => Promise<{ default: any }>;

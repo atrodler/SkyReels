@@ -68,7 +68,7 @@ const Card: React.FC<{ children: React.ReactNode; tone?: 'blue' | 'red' }> = ({ 
 );
 
 /** Who can reply, from the first post's threadgate rules. */
-export const describeReplyRules = (allow?: { $type: string }[]): string => {
+const describeReplyRules = (allow?: { $type: string }[]): string => {
     if (!allow) return 'Everyone';
     if (allow.length === 0) return 'Nobody';
     const names = allow.map((r) => r.$type.endsWith('#followerRule') ? 'their followers'

@@ -2,9 +2,9 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useOpeningSlide } from '../hooks/useOpeningSlide';
 import { useBackOverlay } from '../hooks/useBackState';
 import { useKeyboardInset } from '../hooks/useKeyboardInset';
-import { Icons, CURRENT_USER } from '../constants';
+import { Icons } from '../constants';
 import { User, Post } from '../types';
-import { createPost, getMyLists, getPostInteractionDefaults, savePostInteractionDefaults, type LibraryList } from '../services/atp';
+import { createPost, getMyLists, getPostInteractionDefaults, savePostInteractionDefaults, signedInUser, type LibraryList } from '../services/atp';
 import { gifLink, type Gif } from '../services/gifs';
 import { LANGUAGES, languageName, readDeviceSettings } from '../utils/deviceSettings';
 import { readDrafts, saveDraft, deleteDraft, type Draft, type DraftPost } from '../utils/drafts';
@@ -159,7 +159,7 @@ const CreatePostModal: React.FC<CreatePostModalProps> = ({ isOpen, onClose, curr
     useBackOverlay('createPostGif', isOpen && panel === 'gif', panelSetter('gif'));
     useBackOverlay('createPostCrop', isOpen && !!cropTarget, (open) => { if (!open) setCropTarget(''); });
 
-    const user = currentUser || CURRENT_USER;
+    const user = currentUser || signedInUser();
     const cur = posts[active] ?? posts[0];
     const updateCur = (change: (p: ComposerPost) => Partial<ComposerPost>) =>
         setPosts((ps) => ps.map((p, i) => (i === active ? { ...p, ...change(p) } : p)));

@@ -43,17 +43,6 @@ const NavButton: React.FC<NavButtonProps> = ({
 }) => {
   const isActive = index === activeIndex;
 
-  // Determine if there's any "content" open on this tab that warrants a "go back" vs "reload"
-  const hasContentOpen = (() => {
-    if (index === 'CREATE') return false;
-    if (!isActive) return false;
-    if (viewingUser) return true;
-    if (profileSelectedPost) return true;
-    if (profileUser) return true;
-    if (isChatOpen && index === 2) return true;
-    return false;
-  })();
-
   const handleClick = () => {
     if (index === 'CREATE') {
       onOpenCreate();

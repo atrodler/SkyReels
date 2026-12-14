@@ -52,9 +52,6 @@ export const INFINITE_SCROLL_ROOT_MARGIN = '1500px';
 /** Virtual rendering window: render posts within ±N of the active index. */
 export const FEED_VIRTUAL_WINDOW = 2;
 
-/** Number of posts per page fetched from the AT Proto API. */
-export const FEED_PAGE_SIZE = 20;
-
 // ── Query cache ──────────────────────────────────────────────────────────────
 
 /** Default stale time for profile queries (5 minutes). */
@@ -84,9 +81,6 @@ export const FOCUS_HOLD_MS = 400;
 export const FOCUS_LOCK_HOLD_MS = 3000;
 
 // ── Chat polling ─────────────────────────────────────────────────────────────
-
-/** Interval (ms) between chat message refetches while a conversation is open. */
-export const CHAT_POLL_INTERVAL_MS = 5000;
 
 // ─── Top bar layers ──────────────────────────────────────────────────────────
 

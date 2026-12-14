@@ -21,11 +21,10 @@ import GlobalModals from './components/GlobalModals';
 import Notices from './components/Notices';
 
 import { Icons } from './constants';
-import { Post, User, GeminiSuggestion, StoryGroup, Conversation } from './types';
+import { Post, User, StoryGroup } from './types';
 import {
-    agent, getTimeline, getAuthorFeed, getPostByUri, getReplyContext, likePost, unlikePost,
-    repostPost, deleteRepost, getPostComments, getSavedFeeds, toggleSaveFeed, togglePinFeed, saveFeedLayout, getProfile,
-    getCurrentUserProfile, getNotifications, markNotificationsSeen, applyContentLanguages, createBookmark, deleteBookmark,
+    getPostByUri, getReplyContext, getSavedFeeds, toggleSaveFeed, togglePinFeed, saveFeedLayout, getProfile,
+    applyContentLanguages, createBookmark, deleteBookmark,
 } from './services/atp';
 import { flushFeedFeedback, rememberFeedOrigin, sendFeedInteraction } from './services/feedFeedback';
 
@@ -37,7 +36,7 @@ import { useImagePreload } from './hooks/useImagePreload';
 import { useAppStore, HIDE_TEXT_ONLY_STORAGE_KEY } from './store/useAppStore';
 import { useBackState, useBackOverlay } from './hooks/useBackState';
 import { createDockTap, type DockLevels } from './utils/dockTap';
-import { useTabSwipe, type SwipeDirection, type SwipeMover } from './hooks/useTabSwipe';
+import { useTabSwipe, type SwipeMover } from './hooks/useTabSwipe';
 import { startBackNavigation, goBack, markPageSwitch, markNewStep, TAB_STATE_ID, PROFILE_STATE_ID } from './services/backNavigation';
 import ExitHint from './components/ExitHint';
 import { logger } from './services/logger';
@@ -49,7 +48,7 @@ import { useSessionHides } from './utils/sessionHides';
 import { type DeviceSettings } from './utils/deviceSettings';
 import { moderateLocalPost, withWarning, passesHomeFeedPrefs } from './utils/moderation';
 import { initCapacitor, hideSplash, onHardwareBack } from './services/capacitor';
-import { TAB_SCROLL_DURATION_MS, INFINITE_SCROLL_ROOT_MARGIN, FEED_VIRTUAL_WINDOW, FOCUS_HOLD_MS, FOCUS_LOCK_HOLD_MS, TAB_SETTLE_MS, OUT_OF_FOCUS_CLASS } from './config';
+import { TAB_SCROLL_DURATION_MS, INFINITE_SCROLL_ROOT_MARGIN, FEED_VIRTUAL_WINDOW, TAB_SETTLE_MS, OUT_OF_FOCUS_CLASS } from './config';
 import { Cloud } from './components/AppLogo';
 
 const ScrollingTabLabel: React.FC<{
@@ -163,7 +162,6 @@ const App: React.FC = () => {
         isUserPaused, setIsUserPaused,
         isFullScreenHeld, setIsFullScreenHeld,
         isFocusLocked, setIsFocusLocked,
-        isScrubbing, setIsScrubbing,
 
         settings, setSettings, updateDeviceSettings
     } = useAppStore();
@@ -172,11 +170,8 @@ const App: React.FC = () => {
     const [followsDrawerType, setFollowsDrawerType] = useState<'followers' | 'following'>('followers');
     const [followsDrawerUser, setFollowsDrawerUser] = useState<User | null>(null);
 
-    const [wasDrawerOpenBeforeProfile, setWasDrawerOpenBeforeProfile] = useState(false);
     const [libraryInitialTab, setLibraryInitialTab] = useState('Saved');
     const [feeds, setFeeds] = useState<any[]>([]);
-    const [temporaryFeedId, setTemporaryFeedId] = useState<string | null>(null);
-    const [temporaryFeed, setTemporaryFeed] = useState<any | null>(null);
     const [followingSort, setFollowingSort] = useState<'RELEVANCE' | 'TIME'>('TIME');
 
     // Remembers the last custom (FOR_YOU) feed URI across tab switches so the
@@ -305,7 +300,6 @@ const App: React.FC = () => {
     const [showFollowingSortMenu, setShowFollowingSortMenu] = useState(false);
     const [showForYouMenu, setShowForYouMenu] = useState(false);
     const [showStoriesMenu, setShowStoriesMenu] = useState(false);
-    const [storyCursors, setStoryCursors] = useState<Record<string, number>>({});
     const mainScrollRef = useRef<HTMLDivElement>(null);
     const feedContainerRef = useRef<HTMLDivElement>(null);
     const searchTabRef = useRef<SearchTabHandle>(null);
@@ -387,12 +381,6 @@ const App: React.FC = () => {
         return () => document.removeEventListener('keydown', handleKeyDown);
     }, [showFollowingSortMenu, showForYouMenu, showStoriesMenu]);
 
-    const [storiesScrollState, setStoriesScrollState] = useState({ height: 0, show: false });
-    const storiesListRef = useRef(null);
-    const storiesThumbRef = useRef<HTMLDivElement>(null);
-    const [feedsScrollState, setFeedsScrollState] = useState({ height: 0, show: false });
-    const feedsListRef = useRef(null);
-    const feedsThumbRef = useRef<HTMLDivElement>(null);
 
     // Refresh = a fresh first page, like Bluesky's app: the pages already loaded are dropped
     // first, so the feed is asked for what is new now (not the same pages again, one by one,
@@ -742,8 +730,6 @@ const App: React.FC = () => {
     };
     const handleTagClick = useCallback((tag: string) => { closeOverlays(); setExternalSearchQuery(tag); setShouldFocusSearch(true); scrollToPage(1, true); }, []);
     const handleQuoteClick = useCallback((post: Post) => { setQuotePost(post); setCreateModalOpen(true); setIsPaused(true); }, []);
-    const handleOpenComments = (post: Post) => { drawerTriggerRef.current = document.activeElement as HTMLElement; setSelectedPost(post); setCommentDrawerOpen(true); setIsPaused(true); };
-    const handleOpenShare = (post: Post) => { drawerTriggerRef.current = document.activeElement as HTMLElement; setShareTarget({ type: 'POST', data: { ...post } }); setShareDrawerOpen(true); setIsPaused(true); };
     const handleOpenContextMenu = (post: Post) => { drawerTriggerRef.current = document.activeElement as HTMLElement; setSelectedPost(post); setContextMenuOpen(true); setIsPaused(true); };
     const handleOpenIdentityDetails = (user: User) => { drawerTriggerRef.current = document.activeElement as HTMLElement; setIdentityUser(user); setIsIdentityDetailsOpen(true); setIsPaused(true); };
 
@@ -772,24 +758,6 @@ const App: React.FC = () => {
     };
     const handleOpenLibraryPost = (post: Post) => { closeOverlays(); setProfileSelectedPost(post); setIsPaused(true); scrollToPage(3, true); };
     const handleSearchNavigate = (tab: 'EXPLORE' | 'FEEDS' | 'TRENDS') => { scrollToPage(1, true); setTimeout(() => setSearchActiveTab(tab), 400); };
-
-    const getFeedIcon = (feedName: string, defaultIcon?: string) => {
-        const name = (feedName || '').toLowerCase();
-        if (name.includes('discover') || name.includes('popular')) return Icons.Zap;
-        if (name.includes('science') || name.includes('sky')) return Icons.Cloud;
-        if (name.includes('for you') || name.includes('mixed')) return Icons.Layers;
-        if (name.includes('art') || name.includes('design')) return Icons.Palette;
-        if (name.includes('tech') || name.includes('code')) return Icons.Cpu;
-        if (name.includes('photo')) return Icons.Camera;
-        if (name.includes('garden')) return Icons.Sun;
-        if (name.includes('keys')) return Icons.Keyboard;
-        if (name.includes('cats') || name.includes('smile')) return Icons.Smile;
-        if (name.includes('brutal')) return Icons.Box;
-        if (name.includes('video') || name.includes('reel') || name.includes('media')) return Icons.Play;
-        if (name.includes('news')) return Icons.Newspaper;
-        if (name.includes('hot') || name.includes('trend')) return Icons.Flame;
-        return defaultIcon ? (Icons as any)[defaultIcon] || Icons.Hash : Icons.Hash;
-    };
 
     const scrollToPage = (index: number, immediate: boolean = false) => {
         if (mainScrollRef.current) {
@@ -1502,7 +1470,7 @@ const App: React.FC = () => {
                         handleUpdateSetting, isLibraryDrawerOpen, setIsLibraryDrawerOpen, libraryOpenId, handleOpenLibraryPost,
                         libraryInitialTab, isCreateModalOpen, setCreateModalOpen, quotePost,
                         setQuotePost, currentUserProfile, isCommentDrawerOpen, setCommentDrawerOpen,
-                        setWasDrawerOpenBeforeProfile, isShareDrawerOpen, setShareDrawerOpen,
+                        isShareDrawerOpen, setShareDrawerOpen,
                         shareTarget, handleTagClick, onProfileUpdated: checkSession, profileUser,
                         onOpenFollows: (type: 'followers' | 'following', u: User) => { setFollowsDrawerUser(u); setFollowsDrawerType(type); setIsFollowsDrawerOpen(true); setIsPaused(true); },
                         isFollowsDrawerOpen, setIsFollowsDrawerOpen, followsDrawerUser, followsDrawerType

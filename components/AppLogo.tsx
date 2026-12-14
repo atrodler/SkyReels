@@ -12,9 +12,9 @@ import React from 'react';
  */
 
 export const CLOUD_PATH = 'M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z';
-export const LOGO_GRADIENT: [string, string] = ['#3b82f6', '#7c3aed'];
+const LOGO_GRADIENT: [string, string] = ['#3b82f6', '#7c3aed'];
 
-export type LogoVariant = 'main' | 'black' | 'white' | 'cloud';
+type LogoVariant = 'main' | 'black' | 'white' | 'cloud';
 
 const lineWidth = (size: number) => (size >= 60 ? 1.6 : size >= 30 ? 2 : 2.4);
 

@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useOpeningSlide } from '../hooks/useOpeningSlide';
 import { useSheetDrag } from '../hooks/useSheetDrag';
-import { Icons, CURRENT_USER, extractProfileLinks } from '../constants';
+import { Icons } from '../constants';
 import { User } from '../types';
 import { updateProfile } from '../services/atp';
 
@@ -136,7 +136,7 @@ const EditProfileDrawer: React.FC<EditProfileDrawerProps> = ({ isOpen, onClose, 
                         <div className="flex flex-col items-center gap-2 pt-1">
                             <div className="relative group cursor-pointer">
                                 <div className="w-20 h-20 rounded-full p-[2px] bg-gradient-to-tr from-white/20 to-white/5 border border-white/10">
-                                    <img src={user?.avatarUrl || CURRENT_USER.avatarUrl} className="w-full h-full rounded-full object-cover opacity-100 group-hover:opacity-80 transition-opacity" alt="Current Avatar" />
+                                    <img src={user?.avatarUrl || undefined} className="w-full h-full rounded-full object-cover opacity-100 group-hover:opacity-80 transition-opacity" alt="Current Avatar" />
                                 </div>
                                 <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
                                     <div className="bg-black/40 backdrop-blur-md p-1.5 rounded-full border border-white/20 opacity-0 group-hover:opacity-100 transition-opacity transform scale-90 group-hover:scale-100 duration-200">

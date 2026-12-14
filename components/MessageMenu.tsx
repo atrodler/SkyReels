@@ -11,7 +11,7 @@ import { useBackOverlay } from '../hooks/useBackState';
  * sent takes it back. "+" opens the emoji drawer to react with any emoji.
  */
 
-export const QUICK_REACTIONS = ['❤️', '😂', '😮', '😢', '👍', '🔥'];
+const QUICK_REACTIONS = ['❤️', '😂', '😮', '😢', '👍', '🔥'];
 
 export interface MessageMenuTarget {
     message: ChatMessage;

@@ -1,18 +1,18 @@
 
 import { notify } from '../services/notices';
 // ... existing imports ...
-import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { scrollersBetween } from '../hooks/useSheetDrag';
 import { useOpeningSlide } from '../hooks/useOpeningSlide';
 import { useBackState, useBackOverlay } from '../hooks/useBackState';
-import { Icons, MOCK_COMMENTS, CURRENT_USER, linkifyText } from '../constants';
+import { Icons, linkifyText } from '../constants';
 import { Post, Comment, User } from '../types';
 import { shortTime, mapPostToLocal } from '../services/mappers';
 import { moderateReply, type ReplyModeration } from '../utils/moderation';
 import { hapticLight, hapticMedium } from '../services/capacitor';
 import { ReplyThumb, ReplyMediaBlock, ReplyLinkCard, ReplyQuoteCard, MediaViewer } from './ReplyMedia';
 import ReplyMenu, { type ReplyChange } from './ReplyMenu';
-import { getPostComments, getPostCommentsAt, getProfile, getReplyContext, getReplyReplies, hasUnloadedReplies, type ThreadRootInfo } from '../services/atp';
+import { getPostComments, getPostCommentsAt, getProfile, getReplyContext, getReplyReplies, hasUnloadedReplies, signedInUser, type ThreadRootInfo } from '../services/atp';
 import { useAppStore } from '../store/useAppStore';
 import { usePreferencesQuery, useModerationOpts, useHiddenPostUris } from '../hooks/usePreferences';
 import { useLikeMutation, useUnlikeMutation } from '../hooks/useQueries';
@@ -75,7 +75,7 @@ interface CommentItemProps {
     isFocused?: boolean;
 }
 
-export interface LikeState { liked: boolean; count: number; likeUri?: string }
+interface LikeState { liked: boolean; count: number; likeUri?: string }
 
 const DOUBLE_TAP_MS = 280;
 /** The sheet's two heights. Full = the composer's full height (owner 2026-12-13): it ends under the top pill. */
@@ -484,7 +484,7 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
                             setParentChain(res.parentChain);
                             applyRoot(res.root);
                         } else {
-                            setRootComments(MOCK_COMMENTS);
+                            setRootComments([]);
                         }
                         setIsLoadingComments(false);
                     };
@@ -693,7 +693,7 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
         const target = replyingTo;
         const tempId = `local-${Date.now()}`;
         const comment: Comment = {
-            id: tempId, author: currentUser || CURRENT_USER, text: draftText, createdAt: 'now', createdIso: new Date().toISOString(), likesCount: 0, isLiked: false,
+            id: tempId, author: currentUser || signedInUser(), text: draftText, createdAt: 'now', createdIso: new Date().toISOString(), likesCount: 0, isLiked: false,
             media: draftFiles.length ? draftFiles.map((a) => ({ kind: a.kind, thumb: a.kind === 'video' ? '' : a.preview, url: a.preview, alt: a.alt || undefined, aspectRatio: a.size ? a.size.width / a.size.height : undefined })) : undefined,
             external: gifLinkCard ? { uri: gifLinkCard.uri, title: gifLinkCard.title || gifLinkCard.uri, description: gifLinkCard.description || undefined, thumb: gifLinkCard.thumbUrl } : undefined,
         };

@@ -8,7 +8,6 @@ import { useLikeMutation, useUnlikeMutation, useRepostMutation, useDeleteRepostM
 import UserHandle from './UserHandle';
 import { useAppStore } from '../store/useAppStore';
 import { DOUBLE_TAP_MS, FOCUS_HOLD_MS, FOCUS_LOCK_HOLD_MS, LONG_PRESS_MOVE_TOLERANCE_PX } from '../config';
-import { ActionButton } from './ActionButton';
 import { PostActions } from './PostActions';
 import { ImageGallery } from './ImageGallery';
 import { useVideoPlayback } from '../hooks/useVideoPlayback';
@@ -72,9 +71,8 @@ const FeedItem: React.FC<FeedItemProps> = ({
         setIsFullScreenHeld,
         setIsScrubbing: onScrubStateChange,
         setContextMenuOpen, setSelectedPost,
-        setQuotePost, setCreateModalOpen,
         settings,
-        setShareTarget, setShareDrawerOpen, setCommentDrawerOpen, setViewingUser,
+        setShareTarget, setShareDrawerOpen, setCommentDrawerOpen,
         setViewingQuotedPost
     } = useAppStore();
 
@@ -97,7 +95,6 @@ const FeedItem: React.FC<FeedItemProps> = ({
     };
     const onToggleMute = () => setIsGlobalMuted(!isGlobalMuted);
     const onSetFullScreen = setIsFullScreenHeld;
-    const onSetPaused = setIsPaused;
     const isMuted = isGlobalMuted;
     const onToggleFocusLock = setIsFocusLocked;
     const onContextMenuClick = (post: Post) => {

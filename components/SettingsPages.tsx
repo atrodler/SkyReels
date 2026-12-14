@@ -89,7 +89,7 @@ const LABEL_CHOICES: { value: LabelVisibility; label: string }[] = [
 ];
 
 /** Show / Warn / Hide for one label. */
-export const LabelChoice: React.FC<{ title: string; description?: string; current: LabelVisibility; locked?: boolean; disabled?: boolean; onChange: (v: LabelVisibility) => void; isLast: boolean }> = ({ title, description, current, locked, disabled, onChange, isLast }) => (
+const LabelChoice: React.FC<{ title: string; description?: string; current: LabelVisibility; locked?: boolean; disabled?: boolean; onChange: (v: LabelVisibility) => void; isLast: boolean }> = ({ title, description, current, locked, disabled, onChange, isLast }) => (
     <div className={`px-3.5 py-2.5 ${!isLast ? 'border-b border-white/5' : ''}`}>
         <div className="flex items-center justify-between gap-3">
             <div className="min-w-0">

@@ -7,7 +7,7 @@ import React, { useLayoutEffect, useRef, useState } from 'react';
  * pill and the tabs move on the same curve and the pill always wraps its tab exactly.
  */
 
-export interface ProfileTabDef { id: string; label: string; icon: React.ComponentType<any> }
+interface ProfileTabDef { id: string; label: string; icon: React.ComponentType<any> }
 
 const EASE = 'cubic-bezier(0.32, 0.72, 0, 1)';
 const MS = 380;

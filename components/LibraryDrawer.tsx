@@ -28,7 +28,7 @@ import {
  * History → only from this device, or all of it (asks first).
  */
 
-export type LibraryTab = 'Saved' | 'Likes' | 'Lists' | 'History';
+type LibraryTab = 'Saved' | 'Likes' | 'Lists' | 'History';
 const TABS: { id: LibraryTab; icon: any }[] = [
     { id: 'Saved', icon: Icons.Bookmark },
     { id: 'Likes', icon: Icons.Heart },
