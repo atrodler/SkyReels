@@ -6,7 +6,7 @@ import { RefreshIndicator } from './RefreshIndicator';
 import { flushSync } from 'react-dom';
 import { useBackState } from '../hooks/useBackState';
 import ProfileTabsBar from './ProfileTabsBar';
-import ProfileGlow, { GLOW_OVERLAP, useGlow, useHeightOf } from './ProfileGlow';
+import ProfileGlow, { GLOW_OVERLAP, useGlow, useHeightOf, useProfileAccent } from './ProfileGlow';
 import { useSwipePager } from '../hooks/useSwipePager';
 import { Icons, CURRENT_USER, linkifyText, extractProfileLinks } from '../constants';
 import { getAuthorFeed, getActorFeeds, getActorLists, getActorStarterPacks, followUser, unfollowUser, getProfile, type StarterPackInfo } from '../services/atp';
@@ -18,7 +18,7 @@ import UserHandle from './UserHandle';
 import { User, Post } from '../types';
 import { shortTime } from '../services/mappers';
 import FeedItem from './FeedItem';
-import { TextPostThumbnail } from './TextPostThumbnail';
+import { PaperTextThumbnail } from './TextPostThumbnail';
 import { useImagePreload } from "../hooks/useImagePreload";
 import { useAppStore } from '../store/useAppStore';
 import { OUT_OF_FOCUS_CLASS, TAB_SWIPE_SETTLE_MS } from '../config';
@@ -114,14 +114,18 @@ const EmptyStateCTA: React.FC<{ tab: string, isCurrentUser: boolean, onDiscover?
     );
 };
 
-const PostGrid: React.FC<{ posts: Post[]; isLoading: boolean; isFetchingMore: boolean; onPostClick?: (post: Post) => void; isCurrentUser: boolean; onDiscover?: () => void; tabName: string }> = ({ posts, isLoading, isFetchingMore, onPostClick, isCurrentUser, onDiscover, tabName }) => {
+/** The grid (owner 2026-12-14, docs/design/profile/options-10-grid.png): rounded tiles (12 px), 4 px apart and 6 px from the screen's edges. */
+const GRID_CLASS = 'grid grid-cols-3 gap-1 px-1.5 w-full';
+const TILE_BADGE = 'absolute top-1.5 flex items-center gap-1 h-[18px] px-1.5 rounded-full bg-black/55 backdrop-blur text-[9px] font-black text-white';
+
+const PostGrid: React.FC<{ posts: Post[]; isLoading: boolean; isFetchingMore: boolean; onPostClick?: (post: Post) => void; isCurrentUser: boolean; onDiscover?: () => void; tabName: string; accent: string }> = ({ posts, isLoading, isFetchingMore, onPostClick, isCurrentUser, onDiscover, tabName, accent }) => {
     // Reposts (owner 2026-12-13, docs/design/profile/options-6.png): whose post it is on top, its reposts below.
     const reposts = tabName === 'Reposts';
     if (isLoading && posts.length === 0) {
         return (
-            <div className="grid grid-cols-3 gap-0.5 w-full">
+            <div className={GRID_CLASS}>
                 {Array.from({ length: 9 }).map((_, i) => (
-                    <div key={i} className="aspect-[3/4] bg-white/5 animate-pulse rounded-sm" />
+                    <div key={i} className="aspect-[3/4] bg-white/5 animate-pulse rounded-[12px]" />
                 ))}
             </div>
         );
@@ -132,28 +136,28 @@ const PostGrid: React.FC<{ posts: Post[]; isLoading: boolean; isFetchingMore: bo
     }
 
     return (
-        <div data-profile-grid className="grid grid-cols-3 gap-0.5 w-full pb-32">
+        <div data-profile-grid className={`${GRID_CLASS} pb-32`}>
             {posts.map((post) => (
                 <div
                     data-profile-tile
                     data-post-uri={post.uri}
                     key={post.id}
                     onClick={() => onPostClick?.(post)}
-                    className="relative group cursor-pointer overflow-hidden bg-[#1a1a1a] aspect-[3/4] hover:opacity-100 opacity-95 transition-opacity"
+                    className="relative group cursor-pointer overflow-hidden rounded-[12px] bg-[#1a1a1a] aspect-[3/4] hover:opacity-100 opacity-95 transition-opacity"
                 >
                     {post.imageUrl ? (
                         <img loading="lazy" src={post.imageUrl} className={`w-full h-full object-cover transition-transform duration-500 group-hover:scale-105 ${post.contentWarning ? 'blur-xl scale-110' : ''}`} alt="" />
                     ) : (
-                        <TextPostThumbnail text={post.contentWarning ? '' : post.text} className="absolute inset-0 z-0" />
+                        <PaperTextThumbnail text={post.contentWarning ? '' : post.text} accent={accent} />
                     )}
                     {/* Behind a warning (the account's moderation settings): covered, the reason on it. */}
                     {post.contentWarning && (
-                        <span data-tile-warning className="absolute inset-0 flex flex-col items-center justify-center gap-1 px-2 text-center bg-black/30">
+                        <span data-tile-warning className={`absolute inset-0 flex flex-col items-center justify-center gap-1 px-2 text-center ${post.imageUrl ? 'bg-black/30' : 'bg-[#141414]'}`}>
                             <Icons.EyeOff size={16} className="text-white/80" />
                             <span className="text-[9px] font-bold text-white/80 leading-tight">{post.contentWarning}</span>
                         </span>
                     )}
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-40 group-hover:opacity-60 transition-opacity" />
+                    {post.imageUrl && <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-40 group-hover:opacity-60 transition-opacity" />}
                     {reposts && (
                         <span data-repost-author className="absolute top-1.5 left-1.5 max-w-[90%] flex items-center gap-1 h-[18px] pl-0.5 pr-1.5 rounded-full bg-black/55 backdrop-blur text-[9px] font-bold text-white">
                             {post.author.avatarUrl
@@ -163,26 +167,33 @@ const PostGrid: React.FC<{ posts: Post[]; isLoading: boolean; isFetchingMore: bo
                         </span>
                     )}
                     {!reposts && post.isPinned && (
-                        <span data-pinned className="absolute top-1.5 left-1.5 flex items-center gap-1 h-[18px] px-1.5 rounded-full bg-black/55 backdrop-blur text-[9px] font-black text-white">
+                        <span data-pinned className={`${TILE_BADGE} left-1.5`}>
                             <Icons.Pin size={9} strokeWidth={3} /> Pinned
                         </span>
                     )}
-                    <div className="absolute bottom-2 left-2 flex items-center gap-1">
-                        {reposts ? (
-                            <Icons.Repeat2 size={11} className="text-white" />
-                        ) : post.videoUrl ? (
-                            <Icons.Play size={10} className="text-white fill-white" />
-                        ) : post.imageUrl ? (
-                            <Icons.Image size={10} className="text-white" />
-                        ) : (
-                            <Icons.MessageSquare size={10} className="text-white" />
-                        )}
-                        <span className="text-[10px] font-bold text-white drop-shadow-md">{reposts ? (post.sharesCount ?? 0) : post.likesCount}</span>
+                    {/* What the post is, top right: a carousel and how many pictures it has, or a video. */}
+                    {(post.images?.length ?? 0) > 1 ? (
+                        <span data-tile-carousel className={`${TILE_BADGE} right-1.5`}>
+                            <Icons.Copy size={10} strokeWidth={2.75} /> {post.images!.length}
+                        </span>
+                    ) : post.videoUrl ? (
+                        <span data-tile-video className={`${TILE_BADGE} right-1.5 px-[5px]`}>
+                            <Icons.Play size={9} strokeWidth={0} className="fill-white" />
+                        </span>
+                    ) : null}
+                    {(post.images?.length ?? 0) > 1 && (
+                        <div aria-hidden className="absolute bottom-2.5 right-2 flex gap-[3px]">
+                            {post.images!.slice(0, 5).map((_, k) => <span key={k} className={`w-1 h-1 rounded-full ${k ? 'bg-white/45' : 'bg-white'}`} />)}
+                        </div>
+                    )}
+                    <div className={`absolute bottom-2 left-2 flex items-center gap-1 ${post.imageUrl || post.contentWarning ? 'text-white' : 'text-black/70'}`}>
+                        {reposts ? <Icons.Repeat2 size={11} /> : <Icons.Heart size={10} strokeWidth={2.75} />}
+                        <span className={`text-[10px] font-bold ${post.imageUrl ? 'drop-shadow-md' : ''}`}>{reposts ? (post.sharesCount ?? 0) : post.likesCount}</span>
                     </div>
                 </div>
             ))}
             {isFetchingMore && Array.from({ length: 3 }).map((_, i) => (
-                <div key={`more-${i}`} className="aspect-[3/4] bg-white/5 animate-pulse" />
+                <div key={`more-${i}`} className="aspect-[3/4] bg-white/5 animate-pulse rounded-[12px]" />
             ))}
         </div>
     );
@@ -839,6 +850,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
     // A hook: before the early return for an open post.
     const profileLinks = useProfileLinks(user);
     const glow = useGlow(fullProfile ? { ...user, bannerUrl: fullProfile.bannerUrl ?? user.bannerUrl, avatarUrl: fullProfile.avatarUrl || user.avatarUrl } : user);
+    const accent = useProfileAccent(user);
 
     if (selectedPost) {
         // A post that isn't in this profile's list (from a notification, a search,
@@ -925,7 +937,8 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
                 {/* Header Toolbar */}
                 <div data-profile-bar data-glass={barIsGlass || undefined} className={`flex items-start justify-between px-3 pt-[7px] sticky top-0 z-[160] h-[52px] transition-colors duration-300 ${barIsGlass ? 'bg-[#0a0a0a]/60 backdrop-blur-xl' : 'bg-transparent'} ${isFocusLocked ? 'opacity-0 pointer-events-none' : 'opacity-100 pointer-events-auto'}`}>
                     <div aria-hidden data-bar-glow className={`absolute inset-0 overflow-hidden -z-10 pointer-events-none transition-opacity duration-300 ${barIsGlass ? 'opacity-[0.55]' : 'opacity-0'}`}>
-                        <ProfileGlow glow={glow} height={52} strip />
+                        {/* The glow's own height, so the strip shows its top part as it is (the patches are placed in % of it). */}
+                        <ProfileGlow glow={glow} height={glowHeight} strip />
                     </div>
                     <div className="flex items-center gap-1 flex-shrink-0 min-w-[88px]">
                         {onBack && !isCurrentUser && (
@@ -936,10 +949,23 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
                         )}
                     </div>
 
-                    {/* Center: the name, only once the one below has scrolled under this bar. */}
+                    {/* Center (owner 2026-12-14, docs/design/profile/options-10-header.png): the handle pill (no arrow, so it
+                        sits centred; a tap opens the identity details); once the name below has scrolled under this bar, the
+                        name takes its place. */}
                     <div className="flex-1 h-[40px] overflow-hidden relative mx-2 flex items-center justify-center">
+                        <button
+                            type="button"
+                            data-bar-pill
+                            onClick={() => onOpenIdentityDetails?.(user)}
+                            aria-label="Identity details"
+                            aria-hidden={showHeaderName}
+                            tabIndex={showHeaderName ? -1 : 0}
+                            className={`absolute inset-0 flex items-center justify-center transition-all duration-300 ease-out active:opacity-70 ${showHeaderName ? 'opacity-0 -translate-y-3 pointer-events-none' : 'opacity-100 translate-y-0'}`}
+                        >
+                            <span className={`flex ${isDrawerOpen ? OUT_OF_FOCUS_CLASS : ''}`}><UserHandle handle={user.handle} /></span>
+                        </button>
                         <h2
-                            className={`text-lg font-black text-white leading-tight truncate text-center transition-all duration-300 ease-out ${showHeaderName ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-3'}`}
+                            className={`text-lg font-black text-white leading-tight truncate text-center pointer-events-none transition-all duration-300 ease-out ${showHeaderName ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-3'}`}
                             aria-hidden={!showHeaderName}
                         >
                             {user.displayName}
@@ -961,6 +987,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
                 {/* Same layout as the profile card (UserCardModal), so opening it from there is seamless. */}
                 <div ref={summaryRef} className="relative z-10 px-[25px] pt-2 pb-6">
                     <ProfileSummary
+                        pillInBar
                         displayName={user.displayName}
                         handle={user.handle}
                         avatarUrl={user.avatarUrl}
@@ -1022,6 +1049,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
                                     isCurrentUser={isCurrentUser}
                                     onDiscover={onDiscover}
                                     tabName="Posts"
+                                    accent={accent}
                                 />
                             )}
                             {currentTabId === 'Reposts' && (
@@ -1033,6 +1061,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
                                     isCurrentUser={isCurrentUser}
                                     onDiscover={onDiscover}
                                     tabName="Reposts"
+                                    accent={accent}
                                 />
                             )}
                             {currentTabId === 'Media' && (
@@ -1044,6 +1073,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
                                     isCurrentUser={isCurrentUser}
                                     onDiscover={onDiscover}
                                     tabName="Media"
+                                    accent={accent}
                                 />
                             )}
                             {currentTabId === 'Videos' && (
@@ -1055,6 +1085,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
                                     isCurrentUser={isCurrentUser}
                                     onDiscover={onDiscover}
                                     tabName="Videos"
+                                    accent={accent}
                                 />
                             )}
                             {currentTabId === 'Replies' && renderReplies()}

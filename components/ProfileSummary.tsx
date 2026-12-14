@@ -33,6 +33,8 @@ interface ProfileSummaryProps {
     actions: React.ReactNode;
     /** Below the bio (the profile card adds its identity box here). */
     children?: React.ReactNode;
+    /** The full profile (owner 2026-12-14): the handle pill is in the top bar, so the first line is only the name. */
+    pillInBar?: boolean;
 }
 
 const Stat: React.FC<{ value: number; label: string; onClick?: () => void; last?: boolean }> = ({ value, label, onClick, last }) => (
@@ -60,7 +62,7 @@ const Stat: React.FC<{ value: number; label: string; onClick?: () => void; last?
 const ProfileSummary: React.FC<ProfileSummaryProps> = ({
     displayName, handle, avatarUrl, postsCount, followers, following, bio,
     isBioExpanded, onToggleBio, onBioHandleClick, onBioTagClick, onOpenIdentity, onAvatarClick, avatarRef,
-    onPostsClick, onFollowersClick, onFollowingClick, actions, children,
+    onPostsClick, onFollowersClick, onFollowingClick, actions, children, pillInBar,
 }) => {
     const text = bio.trim();
     return (
@@ -78,13 +80,15 @@ const ProfileSummary: React.FC<ProfileSummaryProps> = ({
                         data-profile-name-row
                         className="relative h-6 w-full overflow-hidden text-left active:opacity-70 transition-opacity"
                     >
-                        <span className="absolute inset-0 flex items-center animate-name-turn">
+                        <span className={`absolute inset-0 flex items-center ${pillInBar ? '' : 'animate-name-turn'}`}>
                             <h2 className="text-[22px] font-black text-white leading-6 truncate tracking-tight">{displayName}</h2>
                         </span>
                         {/* Without the animation (reduced motion, screenshots) only the name shows. */}
-                        <span data-profile-pill className="absolute inset-0 flex items-center gap-1 animate-pill-turn" style={{ transform: 'translateY(100%)', opacity: 0 }}>
-                            <UserHandle handle={handle} /><Icons.ChevronRight size={12} className="flex-shrink-0 text-white/30" />
-                        </span>
+                        {!pillInBar && (
+                            <span data-profile-pill className="absolute inset-0 flex items-center gap-1 animate-pill-turn" style={{ transform: 'translateY(100%)', opacity: 0 }}>
+                                <UserHandle handle={handle} /><Icons.ChevronRight size={12} className="flex-shrink-0 text-white/30" />
+                            </span>
+                        )}
                     </button>
                     {/* Dark grey glass (owner 2026-12-13): dark enough to stand out on the profile's glow, grey enough
                         to still show on the plain black card. */}

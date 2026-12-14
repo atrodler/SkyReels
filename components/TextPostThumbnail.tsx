@@ -46,3 +46,15 @@ export const TextPostThumbnail: React.FC<TextPostThumbnailProps> = ({ text, clas
       </div>
    );
 };
+
+/**
+ * A text post in a profile's grid (owner 2026-12-14, design "T3 · Paper", docs/design/profile/options-10-grid.png):
+ * a light card with the text in black, so text posts stand out among the photos; the quote mark in the
+ * profile's colour (`accent`, `useProfileAccent`).
+ */
+export const PaperTextThumbnail: React.FC<{ text: string; accent: string }> = ({ text, accent }) => (
+   <div data-text-tile className="absolute inset-0 p-3 flex flex-col overflow-hidden" style={{ background: 'linear-gradient(160deg, #fbf8f1, #ece6d9)' }}>
+      <Icons.Quote size={18} className="mb-1 flex-shrink-0" style={{ color: accent, fill: accent }} strokeWidth={0} />
+      <p className="text-[13px] font-extrabold text-[#141414] leading-[1.2] tracking-tight line-clamp-6 break-words">{text}</p>
+   </div>
+);

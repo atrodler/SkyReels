@@ -7,6 +7,7 @@ import { Icons, PUBLIC_SERVERS, linkifyText, extractProfileLinks } from '../cons
 import { User } from '../types';
 import ProfileGlow, { GLOW_OVERLAP, useGlow } from './ProfileGlow';
 import ProfileSummary, { PROFILE_ACTION_BUTTON, PROFILE_ACTION_ICON, profileMainButton } from './ProfileSummary';
+import UserHandle from './UserHandle';
 import { getProfile } from '../services/atp';
 import { useFollowMutation, useUnfollowMutation } from '../hooks/useQueries';
 interface UserCardModalProps {
@@ -46,6 +47,10 @@ const UserCardModal: React.FC<UserCardModalProps> = ({ user, onClose, onOpenProf
     const startYRef = useRef<number>(0);
     const drawerMetricsRef = useRef({ top: 0, height: 0 });
     const [dragOffset, setDragOffset] = useState(0);
+    // Turning into the full profile (owner 2026-12-14, docs/design/profile/options-10-header.png): the handle pill
+    // flies from the name's line up to the centre of the top bar, where the full profile keeps it.
+    const [flyFrom, setFlyFrom] = useState<{ x: number; y: number } | null>(null);
+    const [flyGo, setFlyGo] = useState(false);
     // The glow ends where the full profile's grid will start: 52 px bar + 8 + the header + 24 (ProfileTab).
     // The header here is the summary without the identity box under it (only the card has that).
     const summaryBoxRef = useRef<HTMLDivElement>(null);
@@ -76,6 +81,8 @@ const UserCardModal: React.FC<UserCardModalProps> = ({ user, onClose, onOpenProf
             setFollowersCount(user.followers);
             setIsBioExpanded(false);
             setDragOffset(0);
+            setFlyFrom(null);
+            setFlyGo(false);
 
             getProfile(user.handle).then(profile => {
                 if (profile && isMounted) {
@@ -173,6 +180,12 @@ const UserCardModal: React.FC<UserCardModalProps> = ({ user, onClose, onOpenProf
 
     const handleExpandToProfile = () => {
         if (!internalUser) return;
+        const drawer = drawerRef.current, row = drawer?.querySelector('[data-profile-name-row]');
+        if (drawer && row) {
+            const d = drawer.getBoundingClientRect(), r = row.getBoundingClientRect();
+            setFlyFrom({ x: r.left - d.left, y: r.top - d.top });
+            requestAnimationFrame(() => requestAnimationFrame(() => setFlyGo(true)));
+        }
         setIsNavigating(true);
         setTimeout(() => {
             onNavigateToProfile?.(internalUser);
@@ -303,6 +316,24 @@ const UserCardModal: React.FC<UserCardModalProps> = ({ user, onClose, onOpenProf
                     </div>
                 </div>
 
+                {flyFrom && (
+                    <div
+                        data-flying-pill
+                        aria-hidden
+                        className="absolute z-40 pointer-events-none"
+                        style={{
+                            // The full profile's bar: 7 px + (40 − 24) / 2 from the top, centred.
+                            left: flyGo ? '50%' : flyFrom.x,
+                            top: flyGo ? 15 : flyFrom.y,
+                            transform: `translateX(${flyGo ? '-50%' : '0'})`,
+                            opacity: flyGo ? 1 : 0,
+                            transition: `left ${ANIMATION_DURATION}ms ${ANIMATION_EASING}, top ${ANIMATION_DURATION}ms ${ANIMATION_EASING}, transform ${ANIMATION_DURATION}ms ${ANIMATION_EASING}, opacity 250ms ease-out`,
+                        }}
+                    >
+                        <UserHandle handle={internalUser.handle} />
+                    </div>
+                )}
+
                 {/* Grab Handle */}
                 <div className={`flex flex-col items-center pt-3 pb-2 flex-shrink-0 group cursor-grab active:cursor-grabbing transition-opacity duration-300 ${isNavigating ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}>
                     <div className={`w-10 h-1 rounded-full transition-all duration-300 ${dragOffset < -20 ? 'bg-blue-500 scale-x-125' : 'bg-white/20'}`} />
@@ -315,6 +346,7 @@ const UserCardModal: React.FC<UserCardModalProps> = ({ user, onClose, onOpenProf
                 >
                     <div ref={summaryBoxRef}>
                     <ProfileSummary
+                        pillInBar={isNavigating}
                         displayName={internalUser.displayName}
                         handle={internalUser.handle}
                         avatarUrl={internalUser.avatarUrl}

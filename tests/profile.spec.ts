@@ -18,14 +18,24 @@ const openProfile = async (page: Page) => {
 /** The name in the profile's top bar (the big one is the other h2). */
 const barName = (page: Page) => page.locator('div.sticky.top-0 h2', { hasText: 'Alice Mock' });
 
-test('the name shows in the top bar only after scrolling past it', async ({ page }) => {
+// Owner 2026-12-14 (docs/design/profile/options-10-header.png): the handle pill sits in the top bar, centred, with no
+// arrow; once the name below has gone under the bar, the name takes its place.
+test('the top bar shows the handle pill, then the name once scrolled past it', async ({ page }) => {
   await openProfile(page);
   await expect(barName(page)).toHaveCSS('opacity', '0');
+  const pill = page.locator('[data-bar-pill]').filter({ visible: true }).first();
+  await expect(pill).toHaveCSS('opacity', '1');
+  await expect(pill).toContainText('alice.mock.test');
+  await expect(pill.locator('svg.lucide-chevron-right')).toHaveCount(0);
+  const box = (await pill.locator('> span').boundingBox())!;
+  expect(Math.abs(box.x + box.width / 2 - page.viewportSize()!.width / 2)).toBeLessThan(2);
   const scroller = page.locator('div.overflow-y-auto.overflow-x-hidden').first();
   await scroller.evaluate((el) => { el.style.paddingBottom = '2000px'; el.scrollTop = 200; });
   await expect(barName(page)).toHaveCSS('opacity', '1');
+  await expect(pill).toHaveCSS('opacity', '0');
   await scroller.evaluate((el) => { el.scrollTop = 0; });
   await expect(barName(page)).toHaveCSS('opacity', '0');
+  await expect(pill).toHaveCSS('opacity', '1');
 });
 
 test('DID and PDS host are not on the profile; the handle pill opens them', async ({ page }) => {
@@ -37,7 +47,7 @@ test('DID and PDS host are not on the profile; the handle pill opens them', asyn
 });
 
 // Design round 4 "A · Tight" (owner 2026-12-08, docs/design/profile/options-4.png).
-test('the header: name and pill take turns, stats under them, photo as tall as both, compact buttons, active tab named', async ({ page }) => {
+test('the header: the name alone (the pill is in the top bar), stats under it, photo as tall as both, compact buttons, active tab named', async ({ page }) => {
   await openProfile(page);
   const box = async (sel: string) => (await page.locator(sel).filter({ visible: true }).first().boundingBox())!;
   const row = await box('[data-profile-name-row]');
@@ -56,8 +66,9 @@ test('the header: name and pill take turns, stats under them, photo as tall as b
   expect(await page.locator('[data-profile-name-row] h2').filter({ visible: true }).first().evaluate((el) => getComputedStyle(el).fontSize)).toBe('22px');
   // The name and the handle pill take turns in the same line (a looping animation).
   const anim = async (sel: string) => page.locator(sel).filter({ visible: true }).first().evaluate((el) => getComputedStyle(el).animationName);
-  expect(await anim('[data-profile-name-row] > span:first-child')).toBe('nameTurn');
-  expect(await anim('[data-profile-pill]')).toBe('pillTurn');
+  // Owner 2026-12-14: on the full profile the name doesn't take turns with the pill any more.
+  expect(await anim('[data-profile-name-row] > span:first-child')).toBe('none');
+  await expect(page.locator('[data-profile-name-row] [data-profile-pill]').filter({ visible: true })).toHaveCount(0);
   const edit = await box('button:text-is("Edit profile")');
   const share = (await page.locator('button:text-is("Edit profile")').filter({ visible: true }).first().locator('xpath=..').getByRole('button', { name: 'Share' }).boundingBox())!;
   expect(edit.height).toBe(32);
@@ -216,6 +227,24 @@ test('dragging the card up to the full profile never shows the page through the 
   await expect(under).toHaveCSS('background-color', 'rgb(0, 0, 0)');
 });
 
+// Owner 2026-12-14 (docs/design/profile/options-10-header.png): the card keeps the name and the pill taking turns;
+// turning into the full profile, the pill flies up to the centre of the top bar, where the full profile has it.
+test('the card keeps name and pill taking turns; opening the full profile, the pill flies to the top bar', async ({ page }) => {
+  const cardPhoto = await openBob(page);
+  const card = page.locator('div[class*="z-[900]"]');
+  const anim = (sel: string) => card.locator(sel).first().evaluate((el) => getComputedStyle(el).animationName);
+  expect(await anim('[data-profile-name-row] > span:first-child')).toBe('nameTurn');
+  expect(await anim('[data-profile-pill]')).toBe('pillTurn');
+  await cardPhoto.click();
+  const flying = page.locator('[data-flying-pill]');
+  await expect(flying).toContainText('bob.mock.test');
+  await page.waitForTimeout(700);
+  const box = (await flying.boundingBox())!;
+  const bar = (await page.locator('[data-bar-pill] > span').filter({ visible: true }).first().boundingBox())!;
+  expect(Math.abs(box.x - bar.x)).toBeLessThan(2);
+  expect(Math.abs(box.y - bar.y)).toBeLessThan(2);
+});
+
 test("someone's Lists tab opens a list: Save / Pin to Home; a moderation list: Mute / Block; Feeds opens the feed's details", async ({ page }) => {
   const cardPhoto = await openBob(page);
   await cardPhoto.click();
@@ -372,9 +401,10 @@ const openBareProfile = async (page: Page, feed?: any[]) => {
   return page.locator('[data-profile-glow]').filter({ visible: true }).first();
 };
 
-test('no photo or banner: the glow comes from the latest post with a picture', async ({ page }) => {
+test('no photo: the glow comes from the posts with a picture', async ({ page }) => {
   const glow = await openBareProfile(page);
-  await expect(glow).toHaveAttribute('data-glow-source', /img\.mock\.test\/(portrait|landscape)/);
+  await expect(glow).toHaveAttribute('data-glow-pictures', /img\.mock\.test\/(portrait|landscape)/);
+  await expect(glow).not.toHaveAttribute('data-glow-pictures', /avatar/);
 });
 
 test('no pictures at all: a neutral glow in whites and greys, never none', async ({ page }) => {
@@ -391,28 +421,42 @@ test('the glow is black just before the grid (and the same before the posts load
   await expect(page.locator('[data-profile-tab-content] [data-profile-tile]').first()).toBeHidden();
 });
 
-test('the glow comes from the photo; a nearly black photo is skipped for the banner', async ({ page }) => {
+// Owner 2026-12-14 (design "G2", docs/design/profile/options-10-glow.png): the profile photo and the first 3 posts of
+// the grid with a picture (the pinned one first; text posts and reposts skipped), blurred, as four overlapping patches.
+test('the glow mixes the photo with the first 3 posts with a picture, pinned first', async ({ page }) => {
   await mockBluesky(page);
-  await page.route(/img\.mock\.test\/black-photo/, (route) => route.fulfill({ headers: { 'access-control-allow-origin': '*' }, contentType: 'image/svg+xml',
-    body: '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><rect width="100" height="100" fill="#050505"/></svg>' }));
-  await page.route(/app\.bsky\.actor\.getProfile\b/, (route) => {
-    if (route.request().method() === 'OPTIONS') return route.fallback();
-    if (!(new URL(route.request().url()).searchParams.get('actor') ?? '').match(/alice|plc:testuser1/)) return route.fallback();
-    return route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' }, contentType: 'application/json', body: JSON.stringify({ ...ALICE, avatar: 'https://img.mock.test/black-photo.svg' }) });
-  });
+  const pic = (id: string) => ({ $type: 'app.bsky.embed.images#view', images: [{ thumb: `https://img.mock.test/${id}.svg`, fullsize: `https://img.mock.test/${id}.svg`, alt: '', aspectRatio: { width: 1, height: 1 } }] });
+  const feed = [
+    { post: mockPost('pin', ALICE, 'Pinned.', pic('pinned')), reason: { $type: 'app.bsky.feed.defs#reasonPin' } },
+    { post: mockPost('words', ALICE, 'Only words.') },
+    { post: mockPost('rp', BOB, 'Reposted.', pic('reposted')), reason: { $type: 'app.bsky.feed.defs#reasonRepost', by: ALICE, indexedAt: '2026-01-01T00:00:00.000Z' } },
+    { post: mockPost('a', ALICE, 'A.', pic('first')) },
+    { post: mockPost('b', ALICE, 'B.', pic('second')) },
+    { post: mockPost('c', ALICE, 'C.', pic('third')) },
+  ];
+  await page.route(/app\.bsky\.feed\.getAuthorFeed\b/, (route) => (route.request().method() === 'OPTIONS' ? route.fallback()
+    : route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' }, contentType: 'application/json', body: JSON.stringify({ feed }) })));
   await page.goto('/');
   await expect(page.getByText('A portrait photo with a caption').first()).toBeVisible();
   await page.waitForTimeout(1200);
   await dock(page, 4).click();
-  await expect(page.locator('[data-profile-glow]').filter({ visible: true }).first()).toHaveAttribute('data-glow-source', ALICE.banner);
+  const glow = page.locator('[data-profile-glow]').filter({ visible: true }).first();
+  await expect(glow).toHaveAttribute('data-glow-pictures', [ALICE.avatar, ...['pinned', 'first', 'second'].map((id) => `https://img.mock.test/${id}.svg`)].join(' '));
+  await expect(glow.locator('[data-glow-patch]')).toHaveCount(4);
+  // The grid: text posts are light "paper" tiles; tiles are rounded and a little apart.
+  const words = page.locator('[data-profile-tile][data-post-uri$="/words"]');
+  await expect(words.locator('[data-text-tile]')).toContainText('Only words.');
+  expect(await words.evaluate((el) => getComputedStyle(el).borderRadius)).toBe('12px');
+  const [t1, t2] = [await page.locator('[data-profile-tile]').nth(0).boundingBox(), await page.locator('[data-profile-tile]').nth(1).boundingBox()];
+  expect(Math.round(t2!.x - (t1!.x + t1!.width))).toBe(4);
+  expect(Math.round(t1!.x)).toBe(6);
 });
 
-test("the glow is a mix of the profile photo's colours, not the photo itself", async ({ page }) => {
+// A carousel shows how many pictures it has.
+test('a carousel tile shows how many pictures it has', async ({ page }) => {
   await openProfile(page);
-  const glow = page.locator('[data-profile-glow]').filter({ visible: true }).first();
-  await expect(glow).toHaveAttribute('data-glow-source', ALICE.avatar);
-  await expect(glow).toHaveAttribute('data-glow-mix', 'true');
-  await expect(glow.locator('img')).toHaveCount(0);
+  const carousel = page.locator('[data-profile-tile]', { has: page.locator('[data-tile-carousel]') }).first();
+  await expect(carousel.locator('[data-tile-carousel]')).toHaveText(/\d/);
 });
 
 // Owner 2026-12-14: the description is shown as it is; the Links button gathers the description's links,
