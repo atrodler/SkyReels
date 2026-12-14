@@ -44,7 +44,9 @@ export default defineConfig({
     trace: 'off',
   },
   projects: [
-    { name: 'mobile', use: { viewport: { width: 390, height: 844 }, hasTouch: true } },
+    { name: 'mobile', testIgnore: /perf\.spec/, use: { viewport: { width: 390, height: 844 }, hasTouch: true } },
+    // How heavy the app is (`npm run perf`, docs/plans/modernization-1.0.md); not part of the normal suite.
+    { name: 'perf', testMatch: /perf\.spec/, use: { viewport: { width: 390, height: 844 }, hasTouch: true } },
     // Session logic doesn't depend on the screen size: mobile is enough for it.
     { name: 'desktop', testMatch: /visual/, use: { viewport: { width: 1280, height: 800 } } },
     // Chrome on Android: back is answered by a CloseWatcher, not history entries

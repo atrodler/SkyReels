@@ -74,12 +74,36 @@ re-approved without reviewing the diff.
 8. **Tests and close**: unit tests for mappers and richtext (TASKS 6.1), faster full suite (6.2), final full run, final
    measurements compared with phase 0, owner's check on the phone.
 
-## Decisions for the owner
+## Baseline (phase 0, `npm run perf`, 2026-12-14)
 
-1. **Login with OAuth?** Recommended by the docs. Changes the login screen (handle → Bluesky's own page → back) and,
-   without a backend, sessions end after 2 weeks. Options: OAuth only / OAuth + keep app passwords as an option / later.
-2. **Tailwind v4 or v3?** An old note says v3 (a v4 try was undone in May, before the screenshot tests existed). v4 is the
-   current version and works directly with Vite 8; with the screenshots it can be checked safely.
-3. **Capacitor 9 (Android app)?** Needs an updated Android Studio/JDK on the owner's PC to build the APK; the app on the
-   phone today is the web/PWA one.
-4. **Full test suite at the end of each phase** (about 8 phases) — OK to run it each time without asking?
+`tests/perf.spec.ts` (project `perf`, not part of `test:ui`): 120 generated posts with real 1080×1350 photos (every
+third a 3-photo carousel) on the fake Bluesky; measures at start, after scrolling 40 posts and after a tour (Explore,
+Messages, Profile, Home, notifications, menu). Memory = the whole browser (PSS of every Chromium process, like the
+owner's Task Manager). Results go to `test-results/perf.json`; budgets fail the run if things get worse.
+
+| | Start | After 40 posts | After the tour |
+|---|---|---|---|
+| Browser memory | **437 MB** (page process 193) | 655 MB | **768 MB** (page process 511) |
+| JS heap | 20 MB | 23 MB | 23 MB |
+| DOM nodes | 1,513 | 1,730 | 1,764 |
+| Blur elements | 79 | 96 | 96 |
+| First JS file / all JS | 3,229 kB / 3,429 kB (14 files) | | |
+
+Reading: the JS heap is small (20 MB); almost all the growth is in the page process outside JS — decoded pictures,
+GPU layers (blur) and the CSS the Tailwind CDN keeps regenerating. So phases 2–4 aim first at pictures, blur layers and
+the CDN, then at the cache.
+
+## Owner's decisions (2026-12-14)
+
+1. **OAuth: yes.** A small button with the Bluesky icon that sends the user to Bluesky's own sign-in page (like other
+   atproto apps); the app-password login stays as it is now.
+2. **Tailwind:** the latest stable (v4.3 today), checked with every screenshot.
+3. **`@atproto/lex`: not yet**, until it covers moderation and the other helpers the app needs.
+4. **Android:** no Android Studio on the owner's PC. A GitHub Actions workflow builds the APK on demand (button in
+   GitHub → Actions); Capacitor 9 only if it is needed for that or for security.
+5. **Full suite at the end of each phase: yes, without asking.**
+6. **Clean and reorganise the file tree**: remove what is not used.
+7. **Double-check every version** before changing it (latest stable, compatible with the rest), and re-read the code
+   when needed.
+8. Nothing in the UI/UX or the features may change; the app only has to feel lighter. Storing each post twice
+   (`Post.raw`) is a priority.

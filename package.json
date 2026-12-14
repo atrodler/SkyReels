@@ -11,7 +11,8 @@
     "analyze": "ANALYZE=true vite build",
     "icons": "node scripts/convert-icons.js",
     "prepare": "husky",
-    "test:ui": "playwright test",
+    "test:ui": "playwright test --project=mobile --project=desktop --project=android",
+    "perf": "playwright test --project=perf",
     "test:ui:update": "playwright test visual --update-snapshots"
   },
   "dependencies": {
