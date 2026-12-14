@@ -1,7 +1,14 @@
 import React, { useState } from 'react';
 import AppLogo from './AppLogo';
 import { Icons } from '../constants';
-import { loginToBluesky } from '../services/atp';
+import { loginToBluesky, blueskySignInAvailable, signInWithBluesky } from '../services/atp';
+
+/** Bluesky's butterfly (its public logo, as atproto apps use it on their sign-in buttons). */
+const BlueskyButterfly: React.FC<{ size: number }> = ({ size }) => (
+  <svg width={size} height={size * 530 / 600} viewBox="0 0 600 530" fill="currentColor" aria-hidden="true">
+    <path d="m135.72 44.03c66.496 49.921 138.02 151.14 164.28 205.46 26.262-54.316 97.782-155.54 164.28-205.46 47.98-36.021 125.72-63.892 125.72 24.795 0 17.712-10.155 148.79-16.111 170.07-20.703 73.984-96.144 92.854-163.25 81.433 117.3 19.964 147.14 86.092 82.697 152.22-122.39 125.59-175.91-31.511-189.63-71.766-2.514-7.3797-3.6904-10.832-3.7077-7.8964-0.0174-2.9357-1.1937 0.51669-3.7077 7.8964-13.714 40.255-67.233 197.36-189.63 71.766-64.444-66.128-34.605-132.26 82.697-152.22-67.108 11.421-142.55-7.4491-163.25-81.433-5.9562-21.282-16.111-152.36-16.111-170.07 0-88.687 77.742-60.816 125.72-24.795z" />
+  </svg>
+);
 
 interface LoginOverlayProps {
   onLoginSuccess: () => void;
@@ -13,6 +20,22 @@ const LoginOverlay: React.FC<LoginOverlayProps> = ({ onLoginSuccess }) => {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
   const [showAppPasswordGuide, setShowAppPasswordGuide] = useState(false);
+  // "Sign in with Bluesky" (OAuth, services/oauth.ts): only where Bluesky can send the browser back to the app.
+  const [canUseBluesky] = useState(blueskySignInAvailable);
+  const [isGoingToBluesky, setIsGoingToBluesky] = useState(false);
+
+  // Leaves for Bluesky's own sign-in page; the app opens again signed in when it comes back.
+  const handleBlueskySignIn = async () => {
+    setIsGoingToBluesky(true);
+    setError('');
+    try {
+      await signInWithBluesky();
+    } catch (err: any) {
+      setError(err?.message || 'Could not open Bluesky sign-in. Try again.');
+    } finally {
+      setIsGoingToBluesky(false);
+    }
+  };
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -142,20 +165,35 @@ const LoginOverlay: React.FC<LoginOverlayProps> = ({ onLoginSuccess }) => {
               {error}
             </div>
           )}
-          <button
-            type="submit"
-            disabled={isLoading}
-            className="w-full bg-white text-black font-black py-4 rounded-2xl hover:bg-gray-200 transition-all disabled:opacity-50 mt-4 shadow-[0_15px_30px_rgba(255,255,255,0.1)] active:scale-[0.98] flex items-center justify-center gap-2"
-          >
-            {isLoading ? (
-              <>
-                <Icons.Loader2 size={20} className="animate-spin" />
-                <span>Authenticating...</span>
-              </>
-            ) : (
-              <span>Sign In</span>
+          {/* Option C (owner 2026-12-14, docs/design/login/option-C.png): Bluesky's butterfly beside Sign In. */}
+          <div className="flex gap-2.5 mt-4">
+            <button
+              type="submit"
+              disabled={isLoading}
+              className="flex-1 min-w-0 bg-white text-black font-black py-4 rounded-2xl hover:bg-gray-200 transition-all disabled:opacity-50 shadow-[0_15px_30px_rgba(255,255,255,0.1)] active:scale-[0.98] flex items-center justify-center gap-2"
+            >
+              {isLoading ? (
+                <>
+                  <Icons.Loader2 size={20} className="animate-spin" />
+                  <span>Authenticating...</span>
+                </>
+              ) : (
+                <span>Sign In</span>
+              )}
+            </button>
+            {canUseBluesky && (
+              <button
+                type="button"
+                onClick={handleBlueskySignIn}
+                disabled={isGoingToBluesky}
+                aria-label="Sign in with Bluesky"
+                title="Sign in with Bluesky"
+                className="w-14 self-stretch flex-shrink-0 rounded-2xl bg-[#0085ff] text-white flex items-center justify-center shadow-[0_10px_24px_rgba(0,133,255,0.35)] hover:bg-[#1a91ff] transition-all disabled:opacity-50 active:scale-[0.98]"
+              >
+                {isGoingToBluesky ? <Icons.Loader2 size={22} className="animate-spin" /> : <BlueskyButterfly size={24} />}
+              </button>
             )}
-          </button>
+          </div>
         </form>
         <div className="mt-12 text-center opacity-30">
           <p className="text-[10px] font-bold text-gray-500 uppercase tracking-widest leading-none">

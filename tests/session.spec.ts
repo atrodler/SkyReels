@@ -149,3 +149,19 @@ test('coming back from a cancelled Bluesky sign-in keeps the account on screen a
   expect(new URL(page.url()).search).toBe('');
   expect((await stored(page)).active).toBe(ALICE.did);
 });
+
+// Option C (docs/design/login/option-C.png): the butterfly beside Sign In, only where Bluesky can send the browser
+// back (https, or 127.0.0.1 in development). At `localhost` (and a LAN address, or the Android app) it is hidden.
+test('the Sign in with Bluesky button shows only where Bluesky can come back to the app', async ({ page }) => {
+  await mockBluesky(page, { accounts: [] });
+  await page.goto('/');
+  const bluesky = page.getByRole('button', { name: 'Sign in with Bluesky' }).first();
+  await expect(bluesky).toBeVisible();
+  // The same app at `localhost` (the test server only listens on 127.0.0.1, so its files are fetched from there).
+  const port = new URL(page.url()).port;
+  await page.route(/^http:\/\/localhost:\d+\//, async (route) =>
+    route.fulfill({ response: await route.fetch({ url: route.request().url().replace('//localhost:', '//127.0.0.1:') }) }));
+  await page.goto(`http://localhost:${port}/`);
+  await expect(page.getByRole('button', { name: 'Sign In' }).first()).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Sign in with Bluesky' })).toHaveCount(0);
+});

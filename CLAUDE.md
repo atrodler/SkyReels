@@ -174,6 +174,8 @@ localStorage
 
 Switching accounts calls `switchAccount(did)` → re-auths the agent → `location.reload()` to flush all cached queries cleanly.
 
+Two ways to sign in (2026-12-14): the app password (`loginToBluesky`, a `CredentialSession`) and **Sign in with Bluesky** (OAuth, `services/oauth.ts`, the butterfly beside Sign In — option C in `docs/design/login/`). Both sit behind the one shared `agent` (`Agent` over `AccountSession` in `services/atp.ts`; `agent.did` is the signed-in account). OAuth accounts are stored as `{ did, handle, oauth: true }`; their tokens live in the OAuth library's IndexedDB. The button shows only on `https://` or `http://127.0.0.1` (not `localhost`, a LAN address or Android yet). On Cloudflare, `worker/index.ts` serves `/oauth-client-metadata.json` (built from `services/oauthMetadata.ts`).
+
 ### Path alias
 
 `@` resolves to the project root (`vite.config.ts` + `tsconfig.json`). Use `@/components/Foo` for cross-directory imports.
