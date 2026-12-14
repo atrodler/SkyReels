@@ -190,3 +190,19 @@ Phase 6 notes:
   and native client metadata); the button stays hidden there.
 - `npm audit`: only zod 3 via `@atproto/*` is left (see phase 5).
 - Full suite: mobile 321 passed + the known `share.spec.ts:67` flake (TASKS 2.4); desktop 17; android 41; perf passed.
+
+Phase 7 notes:
+- Unused code found with `knip` (now configured, `knip.json`) and `tsc --noUnusedLocals`, then removed: the unused
+  `StoriesTab` component, 11 query hooks no screen used, a dozen helpers and constants, ~30 unused imports, state
+  that was written but never read (`wasDrawerOpenBeforeProfile`, the comment text for the profile menu, scroll
+  states for lists that no longer exist) and the `@tanstack/query-sync-storage-persister` dependency. Exports
+  only used in their own file are no longer exported.
+- Sample data gone from the app: `CURRENT_USER` ("Sky Walker" with a picsum photo), `MOCK_*`. While the signed-in
+  account's profile hasn't loaded (or failed to), screens use `signedInUser()` (`services/atp.ts`): only the DID
+  and handle the session knows. Demo Messages (Settings → Advanced) stays: the owner asked for it.
+- `App.tsx` 1,515 → ~1,320 lines: the Home feed pill is `components/HomeFeedSelector.tsx` and the store drawers'
+  back steps `hooks/useDrawerBackHistory.ts` (moved as they were; App keeps the state, so Escape and back behave
+  the same).
+- Not done, for the owner (TASKS 1.0): the Stories button shows an always-empty menu; removing it changes the UI.
+- Left for later (TASKS 5.3–5.6): more of `App.tsx`, shared state in the store, one way to close drawers, prop names.
+

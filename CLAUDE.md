@@ -54,6 +54,7 @@ npm run build:android  # vite build + npx cap sync android
 npm run analyze        # Bundle treemap → dist/stats.html (POSIX env syntax: works on Linux/macOS/Git Bash, not cmd/PowerShell)
 npm run icons          # One-shot: public/icon-*.png → .webp (uses sharp)
 npx tsc --noEmit       # Type check
+npx knip               # Unused files, exports and dependencies (knip.json); keep it clean
 npm run perf           # Memory/size measurement with budgets (tests/perf.spec.ts → test-results/perf.json)
 npm run test:ui        # Playwright: screenshots of the main screens + session, dock, back and swipe tests (~12-20 min)
 npm run test:ui:update # Re-approve screenshots — ONLY after reviewing an intentional UI change
@@ -139,7 +140,7 @@ AT Proto API (bsky.social)
 
 | File | Role |
 |---|---|
-| `App.tsx` | Root component (~1,260 lines). Manages five tabs, vertical feed snap-scroll, selected feed/algorithm, Capacitor init, `isAnyDrawerOpen` (OR of all drawer flags). |
+| `App.tsx` | Root component (~1,320 lines). Manages five tabs, vertical feed snap-scroll, selected feed/algorithm, Capacitor init, `isAnyDrawerOpen` (OR of all drawer flags). The Home header's feed pill is `components/HomeFeedSelector.tsx` (App keeps its menus' open state); the store drawers' back steps are `hooks/useDrawerBackHistory.ts`. |
 | `store/useAppStore.tsx` | React Context — all drawer/modal flags, context objects (selected post, viewing user, etc.), playback state (`isPaused`, `isUserPaused`, `isScrubbing`, `isGlobalMuted`, `isFocusLocked`), and `settings` (default: `{ hideTextOnly: true }`). |
 | `services/atp.ts` | Shared `BskyAgent` → `bsky.social` (created by `createAgent()`, which also stores renewed tokens via `persistSession`). All AT Proto API calls. Multi-account sessions in `localStorage`: `SKYREELS_SESSIONS` (array) + `SKYREELS_ACTIVE_DID`. Old single-session key auto-migrates. |
 | `services/mappers.ts` | Pure transformers: AT Proto → `Post`/`User`/`Comment`. `aspectRatio` is extracted here so the UI can pre-size containers before media loads (zero layout shift). |

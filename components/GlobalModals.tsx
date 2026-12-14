@@ -54,9 +54,6 @@ interface GlobalModalsProps {
    isProfileMenuOpen: boolean;
    setIsProfileMenuOpen: (open: boolean) => void;
    profileMenuUser: User | null;
-   contextCommentText: string;
-   contextCommentUri: string;
-   contextCommentId: string;
    isEditProfileOpen: boolean;
    setIsEditProfileOpen: (open: boolean) => void;
    isIdentityDetailsOpen: boolean;
@@ -94,7 +91,6 @@ interface GlobalModalsProps {
    shareTarget: { type: 'POST' | 'PROFILE' | 'FEED', data: Post | User | (SharedFeed & { id: string }) } | null;
    handleTagClick: (tag: string) => void;
    onProfileUpdated: () => void;
-   setProfileSelectedPost: (post: any) => void;
    onOpenFollows?: (type: 'followers' | 'following', user: User) => void;
    isFollowsDrawerOpen: boolean;
    setIsFollowsDrawerOpen: (open: boolean) => void;
