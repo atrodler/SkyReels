@@ -37,7 +37,7 @@ A single tap on a video (or text post) plays/pauses only after `DOUBLE_TAP_MS` (
 
 ## Coming back after a reload
 
-Phones often reload a page that sat in the background. `utils/resumeState.ts` keeps the home feed (type, URI, title) and the post on screen in `sessionStorage` (this tab only; a new tab starts at the top). On start `App.tsx` reads it, shows the saved feed without refetching (`useTimelineQuery(..., refetchOnMount = !isResuming)`) and scrolls back to the post once the feed is on screen. The saved query cache keeps dates as dates (`serialize`/`deserialize` in `index.tsx`); change `PERSIST_BUSTER` to discard every saved cache. `tests/resume.spec.ts`.
+Phones often reload a page that sat in the background. `utils/resumeState.ts` keeps the home feed (type, URI, title) and the post on screen in `sessionStorage` (this tab only; a new tab starts at the top). On start `App.tsx` reads it, shows the saved feed without refetching (`useTimelineQuery(..., refetchOnMount = !isResuming)`) and scrolls back to the post once the feed is on screen. Lists are saved on the device with their first page only, except that feed: up to the post on screen and one more page (`trimForSaving` in `index.tsx`, 2026-12-14). The saved query cache keeps dates as dates (`serialize`/`deserialize` in `index.tsx`); change `PERSIST_BUSTER` to discard every saved cache. `tests/resume.spec.ts` (also a long feed: what is saved, and coming back to it).
 
 ## Post menu (three dots, `components/ContextMenuDrawer.tsx`)
 

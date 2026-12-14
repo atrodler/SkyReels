@@ -22,6 +22,11 @@ const applyQuality = (hls: any, quality: 'auto' | 'hd' | 'saver') => {
     hls.currentLevel = quality === 'hd' ? levels - 1 : quality === 'saver' ? 0 : -1;
 }
 
+/** How far ahead a player buffers: 15 s (up to 30) for the post on screen, 6 s (up to 8) for its neighbours. */
+const bufferFor = (active: boolean) => active
+    ? { maxBufferLength: 15, maxMaxBufferLength: 30 }
+    : { maxBufferLength: 6, maxMaxBufferLength: 8 };
+
 export const useVideoPlayback = ({ 
     videoUrl, 
     isActive, 
@@ -38,6 +43,8 @@ export const useVideoPlayback = ({
     qualityRef.current = quality;
     const playRef = useRef(false);
     playRef.current = !!(isActive && !isPaused && !isScrubbing);
+    const activeRef = useRef(false);
+    activeRef.current = !!isActive;
 
     // ── HLS initialization — re-runs when URL or mount status changes ──
     useEffect(() => {
@@ -55,8 +62,7 @@ export const useVideoPlayback = ({
                         lowLatencyMode: false,
                         startLevel: 1,
                         capLevelToPlayerSize: true,
-                        maxBufferLength: 15,
-                        maxMaxBufferLength: 30,
+                        ...bufferFor(activeRef.current),
                         backBufferLength: 30,
                         abrEwmaDefaultEstimate: 2000000,
                         progressive: true,
@@ -110,6 +116,12 @@ export const useVideoPlayback = ({
     }, [playbackRate, videoUrl, shouldRenderVideo]);
 
     useEffect(() => { applyQuality(hlsRef.current, quality); }, [quality]);
+
+    // The posts next to the one on screen keep a player ready (instant start when swiped to) but buffer
+    // only their first seconds; the one on screen buffers ahead as before. hls.js reads these on every check.
+    useEffect(() => {
+        if (hlsRef.current) Object.assign(hlsRef.current.config, bufferFor(!!isActive));
+    }, [isActive]);
 
     return { videoRef };
 };

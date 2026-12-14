@@ -11,6 +11,7 @@ import { QueryClient } from '@tanstack/react-query';
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
 import { get, set, del } from 'idb-keyval';
 import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persister';
+import { readResumeState } from './utils/resumeState';
 
 validateEnv();
 
@@ -25,6 +26,35 @@ const queryClient = new QueryClient({
   },
 });
 
+/** Lists (feeds, profile posts, search, notifications…) are saved with their first page only: after a reload they
+ *  start at the top and fetch the rest again anyway. The home feed being resumed (`utils/resumeState.ts`) keeps
+ *  its pages up to the post on screen and one more, so the app can come back to it. Saving runs after every change
+ *  (at most once a second), so a long scroll no longer writes hundreds of posts each time. Never changes the live
+ *  cache: the dehydrated data is shared with it, so trimmed lists are new objects. */
+const trimForSaving = (client: any) => {
+    const resume = readResumeState();
+    const resumeFeed = resume ? resume.feedUri || 'following' : null;
+    const queries = client.clientState.queries.map((q: any) => {
+        const data = q.state?.data;
+        if (!data || !Array.isArray(data.pages) || !Array.isArray(data.pageParams) || data.pages.length <= 1) return q;
+        let keep = 1;
+        if (q.queryKey[0] === 'timeline' && q.queryKey[1] === resumeFeed && resume?.postId) {
+            const at = data.pages.findIndex((page: any) => page?.posts?.some((post: any) => post?.id === resume.postId));
+            keep = at < 0 ? data.pages.length : at + 2;
+        }
+        if (keep >= data.pages.length) return q;
+        return { ...q, state: { ...q.state, data: { pages: data.pages.slice(0, keep), pageParams: data.pageParams.slice(0, keep) } } };
+    });
+    return { ...client, clientState: { ...client.clientState, queries } };
+};
+
+// Lists that are only seen while open (a profile's posts, search results, comments, followers, a chat) leave
+// memory 30 min after they were last shown, not 24 h: a long session visits many of them. Opening one again
+// after that loads it as on a first visit.
+for (const key of ['authorFeed', 'searchUsers', 'searchPosts', 'searchFeeds', 'postComments', 'followers', 'following', 'chatMessages']) {
+    queryClient.setQueryDefaults([key], { gcTime: 30 * 60 * 1000 });
+}
+
 const indexedDBPersister = createAsyncStoragePersister({
     storage: {
         getItem: async (key) => await get(key),
@@ -34,7 +64,7 @@ const indexedDBPersister = createAsyncStoragePersister({
     // Keep dates as dates. Plain JSON turns them into strings, so after the browser reloaded the
     // app (e.g. a phone discarding it in the background) `prefs.birthDate.toLocaleDateString`
     // crashed the whole app. `this[key]` is the value before Date.toJSON runs.
-    serialize: (client) => JSON.stringify(client, function (this: any, key: string, value: unknown) {
+    serialize: (client) => JSON.stringify(trimForSaving(client), function (this: any, key: string, value: unknown) {
         const original = this[key];
         return original instanceof Date ? { __date: isNaN(original.getTime()) ? null : original.toISOString() } : value;
     }),

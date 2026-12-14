@@ -118,6 +118,7 @@ the CDN, then at the cache.
 | Phase 3 (Tailwind v4 in the build, no CDN; page process 158 MB at start, was 193) | 402 | 737 | 1,600 / 2,774 + 21 kB CSS (gzip) | 557 |
 | *Measurement changed: photos at Bluesky's real sizes (see below); phase 3 measured again* | *458* | *971* | | |
 | Phase 4 part 1 (the photo copy that fits the screen; thumbnails in the profile grid and quoted posts) | 386 | 618 | 1,600 / 2,775 | ~550 |
+| Phase 4 part 2 (lists saved with their first page; lists left behind freed after 30 min; neighbour videos buffer 6 s) | 389 | 621 | 1,601 / 2,776 | ~550 |
 
 Phase 1 left in `npm audit`: zod via `@atproto/api` (phase 5) and glob via `@capacitor/cli` (dev only, phase 6).
 
@@ -136,3 +137,15 @@ Phase 4 notes:
   counts. The perf test serves both sizes (2400×3000 and 800×1000) and runs at 1 device pixel per CSS pixel, like
   a desktop screen. `utils/imageSize.ts` picks the thumbnail only when it has as many pixels as the screen shows,
   so nothing looks different; on phones (2–3 device pixels per CSS pixel) the original is still used.
+- Saving on the device (`trimForSaving`, `index.tsx`): it ran after every change with every list whole (a long scroll
+  rewrote hundreds of posts each second). Now lists keep their first page; the home feed being resumed keeps up to
+  the post on screen plus one page. The perf test reports what is saved (`savedKB`); it needs a running clock.
+- `Post.raw` was checked and kept: the mapped fields point to the same strings and objects as `raw` (no copy in
+  memory), and moderation, the reply root, the thread gate, pins and links read it. It is only written twice when
+  saved on the device, and now far less is saved. Not worth the risk of moderating at map time.
+- Lists only seen while open (profile posts, search, comments, followers, chats) leave memory 30 min after last
+  shown (`setQueryDefaults` in `index.tsx`), not 24 h.
+- Videos: the posts next to the one on screen keep their player (instant start) but buffer 6 s, not 15–30 s
+  (`bufferFor` in `hooks/useVideoPlayback.ts`). A single shared player would make the next video start later.
+- What is left is mostly Chrome itself (browser, GPU and helper processes: ~250 MB in an empty tab of this app) and
+  decoded photos, which on phones need the original size.

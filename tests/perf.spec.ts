@@ -73,6 +73,28 @@ const pageMemoryBreakdown = async (page: Page) => {
   return Object.fromEntries(Object.entries(main).map(([k, v]) => [k, Math.round(v / 1048576)]).filter(([, v]) => (v as number) >= 1).sort((a, b) => (b[1] as number) - (a[1] as number)));
 };
 
+/** What the app saved on the device (the query cache in IndexedDB, `index.tsx`), in kB, in all and per kind of query. */
+const savedCache = (page: Page) => page.evaluate(() => new Promise<Record<string, number>>((resolve) => {
+  const open = indexedDB.open('keyval-store');
+  open.onerror = () => resolve({});
+  open.onsuccess = () => {
+    const store = open.result.transaction('keyval').objectStore('keyval');
+    const req = store.get('REACT_QUERY_OFFLINE_CACHE');
+    req.onerror = () => resolve({});
+    req.onsuccess = () => {
+      const text = typeof req.result === 'string' ? req.result : '';
+      const out: Record<string, number> = { total: Math.round(text.length / 1024) };
+      try {
+        for (const q of JSON.parse(text).clientState.queries) {
+          const k = String(q.queryKey[0]);
+          out[k] = (out[k] ?? 0) + JSON.stringify(q).length / 1024;
+        }
+      } catch { /* nothing saved yet */ }
+      resolve(Object.fromEntries(Object.entries(out).map(([k, v]): [string, number] => [k, Math.round(v)]).sort((a, b) => b[1] - a[1])));
+    };
+  };
+}));
+
 const metrics = async (page: Page) => {
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('HeapProfiler.collectGarbage');
@@ -96,7 +118,7 @@ test('how heavy the app is', async ({ page }) => {
   const colours = ['#2b6cb0', '#c05621', '#2f855a', '#6b46c1'];
   const fulls = await Promise.all(colours.map((c, i) => photo(c, i, 2400, 3000)));
   const thumbs = await Promise.all(colours.map((c, i) => photo(c, i, 800, 1000)));
-  await mockBluesky(page);
+  await mockBluesky(page, { runningClock: true }); // a running clock, or the app saves its cache only once
   await page.route(/img\.mock\.test\/perf-/, (route) => route.fulfill({ contentType: 'image/jpeg', headers: { 'access-control-allow-origin': '*' }, body: (route.request().url().includes('-thumb') ? thumbs : fulls)[Number(/perf-(\d+)/.exec(route.request().url())![1]) % colours.length] }));
   const img = (n: number) => ({ thumb: `https://img.mock.test/perf-${n}-thumb.jpg`, fullsize: `https://img.mock.test/perf-${n}.jpg`, alt: '', aspectRatio: { width: 2400, height: 3000 } });
   const feedPage = (cursor: number) => Array.from({ length: PAGE_SIZE }, (_, i) => {
@@ -150,7 +172,9 @@ test('how heavy the app is', async ({ page }) => {
   const firstJsKB = js.filter((x) => first.includes(x.f)).reduce((s, x) => s + x.kb, 0);
   const totalJsKB = js.reduce((s, x) => s + x.kb, 0);
 
-  const result = { date: new Date().toISOString(), startMs, firstJsKB, totalJsKB, jsFiles: js.length, start, afterFeed, afterTour };
+  await page.waitForTimeout(1500); // the cache is saved at most once a second
+  const savedKB = await savedCache(page);
+  const result = { date: new Date().toISOString(), startMs, firstJsKB, totalJsKB, jsFiles: js.length, savedKB, start, afterFeed, afterTour };
   if (existsSync(path.dirname(OUT))) writeFileSync(OUT, JSON.stringify(result, null, 2));
   console.log(JSON.stringify(result, null, 2));
 
