@@ -16,7 +16,7 @@
 
 ## 1. Waiting for the owner
 
-0. **The Stories button (⚡ in the Home pill): keep or remove?** Bluesky has no stories, so its menu is always empty ("Recent Stories 0") and its feed shows nothing; `FeedItem` still carries the story mode (progress bar timer, previous/next user). Found while cleaning the code (2026-12-14); left as it is because removing it changes the UI.
+0. **The Stories button (⚡ in the Home pill) stays for now** (owner 2026-12-14). Bluesky has no stories, so its menu is always empty and its feed shows nothing; `FeedItem` still carries the story mode. Revisit later: remove it, or give it real content.
 1. **Try a video reply with a real account.** Replies with a video can't be checked in the tests (Bluesky's video service can't be faked).
 2. **Put the app online with HTTPS, so it can be installed on phones.** [82] Owner 2026-12-09: wanted. A phone only installs the app from a real `https://` address (a self-signed certificate on the dev server is not enough — tried before, the app couldn't be installed). The repository is private, so GitHub Pages needs a paid plan; free options: Cloudflare Pages or Netlify connected to the repository (`npm run build`, folder `dist`). Needs the owner to create the site (an account + connecting GitHub), or to allow Claude to set up GitHub Pages. 2026-12-10: owner chose Cloudflare; its new "Workers & Pages" flow deploys with `npx wrangler deploy`, configured by `wrangler.jsonc` (serves `dist/`). Settings: build `npm run build`, variable `NODE_VERSION=22`, production branch `testing` until `main` also has `wrangler.jsonc`. Waiting for the first deploy / the address.
 3. **Update `DOCUMENTATION.md` when the app reaches version 1.0.** It is out of date since 2026-12-03 (owner's decision 2026-12-09: leave it until then).
@@ -62,7 +62,7 @@
 
 ## 6. Tests
 
-1. **Unit tests for `services/mappers.ts` and `utils/richtext.tsx`.** [57, 58] They turn Bluesky's data into what the app shows; easy to break without noticing.
+1. ~~Unit tests for `services/mappers.ts` and `utils/richtext.tsx`~~ — done 2026-12-14 (`npm run test:unit`, Vitest, `tests/unit/`; also `imageSize` and notification grouping). More pure helpers can get theirs (`feedRules`, `moderation`, `share`).
 2. **Make the full suite faster** (now ~28 min): parallel workers in the cloud, or split slow specs. [92]
 3. **Test that a failed like / follow / repost undoes itself correctly.** [59]
 4. **Test with a real account:** login, like, repost (today only the fake server). [60]

@@ -54,6 +54,7 @@ npm run build:android  # vite build + npx cap sync android
 npm run analyze        # Bundle treemap → dist/stats.html (POSIX env syntax: works on Linux/macOS/Git Bash, not cmd/PowerShell)
 npm run icons          # One-shot: public/icon-*.png → .webp (uses sharp)
 npx tsc --noEmit       # Type check
+npm run test:unit      # Unit tests (Vitest, tests/unit/*.unit.ts, < 1 s; also run by the pre-commit hook)
 npx knip               # Unused files, exports and dependencies (knip.json); keep it clean
 npm run perf           # Memory/size measurement with budgets (tests/perf.spec.ts → test-results/perf.json)
 npm run test:ui        # Playwright: screenshots of the main screens + session, dock, back and swipe tests (~12-20 min)
@@ -62,13 +63,13 @@ npm run test:ui:update # Re-approve screenshots — ONLY after reviewing an inte
 
 **Online (HTTPS):** Cloudflare "Workers & Pages" builds the `testing` branch on every push (`npm run build`, then `npx wrangler deploy`, configured by `wrangler.jsonc`, which serves `dist/`). Without `wrangler.jsonc` in a branch, wrangler tries to auto-configure the Vite project and fails.
 
-Verification = `npx tsc --noEmit` + `npm run test:ui` (it builds first) + a manual check in the browser. No linter is configured.
+Verification = `npx tsc --noEmit` + `npm run test:unit` + `npm run test:ui` (it builds first) + a manual check in the browser. No linter is configured.
 
 `npm run test:ui` uses port 4317 and a fake Bluesky backend (`tests/mockBluesky.ts`): no real account is involved. Browser: the installed Chrome on Windows/macOS, Chromium on Linux/cloud (`/opt/pw-browsers/chromium` when present). Run it before and after every change; failures are shown with `npx playwright show-report`. **Never update screenshots or raise `maxDiffPixels` just to get a pass.** Screenshots are kept **for Linux only** (`tests/__screenshots__/linux/`, decided 2026-12-03): fonts render differently on Windows, so `visual.spec.ts` is skipped there and only the behaviour specs run. Create/update screenshots in a cloud session, after reviewing the diff. Tests need the network (Google Fonts). Not covered: animations, video playback, open chats, populated lists.
 
 ### Git hooks
 
-`.husky/pre-commit` runs `lint-staged`, which runs `tsc --noEmit` (whole project, not just staged files). **Any type error anywhere blocks commits** — keep `npx tsc --noEmit` at zero errors.
+`.husky/pre-commit` runs `tsc --noEmit` (whole project) and the unit tests. **Any type error or failing unit test blocks commits** — keep both at zero.
 
 ## Known issues
 

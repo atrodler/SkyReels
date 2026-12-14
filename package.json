@@ -13,7 +13,8 @@
     "prepare": "husky",
     "test:ui": "playwright test --project=mobile --project=desktop --project=android",
     "perf": "playwright test --project=perf",
-    "test:ui:update": "playwright test visual --update-snapshots"
+    "test:ui:update": "playwright test visual --update-snapshots",
+    "test:unit": "vitest run"
   },
   "dependencies": {
     "@atproto/api": "^0.34.0",
@@ -55,6 +56,7 @@
     "sharp": "^0.35.6",
     "tailwindcss": "^4.3.5",
     "typescript": "^7.0.2",
-    "vite": "^8.4.2"
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2"
   }
 }

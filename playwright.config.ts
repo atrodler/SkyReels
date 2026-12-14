@@ -21,8 +21,9 @@ export default defineConfig({
   // Screenshots are kept for Linux only (see tests/visual.spec.ts).
   snapshotPathTemplate: '{testDir}/__screenshots__/linux/{projectName}/{arg}{ext}',
   fullyParallel: false,
-  // One browser at a time: parallel runs time out on low-end machines.
-  workers: 1,
+  // One browser at a time by default: parallel runs time out on low-end machines (the owner's PC).
+  // Cloud sessions can run several: PW_WORKERS=3 npm run test:ui (TASKS 6.2).
+  workers: Number(process.env.PW_WORKERS) || 1,
   timeout: 120_000,
   reporter: [['list'], ['html', { open: 'never' }]],
   expect: {
