@@ -23,6 +23,7 @@ interface SideMenuProps {
     settings?: Record<string, any>;
     onSettingChange?: (id: string, value: any) => void;
     onDiscoverFeeds?: () => void;
+    onAddAccount?: () => void;
     onManageFeeds?: () => void;
     onOpenLibrary?: () => void;
     feeds?: any[];

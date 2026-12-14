@@ -113,7 +113,8 @@ export interface AppState {
    accounts: User[];
    setAccounts: (accounts: User[]) => void;
    switchAccount: (did: string) => Promise<void>;
-   setSwitchAccount: (fn: (did: string) => Promise<void>) => void;
+   /** A state setter: pass `() => fn` to store the function `fn`. */
+   setSwitchAccount: React.Dispatch<React.SetStateAction<(did: string) => Promise<void>>>;
 }
 
 const AppContext = createContext<AppState | null>(null);

@@ -30,6 +30,8 @@ interface CommentDrawerProps {
     onUserClick?: (user: User) => void;
     onTagClick?: (tag: string) => void;
     onOpenProfileMenu?: (user: User, text?: string, uri?: string, commentId?: string) => void;
+    /** A quoted post inside a reply was tapped. */
+    onOpenPost?: (post: Post) => void;
 }
 
 

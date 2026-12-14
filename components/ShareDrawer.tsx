@@ -278,7 +278,7 @@ const QrSheet: React.FC<{ who: User; url: string; colorImage: string; colorKey: 
     const colors = cardColors(color);
     const [busy, setBusy] = useState<'save' | 'share' | null>(null);
     const [saved, setSaved] = useState(false);
-    const savedTimer = useRef<ReturnType<typeof setTimeout>>();
+    const savedTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
     useEffect(() => () => clearTimeout(savedTimer.current), []);
     const name = who.displayName || who.handle;
     const image = () => drawQrCard({ link: url, name, handle: who.handle, avatarUrl: who.avatarUrl, colors });
@@ -354,7 +354,7 @@ const ShareDrawer: React.FC<ShareDrawerProps> = ({ isOpen, onClose, post, profil
     const [sending, setSending] = useState(false);
     const [sent, setSent] = useState(false);
     const [copied, setCopied] = useState(false);
-    const copiedTimer = useRef<ReturnType<typeof setTimeout>>();
+    const copiedTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
     const keyboard = useKeyboardInset(isOpen);
 
     useEffect(() => {

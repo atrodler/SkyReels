@@ -196,7 +196,7 @@ const PlaybackControls: React.FC<{ kind: PostKind; onFullScreen: () => void }> =
                             name="Picture"
                             className="flex-1 min-w-0"
                             value={settings.videoFit === 'contain' ? 'contain' : 'cover'}
-                            onChange={videoFit => updateDeviceSettings({ videoFit })}
+                            onChange={videoFit => updateDeviceSettings({ videoFit: videoFit as 'cover' | 'contain' })}
                             choices={[{ value: 'cover', label: 'Fill', icon: Icons.RectangleVertical }, { value: 'contain', label: 'Fit', icon: Icons.Proportions || Icons.Scan }]}
                         />
                         {fullScreen}

@@ -12,9 +12,6 @@ interface State {
 }
 
 export class ErrorBoundary extends React.Component<Props, State> {
-    // `@types/react` is not installed, so React.Component resolves to `any` and TS
-    // cannot see the inherited `props`. Declare it explicitly (no runtime effect).
-    declare readonly props: Readonly<Props>;
     state: State = { hasError: false, error: null };
 
     static getDerivedStateFromError(error: Error): State {

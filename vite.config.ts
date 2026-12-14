@@ -2,7 +2,7 @@ import path from 'path';
 import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
-import { tailwindV3Compat } from './scripts/tailwind-v3-compat';
+import { tailwindV3Compat } from './scripts/tailwind-v3-compat.ts';
 import { visualizer } from 'rollup-plugin-visualizer';
 
 export default defineConfig(({ mode }) => {
@@ -36,23 +36,30 @@ export default defineConfig(({ mode }) => {
     build: {
       // Tailwind already minifies its CSS; a second pass would round colours like rgb(255 255 255 / 0.05) to #ffffff0d.
       cssMinify: false,
-      rollupOptions: {
+      // Bluesky's library (vendor-atproto, ~900 kB) is one file on purpose; only warn above that.
+      chunkSizeWarningLimit: 1000,
+      rolldownOptions: {
         output: {
           // Libraries in their own files: they change rarely, so after an app update the phone keeps them cached
           // and downloads only the app's own code again.
-          manualChunks(id: string) {
-            if (!id.includes('node_modules')) return;
-            // "Sign in with Bluesky" (services/oauth.ts) is loaded only when used: keep its packages out of the first files.
-            if (/node_modules\/(@atproto\/(oauth-[a-z-]+|jwk[a-z-]*|did)|@atproto-labs)\//.test(id)) return;
-            if (/node_modules\/(@atproto|multiformats|zod|uint8arrays|@ipld|tlds|iso-datestring-validator|await-lock)\//.test(id)) return 'vendor-atproto';
-            if (/node_modules\/(react|react-dom|scheduler|react-router|react-router-dom|@tanstack|idb-keyval|lucide-react)\//.test(id)) return 'vendor-react';
+          codeSplitting: {
+            groups: [{
+              name(id: string) {
+                if (!id.includes('node_modules')) return null;
+                // "Sign in with Bluesky" (services/oauth.ts) is loaded only when used: keep its packages out of the first files.
+                if (/node_modules\/(@atproto\/(oauth-[a-z-]+|jwk[a-z-]*|did)|@atproto-labs)\//.test(id)) return null;
+                if (/node_modules\/(@atproto|multiformats|zod|uint8arrays|@ipld|tlds|iso-datestring-validator|await-lock)\//.test(id)) return 'vendor-atproto';
+                if (/node_modules\/(react|react-dom|scheduler|react-router|react-router-dom|@tanstack|idb-keyval|lucide-react)\//.test(id)) return 'vendor-react';
+                return null;
+              },
+            }],
           },
         },
       },
     },
     resolve: {
       alias: {
-        '@': path.resolve(__dirname, '.'),
+        '@': path.resolve(import.meta.dirname, '.'),
       }
     }
   };
