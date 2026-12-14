@@ -121,6 +121,7 @@ the CDN, then at the cache.
 | Phase 4 part 2 (lists saved with their first page; lists left behind freed after 30 min; neighbour videos buffer 6 s) | 389 | 621 | 1,601 / 2,776 | ~550 |
 | Phase 5 (`@atproto/api` 0.34, `Agent`, Sign in with Bluesky loaded only when used) | 391 | 625 | 1,600 / 2,926 | ~630 |
 | Phase 6 (Vite 8, TypeScript 7, React types, lucide 1.x) | 393 | 624 | 1,579 / 2,872 | ~650 |
+| Phase 7 (unused code and sample data removed, `App.tsx` split started) | 389 | 626 | 1,578 / 2,871 | ~680 |
 
 Phase 1 left in `npm audit`: zod via `@atproto/api` (phase 5) and glob via `@capacitor/cli` (dev only, phase 6).
 
@@ -204,5 +205,6 @@ Phase 7 notes:
   back steps `hooks/useDrawerBackHistory.ts` (moved as they were; App keeps the state, so Escape and back behave
   the same).
 - Not done, for the owner (TASKS 1.0): the Stories button shows an always-empty menu; removing it changes the UI.
+- Full suite: mobile 322, desktop 17, android 41, all passed; perf passed.
 - Left for later (TASKS 5.3–5.6): more of `App.tsx`, shared state in the store, one way to close drawers, prop names.
 
