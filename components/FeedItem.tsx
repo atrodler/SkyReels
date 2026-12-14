@@ -551,12 +551,12 @@ const FeedItem: React.FC<FeedItemProps> = ({
                 onContextMenu={(e) => e.preventDefault()}
             >
                 <div
-                    className={`relative flex items-center justify-center transition-all overflow-visible will-change-[width,height,transform] translate-z-0`}
+                    className={`relative flex items-center justify-center transition-all overflow-visible will-change-[width,height,transform]`}
                     style={{ ...getContainerStyle(), transition: focusTransition }}
                 >
                     {/* Background Aura */}
                     <div
-                        className={`absolute z-0 transition-opacity pointer-events-none translate-z-0`}
+                        className={`absolute z-0 transition-opacity pointer-events-none`}
                         style={{ ...focusBoxStyle, transition: focusTransition, opacity: isFocused ? 1 : 0, visibility: isFocused ? 'visible' : 'hidden' }}
                     >
                         <div className="absolute inset-[-6px] rounded-[32px] overflow-hidden blur-[14px] opacity-40 will-change-opacity">
@@ -567,14 +567,14 @@ const FeedItem: React.FC<FeedItemProps> = ({
                     </div>
 
                     {/* Content Layer */}
-                    <div className={`relative z-10 overflow-hidden bg-black transition-all flex items-center justify-center w-full h-full will-change-[border-radius,box-shadow,transform] translate-z-0 ${isFocused ? 'rounded-[28px] shadow-[0_40px_160px_rgba(0,0,0,1)]' : 'rounded-none shadow-none'}`} style={{ transition: focusTransition }}>
+                    <div className={`relative z-10 overflow-hidden bg-black transition-all flex items-center justify-center w-full h-full will-change-[border-radius,box-shadow,transform] ${isFocused ? 'rounded-[28px] shadow-[0_40px_160px_rgba(0,0,0,1)]' : 'rounded-none shadow-none'}`} style={{ transition: focusTransition }}>
                         {activePost.videoUrl ? (
                             shouldRenderVideo ? (
                                 <video
                                     key={activePost.id}
                                     ref={videoRef}
                                     poster={activePost.imageUrl}
-                                    className={`pointer-events-none block w-full h-full transition-opacity duration-500 backface-hidden object-${fit} translate-z-0`}
+                                    className={`pointer-events-none block w-full h-full transition-opacity duration-500 object-${fit}`}
                                     playsInline
                                     loop={loopVideo}
                                     muted={isMuted}
@@ -585,7 +585,7 @@ const FeedItem: React.FC<FeedItemProps> = ({
                             ) : (
                                 /* Off-screen placeholder — show poster image instead of mounting <video> + HLS */
                                 activePost.imageUrl ? (
-                                    <img src={activePost.imageUrl} alt="" className={`pointer-events-none block w-full h-full object-${fit} translate-z-0`} />
+                                    <img src={activePost.imageUrl} alt="" className={`pointer-events-none block w-full h-full object-${fit}`} />
                                 ) : (
                                     <div className="w-full h-full bg-zinc-900" />
                                 )
@@ -611,7 +611,7 @@ const FeedItem: React.FC<FeedItemProps> = ({
                                     src={activePost.imageUrl}
                                     alt={activePost.imageAlts?.[0] || `Post by ${activePost.author.displayName}`}
                                     loading={isActive ? "eager" : "lazy"}
-                                    className={`pointer-events-none block w-full h-full transition-opacity duration-200 backface-hidden ${imageLoaded ? 'opacity-100' : 'opacity-0'} object-${fit} ${photoFrame.pans ? 'photo-pan' : ''}`}
+                                    className={`pointer-events-none block w-full h-full transition-opacity duration-200 ${imageLoaded ? 'opacity-100' : 'opacity-0'} object-${fit} ${photoFrame.pans ? 'photo-pan' : ''}`}
                                     // The slow pan moves the photo (a transform, not object-position: no redraw per frame).
                                     style={{ ['--pan' as any]: photoFrame.pan, animationPlayState: isActive && !isFocused ? 'running' : 'paused' }}
                                     onLoad={handleImageLoad}
@@ -622,11 +622,11 @@ const FeedItem: React.FC<FeedItemProps> = ({
                                 src={activePost.imageUrl}
                                 alt={activePost.imageAlts?.[0] || `Post by ${activePost.author.displayName}`}
                                 loading={isActive ? "eager" : "lazy"}
-                                className={`pointer-events-none block w-full h-full transition-opacity duration-200 backface-hidden translate-z-0 ${imageLoaded ? 'opacity-100' : 'opacity-0'} object-${fit}`}
+                                className={`pointer-events-none block w-full h-full transition-opacity duration-200 ${imageLoaded ? 'opacity-100' : 'opacity-0'} object-${fit}`}
                                 onLoad={handleImageLoad}
                             />
                         ) : (
-                            <div className="w-full h-full flex items-center justify-center p-8 bg-[#0a0a0a] relative overflow-hidden translate-z-0">
+                            <div className="w-full h-full flex items-center justify-center p-8 bg-[#0a0a0a] relative overflow-hidden">
                                 <div className="absolute inset-0 z-0 pointer-events-none">
                                     {/* Screen-sized and centred, so the full screen animation only trims it: resizing an
                                         80 px blur on every frame made phones redraw it and the text post flickered. */}
@@ -665,7 +665,7 @@ const FeedItem: React.FC<FeedItemProps> = ({
 
                     {/* Border Aura */}
                     <div
-                        className={`absolute z-20 transition-opacity pointer-events-none translate-z-0`}
+                        className={`absolute z-20 transition-opacity pointer-events-none`}
                         style={{ ...focusBoxStyle, transition: focusTransition, opacity: isFocused ? 1 : 0, visibility: isFocused ? 'visible' : 'hidden' }}
                     >
                         <div

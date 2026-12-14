@@ -1,6 +1,8 @@
 import path from 'path';
 import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
+import tailwindcss from '@tailwindcss/vite';
+import { tailwindV3Compat } from './scripts/tailwind-v3-compat';
 import { visualizer } from 'rollup-plugin-visualizer';
 
 export default defineConfig(({ mode }) => {
@@ -15,6 +17,10 @@ export default defineConfig(({ mode }) => {
     },
     plugins: [
       react(),
+      tailwindcss(),
+      // The security policy in index.html allows no inline scripts; the dev server's live reload needs one.
+      { name: 'dev-inline-scripts', apply: 'serve' as const,
+        transformIndexHtml: (html: string) => html.replace("script-src  'self';", "script-src  'self' 'unsafe-inline';") },
       // Run `ANALYZE=true npm run build` to emit stats.html with a bundle treemap
       analyze && visualizer({
         filename: 'dist/stats.html',
@@ -24,6 +30,9 @@ export default defineConfig(({ mode }) => {
         template: 'treemap',
       }),
     ].filter(Boolean),
+    css: {
+      postcss: { plugins: [tailwindV3Compat()] },
+    },
     build: {
       rollupOptions: {
         output: {

@@ -1046,7 +1046,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
 
     // overflow: clip, not just hidden: a hidden box can still be scrolled sideways (a tap on a filter left the whole page 115 px off).
     return (
-        <div className="w-full h-full bg-[#050505] text-white flex flex-col relative overflow-hidden overflow-clip">
+        <div className="w-full h-full bg-[#050505] text-white flex flex-col relative overflow-clip">
             <div className={`absolute top-0 left-0 right-0 z-[60] h-[52px] flex items-start pt-[7px] justify-center pointer-events-none px-[57px] transition-opacity duration-300 ${isFullScreen ? 'opacity-0' : 'opacity-100'}`}>
                 {/* Glass like the full profile's header: the page scrolls under it (owner 2026-12-09); the
                     panes' scroll-padding keeps what is scrolled into view below it and their sticky headers. */}

@@ -182,7 +182,7 @@ Tasks 1–12 and Task 19 were **verified already complete** before this session 
 
 - **CSS stacking contexts — z-index gaps matter.** When a button at `z-[50]` still appeared on top of a panel at `z-[70]`, the fix was moving the button to `z-[65]` (not manipulating the panel). Both were absolute siblings, so z-index compared directly; the button just needed to be below 70.
 - **Use `isAnyDrawerOpen` for blur/fade conditions, not individual flags.** Listing `isMenuOpen || isNotificationsOpen` misses future drawers. `isAnyDrawerOpen` is the centralized OR-expression in `App.tsx` that covers all drawer/modal flags — always use it.
-- **DO NOT use Tailwind v4 for this codebase.** Task 63 must use **Tailwind v3**. v4 has breaking syntax changes from v3.
+- ~~DO NOT use Tailwind v4 for this codebase.~~ Superseded 2026-12-14: v4 is used with a v3-compatibility layer (`index.css`, `scripts/tailwind-v3-compat.ts`), verified class by class and with every screenshot (owner chose the latest stable).
 - **`npm run build` succeeding tells you nothing about whether the app renders.** Always visually verify in the browser after a styling change.
 - **Hard-refresh with `Ctrl+Shift+R`** after changes to `index.html` or the CSS pipeline.
 - **The codebase is on GitHub** (`atrodler/SkyReels`, branch `testing`); commit before risky changes.

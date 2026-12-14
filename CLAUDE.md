@@ -63,7 +63,7 @@ npm run test:ui:update # Re-approve screenshots — ONLY after reviewing an inte
 
 Verification = `npx tsc --noEmit` + `npm run test:ui` (it builds first) + a manual check in the browser. No linter is configured.
 
-`npm run test:ui` uses port 4317 and a fake Bluesky backend (`tests/mockBluesky.ts`): no real account is involved. Browser: the installed Chrome on Windows/macOS, Chromium on Linux/cloud (`/opt/pw-browsers/chromium` when present). Run it before and after every change; failures are shown with `npx playwright show-report`. **Never update screenshots or raise `maxDiffPixels` just to get a pass.** Screenshots are kept **for Linux only** (`tests/__screenshots__/linux/`, decided 2026-12-03): fonts render differently on Windows, so `visual.spec.ts` is skipped there and only the behaviour specs run. Create/update screenshots in a cloud session, after reviewing the diff. Tests need the network (Tailwind CDN, Google Fonts). Not covered: animations, video playback, open chats, populated lists.
+`npm run test:ui` uses port 4317 and a fake Bluesky backend (`tests/mockBluesky.ts`): no real account is involved. Browser: the installed Chrome on Windows/macOS, Chromium on Linux/cloud (`/opt/pw-browsers/chromium` when present). Run it before and after every change; failures are shown with `npx playwright show-report`. **Never update screenshots or raise `maxDiffPixels` just to get a pass.** Screenshots are kept **for Linux only** (`tests/__screenshots__/linux/`, decided 2026-12-03): fonts render differently on Windows, so `visual.spec.ts` is skipped there and only the behaviour specs run. Create/update screenshots in a cloud session, after reviewing the diff. Tests need the network (Google Fonts). Not covered: animations, video playback, open chats, populated lists.
 
 ### Git hooks
 
@@ -112,7 +112,7 @@ SkyReels is a TikTok/Reels-style Bluesky (AT Protocol) client — a PWA with opt
 
 **Tech stack**: React 19, TypeScript, Vite, TanStack Query, React Router (HashRouter), Capacitor for native Android.
 
-**Tailwind** is loaded via CDN `<script>` in `index.html` — there is no `tailwind.config.js`. All custom theme extensions (colors, animations, keyframes) are defined inline in `index.html`.
+**Tailwind v4** is compiled at build time by `@tailwindcss/vite` from `index.css` (theme, keyframes and the app-wide CSS; no `tailwind.config.js`, no CDN). Classes keep **Tailwind v3's meaning** (the app was designed with v3): `index.css` uses v3's palette and scales, and `scripts/tailwind-v3-compat.ts` (a PostCSS step in `vite.config.ts`) turns v4's translate/scale/rotate, `space-*`/`divide-*`, transitions and drop-shadows back into v3's CSS (checked class by class against v3 and with every screenshot, 2026-12-14). When two classes on one element set the same thing, keep only one (their order in the CSS is not guaranteed). Classes that did nothing in v3 but exist in v4 (`translate-z-0`, `backface-hidden`, `duration-400`) were removed.
 
 ### Provider nesting
 

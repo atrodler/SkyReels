@@ -501,7 +501,7 @@ export const mockBluesky = async (page: Page, { accounts = [ALICE], activeDid, o
 
     if (url.hostname === '127.0.0.1') return route.continue();
     // Styling dependencies are part of what the screenshots verify.
-    if (['cdn.tailwindcss.com', 'fonts.googleapis.com', 'fonts.gstatic.com'].includes(url.hostname)) return route.continue();
+    if (['fonts.googleapis.com', 'fonts.gstatic.com'].includes(url.hostname)) return route.continue();
     if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS });
     if (request.resourceType() === 'image') {
       return route.fulfill({ headers: CORS, contentType: 'image/svg+xml', body: svg(url.hostname + url.pathname) });

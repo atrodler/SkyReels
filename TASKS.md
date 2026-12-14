@@ -43,7 +43,7 @@
 
 ## 5. Code health (invisible for users, fewer future bugs)
 
-1. **Move Tailwind from the CDN into the build — must be Tailwind v3** (a v4 attempt was undone). [63] The app would stop depending on an outside server for its styles, load less CSS, and the security policy could be tightened. The screenshots make it safe to check.
+1. ~~Move Tailwind from the CDN into the build~~ — done 2026-12-14 with Tailwind v4 keeping v3's look (modernization plan, phase 3).
 2. **Real types for React and the data.** [13, 51] `@types/react` is not installed, so the type check barely protects the components; many `any`. Install it first, then fix the errors it shows.
 3. **Split `App.tsx`** (~1,400 lines) into smaller files. [15]
 4. **Fewer props passed through many layers** (`ProfileTab`, `SearchTab`, `isAuthenticated`): move shared state to the store. [54, 25]

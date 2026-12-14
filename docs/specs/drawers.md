@@ -8,7 +8,7 @@ All drawers follow this interaction contract: backdrop blur → slide-up (`cubic
 
 Swipe-to-close uses `hooks/useSheetDrag.ts` (`useSheetDrag(drawerRef, isRendered, onClose)`): the drag starts only while everything under the finger is scrolled to its top, so a scrolled list first scrolls back up and then, in the same gesture, the drawer follows the finger and closes (>100 px or a flick). Touches on `.no-drag`, `[data-no-sheet-drag]` and inputs never drag. Don't put the drawer's `transform`/`transition` in a React `style` (the hook sets them inline); open/close with the `translate-y-0`/`translate-y-full` classes. `CommentDrawer` (header drag also maximizes) and `UserCardModal` (drag up opens the profile) have their own handlers with the same scroll handoff. Covered by `tests/drawerdrag.spec.ts`.
 
-Opening starts with `useOpeningSlide(isOpen && isRendered, isAnimating, setIsAnimating)` (`hooks/useOpeningSlide.ts`), never a double `requestAnimationFrame`: that made the opening late and jumpy on phones. The closed/open classes it slides between must be pre-generated for the Tailwind CDN in `index.html` (`#tailwind-drawer-classes`), or the first opening pops in.
+Opening starts with `useOpeningSlide(isOpen && isRendered, isAnimating, setIsAnimating)` (`hooks/useOpeningSlide.ts`), never a double `requestAnimationFrame`: that made the opening late and jumpy on phones.
 
 ---
 

@@ -10,10 +10,6 @@ import { useLayoutEffect } from 'react';
  * (forced style recalculation), then the drawer is told to open before the
  * browser paints, so the slide starts from the very first frame.
  *
- * The closed/open classes must already exist as CSS when this runs: the
- * Tailwind CDN only creates a class's CSS a moment after it first appears, so
- * they are listed in `index.html` (#tailwind-drawer-classes). Add new ones there.
- *
  * `opening`: the drawer is open AND already in the DOM (`isOpen && isRendered`).
  */
 export const useOpeningSlide = (opening: boolean, isAnimating: boolean, setIsAnimating: (value: boolean) => void) => {

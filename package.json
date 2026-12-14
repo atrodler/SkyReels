@@ -43,6 +43,7 @@
   "devDependencies": {
     "@capacitor/cli": "^8.7.1",
     "@playwright/test": "^1.66.0",
+    "@tailwindcss/vite": "^4.3.5",
     "@types/node": "^22.20.8",
     "@types/qrcode": "^1.5.6",
     "@vitejs/plugin-react": "^5.2.0",
@@ -50,6 +51,7 @@
     "lint-staged": "^17.7.0",
     "rollup-plugin-visualizer": "^7.3.0",
     "sharp": "^0.35.6",
+    "tailwindcss": "^4.3.5",
     "typescript": "~5.8.2",
     "vite": "^6.4.6"
   }

@@ -189,7 +189,7 @@ const CommentItem: React.FC<CommentItemProps> = ({
             onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={endPress} onPointerCancel={endPress} onPointerLeave={endPress}
             onClick={onBodyClick}
             onContextMenu={(e) => { if (!isOwnControl(e.target)) { e.preventDefault(); endPress(); onOpenMenu(comment); } }}
-            className={`relative flex flex-col pt-1 pb-0.5 transform translate-z-0 select-none ${isFocused ? 'before:absolute before:-inset-x-2 before:inset-y-0 before:rounded-xl before:bg-blue-500/10 before:ring-1 before:ring-blue-400/30 before:pointer-events-none' : ''}`}>
+            className={`relative flex flex-col pt-1 pb-0.5 transform select-none ${isFocused ? 'before:absolute before:-inset-x-2 before:inset-y-0 before:rounded-xl before:bg-blue-500/10 before:ring-1 before:ring-blue-400/30 before:pointer-events-none' : ''}`}>
             {/* It answered a post that is gone: it hangs here, from the thread's first post (owner 2026-12-12). */}
             {comment.parentGone && (
                 <div data-parent-gone={comment.parentGone} className="flex items-center gap-1.5 pl-[34px] pb-1 text-[10.5px] text-gray-500">
@@ -530,7 +530,7 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
                 if (el) scrollPositionsRef.current[id] = (el as HTMLDivElement).scrollTop;
             });
 
-            // Increased timeout to match duration-400 for smooth closing
+            // Unmount after the closing animation
             timeout = setTimeout(() => {
                 setIsRendered(false);
                 setReplyingTo(null);

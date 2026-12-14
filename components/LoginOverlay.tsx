@@ -44,7 +44,7 @@ const LoginOverlay: React.FC<LoginOverlayProps> = ({ onLoginSuccess }) => {
           <h1 className="text-4xl font-black text-white tracking-tighter mb-2">
             SkyReels
           </h1>
-          <p className="text-gray-400 font-medium tracking-wide opacity-80 uppercase text-[10px] tracking-[0.2em]">
+          <p className="text-gray-400 font-medium opacity-80 uppercase text-[10px] tracking-[0.2em]">
             Vertical Video for Bluesky
           </p>
         </div>
@@ -158,7 +158,7 @@ const LoginOverlay: React.FC<LoginOverlayProps> = ({ onLoginSuccess }) => {
           </button>
         </form>
         <div className="mt-12 text-center opacity-30">
-          <p className="text-[10px] font-bold text-gray-500 uppercase tracking-widest leading-none tracking-[0.3em]">
+          <p className="text-[10px] font-bold text-gray-500 uppercase leading-none tracking-[0.3em]">
             Powered by AT Protocol
           </p>
         </div>
