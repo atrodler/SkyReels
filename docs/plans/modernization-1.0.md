@@ -119,6 +119,7 @@ the CDN, then at the cache.
 | *Measurement changed: photos at Bluesky's real sizes (see below); phase 3 measured again* | *458* | *971* | | |
 | Phase 4 part 1 (the photo copy that fits the screen; thumbnails in the profile grid and quoted posts) | 386 | 618 | 1,600 / 2,775 | ~550 |
 | Phase 4 part 2 (lists saved with their first page; lists left behind freed after 30 min; neighbour videos buffer 6 s) | 389 | 621 | 1,601 / 2,776 | ~550 |
+| Phase 5 (`@atproto/api` 0.34, `Agent`, Sign in with Bluesky loaded only when used) | 391 | 625 | 1,600 / 2,926 | ~630 |
 
 Phase 1 left in `npm audit`: zod via `@atproto/api` (phase 5) and glob via `@capacitor/cli` (dev only, phase 6).
 
