@@ -31,7 +31,7 @@
 
 ## 3. Missing features
 
-0. **App icon that icon packs (Icon Pack Studio) and Android themed icons can restyle — later (owner 2026-12-13).** Installed from Chrome it can't be done: Chrome builds the app's icon only from PNGs (background and cloud in one picture) and, so far, ignores the manifest's monochrome icon (owner reinstalled: still the PNG). The native Android app (Capacitor) already has the right icon (vector cloud + monochrome layer, `scripts/make-icons.mjs`). Owner's decision: not now, because changes must show at once (the native app needs a new APK for each change). When wanted: a GitHub Actions workflow that builds the APK to download.
+0. **App icon that icon packs (Icon Pack Studio) and Android themed icons can restyle — later (owner 2026-12-13).** Installed from Chrome it can't be done: Chrome builds the app's icon only from PNGs (background and cloud in one picture) and, so far, ignores the manifest's monochrome icon (owner reinstalled: still the PNG). The native Android app (Capacitor) already has the right icon (vector cloud + monochrome layer, `scripts/make-icons.mjs`). Owner's decision: not now, because changes must show at once (the native app needs a new APK for each change). The APK can now be built on GitHub (Actions → *Android APK*, 2026-12-14).
 1. **Add image descriptions (ALT) when creating a post.** [78] Replies have it; the main "Create post" screen (`CreatePostModal`) still sends empty ALT. After it, Settings' "require alt text" can work [84].
 2. **Muted words: expiry date and "exclude people I follow".** [84] Bluesky has both; our add form doesn't.
 3. **Mouse wheel / keyboard in the feeds** (optional, computers only). [88] They use the browser's own snap instead of the touch swipe's feel.
@@ -46,7 +46,7 @@
 ## 5. Code health (invisible for users, fewer future bugs)
 
 1. ~~Move Tailwind from the CDN into the build~~ — done 2026-12-14 with Tailwind v4 keeping v3's look (modernization plan, phase 3).
-2. **Real types for React and the data.** [13, 51] `@types/react` is not installed, so the type check barely protects the components; many `any`. Install it first, then fix the errors it shows.
+2. **Stricter types.** [13, 51] `@types/react` and `@types/react-dom` are installed and every error they showed is fixed (2026-12-14, modernization phase 6). Still `"strict": false`, so many values are `any`; turning strict on is a later, separate job.
 3. **Split `App.tsx`** (~1,400 lines) into smaller files. [15]
 4. **Fewer props passed through many layers** (`ProfileTab`, `SearchTab`, `isAuthenticated`): move shared state to the store. [54, 25]
 5. **One way for drawers to close** (some handle Escape themselves, some rely on the parent). [28]

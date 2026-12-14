@@ -166,3 +166,25 @@ Phase 5 notes:
   (TASKS 2.5, 2.6): deactivated / taken-down accounts, Settings pages OAuth can't use.
 - `npm audit`: zod 3 via `@atproto/*` (fixed only in zod 4, which atproto does not use yet; client-side, low risk);
   glob / minimatch via `@capacitor/cli` (phase 6).
+
+Phase 6 notes:
+- Vite 8.4 (Rolldown) + `@vitejs/plugin-react` 6.3: `vite.config.ts` uses `import.meta.dirname` and
+  `rolldownOptions.output.codeSplitting.groups` (the same vendor chunks as before). Build under 1 s.
+  `npm run analyze` still works.
+- TypeScript 7.0 (native compiler, `tsc --noEmit` ~1.5 s). It turns `strict` on by default; `tsconfig.json` keeps
+  `"strict": false`, as the code always was.
+- `@types/react` 19.3 + `@types/react-dom` 19.3 installed (TASKS 5.2): 7 errors fixed (missing props in
+  `SideMenu`/`CommentDrawer` types, the store's `setSwitchAccount` type, `useRef` initial values, a `videoFit` type);
+  the `ErrorBoundary` workaround is gone.
+- lucide-react 1.91: brand icons are gone (`Facebook` was imported but unused) and 27 of the app's icons were
+  redrawn (link, send, trash, key, bookmark, smile…). To keep the UI the same, those keep their 0.555 drawing
+  (`components/icons/legacyLucide.ts`, lucide's own data with lucide's `createLucideIcon`); checked by rendering all
+  196 icons with both versions (identical, or identical pixels) and with every screenshot.
+- Capacitor stays on 8.7: Capacitor 9's CLI needs Node 24 and Cloudflare builds with Node 22; nothing needs it
+  (the glob / minimatch warning was fixed by updating `rimraf`). `@types/node` stays on 22 (the Node we build with).
+- APK: `.github/workflows/android-apk.yml`, run by hand from GitHub's Actions tab (Node 22, JDK 21, `npm ci`,
+  build, `cap sync`, `gradlew assembleDebug`, the APK as a downloadable artifact). Not run yet from this session
+  (it has no access to GitHub Actions); the owner starts the first run.
+- Sign in with Bluesky on Android: not yet. It needs the app to receive the sign-in return (a custom URL scheme
+  and native client metadata); the button stays hidden there.
+- `npm audit`: only zod 3 via `@atproto/*` is left (see phase 5).

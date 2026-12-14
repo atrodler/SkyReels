@@ -72,8 +72,9 @@ Verification = `npx tsc --noEmit` + `npm run test:ui` (it builds first) + a manu
 ## Known issues
 
 - Branch `testing` on GitHub (`atrodler/SkyReels`); `main` is the stable branch.
-- `npx tsc --noEmit` → 0 errors; `npm run build` passes (warning: main chunk > 500 kB).
-- **`@types/react` / `@types/react-dom` are NOT installed** → all React APIs are typed as `any`, so TS gives little protection in components. `ErrorBoundary` uses `declare readonly props` as a workaround. Installing the types is the proper fix but will surface many new errors (see Task 13/51).
+- `npx tsc --noEmit` → 0 errors (TypeScript 7, the native compiler: ~1.5 s); `npm run build` passes (Vite 8 / Rolldown, under 1 s).
+- `@types/react` / `@types/react-dom` are installed since 2026-12-14 (phase 6), but `tsconfig.json` keeps `"strict": false` (TypeScript 7 turned strict on by default; the code was never strict), so many values are still `any`.
+- **Icons:** lucide-react 1.x redrew some icons; the 0.555 drawings are kept in `components/icons/legacyLucide.ts` (no UI change). A new icon: import it from `lucide-react` in `constants.tsx`.
 - `EMOJI_TAGS` must have unique keys (duplicates silently drop tags — the last one wins). Keep `scripts/patch_tags.mjs` in sync if you edit it.
 - "Save post" really saves since 2026-12-08 (Bluesky's own bookmarks, see *Library drawer*). Block user, mute user and mute thread really work since 2026-12-04 (Task 75); Mute words and Hide Post since 2026-12-03.
 - `@atproto/api` 0.32 (upgraded 2026-12-03 from 0.18): needs **Node 22+**; after pulling run `npm install`.
@@ -97,6 +98,8 @@ The owner writes in Spanish: answer in Spanish, in plain language (they are not 
 Everything still to do lives in `TASKS.md`, by category and most important first (read its handoff first). Done tasks and old session notes: `docs/history/tasks-archive.md`.
 
 ### Android (Capacitor)
+
+The APK is built on GitHub (no Android Studio needed): GitHub → Actions → *Android APK* → *Run workflow*, then download `SkyReels-debug-apk` from the run's Artifacts (`.github/workflows/android-apk.yml`). By hand:
 
 ```bash
 npm run build
