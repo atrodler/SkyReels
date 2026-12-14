@@ -116,6 +116,8 @@ the CDN, then at the cache.
 | Phase 1 + phase 2 part 1 (icons by name, hls.js on demand, emoji + closed drawers lazy, preloaded when idle) | 435 | 760 | 1,599 / 2,771 | 946 |
 | Phase 2 done (vendor chunks) | 423 | 747 | 1,600 / 2,774 | 905 |
 | Phase 3 (Tailwind v4 in the build, no CDN; page process 158 MB at start, was 193) | 402 | 737 | 1,600 / 2,774 + 21 kB CSS (gzip) | 557 |
+| *Measurement changed: photos at Bluesky's real sizes (see below); phase 3 measured again* | *458* | *971* | | |
+| Phase 4 part 1 (the photo copy that fits the screen; thumbnails in the profile grid and quoted posts) | 386 | 618 | 1,600 / 2,775 | ~550 |
 
 Phase 1 left in `npm audit`: zod via `@atproto/api` (phase 5) and glob via `@capacitor/cli` (dev only, phase 6).
 
@@ -124,3 +126,13 @@ Checked by rendering every class (and every class combination written in the cod
 new build and comparing computed styles, then with every screenshot. Where two classes on one element compete,
 the screenshot is the reference (the comparison tool cannot always tell which one v3 applied). CSS is not
 minified a second time (the minifier rounds `rgb(255 255 255 / 0.05)` to `#ffffff0d`): 21 kB gzip.
+
+Phase 4 notes:
+- The test now reports where the page's memory goes (Chrome's memory-infra dump). Almost all of it is decoded
+  pictures (`cc/image_memory`); the JS heap is ~15 MB, so `Post.raw` costs little RAM (it still makes the saved cache
+  bigger).
+- Bluesky's CDN serves each photo twice (checked live 2026-12-14): `feed_thumbnail` fits inside 1000×1000,
+  `feed_fullsize` is the original (seen up to 4000 px). The open-source preset says otherwise; production is what
+  counts. The perf test serves both sizes (2400×3000 and 800×1000) and runs at 1 device pixel per CSS pixel, like
+  a desktop screen. `utils/imageSize.ts` picks the thumbnail only when it has as many pixels as the screen shows,
+  so nothing looks different; on phones (2–3 device pixels per CSS pixel) the original is still used.

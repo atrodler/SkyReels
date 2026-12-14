@@ -17,8 +17,10 @@ import { mockBluesky, BOB, ALICE, mockPost } from './mockBluesky';
 const BUDGET = {
   firstJsKB: 1700,     // the JS files loaded before the app starts (minified, not gzipped)
   totalJsKB: 2900,
-  startMemoryMB: 480,  // baseline 2026-12-14: 437 (lower each phase as the app gets lighter)
-  afterTourMemoryMB: 820, // baseline 2026-12-14: 768
+  // Lowered each phase as the app gets lighter. Phase 4 made the photos real-size (2400×3000 + 800×1000 thumbnail,
+  // was one 1080 px copy): same app, before choosing the copy, 458 at start and 971 after the tour.
+  startMemoryMB: 430,  // phase 4: 386
+  afterTourMemoryMB: 680, // phase 4: 618
 };
 
 const OUT = path.join(process.cwd(), 'test-results', 'perf.json');
@@ -39,6 +41,38 @@ const browserMemoryMB = () => {
   return { total: Math.round(total / 1024), ...Object.fromEntries(Object.entries(byType).map(([k, v]) => [k, Math.round(v / 1024)])) };
 };
 
+/**
+ * Chrome's own memory breakdown of the page process (memory-infra dump): how much is pictures, layers (cc),
+ * JavaScript (v8), the DOM (blink_gc / partition_alloc), fonts and so on. Top-level allocators, in MB.
+ */
+const pageMemoryBreakdown = async (page: Page) => {
+  const browser = page.context().browser()!;
+  const cdp = await browser.newBrowserCDPSession();
+  const events: any[] = [];
+  cdp.on('Tracing.dataCollected', (e: any) => events.push(...e.value));
+  const done = new Promise<void>((resolve) => cdp.once('Tracing.tracingComplete', () => resolve()));
+  await cdp.send('Tracing.start', { traceConfig: { includedCategories: ['disabled-by-default-memory-infra'], memoryDumpConfig: { triggers: [] } } } as any);
+  await cdp.send('Tracing.requestMemoryDump', { levelOfDetail: 'detailed' } as any).catch(() => undefined);
+  await cdp.send('Tracing.end');
+  await done;
+  await cdp.detach();
+  const renderers = new Set(events.filter((e) => e.name === 'process_name' && /Renderer/.test(e.args?.name)).map((e) => e.pid));
+  const byPid: Record<number, Record<string, number>> = {};
+  for (const e of events) {
+    const allocators = e.args?.dumps?.allocators;
+    if (e.ph !== 'v' || !allocators || !renderers.has(e.pid)) continue;
+    const top: Record<string, number> = (byPid[e.pid] ??= {});
+    for (const [name, a] of Object.entries<any>(allocators)) {
+      if (name.split('/').length > (name.startsWith('cc/') ? 3 : 1)) continue;
+      const size = parseInt(a.attrs?.effective_size?.value ?? a.attrs?.size?.value ?? '0', 16);
+      top[name] = (top[name] ?? 0) + size;
+    }
+  }
+  // The page under test is the biggest renderer.
+  const main = Object.values(byPid).sort((a, b) => (b.malloc ?? 0) + (b.partition_alloc ?? 0) - (a.malloc ?? 0) - (a.partition_alloc ?? 0))[0] ?? {};
+  return Object.fromEntries(Object.entries(main).map(([k, v]) => [k, Math.round(v / 1048576)]).filter(([, v]) => (v as number) >= 1).sort((a, b) => (b[1] as number) - (a[1] as number)));
+};
+
 const metrics = async (page: Page) => {
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('HeapProfiler.collectGarbage');
@@ -49,18 +83,22 @@ const metrics = async (page: Page) => {
     return (s.backdropFilter && s.backdropFilter !== 'none') || s.filter.includes('blur');
   }).length);
   const mem = browserMemoryMB();
-  return { memoryMB: mem.total, processes: mem, jsHeapMB: Math.round(m.JSHeapUsedSize / 1e6), domNodes: m.Nodes, blurElements: blurs };
+  const breakdown = await pageMemoryBreakdown(page).catch((e) => ({ error: String(e).slice(0, 200) }));
+  return { memoryMB: mem.total, processes: mem, breakdown, jsHeapMB: Math.round(m.JSHeapUsedSize / 1e6), domNodes: m.Nodes, blurElements: blurs };
 };
 
 test('how heavy the app is', async ({ page }) => {
   test.setTimeout(300_000);
-  // A real-size photo (like Bluesky's 1080 px ones), in a few colours.
-  const photos = await Promise.all(['#2b6cb0', '#c05621', '#2f855a', '#6b46c1'].map((c, i) => sharp({
-    create: { width: 1080, height: 1350, channels: 3, background: c },
-  }).composite([{ input: Buffer.from(`<svg width="1080" height="1350"><circle cx="${300 + i * 150}" cy="600" r="380" fill="white" fill-opacity="0.35"/></svg>`) }]).jpeg({ quality: 82 }).toBuffer()));
+  // Photos in Bluesky's two sizes (checked on its CDN 2026-12-14): the original (here 2400×3000, a phone
+  // photo) and the thumbnail, which fits inside 1000×1000 (800×1000). In a few colours.
+  const photo = (c: string, i: number, w: number, h: number) => sharp({ create: { width: w, height: h, channels: 3, background: c } })
+    .composite([{ input: Buffer.from(`<svg width="${w}" height="${h}"><circle cx="${(300 + i * 150) * w / 1080}" cy="${600 * w / 1080}" r="${380 * w / 1080}" fill="white" fill-opacity="0.35"/></svg>`) }]).jpeg({ quality: 82 }).toBuffer();
+  const colours = ['#2b6cb0', '#c05621', '#2f855a', '#6b46c1'];
+  const fulls = await Promise.all(colours.map((c, i) => photo(c, i, 2400, 3000)));
+  const thumbs = await Promise.all(colours.map((c, i) => photo(c, i, 800, 1000)));
   await mockBluesky(page);
-  await page.route(/img\.mock\.test\/perf-/, (route) => route.fulfill({ contentType: 'image/jpeg', headers: { 'access-control-allow-origin': '*' }, body: photos[Number(/perf-(\d+)/.exec(route.request().url())![1]) % photos.length] }));
-  const img = (n: number) => ({ thumb: `https://img.mock.test/perf-${n}-thumb.jpg`, fullsize: `https://img.mock.test/perf-${n}.jpg`, alt: '', aspectRatio: { width: 1080, height: 1350 } });
+  await page.route(/img\.mock\.test\/perf-/, (route) => route.fulfill({ contentType: 'image/jpeg', headers: { 'access-control-allow-origin': '*' }, body: (route.request().url().includes('-thumb') ? thumbs : fulls)[Number(/perf-(\d+)/.exec(route.request().url())![1]) % colours.length] }));
+  const img = (n: number) => ({ thumb: `https://img.mock.test/perf-${n}-thumb.jpg`, fullsize: `https://img.mock.test/perf-${n}.jpg`, alt: '', aspectRatio: { width: 2400, height: 3000 } });
   const feedPage = (cursor: number) => Array.from({ length: PAGE_SIZE }, (_, i) => {
     const n = cursor * PAGE_SIZE + i;
     const embed = n % 3 === 0

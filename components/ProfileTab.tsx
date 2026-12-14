@@ -146,7 +146,7 @@ const PostGrid: React.FC<{ posts: Post[]; isLoading: boolean; isFetchingMore: bo
                     className="relative group cursor-pointer overflow-hidden rounded-[12px] bg-[#1a1a1a] aspect-[3/4] hover:opacity-100 opacity-95 transition-opacity"
                 >
                     {post.imageUrl ? (
-                        <img loading="lazy" src={post.imageUrl} className={`w-full h-full object-cover transition-transform duration-500 group-hover:scale-105 ${post.contentWarning ? 'blur-xl scale-110' : ''}`} alt="" />
+                        <img loading="lazy" src={post.thumbUrl || post.imageUrl} className={`w-full h-full object-cover transition-transform duration-500 group-hover:scale-105 ${post.contentWarning ? 'blur-xl scale-110' : ''}`} alt="" />
                     ) : (
                         <PaperTextThumbnail text={post.contentWarning ? '' : post.text} accent={accent} />
                     )}

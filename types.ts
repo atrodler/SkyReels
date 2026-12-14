@@ -56,6 +56,9 @@ export interface Post {
   // Fix: Added missing thumbUrl property to Post interface to resolve property access errors in SearchTab and atp services
   thumbUrl?: string;
   images?: string[];
+  /** Gallery only, aligned with `images`: Bluesky's small copy of each photo and its shape (width / height). */
+  imageThumbs?: string[];
+  imageRatios?: (number | undefined)[];
   imageAlts?: string[];
   aspectRatio?: number;
   likesCount: number;

@@ -1,8 +1,12 @@
 import React, { useState, useRef } from 'react';
 import { SWIPE_SLOP_PX } from '../config';
+import { feedImageSrc } from '../utils/imageSize';
 
 interface ImageGalleryProps {
     images: string[];
+    /** Aligned with `images`: each photo's small copy and shape, to load the small one when it looks the same. */
+    thumbs?: string[];
+    ratios?: (number | undefined)[];
     alts?: string[];
     isActive: boolean;
     isFocused: boolean;
@@ -11,7 +15,7 @@ interface ImageGalleryProps {
     fit?: 'cover' | 'contain';
 }
 
-export const ImageGallery: React.FC<ImageGalleryProps> = React.memo(({ images, alts, isActive, isFocused, onImageLoad, fit = 'cover' }) => {
+export const ImageGallery: React.FC<ImageGalleryProps> = React.memo(({ images, thumbs, ratios, alts, isActive, isFocused, onImageLoad, fit = 'cover' }) => {
     const [activeImageIndex, setActiveImageIndex] = useState(0);
     const [galleryDragOffset, setGalleryDragOffset] = useState(0);
     const isDraggingGallery = useRef(false);
@@ -71,7 +75,7 @@ export const ImageGallery: React.FC<ImageGalleryProps> = React.memo(({ images, a
                 {images.map((src, idx) => (
                     <img
                         key={idx}
-                        src={src}
+                        src={feedImageSrc(src, thumbs?.[idx], ratios?.[idx], fit as 'cover' | 'contain')}
                         alt={alts?.[idx] || `Image ${idx + 1}`}
                         loading={isActive && Math.abs(idx - activeImageIndex) <= 1 ? 'eager' : 'lazy'}
                         className={`block h-full object-${fit} flex-shrink-0 pointer-events-none`}

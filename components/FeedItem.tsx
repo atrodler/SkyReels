@@ -15,6 +15,7 @@ import { useVideoPlayback } from '../hooks/useVideoPlayback';
 import { hapticLight } from '../services/capacitor';
 import { useBackOverlay } from '../hooks/useBackState';
 import { recordView, HISTORY_SEEN_MS } from '../utils/viewHistory';
+import { feedImageSrc } from '../utils/imageSize';
 
 // Only access localStorage on client-side
 const FOCUS_EASE = 'cubic-bezier(0.32, 0.72, 0, 1)';
@@ -170,6 +171,8 @@ const FeedItem: React.FC<FeedItemProps> = ({
     // Playback settings from the post menu (stored on this device, for every video).
     const playbackRate: number = isStoryMode ? 1 : (settings?.playbackRate ?? 1);
     const fit: 'cover' | 'contain' = settings?.videoFit === 'contain' ? 'contain' : (objectFit as 'cover' | 'contain');
+    // The photo's small copy when it has enough pixels for this screen (utils/imageSize.ts): same look, less memory.
+    const photoSrc = activePost && !activePost.videoUrl ? feedImageSrc(activePost.imageUrl, activePost.thumbUrl, activePost.aspectRatio, fit) : activePost?.imageUrl;
     const autoScroll = !isStoryMode && !!settings?.autoScroll;
     const loopVideo = !isStoryMode && !autoScroll;
 
@@ -292,7 +295,7 @@ const FeedItem: React.FC<FeedItemProps> = ({
         setIsExpanded(false);
         // A photo already loaded (from the cache, before this ran) keeps the shape it was read with.
         const shown = panRef.current;
-        const loadedShape = shown?.complete && shown.naturalWidth && shown.src === activePost.imageUrl ? shown.naturalWidth / shown.naturalHeight : null;
+        const loadedShape = shown?.complete && shown.naturalWidth && shown.src === photoSrc ? shown.naturalWidth / shown.naturalHeight : null;
         setAspectRatio(loadedShape || activePost.aspectRatio || null);
         if (activePost.imageUrl !== prevImageRef.current) {
             setImageLoaded(false);
@@ -594,6 +597,8 @@ const FeedItem: React.FC<FeedItemProps> = ({
                             // ── Multi-image gallery ──
                             <ImageGallery
                                 images={activePost.images}
+                                thumbs={activePost.imageThumbs}
+                                ratios={activePost.imageRatios}
                                 alts={activePost.imageAlts}
                                 isActive={isActive}
                                 isFocused={isFocused}
@@ -608,7 +613,7 @@ const FeedItem: React.FC<FeedItemProps> = ({
                             >
                                 <img
                                     ref={panRef}
-                                    src={activePost.imageUrl}
+                                    src={photoSrc}
                                     alt={activePost.imageAlts?.[0] || `Post by ${activePost.author.displayName}`}
                                     loading={isActive ? "eager" : "lazy"}
                                     className={`pointer-events-none block w-full h-full transition-opacity duration-200 ${imageLoaded ? 'opacity-100' : 'opacity-0'} object-${fit} ${photoFrame.pans ? 'photo-pan' : ''}`}
@@ -619,7 +624,7 @@ const FeedItem: React.FC<FeedItemProps> = ({
                             </div>
                         ) : activePost.imageUrl ? (
                             <img
-                                src={activePost.imageUrl}
+                                src={photoSrc}
                                 alt={activePost.imageAlts?.[0] || `Post by ${activePost.author.displayName}`}
                                 loading={isActive ? "eager" : "lazy"}
                                 className={`pointer-events-none block w-full h-full transition-opacity duration-200 ${imageLoaded ? 'opacity-100' : 'opacity-0'} object-${fit}`}
@@ -647,7 +652,7 @@ const FeedItem: React.FC<FeedItemProps> = ({
                                             <p className="text-xs text-gray-200 line-clamp-3">{activePost.quotedPost.text}</p>
                                             {activePost.quotedPost.imageUrl && (
                                                 <div className="mt-2 rounded-lg overflow-hidden h-20 w-full relative">
-                                                    <img src={activePost.quotedPost.imageUrl} className="w-full h-full object-cover" />
+                                                    <img src={activePost.quotedPost.thumbUrl || activePost.quotedPost.imageUrl} className="w-full h-full object-cover" />
                                                 </div>
                                             )}
                                         </div>
@@ -761,7 +766,7 @@ const FeedItem: React.FC<FeedItemProps> = ({
                         {isQuoteScenarioB && activePost.quotedPost && (
                             <div className="mt-2 mb-1 bg-white/10 backdrop-blur-md rounded-lg p-2 border border-white/10 flex items-center gap-2 max-w-[85%] cursor-pointer active:scale-95 transition-transform" onClick={(e) => { e.stopPropagation(); setViewingQuotedPost(activePost.quotedPost!); setIsPaused(true); }}>
                                 {activePost.quotedPost.imageUrl ? (
-                                    <img src={activePost.quotedPost.imageUrl} className="w-16 h-16 rounded-md object-cover bg-black flex-shrink-0" alt="" />
+                                    <img src={activePost.quotedPost.thumbUrl || activePost.quotedPost.imageUrl} className="w-16 h-16 rounded-md object-cover bg-black flex-shrink-0" alt="" />
                                 ) : (
                                     <div className="w-16 h-16 rounded-md bg-white/10 flex items-center justify-center flex-shrink-0"><Icons.MessageSquare size={18} /></div>
                                 )}

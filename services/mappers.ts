@@ -92,6 +92,8 @@ export const mapPostToLocal = (postView: any): Post => {
    let thumbUrl = '';
    let videoUrl = '';
    let images: string[] = [];
+   let imageThumbs: string[] = [];
+   let imageRatios: (number | undefined)[] = [];
    let imageAlts: string[] = [];
    let aspectRatio: number | undefined;
 
@@ -127,7 +129,10 @@ export const mapPostToLocal = (postView: any): Post => {
 
       if (embedImages && embedImages.length > 0) {
          // Collect all image URLs and alt text for gallery support
-         images = embedImages.map((img: any) => img.fullsize || img.thumb || '').filter(Boolean);
+         const shown = embedImages.filter((img: any) => img.fullsize || img.thumb);
+         images = shown.map((img: any) => img.fullsize || img.thumb);
+         imageThumbs = shown.map((img: any) => img.thumb || img.fullsize);
+         imageRatios = shown.map((img: any) => img.aspectRatio?.width > 0 && img.aspectRatio?.height > 0 ? img.aspectRatio.width / img.aspectRatio.height : undefined);
          imageAlts = embedImages.map((img: any) => img.alt || '');
          imageUrl = imageUrl || images[0];
          thumbUrl = thumbUrl || embedImages[0].thumb || images[0];
@@ -172,7 +177,11 @@ export const mapPostToLocal = (postView: any): Post => {
          imageUrl = quotedPost.imageUrl;
          thumbUrl = quotedPost.thumbUrl;
          if (!aspectRatio && quotedPost.aspectRatio) aspectRatio = quotedPost.aspectRatio;
-         if (quotedPost.images && quotedPost.images.length > 0) images = quotedPost.images;
+         if (quotedPost.images && quotedPost.images.length > 0) {
+            images = quotedPost.images;
+            imageThumbs = quotedPost.imageThumbs || [];
+            imageRatios = quotedPost.imageRatios || [];
+         }
       }
    }
 
@@ -189,6 +198,9 @@ export const mapPostToLocal = (postView: any): Post => {
       aspectRatio,
       // Only set images array when there are multiple (single-image posts use imageUrl)
       images: images.length > 1 ? images : undefined,
+      // Aligned with `images`: the small copy and the shape of each (see utils/imageSize.ts).
+      imageThumbs: images.length > 1 ? imageThumbs : undefined,
+      imageRatios: images.length > 1 ? imageRatios : undefined,
       imageAlts: imageAlts.length > 0 ? imageAlts : undefined,
       likesCount: postView.likeCount || 0,
       commentsCount: postView.replyCount || 0,
