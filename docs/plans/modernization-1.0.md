@@ -114,5 +114,13 @@ the CDN, then at the cache.
 |---|---|---|---|---|
 | Baseline | 437 | 768 | 3,229 / 3,429 | 1,956 |
 | Phase 1 + phase 2 part 1 (icons by name, hls.js on demand, emoji + closed drawers lazy, preloaded when idle) | 435 | 760 | 1,599 / 2,771 | 946 |
+| Phase 2 done (vendor chunks) | 423 | 747 | 1,600 / 2,774 | 905 |
+| Phase 3 (Tailwind v4 in the build, no CDN; page process 158 MB at start, was 193) | 402 | 737 | 1,600 / 2,774 + 21 kB CSS (gzip) | 557 |
 
 Phase 1 left in `npm audit`: zod via `@atproto/api` (phase 5) and glob via `@capacitor/cli` (dev only, phase 6).
+
+Phase 3 notes: Tailwind 4.3.5 via `@tailwindcss/vite`; `index.css` + `scripts/tailwind-v3-compat.ts` keep v3's look.
+Checked by rendering every class (and every class combination written in the code) with the v3 CDN and with the
+new build and comparing computed styles, then with every screenshot. Where two classes on one element compete,
+the screenshot is the reference (the comparison tool cannot always tell which one v3 applied). CSS is not
+minified a second time (the minifier rounds `rgb(255 255 255 / 0.05)` to `#ffffff0d`): 21 kB gzip.
