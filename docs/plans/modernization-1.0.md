@@ -122,6 +122,7 @@ the CDN, then at the cache.
 | Phase 5 (`@atproto/api` 0.34, `Agent`, Sign in with Bluesky loaded only when used) | 391 | 625 | 1,600 / 2,926 | ~630 |
 | Phase 6 (Vite 8, TypeScript 7, React types, lucide 1.x) | 393 | 624 | 1,579 / 2,872 | ~650 |
 | Phase 7 (unused code and sample data removed, `App.tsx` split started) | 389 | 626 | 1,578 / 2,871 | ~680 |
+| **Phase 8, final** (3 runs) | 391–394 | 623–625 | 1,578 / 2,871 | 635–704 |
 
 Phase 1 left in `npm audit`: zod via `@atproto/api` (phase 5) and glob via `@capacitor/cli` (dev only, phase 6).
 
@@ -207,4 +208,26 @@ Phase 7 notes:
 - Not done, for the owner (TASKS 1.0): the Stories button shows an always-empty menu; removing it changes the UI.
 - Full suite: mobile 322, desktop 17, android 41, all passed; perf passed.
 - Left for later (TASKS 5.3–5.6): more of `App.tsx`, shared state in the store, one way to close drawers, prop names.
+
+Phase 8 notes:
+- Unit tests with Vitest 5 (`npm run test:unit`, `tests/unit/*.unit.ts(x)`, ~0.3 s, also in the pre-commit hook):
+  `mappers` (profiles; text, photo, gallery, video, link card and quote posts; replies with GIFs and photos; the
+  times and short numbers), `richtext` (facets by UTF-8 bytes after emojis and accents, mentions and tags calling
+  back, non-web links not clickable, links / domains / handles / tags without facets), `imageSize` and the
+  notification grouping rules. 32 tests.
+- Faster full suite (TASKS 6.2): `PW_WORKERS=3 npm run test:ui` in a cloud session runs everything (mobile,
+  desktop, android) in ~12 min instead of ~30. The default stays 1 (the owner's PC). Under that load two timing
+  tests can fail once: the resume test now waits for the saved cache instead of a fixed 1.5 s; the Explore glow
+  test checks the fade 120 ms in (passes alone, 3 of 3) — run a failed one again on its own before believing it.
+- Final full run (3 workers): 379 passed, 1 failed (the Explore glow timing test above, which passes alone).
+
+**Result of the plan** (from the baseline, same machine and test):
+- JS loaded at start: 3,229 → 1,578 kB (−51%); all JS: 3,429 → 2,871 kB (−16%), the rest loads only when used.
+- Start: ~1,960 → ~660 ms (about 3× faster).
+- Memory (the measurement with Bluesky's real photo sizes, from phase 3): at start 458 → ~393 MB (−14%), after the
+  tour 971 → ~624 MB (−36%). With the first, lighter photos: 437 → 391 at start, 768 → 624 after the tour.
+- Tailwind compiled at build time (no CDN, no runtime compiler), latest majors everywhere except Capacitor 8 (Node 22
+  on Cloudflare), `@atproto/api` 0.34 with Sign in with Bluesky, React types on, no unused code (`npx knip`),
+  no sample data, unit tests, an APK built on GitHub.
+- Not changed, on purpose: every screen looks and behaves as before (screenshots identical).
 

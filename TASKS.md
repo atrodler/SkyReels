@@ -63,7 +63,7 @@
 ## 6. Tests
 
 1. ~~Unit tests for `services/mappers.ts` and `utils/richtext.tsx`~~ — done 2026-12-14 (`npm run test:unit`, Vitest, `tests/unit/`; also `imageSize` and notification grouping). More pure helpers can get theirs (`feedRules`, `moderation`, `share`).
-2. **Make the full suite faster** (now ~28 min): parallel workers in the cloud, or split slow specs. [92]
+2. ~~Make the full suite faster~~ — 2026-12-14: `PW_WORKERS=3 npm run test:ui` in the cloud, ~12 min instead of ~30 (the owner's PC keeps 1). Timing tests (animations measured mid-way) can fail under that load: rerun one alone before believing it.
 3. **Test that a failed like / follow / repost undoes itself correctly.** [59]
 4. **Test with a real account:** login, like, repost (today only the fake server). [60]
 5. **Automatic accessibility check** (axe-core). [61]
