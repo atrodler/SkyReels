@@ -15,7 +15,7 @@ import { mockBluesky, BOB, ALICE, mockPost } from './mockBluesky';
 
 /** The last accepted numbers (raise them only on purpose; lower them as the app gets lighter). */
 const BUDGET = {
-  firstJsKB: 1700,     // the JS file loaded first (minified, not gzipped)
+  firstJsKB: 1700,     // the JS files loaded before the app starts (minified, not gzipped)
   totalJsKB: 2900,
   startMemoryMB: 480,  // baseline 2026-12-14: 437 (lower each phase as the app gets lighter)
   afterTourMemoryMB: 820, // baseline 2026-12-14: 768
@@ -107,8 +107,9 @@ test('how heavy the app is', async ({ page }) => {
   const assets = path.join(process.cwd(), 'dist', 'assets');
   const js = readdirSync(assets).filter((f) => f.endsWith('.js')).map((f) => ({ f, kb: Math.round(statSync(path.join(assets, f)).size / 1024) }));
   const html = readFileSync(path.join(process.cwd(), 'dist', 'index.html'), 'utf8');
-  const entry = /src="\/assets\/([^"]+\.js)"/.exec(html)?.[1];
-  const firstJsKB = js.find((x) => x.f === entry)?.kb ?? 0;
+  // Everything loaded before the app starts: the entry script plus the files it preloads (vendor chunks).
+  const first = [...html.matchAll(/(?:src|href)="\/assets\/([^"]+\.js)"/g)].map((m) => m[1]);
+  const firstJsKB = js.filter((x) => first.includes(x.f)).reduce((s, x) => s + x.kb, 0);
   const totalJsKB = js.reduce((s, x) => s + x.kb, 0);
 
   const result = { date: new Date().toISOString(), startMs, firstJsKB, totalJsKB, jsFiles: js.length, start, afterFeed, afterTour };
