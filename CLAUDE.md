@@ -35,7 +35,7 @@ Several areas often meet (e.g. a new drawer opened from the profile = `drawers.m
 
 ## Setup
 
-Requirements: Node.js 20+ (developed on Node 24 / npm 11). Android builds additionally need JDK 21 + Android SDK (`ANDROID_HOME`, or `android/local.properties` with `sdk.dir=`).
+Requirements: Node.js 22+ (`@atproto/api` needs it; developed on Node 24 / npm 11, Cloudflare builds with 22). Android builds additionally need JDK 21 + Android SDK (`ANDROID_HOME`, or `android/local.properties` with `sdk.dir=`).
 
 ```bash
 npm install                 # also runs `prepare` → installs husky git hooks
@@ -52,12 +52,11 @@ npm run build          # Production build → dist/
 npm run preview        # Preview production build locally (port 4173)
 npm run build:android  # vite build + npx cap sync android
 npm run analyze        # Bundle treemap → dist/stats.html (POSIX env syntax: works on Linux/macOS/Git Bash, not cmd/PowerShell)
-npm run icons          # One-shot: public/icon-*.png → .webp (uses sharp)
 npx tsc --noEmit       # Type check
 npm run test:unit      # Unit tests (Vitest, tests/unit/*.unit.ts, < 1 s; also run by the pre-commit hook)
 npx knip               # Unused files, exports and dependencies (knip.json); keep it clean
 npm run perf           # Memory/size measurement with budgets (tests/perf.spec.ts → test-results/perf.json)
-npm run test:ui        # Playwright: screenshots of the main screens + session, dock, back and swipe tests (~12-20 min)
+npm run test:ui        # Playwright: screenshots of the main screens + behaviour tests (~30 min in the cloud, ~12 with PW_WORKERS=3)
 npm run test:ui:update # Re-approve screenshots — ONLY after reviewing an intentional UI change
 ```
 
@@ -77,9 +76,9 @@ Verification = `npx tsc --noEmit` + `npm run test:unit` + `npm run test:ui` (it 
 - `npx tsc --noEmit` → 0 errors (TypeScript 7, the native compiler: ~1.5 s); `npm run build` passes (Vite 8 / Rolldown, under 1 s).
 - `@types/react` / `@types/react-dom` are installed since 2026-12-14 (phase 6), but `tsconfig.json` keeps `"strict": false` (TypeScript 7 turned strict on by default; the code was never strict), so many values are still `any`.
 - **Icons:** lucide-react 1.x redrew some icons; the 0.555 drawings are kept in `components/icons/legacyLucide.ts` (no UI change). A new icon: import it from `lucide-react` in `constants.tsx`.
-- `EMOJI_TAGS` must have unique keys (duplicates silently drop tags — the last one wins). Keep `scripts/patch_tags.mjs` in sync if you edit it.
+- `EMOJI_TAGS` (`components/EmojiDrawer.tsx`) must have unique keys (duplicates silently drop tags — the last one wins). `scripts/patch_tags.mjs` is an old one-shot script that once rewrote it; edit the drawer's list directly.
 - "Save post" really saves since 2026-12-08 (Bluesky's own bookmarks, see *Library drawer*). Block user, mute user and mute thread really work since 2026-12-04 (Task 75); Mute words and Hide Post since 2026-12-03.
-- `@atproto/api` 0.32 (upgraded 2026-12-03 from 0.18): needs **Node 22+**; after pulling run `npm install`.
+- `@atproto/api` 0.34 (2026-12-14) and `@atproto/oauth-client-browser` 0.6: need **Node 22+**; after pulling run `npm install`. `npm audit` lists zod 3 inside them (TASKS 2.7).
 
 ## Working on this project
 
@@ -91,7 +90,7 @@ The owner writes in Spanish: answer in Spanish, in plain language (they are not 
 - **Two ways of working** (decided 2026-12-03):
   - *Local (Remote Control session on their PC):* git, `npm install`, `npm run dev`. They test on their phone at `http://<PC IP>:3000` (was `192.168.1.37`). A dev server started by Claude stops after 2 hours: say so, and give them `npm run dev` to run themselves.
   - *Cloud session (Anthropic servers):* code changes and tests, then push to `testing`; the owner runs `git pull origin testing` (+ `npm install` if dependencies changed) on the PC to try it. Don't work in both places at once.
-- **Tests in the cloud work** (Task 81, 2026-12-03): Chromium + the `linux` screenshot set; full suite ~8.5 min. On Linux the header's "Following" label is drawn in one of two ways at random (~0.5 px), so it is masked in the 4 feed screenshots only (`linuxMask` in `tests/visual.spec.ts`); a mask paints over covered elements too, so never apply it to other screens.
+- **Tests in the cloud work** (Task 81, 2026-12-03): Chromium + the `linux` screenshot set; full suite ~30 min, ~12 min with `PW_WORKERS=3`. On Linux the header's "Following" label is drawn in one of two ways at random (~0.5 px), so it is masked in the 4 feed screenshots only (`linuxMask` in `tests/visual.spec.ts`); a mask paints over covered elements too, so never apply it to other screens.
 - **Coming back to the app in development:** a phone drops Vite's live connection in the background, and Vite then reloads the page; `index.tsx` skips that reload when the disconnect happens while hidden or within 5 s of showing again (that page stops getting live updates: reload by hand for new code). Restarting the dev server while the page is on screen still reloads it.
 - **Service worker in development:** `public/sw.js` is also active with `npm run dev` and can serve old code. To test changes in a browser: DevTools → Application → Service workers → *Bypass for network*, then `Ctrl+Shift+R` (Task 80).
 
@@ -143,20 +142,20 @@ AT Proto API (bsky.social)
 |---|---|
 | `App.tsx` | Root component (~1,320 lines). Manages five tabs, vertical feed snap-scroll, selected feed/algorithm, Capacitor init, `isAnyDrawerOpen` (OR of all drawer flags). The Home header's feed pill is `components/HomeFeedSelector.tsx` (App keeps its menus' open state); the store drawers' back steps are `hooks/useDrawerBackHistory.ts`. |
 | `store/useAppStore.tsx` | React Context — all drawer/modal flags, context objects (selected post, viewing user, etc.), playback state (`isPaused`, `isUserPaused`, `isScrubbing`, `isGlobalMuted`, `isFocusLocked`), and `settings` (default: `{ hideTextOnly: true }`). |
-| `services/atp.ts` | Shared `BskyAgent` → `bsky.social` (created by `createAgent()`, which also stores renewed tokens via `persistSession`). All AT Proto API calls. Multi-account sessions in `localStorage`: `SKYREELS_SESSIONS` (array) + `SKYREELS_ACTIVE_DID`. Old single-session key auto-migrates. |
+| `services/atp.ts` | The shared `agent`: one `Agent` (`BskyAgent` is deprecated) over `AccountSession`, which holds the signed-in account's session — an app-password `CredentialSession` (renewed tokens are stored as they change) or a Sign in with Bluesky one (`services/oauth.ts`). `agent.did` is the signed-in account; `signedInUser()` stands in while its profile loads. All AT Proto API calls. Multi-account sessions in `localStorage`: `SKYREELS_SESSIONS` (array) + `SKYREELS_ACTIVE_DID`. Old single-session key auto-migrates. |
 | `services/mappers.ts` | Pure transformers: AT Proto → `Post`/`User`/`Comment`. `aspectRatio` is extracted here so the UI can pre-size containers before media loads (zero layout shift). |
 | `services/capacitor.ts` | Native bridge wrappers (StatusBar, SplashScreen, Haptics, back button). All functions are safe no-ops in a browser. `onHardwareBack` handler returning `false` closes the app. |
 | `services/backNavigation.ts` + `hooks/useBackState.ts` | Back history: one browser history entry per step (see *Back navigation*). `components/ExitHint.tsx` shows "Press back again to exit". |
 | `hooks/useSwipePager.ts` | Touch swipes between posts in the three vertical feeds (see *Swiping between posts*). |
 | `hooks/useTabSwipe.ts` | Horizontal touch swipes between the menu, tabs and Search sections (see *Swiping between posts*). |
-| `hooks/useQueries.ts` | All TanStack Query hooks + centralized `queryKeys` factory. Mutations (like/unlike, follow/unfollow, repost, feed toggle) with optimistic updates live here. `updatePostInCache` walks all infinite caches to update posts in-place. |
+| `hooks/useQueries.ts` | All TanStack Query hooks + centralized `queryKeys` factory. Mutations (like/unlike, follow/unfollow, repost/undo) with optimistic updates live here. `updatePostInCache` walks all infinite caches to update posts in-place. |
 | `hooks/useVideoPlayback.ts` | HLS lifecycle (via `hls.js`). **Two separate effects**: (1) HLS init on `videoUrl`/mount change; (2) play/pause on `isActive`/`isPaused`/`isScrubbing` change. This split prevents HLS re-init on every play/pause toggle. |
 | `hooks/useAppInitialization.ts` | Session resume, old-format migration, multi-account profile loading. `switchAccount` reloads the page to flush the query cache. |
 | `hooks/useGestures.ts` + `components/RefreshIndicator.tsx` | Pull to refresh, the same on every screen (Home, Explore/Feeds/Trends, search results, Profile, Messages, Notifications): logarithmic resistance `Math.pow(diff, 0.85)`, 70 px threshold. Starts when the list is at its top and the finger goes down, also mid-gesture (scroll back up, keep going); sideways swipes are ignored. Spread `pullHandlers` on the scroller, move the content with `pullContentStyle` (or `pullTransform(rest)` + `pullTransitionCss`: CSS variables, the pull is not React state), and put one `RefreshIndicator pull={pull}` next to it, above the content and below any header (`top`, `rest`, `pillFrom`; round 2 in `docs/specs/navigation.md`). Look: design "P1" (owner 2026-12-05, `docs/design/pull-refresh/`): a dotted gap whose edges get 24 px round corners as you pull — dotted `Corner` pieces cover the corners of the content below and of the header above, so no screen needs its own rounding. Covered by `tests/pullrefresh.spec.ts`. |
-| `tests/` | Playwright tests with a fake Bluesky (`mockBluesky.ts`): `visual` (screenshots), `dock`, `docktap`, `layers`, `session`, `back`, `swipe`, `tabswipe`, `feeds`, `drawerdrag`, `pullrefresh`, `profile`, `settings`, `share`, `notifications`, `notifkinds` (every kind of notification), `search`, `moderation`, `composer`. The fake server keeps the preferences/settings the app writes (`mockBluesky(page)` returns `{ state }`: `preferences`, `notificationPreferences`, `declaration`, `writes`). |
+| `tests/` | Playwright tests with a fake Bluesky (`mockBluesky.ts`): `visual` (screenshots), `back`, `comments`, `composer`, `dock`, `docktap`, `drawerdrag`, `explore`, `feedfeedback`, `feeds`, `layers`, `library`, `messages`, `moderation`, `notifications`, `notifkinds` (every kind of notification), `profile`, `profilemenu`, `pullrefresh`, `replies`, `report`, `resume`, `search`, `session`, `settings`, `share`, `swipe`, `tabswipe`, `trends`; `perf` (weight and memory, `npm run perf`). `tests/unit/` holds the Vitest unit tests (`npm run test:unit`). The fake server keeps the preferences/settings the app writes (`mockBluesky(page)` returns `{ state }`: `preferences`, `notificationPreferences`, `declaration`, `writes`). |
 | `hooks/useImagePreload.ts` | Preloads cover images for the next N posts to prevent black flashes. |
-| `types.ts` | Canonical types: `User`, `Post`, `Comment`, `Notification`, `Conversation`, `StoryGroup`, `Tab` enum. |
-| `constants.tsx` | Lucide icon re-exports, mock/fallback data, `MOCK_SETTINGS_STRUCTURE` (6 declarative categories, `isFunctional` flag, `atpType`/`atpKey` for AT Proto preference mapping). |
+| `types.ts` | Canonical types: `User`, `Post`, `Comment`, `Notification`, `Conversation`, `StoryGroup`. |
+| `constants.tsx` | The `Icons` the app uses, imported by name from lucide-react (an `import *` would ship all of them); the ones lucide 1.x redrew come from `components/icons/legacyLucide.ts`. Also `PUBLIC_SERVERS` and the `linkifyText` re-export. No sample data (removed 2026-12-14). |
 | `utils/richtext.tsx` | `linkifyText(text, onHandleClick?, facets?, onTagClick?)` — facet-aware (byte offsets via TextEncoder) or regex fallback. |
 
 ### State management pattern

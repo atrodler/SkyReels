@@ -72,7 +72,6 @@ Measured by `npm run perf` (budgets that fail if it gets heavier; numbers per ph
 3. **Fewer props passed through many layers** (`ProfileTab`, `SearchTab`, `isAuthenticated`): move shared state to the store. [54, 25]
 4. **One way for drawers to close** (some handle Escape themselves, some rely on the parent). [28]
 5. **Consistent names for props** (`handleX` / `onX` / `setX`). [52]
-6. **`CLAUDE.md` has a few stale lines:** `@atproto/api` 0.32 (now 0.34), `BskyAgent` in *Key files* (now one `Agent` over `AccountSession`), `constants.tsx` "mock data / `MOCK_SETTINGS_STRUCTURE`" (gone: it holds the icons), `types.ts` "`Tab` enum" (removed), `npm run icons` (one-shot, see section 0), "full suite ~8.5 min" (now ~30, or ~12 with 3 workers). Fix together with the 1.0 docs, or before if they mislead.
 
 ## 6. Tests
 
@@ -120,6 +119,7 @@ Measured by `npm run perf` (budgets that fail if it gets heavier; numbers per ph
 
 ## Recently done
 
+- 2026-12-14: `CLAUDE.md` stale lines fixed (`@atproto/api` 0.34 and the `Agent`, Node 22+, test list and times, `constants.tsx`, `types.ts`, `EMOJI_TAGS`).
 - 2026-12-14: **Modernisation plan for 1.0, phases 0–8** (`docs/plans/modernization-1.0.md`): weight measurement with budgets (`npm run perf`); same-major updates and audit fixes; lighter start (icons by name, hls.js and closed drawers on demand, vendor files); Tailwind 4 compiled in the build (no CDN), keeping v3's look; less memory (the photo copy that fits the screen, lists saved with their first page, neighbour videos buffer less); `@atproto/api` 0.34 with one `Agent`, Sign in with Bluesky (option C, the butterfly), pictures fitted to Bluesky's limits, waiting for rate-limit resets; Vite 8, TypeScript 7, React types, lucide 1.x (old drawings kept); APK workflow on GitHub; unused code and sample data ("Sky Walker") removed, `knip`; `App.tsx` split started; unit tests (Vitest); full suite in ~12 min with `PW_WORKERS=3`. Done from the old list: Tailwind out of the CDN (5.1), React types (5.2, errors fixed), main file under 500 kB (4.3), speed measured automatically (4.4), unit tests for mappers / richtext (6.1), faster suite (6.2).
 - 2026-12-14: Profile round 10 (paper text tiles, rounded spaced grid, glow from the photo and first posts, handle pill in the top bar); the feeds dropdown grows with pinned feeds; notices pop in and out.
 - 2026-12-13: Profile rounds 6–9 (glow header as an aura, dark glass numbers, floating bottom tabs, Reposts tab, card → profile transition); profile menu (lists / starter packs really work, search their posts, mute / block show the real state); post menu mute / block clear the screen; text notices like desktop notifications; GIFs from KLIPY (also in comments); composer header pills; volume up unmutes; full screen photo fixes; My Feeds pins / order stored on Bluesky; Bluesky's own feeds asked like Bluesky's app; Android themed / monochrome app icon.
