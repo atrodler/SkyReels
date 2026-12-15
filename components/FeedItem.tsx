@@ -783,8 +783,8 @@ const FeedItem: React.FC<FeedItemProps> = ({
                 <div
                     data-thread-dots={galleryCounterInHeader ? 'header' : 'under-header'}
                     aria-label={`Post ${threadAt + 1} of ${thread.posts.length} in this thread`}
-                    className={`absolute left-1/2 -translate-x-1/2 z-[55] flex items-center gap-1 rounded-full bg-black/45 backdrop-blur-xl border border-white/15 pointer-events-none transition-opacity duration-300 ${galleryCounterInHeader ? 'h-8 px-3' : 'h-7 px-2.5'} ${isFocused ? 'opacity-0' : 'opacity-100'}`}
-                    style={{ top: `calc(${galleryCounterInHeader ? 11 : 56}px + env(safe-area-inset-top, 0px))` }}
+                    className={`absolute left-1/2 -translate-x-1/2 z-[55] flex items-center gap-1 rounded-full bg-black/45 backdrop-blur-xl border border-white/15 pointer-events-none transition-opacity duration-300 ${galleryCounterInHeader ? 'h-7 px-2.5' : 'h-6 px-2.5'} ${isFocused ? 'opacity-0' : 'opacity-100'}`}
+                    style={{ top: `calc(${galleryCounterInHeader ? 13 : 51}px + env(safe-area-inset-top, 0px))` }}
                 >
                     <ThreadDots count={thread.posts.length} index={threadAt} />
                 </div>

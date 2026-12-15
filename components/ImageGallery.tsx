@@ -4,11 +4,13 @@ import { feedImageSrc } from '../utils/imageSize';
 import { Icons } from '../constants';
 
 /** A thread's dots: one per post, the shown one white (owner 2026-12-15: dots only, no numbers or icons). */
+/** A thread's dots (design "A", owner 2026-12-15, docs/design/round-12-15/thread-pill.png): the post on screen is a
+ *  small **blue** pill with its number, so it never looks like a carousel's (white) one. */
 export const ThreadDots: React.FC<{ count: number; index: number }> = ({ count, index }) => (
-    <span className="flex items-center gap-1">
-        {Array.from({ length: count }).map((_, i) => (
-            <span key={i} data-thread-dot={i === index ? 'on' : undefined} className={`w-[6px] h-[6px] rounded-full transition-colors duration-300 ${i === index ? 'bg-white' : 'bg-white/40'}`} />
-        ))}
+    <span className="flex items-center gap-1.5">
+        {Array.from({ length: count }).map((_, i) => i === index
+            ? <span key={i} data-thread-dot="on" className="h-[14px] min-w-[18px] px-1 rounded-full bg-blue-500 text-white text-[9px] font-black tabular-nums flex items-center justify-center">{i + 1}</span>
+            : <span key={i} className="w-[5px] h-[5px] rounded-full bg-white/40" />)}
     </span>
 );
 
@@ -115,7 +117,7 @@ export const ImageGallery: React.FC<ImageGalleryProps> = React.memo(({ images, t
                 data-gallery-counter={counterInHeader ? 'header' : 'under-header'}
                 aria-label={`Photo ${activeImageIndex + 1} of ${images.length}`}
                 className={`absolute left-1/2 -translate-x-1/2 z-[1] flex items-center gap-1.5 rounded-full bg-black/45 backdrop-blur-xl border border-white/15 text-white pointer-events-none transition-opacity duration-300 ${counterInHeader ? 'h-7 px-2.5' : 'h-6 px-2.5'} ${isFocused ? 'opacity-0' : 'opacity-100'}`}
-                style={{ top: `calc(${counterInHeader ? 13 : 56}px + env(safe-area-inset-top, 0px))` }}
+                style={{ top: `calc(${counterInHeader ? 13 : 51}px + env(safe-area-inset-top, 0px))` }}
             >
                 {threadDots && <><span data-thread-dots-in-gallery><ThreadDots count={threadDots.count} index={threadDots.index} /></span><span className="w-px h-3 bg-white/25 mx-0.5" /></>}
                 <span className="flex items-center gap-1.5">

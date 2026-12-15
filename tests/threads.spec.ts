@@ -74,7 +74,9 @@ test('a thread by one person: dots under the header, swipe moves through its pos
   const dots = active(page).locator('[data-thread-dots]');
   await expect(dots).toHaveAttribute('aria-label', 'Post 1 of 3 in this thread');
   await expect(dots.locator('[data-thread-dot]')).toHaveCount(1);
-  await expect(dots).not.toContainText(/\d/); // dots only: no numbers
+  // Design A (owner 2026-12-15): the post on screen is a blue pill with its number; a carousel's is white.
+  await expect(dots.locator('[data-thread-dot="on"]')).toHaveText('1');
+  await expect(dots.locator('[data-thread-dot="on"]')).toHaveCSS('background-color', 'rgb(59, 130, 246)');
   const box = await dots.boundingBox();
   expect(Math.abs(box!.x + box!.width / 2 - 195)).toBeLessThan(2); // centred
 
@@ -83,6 +85,8 @@ test('a thread by one person: dots under the header, swipe moves through its pos
   await expect(active(page)).toContainText('Second post of the thread.');
   await expect(active(page)).toContainText('77');
   await expect(active(page).locator('[data-gallery-counter] [data-thread-dots-in-gallery] span span')).toHaveCount(3);
+  await expect(active(page).locator('[data-thread-dots-in-gallery] [data-thread-dot="on"]')).toHaveText('2');
+  await expect(active(page).locator('[data-gallery-dot="on"]')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
   await expect(active(page).locator('[data-gallery-counter]')).toHaveAttribute('aria-label', 'Photo 1 of 2');
   // The photos go first, then the next post.
   await swipeLeft(page);
