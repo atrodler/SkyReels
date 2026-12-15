@@ -62,13 +62,17 @@ Videos start muted; turning the device's volume up turns the sound on (`useAppSt
 
 ## Text-only posts: three styles (decided, not built yet)
 
-Owner 2026-12-15, mockups in `docs/design/text-posts/` (rounds 2–6). A text-only post in the full post view will be shown in one of three styles, chosen in Settings → Content & Display → "Text posts". Rules for all three:
-- **Always left aligned** (justified was tried in round 2 and rejected: short posts open gaps between words).
+Owner 2026-12-15, mockups in `docs/design/text-posts/` (rounds 2–7). A text-only post in the full post view is shown in one of three styles. **Each style is tied to its font: the font brings its own background and look.** All three are available; Settings → Content & Display → "Text posts" chooses which one, plus the alignment.
+
+| Style (Settings) | Font | Background | Details | Mockup |
+|---|---|---|---|---|
+| **Sans** | Inter, semibold | The author's **profile glow** (design G2 of `docs/specs/profile.md`: their photo + the first 3 posts with a picture, as blurred patches) | Letters `#fafafa` | `sans-fonts.png` (round 6) |
+| **Serif** | Newsreader, medium | **Graphite** (C2): cool dark grey `#18191c` with a faint paper grain | Big opening quote mark “ in silver `#a9b0bb` above the text; letters `#eef0f3`; no lines | `serif-charcoal.png` (round 4, C2) |
+| **Mono** | JetBrains Mono, medium | **Graphite**, the same as Serif (M3) | Letters `#eef0f3` | `mono.png` (round 7, M3) |
+
+**Alignment** (a separate Settings choice, for whichever style): Left (default; the owner prefers it in every case), Right, Centred or Justified. Justified splits words with hyphens; on short posts it opens gaps between words (round 2).
+
+Rules for all three:
 - The text fills the free space between the top buttons, the actions column and the author line: the largest size that fits, so a 300-character post (Bluesky's limit) still fits and a short one grows; it wraps around the actions column. The text is no longer repeated under the author.
 - The buttons, the author line and the dock keep their shape and place.
-- Only free fonts that can be bundled in the APK (SIL OFL / Apache 2.0), shipped inside the app, not loaded from Google.
-
-The styles:
-- **Sans:** Inter semibold (round 6) on the author's **profile glow** (design G2 of `docs/specs/profile.md`: the photo + the first 3 posts with a picture, blurred patches).
-- **Serif:** Newsreader with a big opening quote mark, on **C2 · Graphite** (round 4, `serif-charcoal.png`): cool dark grey `#18191c` with a faint paper grain, letters `#eef0f3`, quote mark silver `#a9b0bb`, no lines.
-- **Mono:** to be decided (round 7).
+- Only free fonts that can be bundled in the APK (Inter, Newsreader and JetBrains Mono are all SIL OFL), shipped inside the app, not loaded from Google.
