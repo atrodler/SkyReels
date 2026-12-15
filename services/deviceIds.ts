@@ -44,7 +44,7 @@ export const getSessionId = (now = Date.now()): string => {
 
 /** Only requests that go on to Bluesky's services (feeds, posts, chat), as its app does; not the account's own
  *  server calls (`com.atproto.*`). */
-export const takesDeviceIds = (path: string) => /^\/xrpc\/(app|chat)\.bsky\./.test(path);
+const takesDeviceIds = (path: string) => /^\/xrpc\/(app|chat)\.bsky\./.test(path);
 
 /** The same request with both ids added. */
 export const withDeviceIds = (path: string, init?: RequestInit): RequestInit | undefined => {
