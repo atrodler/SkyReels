@@ -189,7 +189,8 @@ test('Followers and Following are two drawers with a title, people I follow firs
   await expect(followers.getByRole('button', { name: 'Following', exact: true }).first()).toBeVisible();
   const rows = followers.locator('[data-follows-row]');
   await expect(rows).toHaveCount(30);
-  expect(await rows.evaluateAll((r) => r.slice(0, 3).map((x) => x.getAttribute('data-follows-row')))).toEqual(['p20.mock.test', 'p12.mock.test', 'p0.mock.test']);
+  // Read again until loaded (the people I follow come from a second call): never right after the drawer opens.
+  await expect.poll(() => rows.evaluateAll((r) => r.slice(0, 3).map((x) => x.getAttribute('data-follows-row')))).toEqual(['p20.mock.test', 'p12.mock.test', 'p0.mock.test']);
   // No tabs to switch lists; the list scrolls inside a box with round corners.
   await expect(followers.getByRole('button', { name: 'Following', exact: true })).toHaveCount(2);
   const list = followers.locator('[data-follows-list]');
@@ -201,7 +202,7 @@ test('Followers and Following are two drawers with a title, people I follow firs
   await page.locator('[data-profile-stat="following"]').filter({ visible: true }).first().click();
   const following = page.getByRole('dialog', { name: 'Following' });
   await expect(following.getByRole('heading', { name: 'Following' })).toBeVisible();
-  expect(await following.locator('[data-follows-row]').evaluateAll((r) => r.map((x) => x.getAttribute('data-follows-row'))))
+  await expect.poll(() => following.locator('[data-follows-row]').evaluateAll((r) => r.map((x) => x.getAttribute('data-follows-row'))))
     .toEqual(['p41.mock.test', 'p43.mock.test', 'p40.mock.test', 'p42.mock.test']);
 });
 
@@ -496,11 +497,12 @@ test('the description keeps its links, hashtags and mentions; Links gathers them
   await expect(list.locator('[data-profile-link="Mention"]')).toContainText('bob.mock.test');
   await expect(list.locator('[data-profile-link="Hashtag"]')).toContainText('#filmphotography');
   // Design L1 (owner 2026-12-15): the description's first, pinned; then the links of the posts.
-  expect(await list.locator('[data-profile-link]').evaluateAll((rows) => rows.map((r) => `${r.getAttribute('data-profile-link')}${r.hasAttribute('data-pinned-link') ? ' 📌' : ''}`)))
+  await expect.poll(() => list.locator('[data-profile-link]').evaluateAll((rows) => rows.map((r) => `${r.getAttribute('data-profile-link')}${r.hasAttribute('data-pinned-link') ? ' 📌' : ''}`)))
     .toEqual(['Link 📌', 'Mention 📌', 'Hashtag 📌', 'From a post']);
   await expect(list.locator('[data-links-pinned]')).toContainText('Pinned');
   await expect(list.locator('[data-links-posts]')).toContainText('From recent posts');
-  // A hashtag searches it in SkyReels.
+  // A hashtag searches it in SkyReels (once the drawer has finished sliding up).
+  await page.waitForTimeout(500);
   await list.locator('[data-profile-link="Hashtag"]').click();
   await expect(page.getByLabel('Search', { exact: true })).toHaveValue('#filmphotography');
 });

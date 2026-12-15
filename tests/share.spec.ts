@@ -91,7 +91,15 @@ test('with many people the 8th place is "See more": a long list in the same draw
 
   // The rounded list scrolls inside itself: its top edge stays under the search.
   const card = list.locator('[data-share-list]');
-  const top = (await card.boundingBox())!.y;
+  // Wait until the list has finished sliding in (two reads 100 ms apart agree), then remember where it is.
+  let top = -1;
+  await expect.poll(async () => {
+    const a = (await card.boundingBox())!.y;
+    await page.waitForTimeout(100);
+    const b = (await card.boundingBox())!.y;
+    top = b;
+    return a === b;
+  }).toBe(true);
   await card.evaluate((el) => { el.scrollTop = 200; });
   expect(await card.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
   expect((await card.boundingBox())!.y).toBe(top);

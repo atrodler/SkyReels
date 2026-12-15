@@ -262,6 +262,17 @@ test('a post opened from the Library still opens the side menu with a sideways s
 // top right under the top buttons; it fades in, then rises a little while fading out, and is gone.
 test('a text notice shows at the top right under the top buttons, then rises and fades away', async ({ page }) => {
   await openApp(page, {});
+  // Every phase the notice goes through, recorded by the page itself: the short "out" can't be missed by polling.
+  await page.evaluate(() => {
+    const phases: string[] = [];
+    (window as any).noticePhases = phases;
+    new MutationObserver((records) => {
+      for (const r of records) {
+        const els = r.type === 'attributes' ? [r.target] : [...r.addedNodes];
+        for (const el of els) if (el instanceof HTMLElement && el.dataset.notice && phases[phases.length - 1] !== el.dataset.notice) phases.push(el.dataset.notice);
+      }
+    }).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-notice'] });
+  });
   await page.getByRole('button', { name: 'More options' }).filter({ visible: true }).first().click();
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   const notice = page.locator('[data-notices] [role="status"]').filter({ hasText: 'Saved to your library' });
@@ -272,6 +283,7 @@ test('a text notice shows at the top right under the top buttons, then rises and
   expect(box.x + box.width).toBeGreaterThan(page.viewportSize()!.width - 20); // at the right edge
   expect(box.height).toBeLessThanOrEqual(26);
   expect(await notice.locator('svg').count()).toBe(1); // with its icon
-  await expect(notice).toHaveAttribute('data-notice', 'out', { timeout: 4000 });
-  await expect(notice).toHaveCount(0, { timeout: 2000 });
+  await expect(notice).toHaveCount(0, { timeout: 6000 });
+  // It came in, stayed, then left (rising and fading) before being removed.
+  expect(await page.evaluate(() => (window as any).noticePhases)).toEqual(['in', 'on', 'out']);
 });
