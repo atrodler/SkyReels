@@ -3,24 +3,27 @@ import { Icons } from '../constants';
 import { ChatMessage, Conversation, Post } from '../types';
 import { hapticMedium } from '../services/capacitor';
 import { LONG_PRESS_MOVE_TOLERANCE_PX } from '../config';
+import { CornerGlow, profileGradient, useGlow, useProfileHue } from './ProfileGlow';
+import { useProfileQuery } from '../hooks/useQueries';
+import { agent, signedInUser } from '../services/atp';
+import { isDemoId } from '../services/demoChat';
 
 /*
- * Open chat, design "final" (owner, 2026-12-05; docs/design/messages), with
- * the look chosen 2026-12-07 (docs/design/chat-style/options-4.png): the same
- * fixed colors in every chat ("F1": blue glow from the top left, violet from
- * the bottom right); my messages filled with the blue → violet gradient ("G1"),
- * theirs see-through glass with a thin gradient border ("G6"); shared posts as
+ * Open chat, design "final" (owner, 2026-12-05; docs/design/messages). Its look since 2026-12-15 (design "M3",
+ * docs/design/round-12-15/chat-glow.png): the other person's profile glow comes out of the top left corner and
+ * mine out of the bottom right (components/ProfileGlow.tsx `CornerGlow`); my messages filled with my profile's
+ * colour, theirs solid dark grey with a thin ring in their profile's colour (owner: solid, not glass); shared posts as
  * mini reels; double
  * tap a message to send ❤️ (the feed's heart animation); "↓ N new" when new
  * messages arrive while reading further up; a floating glass composer.
  */
 
+/** Each person's colour, set on the chat (`--chat-mine`, `--chat-theirs`); blue → violet until it is known. */
 const GRADIENT = 'linear-gradient(135deg, #3b82f6, #7c3aed)';
-const GLOW = 'radial-gradient(90% 55% at 15% 0%, rgba(59,130,246,.38), transparent 70%), radial-gradient(90% 55% at 90% 100%, rgba(124,58,237,.38), transparent 70%), #050507';
 // A 1.5 px gradient ring: the gradient fills the box, the mask keeps only its padding.
 const RING_STYLE: React.CSSProperties = {
     padding: 1.5,
-    background: GRADIENT,
+    background: `var(--chat-theirs, ${GRADIENT})`,
     WebkitMask: 'linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0)',
     WebkitMaskComposite: 'xor',
     mask: 'linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0)',
@@ -203,10 +206,10 @@ const Bubble: React.FC<BubbleProps> = React.memo(({ message, first, last, burst,
                     ) : (message.text || !message.post) && (
                         <div
                             data-bubble={mine ? 'mine' : 'theirs'}
-                            className={`relative px-3.5 py-2 text-[13.5px] leading-snug break-words whitespace-pre-wrap text-white ${shape} ${mine ? '' : 'bg-white/10 backdrop-blur-xl'} ${message.deleted ? 'italic opacity-60' : ''}`}
-                            style={mine ? { background: GRADIENT } : undefined}
+                            className={`relative px-3.5 py-2 text-[13.5px] leading-snug break-words whitespace-pre-wrap text-white ${shape} ${mine ? '' : 'bg-[#262628]'} ${message.deleted ? 'italic opacity-60' : ''}`}
+                            style={mine ? { background: `var(--chat-mine, ${GRADIENT})` } : undefined}
                         >
-                            {/* Their thin gradient border, drawn as a ring so the glass stays see-through */}
+                            {/* Their thin ring in their profile's colour */}
                             {!mine && <span aria-hidden="true" className="absolute inset-0 rounded-[inherit] pointer-events-none" style={RING_STYLE} />}
                             {message.text}
                         </div>
@@ -256,6 +259,14 @@ const ChatView: React.FC<ChatViewProps> = ({
     convo, messages, inputText, onInputChange, onSend, sending, onBack, onPeerClick, onOpenEmoji, isEmojiOpen, onReact, onOpenPost, onLongPress, children,
 }) => {
     const peer = convo.peer;
+    // Both profiles' glows and colours. A demo conversation's person has no posts: just their photo.
+    const demo = isDemoId(convo.id);
+    const fetchedPeerGlow = useGlow(demo ? null : peer);
+    const peerGlow = demo ? (peer.avatarUrl ? { pictures: [peer.avatarUrl] } : null) : fetchedPeerGlow;
+    const { data: me } = useProfileQuery(agent.did ?? '');
+    const myGlow = useGlow(me);
+    const peerHue = useProfileHue(peer);
+    const myHue = useProfileHue(me ?? signedInUser());
     const scrollRef = useRef<HTMLDivElement>(null);
     const contentRef = useRef<HTMLDivElement>(null);
     // Follow the bottom while the reader is there (also when photos or fonts load late).
@@ -333,9 +344,10 @@ const ChatView: React.FC<ChatViewProps> = ({
 
     const name = peer.displayName || peer.handle;
     return (
-        <div className="w-full h-full text-white flex flex-col relative z-[200] bg-black">
-            {/* The same glow in every chat (design F1): blue from the top left, violet from the bottom right */}
-            <div aria-hidden="true" data-chat-glow className="absolute inset-0 pointer-events-none" style={{ background: GLOW }} />
+        <div className="w-full h-full text-white flex flex-col relative z-[200] bg-[#050507]" style={{ '--chat-mine': profileGradient(myHue), '--chat-theirs': profileGradient(peerHue) } as React.CSSProperties}>
+            {/* Their glow from the top left, mine from the bottom right (design M3) */}
+            <CornerGlow glow={peerGlow} corner="top-left" who="peer" />
+            <CornerGlow glow={myGlow} corner="bottom-right" who="me" reach={80} opacity={0.9} />
 
             {/* Header on the top grid (CLAUDE.md → Top controls layer): the global
                 menu (x=12) and bell stay visible over it; back sits next to the menu. */}

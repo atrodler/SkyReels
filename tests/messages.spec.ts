@@ -393,8 +393,15 @@ test('the chat: grouped bubbles, day pill, reactions, and a shared post that ope
   await expect(page.getByText('Today', { exact: true })).toBeVisible();
   await expect(page.locator('[data-message-id]')).toHaveCount(7);
   await expect(page.locator('[data-message-id="x5"] [data-reaction="😂"]')).toBeVisible();
-  // The same fixed glow in every chat (design F1).
-  await expect(page.locator('[data-chat-glow]')).toBeAttached();
+  // Design M3 (owner 2026-12-15): Lucía's profile glow from the top left, mine from the bottom right; her bubbles solid
+  // dark grey with a ring in her colour, mine in my colour.
+  await expect(page.locator('[data-chat-glow="peer"]')).toHaveAttribute('data-glow-pictures', new RegExp(`^${PEOPLE[0].avatar.replace(/\./g, '\\.')}`));
+  await expect(page.locator('[data-chat-glow="me"]')).toBeAttached();
+  await expect(page.locator('[data-chat-glow="peer"] img').first()).toBeAttached();
+  const theirs = page.locator('[data-message-id="x6"] [data-bubble="theirs"]');
+  await expect(theirs).toHaveCSS('background-color', 'rgb(38, 38, 40)');
+  const mineBg = await page.locator('[data-bubble="mine"]').first().evaluate((el) => getComputedStyle(el).backgroundImage);
+  expect(mineBg).toContain('linear-gradient');
 
   // The shared post is a mini reel; tapping it opens the post viewer, and Close returns to the chat.
   const shared = page.getByRole('button', { name: 'Shared post by Cine Club' });

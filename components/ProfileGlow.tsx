@@ -9,16 +9,15 @@ import type { Post, User } from '../types';
  * the profile photo and the pictures of the first 3 posts of the grid that have one (the pinned post counts
  * first; text posts are skipped), blurred like Explore's glow until only their colours remain, as big
  * overlapping patches: the colours mix in the middle and each fades out at its own depth (no straight line),
- * black just before the grid (`height`). With no picture at all: a neutral glow in whites and greys.
+ * over a fixed height (PROFILE_GLOW_HEIGHT). With no picture at all: a neutral glow in whites and greys.
  * `amount` 0..1: the profile card has none and gains it as it stretches into the full profile (design "T1").
  */
-const GLOW_HEIGHT = 300;
-const GLOW_OPACITY = 0.8;
 /**
- * The glow is black a few pixels before the tabs' content starts (owner 2026-12-13), after a long fade, so
- * there is no line where the colour stops. GLOW_OVERLAP is where it ends relative to the grid's top.
+ * Always the same height, from the top of the profile (owner 2026-12-15, docs/design/round-12-15/profile-glow.png):
+ * the description never stretches or shrinks it, and it reaches past the header, fading out over the grid's first row.
  */
-export const GLOW_OVERLAP = -8;
+export const PROFILE_GLOW_HEIGHT = 420;
+const GLOW_OPACITY = 0.8;
 
 /**
  * A picture's most vivid colour (from a 4×4 copy), for the quote mark of the profile's text posts. `null` =
@@ -110,7 +109,7 @@ export const useGlow = (user?: Pick<User, 'id' | 'avatarUrl'> | null): Glow | nu
  * The profile's colour (owner 2026-12-14: the quote mark of its text posts): the profile photo's most vivid
  * colour, dark enough to read on the light text tiles; without one, a colour picked from the handle.
  */
-export const useProfileAccent = (user?: Pick<User, 'avatarUrl' | 'handle'> | null) => {
+export const useProfileHue = (user?: Pick<User, 'avatarUrl' | 'handle'> | null) => {
     const avatar = user?.avatarUrl && !user.avatarUrl.includes('ui-avatars.com') ? user.avatarUrl : undefined;
     const [, setVersion] = useState(0);
     useEffect(() => {
@@ -120,8 +119,13 @@ export const useProfileAccent = (user?: Pick<User, 'avatarUrl' | 'handle'> | nul
         return () => { alive = false; };
     }, [avatar]);
     const vivid = avatar ? readings.get(avatar) : null;
-    const hue = vivid ? hueOf(vivid) : hueOfText(user?.handle || '');
-    return `hsl(${hue} 72% 44%)`;
+    return vivid ? hueOf(vivid) : hueOfText(user?.handle || '');
+};
+export const useProfileAccent = (user?: Pick<User, 'avatarUrl' | 'handle'> | null) => `hsl(${useProfileHue(user)} 72% 44%)`;
+/** A two-tone gradient in a profile's colour, dark enough for white text (yellows and greens a little darker). */
+export const profileGradient = (hue: number) => {
+    const light = hue >= 40 && hue <= 190 ? 36 : 48;
+    return `linear-gradient(135deg, hsl(${hue} 72% ${light}%), hsl(${(hue + 35) % 360} 68% ${light - 8}%))`;
 };
 
 /**
@@ -132,8 +136,8 @@ export const useProfileAccent = (user?: Pick<User, 'avatarUrl' | 'handle'> | nul
 const PATCHES: [number, number, number, number, number, number][] = [
     [22, 20, 70, 60, 1, -8], [82, 22, 60, 70, 0.58, 6], [62, 62, 60, 70, 0.9, 10], [22, 78, 55, 55, 0.75, -12],
 ];
-/** Whatever reaches furthest is black a little before the bottom (the grid). */
-const GUARD = 'linear-gradient(to bottom, black 92%, transparent 100%)';
+/** A long fade at the bottom: the glow thins out over the grid's first row and is black at its bottom edge. */
+const GUARD = 'linear-gradient(to bottom, black 55%, transparent 100%)';
 
 /** The neutral glow: soft whites and greys, each ending at its own depth too. */
 const NEUTRAL_COLOURS = ['rgba(255,255,255,0.5)', 'rgba(205,205,205,0.42)', 'rgba(150,150,150,0.32)', 'rgba(110,110,110,0.28)'];
@@ -150,7 +154,7 @@ const Patch: React.FC<{ index: number; children: React.ReactNode }> = ({ index, 
     );
 };
 
-const ProfileGlow: React.FC<{ glow?: Glow | null; amount?: number; className?: string; height?: number; top?: number; transition?: string; /** The top bar's strip: no fade, full strength (the bar sets it). */ strip?: boolean }> = ({ glow, amount = 1, className = '', height = GLOW_HEIGHT, top = 0, transition, strip }) => {
+const ProfileGlow: React.FC<{ glow?: Glow | null; amount?: number; className?: string; height?: number; top?: number; transition?: string; /** The top bar's strip: no fade, full strength (the bar sets it). */ strip?: boolean }> = ({ glow, amount = 1, className = '', height = PROFILE_GLOW_HEIGHT, top = 0, transition, strip }) => {
     const [failed, setFailed] = useState<string[]>([]);
     const key = glow?.pictures.join('|');
     useEffect(() => setFailed([]), [key]);
@@ -181,18 +185,32 @@ const ProfileGlow: React.FC<{ glow?: Glow | null; amount?: number; className?: s
     );
 };
 
-/** An element's height, kept up to date (the glow ends where the grid starts). */
-export const useHeightOf = (ref: React.RefObject<HTMLElement | null>, fallback: number) => {
-    const [h, setH] = useState(fallback);
-    useEffect(() => {
-        const el = ref.current;
-        if (!el || typeof ResizeObserver === 'undefined') return;
-        const ro = new ResizeObserver(() => setH(el.offsetHeight));
-        ro.observe(el);
-        setH(el.offsetHeight);
-        return () => ro.disconnect();
-    });
-    return h;
+/**
+ * A profile's glow coming out of one corner (owner 2026-12-15, chat design "M3", docs/design/round-12-15/chat-glow.png):
+ * the same pictures, blurred to their colours, piled in that corner and fading out in a quarter circle.
+ */
+const CORNER_SPOTS: [number, number, number, number][] = [[10, 8, 60, 36], [36, 4, 46, 26], [6, 28, 40, 30], [30, 22, 38, 26]];
+export const CornerGlow: React.FC<{ glow?: Glow | null; corner: 'top-left' | 'bottom-right'; opacity?: number; reach?: number; who?: string }> = ({ glow, corner, opacity = 0.8, reach = 70, who }) => {
+    const [failed, setFailed] = useState<string[]>([]);
+    if (glow === undefined) return null;
+    const top = corner === 'top-left', left = top;
+    const pictures = (glow?.pictures ?? []).filter((u) => !failed.includes(u));
+    const edge = `radial-gradient(${reach + 30}% ${reach * 0.55}% at ${left ? 0 : 100}% ${top ? 0 : 100}%, black 20%, transparent 100%)`;
+    return (
+        <div aria-hidden data-chat-glow={who} data-glow-pictures={pictures.join(' ') || undefined} className="absolute inset-0 pointer-events-none overflow-hidden" style={{ opacity, WebkitMaskImage: edge, maskImage: edge }}>
+            {CORNER_SPOTS.map(([x0, y0, w, h], i) => {
+                const x = left ? x0 : 100 - x0, y = top ? y0 : 100 - y0;
+                const src = pictures.length ? pictures[i % pictures.length] : null;
+                return (
+                    <div key={i} className="absolute overflow-hidden rounded-[50%]" style={{ left: `${x - w / 2}%`, top: `${y - h / 2}%`, width: `${w}%`, height: `${h}%`, filter: 'blur(30px) saturate(1.5)' }}>
+                        {src
+                            ? <img src={src} alt="" draggable={false} onError={() => setFailed((f) => (f.includes(src) ? f : [...f, src]))} className="w-full h-full object-cover" />
+                            : <div className="w-full h-full" style={{ background: NEUTRAL_COLOURS[i] }} />}
+                    </div>
+                );
+            })}
+        </div>
+    );
 };
 
 export default ProfileGlow;

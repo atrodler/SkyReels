@@ -40,15 +40,19 @@ const LinksDrawer: React.FC<LinksDrawerProps> = ({ isOpen, onClose, user, onOpen
 
     const gathered = useProfileLinks(user);
     type Row = { key: string; title: string; detail: string; icon: any; color: string; badge: string; href?: string; open?: () => void };
-    const rows: Row[] = useMemo(() => [
-        ...gathered.links.map((l): Row => {
-            const clean = l.url.replace(/^https?:\/\//i, '').replace(/\/$/, '');
-            return {
-                key: `l-${l.url}`, title: clean.split('/')[0], detail: clean, icon: Icons.Link,
-                color: 'text-emerald-400 bg-emerald-500/10 border-emerald-500/20', badge: l.fromPost ? 'From a post' : 'Link',
-                href: /^https?:\/\//i.test(l.url) ? l.url : `https://${l.url}`,
-            };
-        }),
+    const linkRow = (l: { url: string; fromPost: boolean }): Row => {
+        const clean = l.url.replace(/^https?:\/\//i, '').replace(/\/$/, '');
+        return {
+            key: `l-${l.url}`, title: clean.split('/')[0], detail: clean, icon: l.fromPost ? Icons.Newspaper : Icons.Link,
+            color: l.fromPost ? 'text-sky-400 bg-sky-500/10 border-sky-500/20' : 'text-emerald-400 bg-emerald-500/10 border-emerald-500/20',
+            badge: l.fromPost ? 'From a post' : 'Link',
+            href: /^https?:\/\//i.test(l.url) ? l.url : `https://${l.url}`,
+        };
+    };
+    // Design "L1" (owner 2026-12-15, docs/design/round-12-15/links-pinned.png): what is in the description (its links,
+    // mentions and hashtags) first, pinned; then the links of the latest posts.
+    const pinned: Row[] = useMemo(() => [
+        ...gathered.links.filter((l) => !l.fromPost).map(linkRow),
         // Mentions and hashtags open inside SkyReels (owner 2026-12-14): the account's card, the hashtag's search.
         ...gathered.mentions.map((h): Row => ({
             key: `m-${h}`, title: h, detail: `@${h}`, icon: Icons.AtSign, color: 'text-blue-400 bg-blue-500/10 border-blue-500/20', badge: 'Mention',
@@ -59,6 +63,37 @@ const LinksDrawer: React.FC<LinksDrawerProps> = ({ isOpen, onClose, user, onOpen
             open: () => onOpenTag?.(`#${t}`),
         })),
     ], [gathered, onOpenMention, onOpenTag]);
+    const fromPosts: Row[] = useMemo(() => gathered.links.filter((l) => l.fromPost).map(linkRow), [gathered]);
+
+    const rowView = (row: Row, isPinned: boolean) => {
+        const inner = (
+            <>
+                <div className={`w-10 h-10 rounded-[10px] flex items-center justify-center border transition-transform group-hover:scale-105 shrink-0 ${row.color}`}>
+                    <row.icon size={18} />
+                </div>
+                <div className="flex-1 min-w-0 text-left">
+                    <div className="flex items-center gap-2 mb-0.5">
+                        <h4 className="font-bold text-white text-[13px] tracking-tight truncate">{row.title}</h4>
+                        {isPinned && <Icons.Pin size={11} className="text-amber-300 -ml-1 shrink-0" data-link-pin />}
+                        <span className="text-[8px] uppercase tracking-wider bg-white/10 px-1.5 py-0.5 rounded text-gray-300 border border-white/5 font-bold shrink-0">{row.badge}</span>
+                    </div>
+                    <p className="text-[11px] text-gray-500 truncate font-mono">{row.detail}</p>
+                </div>
+                <div className="w-7 h-7 rounded-full bg-white/5 flex items-center justify-center text-gray-500 group-hover:text-white transition-colors shrink-0">
+                    {row.href ? <Icons.ExternalLink size={12} /> : <Icons.ChevronRight size={14} />}
+                </div>
+            </>
+        );
+        const cls = `w-full flex items-center gap-3 p-2.5 rounded-xl border transition-all active:scale-95 group ${isPinned ? 'bg-white/[0.08] border-white/15 hover:bg-white/[0.12]' : 'bg-white/5 border-white/5 hover:bg-white/10'}`;
+        return row.href
+            ? <a key={row.key} data-profile-link={row.badge} data-pinned-link={isPinned || undefined} href={row.href} target="_blank" rel="noopener noreferrer" className={cls}>{inner}</a>
+            : <button key={row.key} type="button" data-profile-link={row.badge} data-pinned-link={isPinned || undefined} onClick={row.open} className={cls}>{inner}</button>;
+    };
+    const sectionTitle = (label: string, n: number, pin: boolean, attr: string) => (
+        <div {...{ [attr]: true }} className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest text-zinc-400 mb-2">
+            {pin && <Icons.Pin size={11} />}{label}<span className="ml-1 text-zinc-600">{n}</span>
+        </div>
+    );
 
     if (!isRendered) return null;
 
@@ -73,33 +108,18 @@ const LinksDrawer: React.FC<LinksDrawerProps> = ({ isOpen, onClose, user, onOpen
                 className={`w-full md:max-w-md bg-[#121212]/80 backdrop-blur-xl border-t border-white/10 rounded-t-[30px] p-6 pb-10 pointer-events-auto transform transition-transform duration-[400ms] ease-[cubic-bezier(0.32,0.72,0,1)] shadow-2xl ${isAnimating ? 'translate-y-0' : 'translate-y-full'}`}
             >
                 <div className="w-10 h-1 bg-white/20 rounded-full mx-auto mb-6" />
-                {rows.length === 0 ? (
+                {pinned.length + fromPosts.length === 0 ? (
                     <div className="py-10 text-center text-gray-500 font-bold uppercase tracking-widest text-xs">No links or mentions</div>
                 ) : (
-                    <div data-profile-links className="space-y-2 max-h-[60dvh] overflow-y-auto no-scrollbar">
-                        {rows.map((row) => {
-                            const inner = (
-                                <>
-                                    <div className={`w-10 h-10 rounded-[10px] flex items-center justify-center border transition-transform group-hover:scale-105 shrink-0 ${row.color}`}>
-                                        <row.icon size={18} />
-                                    </div>
-                                    <div className="flex-1 min-w-0 text-left">
-                                        <div className="flex items-center gap-2 mb-0.5">
-                                            <h4 className="font-bold text-white text-[13px] tracking-tight truncate">{row.title}</h4>
-                                            <span className="text-[8px] uppercase tracking-wider bg-white/10 px-1.5 py-0.5 rounded text-gray-300 border border-white/5 font-bold shrink-0">{row.badge}</span>
-                                        </div>
-                                        <p className="text-[11px] text-gray-500 truncate font-mono">{row.detail}</p>
-                                    </div>
-                                    <div className="w-7 h-7 rounded-full bg-white/5 flex items-center justify-center text-gray-500 group-hover:text-white transition-colors shrink-0">
-                                        {row.href ? <Icons.ExternalLink size={12} /> : <Icons.ChevronRight size={14} />}
-                                    </div>
-                                </>
-                            );
-                            const cls = 'w-full flex items-center gap-3 p-2.5 bg-white/5 hover:bg-white/10 rounded-xl border border-white/5 transition-all active:scale-95 group';
-                            return row.href
-                                ? <a key={row.key} data-profile-link={row.badge} href={row.href} target="_blank" rel="noopener noreferrer" className={cls}>{inner}</a>
-                                : <button key={row.key} type="button" data-profile-link={row.badge} onClick={row.open} className={cls}>{inner}</button>;
-                        })}
+                    <div data-profile-links className="max-h-[60dvh] overflow-y-auto no-scrollbar">
+                        {pinned.length > 0 && (<>
+                            {sectionTitle('Pinned · from the description', pinned.length, true, 'data-links-pinned')}
+                            <div className="space-y-2">{pinned.map((r) => rowView(r, true))}</div>
+                        </>)}
+                        {fromPosts.length > 0 && (<>
+                            <div className={pinned.length ? 'mt-5' : ''}>{sectionTitle('From recent posts', fromPosts.length, false, 'data-links-posts')}</div>
+                            <div className="space-y-2">{fromPosts.map((r) => rowView(r, false))}</div>
+                        </>)}
                     </div>
                 )}
             </div>

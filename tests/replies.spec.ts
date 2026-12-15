@@ -138,3 +138,23 @@ test("a photo in a row opens that person's card", async ({ page }) => {
   await expect(page.locator('div[class*="z-[900]"] img[alt="Bob Mock"]')).toBeInViewport();
 });
 
+
+// Design R1 (owner 2026-12-15): like the comments drawer — the handle pill and time, and ♥ / reply / ⋯ at the top right.
+test('a reply: handle pill and time, likes / reply / ⋯ at the top right; ♥ likes it', async ({ page }) => {
+  await openReplies(page);
+  const own = row(page, DEEP).locator('[data-reply-own]');
+  const actions = own.locator('[data-reply-actions]');
+  await expect(actions.getByRole('button', { name: 'Like reply' })).toBeVisible();
+  await expect(actions.getByRole('button', { name: 'More options' })).toBeVisible();
+  const [a, text, box] = [await actions.boundingBox(), await own.getByText('My answer deep in the thread.').boundingBox(), await own.boundingBox()];
+  expect(a!.y + a!.height / 2).toBeLessThan(text!.y); // on the line above the text
+  expect(Math.abs(a!.x + a!.width - (box!.x + box!.width))).toBeLessThan(2); // on the right
+  await expect(own).toContainText('alice.mock.test');
+  // ♥ sends the like to Bluesky (the fake server doesn't keep it, so a reload of the tab may show it unliked again).
+  const liked = page.waitForRequest((r) => r.url().includes('com.atproto.repo.createRecord') && (r.postData() ?? '').includes('app.bsky.feed.like') && (r.postData() ?? '').includes(DEEP.uri));
+  await actions.getByRole('button', { name: 'Like reply' }).click();
+  await liked;
+  // ⋯ opens the post menu, not the thread.
+  await actions.getByRole('button', { name: 'More options' }).click();
+  await expect(page.locator('[data-comment]')).toHaveCount(0);
+});

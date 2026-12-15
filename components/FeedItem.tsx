@@ -45,6 +45,8 @@ interface FeedItemProps {
     onTagClick?: (tag: string) => void;
     objectFit?: 'cover' | 'contain';
     bottomOffset?: number;
+    /** A carousel's counter inside the header bar (viewers with room there), not under it. */
+    galleryCounterInHeader?: boolean;
 }
 
 const FeedItem: React.FC<FeedItemProps> = ({
@@ -63,6 +65,7 @@ const FeedItem: React.FC<FeedItemProps> = ({
     onTagClick,
     objectFit = 'cover',
     bottomOffset = 0,
+    galleryCounterInHeader = false,
 }) => {
     const {
         isPaused, setIsPaused, setIsUserPaused,
@@ -601,6 +604,7 @@ const FeedItem: React.FC<FeedItemProps> = ({
                                 isFocused={isFocused}
                                 onImageLoad={handleImageLoad}
                                 fit={fit}
+                                counterInHeader={galleryCounterInHeader}
                             />
                         ) : activePost.imageUrl && photoFrame ? (
                             <div

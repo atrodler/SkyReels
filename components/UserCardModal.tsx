@@ -5,7 +5,7 @@ import React, { useEffect, useState, useRef } from 'react';
 import { useOpeningSlide } from '../hooks/useOpeningSlide';
 import { Icons, PUBLIC_SERVERS } from '../constants';
 import { User } from '../types';
-import ProfileGlow, { GLOW_OVERLAP, useGlow } from './ProfileGlow';
+import ProfileGlow, { PROFILE_GLOW_HEIGHT, useGlow } from './ProfileGlow';
 import ProfileSummary, { PROFILE_ACTION_BUTTON, PROFILE_ACTION_ICON, profileMainButton } from './ProfileSummary';
 import UserHandle from './UserHandle';
 import { getProfile } from '../services/atp';
@@ -52,17 +52,8 @@ const UserCardModal: React.FC<UserCardModalProps> = ({ user, onClose, onOpenProf
     const [flyFrom, setFlyFrom] = useState<{ x: number; y: number } | null>(null);
     const [flyGo, setFlyGo] = useState(false);
     // The glow ends where the full profile's grid will start: 52 px bar + 8 + the header + 24 (ProfileTab).
-    // The header here is the summary without the identity box under it (only the card has that).
-    const summaryBoxRef = useRef<HTMLDivElement>(null);
-    const identityBoxRef = useRef<HTMLDivElement>(null);
-    const [headerHeight, setHeaderHeight] = useState(150);
-    useEffect(() => {
-        const box = summaryBoxRef.current, id = identityBoxRef.current;
-        if (!box || !id) return;
-        const h = Math.round(id.getBoundingClientRect().top - box.getBoundingClientRect().top - 10); // gap-2.5
-        if (h > 0 && h !== headerHeight) setHeaderHeight(h);
-    });
-    const glowHeight = 52 + 8 + headerHeight + 24 + GLOW_OVERLAP;
+    // The full profile's glow (fixed height), so it matches when the card becomes the profile.
+    const glowHeight = PROFILE_GLOW_HEIGHT;
 
     // Constants for Animation
     const ANIMATION_DURATION = 500;
@@ -342,7 +333,7 @@ const UserCardModal: React.FC<UserCardModalProps> = ({ user, onClose, onOpenProf
                     className={`flex-1 px-[25px] pb-10 pt-2 flex flex-col gap-0 overflow-visible transition-[padding] ease-out ${isNavigating ? 'pt-[35px]' : ''}`}
                     style={{ transitionDuration: `${ANIMATION_DURATION}ms` }}
                 >
-                    <div ref={summaryBoxRef}>
+                    <div>
                     <ProfileSummary
                         pillInBar={isNavigating}
                         displayName={internalUser.displayName}
@@ -395,7 +386,7 @@ const UserCardModal: React.FC<UserCardModalProps> = ({ user, onClose, onOpenProf
                         {/* Identity Info Box */}
                         {/* The box sits 12 px from the edges (the top grid's margin); its content (12 px padding + 1 px border) lines up
                             with the card's 25 px margins (owner 2026-12-09). */}
-                        <div ref={identityBoxRef} className={`-mx-[13px] bg-[#0a0a0a]/40 rounded-2xl border border-white/5 flex flex-col overflow-hidden transition-opacity duration-[400ms] ${isNavigating ? 'opacity-0' : 'opacity-100'}`}>
+                        <div className={`-mx-[13px] bg-[#0a0a0a]/40 rounded-2xl border border-white/5 flex flex-col overflow-hidden transition-opacity duration-[400ms] ${isNavigating ? 'opacity-0' : 'opacity-100'}`}>
                             <div className="p-3 flex items-center justify-between border-b border-white/5">
                                 <div className="flex items-center gap-3 min-w-0">
                                     <div className={`w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 bg-white/5 text-gray-400`}><Icons.Server size={14} /></div>

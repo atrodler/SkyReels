@@ -394,3 +394,21 @@ test('videos start muted; turning the volume up turns the sound on (Android app 
   await page.evaluate(() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'AudioVolumeUp' })));
   await expect(root).toHaveAttribute('data-sound', 'on');
 });
+
+// Owner 2026-12-15 (design K2 / K2b, docs/design/round-12-15/carousel.png): an open carousel says so at the top,
+// centred: under the header in Home, inside the header bar in a profile's / search's viewer; no dots by the caption.
+test('a carousel shows a centred "1 / 3" pill under Home\'s header', async ({ page }) => {
+  await mockBluesky(page);
+  await page.goto('/');
+  await expect(page.getByText('A portrait photo with a caption').first()).toBeVisible();
+  await page.waitForTimeout(1200);
+  const feed = page.locator('div.overflow-y-scroll.snap-y').first();
+  for (let i = 1; i <= 2; i++) { await feed.evaluate((el, n) => el.scrollTo({ top: el.clientHeight * n, behavior: 'instant' }), i); await page.waitForTimeout(400); }
+  const pill = page.locator('[data-gallery-counter="under-header"]').filter({ visible: true }).first();
+  await expect(pill).toBeInViewport();
+  await expect(pill).toContainText('1 / 3');
+  const box = (await pill.boundingBox())!;
+  expect(Math.abs(box.x + box.width / 2 - page.viewportSize()!.width / 2)).toBeLessThan(2);
+  const header = (await page.getByRole('button', { name: /notifications/i }).first().boundingBox())!;
+  expect(box.y).toBeGreaterThan(header.y + header.height);
+});

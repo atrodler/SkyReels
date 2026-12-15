@@ -35,7 +35,6 @@
 2. **Put the app online with HTTPS, so it can be installed on phones.** [82] Owner 2026-12-09: wanted. A phone only installs the app from a real `https://` address (a self-signed certificate on the dev server is not enough — tried before, the app couldn't be installed). The repository is private, so GitHub Pages needs a paid plan; free options: Cloudflare Pages or Netlify connected to the repository (`npm run build`, folder `dist`). Needs the owner to create the site (an account + connecting GitHub). 2026-12-10: owner chose Cloudflare; its new "Workers & Pages" flow deploys with `npx wrangler deploy`, configured by `wrangler.jsonc` (serves `dist/`). Settings: build `npm run build`, variable `NODE_VERSION=22`, production branch `testing` until `main` also has `wrangler.jsonc`. Waiting for the first deploy / the address. Since 2026-12-14 the deploy also runs a small worker (`worker/index.ts`, `wrangler.jsonc` `main`) that Sign in with Bluesky needs on that address; checked with `wrangler deploy --dry-run`, not yet live.
 3. **Check the app on the phone after the modernisation** (owner, 2026-12-14): everything should look and work as before, only lighter and faster. Anything odd → section 2.
 4. **First APK from GitHub.** Actions → *Android APK* → *Run workflow* (branch `testing`); download `SkyReels-debug-apk`. It has never run yet (Claude can't start GitHub Actions from a cloud session): if it fails, give Claude the error.
-5. **Choose among the mockups of 2026-12-15** (`docs/design/round-12-15/`, drawn by `round1.cjs`): `chat-glow.png` (M1 / M2 / M3: each person's profile glow from a corner of the chat), `profile-glow.png` (a fixed 420 px glow that reaches the grid), `replies.png` (R1: the Replies tab in the comments drawer's layout), `carousel.png` (K1 bars / K2 counter under the header, K2b inside the viewer's header), `links-pinned.png` (L1 pinned section / L2 pinned card). Nothing is built yet.
 (`DOCUMENTATION.md` moved to section 0: rewritten with the 1.0 mockups.)
 
 ## 2. Bugs and things that may be wrong
@@ -119,6 +118,8 @@ Measured by `npm run perf` (budgets that fail if it gets heavier; numbers per ph
 - **After a scripted edit, read the diff**: a text that appears twice in a file can be replaced in the wrong place.
 
 ## Recently done
+
+- 2026-12-15: Owner's picks from `docs/design/round-12-15/` built: chat M3 (both people's glows from corners, my bubbles in my colour, theirs solid dark grey with a ring in their colour), profile glow fixed at 420 px into the grid, Replies tab in the comments drawer's layout (R1), carousel counter pill always centred (K2 under Home's header, K2b inside the viewers' header), Links drawer with the description's pinned first (L1).
 
 - 2026-12-15: Following feed orders fixed (Time newest first, each page sorted on its own); notifications' text a little smaller; the full profile's Message button connected, and a notice when someone doesn't accept messages.
 

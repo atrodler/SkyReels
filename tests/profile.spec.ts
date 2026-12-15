@@ -412,13 +412,26 @@ test('no pictures at all: a neutral glow in whites and greys, never none', async
   await expect(glow).toHaveAttribute('data-glow-neutral', 'true');
 });
 
-test('the glow is black just before the grid (and the same before the posts load); tiles open', async ({ page }) => {
+// Owner 2026-12-15 (docs/design/round-12-15/profile-glow.png): always 420 px from the top of the profile, whatever the
+// description, reaching past the header into the grid's first row.
+const glowAndGrid = async (page: Page) => ({
+  glow: (await page.locator('[data-profile-glow]').filter({ visible: true }).first().boundingBox())!,
+  grid: (await page.locator('[data-profile-tab-content]').boundingBox())!,
+});
+test('the glow: a fixed height reaching into the grid, whatever the description; tiles open', async ({ page }) => {
   await openProfile(page);
-  const glow = (await page.locator('[data-profile-glow]').filter({ visible: true }).first().boundingBox())!;
-  const grid = (await page.locator('[data-profile-tab-content]').boundingBox())!;
-  expect(Math.abs(glow.y + glow.height - (grid.y - 8))).toBeLessThan(2);
+  const { glow, grid } = await glowAndGrid(page);
+  expect(glow.height).toBe(420);
+  expect(glow.y + glow.height).toBeGreaterThan(grid.y + 60);
   await page.locator('[data-profile-tab-content] [data-profile-tile]').first().click();
   await expect(page.locator('[data-profile-tab-content] [data-profile-tile]').first()).toBeHidden();
+});
+test('a longer description moves the grid down but not the glow', async ({ page }) => {
+  await openProfileWithBio(page, 'Line one of a long description.\nLine two goes on.\nLine three is here too.');
+  const { glow, grid } = await glowAndGrid(page);
+  expect(glow.height).toBe(420);
+  expect(glow.y).toBeLessThanOrEqual(0);
+  expect(glow.y + glow.height).toBeGreaterThan(grid.y + 20);
 });
 
 // Owner 2026-12-14 (design "G2", docs/design/profile/options-10-glow.png): the profile photo and the first 3 posts of
@@ -482,6 +495,11 @@ test('the description keeps its links, hashtags and mentions; Links gathers them
   await expect(list.locator('[data-profile-link="From a post"]')).toContainText('photos.example.org');
   await expect(list.locator('[data-profile-link="Mention"]')).toContainText('bob.mock.test');
   await expect(list.locator('[data-profile-link="Hashtag"]')).toContainText('#filmphotography');
+  // Design L1 (owner 2026-12-15): the description's first, pinned; then the links of the posts.
+  expect(await list.locator('[data-profile-link]').evaluateAll((rows) => rows.map((r) => `${r.getAttribute('data-profile-link')}${r.hasAttribute('data-pinned-link') ? ' 📌' : ''}`)))
+    .toEqual(['Link 📌', 'Mention 📌', 'Hashtag 📌', 'From a post']);
+  await expect(list.locator('[data-links-pinned]')).toContainText('Pinned');
+  await expect(list.locator('[data-links-posts]')).toContainText('From recent posts');
   // A hashtag searches it in SkyReels.
   await list.locator('[data-profile-link="Hashtag"]').click();
   await expect(page.getByLabel('Search', { exact: true })).toHaveValue('#filmphotography');
@@ -532,4 +550,16 @@ test('someone who doesn\'t take messages: a notice, and the profile stays', asyn
   await expect(page.locator('[data-notices]')).toContainText("@bob.mock.test doesn't accept messages");
   await expect(page.getByPlaceholder('Message...')).toHaveCount(0);
   await expect(cardPhoto).toBeInViewport();
+});
+
+test('an open carousel from the profile: the "1 / 3" pill inside the top bar, centred', async ({ page }) => {
+  await openProfile(page);
+  await page.locator('[data-profile-tab-content] [data-profile-tile]').nth(2).click();
+  await page.waitForTimeout(1200); // the post slides up
+  const pill = page.locator('[data-gallery-counter="header"]').filter({ visible: true }).first();
+  await expect(pill).toBeInViewport();
+  await expect(pill).toContainText('1 / 3');
+  const box = (await pill.boundingBox())!;
+  expect(Math.abs(box.x + box.width / 2 - page.viewportSize()!.width / 2)).toBeLessThan(2);
+  expect(box.y + box.height).toBeLessThan(52);
 });

@@ -1,6 +1,7 @@
 import React, { useState, useRef } from 'react';
 import { SWIPE_SLOP_PX } from '../config';
 import { feedImageSrc } from '../utils/imageSize';
+import { Icons } from '../constants';
 
 interface ImageGalleryProps {
     images: string[];
@@ -13,9 +14,13 @@ interface ImageGalleryProps {
     onImageLoad?: (e: React.SyntheticEvent<HTMLImageElement>) => void;
     /** The post menu's Picture choice (Fill / Fit), as for a single photo or a video. */
     fit?: 'cover' | 'contain';
+    /** Where the counter sits (owner 2026-12-15, design "K2" / "K2b", docs/design/round-12-15/carousel.png): just under
+     *  the app's header (Home, whose header has the feed pill) or inside the header bar (a post opened from a
+     *  profile, a notification or search: room between ← and the bell). Always centred on the screen. */
+    counterInHeader?: boolean;
 }
 
-export const ImageGallery: React.FC<ImageGalleryProps> = React.memo(({ images, thumbs, ratios, alts, isActive, isFocused, onImageLoad, fit = 'cover' }) => {
+export const ImageGallery: React.FC<ImageGalleryProps> = React.memo(({ images, thumbs, ratios, alts, isActive, isFocused, onImageLoad, fit = 'cover', counterInHeader = false }) => {
     const [activeImageIndex, setActiveImageIndex] = useState(0);
     const [galleryDragOffset, setGalleryDragOffset] = useState(0);
     const isDraggingGallery = useRef(false);
@@ -84,21 +89,19 @@ export const ImageGallery: React.FC<ImageGalleryProps> = React.memo(({ images, t
                     />
                 ))}
             </div>
-            {/* Image counter badge */}
-            <div className="absolute top-3 right-3 bg-black/60 backdrop-blur-md px-2 py-0.5 rounded-full text-[11px] font-bold text-white pointer-events-none">
-                {activeImageIndex + 1} / {images.length}
-            </div>
-            {/* Dot indicators */}
-            <div className={`absolute bottom-14 left-0 right-0 flex justify-center gap-1.5 pointer-events-none transition-opacity duration-300 ${isFocused ? 'opacity-0' : 'opacity-100'}`}>
-                {images.map((_, idx) => (
-                    <div
-                        key={idx}
-                        className={`rounded-full transition-all duration-300 ${idx === activeImageIndex
-                            ? 'w-4 h-1.5 bg-white'
-                            : 'w-1.5 h-1.5 bg-white/40'
-                            }`}
-                    />
-                ))}
+            {/* The counter pill: ▣ 1 / 3 and a dot per picture, centred at the top (the dots by the caption are gone). */}
+            <div
+                data-gallery-counter={counterInHeader ? 'header' : 'under-header'}
+                className={`absolute left-1/2 -translate-x-1/2 z-[1] flex items-center gap-2 rounded-full bg-black/45 backdrop-blur-xl border border-white/15 font-bold text-white pointer-events-none transition-opacity duration-300 ${counterInHeader ? 'h-8 px-3 text-[12px]' : 'h-7 px-2.5 text-[11px]'} ${isFocused ? 'opacity-0' : 'opacity-100'}`}
+                style={{ top: `calc(${counterInHeader ? 11 : 56}px + env(safe-area-inset-top, 0px))` }}
+            >
+                <Icons.Copy size={counterInHeader ? 13 : 12} strokeWidth={2.5} />
+                <span className="tabular-nums">{activeImageIndex + 1} / {images.length}</span>
+                <span className="flex items-center gap-1">
+                    {images.map((_, idx) => (
+                        <span key={idx} className={`w-[5px] h-[5px] rounded-full transition-colors duration-300 ${idx === activeImageIndex ? 'bg-white' : 'bg-white/40'}`} />
+                    ))}
+                </span>
             </div>
         </div>
     );

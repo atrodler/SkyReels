@@ -6,11 +6,11 @@ import { RefreshIndicator } from './RefreshIndicator';
 import { flushSync } from 'react-dom';
 import { useBackState } from '../hooks/useBackState';
 import ProfileTabsBar from './ProfileTabsBar';
-import ProfileGlow, { GLOW_OVERLAP, useGlow, useHeightOf, useProfileAccent } from './ProfileGlow';
+import ProfileGlow, { PROFILE_GLOW_HEIGHT, useGlow, useProfileAccent } from './ProfileGlow';
 import { useSwipePager } from '../hooks/useSwipePager';
 import { Icons, linkifyText } from '../constants';
 import { getActorFeeds, getActorLists, getActorStarterPacks, followUser, unfollowUser, getProfile, signedInUser, agent, type StarterPackInfo } from '../services/atp';
-import { useAuthorFeedQuery, useProfileQuery } from '../hooks/useQueries';
+import { useAuthorFeedQuery, useProfileQuery, useLikeMutation, useUnlikeMutation } from '../hooks/useQueries';
 import { useHiddenPostUris, useModerationOpts } from '../hooks/usePreferences';
 import { moderateLocalPost, withWarning } from '../utils/moderation';
 import ProfileSummary, { PROFILE_ACTION_BUTTON, PROFILE_ACTION_ICON, profileMainButton } from './ProfileSummary';
@@ -279,16 +279,41 @@ const ReplyThumb: React.FC<{ post: Post }> = ({ post }) => {
     );
 };
 
-const ReplyRow: React.FC<{ reply: Post; onOpenReply: () => void; onOpenParent: (post: Post) => void; onUserClick?: (user: User) => void }> = ({ reply, onOpenReply, onOpenParent, onUserClick }) => {
+/**
+ * A reply in the profile's Replies tab, in the comments drawer's layout (design "R1", owner 2026-12-15,
+ * docs/design/round-12-15/replies.png): the handle pill and the time, and on the right of the reply the likes ♥,
+ * reply and ⋯; the text under it. The post it answers sits above, dimmed, in the same layout without counts.
+ */
+const ReplyRow: React.FC<{ reply: Post; onOpenReply: () => void; onOpenParent: (post: Post) => void; onUserClick?: (user: User) => void; onOpenMenu?: (post: Post) => void }> = ({ reply, onOpenReply, onOpenParent, onUserClick, onOpenMenu }) => {
     const parent = reply.replyParent;
+    const likeMutation = useLikeMutation();
+    const unlikeMutation = useUnlikeMutation();
+    const [like, setLike] = useState({ liked: !!reply.isLiked, count: reply.likesCount || 0, uri: reply.likeUri });
+    useEffect(() => { setLike({ liked: !!reply.isLiked, count: reply.likesCount || 0, uri: reply.likeUri }); }, [reply.isLiked, reply.likesCount, reply.likeUri]);
+    const toggleLike = async () => {
+        const was = like;
+        setLike({ liked: !was.liked, count: was.count + (was.liked ? -1 : 1), uri: was.uri });
+        try {
+            if (was.liked && was.uri) { await unlikeMutation.mutateAsync({ postUri: reply.uri, likeUri: was.uri }); setLike((l) => ({ ...l, uri: undefined })); }
+            else if (!was.liked) { const res: any = await likeMutation.mutateAsync({ uri: reply.uri, cid: reply.cid }); if (res?.uri) setLike((l) => ({ ...l, uri: res.uri })); }
+        } catch { setLike(was); }
+    };
     const face = (u: User) => (
         <img src={u.avatarUrl} alt="" onClick={(e) => { e.stopPropagation(); onUserClick?.(u); }}
             className="w-[26px] h-[26px] rounded-full object-cover bg-zinc-900 flex-shrink-0 cursor-pointer" />
     );
+    const nameLine = (u: User, iso: string) => (
+        <div className="flex items-center min-w-0">
+            <div onClick={(e) => { e.stopPropagation(); onUserClick?.(u); }} className="cursor-pointer active:opacity-70 transition-opacity flex items-center shrink-0">
+                <div style={{ zoom: 0.8 }}><UserHandle handle={u.handle} variant="comment" /></div>
+            </div>
+            <span className="text-[9px] text-zinc-600 font-bold whitespace-nowrap pt-[1px] ml-2">{shortTime(iso)}</span>
+        </div>
+    );
     return (
-        <div data-reply-row={reply.uri} className="px-3 pt-3 pb-3 border-b border-white/5">
+        <div data-reply-row={reply.uri} className="px-3 pt-3 pb-2 border-b border-white/5">
             {/* The post answered, with the line down to the reply. */}
-            <div className="flex gap-2.5">
+            <div className="flex gap-2">
                 <div className="flex flex-col items-center flex-shrink-0">
                     {parent?.post ? face(parent.post.author) : (
                         <span className="w-[26px] h-[26px] rounded-full bg-white/5 flex items-center justify-center text-zinc-600">
@@ -298,13 +323,13 @@ const ReplyRow: React.FC<{ reply: Post; onOpenReply: () => void; onOpenParent: (
                     <span className="w-px flex-1 bg-white/15 mt-1" />
                 </div>
                 {parent?.post ? (
-                    <button data-reply-parent onClick={() => onOpenParent(parent.post!)} className="flex-1 min-w-0 pb-2.5 flex gap-2.5 text-left">
-                        <div className="flex-1 min-w-0">
-                            <div className="text-[11.5px] truncate"><b className="text-zinc-300">{parent.post.author.displayName || parent.post.author.handle}</b> <span className="text-zinc-600">· {shortTime(parent.post.createdAt)}</span></div>
-                            {parent.threadAuthor && <div className="text-[9.5px] text-zinc-500 truncate">in {parent.threadAuthor}’s thread</div>}
-                            {parent.post.text && <div className="text-[12px] text-zinc-500 leading-snug mt-0.5 line-clamp-2 break-words">{parent.post.text}</div>}
+                    <button data-reply-parent onClick={() => onOpenParent(parent.post!)} className="flex-1 min-w-0 pb-3 text-left">
+                        <div className="h-5 flex items-center opacity-70">{nameLine(parent.post.author, parent.post.createdAt)}</div>
+                        {parent.threadAuthor && <div className="text-[9.5px] text-zinc-500 truncate">in {parent.threadAuthor}’s thread</div>}
+                        <div className="flex gap-2.5 items-start mt-0.5">
+                            <div className="flex-1 min-w-0 text-[12px] text-zinc-500 leading-snug line-clamp-2 break-words">{parent.post.text}</div>
+                            <ReplyThumb post={parent.post} />
                         </div>
-                        <ReplyThumb post={parent.post} />
                     </button>
                 ) : (
                     <div className="flex-1 min-w-0 pb-2.5 pt-1 flex items-center gap-2 text-[11.5px] text-zinc-500">
@@ -313,15 +338,27 @@ const ReplyRow: React.FC<{ reply: Post; onOpenReply: () => void; onOpenParent: (
                 )}
             </div>
             {/* The reply. */}
-            <div role="button" tabIndex={0} onClick={onOpenReply} onKeyDown={(e) => { if (e.key === 'Enter') onOpenReply(); }} data-reply-own className="flex gap-2.5 cursor-pointer">
+            <div role="button" tabIndex={0} onClick={onOpenReply} onKeyDown={(e) => { if (e.key === 'Enter') onOpenReply(); }} data-reply-own className="flex gap-2 cursor-pointer">
                 {face(reply.author)}
                 <div className="flex-1 min-w-0">
-                    <div className="text-[11.5px] truncate"><b className="text-white">{reply.author.displayName || reply.author.handle}</b> <span className="text-zinc-600">· {shortTime(reply.createdAt)}</span></div>
-                    <div className="text-[13.5px] text-white leading-snug mt-0.5 break-words">{linkifyText(reply.text)}</div>
-                    <div className="flex items-center gap-4 mt-1.5 text-zinc-500 text-[10.5px] font-bold">
-                        <span className="flex items-center gap-1"><Icons.MessageCircle size={12} />{reply.commentsCount || 0}</span>
-                        <span className="flex items-center gap-1"><Icons.Heart size={12} />{reply.likesCount || 0}</span>
+                    <div className="flex items-center justify-between h-5 mb-1">
+                        {nameLine(reply.author, reply.createdAt)}
+                        <div className="flex items-center flex-shrink-0" data-reply-actions onClick={(e) => e.stopPropagation()}>
+                            <button onClick={toggleLike} aria-label={like.liked ? 'Unlike reply' : 'Like reply'} aria-pressed={like.liked}
+                                className={`flex items-center gap-1 pl-2 pr-1.5 py-2.5 rounded-lg transition-all active:scale-95 ${like.liked ? 'text-pink-600' : 'text-zinc-600'}`}>
+                                {like.count > 0 && <span className="text-[9.5px] font-black tabular-nums">{like.count}</span>}
+                                <Icons.Heart size={13} className={like.liked ? 'fill-current' : ''} />
+                            </button>
+                            <button onClick={onOpenReply} aria-label="Open replies" className="flex items-center gap-1 px-1.5 py-2.5 rounded-lg text-zinc-600 active:scale-95">
+                                {(reply.commentsCount || 0) > 0 && <span className="text-[9.5px] font-black tabular-nums">{reply.commentsCount}</span>}
+                                <Icons.MessageCircle size={13} />
+                            </button>
+                            <button onClick={() => onOpenMenu?.(reply)} aria-label="More options" className="flex items-center justify-center pl-1.5 pr-1 py-2.5 text-zinc-600 rounded-lg active:scale-90">
+                                <Icons.MoreHorizontal size={13} />
+                            </button>
+                        </div>
                     </div>
+                    <div className="text-[13.5px] text-white leading-snug break-words pb-1">{linkifyText(reply.text)}</div>
                 </div>
             </div>
         </div>
@@ -599,7 +636,6 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
     const { pull, isRefreshing, pullTransform, pullTransitionCss, pullHandlers, refresh: refreshFromDock } = useGestures(refreshProfile, scrollContainerRef);
     const stickyHeaderRef = useRef<HTMLDivElement>(null);
     const summaryRef = useRef<HTMLDivElement>(null);
-    const summaryHeight = useHeightOf(summaryRef, 180);
     const isRestoringRef = useRef(false);
 
     const handleTabChange = (newTabId: string) => {
@@ -785,7 +821,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
                 {replyList.map((reply) => (
                     <ReplyRow key={reply.id} reply={reply} onUserClick={onUserClick}
                         onOpenReply={() => onCommentClick?.(reply)}
-                        onOpenParent={(post) => onSelectPost?.(post)} />
+                        onOpenParent={(post) => onSelectPost?.(post)} onOpenMenu={onContextMenuClick} />
                 ))}
                 {isFetchingNextPage && (
                     <div className="py-8 flex justify-center"><Icons.Loader2 className="animate-spin text-gray-700" size={20} /></div>
@@ -885,6 +921,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
                                 isActive={index === profileFeedIndex}
                                 onUserClick={onUserClick}
                                 onTagClick={onTagClick}
+                                galleryCounterInHeader
                             />
                         );
                     })}
@@ -907,10 +944,9 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
     // Shown as it is (owner 2026-12-14): links, hashtags and mentions stay in it.
     const bioText = user.description || '';
 
-    // The glow (owner 2026-12-13, design "G1"): the banner's colours, or the photo's when there is no banner.
-    // The glow fades slowly to black, reaching it just before the grid (52 px bar + the header + GLOW_OVERLAP),
-    // the same before and after the posts load.
-    const glowHeight = 52 + summaryHeight + GLOW_OVERLAP;
+    // The glow (design "G2"): a fixed height from the top of the profile (owner 2026-12-15), whatever the description;
+    // it fades out over the grid's first row.
+    const glowHeight = PROFILE_GLOW_HEIGHT;
     // At the very top the bar is see-through over the glow; once anything scrolls under it, it turns to
     // glass and keeps a strip of the glow behind the name (owner 2026-12-13: "bar keeps the glow").
     const barIsGlass = scrollY > 2;
