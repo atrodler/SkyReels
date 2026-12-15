@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { SWIPE_SLOP_PX } from '../config';
 import { feedImageSrc } from '../utils/imageSize';
 import { Icons } from '../constants';
@@ -23,6 +23,9 @@ interface ImageGalleryProps {
     isActive: boolean;
     isFocused: boolean;
     onImageLoad?: (e: React.SyntheticEvent<HTMLImageElement>) => void;
+    /** The shape (width / height) of the photo on screen, each time it changes: full screen fits its box to it, so
+     *  every photo shows whole there, not cut to the first photo's shape (owner 2026-12-15). */
+    onActiveShape?: (ratio: number) => void;
     /** The post menu's Picture choice (Fill / Fit), as for a single photo or a video. */
     fit?: 'cover' | 'contain';
     /** Where the counter sits (owner 2026-12-15, design "K2" / "K2b", docs/design/round-12-15/carousel.png): just under
@@ -37,7 +40,7 @@ interface ImageGalleryProps {
     startAtEnd?: boolean;
 }
 
-export const ImageGallery: React.FC<ImageGalleryProps> = React.memo(({ images, thumbs, ratios, alts, isActive, isFocused, onImageLoad, fit = 'cover', counterInHeader = false, threadDots, onEdgeSwipe, startAtEnd }) => {
+export const ImageGallery: React.FC<ImageGalleryProps> = React.memo(({ images, thumbs, ratios, alts, isActive, isFocused, onImageLoad, onActiveShape, fit = 'cover', counterInHeader = false, threadDots, onEdgeSwipe, startAtEnd }) => {
     const [activeImageIndex, setActiveImageIndex] = useState(startAtEnd ? Math.max(0, images.length - 1) : 0);
     const [galleryDragOffset, setGalleryDragOffset] = useState(0);
     const isDraggingGallery = useRef(false);
@@ -45,6 +48,10 @@ export const ImageGallery: React.FC<ImageGalleryProps> = React.memo(({ images, t
     const galleryTouchStartY = useRef(0);
     const galleryAxis = useRef<'x' | 'y' | null>(null);
     const galleryDragX = useRef(0);
+    // Each photo's shape as loaded (the picture's own), else Bluesky's; told for the photo on screen.
+    const [loadedShapes, setLoadedShapes] = useState<Record<number, number>>({});
+    const activeShape = loadedShapes[activeImageIndex] ?? ratios?.[activeImageIndex];
+    useEffect(() => { if (activeShape) onActiveShape?.(activeShape); }, [activeShape, onActiveShape]);
 
     return (
         <div
@@ -106,7 +113,14 @@ export const ImageGallery: React.FC<ImageGalleryProps> = React.memo(({ images, t
                         loading={isActive && Math.abs(idx - activeImageIndex) <= 1 ? 'eager' : 'lazy'}
                         className={`block h-full object-${fit} flex-shrink-0 pointer-events-none`}
                         style={{ width: `${100 / images.length}%` }}
-                        onLoad={idx === 0 ? onImageLoad : undefined}
+                        onLoad={(e) => {
+                            if (idx === 0) onImageLoad?.(e);
+                            const img = e.currentTarget;
+                            if (img.naturalWidth && img.naturalHeight) {
+                                const r = img.naturalWidth / img.naturalHeight;
+                                setLoadedShapes((prev) => (prev[idx] === r ? prev : { ...prev, [idx]: r }));
+                            }
+                        }}
                     />
                 ))}
             </div>

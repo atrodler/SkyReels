@@ -469,6 +469,8 @@ const FeedItem: React.FC<FeedItemProps> = ({
     const handleInTextHandleClick = async (handle: string) => { if (onUserClick) { try { const profile = await getProfile(handle); if (profile) onUserClick(profile); } catch {} } };
     const handleInTextTagClick = (tag: string) => { if (onTagClick) { onTagClick(tag); } };
     const handleVideoMetadata = (e: React.SyntheticEvent<HTMLVideoElement>) => { const v = e.currentTarget; if (v.videoWidth && v.videoHeight) { setAspectRatio(v.videoWidth / v.videoHeight); } };
+    // A carousel tells the shape of the photo on screen itself (onActiveShape), not only the first one's.
+    const handleGalleryLoad = () => setImageLoaded(true);
     const handleImageLoad = (e: React.SyntheticEvent<HTMLImageElement>) => { setImageLoaded(true); const img = e.currentTarget; if (img.naturalWidth && img.naturalHeight) { setAspectRatio(img.naturalWidth / img.naturalHeight); } };
 
     // Full screen shows the whole photo: the pan glides back to the middle from where it was
@@ -692,7 +694,8 @@ const FeedItem: React.FC<FeedItemProps> = ({
                                 alts={activePost.imageAlts}
                                 isActive={isActive}
                                 isFocused={isFocused}
-                                onImageLoad={handleImageLoad}
+                                onImageLoad={handleGalleryLoad}
+                                onActiveShape={setAspectRatio}
                                 fit={fit}
                                 counterInHeader={galleryCounterInHeader}
                                 threadDots={thread ? { count: thread.posts.length, index: threadAt } : undefined}

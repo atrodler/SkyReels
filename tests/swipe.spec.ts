@@ -417,3 +417,38 @@ test('a carousel shows a centred pill of dots under Home\'s header, the active o
   const header = (await page.getByRole('button', { name: /notifications/i }).first().boundingBox())!;
   expect(box.y).toBeGreaterThan(header.y + header.height);
 });
+
+// Owner 2026-12-15: in full screen a carousel's photos were cut. The box took the first photo's shape for every
+// photo; now it takes the shape of the photo on screen, so each one shows whole.
+test('full screen: a carousel box takes the shape of the photo on screen', async ({ page }) => {
+  await mockBluesky(page);
+  // The gallery's photos with their real shapes (the fake server's pictures are all square).
+  const shapes: Record<string, [number, number]> = { g1: [1000, 1000], g2: [900, 1600], g3: [1600, 900] };
+  await page.route(/img\.mock\.test\/g[123]\.svg/, (route) => {
+    const [w, h] = shapes[route.request().url().match(/(g[123])\.svg/)![1]];
+    return route.fulfill({ headers: { 'access-control-allow-origin': '*' }, contentType: 'image/svg+xml',
+      body: `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="${w}" height="${h}" fill="#3a6"/></svg>` });
+  });
+  await page.goto('/');
+  await expect(page.getByText('A portrait photo with a caption').first()).toBeVisible();
+  await page.waitForLoadState('networkidle');
+  await page.waitForTimeout(1200);
+  const cdp = await page.context().newCDPSession(page);
+  await mainFeed(page).evaluate((el) => el.scrollTo({ top: 2 * el.clientHeight }));
+  await expect(page.getByText('A gallery with three images.').first()).toBeInViewport();
+  await page.waitForTimeout(800);
+  // Next photo (the tall one), then full screen.
+  await touch(cdp, 'touchStart', { x: 300, y: 400 });
+  for (const x of [260, 200, 140, 80]) { await page.waitForTimeout(16); await touch(cdp, 'touchMove', { x, y: 400 }); }
+  await touch(cdp, 'touchEnd');
+  await expect(page.locator('[data-active] [data-gallery-dot="on"]')).toHaveText('2');
+  await touch(cdp, 'touchStart', { x: 150, y: 400 });
+  await expect.poll(() => focusOn(page)).toBe(true);
+  await page.waitForTimeout(900);
+  const shapeOfBox = () => page.locator('[data-active] [data-gallery-counter]').evaluate((el) => {
+    const box = el.parentElement!.parentElement!.getBoundingClientRect(); // the gallery fills the full screen box
+    return box.width / box.height;
+  });
+  expect(await shapeOfBox()).toBeCloseTo(900 / 1600, 1);
+  await touch(cdp, 'touchEnd');
+});
