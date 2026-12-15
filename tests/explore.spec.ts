@@ -276,6 +276,12 @@ test('People: suggested accounts (See all shows the rest), follow one, a starter
   await drawer.getByRole('button', { name: 'Follow all' }).click();
   const confirm = page.locator('[data-follow-all-confirm]');
   await expect(confirm).toContainText('Follow 1 person?');
+  // Slides in (and out) smoothly, with an amber warning at the top right.
+  await expect(confirm).toHaveAttribute('data-open', 'true');
+  await expect(confirm.locator('[data-follow-all-warning]')).toBeVisible();
+  const cb = (await confirm.boundingBox())!, wb = (await confirm.locator('[data-follow-all-warning]').boundingBox())!;
+  expect(cb.x + cb.width - (wb.x + wb.width)).toBeLessThan(24);
+  expect(wb.y - cb.y).toBeLessThan(24);
   await confirm.getByRole('button', { name: 'Cancel' }).click();
   await expect(confirm).toHaveCount(0);
   expect(followsSoFar()).toBe(before);

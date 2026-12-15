@@ -63,6 +63,19 @@ const ListInfoDrawer: React.FC<ListInfoDrawerProps> = ({ list: listProp, onClose
     }, [listProp?.uri]); // eslint-disable-line react-hooks/exhaustive-deps
     useOpeningSlide(isOpen && isRendered, isAnimating, setIsAnimating);
     useSheetDrag(drawerRef, isRendered, onClose);
+    // The confirmation slides up and fades in, and goes the same way (owner 2026-12-15): kept on screen while it leaves.
+    const [shownConfirm, setShownConfirm] = useState<typeof confirm>(null);
+    const [confirmIn, setConfirmIn] = useState(false);
+    useEffect(() => {
+        if (confirm) {
+            setShownConfirm(confirm);
+            const raf = requestAnimationFrame(() => requestAnimationFrame(() => setConfirmIn(true)));
+            return () => cancelAnimationFrame(raf);
+        }
+        setConfirmIn(false);
+        const t = setTimeout(() => setShownConfirm(null), 380);
+        return () => clearTimeout(t);
+    }, [confirm]);
     useBackOverlay('followAllConfirm', isOpen && !!confirm, (open) => { if (!open) setConfirm(null); });
 
     useEffect(() => {
@@ -165,21 +178,26 @@ const ListInfoDrawer: React.FC<ListInfoDrawerProps> = ({ list: listProp, onClose
                         />
                 </div>
             </div>
-            {confirm && (
-                <div className="absolute inset-0 z-[1] flex items-end justify-center pointer-events-auto">
-                    <div className="absolute inset-0 bg-black/55 animate-fade-in" onClick={() => setConfirm(null)} />
-                    <div role="dialog" aria-modal="true" aria-label="Follow all" data-follow-all-confirm
-                        className="relative w-full md:max-w-md mx-3 mb-[calc(24px+env(safe-area-inset-bottom))] rounded-[26px] bg-[#161616] border border-white/10 p-5">
-                        {confirm.faces.length > 0 && (
+            {shownConfirm && (
+                <div className={`absolute inset-0 z-[1] flex items-end justify-center ${confirmIn ? 'pointer-events-auto' : 'pointer-events-none'}`}>
+                    <div className={`absolute inset-0 bg-black/55 transition-opacity duration-[380ms] ease-out ${confirmIn ? 'opacity-100' : 'opacity-0'}`} onClick={() => setConfirm(null)} />
+                    <div role="dialog" aria-modal="true" aria-label="Follow all" data-follow-all-confirm data-open={confirmIn || undefined}
+                        style={{ transition: 'transform 380ms cubic-bezier(0.32,0.72,0,1), opacity 260ms ease-out' }}
+                        className={`relative w-full md:max-w-md mx-3 mb-[calc(24px+env(safe-area-inset-bottom))] rounded-[26px] bg-[#161616] border border-white/10 p-5 ${confirmIn ? 'translate-y-0 scale-100 opacity-100' : 'translate-y-10 scale-[0.96] opacity-0'}`}>
+                        {/* A warning: this follows many people at once (owner 2026-12-15). */}
+                        <span data-follow-all-warning aria-hidden className="absolute top-4 right-4 w-8 h-8 rounded-full bg-amber-400/15 border border-amber-300/30 flex items-center justify-center text-amber-300">
+                            <Icons.CircleAlert size={18} strokeWidth={2.5} />
+                        </span>
+                        {shownConfirm.faces.length > 0 && (
                             <div className="flex -space-x-2 mb-3">
-                                {confirm.faces.map((f) => <img key={f} src={f} alt="" className="w-[30px] h-[30px] rounded-full object-cover bg-zinc-800 border-2 border-[#161616]" />)}
+                                {shownConfirm.faces.map((f) => <img key={f} src={f} alt="" className="w-[30px] h-[30px] rounded-full object-cover bg-zinc-800 border-2 border-[#161616]" />)}
                             </div>
                         )}
-                        <div className="text-[16px] font-extrabold text-white">Follow {confirm.dids.length} {confirm.dids.length === 1 ? 'person' : 'people'}?</div>
+                        <div className="text-[16px] font-extrabold text-white pr-10">Follow {shownConfirm.dids.length} {shownConfirm.dids.length === 1 ? 'person' : 'people'}?</div>
                         <div className="text-[12px] text-zinc-400 mt-1 leading-snug">Everyone in “{list.name}” you don't follow yet. You can unfollow them one by one later.</div>
                         <div className="flex gap-2 mt-4">
                             <button onClick={() => setConfirm(null)} className="flex-1 h-11 rounded-xl bg-white/10 text-white font-bold text-[13px] active:scale-95 transition-transform">Cancel</button>
-                            <button onClick={confirmFollowAll} className="flex-1 h-11 rounded-xl bg-white text-black font-bold text-[13px] active:scale-95 transition-transform">Follow {confirm.dids.length}</button>
+                            <button onClick={confirmFollowAll} className="flex-1 h-11 rounded-xl bg-white text-black font-bold text-[13px] active:scale-95 transition-transform">Follow {shownConfirm.dids.length}</button>
                         </div>
                     </div>
                 </div>

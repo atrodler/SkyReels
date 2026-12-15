@@ -90,7 +90,9 @@ export const ImageGallery: React.FC<ImageGalleryProps> = React.memo(({ images, t
                 className="flex h-full will-change-transform"
                 style={{
                     width: `${images.length * 100}%`,
-                    transform: `translateX(calc(${-activeImageIndex * (100 / images.length)}% + ${galleryDragOffset / images.length}px))`,
+                    // The finger's offset in px as it is (it was divided by the number of photos: the photo lagged behind the
+                    // finger, then jumped to its place on release).
+                    transform: `translateX(calc(${-activeImageIndex * (100 / images.length)}% + ${galleryDragOffset}px))`,
                     transition: isDraggingGallery.current ? 'none' : 'transform 350ms cubic-bezier(0.32,0.72,0,1)'
                 }}
             >

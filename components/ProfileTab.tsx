@@ -113,7 +113,7 @@ const TILE_BADGE = 'absolute top-1.5 flex items-center gap-1 h-[18px] px-1.5 rou
 
 /**
  * Bottom right of a grid tile: a thread by the post's author (owner 2026-12-15) — the spool icon and how many of their
- * posts it has, `[data-tile-thread]` — or else a carousel's dots. A thread is only known by asking Bluesky
+ * posts it has, `[data-tile-thread]` (a carousel says so only at the top right; its dots here were removed, owner 2026-12-15). A thread is only known by asking Bluesky
  * (`useSelfThreadQuery`, the same one the open post uses), so it is asked once the tile is on screen, and only for
  * posts with replies.
  */
@@ -129,16 +129,11 @@ const TileBottomRight: React.FC<{ post: Post }> = ({ post }) => {
         return () => io.disconnect();
     }, [seen, could]);
     const thread = useSelfThreadQuery(post, seen).data;
-    const photos = post.images?.length ?? 0;
     return (
         <span ref={ref} className="absolute bottom-0 right-0 pointer-events-none">
             {thread && thread.posts.length > 1 ? (
                 <span data-tile-thread={thread.posts.length} aria-label={`Thread of ${thread.posts.length} posts`} className="absolute bottom-1.5 right-1.5 flex items-center gap-1 h-[18px] px-1.5 rounded-full bg-black/55 backdrop-blur text-[9px] font-black text-white">
                     <Icons.Spool size={10} strokeWidth={2.5} /> {thread.posts.length}
-                </span>
-            ) : photos > 1 ? (
-                <span aria-hidden className="absolute bottom-2.5 right-2 flex gap-[3px]">
-                    {post.images!.slice(0, 5).map((_, k) => <span key={k} className={`w-1 h-1 rounded-full ${k ? 'bg-white/45' : 'bg-white'}`} />)}
                 </span>
             ) : null}
         </span>
@@ -997,8 +992,8 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
                 {...pullHandlers}
             >
                 {/* Header Toolbar */}
-                <div data-profile-bar data-glass={barIsGlass || undefined} className={`flex items-start justify-between px-3 pt-[7px] sticky top-0 z-[160] h-[52px] transition-colors duration-300 ${barIsGlass ? 'bg-[#0a0a0a]/75 backdrop-blur-xl' : 'bg-transparent'} ${isFocusLocked ? 'opacity-0 pointer-events-none' : 'opacity-100 pointer-events-auto'}`}>
-                    <div aria-hidden data-bar-glow className={`absolute inset-0 overflow-hidden -z-10 pointer-events-none transition-opacity duration-300 ${barIsGlass ? 'opacity-[0.4]' : 'opacity-0'}`}>
+                <div data-profile-bar data-glass={barIsGlass || undefined} className={`flex items-start justify-between px-3 pt-[7px] sticky top-0 z-[160] h-[52px] transition-colors duration-300 ${barIsGlass ? 'bg-[#050505]/[0.88] backdrop-blur-xl' : 'bg-transparent'} ${isFocusLocked ? 'opacity-0 pointer-events-none' : 'opacity-100 pointer-events-auto'}`}>
+                    <div aria-hidden data-bar-glow className={`absolute inset-0 overflow-hidden -z-10 pointer-events-none transition-opacity duration-300 ${barIsGlass ? 'opacity-[0.28]' : 'opacity-0'}`}>
                         {/* The glow's own height, so the strip shows its top part as it is (the patches are placed in % of it). */}
                         <ProfileGlow glow={glow} height={glowHeight} strip />
                     </div>
