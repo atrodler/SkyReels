@@ -6,6 +6,7 @@ import { formatRelativeTime, mapProfileToUser, mapPostToLocal, mapComment } from
 import { logger } from './logger';
 import { bskyFeedHeaders, rememberFeedOrigin, sendFeedInteraction } from './feedFeedback';
 import { readDeviceSettings } from '../utils/deviceSettings';
+import { withDeviceIds } from './deviceIds';
 import * as oauth from './oauth';
 import { fitImage, POST_IMAGE_MAX_BYTES, LINK_THUMB_MAX_BYTES } from '../utils/fitImage';
 
@@ -32,7 +33,8 @@ interface SessionLike {
 class AccountSession implements SessionLike {
     current: SessionLike = passwordSession();
     get did() { return this.current.did; }
-    fetchHandler(path: `/${string}`, init?: RequestInit) { return this.current.fetchHandler(path, init); }
+    /** Requests to Bluesky's services carry the device and session ids its app sends (deviceIds.ts). */
+    fetchHandler(path: `/${string}`, init?: RequestInit) { return this.current.fetchHandler(path, withDeviceIds(path, init)); }
     /** The account's own server (PDS): where its data lives and video service tokens are made for. */
     async pdsUrl(): Promise<URL> {
         const c: any = this.current;

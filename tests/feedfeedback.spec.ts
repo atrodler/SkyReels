@@ -121,3 +121,27 @@ test('a refresh that fails says why and keeps the posts', async ({ page }) => {
   await expect(page.getByText("Couldn't refresh this feed: feed unavailable")).toBeVisible({ timeout: 10_000 });
   await expect(page.getByText('A portrait photo with a caption').first()).toBeInViewport();
 });
+
+// Owner 2026-12-15: "Video" and some other feeds returned the same posts on every refresh. Bluesky's app
+// sends a device id and a session id with its requests (services/deviceIds.ts); SkyReels does too.
+test('feeds are asked with the device and session ids, the same on a refresh', async ({ page }) => {
+  await mockBluesky(page, { runningClock: true });
+  const seen: { device?: string; session?: string; lang?: string }[] = [];
+  page.on('request', (r) => {
+    if (!/app\.bsky\.feed\.getFeed\b/.test(r.url()) || r.method() !== 'GET') return;
+    if (!new URL(r.url()).searchParams.get('feed')?.endsWith('/photos')) return;
+    const h = r.headers();
+    seen.push({ device: h['x-atproto-device-id'], session: h['x-atproto-session-id'], lang: h['accept-language'] });
+  });
+  await page.goto('/');
+  await expect(page.getByText('A portrait photo with a caption').first()).toBeInViewport();
+  await page.waitForLoadState('networkidle');
+  await page.reload();
+  await expect(page.getByText('A portrait photo with a caption').first()).toBeInViewport();
+  await expect.poll(() => seen.length).toBeGreaterThanOrEqual(2);
+  expect(seen[0].device).toMatch(/^[0-9a-f-]{36}$/);
+  expect(seen[0].session).toMatch(/^[0-9a-f-]{36}$/);
+  expect(seen[0].lang).toBeTruthy();
+  expect(seen.at(-1)!.device).toBe(seen[0].device);
+  expect(seen.at(-1)!.session).toBe(seen[0].session);
+});
