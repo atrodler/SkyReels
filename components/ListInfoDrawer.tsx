@@ -4,8 +4,9 @@ import { useOpeningSlide } from '../hooks/useOpeningSlide';
 import { useSheetDrag } from '../hooks/useSheetDrag';
 import { Icons } from '../constants';
 import type { User } from '../types';
-import { getListSaveState, setListSaved, setModListMuted, setModListBlocked, followAllInList, type LibraryList } from '../services/atp';
+import { getListSaveState, setListSaved, setModListMuted, setModListBlocked, getListPeopleToFollow, followAccounts, type LibraryList } from '../services/atp';
 import { ListView } from './LibraryDrawer';
+import { useBackOverlay } from '../hooks/useBackState';
 
 /*
  * A list opened from a profile's Lists tab (owner 2026-12-08): the Library's list view (details, the
@@ -40,7 +41,9 @@ const ListInfoDrawer: React.FC<ListInfoDrawerProps> = ({ list: listProp, onClose
     const [isRendered, setIsRendered] = useState(false);
     const [isAnimating, setIsAnimating] = useState(false);
     const [state, setState] = useState<{ saved: boolean; pinned: boolean; muted: boolean; blocked: boolean }>({ saved: false, pinned: false, muted: false, blocked: false });
-    const [followingAll, setFollowingAll] = useState<'idle' | 'busy' | 'done'>('idle');
+    const [followingAll, setFollowingAll] = useState<'idle' | 'checking' | 'busy' | 'done'>('idle');
+    /** Follow all asks first (owner 2026-12-15, "F1"): who would be followed, until Follow N or Cancel. */
+    const [confirm, setConfirm] = useState<{ dids: string[]; faces: string[] } | null>(null);
     const drawerRef = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
@@ -50,6 +53,7 @@ const ListInfoDrawer: React.FC<ListInfoDrawerProps> = ({ list: listProp, onClose
             setIsRendered(true);
             setState({ saved: false, pinned: false, muted: false, blocked: false });
             setFollowingAll('idle');
+            setConfirm(null);
             getListSaveState(listProp.uri).then(s => setState(prev => ({ ...prev, ...s }))).catch(() => { });
         } else {
             setIsAnimating(false);
@@ -59,13 +63,14 @@ const ListInfoDrawer: React.FC<ListInfoDrawerProps> = ({ list: listProp, onClose
     }, [listProp?.uri]); // eslint-disable-line react-hooks/exhaustive-deps
     useOpeningSlide(isOpen && isRendered, isAnimating, setIsAnimating);
     useSheetDrag(drawerRef, isRendered, onClose);
+    useBackOverlay('followAllConfirm', isOpen && !!confirm, (open) => { if (!open) setConfirm(null); });
 
     useEffect(() => {
         if (!isOpen) return;
-        const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopImmediatePropagation(); onClose(); } };
+        const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopImmediatePropagation(); if (confirm) setConfirm(null); else onClose(); } };
         window.addEventListener('keydown', onKey, true);
         return () => window.removeEventListener('keydown', onKey, true);
-    }, [isOpen, onClose]);
+    }, [isOpen, onClose, confirm]);
 
     const showToast = (text: string) => {
         notify(text);
@@ -93,18 +98,30 @@ const ListInfoDrawer: React.FC<ListInfoDrawerProps> = ({ list: listProp, onClose
 
     const followAll = async () => {
         if (followingAll !== 'idle') return;
+        setFollowingAll('checking');
+        try {
+            const todo = await getListPeopleToFollow(list.uri);
+            if (!todo.dids.length) { setFollowingAll('done'); showToast('You already follow everyone here'); return; }
+            setFollowingAll('idle');
+            setConfirm(todo);
+        } catch { setFollowingAll('idle'); showToast("Couldn't read who is in it"); }
+    };
+    const confirmFollowAll = async () => {
+        if (!confirm) return;
+        const n = confirm.dids.length;
+        setConfirm(null);
         setFollowingAll('busy');
         try {
-            const n = await followAllInList(list.uri);
+            await followAccounts(confirm.dids);
             setFollowingAll('done');
-            showToast(n ? `Following ${n} ${n === 1 ? 'account' : 'accounts'}` : 'You already follow everyone here');
+            showToast(`Following ${n} ${n === 1 ? 'account' : 'accounts'}`);
         } catch { setFollowingAll('idle'); showToast("Couldn't follow them"); }
     };
 
     // A starter pack's list: its people and Follow all, as in Bluesky.
     const actions = list.purpose === 'reference'
         ? <div className="flex gap-2">
-            <ActionButton on={followingAll === 'done'} onClick={followAll} icon={followingAll === 'busy' ? Icons.Loader2 : Icons.UserPlus} label={followingAll === 'busy' ? 'Following…' : 'Follow all'} onLabel="Following all" tone="white" />
+            <ActionButton on={followingAll === 'done'} onClick={followAll} icon={followingAll === 'busy' || followingAll === 'checking' ? Icons.Loader2 : Icons.UserPlus} label={followingAll === 'busy' ? 'Following…' : 'Follow all'} onLabel="Following all" tone="white" />
         </div>
         : list.purpose === 'mod'
         ? <div className="flex gap-2">
@@ -135,9 +152,10 @@ const ListInfoDrawer: React.FC<ListInfoDrawerProps> = ({ list: listProp, onClose
                     </button>
                     <div className="h-8" />
                 </div>
-                <div className="flex-1 min-h-0 px-3 pb-[calc(16px+env(safe-area-inset-bottom))]">
-                    <div className="max-h-full overflow-y-auto no-scrollbar rounded-xl flex flex-col gap-2.5 [&>*]:flex-shrink-0" data-list-scroll>
+                {/* The details and the actions stay; only the rounded box of people scrolls (owner 2026-12-15). */}
+                <div className="flex-1 min-h-0 px-3 pb-[calc(16px+env(safe-area-inset-bottom))] flex flex-col gap-2.5 [&>*:not([data-list-scroll])]:flex-shrink-0">
                         <ListView
+                            scrollPeople
                             list={list}
                             onPatch={(c) => setList(l => (l ? { ...l, ...c } : l))}
                             onUserClick={onUserClick}
@@ -145,9 +163,27 @@ const ListInfoDrawer: React.FC<ListInfoDrawerProps> = ({ list: listProp, onClose
                             onLoaded={(l) => setState(s => ({ ...s, muted: l.muted, blocked: !!l.blocked }))}
                             actions={actions}
                         />
-                    </div>
                 </div>
             </div>
+            {confirm && (
+                <div className="absolute inset-0 z-[1] flex items-end justify-center pointer-events-auto">
+                    <div className="absolute inset-0 bg-black/55 animate-fade-in" onClick={() => setConfirm(null)} />
+                    <div role="dialog" aria-modal="true" aria-label="Follow all" data-follow-all-confirm
+                        className="relative w-full md:max-w-md mx-3 mb-[calc(24px+env(safe-area-inset-bottom))] rounded-[26px] bg-[#161616] border border-white/10 p-5">
+                        {confirm.faces.length > 0 && (
+                            <div className="flex -space-x-2 mb-3">
+                                {confirm.faces.map((f) => <img key={f} src={f} alt="" className="w-[30px] h-[30px] rounded-full object-cover bg-zinc-800 border-2 border-[#161616]" />)}
+                            </div>
+                        )}
+                        <div className="text-[16px] font-extrabold text-white">Follow {confirm.dids.length} {confirm.dids.length === 1 ? 'person' : 'people'}?</div>
+                        <div className="text-[12px] text-zinc-400 mt-1 leading-snug">Everyone in “{list.name}” you don't follow yet. You can unfollow them one by one later.</div>
+                        <div className="flex gap-2 mt-4">
+                            <button onClick={() => setConfirm(null)} className="flex-1 h-11 rounded-xl bg-white/10 text-white font-bold text-[13px] active:scale-95 transition-transform">Cancel</button>
+                            <button onClick={confirmFollowAll} className="flex-1 h-11 rounded-xl bg-white text-black font-bold text-[13px] active:scale-95 transition-transform">Follow {confirm.dids.length}</button>
+                        </div>
+                    </div>
+                </div>
+            )}
         </div>
     );
 };

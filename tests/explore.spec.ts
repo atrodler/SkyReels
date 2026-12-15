@@ -270,7 +270,47 @@ test('People: suggested accounts (See all shows the rest), follow one, a starter
   const drawer = page.getByRole('dialog', { name: 'List' });
   await expect(drawer).toBeInViewport();
   await expect(drawer).toContainText('Alice Mock');
+  // Follow all asks first: only the people I don't follow yet (Bob; Alice is me). Cancel follows no one.
+  const followsSoFar = () => state.writes.filter((w: any) => w.body?.collection === 'app.bsky.graph.follow').length;
+  const before = followsSoFar();
   await drawer.getByRole('button', { name: 'Follow all' }).click();
+  const confirm = page.locator('[data-follow-all-confirm]');
+  await expect(confirm).toContainText('Follow 1 person?');
+  await confirm.getByRole('button', { name: 'Cancel' }).click();
+  await expect(confirm).toHaveCount(0);
+  expect(followsSoFar()).toBe(before);
+  await drawer.getByRole('button', { name: 'Follow all' }).click();
+  await confirm.getByRole('button', { name: 'Follow 1' }).click();
   await expect(drawer.getByRole('button', { name: 'Following all' })).toBeVisible();
   expect(state.writes.some((w: any) => w.body?.collection === 'app.bsky.graph.follow' && w.body?.record?.subject === 'did:plc:testuser2')).toBe(true);
+});
+
+// Owner 2026-12-15: a long starter pack scrolls inside its rounded box; its name and Follow all stay on top.
+test('a long starter pack: only the box of people scrolls, the header and Follow all stay', async ({ page }) => {
+  const { state } = await mockBluesky(page);
+  const many = Array.from({ length: 40 }, (_, i) => ({ did: `did:plc:pack${i}`, handle: `pack${i}.mock.test`, displayName: `Pack Person ${i}`, avatar: `https://img.mock.test/avatar-${i}.svg`, labels: [], viewer: {} }));
+  state.listItems['at://did:plc:testuser2/app.bsky.graph.list/starter'] = many.map((p) => ({ uri: `at://did:plc:testuser2/app.bsky.graph.listitem/${p.handle}`, subject: p }));
+  await page.goto('/');
+  await expect(page.getByText('A portrait photo with a caption').first()).toBeVisible();
+  await page.waitForLoadState('networkidle');
+  await page.locator('div[class*="z-[66]"] button').nth(1).click();
+  await page.waitForTimeout(800);
+  await page.getByRole('button', { name: 'people' }).click();
+  await page.locator('[data-suggested-pack="Photo walk crew"]').click();
+  const drawer = page.getByRole('dialog', { name: 'List' });
+  await expect(drawer).toContainText('Pack Person 0');
+  const box = drawer.locator('[data-list-scroll]');
+  const followAll = drawer.getByRole('button', { name: 'Follow all' });
+  await page.waitForTimeout(600); // the drawer's slide up
+  const y = (await followAll.boundingBox())!.y;
+  expect(await box.evaluate((el) => el.scrollHeight > el.clientHeight + 100)).toBe(true);
+  expect(await box.evaluate((el) => getComputedStyle(el).borderTopLeftRadius)).toBe('12px');
+  await box.hover();
+  await page.mouse.wheel(0, 600);
+  await expect.poll(() => box.evaluate((el) => el.scrollTop)).toBeGreaterThan(300);
+  expect((await followAll.boundingBox())!.y).toBe(y);
+  await expect(drawer.getByText('Pack Person 14', { exact: true })).toBeInViewport();
+  await expect(drawer.getByText('Pack Person 0', { exact: true })).not.toBeInViewport();
+  await followAll.click();
+  await expect(page.locator('[data-follow-all-confirm]')).toContainText('Follow 40 people?');
 });

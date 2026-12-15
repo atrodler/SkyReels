@@ -1482,22 +1482,31 @@ export const getSuggestedStarterPacks = async (limit = 10): Promise<SuggestedSta
     });
 };
 
-/** Follows everyone in a list I don't follow yet (a starter pack's "Follow all"). Returns how many. Throws on failure. */
-export const followAllInList = async (listUri: string): Promise<number> => {
-    if (!agent.did) throw new Error('followAllInList: no session yet');
+/** The people in a list I don't follow yet (a starter pack's "Follow all" asks first with how many). Throws on failure. */
+export const getListPeopleToFollow = async (listUri: string): Promise<{ dids: string[]; faces: string[] }> => {
+    if (!agent.did) throw new Error('getListPeopleToFollow: no session yet');
     const todo: string[] = [];
+    const faces: string[] = [];
     let cursor: string | undefined;
     for (let page = 0; page < 10; page++) {
         const { data } = await agent.app.bsky.graph.getList({ list: listUri, limit: 100, cursor });
         for (const item of data.items as any[]) {
             const s = item.subject;
-            if (s?.did && s.did !== agent.did && !s.viewer?.following && !s.viewer?.blocking) todo.push(s.did);
+            if (s?.did && s.did !== agent.did && !s.viewer?.following && !s.viewer?.blocking && !todo.includes(s.did)) {
+                todo.push(s.did);
+                if (s.avatar && faces.length < 4) faces.push(s.avatar);
+            }
         }
         cursor = data.cursor;
         if (!cursor) break;
     }
-    for (let i = 0; i < todo.length; i += 8) await Promise.all(todo.slice(i, i + 8).map((did) => agent.follow(did)));
-    return todo.length;
+    return { dids: todo, faces };
+};
+
+/** Follows these accounts (a starter pack's "Follow all", once confirmed). Throws on failure. */
+export const followAccounts = async (dids: string[]): Promise<void> => {
+    if (!agent.did) throw new Error('followAccounts: no session yet');
+    for (let i = 0; i < dids.length; i += 8) await Promise.all(dids.slice(i, i + 8).map((did) => agent.follow(did)));
 };
 
 /** A profile's Starter packs tab (`app.bsky.graph.getActorStarterPacks`). Throws on failure. */

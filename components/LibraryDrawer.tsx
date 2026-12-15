@@ -195,6 +195,11 @@ const Card: React.FC<{ children: React.ReactNode }> = ({ children }) => (
     <div className="rounded-xl bg-white/5 border border-white/5 overflow-hidden divide-y divide-white/5">{children}</div>
 );
 
+/** The people of a list: as they are, or in their own scrolling box with rounded corners (`scrollPeople`). */
+const PeopleBox: React.FC<{ scroll?: boolean; children: React.ReactNode }> = ({ scroll, children }) => scroll
+    ? <div data-list-scroll className="flex-1 min-h-0 overflow-y-auto no-scrollbar overscroll-contain rounded-xl flex flex-col gap-2.5 [&>*]:flex-shrink-0">{children}</div>
+    : <>{children}</>;
+
 const Empty: React.FC<{ icon: any; title: string; text: string }> = ({ icon: Icon, title, text }) => (
     <div className="flex flex-col items-center text-center px-8 pt-16 pb-10">
         <div className="w-12 h-12 rounded-full bg-white/5 border border-white/10 flex items-center justify-center text-zinc-400 mb-3"><Icon size={20} /></div>
@@ -304,7 +309,10 @@ export const ListView: React.FC<{
     /** Details read from Bluesky (description, mute / block state of a moderation list). */
     onLoaded?: (list: Awaited<ReturnType<typeof getListMembers>>['list']) => void;
     actions?: React.ReactNode;
-}> = ({ list, onPatch, onUserClick, onToast, onLoaded, actions }) => {
+    /** Only the box of people scrolls (the caller is a flex column with a limited height): the details and the
+     *  actions stay on top (ListInfoDrawer, owner 2026-12-15). Otherwise everything scrolls with the caller. */
+    scrollPeople?: boolean;
+}> = ({ list, onPatch, onUserClick, onToast, onLoaded, actions, scrollPeople }) => {
     const [members, setMembers] = useState<{ items: Member[]; cursor?: string; status: 'loading' | 'error' | 'done' | 'more' }>({ items: [], status: 'loading' });
     const [description, setDescription] = useState('');
     const [editing, setEditing] = useState<{ name: string; description: string } | null>(null);
@@ -459,6 +467,7 @@ export const ListView: React.FC<{
                 : members.items.length === 0 ? <Empty icon={Icons.Users} title="No one here yet" text={mine ? 'Search above to add people to this list.' : 'This list has no accounts.'} />
                 : <>
                     <Label right={<span className="text-[10px] text-zinc-500">{list.count}</span>}>People</Label>
+                    <PeopleBox scroll={scrollPeople}>
                     <Card>{members.items.map(m => (
                         <div key={m.itemUri} data-member-row={m.user.handle} className="h-[56px] px-2.5 flex items-center gap-2.5">
                             <button onClick={() => onUserClick?.(m.user)} className="flex-1 min-w-0 flex items-center gap-2.5 text-left">
@@ -473,6 +482,7 @@ export const ListView: React.FC<{
                     ))}</Card>
                     {members.status === 'more' && <Spinner />}
                     <div ref={endRef} className="h-px" />
+                    </PeopleBox>
                 </>}
         </>
     );
