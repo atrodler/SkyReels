@@ -337,7 +337,7 @@ export const PostTile: React.FC<{ post: Post; onOpen: () => void; blurred?: bool
                 <Chip>
                     {kind === 'video' ? <Icons.Play size={7} strokeWidth={3} className="fill-white" />
                         : kind === 'text' ? <Icons.TextAlignStart size={8} strokeWidth={2.5} />
-                        : kind === 'photos' ? <><Icons.Images size={8} strokeWidth={2.5} />1/{count}</>
+                        : kind === 'photos' ? <><Icons.Copy size={8} strokeWidth={2.75} />{count}</>
                         : <Icons.Image size={8} strokeWidth={2.5} />}
                 </Chip>
             </span>

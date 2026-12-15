@@ -238,6 +238,9 @@ test('round 6: filters centred with Top / Latest left and the grid switch right;
   expect(Math.abs((kindChip.x - t.x) - (t.x + t.width - dateChip.x - dateChip.width))).toBeLessThanOrEqual(0.5);
   expect(t.y + t.height - (who.y + who.height)).toBeLessThanOrEqual(4);
   await expect(tile.locator('[data-tile-author]')).toContainText('@');
+  // A carousel: the carousel icon and how many pictures, not "1/3" (owner 2026-12-15).
+  const photos = page.locator('[data-search-tile] [data-tile-kind="photos"]').first();
+  await expect(photos).toHaveText(/^\d+$/);
 
   // A person: Follow centred on the right.
   await filters.getByRole('radio', { name: 'Users' }).click();

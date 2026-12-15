@@ -112,7 +112,7 @@ const GRID_CLASS = 'grid grid-cols-3 gap-1 px-1.5 w-full';
 const TILE_BADGE = 'absolute top-1.5 flex items-center gap-1 h-[18px] px-1.5 rounded-full bg-black/55 backdrop-blur text-[9px] font-black text-white';
 
 /**
- * Bottom right of a grid tile: a thread by the post's author (owner 2026-12-15) — two speech bubbles and how many of their
+ * Bottom right of a grid tile: a thread by the post's author (owner 2026-12-15) — the spool icon and how many of their
  * posts it has, `[data-tile-thread]` — or else a carousel's dots. A thread is only known by asking Bluesky
  * (`useSelfThreadQuery`, the same one the open post uses), so it is asked once the tile is on screen, and only for
  * posts with replies.
@@ -134,7 +134,7 @@ const TileBottomRight: React.FC<{ post: Post }> = ({ post }) => {
         <span ref={ref} className="absolute bottom-0 right-0 pointer-events-none">
             {thread && thread.posts.length > 1 ? (
                 <span data-tile-thread={thread.posts.length} aria-label={`Thread of ${thread.posts.length} posts`} className="absolute bottom-1.5 right-1.5 flex items-center gap-1 h-[18px] px-1.5 rounded-full bg-black/55 backdrop-blur text-[9px] font-black text-white">
-                    <Icons.MessagesSquare size={10} strokeWidth={2.5} /> {thread.posts.length}
+                    <Icons.Spool size={10} strokeWidth={2.5} /> {thread.posts.length}
                 </span>
             ) : photos > 1 ? (
                 <span aria-hidden className="absolute bottom-2.5 right-2 flex gap-[3px]">

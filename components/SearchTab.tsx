@@ -228,14 +228,19 @@ const ExploreGridItem: React.FC<{ post: Post, index: number, onClick: () => void
                     data-explore-source={source.uri}
                     onClick={(e) => { e.stopPropagation(); onSourceClick?.(source); }}
                     aria-label={`From the feed ${source.name}`}
-                    className="absolute left-1.5 top-1.5 z-10 max-w-[85%] h-[18px] px-1.5 rounded-full bg-black/45 backdrop-blur-md text-[9px] font-bold text-white/90 flex items-center gap-1 active:scale-95"
+                    className={`absolute left-1.5 top-1.5 z-10 ${(post.images?.length ?? 0) > 1 || post.videoUrl ? 'max-w-[calc(100%-52px)]' : 'max-w-[85%]'} h-[18px] px-1.5 rounded-full bg-black/45 backdrop-blur-md text-[9px] font-bold text-white/90 flex items-center gap-1 active:scale-95`}
                 >
                     <Icons.Rss size={8} strokeWidth={3} className="shrink-0" /><span className="truncate">{source.name}</span>
                 </button>
             )}
-            {post.videoUrl && <Icons.Play size={11} filled className="absolute right-2 top-2 text-white drop-shadow" />}
-            {/* Only the feed's name (top) and the likes; no author (owner 2026-12-13). */}
-            <div data-explore-likes className="absolute right-1.5 bottom-1.5 flex items-center gap-1 text-[10px] font-bold text-white drop-shadow-lg">
+            {/* Top right: a carousel and how many pictures it has (owner 2026-12-15), or a video. */}
+            {(post.images?.length ?? 0) > 1 ? (
+                <span data-explore-carousel className="absolute right-1.5 top-1.5 z-10 h-[18px] px-1.5 rounded-full bg-black/45 backdrop-blur-md text-[9px] font-black text-white flex items-center gap-1 pointer-events-none">
+                    <Icons.Copy size={10} strokeWidth={2.75} /> {post.images!.length}
+                </span>
+            ) : post.videoUrl ? <Icons.Play size={11} filled className="absolute right-2 top-2 text-white drop-shadow" /> : null}
+            {/* Only the feed's name (top left) and the likes (bottom left, owner 2026-12-15); no author (owner 2026-12-13). */}
+            <div data-explore-likes className="absolute left-1.5 bottom-1.5 flex items-center gap-1 text-[10px] font-bold text-white drop-shadow-lg">
                 <Icons.Heart size={9} strokeWidth={2.5} className="shrink-0" />{post.likesCount.toLocaleString()}
             </div>
         </>

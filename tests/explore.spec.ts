@@ -314,3 +314,23 @@ test('a long starter pack: only the box of people scrolls, the header and Follow
   await followAll.click();
   await expect(page.locator('[data-follow-all-confirm]')).toContainText('Follow 40 people?');
 });
+
+// Owner 2026-12-15: an Explore tile keeps its feed's name top left, the likes go bottom left, and a carousel says
+// how many pictures it has at the top right.
+test('Explore tiles: feed name top left, likes bottom left, a carousel\'s count top right', async ({ page }) => {
+  await openExplore(page);
+  const tile = page.locator('[data-explore-grid] [role="button"]').filter({ has: page.locator('[data-explore-carousel]') }).first();
+  await expect(tile).toBeVisible();
+  await expect(tile.locator('[data-explore-carousel]')).toHaveText(/^\s*\d+$/);
+  const t = (await tile.boundingBox())!;
+  const c = (await tile.locator('[data-explore-carousel]').boundingBox())!;
+  const likes = (await tile.locator('[data-explore-likes]').boundingBox())!;
+  const source = (await tile.locator('[data-explore-source]').boundingBox())!;
+  expect(t.x + t.width - (c.x + c.width)).toBeLessThan(10);
+  expect(c.y - t.y).toBeLessThan(10);
+  expect(likes.x - t.x).toBeLessThan(10);
+  expect(t.y + t.height - (likes.y + likes.height)).toBeLessThan(10);
+  expect(source.x - t.x).toBeLessThan(10);
+  expect(source.x + source.width).toBeLessThan(c.x);
+});
+
