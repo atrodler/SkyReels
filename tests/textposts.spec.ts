@@ -28,15 +28,29 @@ const open = async (page: Page, device: Record<string, unknown> = {}) => {
 
 const card = (page: Page) => page.locator('[data-active] [data-text-post]');
 const words = (page: Page) => card(page).locator('p[data-text-size]');
-/** The words fit their box (nothing cut) and stay clear of the actions column and the author line. */
+/** The words fit their box (nothing cut), use the whole width (owner 2026-12-15) but never pass under the actions
+ *  column, and stay above the author line. */
 const fitsItsSpace = async (page: Page) => {
   const p = await words(page).boundingBox();
   const box = await words(page).locator('..').boundingBox();
   const like = await page.locator('[data-active]').getByRole('button', { name: 'More options' }).first().boundingBox();
+  const vw = page.viewportSize()!.width;
   const avatar = await page.locator('[data-active] img[alt="User"]').boundingBox();
   expect(p!.y + p!.height).toBeLessThanOrEqual(box!.y + box!.height + 1);
-  expect(p!.x + p!.width).toBeLessThanOrEqual(like!.x);
+  // The whole width: 18 px from each side, past the actions column's left edge.
+  expect(box!.x + box!.width).toBeGreaterThan(like!.x);
+  expect(Math.abs(vw - (box!.x + box!.width) - 18)).toBeLessThanOrEqual(1);
   expect(p!.y + p!.height).toBeLessThanOrEqual(avatar!.y);
+  // No line under the buttons: every bit of text left of the column where it is.
+  const clash = await page.evaluate(() => {
+    const post = document.querySelector('[data-active]')!;
+    const more = post.querySelector('[aria-label="More options"]')!.getBoundingClientRect();
+    const share = post.querySelector('[aria-label="Share"]')!.getBoundingClientRect();
+    const range = document.createRange();
+    range.selectNodeContents(post.querySelector('[data-text-post] p')!);
+    return [...range.getClientRects()].filter((r) => r.width > 0 && r.right > more.left && r.bottom > more.top && r.top < share.bottom).length;
+  });
+  expect(clash).toBe(0);
 };
 
 test('a text post: Sans by default, its words as big as fit, not repeated under the author', async ({ page }) => {
@@ -62,7 +76,8 @@ test('a text post: Sans by default, its words as big as fit, not repeated under 
   await touch('touchEnd');
   await expect(page.locator('[data-active] [data-text-post] p')).toContainText(SHORT);
   const shortSize = Number(await words(page).getAttribute('data-text-size'));
-  expect(shortSize).toBeGreaterThan(longSize * 1.4);
+  expect(shortSize).toBeGreaterThan(longSize);
+  expect(shortSize).toBe(46); // Sans' largest
 });
 
 test('Serif and Mono: their font, graphite, the quote mark only in Serif; the alignment applies', async ({ page }) => {

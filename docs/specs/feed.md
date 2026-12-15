@@ -66,14 +66,14 @@ Owner 2026-12-15, mockups in `docs/design/text-posts/` (rounds 2–7); built in 
 
 | Style (Settings) | Font | Background | Details | Mockup |
 |---|---|---|---|---|
-| **Sans** | Inter, semibold | The author's **profile glow** (design G2 of `docs/specs/profile.md`: their photo + the first 3 posts with a picture, as blurred patches) | Letters `#fafafa` | `sans-fonts.png` (round 6) |
+| **Sans** | Inter, bold (owner 2026-12-15, was semibold) | The author's **profile glow** (design G2 of `docs/specs/profile.md`: their photo + the first 3 posts with a picture, as blurred patches) | Letters `#fafafa` | `sans-fonts.png` (round 6) |
 | **Serif** | Newsreader, medium | **Graphite** (C2): cool dark grey `#18191c` with a faint paper grain | Big opening quote mark “ in silver `#a9b0bb` above the text; letters `#eef0f3`; no lines | `serif-charcoal.png` (round 4, C2) |
 | **Mono** | JetBrains Mono, medium | **Graphite**, the same as Serif (M3) | Letters `#eef0f3` | `mono.png` (round 7, M3) |
 
 **Alignment** (a separate Settings choice, for whichever style): Left (default; the owner prefers it in every case), Right, Centred or Justified. Justified splits words with hyphens; on short posts it opens gaps between words (round 2).
 
 Rules for all three:
-- The words fill the free space under the top buttons (72 px + safe area), above the author line (`TEXT_POST_BOTTOM` 76 px + the dock's offset, + `TEXT_POST_QUOTE` 56 px when the post quotes one: its card sits under the author) and left of the actions column (66 px from the right): the largest whole size that fits (binary search, `data-text-size`; up to 46 px Sans, 50 Serif, 38 Mono; at least 12), so a 300-character post (Bluesky's limit) still fits and a short one grows. **They do not wrap around the actions column** (owner 2026-12-15: not needed). The post's own hashtags not already in the text follow it, dimmed.
+- The words fill the free space under the top buttons (72 px + safe area), above the author line (`TEXT_POST_BOTTOM` 76 px + the dock's offset, + `TEXT_POST_QUOTE` 56 px when the post quotes one: its card sits under the author), **the whole width** (18 px from each side, owner 2026-12-15); beside the actions column the lines get shorter (two floats in `TextPostCard`, measured from the "More options" button), so the words never pass under the buttons: the largest whole size that fits (binary search, `data-text-size`; up to 46 px Sans, 50 Serif, 38 Mono; at least 12), so a 300-character post (Bluesky's limit) still fits and a short one grows. Tight line spacing (owner 2026-12-15): 1.12 Sans, 1.1 Serif, 1.25 Mono. The post's own hashtags not already in the text follow it, dimmed.
 - **The text is no longer repeated under the author** (only the author line, and the quoted post's card when there is one). The bottom shade covers only the author line, so it doesn't grey the last lines.
 - **Full screen:** the words are fitted again at once for the full screen box's final size (24 px from its edges); the background keeps the post's size and is only trimmed, like the other posts (no redraw per frame).
 - The buttons, the author line and the dock keep their shape and place.

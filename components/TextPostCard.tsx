@@ -7,23 +7,26 @@ import type { TextPostAlign, TextPostStyle } from '../utils/deviceSettings';
 /**
  * A text-only post's middle in the full post view (owner 2026-12-15, docs/specs/feed.md "Text-only posts",
  * mockups docs/design/text-posts/): three styles, each tied to its font and background, chosen in Settings.
- * The words fill the free space between the top buttons, the author line and the actions column: the
+ * The words fill the free space between the top buttons and the author line, the whole width: the
  * largest size that fits, so a 300-character post still fits and a short one grows.
  */
 const STYLES: Record<TextPostStyle, { family: string; weight: number; lineHeight: number; max: number; tracking: string; color: string }> = {
-    sans: { family: "'Inter', sans-serif", weight: 600, lineHeight: 1.27, max: 46, tracking: '-0.01em', color: '#fafafa' },
-    serif: { family: "'Newsreader', Georgia, serif", weight: 500, lineHeight: 1.22, max: 50, tracking: '0', color: '#eef0f3' },
-    mono: { family: "'JetBrains Mono', monospace", weight: 500, lineHeight: 1.42, max: 38, tracking: '0', color: '#eef0f3' },
+    sans: { family: "'Inter', sans-serif", weight: 700, lineHeight: 1.12, max: 46, tracking: '-0.01em', color: '#fafafa' },
+    serif: { family: "'Newsreader', Georgia, serif", weight: 500, lineHeight: 1.1, max: 50, tracking: '0', color: '#eef0f3' },
+    mono: { family: "'JetBrains Mono', monospace", weight: 500, lineHeight: 1.25, max: 38, tracking: '0', color: '#eef0f3' },
 };
 const MIN_SIZE = 12;
 /** Graphite (serif and mono): cool dark grey with a faint paper grain. */
 const GRAPHITE = '#18191c';
 const GRAIN = `url("data:image/svg+xml;utf8,${encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .5 0'/></filter><rect width='160' height='160' filter='url(#n)'/></svg>")}")`;
 
-/** Where the words go while the post's buttons show: under the top buttons, above the author line, left of the actions. */
+/** Where the words go while the post's buttons show: under the top buttons, above the author line, the whole
+ *  width (owner 2026-12-15); beside the actions column the lines are shorter. */
 const TOP = 'calc(72px + env(safe-area-inset-top, 0px))';
 const LEFT = 18;
-const RIGHT = 66;
+const RIGHT = 18;
+/** How much the lines beside the actions column give way (the column + a small gap, from the words' right edge). */
+const ACTIONS_CLEAR = 44;
 /** In full screen (no buttons): this far from the box's edges. */
 const FOCUS_PAD = 24;
 
@@ -49,6 +52,8 @@ const TextPostCard: React.FC<Props> = ({ post, live, textStyle, align, width, he
     const glow = useGlow(textStyle === 'sans' ? post.author : null);
     const boxRef = useRef<HTMLDivElement>(null);
     const textRef = useRef<HTMLParagraphElement>(null);
+    const gapRef = useRef<HTMLSpanElement>(null);
+    const sideRef = useRef<HTMLSpanElement>(null);
     const [size, setSize] = useState(st.max);
     const [fontsReady, setFontsReady] = useState(() => typeof document === 'undefined' || !document.fonts || document.fonts.status === 'loaded');
     useLayoutEffect(() => {
@@ -58,18 +63,37 @@ const TextPostCard: React.FC<Props> = ({ post, live, textStyle, align, width, he
         return () => { alive = false; };
     }, [fontsReady]);
 
-    // The largest whole size that fits (a binary search: a few layouts of one paragraph).
+    // The largest whole size that fits (a binary search: a few layouts of one paragraph), centred in its box.
+    // Beside the actions column the lines get shorter (two floats), so the words never pass under the buttons
+    // (owner 2026-12-15: the whole width, the buttons' side included).
     const fw = focus?.w ?? 0, fh = focus?.h ?? 0;
     useLayoutEffect(() => {
-        const box = boxRef.current, p = textRef.current;
-        if (!box || !p || !box.clientHeight || !box.clientWidth) return;
-        const fits = (s: number) => { p.style.fontSize = `${s}px`; return p.offsetHeight <= box.clientHeight && p.scrollWidth <= box.clientWidth; };
+        const box = boxRef.current, p = textRef.current, gap = gapRef.current, side = sideRef.current;
+        if (!box || !p || !gap || !side || !box.clientHeight || !box.clientWidth) return;
+        const H = box.clientHeight;
+        const actions = focus ? null : box.closest('.snap-start')?.querySelector('[aria-label="More options"]');
+        // From the box's top to where the actions column starts (none in full screen).
+        const actionsAt = actions ? actions.getBoundingClientRect().top - box.getBoundingClientRect().top - 6 : Infinity;
+        side.style.display = actions ? '' : 'none';
+        const place = (s: number) => {
+            p.style.fontSize = `${s}px`;
+            let off = 0;
+            for (let i = 0; i < 3; i++) {
+                box.style.paddingTop = `${off}px`;
+                gap.style.height = `${Number.isFinite(actionsAt) ? Math.max(0, actionsAt - off) : 0}px`;
+                off = Math.max(0, Math.floor((H - p.offsetHeight) / 2));
+            }
+            box.style.paddingTop = `${off}px`;
+            gap.style.height = `${Number.isFinite(actionsAt) ? Math.max(0, actionsAt - off) : 0}px`;
+            return off;
+        };
+        const fits = (s: number) => { const off = place(s); return off + p.offsetHeight <= H && p.scrollWidth <= p.clientWidth + 1; };
         let lo = MIN_SIZE, hi = st.max;
         if (fits(hi)) lo = hi;
         else {
             while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (fits(mid)) lo = mid; else hi = mid; }
         }
-        p.style.fontSize = `${lo}px`;
+        place(lo);
         setSize(lo);
     }, [post.text, post.tags.join(' '), textStyle, align, width, height, bottom, fw, fh, fontsReady, st.max]);
 
@@ -90,7 +114,10 @@ const TextPostCard: React.FC<Props> = ({ post, live, textStyle, align, width, he
                 {textStyle === 'serif' && (
                     <div aria-hidden data-text-quote className="leading-none select-none flex-shrink-0" style={{ color: '#a9b0bb', fontFamily: st.family, fontSize: 96, height: 54, margin: '-8px 0 4px -4px', textAlign: align === 'right' ? 'right' : align === 'center' ? 'center' : 'left' }}>“</div>
                 )}
-                <div ref={boxRef} className="flex-1 min-h-0 flex flex-col justify-center overflow-hidden">
+                <div ref={boxRef} className="flex-1 min-h-0 overflow-hidden">
+                    {/* Keep the lines clear of the actions column: nothing beside the words above it, its width below. */}
+                    <span ref={gapRef} aria-hidden className="float-right w-0" />
+                    <span ref={sideRef} aria-hidden className="float-right clear-right" style={{ width: ACTIONS_CLEAR, height: 4000 }} />
                     <p
                         ref={textRef}
                         data-text-size={size}
