@@ -44,29 +44,30 @@ const StartScreen: React.FC<Props> = ({ pill, onCancel, onDrafts, onPick, onSkip
                 <button onClick={onDrafts} className={`${pill} bg-white/10 border border-white/30 text-white hover:bg-white/15`} data-drafts-button>Drafts</button>
             </div>
 
-            <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar px-5 pt-2 flex flex-col">
+            {/* The sheet opens at the composer's half height: the buttons share the room there (up to 200 / 130 px
+                tall when there is more), so they always fit. */}
+            <div className="flex-1 min-h-0 px-5 pt-1 flex flex-col">
                 <button onClick={() => upload.current?.click()} data-start-upload
-                    className={`${tile} gap-3 h-[200px] flex-shrink-0 bg-gradient-to-br from-blue-500 to-indigo-600 text-white shadow-[0_10px_30px_rgba(59,130,246,0.25)]`}>
-                    <span className="w-16 h-16 rounded-[20px] bg-white/15 flex items-center justify-center"><Icons.Upload size={32} strokeWidth={2} /></span>
-                    <span className="text-[18px] font-bold leading-none">Upload video or photos</span>
-                    <span className="text-[12px] text-white/70 -mt-1 leading-none">From your gallery</span>
+                    className={`${tile} gap-2 flex-[3_1_0] min-h-0 max-h-[200px] bg-gradient-to-br from-blue-500 to-indigo-600 text-white shadow-[0_10px_30px_rgba(59,130,246,0.25)]`}>
+                    <span className="w-12 h-12 rounded-[16px] bg-white/15 flex items-center justify-center flex-shrink-0"><Icons.Upload size={26} strokeWidth={2} /></span>
+                    <span className="text-[17px] font-bold leading-tight">Upload video or photos</span>
+                    <span className="text-[12px] text-white/70 leading-none">From your gallery</span>
                 </button>
-                <div className="flex gap-2.5 mt-2.5 flex-shrink-0">
+                <div className="flex gap-2.5 mt-2.5 flex-[2_1_0] min-h-0 max-h-[130px]">
                     <button onClick={() => record.current?.click()} data-start-record
-                        className={`${tile} flex-1 gap-2.5 h-[130px] bg-white/[0.07] border border-white/10 text-white`}>
-                        <span className="w-12 h-12 rounded-2xl bg-white/15 flex items-center justify-center"><Icons.Video size={24} strokeWidth={2} /></span>
-                        <span className="text-[14px] font-bold">Record video</span>
+                        className={`${tile} flex-1 gap-2 bg-white/[0.07] border border-white/10 text-white`}>
+                        <span className="w-10 h-10 rounded-xl bg-white/15 flex items-center justify-center flex-shrink-0"><Icons.Video size={21} strokeWidth={2} /></span>
+                        <span className="text-[14px] font-bold leading-tight">Record video</span>
                     </button>
                     <button onClick={() => photo.current?.click()} data-start-photo
-                        className={`${tile} flex-1 gap-2.5 h-[130px] bg-white/[0.07] border border-white/10 text-white`}>
-                        <span className="w-12 h-12 rounded-2xl bg-white/15 flex items-center justify-center"><Icons.Camera size={24} strokeWidth={2} /></span>
-                        <span className="text-[14px] font-bold">Take picture</span>
+                        className={`${tile} flex-1 gap-2 bg-white/[0.07] border border-white/10 text-white`}>
+                        <span className="w-10 h-10 rounded-xl bg-white/15 flex items-center justify-center flex-shrink-0"><Icons.Camera size={21} strokeWidth={2} /></span>
+                        <span className="text-[14px] font-bold leading-tight">Take picture</span>
                     </button>
                 </div>
-                <div className="flex-1 min-h-[16px]" />
             </div>
 
-            <div className="flex justify-end px-5 pb-[max(20px,env(safe-area-inset-bottom))] pt-3 flex-shrink-0">
+            <div className="flex justify-end px-5 pb-[max(14px,env(safe-area-inset-bottom))] pt-2.5 flex-shrink-0">
                 <button onClick={onSkip} data-start-skip
                     className="h-10 px-4 rounded-full bg-white/10 border border-white/20 text-white text-[14px] font-bold flex items-center gap-2 transition-all active:scale-95 hover:bg-white/15">
                     <Icons.TextAlignStart size={16} />Skip to text<Icons.ChevronRight size={16} />

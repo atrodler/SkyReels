@@ -321,12 +321,23 @@ test('the first screen: Cancel and Drafts on top, three ways to add media, Skip 
   const skip = (await page.locator('[data-start-skip]').boundingBox())!;
   expect(sheet.x + sheet.width - (skip.x + skip.width)).toBeLessThan(40);
   expect(sheet.y + sheet.height - (skip.y + skip.height)).toBeLessThan(60);
-  // Skip to text: the composer, empty, ready to write.
+  // It opens at the composer's half height, and every button fits in it.
+  const vh = page.viewportSize()!.height;
+  expect(sheet.height).toBeLessThan(vh * 0.6);
+  for (const b of ['[data-start-upload]', '[data-start-record]', '[data-start-photo]', '[data-start-skip]']) {
+    const r = (await page.locator(b).boundingBox())!;
+    expect(r.height).toBeGreaterThanOrEqual(b === '[data-start-skip]' ? 40 : 60);
+    expect(r.y + r.height).toBeLessThanOrEqual(sheet.y + sheet.height);
+    await expect(page.locator(b)).toBeInViewport({ ratio: 1 });
+  }
+  // Skip to text: the composer, empty, at the same half height, without the keyboard.
   await page.locator('[data-start-skip]').click();
   await expect(start(page)).toHaveCount(0);
-  await expect(text(page)).toBeFocused();
   await expect(text(page)).toHaveValue('');
+  await expect(text(page)).not.toBeFocused();
   await expect(page.locator('[data-add-thread]')).toBeVisible();
+  await page.waitForTimeout(500);
+  expect(Math.round((await composer(page).boundingBox())!.height)).toBe(Math.round(sheet.height));
 });
 
 test('Cancel on the first screen closes it; the next time it starts there again', async ({ page }) => {
@@ -345,11 +356,12 @@ test('a video from the first screen lands in the composer with its length; over 
   const length = page.locator('[data-video-length]');
   await expect(length).toHaveText('0:42');
   await expect(length).toHaveAttribute('data-video-length', 'ok');
-  // At the video's bottom right.
-  const tile = (await page.locator('[data-media-tile]').boundingBox())!;
-  const badge = (await length.boundingBox())!;
-  expect(tile.x + tile.width - (badge.x + badge.width)).toBeLessThan(12);
-  expect(tile.y + tile.height - (badge.y + badge.height)).toBeLessThan(12);
+  // At the video's bottom right (read once the sheet has grown to full height).
+  await expect.poll(async () => {
+    const tile = (await page.locator('[data-media-tile]').boundingBox())!;
+    const badge = (await length.boundingBox())!;
+    return Math.max(tile.x + tile.width - (badge.x + badge.width), tile.y + tile.height - (badge.y + badge.height));
+  }).toBeLessThan(12);
   // The composer is the same as ever: the text box, the thread "+", the tools and the bottom line.
   await expect(text(page)).toBeVisible();
   await expect(page.locator('[data-add-thread]')).toBeVisible();

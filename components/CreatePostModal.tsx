@@ -222,10 +222,8 @@ const CreatePostModal: React.FC<CreatePostModalProps> = ({ isOpen, onClose, curr
     useEffect(() => { if (isOpen) setShowStart(!quotedPost && !hasContent); }, [isOpen]);
     // Media picked (or a draft loaded) from the first screen: on to the composer, with it already in.
     useEffect(() => { if (showStart && hasContent) setShowStart(false); }, [hasContent]);
-    const skipToText = () => {
-        setShowStart(false);
-        requestAnimationFrame(() => textareaRef.current?.focus());
-    };
+    // Straight to the composer, at its usual half height and without the keyboard (owner 2026-12-15).
+    const skipToText = () => setShowStart(false);
     const readDuration = (id: string, seconds: number) => {
         if (!Number.isFinite(seconds) || durations[id] === seconds) return;
         setDurations((d) => ({ ...d, [id]: seconds }));
@@ -478,7 +476,7 @@ const CreatePostModal: React.FC<CreatePostModalProps> = ({ isOpen, onClose, curr
     const curHasMedia = cur.media.length > 0 || !!cur.gif;
     const attachments = curHasMedia || (!!quotedPost && active === 0);
     const sheetMax = 'calc(100% - 52px - env(safe-area-inset-top, 0px))';
-    const sheetHeight = showStart || isExpanded || keyboard > 0 ? sheetMax : `min(max(50%, 360px), ${sheetMax})`;
+    const sheetHeight = isExpanded || keyboard > 0 ? sheetMax : `min(max(50%, 360px), ${sheetMax})`;
 
     const recentLangs = Array.from(new Set([...langs, ...readRecentLangs()])).filter((c) => LANGUAGES.some((l) => l.code === c));
     const langMatches = (l: { code: string; name: string }) => !langSearch || `${l.name} ${l.code}`.toLowerCase().includes(langSearch.toLowerCase());

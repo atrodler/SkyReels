@@ -75,7 +75,7 @@ Measured by `npm run perf` (budgets that fail if it gets heavier; numbers per ph
 ## 6. Tests
 
 1. **More unit tests** for other pure helpers: `utils/feedRules.ts`, `utils/moderation.ts`, `utils/share.ts`, `utils/drafts.ts`, `utils/resumeState.ts` (Vitest, `tests/unit/*.unit.ts`; mappers, richtext, image size and notification grouping have theirs since 2026-12-14).
-2. **Watch for tests that fail only when the machine is busy.** With `PW_WORKERS=3` a test that reads a position, an order or a short phase once can catch it half-way. Five were fixed 2026-12-15 (library notice, profile Followers / Following and Links, share See more, settings scroll): wait for the state (`expect.poll`, a position read twice that agrees, a `MutationObserver` that records short phases) instead of a fixed time. Still a fixed wait: `explore.spec.ts` glow fade.
+2. **Watch for tests that fail only when the machine is busy.** With `PW_WORKERS=3` a test that reads a position, an order or a short phase once can catch it half-way. Five were fixed 2026-12-15 (library notice, profile Followers / Following and Links, share See more, settings scroll): wait for the state (`expect.poll`, a position read twice that agrees, a `MutationObserver` that records short phases) instead of a fixed time. Still a fixed wait: `explore.spec.ts` glow fade. Seen once under load (2026-12-15, passes 6/6 alone): `composer.spec.ts` "who can interact: lists and quotes…" (the postgate write read too early).
 3. **Test that a failed like / follow / repost undoes itself correctly.** [59]
 4. **Test with a real account:** login, like, repost (today only the fake server). [60]
 5. **Automatic accessibility check** (axe-core). [61]
