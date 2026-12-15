@@ -15,6 +15,9 @@ import { ExploreTopicBar, ExploreTopicsSheet, FeedsTopicIsland, ALL_FEEDS_ID } f
 import { useAppStore } from '../store/useAppStore';
 import { createPortal } from 'react-dom';
 import { Icons } from '../constants';
+import { ExplorePeople } from './ExplorePeople';
+import { queryKeys } from '../hooks/useQueries';
+import { useQueryClient } from '@tanstack/react-query';
 import React, { useCallback, useEffect, useRef, useState, forwardRef, useImperativeHandle, useMemo } from 'react';
 import { useBackState, useBackOverlay } from '../hooks/useBackState';
 import { useSwipePager } from '../hooks/useSwipePager';
@@ -42,16 +45,19 @@ export interface SearchTabHandle {
     subTabMover: (direction: SwipeDirection) => SubTabSwipe;
 }
 
-type SubTab = 'EXPLORE' | 'FEEDS' | 'TRENDS';
-const SUB_TABS: SubTab[] = ['EXPLORE', 'FEEDS', 'TRENDS'];
+export type SubTab = 'EXPLORE' | 'FEEDS' | 'TRENDS' | 'PEOPLE';
+/** People: suggested accounts and starter packs (owner 2026-12-15, design X1). */
+const SUB_TABS: SubTab[] = ['EXPLORE', 'FEEDS', 'TRENDS', 'PEOPLE'];
 const SUB_TAB_TRANSITION = `translate ${TAB_SWIPE_SETTLE_MS}ms cubic-bezier(0.32, 0.72, 0, 1)`;
 
 interface SearchTabProps {
     isAuthenticated: boolean;
     onOpenMenu?: () => void;
     onOpenNotifications?: () => void;
-    activeTab: 'EXPLORE' | 'FEEDS' | 'TRENDS';
-    onTabChange: (tab: 'EXPLORE' | 'FEEDS' | 'TRENDS') => void;
+    activeTab: SubTab;
+    onTabChange: (tab: SubTab) => void;
+    /** A starter pack opens its people (ListInfoDrawer). */
+    onListInfo?: (list: any) => void;
     shouldFocusSearch?: boolean;
     onSearchFocusHandled?: () => void;
     externalSearchQuery?: string;
@@ -288,6 +294,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
         externalSearchQuery,
         onExternalSearchHandled,
         onUserClick,
+        onListInfo,
         onPostClick,
         onFeedClick,
         onFeedInfo,
@@ -388,6 +395,8 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
     const exploreGlowRef = useRef<HTMLDivElement>(null);
     const feedsScrollRef = useRef<HTMLDivElement>(null);
     const trendsScrollRef = useRef<HTMLDivElement>(null);
+    const peopleScrollRef = useRef<HTMLDivElement>(null);
+    const queryClient = useQueryClient();
     const searchResultsRef = useRef<HTMLDivElement>(null);
     const exploreFeedOverlayRef = useRef<HTMLDivElement>(null);
     const exploreSentinelRef = useRef<HTMLDivElement>(null);
@@ -450,7 +459,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
             if (isSearchMode || isViewingPost) return null;
             const target = subTabIndex + direction;
             if (target < 0 || target >= SUB_TABS.length) return 'edge';
-            const panes = [exploreScrollRef.current, feedsScrollRef.current, trendsScrollRef.current];
+            const panes = [exploreScrollRef.current, feedsScrollRef.current, trendsScrollRef.current, peopleScrollRef.current];
             if (panes.some((pane) => !pane)) return null;
             const transitions = panes.map((pane) => pane!.style.transition);
             const width = panes[0]!.clientWidth;
@@ -497,6 +506,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                 if (activeTab === 'EXPLORE') exploreScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
                 else if (activeTab === 'FEEDS') feedsScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
                 else if (activeTab === 'TRENDS') trendsScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+                else if (activeTab === 'PEOPLE') peopleScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
             }
         },
         popState: () => {
@@ -545,13 +555,17 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
             }
         } else if (activeTab === 'TRENDS') {
             await fetchProtocolTrends();
+        } else if (activeTab === 'PEOPLE') {
+            await queryClient.refetchQueries({ queryKey: queryKeys.suggestedPeople() });
+            await queryClient.refetchQueries({ queryKey: queryKeys.suggestedStarterPacks() });
         }
     };
 
     // Dynamic ref for gestures based on active context
     const activeScrollRef = isSearchMode ? searchResultsRef : 
                            activeTab === 'EXPLORE' ? exploreScrollRef : 
-                           activeTab === 'FEEDS' ? feedsScrollRef : trendsScrollRef;
+                           activeTab === 'FEEDS' ? feedsScrollRef :
+                           activeTab === 'PEOPLE' ? peopleScrollRef : trendsScrollRef;
 
     const { pull, isRefreshing, pullTransform, pullTransitionCss, pullHandlers, refresh: refreshFromDock } = useGestures(handleRefresh, activeScrollRef);
     /** Style of the pane the pull moves (only the visible one moves). */
@@ -818,7 +832,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
         };
     }, [isTrendsOnScreen, isAuthenticated]); // eslint-disable-line react-hooks/exhaustive-deps
 
-    const handleTabClick = (tab: 'EXPLORE' | 'FEEDS' | 'TRENDS') => {
+    const handleTabClick = (tab: SubTab) => {
         if (activeTab === tab) {
             if (tab === 'EXPLORE') {
                 if (selectedExploreIndex !== null) setSelectedExploreIndex(null);
@@ -826,6 +840,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
             }
             if (tab === 'FEEDS') feedsScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
             if (tab === 'TRENDS') trendsScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+            if (tab === 'PEOPLE') peopleScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
         } else {
             onTabChange(tab);
         }
@@ -1077,8 +1092,8 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                     ) : (
                         <>
                             <div className={`flex items-center gap-1 h-full overflow-hidden transition-all duration-300 max-w-[240px] opacity-100`}>
-                                {(['EXPLORE', 'FEEDS', 'TRENDS'] as const).map((tab) => (
-                                    <button key={tab} aria-label={tab.toLowerCase()} onClick={() => handleTabClick(tab)} className={`h-full rounded-full flex items-center justify-center gap-2 transition-all duration-300 whitespace-nowrap ${activeTab === tab ? 'bg-white text-black shadow-lg px-4' : 'text-white/70 w-[32px]'}`}>{tab === 'EXPLORE' ? <Icons.Compass size={18} /> : tab === 'FEEDS' ? <Icons.Grid size={18} /> : <Icons.TrendingUp size={18} />}{activeTab === tab && <span className="text-[13px] font-black capitalize">{tab.toLowerCase()}</span>}</button>
+                                {SUB_TABS.map((tab) => (
+                                    <button key={tab} aria-label={tab.toLowerCase()} onClick={() => handleTabClick(tab)} className={`h-full rounded-full flex items-center justify-center gap-2 transition-all duration-300 whitespace-nowrap ${activeTab === tab ? 'bg-white text-black shadow-lg px-4' : 'text-white/70 w-[32px]'}`}>{tab === 'EXPLORE' ? <Icons.Compass size={18} /> : tab === 'FEEDS' ? <Icons.Grid size={18} /> : tab === 'TRENDS' ? <Icons.TrendingUp size={18} /> : <Icons.Users size={18} />}{activeTab === tab && <span className="text-[13px] font-black capitalize">{tab.toLowerCase()}</span>}</button>
                                 ))}
                             </div>
                             <div className="w-[1px] h-4 bg-white/10 mx-1 flex-shrink-0" />
@@ -1247,6 +1262,10 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                             </div>
                         </div>
                     </div>
+                </div>
+
+                <div ref={peopleScrollRef} data-people-pane style={pullPaneStyle('PEOPLE')} {...(activeTab === 'PEOPLE' ? pullHandlers : {})} className={`absolute inset-0 overflow-y-auto no-scrollbar pb-32 bg-[#050505] ${activeTab === 'PEOPLE' ? 'z-10' : 'z-0 pointer-events-none'}`}>
+                    <ExplorePeople enabled={!!isOnScreen && isAuthenticated && activeTab === 'PEOPLE'} onUserClick={onUserClick} onOpenPack={onListInfo} />
                 </div>
 
                 {(selectedSearchPost !== null || selectedExploreIndex !== null) && (

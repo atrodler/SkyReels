@@ -241,3 +241,36 @@ test('pins and Mix choices are kept when the app is opened again', async ({ page
   const again = await openSheet(page);
   await expect(again.getByRole('switch', { name: 'Movies in Mix' })).toHaveAttribute('aria-checked', 'true');
 });
+
+// Owner 2026-12-15 (design X1, docs/design/round-12-15/explore-people.png): a 4th section in the header's pill with
+// the accounts and starter packs Bluesky suggests; a pack opens its people with Follow all.
+test('People: suggested accounts (See all shows the rest), follow one, a starter pack opens with Follow all', async ({ page }) => {
+  const { state } = await mockBluesky(page);
+  await page.goto('/');
+  await expect(page.getByText('A portrait photo with a caption').first()).toBeVisible();
+  await page.waitForLoadState('networkidle');
+  await page.locator('div[class*="z-[66]"] button').nth(1).click();
+  await page.waitForTimeout(800);
+  await page.getByRole('button', { name: 'people' }).click();
+  const people = page.locator('[data-suggested-people] [data-suggested-person]');
+  await expect(people).toHaveCount(5);
+  await expect(people.first()).toContainText('Nora Lens');
+  await expect(people.first()).toContainText('@nora.mock.test');
+  await page.getByRole('button', { name: 'See all' }).first().click();
+  await expect(people).toHaveCount(7);
+
+  const follow = people.first().locator('[data-follow]');
+  await follow.click();
+  await expect(follow).toHaveText('Following');
+  expect(state.writes.some((w: any) => w.body?.collection === 'app.bsky.graph.follow' && w.body?.record?.subject === 'did:plc:testuser20')).toBe(true);
+
+  const pack = page.locator('[data-suggested-pack="Photo walk crew"]');
+  await expect(pack).toContainText('by Bob Mock · 2 people');
+  await pack.click();
+  const drawer = page.getByRole('dialog', { name: 'List' });
+  await expect(drawer).toBeInViewport();
+  await expect(drawer).toContainText('Alice Mock');
+  await drawer.getByRole('button', { name: 'Follow all' }).click();
+  await expect(drawer.getByRole('button', { name: 'Following all' })).toBeVisible();
+  expect(state.writes.some((w: any) => w.body?.collection === 'app.bsky.graph.follow' && w.body?.record?.subject === 'did:plc:testuser2')).toBe(true);
+});

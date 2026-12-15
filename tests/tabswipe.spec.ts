@@ -3,7 +3,7 @@ import { mockBluesky } from './mockBluesky';
 
 // Horizontal swipes move only between the tabs of the page on screen
 // (hooks/useTabSwipe.ts); pages change with the dock:
-//   Explore → Feeds → Trends · All → Unread → Requests · Posts → Replies → Media → Feeds → Lists
+//   Explore → Feeds → Trends → People · All → Unread → Requests · Posts → Replies → Media → Feeds → Lists
 // Past the first tab the side menu opens, past the last one the notifications panel.
 
 const openApp = async (page: Page) => {
@@ -19,7 +19,7 @@ const where = async (page: Page) => {
   const tab = await page.locator('div.snap-x.snap-mandatory').first()
     .evaluate((el) => el.scrollLeft / el.clientWidth);
   const section = await page.evaluate(() => [...document.querySelectorAll('button')]
-    .map((b) => b.textContent?.trim()).find((t) => ['explore', 'feeds', 'trends'].includes(t ?? '')));
+    .map((b) => b.textContent?.trim()).find((t) => ['explore', 'feeds', 'trends', 'people'].includes(t ?? '')));
   const profileTab = await page.evaluate(() => [...document.querySelectorAll('[data-profile-tabs] button[aria-pressed="true"]')]
     .find((b) => b.getBoundingClientRect().width > 0)?.getAttribute('aria-label'));
   if (!Number.isInteger(tab)) return `moving:${tab}`;
@@ -69,7 +69,7 @@ test('swipes change only the tabs of the page on screen; past its ends the menu 
   await closeNotifications(page);
 
   const pages: [number, string[]][] = [
-    [1, ['search:explore', 'search:feeds', 'search:trends']],
+    [1, ['search:explore', 'search:feeds', 'search:trends', 'search:people']],
     [3, ['messages:All', 'messages:Unread', 'messages:Requests']],
     [4, ['profile:Posts', 'profile:Reposts', 'profile:Replies', 'profile:Media', 'profile:Videos', 'profile:Feeds', 'profile:Lists', 'profile:Starter packs']],
   ];

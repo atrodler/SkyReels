@@ -11,7 +11,9 @@ import {
     likePost,
     unlikePost,
     repostPost,
-    deleteRepost
+    deleteRepost,
+    getSuggestedPeople,
+    getSuggestedStarterPacks,
 } from '../services/atp';
 import { KEY_TIMELINE, KEY_AUTHOR_FEED, KEY_LIKED_POSTS } from './queryKeys';
 import { updatePostInCache } from '../utils/cacheUtils';
@@ -35,6 +37,8 @@ export const queryKeys = {
     chatMessages: (convoId: string) => ['chatMessages', convoId] as const,
     followers: (actor: string) => ['followers', actor] as const,
     following: (actor: string) => ['following', actor] as const,
+    suggestedPeople: () => ['suggestedPeople'] as const,
+    suggestedStarterPacks: () => ['suggestedStarterPacks'] as const,
 };
 
 // -- TIMELINE & FEEDS --
@@ -239,3 +243,20 @@ export const useDeleteRepostMutation = () => {
         }
     });
 };
+
+// -- EXPLORE · PEOPLE --
+
+/** Accounts and starter packs Bluesky suggests (Explore's People section). Asked only while it is on screen. */
+export const useSuggestedPeopleQuery = (enabled: boolean) => useQuery({
+    queryKey: queryKeys.suggestedPeople(),
+    queryFn: () => getSuggestedPeople(25),
+    enabled,
+    staleTime: 10 * 60_000,
+});
+
+export const useSuggestedStarterPacksQuery = (enabled: boolean) => useQuery({
+    queryKey: queryKeys.suggestedStarterPacks(),
+    queryFn: () => getSuggestedStarterPacks(10),
+    enabled,
+    staleTime: 10 * 60_000,
+});

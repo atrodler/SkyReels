@@ -73,7 +73,7 @@ const App: React.FC = () => {
     const [settledTab, setSettledTab] = useState(0);
     const TAB = { HOME: 0, SEARCH: 1, ACTIVITY: 2, PROFILE: 3 } as const;
     const [previousTabIndex, setPreviousTabIndex] = useState<number | null>(null);
-    const [searchActiveTab, setSearchActiveTab] = useState<'EXPLORE' | 'FEEDS' | 'TRENDS'>('EXPLORE');
+    const [searchActiveTab, setSearchActiveTab] = useState<'EXPLORE' | 'FEEDS' | 'TRENDS' | 'PEOPLE'>('EXPLORE');
     const [shouldFocusSearch, setShouldFocusSearch] = useState(false);
     const [externalSearchQuery, setExternalSearchQuery] = useState('');
     const sideMenuPanelRef = useRef(null);
@@ -636,7 +636,7 @@ const App: React.FC = () => {
         } catch { setProfileSelectedPost(reply); setIsPaused(true); }
     };
     const handleOpenLibraryPost = (post: Post) => { closeOverlays(); setProfileSelectedPost(post); setIsPaused(true); scrollToPage(3, true); };
-    const handleSearchNavigate = (tab: 'EXPLORE' | 'FEEDS' | 'TRENDS') => { scrollToPage(1, true); setTimeout(() => setSearchActiveTab(tab), 400); };
+    const handleSearchNavigate = (tab: 'EXPLORE' | 'FEEDS' | 'TRENDS' | 'PEOPLE') => { scrollToPage(1, true); setTimeout(() => setSearchActiveTab(tab), 400); };
 
     const scrollToPage = (index: number, immediate: boolean = false) => {
         if (mainScrollRef.current) {
@@ -1200,7 +1200,7 @@ const App: React.FC = () => {
                             </div>
                             <div className="min-w-full h-full snap-start snap-stop-always overflow-hidden z-20">
                                 <Suspense fallback={<div className="w-full h-full bg-black" />}>
-                                <SearchTab ref={searchTabRef} isAuthenticated={isAuthenticated} isOnScreen={activeIndex === TAB.SEARCH} onOpenMenu={handleOpenMenu} onOpenNotifications={handleOpenNotifications} activeTab={searchActiveTab} onTabChange={setSearchActiveTab} shouldFocusSearch={shouldFocusSearch} onSearchFocusHandled={() => setShouldFocusSearch(false)} externalSearchQuery={externalSearchQuery} onExternalSearchHandled={() => setExternalSearchQuery('')} onUserClick={handleUserClick} onPostClick={(post) => { setProfileSelectedPost(post); setIsPaused(true); scrollToPage(3, true); }} onFeedClick={handleOpenFeedFromSearch} onFeedInfo={setSelectedFeedInfo} savedFeeds={feeds} onToggleSave={handleToggleSaveFeed} isPaused={isPaused} isMuted={isGlobalMuted} onToggleMute={() => setIsGlobalMuted(!isGlobalMuted)} onContextMenuClick={handleOpenContextMenu} isFullScreen={isGlobalFocused} isFocusLocked={isFocusLocked} onToggleFocusLock={setIsFocusLocked} isDrawerOpen={isAnyDrawerOpen} />
+                                <SearchTab ref={searchTabRef} isAuthenticated={isAuthenticated} isOnScreen={activeIndex === TAB.SEARCH} onOpenMenu={handleOpenMenu} onOpenNotifications={handleOpenNotifications} activeTab={searchActiveTab} onTabChange={setSearchActiveTab} shouldFocusSearch={shouldFocusSearch} onSearchFocusHandled={() => setShouldFocusSearch(false)} externalSearchQuery={externalSearchQuery} onExternalSearchHandled={() => setExternalSearchQuery('')} onUserClick={handleUserClick} onListInfo={setSelectedListInfo} onPostClick={(post) => { setProfileSelectedPost(post); setIsPaused(true); scrollToPage(3, true); }} onFeedClick={handleOpenFeedFromSearch} onFeedInfo={setSelectedFeedInfo} savedFeeds={feeds} onToggleSave={handleToggleSaveFeed} isPaused={isPaused} isMuted={isGlobalMuted} onToggleMute={() => setIsGlobalMuted(!isGlobalMuted)} onContextMenuClick={handleOpenContextMenu} isFullScreen={isGlobalFocused} isFocusLocked={isFocusLocked} onToggleFocusLock={setIsFocusLocked} isDrawerOpen={isAnyDrawerOpen} />
                                 </Suspense>
                             </div>
                             <div className="min-w-full h-full snap-start snap-stop-always overflow-hidden z-20">

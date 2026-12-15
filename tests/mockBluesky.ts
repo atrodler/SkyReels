@@ -239,6 +239,9 @@ const MOD_LIST = {
 /** Bob's starter pack and the list of people in it (a "reference" list). */
 const STARTER_LIST = listView(`at://${BOB.did}/app.bsky.graph.list/starter`, BOB, 'Photo walk crew', 'referencelist', 2);
 const STARTER_ITEMS = [ALICE, BOB].map((p) => ({ uri: `at://${BOB.did}/app.bsky.graph.listitem/starter-${p.handle.split('.')[0]}`, subject: p }));
+/** Explore's People section: accounts Bluesky suggests (7, so "See all" has more to show) and starter packs. */
+export const SUGGESTED = ['Nora Lens', 'Omar Ink', 'Paula Birds', 'Quinn Stars', 'Rosa Trails', 'Sam Clay', 'Tina Waves']
+  .map((name, i) => profile(20 + i, `${name.split(' ')[0].toLowerCase()}.mock.test`, name));
 const STARTER_PACK = {
   uri: `at://${BOB.did}/app.bsky.graph.starterpack/walk`, cid: 'bafyreidfayvfuwqa7qlnopdjiqrxzs6blmoeu4rujcjtnci5beludirz2a',
   record: { $type: 'app.bsky.graph.starterpack', name: 'Photo walk crew', description: 'People who post their walks.', list: STARTER_LIST.uri, createdAt: at(9999) },
@@ -369,6 +372,8 @@ const statefulResponses = (state: MockState): Record<string, (q: URLSearchParams
       };
     }),
   }),
+  'app.bsky.unspecced.getSuggestedUsers': () => ({ actors: SUGGESTED }),
+  'app.bsky.unspecced.getSuggestedStarterPacks': () => ({ starterPacks: [{ ...STARTER_PACK, list: STARTER_LIST, listItemsSample: STARTER_ITEMS }] }),
   'app.bsky.graph.getActorStarterPacks': (q) => ({ starterPacks: q.get('actor') === BOB.did ? [STARTER_PACK] : [] }),
   'app.bsky.graph.getList': (q) => {
     const list = [...state.myLists, SAVED_LIST, MOD_LIST, STARTER_LIST].find((l) => l.uri === q.get('list'));

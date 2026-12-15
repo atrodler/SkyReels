@@ -4,7 +4,7 @@ import { useOpeningSlide } from '../hooks/useOpeningSlide';
 import { useSheetDrag } from '../hooks/useSheetDrag';
 import { Icons } from '../constants';
 import type { User } from '../types';
-import { getListSaveState, setListSaved, setModListMuted, setModListBlocked, type LibraryList } from '../services/atp';
+import { getListSaveState, setListSaved, setModListMuted, setModListBlocked, followAllInList, type LibraryList } from '../services/atp';
 import { ListView } from './LibraryDrawer';
 
 /*
@@ -14,7 +14,8 @@ import { ListView } from './LibraryDrawer';
  *   `savedFeedsPrefV2`, the same as Save / Pin in the official app (a pinned list is a feed of its
  *   accounts' posts);
  * - a moderation list: Mute accounts / Block accounts (Bluesky's list subscription);
- * - a starter pack (its list, from Starter packs, owner 2026-12-09): only its people.
+ * - a starter pack (its list, from Starter packs, owner 2026-12-09): its people, and Follow all (owner 2026-12-15,
+ *   opened from Explore's People section too).
  */
 
 interface ListInfoDrawerProps {
@@ -39,6 +40,7 @@ const ListInfoDrawer: React.FC<ListInfoDrawerProps> = ({ list: listProp, onClose
     const [isRendered, setIsRendered] = useState(false);
     const [isAnimating, setIsAnimating] = useState(false);
     const [state, setState] = useState<{ saved: boolean; pinned: boolean; muted: boolean; blocked: boolean }>({ saved: false, pinned: false, muted: false, blocked: false });
+    const [followingAll, setFollowingAll] = useState<'idle' | 'busy' | 'done'>('idle');
     const drawerRef = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
@@ -47,6 +49,7 @@ const ListInfoDrawer: React.FC<ListInfoDrawerProps> = ({ list: listProp, onClose
             setList(listProp);
             setIsRendered(true);
             setState({ saved: false, pinned: false, muted: false, blocked: false });
+            setFollowingAll('idle');
             getListSaveState(listProp.uri).then(s => setState(prev => ({ ...prev, ...s }))).catch(() => { });
         } else {
             setIsAnimating(false);
@@ -88,8 +91,22 @@ const ListInfoDrawer: React.FC<ListInfoDrawerProps> = ({ list: listProp, onClose
     const toggleMute = () => change({ muted: !state.muted }, () => setModListMuted(list.uri, !state.muted), state.muted ? 'Accounts unmuted' : 'Accounts in this list muted');
     const toggleBlock = () => change({ blocked: !state.blocked }, () => setModListBlocked(list.uri, !state.blocked), state.blocked ? 'Accounts unblocked' : 'Accounts in this list blocked');
 
-    // A starter pack's list (opened from Starter packs): only its people, as in Bluesky.
-    const actions = list.purpose === 'reference' ? null : list.purpose === 'mod'
+    const followAll = async () => {
+        if (followingAll !== 'idle') return;
+        setFollowingAll('busy');
+        try {
+            const n = await followAllInList(list.uri);
+            setFollowingAll('done');
+            showToast(n ? `Following ${n} ${n === 1 ? 'account' : 'accounts'}` : 'You already follow everyone here');
+        } catch { setFollowingAll('idle'); showToast("Couldn't follow them"); }
+    };
+
+    // A starter pack's list: its people and Follow all, as in Bluesky.
+    const actions = list.purpose === 'reference'
+        ? <div className="flex gap-2">
+            <ActionButton on={followingAll === 'done'} onClick={followAll} icon={followingAll === 'busy' ? Icons.Loader2 : Icons.UserPlus} label={followingAll === 'busy' ? 'Following…' : 'Follow all'} onLabel="Following all" tone="white" />
+        </div>
+        : list.purpose === 'mod'
         ? <div className="flex gap-2">
             <ActionButton on={state.muted} onClick={toggleMute} icon={Icons.VolumeX} label="Mute accounts" onLabel="Muted" tone="white" />
             <ActionButton on={state.blocked} onClick={toggleBlock} icon={Icons.Ban} label="Block accounts" onLabel="Blocked" tone="red" />
