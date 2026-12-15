@@ -4,12 +4,12 @@ import { Post, User } from '../types';
 import { Icons, linkifyText } from '../constants';
 import { AUTO_SCROLL_STILL_MS } from '../utils/deviceSettings';
 import { getProfile } from '../services/atp';
-import { useLikeMutation, useUnlikeMutation, useRepostMutation, useDeleteRepostMutation } from '../hooks/useQueries';
+import { useLikeMutation, useUnlikeMutation, useRepostMutation, useDeleteRepostMutation, useSelfThreadQuery } from '../hooks/useQueries';
 import UserHandle from './UserHandle';
 import { useAppStore } from '../store/useAppStore';
-import { DOUBLE_TAP_MS, FOCUS_HOLD_MS, FOCUS_LOCK_HOLD_MS, LONG_PRESS_MOVE_TOLERANCE_PX } from '../config';
+import { DOUBLE_TAP_MS, FOCUS_HOLD_MS, FOCUS_LOCK_HOLD_MS, LONG_PRESS_MOVE_TOLERANCE_PX, SWIPE_SLOP_PX } from '../config';
 import { PostActions } from './PostActions';
-import { ImageGallery } from './ImageGallery';
+import { ImageGallery, ThreadDots } from './ImageGallery';
 import { useVideoPlayback } from '../hooks/useVideoPlayback';
 import { hapticLight } from '../services/capacitor';
 import { useBackOverlay } from '../hooks/useBackState';
@@ -110,7 +110,15 @@ const FeedItem: React.FC<FeedItemProps> = ({
     const [videoProgress, setVideoProgress] = useState(0);
     const [isScrubbing, setIsScrubbing] = useState(false);
     const [scrubTooltipX, setScrubTooltipX] = useState(0);
-    const activePost = isStoryMode ? (stories ? stories[currentStoryIndex] : null) : initialPost;
+    // A thread one person wrote as several posts (owner 2026-12-15): swiping sideways moves through its posts, like a
+    // carousel — the text, the media, the counts and the comments are the shown post's. `threadIndex` null = the post
+    // the feed gave (kept as it came: its repost line, its feed context).
+    const { data: thread } = useSelfThreadQuery(isStoryMode ? null : initialPost, isActive && !isStoryMode);
+    const [threadIndex, setThreadIndex] = useState<number | null>(null);
+    useEffect(() => setThreadIndex(null), [initialPost.id]);
+    const threadAt = thread ? (threadIndex ?? thread.index) : 0;
+    const activePost = isStoryMode ? (stories ? stories[currentStoryIndex] : null)
+        : thread && threadAt !== thread.index ? thread.posts[threadAt] : initialPost;
 
     const likeMutation = useLikeMutation();
     const unlikeMutation = useUnlikeMutation();
@@ -452,6 +460,40 @@ const FeedItem: React.FC<FeedItemProps> = ({
         }
     }, [focusedNow]);
 
+    /** Sideways swipe through a thread's posts (a gallery swipes its photos first, then hands over at its ends). */
+    const goThread = (dir: 1 | -1) => {
+        if (!thread) return false;
+        const next = threadAt + dir;
+        if (next < 0 || next >= thread.posts.length) return false;
+        setThreadIndex(next);
+        containerRef.current?.animate?.(
+            [{ transform: `translateX(${dir * 48}px)`, opacity: 0.35 }, { transform: 'translateX(0)', opacity: 1 }],
+            { duration: 280, easing: FOCUS_EASE },
+        );
+        return true;
+    };
+    const threadTouchRef = useRef<{ x: number; y: number; axis: 'x' | 'y' | null; dx: number } | null>(null);
+    const threadTouch = thread && thread.posts.length > 1 ? {
+        onTouchStart: (e: React.TouchEvent) => {
+            threadTouchRef.current = e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY, axis: null, dx: 0 } : null;
+        },
+        onTouchMove: (e: React.TouchEvent) => {
+            const t = threadTouchRef.current;
+            if (!t) return;
+            const dx = e.touches[0].clientX - t.x, dy = e.touches[0].clientY - t.y;
+            if (!t.axis) {
+                if (Math.max(Math.abs(dx), Math.abs(dy)) < SWIPE_SLOP_PX) return;
+                t.axis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
+            }
+            if (t.axis === 'x') t.dx = dx;
+        },
+        onTouchEnd: () => {
+            const t = threadTouchRef.current;
+            threadTouchRef.current = null;
+            if (t?.axis === 'x' && Math.abs(t.dx) > 60) goThread(t.dx < 0 ? 1 : -1);
+        },
+    } : {};
+
     if (!activePost) return null;
 
     const isFocused = isHolding || isFocusLocked;
@@ -520,7 +562,7 @@ const FeedItem: React.FC<FeedItemProps> = ({
         // next post's first row used to show as a line under this one, near the
         // timeline. Not clip-path: that made phones repaint the whole post on every
         // frame of the full screen animation, which flickered.
-        <div ref={containerRef} data-active={isActive || undefined} data-paused={isPaused || undefined} style={{ containerType: 'size' }} className={`relative w-full h-full snap-start snap-stop-always bg-black overflow-hidden flex-shrink-0 will-change-transform`}>
+        <div ref={containerRef} data-active={isActive || undefined} data-paused={isPaused || undefined} data-no-tab-swipe={thread ? true : undefined} {...threadTouch} style={{ containerType: 'size' }} className={`relative w-full h-full snap-start snap-stop-always bg-black overflow-hidden flex-shrink-0 will-change-transform`}>
             <div aria-hidden="true" data-edge className="absolute top-0 left-0 right-0 h-px bg-black z-[80] pointer-events-none" />
             <div className={`absolute inset-0 z-0 bg-black transition-opacity duration-[500ms] cubic-bezier(0.32, 0.72, 0, 1) ${isFocused ? 'opacity-100' : 'opacity-0'}`} />
 
@@ -596,6 +638,7 @@ const FeedItem: React.FC<FeedItemProps> = ({
                         ) : activePost.images && activePost.images.length > 1 ? (
                             // ── Multi-image gallery ──
                             <ImageGallery
+                                key={activePost.id}
                                 images={activePost.images}
                                 thumbs={activePost.imageThumbs}
                                 ratios={activePost.imageRatios}
@@ -605,6 +648,8 @@ const FeedItem: React.FC<FeedItemProps> = ({
                                 onImageLoad={handleImageLoad}
                                 fit={fit}
                                 counterInHeader={galleryCounterInHeader}
+                                threadDots={thread ? { count: thread.posts.length, index: threadAt } : undefined}
+                                onEdgeSwipe={thread ? goThread : undefined}
                             />
                         ) : activePost.imageUrl && photoFrame ? (
                             <div
@@ -685,6 +730,17 @@ const FeedItem: React.FC<FeedItemProps> = ({
                     </div>
                 </div>
             </div>
+
+            {thread && !(activePost.images && activePost.images.length > 1) && (
+                <div
+                    data-thread-dots={galleryCounterInHeader ? 'header' : 'under-header'}
+                    aria-label={`Post ${threadAt + 1} of ${thread.posts.length} in this thread`}
+                    className={`absolute left-1/2 -translate-x-1/2 z-[55] flex items-center gap-1 rounded-full bg-black/45 backdrop-blur-xl border border-white/15 pointer-events-none transition-opacity duration-300 ${galleryCounterInHeader ? 'h-8 px-3' : 'h-7 px-2.5'} ${isFocused ? 'opacity-0' : 'opacity-100'}`}
+                    style={{ top: `calc(${galleryCounterInHeader ? 11 : 56}px + env(safe-area-inset-top, 0px))` }}
+                >
+                    <ThreadDots count={thread.posts.length} index={threadAt} />
+                </div>
+            )}
 
             {isCoveredByWarning && (
                 <div data-testid="content-warning" className="absolute inset-0 z-[45] flex flex-col items-center justify-center gap-3 px-10 text-center bg-black/60 backdrop-blur-3xl" onClick={(e) => e.stopPropagation()}>

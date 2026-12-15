@@ -3,6 +3,15 @@ import { SWIPE_SLOP_PX } from '../config';
 import { feedImageSrc } from '../utils/imageSize';
 import { Icons } from '../constants';
 
+/** A thread's dots: one per post, the shown one white (owner 2026-12-15: dots only, no numbers or icons). */
+export const ThreadDots: React.FC<{ count: number; index: number }> = ({ count, index }) => (
+    <span className="flex items-center gap-1">
+        {Array.from({ length: count }).map((_, i) => (
+            <span key={i} data-thread-dot={i === index ? 'on' : undefined} className={`w-[6px] h-[6px] rounded-full transition-colors duration-300 ${i === index ? 'bg-white' : 'bg-white/40'}`} />
+        ))}
+    </span>
+);
+
 interface ImageGalleryProps {
     images: string[];
     /** Aligned with `images`: each photo's small copy and shape, to load the small one when it looks the same. */
@@ -18,9 +27,13 @@ interface ImageGalleryProps {
      *  the app's header (Home, whose header has the feed pill) or inside the header bar (a post opened from a
      *  profile, a notification or search: room between ← and the bell). Always centred on the screen. */
     counterInHeader?: boolean;
+    /** Part of a thread shown as a carousel (owner 2026-12-15): its dots lead the same pill, and a swipe past the
+     *  first or last photo moves to the thread's previous / next post. */
+    threadDots?: { count: number; index: number };
+    onEdgeSwipe?: (dir: 1 | -1) => void;
 }
 
-export const ImageGallery: React.FC<ImageGalleryProps> = React.memo(({ images, thumbs, ratios, alts, isActive, isFocused, onImageLoad, fit = 'cover', counterInHeader = false }) => {
+export const ImageGallery: React.FC<ImageGalleryProps> = React.memo(({ images, thumbs, ratios, alts, isActive, isFocused, onImageLoad, fit = 'cover', counterInHeader = false, threadDots, onEdgeSwipe }) => {
     const [activeImageIndex, setActiveImageIndex] = useState(0);
     const [galleryDragOffset, setGalleryDragOffset] = useState(0);
     const isDraggingGallery = useRef(false);
@@ -63,6 +76,8 @@ export const ImageGallery: React.FC<ImageGalleryProps> = React.memo(({ images, t
                     setActiveImageIndex(prev => prev + 1);
                 } else if (galleryDragX.current > threshold && activeImageIndex > 0) {
                     setActiveImageIndex(prev => prev - 1);
+                } else if (Math.abs(galleryDragX.current) > threshold) {
+                    onEdgeSwipe?.(galleryDragX.current < 0 ? 1 : -1);
                 }
                 galleryDragX.current = 0;
                 setGalleryDragOffset(0);
@@ -95,6 +110,7 @@ export const ImageGallery: React.FC<ImageGalleryProps> = React.memo(({ images, t
                 className={`absolute left-1/2 -translate-x-1/2 z-[1] flex items-center gap-2 rounded-full bg-black/45 backdrop-blur-xl border border-white/15 font-bold text-white pointer-events-none transition-opacity duration-300 ${counterInHeader ? 'h-8 px-3 text-[12px]' : 'h-7 px-2.5 text-[11px]'} ${isFocused ? 'opacity-0' : 'opacity-100'}`}
                 style={{ top: `calc(${counterInHeader ? 11 : 56}px + env(safe-area-inset-top, 0px))` }}
             >
+                {threadDots && <><span data-thread-dots-in-gallery><ThreadDots count={threadDots.count} index={threadDots.index} /></span><span className="w-px h-3.5 bg-white/25" /></>}
                 <Icons.Copy size={counterInHeader ? 13 : 12} strokeWidth={2.5} />
                 <span className="tabular-nums">{activeImageIndex + 1} / {images.length}</span>
                 <span className="flex items-center gap-1">

@@ -1,0 +1,126 @@
+import { test, expect, type Page } from '@playwright/test';
+import { mockBluesky, ALICE, BOB } from './mockBluesky';
+
+// Threads as a carousel (owner 2026-12-15): a thread one person wrote as several posts, each answering their own
+// previous one, is moved through sideways inside the post. A dots-only pill says where you are; the text, likes,
+// replies and reposts are the shown post's; its comments open at that post's level of the thread. Other people's
+// replies are never part of it.
+
+const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'GET, POST, OPTIONS' };
+const json = (body: unknown) => ({ status: 200, headers: CORS, contentType: 'application/json', body: JSON.stringify(body) });
+const CID = 'bafyreidfayvfuwqa7qlnopdjiqrxzs6blmoeu4rujcjtnci5beludirz2a';
+const ROOT = `at://${BOB.did}/app.bsky.feed.post/portrait`;
+const uri = (author: any, id: string) => `at://${author.did}/app.bsky.feed.post/${id}`;
+const at = (min: number) => new Date(Date.parse('2026-01-15T12:00:00.000Z') - min * 60_000).toISOString();
+
+const view = (author: any, id: string, text: string, parent: string | null, counts: { likes: number; replies: number; reposts: number }, min: number, embed?: any) => ({
+  $type: 'app.bsky.feed.defs#postView', uri: uri(author, id), cid: CID, author,
+  record: { $type: 'app.bsky.feed.post', text, createdAt: at(min), ...(parent ? { reply: { root: { uri: ROOT, cid: CID }, parent: { uri: parent, cid: CID } } } : {}) },
+  embed, replyCount: counts.replies, repostCount: counts.reposts, likeCount: counts.likes, quoteCount: 0, indexedAt: at(min), viewer: {}, labels: [],
+});
+const node = (post: any, replies: any[] = [], parent?: any) => ({ $type: 'app.bsky.feed.defs#threadViewPost', post, replies, ...(parent ? { parent } : {}) });
+
+const images = (...ids: string[]) => ({ $type: 'app.bsky.embed.images#view', images: ids.map((id) => ({ thumb: `https://img.mock.test/${id}.svg`, fullsize: `https://img.mock.test/${id}.svg`, alt: '', aspectRatio: { width: 900, height: 1600 } })) });
+
+// Bob's portrait (the first post in Home) + his own two answers; Alice answers him too (not part of it).
+const P1 = view(BOB, 'portrait', 'A portrait photo with a caption that is long enough to wrap onto a second line.', null, { likes: 345, replies: 3, reposts: 12 }, 30, images('portrait'));
+const P2 = view(BOB, 't2', 'Second post of the thread.', ROOT, { likes: 77, replies: 5, reposts: 4 }, 29, images('t2a', 't2b'));
+const P3 = view(BOB, 't3', 'Third and last post of the thread.', uri(BOB, 't2'), { likes: 9, replies: 1, reposts: 0 }, 28);
+const OTHER = view(ALICE, 'a1', 'Alice answering Bob.', ROOT, { likes: 1, replies: 0, reposts: 0 }, 29.5);
+const P2_REPLY = view(ALICE, 'a2', 'A reply to the second post.', uri(BOB, 't2'), { likes: 0, replies: 0, reposts: 0 }, 20);
+
+const threadFrom = (asked: string) => {
+  const n3 = node(P3);
+  const n2 = node(P2, [node(P2_REPLY), n3]);
+  const n1 = node(P1, [node(OTHER), n2]);
+  if (asked === P2.uri) return node(P2, [node(P2_REPLY), n3], node(P1));
+  if (asked === P3.uri) return node(P3, [], node(P2, [], node(P1)));
+  return n1;
+};
+
+const open = async (page: Page) => {
+  const mock = await mockBluesky(page);
+  await page.route(/app\.bsky\.feed\.getPostThread/, (route) => {
+    const asked = new URL(route.request().url()).searchParams.get('uri') ?? '';
+    return route.fulfill(json({ thread: threadFrom(asked) }));
+  });
+  await page.goto('/');
+  await expect(page.getByText('A portrait photo with a caption').first()).toBeVisible();
+  await page.waitForLoadState('networkidle');
+  await page.waitForTimeout(800);
+  return mock.state;
+};
+
+const active = (page: Page) => page.locator('[data-active]').first();
+const swipeLeft = async (page: Page, y = 300) => {
+  const cdp = await page.context().newCDPSession(page);
+  const x0 = 320;
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: x0, y }] });
+  for (let i = 1; i <= 10; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x0 - 22 * i, y }] });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await page.waitForTimeout(500);
+};
+const swipeRight = async (page: Page, y = 300) => {
+  const cdp = await page.context().newCDPSession(page);
+  const x0 = 70;
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: x0, y }] });
+  for (let i = 1; i <= 10; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x0 + 22 * i, y }] });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await page.waitForTimeout(500);
+};
+
+test('a thread by one person: dots under the header, swipe moves through its posts with their own counts', async ({ page }) => {
+  await open(page);
+  const dots = active(page).locator('[data-thread-dots]');
+  await expect(dots).toHaveAttribute('aria-label', 'Post 1 of 3 in this thread');
+  await expect(dots.locator('[data-thread-dot]')).toHaveCount(1);
+  await expect(dots).not.toContainText(/\d/); // dots only: no numbers
+  const box = await dots.boundingBox();
+  expect(Math.abs(box!.x + box!.width / 2 - 195)).toBeLessThan(2); // centred
+
+  // Post 2 has two photos: one pill with the thread's dots, then the photos' counter.
+  await swipeLeft(page);
+  await expect(active(page)).toContainText('Second post of the thread.');
+  await expect(active(page)).toContainText('77');
+  await expect(active(page).locator('[data-gallery-counter] [data-thread-dots-in-gallery] span span')).toHaveCount(3);
+  await expect(active(page).locator('[data-gallery-counter]')).toContainText('1 / 2');
+  // The photos go first, then the next post.
+  await swipeLeft(page);
+  await expect(active(page).locator('[data-gallery-counter]')).toContainText('2 / 2');
+  await swipeLeft(page);
+  await expect(active(page)).toContainText('Third and last post of the thread.');
+  await expect(active(page).locator('[data-thread-dots]')).toHaveAttribute('aria-label', 'Post 3 of 3 in this thread');
+  // Past the end: nothing happens.
+  await swipeLeft(page);
+  await expect(active(page)).toContainText('Third and last post of the thread.');
+  // Alice's reply is never part of it.
+  await expect(active(page)).not.toContainText('Alice answering Bob.');
+  // Back.
+  await swipeRight(page);
+  await expect(active(page)).toContainText('Second post of the thread.');
+  // The Home feed didn't move: still the first post.
+  expect(await page.locator('div.snap-y').first().evaluate((el) => el.scrollTop)).toBe(0);
+});
+
+test("a thread post's comments open at its own level of the thread", async ({ page }) => {
+  await open(page);
+  await expect(active(page).locator('[data-thread-dots]')).toBeVisible();
+  await swipeLeft(page);
+  await expect(active(page)).toContainText('Second post of the thread.');
+  await page.locator('div[class*="right-[10px]"][class*="w-[44px]"]').first().locator('button').nth(2).click();
+  await expect(page.locator(`[data-comment="${P2_REPLY.uri}"]`).first()).toBeVisible();
+  // The level above (the first post's replies) is kept for ← but not shown.
+  await expect(page.locator(`[data-comment="${P2_REPLY.uri}"]`).first()).toBeInViewport();
+  await expect(page.locator(`[data-comment="${OTHER.uri}"]`).first()).not.toBeInViewport();
+});
+
+test('a post with no replies by its author is not a thread', async ({ page }) => {
+  await mockBluesky(page);
+  await page.route(/app\.bsky\.feed\.getPostThread/, (route) => route.fulfill(json({ thread: node(P1, [node(OTHER)]) })));
+  await page.goto('/');
+  await expect(page.getByText('A portrait photo with a caption').first()).toBeVisible();
+  await page.waitForLoadState('networkidle');
+  await page.waitForTimeout(800);
+  await expect(active(page).locator('[data-thread-dots]')).toHaveCount(0);
+  await expect(active(page)).not.toHaveAttribute('data-no-tab-swipe');
+});

@@ -912,6 +912,35 @@ export const getPostComments = async (uri: string, sort?: ReplySort): Promise<{ 
     }
 }
 
+/** A thread one person wrote as several posts, each answering their own previous one (owner 2026-12-15: shown
+ *  as a carousel inside the post). `posts` in order from the first; `index` = where `uri` is in it. Only that
+ *  author's chain: the first answer of theirs to each post (oldest first), never other people's replies.
+ *  Null when the post is not part of such a thread. Throws on failure. */
+export const getSelfThread = async (uri: string): Promise<{ posts: Post[]; index: number } | null> => {
+    if (!agent.did || !uri) throw new Error('getSelfThread: no session yet');
+    const { data } = await agent.getPostThread({ uri, depth: 30, parentHeight: 30 });
+    const node = data.thread as any;
+    if (!node?.post || node.post.uri !== uri) return null;
+    const did = node.post.author?.did;
+    const answers = (child: any, parent: any) => child?.post?.author?.did === did && child.post.record?.reply?.parent?.uri === parent.post.uri;
+    const before: any[] = [];
+    let up = node;
+    while (up.parent?.post && answers(up, up.parent)) { before.unshift(up.parent.post); up = up.parent; }
+    const after: any[] = [];
+    let down = node;
+    for (let i = 0; i < 50; i++) {
+        const next = ((down.replies ?? []) as any[])
+            .filter((r) => answers(r, down))
+            .sort((a, b) => Date.parse(a.post.record?.createdAt ?? a.post.indexedAt) - Date.parse(b.post.record?.createdAt ?? b.post.indexedAt))[0];
+        if (!next) break;
+        after.push(next.post);
+        down = next;
+    }
+    const chain = [...before, node.post, ...after];
+    if (chain.length < 2) return null;
+    return { posts: chain.map(mapPostToLocal), index: before.length };
+};
+
 /** Where a reply sits: the thread's root post and the replies from the first
  *  level down to it (uris, the reply itself last). Null if it can't be read. */
 export const getReplyContext = async (uri: string): Promise<{ root: Post; path: string[] } | null> => {

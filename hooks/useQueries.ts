@@ -1,3 +1,4 @@
+import type { Post } from '../types';
 import { useQuery, useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { PROFILE_STALE_MS, SAVED_FEEDS_STALE_MS } from '../config';
 import {
@@ -14,6 +15,7 @@ import {
     deleteRepost,
     getSuggestedPeople,
     getSuggestedStarterPacks,
+    getSelfThread,
 } from '../services/atp';
 import { KEY_TIMELINE, KEY_AUTHOR_FEED, KEY_LIKED_POSTS } from './queryKeys';
 import { updatePostInCache } from '../utils/cacheUtils';
@@ -39,6 +41,7 @@ export const queryKeys = {
     following: (actor: string) => ['following', actor] as const,
     suggestedPeople: () => ['suggestedPeople'] as const,
     suggestedStarterPacks: () => ['suggestedStarterPacks'] as const,
+    selfThread: (uri: string) => ['selfThread', uri] as const,
 };
 
 // -- TIMELINE & FEEDS --
@@ -260,3 +263,19 @@ export const useSuggestedStarterPacksQuery = (enabled: boolean) => useQuery({
     enabled,
     staleTime: 10 * 60_000,
 });
+
+// -- THREADS AS A CAROUSEL --
+
+/** The thread its author wrote as several posts, when `post` is part of one (services/atp.ts `getSelfThread`).
+ *  Asked only for the post on screen, and only when it could be: it has replies, or it answers another post. */
+export const useSelfThreadQuery = (post: Post | null | undefined, enabled: boolean) => {
+    const raw = post?.raw as any;
+    const could = !!post?.uri && ((post.commentsCount ?? 0) > 0 || !!raw?.record?.reply);
+    return useQuery({
+        queryKey: queryKeys.selfThread(post?.uri ?? ''),
+        queryFn: () => getSelfThread(post!.uri),
+        enabled: enabled && could,
+        staleTime: 5 * 60_000,
+        retry: false,
+    });
+};

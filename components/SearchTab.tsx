@@ -45,7 +45,7 @@ export interface SearchTabHandle {
     subTabMover: (direction: SwipeDirection) => SubTabSwipe;
 }
 
-export type SubTab = 'EXPLORE' | 'FEEDS' | 'TRENDS' | 'PEOPLE';
+type SubTab = 'EXPLORE' | 'FEEDS' | 'TRENDS' | 'PEOPLE';
 /** People: suggested accounts and starter packs (owner 2026-12-15, design X1). */
 const SUB_TABS: SubTab[] = ['EXPLORE', 'FEEDS', 'TRENDS', 'PEOPLE'];
 const SUB_TAB_TRANSITION = `translate ${TAB_SWIPE_SETTLE_MS}ms cubic-bezier(0.32, 0.72, 0, 1)`;

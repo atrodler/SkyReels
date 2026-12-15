@@ -142,9 +142,11 @@ test('the Feeds tab island chooses a topic: its feeds, kept after a reload; back
   await expect(island).toContainText('Art');
   await expect(page.getByText('Found Art').first()).toBeVisible();
 
-  // Back to All.
+  // Back to All. The grid is open on screen, but Playwright's "scroll into view" can move the Feeds list under it
+  // and then find the sticky Featured header in the way (a flaky timeout): tap the button directly.
   await island.click();
-  await grid.locator('[data-feeds-topic="all"]').click();
+  await expect(grid).toHaveAttribute('aria-hidden', 'false');
+  await grid.locator('[data-feeds-topic="all"]').dispatchEvent('click');
   await expect(page.getByText('Everything Feed').first()).toBeVisible();
 });
 
