@@ -99,30 +99,60 @@ test('Serif and Mono: their font, graphite, the quote mark only in Serif; the al
   await fitsItsSpace(page);
 });
 
-test('Settings → Content & Display: Text Post Style and Alignment change the post and are kept', async ({ page }) => {
-  await open(page);
+const openSettings = async (page: Page) => {
   await page.getByRole('button', { name: 'Open menu' }).first().click();
   await page.getByText('Settings', { exact: true }).first().click();
-  await expect(page.getByPlaceholder('Search preferences...')).toBeInViewport();
   await page.waitForTimeout(500);
+};
+
+test('Settings → Text Posts: every option open; Settings reopens there after a change, until back', async ({ page }) => {
+  await open(page);
+  await openSettings(page);
   const settings = page.getByRole('dialog', { name: 'Settings' });
-  await settings.getByRole('button', { name: /^Text Post Style/ }).click();
-  await settings.getByRole('option', { name: 'Serif' }).click();
-  await settings.getByRole('button', { name: /^Text Post Alignment/ }).click();
-  await settings.getByRole('option', { name: 'Right' }).click();
+  await expect(settings.getByRole('button', { name: /^Text Post Style/ })).toHaveCount(0);
+  await expect(settings.getByRole('button', { name: /^Text Posts/ })).toContainText('Sans · Inter');
+  await settings.getByRole('button', { name: /^Text Posts/ }).click();
+  const text = page.getByRole('dialog', { name: 'Text Posts' });
+  // Style, size and alignment already open; the font is a row of its own.
+  await expect(text.getByRole('listbox')).toHaveCount(3);
+  await expect(text.getByRole('button', { name: /^Text Post Font/ })).toContainText('Inter');
+  await text.getByRole('option', { name: 'Serif' }).click();
+  await text.getByRole('option', { name: 'Right' }).click();
+  await expect(text.getByRole('button', { name: /^Text Post Font/ })).toContainText('Newsreader');
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('skyreels_device_settings') || '{}'))).toMatchObject({ textStyle: 'serif', textAlign: 'right' });
-  await page.reload();
+
+  // Closed and opened again: still on Text Posts.
+  await text.getByRole('button', { name: 'Done' }).click();
+  await expect(text).toBeHidden();
   await expect(card(page)).toHaveAttribute('data-text-post', 'serif');
   await expect(words(page)).toHaveCSS('text-align', 'right');
+  await openSettings(page);
+  await expect(page.getByRole('dialog', { name: 'Text Posts' })).toBeVisible();
+
+  // The font list goes back to Text Posts, then to the main list; after that Settings opens on the main list.
+  await text.getByRole('button', { name: /^Text Post Font/ }).click();
+  const fonts = page.getByRole('dialog', { name: 'Text Post Font' });
+  await fonts.getByRole('radio', { name: 'Lora' }).click();
+  await fonts.getByRole('button', { name: 'Done' }).click();
+  await expect(fonts).toBeHidden();
+  await openSettings(page);
+  await expect(fonts).toBeVisible();
+  await fonts.getByRole('button', { name: 'Back to settings' }).click();
+  await expect(text).toBeVisible();
+  await text.getByRole('button', { name: 'Back to settings' }).click();
+  await expect(settings).toBeVisible();
+  await settings.getByRole('button', { name: 'Done' }).click();
+  await expect(settings).toBeHidden();
+  await openSettings(page);
+  await expect(settings).toBeVisible();
+  await expect(page.getByPlaceholder('Search preferences...')).toBeInViewport();
 });
 
 test('Settings: the font list follows the style (sans, serif or mono fonts) and the size caps the words', async ({ page }) => {
   await open(page);
-  await page.getByRole('button', { name: 'Open menu' }).first().click();
-  await page.getByText('Settings', { exact: true }).first().click();
-  await expect(page.getByPlaceholder('Search preferences...')).toBeInViewport();
-  await page.waitForTimeout(500);
-  const settings = page.getByRole('dialog', { name: 'Settings' });
+  await openSettings(page);
+  await page.getByRole('dialog', { name: 'Settings' }).getByRole('button', { name: /^Text Posts/ }).click();
+  const settings = page.getByRole('dialog', { name: 'Text Posts' });
   await expect(settings.getByRole('button', { name: /^Text Post Font/ })).toContainText('Inter');
 
   // Sans: sans fonts only.
@@ -140,10 +170,8 @@ test('Settings: the font list follows the style (sans, serif or mono fonts) and 
   await page.reload();
   await expect(words(page)).toHaveAttribute('data-text-font', 'Newsreader');
   expect(Number(await words(page).getAttribute('data-text-size'))).toBeLessThanOrEqual(20);
-  await page.getByRole('button', { name: 'Open menu' }).first().click();
-  await page.getByText('Settings', { exact: true }).first().click();
-  await expect(page.getByPlaceholder('Search preferences...')).toBeInViewport();
-  await page.waitForTimeout(500);
+  await openSettings(page);
+  await page.getByRole('dialog', { name: 'Settings' }).getByRole('button', { name: /^Text Posts/ }).click();
   await settings.getByRole('button', { name: /^Text Post Font/ }).click();
   await expect(fonts.getByRole('radiogroup', { name: 'Serif fonts' })).toBeVisible();
   await expect(fonts.getByRole('radio', { name: 'Geist' })).toHaveCount(0);

@@ -42,7 +42,7 @@ interface SettingsDrawerProps {
 
 interface SettingSection { id: string; title: string; icon: string; items: SettingItem[] }
 
-type Page = 'main' | 'labels' | 'labelers' | 'mutedWords' | 'hiddenPosts' | 'mutedAccounts' | 'blockedAccounts' | 'modLists' | 'subscriptions' | 'push' | 'interests' | 'languages' | 'textFont' | 'birthday' | 'twoFactor' | 'appState';
+type Page = 'main' | 'labels' | 'labelers' | 'mutedWords' | 'hiddenPosts' | 'mutedAccounts' | 'blockedAccounts' | 'modLists' | 'subscriptions' | 'push' | 'interests' | 'languages' | 'textPosts' | 'textFont' | 'birthday' | 'twoFactor' | 'appState';
 const PAGE_TITLES: Record<Page, string> = {
     main: 'Settings',
     labels: 'Content Filters',
@@ -56,6 +56,7 @@ const PAGE_TITLES: Record<Page, string> = {
     push: 'Push Notifications',
     interests: 'Interests',
     languages: 'Languages',
+    textPosts: 'Text Posts',
     textFont: 'Text Post Font',
     birthday: 'Birthday',
     twoFactor: 'Two-Factor Authentication',
@@ -390,6 +391,10 @@ const AppStatePage: React.FC<{ prefs?: BskyPreferences }> = ({ prefs }) => (
 // -- Drawer ----------------------------------------------------------------
 
 
+/** After a text post option changes, Settings reopens on that page (owner 2026-12-15),
+ *  until the user goes back to the main list. */
+let resumeTextPage: 'textPosts' | 'textFont' | null = null;
+
 const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settings, onUpdateSetting }) => {
     const [isRendered, setIsRendered] = useState(false);
     const [isAnimating, setIsAnimating] = useState(false);
@@ -406,6 +411,8 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
         let timeout: ReturnType<typeof setTimeout>;
         if (isOpen) {
             setIsRendered(true);
+            // Changed a text post option last time: open straight on that page again.
+            if (resumeTextPage) setSettingsPage(resumeTextPage);
         } else {
             setIsAnimating(false);
             timeout = setTimeout(() => {
@@ -423,9 +430,13 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
 
     // Each subpage is one step back.
     useBackState<string>('settingsPage', {
-        kind: 'overlay', key: isOpen && page !== 'main' ? page : '', value: page,
-        restore: (p) => setSettingsPage(p ?? 'main'),
+        kind: 'overlay', key: isOpen && page !== 'main' ? (page === 'textFont' ? 'textPosts|textFont' : page) : '', value: page,
+        restore: (p) => { if (!p || p === 'main') resumeTextPage = null; setSettingsPage(p ?? 'main'); },
     });
+    // While remembered, the text post page followed is the one to reopen.
+    useEffect(() => {
+        if (resumeTextPage && (page === 'textPosts' || page === 'textFont')) resumeTextPage = page;
+    }, [page]);
     // Subpages open at their top; coming back shows the main list where you left it.
     const mainScrollTop = useRef(0);
     useLayoutEffect(() => {
@@ -456,6 +467,24 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
     const save: SaveFn = (run, optimistic) => preferencesMutation.mutate({ run, optimistic }, { onError: onSaveError });
 
     const updateDevice = (changes: Partial<DeviceSettings>) => onUpdateSetting('device', changes);
+    const updateText = (changes: Partial<DeviceSettings>) => {
+        if (page === 'textPosts' || page === 'textFont') resumeTextPage = page;
+        updateDevice(changes);
+    };
+    // The header's back arrow: one level up (the font list is inside Text Posts).
+    const goUp = () => {
+        if (page === 'textFont') { setSettingsPage('textPosts'); return; }
+        resumeTextPage = null;
+        setSettingsPage('main');
+    };
+    const textStyle = settings.textStyle ?? 'sans';
+    // Text Posts page: every choice open (owner 2026-12-15); the font opens its own list.
+    const textPostItems: SettingItem[] = [
+        { id: 'textStyle', label: 'Text Post Style', icon: 'Type', kind: 'choice', alwaysOpen: true, description: 'Font family and background', options: TEXT_STYLE_OPTIONS, value: textStyle, onSelect: (v: string) => updateText({ textStyle: v as TextPostStyle }) },
+        { id: 'textFont', label: 'Text Post Font', icon: 'CaseSensitive', kind: 'page', description: textFontFor(textStyle, settings.textFonts?.[textStyle]).family, onSelect: () => setSettingsPage('textFont') },
+        { id: 'textSize', label: 'Text Post Size', icon: 'ALargeSmall', kind: 'choice', alwaysOpen: true, description: 'Fill uses all the space', options: TEXT_SIZE_OPTIONS, value: settings.textSize ?? 'fill', onSelect: (v: string) => updateText({ textSize: v as TextPostSize }) },
+        { id: 'textAlign', label: 'Text Post Alignment', icon: 'TextAlignStart', kind: 'choice', alwaysOpen: true, description: 'Where lines line up', options: TEXT_ALIGN_OPTIONS, value: settings.textAlign ?? 'left', onSelect: (v: string) => updateText({ textAlign: v as TextPostAlign }) },
+    ];
 
     const handleExport = async () => {
         if (isExporting) return;
@@ -639,10 +668,7 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
                     },
                     homeToggle('hideReposts', 'Hide Reposts', 'Repeat', 'Following feed'),
                     homeToggle('hideQuotePosts', 'Hide Quote Posts', 'Quote', 'Following feed'),
-                    { id: 'textStyle', label: 'Text Post Style', icon: 'Type', kind: 'choice', description: 'How text-only posts look', options: TEXT_STYLE_OPTIONS, value: settings.textStyle ?? 'sans', onSelect: (v: string) => updateDevice({ textStyle: v as TextPostStyle }) },
-                    { id: 'textFont', label: 'Text Post Font', icon: 'CaseSensitive', kind: 'page', description: textFontFor(settings.textStyle ?? 'sans', settings.textFonts?.[settings.textStyle ?? 'sans']).family, onSelect: () => setSettingsPage('textFont') },
-                    { id: 'textSize', label: 'Text Post Size', icon: 'ALargeSmall', kind: 'choice', description: 'For text-only posts', options: TEXT_SIZE_OPTIONS, value: settings.textSize ?? 'fill', onSelect: (v: string) => updateDevice({ textSize: v as TextPostSize }) },
-                    { id: 'textAlign', label: 'Text Post Alignment', icon: 'TextAlignStart', kind: 'choice', description: 'For text-only posts', options: TEXT_ALIGN_OPTIONS, value: settings.textAlign ?? 'left', onSelect: (v: string) => updateDevice({ textAlign: v as TextPostAlign }) },
+                    { id: 'textPosts', label: 'Text Posts', icon: 'Type', kind: 'page', description: `${TEXT_STYLE_OPTIONS.find(o => o.value === (settings.textStyle ?? 'sans'))?.label} · ${textFontFor(settings.textStyle ?? 'sans', settings.textFonts?.[settings.textStyle ?? 'sans']).family}`, onSelect: () => setSettingsPage('textPosts') },
                     { id: 'hideTextOnly', label: 'Hide Text-Only Posts', icon: 'Type', kind: 'toggle', value: !!settings.hideTextOnly, description: 'Only photos and videos in the feed', onSelect: (on: boolean) => onUpdateSetting('hideTextOnly', on) },
                     { id: 'hideLive', label: 'Hide Live Events', icon: 'Radio', kind: 'toggle', description: 'Live event banners in Bluesky apps', value: !!prefs?.liveEventPreferences?.hideAllFeeds, loading, onSelect: toggleLive },
                     { id: 'autoplay', label: 'Autoplay Videos', icon: 'CirclePlay', kind: 'toggle', description: 'Off: tap a video to play it', value: settings.autoplayVideos !== false, onSelect: (on: boolean) => updateDevice({ autoplayVideos: on }) },
@@ -704,7 +730,7 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
                     <div className="flex items-center justify-between mb-3 px-1">
                         <div className="flex items-center gap-1.5 min-w-0">
                             {page !== 'main' && (
-                                <button onClick={() => setSettingsPage('main')} aria-label="Back to settings" className="no-drag -ml-1.5 w-7 h-7 rounded-full flex items-center justify-center text-gray-300 hover:text-white hover:bg-white/10">
+                                <button onClick={goUp} aria-label="Back to settings" className="no-drag -ml-1.5 w-7 h-7 rounded-full flex items-center justify-center text-gray-300 hover:text-white hover:bg-white/10">
                                     <Icons.ChevronLeft size={18} strokeWidth={2.5} />
                                 </button>
                             )}
@@ -754,7 +780,17 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
                     {page === 'push' && <PushPage toast={showToast} />}
                     {page === 'interests' && <InterestsPage prefs={prefs} save={save} />}
                     {page === 'languages' && <LanguagesPage settings={settings} update={updateDevice} />}
-                    {page === 'textFont' && <TextFontPage settings={settings} update={updateDevice} />}
+                    {page === 'textPosts' && (
+                        <>
+                            <Section title="Text-only posts" icon="Type">
+                                {textPostItems.map((item, idx) => (
+                                    <SettingRow key={item.id} item={item} isLast={idx === textPostItems.length - 1} expanded={item.kind === 'choice'} onExpand={() => {}} />
+                                ))}
+                            </Section>
+                            <Note>How posts with only text look in your feeds. Stored on this device.</Note>
+                        </>
+                    )}
+                    {page === 'textFont' && <TextFontPage settings={settings} update={updateText} />}
                     {page === 'birthday' && <BirthdayPage prefs={prefs} save={save} toast={showToast} />}
                     {page === 'twoFactor' && <TwoFactorPage toast={showToast} />}
 

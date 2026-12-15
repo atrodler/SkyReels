@@ -29,6 +29,8 @@ export interface SettingItem {
     plain?: boolean;
     /** Shown instead of `label` (which stays the accessible name), e.g. with a @handle. */
     labelNode?: React.ReactNode;
+    /** A choice that is always open (no chevron; its header does nothing). */
+    alwaysOpen?: boolean;
 }
 
 
@@ -55,7 +57,7 @@ export const SettingRow: React.FC<{ item: SettingItem; isLast: boolean; expanded
     const handleClick = () => {
         if (disabled) return;
         if (item.kind === 'toggle') item.onSelect?.(!item.value);
-        else if (item.kind === 'choice') onExpand(expanded ? null : item.id);
+        else if (item.kind === 'choice') { if (!item.alwaysOpen) onExpand(expanded ? null : item.id); }
         else item.onSelect?.(true);
     };
 
@@ -67,7 +69,7 @@ export const SettingRow: React.FC<{ item: SettingItem; isLast: boolean; expanded
             <button
                 onClick={handleClick}
                 disabled={disabled}
-                aria-expanded={item.kind === 'choice' ? expanded : undefined}
+                aria-expanded={item.kind === 'choice' && !item.alwaysOpen ? expanded : undefined}
                 aria-pressed={item.kind === 'toggle' ? !!item.value : undefined}
                 aria-label={item.labelNode ? item.label : undefined}
                 className={`w-full flex items-center justify-between px-3.5 ${item.plain ? 'h-[42px]' : 'py-2.5'} [@media(hover:hover)]:hover:bg-white/5 transition-colors active:bg-white/10 text-left group cursor-pointer disabled:cursor-wait`}
@@ -88,7 +90,7 @@ export const SettingRow: React.FC<{ item: SettingItem; isLast: boolean; expanded
                 <div className="flex-shrink-0">
                     {item.kind === 'toggle' ? (
                         <Toggle on={!!item.value} disabled={disabled} />
-                    ) : item.kind === 'choice' ? (
+                    ) : item.kind === 'choice' && item.alwaysOpen ? null : item.kind === 'choice' ? (
                         <div className="flex items-center gap-1.5">
                             <span className={`text-[10px] font-bold ${expanded ? 'text-gray-500' : 'text-blue-400'} bg-white/5 border border-white/10 px-2 py-0.5 rounded-md truncate max-w-[110px] transition-all [@media(hover:hover)]:group-hover:border-white/20`}>
                                 {disabled ? '…' : (selected?.label ?? '—')}
