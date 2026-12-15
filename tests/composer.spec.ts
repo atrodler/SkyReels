@@ -34,6 +34,7 @@ const open = async (page: Page, options: { library?: boolean } = {}) => {
   await expect(page.getByText('A portrait photo with a caption').first()).toBeVisible();
   await page.waitForLoadState('networkidle');
   await dock(page, 2).click();
+  await page.locator('[data-start-skip]').click();
   await expect(text(page)).toBeVisible();
   await page.waitForTimeout(500);
   return state;
@@ -119,8 +120,9 @@ test('Cancel offers a draft; Drafts brings it back', async ({ page }) => {
   await composer(page).getByRole('button', { name: 'Cancel' }).click();
   await page.locator('[data-draft-confirm]').getByRole('button', { name: 'Save draft' }).click();
   await expect(composer(page)).toHaveCount(0);
+  // Nothing is being written: the first screen, whose Drafts opens the same list.
   await dock(page, 2).click();
-  await expect(text(page)).toHaveValue('');
+  await expect(page.locator('[data-composer-start]')).toBeVisible();
   await page.locator('[data-drafts-button]').click();
   const list = page.locator('[data-composer-panel="drafts"]');
   await expect(list.locator('[data-draft]')).toHaveCount(1);
@@ -252,6 +254,7 @@ test('with the keyboard open, the top and bottom bars stay in view; only the pos
   await expect(page.getByText('A portrait photo with a caption').first()).toBeVisible();
   await page.waitForLoadState('networkidle');
   await dock(page, 2).click();
+  await page.locator('[data-start-skip]').click();
   await page.waitForTimeout(600);
   await page.locator('[data-composer-text]').fill(Array.from({ length: 14 }, (_, i) => 'Line ' + i).join('\n'));
   await page.evaluate(() => (window as any).__kb(320));
@@ -284,4 +287,88 @@ test('a big photo is made to fit Bluesky\'s 2 MB; a small picture is sent as it 
   expect(uploads[0].type).toBe('image/jpeg');
   expect(uploads[1]).toEqual({ bytes: PNG.length, type: 'image/png' });
   expect(posts(state)[0].embed.images.map((i: any) => i.aspectRatio)).toEqual([{ width: 3000, height: 4000 }, { width: 1, height: 1 }]);
+});
+
+// The first screen (owner 2026-12-15, docs/design/composer/video-3.png): Cancel · Drafts, upload / record video /
+// take picture, Skip to text bottom right. Every choice lands in the composer as it was, with the media in.
+const start = (page: Page) => page.locator('[data-composer-start]');
+const openStart = async (page: Page) => {
+  const { state } = await mockBluesky(page);
+  await page.goto('/');
+  await expect(page.getByText('A portrait photo with a caption').first()).toBeVisible();
+  await page.waitForLoadState('networkidle');
+  await dock(page, 2).click();
+  await expect(start(page)).toBeVisible();
+  await page.waitForTimeout(500);
+  return state;
+};
+const fixture = (name: string) => new URL(`./fixtures/${name}`, import.meta.url).pathname;
+
+test('the first screen: Cancel and Drafts on top, three ways to add media, Skip to text bottom right', async ({ page }) => {
+  await openStart(page);
+  const sheet = (await composer(page).boundingBox())!;
+  const cancel = (await start(page).locator('[data-cancel-button]').boundingBox())!;
+  const drafts = (await start(page).locator('[data-drafts-button]').boundingBox())!;
+  expect(cancel.x - sheet.x).toBeLessThan(40);
+  expect(sheet.x + sheet.width - (drafts.x + drafts.width)).toBeLessThan(40);
+  await expect(start(page).getByRole('button', { name: 'Upload video or photos' })).toBeVisible();
+  await expect(start(page).getByRole('button', { name: 'Record video' })).toBeVisible();
+  await expect(start(page).getByRole('button', { name: 'Take picture' })).toBeVisible();
+  // The camera ones open the camera on a phone.
+  await expect(page.locator('[data-start-record-file]')).toHaveAttribute('accept', 'video/*');
+  await expect(page.locator('[data-start-record-file]')).toHaveAttribute('capture', 'environment');
+  await expect(page.locator('[data-start-photo-file]')).toHaveAttribute('accept', 'image/*');
+  const skip = (await page.locator('[data-start-skip]').boundingBox())!;
+  expect(sheet.x + sheet.width - (skip.x + skip.width)).toBeLessThan(40);
+  expect(sheet.y + sheet.height - (skip.y + skip.height)).toBeLessThan(60);
+  // Skip to text: the composer, empty, ready to write.
+  await page.locator('[data-start-skip]').click();
+  await expect(start(page)).toHaveCount(0);
+  await expect(text(page)).toBeFocused();
+  await expect(text(page)).toHaveValue('');
+  await expect(page.locator('[data-add-thread]')).toBeVisible();
+});
+
+test('Cancel on the first screen closes it; the next time it starts there again', async ({ page }) => {
+  await openStart(page);
+  await start(page).locator('[data-cancel-button]').click();
+  await expect(composer(page)).toHaveCount(0);
+  await dock(page, 2).click();
+  await expect(start(page)).toBeVisible();
+});
+
+test('a video from the first screen lands in the composer with its length; over 3 minutes it turns red', async ({ page }) => {
+  await openStart(page);
+  await page.locator('[data-start-file]').setInputFiles(fixture('video-42s.webm'));
+  await expect(start(page)).toHaveCount(0);
+  await expect(page.locator('[data-media-tile]')).toHaveCount(1);
+  const length = page.locator('[data-video-length]');
+  await expect(length).toHaveText('0:42');
+  await expect(length).toHaveAttribute('data-video-length', 'ok');
+  // At the video's bottom right.
+  const tile = (await page.locator('[data-media-tile]').boundingBox())!;
+  const badge = (await length.boundingBox())!;
+  expect(tile.x + tile.width - (badge.x + badge.width)).toBeLessThan(12);
+  expect(tile.y + tile.height - (badge.y + badge.height)).toBeLessThan(12);
+  // The composer is the same as ever: the text box, the thread "+", the tools and the bottom line.
+  await expect(text(page)).toBeVisible();
+  await expect(page.locator('[data-add-thread]')).toBeVisible();
+  await expect(page.locator('[data-interaction-button]')).toBeVisible();
+  await expect(page.locator('[data-labels-button]')).toBeVisible();
+  // A video longer than Bluesky's 3 minutes.
+  await page.locator('[data-remove-media]').click();
+  await page.locator('[data-composer-file]').setInputFiles(fixture('video-3m24s.webm'));
+  await expect(length).toHaveText('3:24');
+  await expect(length).toHaveAttribute('data-video-length', 'over');
+  expect(await length.evaluate((el) => getComputedStyle(el).backgroundColor)).toMatch(/^rgba?\(239, 68, 68/);
+  await expect(page.getByText('This video is too long: Bluesky takes videos up to 3 minutes')).toBeVisible();
+});
+
+test('a picture taken on the first screen lands in the composer, without a length', async ({ page }) => {
+  await openStart(page);
+  await page.locator('[data-start-photo-file]').setInputFiles({ name: 'shot.png', mimeType: 'image/png', buffer: PNG });
+  await expect(start(page)).toHaveCount(0);
+  await expect(page.locator('[data-media-tile]')).toHaveCount(1);
+  await expect(page.locator('[data-crop-button]')).toBeVisible();
+  await expect(page.locator('[data-video-length]')).toHaveCount(0);
 });

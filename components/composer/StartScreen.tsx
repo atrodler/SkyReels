@@ -1,0 +1,84 @@
+import React, { useRef } from 'react';
+import { Icons } from '../../constants';
+
+/**
+ * The composer's first screen (owner 2026-12-15, `docs/design/composer/video-3.png`): Cancel and Drafts on top,
+ * "Upload video or photos" (the phone's gallery), "Record video" and "Take picture" (the camera), and
+ * "Skip to text" at the bottom right. Every choice lands in the composer as it was, with the media already in.
+ */
+interface Props {
+    /** The header pill's classes, shared with the composer's own header. */
+    pill: string;
+    onCancel: () => void;
+    onDrafts: () => void;
+    /** Files picked or shot: the composer adds them like its own picture button does. */
+    onPick: (e: React.ChangeEvent<HTMLInputElement>) => void;
+    onSkip: () => void;
+}
+
+const StartScreen: React.FC<Props> = ({ pill, onCancel, onDrafts, onPick, onSkip }) => {
+    const upload = useRef<HTMLInputElement>(null);
+    const record = useRef<HTMLInputElement>(null);
+    const photo = useRef<HTMLInputElement>(null);
+    const pick = (e: React.ChangeEvent<HTMLInputElement>) => {
+        onPick(e);
+        e.target.value = ''; // the same file can be picked again
+    };
+    // Dragging the top bar down closes it, like the composer's.
+    const dragRef = useRef<number | null>(null);
+
+    const tile = 'rounded-[24px] flex flex-col items-center justify-center transition-transform active:scale-[0.98]';
+    return (
+        <div className="flex-1 min-h-0 flex flex-col" data-composer-start>
+            <div
+                className="relative flex justify-between items-center px-5 py-4 touch-none flex-shrink-0"
+                onTouchStart={(e) => { dragRef.current = e.touches[0].clientY; }}
+                onTouchEnd={(e) => {
+                    const start = dragRef.current;
+                    dragRef.current = null;
+                    if (start !== null && e.changedTouches[0].clientY - start > 30) onCancel();
+                }}
+            >
+                <span className="absolute top-0 left-1/2 -translate-x-1/2 pt-1.5"><span className="block w-9 h-1 rounded-full bg-white/25" /></span>
+                <button onClick={onCancel} className={`${pill} bg-red-500/15 border border-red-400/60 text-red-300 hover:bg-red-500/25`} data-cancel-button>Cancel</button>
+                <button onClick={onDrafts} className={`${pill} bg-white/10 border border-white/30 text-white hover:bg-white/15`} data-drafts-button>Drafts</button>
+            </div>
+
+            <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar px-5 pt-2 flex flex-col">
+                <button onClick={() => upload.current?.click()} data-start-upload
+                    className={`${tile} gap-3 h-[200px] flex-shrink-0 bg-gradient-to-br from-blue-500 to-indigo-600 text-white shadow-[0_10px_30px_rgba(59,130,246,0.25)]`}>
+                    <span className="w-16 h-16 rounded-[20px] bg-white/15 flex items-center justify-center"><Icons.Upload size={32} strokeWidth={2} /></span>
+                    <span className="text-[18px] font-bold leading-none">Upload video or photos</span>
+                    <span className="text-[12px] text-white/70 -mt-1 leading-none">From your gallery</span>
+                </button>
+                <div className="flex gap-2.5 mt-2.5 flex-shrink-0">
+                    <button onClick={() => record.current?.click()} data-start-record
+                        className={`${tile} flex-1 gap-2.5 h-[130px] bg-white/[0.07] border border-white/10 text-white`}>
+                        <span className="w-12 h-12 rounded-2xl bg-white/15 flex items-center justify-center"><Icons.Video size={24} strokeWidth={2} /></span>
+                        <span className="text-[14px] font-bold">Record video</span>
+                    </button>
+                    <button onClick={() => photo.current?.click()} data-start-photo
+                        className={`${tile} flex-1 gap-2.5 h-[130px] bg-white/[0.07] border border-white/10 text-white`}>
+                        <span className="w-12 h-12 rounded-2xl bg-white/15 flex items-center justify-center"><Icons.Camera size={24} strokeWidth={2} /></span>
+                        <span className="text-[14px] font-bold">Take picture</span>
+                    </button>
+                </div>
+                <div className="flex-1 min-h-[16px]" />
+            </div>
+
+            <div className="flex justify-end px-5 pb-[max(20px,env(safe-area-inset-bottom))] pt-3 flex-shrink-0">
+                <button onClick={onSkip} data-start-skip
+                    className="h-10 px-4 rounded-full bg-white/10 border border-white/20 text-white text-[14px] font-bold flex items-center gap-2 transition-all active:scale-95 hover:bg-white/15">
+                    <Icons.TextAlignStart size={16} />Skip to text<Icons.ChevronRight size={16} />
+                </button>
+            </div>
+
+            {/* The gallery (pictures and a video, like the composer's picture button), and the camera. */}
+            <input type="file" ref={upload} className="hidden" multiple accept="image/*,video/*" onChange={pick} data-start-file />
+            <input type="file" ref={record} className="hidden" accept="video/*" capture="environment" onChange={pick} data-start-record-file />
+            <input type="file" ref={photo} className="hidden" accept="image/*" capture="environment" onChange={pick} data-start-photo-file />
+        </div>
+    );
+};
+
+export default StartScreen;

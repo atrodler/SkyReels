@@ -330,6 +330,7 @@ test('back restores the previous feed', async ({ page }) => {
 test('back keeps the draft of a post', async ({ page }) => {
   await openApp(page);
   await dock(page, 2).click();
+  await page.locator('[data-start-skip]').click();
   const editor = page.getByPlaceholder(/What's happening/).first();
   await editor.fill('Unfinished draft');
   await back(page);

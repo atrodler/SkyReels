@@ -119,6 +119,7 @@ Measured by `npm run perf` (budgets that fail if it gets heavier; numbers per ph
 - **After a scripted edit, read the diff**: a text that appears twice in a file can be replaced in the wrong place.
 
 ## Recently done
+- 2026-12-15: New post: a first screen (upload video or photos, record video, take picture, Skip to text) before the composer, which is unchanged; a video shows its length, red over 3 minutes.
 - 2026-12-15: the five tests that failed only under load fixed (they wait for the state now); `knip` clean again (an unused icon alias and two settings written as copies of others).
 - 2026-12-15: full suite (3 workers, 11.9 min): 398 passed, 2 skipped, 1 timing failure (the notice test above, passes alone).
 - 2026-12-15 (round 4): profile grid shows a thread's post count bottom right (carousel stays top right); open carousel pill D1 (dots, number in the active one); back into a thread post starts on its last photo; starter pack drawer scrolls under a fixed header and Follow all asks first (F1); pinned links amber (C1); name before the handle in Replies; darker profile bar; empty chat centred; chat header stays with the keyboard (browser); social pill loads ahead; up to 25 suggested starter packs.

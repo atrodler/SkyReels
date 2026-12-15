@@ -13,6 +13,8 @@ const EmojiDrawer = lazyOnOpen(() => import('./EmojiDrawer'));
 import SubDrawer, { Group, GroupTitle } from './composer/SubDrawer';
 import CropEditor from './composer/CropEditor';
 import GifPicker from './composer/GifPicker';
+import StartScreen from './composer/StartScreen';
+import { notify } from '../services/notices';
 
 interface CreatePostModalProps {
     isOpen: boolean;
@@ -54,6 +56,9 @@ const defaultLangs = () => {
 };
 
 const isVideo = (f?: File) => !!f && f.type.startsWith('video/');
+/** Bluesky's limit for a video: 3 minutes. */
+const MAX_VIDEO_SECONDS = 180;
+const videoLength = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 let seq = 0;
 const uid = () => `${Date.now().toString(36)}-${(seq++).toString(36)}`;
 
@@ -138,6 +143,10 @@ const CreatePostModal: React.FC<CreatePostModalProps> = ({ isOpen, onClose, curr
     const [interactionReady, setInteractionReady] = useState(false);
     const [saveAsDefault, setSaveAsDefault] = useState(false);
     const [myLists, setMyLists] = useState<LibraryList[] | null>(null);
+    // The first screen (upload / record / take picture / skip to text), owner 2026-12-15.
+    const [showStart, setShowStart] = useState(false);
+    // How long each video is (seconds), read from the video itself.
+    const [durations, setDurations] = useState<Record<string, number>>({});
     const fileInputRef = useRef<HTMLInputElement>(null);
     const textareaRef = useRef<HTMLTextAreaElement>(null);
     const urlsRef = useRef<Set<string>>(new Set());
@@ -182,7 +191,7 @@ const CreatePostModal: React.FC<CreatePostModalProps> = ({ isOpen, onClose, curr
         el.style.height = 'auto';
         el.style.height = `${el.scrollHeight}px`;
         el.style.flex = '';
-    }, [cur?.text, isRendered, active, cur?.media.length, !!cur?.gif, posts.length]);
+    }, [cur?.text, isRendered, active, cur?.media.length, !!cur?.gif, posts.length, showStart]);
 
     useEffect(() => {
         let timeout: ReturnType<typeof setTimeout>;
@@ -208,6 +217,20 @@ const CreatePostModal: React.FC<CreatePostModalProps> = ({ isOpen, onClose, curr
     useOpeningSlide(isOpen && isRendered, isAnimating, setIsAnimating);
 
     const hasContent = posts.some((p) => !isEmpty(p));
+
+    // A new post starts on the first screen; a quote, or a post still being written, goes straight to the composer.
+    useEffect(() => { if (isOpen) setShowStart(!quotedPost && !hasContent); }, [isOpen]);
+    // Media picked (or a draft loaded) from the first screen: on to the composer, with it already in.
+    useEffect(() => { if (showStart && hasContent) setShowStart(false); }, [hasContent]);
+    const skipToText = () => {
+        setShowStart(false);
+        requestAnimationFrame(() => textareaRef.current?.focus());
+    };
+    const readDuration = (id: string, seconds: number) => {
+        if (!Number.isFinite(seconds) || durations[id] === seconds) return;
+        setDurations((d) => ({ ...d, [id]: seconds }));
+        if (seconds > MAX_VIDEO_SECONDS) notify("This video is too long: Bluesky takes videos up to 3 minutes", 'CircleAlert');
+    };
 
     const handleCancel = () => {
         if (panel) { setPanel(''); return; }
@@ -455,7 +478,7 @@ const CreatePostModal: React.FC<CreatePostModalProps> = ({ isOpen, onClose, curr
     const curHasMedia = cur.media.length > 0 || !!cur.gif;
     const attachments = curHasMedia || (!!quotedPost && active === 0);
     const sheetMax = 'calc(100% - 52px - env(safe-area-inset-top, 0px))';
-    const sheetHeight = isExpanded || keyboard > 0 ? sheetMax : `min(max(50%, 360px), ${sheetMax})`;
+    const sheetHeight = showStart || isExpanded || keyboard > 0 ? sheetMax : `min(max(50%, 360px), ${sheetMax})`;
 
     const recentLangs = Array.from(new Set([...langs, ...readRecentLangs()])).filter((c) => LANGUAGES.some((l) => l.code === c));
     const langMatches = (l: { code: string; name: string }) => !langSearch || `${l.name} ${l.code}`.toLowerCase().includes(langSearch.toLowerCase());
@@ -512,6 +535,9 @@ const CreatePostModal: React.FC<CreatePostModalProps> = ({ isOpen, onClose, curr
                 className={`w-full md:max-w-md bg-zinc-900/50 backdrop-blur-3xl saturate-150 rounded-t-[35px] border-t border-white/20 shadow-[0_-10px_40px_rgba(0,0,0,0.5),inset_0_1px_0_0_rgba(255,255,255,0.15)] pointer-events-auto relative flex flex-col transform transition-[transform,height] duration-[400ms] ease-[cubic-bezier(0.32,0.72,0,1)] will-change-transform ${isAnimating ? 'translate-y-0' : 'translate-y-full'} overflow-hidden`}
                 style={{ height: sheetHeight }}
             >
+                {showStart ? (
+                    <StartScreen pill={HEADER_PILL} onCancel={handleCancel} onDrafts={openDrafts} onPick={handleFileSelect} onSkip={skipToText} />
+                ) : <>
                 {/* Header: the thin grabber line sits in its top padding. Always visible. */}
                 <div
                     className="relative flex justify-between items-center px-5 py-4 border-b border-white/10 touch-none flex-shrink-0"
@@ -594,7 +620,7 @@ const CreatePostModal: React.FC<CreatePostModalProps> = ({ isOpen, onClose, curr
                                         {p.media.map((m) => (
                                             <div key={m.id} className="relative rounded-2xl overflow-hidden border border-white/10 bg-zinc-800" style={{ height: p.media.length > 1 ? 130 : 200 }} data-media-tile>
                                                 {isVideo(m.file)
-                                                    ? <video src={m.url} muted playsInline className="w-full h-full object-cover" />
+                                                    ? <video src={m.url} muted playsInline className="w-full h-full object-cover" onLoadedMetadata={(e) => readDuration(m.id, e.currentTarget.duration)} />
                                                     : <img src={m.url} className="w-full h-full object-cover" alt={m.alt} />}
                                                 <button onClick={() => openAlt(m.id)} aria-label={m.alt ? 'Edit ALT text' : 'Add ALT text'} data-alt-button
                                                     className={`absolute top-1.5 left-1.5 ${chip} px-2 gap-1 text-[10.5px] font-black ${m.alt ? 'text-emerald-300' : ''}`}>
@@ -606,6 +632,13 @@ const CreatePostModal: React.FC<CreatePostModalProps> = ({ isOpen, onClose, curr
                                                     )}
                                                     <button onClick={() => removeMedia(m.id)} aria-label="Remove" data-remove-media className={`${chip} w-7`}><Icons.X size={13} strokeWidth={2.5} /></button>
                                                 </span>
+                                                {/* How long the video is; red over Bluesky's 3 minutes (owner 2026-12-15). */}
+                                                {isVideo(m.file) && durations[m.id] !== undefined && (
+                                                    <span data-video-length={durations[m.id] > MAX_VIDEO_SECONDS ? 'over' : 'ok'}
+                                                        className={`absolute bottom-1.5 right-1.5 h-6 px-2 rounded-md backdrop-blur-md text-white text-[11px] font-bold tabular-nums flex items-center gap-1 ${durations[m.id] > MAX_VIDEO_SECONDS ? 'bg-red-500/85' : 'bg-black/60'}`}>
+                                                        <Icons.Play size={10} strokeWidth={2.5} className="fill-white" />{videoLength(durations[m.id])}
+                                                    </span>
+                                                )}
                                             </div>
                                         ))}
                                     </div>
@@ -717,6 +750,7 @@ const CreatePostModal: React.FC<CreatePostModalProps> = ({ isOpen, onClose, curr
                         </button>
                     )}
                 </div>
+                </>}
             </div>
 
             {/* ── Secondary drawers (the post menu's look, only as tall as needed) ── */}

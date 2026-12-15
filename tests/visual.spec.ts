@@ -86,9 +86,17 @@ test('search', async ({ page }) => {
   await snapshot(page, 'search', page.getByLabel('A landscape photo.').first());
 });
 
+test('create post, first screen', async ({ page }) => {
+  await openApp(page);
+  await dock(page, 2).click();
+  await snapshot(page, 'create-post-start', page.locator('[data-start-skip]'));
+});
+
 test('create post', async ({ page }) => {
   await openApp(page);
   await dock(page, 2).click();
+  await page.locator('[data-start-skip]').click();
+  await page.waitForTimeout(600);
   await snapshot(page, 'create-post', page.locator('[data-add-thread]'));
 });
 
