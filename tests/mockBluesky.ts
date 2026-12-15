@@ -160,6 +160,8 @@ export interface MockState {
   /** Accounts whose posts notify you (with viewer.activitySubscription). */
   subscriptions: any[];
   emailAuthFactor: boolean;
+  /** Who does not take messages from the signed-in account (dids), for getConvoAvailability. */
+  chatClosed: string[];
   /** Library: saved posts (bookmarks, by post id), liked posts (by post id), my lists. */
   bookmarks: string[];
   likes: string[];
@@ -198,6 +200,7 @@ const initialState = (): MockState => ({
   blockedLists: [],
   subscriptions: [{ ...BOB, viewer: { activitySubscription: { post: true, reply: false } } }],
   emailAuthFactor: false,
+  chatClosed: [] as string[],
   bookmarks: [],
   likes: [],
   myLists: [],
@@ -389,6 +392,8 @@ const statefulResponses = (state: MockState): Record<string, (q: URLSearchParams
     return {};
   },
   // Share drawer: a chat with one person, and the message sent in it (recorded in `writes`).
+  // Who doesn't take messages from Alice: `state.chatClosed` (dids).
+  'chat.bsky.convo.getConvoAvailability': (q) => ({ canChat: !q.getAll('members').some((d) => state.chatClosed.includes(d)) }),
   'chat.bsky.convo.getConvoForMembers': (q) => ({
     convo: { id: `convo-${q.getAll('members').join('-')}`, rev: '1', members: [ALICE, ...PROFILES.filter((p) => q.getAll('members').includes(p.did))], muted: false, unreadCount: 0, status: 'accepted' },
   }),

@@ -24,8 +24,10 @@ import { Icons } from './constants';
 import { Post, User, StoryGroup } from './types';
 import {
     getPostByUri, getReplyContext, getSavedFeeds, toggleSaveFeed, togglePinFeed, saveFeedLayout, getProfile,
-    applyContentLanguages, createBookmark, deleteBookmark,
+    applyContentLanguages, createBookmark, deleteBookmark, canMessage,
 } from './services/atp';
+import { notify } from './services/notices';
+import { sortFollowingPage } from './utils/followingSort';
 import { flushFeedFeedback, rememberFeedOrigin, sendFeedInteraction } from './services/feedFeedback';
 
 import { useAppInitialization } from './hooks/useAppInitialization';
@@ -172,7 +174,9 @@ const App: React.FC = () => {
 
     const currentFeedPosts = useMemo(() => {
         if (!timelineData) return [];
-        const allPosts = timelineData.pages.flatMap(page => page.posts);
+        const isFollowing = activeFeedType === 'FOLLOWING';
+        // Following: each page in the chosen order (utils/followingSort.ts).
+        const allPosts = timelineData.pages.flatMap(page => isFollowing ? sortFollowingPage(page.posts, followingSort) : page.posts);
         const uniquePosts: Post[] = [];
         const existingUris = new Set();
         for (const post of allPosts) {
@@ -183,20 +187,12 @@ const App: React.FC = () => {
                 if (settings.hideTextOnly && !post.imageUrl && !post.videoUrl && !post.quotedPost) {
                     continue;
                 }
-                if (activeFeedType === 'FOLLOWING' && !passesHomeFeedPrefs(post, homeFeedPrefs)) continue;
+                if (isFollowing && !passesHomeFeedPrefs(post, homeFeedPrefs)) continue;
                 const moderation = moderateLocalPost(post, moderationOpts);
                 if (moderation.filter) continue;
                 existingUris.add(post.uri);
                 uniquePosts.push(withWarning(post, moderation.warning));
             }
-        }
-        
-        if (activeFeedType === 'FOLLOWING' && followingSort === 'RELEVANCE') {
-            uniquePosts.sort((a, b) => {
-                const scoreA = (a.likesCount || 0) + (a.sharesCount || 0) + (a.commentsCount || 0);
-                const scoreB = (b.likesCount || 0) + (b.sharesCount || 0) + (b.commentsCount || 0);
-                return scoreB - scoreA;
-            });
         }
         return uniquePosts;
     }, [timelineData, hiddenPostIds, hiddenPostUris, isSessionHidden, activeFeedType, followingSort, settings.hideTextOnly, moderationOpts, homeFeedPrefs]);
@@ -552,7 +548,13 @@ const App: React.FC = () => {
         setSelectedListInfo(null); setViewingQuotedPost(null); setMembershipTarget(null);
     };
     const handleNavigateToProfile = (user: User) => { closeOverlays(); setProfileSelectedPost(null); setProfileUser(user); setPreviousTabIndex(activeIndex); scrollToPage(3, true); };
-    const handleMessageUser = (user: User) => { closeOverlays(); setPendingChatUser(user); scrollToPage(2, true); };
+    /** A profile's Message button: their chat on Messages, or a notice (and we stay on the profile) when
+     *  they don't take messages from me. If Bluesky can't tell, Messages tries and says why it couldn't. */
+    const handleMessageUser = async (user: User) => {
+        const open = await canMessage(user.id).catch(() => true);
+        if (!open) { notify(`@${user.handle} doesn't accept messages`, 'CircleAlert'); return; }
+        closeOverlays(); setPendingChatUser(user); scrollToPage(2, true);
+    };
     // Stable references: otherwise every post re-renders in the middle of a swipe.
     // Safe with no dependencies: they only use state setters and refs.
     const handleUserClick = useCallback((user: User) => { setViewingUser(user); setIsPaused(true); }, []);
@@ -1232,6 +1234,7 @@ const App: React.FC = () => {
                                     onCommentClick={handleOpenProfileReply}
                                     onPostClick={(post) => { setProfileSelectedPost(post); setIsPaused(true); }}
                                     onOpenLinks={() => handleOpenLinks(profileUser || currentUserProfile as User)}
+                                    onMessageUser={handleMessageUser}
                                     onOpenProfileMenu={handleOpenProfileMenu}
                                     onShareProfile={handleShareProfile}
                                     isFocusLocked={isFocusLocked}

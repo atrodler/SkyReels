@@ -233,12 +233,12 @@ const handleTouchMove = (e: React.TouchEvent) => {
                 </div>
                 <GroupTile group={g} size={52} badge />
                 {/* The middle, by kind (owner 2026-12-12, round 7): 3 lines at most — who, what on what (grey),
-                    their words (white). 13/17 px, the grey line 12/16 px, in the system's font on Apple devices (SF), else
+                    their words (white). 12/16 px, the grey lines 11/15 px (owner 2026-12-15: a little smaller), in the system's font on Apple devices (SF), else
                     Inter (owner 2026-12-12: a little bigger, iOS-like). */}
                 <div className="flex-1 min-w-0 self-center" data-notif-layout={lines.layout} style={{ fontFamily: NOTIF_FONT }}>
                     <div
                         data-notif-title
-                        className={`text-[13px] leading-[17px] ${lines.headWrap ? '' : 'truncate'}`}
+                        className={`text-[12px] leading-[16px] ${lines.headWrap ? '' : 'truncate'}`}
                         style={lines.headWrap ? { display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' } : undefined}
                     >
                         {lines.head.map((seg, i) => seg.b
@@ -246,7 +246,7 @@ const handleTouchMove = (e: React.TouchEvent) => {
                             : <span key={i} className="text-zinc-500">{seg.t}</span>)}
                     </div>
                     {lines.context && (
-                        <div data-notif-context className="flex items-center gap-0.5 min-w-0 text-[12px] leading-[16px] text-zinc-500 mt-[2px]">
+                        <div data-notif-context className="flex items-center gap-0.5 min-w-0 text-[11px] leading-[15px] text-zinc-500 mt-[2px]">
                             {lines.arrow && <Icons.CornerDownRight size={12} strokeWidth={2} className="text-zinc-600 shrink-0" />}
                             <span className="truncate">{lines.context}</span>
                         </div>
@@ -254,14 +254,14 @@ const handleTouchMove = (e: React.TouchEvent) => {
                     {lines.text && (
                         <div
                             data-notif-summary
-                            className="text-[13px] leading-[17px] text-white mt-[2px]"
+                            className="text-[12px] leading-[16px] text-white mt-[2px]"
                             style={{ display: '-webkit-box', WebkitLineClamp: lines.textLines, WebkitBoxOrient: 'vertical', overflow: 'hidden', wordBreak: 'break-word' }}
                         >
                             {lines.textBy && <span className="text-zinc-400">{lines.textBy} </span>}{lines.text}
                         </div>
                     )}
                     {!!lines.more && (
-                        <div data-notif-more className="flex items-center gap-0.5 text-[12px] leading-[16px] font-semibold text-zinc-300 mt-[3px]">
+                        <div data-notif-more className="flex items-center gap-0.5 text-[11px] leading-[15px] font-semibold text-zinc-300 mt-[3px]">
                             And {lines.more} more<Icons.ChevronRight size={13} strokeWidth={2.5} />
                         </div>
                     )}

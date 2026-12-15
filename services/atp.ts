@@ -290,6 +290,8 @@ export const getTimeline = async (cursor?: string, feedUri?: string): Promise<{ 
             if (item.reason?.$type === 'app.bsky.feed.defs#reasonRepost') {
                 p.repostedBy = mapProfileToUser(item.reason.by);
             }
+            // Newest first in "Time": a repost counts from when it was reposted, like in Bluesky.
+            p.feedSortAt = item.reason?.indexedAt || item.post?.indexedAt || item.post?.record?.createdAt;
             // Replies: who they answer, for the "hide replies" options of this feed.
             const parentAuthor = item.reply?.parent?.author ?? (item.post?.record?.reply ? undefined : null);
             if (parentAuthor !== null) {
@@ -1879,6 +1881,14 @@ export const sendDirectMessage = async (did: string, message: { text: string; fa
     const headers = { 'atproto-proxy': PROXY_CHAT_DID };
     const { data } = await agent.api.chat.bsky.convo.getConvoForMembers({ members: [did] }, { headers });
     await agent.api.chat.bsky.convo.sendMessage({ convoId: data.convo.id, message }, { headers });
+};
+
+/** Whether this person accepts a chat from me (their "Allow new messages from" setting, blocks).
+ *  Throws on failure. */
+export const canMessage = async (did: string): Promise<boolean> => {
+    if (!agent.did || !did) throw new Error('Not signed in');
+    const { data } = await agent.api.chat.bsky.convo.getConvoAvailability({ members: [did] }, { headers: { 'atproto-proxy': PROXY_CHAT_DID } });
+    return !!data.canChat;
 };
 
 export const startConversation = async (did: string): Promise<Conversation> => {

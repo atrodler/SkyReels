@@ -494,3 +494,42 @@ test("a mention in the Links drawer opens that account's card inside SkyReels", 
   await expect(page.locator('[data-profile-links]')).toHaveCount(0);
   await expect(page.getByText('bob.mock.test').filter({ visible: true }).first()).toBeVisible();
 });
+
+// Owner 2026-12-15: the Message button of a profile card and of a full profile opens the chat with that person;
+// when they don't take messages from me, a notice says so and the profile stays on screen.
+const openBobCard = async (page: Page, closed = false) => {
+  const { state } = await mockBluesky(page);
+  if (closed) state.chatClosed = [BOB.did];
+  await page.goto('/');
+  await expect(page.getByText('A portrait photo with a caption').first()).toBeVisible();
+  await page.waitForTimeout(1200);
+  await page.getByText('bob.mock.test').first().click();
+  const cardPhoto = page.locator('div[class*="z-[900]"] img[alt="Bob Mock"]');
+  await expect(cardPhoto).toBeInViewport();
+  await page.waitForTimeout(700);
+  return cardPhoto;
+};
+const messageButton = (page: Page) => page.getByRole('button', { name: 'Message', exact: true }).filter({ visible: true }).first();
+
+test('the profile card\'s Message button opens the chat with that person', async ({ page }) => {
+  await openBobCard(page);
+  await messageButton(page).click();
+  await expect(page.getByPlaceholder('Message...')).toBeVisible();
+  await expect(page.getByText('Bob Mock').filter({ visible: true }).first()).toBeVisible();
+});
+
+test('the full profile\'s Message button opens the chat with that person', async ({ page }) => {
+  const cardPhoto = await openBobCard(page);
+  await cardPhoto.click();
+  await page.waitForTimeout(800);
+  await messageButton(page).click();
+  await expect(page.getByPlaceholder('Message...')).toBeVisible();
+});
+
+test('someone who doesn\'t take messages: a notice, and the profile stays', async ({ page }) => {
+  const cardPhoto = await openBobCard(page, true);
+  await messageButton(page).click();
+  await expect(page.locator('[data-notices]')).toContainText("@bob.mock.test doesn't accept messages");
+  await expect(page.getByPlaceholder('Message...')).toHaveCount(0);
+  await expect(cardPhoto).toBeInViewport();
+});

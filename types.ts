@@ -81,6 +81,8 @@ export interface Post {
   raw?: any;
   /** In a feed, a reply: who it answers (for the Following feed's reply filters). */
   feedReply?: { parentAuthorDid?: string; parentAuthorFollowed: boolean };
+  /** In the Following feed: when the item reached the timeline (ISO), the repost's time for a repost — what "Time" sorts by. */
+  feedSortAt?: string;
   /** Profile → Replies: the post this one answers (null when it was deleted or can't be seen), and
    *  whose thread it is in when that post is itself a reply (`threadAuthor`). */
   replyParent?: { post: Post | null; threadAuthor?: string };
