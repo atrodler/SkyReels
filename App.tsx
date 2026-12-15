@@ -267,7 +267,15 @@ const App: React.FC = () => {
         await flushFeedFeedback();
         queryClient.setQueryData(queryKeys.timeline(timelineQueryUri), (old: any) =>
             old?.pages?.length > 1 ? { pages: old.pages.slice(0, 1), pageParams: old.pageParams.slice(0, 1) } : old);
-        await refetch();
+        const hadPosts = !!queryClient.getQueryData<any>(queryKeys.timeline(timelineQueryUri))?.pages?.[0]?.posts?.length;
+        const result = await refetch();
+        // A failed refresh keeps the old posts on screen: say so, with Bluesky's reason (owner 2026-12-15:
+        // "Video" showed the same first video and didn't refresh, with nothing saying why). With no posts,
+        // the feed's own error screen says it.
+        if (result.isError && hadPosts) {
+            const reason = (result.error as any)?.message;
+            notify(reason ? `Couldn't refresh this feed: ${reason}` : "Couldn't refresh this feed", 'CircleAlert');
+        }
     }, [isAuthenticated, refetch, queryClient, timelineQueryUri]);
 
     // Keep refs so the IntersectionObserver callback always reads the latest

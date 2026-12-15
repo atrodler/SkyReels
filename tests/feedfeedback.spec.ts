@@ -97,3 +97,27 @@ test("Bluesky's own feeds are asked like Bluesky's app asks them: languages, int
   expect(h['x-atproto-bsky-timezone']).toBeTruthy();
   expect(h['x-atproto-bsky-platform']).toBe('web');
 });
+
+// Owner 2026-12-15: "Video" kept the same first video and didn't refresh, and nothing said why. A failed
+// refresh keeps the posts on screen and tells the reason Bluesky gave.
+test('a refresh that fails says why and keeps the posts', async ({ page }) => {
+  await mockBluesky(page, { runningClock: true });
+  let calls = 0;
+  await page.route(/app\.bsky\.feed\.getFeed\b/, (route) => {
+    if (route.request().method() === 'OPTIONS') return route.fallback();
+    if (!new URL(route.request().url()).searchParams.get('feed')?.endsWith('/photos')) return route.fallback();
+    if (calls++ === 0) return route.fallback();
+    return route.fulfill({ status: 502, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' },
+      body: JSON.stringify({ error: 'UpstreamFailure', message: 'feed unavailable' }) });
+  });
+  await page.goto('/');
+  await expect(page.getByText('A portrait photo with a caption').first()).toBeInViewport();
+  await page.waitForLoadState('networkidle');
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (type: string, p?: { x: number; y: number }) => cdp.send('Input.dispatchTouchEvent', { type: type as any, touchPoints: p ? [p] : [] });
+  await touch('touchStart', { x: 195, y: 300 });
+  for (let i = 1; i <= 20; i++) { await touch('touchMove', { x: 195, y: 300 + 10 * i }); await page.waitForTimeout(16); }
+  await touch('touchEnd');
+  await expect(page.getByText("Couldn't refresh this feed: feed unavailable")).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByText('A portrait photo with a caption').first()).toBeInViewport();
+});
