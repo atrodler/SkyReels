@@ -128,3 +128,23 @@ test('a post with no replies by its author is not a thread', async ({ page }) =>
   await expect(active(page).locator('[data-thread-dots]')).toHaveCount(0);
   await expect(active(page)).not.toHaveAttribute('data-no-tab-swipe');
 });
+
+// Owner 2026-12-15: a grid tile says it is a thread at the bottom right (two speech bubbles + how many of the author's posts);
+// a carousel keeps its photos' count at the top right.
+test('a grid tile of a thread shows two speech bubbles and its number of posts at the bottom right', async ({ page }) => {
+  await open(page);
+  await page.getByText('bob.mock.test').first().click();
+  const cardPhoto = page.locator('div[class*="z-[900]"] img[alt="Bob Mock"]');
+  await expect(cardPhoto).toBeInViewport();
+  await page.waitForTimeout(700);
+  await cardPhoto.click();
+  await page.waitForTimeout(900);
+  const tile = page.locator(`[data-profile-tile][data-post-uri="${ROOT}"]`).filter({ visible: true }).first();
+  await expect(tile).toBeVisible();
+  const badge = tile.locator('[data-tile-thread]');
+  await expect(badge).toHaveAttribute('data-tile-thread', '3');
+  await expect(badge).toHaveText('3');
+  const t = (await tile.boundingBox())!, b = (await badge.boundingBox())!;
+  expect(t.x + t.width - (b.x + b.width)).toBeLessThan(10);
+  expect(t.y + t.height - (b.y + b.height)).toBeLessThan(10);
+});

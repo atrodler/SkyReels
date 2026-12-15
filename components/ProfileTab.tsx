@@ -10,7 +10,7 @@ import ProfileGlow, { PROFILE_GLOW_HEIGHT, useGlow, useProfileAccent } from './P
 import { useSwipePager } from '../hooks/useSwipePager';
 import { Icons, linkifyText } from '../constants';
 import { getActorFeeds, getActorLists, getActorStarterPacks, followUser, unfollowUser, getProfile, signedInUser, agent, type StarterPackInfo } from '../services/atp';
-import { useAuthorFeedQuery, useProfileQuery, useLikeMutation, useUnlikeMutation } from '../hooks/useQueries';
+import { useAuthorFeedQuery, useProfileQuery, useLikeMutation, useUnlikeMutation, useSelfThreadQuery } from '../hooks/useQueries';
 import { useHiddenPostUris, useModerationOpts } from '../hooks/usePreferences';
 import { moderateLocalPost, withWarning } from '../utils/moderation';
 import ProfileSummary, { PROFILE_ACTION_BUTTON, PROFILE_ACTION_ICON, profileMainButton } from './ProfileSummary';
@@ -111,6 +111,40 @@ const EmptyStateCTA: React.FC<{ tab: string, isCurrentUser: boolean, who?: strin
 const GRID_CLASS = 'grid grid-cols-3 gap-1 px-1.5 w-full';
 const TILE_BADGE = 'absolute top-1.5 flex items-center gap-1 h-[18px] px-1.5 rounded-full bg-black/55 backdrop-blur text-[9px] font-black text-white';
 
+/**
+ * Bottom right of a grid tile: a thread by the post's author (owner 2026-12-15) — two speech bubbles and how many of their
+ * posts it has, `[data-tile-thread]` — or else a carousel's dots. A thread is only known by asking Bluesky
+ * (`useSelfThreadQuery`, the same one the open post uses), so it is asked once the tile is on screen, and only for
+ * posts with replies.
+ */
+const TileBottomRight: React.FC<{ post: Post }> = ({ post }) => {
+    const ref = useRef<HTMLSpanElement>(null);
+    const [seen, setSeen] = useState(false);
+    const could = (post.commentsCount ?? 0) > 0;
+    useEffect(() => {
+        const el = ref.current;
+        if (!el || seen || !could) return;
+        const io = new IntersectionObserver((entries) => { if (entries.some((e) => e.isIntersecting)) { setSeen(true); io.disconnect(); } }, { rootMargin: '200px' });
+        io.observe(el);
+        return () => io.disconnect();
+    }, [seen, could]);
+    const thread = useSelfThreadQuery(post, seen).data;
+    const photos = post.images?.length ?? 0;
+    return (
+        <span ref={ref} className="absolute bottom-0 right-0 pointer-events-none">
+            {thread && thread.posts.length > 1 ? (
+                <span data-tile-thread={thread.posts.length} aria-label={`Thread of ${thread.posts.length} posts`} className="absolute bottom-1.5 right-1.5 flex items-center gap-1 h-[18px] px-1.5 rounded-full bg-black/55 backdrop-blur text-[9px] font-black text-white">
+                    <Icons.MessagesSquare size={10} strokeWidth={2.5} /> {thread.posts.length}
+                </span>
+            ) : photos > 1 ? (
+                <span aria-hidden className="absolute bottom-2.5 right-2 flex gap-[3px]">
+                    {post.images!.slice(0, 5).map((_, k) => <span key={k} className={`w-1 h-1 rounded-full ${k ? 'bg-white/45' : 'bg-white'}`} />)}
+                </span>
+            ) : null}
+        </span>
+    );
+};
+
 const PostGrid: React.FC<{ posts: Post[]; isLoading: boolean; isFetchingMore: boolean; onPostClick?: (post: Post) => void; isCurrentUser: boolean; who?: string; tabName: string; accent: string }> = ({ posts, isLoading, isFetchingMore, onPostClick, isCurrentUser, who, tabName, accent }) => {
     // Reposts (owner 2026-12-13, docs/design/profile/options-6.png): whose post it is on top, its reposts below.
     const reposts = tabName === 'Reposts';
@@ -174,11 +208,7 @@ const PostGrid: React.FC<{ posts: Post[]; isLoading: boolean; isFetchingMore: bo
                             <Icons.Play size={9} strokeWidth={0} className="fill-white" />
                         </span>
                     ) : null}
-                    {(post.images?.length ?? 0) > 1 && (
-                        <div aria-hidden className="absolute bottom-2.5 right-2 flex gap-[3px]">
-                            {post.images!.slice(0, 5).map((_, k) => <span key={k} className={`w-1 h-1 rounded-full ${k ? 'bg-white/45' : 'bg-white'}`} />)}
-                        </div>
-                    )}
+                    <TileBottomRight post={post} />
                     <div className={`absolute bottom-2 left-2 flex items-center gap-1 ${post.imageUrl || post.contentWarning ? 'text-white' : 'text-black/70'}`}>
                         {reposts ? <Icons.Repeat2 size={11} /> : <Icons.Heart size={10} strokeWidth={2.75} />}
                         <span className={`text-[10px] font-bold ${post.imageUrl ? 'drop-shadow-md' : ''}`}>{reposts ? (post.sharesCount ?? 0) : post.likesCount}</span>
