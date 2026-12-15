@@ -147,6 +147,9 @@ const CreatePostModal: React.FC<CreatePostModalProps> = ({ isOpen, onClose, curr
     const [showStart, setShowStart] = useState(false);
     // How long each video is (seconds), read from the video itself.
     const [durations, setDurations] = useState<Record<string, number>>({});
+    // The draft question pops in and out (mounted while it animates).
+    const [confirmMounted, setConfirmMounted] = useState(false);
+    const [confirmVisible, setConfirmVisible] = useState(false);
     const fileInputRef = useRef<HTMLInputElement>(null);
     const textareaRef = useRef<HTMLTextAreaElement>(null);
     const urlsRef = useRef<Set<string>>(new Set());
@@ -217,6 +220,17 @@ const CreatePostModal: React.FC<CreatePostModalProps> = ({ isOpen, onClose, curr
     useOpeningSlide(isOpen && isRendered, isAnimating, setIsAnimating);
 
     const hasContent = posts.some((p) => !isEmpty(p));
+
+    useEffect(() => {
+        if (panel === 'confirm') {
+            setConfirmMounted(true);
+            const f = requestAnimationFrame(() => requestAnimationFrame(() => setConfirmVisible(true)));
+            return () => cancelAnimationFrame(f);
+        }
+        setConfirmVisible(false);
+        const t = setTimeout(() => setConfirmMounted(false), 200);
+        return () => clearTimeout(t);
+    }, [panel === 'confirm']);
 
     // A new post starts on the first screen; a quote, or a post still being written, goes straight to the composer.
     useEffect(() => { if (isOpen) setShowStart(!quotedPost && !hasContent); }, [isOpen]);
@@ -707,7 +721,7 @@ const CreatePostModal: React.FC<CreatePostModalProps> = ({ isOpen, onClose, curr
                 {/* Tools: media, GIF, emoji · language, characters left. Always visible. */}
                 <div className="flex items-center gap-1 px-4 h-[50px] border-t border-white/10 flex-shrink-0">
                     <button onClick={() => fileInputRef.current?.click()} aria-label="Add pictures or a video" disabled={cur.media.length >= 4 || cur.media.some((m) => isVideo(m.file))}
-                        className="w-9 h-9 rounded-xl flex items-center justify-center text-blue-400 hover:bg-blue-500/10 transition-colors disabled:opacity-40"><Icons.Image size={22} /></button>
+                        className="w-9 h-9 rounded-xl flex items-center justify-center text-blue-400 hover:bg-blue-500/10 transition-colors disabled:opacity-40"><Icons.ImagePlay size={22} /></button>
                     <button onClick={() => setPanel('gif')} aria-label="GIF" disabled={cur.media.length > 0} data-gif-button
                         className="h-9 px-1.5 rounded-xl flex items-center justify-center hover:bg-emerald-500/10 transition-colors disabled:opacity-40">
                         <span className="text-[10.5px] font-black border-2 border-emerald-400 text-emerald-400 rounded-[5px] px-[3px] leading-[14px]">GIF</span>
@@ -749,18 +763,31 @@ const CreatePostModal: React.FC<CreatePostModalProps> = ({ isOpen, onClose, curr
                     )}
                 </div>
                 </>}
+
+                {/* "Save this post as a draft?": a small card in the middle of the composer, which dims behind it
+                    (owner 2026-12-15, docs/design/composer/draft-dialog.png "B", a little smaller and less see-through). */}
+                {confirmMounted && (
+                    <div className={`absolute inset-0 z-20 bg-black/60 backdrop-blur-[3px] flex items-center justify-center transition-opacity duration-200 ease-out ${confirmVisible ? 'opacity-100' : 'opacity-0'}`}
+                        onClick={() => setPanel('')} data-composer-panel="confirm">
+                        <div role="dialog" aria-label="Save this post as a draft?" onClick={(e) => e.stopPropagation()}
+                            className={`w-[236px] bg-zinc-900/90 backdrop-blur-3xl border border-red-400/25 rounded-3xl p-4 text-center shadow-[0_20px_50px_rgba(0,0,0,0.55),0_0_30px_rgba(239,68,68,0.12)] transition-all duration-200 ease-[cubic-bezier(0.18,0.89,0.32,1.28)] ${confirmVisible ? 'scale-100 opacity-100 translate-y-0' : 'scale-90 opacity-0 translate-y-2'}`}>
+                            <div className="mx-auto w-11 h-11 rounded-full bg-red-500/20 border border-red-500/30 flex items-center justify-center text-red-400 mb-2.5"><Icons.TriangleAlert size={20} /></div>
+                            <h3 className="text-[14px] font-bold text-white leading-snug">Save this post as a draft?</h3>
+                            <p className="text-[11.5px] text-zinc-400 leading-snug mt-1 mb-3.5">You can finish it later from Drafts. Discard deletes it.</p>
+                            <div data-draft-confirm>
+                                <div className="flex gap-2">
+                                    <button onClick={handleDiscard} className="flex-1 py-2.5 rounded-xl bg-red-500/90 hover:bg-red-500 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition-colors"><Icons.Trash2 size={14} />Discard</button>
+                                    <button onClick={handleSaveDraft} className="flex-1 py-2.5 rounded-xl bg-white hover:bg-gray-200 text-black text-xs font-bold flex items-center justify-center gap-1.5 transition-colors"><Icons.FileText size={14} />Save draft</button>
+                                </div>
+                                <button onClick={() => setPanel('')} className="w-full py-2.5 mt-1.5 rounded-xl text-zinc-300 hover:text-white text-xs font-bold">Keep editing</button>
+                            </div>
+                        </div>
+                    </div>
+                )}
             </div>
 
             {/* ── Secondary drawers (the post menu's look, only as tall as needed) ── */}
 
-            <SubDrawer id="confirm" isOpen={panel === 'confirm'} onClose={() => setPanel('')} title="Save this post as a draft?">
-                <p className="px-4 pb-3 text-[12.5px] text-zinc-400">You can finish it later from Drafts.</p>
-                <div className="px-3 flex flex-col gap-1.5" data-draft-confirm>
-                    <button onClick={handleSaveDraft} className="w-full h-12 rounded-xl bg-white text-black text-[14px] font-bold">Save draft</button>
-                    <button onClick={handleDiscard} className="w-full h-12 rounded-xl bg-red-500/15 text-red-400 text-[14px] font-bold">Discard</button>
-                    <button onClick={() => setPanel('')} className="w-full h-12 rounded-xl bg-white/5 border border-white/5 text-white text-[14px] font-bold">Keep editing</button>
-                </div>
-            </SubDrawer>
 
             <SubDrawer id="interaction" isOpen={panel === 'interaction'} onClose={() => setPanel('')} title="Post interaction settings">
                 <div className="px-3 overflow-y-auto no-scrollbar">

@@ -49,6 +49,8 @@
 8. **Sign in with Bluesky is hidden in the Android app** (and on `localhost` / a LAN address). Android needs the app to receive the sign-in return (a custom URL scheme or app link, plus native client metadata). The app password works everywhere.
 9. **Capacitor 9 when Cloudflare builds with Node 24.** Its command-line tool needs Node 24; Cloudflare uses 22 (`NODE_VERSION=22`). Nothing needs it today. Then also `@types/node` 24.
 
+10. **Very fast taps right after closing a back step.** Seen in a test (2026-12-15): closing the composer's draft question and opening it again within a few milliseconds, then closing it, closed the whole composer (the first close's history step is still on its way). A person can't tap that fast; worth a look in `services/backNavigation.ts` some day.
+
 ## 3. Missing features
 
 0. **App icon that icon packs (Icon Pack Studio) and Android themed icons can restyle — later (owner 2026-12-13).** Installed from Chrome it can't be done: Chrome builds the app's icon only from PNGs (background and cloud in one picture) and, so far, ignores the manifest's monochrome icon (owner reinstalled: still the PNG). The native Android app (Capacitor) already has the right icon (vector cloud + monochrome layer, `scripts/make-icons.mjs`). Owner's decision: not now, because changes must show at once (the native app needs a new APK for each change). The APK can now be built on GitHub (Actions → *Android APK*, 2026-12-14).

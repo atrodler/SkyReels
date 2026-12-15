@@ -118,6 +118,29 @@ test('Cancel offers a draft; Drafts brings it back', async ({ page }) => {
   await open(page);
   await text(page).fill('Keep me for later');
   await composer(page).getByRole('button', { name: 'Cancel' }).click();
+  // A small card centred inside the composer (design B, owner 2026-12-15), with a red warning.
+  const card = page.getByRole('dialog', { name: 'Save this post as a draft?' });
+  await expect(card).toBeVisible();
+  await page.waitForTimeout(300);
+  const sheet = (await composer(page).boundingBox())!;
+  const box = (await card.boundingBox())!;
+  expect(Math.abs(box.x + box.width / 2 - (sheet.x + sheet.width / 2))).toBeLessThan(2);
+  expect(Math.abs(box.y + box.height / 2 - (sheet.y + sheet.height / 2))).toBeLessThan(2);
+  expect(box.width).toBeLessThan(sheet.width * 0.75);
+  await expect(card.getByText('You can finish it later from Drafts. Discard deletes it.')).toBeVisible();
+  // Keep editing (or a tap outside) goes back to the post.
+  await card.getByRole('button', { name: 'Keep editing' }).click();
+  await expect(card).toHaveCount(0);
+  await expect(text(page)).toHaveValue('Keep me for later');
+  await page.waitForTimeout(400);
+  await composer(page).getByRole('button', { name: 'Cancel' }).click();
+  await expect(card).toBeVisible();
+  await page.waitForTimeout(300);
+  await page.mouse.click(sheet.x + 10, sheet.y + sheet.height - 10);
+  await expect(card).toHaveCount(0);
+  await expect(text(page)).toHaveValue('Keep me for later');
+  await page.waitForTimeout(400);
+  await composer(page).getByRole('button', { name: 'Cancel' }).click();
   await page.locator('[data-draft-confirm]').getByRole('button', { name: 'Save draft' }).click();
   await expect(composer(page)).toHaveCount(0);
   // Nothing is being written: the first screen, whose Drafts opens the same list.
