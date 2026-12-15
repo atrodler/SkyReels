@@ -50,6 +50,7 @@
 9. **Capacitor 9 when Cloudflare builds with Node 24.** Its command-line tool needs Node 24; Cloudflare uses 22 (`NODE_VERSION=22`). Nothing needs it today. Then also `@types/node` 24.
 
 10. **Very fast taps right after closing a back step.** Seen in a test (2026-12-15): closing the composer's draft question and opening it again within a few milliseconds, then closing it, closed the whole composer (the first close's history step is still on its way). A person can't tap that fast; worth a look in `services/backNavigation.ts` some day.
+11. **"Video" (and one other feed) stuck on the same posts in one browser only (owner 2026-12-15).** Chrome on the phone, where SkyReels is installed as an app, and its normal tab: every refresh returned exactly the same posts; incognito on the same phone, and desktop, were fine. Clearing Chrome's browsing data didn't help (installed apps keep their data); *Site settings → All sites → SkyReels → Clear & reset* fixed it, so something SkyReels had stored was the cause, but that data is gone and it's unknown which. Stored things that change what feeds get: Settings → Languages (`skyreels_device_settings.contentLanguages`), the saved place (`skyreels_bsky_geolocation`), the stored session (`SKYREELS_SESSIONS`), the saved query cache (IndexedDB). Same day, before the fix: a failed refresh now says why (it didn't show), and requests carry the device/session ids Bluesky's app sends (`services/deviceIds.ts`). If it happens again, find which stored value before clearing.
 
 ## 3. Missing features
 
