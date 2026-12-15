@@ -770,10 +770,15 @@ const CreatePostModal: React.FC<CreatePostModalProps> = ({ isOpen, onClose, curr
                     <div className={`absolute inset-0 z-20 bg-black/60 backdrop-blur-[3px] flex items-center justify-center transition-opacity duration-200 ease-out ${confirmVisible ? 'opacity-100' : 'opacity-0'}`}
                         onClick={() => setPanel('')} data-composer-panel="confirm">
                         <div role="dialog" aria-label="Save this post as a draft?" onClick={(e) => e.stopPropagation()}
-                            className={`w-[272px] max-w-[calc(100%-40px)] bg-zinc-900/90 backdrop-blur-3xl border border-red-400/25 rounded-3xl p-4 text-center shadow-[0_20px_50px_rgba(0,0,0,0.55),0_0_30px_rgba(239,68,68,0.12)] transition-all duration-200 ease-[cubic-bezier(0.18,0.89,0.32,1.28)] ${confirmVisible ? 'scale-100 opacity-100 translate-y-0' : 'scale-90 opacity-0 translate-y-2'}`}>
-                            <div className="mx-auto w-11 h-11 rounded-full bg-red-500/20 border border-red-500/30 flex items-center justify-center text-red-400 mb-2.5"><Icons.TriangleAlert size={20} /></div>
-                            <h3 className="text-[14px] font-bold text-white leading-snug">Save this post as a draft?</h3>
-                            <p className="text-[11.5px] text-zinc-400 leading-snug mt-1 mb-3.5">You can finish it later from Drafts. Discard deletes it.</p>
+                            className={`w-[272px] max-w-[calc(100%-40px)] bg-zinc-900/90 backdrop-blur-3xl border border-red-400/25 rounded-3xl p-4 shadow-[0_20px_50px_rgba(0,0,0,0.55),0_0_30px_rgba(239,68,68,0.12)] transition-all duration-200 ease-[cubic-bezier(0.18,0.89,0.32,1.28)] ${confirmVisible ? 'scale-100 opacity-100 translate-y-0' : 'scale-90 opacity-0 translate-y-2'}`}>
+                            {/* The warning top left, a short text beside it (owner 2026-12-15: two lines, no lone words). */}
+                            <div className="flex items-center gap-3 mb-3.5 text-left">
+                                <div className="w-11 h-11 rounded-full bg-red-500/20 border border-red-500/30 flex items-center justify-center text-red-400 flex-shrink-0"><Icons.TriangleAlert size={20} /></div>
+                                <div className="min-w-0">
+                                    <h3 className="text-[14px] font-bold text-white leading-snug">Save as a draft?</h3>
+                                    <p className="text-[11.5px] text-zinc-400 leading-snug [text-wrap:balance]">Keep it to finish later, or discard it for good.</p>
+                                </div>
+                            </div>
                             <div data-draft-confirm>
                                 <div className="flex gap-2">
                                     <button onClick={handleDiscard} className="flex-1 py-2.5 rounded-xl bg-red-500/90 hover:bg-red-500 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition-colors"><Icons.Trash2 size={14} />Discard</button>
