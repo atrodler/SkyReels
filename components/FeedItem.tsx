@@ -17,6 +17,7 @@ import { useBackOverlay } from '../hooks/useBackState';
 import { recordView, HISTORY_SEEN_MS } from '../utils/viewHistory';
 import { feedImageSrc } from '../utils/imageSize';
 import TextPostCard from './TextPostCard';
+import { textBackgroundFor, textInkFor } from '../utils/textFonts';
 
 // Only access localStorage on client-side
 const FOCUS_EASE = 'cubic-bezier(0.32, 0.72, 0, 1)';
@@ -290,6 +291,8 @@ const FeedItem: React.FC<FeedItemProps> = ({
 
     // We rely on hoisted videoUrl/imageUrl for displaying media
     const isTextOnly = activePost ? (!activePost.imageUrl && !activePost.videoUrl) : false;
+    // A text post on a light background: dark counts, no dark shade at the bottom.
+    const textOnLight = isTextOnly && textInkFor(textBackgroundFor(settings?.textBackground).color).light;
 
     // Check for tutorial visibility
     useEffect(() => {
@@ -641,6 +644,7 @@ const FeedItem: React.FC<FeedItemProps> = ({
             align={settings?.textAlign ?? 'left'}
             fontFamily={settings?.textFonts?.[settings?.textStyle ?? 'sans']}
             textSize={settings?.textSize ?? 'fill'}
+            background={settings?.textBackground}
             width={containerDimensions.width}
             height={containerDimensions.height}
             bottom={TEXT_POST_BOTTOM + bottomOffset + (p.quotedPost ? TEXT_POST_QUOTE : 0)}
@@ -855,7 +859,7 @@ const FeedItem: React.FC<FeedItemProps> = ({
             )}
 
             {/* Not over a text post's words (they end above the author line; the shade greyed their last lines). */}
-            <div style={isTextOnly ? { height: TEXT_POST_BOTTOM + bottomOffset } : undefined} className={`absolute bottom-0 left-0 right-0 ${isTextOnly ? '' : 'h-1/3'} bg-gradient-to-t from-black/80 via-black/30 to-transparent pointer-events-none z-40 transition-opacity duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] ${shouldHideOverlay ? 'opacity-0' : 'opacity-100'}`} />
+            {!textOnLight && <div style={isTextOnly ? { height: TEXT_POST_BOTTOM + bottomOffset } : undefined} className={`absolute bottom-0 left-0 right-0 ${isTextOnly ? '' : 'h-1/3'} bg-gradient-to-t from-black/80 via-black/30 to-transparent pointer-events-none z-40 transition-opacity duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] ${shouldHideOverlay ? 'opacity-0' : 'opacity-100'}`} />}
 
             <div className={`absolute inset-0 pointer-events-none z-50 transition-opacity duration-200 ${shouldHideOverlay ? 'opacity-0' : 'opacity-100'}`}>
                 {activePost.videoUrl && (isPaused || pendingPause) && (
@@ -866,6 +870,7 @@ const FeedItem: React.FC<FeedItemProps> = ({
                 )}
 
                 <PostActions
+                    onLight={textOnLight}
                     activePost={activePost}
                     shouldHideOverlay={shouldHideOverlay}
                     isStoryMode={isStoryMode}
@@ -880,7 +885,7 @@ const FeedItem: React.FC<FeedItemProps> = ({
                     onShareClick={(post) => onShareClick(post)}
                     bottomOffset={bottomOffset}
                 />
-                <div className={`absolute bottom-0 right-20 left-[13px] flex flex-col justify-end items-start transition-all duration-300 pointer-events-none`} style={{ paddingBottom: `${16 + bottomOffset}px` }}>
+                <div data-on-light={textOnLight ? '' : undefined} className={`absolute bottom-0 right-20 left-[13px] flex flex-col justify-end items-start transition-all duration-300 pointer-events-none`} style={{ paddingBottom: `${16 + bottomOffset}px` }}>
                     <div className={`flex items-center space-x-3 mb-2 ${shouldHideOverlay ? 'pointer-events-none' : 'pointer-events-auto'}`}>
                         <img src={activePost.author.avatarUrl} className="w-9 h-9 rounded-full border border-white/20 shadow-lg object-cover bg-black cursor-pointer" alt="User" onClick={(e) => { e.stopPropagation(); onUserClick?.(activePost.author); }} />
                         <div onClick={(e) => { e.stopPropagation(); onUserClick?.(activePost.author); }} className="cursor-pointer flex flex-col items-start">

@@ -64,8 +64,10 @@ test('a text post: Sans by default, its words as big as fit, not repeated under 
   expect(longSize).toBeGreaterThanOrEqual(14);
   // Once on screen, not twice.
   await expect(page.locator('[data-active]').getByText('Wish me luck.')).toHaveCount(1);
-  // The author's profile glow behind it.
-  await expect(card(page).locator('[data-profile-glow]')).toHaveCount(1);
+  // No profile glow any more (owner 2026-12-15): Graphite by default, white words.
+  await expect(card(page).locator('[data-profile-glow]')).toHaveCount(0);
+  await expect(card(page)).toHaveAttribute('data-text-background', 'graphite');
+  await expect(words(page)).toHaveCSS('color', 'rgb(244, 245, 247)');
 
   // A short post grows (a long, slow drag up to the next post).
   const cdp = await page.context().newCDPSession(page);
@@ -185,4 +187,26 @@ test('Settings: the font list follows the style (sans, serif or mono fonts) and 
   await page.evaluate(() => localStorage.setItem('skyreels_device_settings', JSON.stringify({ ...JSON.parse(localStorage.getItem('skyreels_device_settings') || '{}'), textStyle: 'sans', textSize: 'fill' })));
   await page.reload();
   await expect(words(page)).toHaveAttribute('data-text-font', 'Geist');
+});
+
+test('Settings → Text Posts → Background: dark and light colours; the words turn black or white for contrast', async ({ page }) => {
+  await open(page);
+  await openSettings(page);
+  await page.getByRole('dialog', { name: 'Settings' }).getByRole('button', { name: /^Text Posts/ }).click();
+  const text = page.getByRole('dialog', { name: 'Text Posts' });
+  await expect(text.getByRole('radiogroup', { name: 'Dark backgrounds' }).getByRole('radio')).toHaveCount(7);
+  await expect(text.getByRole('radiogroup', { name: 'Light backgrounds' }).getByRole('radio')).toHaveCount(7);
+  await expect(text.getByRole('radio', { name: 'Graphite' })).toHaveAttribute('aria-checked', 'true');
+  await text.getByRole('radio', { name: 'Paper' }).click();
+  await expect(text.getByRole('radio', { name: 'Paper' })).toHaveAttribute('aria-checked', 'true');
+  await expect(card(page)).toHaveAttribute('data-text-background', 'paper');
+  await expect(words(page)).toHaveCSS('color', 'rgb(20, 20, 20)');
+  await text.getByRole('radio', { name: 'Navy' }).click();
+  await expect(card(page)).toHaveAttribute('data-text-background', 'navy');
+  await expect(words(page)).toHaveCSS('color', 'rgb(244, 245, 247)');
+  await text.getByRole('radio', { name: 'Butter' }).click();
+  await page.reload();
+  await expect(card(page)).toHaveAttribute('data-text-background', 'butter');
+  await expect(card(page)).toHaveAttribute('data-text-light', '');
+  await expect(words(page)).toHaveCSS('color', 'rgb(20, 20, 20)');
 });

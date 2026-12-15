@@ -124,6 +124,7 @@ Measured by `npm run perf` (budgets that fail if it gets heavier; numbers per ph
 
 ## Recently done
 - 2026-12-15: full suite (3 workers, 11.7 min): 415 passed, 2 skipped, 1 failed: a replies test whose helper found the thread post's new sliding layer instead of the comments drawer's strip (test selector fixed, also in notifications.spec; not an app bug).
+- 2026-12-15: text posts: no more profile glow; Settings → Text Posts → Background (7 dark + 7 light colours), the words black or white by contrast.
 - 2026-12-15: the text post options together in Settings → Text Posts (style, size and alignment always open; the font a row); Settings reopens there after a change until you go back.
 - 2026-12-15: text posts: Text Post Font (a page with only the style's kind of fonts: 12 sans, 11 serif, 8 mono, each shown in itself; kept per style) and Text Post Size (Fill, Large, Medium, Small).
 - 2026-12-15: text-only posts in three styles chosen in Settings (Text Post Style: Sans = Inter on the author's profile glow, Serif = Newsreader with a big quote mark on graphite, Mono = JetBrains Mono on graphite; Text Post Alignment: left, centred, right, justified); the words are as big as fit and no longer repeated under the author (`components/TextPostCard.tsx`, `tests/textposts.spec.ts`).

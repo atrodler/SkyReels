@@ -14,7 +14,7 @@ import {
     fetchAccountStatus, requestEmailCode, setEmailTwoFactor, requestEmailConfirmation, confirmEmail, type AccountStatus,
 } from '../services/preferences';
 import { LANGUAGES, type DeviceSettings, type TextPostStyle } from '../utils/deviceSettings';
-import { TEXT_FONTS, textFontFor, previewTextFonts } from '../utils/textFonts';
+import { TEXT_FONTS, TEXT_BACKGROUNDS, textBackgroundFor, textFontFor, textInkFor, previewTextFonts } from '../utils/textFonts';
 
 export type SaveFn = (run: () => Promise<unknown>, optimistic?: (prefs: BskyPreferences) => BskyPreferences) => void;
 type Toast = (message: string) => void;
@@ -531,5 +531,50 @@ export const TextFontPage: React.FC<{ settings: Partial<DeviceSettings>; update:
             </Section>
             <Note>These fonts are for the {kind} style; change the style to see the others. All are free fonts. Stored on this device.</Note>
         </>
+    );
+};
+
+// -- Text post background ----------------------------------------------------------
+
+/** The text posts' background colours, dark and light (owner 2026-12-15). Each swatch shows "Aa" in the colour
+ *  the words will take on it (black or white, by contrast). */
+export const TextBackgroundSection: React.FC<{ settings: Partial<DeviceSettings>; update: (changes: Partial<DeviceSettings>) => void }> = ({ settings, update }) => {
+    const current = textBackgroundFor(settings.textBackground);
+    const row = (title: string, list: typeof TEXT_BACKGROUNDS.dark) => (
+        <div className="px-3.5 py-2.5">
+            <div className="text-[10px] font-bold uppercase tracking-widest text-gray-500 mb-2">{title}</div>
+            <div role="radiogroup" aria-label={`${title} backgrounds`} className="grid grid-cols-7 gap-2">
+                {list.map((b) => {
+                    const on = b.id === current.id;
+                    const { ink } = textInkFor(b.color);
+                    return (
+                        <button
+                            key={b.id}
+                            role="radio"
+                            aria-checked={on}
+                            aria-label={b.name}
+                            title={b.name}
+                            data-text-background-option={b.id}
+                            onClick={() => update({ textBackground: b.id })}
+                            className={`no-drag aspect-square rounded-[12px] flex items-center justify-center text-[13px] font-bold transition-[box-shadow] ${on ? 'ring-2 ring-blue-400 ring-offset-2 ring-offset-[#121212]' : 'ring-1 ring-white/15'}`}
+                            style={{ background: b.color, color: ink }}
+                        >
+                            {on ? <Icons.Check size={16} strokeWidth={3} /> : 'Aa'}
+                        </button>
+                    );
+                })}
+            </div>
+        </div>
+    );
+    return (
+        <Section title="Background" icon="Palette">
+            {row('Dark', TEXT_BACKGROUNDS.dark)}
+            <div className="border-t border-white/5" />
+            {row('Light', TEXT_BACKGROUNDS.light)}
+            <div className="px-3.5 pb-2.5 text-[10.5px] text-gray-500 flex items-center gap-1.5">
+                <Icons.Check size={13} strokeWidth={3} className="text-blue-400 flex-shrink-0" />
+                <span className="truncate">{current.name}: the words turn {textInkFor(current.color).light ? 'black' : 'white'} for contrast.</span>
+            </div>
+        </Section>
     );
 };

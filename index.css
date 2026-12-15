@@ -421,3 +421,8 @@
 }
 
 @keyframes photo-pan { from { transform: translateX(var(--pan, 0px)); } to { transform: translateX(calc(-1 * var(--pan, 0px))); } }
+
+/* A text post on a light background (Settings → Text Posts → Background): the author line stays readable. */
+[data-on-light] [data-username-pill] > div:first-child { background-color: rgba(0, 0, 0, 0.78); }
+[data-on-light] [data-username-pill] > span { color: rgba(20, 20, 20, 0.65); filter: none; }
+[data-on-light] .drop-shadow-md { color: rgba(20, 20, 20, 0.75); filter: none; }

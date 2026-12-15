@@ -34,6 +34,8 @@ export interface DeviceSettings {
     textFonts: Partial<Record<TextPostStyle, string>>;
     /** How big the words may get: 'fill' = as big as fits; the others cap it (they still shrink to fit). */
     textSize: TextPostSize;
+    /** The text posts' background colour (an id of TEXT_BACKGROUNDS in utils/textFonts.ts; unknown = Graphite). */
+    textBackground: string;
 }
 
 export type TextPostSize = 'fill' | 'large' | 'medium' | 'small';
@@ -65,6 +67,7 @@ const DEFAULT_DEVICE_SETTINGS: DeviceSettings = {
     textAlign: 'left',
     textFonts: {},
     textSize: 'fill',
+    textBackground: 'graphite',
 };
 
 export const readDeviceSettings = (): DeviceSettings => {
@@ -88,6 +91,7 @@ export const readDeviceSettings = (): DeviceSettings => {
                 ? Object.fromEntries(TEXT_STYLES.filter((k) => typeof stored.textFonts[k] === 'string').map((k) => [k, stored.textFonts[k]]))
                 : {},
             textSize: TEXT_SIZES.includes(stored.textSize) ? stored.textSize : 'fill',
+            textBackground: typeof stored.textBackground === 'string' ? stored.textBackground : 'graphite',
         };
     } catch {
         return { ...DEFAULT_DEVICE_SETTINGS };

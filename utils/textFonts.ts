@@ -100,3 +100,44 @@ export const previewTextFonts = (style: TextPostStyle) => {
 
 /** "Text Post Size": the largest size the words may take; they still shrink to fit. */
 export const TEXT_SIZE_CAPS: Record<'large' | 'medium' | 'small', number> = { large: 34, medium: 26, small: 20 };
+
+/** Text posts' background colours (owner 2026-12-15): dark and light, chosen in Settings → Text Posts. The words
+ *  turn black or white by themselves, whichever contrasts more (`textInkFor`). */
+export interface TextBackground { id: string; name: string; color: string }
+export const TEXT_BACKGROUNDS: { dark: TextBackground[]; light: TextBackground[] } = {
+    dark: [
+        { id: 'graphite', name: 'Graphite', color: '#18191c' },
+        { id: 'black', name: 'Black', color: '#000000' },
+        { id: 'navy', name: 'Navy', color: '#111a33' },
+        { id: 'forest', name: 'Forest', color: '#11291f' },
+        { id: 'plum', name: 'Plum', color: '#271633' },
+        { id: 'wine', name: 'Wine', color: '#3a1420' },
+        { id: 'cocoa', name: 'Cocoa', color: '#2e2119' },
+    ],
+    light: [
+        { id: 'paper', name: 'Paper', color: '#f3efe6' },
+        { id: 'white', name: 'White', color: '#ffffff' },
+        { id: 'sky', name: 'Sky', color: '#d9e8fb' },
+        { id: 'mint', name: 'Mint', color: '#d5f2e3' },
+        { id: 'lilac', name: 'Lilac', color: '#e6dcf7' },
+        { id: 'blush', name: 'Blush', color: '#f9dce4' },
+        { id: 'butter', name: 'Butter', color: '#fbefc4' },
+    ],
+};
+export const textBackgroundFor = (id?: string): TextBackground =>
+    [...TEXT_BACKGROUNDS.dark, ...TEXT_BACKGROUNDS.light].find((b) => b.id === id) ?? TEXT_BACKGROUNDS.dark[0];
+
+const luminance = (hex: string) => {
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+        .map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+const INK_DARK = '#141414';
+const INK_LIGHT = '#f4f5f7';
+/** Black or white words, whichever has more contrast with the background (WCAG contrast ratio). */
+export const textInkFor = (background: string): { ink: string; light: boolean } => {
+    const bg = luminance(background);
+    const onWhite = (luminance(INK_LIGHT) + 0.05) / (bg + 0.05);
+    const onBlack = (bg + 0.05) / (luminance(INK_DARK) + 0.05);
+    return onBlack > onWhite ? { ink: INK_DARK, light: true } : { ink: INK_LIGHT, light: false };
+};

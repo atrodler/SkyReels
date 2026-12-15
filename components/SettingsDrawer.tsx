@@ -11,7 +11,7 @@ import { useAppStore } from '../store/useAppStore';
 import { SettingRow, Section, Note, REPLY_AUDIENCE_OPTIONS, type Option, type SettingItem } from './SettingsParts';
 import {
     type SaveFn, LabelersPage, MutedAccountsPage, BlockedAccountsPage, ModerationListsPage, SubscriptionsPage,
-    PushPage, InterestsPage, LanguagesPage, TextFontPage, BirthdayPage, TwoFactorPage,
+    PushPage, InterestsPage, LanguagesPage, TextFontPage, TextBackgroundSection, BirthdayPage, TwoFactorPage,
 } from './SettingsPages';
 import { textFontFor } from '../utils/textFonts';
 import { languageName, type DeviceSettings, type TextPostStyle, type TextPostAlign, type TextPostSize } from '../utils/deviceSettings';
@@ -81,9 +81,9 @@ const THREAD_SORT_OPTIONS: (Option & { value: ThreadSort })[] = [
 
 /** Text-only posts in the full post view (owner 2026-12-15, docs/specs/feed.md): each style is a font with its own background. */
 const TEXT_STYLE_OPTIONS: Option[] = [
-    { value: 'sans', label: 'Sans', short: 'Sans', icon: 'Type', caption: 'Inter, on the author’s profile glow.' },
-    { value: 'serif', label: 'Serif', short: 'Serif', icon: 'Quote', caption: 'Newsreader with a big quote mark, on graphite.' },
-    { value: 'mono', label: 'Mono', short: 'Mono', icon: 'CodeXml', caption: 'JetBrains Mono, on graphite.' },
+    { value: 'sans', label: 'Sans', short: 'Sans', icon: 'Type', caption: 'Inter, bold.' },
+    { value: 'serif', label: 'Serif', short: 'Serif', icon: 'Quote', caption: 'Newsreader with a big quote mark.' },
+    { value: 'mono', label: 'Mono', short: 'Mono', icon: 'CodeXml', caption: 'JetBrains Mono.' },
 ];
 const TEXT_SIZE_OPTIONS: Option[] = [
     { value: 'fill', label: 'Fill', short: 'Fill', icon: 'text', caption: 'As big as fits the space.' },
@@ -480,7 +480,7 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
     const textStyle = settings.textStyle ?? 'sans';
     // Text Posts page: every choice open (owner 2026-12-15); the font opens its own list.
     const textPostItems: SettingItem[] = [
-        { id: 'textStyle', label: 'Text Post Style', icon: 'Type', kind: 'choice', alwaysOpen: true, description: 'Font family and background', options: TEXT_STYLE_OPTIONS, value: textStyle, onSelect: (v: string) => updateText({ textStyle: v as TextPostStyle }) },
+        { id: 'textStyle', label: 'Text Post Style', icon: 'Type', kind: 'choice', alwaysOpen: true, description: 'The kind of letters', options: TEXT_STYLE_OPTIONS, value: textStyle, onSelect: (v: string) => updateText({ textStyle: v as TextPostStyle }) },
         { id: 'textFont', label: 'Text Post Font', icon: 'CaseSensitive', kind: 'page', description: textFontFor(textStyle, settings.textFonts?.[textStyle]).family, onSelect: () => setSettingsPage('textFont') },
         { id: 'textSize', label: 'Text Post Size', icon: 'ALargeSmall', kind: 'choice', alwaysOpen: true, description: 'Fill uses all the space', options: TEXT_SIZE_OPTIONS, value: settings.textSize ?? 'fill', onSelect: (v: string) => updateText({ textSize: v as TextPostSize }) },
         { id: 'textAlign', label: 'Text Post Alignment', icon: 'TextAlignStart', kind: 'choice', alwaysOpen: true, description: 'Where lines line up', options: TEXT_ALIGN_OPTIONS, value: settings.textAlign ?? 'left', onSelect: (v: string) => updateText({ textAlign: v as TextPostAlign }) },
@@ -787,6 +787,7 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
                                     <SettingRow key={item.id} item={item} isLast={idx === textPostItems.length - 1} expanded={item.kind === 'choice'} onExpand={() => {}} />
                                 ))}
                             </Section>
+                            <TextBackgroundSection settings={settings} update={updateText} />
                             <Note>How posts with only text look in your feeds. Stored on this device.</Note>
                         </>
                     )}
