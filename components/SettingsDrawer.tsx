@@ -11,9 +11,10 @@ import { useAppStore } from '../store/useAppStore';
 import { SettingRow, Section, Note, REPLY_AUDIENCE_OPTIONS, type Option, type SettingItem } from './SettingsParts';
 import {
     type SaveFn, LabelersPage, MutedAccountsPage, BlockedAccountsPage, ModerationListsPage, SubscriptionsPage,
-    PushPage, InterestsPage, LanguagesPage, BirthdayPage, TwoFactorPage,
+    PushPage, InterestsPage, LanguagesPage, TextFontPage, BirthdayPage, TwoFactorPage,
 } from './SettingsPages';
-import { languageName, type DeviceSettings, type TextPostStyle, type TextPostAlign } from '../utils/deviceSettings';
+import { textFontFor } from '../utils/textFonts';
+import { languageName, type DeviceSettings, type TextPostStyle, type TextPostAlign, type TextPostSize } from '../utils/deviceSettings';
 import {
     usePreferencesQuery, usePreferencesMutation,
     useNotificationPreferencesQuery, useNotificationPreferenceMutation,
@@ -41,7 +42,7 @@ interface SettingsDrawerProps {
 
 interface SettingSection { id: string; title: string; icon: string; items: SettingItem[] }
 
-type Page = 'main' | 'labels' | 'labelers' | 'mutedWords' | 'hiddenPosts' | 'mutedAccounts' | 'blockedAccounts' | 'modLists' | 'subscriptions' | 'push' | 'interests' | 'languages' | 'birthday' | 'twoFactor' | 'appState';
+type Page = 'main' | 'labels' | 'labelers' | 'mutedWords' | 'hiddenPosts' | 'mutedAccounts' | 'blockedAccounts' | 'modLists' | 'subscriptions' | 'push' | 'interests' | 'languages' | 'textFont' | 'birthday' | 'twoFactor' | 'appState';
 const PAGE_TITLES: Record<Page, string> = {
     main: 'Settings',
     labels: 'Content Filters',
@@ -55,6 +56,7 @@ const PAGE_TITLES: Record<Page, string> = {
     push: 'Push Notifications',
     interests: 'Interests',
     languages: 'Languages',
+    textFont: 'Text Post Font',
     birthday: 'Birthday',
     twoFactor: 'Two-Factor Authentication',
     appState: 'Internal App State',
@@ -81,6 +83,12 @@ const TEXT_STYLE_OPTIONS: Option[] = [
     { value: 'sans', label: 'Sans', short: 'Sans', icon: 'Type', caption: 'Inter, on the author’s profile glow.' },
     { value: 'serif', label: 'Serif', short: 'Serif', icon: 'Quote', caption: 'Newsreader with a big quote mark, on graphite.' },
     { value: 'mono', label: 'Mono', short: 'Mono', icon: 'CodeXml', caption: 'JetBrains Mono, on graphite.' },
+];
+const TEXT_SIZE_OPTIONS: Option[] = [
+    { value: 'fill', label: 'Fill', short: 'Fill', icon: 'text', caption: 'As big as fits the space.' },
+    { value: 'large', label: 'Large', short: 'Large', icon: 'text', caption: 'Up to 34 px; smaller when it doesn’t fit.' },
+    { value: 'medium', label: 'Medium', short: 'Medium', icon: 'text', caption: 'Up to 26 px; smaller when it doesn’t fit.' },
+    { value: 'small', label: 'Small', short: 'Small', icon: 'text', caption: 'Up to 20 px; smaller when it doesn’t fit.' },
 ];
 const TEXT_ALIGN_OPTIONS: Option[] = [
     { value: 'left', label: 'Left', short: 'Left', icon: 'TextAlignStart', caption: 'Lines start at the left edge.' },
@@ -632,6 +640,8 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
                     homeToggle('hideReposts', 'Hide Reposts', 'Repeat', 'Following feed'),
                     homeToggle('hideQuotePosts', 'Hide Quote Posts', 'Quote', 'Following feed'),
                     { id: 'textStyle', label: 'Text Post Style', icon: 'Type', kind: 'choice', description: 'How text-only posts look', options: TEXT_STYLE_OPTIONS, value: settings.textStyle ?? 'sans', onSelect: (v: string) => updateDevice({ textStyle: v as TextPostStyle }) },
+                    { id: 'textFont', label: 'Text Post Font', icon: 'CaseSensitive', kind: 'page', description: textFontFor(settings.textStyle ?? 'sans', settings.textFonts?.[settings.textStyle ?? 'sans']).family, onSelect: () => setSettingsPage('textFont') },
+                    { id: 'textSize', label: 'Text Post Size', icon: 'ALargeSmall', kind: 'choice', description: 'For text-only posts', options: TEXT_SIZE_OPTIONS, value: settings.textSize ?? 'fill', onSelect: (v: string) => updateDevice({ textSize: v as TextPostSize }) },
                     { id: 'textAlign', label: 'Text Post Alignment', icon: 'TextAlignStart', kind: 'choice', description: 'For text-only posts', options: TEXT_ALIGN_OPTIONS, value: settings.textAlign ?? 'left', onSelect: (v: string) => updateDevice({ textAlign: v as TextPostAlign }) },
                     { id: 'hideTextOnly', label: 'Hide Text-Only Posts', icon: 'Type', kind: 'toggle', value: !!settings.hideTextOnly, description: 'Only photos and videos in the feed', onSelect: (on: boolean) => onUpdateSetting('hideTextOnly', on) },
                     { id: 'hideLive', label: 'Hide Live Events', icon: 'Radio', kind: 'toggle', description: 'Live event banners in Bluesky apps', value: !!prefs?.liveEventPreferences?.hideAllFeeds, loading, onSelect: toggleLive },
@@ -744,6 +754,7 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
                     {page === 'push' && <PushPage toast={showToast} />}
                     {page === 'interests' && <InterestsPage prefs={prefs} save={save} />}
                     {page === 'languages' && <LanguagesPage settings={settings} update={updateDevice} />}
+                    {page === 'textFont' && <TextFontPage settings={settings} update={updateDevice} />}
                     {page === 'birthday' && <BirthdayPage prefs={prefs} save={save} toast={showToast} />}
                     {page === 'twoFactor' && <TwoFactorPage toast={showToast} />}
 

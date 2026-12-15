@@ -30,7 +30,14 @@ export interface DeviceSettings {
     textStyle: TextPostStyle;
     /** The alignment of a text-only post's words, whatever the style. */
     textAlign: TextPostAlign;
+    /** The font chosen for each style (its family name; none = the style's own). */
+    textFonts: Partial<Record<TextPostStyle, string>>;
+    /** How big the words may get: 'fill' = as big as fits; the others cap it (they still shrink to fit). */
+    textSize: TextPostSize;
 }
+
+export type TextPostSize = 'fill' | 'large' | 'medium' | 'small';
+const TEXT_SIZES: TextPostSize[] = ['fill', 'large', 'medium', 'small'];
 
 export type TextPostStyle = 'sans' | 'serif' | 'mono';
 export type TextPostAlign = 'left' | 'right' | 'center' | 'justify';
@@ -56,6 +63,8 @@ const DEFAULT_DEVICE_SETTINGS: DeviceSettings = {
     demoMessages: !!import.meta.env?.DEV,
     textStyle: 'sans',
     textAlign: 'left',
+    textFonts: {},
+    textSize: 'fill',
 };
 
 export const readDeviceSettings = (): DeviceSettings => {
@@ -75,6 +84,10 @@ export const readDeviceSettings = (): DeviceSettings => {
             demoMessages: typeof stored.demoMessages === 'boolean' ? stored.demoMessages : DEFAULT_DEVICE_SETTINGS.demoMessages,
             textStyle: TEXT_STYLES.includes(stored.textStyle) ? stored.textStyle : 'sans',
             textAlign: TEXT_ALIGNS.includes(stored.textAlign) ? stored.textAlign : 'left',
+            textFonts: stored.textFonts && typeof stored.textFonts === 'object'
+                ? Object.fromEntries(TEXT_STYLES.filter((k) => typeof stored.textFonts[k] === 'string').map((k) => [k, stored.textFonts[k]]))
+                : {},
+            textSize: TEXT_SIZES.includes(stored.textSize) ? stored.textSize : 'fill',
         };
     } catch {
         return { ...DEFAULT_DEVICE_SETTINGS };

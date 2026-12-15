@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import type { BskyPreferences } from '@atproto/api';
 import { Icons } from '../constants';
@@ -13,7 +13,8 @@ import {
     setInterests, setBirthDate,
     fetchAccountStatus, requestEmailCode, setEmailTwoFactor, requestEmailConfirmation, confirmEmail, type AccountStatus,
 } from '../services/preferences';
-import { LANGUAGES, type DeviceSettings } from '../utils/deviceSettings';
+import { LANGUAGES, type DeviceSettings, type TextPostStyle } from '../utils/deviceSettings';
+import { TEXT_FONTS, textFontFor, previewTextFonts } from '../utils/textFonts';
 
 export type SaveFn = (run: () => Promise<unknown>, optimistic?: (prefs: BskyPreferences) => BskyPreferences) => void;
 type Toast = (message: string) => void;
@@ -489,6 +490,46 @@ export const TwoFactorPage: React.FC<{ toast: Toast }> = ({ toast }) => {
                 </div>
             )}
             <Note>When it's on, signing in with your password also asks for a code sent to your email. App passwords don't need it.</Note>
+        </>
+    );
+};
+
+// -- Text post font ------------------------------------------------------------
+
+/** The fonts of the chosen text post style (owner 2026-12-15): sans for Sans, serif for Serif, mono for Mono,
+ *  each name written in its own font. */
+export const TextFontPage: React.FC<{ settings: Partial<DeviceSettings>; update: (changes: Partial<DeviceSettings>) => void }> = ({ settings, update }) => {
+    const style: TextPostStyle = settings.textStyle ?? 'sans';
+    const current = textFontFor(style, settings.textFonts?.[style]);
+    useEffect(() => { previewTextFonts(style); }, [style]);
+    const kind = style === 'sans' ? 'Sans' : style === 'serif' ? 'Serif' : 'Mono';
+    return (
+        <>
+            <Section title={`${kind} fonts`} icon="Type">
+                <div role="radiogroup" aria-label={`${kind} fonts`}>
+                    {TEXT_FONTS[style].map((font, i, list) => {
+                        const on = font.family === current.family;
+                        return (
+                            <button
+                                key={font.family}
+                                role="radio"
+                                aria-checked={on}
+                                aria-label={font.family}
+                                data-text-font-option={font.family}
+                                onClick={() => update({ textFonts: { ...(settings.textFonts ?? {}), [style]: font.family } })}
+                                className={`w-full flex items-center gap-3 px-3.5 py-2.5 text-left no-drag transition-colors active:bg-white/[0.06] ${i < list.length - 1 ? 'border-b border-white/[0.05]' : ''}`}
+                            >
+                                <div className="flex-1 min-w-0">
+                                    <div className="text-[19px] leading-tight text-white truncate" style={{ fontFamily: `'${font.family}', ${style === 'mono' ? 'monospace' : style === 'serif' ? 'serif' : 'sans-serif'}`, fontWeight: font.weight }}>{font.family}</div>
+                                    <div className="text-[10.5px] text-gray-500 mt-0.5 truncate">{font.note}{i === 0 ? ' · the style’s own' : ''}</div>
+                                </div>
+                                {on && <Icons.Check size={16} strokeWidth={3} className="text-blue-400 flex-shrink-0" />}
+                            </button>
+                        );
+                    })}
+                </div>
+            </Section>
+            <Note>These fonts are for the {kind} style; change the style to see the others. All are free fonts. Stored on this device.</Note>
         </>
     );
 };

@@ -2,7 +2,8 @@ import React, { useLayoutEffect, useRef, useState } from 'react';
 import ProfileGlow, { useGlow } from './ProfileGlow';
 import { linkifyText } from '../utils/richtext';
 import type { Post } from '../types';
-import type { TextPostAlign, TextPostStyle } from '../utils/deviceSettings';
+import type { TextPostAlign, TextPostSize, TextPostStyle } from '../utils/deviceSettings';
+import { loadTextFont, textFontFor, TEXT_SIZE_CAPS } from '../utils/textFonts';
 
 /**
  * A text-only post's middle in the full post view (owner 2026-12-15, docs/specs/feed.md "Text-only posts",
@@ -10,10 +11,10 @@ import type { TextPostAlign, TextPostStyle } from '../utils/deviceSettings';
  * The words fill the free space between the top buttons and the author line, the whole width: the
  * largest size that fits, so a 300-character post still fits and a short one grows.
  */
-const STYLES: Record<TextPostStyle, { family: string; weight: number; lineHeight: number; max: number; tracking: string; color: string }> = {
-    sans: { family: "'Inter', sans-serif", weight: 700, lineHeight: 1.12, max: 46, tracking: '-0.01em', color: '#fafafa' },
-    serif: { family: "'Newsreader', Georgia, serif", weight: 500, lineHeight: 1.1, max: 50, tracking: '0', color: '#eef0f3' },
-    mono: { family: "'JetBrains Mono', monospace", weight: 500, lineHeight: 1.25, max: 38, tracking: '0', color: '#eef0f3' },
+const STYLES: Record<TextPostStyle, { fallback: string; lineHeight: number; max: number; tracking: string; color: string }> = {
+    sans: { fallback: 'sans-serif', lineHeight: 1.12, max: 46, tracking: '-0.01em', color: '#fafafa' },
+    serif: { fallback: 'Georgia, serif', lineHeight: 1.1, max: 50, tracking: '0', color: '#eef0f3' },
+    mono: { fallback: 'monospace', lineHeight: 1.25, max: 38, tracking: '0', color: '#eef0f3' },
 };
 const MIN_SIZE = 12;
 /** Graphite (serif and mono): cool dark grey with a faint paper grain. */
@@ -36,6 +37,9 @@ interface Props {
     live: boolean;
     textStyle: TextPostStyle;
     align: TextPostAlign;
+    /** The font chosen for this style in Settings (its family; none = the style's own). */
+    fontFamily?: string;
+    textSize?: TextPostSize;
     /** The post's size (px): the background keeps it, so full screen only trims it (no redraw per frame). */
     width: number;
     height: number;
@@ -47,14 +51,24 @@ interface Props {
     onTagClick?: (tag: string) => void;
 }
 
-const TextPostCard: React.FC<Props> = ({ post, live, textStyle, align, width, height, bottom, focus, onHandleClick, onTagClick }) => {
+const TextPostCard: React.FC<Props> = ({ post, live, textStyle, align, fontFamily, textSize = 'fill', width, height, bottom, focus, onHandleClick, onTagClick }) => {
     const st = STYLES[textStyle] ?? STYLES.sans;
+    const font = textFontFor(textStyle, fontFamily);
+    const family = `'${font.family}', ${st.fallback}`;
+    const max = textSize === 'fill' ? st.max : Math.min(st.max, TEXT_SIZE_CAPS[textSize]);
+    // A font chosen in Settings loads when first needed; the words are fitted again once it can be drawn.
+    const [fontVersion, setFontVersion] = useState(0);
+    useLayoutEffect(() => {
+        let alive = true;
+        loadTextFont(font).then(() => { if (alive) setFontVersion((v) => v + 1); });
+        return () => { alive = false; };
+    }, [font.family]);
     const glow = useGlow(textStyle === 'sans' ? post.author : null);
     const boxRef = useRef<HTMLDivElement>(null);
     const textRef = useRef<HTMLParagraphElement>(null);
     const gapRef = useRef<HTMLSpanElement>(null);
     const sideRef = useRef<HTMLSpanElement>(null);
-    const [size, setSize] = useState(st.max);
+    const [size, setSize] = useState(max);
     const [fontsReady, setFontsReady] = useState(() => typeof document === 'undefined' || !document.fonts || document.fonts.status === 'loaded');
     useLayoutEffect(() => {
         if (fontsReady || !document.fonts) return;
@@ -88,14 +102,14 @@ const TextPostCard: React.FC<Props> = ({ post, live, textStyle, align, width, he
             return off;
         };
         const fits = (s: number) => { const off = place(s); return off + p.offsetHeight <= H && p.scrollWidth <= p.clientWidth + 1; };
-        let lo = MIN_SIZE, hi = st.max;
+        let lo = Math.min(MIN_SIZE, max), hi = max;
         if (fits(hi)) lo = hi;
         else {
             while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (fits(mid)) lo = mid; else hi = mid; }
         }
         place(lo);
         setSize(lo);
-    }, [post.text, post.tags.join(' '), textStyle, align, width, height, bottom, fw, fh, fontsReady, st.max]);
+    }, [post.text, post.tags.join(' '), textStyle, align, width, height, bottom, fw, fh, fontsReady, max, family, fontVersion]);
 
     const box: React.CSSProperties = focus
         ? { left: '50%', top: '50%', width: Math.max(0, focus.w - FOCUS_PAD * 2), height: Math.max(0, focus.h - FOCUS_PAD * 2), transform: 'translate(-50%, -50%)' }
@@ -112,7 +126,7 @@ const TextPostCard: React.FC<Props> = ({ post, live, textStyle, align, width, he
             </div>
             <div className="absolute flex flex-col pointer-events-none" style={box}>
                 {textStyle === 'serif' && (
-                    <div aria-hidden data-text-quote className="leading-none select-none flex-shrink-0" style={{ color: '#a9b0bb', fontFamily: st.family, fontSize: 96, height: 54, margin: '-8px 0 4px -4px', textAlign: align === 'right' ? 'right' : align === 'center' ? 'center' : 'left' }}>“</div>
+                    <div aria-hidden data-text-quote className="leading-none select-none flex-shrink-0" style={{ color: '#a9b0bb', fontFamily: family, fontSize: 96, height: 54, margin: '-8px 0 4px -4px', textAlign: align === 'right' ? 'right' : align === 'center' ? 'center' : 'left' }}>“</div>
                 )}
                 <div ref={boxRef} className="flex-1 min-h-0 overflow-hidden">
                     {/* Keep the lines clear of the actions column: nothing beside the words above it, its width below. */}
@@ -123,7 +137,7 @@ const TextPostCard: React.FC<Props> = ({ post, live, textStyle, align, width, he
                         data-text-size={size}
                         lang={post.langs?.[0] || undefined}
                         className={`whitespace-pre-line [overflow-wrap:anywhere] ${live ? '[&_a]:pointer-events-auto [&_span]:pointer-events-auto' : ''}`}
-                        style={{ fontFamily: st.family, fontWeight: st.weight, lineHeight: st.lineHeight, letterSpacing: st.tracking, color: st.color, fontSize: size, textAlign: align, hyphens: align === 'justify' ? 'auto' : 'manual', WebkitHyphens: align === 'justify' ? 'auto' : 'manual' } as React.CSSProperties}
+                        data-text-font={font.family} style={{ fontFamily: family, fontWeight: font.weight, lineHeight: st.lineHeight, letterSpacing: st.tracking, color: st.color, fontSize: size, textAlign: align, hyphens: align === 'justify' ? 'auto' : 'manual', WebkitHyphens: align === 'justify' ? 'auto' : 'manual' } as React.CSSProperties}
                     >
                         {linkifyText(post.text, onHandleClick, post.facets, onTagClick)}
                         {tags.map((tag) => <span key={tag} className="text-white/70"> #{tag}</span>)}

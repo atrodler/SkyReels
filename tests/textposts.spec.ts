@@ -115,3 +115,46 @@ test('Settings → Content & Display: Text Post Style and Alignment change the p
   await expect(card(page)).toHaveAttribute('data-text-post', 'serif');
   await expect(words(page)).toHaveCSS('text-align', 'right');
 });
+
+test('Settings: the font list follows the style (sans, serif or mono fonts) and the size caps the words', async ({ page }) => {
+  await open(page);
+  await page.getByRole('button', { name: 'Open menu' }).first().click();
+  await page.getByText('Settings', { exact: true }).first().click();
+  await expect(page.getByPlaceholder('Search preferences...')).toBeInViewport();
+  await page.waitForTimeout(500);
+  const settings = page.getByRole('dialog', { name: 'Settings' });
+  await expect(settings.getByRole('button', { name: /^Text Post Font/ })).toContainText('Inter');
+
+  // Sans: sans fonts only.
+  await settings.getByRole('button', { name: /^Text Post Font/ }).click();
+  const fonts = page.getByRole('dialog', { name: 'Text Post Font' });
+  await expect(fonts.getByRole('radiogroup', { name: 'Sans fonts' })).toBeVisible();
+  await expect(fonts.getByRole('radio', { name: 'Inter' })).toHaveAttribute('aria-checked', 'true');
+  await expect(fonts.getByRole('radio', { name: 'Lora' })).toHaveCount(0);
+  await fonts.getByRole('radio', { name: 'Geist' }).click();
+  await expect(fonts.getByRole('radio', { name: 'Geist' })).toHaveAttribute('aria-checked', 'true');
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('skyreels_device_settings') || '{}').textFonts)).toEqual({ sans: 'Geist' });
+
+  // Serif: its own list, its own choice.
+  await page.evaluate(() => localStorage.setItem('skyreels_device_settings', JSON.stringify({ ...JSON.parse(localStorage.getItem('skyreels_device_settings') || '{}'), textStyle: 'serif', textSize: 'small' })));
+  await page.reload();
+  await expect(words(page)).toHaveAttribute('data-text-font', 'Newsreader');
+  expect(Number(await words(page).getAttribute('data-text-size'))).toBeLessThanOrEqual(20);
+  await page.getByRole('button', { name: 'Open menu' }).first().click();
+  await page.getByText('Settings', { exact: true }).first().click();
+  await expect(page.getByPlaceholder('Search preferences...')).toBeInViewport();
+  await page.waitForTimeout(500);
+  await settings.getByRole('button', { name: /^Text Post Font/ }).click();
+  await expect(fonts.getByRole('radiogroup', { name: 'Serif fonts' })).toBeVisible();
+  await expect(fonts.getByRole('radio', { name: 'Geist' })).toHaveCount(0);
+  await fonts.getByRole('radio', { name: 'Lora' }).click();
+  await page.reload();
+  await expect(words(page)).toHaveAttribute('data-text-font', 'Lora');
+  await expect(words(page)).toHaveCSS('font-family', /Lora/);
+  await expect(card(page).locator('[data-text-quote]')).toHaveCSS('font-family', /Lora/);
+
+  // Back to Sans: Geist was kept for it.
+  await page.evaluate(() => localStorage.setItem('skyreels_device_settings', JSON.stringify({ ...JSON.parse(localStorage.getItem('skyreels_device_settings') || '{}'), textStyle: 'sans', textSize: 'fill' })));
+  await page.reload();
+  await expect(words(page)).toHaveAttribute('data-text-font', 'Geist');
+});
