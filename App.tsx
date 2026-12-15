@@ -16,6 +16,7 @@ const SideMenu = React.lazy(() => import('./components/SideMenu'));
 const NotificationsMenu = React.lazy(() => import('./components/NotificationsTab'));
 import LoginOverlay from './components/LoginOverlay';
 import MainHeader from './components/MainHeader';
+import { useKeyboardFrame } from './hooks/useKeyboardFrame';
 import AppDock from './components/AppDock';
 import GlobalModals from './components/GlobalModals';
 import Notices from './components/Notices';
@@ -1004,6 +1005,8 @@ const App: React.FC = () => {
         wasSettingsOpenRef.current = keepsPaused;
     }, [keepsPaused, isPaused, isAnyDrawerOpen, isUserPaused]);
 
+    // A chat with the keyboard up: the app follows the visible part of the screen (hooks/useKeyboardFrame.ts).
+    const keyboardFrame = useKeyboardFrame(isChatOpen && activeIndex === TAB.ACTIVITY);
     if (isAuthChecking) return <div className="flex h-screen w-full bg-black items-center justify-center text-white">Loading...</div>;
     const isGlobalFocused = isFullScreenHeld || isFocusLocked;
     // Adding an account: only the login and an X where the bell is (owner 2026-12-09).
@@ -1014,7 +1017,7 @@ const App: React.FC = () => {
 
     return (
         <HashRouter>
-            <div data-sound={isGlobalMuted ? "off" : "on"} className={`flex flex-col h-[100dvh] w-full dark:bg-black bg-white font-sans text-white overflow-hidden md:max-w-md mx-auto relative shadow-none border-none`}>
+            <div data-sound={isGlobalMuted ? "off" : "on"} style={keyboardFrame} className={`flex flex-col h-[100dvh] w-full dark:bg-black bg-white font-sans text-white overflow-hidden md:max-w-md mx-auto relative shadow-none border-none`}>
                 {!isAuthenticated && <LoginOverlay onLoginSuccess={handleLoginSuccess} />}
 
                 {isGlobalFocused && (

@@ -379,7 +379,7 @@ test('the glow: the banner (or photo) behind the header; the bar keeps a strip o
   const scroller = page.locator('div.overflow-y-auto.overflow-x-hidden').first();
   await scroller.evaluate((el) => { el.style.paddingBottom = '3000px'; el.scrollTop = 400; });
   await expect(bar).toHaveAttribute('data-glass', 'true');
-  await expect.poll(() => bar.locator('[data-bar-glow]').evaluate((el) => getComputedStyle(el).opacity)).toBe('0.55');
+  await expect.poll(() => bar.locator('[data-bar-glow]').evaluate((el) => getComputedStyle(el).opacity)).toBe('0.4');
 });
 
 /** My profile without a photo or banner (owner 2026-12-13: every profile still has a glow). */

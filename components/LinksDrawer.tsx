@@ -84,13 +84,13 @@ const LinksDrawer: React.FC<LinksDrawerProps> = ({ isOpen, onClose, user, onOpen
                 </div>
             </>
         );
-        const cls = `w-full flex items-center gap-3 p-2.5 rounded-xl border transition-all active:scale-95 group ${isPinned ? 'bg-white/[0.08] border-white/15 hover:bg-white/[0.12]' : 'bg-white/5 border-white/5 hover:bg-white/10'}`;
+        const cls = `w-full flex items-center gap-3 p-2.5 rounded-xl border transition-all active:scale-95 group ${isPinned ? 'bg-amber-400/[0.09] border-amber-300/25 hover:bg-amber-400/[0.14]' : 'bg-white/5 border-white/5 hover:bg-white/10'}`;
         return row.href
             ? <a key={row.key} data-profile-link={row.badge} data-pinned-link={isPinned || undefined} href={row.href} target="_blank" rel="noopener noreferrer" className={cls}>{inner}</a>
             : <button key={row.key} type="button" data-profile-link={row.badge} data-pinned-link={isPinned || undefined} onClick={row.open} className={cls}>{inner}</button>;
     };
     const sectionTitle = (label: string, n: number, pin: boolean, attr: string) => (
-        <div {...{ [attr]: true }} className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest text-zinc-400 mb-2">
+        <div {...{ [attr]: true }} className={`flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest mb-2 ${pin ? 'text-amber-300' : 'text-zinc-400'}`}>
             {pin && <Icons.Pin size={11} />}{label}<span className="ml-1 text-zinc-600">{n}</span>
         </div>
     );

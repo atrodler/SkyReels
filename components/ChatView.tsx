@@ -365,15 +365,18 @@ const ChatView: React.FC<ChatViewProps> = ({
                 </button>
             </div>
 
+            {/* An empty chat: the notice in the middle of the screen (owner 2026-12-15). */}
+            {messages.length === 0 && (
+                <div data-chat-empty className="absolute inset-0 z-[1] flex flex-col items-center justify-center opacity-40 gap-3 pointer-events-none">
+                    <Icons.MessageCircle size={36} className="text-gray-500" />
+                    <p className="text-xs font-bold text-gray-500 uppercase tracking-widest">No messages yet</p>
+                </div>
+            )}
+
             {/* Messages */}
             <div ref={scrollRef} onScroll={handleScroll} className="relative flex-1 overflow-y-auto no-scrollbar px-3 pt-[60px] pb-[76px] [overflow-anchor:none]">
                 <div ref={contentRef} className="min-h-full">
-                {messages.length === 0 ? (
-                    <div className="flex flex-col items-center justify-center h-full opacity-40 gap-3">
-                        <Icons.MessageCircle size={36} className="text-gray-500" />
-                        <p className="text-xs font-bold text-gray-500 uppercase tracking-widest">No messages yet</p>
-                    </div>
-                ) : items.map(item => item.kind === 'day' ? (
+                {messages.length === 0 ? null : items.map(item => item.kind === 'day' ? (
                     <div key={item.key} className="flex justify-center pt-3">
                         <span className="px-3 h-[24px] rounded-full bg-white/5 border border-white/10 text-[11px] font-semibold text-gray-400 flex items-center">{item.label}</span>
                     </div>

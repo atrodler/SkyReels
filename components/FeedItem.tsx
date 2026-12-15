@@ -495,7 +495,7 @@ const FeedItem: React.FC<FeedItemProps> = ({
         }
     }, [focusedNow]);
 
-    const social = usePostSocialQuery(isStoryMode ? null : activePost, isActive && !isStoryMode && !isTextOnly);
+    const social = usePostSocialQuery(isStoryMode ? null : activePost, (isActive || !!isNearActive) && !isStoryMode && !isTextOnly);
     const { setPeopleRequest } = useAppStore();
     const openSocial = () => {
         const s = social.data;

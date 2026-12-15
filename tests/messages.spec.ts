@@ -801,3 +801,33 @@ test('the dock’s red dot and the menu’s badge count only real unread message
   await expect(dot).toHaveCount(0);
   expect(await menuBadge()).toBe('');
 });
+
+test('an empty chat shows "No messages yet" in the middle; with the keyboard up the header stays in sight', async ({ page }) => {
+  // A phone browser's keyboard: the page keeps its size, only the visible part shrinks and slides up.
+  await page.addInitScript(() => {
+    const vv = Object.assign(new EventTarget(), { height: window.innerHeight, offsetTop: 0, width: window.innerWidth, offsetLeft: 0, pageTop: 0, pageLeft: 0, scale: 1 });
+    Object.defineProperty(window, 'visualViewport', { value: vv, configurable: true });
+    (window as any).__keyboard = (h: number, top: number) => { vv.height = window.innerHeight - h; vv.offsetTop = top; vv.dispatchEvent(new Event('resize')); };
+  });
+  await mockBluesky(page);
+  const chat = await mockChat(page);
+  chat.chat.messages = [];
+  await openMessages(page);
+  await openLuciaChat(page);
+  const empty = page.locator('[data-chat-empty]');
+  await expect(empty).toBeVisible();
+  const box = (await empty.locator('svg').boundingBox())!;
+  const vp = page.viewportSize()!;
+  expect(Math.abs(box.x + box.width / 2 - vp.width / 2)).toBeLessThan(3);
+  expect(Math.abs(box.y + box.height + 20 - vp.height / 2)).toBeLessThan(60);
+
+  const back = page.getByRole('button', { name: 'Back' }).last();
+  const before = (await back.boundingBox())!.y;
+  await page.evaluate(() => (window as any).__keyboard(320, 180));
+  // The app follows what is visible: as tall as it, moved down by as much as the browser slid the page up.
+  await expect.poll(async () => (await back.boundingBox())!.y).toBeCloseTo(before + 180, 0);
+  const input = (await page.getByPlaceholder('Message...').boundingBox())!;
+  expect(input.y + input.height).toBeLessThanOrEqual(180 + vp.height - 320 + 1);
+  await page.evaluate(() => (window as any).__keyboard(0, 0));
+  await expect.poll(async () => (await back.boundingBox())!.y).toBeCloseTo(before, 0);
+});

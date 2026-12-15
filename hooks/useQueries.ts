@@ -261,7 +261,7 @@ export const useSuggestedPeopleQuery = (enabled: boolean) => useQuery({
 
 export const useSuggestedStarterPacksQuery = (enabled: boolean) => useQuery({
     queryKey: queryKeys.suggestedStarterPacks(),
-    queryFn: () => getSuggestedStarterPacks(10),
+    queryFn: () => getSuggestedStarterPacks(25),
     enabled,
     staleTime: 10 * 60_000,
 });

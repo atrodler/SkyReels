@@ -297,8 +297,10 @@ const ReplyRow: React.FC<{ reply: Post; onOpenReply: () => void; onOpenParent: (
     );
     const nameLine = (u: User, iso: string) => (
         <div className="flex items-center min-w-0">
-            <div onClick={(e) => { e.stopPropagation(); onUserClick?.(u); }} className="cursor-pointer active:opacity-70 transition-opacity flex items-center shrink-0">
-                <div style={{ zoom: 0.8 }}><UserHandle handle={u.handle} variant="comment" /></div>
+            <div onClick={(e) => { e.stopPropagation(); onUserClick?.(u); }} className="cursor-pointer active:opacity-70 transition-opacity flex items-center gap-1.5 min-w-0">
+                {/* The name first, then the handle pill (owner 2026-12-15). */}
+                <span data-reply-name className="text-[12px] font-bold text-white truncate">{u.displayName || u.handle.replace('@', '')}</span>
+                <div className="shrink-0" style={{ zoom: 0.8 }}><UserHandle handle={u.handle} variant="comment" /></div>
             </div>
             <span className="text-[9px] text-zinc-600 font-bold whitespace-nowrap pt-[1px] ml-2">{shortTime(iso)}</span>
         </div>
@@ -965,8 +967,8 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
                 {...pullHandlers}
             >
                 {/* Header Toolbar */}
-                <div data-profile-bar data-glass={barIsGlass || undefined} className={`flex items-start justify-between px-3 pt-[7px] sticky top-0 z-[160] h-[52px] transition-colors duration-300 ${barIsGlass ? 'bg-[#0a0a0a]/60 backdrop-blur-xl' : 'bg-transparent'} ${isFocusLocked ? 'opacity-0 pointer-events-none' : 'opacity-100 pointer-events-auto'}`}>
-                    <div aria-hidden data-bar-glow className={`absolute inset-0 overflow-hidden -z-10 pointer-events-none transition-opacity duration-300 ${barIsGlass ? 'opacity-[0.55]' : 'opacity-0'}`}>
+                <div data-profile-bar data-glass={barIsGlass || undefined} className={`flex items-start justify-between px-3 pt-[7px] sticky top-0 z-[160] h-[52px] transition-colors duration-300 ${barIsGlass ? 'bg-[#0a0a0a]/75 backdrop-blur-xl' : 'bg-transparent'} ${isFocusLocked ? 'opacity-0 pointer-events-none' : 'opacity-100 pointer-events-auto'}`}>
+                    <div aria-hidden data-bar-glow className={`absolute inset-0 overflow-hidden -z-10 pointer-events-none transition-opacity duration-300 ${barIsGlass ? 'opacity-[0.4]' : 'opacity-0'}`}>
                         {/* The glow's own height, so the strip shows its top part as it is (the patches are placed in % of it). */}
                         <ProfileGlow glow={glow} height={glowHeight} strip />
                     </div>
