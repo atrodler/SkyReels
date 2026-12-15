@@ -96,7 +96,7 @@ const currentTab = (page: Page) => page.locator('div.snap-x.snap-mandatory').fir
   .evaluate((el) => Math.round(el.scrollLeft / el.clientWidth));
 /** The level of the comments drawer on screen: the reply it shows on top, or 'root'. */
 const level = (page: Page) => page.evaluate(() => {
-  const strip = [...document.querySelectorAll<HTMLElement>('div.absolute.inset-0.flex')].find((el) => el.style.transform.startsWith('translateX'));
+  const strip = [...document.querySelectorAll<HTMLElement>('div.absolute.inset-0.flex:not([data-thread-slide]):not([data-thread-peek])')].find((el) => el.style.transform.startsWith('translateX'));
   if (!strip) return null;
   const depth = Math.round(-parseFloat(strip.style.transform.replace('translateX(', '')) / 100);
   if (depth === 0) return 'root';
@@ -188,7 +188,7 @@ test('a reply to me opens the comments at that reply, with my reply above it', a
   await page.evaluate(() => {
     const w = window as any; w.__levels = [];
     const tick = () => {
-      const strip = [...document.querySelectorAll<HTMLElement>('div.absolute.inset-0.flex')].find((el) => el.style.transform.startsWith('translateX'));
+      const strip = [...document.querySelectorAll<HTMLElement>('div.absolute.inset-0.flex:not([data-thread-slide]):not([data-thread-peek])')].find((el) => el.style.transform.startsWith('translateX'));
       if (strip && strip.querySelector('[data-comment]')) w.__levels.push(strip.style.transform + (strip.className.includes('transition-transform') ? ' anim' : ''));
       if (w.__levels.length < 400) requestAnimationFrame(tick);
     };
