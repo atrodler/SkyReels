@@ -252,7 +252,8 @@ test('who can interact: lists and quotes are written with the post', async ({ pa
     { $type: 'app.bsky.feed.threadgate#followerRule' },
     { $type: 'app.bsky.feed.threadgate#listRule', list: `at://${ALICE.did}/app.bsky.graph.list/friends` },
   ]);
-  expect(put('app.bsky.feed.postgate')?.embeddingRules).toEqual([{ $type: 'app.bsky.feed.postgate#disableRule' }]);
+  // Written right after the threadgate: wait for it too.
+  await expect.poll(() => put('app.bsky.feed.postgate')?.embeddingRules).toEqual([{ $type: 'app.bsky.feed.postgate#disableRule' }]);
 });
 
 test('the expanded composer ends just under the top pill', async ({ page }) => {
