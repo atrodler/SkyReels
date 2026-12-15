@@ -10,7 +10,7 @@ import UserHandle from './UserHandle';
 import { useAppStore } from '../store/useAppStore';
 import { DOUBLE_TAP_MS, FOCUS_HOLD_MS, FOCUS_LOCK_HOLD_MS, LONG_PRESS_MOVE_TOLERANCE_PX, SWIPE_SLOP_PX } from '../config';
 import { PostActions } from './PostActions';
-import { ImageGallery, ThreadDots } from './ImageGallery';
+import { ImageGallery, ThreadDots, PhotoDots } from './ImageGallery';
 import { useVideoPlayback } from '../hooks/useVideoPlayback';
 import { hapticLight } from '../services/capacitor';
 import { useBackOverlay } from '../hooks/useBackState';
@@ -19,6 +19,10 @@ import { feedImageSrc } from '../utils/imageSize';
 
 // Only access localStorage on client-side
 const FOCUS_EASE = 'cubic-bezier(0.32, 0.72, 0, 1)';
+/** Pictures already loaded in this visit: a thread's next post shows its photo at once, with no fade from black. */
+const loadedSrcs = new Set<string>();
+/** How long a thread's post takes to slide into place after the finger lets go. */
+const THREAD_SLIDE_MS = 300;
 
 const checkHasScrolled = () => {
     try {
@@ -341,7 +345,7 @@ const FeedItem: React.FC<FeedItemProps> = ({
         const loadedShape = shown?.complete && shown.naturalWidth && shown.src === photoSrc ? shown.naturalWidth / shown.naturalHeight : null;
         setAspectRatio(loadedShape || activePost.aspectRatio || null);
         if (activePost.imageUrl !== prevImageRef.current) {
-            setImageLoaded(false);
+            setImageLoaded(!!photoSrc && loadedSrcs.has(photoSrc));
             prevImageRef.current = activePost.imageUrl;
         }
     }, [activePost?.id]);
@@ -471,7 +475,8 @@ const FeedItem: React.FC<FeedItemProps> = ({
     const handleVideoMetadata = (e: React.SyntheticEvent<HTMLVideoElement>) => { const v = e.currentTarget; if (v.videoWidth && v.videoHeight) { setAspectRatio(v.videoWidth / v.videoHeight); } };
     // A carousel tells the shape of the photo on screen itself (onActiveShape), not only the first one's.
     const handleGalleryLoad = () => setImageLoaded(true);
-    const handleImageLoad = (e: React.SyntheticEvent<HTMLImageElement>) => { setImageLoaded(true); const img = e.currentTarget; if (img.naturalWidth && img.naturalHeight) { setAspectRatio(img.naturalWidth / img.naturalHeight); } };
+    const handleImageLoad = (e: React.SyntheticEvent<HTMLImageElement>) => {
+        const src = e.currentTarget.getAttribute('src'); if (src) loadedSrcs.add(src); setImageLoaded(true); const img = e.currentTarget; if (img.naturalWidth && img.naturalHeight) { setAspectRatio(img.naturalWidth / img.naturalHeight); } };
 
     // Full screen shows the whole photo: the pan glides back to the middle from where it was
     // (stopping it at once made the photo jump), and starts again from the middle afterwards.
@@ -507,24 +512,35 @@ const FeedItem: React.FC<FeedItemProps> = ({
             : { type: 'followers', user: activePost.author });
     };
 
-    /** Sideways swipe through a thread's posts (a gallery swipes its photos first, then hands over at its ends). */
+    /** Sideways swipe through a thread's posts (owner 2026-12-15, option "B"): only the post's middle — its photo,
+     *  video or text card — follows the finger, with the next / previous post's beside it; the pill, the buttons and
+     *  the description stay where they are and only change to the new post's when it settles. A gallery swipes its
+     *  photos first and leaves the swipe past its first / last photo to the post (`passEdges`). */
     const [threadFromEnd, setThreadFromEnd] = useState(false);
+    const [slide, setSlide] = useState<{ x: number; animate: boolean }>({ x: 0, animate: false });
+    const slidingRef = useRef(false);
+    const slideTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    useEffect(() => () => { if (slideTimerRef.current) clearTimeout(slideTimerRef.current); }, []);
+    const hasThreadPost = (dir: 1 | -1) => !!thread && threadAt + dir >= 0 && threadAt + dir < thread.posts.length;
     const goThread = (dir: 1 | -1) => {
-        if (!thread) return false;
-        const next = threadAt + dir;
-        if (next < 0 || next >= thread.posts.length) return false;
-        setThreadIndex(next);
-        setThreadFromEnd(dir === -1);
-        containerRef.current?.animate?.(
-            [{ transform: `translateX(${dir * 48}px)`, opacity: 0.35 }, { transform: 'translateX(0)', opacity: 1 }],
-            { duration: 280, easing: FOCUS_EASE },
-        );
+        if (!thread || slidingRef.current || !hasThreadPost(dir)) return false;
+        slidingRef.current = true;
+        setSlide({ x: -dir * (containerRef.current?.clientWidth || containerDimensions.width), animate: true });
+        slideTimerRef.current = setTimeout(() => {
+            setThreadIndex(threadAt + dir);
+            setThreadFromEnd(dir === -1);
+            setGalleryIndex(0);
+            setSlide({ x: 0, animate: false });
+            slidingRef.current = false;
+        }, THREAD_SLIDE_MS);
         return true;
     };
+    // The photo shown in a thread post's gallery, for the one pill (thread + photos) the post draws itself.
+    const [galleryIndex, setGalleryIndex] = useState(0);
     const threadTouchRef = useRef<{ x: number; y: number; axis: 'x' | 'y' | null; dx: number } | null>(null);
     const threadTouch = thread && thread.posts.length > 1 ? {
         onTouchStart: (e: React.TouchEvent) => {
-            threadTouchRef.current = e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY, axis: null, dx: 0 } : null;
+            threadTouchRef.current = e.touches.length === 1 && !slidingRef.current ? { x: e.touches[0].clientX, y: e.touches[0].clientY, axis: null, dx: 0 } : null;
         },
         onTouchMove: (e: React.TouchEvent) => {
             const t = threadTouchRef.current;
@@ -534,12 +550,16 @@ const FeedItem: React.FC<FeedItemProps> = ({
                 if (Math.max(Math.abs(dx), Math.abs(dy)) < SWIPE_SLOP_PX) return;
                 t.axis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
             }
-            if (t.axis === 'x') t.dx = dx;
+            if (t.axis !== 'x') return;
+            t.dx = dx;
+            // Past the thread's first / last post it only gives a little.
+            setSlide({ x: hasThreadPost(dx < 0 ? 1 : -1) ? dx : dx * 0.25, animate: false });
         },
         onTouchEnd: () => {
             const t = threadTouchRef.current;
             threadTouchRef.current = null;
-            if (t?.axis === 'x' && Math.abs(t.dx) > 60) goThread(t.dx < 0 ? 1 : -1);
+            if (t?.axis !== 'x') return;
+            if (!(Math.abs(t.dx) > 60 && goThread(t.dx < 0 ? 1 : -1))) setSlide({ x: 0, animate: true });
         },
     } : {};
 
@@ -605,6 +625,56 @@ const FeedItem: React.FC<FeedItemProps> = ({
     // scenarioB: quoting user has their own full-size media; show quoted as miniature
     const isQuoteScenarioB = isQuote && quoterHasOwnMedia;
 
+    /** A text post's middle: its words big over the author's blurred picture (also a thread's neighbour post). */
+    const textCard = (p: Post, live: boolean) => (
+                            <div className="w-full h-full flex items-center justify-center p-8 bg-[#0a0a0a] relative overflow-hidden">
+                                <div className="absolute inset-0 z-0 pointer-events-none">
+                                    {/* Screen-sized and centred, so the full screen animation only trims it: resizing an
+                                        80 px blur on every frame made phones redraw it and the text post flickered. */}
+                                    <img src={p.author.avatarUrl} className="absolute left-1/2 top-1/2 w-[100vw] h-[100dvh] max-w-none -translate-x-1/2 -translate-y-1/2 object-cover blur-[80px] scale-[1.5] opacity-50 saturate-200 animate-pulse-slow" style={{ animationPlayState: live ? 'running' : 'paused' }} alt="" />
+                                    <div className="absolute inset-0 bg-gradient-to-b from-black/30 via-transparent to-black/60" />
+                                    <div className="absolute inset-0 bg-black/20" />
+                                </div>
+
+                                <div className="relative z-10 text-center max-w-sm">
+                                    <p className="text-3xl font-black text-white leading-tight tracking-tighter">{linkifyText(p.text)}</p>
+                                    {/* Visual Representation of Quoted Post in Text Mode */}
+                                    {p.quotedPost && (
+                                        <div className="mt-6 bg-white/10 backdrop-blur-md rounded-xl p-4 border border-white/10 text-left relative overflow-hidden">
+                                            <div className="flex items-center gap-2 mb-2">
+                                                <img src={p.quotedPost.author.avatarUrl} className="w-5 h-5 rounded-full" />
+                                                <span className="text-xs font-bold">{p.quotedPost.author.displayName}</span>
+                                            </div>
+                                            <p className="text-xs text-gray-200 line-clamp-3">{p.quotedPost.text}</p>
+                                            {p.quotedPost.imageUrl && (
+                                                <div className="mt-2 rounded-lg overflow-hidden h-20 w-full relative">
+                                                    <img src={p.quotedPost.thumbUrl || p.quotedPost.imageUrl} className="w-full h-full object-cover" />
+                                                </div>
+                                            )}
+                                        </div>
+                                    )}
+                                    {p.tags.length > 0 && (
+                                        <div className="mt-6 flex flex-wrap justify-center gap-2">
+                                            {p.tags.map(tag => <span key={tag} className="text-sm font-bold text-white/90 bg-white/10 px-3 py-1 rounded-full border border-white/20 backdrop-blur-md shadow-lg">#{tag}</span>)}
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
+    );
+    const slideTransition = slide.animate ? `transform ${THREAD_SLIDE_MS}ms ${FOCUS_EASE}` : 'none';
+    /** A thread's previous / next post beside this one while it slides: only its middle (photo, video's first frame,
+     *  or text card), as it will show once it settles — the same picture, so it is already loaded then. */
+    const threadPeek = (p: Post, dir: 1 | -1) => {
+        const keep = (e: React.SyntheticEvent<HTMLImageElement>) => { const src = e.currentTarget.getAttribute('src'); if (src) loadedSrcs.add(src); };
+        if (p.videoUrl) return p.imageUrl ? <img src={p.imageUrl} alt="" className={`block w-full h-full object-${fit}`} /> : <div className="w-full h-full bg-zinc-900" />;
+        if (p.images && p.images.length > 1) {
+            const i = dir === 1 ? 0 : p.images.length - 1;
+            return <img src={feedImageSrc(p.images[i], p.imageThumbs?.[i], p.imageRatios?.[i], fit)} alt="" className={`block w-full h-full object-${fit}`} onLoad={keep} />;
+        }
+        if (p.imageUrl) return <img src={feedImageSrc(p.imageUrl, p.thumbUrl, p.aspectRatio, fit)} alt="" className={`block w-full h-full object-${fit}`} onLoad={keep} />;
+        return textCard(p, false);
+    };
+
     return (
         // Each post covers its own top 1 px with a black strip (data-edge): on
         // phones the feed's height is not a whole number of screen pixels, so the
@@ -662,6 +732,14 @@ const FeedItem: React.FC<FeedItemProps> = ({
 
                     {/* Content Layer */}
                     <div className={`relative z-10 overflow-hidden bg-black transition-all flex items-center justify-center w-full h-full will-change-[border-radius,box-shadow,transform] ${isFocused ? 'rounded-[28px] shadow-[0_40px_160px_rgba(0,0,0,1)]' : 'rounded-none shadow-none'}`} style={{ transition: focusTransition }}>
+                        {/* A thread's neighbour posts, beside this one while it slides (only their middle). */}
+                        {thread && thread.posts.length > 1 && isActive && ([-1, 1] as const).map((dir) => hasThreadPost(dir) && (
+                            <div key={`${thread.posts[threadAt + dir].id}`} aria-hidden="true" data-thread-peek={dir} className="absolute inset-0 flex items-center justify-center pointer-events-none overflow-hidden"
+                                style={{ transform: `translateX(calc(${dir * 100}% + ${slide.x}px))`, transition: slideTransition }}>
+                                {threadPeek(thread.posts[threadAt + dir], dir)}
+                            </div>
+                        ))}
+                        <div data-thread-slide className="absolute inset-0 flex items-center justify-center" style={thread ? { transform: `translateX(${slide.x}px)`, transition: slideTransition } : undefined}>
                         {activePost.videoUrl ? (
                             shouldRenderVideo ? (
                                 <video
@@ -698,8 +776,9 @@ const FeedItem: React.FC<FeedItemProps> = ({
                                 onActiveShape={setAspectRatio}
                                 fit={fit}
                                 counterInHeader={galleryCounterInHeader}
-                                threadDots={thread ? { count: thread.posts.length, index: threadAt } : undefined}
-                                onEdgeSwipe={thread ? goThread : undefined}
+                                passEdges={!!thread && thread.posts.length > 1}
+                                hideCounter={!!thread}
+                                onIndexChange={setGalleryIndex}
                                 startAtEnd={!!thread && threadFromEnd}
                             />
                         ) : activePost.imageUrl && photoFrame ? (
@@ -727,41 +806,8 @@ const FeedItem: React.FC<FeedItemProps> = ({
                                 className={`pointer-events-none block w-full h-full transition-opacity duration-200 ${imageLoaded ? 'opacity-100' : 'opacity-0'} object-${fit}`}
                                 onLoad={handleImageLoad}
                             />
-                        ) : (
-                            <div className="w-full h-full flex items-center justify-center p-8 bg-[#0a0a0a] relative overflow-hidden">
-                                <div className="absolute inset-0 z-0 pointer-events-none">
-                                    {/* Screen-sized and centred, so the full screen animation only trims it: resizing an
-                                        80 px blur on every frame made phones redraw it and the text post flickered. */}
-                                    <img src={activePost.author.avatarUrl} className="absolute left-1/2 top-1/2 w-[100vw] h-[100dvh] max-w-none -translate-x-1/2 -translate-y-1/2 object-cover blur-[80px] scale-[1.5] opacity-50 saturate-200 animate-pulse-slow" style={{ animationPlayState: isActive ? 'running' : 'paused' }} alt="" />
-                                    <div className="absolute inset-0 bg-gradient-to-b from-black/30 via-transparent to-black/60" />
-                                    <div className="absolute inset-0 bg-black/20" />
-                                </div>
-
-                                <div className="relative z-10 text-center max-w-sm">
-                                    <p className="text-3xl font-black text-white leading-tight tracking-tighter">{linkifyText(activePost.text)}</p>
-                                    {/* Visual Representation of Quoted Post in Text Mode */}
-                                    {activePost.quotedPost && (
-                                        <div className="mt-6 bg-white/10 backdrop-blur-md rounded-xl p-4 border border-white/10 text-left relative overflow-hidden">
-                                            <div className="flex items-center gap-2 mb-2">
-                                                <img src={activePost.quotedPost.author.avatarUrl} className="w-5 h-5 rounded-full" />
-                                                <span className="text-xs font-bold">{activePost.quotedPost.author.displayName}</span>
-                                            </div>
-                                            <p className="text-xs text-gray-200 line-clamp-3">{activePost.quotedPost.text}</p>
-                                            {activePost.quotedPost.imageUrl && (
-                                                <div className="mt-2 rounded-lg overflow-hidden h-20 w-full relative">
-                                                    <img src={activePost.quotedPost.thumbUrl || activePost.quotedPost.imageUrl} className="w-full h-full object-cover" />
-                                                </div>
-                                            )}
-                                        </div>
-                                    )}
-                                    {activePost.tags.length > 0 && (
-                                        <div className="mt-6 flex flex-wrap justify-center gap-2">
-                                            {activePost.tags.map(tag => <span key={tag} className="text-sm font-bold text-white/90 bg-white/10 px-3 py-1 rounded-full border border-white/20 backdrop-blur-md shadow-lg">#{tag}</span>)}
-                                        </div>
-                                    )}
-                                </div>
-                            </div>
-                        )}
+                        ) : textCard(activePost, isActive)}
+                        </div>
                     </div>
 
 
@@ -782,16 +828,24 @@ const FeedItem: React.FC<FeedItemProps> = ({
                 </div>
             </div>
 
-            {thread && !(activePost.images && activePost.images.length > 1) && (
-                <div
-                    data-thread-dots={galleryCounterInHeader ? 'header' : 'under-header'}
-                    aria-label={`Post ${threadAt + 1} of ${thread.posts.length} in this thread`}
-                    className={`absolute left-1/2 -translate-x-1/2 z-[55] flex items-center gap-1 rounded-full bg-black/45 backdrop-blur-xl border border-white/15 pointer-events-none transition-opacity duration-300 ${galleryCounterInHeader ? 'h-7 px-2.5' : 'h-6 px-2.5'} ${isFocused ? 'opacity-0' : 'opacity-100'}`}
-                    style={{ top: `calc(${galleryCounterInHeader ? 13 : 51}px + env(safe-area-inset-top, 0px))` }}
-                >
-                    <ThreadDots count={thread.posts.length} index={threadAt} />
-                </div>
-            )}
+            {/* A thread's pill: always the same element (only its dots change), so it never redraws when the post
+                changes; with several photos, the thread's dots, a thin line, then the photos' (design "D1"). */}
+            {thread && (() => {
+                const photos = activePost.images && activePost.images.length > 1 ? activePost.images.length : 0;
+                const where = galleryCounterInHeader ? 'header' : 'under-header';
+                return (
+                    <div
+                        data-thread-dots={photos ? undefined : where}
+                        data-gallery-counter={photos ? where : undefined}
+                        aria-label={photos ? `Photo ${Math.min(galleryIndex, photos - 1) + 1} of ${photos}` : `Post ${threadAt + 1} of ${thread.posts.length} in this thread`}
+                        className={`absolute left-1/2 -translate-x-1/2 z-[55] flex items-center ${photos ? 'gap-1.5' : 'gap-1'} rounded-full bg-black/45 backdrop-blur-xl border border-white/15 text-white pointer-events-none transition-opacity duration-300 ${galleryCounterInHeader ? 'h-7 px-2.5' : 'h-6 px-2.5'} ${isFocused ? 'opacity-0' : 'opacity-100'}`}
+                        style={{ top: `calc(${galleryCounterInHeader ? 13 : 51}px + env(safe-area-inset-top, 0px))` }}
+                    >
+                        <span data-thread-dots-in-gallery={photos ? true : undefined} className="flex"><ThreadDots count={thread.posts.length} index={threadAt} /></span>
+                        {photos > 0 && <><span className="w-px h-3 bg-white/25 mx-0.5" /><PhotoDots count={photos} index={Math.min(galleryIndex, photos - 1)} /></>}
+                    </div>
+                );
+            })()}
 
             {isCoveredByWarning && (
                 <div data-testid="content-warning" className="absolute inset-0 z-[45] flex flex-col items-center justify-center gap-3 px-10 text-center bg-black/60 backdrop-blur-3xl" onClick={(e) => e.stopPropagation()}>

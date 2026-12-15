@@ -152,3 +152,37 @@ test('a grid tile of a thread shows two speech bubbles and its number of posts a
   expect(t.x + t.width - (b.x + b.width)).toBeLessThan(10);
   expect(t.y + t.height - (b.y + b.height)).toBeLessThan(10);
 });
+
+// Owner 2026-12-15 (option "B"): moving through a thread, only the post's middle slides with the finger; the pill,
+// the buttons and the description stay put (the pill is never drawn again: same element) and just change.
+test('a thread slides only its middle; the pill and the buttons stay put', async ({ page }) => {
+  await open(page);
+  const pill = active(page).locator('[data-thread-dots]');
+  await expect(pill).toHaveAttribute('aria-label', 'Post 1 of 3 in this thread');
+  await pill.evaluate((el) => { (window as any).__pill = el; });
+  const buttons = page.locator('div[class*="right-[10px]"][class*="w-[44px]"]').first();
+  const buttonsAt = await buttons.boundingBox();
+  const pillAt = await pill.boundingBox();
+
+  const cdp = await page.context().newCDPSession(page);
+  const y = 300;
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 320, y }] });
+  for (let i = 1; i <= 6; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 320 - 20 * i, y }] });
+  await page.waitForTimeout(100);
+  // Mid-swipe: the middle follows the finger and the next post shows beside it; nothing else moved.
+  const slid = await active(page).locator('[data-thread-slide]').boundingBox();
+  expect(slid!.x).toBeLessThan(-100);
+  const peek = await active(page).locator('[data-thread-peek="1"]').boundingBox();
+  expect(peek!.x).toBeLessThan(390);
+  expect(await buttons.boundingBox()).toEqual(buttonsAt);
+  expect(await pill.boundingBox()).toEqual(pillAt);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await page.waitForTimeout(500);
+
+  await expect(active(page)).toContainText('Second post of the thread.');
+  const samePill = await active(page).locator('[data-gallery-counter]').evaluate((el) => el === (window as any).__pill);
+  expect(samePill).toBe(true);
+  expect(await active(page).locator('[data-gallery-counter]').boundingBox().then((b) => Math.abs(b!.y - pillAt!.y))).toBeLessThan(1);
+  expect(await buttons.boundingBox()).toEqual(buttonsAt);
+  expect((await active(page).locator('[data-thread-slide]').boundingBox())!.x).toBe(0);
+});

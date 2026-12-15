@@ -14,6 +14,15 @@ export const ThreadDots: React.FC<{ count: number; index: number }> = ({ count, 
     </span>
 );
 
+/** A carousel's dots: the photo on screen is a small white pill with its number. */
+export const PhotoDots: React.FC<{ count: number; index: number }> = ({ count, index }) => (
+    <span className="flex items-center gap-1.5">
+        {Array.from({ length: count }).map((_, idx) => idx === index
+            ? <span key={idx} data-gallery-dot="on" className="h-[14px] min-w-[18px] px-1 rounded-full bg-white text-black text-[9px] font-black tabular-nums flex items-center justify-center">{idx + 1}</span>
+            : <span key={idx} className="w-[5px] h-[5px] rounded-full bg-white/40" />)}
+    </span>
+);
+
 interface ImageGalleryProps {
     images: string[];
     /** Aligned with `images`: each photo's small copy and shape, to load the small one when it looks the same. */
@@ -32,15 +41,17 @@ interface ImageGalleryProps {
      *  the app's header (Home, whose header has the feed pill) or inside the header bar (a post opened from a
      *  profile, a notification or search: room between ← and the bell). Always centred on the screen. */
     counterInHeader?: boolean;
-    /** Part of a thread shown as a carousel (owner 2026-12-15): its dots lead the same pill, and a swipe past the
-     *  first or last photo moves to the thread's previous / next post. */
-    threadDots?: { count: number; index: number };
-    onEdgeSwipe?: (dir: 1 | -1) => void;
+    /** Part of a thread shown as a carousel (owner 2026-12-15): a swipe past the first or last photo is left to the
+     *  post (FeedItem), which slides to the thread's previous / next post. */
+    passEdges?: boolean;
+    /** The post draws the counter itself (a thread: one pill for the thread and the photos, so it never redraws). */
+    hideCounter?: boolean;
+    onIndexChange?: (index: number) => void;
     /** Coming back from the thread's next post: start on the last photo, so going back retraces the way forward. */
     startAtEnd?: boolean;
 }
 
-export const ImageGallery: React.FC<ImageGalleryProps> = React.memo(({ images, thumbs, ratios, alts, isActive, isFocused, onImageLoad, onActiveShape, fit = 'cover', counterInHeader = false, threadDots, onEdgeSwipe, startAtEnd }) => {
+export const ImageGallery: React.FC<ImageGalleryProps> = React.memo(({ images, thumbs, ratios, alts, isActive, isFocused, onImageLoad, onActiveShape, fit = 'cover', counterInHeader = false, passEdges, hideCounter, onIndexChange, startAtEnd }) => {
     const [activeImageIndex, setActiveImageIndex] = useState(startAtEnd ? Math.max(0, images.length - 1) : 0);
     const [galleryDragOffset, setGalleryDragOffset] = useState(0);
     const isDraggingGallery = useRef(false);
@@ -51,6 +62,7 @@ export const ImageGallery: React.FC<ImageGalleryProps> = React.memo(({ images, t
     // Each photo's shape as loaded (the picture's own), else Bluesky's; told for the photo on screen.
     const [loadedShapes, setLoadedShapes] = useState<Record<number, number>>({});
     const activeShape = loadedShapes[activeImageIndex] ?? ratios?.[activeImageIndex];
+    useEffect(() => { onIndexChange?.(activeImageIndex); }, [activeImageIndex, onIndexChange]);
     useEffect(() => { if (activeShape) onActiveShape?.(activeShape); }, [activeShape, onActiveShape]);
 
     return (
@@ -76,6 +88,12 @@ export const ImageGallery: React.FC<ImageGalleryProps> = React.memo(({ images, t
                     galleryAxis.current = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
                 }
                 if (galleryAxis.current === 'y') return;
+                // At the first / last photo, a swipe outwards belongs to the thread: let the post have it.
+                if (passEdges && ((dx > 0 && activeImageIndex === 0) || (dx < 0 && activeImageIndex === images.length - 1))) {
+                    galleryDragX.current = 0;
+                    setGalleryDragOffset(0);
+                    return;
+                }
                 galleryDragX.current = dx;
                 setGalleryDragOffset(dx);
                 e.stopPropagation();
@@ -87,8 +105,6 @@ export const ImageGallery: React.FC<ImageGalleryProps> = React.memo(({ images, t
                     setActiveImageIndex(prev => prev + 1);
                 } else if (galleryDragX.current > threshold && activeImageIndex > 0) {
                     setActiveImageIndex(prev => prev - 1);
-                } else if (Math.abs(galleryDragX.current) > threshold) {
-                    onEdgeSwipe?.(galleryDragX.current < 0 ? 1 : -1);
                 }
                 galleryDragX.current = 0;
                 setGalleryDragOffset(0);
@@ -127,19 +143,14 @@ export const ImageGallery: React.FC<ImageGalleryProps> = React.memo(({ images, t
             {/* The counter pill (design "D1", owner 2026-12-15, docs/design/round-12-15/carousel-dots.png): only dots,
                 one per picture, centred at the top; the dot of the picture on screen stretches into a small white pill
                 with its number. In a thread, the thread's dots first, a thin line, then these. */}
-            <div
+            {!hideCounter && <div
                 data-gallery-counter={counterInHeader ? 'header' : 'under-header'}
                 aria-label={`Photo ${activeImageIndex + 1} of ${images.length}`}
                 className={`absolute left-1/2 -translate-x-1/2 z-[1] flex items-center gap-1.5 rounded-full bg-black/45 backdrop-blur-xl border border-white/15 text-white pointer-events-none transition-opacity duration-300 ${counterInHeader ? 'h-7 px-2.5' : 'h-6 px-2.5'} ${isFocused ? 'opacity-0' : 'opacity-100'}`}
                 style={{ top: `calc(${counterInHeader ? 13 : 51}px + env(safe-area-inset-top, 0px))` }}
             >
-                {threadDots && <><span data-thread-dots-in-gallery><ThreadDots count={threadDots.count} index={threadDots.index} /></span><span className="w-px h-3 bg-white/25 mx-0.5" /></>}
-                <span className="flex items-center gap-1.5">
-                    {images.map((_, idx) => idx === activeImageIndex
-                        ? <span key={idx} data-gallery-dot="on" className="h-[14px] min-w-[18px] px-1 rounded-full bg-white text-black text-[9px] font-black tabular-nums flex items-center justify-center">{idx + 1}</span>
-                        : <span key={idx} className="w-[5px] h-[5px] rounded-full bg-white/40" />)}
-                </span>
-            </div>
+                <PhotoDots count={images.length} index={activeImageIndex} />
+            </div>}
         </div>
     );
 });
