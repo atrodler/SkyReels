@@ -16,6 +16,7 @@ import { hapticLight } from '../services/capacitor';
 import { useBackOverlay } from '../hooks/useBackState';
 import { recordView, HISTORY_SEEN_MS } from '../utils/viewHistory';
 import { feedImageSrc } from '../utils/imageSize';
+import TextPostCard from './TextPostCard';
 
 // Only access localStorage on client-side
 const FOCUS_EASE = 'cubic-bezier(0.32, 0.72, 0, 1)';
@@ -23,6 +24,10 @@ const FOCUS_EASE = 'cubic-bezier(0.32, 0.72, 0, 1)';
 const loadedSrcs = new Set<string>();
 /** How long a thread's post takes to slide into place after the finger lets go. */
 const THREAD_SLIDE_MS = 300;
+/** A text post's words end this far above the post's bottom (+ bottomOffset): the author line and its margins. */
+const TEXT_POST_BOTTOM = 76;
+/** …and this much higher when it quotes a post (the quoted post's card under the author). */
+const TEXT_POST_QUOTE = 56;
 
 const checkHasScrolled = () => {
     try {
@@ -625,41 +630,22 @@ const FeedItem: React.FC<FeedItemProps> = ({
     // scenarioB: quoting user has their own full-size media; show quoted as miniature
     const isQuoteScenarioB = isQuote && quoterHasOwnMedia;
 
-    /** A text post's middle: its words big over the author's blurred picture (also a thread's neighbour post). */
+    /** A text post's middle (also a thread's neighbour post): its words as big as fit, in the style chosen in
+     *  Settings (owner 2026-12-15, docs/specs/feed.md "Text-only posts"). Under them: the author line, and the
+     *  quoted post's card when it quotes one. */
     const textCard = (p: Post, live: boolean) => (
-                            <div className="w-full h-full flex items-center justify-center p-8 bg-[#0a0a0a] relative overflow-hidden">
-                                <div className="absolute inset-0 z-0 pointer-events-none">
-                                    {/* Screen-sized and centred, so the full screen animation only trims it: resizing an
-                                        80 px blur on every frame made phones redraw it and the text post flickered. */}
-                                    <img src={p.author.avatarUrl} className="absolute left-1/2 top-1/2 w-[100vw] h-[100dvh] max-w-none -translate-x-1/2 -translate-y-1/2 object-cover blur-[80px] scale-[1.5] opacity-50 saturate-200 animate-pulse-slow" style={{ animationPlayState: live ? 'running' : 'paused' }} alt="" />
-                                    <div className="absolute inset-0 bg-gradient-to-b from-black/30 via-transparent to-black/60" />
-                                    <div className="absolute inset-0 bg-black/20" />
-                                </div>
-
-                                <div className="relative z-10 text-center max-w-sm">
-                                    <p className="text-3xl font-black text-white leading-tight tracking-tighter">{linkifyText(p.text)}</p>
-                                    {/* Visual Representation of Quoted Post in Text Mode */}
-                                    {p.quotedPost && (
-                                        <div className="mt-6 bg-white/10 backdrop-blur-md rounded-xl p-4 border border-white/10 text-left relative overflow-hidden">
-                                            <div className="flex items-center gap-2 mb-2">
-                                                <img src={p.quotedPost.author.avatarUrl} className="w-5 h-5 rounded-full" />
-                                                <span className="text-xs font-bold">{p.quotedPost.author.displayName}</span>
-                                            </div>
-                                            <p className="text-xs text-gray-200 line-clamp-3">{p.quotedPost.text}</p>
-                                            {p.quotedPost.imageUrl && (
-                                                <div className="mt-2 rounded-lg overflow-hidden h-20 w-full relative">
-                                                    <img src={p.quotedPost.thumbUrl || p.quotedPost.imageUrl} className="w-full h-full object-cover" />
-                                                </div>
-                                            )}
-                                        </div>
-                                    )}
-                                    {p.tags.length > 0 && (
-                                        <div className="mt-6 flex flex-wrap justify-center gap-2">
-                                            {p.tags.map(tag => <span key={tag} className="text-sm font-bold text-white/90 bg-white/10 px-3 py-1 rounded-full border border-white/20 backdrop-blur-md shadow-lg">#{tag}</span>)}
-                                        </div>
-                                    )}
-                                </div>
-                            </div>
+        <TextPostCard
+            post={p}
+            live={live}
+            textStyle={settings?.textStyle ?? 'sans'}
+            align={settings?.textAlign ?? 'left'}
+            width={containerDimensions.width}
+            height={containerDimensions.height}
+            bottom={TEXT_POST_BOTTOM + bottomOffset + (p.quotedPost ? TEXT_POST_QUOTE : 0)}
+            focus={live && isFocused ? focusSize() : null}
+            onHandleClick={live ? handleInTextHandleClick : undefined}
+            onTagClick={live ? handleInTextTagClick : undefined}
+        />
     );
     const slideTransition = slide.animate ? `transform ${THREAD_SLIDE_MS}ms ${FOCUS_EASE}` : 'none';
     /** A thread's previous / next post beside this one while it slides: only its middle (photo, video's first frame,
@@ -866,7 +852,8 @@ const FeedItem: React.FC<FeedItemProps> = ({
                 </div>
             )}
 
-            <div className={`absolute bottom-0 left-0 right-0 h-1/3 bg-gradient-to-t from-black/80 via-black/30 to-transparent pointer-events-none z-40 transition-opacity duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] ${shouldHideOverlay ? 'opacity-0' : 'opacity-100'}`} />
+            {/* Not over a text post's words (they end above the author line; the shade greyed their last lines). */}
+            <div style={isTextOnly ? { height: TEXT_POST_BOTTOM + bottomOffset } : undefined} className={`absolute bottom-0 left-0 right-0 ${isTextOnly ? '' : 'h-1/3'} bg-gradient-to-t from-black/80 via-black/30 to-transparent pointer-events-none z-40 transition-opacity duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] ${shouldHideOverlay ? 'opacity-0' : 'opacity-100'}`} />
 
             <div className={`absolute inset-0 pointer-events-none z-50 transition-opacity duration-200 ${shouldHideOverlay ? 'opacity-0' : 'opacity-100'}`}>
                 {activePost.videoUrl && (isPaused || pendingPause) && (
@@ -919,10 +906,11 @@ const FeedItem: React.FC<FeedItemProps> = ({
                     )}
 
                     <div className={`w-full text-white pr-2 ${shouldHideOverlay ? 'pointer-events-none' : 'pointer-events-auto'}`}>
-                        <div className={`text-[12.5px] leading-normal transition-all duration-300 font-normal drop-shadow-[0_2px_4px_rgba(0,0,0,1)] ${isExpanded ? '' : 'line-clamp-3'}`} onClick={(e) => { e.stopPropagation(); setIsExpanded(!isExpanded); }}>
+                        {/* A text-only post's words are in its middle now (TextPostCard), not repeated here. */}
+                        {!isTextOnly && <div className={`text-[12.5px] leading-normal transition-all duration-300 font-normal drop-shadow-[0_2px_4px_rgba(0,0,0,1)] ${isExpanded ? '' : 'line-clamp-3'}`} onClick={(e) => { e.stopPropagation(); setIsExpanded(!isExpanded); }}>
                             {linkifyText(primaryText, handleInTextHandleClick, activePost.facets, handleInTextTagClick)}
                             {activePost.tags.map(tag => <span key={tag} className="font-medium text-white/80 ml-1.5">#{tag}</span>)}
-                        </div>
+                        </div>}
 
                         {/* Scenario B: quoting user has their own full-size media. Show quoted post as miniature card below quoting text. */}
                         {isQuoteScenarioB && activePost.quotedPost && (

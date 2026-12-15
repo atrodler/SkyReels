@@ -13,7 +13,7 @@ import {
     type SaveFn, LabelersPage, MutedAccountsPage, BlockedAccountsPage, ModerationListsPage, SubscriptionsPage,
     PushPage, InterestsPage, LanguagesPage, BirthdayPage, TwoFactorPage,
 } from './SettingsPages';
-import { languageName, type DeviceSettings } from '../utils/deviceSettings';
+import { languageName, type DeviceSettings, type TextPostStyle, type TextPostAlign } from '../utils/deviceSettings';
 import {
     usePreferencesQuery, usePreferencesMutation,
     useNotificationPreferencesQuery, useNotificationPreferenceMutation,
@@ -74,6 +74,19 @@ const THREAD_SORT_OPTIONS: (Option & { value: ThreadSort })[] = [
     { value: 'newest', label: 'Newest', short: 'Newest', icon: 'Clock', caption: 'The latest replies first.' },
     { value: 'most-likes', label: 'Most liked', short: 'Most liked', icon: 'Heart', caption: 'Replies with the most likes first.' },
     { value: 'random', label: 'Random', short: 'Random', icon: 'Shuffle', caption: 'Replies in a different order each time.' },
+];
+
+/** Text-only posts in the full post view (owner 2026-12-15, docs/specs/feed.md): each style is a font with its own background. */
+const TEXT_STYLE_OPTIONS: Option[] = [
+    { value: 'sans', label: 'Sans', short: 'Sans', icon: 'Type', caption: 'Inter, on the author’s profile glow.' },
+    { value: 'serif', label: 'Serif', short: 'Serif', icon: 'Quote', caption: 'Newsreader with a big quote mark, on graphite.' },
+    { value: 'mono', label: 'Mono', short: 'Mono', icon: 'CodeXml', caption: 'JetBrains Mono, on graphite.' },
+];
+const TEXT_ALIGN_OPTIONS: Option[] = [
+    { value: 'left', label: 'Left', short: 'Left', icon: 'TextAlignStart', caption: 'Lines start at the left edge.' },
+    { value: 'center', label: 'Centred', short: 'Centred', icon: 'TextAlignCenter', caption: 'Lines centred.' },
+    { value: 'right', label: 'Right', short: 'Right', icon: 'TextAlignEnd', caption: 'Lines end at the right edge.' },
+    { value: 'justify', label: 'Justified', short: 'Justified', icon: 'TextAlignJustify', caption: 'Straight edges on both sides; long words split with hyphens.' },
 ];
 
 /** Bluesky's notification categories. `include` ones can be limited to
@@ -618,6 +631,8 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
                     },
                     homeToggle('hideReposts', 'Hide Reposts', 'Repeat', 'Following feed'),
                     homeToggle('hideQuotePosts', 'Hide Quote Posts', 'Quote', 'Following feed'),
+                    { id: 'textStyle', label: 'Text Post Style', icon: 'Type', kind: 'choice', description: 'How text-only posts look', options: TEXT_STYLE_OPTIONS, value: settings.textStyle ?? 'sans', onSelect: (v: string) => updateDevice({ textStyle: v as TextPostStyle }) },
+                    { id: 'textAlign', label: 'Text Post Alignment', icon: 'TextAlignStart', kind: 'choice', description: 'For text-only posts', options: TEXT_ALIGN_OPTIONS, value: settings.textAlign ?? 'left', onSelect: (v: string) => updateDevice({ textAlign: v as TextPostAlign }) },
                     { id: 'hideTextOnly', label: 'Hide Text-Only Posts', icon: 'Type', kind: 'toggle', value: !!settings.hideTextOnly, description: 'Only photos and videos in the feed', onSelect: (on: boolean) => onUpdateSetting('hideTextOnly', on) },
                     { id: 'hideLive', label: 'Hide Live Events', icon: 'Radio', kind: 'toggle', description: 'Live event banners in Bluesky apps', value: !!prefs?.liveEventPreferences?.hideAllFeeds, loading, onSelect: toggleLive },
                     { id: 'autoplay', label: 'Autoplay Videos', icon: 'CirclePlay', kind: 'toggle', description: 'Off: tap a video to play it', value: settings.autoplayVideos !== false, onSelect: (on: boolean) => updateDevice({ autoplayVideos: on }) },

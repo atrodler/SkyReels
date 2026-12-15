@@ -51,6 +51,7 @@
 
 10. **Very fast taps right after closing a back step.** Seen in a test (2026-12-15): closing the composer's draft question and opening it again within a few milliseconds, then closing it, closed the whole composer (the first close's history step is still on its way). A person can't tap that fast; worth a look in `services/backNavigation.ts` some day.
 11. **"Video" (and one other feed) stuck on the same posts in one browser only (owner 2026-12-15).** Chrome on the phone, where SkyReels is installed as an app, and its normal tab: every refresh returned exactly the same posts; incognito on the same phone, and desktop, were fine. Clearing Chrome's browsing data didn't help (installed apps keep their data); *Site settings → All sites → SkyReels → Clear & reset* fixed it, so something SkyReels had stored was the cause, but that data is gone and it's unknown which. Stored things that change what feeds get: Settings → Languages (`skyreels_device_settings.contentLanguages`), the saved place (`skyreels_bsky_geolocation`), the stored session (`SKYREELS_SESSIONS`), the saved query cache (IndexedDB). Same day, before the fix: a failed refresh now says why (it didn't show), and requests carry the device/session ids Bluesky's app sends (`services/deviceIds.ts`). If it happens again, find which stored value before clearing. A "clear this device's data" option in Settings was proposed (`docs/design/settings/clear-device.png`) and rejected by the owner (2026-12-15): don't add it.
+12. **Fonts come from Google Fonts** (`index.html`: Inter, JetBrains Mono, Newsreader, Noto Color Emoji). Without internet (e.g. the APK offline) they fall back to the phone's fonts, so the text-post styles (`docs/specs/feed.md`) lose their look. All are free (OFL / Apache 2.0) and may be shipped inside the app: bundle them (e.g. `@fontsource` packages or files in `public/fonts`) and drop the Google links. Check every screenshot after, since Inter would then come from another file.
 
 ## 3. Missing features
 
@@ -122,6 +123,7 @@ Measured by `npm run perf` (budgets that fail if it gets heavier; numbers per ph
 - **After a scripted edit, read the diff**: a text that appears twice in a file can be replaced in the wrong place.
 
 ## Recently done
+- 2026-12-15: text-only posts in three styles chosen in Settings (Text Post Style: Sans = Inter on the author's profile glow, Serif = Newsreader with a big quote mark on graphite, Mono = JetBrains Mono on graphite; Text Post Alignment: left, centred, right, justified); the words are as big as fit and no longer repeated under the author (`components/TextPostCard.tsx`, `tests/textposts.spec.ts`).
 - 2026-12-15: New post: a first screen (upload video or photos, record video, take picture, Skip to text) before the composer, which is unchanged; a video shows its length, red over 3 minutes.
 - 2026-12-15: the five tests that failed only under load fixed (they wait for the state now); `knip` clean again (an unused icon alias and two settings written as copies of others).
 - 2026-12-15: full suite (3 workers, 11.9 min): 398 passed, 2 skipped, 1 timing failure (the notice test above, passes alone).

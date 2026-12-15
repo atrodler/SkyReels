@@ -1,0 +1,110 @@
+import React, { useLayoutEffect, useRef, useState } from 'react';
+import ProfileGlow, { useGlow } from './ProfileGlow';
+import { linkifyText } from '../utils/richtext';
+import type { Post } from '../types';
+import type { TextPostAlign, TextPostStyle } from '../utils/deviceSettings';
+
+/**
+ * A text-only post's middle in the full post view (owner 2026-12-15, docs/specs/feed.md "Text-only posts",
+ * mockups docs/design/text-posts/): three styles, each tied to its font and background, chosen in Settings.
+ * The words fill the free space between the top buttons, the author line and the actions column: the
+ * largest size that fits, so a 300-character post still fits and a short one grows.
+ */
+const STYLES: Record<TextPostStyle, { family: string; weight: number; lineHeight: number; max: number; tracking: string; color: string }> = {
+    sans: { family: "'Inter', sans-serif", weight: 600, lineHeight: 1.27, max: 46, tracking: '-0.01em', color: '#fafafa' },
+    serif: { family: "'Newsreader', Georgia, serif", weight: 500, lineHeight: 1.22, max: 50, tracking: '0', color: '#eef0f3' },
+    mono: { family: "'JetBrains Mono', monospace", weight: 500, lineHeight: 1.42, max: 38, tracking: '0', color: '#eef0f3' },
+};
+const MIN_SIZE = 12;
+/** Graphite (serif and mono): cool dark grey with a faint paper grain. */
+const GRAPHITE = '#18191c';
+const GRAIN = `url("data:image/svg+xml;utf8,${encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .5 0'/></filter><rect width='160' height='160' filter='url(#n)'/></svg>")}")`;
+
+/** Where the words go while the post's buttons show: under the top buttons, above the author line, left of the actions. */
+const TOP = 'calc(72px + env(safe-area-inset-top, 0px))';
+const LEFT = 18;
+const RIGHT = 66;
+/** In full screen (no buttons): this far from the box's edges. */
+const FOCUS_PAD = 24;
+
+interface Props {
+    post: Post;
+    /** The post on screen (its links answer taps). A thread's neighbour sliding in is not. */
+    live: boolean;
+    textStyle: TextPostStyle;
+    align: TextPostAlign;
+    /** The post's size (px): the background keeps it, so full screen only trims it (no redraw per frame). */
+    width: number;
+    height: number;
+    /** Room under the words: the author line, the dock... (px). */
+    bottom: number;
+    /** Full screen: the box's final size, so the words fit it at once. */
+    focus?: { w: number; h: number } | null;
+    onHandleClick?: (handle: string) => void;
+    onTagClick?: (tag: string) => void;
+}
+
+const TextPostCard: React.FC<Props> = ({ post, live, textStyle, align, width, height, bottom, focus, onHandleClick, onTagClick }) => {
+    const st = STYLES[textStyle] ?? STYLES.sans;
+    const glow = useGlow(textStyle === 'sans' ? post.author : null);
+    const boxRef = useRef<HTMLDivElement>(null);
+    const textRef = useRef<HTMLParagraphElement>(null);
+    const [size, setSize] = useState(st.max);
+    const [fontsReady, setFontsReady] = useState(() => typeof document === 'undefined' || !document.fonts || document.fonts.status === 'loaded');
+    useLayoutEffect(() => {
+        if (fontsReady || !document.fonts) return;
+        let alive = true;
+        document.fonts.ready.then(() => { if (alive) setFontsReady(true); });
+        return () => { alive = false; };
+    }, [fontsReady]);
+
+    // The largest whole size that fits (a binary search: a few layouts of one paragraph).
+    const fw = focus?.w ?? 0, fh = focus?.h ?? 0;
+    useLayoutEffect(() => {
+        const box = boxRef.current, p = textRef.current;
+        if (!box || !p || !box.clientHeight || !box.clientWidth) return;
+        const fits = (s: number) => { p.style.fontSize = `${s}px`; return p.offsetHeight <= box.clientHeight && p.scrollWidth <= box.clientWidth; };
+        let lo = MIN_SIZE, hi = st.max;
+        if (fits(hi)) lo = hi;
+        else {
+            while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (fits(mid)) lo = mid; else hi = mid; }
+        }
+        p.style.fontSize = `${lo}px`;
+        setSize(lo);
+    }, [post.text, post.tags.join(' '), textStyle, align, width, height, bottom, fw, fh, fontsReady, st.max]);
+
+    const box: React.CSSProperties = focus
+        ? { left: '50%', top: '50%', width: Math.max(0, focus.w - FOCUS_PAD * 2), height: Math.max(0, focus.h - FOCUS_PAD * 2), transform: 'translate(-50%, -50%)' }
+        : { left: LEFT, right: RIGHT, top: TOP, bottom };
+    const tags = post.tags.filter((t) => !post.text.toLowerCase().includes(`#${t.toLowerCase()}`));
+
+    return (
+        <div data-text-post={textStyle} data-text-align={align} className="w-full h-full relative overflow-hidden bg-black">
+            {/* Post-sized and centred, so the full screen animation only trims it. */}
+            <div aria-hidden className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 pointer-events-none overflow-hidden" style={{ width: width || '100%', height: height || '100%', background: textStyle === 'sans' ? '#000' : GRAPHITE }}>
+                {textStyle === 'sans'
+                    ? <ProfileGlow glow={glow} height={height || 800} />
+                    : <div data-text-grain className="absolute inset-0" style={{ backgroundImage: GRAIN, opacity: 0.125, mixBlendMode: 'screen' }} />}
+            </div>
+            <div className="absolute flex flex-col pointer-events-none" style={box}>
+                {textStyle === 'serif' && (
+                    <div aria-hidden data-text-quote className="leading-none select-none flex-shrink-0" style={{ color: '#a9b0bb', fontFamily: st.family, fontSize: 96, height: 54, margin: '-8px 0 4px -4px', textAlign: align === 'right' ? 'right' : align === 'center' ? 'center' : 'left' }}>“</div>
+                )}
+                <div ref={boxRef} className="flex-1 min-h-0 flex flex-col justify-center overflow-hidden">
+                    <p
+                        ref={textRef}
+                        data-text-size={size}
+                        lang={post.langs?.[0] || undefined}
+                        className={`whitespace-pre-line [overflow-wrap:anywhere] ${live ? '[&_a]:pointer-events-auto [&_span]:pointer-events-auto' : ''}`}
+                        style={{ fontFamily: st.family, fontWeight: st.weight, lineHeight: st.lineHeight, letterSpacing: st.tracking, color: st.color, fontSize: size, textAlign: align, hyphens: align === 'justify' ? 'auto' : 'manual', WebkitHyphens: align === 'justify' ? 'auto' : 'manual' } as React.CSSProperties}
+                    >
+                        {linkifyText(post.text, onHandleClick, post.facets, onTagClick)}
+                        {tags.map((tag) => <span key={tag} className="text-white/70"> #{tag}</span>)}
+                    </p>
+                </div>
+            </div>
+        </div>
+    );
+};
+
+export default TextPostCard;

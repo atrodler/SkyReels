@@ -75,6 +75,8 @@ export interface Post {
   quotedPost?: Post; // Embedded quoted post
   quoterHasOwnMedia?: boolean; // true when the quoting user provided their own media (recordWithMedia embed)
   tags: string[];
+  /** The languages the author tagged the post with (BCP-47, e.g. "en"). */
+  langs?: string[];
   labels?: string[]; // Added for content moderation/filtering
   storyMeta?: StoryMeta; // Added for Story Logic
   /** The post as Bluesky sent it: moderation (`moderatePost`) needs all of it. */

@@ -25,7 +25,17 @@ export interface DeviceSettings {
     /** Fake chats and requests mixed into Messages, to try every part of it
      *  (services/demoChat.ts; nothing is sent to Bluesky). */
     demoMessages: boolean;
+    /** How a text-only post looks in the full post view (owner 2026-12-15, docs/specs/feed.md): each style
+     *  brings its own font and background. */
+    textStyle: TextPostStyle;
+    /** The alignment of a text-only post's words, whatever the style. */
+    textAlign: TextPostAlign;
 }
+
+export type TextPostStyle = 'sans' | 'serif' | 'mono';
+export type TextPostAlign = 'left' | 'right' | 'center' | 'justify';
+const TEXT_STYLES: TextPostStyle[] = ['sans', 'serif', 'mono'];
+const TEXT_ALIGNS: TextPostAlign[] = ['left', 'right', 'center', 'justify'];
 
 export const PLAYBACK_RATES = [0.5, 1, 1.5, 2];
 /** Auto scroll: how long a photo or text post stays before moving on. */
@@ -44,6 +54,8 @@ const DEFAULT_DEVICE_SETTINGS: DeviceSettings = {
     videoQuality: 'auto',
     // On by default while developing (npm run dev), off in the real app.
     demoMessages: !!import.meta.env?.DEV,
+    textStyle: 'sans',
+    textAlign: 'left',
 };
 
 export const readDeviceSettings = (): DeviceSettings => {
@@ -61,6 +73,8 @@ export const readDeviceSettings = (): DeviceSettings => {
             autoScroll: stored.autoScroll === true,
             videoQuality: ['hd', 'saver'].includes(stored.videoQuality) ? stored.videoQuality : 'auto',
             demoMessages: typeof stored.demoMessages === 'boolean' ? stored.demoMessages : DEFAULT_DEVICE_SETTINGS.demoMessages,
+            textStyle: TEXT_STYLES.includes(stored.textStyle) ? stored.textStyle : 'sans',
+            textAlign: TEXT_ALIGNS.includes(stored.textAlign) ? stored.textAlign : 'left',
         };
     } catch {
         return { ...DEFAULT_DEVICE_SETTINGS };

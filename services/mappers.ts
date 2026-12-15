@@ -192,6 +192,7 @@ export const mapPostToLocal = (postView: any): Post => {
       author: mapProfileToUser(postView.author),
       text: record.text || '',
       facets: record.facets,
+      langs: Array.isArray(record.langs) ? record.langs.filter((l: unknown) => typeof l === 'string') : undefined,
       imageUrl,
       thumbUrl: thumbUrl || imageUrl,
       videoUrl,

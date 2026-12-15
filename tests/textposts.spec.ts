@@ -1,0 +1,102 @@
+import { test, expect, type Page } from '@playwright/test';
+import { mockBluesky, mockPost, ALICE, BOB } from './mockBluesky';
+
+// Text-only posts in the full post view (owner 2026-12-15, docs/specs/feed.md "Text-only posts"): three styles
+// chosen in Settings, each with its own font and background (Sans: Inter on the author's profile glow; Serif:
+// Newsreader with a big quote mark on graphite; Mono: JetBrains Mono on graphite), and the alignment. The words
+// are as big as fit (a 300-character post still fits, a short one grows) and are not repeated under the author.
+
+const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'GET, POST, OPTIONS' };
+const json = (body: unknown) => ({ status: 200, headers: CORS, contentType: 'application/json', body: JSON.stringify(body) });
+
+const LONG = 'Spent the whole morning hunting a bug that turned out to be a single missing comma in a config file nobody had touched in two years. Programming is humbling, and so is explaining to the team why the fix is one character long. Anyway: coffee, a short walk, and then back to the next mystery. Wish me luck.';
+const SHORT = 'gm everyone';
+const FEED = [mockPost('long', BOB, LONG), mockPost('short', ALICE, SHORT, undefined, 60)].map((post) => ({ post }));
+
+const open = async (page: Page, device: Record<string, unknown> = {}) => {
+  const mock = await mockBluesky(page);
+  await page.route(/app\.bsky\.feed\.(getTimeline|getFeed)\b/, (route) => route.fulfill(json({ feed: FEED })));
+  await page.addInitScript((d) => {
+    localStorage.setItem('skyreels_hide_text_only', '0');
+    if (Object.keys(d).length && !localStorage.getItem('skyreels_device_settings')) localStorage.setItem('skyreels_device_settings', JSON.stringify(d));
+  }, device);
+  await page.goto('/');
+  await expect(page.locator('[data-active] [data-text-post]')).toBeVisible();
+  await page.waitForLoadState('networkidle');
+  return mock.state;
+};
+
+const card = (page: Page) => page.locator('[data-active] [data-text-post]');
+const words = (page: Page) => card(page).locator('p[data-text-size]');
+/** The words fit their box (nothing cut) and stay clear of the actions column and the author line. */
+const fitsItsSpace = async (page: Page) => {
+  const p = await words(page).boundingBox();
+  const box = await words(page).locator('..').boundingBox();
+  const like = await page.locator('[data-active]').getByRole('button', { name: 'More options' }).first().boundingBox();
+  const avatar = await page.locator('[data-active] img[alt="User"]').boundingBox();
+  expect(p!.y + p!.height).toBeLessThanOrEqual(box!.y + box!.height + 1);
+  expect(p!.x + p!.width).toBeLessThanOrEqual(like!.x);
+  expect(p!.y + p!.height).toBeLessThanOrEqual(avatar!.y);
+};
+
+test('a text post: Sans by default, its words as big as fit, not repeated under the author', async ({ page }) => {
+  await open(page);
+  await expect(card(page)).toHaveAttribute('data-text-post', 'sans');
+  await expect(card(page)).toHaveAttribute('data-text-align', 'left');
+  await expect(words(page)).toHaveCSS('font-family', /Inter/);
+  await expect(words(page)).toContainText('Wish me luck.');
+  await fitsItsSpace(page);
+  const longSize = Number(await words(page).getAttribute('data-text-size'));
+  expect(longSize).toBeGreaterThanOrEqual(14);
+  // Once on screen, not twice.
+  await expect(page.locator('[data-active]').getByText('Wish me luck.')).toHaveCount(1);
+  // The author's profile glow behind it.
+  await expect(card(page).locator('[data-profile-glow]')).toHaveCount(1);
+
+  // A short post grows (a long, slow drag up to the next post).
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (type: string, y?: number) => cdp.send('Input.dispatchTouchEvent', { type: type as any, touchPoints: y === undefined ? [] : [{ x: 150, y }] });
+  await touch('touchStart', 650);
+  for (let i = 1; i <= 8; i++) { await page.waitForTimeout(25); await touch('touchMove', 650 - 50 * i); }
+  await page.waitForTimeout(150);
+  await touch('touchEnd');
+  await expect(page.locator('[data-active] [data-text-post] p')).toContainText(SHORT);
+  const shortSize = Number(await words(page).getAttribute('data-text-size'));
+  expect(shortSize).toBeGreaterThan(longSize * 1.4);
+});
+
+test('Serif and Mono: their font, graphite, the quote mark only in Serif; the alignment applies', async ({ page }) => {
+  await open(page, { textStyle: 'serif', textAlign: 'justify' });
+  await expect(card(page)).toHaveAttribute('data-text-post', 'serif');
+  await expect(words(page)).toHaveCSS('font-family', /Newsreader/);
+  await expect(words(page)).toHaveCSS('text-align', 'justify');
+  await expect(card(page).locator('[data-text-quote]')).toHaveText('“');
+  await expect(card(page).locator('[data-text-grain]')).toHaveCount(1);
+  await expect(card(page).locator('[data-profile-glow]')).toHaveCount(0);
+  await fitsItsSpace(page);
+
+  await page.evaluate(() => localStorage.setItem('skyreels_device_settings', JSON.stringify({ textStyle: 'mono', textAlign: 'center' })));
+  await page.reload();
+  await expect(card(page)).toHaveAttribute('data-text-post', 'mono');
+  await expect(words(page)).toHaveCSS('font-family', /JetBrains Mono/);
+  await expect(words(page)).toHaveCSS('text-align', 'center');
+  await expect(card(page).locator('[data-text-quote]')).toHaveCount(0);
+  await fitsItsSpace(page);
+});
+
+test('Settings → Content & Display: Text Post Style and Alignment change the post and are kept', async ({ page }) => {
+  await open(page);
+  await page.getByRole('button', { name: 'Open menu' }).first().click();
+  await page.getByText('Settings', { exact: true }).first().click();
+  await expect(page.getByPlaceholder('Search preferences...')).toBeInViewport();
+  await page.waitForTimeout(500);
+  const settings = page.getByRole('dialog', { name: 'Settings' });
+  await settings.getByRole('button', { name: /^Text Post Style/ }).click();
+  await settings.getByRole('option', { name: 'Serif' }).click();
+  await settings.getByRole('button', { name: /^Text Post Alignment/ }).click();
+  await settings.getByRole('option', { name: 'Right' }).click();
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('skyreels_device_settings') || '{}'))).toMatchObject({ textStyle: 'serif', textAlign: 'right' });
+  await page.reload();
+  await expect(card(page)).toHaveAttribute('data-text-post', 'serif');
+  await expect(words(page)).toHaveCSS('text-align', 'right');
+});
