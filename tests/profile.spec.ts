@@ -563,3 +563,25 @@ test('an open carousel from the profile: the "1 / 3" pill inside the top bar, ce
   expect(Math.abs(box.x + box.width / 2 - page.viewportSize()!.width / 2)).toBeLessThan(2);
   expect(box.y + box.height).toBeLessThan(52);
 });
+
+// Owner 2026-12-15 (design E3 without the glow, docs/design/round-12-15/empty-tabs.png): an empty tab is a glass card
+// with the tab's icon, a white title and one short grey line; no button.
+test('an empty tab: icon, title and one short line; mine speaks to me, someone else\'s starts with their name', async ({ page }) => {
+  await openProfile(page);
+  await profileTab(page, 'Feeds').click();
+  const mine = page.locator('[data-empty-tab="Feeds"]').filter({ visible: true });
+  await expect(mine.locator('h3')).toHaveText('No feeds yet');
+  await expect(mine).toContainText('Feeds you make show up here.');
+  await expect(mine.locator('button')).toHaveCount(0);
+  const title = await mine.locator('h3').evaluate((el) => ({ size: getComputedStyle(el).fontSize, color: getComputedStyle(el).color }));
+  expect(title).toEqual({ size: '18px', color: 'rgb(255, 255, 255)' });
+
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+  const cardPhoto = await openBob(page);
+  await cardPhoto.click();
+  await page.waitForTimeout(1200);
+  // Bob has no videos (registered last, so it answers before the fake server).
+  await page.route(/getAuthorFeed.*posts_with_video/, (r) => r.fulfill({ json: { feed: [] } }));
+  await profileTab(page, 'Videos').click();
+  await expect(page.locator('[data-empty-tab="Videos"]').filter({ visible: true })).toContainText("Bob hasn't posted videos yet.");
+});

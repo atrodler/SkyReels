@@ -76,40 +76,33 @@ interface ProfileTabProps {
     isFocusLocked?: boolean;
     onToggleFocusLock?: (locked: boolean) => void;
     isDrawerOpen?: boolean;
-    onDiscover?: () => void;
 }
 
-const EmptyStateCTA: React.FC<{ tab: string, isCurrentUser: boolean, onDiscover?: () => void }> = ({ tab, isCurrentUser, onDiscover }) => {
+/** What an empty tab says (owner 2026-12-15, design E3 without the glow, docs/design/round-12-15/empty-tabs.png):
+ *  the tab's icon, a big white title and one short grey line, inside a glass card. Someone else's profile starts with their first name. */
+const EMPTY_TABS: Record<string, { icon: React.ElementType; title: string; other: string; mine: string }> = {
+    Posts: { icon: Icons.Grid, title: 'No posts yet', other: "hasn't shared anything yet.", mine: 'Share your first photo or video.' },
+    Reposts: { icon: Icons.Repeat2, title: 'No reposts yet', other: "hasn't reposted anything yet.", mine: 'Posts you repost show up here.' },
+    Replies: { icon: Icons.MessageCircle, title: 'No replies yet', other: "hasn't replied to anyone yet.", mine: 'Your replies show up here.' },
+    Media: { icon: Icons.Image, title: 'No photos yet', other: "hasn't posted photos or videos yet.", mine: 'Your photos and videos show up here.' },
+    Videos: { icon: Icons.Clapperboard, title: 'No videos yet', other: "hasn't posted videos yet.", mine: 'Your videos show up here.' },
+    Feeds: { icon: Icons.Hash, title: 'No feeds yet', other: "hasn't made any feeds.", mine: 'Feeds you make show up here.' },
+    Lists: { icon: Icons.List, title: 'No lists yet', other: "hasn't made any lists.", mine: 'Lists you make show up here.' },
+    'Starter packs': { icon: Icons.Package, title: 'No starter packs yet', other: "hasn't made any starter packs.", mine: 'Starter packs you make show up here.' },
+};
+
+const EmptyStateCTA: React.FC<{ tab: string, isCurrentUser: boolean, who?: string }> = ({ tab, isCurrentUser, who }) => {
+    const e = EMPTY_TABS[tab] || EMPTY_TABS.Posts;
+    const Icon = e.icon;
     return (
-        <div className="flex flex-col items-center justify-center pt-24 pb-32 px-10 text-center animate-fade-in w-full h-full">
-            <div className="w-16 h-16 rounded-full bg-blue-500/10 flex items-center justify-center mb-6 shadow-[0_0_30px_rgba(59,130,246,0.15)]">
-                {tab === 'Posts' && <Icons.VideoOff className="text-blue-400" size={28} strokeWidth={2.5} />}
-                {tab === 'Replies' && <Icons.MessageCircle className="text-blue-400" size={28} strokeWidth={2.5} />}
-                {tab === 'Reposts' && <Icons.Repeat2 className="text-blue-400" size={28} strokeWidth={2.5} />}
-                {tab === 'Feeds' && <Icons.Hash className="text-blue-400" size={28} strokeWidth={2.5} />}
-                {tab === 'Lists' && <Icons.List className="text-blue-400" size={28} strokeWidth={2.5} />}
-                {tab === 'Media' && <Icons.Image className="text-blue-400" size={28} strokeWidth={2.5} />}
-                {tab === 'Videos' && <Icons.Clapperboard className="text-blue-400" size={28} strokeWidth={2.5} />}
-                {tab === 'Starter packs' && <Icons.Package className="text-blue-400" size={28} strokeWidth={2.5} />}
+        <div data-empty-tab={tab} className="w-full px-4 pt-12 pb-32 animate-fade-in">
+            <div className="rounded-[22px] bg-white/[0.05] border border-white/10 px-5 py-6 flex flex-col items-center text-center">
+                <div className="w-12 h-12 mb-3 rounded-full bg-black/40 border border-white/15 flex items-center justify-center text-white">
+                    <Icon size={22} />
+                </div>
+                <h3 className="text-[18px] font-extrabold text-white leading-tight">{e.title}</h3>
+                <p className="text-[12px] text-zinc-500 mt-1">{isCurrentUser ? e.mine : `${who || 'This user'} ${e.other}`}</p>
             </div>
-            <h3 className="text-xl font-black text-white mb-2 tracking-tight">
-                {tab === 'Replies' ? 'No Replies Yet' : tab === 'Starter packs' ? 'No Starter Packs Yet' : `No ${tab} Yet`}
-            </h3>
-            <p className="text-gray-400 text-[13px] font-medium mb-8 max-w-[240px] leading-relaxed">
-                {tab === 'Posts' && (isCurrentUser ? "Share your first video or post with the world." : "This user hasn't posted anything yet.")}
-                {tab === 'Replies' && (isCurrentUser ? "Join the conversation! Your replies will appear here." : "This user hasn't replied to anything yet.")}
-                {tab === 'Reposts' && (isCurrentUser ? "Posts you repost will appear here." : "This user hasn't reposted anything yet.")}
-                {tab === 'Feeds' && (isCurrentUser ? "Discover and pin custom algorithmic feeds." : "This user hasn't created or pinned any feeds.")}
-                {tab === 'Lists' && (isCurrentUser ? "Create or follow lists to organize your community." : "This user doesn't have any lists.")}
-                {tab === 'Media' && (isCurrentUser ? "Your photo and video posts will appear here." : "This user hasn't posted any media yet.")}
-                {tab === 'Videos' && (isCurrentUser ? "Your video posts will appear here." : "This user hasn't posted any videos yet.")}
-                {tab === 'Starter packs' && (isCurrentUser ? "Starter packs you make will appear here." : "This user hasn't made any starter packs.")}
-            </p>
-            {isCurrentUser && onDiscover && (tab === 'Feeds' || tab === 'Lists' || tab === 'Posts' || tab === 'Media') && (
-                <button onClick={onDiscover} className="group relative px-8 py-3.5 bg-white text-black rounded-full font-bold text-sm tracking-wide shadow-[0_0_20px_rgba(255,255,255,0.2)] hover:scale-105 active:scale-95 transition-all outline-none">
-                    <span className="relative z-10 flex items-center gap-2">Discover content <Icons.ArrowRight size={16} className="group-hover:translate-x-1 transition-transform" /></span>
-                </button>
-            )}
         </div>
     );
 };
@@ -118,7 +111,7 @@ const EmptyStateCTA: React.FC<{ tab: string, isCurrentUser: boolean, onDiscover?
 const GRID_CLASS = 'grid grid-cols-3 gap-1 px-1.5 w-full';
 const TILE_BADGE = 'absolute top-1.5 flex items-center gap-1 h-[18px] px-1.5 rounded-full bg-black/55 backdrop-blur text-[9px] font-black text-white';
 
-const PostGrid: React.FC<{ posts: Post[]; isLoading: boolean; isFetchingMore: boolean; onPostClick?: (post: Post) => void; isCurrentUser: boolean; onDiscover?: () => void; tabName: string; accent: string }> = ({ posts, isLoading, isFetchingMore, onPostClick, isCurrentUser, onDiscover, tabName, accent }) => {
+const PostGrid: React.FC<{ posts: Post[]; isLoading: boolean; isFetchingMore: boolean; onPostClick?: (post: Post) => void; isCurrentUser: boolean; who?: string; tabName: string; accent: string }> = ({ posts, isLoading, isFetchingMore, onPostClick, isCurrentUser, who, tabName, accent }) => {
     // Reposts (owner 2026-12-13, docs/design/profile/options-6.png): whose post it is on top, its reposts below.
     const reposts = tabName === 'Reposts';
     if (isLoading && posts.length === 0) {
@@ -132,7 +125,7 @@ const PostGrid: React.FC<{ posts: Post[]; isLoading: boolean; isFetchingMore: bo
     }
 
     if (!isLoading && posts.length === 0) {
-        return <EmptyStateCTA tab={tabName} isCurrentUser={isCurrentUser} onDiscover={onDiscover} />;
+        return <EmptyStateCTA tab={tabName} isCurrentUser={isCurrentUser} who={who} />;
     }
 
     return (
@@ -467,7 +460,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
     activeTab, onTabChange, onOpenProfileMenu, onShareProfile, onEditProfile,
     onOpenIdentityDetails, onOpenLinks, onPostClick, onMessageUser, onOpenFollows,
     selectedPost, onSelectPost, onUserClick, onTagClick, onFeedInfo, onListInfo,
-    onContextMenuClick, onSetFullScreen, onSetPaused, isSaved, checkIsSaved, onQuoteClick, isDrawerOpen, onDiscover, onCommentClick,
+    onContextMenuClick, onSetFullScreen, onSetPaused, isSaved, checkIsSaved, onQuoteClick, isDrawerOpen, onCommentClick,
     swipeRef,
 }) => {
     const { isFullScreenHeld, isFocusLocked } = useAppStore();
@@ -502,6 +495,8 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
     useSwipePager(profileFeedRef, !!selectedPost);
 
     const user = propUser || currentUser || signedInUser();
+    /** Someone else's empty tab starts with their first name ("Bob hasn't…"). */
+    const firstName = (user.displayName || '').trim().split(/\s+/)[0] || `@${user.handle}`;
     const isCurrentUser = user.id === (currentUser?.id ?? agent.did);
     const activeUserIdRef = useRef<string>(user.id);
 
@@ -814,7 +809,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
             return <div className="p-10 text-center text-gray-500 text-xs font-bold uppercase tracking-widest">Loading replies...</div>;
         }
         if (replyList.length === 0 && !isFetchingNextPage && !(hasNextPage && (feedData?.pages.length ?? 0) < 15)) {
-            return <EmptyStateCTA tab="Replies" isCurrentUser={isCurrentUser} onDiscover={onDiscover} />;
+            return <EmptyStateCTA tab="Replies" isCurrentUser={isCurrentUser} who={firstName} />;
         }
         return (
             <div className="flex flex-col pb-32" data-profile-replies>
@@ -835,7 +830,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
             return <div className="p-10 text-center text-gray-500 text-xs font-bold uppercase tracking-widest">Loading feeds...</div>;
         }
         if (feeds.length === 0) {
-            return <EmptyStateCTA tab="Feeds" isCurrentUser={isCurrentUser} onDiscover={onDiscover} />;
+            return <EmptyStateCTA tab="Feeds" isCurrentUser={isCurrentUser} who={firstName} />;
         }
         return (
             <div className="p-4 space-y-3 pb-32">
@@ -851,7 +846,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
             return <div className="p-10 text-center text-gray-500 text-xs font-bold uppercase tracking-widest">Loading lists...</div>;
         }
         if (lists.length === 0) {
-            return <EmptyStateCTA tab="Lists" isCurrentUser={isCurrentUser} onDiscover={onDiscover} />;
+            return <EmptyStateCTA tab="Lists" isCurrentUser={isCurrentUser} who={firstName} />;
         }
         return (
             <div className="p-4 space-y-3 pb-32">
@@ -868,7 +863,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
             return <div className="p-10 text-center text-gray-500 text-xs font-bold uppercase tracking-widest">Loading starter packs...</div>;
         }
         if (starterPacks.length === 0) {
-            return <EmptyStateCTA tab="Starter packs" isCurrentUser={isCurrentUser} onDiscover={onDiscover} />;
+            return <EmptyStateCTA tab="Starter packs" isCurrentUser={isCurrentUser} who={firstName} />;
         }
         return (
             <div className="p-4 space-y-3 pb-32">
@@ -1082,7 +1077,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
                                     isFetchingMore={isFetchingNextPage}
                                     onPostClick={onSelectPost ? onSelectPost : onPostClick}
                                     isCurrentUser={isCurrentUser}
-                                    onDiscover={onDiscover}
+                                    who={firstName}
                                     tabName="Posts"
                                     accent={accent}
                                 />
@@ -1094,7 +1089,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
                                     isFetchingMore={isFetchingNextPage}
                                     onPostClick={onSelectPost ? onSelectPost : onPostClick}
                                     isCurrentUser={isCurrentUser}
-                                    onDiscover={onDiscover}
+                                    who={firstName}
                                     tabName="Reposts"
                                     accent={accent}
                                 />
@@ -1106,7 +1101,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
                                     isFetchingMore={isFetchingNextPage}
                                     onPostClick={onSelectPost ? onSelectPost : onPostClick}
                                     isCurrentUser={isCurrentUser}
-                                    onDiscover={onDiscover}
+                                    who={firstName}
                                     tabName="Media"
                                     accent={accent}
                                 />
@@ -1118,7 +1113,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
                                     isFetchingMore={isFetchingNextPage}
                                     onPostClick={onSelectPost ? onSelectPost : onPostClick}
                                     isCurrentUser={isCurrentUser}
-                                    onDiscover={onDiscover}
+                                    who={firstName}
                                     tabName="Videos"
                                     accent={accent}
                                 />

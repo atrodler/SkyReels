@@ -119,6 +119,7 @@ Measured by `npm run perf` (budgets that fail if it gets heavier; numbers per ph
 - **After a scripted edit, read the diff**: a text that appears twice in a file can be replaced in the wrong place.
 
 ## Recently done
+- 2026-12-15: empty profile tabs E3 without the glow (glass card: icon, 18 px white title, one short grey line; first name on someone else's profile; no Discover button).
 
 - 2026-12-15: Owner's picks from `docs/design/round-12-15/` built: chat M3 (both people's glows from corners, my bubbles in my colour, theirs solid dark grey with a ring in their colour), profile glow fixed at 420 px into the grid, Replies tab in the comments drawer's layout (R1), carousel counter pill always centred (K2 under Home's header, K2b inside the viewers' header), Links drawer with the description's pinned first (L1).
 

@@ -1240,7 +1240,6 @@ const App: React.FC = () => {
                                     isFocusLocked={isFocusLocked}
                                     onToggleFocusLock={setIsFocusLocked}
                                     isDrawerOpen={isAnyDrawerOpen}
-                                    onDiscover={() => { setSearchActiveTab('EXPLORE'); scrollToPage(1, true); }}
                                     onOpenFollows={(type, u) => { setFollowsDrawerUser(u); setFollowsDrawerType(type); setIsFollowsDrawerOpen(true); setIsPaused(true); }}
                                 />
                                 </Suspense>
