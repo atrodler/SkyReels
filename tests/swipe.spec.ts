@@ -257,13 +257,13 @@ test('galleries: sideways changes the image, a diagonal swipe changes the post',
   for (let i = 0; i < 2; i++) await dragUp(cdp, page);
   await expectSettledOn(mainFeed(page), 2);
   await swipe(cdp, page, { x: 260, y: 350 }, { x: 120, y: 350 });
-  await expect(page.getByText('2 / 3')).toBeVisible();
+  await expect(page.getByLabel('Photo 2 of 3')).toBeVisible();
   await expectSettledOn(mainFeed(page), 2);
 
   // 120 px sideways would be enough to change the image, but it is more vertical.
   await swipe(cdp, page, { x: 280, y: 650 }, { x: 160, y: 300 }, { steps: 8, pause: 25 });
   await expectSettledOn(mainFeed(page), 3);
-  await expect(page.getByText('3 / 3')).toHaveCount(0);
+  await expect(page.getByLabel('Photo 3 of 3')).toHaveCount(0);
 });
 
 test('pulling down on the first post still refreshes', async ({ page }) => {
@@ -397,7 +397,7 @@ test('videos start muted; turning the volume up turns the sound on (Android app 
 
 // Owner 2026-12-15 (design K2 / K2b, docs/design/round-12-15/carousel.png): an open carousel says so at the top,
 // centred: under the header in Home, inside the header bar in a profile's / search's viewer; no dots by the caption.
-test('a carousel shows a centred "1 / 3" pill under Home\'s header', async ({ page }) => {
+test('a carousel shows a centred pill of dots under Home\'s header, the active one with its number', async ({ page }) => {
   await mockBluesky(page);
   await page.goto('/');
   await expect(page.getByText('A portrait photo with a caption').first()).toBeVisible();
@@ -406,7 +406,12 @@ test('a carousel shows a centred "1 / 3" pill under Home\'s header', async ({ pa
   for (let i = 1; i <= 2; i++) { await feed.evaluate((el, n) => el.scrollTo({ top: el.clientHeight * n, behavior: 'instant' }), i); await page.waitForTimeout(400); }
   const pill = page.locator('[data-gallery-counter="under-header"]').filter({ visible: true }).first();
   await expect(pill).toBeInViewport();
-  await expect(pill).toContainText('1 / 3');
+  // Design D1 (owner 2026-12-15): only dots, no icon or "1 / 3"; the active dot carries its number.
+  await expect(pill).toHaveAttribute('aria-label', 'Photo 1 of 3');
+  await expect(pill).toHaveText('1');
+  await expect(pill.locator('[data-gallery-dot="on"]')).toHaveText('1');
+  await expect(pill.locator('svg')).toHaveCount(0);
+  await expect(pill.locator('span.rounded-full')).toHaveCount(3);
   const box = (await pill.boundingBox())!;
   expect(Math.abs(box.x + box.width / 2 - page.viewportSize()!.width / 2)).toBeLessThan(2);
   const header = (await page.getByRole('button', { name: /notifications/i }).first().boundingBox())!;

@@ -552,16 +552,19 @@ test('someone who doesn\'t take messages: a notice, and the profile stays', asyn
   await expect(cardPhoto).toBeInViewport();
 });
 
-test('an open carousel from the profile: the "1 / 3" pill inside the top bar, centred', async ({ page }) => {
+test('an open carousel from the profile: the dots pill inside the top bar, centred', async ({ page }) => {
   await openProfile(page);
   await page.locator('[data-profile-tab-content] [data-profile-tile]').nth(2).click();
   await page.waitForTimeout(1200); // the post slides up
   const pill = page.locator('[data-gallery-counter="header"]').filter({ visible: true }).first();
   await expect(pill).toBeInViewport();
-  await expect(pill).toContainText('1 / 3');
+  await expect(pill).toHaveAttribute('aria-label', 'Photo 1 of 3');
+  await expect(pill.locator('[data-gallery-dot="on"]')).toHaveText('1');
   const box = (await pill.boundingBox())!;
   expect(Math.abs(box.x + box.width / 2 - page.viewportSize()!.width / 2)).toBeLessThan(2);
   expect(box.y + box.height).toBeLessThan(52);
+  // Vertically centred on the bar's round buttons (7 + 20 px).
+  expect(Math.abs(box.y + box.height / 2 - 27)).toBeLessThan(2);
 });
 
 // Owner 2026-12-15 (design E3 without the glow, docs/design/round-12-15/empty-tabs.png): an empty tab is a glass card

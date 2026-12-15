@@ -506,11 +506,13 @@ const FeedItem: React.FC<FeedItemProps> = ({
     };
 
     /** Sideways swipe through a thread's posts (a gallery swipes its photos first, then hands over at its ends). */
+    const [threadFromEnd, setThreadFromEnd] = useState(false);
     const goThread = (dir: 1 | -1) => {
         if (!thread) return false;
         const next = threadAt + dir;
         if (next < 0 || next >= thread.posts.length) return false;
         setThreadIndex(next);
+        setThreadFromEnd(dir === -1);
         containerRef.current?.animate?.(
             [{ transform: `translateX(${dir * 48}px)`, opacity: 0.35 }, { transform: 'translateX(0)', opacity: 1 }],
             { duration: 280, easing: FOCUS_EASE },
@@ -695,6 +697,7 @@ const FeedItem: React.FC<FeedItemProps> = ({
                                 counterInHeader={galleryCounterInHeader}
                                 threadDots={thread ? { count: thread.posts.length, index: threadAt } : undefined}
                                 onEdgeSwipe={thread ? goThread : undefined}
+                                startAtEnd={!!thread && threadFromEnd}
                             />
                         ) : activePost.imageUrl && photoFrame ? (
                             <div

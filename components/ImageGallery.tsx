@@ -31,10 +31,12 @@ interface ImageGalleryProps {
      *  first or last photo moves to the thread's previous / next post. */
     threadDots?: { count: number; index: number };
     onEdgeSwipe?: (dir: 1 | -1) => void;
+    /** Coming back from the thread's next post: start on the last photo, so going back retraces the way forward. */
+    startAtEnd?: boolean;
 }
 
-export const ImageGallery: React.FC<ImageGalleryProps> = React.memo(({ images, thumbs, ratios, alts, isActive, isFocused, onImageLoad, fit = 'cover', counterInHeader = false, threadDots, onEdgeSwipe }) => {
-    const [activeImageIndex, setActiveImageIndex] = useState(0);
+export const ImageGallery: React.FC<ImageGalleryProps> = React.memo(({ images, thumbs, ratios, alts, isActive, isFocused, onImageLoad, fit = 'cover', counterInHeader = false, threadDots, onEdgeSwipe, startAtEnd }) => {
+    const [activeImageIndex, setActiveImageIndex] = useState(startAtEnd ? Math.max(0, images.length - 1) : 0);
     const [galleryDragOffset, setGalleryDragOffset] = useState(0);
     const isDraggingGallery = useRef(false);
     const galleryTouchStartX = useRef(0);
@@ -104,19 +106,20 @@ export const ImageGallery: React.FC<ImageGalleryProps> = React.memo(({ images, t
                     />
                 ))}
             </div>
-            {/* The counter pill: ▣ 1 / 3 and a dot per picture, centred at the top (the dots by the caption are gone). */}
+            {/* The counter pill (design "D1", owner 2026-12-15, docs/design/round-12-15/carousel-dots.png): only dots,
+                one per picture, centred at the top; the dot of the picture on screen stretches into a small white pill
+                with its number. In a thread, the thread's dots first, a thin line, then these. */}
             <div
                 data-gallery-counter={counterInHeader ? 'header' : 'under-header'}
-                className={`absolute left-1/2 -translate-x-1/2 z-[1] flex items-center gap-2 rounded-full bg-black/45 backdrop-blur-xl border border-white/15 font-bold text-white pointer-events-none transition-opacity duration-300 ${counterInHeader ? 'h-8 px-3 text-[12px]' : 'h-7 px-2.5 text-[11px]'} ${isFocused ? 'opacity-0' : 'opacity-100'}`}
-                style={{ top: `calc(${counterInHeader ? 11 : 56}px + env(safe-area-inset-top, 0px))` }}
+                aria-label={`Photo ${activeImageIndex + 1} of ${images.length}`}
+                className={`absolute left-1/2 -translate-x-1/2 z-[1] flex items-center gap-1.5 rounded-full bg-black/45 backdrop-blur-xl border border-white/15 text-white pointer-events-none transition-opacity duration-300 ${counterInHeader ? 'h-7 px-2.5' : 'h-6 px-2.5'} ${isFocused ? 'opacity-0' : 'opacity-100'}`}
+                style={{ top: `calc(${counterInHeader ? 13 : 56}px + env(safe-area-inset-top, 0px))` }}
             >
-                {threadDots && <><span data-thread-dots-in-gallery><ThreadDots count={threadDots.count} index={threadDots.index} /></span><span className="w-px h-3.5 bg-white/25" /></>}
-                <Icons.Copy size={counterInHeader ? 13 : 12} strokeWidth={2.5} />
-                <span className="tabular-nums">{activeImageIndex + 1} / {images.length}</span>
-                <span className="flex items-center gap-1">
-                    {images.map((_, idx) => (
-                        <span key={idx} className={`w-[5px] h-[5px] rounded-full transition-colors duration-300 ${idx === activeImageIndex ? 'bg-white' : 'bg-white/40'}`} />
-                    ))}
+                {threadDots && <><span data-thread-dots-in-gallery><ThreadDots count={threadDots.count} index={threadDots.index} /></span><span className="w-px h-3 bg-white/25 mx-0.5" /></>}
+                <span className="flex items-center gap-1.5">
+                    {images.map((_, idx) => idx === activeImageIndex
+                        ? <span key={idx} data-gallery-dot="on" className="h-[14px] min-w-[18px] px-1 rounded-full bg-white text-black text-[9px] font-black tabular-nums flex items-center justify-center">{idx + 1}</span>
+                        : <span key={idx} className="w-[5px] h-[5px] rounded-full bg-white/40" />)}
                 </span>
             </div>
         </div>

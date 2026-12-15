@@ -83,10 +83,10 @@ test('a thread by one person: dots under the header, swipe moves through its pos
   await expect(active(page)).toContainText('Second post of the thread.');
   await expect(active(page)).toContainText('77');
   await expect(active(page).locator('[data-gallery-counter] [data-thread-dots-in-gallery] span span')).toHaveCount(3);
-  await expect(active(page).locator('[data-gallery-counter]')).toContainText('1 / 2');
+  await expect(active(page).locator('[data-gallery-counter]')).toHaveAttribute('aria-label', 'Photo 1 of 2');
   // The photos go first, then the next post.
   await swipeLeft(page);
-  await expect(active(page).locator('[data-gallery-counter]')).toContainText('2 / 2');
+  await expect(active(page).locator('[data-gallery-counter]')).toHaveAttribute('aria-label', 'Photo 2 of 2');
   await swipeLeft(page);
   await expect(active(page)).toContainText('Third and last post of the thread.');
   await expect(active(page).locator('[data-thread-dots]')).toHaveAttribute('aria-label', 'Post 3 of 3 in this thread');
@@ -95,8 +95,12 @@ test('a thread by one person: dots under the header, swipe moves through its pos
   await expect(active(page)).toContainText('Third and last post of the thread.');
   // Alice's reply is never part of it.
   await expect(active(page)).not.toContainText('Alice answering Bob.');
-  // Back.
+  // Back: the previous post opens on its last photo, so going back retraces the way forward.
   await swipeRight(page);
+  await expect(active(page)).toContainText('Second post of the thread.');
+  await expect(active(page).locator('[data-gallery-counter]')).toHaveAttribute('aria-label', 'Photo 2 of 2');
+  await swipeRight(page);
+  await expect(active(page).locator('[data-gallery-counter]')).toHaveAttribute('aria-label', 'Photo 1 of 2');
   await expect(active(page)).toContainText('Second post of the thread.');
   // The Home feed didn't move: still the first post.
   expect(await page.locator('div.snap-y').first().evaluate((el) => el.scrollTop)).toBe(0);
