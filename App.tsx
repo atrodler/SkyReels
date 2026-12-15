@@ -105,7 +105,7 @@ const App: React.FC = () => {
         activeLinksUser, setActiveLinksUser,
         profileSelectedPost, setProfileSelectedPost,
         selectedPost, setSelectedPost, setCommentFocus, viewingQuotedPost, setViewingQuotedPost,
-        quotePost, setQuotePost,
+        quotePost, setQuotePost, peopleRequest, setPeopleRequest,
         shareTarget, setShareTarget,
 
         isChatOpen, setIsChatOpen,
@@ -122,7 +122,9 @@ const App: React.FC = () => {
     } = useAppStore();
 
     const [isFollowsDrawerOpen, setIsFollowsDrawerOpen] = useState(false);
-    const [followsDrawerType, setFollowsDrawerType] = useState<'followers' | 'following'>('followers');
+    const [followsDrawerType, setFollowsDrawerType] = useState<'followers' | 'following' | 'likes'>('followers');
+    /** The post whose likes by people I follow the drawer lists (type 'likes'). */
+    const [followsDrawerPost, setFollowsDrawerPost] = useState<string | undefined>(undefined);
     const [followsDrawerUser, setFollowsDrawerUser] = useState<User | null>(null);
 
     const [libraryInitialTab, setLibraryInitialTab] = useState('Saved');
@@ -734,13 +736,23 @@ const App: React.FC = () => {
     });
     useBackState<any>('follows', {
         kind: 'overlay',
-        key: isFollowsDrawerOpen ? `${followsDrawerType}:${followsDrawerUser?.id ?? ''}` : '',
-        value: isFollowsDrawerOpen ? { type: followsDrawerType, user: followsDrawerUser } : null,
+        key: isFollowsDrawerOpen ? `${followsDrawerType}:${followsDrawerUser?.id ?? ''}:${followsDrawerPost ?? ''}` : '',
+        value: isFollowsDrawerOpen ? { type: followsDrawerType, user: followsDrawerUser, postUri: followsDrawerPost } : null,
         restore: (follows) => {
-            if (follows) { setFollowsDrawerType(follows.type); setFollowsDrawerUser(follows.user); }
+            if (follows) { setFollowsDrawerType(follows.type); setFollowsDrawerUser(follows.user); setFollowsDrawerPost(follows.postUri); }
             setIsFollowsDrawerOpen(!!follows);
         },
     });
+    // A post's social pill asks for its people (store `peopleRequest`): the author's Followers, or who liked it.
+    useEffect(() => {
+        if (!peopleRequest) return;
+        setFollowsDrawerUser(peopleRequest.user);
+        setFollowsDrawerType(peopleRequest.type);
+        setFollowsDrawerPost(peopleRequest.postUri);
+        setIsFollowsDrawerOpen(true);
+        setIsPaused(true);
+        setPeopleRequest(null);
+    }, [peopleRequest]); // eslint-disable-line react-hooks/exhaustive-deps
     useBackState<any>('feedInfo', {
         kind: 'overlay', key: selectedFeedInfo?.uri ?? (selectedFeedInfo ? 'open' : ''), value: selectedFeedInfo,
         restore: (feed) => setSelectedFeedInfo(feed ?? null),
@@ -1311,7 +1323,7 @@ const App: React.FC = () => {
                         isShareDrawerOpen, setShareDrawerOpen,
                         shareTarget, handleTagClick, onProfileUpdated: checkSession, profileUser,
                         onOpenFollows: (type: 'followers' | 'following', u: User) => { setFollowsDrawerUser(u); setFollowsDrawerType(type); setIsFollowsDrawerOpen(true); setIsPaused(true); },
-                        isFollowsDrawerOpen, setIsFollowsDrawerOpen, followsDrawerUser, followsDrawerType
+                        isFollowsDrawerOpen, setIsFollowsDrawerOpen, followsDrawerUser, followsDrawerType, followsDrawerPost
                     })}
                 />
             </div>

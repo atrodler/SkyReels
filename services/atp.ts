@@ -2027,6 +2027,45 @@ export const getFollowers = async (actor: string, limit: number = 50, cursor?: s
     }
 };
 
+/** The people I follow who liked a post (Bluesky gives each like's account with whether I follow it). Reads up to
+ *  `pages` pages of 100 likes. Throws on failure. */
+export const getLikedByFollows = async (uri: string, pages = 5): Promise<User[]> => {
+    if (!agent.did || !uri) throw new Error('getLikedByFollows: no session yet');
+    const users: User[] = [];
+    let cursor: string | undefined;
+    for (let page = 0; page < pages; page++) {
+        const { data } = await agent.getLikes({ uri, limit: 100, cursor });
+        for (const like of data.likes as any[]) {
+            if (like.actor?.viewer?.following && like.actor.did !== agent.did) users.push(mapProfileToUser(like.actor));
+        }
+        cursor = data.cursor;
+        if (!cursor) break;
+    }
+    return users;
+};
+
+/** The social line under a post (owner 2026-12-15, design `docs/design/round-12-15/social-pill.png`), the first
+ *  that applies: people I follow who liked it → people I follow who follow its author (when I don't) → how many
+ *  follow the author. Throws on failure. */
+export type PostSocial =
+    | { kind: 'liked' | 'followed'; people: User[]; count: number }
+    | { kind: 'followers'; count: number; following: boolean; mine: boolean };
+export const getPostSocial = async (post: { uri: string; likesCount: number; author: { id: string } }): Promise<PostSocial> => {
+    if (!agent.did) throw new Error('getPostSocial: no session yet');
+    const [liked, profile] = await Promise.all([
+        post.likesCount > 0 ? getLikedByFollows(post.uri, 1) : Promise.resolve([] as User[]),
+        agent.getProfile({ actor: post.author.id }).then((r) => r.data as any),
+    ]);
+    if (liked.length) return { kind: 'liked', people: liked, count: liked.length };
+    const mine = post.author.id === agent.did;
+    const following = !!profile.viewer?.following;
+    const known = profile.viewer?.knownFollowers;
+    if (!mine && !following && known?.count > 0 && known.followers?.length) {
+        return { kind: 'followed', people: known.followers.map(mapProfileToUser), count: known.count };
+    }
+    return { kind: 'followers', count: profile.followersCount ?? 0, following, mine };
+};
+
 /** The followers of `actor` that I follow (all of them, a few pages). Throws on failure. */
 export const getKnownFollowers = async (actor: string): Promise<User[]> => {
     if (!agent.did || !actor) return [];

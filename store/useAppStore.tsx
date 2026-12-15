@@ -74,6 +74,10 @@ interface AppState {
     *  notification): the replies from the first level down to it, as uris. */
    commentFocus: string[] | null;
    setCommentFocus: (path: string[] | null) => void;
+   /** Asks App to open the people drawer from a post's social pill: a profile's Followers, or the people I follow
+    *  who liked a post (`postUri`). App opens it and clears this. */
+   peopleRequest: { type: 'followers' | 'likes'; user: User; postUri?: string } | null;
+   setPeopleRequest: (r: { type: 'followers' | 'likes'; user: User; postUri?: string } | null) => void;
    quotePost: Post | null;
    setQuotePost: (post: Post | null) => void;
    viewingQuotedPost: Post | null;
@@ -149,6 +153,7 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
    const [selectedPost, setSelectedPost] = useState<Post | null>(null);
    const [commentFocus, setCommentFocus] = useState<string[] | null>(null);
    const [quotePost, setQuotePost] = useState<Post | null>(null);
+   const [peopleRequest, setPeopleRequest] = useState<{ type: 'followers' | 'likes'; user: User; postUri?: string } | null>(null);
    const [viewingQuotedPost, setViewingQuotedPost] = useState<Post | null>(null);
    const [shareTarget, setShareTarget] = useState<{ type: 'POST' | 'PROFILE' | 'FEED', data: Post | User | (SharedFeed & { id: string }) } | null>(null);
 
@@ -203,6 +208,7 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
          viewingUser, setViewingUser, profileUser, setProfileUser, profileMenuUser, setProfileMenuUser,
          identityUser, setIdentityUser, activeLinksUser, setActiveLinksUser,
          profileSelectedPost, setProfileSelectedPost, selectedPost, setSelectedPost, commentFocus, setCommentFocus,
+         peopleRequest, setPeopleRequest,
          quotePost, setQuotePost, viewingQuotedPost, setViewingQuotedPost, shareTarget, setShareTarget,
 
          isChatOpen, setIsChatOpen, activeChatConvo, setActiveChatConvo,

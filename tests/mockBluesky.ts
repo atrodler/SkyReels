@@ -372,6 +372,7 @@ const statefulResponses = (state: MockState): Record<string, (q: URLSearchParams
       };
     }),
   }),
+  'app.bsky.feed.getLikes': (q) => ({ uri: q.get('uri'), likes: [] }),
   'app.bsky.unspecced.getSuggestedUsers': () => ({ actors: SUGGESTED }),
   'app.bsky.unspecced.getSuggestedStarterPacks': () => ({ starterPacks: [{ ...STARTER_PACK, list: STARTER_LIST, listItemsSample: STARTER_ITEMS }] }),
   'app.bsky.graph.getActorStarterPacks': (q) => ({ starterPacks: q.get('actor') === BOB.did ? [STARTER_PACK] : [] }),

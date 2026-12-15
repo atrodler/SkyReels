@@ -95,7 +95,8 @@ interface GlobalModalsProps {
    isFollowsDrawerOpen: boolean;
    setIsFollowsDrawerOpen: (open: boolean) => void;
    followsDrawerUser: User | null;
-   followsDrawerType: 'followers' | 'following';
+   followsDrawerType: 'followers' | 'following' | 'likes';
+   followsDrawerPost?: string;
 }
 
 const GlobalModals: React.FC<GlobalModalsProps> = (props) => {
@@ -116,7 +117,7 @@ const GlobalModals: React.FC<GlobalModalsProps> = (props) => {
       isShareDrawerOpen, setShareDrawerOpen,
       shareTarget, handleTagClick, onProfileUpdated, profileUser,
       handleOpenLinks, activeLinksUser, onOpenFollows,
-      isFollowsDrawerOpen, setIsFollowsDrawerOpen, followsDrawerUser, followsDrawerType,
+      isFollowsDrawerOpen, setIsFollowsDrawerOpen, followsDrawerUser, followsDrawerType, followsDrawerPost,
    } = props;
    const { setShareTarget } = useAppStore();
    useEffect(preloadLazyDrawers, []);
@@ -241,6 +242,7 @@ const GlobalModals: React.FC<GlobalModalsProps> = (props) => {
             onClose={() => commonClose(setIsFollowsDrawerOpen)}
             user={followsDrawerUser || profileUser || currentUserProfile}
             initialType={followsDrawerType}
+            postUri={followsDrawerPost}
             onUserClick={handleUserClick}
          />
          <QuotedPostViewer />

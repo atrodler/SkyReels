@@ -4,7 +4,8 @@ import { Post, User } from '../types';
 import { Icons, linkifyText } from '../constants';
 import { AUTO_SCROLL_STILL_MS } from '../utils/deviceSettings';
 import { getProfile } from '../services/atp';
-import { useLikeMutation, useUnlikeMutation, useRepostMutation, useDeleteRepostMutation, useSelfThreadQuery } from '../hooks/useQueries';
+import { useLikeMutation, useUnlikeMutation, useRepostMutation, useDeleteRepostMutation, useSelfThreadQuery, usePostSocialQuery } from '../hooks/useQueries';
+import type { PostSocial } from '../services/atp';
 import UserHandle from './UserHandle';
 import { useAppStore } from '../store/useAppStore';
 import { DOUBLE_TAP_MS, FOCUS_HOLD_MS, FOCUS_LOCK_HOLD_MS, LONG_PRESS_MOVE_TOLERANCE_PX, SWIPE_SLOP_PX } from '../config';
@@ -28,6 +29,40 @@ const checkHasScrolled = () => {
 };
 
 
+
+const firstName = (u: User) => (u.displayName || '').trim().split(/\s+/)[0] || u.handle.split('.')[0];
+/** "A", "A and B", "A, B and 3 others you follow". */
+const namesLine = (people: User[], count: number) => {
+    const [a, b] = people;
+    const others = count - (b ? 2 : 1);
+    if (!b || count <= 1) return <><b className="font-bold">{firstName(a)}</b>{others > 0 ? ` and ${others} ${others === 1 ? 'other' : 'others'} you follow` : ''}</>;
+    if (others <= 0) return <><b className="font-bold">{firstName(a)}</b> and <b className="font-bold">{firstName(b)}</b></>;
+    return <><b className="font-bold">{firstName(a)}</b>, <b className="font-bold">{firstName(b)}</b> and {others} {others === 1 ? 'other' : 'others'} you follow</>;
+};
+
+/** Under a post: who of my follows liked it → who of my follows follow its author → the author's followers. A tap
+ *  opens those people (or the Followers drawer). */
+const SocialPill: React.FC<{ social: PostSocial; interactive: boolean; onOpen: () => void }> = ({ social, interactive, onOpen }) => {
+    const faces = social.kind === 'followers' ? [] : social.people.slice(0, 3);
+    return (
+        <button
+            type="button"
+            data-social-pill={social.kind}
+            onClick={(e) => { e.stopPropagation(); onOpen(); }}
+            className={`mt-2 inline-flex max-w-full items-center gap-1.5 h-[22px] ${faces.length ? 'pl-1' : 'pl-2'} pr-2.5 rounded-full bg-white/5 backdrop-blur-md border border-white/5 text-[10px] font-medium text-white active:scale-95 transition-transform ${interactive ? 'pointer-events-auto' : 'pointer-events-none'}`}
+        >
+            {faces.length > 0 ? (
+                <span className="flex -space-x-1.5 shrink-0">
+                    {faces.map((u) => <img key={u.id} src={u.avatarUrl} alt="" className="w-4 h-4 rounded-full object-cover border border-black/60 bg-zinc-800" />)}
+                </span>
+            ) : <Icons.Users size={10} className="shrink-0" />}
+            <span className="truncate">
+                {social.kind !== 'followers' ? <>{social.kind === 'liked' ? 'Liked' : 'Followed'} by {namesLine(social.people, social.count)}</>
+                    : <>{social.following ? 'You follow · ' : ''}<b className="font-bold">{social.count.toLocaleString('en-US')}</b> {social.count === 1 ? 'follower' : 'followers'}</>}
+            </span>
+        </button>
+    );
+};
 
 interface FeedItemProps {
     post: Post;
@@ -460,6 +495,16 @@ const FeedItem: React.FC<FeedItemProps> = ({
         }
     }, [focusedNow]);
 
+    const social = usePostSocialQuery(isStoryMode ? null : activePost, isActive && !isStoryMode && !isTextOnly);
+    const { setPeopleRequest } = useAppStore();
+    const openSocial = () => {
+        const s = social.data;
+        if (!s || !activePost) return;
+        setPeopleRequest(s.kind === 'liked'
+            ? { type: 'likes', user: activePost.author, postUri: activePost.uri }
+            : { type: 'followers', user: activePost.author });
+    };
+
     /** Sideways swipe through a thread's posts (a gallery swipes its photos first, then hands over at its ends). */
     const goThread = (dir: 1 | -1) => {
         if (!thread) return false;
@@ -845,12 +890,11 @@ const FeedItem: React.FC<FeedItemProps> = ({
                             </div>
                         )}
                     </div>
-                    {!isStoryMode && !isTextOnly && (
-                        <div className={`flex items-center space-x-2 bg-white/5 backdrop-blur-md px-2.5 py-1 rounded-full border border-white/5 mt-2 ${shouldHideOverlay ? 'pointer-events-none' : 'pointer-events-auto'}`}>
-                            <Icons.Music size={10} className="text-white" />
-                            <div className="text-[10px] font-medium text-white scrolling-text truncate max-w-[150px]">Original Sound • {activePost.author.displayName}</div>
-                        </div>
-                    )}
+                    {/* The social pill (owner 2026-12-15, docs/design/round-12-15/social-pill.png) in place of "Original Sound":
+                        its room is kept while it loads, so the name and text never jump. */}
+                    {!isStoryMode && !isTextOnly && (social.data
+                        ? <SocialPill social={social.data} interactive={!shouldHideOverlay} onOpen={openSocial} />
+                        : social.isPending && isActive ? <div className="h-[22px] mt-2" aria-hidden="true" /> : null)}
                 </div>
             </div>
 

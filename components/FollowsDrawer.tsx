@@ -3,7 +3,7 @@ import { useOpeningSlide } from '../hooks/useOpeningSlide';
 import { useSheetDrag } from '../hooks/useSheetDrag';
 import { User } from '../types';
 import { Icons } from '../constants';
-import { agent, getFollowers, getFollowing, getKnownFollowers } from '../services/atp';
+import { agent, getFollowers, getFollowing, getKnownFollowers, getLikedByFollows } from '../services/atp';
 import { useFollowMutation, useUnfollowMutation } from '../hooks/useQueries';
 
 /*
@@ -12,6 +12,7 @@ import { useFollowMutation, useUnfollowMutation } from '../hooks/useQueries';
  * rounded box that scrolls inside itself, so its top and bottom corners stay round while scrolling.
  * The people I already follow come first: for Followers Bluesky lists them whole
  * (`getKnownFollowers`); for Following they are moved up as pages load.
+ * A third kind (owner 2026-12-15, from a post's social pill): the people I follow who liked a post (`postUri`).
  */
 
 interface FollowsDrawerProps {
@@ -19,7 +20,9 @@ interface FollowsDrawerProps {
     onClose: () => void;
     user: User | null;
     /** Which drawer this is. */
-    initialType: 'followers' | 'following';
+    initialType: 'followers' | 'following' | 'likes';
+    /** With 'likes': the post. */
+    postUri?: string;
     onUserClick?: (user: User) => void;
 }
 
@@ -33,7 +36,7 @@ const orderPeople = (known: User[], list: User[]) => {
     return [...unique.filter(followedByMe), ...unique.filter(u => !followedByMe(u))];
 };
 
-const FollowsDrawer: React.FC<FollowsDrawerProps> = ({ isOpen, onClose, user, initialType, onUserClick }) => {
+const FollowsDrawer: React.FC<FollowsDrawerProps> = ({ isOpen, onClose, user, initialType, postUri, onUserClick }) => {
     const [isRendered, setIsRendered] = useState(false);
     const [isAnimating, setIsAnimating] = useState(false);
     const drawerRef = useRef<HTMLDivElement>(null);
@@ -77,6 +80,13 @@ const FollowsDrawer: React.FC<FollowsDrawerProps> = ({ isOpen, onClose, user, in
         if (more) setIsFetchingMore(true);
         else { setKnown([]); setList([]); setCursor(undefined); setFollowState({}); setFailed(false); setIsLoading(true); }
         try {
+            if (type === 'likes') {
+                const people = postUri ? await getLikedByFollows(postUri) : [];
+                if (id !== loadId.current) return;
+                setList(people);
+                remember(people);
+                return;
+            }
             const [page, knownPage] = await Promise.all([
                 type === 'followers' ? getFollowers(user.id || user.handle, PAGE, more ? cursor : undefined) : getFollowing(user.id || user.handle, PAGE, more ? cursor : undefined),
                 // The followers I follow, complete, so they can all go first.
@@ -98,7 +108,7 @@ const FollowsDrawer: React.FC<FollowsDrawerProps> = ({ isOpen, onClose, user, in
     useEffect(() => {
         if (isOpen && user) load(false);
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [isOpen, user?.id, type]);
+    }, [isOpen, user?.id, type, postUri]);
 
     useEffect(() => {
         const target = observerTarget.current;
@@ -145,7 +155,7 @@ const FollowsDrawer: React.FC<FollowsDrawerProps> = ({ isOpen, onClose, user, in
     };
 
     if (!isRendered) return null;
-    const title = type === 'followers' ? 'Followers' : 'Following';
+    const title = type === 'followers' ? 'Followers' : type === 'likes' ? 'Liked by people you follow' : 'Following';
     const me = agent.did;
 
     return (
@@ -177,7 +187,7 @@ const FollowsDrawer: React.FC<FollowsDrawerProps> = ({ isOpen, onClose, user, in
                             type="text"
                             value={query}
                             onChange={(e) => setQuery(e.target.value)}
-                            placeholder={`Search ${title.toLowerCase()}`}
+                            placeholder={type === 'likes' ? 'Search people' : `Search ${title.toLowerCase()}`}
                             className="bg-transparent text-[14px] w-full focus:outline-none placeholder-gray-500 text-gray-200"
                         />
                         {query && (
@@ -194,7 +204,7 @@ const FollowsDrawer: React.FC<FollowsDrawerProps> = ({ isOpen, onClose, user, in
                         <button onClick={() => load(false)} className="py-8 text-center text-[13px] text-gray-400">Couldn't load. <span className="font-bold text-white">Try again</span></button>
                     ) : people.length === 0 ? (
                         <p className="py-8 text-center text-[13px] text-gray-500">
-                            {query ? 'No one found' : type === 'followers' ? 'No followers yet' : 'Not following anyone yet'}
+                            {query ? 'No one found' : type === 'followers' ? 'No followers yet' : type === 'likes' ? 'No one you follow liked it yet' : 'Not following anyone yet'}
                         </p>
                     ) : (
                         <div className="min-h-0 overflow-y-auto no-scrollbar rounded-[18px] bg-white/5 border border-white/10" data-follows-list>

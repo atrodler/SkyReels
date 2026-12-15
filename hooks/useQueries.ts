@@ -16,6 +16,7 @@ import {
     getSuggestedPeople,
     getSuggestedStarterPacks,
     getSelfThread,
+    getPostSocial,
 } from '../services/atp';
 import { KEY_TIMELINE, KEY_AUTHOR_FEED, KEY_LIKED_POSTS } from './queryKeys';
 import { updatePostInCache } from '../utils/cacheUtils';
@@ -42,6 +43,7 @@ export const queryKeys = {
     suggestedPeople: () => ['suggestedPeople'] as const,
     suggestedStarterPacks: () => ['suggestedStarterPacks'] as const,
     selfThread: (uri: string) => ['selfThread', uri] as const,
+    postSocial: (uri: string) => ['postSocial', uri] as const,
 };
 
 // -- TIMELINE & FEEDS --
@@ -279,3 +281,15 @@ export const useSelfThreadQuery = (post: Post | null | undefined, enabled: boole
         retry: false,
     });
 };
+
+// -- THE SOCIAL PILL UNDER A POST --
+
+/** Who of my follows liked the post / follow its author, or the author's followers (`getPostSocial`). Only for the
+ *  post on screen. */
+export const usePostSocialQuery = (post: Post | null | undefined, enabled: boolean) => useQuery({
+    queryKey: queryKeys.postSocial(post?.uri ?? ''),
+    queryFn: () => getPostSocial(post!),
+    enabled: enabled && !!post?.uri && !!post.author?.id,
+    staleTime: 5 * 60_000,
+    retry: false,
+});
