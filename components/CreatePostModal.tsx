@@ -770,7 +770,7 @@ const CreatePostModal: React.FC<CreatePostModalProps> = ({ isOpen, onClose, curr
                     <div className={`absolute inset-0 z-20 bg-black/60 backdrop-blur-[3px] flex items-center justify-center transition-opacity duration-200 ease-out ${confirmVisible ? 'opacity-100' : 'opacity-0'}`}
                         onClick={() => setPanel('')} data-composer-panel="confirm">
                         <div role="dialog" aria-label="Save this post as a draft?" onClick={(e) => e.stopPropagation()}
-                            className={`w-[236px] bg-zinc-900/90 backdrop-blur-3xl border border-red-400/25 rounded-3xl p-4 text-center shadow-[0_20px_50px_rgba(0,0,0,0.55),0_0_30px_rgba(239,68,68,0.12)] transition-all duration-200 ease-[cubic-bezier(0.18,0.89,0.32,1.28)] ${confirmVisible ? 'scale-100 opacity-100 translate-y-0' : 'scale-90 opacity-0 translate-y-2'}`}>
+                            className={`w-[272px] max-w-[calc(100%-40px)] bg-zinc-900/90 backdrop-blur-3xl border border-red-400/25 rounded-3xl p-4 text-center shadow-[0_20px_50px_rgba(0,0,0,0.55),0_0_30px_rgba(239,68,68,0.12)] transition-all duration-200 ease-[cubic-bezier(0.18,0.89,0.32,1.28)] ${confirmVisible ? 'scale-100 opacity-100 translate-y-0' : 'scale-90 opacity-0 translate-y-2'}`}>
                             <div className="mx-auto w-11 h-11 rounded-full bg-red-500/20 border border-red-500/30 flex items-center justify-center text-red-400 mb-2.5"><Icons.TriangleAlert size={20} /></div>
                             <h3 className="text-[14px] font-bold text-white leading-snug">Save this post as a draft?</h3>
                             <p className="text-[11.5px] text-zinc-400 leading-snug mt-1 mb-3.5">You can finish it later from Drafts. Discard deletes it.</p>
