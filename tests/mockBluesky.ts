@@ -26,7 +26,7 @@ export const ALICE = profile(1, 'alice.mock.test', 'Alice Mock');
 export const BOB = profile(2, 'bob.mock.test', 'Bob Mock');
 const PROFILES = [ALICE, BOB];
 
-export const session = (p: typeof ALICE, suffix = 'old') => ({
+const session = (p: typeof ALICE, suffix = 'old') => ({
   did: p.did,
   handle: p.handle,
   email: 'mock@mock.test',

@@ -2,17 +2,17 @@
 
 > Only what is **still to do**, by category, most important first inside each one. Each task says in plain words what it means for the app, then a short technical note.
 > Numbers in brackets are the old task numbers (details and everything already done: `docs/history/tasks-archive.md`).
-> When a task is done, delete it here and add one line to *Recently done*. Last cleaned: 2026-12-14.
+> When a task is done, delete it here and add one line to *Recently done*. Last cleaned: 2026-12-15.
 
 ---
 
 ## Handoff (read first)
 
-- **State (2026-12-14):** branch `testing` (`atrodler/SkyReels`), all pushed. `npx tsc --noEmit` 0 errors, `npm run test:unit` 32 passed, `npx knip` clean, build passes (< 1 s). Last full suite 2026-12-14 (`PW_WORKERS=3`, ~12 min): 379 passed, 1 timing test failed under load and passed alone. `npm audit`: only zod via `@atproto/*` (16 "high" entries, one cause, see 2.7).
+- **State (2026-12-15):** branch `testing` (`atrodler/SkyReels`), all pushed. `npx tsc --noEmit` 0 errors, `npm run test:unit` 36 passed, `npx knip` clean, build passes (< 1 s). Last full suite 2026-12-15 (`PW_WORKERS=3`, 11.9 min): 398 passed, 2 skipped, 1 timing failure; that test and the four other known timing-only failures were fixed the same day (they now wait for the movement or the update instead of reading once; checked with repeated parallel runs, 166 passed). `npm audit`: only zod via `@atproto/*` (16 "high" entries, one cause, see 2.6).
 - **The modernisation plan for 1.0 is finished** (`docs/plans/modernization-1.0.md`, phases 0–8): latest versions (React 19.3, Vite 8, TypeScript 7, Tailwind 4 in the build, `@atproto/api` 0.34, lucide 1.x), Sign in with Bluesky, much lighter start (first JS −51 %, start ~3× faster, memory −14 % / −36 %), unused code and sample data removed, unit tests, APK built on GitHub. No UI change: every screenshot identical.
-- **Owner is now trying the app on the phone** (the plan's last step). Next big job: section 0 (moving to `main`), only when the owner says so and after a plan they approve.
+- **Session 12 (2026-12-15): the owner's design rounds** (`docs/design/round-12-15/`, rounds 1–5, each picked by the owner before building): chat glows, profile glow and bar, Replies tab, carousel and thread pills, Links drawer, empty tabs, social pill, Explore People and starter packs, grid badges (see *Recently done*). **The owner should check these on the phone** (section 1).
+- **Next big job:** section 0 (moving to `main`), only when the owner says so and after a plan they approve.
 - **How to work:** `CLAUDE.md` (rules, commands, which spec to read) and `docs/specs/` (one file per part of the app). Unit tests `npm run test:unit`; screens `npm run test:ui` (in the cloud `PW_WORKERS=3`); weight `npm run perf`; unused code `npx knip`.
-- **Last sessions (10–11, 2026-12-10 → 12-14):** composer, notifications, pull to refresh, search results and profile redesigns; GIFs from KLIPY; text notices; app icon for Android themed icons; then the whole modernisation plan (see *Recently done*).
 
 ---
 
@@ -33,7 +33,7 @@
 0. **The Stories button (⚡ in the Home pill) stays for now** (owner 2026-12-14). Bluesky has no stories, so its menu is always empty and its feed shows nothing; `FeedItem` still carries the story mode. Revisit later: remove it, or give it real content.
 1. **Try a video reply with a real account.** Replies with a video can't be checked in the tests (Bluesky's video service can't be faked).
 2. **Put the app online with HTTPS, so it can be installed on phones.** [82] Owner 2026-12-09: wanted. A phone only installs the app from a real `https://` address (a self-signed certificate on the dev server is not enough — tried before, the app couldn't be installed). The repository is private, so GitHub Pages needs a paid plan; free options: Cloudflare Pages or Netlify connected to the repository (`npm run build`, folder `dist`). Needs the owner to create the site (an account + connecting GitHub). 2026-12-10: owner chose Cloudflare; its new "Workers & Pages" flow deploys with `npx wrangler deploy`, configured by `wrangler.jsonc` (serves `dist/`). Settings: build `npm run build`, variable `NODE_VERSION=22`, production branch `testing` until `main` also has `wrangler.jsonc`. Waiting for the first deploy / the address. Since 2026-12-14 the deploy also runs a small worker (`worker/index.ts`, `wrangler.jsonc` `main`) that Sign in with Bluesky needs on that address; checked with `wrangler deploy --dry-run`, not yet live.
-3. **Check the app on the phone after the modernisation** (owner, 2026-12-14): everything should look and work as before, only lighter and faster. Anything odd → section 2.
+3. **Check the app on the phone after the modernisation and the 2026-12-15 design rounds.** Everything from the modernisation should look and work as before, only lighter and faster. New on 12-15, worth a look on a real phone: the chat header staying in place with the keyboard open (`hooks/useKeyboardFrame.ts`, only tested with a fake keyboard in the browser), the thread / carousel pills on top of a post, the social pill, Follow all in a starter pack. Anything odd → section 2.
 4. **First APK from GitHub.** Actions → *Android APK* → *Run workflow* (branch `testing`); download `SkyReels-debug-apk`. It has never run yet (Claude can't start GitHub Actions from a cloud session): if it fails, give Claude the error.
 (`DOCUMENTATION.md` moved to section 0: rewritten with the 1.0 mockups.)
 
@@ -42,13 +42,12 @@
 1. **A suspected bug around accounts.** [87] Suspected from the code, not seen — check it first: the notifications panel may stay open over a profile opened from it. (A failed "Add account" login no longer touches the current account since 2026-12-14: the login uses its own session. Switching accounts several times works, owner 2026-12-09.)
 2. **Moderation everywhere, like Bluesky (owner 2026-12-09).** [84] Applies in Home, Explore, search (posts and people), comments, profile grids and notifications. Still to check: saved posts and the History in Library, quoted posts inside a post, a labelled profile's header (avatar / banner covered), Followers / Following lists.
 3. **During development the app can show old code.** [80] The service worker also runs with `npm run dev`; register it only in production builds (`index.tsx`).
-4. **Five tests sometimes fail for no real reason.** [91] `library.spec.ts` "a text notice … rises and fades away" (the short "out" moment is missed when the machine is busy; full suite 2026-12-15, passes alone 3/3), `profile.spec.ts` "Followers and Following are two drawers…" (Following's order read too early, only with 3 workers; passes alone, 2026-12-15), `share.spec.ts` "See more" (reads the list mid-animation; ~1 in 2 runs on 2026-12-14), `settings.spec.ts` "coming back from a settings page" and `profile.spec.ts` "the description keeps its links…" (the hashtag click in Links; ~1 in 6, also before the modernization).
-5. **A deactivated, suspended or taken-down account just shows an empty app.** The AT Protocol docs ask apps to say so (the session comes back with `active: false` and a `status`). Needs a small screen or notice: mockup first.
-6. **"Sign in with Bluesky" accounts can't use a few Settings pages.** Bluesky doesn't let apps signed in this way change the email, two-factor sign-in, app passwords or delete the account (`transition:generic` excludes them): those pages should say "Do this in Bluesky" for such accounts (`oauth: true` in the account list).
-7. **`npm audit` shows 16 "high" entries, all one cause:** zod 3 inside `@atproto/api` / `@atproto/oauth-client-browser` (a crafted, oversized input could make validation use a lot of memory). Only fixed in zod 4, which atproto doesn't use yet; the app only validates Bluesky's own answers, so low real risk. Update `@atproto/*` when a release moves to zod 4.
-8. **A profile without a photo gets one drawn by ui-avatars.com** (`mapProfileToUser`): an invented picture (against "only real data") and each handle is sent to that outside site. Bluesky's app draws its own default avatar. Needs the owner's choice of what to show instead (mockup first).
-9. **Sign in with Bluesky is hidden in the Android app** (and on `localhost` / a LAN address). Android needs the app to receive the sign-in return (a custom URL scheme or app link, plus native client metadata). The app password works everywhere.
-10. **Capacitor 9 when Cloudflare builds with Node 24.** Its command-line tool needs Node 24; Cloudflare uses 22 (`NODE_VERSION=22`). Nothing needs it today. Then also `@types/node` 24.
+4. **A deactivated, suspended or taken-down account just shows an empty app.** The AT Protocol docs ask apps to say so (the session comes back with `active: false` and a `status`). Needs a small screen or notice: mockup first.
+5. **"Sign in with Bluesky" accounts can't use a few Settings pages.** Bluesky doesn't let apps signed in this way change the email, two-factor sign-in, app passwords or delete the account (`transition:generic` excludes them): those pages should say "Do this in Bluesky" for such accounts (`oauth: true` in the account list).
+6. **`npm audit` shows 16 "high" entries, all one cause:** zod 3 inside `@atproto/api` / `@atproto/oauth-client-browser` (a crafted, oversized input could make validation use a lot of memory). Only fixed in zod 4, which atproto doesn't use yet; the app only validates Bluesky's own answers, so low real risk. Update `@atproto/*` when a release moves to zod 4.
+7. **A profile without a photo gets one drawn by ui-avatars.com** (`mapProfileToUser`): an invented picture (against "only real data") and each handle is sent to that outside site. Bluesky's app draws its own default avatar. Needs the owner's choice of what to show instead (mockup first).
+8. **Sign in with Bluesky is hidden in the Android app** (and on `localhost` / a LAN address). Android needs the app to receive the sign-in return (a custom URL scheme or app link, plus native client metadata). The app password works everywhere.
+9. **Capacitor 9 when Cloudflare builds with Node 24.** Its command-line tool needs Node 24; Cloudflare uses 22 (`NODE_VERSION=22`). Nothing needs it today. Then also `@types/node` 24.
 
 ## 3. Missing features
 
@@ -68,7 +67,7 @@ Measured by `npm run perf` (budgets that fail if it gets heavier; numbers per ph
 ## 5. Code health (invisible for users, fewer future bugs)
 
 1. **Stricter types.** [13, 51] `@types/react` and `@types/react-dom` are installed and every error they showed is fixed (2026-12-14). Still `"strict": false`, so many values are `any`; turning strict on is a later, separate job.
-2. **Split `App.tsx` further** (~1,320 lines). [15] Started 2026-12-14: the feed pill (`HomeFeedSelector`) and the store drawers' back steps (`useDrawerBackHistory`) are out. Next candidates: the global Escape handler, the Home feed (posts, infinite scroll, resume) as a hook, the dock taps.
+2. **Split `App.tsx` further** (~1,340 lines). [15] Started 2026-12-14: the feed pill (`HomeFeedSelector`) and the store drawers' back steps (`useDrawerBackHistory`) are out. Next candidates: the global Escape handler, the Home feed (posts, infinite scroll, resume) as a hook, the dock taps.
 3. **Fewer props passed through many layers** (`ProfileTab`, `SearchTab`, `isAuthenticated`): move shared state to the store. [54, 25]
 4. **One way for drawers to close** (some handle Escape themselves, some rely on the parent). [28]
 5. **Consistent names for props** (`handleX` / `onX` / `setX`). [52]
@@ -76,7 +75,7 @@ Measured by `npm run perf` (budgets that fail if it gets heavier; numbers per ph
 ## 6. Tests
 
 1. **More unit tests** for other pure helpers: `utils/feedRules.ts`, `utils/moderation.ts`, `utils/share.ts`, `utils/drafts.ts`, `utils/resumeState.ts` (Vitest, `tests/unit/*.unit.ts`; mappers, richtext, image size and notification grouping have theirs since 2026-12-14).
-2. **Tests that fail for no real reason** — see 2.4; also, with `PW_WORKERS=3`, tests that measure an animation half-way (`explore.spec.ts` glow fade) can fail under load: make them wait for a state instead of a fixed time, as `resume.spec.ts` now does.
+2. **Watch for tests that fail only when the machine is busy.** With `PW_WORKERS=3` a test that reads a position, an order or a short phase once can catch it half-way. Five were fixed 2026-12-15 (library notice, profile Followers / Following and Links, share See more, settings scroll): wait for the state (`expect.poll`, a position read twice that agrees, a `MutationObserver` that records short phases) instead of a fixed time. Still a fixed wait: `explore.spec.ts` glow fade.
 3. **Test that a failed like / follow / repost undoes itself correctly.** [59]
 4. **Test with a real account:** login, like, repost (today only the fake server). [60]
 5. **Automatic accessibility check** (axe-core). [61]
@@ -115,9 +114,12 @@ Measured by `npm run perf` (budgets that fail if it gets heavier; numbers per ph
 - **`npm run perf`'s saved-cache size needs a running clock** (`runningClock: true`); a frozen clock stops the saver after its first write.
 - **Sign in with Bluesky only works on `https://` or `http://127.0.0.1`** (not `localhost` or a LAN address): test it there.
 - **Capacitor 9's command-line tool needs Node 24**: keep 8 while Cloudflare builds with Node 22.
+- **Read where something is only after it stops moving**: a drawer or list that slides in gives a different position each read; poll until two reads agree (`tests/share.spec.ts` See more).
+- **`@atproto/api` checks the server's answers against the lexicon**: a faked reply missing a required field (e.g. `uri` in `getLikes`) throws in the app, so the test fails for a reason unrelated to the screen.
 - **After a scripted edit, read the diff**: a text that appears twice in a file can be replaced in the wrong place.
 
 ## Recently done
+- 2026-12-15: the five tests that failed only under load fixed (they wait for the state now); `knip` clean again (an unused icon alias and two settings written as copies of others).
 - 2026-12-15: full suite (3 workers, 11.9 min): 398 passed, 2 skipped, 1 timing failure (the notice test above, passes alone).
 - 2026-12-15 (round 4): profile grid shows a thread's post count bottom right (carousel stays top right); open carousel pill D1 (dots, number in the active one); back into a thread post starts on its last photo; starter pack drawer scrolls under a fixed header and Follow all asks first (F1); pinned links amber (C1); name before the handle in Replies; darker profile bar; empty chat centred; chat header stays with the keyboard (browser); social pill loads ahead; up to 25 suggested starter packs.
 - 2026-12-15: social pill instead of "Original Sound": liked by people I follow → followed by people I follow → the author's followers; a tap opens the people (new "Liked by people you follow" drawer).

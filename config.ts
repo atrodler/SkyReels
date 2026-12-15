@@ -12,7 +12,7 @@ export const PULL_RESISTANCE_EXPONENT = 0.85;
 export const PULL_REFRESH_THRESHOLD_PX = 70;
 
 /** Maximum pixels the pull indicator extends before locking. */
-export const PULL_MAX_PX = PULL_REFRESH_THRESHOLD_PX;
+export const PULL_MAX_PX = 70; // the same as the threshold
 
 // ── Scroll / animation ───────────────────────────────────────────────────────
 
@@ -61,7 +61,7 @@ export const PROFILE_STALE_MS = 1000 * 60 * 5;
 export const SAVED_FEEDS_STALE_MS = 1000 * 60;
 
 /** Global TanStack Query stale time (matches profile). */
-export const QUERY_STALE_MS = PROFILE_STALE_MS;
+export const QUERY_STALE_MS = 1000 * 60 * 5;
 
 /** Global TanStack Query gc time — keep data for 24 h so IndexedDB restore works. */
 export const QUERY_GC_MS = 1000 * 60 * 60 * 24;

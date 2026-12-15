@@ -198,7 +198,6 @@ import {
   Volleyball,
   Swords,
   Clapperboard,
-  Verified,
 } from './components/icons/legacyLucide';
 export { linkifyText } from './utils/richtext';
 
@@ -392,7 +391,6 @@ export const Icons: any = {
   UserX,
   Users,
   UtensilsCrossed,
-  Verified,
   Vibrate,
   Video,
   VideoOff,

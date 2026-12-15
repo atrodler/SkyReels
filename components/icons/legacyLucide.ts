@@ -186,5 +186,3 @@ export const Clapperboard = createLucideIcon('clapperboard', [
   ['path', {d: 'M3 11h18v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z', key: 'ltgou9'}],
 ] as IconNode);
 
-/** lucide's alias for BadgeCheck. */
-export const Verified = BadgeCheck;
