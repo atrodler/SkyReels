@@ -775,8 +775,8 @@ const CreatePostModal: React.FC<CreatePostModalProps> = ({ isOpen, onClose, curr
                             <div className="flex items-center gap-3 mb-3.5 text-left">
                                 <div className="w-11 h-11 rounded-full bg-red-500/20 border border-red-500/30 flex items-center justify-center text-red-400 flex-shrink-0"><Icons.TriangleAlert size={20} /></div>
                                 <div className="min-w-0">
-                                    <h3 className="text-[14px] font-bold text-white leading-snug">Save as a draft?</h3>
-                                    <p className="text-[11.5px] text-zinc-400 leading-snug [text-wrap:balance]">Keep it to finish later, or discard it for good.</p>
+                                    <h3 className="text-[14px] font-bold text-white leading-snug">Save this post as draft?</h3>
+                                    <p className="text-[11.5px] text-zinc-400 leading-snug [text-wrap:balance]">You can finish it later from Drafts.<br />Discard deletes it.</p>
                                 </div>
                             </div>
                             <div data-draft-confirm>

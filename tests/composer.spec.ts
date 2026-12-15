@@ -128,8 +128,8 @@ test('Cancel offers a draft; Drafts brings it back', async ({ page }) => {
   expect(Math.abs(box.y + box.height / 2 - (sheet.y + sheet.height / 2))).toBeLessThan(2);
   expect(box.width).toBeLessThan(sheet.width * 0.75);
   // The warning at the top left, a short title and one line beside it.
-  await expect(card.getByText('Save as a draft?')).toBeVisible();
-  await expect(card.getByText('Keep it to finish later, or discard it for good.')).toBeVisible();
+  await expect(card.getByText('Save this post as draft?')).toBeVisible();
+  await expect(card.getByText('You can finish it later from Drafts.', { exact: false })).toBeVisible();
   const warn = (await card.locator('svg').first().boundingBox())!;
   expect(warn.x - box.x).toBeLessThan(40);
   expect(warn.y - box.y).toBeLessThan(40);
