@@ -74,7 +74,7 @@ const PersonRow: React.FC<{ user: User; onOpen: () => void }> = ({ user, onOpen 
                 <div className="flex items-center gap-2">
                     <div className="flex-1 min-w-0 leading-tight">
                         <div className="text-[13px] font-extrabold text-white truncate">{user.displayName || user.handle}</div>
-                        <div className="text-[10.5px] font-semibold text-blue-300 truncate">@{user.handle}</div>
+                        <div className="text-[10.5px] font-semibold text-blue-400 truncate">@{user.handle}</div>
                     </div>
                     <button onClick={toggle} disabled={busy} data-follow
                         className={`h-7 rounded-full text-[12px] font-extrabold flex items-center flex-shrink-0 active:scale-95 transition-transform ${followUri ? 'px-3 bg-white/10 border border-white/10 text-zinc-300' : 'px-3.5 bg-white text-black'}`}>

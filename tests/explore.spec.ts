@@ -256,6 +256,8 @@ test('People: suggested accounts (See all shows the rest), follow one, a starter
   await expect(people).toHaveCount(5);
   await expect(people.first()).toContainText('Nora Lens');
   await expect(people.first()).toContainText('@nora.mock.test');
+  // The @handle in the Feeds tab's blue (owner 2026-12-16): text-blue-400 = rgb(96, 165, 250).
+  await expect(people.first().getByText('@nora.mock.test')).toHaveCSS('color', 'rgb(96, 165, 250)');
   // Design V1-A (owner 2026-12-16): each person in a rounded glass box; who I know that follows them, or "Follows you".
   await expect(people.first().locator('[data-known-followers]')).toContainText('Followed by Bob Mock and 2 more');
   await expect(people.nth(1).locator('[data-follows-you]')).toHaveText('Follows you');
