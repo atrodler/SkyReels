@@ -120,8 +120,9 @@ export const RefreshIndicator: React.FC<{
                     }}
                 />
             </div>
-            {/* The pill comes out from under the header line. */}
-            <div className="absolute inset-x-0 bottom-[-100vh] overflow-hidden" style={{ top: pillFrom }}>
+            {/* The pill comes out from under the header line. Its clip box only reaches a little past the gap
+                (it grows with the pull): a box down to the screen's bottom on every screen cost ~40 MB. */}
+            <div className="absolute inset-x-0 overflow-hidden" style={{ top: pillFrom, height: `calc(${rest - pillFrom + PILL + 24}px + ${Y})`, transition: move(['height']) }}>
                 <div
                     data-refresh-pill={isRefreshing ? 'refreshing' : ready ? 'ready' : live ? 'pulling' : 'idle'}
                     className="absolute left-1/2 rounded-full bg-black/70 backdrop-blur-md border border-white/10 shadow-xl flex items-center justify-center"
