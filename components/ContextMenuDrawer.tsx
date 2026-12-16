@@ -7,6 +7,7 @@ import { Icons } from '../constants';
 import { Post } from '../types';
 import { agent, muteUser, blockUser, muteThread, deletePost, setPinnedPost, updateInteractionSettings } from '../services/atp';
 import { useDeleteRepostMutation } from '../hooks/useQueries';
+import { useBackOverlay } from '../hooks/useBackState';
 import { useQueryClient } from '@tanstack/react-query';
 import { KEY_AUTHOR_FEED } from '../hooks/queryKeys';
 import { hidePost, replyAudienceFromRules, type ReplyAudience } from '../services/preferences';
@@ -240,6 +241,22 @@ const ContextMenuDrawer: React.FC<ContextMenuDrawerProps> = ({ isOpen, onClose, 
     // My repost of someone's post (e.g. opened from my profile's Reposts): it can be taken back from here.
     const isMyRepost = !isOwnPost && !!post?.repostUri && post.repostedBy?.id === agent.did;
     const deleteRepostMutation = useDeleteRepostMutation();
+    // Deleting asks first (owner 2026-12-16): a small card like the composer's "Save this post as draft?".
+    const [confirmDelete, setConfirmDelete] = useState<'post' | 'repost' | null>(null);
+    const [shownConfirm, setShownConfirm] = useState<'post' | 'repost' | null>(null);
+    const [confirmIn, setConfirmIn] = useState(false);
+    useEffect(() => {
+        if (confirmDelete) {
+            setShownConfirm(confirmDelete);
+            const f = requestAnimationFrame(() => requestAnimationFrame(() => setConfirmIn(true)));
+            return () => cancelAnimationFrame(f);
+        }
+        setConfirmIn(false);
+        const t = setTimeout(() => setShownConfirm(null), 200);
+        return () => clearTimeout(t);
+    }, [confirmDelete]);
+    useEffect(() => { if (!isOpen) setConfirmDelete(null); }, [isOpen]);
+    useBackOverlay('postMenuDeleteConfirm', !!confirmDelete, (open) => { if (!open) setConfirmDelete(null); }, { transient: true });
     const postKind: PostKind = post?.videoUrl ? 'video' : (post?.imageUrl || post?.images?.length) ? 'photo' : 'text';
     const [expandedId, setExpandedId] = useState<string | null>(null);
     const [replyAudience, setReplyAudience] = useState<ReplyAudience>('everybody');
@@ -402,7 +419,8 @@ const ContextMenuDrawer: React.FC<ContextMenuDrawerProps> = ({ isOpen, onClose, 
         onClose();
     };
 
-    const handleDeleteAction = async () => {
+    const deletePostNow = async () => {
+        setConfirmDelete(null);
         if (post?.uri) {
             try {
                 const success = await deletePost(post.uri);
@@ -418,7 +436,8 @@ const ContextMenuDrawer: React.FC<ContextMenuDrawerProps> = ({ isOpen, onClose, 
         }
     };
 
-    const handleDeleteRepost = async () => {
+    const deleteRepostNow = async () => {
+        setConfirmDelete(null);
         if (!post?.repostUri) return;
         try {
             await deleteRepostMutation.mutateAsync({ postUri: post.uri, repostUri: post.repostUri });
@@ -494,7 +513,7 @@ const ContextMenuDrawer: React.FC<ContextMenuDrawerProps> = ({ isOpen, onClose, 
                                     { id: 'replies', label: 'Who can reply', icon: 'MessageSquare', kind: 'choice', options: REPLY_AUDIENCE_OPTIONS, value: replyAudience, onSelect: handleReplyAudience },
                                 ]}
                             />
-                            <Rows items={[{ id: 'delete', label: 'Delete post', icon: 'Trash2', kind: 'action', danger: true, onSelect: handleDeleteAction }]} />
+                            <Rows items={[{ id: 'delete', label: 'Delete post', icon: 'Trash2', kind: 'action', danger: true, onSelect: () => setConfirmDelete('post') }]} />
                         </>
                     ) : (
                         <>
@@ -505,7 +524,6 @@ const ContextMenuDrawer: React.FC<ContextMenuDrawerProps> = ({ isOpen, onClose, 
                                     <FeedbackButton icon={Icons.Frown} label="Show less like this" onClick={() => handleFeedback('less')} />
                                 </div>
                             )}
-                            {isMyRepost && <Rows items={[{ id: 'deleteRepost', label: 'Delete repost', icon: 'Trash2', kind: 'action', danger: true, onSelect: handleDeleteRepost }]} />}
                             <Rows items={[
                                 { id: 'muteThread', label: 'Mute this thread', icon: 'BellOff', kind: 'action', onSelect: handleMuteThreadAction },
                                 { id: 'muteWords', label: 'Mute words & tags', icon: 'Filter', kind: 'action', onSelect: handleMuteWords },
@@ -515,10 +533,34 @@ const ContextMenuDrawer: React.FC<ContextMenuDrawerProps> = ({ isOpen, onClose, 
                                 { id: 'block', label: `Block @${post?.author.handle ?? ''}`, labelNode: <>Block <span className={HANDLE_CLASS}>@{post?.author.handle}</span></>, icon: 'UserX', kind: 'action', danger: true, onSelect: handleBlockUserAction },
                                 { id: 'report', label: 'Report post', icon: 'AlertTriangle', kind: 'action', danger: true, onSelect: handleReportAction },
                             ]} />
+                            {/* My repost: last of all (owner 2026-12-16). */}
+                            {isMyRepost && <Rows items={[{ id: 'deleteRepost', label: 'Delete repost', icon: 'Trash2', kind: 'action', danger: true, onSelect: () => setConfirmDelete('repost') }]} />}
                         </>
                     )}
                 </div>
             </div>
+
+            {/* "Delete this post?": a small card in the middle, the screen dimmed behind it (the composer's
+                draft dialog, docs/specs/feed.md "Deleting asks first"). */}
+            {shownConfirm && (
+                <div className={`absolute inset-0 z-10 bg-black/60 backdrop-blur-[3px] flex items-center justify-center pointer-events-auto transition-opacity duration-200 ease-out ${confirmIn ? 'opacity-100' : 'opacity-0'}`}
+                    onClick={() => setConfirmDelete(null)} data-delete-confirm={shownConfirm}>
+                    <div role="alertdialog" aria-label={shownConfirm === 'repost' ? 'Delete this repost?' : 'Delete this post?'} onClick={(e) => e.stopPropagation()}
+                        className={`w-[272px] max-w-[calc(100%-40px)] bg-zinc-900/90 backdrop-blur-3xl border border-red-400/25 rounded-3xl p-4 shadow-[0_20px_50px_rgba(0,0,0,0.55),0_0_30px_rgba(239,68,68,0.12)] transition-all duration-200 ease-[cubic-bezier(0.18,0.89,0.32,1.28)] ${confirmIn ? 'scale-100 opacity-100 translate-y-0' : 'scale-90 opacity-0 translate-y-2'}`}>
+                        <div className="flex items-center gap-3 mb-3.5 text-left">
+                            <div className="w-11 h-11 rounded-full bg-red-500/20 border border-red-500/30 flex items-center justify-center text-red-400 flex-shrink-0"><Icons.TriangleAlert size={20} /></div>
+                            <div className="min-w-0">
+                                <h3 className="text-[14px] font-bold text-white leading-snug">{shownConfirm === 'repost' ? 'Delete this repost?' : 'Delete this post?'}</h3>
+                                <p className="text-[11.5px] text-zinc-400 leading-snug [text-wrap:balance]">{shownConfirm === 'repost' ? 'The original post stays. It just leaves your profile.' : 'It will be removed from Bluesky. This can’t be undone.'}</p>
+                            </div>
+                        </div>
+                        <div className="flex gap-2">
+                            <button onClick={() => setConfirmDelete(null)} className="flex-1 py-2.5 rounded-xl bg-white hover:bg-gray-200 text-black text-xs font-bold transition-colors">Cancel</button>
+                            <button onClick={shownConfirm === 'repost' ? deleteRepostNow : deletePostNow} className="flex-1 py-2.5 rounded-xl bg-red-500/90 hover:bg-red-500 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition-colors"><Icons.Trash2 size={14} />Delete</button>
+                        </div>
+                    </div>
+                </div>
+            )}
         </div>
     );
 };

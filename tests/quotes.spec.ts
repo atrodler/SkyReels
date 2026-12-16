@@ -130,7 +130,21 @@ test('my repost: "Delete repost" in the ⋯ menu takes it back', async ({ page }
   await active(page).getByRole('button', { name: 'More options' }).click();
   const row = page.getByRole('button', { name: 'Delete repost' });
   await expect(row).toBeVisible();
+  // The last option of the menu (owner 2026-12-16).
+  const below = await page.locator('[aria-label="Post options"] button').evaluateAll((els) => {
+    const last = els.find((e) => e.textContent?.includes('Delete repost'))!.getBoundingClientRect();
+    return els.filter((e) => e.getBoundingClientRect().top > last.top + 1 && e.getBoundingClientRect().height > 0).length;
+  });
+  expect(below).toBe(0);
   await row.click();
+  // It asks first; Cancel keeps it.
+  const dialog = page.getByRole('alertdialog', { name: 'Delete this repost?' });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(state.writes.some((w) => w.method === 'com.atproto.repo.deleteRecord')).toBe(false);
+  await row.click();
+  await page.getByRole('alertdialog', { name: 'Delete this repost?' }).getByRole('button', { name: 'Delete' }).click();
   await expect.poll(() => state.writes.some((w) => w.method === 'com.atproto.repo.deleteRecord' && w.body?.rkey === 'r9')).toBe(true);
   await expect(page.getByText('Repost deleted')).toBeVisible();
 });
@@ -141,4 +155,25 @@ test('someone else\'s repost: no "Delete repost"', async ({ page }) => {
   await active(page).getByRole('button', { name: 'More options' }).click();
   await expect(page.getByRole('button', { name: 'Report post' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Delete repost' })).toHaveCount(0);
+});
+
+test('deleting my own post asks first: Cancel keeps it, back closes the question, Delete removes it', async ({ page }) => {
+  const mine = mockPost('mine', ALICE, 'My own photo.', PHOTO);
+  const state = await open(page, [{ post: mine }]);
+  await active(page).getByRole('button', { name: 'More options' }).click();
+  await page.getByRole('button', { name: 'Delete post' }).click();
+  const dialog = page.getByRole('alertdialog', { name: 'Delete this post?' });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(dialog).toHaveCount(0);
+  await page.getByRole('button', { name: 'Delete post' }).click();
+  await expect(dialog).toBeVisible();
+  await page.evaluate(() => history.back());
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Delete post' })).toBeVisible();
+  expect(state.writes.some((w) => w.method === 'com.atproto.repo.deleteRecord')).toBe(false);
+  await page.getByRole('button', { name: 'Delete post' }).click();
+  await dialog.getByRole('button', { name: 'Delete' }).click();
+  await expect.poll(() => state.writes.some((w) => w.method === 'com.atproto.repo.deleteRecord' && w.body?.rkey === 'mine')).toBe(true);
+  await expect(page.getByText('Post deleted')).toBeVisible();
 });
