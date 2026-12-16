@@ -48,6 +48,8 @@ const UserCardModal: React.FC<UserCardModalProps> = ({ user, onClose, onOpenProf
     const startYRef = useRef<number>(0);
     const drawerMetricsRef = useRef({ top: 0, height: 0 });
     const [dragOffset, setDragOffset] = useState(0);
+    // The pending step into the full profile: cancelled if the card closes first (back pressed while it grows).
+    const navigateTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
     // Turning into the full profile (owner 2026-12-14, docs/design/profile/options-10-header.png): the handle pill
     // flies from the name's line up to the centre of the top bar, where the full profile keeps it.
     const [flyFrom, setFlyFrom] = useState<{ x: number; y: number } | null>(null);
@@ -75,6 +77,13 @@ const UserCardModal: React.FC<UserCardModalProps> = ({ user, onClose, onOpenProf
             setDragOffset(0);
             setFlyFrom(null);
             setFlyGo(false);
+            // A touch the browser cut short, or one made while the card was turning into the profile, must not
+            // leave the card stuck mid-drag when it comes back (back from the full profile).
+            setIsDragging(false);
+            pendingDragYRef.current = null;
+            clearTimeout(navigateTimerRef.current);
+            navigateTimerRef.current = undefined;
+            if (drawerRef.current) drawerRef.current.style.transition = '';
 
             getProfile(user.handle).then(profile => {
                 if (profile && isMounted) {
@@ -85,7 +94,11 @@ const UserCardModal: React.FC<UserCardModalProps> = ({ user, onClose, onOpenProf
 
         } else {
             // Exit Sequence
-            if (isNavigating) {
+            const cancelled = isNavigating && navigateTimerRef.current !== undefined;
+            clearTimeout(navigateTimerRef.current);
+            navigateTimerRef.current = undefined;
+            if (cancelled) setIsNavigating(false); // closed before it became the profile: slide down as usual
+            if (isNavigating && !cancelled) {
                 timeout = setTimeout(() => setIsRendered(false), ANIMATION_DURATION + 100);
             } else {
                 setIsAnimating(false);
@@ -118,7 +131,7 @@ const UserCardModal: React.FC<UserCardModalProps> = ({ user, onClose, onOpenProf
 
     const handleTouchStart = (e: React.TouchEvent) => {
         pendingDragYRef.current = null;
-        if (e.touches.length > 1 || (e.target as HTMLElement).closest('input, textarea')) return;
+        if (isNavigating || e.touches.length > 1 || (e.target as HTMLElement).closest('input, textarea')) return;
         const scrollEl = scrollContainerRef.current;
         if (scrollEl && scrollEl.scrollTop > 0) { pendingDragYRef.current = e.touches[0].clientY; return; }
         beginDrag(e.touches[0].clientY);
@@ -168,8 +181,20 @@ const UserCardModal: React.FC<UserCardModalProps> = ({ user, onClose, onOpenProf
         }
     };
 
+    /** The browser took the touch (a system gesture…): the card goes back to its place, as after a short drag. */
+    const handleTouchCancel = () => {
+        pendingDragYRef.current = null;
+        if (!isDragging) return;
+        setIsDragging(false);
+        if (isNavigating) return;
+        if (drawerRef.current) {
+            drawerRef.current.style.transition = 'transform 0.4s cubic-bezier(0.32, 0.72, 0, 1), height 0.4s cubic-bezier(0.32, 0.72, 0, 1), border-radius 0.4s ease';
+        }
+        setDragOffset(0);
+    };
+
     const handleExpandToProfile = () => {
-        if (!internalUser) return;
+        if (!internalUser || isNavigating) return;
         const drawer = drawerRef.current, row = drawer?.querySelector('[data-profile-name-row]');
         if (drawer && row) {
             const d = drawer.getBoundingClientRect(), r = row.getBoundingClientRect();
@@ -177,7 +202,9 @@ const UserCardModal: React.FC<UserCardModalProps> = ({ user, onClose, onOpenProf
             requestAnimationFrame(() => requestAnimationFrame(() => setFlyGo(true)));
         }
         setIsNavigating(true);
-        setTimeout(() => {
+        clearTimeout(navigateTimerRef.current);
+        navigateTimerRef.current = setTimeout(() => {
+            navigateTimerRef.current = undefined;
             onNavigateToProfile?.(internalUser);
         }, ANIMATION_DURATION - 50);
     };
@@ -260,6 +287,7 @@ const UserCardModal: React.FC<UserCardModalProps> = ({ user, onClose, onOpenProf
                 onTouchStart={handleTouchStart}
                 onTouchMove={handleTouchMove}
                 onTouchEnd={handleTouchEnd}
+                onTouchCancel={handleTouchCancel}
             >
                 {/* ... Content ... */}
                 {/* Under the card (dragged up, or growing to the full profile): solid, the card's own black, never

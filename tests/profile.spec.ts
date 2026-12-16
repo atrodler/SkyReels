@@ -228,6 +228,59 @@ test('dragging the card up to the full profile never shows the page through the 
   await expect(under).toHaveCSS('background-color', 'rgb(0, 0, 0)');
 });
 
+// Owner 2026-12-16: after a glitch on the way to the full profile, back to the card left it impossible to drag up
+// (a tap on the photo still worked). A touch the browser cuts short, or a touch while the card is becoming the
+// profile, must never leave the card stuck; back while it grows cancels the step.
+const cardBox = (page: Page) => page.locator('div[class*="z-[900]"] > div[style*="translate"]').first();
+const touchDrag = async (page: Page, distance: number, end: 'touchEnd' | 'touchCancel' = 'touchEnd') => {
+  const cdp = await page.context().newCDPSession(page);
+  const box = (await cardBox(page).locator('[data-profile-stats]').first().boundingBox())!;
+  const x = box.x + 20, y = box.y - 20, steps = 20;
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+  for (let i = 1; i <= steps; i++) {
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y - (distance * i) / steps }] });
+    await page.waitForTimeout(16);
+  }
+  await cdp.send('Input.dispatchTouchEvent', { type: end, touchPoints: [] });
+  return cdp;
+};
+const pressBack = () => { const w = window as any; if (w.__skyBack) w.__skyBack(); else history.back(); };
+const onProfileTab = (page: Page) => page.locator('div.snap-x.snap-mandatory').first()
+  .evaluate((el) => Math.round(el.scrollLeft / el.clientWidth) === 3);
+
+test('the card never stays stuck: a cut-short touch puts it back, and after back from the full profile it drags up again', async ({ page }) => {
+  const cardPhoto = await openBob(page);
+  // The browser takes the touch halfway: the card returns to its place.
+  await touchDrag(page, 150, 'touchCancel');
+  await page.waitForTimeout(600);
+  expect(await cardBox(page).evaluate((el) => el.style.transform)).toContain('translateY(0px)');
+  // Dragged up to the full profile, with another touch while it grows.
+  const cdp = await touchDrag(page, 200);
+  await page.waitForTimeout(100);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 100, y: 300 }] });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] });
+  await expect.poll(() => onProfileTab(page)).toBe(true);
+  await page.waitForTimeout(1200);
+  await page.evaluate(pressBack);
+  await expect(cardPhoto).toBeInViewport();
+  await page.waitForTimeout(900);
+  expect(await cardBox(page).evaluate((el) => el.style.transition)).not.toBe('none');
+  // …and it still drags up to the full profile.
+  await touchDrag(page, 200);
+  await expect.poll(() => onProfileTab(page)).toBe(true);
+  await expect(cardPhoto).toHaveCount(0);
+});
+
+test('back while the card is growing into the full profile cancels it: the card slides away and the feed stays', async ({ page }) => {
+  const cardPhoto = await openBob(page);
+  await touchDrag(page, 200);
+  await page.waitForTimeout(200);
+  await page.evaluate(pressBack);
+  await expect(cardPhoto).toHaveCount(0);
+  await page.waitForTimeout(800);
+  expect(await onProfileTab(page)).toBe(false);
+});
+
 // Owner 2026-12-14 (docs/design/profile/options-10-header.png): the card keeps the name and the pill taking turns;
 // turning into the full profile, the pill flies up to the centre of the top bar, where the full profile has it.
 test('the card keeps name and pill taking turns; opening the full profile, the pill flies to the top bar', async ({ page }) => {
