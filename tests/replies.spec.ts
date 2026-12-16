@@ -140,17 +140,33 @@ test("a photo in a row opens that person's card", async ({ page }) => {
 });
 
 
-// Design R1 (owner 2026-12-15): like the comments drawer — the handle pill and time, and ♥ / reply / ⋯ at the top right.
-test('a reply: handle pill and time, likes / reply / ⋯ at the top right; ♥ likes it', async ({ page }) => {
+// Design R1 (owner 2026-12-15) + "C1"/"E1" (owner 2026-12-16): each set in a rounded glass box; the post
+// answered and the reply each have the classic ♥ (likes on its left) and ⋯ at the right of their line; no reply button.
+test('a reply: handle pill and time, likes / ⋯ at the top right; ♥ likes it; the post answered has its own', async ({ page }) => {
   await openReplies(page);
   const own = row(page, DEEP).locator('[data-reply-own]');
-  const actions = own.locator('[data-reply-actions]');
+  const actions = own.locator('[data-reply-actions="reply"]');
   await expect(actions.getByRole('button', { name: 'Like reply' })).toBeVisible();
   await expect(actions.getByRole('button', { name: 'More options' })).toBeVisible();
+  await expect(actions.getByRole('button')).toHaveCount(2); // no reply bubble
   const [a, text, box] = [await actions.boundingBox(), await own.getByText('My answer deep in the thread.').boundingBox(), await own.boundingBox()];
   expect(a!.y + a!.height / 2).toBeLessThan(text!.y); // on the line above the text
   expect(Math.abs(a!.x + a!.width - (box!.x + box!.width))).toBeLessThan(2); // on the right
   await expect(own).toContainText('alice.mock.test');
+  // The box: rounded, see-through.
+  const look = await row(page, DEEP).evaluate((el) => { const c = getComputedStyle(el); return { r: c.borderTopLeftRadius, bg: c.backgroundColor }; });
+  expect(look.r).toBe('18px');
+  expect(look.bg).toMatch(/rgba\(255, 255, 255, 0\.04/);
+  // The post answered: its ♥ and ⋯ on its name line, at the same right edge.
+  const parentActions = row(page, DEEP).locator('[data-reply-parent] [data-reply-actions="post"]');
+  await expect(parentActions.getByRole('button', { name: /Like post/ })).toBeVisible();
+  const pa = await parentActions.boundingBox();
+  expect(Math.abs(pa!.x + pa!.width - (a!.x + a!.width))).toBeLessThan(2);
+  // ♥ on the post answered likes that post and doesn't open it.
+  const likedParent = page.waitForRequest((r) => r.url().includes('com.atproto.repo.createRecord') && (r.postData() ?? '').includes('app.bsky.feed.like') && (r.postData() ?? '').includes(LEVEL1.uri));
+  await parentActions.getByRole('button', { name: 'Like post' }).click();
+  await likedParent;
+  await expect(page.locator('[data-reply-row]').first()).toBeInViewport();
   // ♥ sends the like to Bluesky (the fake server doesn't keep it, so a reload of the tab may show it unliked again).
   const liked = page.waitForRequest((r) => r.url().includes('com.atproto.repo.createRecord') && (r.postData() ?? '').includes('app.bsky.feed.like') && (r.postData() ?? '').includes(DEEP.uri));
   await actions.getByRole('button', { name: 'Like reply' }).click();

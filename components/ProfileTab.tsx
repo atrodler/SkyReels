@@ -16,7 +16,7 @@ import { moderateLocalPost, withWarning } from '../utils/moderation';
 import ProfileSummary, { PROFILE_ACTION_BUTTON, PROFILE_ACTION_ICON, profileMainButton } from './ProfileSummary';
 import UserHandle from './UserHandle';
 import { User, Post } from '../types';
-import { shortTime } from '../services/mappers';
+import { shortTime, compactNumber } from '../services/mappers';
 import FeedItem from './FeedItem';
 import { PaperTextThumbnail } from './TextPostThumbnail';
 import { useImagePreload } from "../hooks/useImagePreload";
@@ -302,20 +302,38 @@ const ReplyThumb: React.FC<{ post: Post }> = ({ post }) => {
  * docs/design/round-12-15/replies.png): the handle pill and the time, and on the right of the reply the likes ♥,
  * reply and ⋯; the text under it. The post it answers sits above, dimmed, in the same layout without counts.
  */
-const ReplyRow: React.FC<{ reply: Post; onOpenReply: () => void; onOpenParent: (post: Post) => void; onUserClick?: (user: User) => void; onOpenMenu?: (post: Post) => void }> = ({ reply, onOpenReply, onOpenParent, onUserClick, onOpenMenu }) => {
-    const parent = reply.replyParent;
+// The classic ♥ (likes on its left) and ⋯, at the right of each person's line in a Replies row
+// (design "E1", owner 2026-12-16): the post answered and the reply each get their own.
+const ReplyLineActions: React.FC<{ post: Post; kind: 'reply' | 'post'; onOpenMenu?: (post: Post) => void }> = ({ post, kind, onOpenMenu }) => {
     const likeMutation = useLikeMutation();
     const unlikeMutation = useUnlikeMutation();
-    const [like, setLike] = useState({ liked: !!reply.isLiked, count: reply.likesCount || 0, uri: reply.likeUri });
-    useEffect(() => { setLike({ liked: !!reply.isLiked, count: reply.likesCount || 0, uri: reply.likeUri }); }, [reply.isLiked, reply.likesCount, reply.likeUri]);
+    const [like, setLike] = useState({ liked: !!post.isLiked, count: post.likesCount || 0, uri: post.likeUri });
+    useEffect(() => { setLike({ liked: !!post.isLiked, count: post.likesCount || 0, uri: post.likeUri }); }, [post.isLiked, post.likesCount, post.likeUri]);
     const toggleLike = async () => {
         const was = like;
         setLike({ liked: !was.liked, count: was.count + (was.liked ? -1 : 1), uri: was.uri });
         try {
-            if (was.liked && was.uri) { await unlikeMutation.mutateAsync({ postUri: reply.uri, likeUri: was.uri }); setLike((l) => ({ ...l, uri: undefined })); }
-            else if (!was.liked) { const res: any = await likeMutation.mutateAsync({ uri: reply.uri, cid: reply.cid }); if (res?.uri) setLike((l) => ({ ...l, uri: res.uri })); }
+            if (was.liked && was.uri) { await unlikeMutation.mutateAsync({ postUri: post.uri, likeUri: was.uri }); setLike((l) => ({ ...l, uri: undefined })); }
+            else if (!was.liked) { const res: any = await likeMutation.mutateAsync({ uri: post.uri, cid: post.cid }); if (res?.uri) setLike((l) => ({ ...l, uri: res.uri })); }
         } catch { setLike(was); }
     };
+    const what = kind === 'reply' ? 'reply' : 'post';
+    return (
+        <div className="flex items-center flex-shrink-0" data-reply-actions={kind} onClick={(e) => e.stopPropagation()}>
+            <button onClick={toggleLike} aria-label={like.liked ? `Unlike ${what}` : `Like ${what}`} aria-pressed={like.liked}
+                className={`flex items-center gap-1 pl-2 pr-1.5 py-2.5 rounded-lg transition-all active:scale-95 ${like.liked ? 'text-pink-600' : 'text-zinc-600'}`}>
+                {like.count > 0 && <span className="text-[9.5px] font-black tabular-nums">{compactNumber(like.count)}</span>}
+                <Icons.Heart size={13} className={like.liked ? 'fill-current' : ''} />
+            </button>
+            <button onClick={() => onOpenMenu?.(post)} aria-label="More options" className="flex items-center justify-center pl-1.5 pr-1 py-2.5 text-zinc-600 rounded-lg active:scale-90">
+                <Icons.MoreHorizontal size={13} />
+            </button>
+        </div>
+    );
+};
+
+const ReplyRow: React.FC<{ reply: Post; onOpenReply: () => void; onOpenParent: (post: Post) => void; onUserClick?: (user: User) => void; onOpenMenu?: (post: Post) => void }> = ({ reply, onOpenReply, onOpenParent, onUserClick, onOpenMenu }) => {
+    const parent = reply.replyParent;
     const face = (u: User) => (
         <img src={u.avatarUrl} alt="" onClick={(e) => { e.stopPropagation(); onUserClick?.(u); }}
             className="w-[26px] h-[26px] rounded-full object-cover bg-zinc-900 flex-shrink-0 cursor-pointer" />
@@ -331,7 +349,8 @@ const ReplyRow: React.FC<{ reply: Post; onOpenReply: () => void; onOpenParent: (
         </div>
     );
     return (
-        <div data-reply-row={reply.uri} className="px-3 pt-3 pb-2 border-b border-white/5">
+        // Design "C1" (owner 2026-12-16): each set in a rounded glass box.
+        <div data-reply-row={reply.uri} className="px-2.5 pt-2.5 pb-1 rounded-[18px] border border-white/[0.08] bg-white/[0.04]">
             {/* The post answered, with the line down to the reply. */}
             <div className="flex gap-2">
                 <div className="flex flex-col items-center flex-shrink-0">
@@ -343,14 +362,17 @@ const ReplyRow: React.FC<{ reply: Post; onOpenReply: () => void; onOpenParent: (
                     <span className="w-px flex-1 bg-white/15 mt-1" />
                 </div>
                 {parent?.post ? (
-                    <button data-reply-parent onClick={() => onOpenParent(parent.post!)} className="flex-1 min-w-0 pb-3 text-left">
-                        <div className="h-5 flex items-center opacity-70">{nameLine(parent.post.author, parent.post.createdAt)}</div>
+                    <div role="button" tabIndex={0} data-reply-parent onClick={() => onOpenParent(parent.post!)} onKeyDown={(e) => { if (e.key === 'Enter') onOpenParent(parent.post!); }} className="flex-1 min-w-0 pb-3 text-left cursor-pointer">
+                        <div className="h-5 flex items-center justify-between">
+                            <div className="opacity-70 min-w-0">{nameLine(parent.post.author, parent.post.createdAt)}</div>
+                            <ReplyLineActions post={parent.post} kind="post" onOpenMenu={onOpenMenu} />
+                        </div>
                         {parent.threadAuthor && <div className="text-[9.5px] text-zinc-500 truncate">in {parent.threadAuthor}’s thread</div>}
                         <div className="flex gap-2.5 items-start mt-0.5">
                             <div className="flex-1 min-w-0 text-[12px] text-zinc-500 leading-snug line-clamp-2 break-words">{parent.post.text}</div>
                             <ReplyThumb post={parent.post} />
                         </div>
-                    </button>
+                    </div>
                 ) : (
                     <div className="flex-1 min-w-0 pb-2.5 pt-1 flex items-center gap-2 text-[11.5px] text-zinc-500">
                         {parent ? <><Icons.EyeOff size={13} />Post deleted or not available</> : <span className="h-3 w-32 rounded bg-white/5" />}
@@ -363,20 +385,7 @@ const ReplyRow: React.FC<{ reply: Post; onOpenReply: () => void; onOpenParent: (
                 <div className="flex-1 min-w-0">
                     <div className="flex items-center justify-between h-5 mb-1">
                         {nameLine(reply.author, reply.createdAt)}
-                        <div className="flex items-center flex-shrink-0" data-reply-actions onClick={(e) => e.stopPropagation()}>
-                            <button onClick={toggleLike} aria-label={like.liked ? 'Unlike reply' : 'Like reply'} aria-pressed={like.liked}
-                                className={`flex items-center gap-1 pl-2 pr-1.5 py-2.5 rounded-lg transition-all active:scale-95 ${like.liked ? 'text-pink-600' : 'text-zinc-600'}`}>
-                                {like.count > 0 && <span className="text-[9.5px] font-black tabular-nums">{like.count}</span>}
-                                <Icons.Heart size={13} className={like.liked ? 'fill-current' : ''} />
-                            </button>
-                            <button onClick={onOpenReply} aria-label="Open replies" className="flex items-center gap-1 px-1.5 py-2.5 rounded-lg text-zinc-600 active:scale-95">
-                                {(reply.commentsCount || 0) > 0 && <span className="text-[9.5px] font-black tabular-nums">{reply.commentsCount}</span>}
-                                <Icons.MessageCircle size={13} />
-                            </button>
-                            <button onClick={() => onOpenMenu?.(reply)} aria-label="More options" className="flex items-center justify-center pl-1.5 pr-1 py-2.5 text-zinc-600 rounded-lg active:scale-90">
-                                <Icons.MoreHorizontal size={13} />
-                            </button>
-                        </div>
+                        <ReplyLineActions post={reply} kind="reply" onOpenMenu={onOpenMenu} />
                     </div>
                     <div className="text-[13.5px] text-white leading-snug break-words pb-1">{linkifyText(reply.text)}</div>
                 </div>
@@ -839,7 +848,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
             return <EmptyStateCTA tab="Replies" isCurrentUser={isCurrentUser} who={firstName} />;
         }
         return (
-            <div className="flex flex-col pb-32" data-profile-replies>
+            <div className="flex flex-col gap-1.5 px-2 pt-1.5 pb-32" data-profile-replies>
                 {replyList.map((reply) => (
                     <ReplyRow key={reply.id} reply={reply} onUserClick={onUserClick}
                         onOpenReply={() => onCommentClick?.(reply)}
