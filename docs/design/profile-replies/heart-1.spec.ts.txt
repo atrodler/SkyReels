@@ -1,0 +1,72 @@
+import { test, expect } from '@playwright/test';
+import { mockBluesky, ALICE, BOB } from './mockBluesky';
+const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
+const json = (b: unknown) => ({ status: 200, headers: CORS, contentType: 'application/json', body: JSON.stringify(b) });
+const CID = 'bafyreidfayvfuwqa7qlnopdjiqrxzs6blmoeu4rujcjtnci5beludirz2a';
+const AT = '2026-01-15T11:30:00.000Z';
+const pv = (id: string, author: any, text: string, likes: number, replies: number, liked = false, reply?: any) => ({ $type: 'app.bsky.feed.defs#postView', uri: `at://${author.did}/app.bsky.feed.post/${id}`, cid: CID, author,
+  record: { $type: 'app.bsky.feed.post', text, createdAt: AT, ...(reply ? { reply: { root: { uri: reply.uri, cid: CID }, parent: { uri: reply.uri, cid: CID } } } : {}) },
+  replyCount: replies, repostCount: 0, likeCount: likes, quoteCount: 0, indexedAt: AT, viewer: liked ? { like: `at://${ALICE.did}/app.bsky.feed.like/${id}` } : {}, labels: [] });
+const IMG = { $type: 'app.bsky.embed.images#view', images: [{ thumb: 'https://img.mock.test/portrait.svg', fullsize: 'https://img.mock.test/portrait.svg', alt: '', aspectRatio: { width: 900, height: 1600 } }] };
+const P1 = { ...pv('p1', BOB, 'A portrait photo with a caption that is long enough to wrap onto a second line.', 128, 14, true), embed: IMG };
+const P2 = pv('p2', BOB, 'Does anyone know a good place for coffee near the old market? Asking for a friend (me).', 23, 9);
+const P3 = pv('p3', BOB, 'Finished the first draft of the essay. Now the hard part: cutting it in half.', 0, 3);
+const P4 = { ...pv('p4', BOB, 'Sunset from the roof today', 1200, 86), embed: IMG };
+const R = (id: string, parent: any, text: string, likes: number, replies: number, liked = false) => ({ post: pv(id, ALICE, text, likes, replies, liked, parent), reply: { root: parent, parent } });
+const FEED = [R('r1', P1, 'Nice photo! The light is perfect.', 4, 1), R('r2', P2, 'The little place behind the bakery. Thank me later ☕', 12, 2, true), R('r3', P3, 'Cutting is the best part, honestly.', 0, 0), R('r4', P4, 'Wow 🧡', 7, 0), R('r5', P2, 'Also: bring cash, no cards there.', 1, 0)];
+const C1 = `[data-profile-replies]{padding:6px 8px 128px;gap:6px}[data-reply-row]{border:1px solid rgba(255,255,255,.08)!important;border-radius:18px;background:rgba(255,255,255,.04);padding:10px 10px 4px!important}`;
+// [name, description, icon size, number font px, look]
+const STYLES: [string, string, boolean][] = [
+  ['E1 · Heart + ⋯ on both', 'The post answered and my reply each get the classic heart (likes on its left) and ⋯ at the right of the name. No reply bubble.', false],
+  ['E2 · Same, bubble kept on my reply', 'Like E1, but my reply keeps its reply bubble between the heart and ⋯, as today.', true],
+];
+test('mock', async ({ page, browser }) => {
+  test.setTimeout(120000);
+  await mockBluesky(page);
+  await page.route(/app\.bsky\.feed\.getAuthorFeed/, (route) => new URL(route.request().url()).searchParams.get('filter') !== 'posts_with_replies' ? route.fallback() : route.fulfill(json({ feed: FEED })));
+  await page.goto('/');
+  await expect(page.getByText('A portrait photo with a caption').first()).toBeVisible();
+  await page.waitForTimeout(1000);
+  await page.locator('div[class*="z-[66]"] button').nth(4).click();
+  await page.waitForTimeout(900);
+  await page.locator('[data-profile-tabs] button[aria-label="Replies"]').filter({ visible: true }).first().click();
+  await expect(page.locator('[data-reply-row]').first()).toBeVisible();
+  await page.waitForTimeout(800);
+  await page.locator('[data-reply-row]').first().evaluate((el) => { let s: HTMLElement | null = el.parentElement; while (s && s.scrollHeight <= s.clientHeight + 2) s = s.parentElement; if (s) s.scrollTop = Math.max(0, el.getBoundingClientRect().top + s.scrollTop - 230); });
+  await page.waitForTimeout(800);
+  const shots: string[] = [];
+  for (const [, , bubble] of STYLES) {
+    await page.evaluate(({ css, bubble, feed }) => {
+      let st = document.getElementById('mock-css'); if (!st) { st = document.createElement('style'); st.id = 'mock-css'; document.head.appendChild(st); } st.textContent = css;
+      document.querySelectorAll('.mock-act').forEach((e) => e.remove());
+      const short = (n: number) => n >= 1000 ? (n / 1000).toFixed(1).replace('.0', '') + 'K' : String(n);
+      document.querySelectorAll<HTMLElement>('[data-reply-row]').forEach((row, i) => {
+        const f = feed[i]; if (!f) return;
+        const acts = row.querySelector('[data-reply-actions]') as HTMLElement;
+        const btns = acts.querySelectorAll('button');
+        (btns[1] as HTMLElement).style.display = bubble ? '' : 'none';
+        // The post answered: a copy of the reply's heart and ⋯ at the right of its name line.
+        const line = row.querySelector('[data-reply-parent] > div') as HTMLElement;
+        line.style.justifyContent = 'space-between'; line.style.opacity = '1';
+        (line.firstElementChild as HTMLElement).style.opacity = '.7';
+        const theirs = document.createElement('div'); theirs.className = 'mock-act ' + acts.className;
+        const heart = btns[0].cloneNode(true) as HTMLElement; const dots = btns[2].cloneNode(true) as HTMLElement;
+        const [likes, liked] = f;
+        heart.className = heart.className.replace(/text-(pink-600|zinc-600)/, liked ? 'text-pink-600' : 'text-zinc-600');
+        const svg = heart.querySelector('svg')!; svg.classList.toggle('fill-current', liked);
+        heart.querySelectorAll('span').forEach((s) => s.remove());
+        if (likes > 0) { const s = document.createElement('span'); s.className = 'text-[9.5px] font-black tabular-nums'; s.textContent = short(likes); heart.insertBefore(s, svg); }
+        theirs.append(heart, dots); theirs.style.marginTop = '-4px'; theirs.style.marginBottom = '-4px'; line.appendChild(theirs);
+      });
+    }, { css: C1, bubble, feed: [[128, true], [23, false], [0, false], [1200, false], [23, false]] });
+    await page.waitForTimeout(400);
+    shots.push((await page.screenshot()).toString('base64'));
+  }
+  const html = `<html><body style="margin:0;padding:32px;background:#0b0b0d;color:#fff;font-family:system-ui,sans-serif;width:${2 * 410 + 32}px">
+  <div style="font-size:26px;font-weight:900">Profile → Replies · C1 + classic heart and ⋯ on every person</div>
+  <div style="font-size:14px;color:#a1a1aa;margin:6px 0 20px;max-width:1180px">C1 glass boxes. The classic heart (likes on its left) and the classic ⋯ at the right of each person: the post answered and my reply. Sample: a liked heart in pink, 128 and 1.2K, and 0 (no number).</div>
+  <div style="display:flex;gap:20px">${STYLES.map(([n, d], i) => `<div style="width:390px"><div style="font-size:17px;font-weight:900">${n}</div><div style="font-size:12px;color:#a1a1aa;height:36px;margin:4px 0 8px;line-height:1.35">${d}</div><img style="width:390px;border-radius:24px;border:1px solid #ffffff1a" src="data:image/png;base64,${shots[i]}"></div>`).join('')}</div></body></html>`;
+  const p2 = await browser.newPage({ viewport: { width: 900, height: 1000 }, deviceScaleFactor: 1.5 });
+  await p2.setContent(html);
+  await p2.screenshot({ path: 'docs/design/profile-replies/heart-1.png', fullPage: true });
+});
