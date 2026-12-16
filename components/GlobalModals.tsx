@@ -245,12 +245,13 @@ const GlobalModals: React.FC<GlobalModalsProps> = (props) => {
             postUri={followsDrawerPost}
             onUserClick={handleUserClick}
          />
-         <QuotedPostViewer />
+         <QuotedPostViewer onUserClick={handleUserClick} onTagClick={handleTagClick} />
       </Suspense>
    );
 };
 
-const QuotedPostViewer: React.FC = () => {
+/** A quoted post opened by itself: its author, @mentions and tags open like in any post (owner 2026-12-16). */
+const QuotedPostViewer: React.FC<{ onUserClick: (user: User) => void; onTagClick?: (tag: string) => void }> = ({ onUserClick, onTagClick }) => {
    const { viewingQuotedPost } = useAppStore();
    if (!viewingQuotedPost) return null;
 
@@ -262,6 +263,8 @@ const QuotedPostViewer: React.FC = () => {
                isActive={true}
                isNearActive={false}
                bottomOffset={56}
+               onUserClick={onUserClick}
+               onTagClick={onTagClick}
             />
          </div>
       </div>

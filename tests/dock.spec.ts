@@ -61,6 +61,21 @@ test('the dock stays above the quoted post viewer', async ({ page }) => {
   expect(await dockReceivesTaps(page)).toEqual(ALL);
 });
 
+// Owner 2026-12-16: in a quoted post opened by itself, the author did nothing; it opens their card.
+test("a quoted post's author opens their card", async ({ page }) => {
+  await openApp(page);
+  const feed = page.locator('div.overflow-y-scroll.snap-y').first();
+  for (const i of [1, 2, 3]) {
+    await feed.evaluate((el, n) => el.scrollTo({ top: el.clientHeight * n, behavior: 'instant' }), i);
+    await page.waitForTimeout(400);
+  }
+  await page.getByText('@bob', { exact: true }).last().click();
+  await expect(page.getByRole('button', { name: 'Close', exact: true })).toBeVisible();
+  await page.waitForTimeout(500);
+  await page.locator('img[alt="User"]').last().click();
+  await expect(page.getByText('Bio of Bob Mock').first()).toBeInViewport();
+});
+
 const drawers: [name: string, open: (page: Page) => Promise<void>, text: string][] = [
   ['context menu', (page) => postAction(page, 0).click(), 'Mute this thread'],
   ['comments', (page) => postAction(page, 2).click(), 'First mock reply.'],
