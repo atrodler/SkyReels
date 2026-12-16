@@ -175,6 +175,9 @@ test('a thread slides only its middle; the pill and the buttons stay put', async
   expect(slid!.x).toBeLessThan(-100);
   const peek = await active(page).locator('[data-thread-peek="1"]').boundingBox();
   expect(peek!.x).toBeLessThan(390);
+  // A photo wider than the screen pans inside it: the slide clips it, so the rest of it never shows beside (owner 2026-12-16).
+  await expect(active(page).locator('[data-thread-slide]')).toHaveCSS('overflow', 'hidden');
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
   expect(await buttons.boundingBox()).toEqual(buttonsAt);
   expect(await pill.boundingBox()).toEqual(pillAt);
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });

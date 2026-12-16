@@ -738,7 +738,9 @@ const FeedItem: React.FC<FeedItemProps> = ({
                                 {threadPeek(thread.posts[threadAt + dir], dir)}
                             </div>
                         ))}
-                        <div data-thread-slide className="absolute inset-0 flex items-center justify-center" style={thread && sliding ? { transform: `translateX(${slide.x}px)`, transition: slideTransition } : undefined}
+                        {/* Clipped at its edges in a thread (owner 2026-12-16): a photo wider than the screen pans
+                            inside it, and while sliding to the next post the rest of it showed, moving on its own. */}
+                        <div data-thread-slide className={`absolute inset-0 flex items-center justify-center ${thread ? 'overflow-hidden' : ''}`} style={thread && sliding ? { transform: `translateX(${slide.x}px)`, transition: slideTransition } : undefined}
                             onTransitionEnd={(e) => { if (e.target === e.currentTarget && slide.x === 0 && slide.animate) setSlide({ x: 0, animate: false }); }}>
                         {activePost.videoUrl ? (
                             shouldRenderVideo ? (
