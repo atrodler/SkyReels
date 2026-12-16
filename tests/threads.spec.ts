@@ -212,8 +212,8 @@ test("dragging a thread video's time bar moves the time, not the thread", async 
   await expect(active(page)).toContainText('Second post of the thread.');
 });
 
-// Owner 2026-12-16 (Android): in a thread of videos, the second video and then the first one again wouldn't play,
-// and full screen flickered. At rest a thread's middle has no transform (a video inside a transformed layer
+// Owner 2026-12-16: in a thread whose two posts embed the same video, the second post's player never got the
+// source (the URL hadn't changed), nor the first one's again; full screen flickered. At rest a thread's middle has no transform (a video inside a transformed layer
 // stopped drawing on Android); each video plays when its post is shown, there and back.
 test('a thread of videos: each one plays when shown, there and back; at rest nothing is transformed', async ({ page }) => {
   await mockBluesky(page);
@@ -225,7 +225,8 @@ test('a thread of videos: each one plays when shown, there and back; at rest not
   });
   const hls = (id: string) => ({ $type: 'app.bsky.embed.video#view', cid: CID, playlist: `https://video.bsky.app/watch/${id}/playlist.m3u8`, thumbnail: 'https://img.mock.test/v.svg', aspectRatio: { width: 9, height: 16 } });
   const V1 = view(BOB, 'portrait', 'First video of the thread.', null, { likes: 3, replies: 1, reposts: 0 }, 30, hls('a'));
-  const V2 = view(BOB, 'v2', 'Second video of the thread.', ROOT, { likes: 1, replies: 0, reposts: 0 }, 29, hls('b'));
+  // The same video in both posts, as in the owner's thread (both embed one blob): the new post's player still loads it.
+  const V2 = view(BOB, 'v2', 'Second video of the thread.', ROOT, { likes: 1, replies: 0, reposts: 0 }, 29, hls('a'));
   await page.route(/app\.bsky\.feed\.(getTimeline|getFeed)\b/, (route) => route.fulfill(json({ feed: [{ post: V1 }] })));
   await page.route(/app\.bsky\.feed\.getPostThread/, (route) => route.fulfill(json({ thread: node(V1, [node(V2)]) })));
   await page.goto('/');

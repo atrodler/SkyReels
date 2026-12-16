@@ -231,6 +231,7 @@ const FeedItem: React.FC<FeedItemProps> = ({
 
     const { videoRef } = useVideoPlayback({
         videoUrl: activePost?.videoUrl,
+        sourceKey: activePost?.id,
         isActive,
         isPaused: isPaused || isCoveredByWarning,
         isScrubbing,

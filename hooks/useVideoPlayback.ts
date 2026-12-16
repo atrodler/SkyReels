@@ -4,6 +4,9 @@ import { loadHls } from '../utils/loadHls';
 
 interface UseVideoPlaybackOptions {
     videoUrl?: string;
+    /** Which post's <video> this is (it is keyed by the post): a new element needs the source again even when
+     *  the URL is the same — two posts of a thread can share one video (owner 2026-12-16). */
+    sourceKey?: string;
     isActive: boolean;
     isPaused: boolean;
     isScrubbing: boolean;
@@ -29,6 +32,7 @@ const bufferFor = (active: boolean) => active
 
 export const useVideoPlayback = ({ 
     videoUrl, 
+    sourceKey,
     isActive, 
     isPaused, 
     isScrubbing, 
@@ -93,7 +97,7 @@ export const useVideoPlayback = ({
                 hlsRef.current = null;
             }
         };
-    }, [videoUrl, shouldRenderVideo]); // ← Trigger on mount (shouldRenderVideo)
+    }, [videoUrl, sourceKey, shouldRenderVideo]); // ← Trigger on mount (shouldRenderVideo) and on a new element
 
     // ── Play/Pause control — runs independently of source initialization ──
     useEffect(() => {
@@ -105,7 +109,7 @@ export const useVideoPlayback = ({
         } else {
             video.pause();
         }
-    }, [isActive, isPaused, isScrubbing, videoUrl]);
+    }, [isActive, isPaused, isScrubbing, videoUrl, sourceKey]);
 
     // ── Speed and quality — apply without touching the source ──
     useEffect(() => {
@@ -113,7 +117,7 @@ export const useVideoPlayback = ({
         if (!video) return;
         video.defaultPlaybackRate = playbackRate;
         video.playbackRate = playbackRate;
-    }, [playbackRate, videoUrl, shouldRenderVideo]);
+    }, [playbackRate, videoUrl, sourceKey, shouldRenderVideo]);
 
     useEffect(() => { applyQuality(hlsRef.current, quality); }, [quality]);
 
