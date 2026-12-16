@@ -1320,8 +1320,10 @@ const App: React.FC = () => {
                         handleHidePost, isPostSaved, setBookmarkedPosts, handleToggleBookmark, isProfileMenuOpen,
                         setIsProfileMenuOpen, profileMenuUser, isEditProfileOpen, setIsEditProfileOpen, isIdentityDetailsOpen,
                         setIsIdentityDetailsOpen, identityUser, isLinksDrawerOpen, setIsLinksDrawerOpen,
-                        isManageFeedsOpen, setIsManageFeedsOpen, feeds, setFeeds, handleSwitchFeed, handleSaveFeedLayout,
-                        handleOpenFollowing: () => doSwitchFeed('FOLLOWING', null),
+                        isManageFeedsOpen, setIsManageFeedsOpen, feeds, setFeeds, handleSaveFeedLayout,
+                        // A feed chosen in My Feeds plays on Home, from any page (owner 2026-12-16).
+                        handleSwitchFeed: (name: string) => { handleSwitchFeed(name); scrollToPage(TAB.HOME, true); },
+                        handleOpenFollowing: () => { doSwitchFeed('FOLLOWING', null); scrollToPage(TAB.HOME, true); },
                         handleDiscoverFeeds: () => {
                             setIsLibraryDrawerOpen(false);
                             setIsManageFeedsOpen(false);

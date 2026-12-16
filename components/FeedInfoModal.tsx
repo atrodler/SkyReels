@@ -551,7 +551,7 @@ const FeedInfoModal: React.FC<FeedInfoModalProps> = ({ isOpen, onClose, feed, sa
         <div className="w-14 h-14 rounded-2xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-center text-blue-400 shrink-0"><Icons.Users size={26} /></div>
         <div className="min-w-0 flex-1">
           <h2 className="text-[19px] font-black text-white leading-tight truncate">Following</h2>
-          <div className="text-[11px] text-gray-400 mt-1">Built into Bluesky · Home's first tab</div>
+          <div className="text-[11px] text-gray-400 mt-1">Built in</div>
         </div>
       </div>
       <p className="text-[13px] text-gray-300 leading-relaxed">Posts and reposts from the people you follow. It can't be removed, moved or unpinned: it is always the first tab on Home.</p>

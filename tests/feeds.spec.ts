@@ -456,3 +456,30 @@ test('My Feeds: Following first, above Pinned; opens it and shows its info, noth
   await expect(page.locator('[data-following-feed]')).toHaveCount(0);
   await expect(pill(page).getByRole('button').first()).toHaveClass(/bg-white text-black/);
 });
+
+test('a feed chosen in My Feeds from another page opens on Home right away', async ({ page }) => {
+  await mockBluesky(page);
+  await page.goto('/');
+  await expect(page.getByText('A portrait photo with a caption').first()).toBeVisible();
+  await page.waitForLoadState('networkidle');
+  const page0 = () => page.locator('div.snap-x.snap-mandatory').first().evaluate((el) => Math.round(el.scrollLeft / el.clientWidth));
+  const openMyFeedsFrom = async (dockButton: number) => {
+    await page.locator('div[class*="z-[66]"] button').nth(dockButton).click();
+    await page.waitForTimeout(800);
+    expect(await page0()).not.toBe(0);
+    await page.getByRole('button', { name: 'Open menu' }).first().click();
+    await page.getByText('My Feeds', { exact: true }).first().click();
+    await expect(page.getByText('Explore more feeds').first()).toBeVisible();
+    await page.waitForTimeout(500);
+  };
+  // From the profile: Following.
+  await openMyFeedsFrom(4);
+  await page.locator('[data-following-feed]').click();
+  await expect.poll(page0).toBe(0);
+  await expect(pill(page).getByRole('button').first()).toHaveClass(/bg-white text-black/);
+  // From Discover: a custom feed.
+  await openMyFeedsFrom(1);
+  await page.getByText('Mock Photos', { exact: true }).last().click();
+  await expect.poll(page0).toBe(0);
+  await expect(pill(page).getByRole('button').first()).not.toHaveClass(/bg-white text-black/);
+});
