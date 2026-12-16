@@ -492,19 +492,81 @@ test('the description keeps its links, hashtags and mentions; Links gathers them
   await expect(bio).toContainText('#filmphotography');
   await page.getByRole('button', { name: 'Links', exact: true }).filter({ visible: true }).first().click();
   const list = page.locator('[data-profile-links]');
-  await expect(list.locator('[data-profile-link="Link"]')).toContainText('bobrivera.com');
-  await expect(list.locator('[data-profile-link="From a post"]')).toContainText('photos.example.org');
+  await expect(list.locator('[data-profile-link="Link"][data-pinned-link]')).toContainText('bobrivera.com');
+  // Owner 2026-12-16: a post's row says what it is (Link), not "From a post".
+  await expect(list.locator('[data-profile-link="Link"]:not([data-pinned-link])')).toContainText('photos.example.org');
   await expect(list.locator('[data-profile-link="Mention"]')).toContainText('bob.mock.test');
   await expect(list.locator('[data-profile-link="Hashtag"]')).toContainText('#filmphotography');
   // Design L1 (owner 2026-12-15): the description's first, pinned; then the links of the posts.
   await expect.poll(() => list.locator('[data-profile-link]').evaluateAll((rows) => rows.map((r) => `${r.getAttribute('data-profile-link')}${r.hasAttribute('data-pinned-link') ? ' 📌' : ''}`)))
-    .toEqual(['Link 📌', 'Mention 📌', 'Hashtag 📌', 'From a post']);
+    .toEqual(['Link 📌', 'Mention 📌', 'Hashtag 📌', 'Link']);
   await expect(list.locator('[data-links-pinned]')).toContainText('Pinned');
   await expect(list.locator('[data-links-posts]')).toContainText('From recent posts');
   // A hashtag searches it in SkyReels (once the drawer has finished sliding up).
   await page.waitForTimeout(500);
   await list.locator('[data-profile-link="Hashtag"]').click();
   await expect(page.getByLabel('Search', { exact: true })).toHaveValue('#filmphotography');
+});
+
+// Owner 2026-12-16: email addresses are links in the description and rows in the Links drawer (mailto:), from the
+// description (pinned) and from the latest posts; an email's name or domain is never a link or a mention of its own.
+test('emails: a link in the description; the Links drawer lists them, the description\'s pinned', async ({ page }) => {
+  const description = 'Prints and commissions: contact.me@bobrivera.com · @bob.mock.test';
+  await openProfileWithBio(page, description, async () => {
+    const own = mockPost('withmail', ALICE, 'Questions? write to hello@photos.example.org anytime.');
+    await page.route(/app\.bsky\.feed\.getAuthorFeed\b/, (route) => {
+      if (route.request().method() === 'OPTIONS') return route.fallback();
+      return route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' }, contentType: 'application/json', body: JSON.stringify({ feed: [{ post: own }] }) });
+    });
+  });
+  const bio = page.locator('[data-profile-bio]').filter({ visible: true }).first();
+  await expect(bio.locator('a[data-email]')).toHaveAttribute('href', 'mailto:contact.me@bobrivera.com');
+  await expect(bio.locator('a[data-email]')).toHaveText('contact.me@bobrivera.com');
+  await page.getByRole('button', { name: 'Links', exact: true }).filter({ visible: true }).first().click();
+  const list = page.locator('[data-profile-links]');
+  await expect.poll(() => list.locator('[data-profile-link]').evaluateAll((rows) => rows.map((r) => `${r.getAttribute('data-profile-link')}${r.hasAttribute('data-pinned-link') ? ' 📌' : ''}`)))
+    .toEqual(['Email 📌', 'Mention 📌', 'Email']);
+  await expect(list.locator('[data-profile-link="Email"]').first()).toHaveAttribute('href', 'mailto:contact.me@bobrivera.com');
+  await expect(list.locator('[data-profile-link="Email"]').last()).toHaveAttribute('href', 'mailto:hello@photos.example.org');
+});
+
+// Owner 2026-12-16: the Links drawer stretches from its top to the full height; full, a drag down (from its top, or
+// from anywhere while the list is at its top) brings it back to its own height, and a longer one closes it.
+test('the Links drawer: its top stretches it to the full height; dragging down shrinks it, then closes it', async ({ page }) => {
+  await openProfileWithBio(page, 'Shooting with @bob.mock.test #film #photo at bobrivera.com');
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', p?: { x: number; y: number }) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: p ? [p] : [] });
+  const drag = async (from: { x: number; y: number }, dy: number) => {
+    await touch('touchStart', from);
+    for (let i = 1; i <= 25; i++) { await touch('touchMove', { x: from.x, y: from.y + (dy * i) / 25 }); await page.waitForTimeout(16); }
+    await page.waitForTimeout(150);
+    await touch('touchEnd');
+    await page.waitForTimeout(700);
+  };
+  await page.getByRole('button', { name: 'Links', exact: true }).filter({ visible: true }).first().click();
+  const sheet = page.locator('[data-links-drawer]');
+  await expect(sheet).toBeInViewport();
+  await page.waitForTimeout(600);
+  const own = (await sheet.boundingBox())!;
+  const vh = page.viewportSize()!.height;
+  const top = async () => { const b = (await sheet.locator('[data-sheet-top]').boundingBox())!; return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; };
+  // Up from the top: full height, ending under the top pill (52 px).
+  await drag(await top(), -300);
+  await expect(sheet).toHaveAttribute('data-expanded', 'true');
+  const full = (await sheet.boundingBox())!;
+  expect(full.height).toBeGreaterThan(vh - 70);
+  expect(Math.abs(full.y - 52)).toBeLessThan(3);
+  expect(Math.abs(full.y + full.height - (own.y + own.height))).toBeLessThan(2); // the bottom stays
+  // Down from a row (the list is at its top): back to its own height, still open.
+  const row = (await sheet.locator('[data-profile-link]').first().boundingBox())!;
+  await drag({ x: row.x + row.width / 2, y: row.y + 10 }, 160);
+  await expect(sheet).not.toHaveAttribute('data-expanded');
+  expect(Math.abs((await sheet.boundingBox())!.height - own.height)).toBeLessThan(3);
+  // Full again, then a long drag down from the top closes it.
+  await drag(await top(), -300);
+  await expect(sheet).toHaveAttribute('data-expanded', 'true');
+  await drag(await top(), vh - 100);
+  await expect(page.locator('[data-links-drawer]')).toHaveCount(0);
 });
 
 test("a mention in the Links drawer opens that account's card inside SkyReels", async ({ page }) => {

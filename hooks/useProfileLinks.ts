@@ -1,14 +1,17 @@
 import { useMemo } from 'react';
 import { useAuthorFeedQuery } from './useQueries';
 import type { Post, User } from '../types';
+import { EMAIL_IN_TEXT } from '../utils/richtext';
 
 /**
  * What a profile's Links button gathers (owner 2026-12-14): the links in the description and in the person's
  * latest posts (their own, not reposts: the first page of their posts), and the hashtags and mentions of the
- * description only. The description itself is shown as it is, nothing taken out.
+ * description only. The description itself is shown as it is, nothing taken out. Since 2026-12-16 (owner) also
+ * email addresses: the description's, and those in the latest posts (in their text or as mailto: links).
  */
 export interface ProfileLinks {
     links: { url: string; fromPost: boolean }[];
+    emails: { address: string; fromPost: boolean }[];
     mentions: string[];
     tags: string[];
     total: number;
@@ -21,9 +24,12 @@ const GIF_HOSTS = /^https?:\/\/([a-z0-9-]+\.)*(tenor\.com|giphy\.com|klipy\.com)
 const tidy = (url: string) => url.replace(/[.,!?;:)\]]+$/, '').replace(/\.\.\.$/, '');
 const sameLink = (url: string) => tidy(url).replace(/^https?:\/\//i, '').replace(/^www\./i, '').replace(/\/$/, '').toLowerCase();
 
-/** Links of one post: its link facets and its link card. */
+const linkFacets = (p: Post): string[] => (p.facets ?? []).flatMap((f: any) => (f.features ?? []).filter((x: any) => x.$type === 'app.bsky.richtext.facet#link').map((x: any) => x.uri as string));
+const emailsIn = (text: string) => Array.from(text.matchAll(EMAIL_IN_TEXT), (m) => m[0].replace(/[.]+$/, ''));
+
+/** Links of one post: its link facets (not mailto:) and its link card. */
 const linksOfPost = (p: Post): string[] => [
-    ...(p.facets ?? []).flatMap((f: any) => (f.features ?? []).filter((x: any) => x.$type === 'app.bsky.richtext.facet#link').map((x: any) => x.uri as string)),
+    ...linkFacets(p).filter((u) => !/^mailto:/i.test(u)),
     // The link card: app.bsky.embed.external, alone or next to a quoted post.
     ...[p.raw?.embed?.external?.uri, p.raw?.embed?.media?.external?.uri].filter((u): u is string => typeof u === 'string' && /^https?:/i.test(u) && !GIF_HOSTS.test(u)),
 ];
@@ -38,13 +44,29 @@ const profileLinksOf = (description: string, posts: Post[], ownerId: string): Pr
         seen.add(key);
         links.push({ url: tidy(url), fromPost });
     };
-    // Links in the description; a handle after @ (or an email's domain) is not a link.
-    for (const m of text.matchAll(URL_IN_TEXT)) if (text[(m.index ?? 0) - 1] !== '@') add(m[0], false);
-    posts.filter((p) => p.author?.id === ownerId && !p.repostedBy).forEach((p) => linksOfPost(p).forEach((u) => add(u, true)));
+    // Links in the description; a handle after @, or either side of an email's @, is not a link.
+    for (const m of text.matchAll(URL_IN_TEXT)) {
+        const start = m.index ?? 0;
+        if (text[start - 1] !== '@' && text[start + m[0].length] !== '@') add(m[0], false);
+    }
+    const own = posts.filter((p) => p.author?.id === ownerId && !p.repostedBy);
+    own.forEach((p) => linksOfPost(p).forEach((u) => add(u, true)));
+    const emails: ProfileLinks['emails'] = [];
+    const addEmail = (address: string, fromPost: boolean) => {
+        const key = address.toLowerCase();
+        if (!address || seen.has(`mailto:${key}`)) return;
+        seen.add(`mailto:${key}`);
+        emails.push({ address, fromPost });
+    };
+    emailsIn(text).forEach((a) => addEmail(a, false));
+    own.forEach((p) => {
+        emailsIn(p.text || '').forEach((a) => addEmail(a, true));
+        linkFacets(p).filter((u) => /^mailto:/i.test(u)).forEach((u) => addEmail(decodeURIComponent(u.slice(7).split('?')[0]), true));
+    });
     // A mention is @ + a handle (it has a dot); not part of an email address.
     const mentions = Array.from(new Set(Array.from(text.matchAll(/(?:^|[^\w@.])@([a-z0-9][a-z0-9.-]*\.[a-z0-9.-]*[a-z0-9])/gi)).map((m) => m[1].toLowerCase())));
     const tags = Array.from(new Set(Array.from(text.matchAll(/(?:^|[^\p{L}\p{N}_&/])#([\p{L}\p{N}_]*\p{L}[\p{L}\p{N}_]*)/gu)).map((m) => m[1])));
-    return { links, mentions, tags, total: links.length + mentions.length + tags.length };
+    return { links, emails, mentions, tags, total: links.length + emails.length + mentions.length + tags.length };
 };
 
 export const useProfileLinks = (user?: User | null): ProfileLinks => {

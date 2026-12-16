@@ -1,7 +1,7 @@
 
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useOpeningSlide } from '../hooks/useOpeningSlide';
-import { useSheetDrag } from '../hooks/useSheetDrag';
+import { useExpandableSheet, SHEET_FULL_HEIGHT } from '../hooks/useExpandableSheet';
 import { Icons } from '../constants';
 import { useProfileLinks } from '../hooks/useProfileLinks';
 
@@ -21,6 +21,7 @@ const LinksDrawer: React.FC<LinksDrawerProps> = ({ isOpen, onClose, user, onOpen
     const [isRendered, setIsRendered] = useState(false);
     const [isAnimating, setIsAnimating] = useState(false);
     const drawerRef = useRef<HTMLDivElement>(null);
+    const listRef = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
         let timeout: ReturnType<typeof setTimeout>;
@@ -33,26 +34,30 @@ const LinksDrawer: React.FC<LinksDrawerProps> = ({ isOpen, onClose, user, onOpen
         return () => clearTimeout(timeout);
     }, [isOpen]);
     useOpeningSlide(isOpen && isRendered, isAnimating, setIsAnimating);
-    useSheetDrag(drawerRef, isRendered, onClose);
-
-
-
+    // Owner 2026-12-16: its top stretches it to the full height; full, a drag down shrinks it back, then closes it.
+    const expanded = useExpandableSheet(drawerRef, listRef, isRendered, onClose);
 
     const gathered = useProfileLinks(user);
     type Row = { key: string; title: string; detail: string; icon: any; color: string; badge: string; href?: string; open?: () => void };
+    // The badge says what kind of thing it is (owner 2026-12-16: "From a post" only repeated the section's title).
     const linkRow = (l: { url: string; fromPost: boolean }): Row => {
         const clean = l.url.replace(/^https?:\/\//i, '').replace(/\/$/, '');
         return {
             key: `l-${l.url}`, title: clean.split('/')[0], detail: clean, icon: l.fromPost ? Icons.Newspaper : Icons.Link,
             color: l.fromPost ? 'text-sky-400 bg-sky-500/10 border-sky-500/20' : 'text-emerald-400 bg-emerald-500/10 border-emerald-500/20',
-            badge: l.fromPost ? 'From a post' : 'Link',
+            badge: 'Link',
             href: /^https?:\/\//i.test(l.url) ? l.url : `https://${l.url}`,
         };
     };
+    const emailRow = (e: { address: string }): Row => ({
+        key: `e-${e.address}`, title: e.address.split('@')[1] || e.address, detail: e.address, icon: Icons.Mail,
+        color: 'text-rose-400 bg-rose-500/10 border-rose-500/20', badge: 'Email', href: `mailto:${e.address}`,
+    });
     // Design "L1" (owner 2026-12-15, docs/design/round-12-15/links-pinned.png): what is in the description (its links,
-    // mentions and hashtags) first, pinned; then the links of the latest posts.
+    // emails, mentions and hashtags) first, pinned; then the links and emails of the latest posts.
     const pinned: Row[] = useMemo(() => [
         ...gathered.links.filter((l) => !l.fromPost).map(linkRow),
+        ...gathered.emails.filter((e) => !e.fromPost).map(emailRow),
         // Mentions and hashtags open inside SkyReels (owner 2026-12-14): the account's card, the hashtag's search.
         ...gathered.mentions.map((h): Row => ({
             key: `m-${h}`, title: h, detail: `@${h}`, icon: Icons.AtSign, color: 'text-blue-400 bg-blue-500/10 border-blue-500/20', badge: 'Mention',
@@ -63,7 +68,10 @@ const LinksDrawer: React.FC<LinksDrawerProps> = ({ isOpen, onClose, user, onOpen
             open: () => onOpenTag?.(`#${t}`),
         })),
     ], [gathered, onOpenMention, onOpenTag]);
-    const fromPosts: Row[] = useMemo(() => gathered.links.filter((l) => l.fromPost).map(linkRow), [gathered]);
+    const fromPosts: Row[] = useMemo(() => [
+        ...gathered.links.filter((l) => l.fromPost).map(linkRow),
+        ...gathered.emails.filter((e) => e.fromPost).map(emailRow),
+    ], [gathered]);
 
     const rowView = (row: Row, isPinned: boolean) => {
         const inner = (
@@ -86,7 +94,7 @@ const LinksDrawer: React.FC<LinksDrawerProps> = ({ isOpen, onClose, user, onOpen
         );
         const cls = `w-full flex items-center gap-3 p-2.5 rounded-xl border transition-all active:scale-95 group ${isPinned ? 'bg-amber-400/[0.09] border-amber-300/25 hover:bg-amber-400/[0.14]' : 'bg-white/5 border-white/5 hover:bg-white/10'}`;
         return row.href
-            ? <a key={row.key} data-profile-link={row.badge} data-pinned-link={isPinned || undefined} href={row.href} target="_blank" rel="noopener noreferrer" className={cls}>{inner}</a>
+            ? <a key={row.key} data-profile-link={row.badge} data-pinned-link={isPinned || undefined} href={row.href} {...(row.href.startsWith('mailto:') ? {} : { target: '_blank', rel: 'noopener noreferrer' })} className={cls}>{inner}</a>
             : <button key={row.key} type="button" data-profile-link={row.badge} data-pinned-link={isPinned || undefined} onClick={row.open} className={cls}>{inner}</button>;
     };
     const sectionTitle = (label: string, n: number, pin: boolean, attr: string) => (
@@ -105,13 +113,19 @@ const LinksDrawer: React.FC<LinksDrawerProps> = ({ isOpen, onClose, user, onOpen
             />
             <div
                 ref={drawerRef}
-                className={`w-full md:max-w-md bg-[#121212]/80 backdrop-blur-xl border-t border-white/10 rounded-t-[30px] p-6 pb-10 pointer-events-auto transform transition-transform duration-[400ms] ease-[cubic-bezier(0.32,0.72,0,1)] shadow-2xl ${isAnimating ? 'translate-y-0' : 'translate-y-full'}`}
+                data-links-drawer
+                data-expanded={expanded || undefined}
+                style={expanded ? { height: SHEET_FULL_HEIGHT } : undefined}
+                className={`w-full md:max-w-md flex flex-col bg-[#121212]/80 backdrop-blur-xl border-t border-white/10 rounded-t-[30px] px-6 pb-10 pointer-events-auto transform transition-transform duration-[400ms] ease-[cubic-bezier(0.32,0.72,0,1)] shadow-2xl ${isAnimating ? 'translate-y-0' : 'translate-y-full'}`}
             >
-                <div className="w-10 h-1 bg-white/20 rounded-full mx-auto mb-6" />
+                {/* The top: dragging it up stretches the sheet, down shrinks or closes it. */}
+                <div data-sheet-top className="shrink-0 pt-6 pb-6 -mx-6 px-6 cursor-grab">
+                    <div className="w-10 h-1 bg-white/20 rounded-full mx-auto" />
+                </div>
                 {pinned.length + fromPosts.length === 0 ? (
                     <div className="py-10 text-center text-gray-500 font-bold uppercase tracking-widest text-xs">No links or mentions</div>
                 ) : (
-                    <div data-profile-links className="max-h-[60dvh] overflow-y-auto no-scrollbar">
+                    <div ref={listRef} data-profile-links className={`min-h-0 overflow-y-auto no-scrollbar ${expanded ? 'flex-1' : 'max-h-[60dvh]'}`}>
                         {pinned.length > 0 && (<>
                             {sectionTitle('Pinned · from the description', pinned.length, true, 'data-links-pinned')}
                             <div className="space-y-2">{pinned.map((r) => rowView(r, true))}</div>

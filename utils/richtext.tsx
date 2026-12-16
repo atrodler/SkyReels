@@ -1,7 +1,10 @@
 import React from 'react';
 
 const safeHref = (uri: string): string =>
-  /^https?:\/\//i.test(uri) ? uri : '#';
+  /^(https?:\/\/|mailto:)/i.test(uri) ? uri : '#';
+
+/** An email address in plain text (owner 2026-12-16: a description's emails are links too). */
+export const EMAIL_IN_TEXT = /[a-z0-9._%+-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}/gi;
 
 /** Converts post text into React nodes with clickable links and @handles.
  *  When `facets` are provided (AT Proto rich-text annotations), byte offsets
@@ -41,10 +44,15 @@ export const linkifyText = (
     if (lastPos < bytes.length) { segments.push(utf8Decoder.decode(bytes.slice(lastPos))); }
     return segments;
   }
-  const regex = /((?:https?:\/\/|www\.)[^\s/$.?#].[^\s]*|(?:\b[a-z0-9][a-z0-9-]*\.)+(?:com|org|net|io|me|app|social|blue|xyz|dev|ai|gov|edu|uk|ca|de|jp|fr|au|us|ru|ch|it|nl|se|no|es|br)\b(?:\/[^\s]*)?|@[a-zA-Z0-9.-]+|#\w+)/gi;
+  // An email first, so its name isn't taken for a link or its @domain for a handle.
+  const regex = /([a-z0-9._%+-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}|(?:https?:\/\/|www\.)[^\s/$.?#].[^\s]*|(?:\b[a-z0-9][a-z0-9-]*\.)+(?:com|org|net|io|me|app|social|blue|xyz|dev|ai|gov|edu|uk|ca|de|jp|fr|au|us|ru|ch|it|nl|se|no|es|br)\b(?:\/[^\s]*)?|@[a-zA-Z0-9.-]+|#\w+)/gi;
   const parts = text.split(regex);
   return parts.map((part, i) => {
     if (!part) return null;
+    if (!part.startsWith('@') && /^[^@\s]+@[^@\s]+$/.test(part)) {
+      const address = part.replace(/[.,!?;:)]+$/, '');
+      return (<a key={i} data-email href={`mailto:${address}`} className="text-blue-400 font-bold hover:underline" onClick={(e) => e.stopPropagation()}>{part}</a>);
+    }
     if (part.startsWith('@') && part.length > 1) {
       const cleanHandle = part.substring(1).replace(/[.,!?;:]+$/, '');
       return (<span key={i} className="text-blue-400 font-bold hover:underline cursor-pointer" onClick={(e) => { e.stopPropagation(); if (onHandleClick) onHandleClick(cleanHandle); }}>{part}</span>);
