@@ -373,3 +373,44 @@ test('the pinned feeds dropdown grows with the pinned feeds and stops above the 
   expect(many.height).toBeGreaterThan(some.height);
   expect(many.bottom).toBeLessThan(many.dockTop);
 });
+
+// Owner 2026-12-16: the pinned feeds dropdown is as wide as its longest feed name: never narrower than before
+// (240 px), never wider than the screen minus a small margin on each side (a longer name ends in "…"); centred.
+test('the pinned feeds dropdown is as wide as its longest name, 240 px at least, within the screen', async ({ page }) => {
+  const menuWith = async (names: string[]) => {
+    const uris = names.map((_, i) => `at://${BOB.did}/app.bsky.feed.generator/w${i}`);
+    const { state } = await mockBluesky(page);
+    state.preferences = [{ $type: 'app.bsky.actor.defs#savedFeedsPrefV2', items: uris.map((value, i) => ({ id: `w${i}`, type: 'feed', value, pinned: true })) }];
+    await page.unroute(/app\.bsky\.feed\.getFeedGenerators\b/);
+    await page.route(/app\.bsky\.feed\.getFeedGenerators\b/, (route) => {
+      if (route.request().method() === 'OPTIONS') return route.fallback();
+      const feeds = uris.map((uri, i) => ({
+        $type: 'app.bsky.feed.defs#generatorView', uri, cid: 'bafyreidfayvfuwqa7qlnopdjiqrxzs6blmoeu4rujcjtnci5beludirz2a', did: 'did:web:feed.mock.test',
+        creator: BOB, displayName: names[i], description: '', likeCount: 1, indexedAt: '2026-01-01T00:00:00.000Z', labels: [], viewer: {},
+      }));
+      return route.fulfill({ status: 200, headers: CORS, contentType: 'application/json', body: JSON.stringify({ feeds }) });
+    });
+    await page.goto('/');
+    await expect(pill(page)).toContainText(names[0].slice(0, 3), { timeout: 15_000 });
+    await page.waitForTimeout(800);
+    await pill(page).locator('button[aria-haspopup="listbox"]').nth(1).click();
+    const menu = page.locator('[data-pinned-feeds-menu]');
+    await expect(menu.getByRole('option')).toHaveCount(names.length);
+    await page.waitForTimeout(500);
+    const box = (await menu.boundingBox())!;
+    const vw = page.viewportSize()!.width;
+    const name = menu.getByRole('option').last().locator('div.truncate');
+    return { width: box.width, centre: box.x + box.width / 2, vw, x: box.x, cut: await name.evaluate((el) => el.scrollWidth > el.clientWidth) };
+  };
+  const short = await menuWith(['Art', 'Cats']);
+  expect(Math.round(short.width)).toBe(240);
+  const long = await menuWith(['Art', 'Photography from around the world']);
+  expect(long.width).toBeGreaterThan(260);
+  expect(long.cut).toBe(false);
+  expect(Math.abs(long.centre - long.vw / 2)).toBeLessThan(2);
+  const huge = await menuWith(['Art', 'A feed with a really very long name that could never fit on any phone screen at all']);
+  expect(huge.width).toBeLessThanOrEqual(Math.min(huge.vw - 24, 424) + 1);
+  expect(huge.x).toBeGreaterThanOrEqual(huge.vw > 768 ? 0 : 11);
+  expect(huge.cut).toBe(true);
+  expect(Math.abs(huge.centre - huge.vw / 2)).toBeLessThan(2);
+});
