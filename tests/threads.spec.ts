@@ -186,3 +186,27 @@ test('a thread slides only its middle; the pill and the buttons stay put', async
   expect(await buttons.boundingBox()).toEqual(buttonsAt);
   expect((await active(page).locator('[data-thread-slide]').boundingBox())!.x).toBe(0);
 });
+
+// Owner 2026-12-16: dragging a video's time bar in a thread moved to the next post too.
+test("dragging a thread video's time bar moves the time, not the thread", async ({ page }) => {
+  await mockBluesky(page);
+  const video = { $type: 'app.bsky.embed.video#view', cid: CID, playlist: 'https://video.mock.test/v.m3u8', thumbnail: 'https://img.mock.test/v.svg', aspectRatio: { width: 9, height: 16 } };
+  const V1 = view(BOB, 'portrait', 'A thread that starts with a video.', null, { likes: 3, replies: 1, reposts: 0 }, 30, video);
+  await page.route(/app\.bsky\.feed\.(getTimeline|getFeed)\b/, (route) => route.fulfill(json({ feed: [{ post: V1 }] })));
+  await page.route(/app\.bsky\.feed\.getPostThread/, (route) => route.fulfill(json({ thread: node(V1, [node(P2, [node(P3)])]) })));
+  await page.goto('/');
+  await expect(active(page).locator('[data-thread-dots]')).toHaveAttribute('aria-label', 'Post 1 of 3 in this thread');
+  await page.waitForTimeout(800);
+  const bar = await active(page).locator('.progress-bar-container').boundingBox();
+  const y = bar!.y + bar!.height / 2;
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 320, y }] });
+  for (let i = 1; i <= 10; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 320 - 25 * i, y }] });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await page.waitForTimeout(600);
+  await expect(active(page)).toContainText('A thread that starts with a video.');
+  await expect(active(page).locator('[data-thread-dots]')).toHaveAttribute('aria-label', 'Post 1 of 3 in this thread');
+  // An ordinary swipe still moves through the thread.
+  await swipeLeft(page);
+  await expect(active(page)).toContainText('Second post of the thread.');
+});

@@ -548,7 +548,9 @@ const FeedItem: React.FC<FeedItemProps> = ({
     const threadTouchRef = useRef<{ x: number; y: number; axis: 'x' | 'y' | null; dx: number } | null>(null);
     const threadTouch = thread && thread.posts.length > 1 ? {
         onTouchStart: (e: React.TouchEvent) => {
-            threadTouchRef.current = e.touches.length === 1 && !slidingRef.current ? { x: e.touches[0].clientX, y: e.touches[0].clientY, axis: null, dx: 0 } : null;
+            // Not from the video's time bar: dragging it moves the time, not the thread.
+            const onTimeBar = !!(e.target as Element).closest?.('.progress-bar-container');
+            threadTouchRef.current = e.touches.length === 1 && !slidingRef.current && !onTimeBar ? { x: e.touches[0].clientX, y: e.touches[0].clientY, axis: null, dx: 0 } : null;
         },
         onTouchMove: (e: React.TouchEvent) => {
             const t = threadTouchRef.current;
