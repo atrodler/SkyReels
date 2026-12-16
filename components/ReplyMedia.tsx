@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { loadHls } from '../utils/loadHls';
+import { watchEndStall } from '../utils/endStall';
 import { Icons } from '../constants';
 import type { Comment, CommentMedia, Post } from '../types';
 import { saveImage } from '../utils/share';
@@ -165,7 +166,9 @@ const HlsVideo: React.FC<{ src: string; poster?: string; active: boolean }> = ({
     useEffect(() => {
         const video = ref.current;
         if (!video) return;
-        if (!/\.m3u8(\?|$)/.test(src) || video.canPlayType('application/vnd.apple.mpegurl')) { video.src = src; return; }
+        // A GIF that stops just before its end starts over (utils/endStall.ts).
+        const unwatch = watchEndStall(video);
+        if (!/\.m3u8(\?|$)/.test(src) || video.canPlayType('application/vnd.apple.mpegurl')) { video.src = src; return unwatch; }
         let hls: { destroy: () => void } | null = null, cancelled = false;
         loadHls().then((Hls) => {
             if (cancelled) return;
@@ -175,7 +178,7 @@ const HlsVideo: React.FC<{ src: string; poster?: string; active: boolean }> = ({
             h.attachMedia(video);
             hls = h;
         }).catch(() => { if (!cancelled) video.src = src; });
-        return () => { cancelled = true; try { hls?.destroy(); } catch { /* gone */ } };
+        return () => { cancelled = true; unwatch(); try { hls?.destroy(); } catch { /* gone */ } };
     }, [src]);
     useEffect(() => {
         const video = ref.current;

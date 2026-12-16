@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 // @ts-ignore
 import { loadHls } from '../utils/loadHls';
+import { watchEndStall } from '../utils/endStall';
 
 interface UseVideoPlaybackOptions {
     videoUrl?: string;
@@ -56,6 +57,8 @@ export const useVideoPlayback = ({
         if (!video || !videoUrl || !shouldRenderVideo) return;
 
         let cancelled = false;
+        // A video (often a GIF) that stops just before its end starts over (utils/endStall.ts).
+        const unwatch = watchEndStall(video);
         if (videoUrl.includes('.m3u8')) {
             loadHls().then((Hls) => {
                 if (cancelled) return;
@@ -92,6 +95,7 @@ export const useVideoPlayback = ({
 
         return () => {
             cancelled = true;
+            unwatch();
             if (hlsRef.current) {
                 try { hlsRef.current.destroy(); } catch {}
                 hlsRef.current = null;
