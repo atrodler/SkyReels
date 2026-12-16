@@ -70,6 +70,8 @@ Measured by `npm run perf` (budgets that fail if it gets heavier; numbers per ph
 
 ## 5. Code health (invisible for users, fewer future bugs)
 
+Planned as **round 1.1** in `docs/plans/modernization-1.0.md` (owner 2026-12-16: do it when convenient), which adds: split `FeedItem.tsx` (first), and a smaller store.
+
 1. **Stricter types.** [13, 51] `@types/react` and `@types/react-dom` are installed and every error they showed is fixed (2026-12-14). Still `"strict": false`, so many values are `any`; turning strict on is a later, separate job.
 2. **Split `App.tsx` further** (~1,340 lines). [15] Started 2026-12-14: the feed pill (`HomeFeedSelector`) and the store drawers' back steps (`useDrawerBackHistory`) are out. Next candidates: the global Escape handler, the Home feed (posts, infinite scroll, resume) as a hook, the dock taps.
 3. **Fewer props passed through many layers** (`ProfileTab`, `SearchTab`, `isAuthenticated`): move shared state to the store. [54, 25]

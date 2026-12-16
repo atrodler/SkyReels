@@ -231,3 +231,47 @@ Phase 8 notes:
   no sample data, unit tests, an APK built on GitHub.
 - Not changed, on purpose: every screen looks and behaves as before (screenshots identical).
 
+
+## Next round: 1.1 — order the code inside (owner 2026-12-16, "when convenient")
+
+Noted from a review of the code with the owner (2026-12-16). Nothing here changes what is seen on screen: it is
+ordering the code so each future fix is faster and safer. Do it in phases like 1.0 (full `test:ui` at the end of
+each phase, screenshots identical, `npm run perf` within budget), only when the owner says it is a good moment.
+
+**Verdict of the review:** the choice of languages and tools is right and should stay (TypeScript + React 19, Vite,
+TanStack Query, the official `@atproto/api`, Capacitor for the APK). Strong points to keep: the Playwright suite
+with screenshots (~420 cases) + unit tests, the specs in `docs/specs/`, the ±2 virtual feed and video buffering
+rules, the central back history, the perf budgets. Weak points, all "inside" the code:
+
+| Measured 2026-12-16 | Value |
+|---|---|
+| `App.tsx` | 1,344 lines |
+| `components/FeedItem.tsx` | ~1,010 lines, many of them whole functions on one line of hundreds of characters |
+| `any` (`: any` / `as any` in components, hooks, services, App) | ~340 |
+| `GlobalModals` | receives ~90 props built by hand in `App.tsx` (`Object.assign({...})`) |
+| JS at start | ~1.7 MB minified (~450 kB gzipped); biggest: `@atproto/api` 918 kB (can't shrink), hls.js 579 kB (loaded only with a video) |
+
+Lessons from real bugs of 2026-12-16 that show why:
+- **Quoted post viewer opened profiles with nothing** (fixed `72ed7e1`): `QuotedPostViewer` rendered a `FeedItem`
+  without `onUserClick` / `onTagClick`. With props passed by hand through many layers, a missing one fails
+  silently. → phase B.
+- **A thread embedding the same video twice never loaded the second one** (fixed `09088fd`): the `<video>` was a new
+  element (keyed by post) but `useVideoPlayback` only re-ran on a new URL. Video source, thread, gallery and text
+  card all live in one file and their rules mix. → phase A.
+
+Phases, most useful first:
+- **A · Split `FeedItem.tsx`** into its parts: the video player (+ time bar, scrubbing), the photo / gallery, the
+  text card (already `TextPostCard`), the thread carousel (slide, peeks, touch), the overlay (author, caption,
+  quote box) and the actions (already `PostActions`). Keep its props stable and the ±2 rendering (`docs/specs/feed.md`);
+  one long line → readable functions. Biggest effect on future bugs.
+- **B · Fewer hand-passed props** (TASKS 5.3, 5.5): `GlobalModals` and the viewers read what they need from the
+  store or one context of actions (open profile, open tag, open comments…), so a new viewer can't forget one.
+- **C · Smaller global store** (TASKS 4.2): split `useAppStore` into a few contexts (drawers/menus, playback,
+  settings) so a change in one doesn't make everything that reads the store check again.
+- **D · Strict TypeScript, file by file** (TASKS 5.1): start with `services/` (what talks to Bluesky) and
+  `utils/`, then hooks, then components; `strict` per folder (e.g. a second tsconfig, or `// @ts-strict` style
+  checks) until the whole project passes. Catches bugs before they reach the phone.
+- **E · Continue splitting `App.tsx`** (TASKS 5.2): global Escape, the Home feed (posts, infinite scroll, resume)
+  as a hook, the dock taps.
+- **F · Fonts inside the app** (TASKS 2.12): ship the text-post fonts (OFL / Apache) instead of Google Fonts, so the
+  APK keeps its look offline. The only phase that can move pixels (Inter from another file): review every screenshot.
