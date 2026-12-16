@@ -569,7 +569,7 @@ const FeedItem: React.FC<FeedItemProps> = ({
             const t = threadTouchRef.current;
             threadTouchRef.current = null;
             if (t?.axis !== 'x') return;
-            if (!(Math.abs(t.dx) > 60 && goThread(t.dx < 0 ? 1 : -1))) setSlide({ x: 0, animate: true });
+            if (!(Math.abs(t.dx) > 60 && goThread(t.dx < 0 ? 1 : -1))) setSlide({ x: 0, animate: t.dx !== 0 });
         },
     } : {};
 
@@ -656,6 +656,10 @@ const FeedItem: React.FC<FeedItemProps> = ({
         />
     );
     const slideTransition = slide.animate ? `transform ${THREAD_SLIDE_MS}ms ${FOCUS_EASE}` : 'none';
+    // Only while a thread slides: at rest the middle has no transform at all. On Android a video inside a
+    // transformed layer stopped drawing (it froze, then wouldn't play) and the full screen card flickered and
+    // showed see-through patches (owner 2026-12-16).
+    const sliding = slide.x !== 0 || slide.animate;
     /** A thread's previous / next post beside this one while it slides: only its middle (photo, video's first frame,
      *  or text card), as it will show once it settles — the same picture, so it is already loaded then. */
     const threadPeek = (p: Post, dir: 1 | -1) => {
@@ -729,11 +733,12 @@ const FeedItem: React.FC<FeedItemProps> = ({
                         {/* A thread's neighbour posts, beside this one while it slides (only their middle). */}
                         {thread && thread.posts.length > 1 && isActive && ([-1, 1] as const).map((dir) => hasThreadPost(dir) && (
                             <div key={`${thread.posts[threadAt + dir].id}`} aria-hidden="true" data-thread-peek={dir} className="absolute inset-0 flex items-center justify-center pointer-events-none overflow-hidden"
-                                style={{ transform: `translateX(calc(${dir * 100}% + ${slide.x}px))`, transition: slideTransition }}>
+                                style={sliding ? { transform: `translateX(calc(${dir * 100}% + ${slide.x}px))`, transition: slideTransition } : { left: `${dir * 100}%`, right: `${-dir * 100}%` }}>
                                 {threadPeek(thread.posts[threadAt + dir], dir)}
                             </div>
                         ))}
-                        <div data-thread-slide className="absolute inset-0 flex items-center justify-center" style={thread ? { transform: `translateX(${slide.x}px)`, transition: slideTransition } : undefined}>
+                        <div data-thread-slide className="absolute inset-0 flex items-center justify-center" style={thread && sliding ? { transform: `translateX(${slide.x}px)`, transition: slideTransition } : undefined}
+                            onTransitionEnd={(e) => { if (e.target === e.currentTarget && slide.x === 0 && slide.animate) setSlide({ x: 0, animate: false }); }}>
                         {activePost.videoUrl ? (
                             shouldRenderVideo ? (
                                 <video

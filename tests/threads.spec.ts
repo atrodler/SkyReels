@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { readFileSync } from 'fs';
 import { mockBluesky, ALICE, BOB } from './mockBluesky';
 
 // Threads as a carousel (owner 2026-12-15): a thread one person wrote as several posts, each answering their own
@@ -209,4 +210,36 @@ test("dragging a thread video's time bar moves the time, not the thread", async 
   // An ordinary swipe still moves through the thread.
   await swipeLeft(page);
   await expect(active(page)).toContainText('Second post of the thread.');
+});
+
+// Owner 2026-12-16 (Android): in a thread of videos, the second video and then the first one again wouldn't play,
+// and full screen flickered. At rest a thread's middle has no transform (a video inside a transformed layer
+// stopped drawing on Android); each video plays when its post is shown, there and back.
+test('a thread of videos: each one plays when shown, there and back; at rest nothing is transformed', async ({ page }) => {
+  await mockBluesky(page);
+  // A tiny HLS stream (VP9 in fMP4, the test browser has no H.264), on Bluesky's video host so the page may load it.
+  const HLS = new URL('./fixtures/hls/', import.meta.url).pathname;
+  await page.route(/video\.bsky\.app/, (route) => {
+    const file = new URL(route.request().url()).pathname.split('/').pop()!;
+    return route.fulfill({ status: 200, headers: CORS, contentType: file.endsWith('.m3u8') ? 'application/vnd.apple.mpegurl' : 'video/mp4', body: readFileSync(HLS + file) });
+  });
+  const hls = (id: string) => ({ $type: 'app.bsky.embed.video#view', cid: CID, playlist: `https://video.bsky.app/watch/${id}/playlist.m3u8`, thumbnail: 'https://img.mock.test/v.svg', aspectRatio: { width: 9, height: 16 } });
+  const V1 = view(BOB, 'portrait', 'First video of the thread.', null, { likes: 3, replies: 1, reposts: 0 }, 30, hls('a'));
+  const V2 = view(BOB, 'v2', 'Second video of the thread.', ROOT, { likes: 1, replies: 0, reposts: 0 }, 29, hls('b'));
+  await page.route(/app\.bsky\.feed\.(getTimeline|getFeed)\b/, (route) => route.fulfill(json({ feed: [{ post: V1 }] })));
+  await page.route(/app\.bsky\.feed\.getPostThread/, (route) => route.fulfill(json({ thread: node(V1, [node(V2)]) })));
+  await page.goto('/');
+  await expect(active(page).locator('[data-thread-dots]')).toHaveAttribute('aria-label', 'Post 1 of 2 in this thread');
+  const video = () => active(page).locator('[data-thread-slide] video');
+  const plays = async () => {
+    await expect.poll(() => video().evaluate((v: HTMLVideoElement) => !v.paused && v.currentTime > 0.3), { timeout: 8000 }).toBe(true);
+    await expect(active(page).locator('[data-thread-slide]')).toHaveCSS('transform', 'none');
+  };
+  await plays();
+  await swipeLeft(page);
+  await expect(active(page)).toContainText('Second video of the thread.');
+  await plays();
+  await swipeRight(page);
+  await expect(active(page)).toContainText('First video of the thread.');
+  await plays();
 });
