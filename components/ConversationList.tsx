@@ -154,12 +154,12 @@ interface RowProps {
 const ConversationRow: React.FC<RowProps> = ({ convo, isLast, isSwipeOpen, onSwipeOpen, onOpen, onMarkRead, onToggleMute, onDelete, onOpenProfile, onBlock, onReport }) => {
     const unread = convo.unreadCount > 0;
     const actions = [
-        ...(unread ? [{ id: 'read', label: 'Read', icon: Icons.MailOpen, className: 'bg-blue-500/90 shadow-[0_0_14px_rgba(59,130,246,0.6)]', run: () => onMarkRead(convo) }] : []),
-        { id: 'profile', label: 'Profile', icon: Icons.User, className: 'bg-white/15', run: () => onOpenProfile(convo) },
-        { id: 'mute', label: convo.muted ? 'Unmute' : 'Mute', icon: convo.muted ? Icons.Bell : Icons.BellOff, className: 'bg-white/15', run: () => onToggleMute(convo) },
-        { id: 'block', label: 'Block', icon: Icons.Ban, className: 'bg-white/15', run: () => onBlock(convo) },
-        { id: 'report', label: 'Report', icon: Icons.Flag, className: 'bg-amber-500/80', run: () => onReport(convo) },
-        { id: 'delete', label: 'Delete', icon: Icons.Trash2, className: 'bg-red-500/85', run: () => onDelete(convo) },
+        ...(unread ? [{ id: 'read', label: 'Read', icon: Icons.MailOpen, className: 'text-white bg-blue-500/90 shadow-[0_0_14px_rgba(59,130,246,0.6)]', run: () => onMarkRead(convo) }] : []),
+        { id: 'profile', label: 'Profile', icon: Icons.User, className: 'text-white bg-blue-500/85', run: () => onOpenProfile(convo) },
+        { id: 'mute', label: convo.muted ? 'Unmute' : 'Mute', icon: convo.muted ? Icons.Bell : Icons.BellOff, className: 'text-black bg-yellow-400/90', run: () => onToggleMute(convo) },
+        { id: 'block', label: 'Block', icon: Icons.Ban, className: 'text-white bg-red-500/85', run: () => onBlock(convo) },
+        { id: 'report', label: 'Report', icon: Icons.Flag, className: 'text-white bg-red-500/85', run: () => onReport(convo) },
+        { id: 'delete', label: 'Delete', icon: Icons.Trash2, className: 'text-white bg-red-500/85', run: () => onDelete(convo) },
     ];
     // The row's width, so all the buttons fit in it (five or six of them on a narrow phone).
     const rowRef = useRef<HTMLDivElement>(null);
@@ -234,7 +234,7 @@ const ConversationRow: React.FC<RowProps> = ({ convo, isLast, isSwipeOpen, onSwi
                             data-convo-action={action.id}
                             tabIndex={isSwipeOpen ? 0 : -1}
                             onClick={() => { onSwipeOpen(null); action.run(); }}
-                            className={`h-[54px] rounded-[14px] text-white flex flex-col items-center justify-center gap-0.5 text-[9.5px] font-bold active:scale-95 transition-transform ${action.className}`}
+                            className={`h-[54px] rounded-[14px] flex flex-col items-center justify-center gap-0.5 text-[9.5px] font-bold active:scale-95 transition-transform ${action.className}`}
                             style={{ width: button }}
                         >
                             <Icon size={17} />
