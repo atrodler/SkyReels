@@ -121,24 +121,36 @@ export const ImageGallery: React.FC<ImageGalleryProps> = React.memo(({ images, t
                     transition: isDraggingGallery.current ? 'none' : 'transform 350ms cubic-bezier(0.32,0.72,0,1)'
                 }}
             >
-                {images.map((src, idx) => (
-                    <img
-                        key={idx}
-                        src={feedImageSrc(src, thumbs?.[idx], ratios?.[idx], fit as 'cover' | 'contain')}
-                        alt={alts?.[idx] || `Image ${idx + 1}`}
-                        loading={isActive && Math.abs(idx - activeImageIndex) <= 1 ? 'eager' : 'lazy'}
-                        className={`block h-full object-${fit} flex-shrink-0 pointer-events-none`}
-                        style={{ width: `${100 / images.length}%` }}
-                        onLoad={(e) => {
-                            if (idx === 0) onImageLoad?.(e);
-                            const img = e.currentTarget;
-                            if (img.naturalWidth && img.naturalHeight) {
-                                const r = img.naturalWidth / img.naturalHeight;
-                                setLoadedShapes((prev) => (prev[idx] === r ? prev : { ...prev, [idx]: r }));
-                            }
-                        }}
-                    />
-                ))}
+                {images.map((src, idx) => {
+                    // Like a single photo (owner 2026-12-16): a photo wider than the post slides slowly from one side to
+                    // the other (`.photo-pan`, a transform), only while it is on screen; the others wait at their start.
+                    // Each photo is clipped to its own slot, so its hidden sides never show over the next one.
+                    const shape = loadedShapes[idx] ?? ratios?.[idx];
+                    const width = fit === 'cover' && shape ? `max(100cqw, calc(100cqh * ${shape}))` : null;
+                    return (
+                        <div key={idx} data-gallery-slot className="relative h-full flex-shrink-0 overflow-hidden" style={{ width: `${100 / images.length}%`, containerType: 'size' }}>
+                            <img
+                                src={feedImageSrc(src, thumbs?.[idx], ratios?.[idx], fit as 'cover' | 'contain')}
+                                alt={alts?.[idx] || `Image ${idx + 1}`}
+                                loading={isActive && Math.abs(idx - activeImageIndex) <= 1 ? 'eager' : 'lazy'}
+                                className={width ? 'absolute top-0 h-full max-w-none object-cover pointer-events-none photo-pan' : `block w-full h-full object-${fit} pointer-events-none`}
+                                style={width ? {
+                                    width, left: `calc((100cqw - ${width}) / 2)`,
+                                    ['--pan' as any]: `calc((${width} - 100cqw) / 2)`,
+                                    animationPlayState: isActive && !isFocused && idx === activeImageIndex ? 'running' : 'paused',
+                                } : undefined}
+                                onLoad={(e) => {
+                                    if (idx === 0) onImageLoad?.(e);
+                                    const img = e.currentTarget;
+                                    if (img.naturalWidth && img.naturalHeight) {
+                                        const r = img.naturalWidth / img.naturalHeight;
+                                        setLoadedShapes((prev) => (prev[idx] === r ? prev : { ...prev, [idx]: r }));
+                                    }
+                                }}
+                            />
+                        </div>
+                    );
+                })}
             </div>
             {/* The counter pill (design "D1", owner 2026-12-15, docs/design/round-12-15/carousel-dots.png): only dots,
                 one per picture, centred at the top; the dot of the picture on screen stretches into a small white pill

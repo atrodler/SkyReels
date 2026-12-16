@@ -247,3 +247,20 @@ test('a thread of videos: each one plays when shown, there and back; at rest not
   await expect(active(page)).toContainText('First video of the thread.');
   await plays();
 });
+
+// Owner 2026-12-16: photos in a carousel pan slowly like a single photo, each clipped to its own slot.
+test('carousel photos wider than the post pan like a single photo: only the one on screen, clipped to its slot', async ({ page }) => {
+  await open(page);
+  await swipeLeft(page); // the thread's second post: two photos
+  await page.waitForTimeout(500);
+  const look = () => active(page).evaluate((root) => [...root.querySelectorAll('[data-gallery-slot]')].map((slot) => {
+    const img = slot.querySelector('img')!;
+    return { clip: getComputedStyle(slot).overflow, pans: img.classList.contains('photo-pan'), state: getComputedStyle(img).animationPlayState, x: new DOMMatrix(getComputedStyle(img).transform).m41 };
+  }));
+  const a = await look();
+  expect(a.map((s) => [s.clip, s.pans, s.state])).toEqual([['hidden', true, 'running'], ['hidden', true, 'paused']]);
+  await page.waitForTimeout(600);
+  const b = await look();
+  expect(b[0].x).not.toBe(a[0].x); // it moves
+  expect(b[1].x).toBe(a[1].x);     // the next one waits
+});
