@@ -56,7 +56,7 @@ test('the dock stays above the quoted post viewer', async ({ page }) => {
     await page.waitForTimeout(400);
   }
   await expect(page.getByText('Quoting a photo.').first()).toBeInViewport();
-  await page.getByText('@bob', { exact: true }).last().click();
+  await page.locator('[data-quote-card]').last().click();
   await expect(page.getByRole('button', { name: 'Close', exact: true })).toBeVisible();
   expect(await dockReceivesTaps(page)).toEqual(ALL);
 });
@@ -69,7 +69,7 @@ test("a quoted post's author opens their card", async ({ page }) => {
     await feed.evaluate((el, n) => el.scrollTo({ top: el.clientHeight * n, behavior: 'instant' }), i);
     await page.waitForTimeout(400);
   }
-  await page.getByText('@bob', { exact: true }).last().click();
+  await page.locator('[data-quote-card]').last().click();
   await expect(page.getByRole('button', { name: 'Close', exact: true })).toBeVisible();
   await page.waitForTimeout(500);
   await page.locator('img[alt="User"]').last().click();
