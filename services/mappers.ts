@@ -1,4 +1,4 @@
-import { User, Post, Comment, CommentMedia } from '../types';
+import { User, Post, Comment, CommentMedia, QuoteTarget } from '../types';
 
 export const formatRelativeTime = (dateString: string) => {
    if (!dateString) return '';
@@ -80,6 +80,25 @@ export const mapProfileToUser = (profile: any): User => ({
    labels: profile.labels,
 });
 
+/** What a quote embed points at when it isn't a readable post: a post that is gone (deleted, from a
+ *  blocked account, or detached by its author) or a feed / list / starter pack shared like a quote. */
+const quoteTargetOf = (embed: any): QuoteTarget | undefined => {
+   const view = embed?.$type === 'app.bsky.embed.record#view' ? embed.record
+      : embed?.$type === 'app.bsky.embed.recordWithMedia#view' ? embed.record?.record : undefined;
+   switch (view?.$type) {
+      case 'app.bsky.embed.record#viewNotFound': return { kind: 'gone', reason: 'deleted' };
+      case 'app.bsky.embed.record#viewBlocked': return { kind: 'gone', reason: 'blocked' };
+      case 'app.bsky.embed.record#viewDetached': return { kind: 'gone', reason: 'detached' };
+      case 'app.bsky.feed.defs#generatorView':
+         return { kind: 'feed', uri: view.uri, name: view.displayName || 'Feed', by: view.creator?.handle, avatar: view.avatar, likes: view.likeCount };
+      case 'app.bsky.graph.defs#listView':
+         return { kind: 'list', uri: view.uri, name: view.name || 'List', by: view.creator?.handle, avatar: view.avatar };
+      case 'app.bsky.graph.defs#starterPackViewBasic':
+         return { kind: 'pack', uri: view.uri, name: view.record?.name || 'Starter pack', by: view.creator?.handle };
+      default: return undefined;
+   }
+};
+
 /** Maps a raw AT Proto `PostView` to the app's `Post` type.
  *  Handles three embed shapes: video, images (including gallery), and
  *  record/recordWithMedia (quoted posts). When the parent post has no media
@@ -148,6 +167,7 @@ export const mapPostToLocal = (postView: any): Post => {
    // --- Extract quoted post ---
    let quotedPost: Post | undefined;
    let quoterHasOwnMedia = false;
+   const quoteTarget = quoteTargetOf(embed);
    if (embed) {
       if (
          embed.$type === 'app.bsky.embed.record#view' &&
@@ -213,7 +233,10 @@ export const mapPostToLocal = (postView: any): Post => {
       isReposted: !!postView.viewer?.repost,
       repostUri: postView.viewer?.repost,
       quotedPost,
-      quoterHasOwnMedia: quotedPost ? quoterHasOwnMedia : undefined,
+      quoterHasOwnMedia: quotedPost || quoteTarget ? (quoterHasOwnMedia || embed?.$type === 'app.bsky.embed.recordWithMedia#view') : undefined,
+      ...(quoteTarget ? { quoteTarget } : {}),
+      ...(typeof record.reply?.parent?.uri === 'string' && record.reply.parent.uri.startsWith('at://')
+         ? { replyToDid: record.reply.parent.uri.slice(5).split('/')[0] } : {}),
       tags: [],
       labels: postView.labels?.map((l: any) => l.val) || [],
       raw: postView,

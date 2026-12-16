@@ -44,6 +44,10 @@ interface StoryMeta {
   upcomingUsers?: { user: User; jumpId: string }[];
 }
 
+export type QuoteTarget =
+  | { kind: 'gone'; reason: 'deleted' | 'blocked' | 'detached' }
+  | { kind: 'feed' | 'list' | 'pack'; uri: string; name: string; by?: string; avatar?: string; likes?: number };
+
 export interface Post {
   id: string; // Maps to the AT Proto URI
   uri: string; // Explicit URI for API calls (Required for Real Data)
@@ -76,6 +80,13 @@ export interface Post {
   repostedBy?: User; // User who reposted this post (if applicable)
   quotedPost?: Post; // Embedded quoted post
   quoterHasOwnMedia?: boolean; // true when the quoting user provided their own media (recordWithMedia embed)
+  /** A quote whose target isn't a readable post (design Q1, owner 2026-12-16): gone (deleted, blocked,
+   *  removed by its author) or a feed / list / starter pack shared like a quote. */
+  quoteTarget?: QuoteTarget;
+  /** The post this one answers is by this account (from the reply's parent address); used for a quoted reply. */
+  replyToDid?: string;
+  /** In a feed, a reposted reply: the post that starts its thread (opened from "Reply in @x's thread"). */
+  threadRoot?: Post;
   tags: string[];
   /** The languages the author tagged the post with (BCP-47, e.g. "en"). */
   langs?: string[];

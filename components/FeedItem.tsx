@@ -17,6 +17,7 @@ import { useBackOverlay } from '../hooks/useBackState';
 import { recordView, HISTORY_SEEN_MS } from '../utils/viewHistory';
 import { feedImageSrc } from '../utils/imageSize';
 import TextPostCard from './TextPostCard';
+import { QuoteCard, QuoteTargetCard, QuoteChip } from './QuoteCard';
 import { textBackgroundFor, textInkFor } from '../utils/textFonts';
 
 // Only access localStorage on client-side
@@ -27,8 +28,19 @@ const loadedSrcs = new Set<string>();
 const THREAD_SLIDE_MS = 300;
 /** A text post's words end this far above the post's bottom (+ bottomOffset): the author line and its margins. */
 const TEXT_POST_BOTTOM = 76;
-/** …and this much higher when it quotes a post (the quoted post's card under the author). */
-const TEXT_POST_QUOTE = 56;
+/** …and this much higher for what goes between the author line and the words: the quoted post's card, a thin
+ *  "gone" card or a chip, and the "@x reposted" line above the name (docs/specs/feed.md "Quotes"). */
+const quoteRoom = (p: Post) => {
+    const q = p.quotedPost;
+    const own = !!p.text?.trim() || !!q?.imageUrl || !!q?.videoUrl;
+    const card = q ? (own ? 58 + (q.quotedPost || q.replyToDid ? 14 : 0) : 36)
+        : p.quoteTarget ? (p.quoteTarget.kind === 'gone' ? 36 : 72) : 0;
+    const chip = p.repostedBy && p.threadRoot ? 36 : 0;
+    const above = p.repostedBy && (q || p.quoteTarget) ? 18 : 0;
+    return card + chip + above;
+};
+/** A quote that adds nothing (no words, no media) of a post with only words: those words are the post. */
+const quotesWordsOnly = (p: Post) => !!p.quotedPost && !p.quoterHasOwnMedia && !p.text?.trim() && !p.quotedPost.imageUrl && !p.quotedPost.videoUrl;
 
 const checkHasScrolled = () => {
     try {
@@ -626,22 +638,27 @@ const FeedItem: React.FC<FeedItemProps> = ({
     const quotedHandle = activePost.quotedPost?.author?.handle;
     const primaryText = activePost.text;
 
-    // Quote post layout signals (set authoritatively by the mapper from raw embed shape):
-    // quoterHasOwnMedia = true only for recordWithMedia#view (quoting user provided their own media)
-    // quoterHasOwnMedia = false/undefined for record#view (quote only; quoted media was promoted to parent fields)
-    const quoterHasOwnMedia = !!activePost.quoterHasOwnMedia;
-    const quotedHasMedia = !!(activePost.quotedPost?.videoUrl || activePost.quotedPost?.imageUrl);
-    // scenarioA: quoted multimedia promoted full-size; quoting user added only text
-    const isQuoteScenarioA = isQuote && !quoterHasOwnMedia && quotedHasMedia;
-    // scenarioB: quoting user has their own full-size media; show quoted as miniature
-    const isQuoteScenarioB = isQuote && quoterHasOwnMedia;
+    // Quotes, design Q1 (docs/specs/feed.md "Quotes"). The quoted post's picture is the big one when the
+    // quoter added none (the mapper promoted it); with the quoter's own media the card shows a small one.
+    const quoted = activePost.quotedPost;
+    const quoteTarget = activePost.quoteTarget;
+    const quoteThumb = !!activePost.quoterHasOwnMedia && !!(quoted?.videoUrl || quoted?.imageUrl);
+    const wordsOnlyQuote = quotesWordsOnly(activePost);
+    // A repost of a quote: "@x reposted" goes above the name, the arrow under it says what is quoted.
+    const repostAbove = isRepost && (isQuote || !!quoteTarget);
+    const subLine: React.ReactNode = quoted
+        ? <>{quoted.author?.avatarUrl && <img src={quoted.author.avatarUrl} alt="" className="w-3 h-3 rounded-full object-cover" />}<span className="text-[10px] font-bold leading-none tracking-wide">Quoting @{quotedHandle?.split('.')[0] ?? ''}</span></>
+        : quoteTarget ? <span className="text-[10px] font-bold leading-none tracking-wide">{quoteTarget.kind === 'gone' ? 'Quoting a post' : `Sharing a ${quoteTarget.kind === 'pack' ? 'starter pack' : quoteTarget.kind}`}</span>
+        : isRepost ? <span className="text-[10px] font-bold leading-none tracking-wide">Reposted by @{reposterHandle?.split('.')[0]}</span>
+        : null;
+    const openQuoted = (p: Post) => { setViewingQuotedPost(p); setIsPaused(true); };
 
     /** A text post's middle (also a thread's neighbour post): its words as big as fit, in the style chosen in
      *  Settings (owner 2026-12-15, docs/specs/feed.md "Text-only posts"). Under them: the author line, and the
      *  quoted post's card when it quotes one. */
     const textCard = (p: Post, live: boolean) => (
         <TextPostCard
-            post={p}
+            post={quotesWordsOnly(p) ? { ...p, text: p.quotedPost!.text, facets: p.quotedPost!.facets, langs: p.quotedPost!.langs, tags: p.quotedPost!.tags } : p}
             live={live}
             textStyle={settings?.textStyle ?? 'sans'}
             align={settings?.textAlign ?? 'left'}
@@ -650,7 +667,7 @@ const FeedItem: React.FC<FeedItemProps> = ({
             background={settings?.textBackground}
             width={containerDimensions.width}
             height={containerDimensions.height}
-            bottom={TEXT_POST_BOTTOM + bottomOffset + (p.quotedPost ? TEXT_POST_QUOTE : 0)}
+            bottom={TEXT_POST_BOTTOM + bottomOffset + quoteRoom(p)}
             focus={live && isFocused ? focusSize() : null}
             onHandleClick={live ? handleInTextHandleClick : undefined}
             onTagClick={live ? handleInTextTagClick : undefined}
@@ -896,30 +913,32 @@ const FeedItem: React.FC<FeedItemProps> = ({
                     bottomOffset={bottomOffset}
                 />
                 <div data-on-light={textOnLight ? '' : undefined} className={`absolute bottom-0 right-20 left-[13px] flex flex-col justify-end items-start transition-all duration-300 pointer-events-none`} style={{ paddingBottom: `${16 + bottomOffset}px` }}>
+                    {repostAbove && (
+                        <div data-repost-above="" className="flex items-center gap-1 mb-1.5 ml-12 pl-0.5 text-[10px] font-bold leading-none text-white/75 drop-shadow-md">
+                            <Icons.Repeat2 size={11} className="stroke-[2.6]" />@{reposterHandle?.split('.')[0]} reposted
+                        </div>
+                    )}
                     <div className={`flex items-center space-x-3 mb-2 ${shouldHideOverlay ? 'pointer-events-none' : 'pointer-events-auto'}`}>
                         <img src={activePost.author.avatarUrl} className="w-9 h-9 rounded-full border border-white/20 shadow-lg object-cover bg-black cursor-pointer" alt="User" onClick={(e) => { e.stopPropagation(); onUserClick?.(activePost.author); }} />
                         <div onClick={(e) => { e.stopPropagation(); onUserClick?.(activePost.author); }} className="cursor-pointer flex flex-col items-start">
                             <UserHandle handle={activePost.author.handle} variant="content" timestamp={activePost.createdAt} />
-                            {(isRepost || isQuote) && (
-                                <div className="flex items-center gap-1 mt-0.5 ml-1 text-white/80 drop-shadow-md">
+                            {subLine && (
+                                <div data-post-subline="" className="flex items-center gap-1 mt-0.5 ml-1 text-white/80 drop-shadow-md">
                                     <Icons.CornerDownRight size={10} className="stroke-[3]" />
-                                    <span className="text-[10px] font-bold leading-none tracking-wide">{isQuote ? `Quoting @${quotedHandle?.split('.')[0] ?? ''}` : `Reposted by @${reposterHandle?.split('.')[0]}`}</span>
+                                    {subLine}
                                 </div>
                             )}
                         </div>
                     </div>
 
-                    {/* Scenario A: quoted post had multimedia (promoted full-size). Show quoted context above quoting user's text. */}
-                    {isQuoteScenarioA && activePost.quotedPost && (
-                        <div className={`bg-white/10 backdrop-blur-md rounded-xl p-2.5 border border-white/10 max-w-[90%] mb-2 cursor-pointer active:scale-95 transition-transform ${shouldHideOverlay ? 'pointer-events-none' : 'pointer-events-auto'}`} onClick={(e) => { e.stopPropagation(); setViewingQuotedPost(activePost.quotedPost!); setIsPaused(true); }}>
-                            <div className="flex items-center gap-1.5 mb-1">
-                                <img src={activePost.quotedPost.author.avatarUrl} className="w-4 h-4 rounded-full object-cover" alt="" />
-                                <span className="text-[10px] font-bold text-white/90 truncate">@{activePost.quotedPost.author.handle.split('.')[0]}</span>
-                            </div>
-                            {activePost.quotedPost.text ? (
-                                <p className="text-[11px] text-white/80 line-clamp-2 leading-snug">{activePost.quotedPost.text}</p>
-                            ) : null}
-                        </div>
+                    {/* What is quoted, always above the quoter's own words. */}
+                    {quoted && (wordsOnlyQuote
+                        ? <QuoteChip testId="original" avatar={quoted.author?.avatarUrl} label="Open original post" interactive={!shouldHideOverlay} onOpen={() => openQuoted(quoted)} />
+                        : <QuoteCard quoted={quoted} thumb={quoteThumb} live={isActive} interactive={!shouldHideOverlay} onOpen={() => openQuoted(quoted)} />)}
+                    {!quoted && quoteTarget && <QuoteTargetCard target={quoteTarget} interactive={!shouldHideOverlay} />}
+                    {/* A reposted reply: the way to the start of its thread. */}
+                    {isRepost && activePost.threadRoot && (
+                        <QuoteChip testId="thread" icon={<Icons.Reply size={12} className="stroke-[2.4]" />} label={`Reply in @${activePost.threadRoot.author?.handle?.split('.')[0] ?? ''}'s thread`} interactive={!shouldHideOverlay} onOpen={() => openQuoted(activePost.threadRoot!)} />
                     )}
 
                     <div className={`w-full text-white pr-2 ${shouldHideOverlay ? 'pointer-events-none' : 'pointer-events-auto'}`}>
@@ -928,32 +947,6 @@ const FeedItem: React.FC<FeedItemProps> = ({
                             {linkifyText(primaryText, handleInTextHandleClick, activePost.facets, handleInTextTagClick)}
                             {activePost.tags.map(tag => <span key={tag} className="font-medium text-white/80 ml-1.5">#{tag}</span>)}
                         </div>}
-
-                        {/* Scenario B: quoting user has their own full-size media. Show quoted post as miniature card below quoting text. */}
-                        {isQuoteScenarioB && activePost.quotedPost && (
-                            <div className="mt-2 mb-1 bg-white/10 backdrop-blur-md rounded-lg p-2 border border-white/10 flex items-center gap-2 max-w-[85%] cursor-pointer active:scale-95 transition-transform" onClick={(e) => { e.stopPropagation(); setViewingQuotedPost(activePost.quotedPost!); setIsPaused(true); }}>
-                                {activePost.quotedPost.imageUrl ? (
-                                    <img src={activePost.quotedPost.thumbUrl || activePost.quotedPost.imageUrl} className="w-16 h-16 rounded-md object-cover bg-black flex-shrink-0" alt="" />
-                                ) : (
-                                    <div className="w-16 h-16 rounded-md bg-white/10 flex items-center justify-center flex-shrink-0"><Icons.MessageSquare size={18} /></div>
-                                )}
-                                <div className="flex-1 min-w-0">
-                                    <div className="text-[10px] font-bold text-white/90 truncate">@{activePost.quotedPost.author.handle.split('.')[0]}</div>
-                                    {activePost.quotedPost.text ? <div className="text-[10px] text-gray-300 line-clamp-2 mt-0.5">{activePost.quotedPost.text}</div> : null}
-                                </div>
-                            </div>
-                        )}
-
-                        {/* Fallback quote card: quoting user has no media and quoted post has no media (pure text quote) */}
-                        {isQuote && !isQuoteScenarioA && !isQuoteScenarioB && activePost.quotedPost && (
-                            <div className="mt-2 mb-1 bg-white/10 backdrop-blur-md rounded-lg p-2 border border-white/10 flex items-center gap-2 max-w-[80%] cursor-pointer active:scale-95 transition-transform" onClick={(e) => { e.stopPropagation(); setViewingQuotedPost(activePost.quotedPost!); setIsPaused(true); }}>
-                                <div className="w-8 h-8 rounded-md bg-white/10 flex items-center justify-center flex-shrink-0"><Icons.MessageSquare size={14} /></div>
-                                <div className="flex-1 min-w-0">
-                                    <div className="text-[10px] font-bold text-white truncate">@{activePost.quotedPost.author.handle.split('.')[0]}</div>
-                                    <div className="text-[10px] text-gray-300 truncate">{activePost.quotedPost.text}</div>
-                                </div>
-                            </div>
-                        )}
                     </div>
                     {/* The social pill (owner 2026-12-15, docs/design/round-12-15/social-pill.png) in place of "Original Sound":
                         its room is kept while it loads, so the name and text never jump. */}

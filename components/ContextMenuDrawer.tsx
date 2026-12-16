@@ -6,6 +6,7 @@ import { useSheetDrag } from '../hooks/useSheetDrag';
 import { Icons } from '../constants';
 import { Post } from '../types';
 import { agent, muteUser, blockUser, muteThread, deletePost, setPinnedPost, updateInteractionSettings } from '../services/atp';
+import { useDeleteRepostMutation } from '../hooks/useQueries';
 import { useQueryClient } from '@tanstack/react-query';
 import { KEY_AUTHOR_FEED } from '../hooks/queryKeys';
 import { hidePost, replyAudienceFromRules, type ReplyAudience } from '../services/preferences';
@@ -236,6 +237,9 @@ const ContextMenuDrawer: React.FC<ContextMenuDrawerProps> = ({ isOpen, onClose, 
     const scrollContainerRef = useRef(null);
 
     const isOwnPost = !!post && post.author.id === agent.did;
+    // My repost of someone's post (e.g. opened from my profile's Reposts): it can be taken back from here.
+    const isMyRepost = !isOwnPost && !!post?.repostUri && post.repostedBy?.id === agent.did;
+    const deleteRepostMutation = useDeleteRepostMutation();
     const postKind: PostKind = post?.videoUrl ? 'video' : (post?.imageUrl || post?.images?.length) ? 'photo' : 'text';
     const [expandedId, setExpandedId] = useState<string | null>(null);
     const [replyAudience, setReplyAudience] = useState<ReplyAudience>('everybody');
@@ -414,6 +418,18 @@ const ContextMenuDrawer: React.FC<ContextMenuDrawerProps> = ({ isOpen, onClose, 
         }
     };
 
+    const handleDeleteRepost = async () => {
+        if (!post?.repostUri) return;
+        try {
+            await deleteRepostMutation.mutateAsync({ postUri: post.uri, repostUri: post.repostUri });
+            onPostHidden?.(post.id);
+            queryClient.invalidateQueries({ queryKey: [KEY_AUTHOR_FEED, agent.did] });
+            showToast('Repost deleted');
+        } catch {
+            showToast('Failed to delete repost');
+        }
+    };
+
     // Pin / unpin on my profile: the post becomes the first of my Posts grid.
     const isPinned = !!(post?.isPinned || (post as any)?.raw?.viewer?.pinned);
     const handlePinAction = async () => {
@@ -489,6 +505,7 @@ const ContextMenuDrawer: React.FC<ContextMenuDrawerProps> = ({ isOpen, onClose, 
                                     <FeedbackButton icon={Icons.Frown} label="Show less like this" onClick={() => handleFeedback('less')} />
                                 </div>
                             )}
+                            {isMyRepost && <Rows items={[{ id: 'deleteRepost', label: 'Delete repost', icon: 'Trash2', kind: 'action', danger: true, onSelect: handleDeleteRepost }]} />}
                             <Rows items={[
                                 { id: 'muteThread', label: 'Mute this thread', icon: 'BellOff', kind: 'action', onSelect: handleMuteThreadAction },
                                 { id: 'muteWords', label: 'Mute words & tags', icon: 'Filter', kind: 'action', onSelect: handleMuteWords },

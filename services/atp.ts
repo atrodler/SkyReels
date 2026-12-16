@@ -259,6 +259,14 @@ export const getCurrentUserProfile = async (): Promise<User | null> => {
 /** Fetches the next page of posts. When `feedUri` is an `at://` URI the
  *  custom feed generator endpoint is used; otherwise falls back to the
  *  authenticated user's Following timeline. */
+/** A reposted reply: the post that starts its thread, so the feed can say "Reply in @x's thread" and open it
+ *  (quotes design Q1 case 12, owner 2026-12-16). Bluesky sends the thread's root with the feed item. */
+const withThreadRoot = (p: Post, item: any) => {
+    const root = item.reply?.root;
+    if (!item.post?.record?.reply || !root || root.uri === item.post.uri) return;
+    if (root.$type === 'app.bsky.feed.defs#postView' || (!root.$type && root.record && root.author)) p.threadRoot = mapPostToLocal(root);
+};
+
 export const getTimeline = async (cursor?: string, feedUri?: string): Promise<{ posts: Post[], cursor?: string }> => {
     if (!agent.did) return { posts: [] };
     // Validation to prevent InvalidRequest
@@ -277,6 +285,7 @@ export const getTimeline = async (cursor?: string, feedUri?: string): Promise<{ 
             rememberFeedOrigin(p.uri, p.feedOrigin);
             if (item.reason?.$type === 'app.bsky.feed.defs#reasonRepost') {
                 p.repostedBy = mapProfileToUser(item.reason.by);
+                withThreadRoot(p, item);
             }
             return p;
         });
@@ -291,6 +300,7 @@ export const getTimeline = async (cursor?: string, feedUri?: string): Promise<{ 
             const p = mapPostToLocal(item.post);
             if (item.reason?.$type === 'app.bsky.feed.defs#reasonRepost') {
                 p.repostedBy = mapProfileToUser(item.reason.by);
+                withThreadRoot(p, item);
             }
             // Newest first in "Time": a repost counts from when it was reposted, like in Bluesky.
             p.feedSortAt = item.reason?.indexedAt || item.post?.indexedAt || item.post?.record?.createdAt;
@@ -317,6 +327,7 @@ export const getAuthorFeed = async (actor: string, filter: string = 'posts_no_re
         if (item.reason?.$type === 'app.bsky.feed.defs#reasonPin') p.isPinned = true;
         if (item.reason?.$type === 'app.bsky.feed.defs#reasonRepost') {
             p.repostedBy = mapProfileToUser(item.reason.by);
+            withThreadRoot(p, item);
         }
         // A reply (Replies tab): the post it answers, shown above it. Bluesky sends a notFound /
         // blocked view when that post is gone or hidden from me.
