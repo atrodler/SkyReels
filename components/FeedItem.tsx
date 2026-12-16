@@ -24,6 +24,31 @@ import { textBackgroundFor, textInkFor } from '../utils/textFonts';
 const FOCUS_EASE = 'cubic-bezier(0.32, 0.72, 0, 1)';
 /** Pictures already loaded in this visit: a thread's next post shows its photo at once, with no fade from black. */
 const loadedSrcs = new Set<string>();
+/** The shape (width / height) each loaded photo really has, so a thread's neighbour post is drawn the same size
+ *  as once it settles. */
+const srcShapes = new Map<string, number>();
+const rememberPhoto = (img: HTMLImageElement) => {
+    const src = img.getAttribute('src');
+    if (!src) return;
+    loadedSrcs.add(src);
+    if (img.naturalWidth && img.naturalHeight) srcShapes.set(src, img.naturalWidth / img.naturalHeight);
+};
+
+/** A thread's neighbour photo while the post slides (owner 2026-12-16): drawn like the photo it becomes — the same
+ *  size and the same point of its slow pan, held still — so it carries on from there once it settles, like a
+ *  carousel's photos. `panMs` is where its pan was left (0 = its start). */
+const PeekPhoto: React.FC<{ src: string; shape?: number; panMs: number }> = ({ src, shape, panMs }) => {
+    const [known, setKnown] = useState<number | undefined>(srcShapes.get(src) ?? shape);
+    if (!known) return <img src={src} alt="" className="block w-full h-full object-cover" onLoad={(e) => { rememberPhoto(e.currentTarget); setKnown(srcShapes.get(src)); }} />;
+    const width = `max(100cqw, calc(100cqh * ${known}))`;
+    return (
+        <div className="absolute pointer-events-none" style={{ left: '50%', top: '50%', width, aspectRatio: `${known}`, transform: 'translate(-50%, -50%)' }}>
+            <img src={src} alt="" className="block w-full h-full object-cover photo-pan"
+                style={{ ['--pan' as any]: `calc((${width} - 100cqw) / 2)`, animationPlayState: 'paused', animationDelay: `${-panMs}ms` }}
+                onLoad={(e) => { rememberPhoto(e.currentTarget); const k = srcShapes.get(src); if (k && Math.abs(k - known) > 0.01) setKnown(k); }} />
+        </div>
+    );
+};
 /** How long a thread's post takes to slide into place after the finger lets go. */
 const THREAD_SLIDE_MS = 300;
 /** A text post's words end this far above the post's bottom (+ bottomOffset): the author line and its margins. */
@@ -497,7 +522,7 @@ const FeedItem: React.FC<FeedItemProps> = ({
     // A carousel tells the shape of the photo on screen itself (onActiveShape), not only the first one's.
     const handleGalleryLoad = () => setImageLoaded(true);
     const handleImageLoad = (e: React.SyntheticEvent<HTMLImageElement>) => {
-        const src = e.currentTarget.getAttribute('src'); if (src) loadedSrcs.add(src); setImageLoaded(true); const img = e.currentTarget; if (img.naturalWidth && img.naturalHeight) { setAspectRatio(img.naturalWidth / img.naturalHeight); } };
+        rememberPhoto(e.currentTarget); setImageLoaded(true); const img = e.currentTarget; if (img.naturalWidth && img.naturalHeight) { setAspectRatio(img.naturalWidth / img.naturalHeight); } };
 
     // Full screen shows the whole photo: the pan glides back to the middle from where it was
     // (stopping it at once made the photo jump), and starts again from the middle afterwards.
@@ -543,11 +568,18 @@ const FeedItem: React.FC<FeedItemProps> = ({
     const slideTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     useEffect(() => () => { if (slideTimerRef.current) clearTimeout(slideTimerRef.current); }, []);
     const hasThreadPost = (dir: 1 | -1) => !!thread && threadAt + dir >= 0 && threadAt + dir < thread.posts.length;
+    // Where each thread post's photo was in its slow pan, so coming back carries on from there (like a carousel).
+    const panTimesRef = useRef(new Map<string, number>());
+    const savePan = () => {
+        const t = panRef.current?.getAnimations?.()[0]?.currentTime;
+        if (activePost && typeof t === 'number') panTimesRef.current.set(activePost.id, t);
+    };
     const goThread = (dir: 1 | -1) => {
         if (!thread || slidingRef.current || !hasThreadPost(dir)) return false;
         slidingRef.current = true;
         setSlide({ x: -dir * (containerRef.current?.clientWidth || containerDimensions.width), animate: true });
         slideTimerRef.current = setTimeout(() => {
+            savePan();
             setThreadIndex(threadAt + dir);
             setThreadFromEnd(dir === -1);
             setGalleryIndex(0);
@@ -681,13 +713,20 @@ const FeedItem: React.FC<FeedItemProps> = ({
     /** A thread's previous / next post beside this one while it slides: only its middle (photo, video's first frame,
      *  or text card), as it will show once it settles — the same picture, so it is already loaded then. */
     const threadPeek = (p: Post, dir: 1 | -1) => {
-        const keep = (e: React.SyntheticEvent<HTMLImageElement>) => { const src = e.currentTarget.getAttribute('src'); if (src) loadedSrcs.add(src); };
+        const keep = (e: React.SyntheticEvent<HTMLImageElement>) => rememberPhoto(e.currentTarget);
         if (p.videoUrl) return p.imageUrl ? <img src={p.imageUrl} alt="" className={`block w-full h-full object-${fit}`} /> : <div className="w-full h-full bg-zinc-900" />;
         if (p.images && p.images.length > 1) {
             const i = dir === 1 ? 0 : p.images.length - 1;
-            return <img src={feedImageSrc(p.images[i], p.imageThumbs?.[i], p.imageRatios?.[i], fit)} alt="" className={`block w-full h-full object-${fit}`} onLoad={keep} />;
+            const src = feedImageSrc(p.images[i], p.imageThumbs?.[i], p.imageRatios?.[i], fit);
+            // A carousel's photos start their pan from the beginning.
+            if (fit === 'cover') return <PeekPhoto key={src} src={src} shape={p.imageRatios?.[i]} panMs={0} />;
+            return <img src={src} alt="" className={`block w-full h-full object-${fit}`} onLoad={keep} />;
         }
-        if (p.imageUrl) return <img src={feedImageSrc(p.imageUrl, p.thumbUrl, p.aspectRatio, fit)} alt="" className={`block w-full h-full object-${fit}`} onLoad={keep} />;
+        if (p.imageUrl) {
+            const src = feedImageSrc(p.imageUrl, p.thumbUrl, p.aspectRatio, fit);
+            if (fit === 'cover') return <PeekPhoto key={src} src={src} shape={p.aspectRatio} panMs={panTimesRef.current.get(p.id) ?? 0} />;
+            return <img src={src} alt="" className={`block w-full h-full object-${fit}`} onLoad={keep} />;
+        }
         return textCard(p, false);
     };
 
@@ -807,13 +846,16 @@ const FeedItem: React.FC<FeedItemProps> = ({
                                 style={{ left: '50%', top: '50%', width: photoFrame.width, height: photoFrame.height, aspectRatio: photoFrame.ratio, transform: `translate(-50%, -50%) scale(${isFocused ? photoFrame.scale : 1})`, transition: `transform 600ms ${FOCUS_EASE}` }}
                             >
                                 <img
+                                    // Its own element per thread post, so each one has its own pan (carried on from
+                                    // where it was left, `panTimesRef`), like a carousel's photos.
+                                    key={activePost.id}
                                     ref={panRef}
                                     src={photoSrc}
                                     alt={activePost.imageAlts?.[0] || `Post by ${activePost.author.displayName}`}
                                     loading={isActive ? "eager" : "lazy"}
                                     className={`pointer-events-none block w-full h-full transition-opacity duration-200 ${imageLoaded ? 'opacity-100' : 'opacity-0'} object-${fit} ${photoFrame.pans ? 'photo-pan' : ''}`}
                                     // The slow pan moves the photo (a transform, not object-position: no redraw per frame).
-                                    style={{ ['--pan' as any]: photoFrame.pan, animationPlayState: isActive && !isFocused ? 'running' : 'paused' }}
+                                    style={{ ['--pan' as any]: photoFrame.pan, animationPlayState: isActive && !isFocused ? 'running' : 'paused', animationDelay: `${-(panTimesRef.current.get(activePost.id) ?? 0)}ms` }}
                                     onLoad={handleImageLoad}
                                 />
                             </div>

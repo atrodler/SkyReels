@@ -264,3 +264,44 @@ test('carousel photos wider than the post pan like a single photo: only the one 
   expect(b[0].x).not.toBe(a[0].x); // it moves
   expect(b[1].x).toBe(a[1].x);     // the next one waits
 });
+
+// Owner 2026-12-16: a thread's photos pan like a carousel's — each its own pan; the next one comes in at the point it
+// carries on from (it used to show centred and jump once settled), and going back resumes where it was left.
+test("a thread's photos each keep their own pan: no jump when a post settles, and back carries on", async ({ page }) => {
+  const Q2 = view(BOB, 't2', 'Second post of the thread.', ROOT, { likes: 77, replies: 5, reposts: 4 }, 29, images('t2a'));
+  const Q3 = view(BOB, 't3', 'Third and last post of the thread.', uri(BOB, 't2'), { likes: 9, replies: 1, reposts: 0 }, 28, images('t3a'));
+  await mockBluesky(page);
+  await page.route(/app\.bsky\.feed\.getPostThread/, (route) => {
+    const asked = new URL(route.request().url()).searchParams.get('uri') ?? '';
+    const thread = asked === Q2.uri ? node(Q2, [node(Q3)], node(P1)) : asked === Q3.uri ? node(Q3, [], node(Q2, [], node(P1))) : node(P1, [node(Q2, [node(Q3)])]);
+    return route.fulfill(json({ thread }));
+  });
+  await page.goto('/');
+  await expect(active(page).locator('[data-thread-dots]')).toHaveAttribute('aria-label', 'Post 1 of 3 in this thread');
+  await page.waitForLoadState('networkidle');
+  // How far each photo has panned: its left edge inside its box (the post's middle, or the neighbour beside it).
+  const offset = (sel: string) => active(page).locator(sel).evaluate((img) => Math.round(img.getBoundingClientRect().left - img.closest('[data-thread-slide],[data-thread-peek]')!.getBoundingClientRect().left));
+  const cdp = await page.context().newCDPSession(page);
+  const swipe = async (dir: 1 | -1) => {
+    const x0 = dir === 1 ? 320 : 70, y = 300;
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: x0, y }] });
+    for (let i = 1; i <= 10; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x0 - dir * 22 * i, y }] });
+    const incoming = await offset(`[data-thread-peek="${dir}"] img`);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await page.waitForTimeout(340);
+    return { incoming, settled: await offset('[data-thread-slide] img') };
+  };
+  await page.waitForTimeout(1500);
+  const first = await swipe(1);
+  expect(Math.abs(first.settled - first.incoming)).toBeLessThanOrEqual(3);
+  await page.waitForTimeout(1500);
+  const left = await offset('[data-thread-slide] img');
+  await swipe(1);
+  const back = await swipe(-1);
+  // Post 2 waits where it was left: a little further on (it kept moving until the slide ended, ~20 px a second),
+  // not back at its start.
+  expect(Math.abs(back.settled - back.incoming)).toBeLessThanOrEqual(3);
+  expect(back.incoming).toBeLessThanOrEqual(left + 1);
+  expect(back.incoming).toBeGreaterThanOrEqual(left - 20);
+  expect(left).toBeLessThan(-15);
+});
