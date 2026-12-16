@@ -256,6 +256,12 @@ test('People: suggested accounts (See all shows the rest), follow one, a starter
   await expect(people).toHaveCount(5);
   await expect(people.first()).toContainText('Nora Lens');
   await expect(people.first()).toContainText('@nora.mock.test');
+  // Design V1-A (owner 2026-12-16): each person in a rounded glass box; who I know that follows them, or "Follows you".
+  await expect(people.first().locator('[data-known-followers]')).toContainText('Followed by Bob Mock and 2 more');
+  await expect(people.nth(1).locator('[data-follows-you]')).toHaveText('Follows you');
+  await expect(people.nth(2).locator('[data-known-followers], [data-follows-you]')).toHaveCount(0);
+  expect(await people.first().evaluate((el) => getComputedStyle(el).borderTopLeftRadius)).toBe('18px');
+  await expect(people.first().locator('[data-follow]')).toHaveText('Follow');
   await page.getByRole('button', { name: 'See all' }).first().click();
   await expect(people).toHaveCount(7);
 
@@ -265,7 +271,8 @@ test('People: suggested accounts (See all shows the rest), follow one, a starter
   expect(state.writes.some((w: any) => w.body?.collection === 'app.bsky.graph.follow' && w.body?.record?.subject === 'did:plc:testuser20')).toBe(true);
 
   const pack = page.locator('[data-suggested-pack="Photo walk crew"]');
-  await expect(pack).toContainText('by Bob Mock · 2 people');
+  await expect(pack).toContainText('2 people · +3 this week');
+  await expect(pack).toContainText('by Bob Mock');
   await pack.click();
   const drawer = page.getByRole('dialog', { name: 'List' });
   await expect(drawer).toBeInViewport();

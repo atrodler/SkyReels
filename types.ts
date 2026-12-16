@@ -18,6 +18,8 @@ export interface User {
     muted?: boolean;
     blockedBy?: boolean;
     blocking?: string;
+    /** People I follow who follow them (Bluesky sends it with some profiles; raw profile views). */
+    knownFollowers?: { count: number; followers: any[] };
   };
   labels?: any[];
 }

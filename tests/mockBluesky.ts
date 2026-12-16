@@ -240,8 +240,11 @@ const MOD_LIST = {
 const STARTER_LIST = listView(`at://${BOB.did}/app.bsky.graph.list/starter`, BOB, 'Photo walk crew', 'referencelist', 2);
 const STARTER_ITEMS = [ALICE, BOB].map((p) => ({ uri: `at://${BOB.did}/app.bsky.graph.listitem/starter-${p.handle.split('.')[0]}`, subject: p }));
 /** Explore's People section: accounts Bluesky suggests (7, so "See all" has more to show) and starter packs. */
+// Nora: followed by people I follow (Bob and 2 more); Omar follows me.
 const SUGGESTED = ['Nora Lens', 'Omar Ink', 'Paula Birds', 'Quinn Stars', 'Rosa Trails', 'Sam Clay', 'Tina Waves']
-  .map((name, i) => profile(20 + i, `${name.split(' ')[0].toLowerCase()}.mock.test`, name));
+  .map((name, i) => profile(20 + i, `${name.split(' ')[0].toLowerCase()}.mock.test`, name))
+  .map((p, i) => i === 0 ? { ...p, viewer: { ...p.viewer, knownFollowers: { count: 3, followers: [BOB] } } }
+    : i === 1 ? { ...p, viewer: { ...p.viewer, followedBy: `at://${p.did}/app.bsky.graph.follow/me` } } : p);
 const STARTER_PACK = {
   uri: `at://${BOB.did}/app.bsky.graph.starterpack/walk`, cid: 'bafyreidfayvfuwqa7qlnopdjiqrxzs6blmoeu4rujcjtnci5beludirz2a',
   record: { $type: 'app.bsky.graph.starterpack', name: 'Photo walk crew', description: 'People who post their walks.', list: STARTER_LIST.uri, createdAt: at(9999) },
