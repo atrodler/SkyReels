@@ -3,7 +3,7 @@ import { PULL_RESISTANCE_EXPONENT, PULL_REFRESH_THRESHOLD_PX, PULL_MAX_PX, SWIPE
 
 /** The settle after letting go (also the indicator's). */
 export const PULL_EASE = 'cubic-bezier(0.32, 0.72, 0, 1)';
-export const PULL_SETTLE_MS = 400;
+const PULL_SETTLE_MS = 400;
 
 /**
  * Where a pull stands. It changes on every finger move, so it is NOT React state
@@ -14,8 +14,10 @@ export const PULL_SETTLE_MS = 400;
 export type PullStore = {
    y: number;
    pulling: boolean;
-   /** CSS variables: the pull in px, and the settle's duration (0ms while the finger moves). */
+   /** CSS variables: the pull in px, the same as a plain number (for opacities, radii…),
+    *  and the settle's duration (0ms while the finger moves). */
    yVar: string;
+   nVar: string;
    durVar: string;
    subscribe: (fn: () => void) => () => void;
 };
@@ -26,6 +28,7 @@ const createPullStore = () => {
    const tf = `--pull-${id}`;
    const tr = `--pull-${id}-tr`;
    const yVar = `--pull-${id}-y`;
+   const nVar = `--pull-${id}-n`;
    const durVar = `--pull-${id}-d`;
    const listeners = new Set<() => void>();
    let settleTimer: ReturnType<typeof setTimeout> | undefined;
@@ -35,6 +38,7 @@ const createPullStore = () => {
       tf,
       tr,
       yVar,
+      nVar,
       durVar,
       subscribe: (fn) => { listeners.add(fn); return () => { listeners.delete(fn); }; },
       set: (y, pulling) => {
@@ -48,6 +52,7 @@ const createPullStore = () => {
          // The same for the indicator's gap and edge, so they move exactly with the content.
          root.setProperty(durVar, pulling ? '0ms' : `${PULL_SETTLE_MS}ms`);
          root.setProperty(yVar, `${y}px`);
+         root.setProperty(nVar, `${y}`);
          if (y > 0 || pulling) root.setProperty(tf, `translateY(${y}px)`);
          else if (root.getPropertyValue(tf)) {
             // Back to 0 with the settle, then no transform at all (a transform also
@@ -61,11 +66,18 @@ const createPullStore = () => {
    return store;
 };
 
-/** The pull's value, for small components that draw it (re-renders only them). */
-export const usePullState = (pull: PullStore) => {
-   const [, force] = useState(0);
-   useEffect(() => pull.subscribe(() => force((n) => n + 1)), [pull]);
-   return { y: pull.y, pulling: pull.pulling };
+/** Something small taken from the pull (a string or a number), for the components that
+ *  draw it: they re-render only when it changes, not on every finger move. */
+export const usePullState = <T extends string | number | boolean>(pull: PullStore, select: (y: number, pulling: boolean) => T): T => {
+   const [value, setValue] = useState(() => select(pull.y, pull.pulling));
+   const selectRef = useRef(select);
+   selectRef.current = select;
+   useEffect(() => {
+      const update = () => setValue(selectRef.current(pull.y, pull.pulling));
+      update();
+      return pull.subscribe(update);
+   }, [pull]);
+   return value;
 };
 
 /**
@@ -82,7 +94,7 @@ export const usePullState = (pull: PullStore) => {
  */
 export const useGestures = (onRefresh: () => Promise<unknown> | void, scrollContainerRef?: React.RefObject<HTMLElement | null>) => {
    const store = useMemo(createPullStore, []);
-   useEffect(() => () => { [store.tf, store.tr, store.yVar, store.durVar].forEach((v) => document.documentElement.style.removeProperty(v)); }, [store]);
+   useEffect(() => () => { [store.tf, store.tr, store.yVar, store.nVar, store.durVar].forEach((v) => document.documentElement.style.removeProperty(v)); }, [store]);
    const [isRefreshing, setIsRefreshing] = useState(false);
    const refreshingRef = useRef(false);
    const touchRef = useRef<{ x: number; y: number; lastY: number; decided: boolean; origin: number | null } | null>(null);

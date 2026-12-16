@@ -1,7 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { Icons } from '../constants';
 import { PULL_REFRESH_THRESHOLD_PX } from '../config';
-import { PULL_EASE, PULL_SETTLE_MS, usePullState, type PullStore } from '../hooks/useGestures';
+import { PULL_EASE, usePullState, type PullStore } from '../hooks/useGestures';
 
 /**
  * Pull-to-refresh indicator, the same on every screen (see `useGestures`).
@@ -30,30 +30,37 @@ const RING_LEN = 2 * Math.PI * RING_R;
 /**
  * A dotted corner piece that makes the edge next to the gap look rounded: it
  * covers the corner of whatever is there (the content below the gap, or the
- * header above it) outside a circle of radius `r`.
+ * header above it) outside a circle of radius `--r` (set by the indicator).
+ * `top` and `bgY` are CSS values, so the piece moves with the pull's variables.
  */
-const Corner: React.FC<{ r: number; y: number; side: 'left' | 'right'; edge: 'top' | 'bottom'; style?: React.CSSProperties }> = ({ r, y, side, edge, style }) => {
+const Corner: React.FC<{ top: string; bgY: string; side: 'left' | 'right'; edge: 'top' | 'bottom'; transition?: string }> = ({ top, bgY, side, edge, transition }) => {
     // The circle's centre is the piece's corner that points into the content/header.
     const at = `${side === 'left' ? '100%' : '0%'} ${edge === 'bottom' ? '100%' : '0%'}`;
-    const mask = `radial-gradient(circle at ${at}, transparent ${r - 0.5}px, #000 ${r}px)`;
+    const mask = `radial-gradient(circle at ${at}, transparent calc(var(--r) - 0.5px), #000 var(--r))`;
     return (
         <div
             aria-hidden="true"
             className="absolute"
             style={{
                 ...DOTS,
-                top: y, [side]: 0, width: r, height: r,
+                top, [side]: 0, width: 'var(--r)', height: 'var(--r)',
                 // Keeps the dots in line with the strip's.
-                backgroundPosition: `${side === 'left' ? '0px' : 'right 0px'} ${-y}px`,
+                backgroundPosition: `${side === 'left' ? '0px' : 'right 0px'} ${bgY}`,
                 WebkitMaskImage: mask, maskImage: mask,
-                ...style,
+                transition,
             }}
         />
     );
 };
 
-const easeOut = (t: number) => 1 - Math.pow(1 - t, 3);
+type Phase = 'idle' | 'pulling' | 'ready';
 
+/**
+ * Always mounted: every moving part follows the pull's CSS variables (`yVar`, `nVar`),
+ * which change in the same frame as the content, so the dots are there from the first
+ * pixel of the pull (owner 2026-12-16: the gap showed black for a moment while this
+ * mounted). React re-renders it only when the pull starts, ends or passes the threshold.
+ */
 export const RefreshIndicator: React.FC<{
     pull: PullStore;
     isRefreshing: boolean;
@@ -62,55 +69,53 @@ export const RefreshIndicator: React.FC<{
     pillFrom?: number;
     className?: string;
 }> = ({ pull, isRefreshing, top = 0, rest = 0, pillFrom = rest, className = 'z-30' }) => {
-    const { y } = usePullState(pull);
-    const live = y > 0 || isRefreshing;
-    // Stays drawn while the content settles back, so the gap closes with it.
-    const [settling, setSettling] = useState(false);
-    useEffect(() => {
-        if (live) { setSettling(true); return; }
-        const t = setTimeout(() => setSettling(false), PULL_SETTLE_MS + 20);
-        return () => clearTimeout(t);
-    }, [live]);
-    if (!live && !settling) return null;
+    const phase = usePullState<Phase>(pull, (y) => (y <= 0 ? 'idle' : y > PULL_REFRESH_THRESHOLD_PX ? 'ready' : 'pulling'));
+    const live = phase !== 'idle' || isRefreshing;
+    const ready = isRefreshing || phase === 'ready';
 
     // The gap and the edge follow the same CSS variables as the content (no lag behind it).
     const Y = `var(${pull.yVar}, 0px)`;
+    const N = `var(${pull.nVar}, 0)`;
     const atEdge = `calc(${rest}px + ${Y})`;
     const move = (props: string[]) => props.map((p) => `${p} var(${pull.durVar}, 0ms) ${PULL_EASE}`).join(', ');
-    const edge = rest + y;
-    const progress = Math.min(y / PULL_REFRESH_THRESHOLD_PX, 1);
-    const ready = isRefreshing || y > PULL_REFRESH_THRESHOLD_PX;
-    // Design "P1": the content's edge gets round corners, growing with the pull.
-    const r = Math.max(1, Math.round(Math.min(CORNER_RADIUS, y / 2)));
-    // The pill: from just under the header to the middle of the gap, quickly.
-    const target = Math.max(pillFrom + PILL / 2 + 6, (pillFrom + edge) / 2);
+    const vars = {
+        // Design "P1": the content's edge gets round corners, growing with the pull.
+        '--r': `calc(clamp(0, ${N} / 2, ${CORNER_RADIUS}) * 1px)`,
+        // The edge's shadow and light line come in over the first 30 px.
+        '--k': `min(1, ${N} / 30)`,
+    } as React.CSSProperties;
+    // The pill: from just under the header to the middle of the gap, quickly (ease-out over 36 px).
     const start = pillFrom - PILL / 2 - 4;
-    const centre = start + (target - start) * easeOut(Math.min(y / 36, 1));
+    const target = `max(${pillFrom + PILL / 2 + 6}, (${pillFrom + rest} + ${N}) / 2)`;
+    const pillVars = {
+        '--pt': `min(1, ${N} / 36)`,
+        '--pe': 'calc(1 - (1 - var(--pt)) * (1 - var(--pt)) * (1 - var(--pt)))',
+    } as React.CSSProperties;
     const label = isRefreshing ? 'Refreshing...' : ready ? 'Release to refresh' : 'Pull to refresh';
 
     return (
-        <div className={`absolute inset-x-0 pointer-events-none ${className}`} style={{ top }} role="status">
-            <span className="sr-only">{label}</span>
+        <div className={`absolute inset-x-0 pointer-events-none ${className}`} style={{ top, ...vars }} role="status">
+            {live && <span className="sr-only">{label}</span>}
             {/* The header band above the content's resting edge: the dots show behind it too. */}
-            {rest > 0 && <div className="absolute inset-x-0 top-0" style={{ ...DOTS, height: rest, opacity: Math.min(y / 24, 1), transition: move(['opacity']) }} />}
+            {rest > 0 && <div className="absolute inset-x-0 top-0" style={{ ...DOTS, height: rest, opacity: `min(1, ${N} / 24)`, transition: move(['opacity']) }} />}
             <div data-refresh-gap className="absolute inset-x-0" style={{ ...DOTS, backgroundPosition: `0 ${-rest}px`, top: rest, height: Y, transition: move(['height']) }} />
             {/* The content's edge: round corners, then a shadow up onto the dots and a thin light line. */}
-            <Corner r={r} y={edge} side="left" edge="bottom" style={{ top: atEdge, backgroundPosition: `0px calc(-1 * ${atEdge})`, transition: move(['top', 'background-position']) }} />
-            <Corner r={r} y={edge} side="right" edge="bottom" style={{ top: atEdge, backgroundPosition: `right 0px top calc(-1 * ${atEdge})`, transition: move(['top', 'background-position']) }} />
-            {top > 0 && r > 1 && (
+            <Corner side="left" edge="bottom" top={atEdge} bgY={`calc(-1 * ${atEdge})`} transition={move(['top', 'background-position'])} />
+            <Corner side="right" edge="bottom" top={atEdge} bgY={`top calc(-1 * ${atEdge})`} transition={move(['top', 'background-position'])} />
+            {top > 0 && (
                 <>
                     {/* A header (or screen edge) above it */}
-                    <Corner r={r} y={-r} side="left" edge="top" />
-                    <Corner r={r} y={-r} side="right" edge="top" />
+                    <Corner side="left" edge="top" top="calc(-1 * var(--r))" bgY="var(--r)" />
+                    <Corner side="right" edge="top" top="calc(-1 * var(--r))" bgY="top var(--r)" />
                 </>
             )}
-            <div className="absolute inset-x-0 top-0 overflow-hidden" style={{ height: `calc(${atEdge} + ${r}px)`, transition: move(['height']) }}>
+            <div className="absolute inset-x-0 top-0 overflow-hidden" style={{ height: `calc(${atEdge} + var(--r))`, transition: move(['height']) }}>
                 <div
                     data-refresh-edge
                     className="absolute inset-x-0"
                     style={{
-                        top: atEdge, height: r + 48, borderRadius: `${r}px ${r}px 0 0`,
-                        boxShadow: `0 -10px 24px -4px rgba(0,0,0,${0.85 * Math.min(y / 30, 1)}), inset 0 1px 0 rgba(255,255,255,${0.12 * Math.min(y / 30, 1)})`,
+                        top: atEdge, height: 'calc(var(--r) + 48px)', borderRadius: 'var(--r) var(--r) 0 0',
+                        boxShadow: '0 -10px 24px -4px rgba(0,0,0,calc(0.85 * var(--k))), inset 0 1px 0 rgba(255,255,255,calc(0.12 * var(--k)))',
                         transition: move(['top']),
                     }}
                 />
@@ -118,11 +123,12 @@ export const RefreshIndicator: React.FC<{
             {/* The pill comes out from under the header line. */}
             <div className="absolute inset-x-0 bottom-[-100vh] overflow-hidden" style={{ top: pillFrom }}>
                 <div
-                    data-refresh-pill={isRefreshing ? 'refreshing' : ready ? 'ready' : 'pulling'}
+                    data-refresh-pill={isRefreshing ? 'refreshing' : ready ? 'ready' : live ? 'pulling' : 'idle'}
                     className="absolute left-1/2 rounded-full bg-black/70 backdrop-blur-md border border-white/10 shadow-xl flex items-center justify-center"
                     style={{
+                        ...pillVars,
                         width: PILL, height: PILL, marginLeft: -PILL / 2,
-                        transform: `translateY(${centre - pillFrom - PILL / 2}px)`,
+                        transform: `translateY(calc((${start} + (${target} - ${start}) * var(--pe) - ${pillFrom + PILL / 2}) * 1px))`,
                         transition: move(['transform']),
                     }}
                 >
@@ -130,9 +136,8 @@ export const RefreshIndicator: React.FC<{
                         <circle cx={14} cy={14} r={RING_R} fill="none" stroke="rgba(255,255,255,0.15)" strokeWidth={2.5} />
                         <circle
                             cx={14} cy={14} r={RING_R} fill="none" stroke="#60a5fa" strokeWidth={2.5} strokeLinecap="round"
-                            strokeDasharray={`${RING_LEN * (isRefreshing ? 0.28 : progress)} ${RING_LEN}`}
+                            style={{ strokeDasharray: isRefreshing ? `${RING_LEN * 0.28}px ${RING_LEN}px` : `calc(${RING_LEN}px * min(1, ${N} / ${PULL_REFRESH_THRESHOLD_PX})) ${RING_LEN}px` }}
                             transform="rotate(-90 14 14)"
-                            
                         />
                     </svg>
                     <Icons.RefreshCw

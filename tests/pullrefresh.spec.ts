@@ -93,3 +93,24 @@ test('a sideways swipe does not pull', async ({ page }) => {
   await expect(page.getByText(/Release to refresh|Pull to refresh/)).toHaveCount(0);
   await touch(cdp, 'touchEnd');
 });
+
+test('the dotted gap is ready before the pull: the first move already shows dots, never black', async ({ page }) => {
+  const cdp = await openApp(page);
+  // Mounted at rest (one per screen), with no height: nothing to see.
+  const gaps = page.locator('[data-refresh-gap]');
+  await expect(gaps.first()).toBeAttached();
+  const tallest = () => gaps.evaluateAll((els) => {
+    const el = els.reduce((a, b) => (b.getBoundingClientRect().height > a.getBoundingClientRect().height ? b : a));
+    const cs = getComputedStyle(el);
+    return { height: el.getBoundingClientRect().height, bg: cs.backgroundColor, img: cs.backgroundImage };
+  });
+  expect((await tallest()).height).toBe(0);
+  await touch(cdp, 'touchStart', { x: 195, y: 300 });
+  for (const y of [315, 330, 345, 360]) await touch(cdp, 'touchMove', { x: 195, y });
+  // Straight away (no waiting for a redraw): as tall as the pull, dotted grey.
+  const look = await tallest();
+  expect(look.height).toBeGreaterThan(5);
+  expect(look.bg).toBe('rgb(24, 24, 27)');
+  expect(look.img).toContain('radial-gradient');
+  await touch(cdp, 'touchEnd');
+});
