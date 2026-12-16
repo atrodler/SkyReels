@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { followLabel } from '../../utils/followLabel';
 import { createPortal } from 'react-dom';
 import { Icons } from '../../constants';
 import type { Notification, User } from '../../types';
@@ -97,7 +98,7 @@ const NotificationDetails: React.FC<Props> = ({ group, isOpen, onClose, onOpenIt
                 onClick={(e) => toggleFollow(e, n.user)}
                 className={`h-7 px-3 rounded-full font-bold text-[10.5px] shrink-0 transition-all active:scale-95 border ${following ? 'bg-transparent text-white border-white/15' : 'bg-white text-black border-transparent'}`}
             >
-                {following ? 'Following' : followsMe ? 'Follow back' : 'Follow'}
+                {followLabel(following, followsMe ? { viewer: { followedBy: 'yes' } } : null)}
             </button>
         );
     };

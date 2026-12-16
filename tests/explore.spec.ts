@@ -264,6 +264,8 @@ test('People: suggested accounts (See all shows the rest), follow one, a starter
   await expect(people.nth(2).locator('[data-known-followers], [data-follows-you]')).toHaveCount(0);
   expect(await people.first().evaluate((el) => getComputedStyle(el).borderTopLeftRadius)).toBe('18px');
   await expect(people.first().locator('[data-follow]')).toHaveText('Follow');
+  // Someone who already follows me: "Follow back" (owner 2026-12-16, everywhere in the app).
+  await expect(people.nth(1).locator('[data-follow]')).toHaveText('Follow back');
   await page.getByRole('button', { name: 'See all' }).first().click();
   await expect(people).toHaveCount(7);
 

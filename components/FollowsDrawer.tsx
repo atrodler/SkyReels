@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
+import { followLabel } from '../utils/followLabel';
 import { useOpeningSlide } from '../hooks/useOpeningSlide';
 import { useSheetDrag } from '../hooks/useSheetDrag';
 import { User } from '../types';
@@ -228,7 +229,7 @@ const FollowsDrawer: React.FC<FollowsDrawerProps> = ({ isOpen, onClose, user, in
                                                 aria-pressed={following}
                                                 className={`h-7 px-3.5 rounded-full font-bold text-[11px] shrink-0 transition-all active:scale-95 border ${following ? 'bg-transparent text-white border-white/15' : 'bg-white text-black border-transparent'}`}
                                             >
-                                                {following ? 'Following' : 'Follow'}
+                                                {followLabel(following, person)}
                                             </button>
                                         )}
                                     </div>

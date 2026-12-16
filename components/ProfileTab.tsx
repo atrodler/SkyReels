@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useLayoutEffect, useMemo, useImperativeHandle } from 'react';
+import { followLabel } from '../utils/followLabel';
 import { useProfileLinks } from '../hooks/useProfileLinks';
 import { goBack } from '../services/backNavigation';
 import { useGestures } from '../hooks/useGestures';
@@ -1081,7 +1082,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
                                 onClick={isCurrentUser ? onEditProfile : handleFollowToggle}
                                 className={profileMainButton(!isCurrentUser && !isFollowing)}
                             >
-                                {isCurrentUser ? 'Edit profile' : (isFollowing ? 'Following' : 'Follow')}
+                                {isCurrentUser ? 'Edit profile' : followLabel(isFollowing, user)}
                             </button>
                             {profileLinks.total > 0 && (
                                 <button onClick={onOpenLinks} aria-label="Links" className={PROFILE_ACTION_BUTTON}>

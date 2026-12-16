@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { followLabel } from '../utils/followLabel';
 import { Post, User } from '../types';
 import { Icons, linkifyText } from '../constants';
 import { TextPostThumbnail } from './TextPostThumbnail';
@@ -240,7 +241,7 @@ export const UserResult: React.FC<{ user: User; onOpen: () => void }> = ({ user,
             {/* Centred on the right (owner 2026-12-09). */}
             <button onClick={toggle} disabled={busy} data-follow
                 className={`h-7 rounded-full text-[11px] font-bold flex items-center flex-shrink-0 active:scale-95 ${followUri ? 'px-3.5 bg-white/10 border border-white/10 text-zinc-300' : 'px-4 bg-white text-black'}`}>
-                {followUri ? 'Following' : 'Follow'}
+                {followLabel(!!followUri, user)}
             </button>
         </div>
     );

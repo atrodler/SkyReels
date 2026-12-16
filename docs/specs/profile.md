@@ -33,3 +33,7 @@ On a profile card and the full profile. No "Copy link to profile" (owner). **Sea
 
 
 **Glow as an aura (owner 2026-12-13, design "B", `docs/design/profile/options-9-aura.png`; only the glow, the profile's layout stays as it is):** each colour of the mix is its own soft layer (`AURA` in `components/ProfileGlow.tsx`, `[data-aura-layer]`) that fades out at its own depth with a curved, slightly leaning edge, so there is no straight line where the glow ends; a last guard (`AURA_GUARD`) keeps it black before the grid. The neutral glow (whites and greys) is an aura too; the colour wash (colours that can't be read) and the bar's strip keep their old look.
+
+## "Follow back" (owner 2026-12-16)
+
+Option "A" of `docs/design/follows-you/options-1.png` (B chip, C photo badge, D line under the stats were rejected): there is no separate "follows you" mark on a profile; **every Follow button in the app says "Follow back" when that person already follows me** (`viewer.followedBy`), then "Following" once I follow them. One helper, `utils/followLabel.ts` (unit test `tests/unit/followLabel.unit.ts`), used by the profile card (`UserCardModal`), the full profile (`ProfileTab`), Followers / Following (`FollowsDrawer`), Discover → People (`ExplorePeople`), search results (`SearchResults`) and the notifications details drawer (which already said it). A new Follow button must use it too. `tests/profile.spec.ts` ("someone who already follows me…"), `tests/explore.spec.ts`.

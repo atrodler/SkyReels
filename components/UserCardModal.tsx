@@ -1,5 +1,6 @@
 
 import { useProfileLinks } from '../hooks/useProfileLinks';
+import { followLabel } from '../utils/followLabel';
 // ... imports ...
 import React, { useEffect, useState, useRef } from 'react';
 import { useOpeningSlide } from '../hooks/useOpeningSlide';
@@ -362,7 +363,7 @@ const UserCardModal: React.FC<UserCardModalProps> = ({ user, onClose, onOpenProf
                                 onClick={handleFollowToggle}
                                 className={profileMainButton(!isFollowing)}
                             >
-                                {isFollowing ? 'Following' : 'Follow'}
+                                {followLabel(isFollowing, internalUser)}
                             </button>
                             {profileLinks.total > 0 && (
                                 <button onClick={(e) => { e.stopPropagation(); onOpenLinks?.(internalUser); }} aria-label="Links" className={PROFILE_ACTION_BUTTON}>

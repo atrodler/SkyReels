@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { followLabel } from '../utils/followLabel';
 import { Icons } from '../constants';
 import type { User } from '../types';
 import type { SuggestedStarterPack } from '../services/atp';
@@ -78,7 +79,7 @@ const PersonRow: React.FC<{ user: User; onOpen: () => void }> = ({ user, onOpen 
                     </div>
                     <button onClick={toggle} disabled={busy} data-follow
                         className={`h-7 rounded-full text-[12px] font-extrabold flex items-center flex-shrink-0 active:scale-95 transition-transform ${followUri ? 'px-3 bg-white/10 border border-white/10 text-zinc-300' : 'px-3.5 bg-white text-black'}`}>
-                        {followUri ? 'Following' : 'Follow'}
+                        {followLabel(!!followUri, user)}
                     </button>
                 </div>
                 {bio && <div className="text-[11.5px] text-zinc-300 leading-[1.35] mt-[3px] line-clamp-2 break-words">{bio}</div>}

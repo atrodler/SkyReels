@@ -655,3 +655,22 @@ test('an empty tab: icon, title and one short line; mine speaks to me, someone e
   await profileTab(page, 'Videos').click();
   await expect(page.locator('[data-empty-tab="Videos"]').filter({ visible: true })).toContainText("Bob hasn't posted videos yet.");
 });
+
+test('someone who already follows me: the Follow button says "Follow back" on the card and the full profile', async ({ page }) => {
+  await mockBluesky(page);
+  // Bob follows me.
+  await page.route(/app\.bsky\.actor\.getProfile/, async (route) => {
+    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' } });
+    const actor = new URL(route.request().url()).searchParams.get('actor');
+    if (actor !== BOB.handle && actor !== BOB.did) return route.fallback();
+    await route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' }, json: { ...BOB, viewer: { ...(BOB as any).viewer, followedBy: `at://${BOB.did}/app.bsky.graph.follow/me` } } });
+  });
+  await page.goto('/');
+  await expect(page.getByText('A portrait photo with a caption').first()).toBeVisible();
+  await page.waitForTimeout(1200);
+  await page.getByText('bob.mock.test').first().click();
+  const card = page.locator('div[class*="z-[900]"]');
+  await expect(card.getByRole('button', { name: 'Follow back', exact: true })).toBeVisible();
+  await card.getByRole('button', { name: 'Follow back', exact: true }).click();
+  await expect(card.getByRole('button', { name: 'Following', exact: true })).toBeVisible();
+});
