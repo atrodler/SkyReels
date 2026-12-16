@@ -1321,6 +1321,7 @@ const App: React.FC = () => {
                         setIsProfileMenuOpen, profileMenuUser, isEditProfileOpen, setIsEditProfileOpen, isIdentityDetailsOpen,
                         setIsIdentityDetailsOpen, identityUser, isLinksDrawerOpen, setIsLinksDrawerOpen,
                         isManageFeedsOpen, setIsManageFeedsOpen, feeds, setFeeds, handleSwitchFeed, handleSaveFeedLayout,
+                        handleOpenFollowing: () => doSwitchFeed('FOLLOWING', null),
                         handleDiscoverFeeds: () => {
                             setIsLibraryDrawerOpen(false);
                             setIsManageFeedsOpen(false);

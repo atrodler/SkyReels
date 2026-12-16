@@ -68,6 +68,8 @@ interface GlobalModalsProps {
    feeds: any[];
    setFeeds: (feeds: any[]) => void;
    handleSwitchFeed: (feedName: string) => void;
+   /** Opens Home's Following feed (from My Feeds). */
+   handleOpenFollowing: () => void;
    handleDiscoverFeeds: () => void;
    isSettingsOpen: boolean;
    setIsSettingsOpen: (open: boolean) => void;
@@ -109,7 +111,7 @@ const GlobalModals: React.FC<GlobalModalsProps> = (props) => {
       handleHidePost, isPostSaved, setBookmarkedPosts, handleToggleBookmark, isProfileMenuOpen,
       setIsProfileMenuOpen, profileMenuUser, isEditProfileOpen, setIsEditProfileOpen, isIdentityDetailsOpen,
       setIsIdentityDetailsOpen, identityUser, isLinksDrawerOpen, setIsLinksDrawerOpen,
-      isManageFeedsOpen, setIsManageFeedsOpen, feeds, setFeeds, handleSwitchFeed,
+      isManageFeedsOpen, setIsManageFeedsOpen, feeds, setFeeds, handleSwitchFeed, handleOpenFollowing,
       handleDiscoverFeeds, isSettingsOpen, setIsSettingsOpen, settings,
       handleUpdateSetting, isLibraryDrawerOpen, setIsLibraryDrawerOpen, libraryOpenId, handleOpenLibraryPost,
       libraryInitialTab, isCreateModalOpen, setCreateModalOpen, quotePost,
@@ -197,6 +199,7 @@ const GlobalModals: React.FC<GlobalModalsProps> = (props) => {
             setFeeds={setFeeds}
             onFeedInfo={setSelectedFeedInfo}
             onFeedSelect={handleSwitchFeed}
+            onOpenFollowing={handleOpenFollowing}
             onDiscoverFeeds={handleDiscoverFeeds}
             onSave={handleSaveFeedLayout}
          />

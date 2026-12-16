@@ -543,6 +543,30 @@ const FeedInfoModal: React.FC<FeedInfoModalProps> = ({ isOpen, onClose, feed, sa
     </>
   );
 
+  // Home's Following feed (owner 2026-12-16, opened from My Feeds): not a feed generator, so only what is true
+  // of it — no likes, save, pin, share or report.
+  const followingView = (
+    <div className={`min-h-0 overflow-y-auto no-scrollbar px-5 ${BOTTOM} flex flex-col gap-3.5`} data-following-info>
+      <div className="flex items-center gap-3">
+        <div className="w-14 h-14 rounded-2xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-center text-blue-400 shrink-0"><Icons.Users size={26} /></div>
+        <div className="min-w-0 flex-1">
+          <h2 className="text-[19px] font-black text-white leading-tight truncate">Following</h2>
+          <div className="text-[11px] text-gray-400 mt-1">Built into Bluesky · Home's first tab</div>
+        </div>
+      </div>
+      <p className="text-[13px] text-gray-300 leading-relaxed">Posts and reposts from the people you follow. It can't be removed, moved or unpinned: it is always the first tab on Home.</p>
+      <div className="rounded-xl bg-white/5 border border-white/5 flex divide-x divide-white/5" data-feed-stats>
+        {[['Shows', 'People you follow'], ['Order', 'Time · Relevance'], ['Made by', 'Bluesky']].map(([l, v]) => (
+          <div key={l} className="flex-1 min-w-0 flex flex-col items-center py-2 px-1">
+            <span className="text-[9px] font-bold text-gray-500 uppercase tracking-widest">{l}</span>
+            <span className="text-[12px] font-black truncate max-w-full text-white">{v}</span>
+          </div>
+        ))}
+      </div>
+      <p className="text-[11px] text-gray-500 leading-snug px-1">Choose its order on Home: tap Following again at the top to switch between Time (newest first) and Relevance.</p>
+    </div>
+  );
+
   const mainView = (
     <div ref={mainScrollRef} className={`min-h-0 overflow-y-auto no-scrollbar px-5 ${BOTTOM} flex flex-col gap-3.5`}>
       {/* header */}
@@ -631,7 +655,7 @@ const FeedInfoModal: React.FC<FeedInfoModalProps> = ({ isOpen, onClose, feed, sa
             className="min-h-0 flex flex-col"
             style={slideFrom ? { animation: `feed-view-from-${slideFrom} ${SLIDE_MS}ms ${EASE}`, willChange: 'transform, opacity' } : undefined}
           >
-            {!view ? mainView
+            {!view ? (f.kind === 'following' ? followingView : mainView)
               : view.kind === 'list' ? <ListPane view={view} onBack={backToMain} onClose={onClose} onUser={u => openCreator(u.id)} />
                 : view.kind === 'words' ? <WordsPane rule={view.rule} feed={{ name: f.name, avatar: f.avatar, creatorHandle: f.creatorHandle }} onBack={backToMain} onClose={onClose} />
                   : <InfoPane view={view} onBack={backToMain} onClose={onClose} />}

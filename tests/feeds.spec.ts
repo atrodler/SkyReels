@@ -414,3 +414,45 @@ test('the pinned feeds dropdown is as wide as its longest name, 240 px at least,
   expect(huge.cut).toBe(true);
   expect(Math.abs(huge.centre - huge.vw / 2)).toBeLessThan(2);
 });
+
+// Owner 2026-12-16: My Feeds lists Home's Following first, above "Pinned": it opens and shows its info; it can't be
+// selected, unpinned or moved in Manage.
+test('My Feeds: Following first, above Pinned; opens it and shows its info, nothing to edit', async ({ page }) => {
+  await mockBluesky(page);
+  await page.goto('/');
+  await expect(page.getByText('A portrait photo with a caption').first()).toBeVisible();
+  await page.waitForLoadState('networkidle');
+  const openMyFeeds = async () => {
+    await page.getByRole('button', { name: 'Open menu' }).first().click();
+    await page.getByText('My Feeds', { exact: true }).first().click();
+    await expect(page.getByText('Explore more feeds').first()).toBeVisible();
+    await page.waitForTimeout(500);
+  };
+  await openMyFeeds();
+  const following = page.locator('[data-following-feed]');
+  await expect(following).toContainText('Following');
+  const pinnedTitle = page.getByText('PINNED', { exact: true });
+  expect((await following.boundingBox())!.y).toBeLessThan((await pinnedTitle.boundingBox())!.y);
+  // Manage: locked, no pin and no handle; the feeds below keep theirs.
+  await page.getByRole('button', { name: 'Manage', exact: true }).click();
+  await expect(following.locator('button')).toHaveCount(0);
+  await expect(following).toContainText('Main Tab');
+  await expect(following).not.toHaveAttribute('draggable', 'true');
+  await expect(page.getByRole('button', { name: 'Unpin Mock Photos' })).toBeVisible();
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+  // Its info: what it is, nothing to like, save, pin or report.
+  await following.getByRole('button', { name: 'Following info' }).click();
+  const info = page.locator('[data-following-info]');
+  await expect(info).toBeVisible();
+  await expect(info).toContainText('People you follow');
+  await expect(page.getByRole('dialog', { name: 'Feed details' }).getByRole('button', { name: /Pin to Home|Save|Report feed|Like feed/ })).toHaveCount(0);
+  await page.goBack(); // back closes the info, My Feeds stays
+  await expect(info).toHaveCount(0);
+  await expect(following).toBeVisible();
+  await page.waitForTimeout(400);
+  // A tap opens it on Home.
+  await expect(pill(page).getByRole('button').first()).not.toHaveClass(/bg-white text-black/);
+  await following.click();
+  await expect(page.locator('[data-following-feed]')).toHaveCount(0);
+  await expect(pill(page).getByRole('button').first()).toHaveClass(/bg-white text-black/);
+});

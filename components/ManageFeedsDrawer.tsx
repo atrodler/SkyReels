@@ -12,15 +12,24 @@ interface ManageFeedsDrawerProps {
     setFeeds: (feeds: any[]) => void;
     onFeedInfo?: (feed: any) => void;
     onFeedSelect?: (feedName: string) => void;
+    /** Opens Home's Following feed. */
+    onOpenFollowing?: () => void;
     onDiscoverFeeds?: () => void;
     /** Called when the drawer closes with feeds pinned, unpinned, moved or removed: the new list and the feeds it opened with. */
     onSave?: (feeds: any[], openedWith: any[]) => void;
 }
 
+/** Home's Following feed, listed first (owner 2026-12-16): it can be opened and its info seen, never edited or
+ *  moved (it is Home's own tab, not a saved feed). Its info is FeedInfoModal's `kind: 'following'` view. */
+export const FOLLOWING_FEED = {
+    id: 'following', kind: 'following', name: 'Following', icon: 'Users',
+    description: 'Posts from the people you follow.',
+};
+
 /** What is stored: order, pins, which feeds. */
 const layoutOf = (feeds: any[]) => JSON.stringify(feeds.map(f => [f.uri ?? f.id, !!f.viewerState?.isPinned]));
 
-const ManageFeedsDrawer: React.FC<ManageFeedsDrawerProps> = ({ isOpen, onClose, feeds, setFeeds, onFeedInfo, onFeedSelect, onDiscoverFeeds, onSave }) => {
+const ManageFeedsDrawer: React.FC<ManageFeedsDrawerProps> = ({ isOpen, onClose, feeds, setFeeds, onFeedInfo, onFeedSelect, onOpenFollowing, onDiscoverFeeds, onSave }) => {
     const [isRendered, setIsRendered] = useState(false);
     const [isAnimating, setIsAnimating] = useState(false);
 
@@ -238,6 +247,22 @@ const ManageFeedsDrawer: React.FC<ManageFeedsDrawerProps> = ({ isOpen, onClose, 
 
                 <div ref={scrollRef} className="flex-1 overflow-y-auto no-scrollbar p-3">
                     <div className={`space-y-1.5 transition-all duration-300 ${isManageMode && selectedFeedIds.size > 0 ? 'pb-24' : 'pb-2'}`}>
+                        {/* Following: first, above Pinned; opens and shows its info, nothing else (owner 2026-12-16). */}
+                        <div data-following-feed onClick={() => { if (!isManageMode) { onOpenFollowing?.(); onClose(); } }}
+                            className={`relative flex items-center gap-3 p-2.5 rounded-xl border bg-white/5 border-white/10 ${isManageMode ? 'opacity-60' : 'cursor-pointer active:scale-[0.98] transition-all'}`}>
+                            {isManageMode && <div className="flex-shrink-0 w-6 flex items-center justify-center"><Icons.Lock size={12} className="text-gray-500" /></div>}
+                            <div className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 border bg-blue-500/10 text-blue-400 border-blue-500/20"><Icons.Users size={18} strokeWidth={2} /></div>
+                            <div className="min-w-0 flex-1">
+                                <h3 className="text-[13px] font-bold truncate leading-tight text-white">{FOLLOWING_FEED.name}</h3>
+                                <p className="text-[10px] text-gray-400 truncate leading-tight mt-0.5">{FOLLOWING_FEED.description}</p>
+                                <div className="mt-1 text-[9px] font-medium text-gray-600 uppercase tracking-wide">Home tab · built in</div>
+                            </div>
+                            <div className="flex items-center gap-1 no-drag">
+                                {isManageMode
+                                    ? <div className="px-2 text-gray-600 text-[8px] font-bold uppercase tracking-tight">Main Tab</div>
+                                    : <button aria-label="Following info" onClick={(e) => { e.stopPropagation(); onFeedInfo?.(FOLLOWING_FEED); }} className="p-2 rounded-lg text-gray-600 hover:text-white hover:bg-white/10 transition-colors"><Icons.Info size={18} /></button>}
+                            </div>
+                        </div>
                         {feeds.map((feed, index) => {
                             const Icon = getFeedIcon(feed.name, feed.icon);
                             const isPinned = feed.viewerState?.isPinned;
