@@ -1,0 +1,143 @@
+import { test, expect } from '@playwright/test';
+import { mockBluesky } from './mockBluesky';
+
+// Abstract "photo" avatars (no letters): soft colour blobs.
+const PAL = [['#f59e0b', '#7c3aed', '#0ea5e9'], ['#10b981', '#1e3a8a', '#fde68a'], ['#ef4444', '#f97316', '#1f2937'], ['#a78bfa', '#ec4899', '#0f172a'], ['#22d3ee', '#0f766e', '#fef3c7'], ['#84cc16', '#365314', '#f0abfc'], ['#fb7185', '#fda4af', '#312e81'], ['#60a5fa', '#e0f2fe', '#7f1d1d'], ['#facc15', '#b45309', '#14532d'], ['#c084fc', '#4c1d95', '#fcd34d']];
+const av = (i: number) => { const [a, b, c] = PAL[i % PAL.length]; return 'data:image/svg+xml;utf8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><filter id="f"><feGaussianBlur stdDeviation="9"/></filter></defs><rect width="100" height="100" fill="${c}"/><g filter="url(#f)"><circle cx="${30 + (i * 13) % 40}" cy="35" r="34" fill="${a}"/><circle cx="70" cy="${60 + (i * 7) % 25}" r="30" fill="${b}"/><ellipse cx="50" cy="95" rx="40" ry="22" fill="${a}" opacity=".7"/></g></svg>`); };
+const PEOPLE = [
+  { n: 'Nora Lens', h: 'nora.mock.test', b: 'Street photographer. Film when I can, phone when I can’t. Lisbon → Tokyo.', k: [2, 3], kn: 'Bob Mock', kc: 3, fy: true },
+  { n: 'Theo Ramos', h: 'theo.draws', b: 'Illustrator · picture books · a sketch a day since 2019', k: [4], kn: 'Carla Diaz', kc: 1 },
+  { n: 'Mika Sato', h: 'mika.birds', b: 'Birding, mostly sparrows. Field notes and blurry photos.', k: [5, 6], kn: 'Bob Mock', kc: 8 },
+  { n: 'Jules Okafor', h: 'jules.cooks', b: 'Home cook. One pot, forty minutes, no fuss.', k: [], kn: '', kc: 0, fy: true },
+  { n: 'Lena Kraus', h: 'lena.skies', b: 'Amateur astronomer. Clear skies posts at 2am.', k: [7, 8, 9], kn: 'Ana Ruiz', kc: 12 },
+  { n: 'Omar Haddad', h: 'omar.sketches', b: 'Urban sketching around Marseille.', k: [1], kn: 'Bob Mock', kc: 1 },
+];
+const PACKS = [
+  { n: 'Photo walk crew', by: 'Nora Lens', c: 24, w: 5, f: [0, 2, 4, 6] },
+  { n: 'Night sky watchers', by: 'Lena Kraus', c: 58, w: 12, f: [4, 7, 9, 1] },
+  { n: 'Sketchbook club', by: 'Theo Ramos', c: 31, w: 0, f: [1, 5, 3, 8] },
+  { n: 'Home cooks', by: 'Jules Okafor', c: 112, w: 20, f: [3, 6, 2, 9] },
+];
+const P = PEOPLE.map((p, i) => ({ ...p, a: av(i) }));
+const faces = (ks: number[], s = 16, ring = '#0b0b0d') => ks.map((k, i) => `<img src="${av(k + 10)}" style="width:${s}px;height:${s}px;border-radius:99px;border:1.5px solid ${ring};margin-left:${i ? -5 : 0}px">`).join('');
+const plus = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>`;
+const users = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>`;
+const pkg = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m7.5 4.27 9 5.15M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5M12 22V12"/></svg>`;
+const title = (t: string, icon: string, more = true) => `<div style="display:flex;align-items:center;justify-content:space-between;padding:0 16px;margin:16px 0 8px"><span style="display:flex;align-items:center;gap:7px;font-size:13px;font-weight:800;color:#fff">${icon}${t}</span>${more ? '<span style="font-size:11px;font-weight:700;color:#60a5fa">See all</span>' : ''}</div>`;
+const handle = (h: string) => `<span style="font-size:10.5px;font-weight:600;color:#93c5fd">@${h}</span>`;
+const known = (p: any, s = 14) => p.kc ? `<div style="display:flex;align-items:center;gap:5px;margin-top:5px"><span style="display:flex">${faces(p.k, s)}</span><span style="font-size:10px;color:#a1a1aa;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Followed by <b style="color:#d4d4d8">${p.kn}</b>${p.kc > 1 ? ` and ${p.kc - 1} more` : ''}</span></div>` : p.fy ? `<div style="margin-top:5px"><span style="font-size:9.5px;font-weight:700;color:#d4d4d8;background:rgba(255,255,255,.08);border-radius:6px;padding:2px 6px">Follows you</span></div>` : '';
+const followBtn = (small = false, full = false) => `<span style="display:inline-flex;align-items:center;justify-content:center;gap:4px;height:${small ? 28 : 32}px;padding:0 ${small ? 11 : 14}px;border-radius:99px;background:#fff;color:#000;font-size:12px;font-weight:800;${full ? 'width:100%;box-sizing:border-box' : ''}">${plus}Follow</span>`;
+const clamp = (n: number) => `display:-webkit-box;-webkit-line-clamp:${n};-webkit-box-orient:vertical;overflow:hidden`;
+
+// Starter pack: a cover of its 4 faces over their own blurred colours.
+const packCover = (p: any, h: number) => `<div style="position:relative;height:${h}px;border-radius:14px;overflow:hidden;background:#111">
+  <img src="${av(p.f[0] + 10)}" style="position:absolute;inset:-20%;width:140%;height:140%;filter:blur(18px) saturate(1.4);opacity:.75">
+  <div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center"><span style="display:flex">${p.f.map((k: number, i: number) => `<img src="${av(k + 10)}" style="width:${h * .42}px;height:${h * .42}px;border-radius:99px;border:2px solid rgba(0,0,0,.35);margin-left:${i ? -h * .12 : 0}px">`).join('')}</span></div></div>`;
+const packCard = (p: any) => `<div style="border-radius:18px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);padding:6px;min-width:0">
+  ${packCover(p, 78)}
+  <div style="padding:7px 4px 4px"><div style="font-size:13px;font-weight:800;color:#fff;${clamp(1)}">${p.n}</div>
+  <div style="font-size:10.5px;color:#a1a1aa;margin-top:2px">${p.c} people${p.w ? ` · <span style="color:#86efac">+${p.w} this week</span>` : ''}</div>
+  <div style="font-size:10px;color:#71717a;margin-top:1px">by ${p.by}</div></div></div>`;
+const packGrid = `<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 8px">${PACKS.map(packCard).join('')}</div>`;
+
+// V1: one glass box per person (like the Replies tab).
+const v1 = () => title('Suggested accounts', users) + `<div style="display:flex;flex-direction:column;gap:6px;margin:0 8px">${P.map((p) => `
+  <div style="display:flex;gap:11px;padding:11px 11px;border-radius:18px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08)">
+    <img src="${p.a}" style="width:46px;height:46px;border-radius:99px;flex-shrink:0">
+    <div style="flex:1;min-width:0"><div style="display:flex;align-items:flex-start;gap:8px"><div style="flex:1;min-width:0"><div style="font-size:13.5px;font-weight:800;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${p.n}</div>${handle(p.h)}</div>${followBtn(true)}</div>
+    <div style="font-size:11.5px;color:#d4d4d8;line-height:1.35;margin-top:4px;${clamp(2)}">${p.b}</div>${known(p)}</div></div>`).join('')}</div>` + title('Starter packs', pkg) + packGrid;
+
+
+const pill = (h: string, zoom = .82) => `<span style="zoom:${zoom};display:inline-flex;align-items:center;height:22px;border-radius:99px;border:1px solid rgba(255,255,255,.1);background:rgba(0,0,0,.6);overflow:hidden;vertical-align:middle"><span style="padding:0 9px;font-size:11px;font-weight:700;color:#fff;letter-spacing:.02em">${h}</span><span style="height:100%;padding:0 6px;background:#2563eb;display:flex;align-items:center"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span></span>`;
+const roundFollow = `<span style="width:32px;height:32px;border-radius:99px;background:#fff;color:#000;display:flex;align-items:center;justify-content:center;flex-shrink:0"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span>`;
+const box = 'border-radius:18px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08)';
+const list = (rows: string) => `<div style="display:flex;flex-direction:column;gap:6px;margin:0 8px">${rows}</div>`;
+
+// A: tighter — smaller photo, a round + for Follow, so the bio gets the whole width.
+const vA = () => title('Suggested accounts', users) + list(P.map((p) => `
+  <div style="display:flex;gap:10px;padding:9px 10px;${box}">
+    <img src="${p.a}" style="width:40px;height:40px;border-radius:99px;flex-shrink:0">
+    <div style="flex:1;min-width:0"><div style="display:flex;align-items:center;gap:8px"><div style="flex:1;min-width:0;line-height:1.2"><div style="font-size:13px;font-weight:800;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${p.n}</div>${handle(p.h)}</div>${roundFollow}</div>
+    <div style="font-size:11.5px;color:#d4d4d8;line-height:1.35;margin-top:3px;${clamp(2)}">${p.b}</div>${known(p).replace('margin-top:5px', 'margin-top:3px')}</div></div>`).join('')) + title('Starter packs', pkg) + packGrid;
+
+// B: each box tinted with the person's own colours (their photo, blurred, from the left).
+const vB = () => title('Suggested accounts', users) + list(P.map((p) => `
+  <div style="position:relative;overflow:hidden;display:flex;gap:11px;padding:11px;${box}">
+    <img src="${p.a}" style="position:absolute;left:-40px;top:-30px;width:180px;height:140px;filter:blur(30px) saturate(1.5);opacity:.33;-webkit-mask-image:linear-gradient(90deg,#000 30%,transparent);mask-image:linear-gradient(90deg,#000 30%,transparent)">
+    <img src="${p.a}" style="position:relative;width:46px;height:46px;border-radius:99px;flex-shrink:0;border:2px solid rgba(255,255,255,.14)">
+    <div style="position:relative;flex:1;min-width:0"><div style="display:flex;align-items:flex-start;gap:8px"><div style="flex:1;min-width:0"><div style="font-size:13.5px;font-weight:800;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${p.n}</div>${handle(p.h)}</div>${followBtn(true)}</div>
+    <div style="font-size:11.5px;color:#e4e4e7;line-height:1.35;margin-top:4px;${clamp(2)}">${p.b}</div>${known(p)}</div></div>`).join('')) + title('Starter packs', pkg) + packGrid;
+
+// C: the app's handle pill next to the name (like Replies), "Follows you" on the name line; packs as a sideways row, right under the people.
+const vC = () => title('Suggested accounts', users) + list(P.slice(0, 5).map((p) => `
+  <div style="display:flex;gap:11px;padding:11px;${box}">
+    <img src="${p.a}" style="width:44px;height:44px;border-radius:99px;flex-shrink:0">
+    <div style="flex:1;min-width:0"><div style="display:flex;align-items:center;gap:8px"><div style="flex:1;min-width:0"><div style="display:flex;align-items:center;gap:6px;min-width:0"><span style="font-size:13.5px;font-weight:800;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${p.n}</span>${p.fy ? '<span style="font-size:9px;font-weight:800;color:#d4d4d8;background:rgba(255,255,255,.1);border-radius:6px;padding:2px 5px;white-space:nowrap">Follows you</span>' : ''}</div><div style="margin-top:3px">${pill(p.h)}</div></div>${followBtn(true)}</div>
+    <div style="font-size:11.5px;color:#d4d4d8;line-height:1.35;margin-top:5px;${clamp(2)}">${p.b}</div>${p.kc ? known(p) : ''}</div></div>`).join('')) + title('Starter packs', pkg) + `<div style="display:flex;gap:8px;overflow:hidden;padding:0 8px">${PACKS.map((p) => `<div style="flex:0 0 168px">${packCard(p)}</div>`).join('')}</div>`;
+
+// D: a bigger photo with a ring of its own colour; the bottom line is an action row: who you know on the left, Follow on the right.
+const vD = () => title('Suggested accounts', users) + list(P.map((p, i) => `
+  <div style="padding:11px 11px 10px;${box}">
+    <div style="display:flex;gap:11px;align-items:center">
+      <span style="padding:2px;border-radius:99px;background:linear-gradient(135deg,${PAL[i][0]},${PAL[i][1]});flex-shrink:0;display:flex"><img src="${p.a}" style="width:50px;height:50px;border-radius:99px;border:2px solid #0b0b0d"></span>
+      <div style="flex:1;min-width:0"><div style="font-size:14px;font-weight:800;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${p.n}</div>${handle(p.h)}
+      <div style="font-size:11.5px;color:#d4d4d8;line-height:1.35;margin-top:3px;${clamp(2)}">${p.b}</div></div></div>
+    <div style="display:flex;align-items:center;gap:8px;margin-top:9px;padding-top:9px;border-top:1px solid rgba(255,255,255,.06)"><div style="flex:1;min-width:0">${(known(p) || '<span style="font-size:10px;color:#71717a">Suggested by Bluesky</span>').replace('margin-top:5px', 'margin-top:0')}</div>${followBtn(true)}</div></div>`).join('')) + title('Starter packs', pkg) + packGrid;
+
+const STYLES: [string, string, () => string][] = [
+  ['V1 · as shown', 'The one you chose, for comparison.', v1],
+  ['V1-A · Tighter', 'Smaller photo (40 px), less padding, Follow as a round + so the bio gets the full width. More people per screen.', vA],
+  ['V1-B · Their colours', 'Each box tinted on the left with the person’s own colours (their photo, blurred), like the profile glow but faint.', vB],
+  ['V1-C · Handle pill', 'Name, then the app’s handle pill below (as in Replies); “Follows you” beside the name. Packs in a sideways row.', vC],
+  ['V1-D · Action row', 'Bigger photo with a ring in its colours; a bottom line with who you know on the left and Follow on the right.', vD],
+];
+test('mock', async ({ page, browser }) => {
+  test.setTimeout(120000);
+  await mockBluesky(page);
+  await page.goto('/');
+  await expect(page.getByText('A portrait photo with a caption').first()).toBeVisible();
+  await page.waitForLoadState('networkidle');
+  await page.locator('div[class*="z-[66]"] button').nth(1).click();
+  await page.waitForTimeout(800);
+  await page.getByRole('button', { name: 'people' }).click();
+  await expect(page.locator('[data-suggested-person]').first()).toBeVisible();
+  await page.waitForTimeout(800);
+  // "Now" with the same sample people.
+  await page.evaluate(({ P, PACKS, packFaces }) => {
+    document.querySelectorAll<HTMLElement>('[data-suggested-person]').forEach((row, i) => {
+      const p = P[i % P.length];
+      (row.querySelector('img') as HTMLImageElement).src = p.a;
+      const t = (row.querySelector('.flex-1') as HTMLElement).children;
+      (t[0] as HTMLElement).textContent = p.n; (t[1] as HTMLElement).textContent = '@' + p.h; if (t[2]) (t[2] as HTMLElement).textContent = p.b;
+    });
+    document.querySelectorAll<HTMLElement>('[data-suggested-pack]').forEach((card, i) => {
+      const p = PACKS[i % PACKS.length];
+      card.querySelectorAll('img').forEach((img, j) => { (img as HTMLImageElement).src = packFaces[i % PACKS.length][j % 4]; });
+      const d = card.querySelectorAll(':scope > div');
+      (d[1] as HTMLElement).textContent = p.n; (d[2] as HTMLElement).textContent = `by ${p.by} · ${p.c} people`;
+    });
+  }, { P, PACKS, packFaces: PACKS.map((p) => p.f.map((k) => av(k + 10))) });
+  const shots: string[][] = [];
+  const pane = page.locator('[data-people-pane]');
+  for (const [, , make] of STYLES) {
+    await page.evaluate((html) => {
+      const real = document.querySelector('[data-explore-people]') as HTMLElement;
+      document.getElementById('mock-people')?.remove();
+      real.style.display = html ? 'none' : '';
+      if (html) { const d = document.createElement('div'); d.id = 'mock-people'; d.style.cssText = 'padding:52px 0 140px;font-family:Inter,system-ui,sans-serif'; d.innerHTML = html; real.after(d); }
+    }, make ? make() : '');
+    await pane.evaluate((el) => { el.scrollTop = 0; });
+    await page.waitForTimeout(500);
+    const top = (await page.screenshot()).toString('base64');
+    await pane.evaluate((el) => { el.scrollTop = 420; });
+    await page.waitForTimeout(400);
+    shots.push([top, (await page.screenshot()).toString('base64')]);
+  }
+  const html = `<html><body style="margin:0;padding:32px;background:#0b0b0d;color:#fff;font-family:system-ui,sans-serif;width:${5 * 410 + 32}px">
+  <div style="font-size:26px;font-weight:900">Discover → People · round 2 · variations of V1</div>
+  <div style="font-size:14px;color:#a1a1aa;margin:6px 0 20px;max-width:1500px">Only what Bluesky really sends for suggestions: photo, name, handle, bio, whether they follow you, people you follow who follow them; for packs: its people’s faces, how many, who made it and how many joined this week. Sample accounts; top row = the top of the tab, bottom row = scrolled down.</div>
+  <div style="display:flex;gap:20px">${STYLES.map(([n, d], i) => `<div style="width:390px"><div style="font-size:17px;font-weight:900">${n}</div><div style="font-size:12px;color:#a1a1aa;height:64px;margin:4px 0 8px;line-height:1.35">${d}</div><img style="width:390px;border-radius:24px;border:1px solid #ffffff1a" src="data:image/png;base64,${shots[i][0]}"><img style="width:390px;border-radius:24px;border:1px solid #ffffff1a;margin-top:14px" src="data:image/png;base64,${shots[i][1]}"></div>`).join('')}</div></body></html>`;
+  const p2 = await browser.newPage({ viewport: { width: 2100, height: 1000 }, deviceScaleFactor: 1.5 });
+  await p2.setContent(html);
+  await p2.screenshot({ path: 'docs/design/explore-people/options-2.png', fullPage: true });
+});
