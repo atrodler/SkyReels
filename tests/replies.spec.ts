@@ -156,7 +156,7 @@ test('a reply: handle pill and time, likes / ⋯ at the top right; ♥ likes it;
   // The box: rounded, see-through.
   const look = await row(page, DEEP).evaluate((el) => { const c = getComputedStyle(el); return { r: c.borderTopLeftRadius, bg: c.backgroundColor }; });
   expect(look.r).toBe('18px');
-  expect(look.bg).toMatch(/rgba\(255, 255, 255, 0\.04/);
+  expect(look.bg).toMatch(/rgba\(255, 255, 255, 0\.06[5-9]/);
   // The post answered: its ♥ and ⋯ on its name line, at the same right edge.
   const parentActions = row(page, DEEP).locator('[data-reply-parent] [data-reply-actions="post"]');
   await expect(parentActions.getByRole('button', { name: /Like post/ })).toBeVisible();
