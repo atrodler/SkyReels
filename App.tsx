@@ -1228,7 +1228,7 @@ const App: React.FC = () => {
                             </div>
                             <div className="min-w-full h-full snap-start snap-stop-always overflow-hidden z-20">
                                 <Suspense fallback={<div className="w-full h-full bg-black" />}>
-                                <ActivityTab swipeRef={messagesSwipeRef} startChatWithUser={pendingChatUser} onChatStarted={() => setPendingChatUser(null)} onChatOpen={setIsChatOpen} onChatConvoChange={setActiveChatConvo} onUserInfoClick={(user) => handleNavigateToProfile(user)} isAuthenticated={isAuthenticated} activeConvoOverride={activeChatConvo} />
+                                <ActivityTab swipeRef={messagesSwipeRef} startChatWithUser={pendingChatUser} onChatStarted={() => setPendingChatUser(null)} onChatOpen={setIsChatOpen} onChatConvoChange={setActiveChatConvo} onUserInfoClick={handleUserClick} isAuthenticated={isAuthenticated} activeConvoOverride={activeChatConvo} />
                                 </Suspense>
                             </div>
                             <div className="min-w-full h-full snap-start snap-stop-always overflow-hidden z-20">

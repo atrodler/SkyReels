@@ -9,8 +9,8 @@ import { useSheetDrag } from '../hooks/useSheetDrag';
 /*
  * Messages list, design "final" (owner, 2026-12-05; docs/design/messages):
  * the Settings glass, an All / Unread / Requests segment, conversations grouped
- * by day in glass cards. Swiping a row left shows Read / Mute / Delete; Delete
- * asks first in a glass sheet.
+ * by day in glass cards. Swiping a row left shows (Read) / Profile / Mute / Block / Report / Delete
+ * (owner 2026-12-16: profile, block and report added); Block and Delete ask first in a glass sheet.
  */
 
 export type ConversationFilter = 'all' | 'unread' | 'requests';
@@ -18,8 +18,10 @@ export type ConversationFilter = 'all' | 'unread' | 'requests';
 const ACTION_W = 54;
 const ACTION_GAP = 6;
 const ACTIONS_PAD = 10;
-// The same room on both sides of the buttons.
-const actionsWidth = (count: number) => count * ACTION_W + (count - 1) * ACTION_GAP + 2 * ACTIONS_PAD;
+// The same room on both sides of the buttons; narrower buttons when they wouldn't fit in the row.
+const actionWidth = (count: number, rowWidth: number) =>
+    rowWidth > 0 ? Math.min(ACTION_W, Math.floor((rowWidth - 2 * ACTIONS_PAD - (count - 1) * ACTION_GAP) / count)) : ACTION_W;
+const actionsWidth = (count: number, button: number) => count * button + (count - 1) * ACTION_GAP + 2 * ACTIONS_PAD;
 
 const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
 
@@ -143,17 +145,36 @@ interface RowProps {
     onMarkRead: (convo: Conversation) => void;
     onToggleMute: (convo: Conversation) => void;
     onDelete: (convo: Conversation) => void;
+    onOpenProfile: (convo: Conversation) => void;
+    onBlock: (convo: Conversation) => void;
+    onReport: (convo: Conversation) => void;
 }
 
 /** One conversation. Drag it left (finger or mouse) to show its actions. */
-const ConversationRow: React.FC<RowProps> = ({ convo, isLast, isSwipeOpen, onSwipeOpen, onOpen, onMarkRead, onToggleMute, onDelete }) => {
+const ConversationRow: React.FC<RowProps> = ({ convo, isLast, isSwipeOpen, onSwipeOpen, onOpen, onMarkRead, onToggleMute, onDelete, onOpenProfile, onBlock, onReport }) => {
     const unread = convo.unreadCount > 0;
     const actions = [
         ...(unread ? [{ id: 'read', label: 'Read', icon: Icons.MailOpen, className: 'bg-blue-500/90 shadow-[0_0_14px_rgba(59,130,246,0.6)]', run: () => onMarkRead(convo) }] : []),
+        { id: 'profile', label: 'Profile', icon: Icons.User, className: 'bg-white/15', run: () => onOpenProfile(convo) },
         { id: 'mute', label: convo.muted ? 'Unmute' : 'Mute', icon: convo.muted ? Icons.Bell : Icons.BellOff, className: 'bg-white/15', run: () => onToggleMute(convo) },
+        { id: 'block', label: 'Block', icon: Icons.Ban, className: 'bg-white/15', run: () => onBlock(convo) },
+        { id: 'report', label: 'Report', icon: Icons.Flag, className: 'bg-amber-500/80', run: () => onReport(convo) },
         { id: 'delete', label: 'Delete', icon: Icons.Trash2, className: 'bg-red-500/85', run: () => onDelete(convo) },
     ];
-    const width = actionsWidth(actions.length);
+    // The row's width, so all the buttons fit in it (five or six of them on a narrow phone).
+    const rowRef = useRef<HTMLDivElement>(null);
+    const [rowWidth, setRowWidth] = useState(0);
+    useLayoutEffect(() => {
+        const el = rowRef.current;
+        if (!el) return;
+        setRowWidth(el.clientWidth);
+        if (typeof ResizeObserver === 'undefined') return;
+        const ro = new ResizeObserver(() => setRowWidth(el.clientWidth));
+        ro.observe(el);
+        return () => ro.disconnect();
+    }, []);
+    const button = actionWidth(actions.length, rowWidth);
+    const width = actionsWidth(actions.length, button);
 
     const [dragX, setDragX] = useState<number | null>(null);
     const gesture = useRef<{ id: number; x: number; y: number; t: number; base: number; horizontal: boolean | null } | null>(null);
@@ -203,17 +224,18 @@ const ConversationRow: React.FC<RowProps> = ({ convo, isLast, isSwipeOpen, onSwi
 
     const p = convo.peer;
     return (
-        <div data-convo-row={convo.id} className={`relative overflow-hidden ${isLast ? '' : 'border-b border-white/[0.06]'}`}>
+        <div ref={rowRef} data-convo-row={convo.id} className={`relative overflow-hidden ${isLast ? '' : 'border-b border-white/[0.06]'}`}>
             <div className="absolute inset-y-0 right-0 flex items-center" style={{ gap: ACTION_GAP, width, paddingRight: ACTIONS_PAD, justifyContent: 'flex-end' }} aria-hidden={!isSwipeOpen}>
                 {actions.map(action => {
                     const Icon = action.icon;
                     return (
                         <button
                             key={action.id}
+                            data-convo-action={action.id}
                             tabIndex={isSwipeOpen ? 0 : -1}
                             onClick={() => { onSwipeOpen(null); action.run(); }}
                             className={`h-[54px] rounded-[14px] text-white flex flex-col items-center justify-center gap-0.5 text-[9.5px] font-bold active:scale-95 transition-transform ${action.className}`}
-                            style={{ width: ACTION_W }}
+                            style={{ width: button }}
                         >
                             <Icon size={17} />
                             {action.label}
@@ -276,10 +298,13 @@ interface ListProps {
     onMarkRead: (convo: Conversation) => void;
     onToggleMute: (convo: Conversation) => void;
     onDelete: (convo: Conversation) => void;
+    onOpenProfile: (convo: Conversation) => void;
+    onBlock: (convo: Conversation) => void;
+    onReport: (convo: Conversation) => void;
 }
 
 /** Conversations grouped by day ("Today", "This week", "Earlier") in glass cards. */
-export const ConversationGroups: React.FC<ListProps> = ({ conversations, onOpen, onMarkRead, onToggleMute, onDelete }) => {
+export const ConversationGroups: React.FC<ListProps> = ({ conversations, onOpen, onMarkRead, onToggleMute, onDelete, onOpenProfile, onBlock, onReport }) => {
     const [swipeOpenId, setSwipeOpenId] = useState<string | null>(null);
     const groups = useMemo(() => {
         const out: { title: string; items: Conversation[] }[] = [];
@@ -309,6 +334,9 @@ export const ConversationGroups: React.FC<ListProps> = ({ conversations, onOpen,
                                 onMarkRead={onMarkRead}
                                 onToggleMute={onToggleMute}
                                 onDelete={onDelete}
+                                onOpenProfile={onOpenProfile}
+                                onBlock={onBlock}
+                                onReport={onReport}
                             />
                         ))}
                     </div>

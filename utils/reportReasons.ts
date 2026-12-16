@@ -139,6 +139,8 @@ export interface ReportTarget {
     subject: import('../services/atp').ReportSubject;
     /** The record's collection (e.g. app.bsky.feed.post), for services that only take some. */
     collection?: string;
+    /** The drawer's title, when it isn't "Report <kind>" (e.g. "Report conversation"). */
+    title?: string;
     /** What is shown at the top of the drawer. */
     preview: { name: string; avatarUrl?: string; text?: string };
     /** Demo conversations (Settings → Advanced): nothing is sent. */

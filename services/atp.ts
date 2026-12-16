@@ -1807,6 +1807,7 @@ export const getConversations = async (cursor?: string, limit: number = 20): Pro
                 lastMessageAt: formatRelativeTime(lastMsgTime),
                 lastMessageDate: lastMsgTime,
                 lastMessageMine: !!last?.sender?.did && last.sender.did === agent.did,
+                lastMessageId: !isDeleted && last?.id ? last.id : undefined,
                 lastMessageIsPost: isPost,
                 unreadCount: convo.unreadCount,
                 muted: !!convo.muted,

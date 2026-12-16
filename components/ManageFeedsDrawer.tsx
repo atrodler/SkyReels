@@ -21,7 +21,7 @@ interface ManageFeedsDrawerProps {
 
 /** Home's Following feed, listed first (owner 2026-12-16): it can be opened and its info seen, never edited or
  *  moved (it is Home's own tab, not a saved feed). Its info is FeedInfoModal's `kind: 'following'` view. */
-export const FOLLOWING_FEED = {
+const FOLLOWING_FEED = {
     id: 'following', kind: 'following', name: 'Following', icon: 'Users',
     description: 'Posts from the people you follow.',
 };

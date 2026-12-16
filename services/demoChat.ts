@@ -171,6 +171,7 @@ const toConversation = (c: DemoConvo): Conversation => {
         lastMessageAt: last ? relative(last.minutesAgo) : '',
         lastMessageDate: last ? iso(last.minutesAgo) : undefined,
         lastMessageMine: last?.from === ME,
+        lastMessageId: last?.id,
         lastMessageIsPost: !!last?.post && !last.text,
         unreadCount: c.unread,
         muted: c.muted,

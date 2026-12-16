@@ -399,6 +399,22 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
             demo: isDemoId(activeConvo.id),
         });
     }, [activeConvo, setReportTarget]);
+    // "Report" in a conversation's swipe actions: the peer's last message when there is one
+    // (a message report carries the conversation to the moderators), else the account.
+    const handleReportConversation = useCallback((convo: Conversation) => {
+        const peer = convo.peer;
+        const preview = { name: peer.displayName || peer.handle, avatarUrl: peer.avatarUrl, text: convo.lastMessage };
+        const demo = isDemoId(convo.id);
+        if (convo.lastMessageId && !convo.lastMessageMine) {
+            setReportTarget({
+                kind: 'message', title: 'Report conversation',
+                subject: { kind: 'message', did: peer.id, convoId: convo.id, messageId: convo.lastMessageId },
+                preview, demo,
+            });
+        } else {
+            setReportTarget({ kind: 'account', title: 'Report conversation', subject: { kind: 'account', did: peer.id }, preview, demo });
+        }
+    }, [setReportTarget]);
     useEffect(() => { if (!activeConvo) { setMenuTarget(null); setReactingTo(null); } }, [activeConvo]);
     useEffect(() => { if (!isEmojiDrawerOpen) setReactingTo(null); }, [isEmojiDrawerOpen]);
 
@@ -618,6 +634,9 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
                             onMarkRead={handleMarkRead}
                             onToggleMute={handleToggleMute}
                             onDelete={setDeleteTarget}
+                            onOpenProfile={(c) => onUserInfoClick?.(c.peer)}
+                            onBlock={setBlockTarget}
+                            onReport={handleReportConversation}
                         />
                         {isFetchingMore && (
                             <div className="py-6 flex justify-center">

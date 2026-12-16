@@ -2,7 +2,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { mockBluesky, ALICE, NOW } from './mockBluesky';
 
 // Messages tab, design "final" (docs/design/messages): conversations grouped
-// by day, All / Unread / Requests, search, and swipe left → Read / Mute / Delete.
+// by day, All / Unread / Requests, search, and swipe left → Read / Profile / Mute / Block / Report / Delete.
 
 const CORS_HEADERS = {
   'access-control-allow-origin': '*',
@@ -224,7 +224,7 @@ test('swiping a conversation left shows Read, Mute and Delete, and they are sent
   // The buttons have the same room on both sides, and the slid row keeps rounded corners.
   const room = await row(page, 'Mateo').evaluate((rowEl) => {
     const slid = rowEl.querySelector('[data-moved]') as HTMLElement;
-    const buttons = Array.from(rowEl.querySelectorAll('button')).filter((b) => b.textContent && /Read|Mute|Unmute|Delete/.test(b.textContent));
+    const buttons = Array.from(rowEl.querySelectorAll('button')).filter((b) => b.textContent && /Read|Profile|Mute|Unmute|Block|Report|Delete/.test(b.textContent));
     const r = rowEl.getBoundingClientRect();
     const first = buttons[0].getBoundingClientRect();
     const last = buttons[buttons.length - 1].getBoundingClientRect();
@@ -554,6 +554,64 @@ test('long press on a message: reactions bar (tap again to take it back) and the
     reasonType: 'tools.ozone.report.defs#reasonMisleadingSpam',
     subject: { $type: 'chat.bsky.convo.defs#messageRef', did: LUCIA, convoId: 'c0', messageId: 'x3' },
   });
+});
+
+test('swipe actions: Profile, Mute, Block, Report, Delete in that order, fitting the row; each one works', async ({ page }) => {
+  const { state } = await mockBluesky(page);
+  const writes = await mockChat(page);
+  await openMessages(page);
+
+  await swipeLeft(page, 'Tomás Ibarra', 300);
+  const r = row(page, 'Tomás Ibarra');
+  const layout = await r.evaluate((rowEl) => {
+    const buttons = Array.from(rowEl.querySelectorAll('[data-convo-action]')) as HTMLElement[];
+    const box = rowEl.getBoundingClientRect();
+    return {
+      ids: buttons.map((b) => b.dataset.convoAction),
+      labels: buttons.map((b) => b.textContent!.trim()),
+      inside: buttons.every((b) => { const bb = b.getBoundingClientRect(); return bb.left >= box.left - 0.5 && bb.right <= box.right + 0.5; }),
+    };
+  });
+  expect(layout.ids).toEqual(['profile', 'mute', 'block', 'report', 'delete']);
+  expect(layout.labels).toEqual(['Profile', 'Mute', 'Block', 'Report', 'Delete']);
+  expect(layout.inside).toBe(true);
+
+  // Profile opens the profile card.
+  await r.getByRole('button', { name: 'Profile', exact: true }).click();
+  await expect(page.locator('div[class*="z-[900]"]').first()).toBeVisible();
+  await page.goBack();
+  await expect(page.locator('div[class*="z-[900]"]')).toHaveCount(0);
+
+  // Report: "Report conversation", sent as the peer's last message.
+  await swipeLeft(page, 'Tomás Ibarra', 300);
+  await r.getByRole('button', { name: 'Report', exact: true }).click();
+  const report = page.getByRole('dialog', { name: 'Report conversation' });
+  await expect(report.getByRole('heading', { name: 'Report conversation' })).toBeVisible();
+  await report.getByRole('group', { name: 'Categories' }).getByRole('button', { name: /^Misleading/ }).click();
+  await report.getByRole('group', { name: 'Reasons' }).getByRole('button', { name: /^Spam/ }).click();
+  await report.getByRole('button', { name: 'Send report' }).click();
+  await expect.poll(() => writes.find((w) => w.method === 'createReport')?.body?.subject).toEqual(
+    { $type: 'chat.bsky.convo.defs#messageRef', did: 'did:plc:peer7', convoId: 'c4', messageId: 'm4' });
+  await page.goBack();
+  await expect(report).toHaveCount(0);
+
+  // Block asks first, then blocks and leaves the conversation.
+  await swipeLeft(page, 'Tomás Ibarra', 300);
+  await r.getByRole('button', { name: 'Block', exact: true }).click();
+  const sheet = page.getByRole('dialog', { name: 'Block' });
+  await sheet.getByRole('button', { name: 'Block' }).click();
+  await expect(r).toHaveCount(0);
+  await expect.poll(() => state.writes.find((w) => w.method.includes('createRecord'))?.body?.record?.subject).toBe('did:plc:peer7');
+  await expect.poll(() => writes.find((w) => w.method === 'leaveConvo')?.body).toEqual({ convoId: 'c4' });
+});
+
+test('tapping the person in an open chat\'s header opens the profile card, not the full profile', async ({ page }) => {
+  await mockBluesky(page);
+  await mockChat(page);
+  await openMessages(page);
+  await openLuciaChat(page);
+  await page.getByRole('button', { name: /Lucía Fernández/ }).first().click();
+  await expect(page.locator('div[class*="z-[900]"]')).toBeVisible();
 });
 
 test('no + in the composer until Bluesky messages can carry photos or videos', async ({ page }) => {

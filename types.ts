@@ -211,6 +211,8 @@ export interface Conversation {
   lastMessageDate?: string;
   /** The last message was sent by me ("You: " in the list). */
   lastMessageMine?: boolean;
+  /** The last message's id, for "Report conversation" (owner 2026-12-16). */
+  lastMessageId?: string;
   /** The last message shares a post (clapperboard icon in the list). */
   lastMessageIsPost?: boolean;
   muted?: boolean;
