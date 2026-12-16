@@ -7,7 +7,7 @@ import App from './App';
 import { isSettingQuery } from './hooks/usePreferences';
 import { AppStoreProvider } from './store/useAppStore';
 import { ErrorBoundary } from './components/ErrorBoundary';
-import { QueryClient } from '@tanstack/react-query';
+import { QueryClient, defaultShouldDehydrateQuery } from '@tanstack/react-query';
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
 import { get, set, del } from 'idb-keyval';
 import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persister';
@@ -65,6 +65,18 @@ const trimForSaving = (client: any) => {
 for (const key of ['authorFeed', 'searchUsers', 'searchPosts', 'searchFeeds', 'postComments', 'followers', 'following', 'chatMessages']) {
     queryClient.setQueryDefaults([key], { gcTime: 30 * 60 * 1000 });
 }
+// Two small queries per post seen (its social pill and its same-author thread): only for the post on screen, so
+// they leave memory 10 min after it was shown, not 24 h (a long session sees hundreds of posts).
+for (const key of ['selfThread', 'postSocial']) {
+    queryClient.setQueryDefaults([key], { gcTime: 10 * 60 * 1000 });
+}
+
+/** Never saved on the device (owner 2026-12-16: the app got slow after a while). They are per post / per search /
+ *  per person and only useful while open; saved, they grew with every post seen (real posts weigh ~8 kB each) and
+ *  the whole cache is turned into text on every save, on the main thread, while posts slide. */
+const NOT_SAVED = new Set(['selfThread', 'postSocial', 'postComments', 'chatMessages', 'followers', 'following',
+    'searchUsers', 'searchPosts', 'searchFeeds', 'hiddenPostsPreview']);
+const shouldSaveQuery = (query: any) => defaultShouldDehydrateQuery(query) && !NOT_SAVED.has(String(query.queryKey[0]));
 
 const indexedDBPersister = createAsyncStoragePersister({
     storage: {
@@ -99,7 +111,7 @@ root.render(
     <ErrorBoundary>
       <PersistQueryClientProvider
           client={queryClient}
-          persistOptions={{ persister: indexedDBPersister, buster: PERSIST_BUSTER }}
+          persistOptions={{ persister: indexedDBPersister, buster: PERSIST_BUSTER, dehydrateOptions: { shouldDehydrateQuery: shouldSaveQuery } }}
           onSuccess={() => queryClient.invalidateQueries({ predicate: q => isSettingQuery(q.queryKey) })}
       >
         <AppStoreProvider>

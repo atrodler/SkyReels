@@ -82,3 +82,27 @@ test('a long feed: only the pages needed to come back are saved, and it comes ba
   await page.reload();
   await expect(page.getByText('Long feed post 5.').first()).toBeInViewport();
 });
+
+// Owner 2026-12-16 (the app got slow after a while): what belongs to one post (its social pill, its same-author
+// thread, its comments) is never saved on the device; saved, it grew with every post seen and made each save slow.
+test('what belongs to one post is not saved on the device, however many posts are seen', async ({ page }) => {
+  await mockBluesky(page, { runningClock: true });
+  await page.goto('/');
+  await expect(page.getByText('A portrait photo with a caption').first()).toBeVisible();
+  const feed = page.locator('div.overflow-y-scroll.snap-y').first();
+  for (let i = 1; i <= 4; i++) {
+    await feed.evaluate((el, i) => el.scrollTo({ top: i * el.clientHeight }), i);
+    await page.waitForTimeout(400);
+  }
+  const savedKinds = () => page.evaluate(() => new Promise<string[]>((resolve) => {
+    const open = indexedDB.open('keyval-store');
+    open.onsuccess = () => {
+      const req = open.result.transaction('keyval').objectStore('keyval').get('REACT_QUERY_OFFLINE_CACHE');
+      req.onsuccess = () => resolve(req.result ? [...new Set<string>(JSON.parse(req.result).clientState.queries.map((q: any) => String(q.queryKey[0])))] : []);
+    };
+  }));
+  await expect.poll(async () => (await savedKinds()).includes('timeline'), { timeout: 10_000 }).toBe(true);
+  await page.waitForTimeout(2000); // the next save (at most once a second)
+  const kinds = await savedKinds();
+  for (const kind of ['postSocial', 'selfThread', 'postComments']) expect(kinds, kind).not.toContain(kind);
+});
