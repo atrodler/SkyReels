@@ -510,10 +510,11 @@ test('the description keeps its links, hashtags and mentions; Links gathers them
 
 // Owner 2026-12-16: email addresses are links in the description and rows in the Links drawer (mailto:), from the
 // description (pinned) and from the latest posts; an email's name or domain is never a link or a mention of its own.
-test('emails: a link in the description; the Links drawer lists them, the description\'s pinned', async ({ page }) => {
+test('emails: a link in the description; the Links drawer lists them, the description\'s pinned; the posts\' mentions and hashtags too', async ({ page }) => {
   const description = 'Prints and commissions: contact.me@bobrivera.com · @bob.mock.test';
   await openProfileWithBio(page, description, async () => {
-    const own = mockPost('withmail', ALICE, 'Questions? write to hello@photos.example.org anytime.');
+    // Its mention of Bob is already in the description (listed once); Carla and #nightwalk are new (owner 2026-12-16).
+    const own = mockPost('withmail', ALICE, 'Questions? write to hello@photos.example.org anytime. With @bob.mock.test and @carla.mock.test #nightwalk');
     await page.route(/app\.bsky\.feed\.getAuthorFeed\b/, (route) => {
       if (route.request().method() === 'OPTIONS') return route.fallback();
       return route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' }, contentType: 'application/json', body: JSON.stringify({ feed: [{ post: own }] }) });
@@ -525,7 +526,9 @@ test('emails: a link in the description; the Links drawer lists them, the descri
   await page.getByRole('button', { name: 'Links', exact: true }).filter({ visible: true }).first().click();
   const list = page.locator('[data-profile-links]');
   await expect.poll(() => list.locator('[data-profile-link]').evaluateAll((rows) => rows.map((r) => `${r.getAttribute('data-profile-link')}${r.hasAttribute('data-pinned-link') ? ' 📌' : ''}`)))
-    .toEqual(['Email 📌', 'Mention 📌', 'Email']);
+    .toEqual(['Email 📌', 'Mention 📌', 'Email', 'Mention', 'Hashtag']);
+  await expect(list.locator('[data-profile-link="Mention"]:not([data-pinned-link])')).toContainText('carla.mock.test');
+  await expect(list.locator('[data-profile-link="Hashtag"]')).toContainText('#nightwalk');
   await expect(list.locator('[data-profile-link="Email"]').first()).toHaveAttribute('href', 'mailto:contact.me@bobrivera.com');
   await expect(list.locator('[data-profile-link="Email"]').last()).toHaveAttribute('href', 'mailto:hello@photos.example.org');
 });

@@ -6,14 +6,14 @@ import { EMAIL_IN_TEXT } from '../utils/richtext';
 /**
  * What a profile's Links button gathers (owner 2026-12-14): the links in the description and in the person's
  * latest posts (their own, not reposts: the first page of their posts), and the hashtags and mentions of the
- * description only. The description itself is shown as it is, nothing taken out. Since 2026-12-16 (owner) also
+ * description (and, since 2026-12-16, of those posts too). The description itself is shown as it is, nothing taken out. Since 2026-12-16 (owner) also
  * email addresses: the description's, and those in the latest posts (in their text or as mailto: links).
  */
 export interface ProfileLinks {
     links: { url: string; fromPost: boolean }[];
     emails: { address: string; fromPost: boolean }[];
-    mentions: string[];
-    tags: string[];
+    mentions: { handle: string; fromPost: boolean }[];
+    tags: { tag: string; fromPost: boolean }[];
     total: number;
 }
 
@@ -25,6 +25,9 @@ const tidy = (url: string) => url.replace(/[.,!?;:)\]]+$/, '').replace(/\.\.\.$/
 const sameLink = (url: string) => tidy(url).replace(/^https?:\/\//i, '').replace(/^www\./i, '').replace(/\/$/, '').toLowerCase();
 
 const linkFacets = (p: Post): string[] => (p.facets ?? []).flatMap((f: any) => (f.features ?? []).filter((x: any) => x.$type === 'app.bsky.richtext.facet#link').map((x: any) => x.uri as string));
+/** A mention is @ + a handle (it has a dot); not part of an email address. */
+const mentionsIn = (text: string) => Array.from(text.matchAll(/(?:^|[^\w@.])@([a-z0-9][a-z0-9.-]*\.[a-z0-9.-]*[a-z0-9])/gi), (m) => m[1].toLowerCase());
+const tagsIn = (text: string) => Array.from(text.matchAll(/(?:^|[^\p{L}\p{N}_&/])#([\p{L}\p{N}_]*\p{L}[\p{L}\p{N}_]*)/gu), (m) => m[1]);
 const emailsIn = (text: string) => Array.from(text.matchAll(EMAIL_IN_TEXT), (m) => m[0].replace(/[.]+$/, ''));
 
 /** Links of one post: its link facets (not mailto:) and its link card. */
@@ -63,9 +66,27 @@ const profileLinksOf = (description: string, posts: Post[], ownerId: string): Pr
         emailsIn(p.text || '').forEach((a) => addEmail(a, true));
         linkFacets(p).filter((u) => /^mailto:/i.test(u)).forEach((u) => addEmail(decodeURIComponent(u.slice(7).split('?')[0]), true));
     });
-    // A mention is @ + a handle (it has a dot); not part of an email address.
-    const mentions = Array.from(new Set(Array.from(text.matchAll(/(?:^|[^\w@.])@([a-z0-9][a-z0-9.-]*\.[a-z0-9.-]*[a-z0-9])/gi)).map((m) => m[1].toLowerCase())));
-    const tags = Array.from(new Set(Array.from(text.matchAll(/(?:^|[^\p{L}\p{N}_&/])#([\p{L}\p{N}_]*\p{L}[\p{L}\p{N}_]*)/gu)).map((m) => m[1])));
+    // Mentions and hashtags: the description's, then (owner 2026-12-16) the latest posts' — their text and their
+    // tags — each once, the description's first.
+    const mentions: ProfileLinks['mentions'] = [];
+    const tags: ProfileLinks['tags'] = [];
+    const addMentions = (from: string, fromPost: boolean) => mentionsIn(from).forEach((handle) => {
+        if (seen.has(`@${handle}`)) return;
+        seen.add(`@${handle}`);
+        mentions.push({ handle, fromPost });
+    });
+    const addTag = (tag: string, fromPost: boolean) => {
+        const key = `#${tag.toLowerCase()}`;
+        if (!tag || seen.has(key)) return;
+        seen.add(key);
+        tags.push({ tag, fromPost });
+    };
+    addMentions(text, false);
+    tagsIn(text).forEach((t) => addTag(t, false));
+    own.forEach((p) => {
+        addMentions(p.text || '', true);
+        [...tagsIn(p.text || ''), ...(p.tags ?? [])].forEach((t) => addTag(t.replace(/^#/, ''), true));
+    });
     return { links, emails, mentions, tags, total: links.length + emails.length + mentions.length + tags.length };
 };
 
