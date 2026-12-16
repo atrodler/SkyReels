@@ -1,0 +1,33 @@
+import { test, expect, type Page } from '@playwright/test';
+import { mockBluesky } from './mockBluesky';
+
+// Mockup: a subtle "this person follows you" on the profile card (the same header is used by the full profile).
+const OUT = 'docs/design/follows-you';
+const check = `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><polyline points="16 11 18 13 22 9"/></svg>`;
+const VARIANTS: Record<string, string> = {
+  now: '',
+  // A: the Follow button itself says it.
+  A: `const b = [...card.querySelectorAll('button')].find(b => b.textContent.trim() === 'Follow'); b.lastChild.textContent = 'Follow back';`,
+  // B: a small grey chip after the name.
+  B: `const h = card.querySelector('[data-profile-name-row] h2'); h.parentElement.style.gap = '8px'; h.insertAdjacentHTML('afterend', '<span style="flex-shrink:0;height:18px;display:inline-flex;align-items:center;padding:0 7px;border-radius:99px;background:rgba(255,255,255,.09);color:#d4d4d8;font-size:9.5px;font-weight:700;letter-spacing:.01em">Follows you</span>');`,
+  // C: a small badge on the photo.
+  C: `const a = card.querySelector('[data-profile-avatar]'); a.style.overflow = 'visible'; a.style.position = 'relative'; a.insertAdjacentHTML('beforeend', '<span style="position:absolute;right:-2px;bottom:-2px;width:24px;height:24px;border-radius:99px;background:#27272a;border:2px solid #000;color:#93c5fd;display:flex;align-items:center;justify-content:center">${check}</span>');`,
+  // D: one quiet line under the stats, with a small icon.
+  D: `const s = card.querySelector('[data-profile-stats]'); s.parentElement.style.gap = '6px'; s.insertAdjacentHTML('afterend', '<span style="display:flex;align-items:center;gap:5px;padding-left:2px;font-size:10.5px;font-weight:600;color:#a1a1aa">${check.replace(/"11"/g, '"12"')}Follows you</span>');`,
+};
+
+for (const [name, js] of Object.entries(VARIANTS)) {
+  test(`follows-you ${name}`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await mockBluesky(page);
+    await page.goto('/');
+    await expect(page.getByText('A portrait photo with a caption').first()).toBeVisible();
+    await page.waitForTimeout(1200);
+    await page.getByText('bob.mock.test').first().click();
+    await expect(page.locator('div[class*="z-[900]"] img[alt="Bob Mock"]')).toBeInViewport();
+    await page.waitForTimeout(900);
+    await page.evaluate((code) => { const card = document.querySelector('div[class*="z-[900]"] [data-profile-stats]')!.closest('div[class*="z-[900]"]')!; new Function('card', code)(card); }, js);
+    await page.waitForTimeout(200);
+    await page.screenshot({ path: `${OUT}/${name}.png` });
+  });
+}
