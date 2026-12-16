@@ -1,5 +1,6 @@
 // ... imports ...
 import React, { useState, useEffect, useRef } from 'react';
+import { openTranslation } from '../utils/translate';
 import { useOpeningSlide } from '../hooks/useOpeningSlide';
 import { useSheetDrag } from '../hooks/useSheetDrag';
 import { Icons } from '../constants';
@@ -296,7 +297,7 @@ const ContextMenuDrawer: React.FC<ContextMenuDrawerProps> = ({ isOpen, onClose, 
 
     const handleTranslate = () => {
         if (post?.text) {
-            window.open(`https://translate.google.com/?sl=auto&tl=en&text=${encodeURIComponent(post.text)}&op=translate`, '_blank');
+            openTranslation(post.text);
             onClose();
         }
     };

@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { openTranslation } from '../utils/translate';
 import { useQueryClient } from '@tanstack/react-query';
 import { useOpeningSlide } from '../hooks/useOpeningSlide';
 import { useSheetDrag } from '../hooks/useSheetDrag';
@@ -161,7 +162,7 @@ const ReplyMenu: React.FC<ReplyMenuProps> = ({ comment: commentProp, root, isHid
         } catch { setSaved(!next); done("Couldn't save it", false); }
     };
     const handleTranslate = () => {
-        if (comment.text) window.open(`https://translate.google.com/?sl=auto&tl=en&text=${encodeURIComponent(comment.text)}&op=translate`, '_blank');
+        if (comment.text) openTranslation(comment.text);
         onClose();
     };
     const handleCopy = () => {

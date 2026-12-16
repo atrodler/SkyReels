@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback, useImperativeHandle } from 'react';
+import { openTranslation } from '../utils/translate';
 import { notify } from '../services/notices';
 import { useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '../hooks/useQueries';
@@ -379,8 +380,7 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
         catch { showChatNotice("Couldn't copy it"); }
     }, [showChatNotice]);
     const handleTranslate = useCallback((message: ChatMessage) => {
-        const lang = (navigator.language || 'en').split('-')[0];
-        window.open(`https://translate.google.com/?sl=auto&tl=${lang}&text=${encodeURIComponent(message.text)}&op=translate`, '_blank');
+        openTranslation(message.text);
     }, []);
     const handleDeleteMessage = useCallback(async (message: ChatMessage) => {
         if (!activeConvo) return;

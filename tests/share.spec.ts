@@ -243,3 +243,21 @@ test('the QR card shows its final color from the first frame', async ({ page }) 
   await page.waitForTimeout(800);
   expect(await page.evaluate(() => (window as any).qrColors)).toHaveLength(1);
 });
+
+// Owner 2026-12-16: "Translate" opened Google Translate empty. The post's text goes with it, and is copied too.
+test("the post menu's Translate opens Google Translate with the post's text, and copies it", async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await mockBluesky(page);
+  await page.addInitScript(() => { (window as any).__opened = []; window.open = ((url: string) => { (window as any).__opened.push(url); return null; }) as any; });
+  await page.goto('/');
+  await expect(page.getByText('A portrait photo with a caption').first()).toBeVisible();
+  await page.waitForLoadState('networkidle');
+  await page.locator('[data-active]').getByRole('button', { name: 'More options' }).first().click();
+  await page.getByText('Translate', { exact: true }).click();
+  const opened: string[] = await page.evaluate(() => (window as any).__opened);
+  expect(opened).toHaveLength(1);
+  const url = new URL(opened[0]);
+  expect(url.hostname).toBe('translate.google.com');
+  expect(url.searchParams.get('text')).toContain('A portrait photo with a caption');
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('A portrait photo with a caption');
+});
