@@ -1,7 +1,8 @@
 import { useState, useEffect, useCallback } from 'react';
-import { resumeSession, getCurrentUserProfile, listSessions, getProfile, switchAccount } from '../services/atp';
+import { resumeSession, getCurrentUserProfile, listSessions, getProfile, switchAccount, getActiveDid } from '../services/atp';
 import { User } from '../types';
 import { logger } from '../services/logger';
+import { cacheIsFor, reloadForAccount } from '../utils/queryCache';
 
 export const useAppInitialization = () => {
    const [isAuthChecking, setIsAuthChecking] = useState(true);
@@ -20,6 +21,9 @@ export const useAppInitialization = () => {
          }
 
          const resumed = await resumeSession();
+         // Another account than the one whose saved cache loaded (back from Sign in with Bluesky, or the active one
+         // was gone): load the page again with its own (utils/queryCache.ts).
+         if (resumed && !cacheIsFor(getActiveDid())) { reloadForAccount(); return; }
          if (resumed) {
             const profile = await getCurrentUserProfile();
             setCurrentUserProfile(profile);
@@ -42,6 +46,9 @@ export const useAppInitialization = () => {
    }, [checkSession]);
 
    const handleLoginSuccess = useCallback(async () => {
+      // A new account is now the active one: load the page again so nothing from the account on screen before
+      // (feeds, notifications… in memory and saved) shows as this one's (owner 2026-12-17).
+      if (!cacheIsFor(getActiveDid())) { reloadForAccount(); return; }
       const profile = await getCurrentUserProfile();
       setCurrentUserProfile(profile);
       setIsAuthenticated(true);

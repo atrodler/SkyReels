@@ -529,6 +529,13 @@ export const mockBluesky = async (page: Page, { accounts = [ALICE], activeDid, o
       if (override) return json(route, override.body, override.status);
       return json(route, session(owner, 'new'));
     }
+    // Signing in with an app password (adding an account): any password works for the mock profiles.
+    if (method === 'com.atproto.server.createSession') {
+      const { identifier } = JSON.parse(request.postData() || '{}');
+      const who = PROFILES.find((p) => p.handle === String(identifier).replace(/^@/, '') || p.did === identifier);
+      if (!who) return json(route, { error: 'AuthenticationRequired', message: 'Invalid identifier or password' }, 401);
+      return json(route, session(who, 'login'));
+    }
     if (method === 'com.atproto.server.getSession') {
       const token = request.headers()['authorization'] ?? '';
       const { accessJwt, refreshJwt, ...info } = session(PROFILES.find((p) => token.includes(p.did)) ?? ALICE);

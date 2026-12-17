@@ -65,7 +65,7 @@ test('a long feed: only the pages needed to come back are saved, and it comes ba
   const saved = () => page.evaluate(() => new Promise<any>((resolve) => {
     const open = indexedDB.open('keyval-store');
     open.onsuccess = () => {
-      const req = open.result.transaction('keyval').objectStore('keyval').get('REACT_QUERY_OFFLINE_CACHE');
+      const req = open.result.transaction('keyval').objectStore('keyval').get('skyreels_query_cache:' + localStorage.getItem('SKYREELS_ACTIVE_DID'));
       req.onsuccess = () => resolve(req.result ? JSON.parse(req.result).clientState.queries
         .filter((q: any) => Array.isArray(q.state?.data?.pages))
         .map((q: any) => ({ key: q.queryKey.join(' '), pages: q.state.data.pages.length })) : []);
@@ -97,7 +97,7 @@ test('what belongs to one post is not saved on the device, however many posts ar
   const savedKinds = () => page.evaluate(() => new Promise<string[]>((resolve) => {
     const open = indexedDB.open('keyval-store');
     open.onsuccess = () => {
-      const req = open.result.transaction('keyval').objectStore('keyval').get('REACT_QUERY_OFFLINE_CACHE');
+      const req = open.result.transaction('keyval').objectStore('keyval').get('skyreels_query_cache:' + localStorage.getItem('SKYREELS_ACTIVE_DID'));
       req.onsuccess = () => resolve(req.result ? [...new Set<string>(JSON.parse(req.result).clientState.queries.map((q: any) => String(q.queryKey[0])))] : []);
     };
   }));

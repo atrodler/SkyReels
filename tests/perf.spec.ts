@@ -79,7 +79,7 @@ const savedCache = (page: Page) => page.evaluate(() => new Promise<Record<string
   open.onerror = () => resolve({});
   open.onsuccess = () => {
     const store = open.result.transaction('keyval').objectStore('keyval');
-    const req = store.get('REACT_QUERY_OFFLINE_CACHE');
+    const req = store.get('skyreels_query_cache:' + localStorage.getItem('SKYREELS_ACTIVE_DID'));
     req.onerror = () => resolve({});
     req.onsuccess = () => {
       const text = typeof req.result === 'string' ? req.result : '';

@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { ALICE, BOB, mockBluesky } from './mockBluesky';
+import { ALICE, BOB, mockBluesky, mockPost } from './mockBluesky';
 
 // Task 30: the app must never act as a different account than the one on screen.
 
@@ -197,4 +197,69 @@ test('the Accounts drawer lists the accounts, signs one out and goes back to the
   await expect(rows).toHaveCount(1);
   expect((await stored(page)).sessions.map((s) => s.did)).toEqual([ALICE.did]);
   expect((await stored(page)).active).toBe(ALICE.did);
+});
+
+// Owner 2026-12-17: with two accounts, feeds showed what the other account sees. The cache saved on the device is
+// one per account (utils/queryCache.ts), so after a switch only the new account's feed shows.
+test("after switching, the feed is the new account's own, never the one saved for the other", async ({ page }) => {
+  await mockBluesky(page, { accounts: [ALICE, BOB] });
+  const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
+  await page.route(/app\.bsky\.feed\.(getTimeline|getFeed)\b/, (route) => {
+    const forBob = (route.request().headers()['authorization'] ?? '').includes(BOB.did);
+    const feed = forBob
+      ? [{ post: mockPost('b1', ALICE, 'What Bob is shown') }]
+      : [{ post: mockPost('a1', BOB, 'What Alice is shown') }, { post: mockPost('a2', BOB, 'What Alice is shown too') }];
+    route.fulfill({ status: 200, headers: CORS, contentType: 'application/json', body: JSON.stringify({ feed }) });
+  });
+  await page.addInitScript(() => localStorage.setItem('skyreels_hide_text_only', '0'));
+  await page.goto('/');
+  await expect(page.getByText('What Alice is shown').first()).toBeVisible();
+  await page.waitForLoadState('networkidle');
+  // On Alice's second post: the app keeps where it was, to come back there after a reload (utils/resumeState.ts).
+  const feedScroller = page.locator('div.overflow-y-scroll.snap-y').first();
+  await feedScroller.evaluate((el) => el.scrollTo({ top: el.clientHeight }));
+  await expect(page.getByText('What Alice is shown too').first()).toBeInViewport();
+  await page.waitForTimeout(2500); // saved on the device (at most once a second)
+
+  // From the reload on: note it if Alice's feed shows at all, even for a moment.
+  await page.addInitScript(() => {
+    new MutationObserver(() => {
+      if (document.body?.innerText.includes('What Alice is shown')) (window as any).__aliceShown = true;
+    }).observe(document, { subtree: true, childList: true, characterData: true });
+  });
+  await openMenu(page);
+  await page.locator('[data-account-card]').click();
+  const reloaded = page.waitForEvent('load');
+  await page.locator('[data-account-row="bob.mock.test"]').click();
+  await reloaded;
+  await expect(page.getByText('What Bob is shown').first()).toBeVisible();
+  await expect(page.getByText('What Alice is shown')).toHaveCount(0);
+  expect(await page.evaluate(() => !!(window as any).__aliceShown)).toBe(false);
+});
+
+// The same when the other account is added (Add another account → app password): the page loads again for it.
+test("after adding an account, the feed is the new account's own, never the one on screen before", async ({ page }) => {
+  await mockBluesky(page, { accounts: [ALICE] });
+  const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
+  await page.route(/app\.bsky\.feed\.(getTimeline|getFeed)\b/, (route) => {
+    const forBob = (route.request().headers()['authorization'] ?? '').includes(BOB.did);
+    const feed = [{ post: mockPost(forBob ? 'b1' : 'a1', forBob ? ALICE : BOB, forBob ? 'What Bob is shown' : 'What Alice is shown') }];
+    route.fulfill({ status: 200, headers: CORS, contentType: 'application/json', body: JSON.stringify({ feed }) });
+  });
+  await page.addInitScript(() => localStorage.setItem('skyreels_hide_text_only', '0'));
+  await page.goto('/');
+  await expect(page.getByText('What Alice is shown').first()).toBeVisible();
+  await page.waitForTimeout(1500);
+
+  await openMenu(page);
+  await page.locator('[data-account-card]').click();
+  await page.getByRole('button', { name: 'Add another account' }).click();
+  await page.getByPlaceholder('alice.bsky.social').first().fill('bob.mock.test');
+  await page.locator('input[type="password"]').first().fill('xxxx-xxxx-xxxx-xxxx');
+  await page.getByRole('button', { name: 'Sign In' }).first().click();
+
+  await expect.poll(async () => (await stored(page)).active).toBe(BOB.did);
+  await expect(page.getByText('What Bob is shown').first()).toBeVisible();
+  await expect(page.getByText('What Alice is shown')).toHaveCount(0);
+  expect((await stored(page)).sessions.map((s) => s.did)).toEqual([ALICE.did, BOB.did]);
 });

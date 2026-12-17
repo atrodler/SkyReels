@@ -162,7 +162,7 @@ AT Proto API (bsky.social)
 
 ### State management pattern
 
-- **Server state**: TanStack Query (`staleTime` 5 min, `gcTime` 24 h, `retry: 1`, no `refetchOnWindowFocus`). Persisted to IndexedDB via `idb-keyval`.
+- **Server state**: TanStack Query (`staleTime` 5 min, `gcTime` 24 h, `retry: 1`, no `refetchOnWindowFocus`). Persisted to IndexedDB via `idb-keyval`, **one saved cache per account** (`skyreels_query_cache:<did>`, `utils/queryCache.ts`, owner 2026-12-17: with two accounts one saw the other's feeds). Whenever the app ends up acting as another account (switch, adding one, back from Sign in with Bluesky) the page loads again (`reloadForAccount`); the shared cache of before and signed-out accounts' caches are deleted at start.
 - **Global UI state**: `useAppStore` context.
 - **Local component state**: `useState` inside components.
 
@@ -178,7 +178,7 @@ localStorage
 └── SKYREELS_ACTIVE_DID   → "did:plc:abc123..."
 ```
 
-Switching accounts calls `switchAccount(did)` → re-auths the agent → `location.reload()` to flush all cached queries cleanly.
+Switching accounts calls `switchAccount(did)` → re-auths the agent → `location.reload()` to flush all cached queries cleanly. Adding an account (app password) reloads too (`handleLoginSuccess`); before 2026-12-17 it didn't, and the previous account's feeds stayed on screen as the new one's.
 
 Two ways to sign in (2026-12-14): the app password (`loginToBluesky`, a `CredentialSession`) and **Sign in with Bluesky** (OAuth, `services/oauth.ts`, the butterfly beside Sign In — option C in `docs/design/login/`). Both sit behind the one shared `agent` (`Agent` over `AccountSession` in `services/atp.ts`; `agent.did` is the signed-in account). OAuth accounts are stored as `{ did, handle, oauth: true }`; their tokens live in the OAuth library's IndexedDB. The button shows only on `https://` or `http://127.0.0.1` (not `localhost`, a LAN address or Android yet). On Cloudflare, `worker/index.ts` serves `/oauth-client-metadata.json` (built from `services/oauthMetadata.ts`).
 

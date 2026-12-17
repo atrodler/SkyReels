@@ -10,6 +10,7 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { QueryClient, defaultShouldDehydrateQuery } from '@tanstack/react-query';
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
 import { get, set, del } from 'idb-keyval';
+import { loadedQueryCacheKey, forgetOtherCaches } from './utils/queryCache';
 import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persister';
 import { readResumeState } from './utils/resumeState';
 import { reloadForNewVersion } from './utils/newVersion';
@@ -82,7 +83,11 @@ const NOT_SAVED = new Set(['selfThread', 'postSocial', 'postComments', 'chatMess
     'searchUsers', 'searchPosts', 'searchFeeds', 'hiddenPostsPreview']);
 const shouldSaveQuery = (query: any) => defaultShouldDehydrateQuery(query) && !NOT_SAVED.has(String(query.queryKey[0]));
 
+// One saved cache per account (utils/queryCache.ts); the shared one of before and signed-out accounts' go.
+forgetOtherCaches().catch(() => {});
+
 const indexedDBPersister = createAsyncStoragePersister({
+    key: loadedQueryCacheKey(),
     storage: {
         getItem: async (key) => await get(key),
         setItem: async (key, value) => await set(key, value),
