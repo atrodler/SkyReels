@@ -263,3 +263,36 @@ test("after adding an account, the feed is the new account's own, never the one 
   await expect(page.getByText('What Alice is shown')).toHaveCount(0);
   expect((await stored(page)).sessions.map((s) => s.did)).toEqual([ALICE.did, BOB.did]);
 });
+
+// Owner 2026-12-17 ("todo separado por cuenta, no se deben mezclar"): what the app keeps on the device (History,
+// settings stored on this device, …) belongs to the account that made it; another account starts with its own.
+test('what is kept on the device (History, device settings) is separate for each account', async ({ page }) => {
+  await mockBluesky(page, { accounts: [ALICE, BOB] });
+  const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
+  await page.route(/app\.bsky\.feed\.(getTimeline|getFeed)\b/, (route) => {
+    const forBob = (route.request().headers()['authorization'] ?? '').includes(BOB.did);
+    const feed = forBob ? [{ post: mockPost('b1', ALICE, 'What Bob is shown') }] : [{ post: mockPost('a1', BOB, 'What Alice is shown') }];
+    route.fulfill({ status: 200, headers: CORS, contentType: 'application/json', body: JSON.stringify({ feed }) });
+  });
+  // Alice shows text-only posts (a setting kept on the device); seeded once, before the app first starts.
+  await page.addInitScript(() => {
+    if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('skyreels_hide_text_only', '0'); }
+  });
+  await page.goto('/');
+  await expect(page.getByText('What Alice is shown').first()).toBeVisible();
+  await page.waitForTimeout(2500); // the post goes into Alice's History after 1.5 s on screen
+  const history = (did: string) => page.evaluate((d) => JSON.parse(localStorage.getItem('skyreels_view_history:' + d) || '[]').map((e: any) => e.text), did);
+  expect(await history(ALICE.did)).toEqual(['What Alice is shown']);
+
+  await openMenu(page);
+  await page.locator('[data-account-card]').click();
+  const reloaded = page.waitForEvent('load');
+  await page.locator('[data-account-row="bob.mock.test"]').click();
+  await reloaded;
+  // Bob keeps the default (text-only posts hidden): his only post is text-only, so it isn't shown.
+  await page.waitForLoadState('networkidle');
+  await expect(page.getByText('What Bob is shown')).toHaveCount(0);
+  expect(await history(BOB.did)).toEqual([]);
+  expect(await history(ALICE.did)).toEqual(['What Alice is shown']);
+  expect(await page.evaluate(() => localStorage.getItem('skyreels_hide_text_only'))).toBeNull();
+});

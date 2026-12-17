@@ -18,7 +18,7 @@ const open = async (page: Page, device: Record<string, unknown> = {}) => {
   await page.route(/app\.bsky\.feed\.(getTimeline|getFeed)\b/, (route) => route.fulfill(json({ feed: FEED })));
   await page.addInitScript((d) => {
     localStorage.setItem('skyreels_hide_text_only', '0');
-    if (Object.keys(d).length && !localStorage.getItem('skyreels_device_settings')) localStorage.setItem('skyreels_device_settings', JSON.stringify(d));
+    if (Object.keys(d).length && !localStorage.getItem('skyreels_device_settings') && !localStorage.getItem('skyreels_device_settings:' + localStorage.getItem('SKYREELS_ACTIVE_DID'))) localStorage.setItem('skyreels_device_settings', JSON.stringify(d));
   }, device);
   await page.goto('/');
   await expect(page.locator('[data-active] [data-text-post]')).toBeVisible();
@@ -121,7 +121,7 @@ test('Settings → Text Posts: every option open; Settings reopens there after a
   await text.getByRole('option', { name: 'Serif' }).click();
   await text.getByRole('option', { name: 'Right' }).click();
   await expect(text.getByRole('button', { name: /^Text Post Font/ })).toContainText('Newsreader');
-  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('skyreels_device_settings') || '{}'))).toMatchObject({ textStyle: 'serif', textAlign: 'right' });
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('skyreels_device_settings:' + localStorage.getItem('SKYREELS_ACTIVE_DID')) || '{}'))).toMatchObject({ textStyle: 'serif', textAlign: 'right' });
 
   // Closed and opened again: still on Text Posts.
   await text.getByRole('button', { name: 'Done' }).click();
@@ -165,10 +165,10 @@ test('Settings: the font list follows the style (sans, serif or mono fonts) and 
   await expect(fonts.getByRole('radio', { name: 'Lora' })).toHaveCount(0);
   await fonts.getByRole('radio', { name: 'Geist' }).click();
   await expect(fonts.getByRole('radio', { name: 'Geist' })).toHaveAttribute('aria-checked', 'true');
-  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('skyreels_device_settings') || '{}').textFonts)).toEqual({ sans: 'Geist' });
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('skyreels_device_settings:' + localStorage.getItem('SKYREELS_ACTIVE_DID')) || '{}').textFonts)).toEqual({ sans: 'Geist' });
 
   // Serif: its own list, its own choice.
-  await page.evaluate(() => localStorage.setItem('skyreels_device_settings', JSON.stringify({ ...JSON.parse(localStorage.getItem('skyreels_device_settings') || '{}'), textStyle: 'serif', textSize: 'small' })));
+  await page.evaluate(() => localStorage.setItem('skyreels_device_settings:' + localStorage.getItem('SKYREELS_ACTIVE_DID'), JSON.stringify({ ...JSON.parse(localStorage.getItem('skyreels_device_settings:' + localStorage.getItem('SKYREELS_ACTIVE_DID')) || '{}'), textStyle: 'serif', textSize: 'small' })));
   await page.reload();
   await expect(words(page)).toHaveAttribute('data-text-font', 'Newsreader');
   expect(Number(await words(page).getAttribute('data-text-size'))).toBeLessThanOrEqual(20);
@@ -184,7 +184,7 @@ test('Settings: the font list follows the style (sans, serif or mono fonts) and 
   await expect(card(page).locator('[data-text-quote]')).toHaveCSS('font-family', /Lora/);
 
   // Back to Sans: Geist was kept for it.
-  await page.evaluate(() => localStorage.setItem('skyreels_device_settings', JSON.stringify({ ...JSON.parse(localStorage.getItem('skyreels_device_settings') || '{}'), textStyle: 'sans', textSize: 'fill' })));
+  await page.evaluate(() => localStorage.setItem('skyreels_device_settings:' + localStorage.getItem('SKYREELS_ACTIVE_DID'), JSON.stringify({ ...JSON.parse(localStorage.getItem('skyreels_device_settings:' + localStorage.getItem('SKYREELS_ACTIVE_DID')) || '{}'), textStyle: 'sans', textSize: 'fill' })));
   await page.reload();
   await expect(words(page)).toHaveAttribute('data-text-font', 'Geist');
 });
@@ -232,7 +232,7 @@ test('on a light background the bottom shade is there and the author pill keeps 
   const author = { ...BOB, handle: 'bob.bsky.social' };
   await mockBluesky(page);
   await page.route(/app\.bsky\.feed\.(getTimeline|getFeed)\b/, (route) => route.fulfill(json({ feed: [{ post: mockPost('long', author, LONG) }] })));
-  await page.addInitScript(() => { localStorage.setItem('skyreels_hide_text_only', '0'); if (!localStorage.getItem('skyreels_device_settings')) localStorage.setItem('skyreels_device_settings', JSON.stringify({ textBackground: 'stone' })); });
+  await page.addInitScript(() => { localStorage.setItem('skyreels_hide_text_only', '0'); if (!localStorage.getItem('skyreels_device_settings') && !localStorage.getItem('skyreels_device_settings:' + localStorage.getItem('SKYREELS_ACTIVE_DID'))) localStorage.setItem('skyreels_device_settings', JSON.stringify({ textBackground: 'stone' })); });
   await page.goto('/');
   const server = page.locator('[data-active] [data-username-pill]').getByText('bsky.social', { exact: true }).first();
   await expect(server).toBeVisible();

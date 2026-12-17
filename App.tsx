@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback, Suspense } from 'react';
+import { accountLocal } from './utils/accountStorage';
 import { HashRouter } from 'react-router-dom';
 import FeedItem from './components/FeedItem';
 import { type SearchTabHandle } from './components/SearchTab';
@@ -378,7 +379,7 @@ const App: React.FC = () => {
                 logger.info("Tutorial reset");
                 return;
             case 'hideTextOnly':
-                try { localStorage.setItem(HIDE_TEXT_ONLY_STORAGE_KEY, value ? '1' : '0'); } catch { /* private mode */ }
+                try { accountLocal.setItem(HIDE_TEXT_ONLY_STORAGE_KEY, value ? '1' : '0'); } catch { /* private mode */ }
                 setSettings(prev => ({ ...prev, hideTextOnly: !!value }));
                 return;
             case 'device': {

@@ -1,4 +1,5 @@
 import type { SharedFeed } from '../utils/share';
+import { accountLocal } from '../utils/accountStorage';
 import React, { createContext, useContext, useState, useEffect, useCallback, ReactNode } from 'react';
 import { User, Post, Conversation } from '../types';
 import type { ReportTarget } from '../utils/reportReasons';
@@ -184,7 +185,7 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
 
    const [settings, setSettings] = useState<Record<string, any>>(() => {
       let hideTextOnly = true;
-      try { hideTextOnly = localStorage.getItem(HIDE_TEXT_ONLY_STORAGE_KEY) !== '0'; } catch { /* private mode */ }
+      try { hideTextOnly = accountLocal.getItem(HIDE_TEXT_ONLY_STORAGE_KEY) !== '0'; } catch { /* private mode */ }
       return { hideTextOnly, ...readDeviceSettings() };
    });
 

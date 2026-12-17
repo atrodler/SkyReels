@@ -163,6 +163,7 @@ AT Proto API (bsky.social)
 ### State management pattern
 
 - **Server state**: TanStack Query (`staleTime` 5 min, `gcTime` 24 h, `retry: 1`, no `refetchOnWindowFocus`). Persisted to IndexedDB via `idb-keyval`, **one saved cache per account** (`skyreels_query_cache:<did>`, `utils/queryCache.ts`, owner 2026-12-17: with two accounts one saw the other's feeds). Whenever the app ends up acting as another account (switch, adding one, back from Sign in with Bluesky) the page loads again (`reloadForAccount`); the shared cache of before and signed-out accounts' caches are deleted at start.
+- **Kept on the device, per account** (owner 2026-12-17: "todo separado por cuenta"): History, drafts, recent emojis and post languages, Explore/Feeds topics, the search view, device settings, hide text-only, where the feed was — through `utils/accountStorage.ts` (`<name>:<did>`; an old shared value is taken over by the first account that reads it). New stored data that belongs to a person goes through it too. Device-wide on purpose: sessions, device/session ids, share apps, location, the first-swipe hint.
 - **Global UI state**: `useAppStore` context.
 - **Local component state**: `useState` inside components.
 

@@ -10,6 +10,7 @@ import { searchFeeds, searchUsersTypeahead } from '../services/atp';
 import {
     addSearchHistory, clearSearchHistory, getSearchHistory, onSearchHistoryChange, removeSearchHistory, type SearchHistoryEntry,
 } from '../services/searchHistory';
+import { accountLocal } from '../utils/accountStorage';
 
 /*
  * The search page (owner 2026-12-09, docs/design/search/options-2.png and options-4.png "D1"):
@@ -22,8 +23,8 @@ export type SearchSort = 'top' | 'latest';
 /** How Posts shows: cards, or the 3-column gallery grid (owner 2026-12-09, round 5 "V1"). Remembered. */
 export type PostsView = 'cards' | 'grid';
 const VIEW_KEY = 'SKYREELS_SEARCH_POSTS_VIEW';
-export const loadPostsView = (): PostsView => { try { return localStorage.getItem(VIEW_KEY) === 'grid' ? 'grid' : 'cards'; } catch { return 'cards'; } };
-export const savePostsView = (v: PostsView) => { try { localStorage.setItem(VIEW_KEY, v); } catch { /* storage blocked */ } };
+export const loadPostsView = (): PostsView => { try { return accountLocal.getItem(VIEW_KEY) === 'grid' ? 'grid' : 'cards'; } catch { return 'cards'; } };
+export const savePostsView = (v: PostsView) => { try { accountLocal.setItem(VIEW_KEY, v); } catch { /* storage blocked */ } };
 export type SearchResult = { kind: 'user'; user: User } | { kind: 'post'; post: Post } | { kind: 'feed'; feed: any };
 
 // Round 7 "A" (owner 2026-12-10, docs/design/search/options-7.png): the Feeds tab card's frame and spacing,

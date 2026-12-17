@@ -1,5 +1,6 @@
 import { Post } from '../types';
 import { agent, getTimeline } from './atp';
+import { accountLocal } from '../utils/accountStorage';
 
 /*
  * Explore's content (owner 2026-12-07, design "V3", docs/design/explore/options-3.png):
@@ -183,26 +184,26 @@ export const byOrder = (ids: string[], order: string[]) => order.filter(id => id
 
 export const loadTopicChoices = (): TopicChoices => {
     try {
-        const saved = JSON.parse(localStorage.getItem(CHOICES_KEY) || 'null');
+        const saved = JSON.parse(accountLocal.getItem(CHOICES_KEY) || 'null');
         if (saved && known(saved.mix).length) return { pinned: known(saved.pinned), mix: known(saved.mix), order: fullOrder(saved.order) };
-        const old = known(JSON.parse(localStorage.getItem(OLD_SHOWN_KEY) || 'null'));
+        const old = known(JSON.parse(accountLocal.getItem(OLD_SHOWN_KEY) || 'null'));
         if (old.length) return { pinned: old, mix: old, order: ALPHABETICAL };
     } catch { /* storage off */ }
     return { pinned: ORIGINAL, mix: ORIGINAL, order: ALPHABETICAL };
 };
 export const saveTopicChoices = (choices: TopicChoices) => {
-    try { localStorage.setItem(CHOICES_KEY, JSON.stringify(choices)); } catch { /* storage off */ }
+    try { accountLocal.setItem(CHOICES_KEY, JSON.stringify(choices)); } catch { /* storage off */ }
 };
 /** The topic on screen: Mix or a pinned one. */
 export const loadTopic = (pinned: string[]): string => {
     try {
-        const id = localStorage.getItem(TOPIC_KEY);
+        const id = accountLocal.getItem(TOPIC_KEY);
         if (id && (id === MIX_ID || pinned.includes(id))) return id;
     } catch { /* storage off */ }
     return MIX_ID;
 };
 export const saveTopic = (id: string) => {
-    try { localStorage.setItem(TOPIC_KEY, id); } catch { /* storage off */ }
+    try { accountLocal.setItem(TOPIC_KEY, id); } catch { /* storage off */ }
 };
 
 /**

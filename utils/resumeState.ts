@@ -1,3 +1,4 @@
+import { accountSession } from './accountStorage';
 /**
  * Where the user was in the home feed, kept for this browser tab only (sessionStorage).
  * Phones often reload a page that sat in the background; this lets the app come back
@@ -15,7 +16,7 @@ const KEY = 'skyreels_resume';
 
 export const readResumeState = (): ResumeState | null => {
     try {
-        const raw = sessionStorage.getItem(KEY);
+        const raw = accountSession.getItem(KEY);
         if (!raw) return null;
         const state = JSON.parse(raw);
         if (state?.feedType !== 'FOLLOWING' && state?.feedType !== 'FOR_YOU') return null;
@@ -26,5 +27,5 @@ export const readResumeState = (): ResumeState | null => {
 };
 
 export const writeResumeState = (state: ResumeState) => {
-    try { sessionStorage.setItem(KEY, JSON.stringify(state)); } catch { /* storage blocked */ }
+    try { accountSession.setItem(KEY, JSON.stringify(state)); } catch { /* storage blocked */ }
 };

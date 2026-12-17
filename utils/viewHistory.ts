@@ -1,4 +1,5 @@
 import type { Post } from '../types';
+import { accountLocal } from './accountStorage';
 
 /*
  * History (Library drawer): the posts I looked at, kept only on this device — Bluesky keeps no
@@ -27,20 +28,20 @@ const OFF_KEY = 'skyreels_history_off';
 export const HISTORY_EVENT = 'skyreels-history';
 
 export const getHistory = (): HistoryEntry[] => {
-    try { return JSON.parse(localStorage.getItem(KEY) || '[]'); } catch { return []; }
+    try { return JSON.parse(accountLocal.getItem(KEY) || '[]'); } catch { return []; }
 };
 
 const save = (entries: HistoryEntry[]) => {
-    try { localStorage.setItem(KEY, JSON.stringify(entries.slice(0, HISTORY_MAX))); } catch { /* storage full or blocked */ }
+    try { accountLocal.setItem(KEY, JSON.stringify(entries.slice(0, HISTORY_MAX))); } catch { /* storage full or blocked */ }
     window.dispatchEvent(new Event(HISTORY_EVENT));
 };
 
 export const isHistoryOn = () => {
-    try { return localStorage.getItem(OFF_KEY) !== '1'; } catch { return true; }
+    try { return accountLocal.getItem(OFF_KEY) !== '1'; } catch { return true; }
 };
 
 export const setHistoryOn = (on: boolean) => {
-    try { on ? localStorage.removeItem(OFF_KEY) : localStorage.setItem(OFF_KEY, '1'); } catch { /* ignore */ }
+    try { on ? accountLocal.removeItem(OFF_KEY) : accountLocal.setItem(OFF_KEY, '1'); } catch { /* ignore */ }
     window.dispatchEvent(new Event(HISTORY_EVENT));
 };
 

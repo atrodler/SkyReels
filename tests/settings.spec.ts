@@ -368,7 +368,7 @@ test('coming back from a settings page keeps the list where it was', async ({ pa
 });
 
 const postMenu = (page: Page) => page.getByRole('dialog', { name: 'Post options' });
-const deviceSettings = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('skyreels_device_settings') ?? '{}'));
+const deviceSettings = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('skyreels_device_settings:' + localStorage.getItem('SKYREELS_ACTIVE_DID')) ?? '{}'));
 
 test('a post hidden from its menu comes back in the feed after "Unhide"', async ({ page }) => {
   const state = await openApp(page);

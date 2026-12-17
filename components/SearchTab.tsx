@@ -30,6 +30,7 @@ import { OUT_OF_FOCUS_CLASS, TAB_SWIPE_SETTLE_MS } from '../config';
 import { animateValue, type SwipeDirection, type SubTabSwipe } from '../hooks/useTabSwipe';
 import { flushSync } from 'react-dom';
 import type { DockLevels } from '../utils/dockTap';
+import { accountLocal } from '../utils/accountStorage';
 
 // ... interfaces
 
@@ -93,7 +94,7 @@ const EXPLORE_EMPTY_RETRY_MS = [1200, 2500, 5000];
 const FEEDS_TOPIC_KEY = 'skyreels_feeds_topic';
 const loadFeedsTopic = () => {
     try {
-        const id = localStorage.getItem(FEEDS_TOPIC_KEY);
+        const id = accountLocal.getItem(FEEDS_TOPIC_KEY);
         if (id && EXPLORE_TOPICS.some(t => t.id === id)) return id;
     } catch { /* storage blocked */ }
     return ALL_FEEDS_ID;
@@ -117,7 +118,7 @@ const uniqueBy = <T,>(items: T[], key: (t: T) => string): T[] => {
     return items.filter((t) => { const k = key(t); if (seen.has(k)) return false; seen.add(k); return true; });
 };
 
-const saveFeedsTopic = (id: string) => { try { localStorage.setItem(FEEDS_TOPIC_KEY, id); } catch { /* storage blocked */ } };
+const saveFeedsTopic = (id: string) => { try { accountLocal.setItem(FEEDS_TOPIC_KEY, id); } catch { /* storage blocked */ } };
 
 const FeedCard: React.FC<{
     feed: any,

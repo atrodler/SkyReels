@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useOpeningSlide } from '../hooks/useOpeningSlide';
 import { useSheetDrag } from '../hooks/useSheetDrag';
 import { Icons } from '../constants';
+import { accountLocal } from '../utils/accountStorage';
 
 interface EmojiDrawerProps {
     isOpen: boolean;
@@ -1964,11 +1965,11 @@ const CATEGORY_ICONS: Record<string, string> = {
 const RECENT_KEY = 'skyreels_recent_emojis';
 const RECENT_MAX = 18;
 const readRecent = (): string[] => {
-    try { const v = JSON.parse(localStorage.getItem(RECENT_KEY) || '[]'); return Array.isArray(v) ? v.filter((x) => typeof x === 'string').slice(0, RECENT_MAX) : []; } catch { return []; }
+    try { const v = JSON.parse(accountLocal.getItem(RECENT_KEY) || '[]'); return Array.isArray(v) ? v.filter((x) => typeof x === 'string').slice(0, RECENT_MAX) : []; } catch { return []; }
 };
 const rememberEmoji = (char: string) => {
     const next = [char, ...readRecent().filter((c) => c !== char)].slice(0, RECENT_MAX);
-    try { localStorage.setItem(RECENT_KEY, JSON.stringify(next)); } catch { /* private mode */ }
+    try { accountLocal.setItem(RECENT_KEY, JSON.stringify(next)); } catch { /* private mode */ }
     return next;
 };
 const nameOf = (char: string) => {

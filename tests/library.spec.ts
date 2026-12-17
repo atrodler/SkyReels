@@ -223,7 +223,7 @@ test('history: the posts seen on this device, newest first; can be cleared and s
 
   await library(page).getByRole('button', { name: 'Keep history' }).click();
   await expect(library(page).getByText('History is off')).toBeVisible();
-  expect(await page.evaluate(() => localStorage.getItem('skyreels_history_off'))).toBe('1');
+  expect(await page.evaluate(() => localStorage.getItem('skyreels_history_off:' + localStorage.getItem('SKYREELS_ACTIVE_DID')))).toBe('1');
 });
 
 test('a tile opens its post; back returns to the Library on the same tab', async ({ page }) => {

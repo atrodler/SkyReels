@@ -1,3 +1,4 @@
+import { accountLocal } from './accountStorage';
 /**
  * Settings that belong to this device, like the official app's own local
  * options (autoplay, haptics, languages). Kept in localStorage; read
@@ -72,7 +73,7 @@ const DEFAULT_DEVICE_SETTINGS: DeviceSettings = {
 
 export const readDeviceSettings = (): DeviceSettings => {
     try {
-        const raw = localStorage.getItem(STORAGE_KEY);
+        const raw = accountLocal.getItem(STORAGE_KEY);
         if (!raw) return { ...DEFAULT_DEVICE_SETTINGS };
         const stored = JSON.parse(raw);
         return {
@@ -100,7 +101,7 @@ export const readDeviceSettings = (): DeviceSettings => {
 
 export const writeDeviceSettings = (changes: Partial<DeviceSettings>): DeviceSettings => {
     const next = { ...readDeviceSettings(), ...changes };
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(next)); } catch { /* private mode */ }
+    try { accountLocal.setItem(STORAGE_KEY, JSON.stringify(next)); } catch { /* private mode */ }
     return next;
 };
 

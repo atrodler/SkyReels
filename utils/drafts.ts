@@ -1,5 +1,5 @@
-import { get, set } from 'idb-keyval';
 import type { Gif } from '../services/gifs';
+import { accountGetIdb, accountSetIdb } from './accountStorage';
 
 /** One post of a draft (a draft can be a whole thread). Pictures/videos are kept as files, with their ALT texts. */
 export interface DraftPost { text: string; files: File[]; labels: string[]; alts?: string[]; gif?: Gif | null; gifAlt?: string }
@@ -13,7 +13,7 @@ const KEY = 'skyreels_drafts';
 
 export const readDrafts = async (): Promise<Draft[]> => {
     try {
-        const list = await get<Draft[]>(KEY);
+        const list = await accountGetIdb<Draft[]>(KEY);
         return Array.isArray(list) ? [...list].sort((a, b) => b.savedAt - a.savedAt) : [];
     } catch {
         return [];
@@ -22,10 +22,10 @@ export const readDrafts = async (): Promise<Draft[]> => {
 
 export const saveDraft = async (draft: Omit<Draft, 'id' | 'savedAt'>): Promise<Draft> => {
     const full: Draft = { ...draft, id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, savedAt: Date.now() };
-    await set(KEY, [full, ...(await readDrafts())]);
+    await accountSetIdb(KEY, [full, ...(await readDrafts())]);
     return full;
 };
 
 export const deleteDraft = async (id: string) => {
-    await set(KEY, (await readDrafts()).filter((d) => d.id !== id));
+    await accountSetIdb(KEY, (await readDrafts()).filter((d) => d.id !== id));
 };

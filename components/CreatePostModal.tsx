@@ -15,6 +15,7 @@ import CropEditor from './composer/CropEditor';
 import GifPicker from './composer/GifPicker';
 import StartScreen from './composer/StartScreen';
 import { notify } from '../services/notices';
+import { accountLocal } from '../utils/accountStorage';
 
 interface CreatePostModalProps {
     isOpen: boolean;
@@ -41,11 +42,11 @@ const labelName = (val: string) => [...ADULT_LABELS, GRAPHIC_LABEL].find((l) => 
 const MAX_LANGS = 3;
 const RECENT_LANGS_KEY = 'skyreels_recent_post_langs';
 const readRecentLangs = (): string[] => {
-    try { const v = JSON.parse(localStorage.getItem(RECENT_LANGS_KEY) || '[]'); return Array.isArray(v) ? v.filter((c) => typeof c === 'string') : []; } catch { return []; }
+    try { const v = JSON.parse(accountLocal.getItem(RECENT_LANGS_KEY) || '[]'); return Array.isArray(v) ? v.filter((c) => typeof c === 'string') : []; } catch { return []; }
 };
 const rememberLangs = (langs: string[]) => {
     const next = [...langs, ...readRecentLangs().filter((c) => !langs.includes(c))].slice(0, 6);
-    try { localStorage.setItem(RECENT_LANGS_KEY, JSON.stringify(next)); } catch { /* private mode */ }
+    try { accountLocal.setItem(RECENT_LANGS_KEY, JSON.stringify(next)); } catch { /* private mode */ }
 };
 /** Settings → post language, else the device's language, else English. */
 const defaultLangs = () => {
