@@ -12,8 +12,12 @@ import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client
 import { get, set, del } from 'idb-keyval';
 import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persister';
 import { readResumeState } from './utils/resumeState';
+import { reloadForNewVersion } from './utils/newVersion';
 
 validateEnv();
+
+// A part of the app from a version that is no longer published: reload into the new one (utils/newVersion.ts).
+window.addEventListener('vite:preloadError', () => { reloadForNewVersion(); });
 
 /** Before the one retry: Bluesky's rate limit (429) says when it resets (`ratelimit-reset`, seconds since 1970);
  *  wait until then (at most 30 s), as the AT Protocol docs ask. Other errors keep TanStack's own delay. */

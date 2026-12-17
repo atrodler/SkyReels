@@ -1,5 +1,6 @@
 import React from 'react';
 import { logger } from '../services/logger';
+import { isMissingPartError, reloadForNewVersion } from '../utils/newVersion';
 
 interface Props {
     children: React.ReactNode;
@@ -9,6 +10,8 @@ interface Props {
 interface State {
     hasError: boolean;
     error: Error | null;
+    /** A new version was published: the page is reloading into it (nothing to show meanwhile). */
+    reloading?: boolean;
 }
 
 export class ErrorBoundary extends React.Component<Props, State> {
@@ -19,11 +22,14 @@ export class ErrorBoundary extends React.Component<Props, State> {
     }
 
     componentDidCatch(error: Error, info: React.ErrorInfo) {
+        // A part of the app from a version that is no longer published: reload into the new one (utils/newVersion.ts).
+        if (isMissingPartError(error) && reloadForNewVersion()) { this.setState({ reloading: true }); return; }
         logger.error('[ErrorBoundary] Uncaught error', { error, componentStack: info.componentStack });
     }
 
     render() {
         if (this.state.hasError) {
+            if (this.state.reloading) return <div className="h-screen bg-black" />;
             if (this.props.fallback) return this.props.fallback;
             return (
                 <div className="flex flex-col items-center justify-center h-screen bg-black text-white gap-4 p-8">

@@ -78,6 +78,7 @@ Verification = `npx tsc --noEmit` + `npm run test:unit` + `npm run test:ui` (it 
 - **Icons:** lucide-react 1.x redrew some icons; the 0.555 drawings are kept in `components/icons/legacyLucide.ts` (no UI change). A new icon: import it from `lucide-react` in `constants.tsx`.
 - `EMOJI_TAGS` (`components/EmojiDrawer.tsx`) must have unique keys (duplicates silently drop tags — the last one wins). `scripts/patch_tags.mjs` is an old one-shot script that once rewrote it; edit the drawer's list directly.
 - "Save post" really saves since 2026-12-08 (Bluesky's own bookmarks, see *Library drawer*). Block user, mute user and mute thread really work since 2026-12-04 (Task 75); Mute words and Hide Post since 2026-12-03.
+- **A new version published while the app is open** (owner 2026-12-17, "Failed to fetch dynamically imported module"): the lazy parts (`React.lazy` tabs) of the old version are gone from Cloudflare, which answers with `index.html` instead. `utils/newVersion.ts` reloads the page once by itself (`vite:preloadError` in `index.tsx` + `ErrorBoundary`); a second failure within 20 s shows the error screen, so it never loops. `public/sw.js` never caches an HTML answer for a file. `tests/newversion.spec.ts`.
 - `@atproto/api` 0.34 (2026-12-14) and `@atproto/oauth-client-browser` 0.6: need **Node 22+**; after pulling run `npm install`. `npm audit` lists zod 3 inside them (TASKS 2.6).
 
 ## Working on this project

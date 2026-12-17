@@ -1,4 +1,4 @@
-const CACHE_NAME = 'skyreels-20261213';
+const CACHE_NAME = 'skyreels-20261217';
 const PRECACHE_ASSETS = [
   '/',
   '/index.html',
@@ -56,6 +56,9 @@ self.addEventListener('fetch', (event) => {
         if (!response || response.status !== 200 || response.type === 'opaque') {
           return response;
         }
+        // A file that is gone (an old version's part) comes back as the app's page: never keep that in its place
+        // (owner 2026-12-17, "Failed to fetch dynamically imported module").
+        if ((response.headers.get('content-type') || '').includes('text/html')) return response;
         const cloned = response.clone();
         caches.open(CACHE_NAME).then((cache) => cache.put(request, cloned));
         return response;
