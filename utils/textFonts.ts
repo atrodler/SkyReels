@@ -101,31 +101,36 @@ export const previewTextFonts = (style: TextPostStyle) => {
 /** "Text Post Size": the largest size the words may take; they still shrink to fit. */
 export const TEXT_SIZE_CAPS: Record<'large' | 'medium' | 'small', number> = { large: 34, medium: 26, small: 20 };
 
-/** Text posts' background colours (owner 2026-12-15): dark and light, chosen in Settings → Text Posts. The words
- *  turn black or white by themselves, whichever contrasts more (`textInkFor`). */
+/** Text posts' background colours, chosen in Settings → Text Posts. Sober (owner 2026-12-17, design "B · Stone",
+ *  `docs/design/text-posts/backgrounds-sober.png`): greys with only a hint of colour; the first ones were too
+ *  colourful. The words turn black or white by themselves, whichever contrasts more (`textInkFor`). */
 export interface TextBackground { id: string; name: string; color: string }
 export const TEXT_BACKGROUNDS: { dark: TextBackground[]; light: TextBackground[] } = {
     dark: [
         { id: 'graphite', name: 'Graphite', color: '#18191c' },
         { id: 'black', name: 'Black', color: '#000000' },
-        { id: 'navy', name: 'Navy', color: '#111a33' },
-        { id: 'forest', name: 'Forest', color: '#11291f' },
-        { id: 'plum', name: 'Plum', color: '#271633' },
-        { id: 'wine', name: 'Wine', color: '#3a1420' },
-        { id: 'cocoa', name: 'Cocoa', color: '#2e2119' },
+        { id: 'steel', name: 'Steel', color: '#1b1e23' },
+        { id: 'olive', name: 'Olive', color: '#1d201d' },
+        { id: 'smoke', name: 'Smoke', color: '#201e22' },
+        { id: 'clay', name: 'Clay', color: '#231f1f' },
+        { id: 'taupe', name: 'Taupe', color: '#221f1c' },
     ],
     light: [
         { id: 'paper', name: 'Paper', color: '#f3efe6' },
         { id: 'white', name: 'White', color: '#ffffff' },
-        { id: 'sky', name: 'Sky', color: '#d9e8fb' },
-        { id: 'mint', name: 'Mint', color: '#d5f2e3' },
-        { id: 'lilac', name: 'Lilac', color: '#e6dcf7' },
-        { id: 'blush', name: 'Blush', color: '#f9dce4' },
-        { id: 'butter', name: 'Butter', color: '#fbefc4' },
+        { id: 'fog', name: 'Fog', color: '#eaecef' },
+        { id: 'stone', name: 'Stone', color: '#e8eae5' },
+        { id: 'ash', name: 'Ash', color: '#eae8ec' },
+        { id: 'linen', name: 'Linen', color: '#efeae7' },
+        { id: 'bone', name: 'Bone', color: '#efebe1' },
     ],
 };
-export const textBackgroundFor = (id?: string): TextBackground =>
-    [...TEXT_BACKGROUNDS.dark, ...TEXT_BACKGROUNDS.light].find((b) => b.id === id) ?? TEXT_BACKGROUNDS.dark[0];
+/** The first, more colourful backgrounds: a saved choice moves to the sober colour in its place. */
+const RENAMED: Record<string, string> = { navy: 'steel', forest: 'olive', plum: 'smoke', wine: 'clay', cocoa: 'taupe', sky: 'fog', mint: 'stone', lilac: 'ash', blush: 'linen', butter: 'bone' };
+export const textBackgroundFor = (id?: string): TextBackground => {
+    const wanted = (id && RENAMED[id]) || id;
+    return [...TEXT_BACKGROUNDS.dark, ...TEXT_BACKGROUNDS.light].find((b) => b.id === wanted) ?? TEXT_BACKGROUNDS.dark[0];
+};
 
 const luminance = (hex: string) => {
     const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)

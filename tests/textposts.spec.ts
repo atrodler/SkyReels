@@ -201,12 +201,12 @@ test('Settings → Text Posts → Background: dark and light colours; the words 
   await expect(text.getByRole('radio', { name: 'Paper' })).toHaveAttribute('aria-checked', 'true');
   await expect(card(page)).toHaveAttribute('data-text-background', 'paper');
   await expect(words(page)).toHaveCSS('color', 'rgb(20, 20, 20)');
-  await text.getByRole('radio', { name: 'Navy' }).click();
-  await expect(card(page)).toHaveAttribute('data-text-background', 'navy');
+  await text.getByRole('radio', { name: 'Steel' }).click();
+  await expect(card(page)).toHaveAttribute('data-text-background', 'steel');
   await expect(words(page)).toHaveCSS('color', 'rgb(244, 245, 247)');
-  await text.getByRole('radio', { name: 'Butter' }).click();
+  await text.getByRole('radio', { name: 'Bone' }).click();
   await page.reload();
-  await expect(card(page)).toHaveAttribute('data-text-background', 'butter');
+  await expect(card(page)).toHaveAttribute('data-text-background', 'bone');
   await expect(card(page)).toHaveAttribute('data-text-light', '');
   await expect(words(page)).toHaveCSS('color', 'rgb(20, 20, 20)');
 });
