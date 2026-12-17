@@ -583,19 +583,20 @@ const App: React.FC = () => {
                 closeNotificationsPanel();
                 setProfileUser(null);
                 setProfileSelectedPost(alone);
-                setIsPaused(true);
+                playOpenedPost();
                 scrollToPage(TAB.PROFILE, true);
                 return;
             }
             closeNotificationsPanel();
             setProfileUser(null);
             setProfileSelectedPost(context.root);
-            setIsPaused(true);
+            playOpenedPost();
             scrollToPage(TAB.PROFILE, true);
             if (context.path.length > 0) {
                 // Its own back step: back closes the comments, then the post.
                 setTimeout(() => {
                     markNewStep();
+                    setIsPaused(true);
                     setSelectedPost(context.root);
                     setCommentFocus(context.path);
                     setCommentDrawerOpen(true);
@@ -605,6 +606,9 @@ const App: React.FC = () => {
     };
     /** "Open post" in a notification's details: the post itself, no comments. A reply's: the post
      *  that started its thread (the one its picture shows, owner 2026-12-12). */
+    /** A post opened on its own (profile grid, search, Library, a notification) starts playing, like a feed's
+     *  post: the video autoplays instead of waiting paused for a tap (owner 2026-12-17). */
+    const playOpenedPost = () => { setIsPaused(false); setIsUserPaused(false); };
     const openNotificationPost = async (uri: string) => {
         try {
             const post = await getPostByUri(uri);
@@ -614,7 +618,7 @@ const App: React.FC = () => {
             closeNotificationsPanel();
             setProfileUser(null);
             setProfileSelectedPost(target);
-            setIsPaused(true);
+            playOpenedPost();
             scrollToPage(TAB.PROFILE, true);
         } catch { /* stays where it is */ }
     };
@@ -632,21 +636,22 @@ const App: React.FC = () => {
     const handleOpenProfileReply = async (reply: Post) => {
         try {
             const context = await getReplyContext(reply.uri);
-            if (!context) { setProfileSelectedPost(reply); setIsPaused(true); return; }
+            if (!context) { setProfileSelectedPost(reply); playOpenedPost(); return; }
             setProfileSelectedPost(context.root);
-            setIsPaused(true);
+            playOpenedPost();
             if (context.path.length > 0) {
                 // Its own back step: back closes the comments, then the post.
                 setTimeout(() => {
                     markNewStep();
+                    setIsPaused(true);
                     setSelectedPost(context.root);
                     setCommentFocus(context.path);
                     setCommentDrawerOpen(true);
                 }, 60);
             }
-        } catch { setProfileSelectedPost(reply); setIsPaused(true); }
+        } catch { setProfileSelectedPost(reply); playOpenedPost(); }
     };
-    const handleOpenLibraryPost = (post: Post) => { closeOverlays(); setProfileSelectedPost(post); setIsPaused(true); scrollToPage(3, true); };
+    const handleOpenLibraryPost = (post: Post) => { closeOverlays(); setProfileSelectedPost(post); playOpenedPost(); scrollToPage(3, true); };
     const handleSearchNavigate = (tab: 'EXPLORE' | 'FEEDS' | 'TRENDS' | 'PEOPLE') => { scrollToPage(1, true); setTimeout(() => setSearchActiveTab(tab), 400); };
 
     const scrollToPage = (index: number, immediate: boolean = false) => {
@@ -1225,7 +1230,7 @@ const App: React.FC = () => {
                             </div>
                             <div className="min-w-full h-full snap-start snap-stop-always overflow-hidden z-20">
                                 <Suspense fallback={<div className="w-full h-full bg-black" />}>
-                                <SearchTab ref={searchTabRef} isAuthenticated={isAuthenticated} isOnScreen={activeIndex === TAB.SEARCH} onOpenMenu={handleOpenMenu} onOpenNotifications={handleOpenNotifications} activeTab={searchActiveTab} onTabChange={setSearchActiveTab} shouldFocusSearch={shouldFocusSearch} onSearchFocusHandled={() => setShouldFocusSearch(false)} externalSearchQuery={externalSearchQuery} onExternalSearchHandled={() => setExternalSearchQuery('')} onUserClick={handleUserClick} onListInfo={setSelectedListInfo} onPostClick={(post) => { setProfileSelectedPost(post); setIsPaused(true); scrollToPage(3, true); }} onFeedClick={handleOpenFeedFromSearch} onFeedInfo={setSelectedFeedInfo} savedFeeds={feeds} onToggleSave={handleToggleSaveFeed} isPaused={isPaused} isMuted={isGlobalMuted} onToggleMute={() => setIsGlobalMuted(!isGlobalMuted)} onContextMenuClick={handleOpenContextMenu} isFullScreen={isGlobalFocused} isFocusLocked={isFocusLocked} onToggleFocusLock={setIsFocusLocked} isDrawerOpen={isAnyDrawerOpen} />
+                                <SearchTab ref={searchTabRef} isAuthenticated={isAuthenticated} isOnScreen={activeIndex === TAB.SEARCH} onOpenMenu={handleOpenMenu} onOpenNotifications={handleOpenNotifications} activeTab={searchActiveTab} onTabChange={setSearchActiveTab} shouldFocusSearch={shouldFocusSearch} onSearchFocusHandled={() => setShouldFocusSearch(false)} externalSearchQuery={externalSearchQuery} onExternalSearchHandled={() => setExternalSearchQuery('')} onUserClick={handleUserClick} onListInfo={setSelectedListInfo} onPostClick={(post) => { setProfileSelectedPost(post); playOpenedPost(); scrollToPage(3, true); }} onFeedClick={handleOpenFeedFromSearch} onFeedInfo={setSelectedFeedInfo} savedFeeds={feeds} onToggleSave={handleToggleSaveFeed} isPaused={isPaused} isMuted={isGlobalMuted} onToggleMute={() => setIsGlobalMuted(!isGlobalMuted)} onContextMenuClick={handleOpenContextMenu} isFullScreen={isGlobalFocused} isFocusLocked={isFocusLocked} onToggleFocusLock={setIsFocusLocked} isDrawerOpen={isAnyDrawerOpen} />
                                 </Suspense>
                             </div>
                             <div className="min-w-full h-full snap-start snap-stop-always overflow-hidden z-20">
@@ -1237,6 +1242,7 @@ const App: React.FC = () => {
                                 <Suspense fallback={<div className="w-full h-full bg-black" />}>
                                 <ProfileTab
                                     swipeRef={profileSwipeRef}
+                                    isOnScreen={activeIndex === TAB.PROFILE}
                                     user={profileUser || currentUserProfile}
                                     currentUser={currentUserProfile}
                                     onBack={() => { setProfileUser(null); if (previousTabIndex !== null) { scrollToPage(previousTabIndex, true); setPreviousTabIndex(null); } }}
@@ -1257,7 +1263,7 @@ const App: React.FC = () => {
                                     selectedPost={profileSelectedPost}
                                     onSelectPost={setProfileSelectedPost}
                                     onCommentClick={handleOpenProfileReply}
-                                    onPostClick={(post) => { setProfileSelectedPost(post); setIsPaused(true); }}
+                                    onPostClick={(post) => { setProfileSelectedPost(post); playOpenedPost(); }}
                                     onOpenLinks={() => handleOpenLinks(profileUser || currentUserProfile as User)}
                                     onMessageUser={handleMessageUser}
                                     onOpenProfileMenu={handleOpenProfileMenu}

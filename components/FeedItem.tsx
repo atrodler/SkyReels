@@ -581,6 +581,9 @@ const FeedItem: React.FC<FeedItemProps> = ({
         slideTimerRef.current = setTimeout(() => {
             savePan();
             setThreadIndex(threadAt + dir);
+            // A thread's next post starts playing, like the next post of a feed (Settings → Autoplay off pauses it again).
+            setIsPaused(false);
+            setIsUserPaused(false);
             setThreadFromEnd(dir === -1);
             setGalleryIndex(0);
             setSlide({ x: 0, animate: false });

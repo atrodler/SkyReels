@@ -71,6 +71,8 @@ interface ProfileTabProps {
     onContextMenuClick?: (post: Post) => void;
     onSetFullScreen?: (isFull: boolean) => void;
     onSetPaused?: (paused: boolean) => void;
+    /** The Profile page is the one on screen: its post viewer plays only then. */
+    isOnScreen?: boolean;
     isSaved?: boolean;
     checkIsSaved?: (post: Post) => boolean;
     onQuoteClick?: (post: Post) => void;
@@ -547,8 +549,9 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
     selectedPost, onSelectPost, onUserClick, onTagClick, onFeedInfo, onListInfo,
     onContextMenuClick, onSetFullScreen, onSetPaused, isSaved, checkIsSaved, onQuoteClick, isDrawerOpen, onCommentClick,
     swipeRef,
+    isOnScreen = true,
 }) => {
-    const { isFullScreenHeld, isFocusLocked } = useAppStore();
+    const { isFullScreenHeld, isFocusLocked, setIsPaused: storeSetPaused, setIsUserPaused: storeSetUserPaused } = useAppStore();
     const [internalTab, setInternalTab] = useState('Posts');
     const [isFollowing, setIsFollowing] = useState(false);
     const [isBioExpanded, setIsBioExpanded] = useState(false);
@@ -778,6 +781,12 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
 
     useImagePreload(activeList, profileFeedIndex, 5);
 
+    // A post opened here plays at once, even if a video was paused before (owner 2026-12-17).
+    useEffect(() => {
+        if (selectedPost) { storeSetPaused(false); storeSetUserPaused(false); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [selectedPost]);
+
     useEffect(() => {
         if (selectedPost && activeList.length > 0) {
             const index = activeList.findIndex(p => p.id === selectedPost.id);
@@ -799,6 +808,9 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
             const index = Math.round(el.scrollTop / el.clientHeight);
             if (index !== profileFeedIndex) {
                 setProfileFeedIndex(index);
+                // The next post plays at once, like a feed's (owner 2026-12-17).
+                storeSetPaused(false);
+                storeSetUserPaused(false);
             }
         }
     };
@@ -998,7 +1010,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
                             <FeedItem
                                 key={post.id}
                                 post={post}
-                                isActive={index === profileFeedIndex}
+                                isActive={isOnScreen && index === profileFeedIndex}
                                 onUserClick={onUserClick}
                                 onTagClick={onTagClick}
                                 galleryCounterInHeader

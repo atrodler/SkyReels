@@ -321,7 +321,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
     },
     ref
 ) => {
-    const { isFullScreenHeld, isExploreTopicsOpen: isTopicsSheetOpen, setIsExploreTopicsOpen: setIsTopicsSheetOpen, isFeedsTopicsOpen, setIsFeedsTopicsOpen } = useAppStore();
+    const { setIsPaused: storeSetPaused, setIsUserPaused: storeSetUserPaused, isFullScreenHeld, isExploreTopicsOpen: isTopicsSheetOpen, setIsExploreTopicsOpen: setIsTopicsSheetOpen, isFeedsTopicsOpen, setIsFeedsTopicsOpen } = useAppStore();
     const [isSearchMode, setIsSearchMode] = useState(false);
     const [searchQuery, setSearchQuery] = useState('');
     const [isSearching, setIsSearching] = useState(false);
@@ -689,8 +689,11 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
         executeSearch(submittedQuery, sort);
     };
     const openSearchUser = (user: User) => { rememberUser(user); onUserClick?.(user); };
+    /** The viewer's post (opened, or swiped to) plays at once, like a feed's next post (owner 2026-12-17). */
+    const playViewerPost = () => { storeSetPaused(false); storeSetUserPaused(false); };
     /** A post from the results opens here, in Search, and scrolls through the other posts found. */
     const openSearchPost = (post: Post) => {
+        playViewerPost();
         const i = Math.max(0, foundPosts.findIndex((p) => p.uri === post.uri));
         setViewerSource('search');
         setActiveExploreViewIndex(i);
@@ -1186,6 +1189,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                                         post={post}
                                         index={i}
                                         onClick={() => {
+                                            playViewerPost();
                                             setViewerSource('explore');
                                             setActiveExploreViewIndex(i);
                                             setSelectedExploreIndex(i);
@@ -1296,6 +1300,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                                 const currentIndex = Math.round(el.scrollTop / el.clientHeight);
                                 if (currentIndex !== activeExploreViewIndex) {
                                     setActiveExploreViewIndex(currentIndex);
+                                    playViewerPost();
                                 }
                                 if (el.scrollHeight - el.scrollTop - el.clientHeight < 800) {
                                     if (viewerSource === 'search') handleLoadMoreSearchResults('POSTS');
@@ -1312,7 +1317,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                                     <FeedItem
                                         key={post.id}
                                         post={post}
-                                        isActive={index === activeExploreViewIndex}
+                                        isActive={!!isOnScreen && index === activeExploreViewIndex}
                                         isNearActive={isVirtualVisible}
                                         onUserClick={onUserClick}
                                         galleryCounterInHeader

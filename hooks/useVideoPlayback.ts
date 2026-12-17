@@ -19,6 +19,10 @@ interface UseVideoPlaybackOptions {
     quality?: 'auto' | 'hd' | 'saver';
 }
 
+/** How often the play guard looks at a playing video, and how long it may sit still before it is nudged. */
+const PLAY_GUARD_MS = 500;
+const STILL_LIMIT_MS = 2000;
+
 /** Picks the HLS level for a quality setting (-1 = automatic). */
 const applyQuality = (hls: any, quality: 'auto' | 'hd' | 'saver') => {
     const levels = hls?.levels?.length ?? 0;
@@ -114,6 +118,43 @@ export const useVideoPlayback = ({
             video.pause();
         }
     }, [isActive, isPaused, isScrubbing, videoUrl, sourceKey]);
+
+    // ── Play guard — a video that should play never stays still ──
+    // play() can be refused or cut short (a pause() racing it, the source still attaching), and a player can
+    // stop advancing while it says it plays: the screen showed "playing" over a still frame until the owner
+    // paused and played again (owner 2026-12-17). While the post should play: start it again as soon as it has
+    // data, and every moment check it moves; if it sits still, jump a gap at its start or ask hls.js to load.
+    useEffect(() => {
+        const video = videoRef.current;
+        if (!video || !videoUrl || !isActive || isPaused || isScrubbing) return;
+        const kick = () => {
+            if (!playRef.current || video.ended || !video.paused) return;
+            video.play().catch(e => console.debug('Auto-play retry blocked', e));
+        };
+        const ready = ['loadeddata', 'canplay'] as const;
+        ready.forEach((ev) => video.addEventListener(ev, kick));
+        let lastTime = video.currentTime;
+        let stillFor = 0;
+        const timer = setInterval(() => {
+            if (!playRef.current || video.ended || document.hidden) { stillFor = 0; return; }
+            if (video.paused) { kick(); return; }
+            if (video.currentTime !== lastTime) { lastTime = video.currentTime; stillFor = 0; return; }
+            stillFor += PLAY_GUARD_MS;
+            if (stillFor < STILL_LIMIT_MS) return;
+            stillFor = 0;
+            const b = video.buffered;
+            if (b.length > 0 && video.currentTime < b.start(0)) {
+                video.currentTime = b.start(0) + 0.05;     // a gap before the first data: step over it
+            } else if (hlsRef.current) {
+                try { hlsRef.current.startLoad(video.currentTime); } catch {}
+            }
+            video.play().catch(() => {});
+        }, PLAY_GUARD_MS);
+        return () => {
+            clearInterval(timer);
+            ready.forEach((ev) => video.removeEventListener(ev, kick));
+        };
+    }, [isActive, isPaused, isScrubbing, videoUrl, sourceKey, shouldRenderVideo]);
 
     // ── Speed and quality — apply without touching the source ──
     useEffect(() => {
