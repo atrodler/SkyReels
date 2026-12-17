@@ -42,7 +42,7 @@ const UP: Record<string, any> = {
   [DIRECT.uri]: node(DIRECT, { parent: node(ROOT) }),
 };
 
-const openReplies = async (page: Page) => {
+const openReplies = async (page: Page, extra: any[] = []) => {
   await mockBluesky(page);
   await page.route(/app\.bsky\.feed\.getAuthorFeed/, (route) => {
     if (new URL(route.request().url()).searchParams.get('filter') !== 'posts_with_replies') return route.fallback();
@@ -51,6 +51,7 @@ const openReplies = async (page: Page) => {
       { post: OWN_POST }, // a post of mine: not a reply, not in this tab
       { post: DIRECT, reply: { root: ROOT, parent: ROOT } },
       { post: ORPHAN, reply: { root: { $type: 'app.bsky.feed.defs#notFoundPost', uri: GONE_URI, notFound: true }, parent: { $type: 'app.bsky.feed.defs#notFoundPost', uri: GONE_URI, notFound: true } } },
+      ...extra,
     ] }));
   });
   await page.route(/app\.bsky\.feed\.getPostThread/, (route) => {
@@ -174,4 +175,22 @@ test('a reply: handle pill and time, likes / ⋯ at the top right; ♥ likes it;
   // ⋯ opens the post menu, not the thread.
   await actions.getByRole('button', { name: 'More options' }).click();
   await expect(page.locator('[data-comment]')).toHaveCount(0);
+});
+
+// Owner 2026-12-17: a reply that is only a picture, a GIF or a link showed empty. Without text: its media big,
+// or its link's title.
+test('a reply with no text shows its picture, its GIF or its link instead of an empty row', async ({ page }) => {
+  const at = { root: ROOT, parent: ROOT };
+  const PHOTO = { ...postView('photoonly', ALICE, '', at), embed: IMAGES };
+  const GIF = { ...postView('gifonly', ALICE, '', at), embed: { $type: 'app.bsky.embed.external#view', external: { uri: 'https://media.tenor.com/abc/tenor.gif', title: 'Happy dance', description: '', thumb: 'https://img.mock.test/portrait.svg' } } };
+  const LINK = { ...postView('linkonly', ALICE, '', at), embed: { $type: 'app.bsky.embed.external#view', external: { uri: 'https://www.example.com/story', title: 'A good story', description: '' } } };
+  await openReplies(page, [PHOTO, GIF, LINK].map((post) => ({ post, reply: at })));
+  await expect(row(page, PHOTO).locator('[data-reply-own] [data-reply-thumb="big"] img')).toBeVisible();
+  await expect(row(page, GIF).locator('[data-reply-own] [data-reply-thumb="big"] img')).toBeVisible();
+  await expect(row(page, GIF).locator('[data-reply-own] [data-reply-gif]')).toHaveText('GIF');
+  const link = row(page, LINK).locator('[data-reply-own-link]');
+  await expect(link).toContainText('A good story');
+  await expect(link).toContainText('example.com');
+  // A reply with text keeps the small thumbnail beside it (none here: Nice photo! has no media).
+  await expect(row(page, DIRECT).locator('[data-reply-own] [data-reply-thumb]')).toHaveCount(0);
 });

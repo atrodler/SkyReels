@@ -281,12 +281,16 @@ const StarterPackRow: React.FC<{ pack: StarterPackInfo; onOpen?: () => void }> =
  * photo, white text, replies and likes. A tap on the reply opens the thread at it (post + comments
  * drawer, the reply highlighted); a tap on the post answered opens that post; a photo opens its card.
  */
-const ReplyThumb: React.FC<{ post: Post }> = ({ post }) => {
+/** A post's picture, video or GIF in a Replies row: 46 px beside text; `big` for a reply with no text, so a
+ *  media-only reply never looks empty (owner 2026-12-17) — as tall as two lines of a post, its own shape. */
+const ReplyThumb: React.FC<{ post: Post; big?: boolean; gif?: boolean }> = ({ post, big, gif }) => {
     const src = post.thumbUrl || post.imageUrl;
     if (!src && !post.videoUrl) return null;
     const count = post.images?.length ?? 0;
+    const ratio = Math.min(Math.max(post.aspectRatio || 1, 0.6), 1.8);
     return (
-        <div data-reply-thumb className="relative w-[46px] h-[46px] flex-shrink-0 rounded-lg overflow-hidden bg-zinc-900">
+        <div data-reply-thumb={big ? 'big' : ''} className={`relative flex-shrink-0 overflow-hidden bg-zinc-900 ${big ? 'h-[110px] rounded-xl' : 'w-[46px] h-[46px] rounded-lg'}`}
+            style={big ? { width: Math.round(110 * ratio) } : undefined}>
             {src && <img src={src} alt="" className="w-full h-full object-cover" />}
             {post.videoUrl && (
                 <span className="absolute inset-0 flex items-center justify-center">
@@ -294,6 +298,7 @@ const ReplyThumb: React.FC<{ post: Post }> = ({ post }) => {
                 </span>
             )}
             {count > 1 && <span className="absolute top-1 right-1 text-[8px] font-black text-white bg-black/55 rounded px-1">1/{count}</span>}
+            {gif && <span data-reply-gif className="absolute bottom-1 left-1 text-[8px] font-black text-white bg-black/55 rounded px-1">GIF</span>}
         </div>
     );
 };
@@ -329,6 +334,49 @@ const ReplyLineActions: React.FC<{ post: Post; kind: 'reply' | 'post'; onOpenMen
             <button onClick={() => onOpenMenu?.(post)} aria-label="More options" className="flex items-center justify-center pl-1.5 pr-1 py-2.5 text-zinc-600 rounded-lg active:scale-90">
                 <Icons.MoreHorizontal size={13} />
             </button>
+        </div>
+    );
+};
+
+/** The reply's own content: its text with a thumbnail beside it, or — without text — its media big, else its link
+ *  card's title or the post it quotes, so no reply shows empty (owner 2026-12-17). */
+const ReplyBody: React.FC<{ reply: Post }> = ({ reply }) => {
+    const text = reply.text?.trim();
+    // What the reply itself attached (a quote's own media is the quoted post's, not the reply's).
+    const embed = reply.raw?.embed;
+    const own = embed?.$type === 'app.bsky.embed.recordWithMedia#view' ? embed.media : embed;
+    const external = (own?.$type === 'app.bsky.embed.external#view' ? own.external : undefined) as { uri?: string; title?: string } | undefined;
+    // A GIF (Tenor, GIPHY, a .gif link) shows as media; any other link card as its title.
+    const gifLink = !!external?.uri && /tenor\.com|giphy\.com|\.gif(\?|$)/i.test(external.uri);
+    const hasMedia = own?.$type === 'app.bsky.embed.images#view' || own?.$type === 'app.bsky.embed.video#view'
+        || (gifLink && !!(reply.thumbUrl || reply.imageUrl));
+    const linkCard = external?.uri && !gifLink ? external : undefined;
+    const quoted = reply.quotedPost;
+    let site = '';
+    try { site = external?.uri ? new URL(external.uri).hostname.replace(/^www\./, '') : ''; } catch { /* not a URL */ }
+    return (
+        <div className="pb-1">
+            {text ? (
+                <div className="flex gap-2.5 items-start">
+                    <div className="flex-1 min-w-0 text-[13.5px] text-white leading-snug break-words">{linkifyText(reply.text)}</div>
+                    {(hasMedia || (linkCard && (reply.thumbUrl || reply.imageUrl))) && <ReplyThumb post={reply} gif={gifLink} />}
+                </div>
+            ) : hasMedia ? (
+                <ReplyThumb post={reply} big gif={gifLink} />
+            ) : null}
+            {!text && !hasMedia && linkCard && (
+                <div data-reply-own-link className="flex items-center gap-1.5 text-[12.5px] text-sky-300/90 min-w-0">
+                    <Icons.Link size={13} className="flex-shrink-0" />
+                    <span className="truncate">{linkCard.title || site}</span>
+                    {linkCard.title && site && <span className="text-zinc-500 flex-shrink-0">· {site}</span>}
+                </div>
+            )}
+            {!text && quoted && (
+                <div data-reply-own-quote className={`rounded-xl border border-white/10 bg-black/20 px-2.5 py-1.5 text-[12px] leading-snug ${hasMedia || linkCard ? 'mt-1.5' : ''}`}>
+                    <span className="font-bold text-zinc-300">{quoted.author.displayName || quoted.author.handle.replace('@', '')}</span>
+                    {quoted.text && <div className="text-zinc-400 line-clamp-2 break-words">{quoted.text}</div>}
+                </div>
+            )}
         </div>
     );
 };
@@ -388,7 +436,7 @@ const ReplyRow: React.FC<{ reply: Post; onOpenReply: () => void; onOpenParent: (
                         {nameLine(reply.author, reply.createdAt)}
                         <ReplyLineActions post={reply} kind="reply" onOpenMenu={onOpenMenu} />
                     </div>
-                    <div className="text-[13.5px] text-white leading-snug break-words pb-1">{linkifyText(reply.text)}</div>
+                    <ReplyBody reply={reply} />
                 </div>
             </div>
         </div>
