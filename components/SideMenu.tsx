@@ -181,8 +181,28 @@ const SideMenu = forwardRef<HTMLDivElement, SideMenuProps>(({
             onTouchEnd={handleTouchEnd}
             onTouchCancel={resetDrag}
         >
-            {/* Room for the global X (MainHeader, 7 + 40 px); the menu starts right under it (owner 2026-12-17). */}
-            <div className="flex-shrink-0 h-[50px]" />
+            {/* The account card, right of the global X (MainHeader: 40 px at y 7, centre 27): 50 px tall, centred on the
+                same line, with a 40 px photo, so the photo and the X line up (owner 2026-12-17). It opens the Accounts
+                drawer (design "C2", docs/design/accounts/). */}
+            <div className="flex-shrink-0 h-[54px] px-3 flex items-center gap-3">
+                <div className="w-[40px] flex-shrink-0" />
+                <button
+                    onClick={() => setIsAccountsOpen(true)}
+                    data-account-card
+                    className={`flex-1 min-w-0 h-[50px] flex items-center gap-2.5 p-[4px] pr-2.5 rounded-full border transition-all active:scale-[0.98] ${isAccountsOpen ? 'bg-white/10 border-white/20' : 'bg-white/5 border-white/10'}`}
+                >
+                    <img src={user.avatarUrl} className="w-10 h-10 flex-shrink-0 rounded-full bg-gray-800 object-cover border border-white/10" alt="" />
+                    <div className="flex flex-col items-start justify-center min-w-0 flex-1 gap-[3px]">
+                        <span className="text-[13.5px] font-bold text-white truncate w-full text-left leading-none">
+                            {user.displayName}
+                        </span>
+                        <span className="text-[11.5px] text-zinc-400 truncate w-full text-left leading-none">
+                            @{user.handle.replace(/^@/, '')}
+                        </span>
+                    </div>
+                    <Icons.ChevronsUpDown size={15} className="text-zinc-400 flex-shrink-0" />
+                </button>
+            </div>
 
             <div className="flex-1 overflow-y-auto no-scrollbar pb-2">
                 <CategoryLabel first>Personal</CategoryLabel>
@@ -256,29 +276,6 @@ const SideMenu = forwardRef<HTMLDivElement, SideMenuProps>(({
             </div>
 
             <div className="p-2 border-t border-white/5 bg-black/20 backdrop-blur-md">
-                    {/* The account card, at the bottom just above Settings (owner 2026-12-17), opens the Accounts drawer
-                        (design "C2", docs/design/accounts/). */}
-                    <button
-                        onClick={() => setIsAccountsOpen(true)}
-                        data-account-card
-                        className={`w-full min-w-0 flex items-center gap-3 p-1.5 pr-2 rounded-2xl border transition-all active:scale-[0.98] ${isAccountsOpen ? 'bg-white/10 border-white/20' : 'bg-white/5 border-white/5'}`}
-                    >
-                        <div className="w-9 h-9 flex-shrink-0 rounded-full p-[1.5px] bg-gradient-to-tr from-white/20 to-white/5 border border-white/10">
-                            <img src={user.avatarUrl} className="w-full h-full rounded-full bg-gray-800 object-cover" alt="" />
-                        </div>
-                        <div className="flex flex-col items-start min-w-0 flex-1">
-                            <span className="text-[13px] font-bold text-white truncate w-full text-left leading-tight">
-                                {user.displayName}
-                            </span>
-                            <span className="text-[11px] text-zinc-400 truncate w-full text-left leading-tight mt-0.5">
-                                @{user.handle.replace(/^@/, '')}
-                            </span>
-                        </div>
-                        <div className="w-6 h-6 rounded-full bg-white/5 text-zinc-400 flex items-center justify-center flex-shrink-0">
-                            <Icons.ChevronsUpDown size={13} />
-                        </div>
-                    </button>
-                <div className="h-1" />
                 <MenuRow 
                     label="Settings" 
                     icon={Icons.Settings} 
