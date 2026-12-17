@@ -364,7 +364,7 @@ const App: React.FC = () => {
 
 
 
-    const { pull, isRefreshing, pullContentStyle, pullHandlers, refresh: refreshHome } = useGestures(initializeRealData, feedContainerRef);
+    const { pull, isRefreshing, pullContentStyle, pullTarget, pullHandlers, refresh: refreshHome } = useGestures(initializeRealData, feedContainerRef);
 
     useSwipePager(feedContainerRef, !isAuthChecking);
 
@@ -1169,6 +1169,7 @@ const App: React.FC = () => {
                                         ref={feedContainerRef}
                                         className="w-full h-full overflow-y-scroll snap-y snap-mandatory no-scrollbar overscroll-behavior-y-contain touch-pan-y rounded-b-[20px] relative z-20 bg-black shadow-[0_-20px_60px_rgba(0,0,0,0.8)]"
                                         style={{ overflowAnchor: 'none', ...pullContentStyle }}
+                                        {...pullTarget}
                                         {...pullHandlers}
                                         onScroll={(e) => {
                                             const el = e.currentTarget;

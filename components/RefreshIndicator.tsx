@@ -73,7 +73,8 @@ export const RefreshIndicator: React.FC<{
     const live = phase !== 'idle' || isRefreshing;
     const ready = isRefreshing || phase === 'ready';
 
-    // The gap and the edge follow the same CSS variables as the content (no lag behind it).
+    // The gap and the edge follow the pull's CSS variables, written on this element (`data-pull-indicator`) in the
+    // same frame as the content's (no lag behind it).
     const Y = `var(${pull.yVar}, 0px)`;
     const N = `var(${pull.nVar}, 0)`;
     const atEdge = `calc(${rest}px + ${Y})`;
@@ -94,7 +95,7 @@ export const RefreshIndicator: React.FC<{
     const label = isRefreshing ? 'Refreshing...' : ready ? 'Release to refresh' : 'Pull to refresh';
 
     return (
-        <div className={`absolute inset-x-0 pointer-events-none ${className}`} style={{ top, ...vars }} role="status">
+        <div data-pull-indicator={pull.id} className={`absolute inset-x-0 pointer-events-none ${className}`} style={{ top, ...vars }} role="status">
             {live && <span className="sr-only">{label}</span>}
             {/* The header band above the content's resting edge: the dots show behind it too. */}
             {rest > 0 && <div className="absolute inset-x-0 top-0" style={{ ...DOTS, height: rest, opacity: `min(1, ${N} / 24)`, transition: move(['opacity']) }} />}

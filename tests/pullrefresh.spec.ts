@@ -114,3 +114,35 @@ test('the dotted gap is ready before the pull: the first move already shows dots
   expect(look.img).toContain('radial-gradient');
   await touch(cdp, 'touchEnd');
 });
+
+// Owner 2026-12-17: the pull was slow even on a freshly opened app. Its values were written on the page's root, so
+// every element of the app was restyled on each finger move (~50-95 ms a move on a phone-speed CPU). They are
+// written only on what moves: the content (`[data-pull]`) and the indicator (`[data-pull-indicator]`).
+test('a pull writes its values only on what it moves, never on the whole page', async ({ page }) => {
+  const cdp = await openApp(page);
+  const from = { x: 195, y: 300 };
+  await touch(cdp, 'touchStart', from);
+  for (let i = 1; i <= 10; i++) {
+    await touch(cdp, 'touchMove', { x: from.x, y: from.y + 12 * i });
+    await page.waitForTimeout(16);
+  }
+  const seen = await page.evaluate(() => {
+    const own = (el: Element | null) => (el ? [...(el as HTMLElement).style].filter((p) => p.startsWith('--pull')) : []);
+    // Home's: the indicator being pulled, and the content with its number.
+    const indicator = [...document.querySelectorAll('[data-pull-indicator]')].find((el) => own(el).length > 0) ?? null;
+    const id = indicator?.getAttribute('data-pull-indicator');
+    const content = document.querySelector(`[data-pull="${id}"]`);
+    return {
+      root: own(document.documentElement).length + own(document.body).length,
+      content: own(content).length,
+      indicator: own(indicator).length,
+      // The content's own values don't pass down to what is inside it.
+      inherited: content?.firstElementChild ? getComputedStyle(content.firstElementChild).getPropertyValue(`--pull-${id}`) : 'none',
+    };
+  });
+  await touch(cdp, 'touchEnd');
+  expect(seen.root).toBe(0);
+  expect(seen.content).toBeGreaterThan(0);
+  expect(seen.indicator).toBeGreaterThan(0);
+  expect(seen.inherited.trim()).toBe('');
+});

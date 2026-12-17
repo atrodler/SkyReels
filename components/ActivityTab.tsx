@@ -242,7 +242,7 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
         }
     };
 
-    const { pull, isRefreshing, pullTransform, pullTransitionCss, pullHandlers, refresh: refreshFromDock } = useGestures(loadConvos, listScrollRef);
+    const { pull, isRefreshing, pullTransform, pullTransitionCss, pullTarget, pullHandlers, refresh: refreshFromDock } = useGestures(loadConvos, listScrollRef);
     refreshFromDockRef.current = refreshFromDock;
 
     // Load More Conversations
@@ -603,6 +603,7 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
                 onScroll={handleListScroll}
                 className="flex-1 overflow-y-auto no-scrollbar pb-32 px-3"
                 style={{ transform: pullTransform(), transition: pullTransitionCss }}
+                {...pullTarget}
                 {...pullHandlers}
             >
                 <div ref={listContentRef}>

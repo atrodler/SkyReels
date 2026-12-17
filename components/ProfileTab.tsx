@@ -716,7 +716,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
         refetchProfile(),
         activeFilter ? refetch() : fetchTabData(currentTabId),
     ]);
-    const { pull, isRefreshing, pullTransform, pullTransitionCss, pullHandlers, refresh: refreshFromDock } = useGestures(refreshProfile, scrollContainerRef);
+    const { pull, isRefreshing, pullTransform, pullTransitionCss, pullTarget, pullHandlers, refresh: refreshFromDock } = useGestures(refreshProfile, scrollContainerRef);
     const stickyHeaderRef = useRef<HTMLDivElement>(null);
     const summaryRef = useRef<HTMLDivElement>(null);
     const isRestoringRef = useRef(false);
@@ -1108,7 +1108,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
                 </div>
 
                 {/* Everything below the toolbar follows a pull to refresh (the toolbar stays). */}
-                <div className="relative" style={{ transform: pullTransform(), transition: pullTransitionCss }}>
+                <div className="relative" style={{ transform: pullTransform(), transition: pullTransitionCss }} {...pullTarget}>
                 {/* The glow starts at the screen's top, behind the bar (this layer starts under it). */}
                 <ProfileGlow glow={glow} top={-52} height={glowHeight} />
                 {/* Same layout as the profile card (UserCardModal), so opening it from there is seamless. */}

@@ -129,7 +129,7 @@ const NotificationsMenu = forwardRef<HTMLDivElement, NotificationsMenuProps>(({ 
     }, [isOpen]);
 
     const listScrollRef = useRef<HTMLDivElement>(null);
-    const { pull, isRefreshing, pullTransform, pullTransitionCss, pullHandlers } = useGestures(fetchNotifs, listScrollRef);
+    const { pull, isRefreshing, pullTransform, pullTransitionCss, pullTarget, pullHandlers } = useGestures(fetchNotifs, listScrollRef);
 
     // --- GESTURE HANDLING (swipe right to close) ---
     // Owner 2026-12-17: closing needed too long a swipe. It now closes past 60 px, or with a quick flick, and the
@@ -335,6 +335,7 @@ const NotificationsMenu = forwardRef<HTMLDivElement, NotificationsMenuProps>(({ 
                     className="flex-1 overflow-y-auto no-scrollbar pb-[76px]"
                     onScroll={onListScroll}
                     style={{ transform: pullTransform(), transition: pullTransitionCss }}
+                    {...pullTarget}
                     {...pullHandlers}
                 >
 

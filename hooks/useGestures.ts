@@ -12,6 +12,7 @@ const PULL_SETTLE_MS = 400;
  * and `RefreshIndicator` subscribes to it on its own.
  */
 export type PullStore = {
+   id: number;
    y: number;
    pulling: boolean;
    /** CSS variables: the pull in px, the same as a plain number (for opacities, radii…),
@@ -23,6 +24,11 @@ export type PullStore = {
 };
 
 let nextPullId = 0;
+/** The content's transform and transition variables don't pass down to what is inside it: a change then
+ *  restyles only the moved element, not the whole feed under it. */
+const registerOwnOnly = (name: string) => {
+   try { (CSS as any).registerProperty?.({ name, syntax: '*', inherits: false }); } catch { /* already registered */ }
+};
 const createPullStore = () => {
    const id = ++nextPullId;
    const tf = `--pull-${id}`;
@@ -30,9 +36,22 @@ const createPullStore = () => {
    const yVar = `--pull-${id}-y`;
    const nVar = `--pull-${id}-n`;
    const durVar = `--pull-${id}-d`;
+   registerOwnOnly(tf);
+   registerOwnOnly(tr);
    const listeners = new Set<() => void>();
    let settleTimer: ReturnType<typeof setTimeout> | undefined;
+   // Where the values are written (owner 2026-12-17, the pull was slow even on a fresh app): on the moved content
+   // (`[data-pull]`) and on the indicator (`[data-pull-indicator]`) only. Written on the page's root, as before,
+   // every element of the app was restyled on each finger move (~50-95 ms a move on a phone).
+   const contentSel = `[data-pull="${id}"]`;
+   const indicatorSel = `[data-pull-indicator="${id}"]`;
+   const write = (sel: string, name: string, value: string | null) => {
+      document.querySelectorAll<HTMLElement>(sel).forEach((el) => {
+         if (value === null) el.style.removeProperty(name); else el.style.setProperty(name, value);
+      });
+   };
    const store: PullStore & { set: (y: number, pulling: boolean) => void; tf: string; tr: string } = {
+      id,
       y: 0,
       pulling: false,
       tf,
@@ -45,20 +64,19 @@ const createPullStore = () => {
          if (store.y === y && store.pulling === pulling) return;
          store.y = y;
          store.pulling = pulling;
-         const root = document.documentElement.style;
          clearTimeout(settleTimer);
          // Following the finger: no easing. Let go: the content settles.
-         root.setProperty(tr, pulling ? 'transform 0s' : `transform ${PULL_SETTLE_MS}ms ${PULL_EASE}`);
+         write(contentSel, tr, pulling ? 'transform 0s' : `transform ${PULL_SETTLE_MS}ms ${PULL_EASE}`);
          // The same for the indicator's gap and edge, so they move exactly with the content.
-         root.setProperty(durVar, pulling ? '0ms' : `${PULL_SETTLE_MS}ms`);
-         root.setProperty(yVar, `${y}px`);
-         root.setProperty(nVar, `${y}`);
-         if (y > 0 || pulling) root.setProperty(tf, `translateY(${y}px)`);
-         else if (root.getPropertyValue(tf)) {
+         write(indicatorSel, durVar, pulling ? '0ms' : `${PULL_SETTLE_MS}ms`);
+         write(indicatorSel, yVar, `${y}px`);
+         write(indicatorSel, nVar, `${y}`);
+         if (y > 0 || pulling) write(contentSel, tf, `translateY(${y}px)`);
+         else {
             // Back to 0 with the settle, then no transform at all (a transform also
             // makes a stacking context, and some panes have their own at rest).
-            root.setProperty(tf, 'translateY(0px)');
-            settleTimer = setTimeout(() => { if (!store.y && !store.pulling) root.removeProperty(tf); }, PULL_SETTLE_MS + 20);
+            write(contentSel, tf, 'translateY(0px)');
+            settleTimer = setTimeout(() => { if (!store.y && !store.pulling) write(contentSel, tf, null); }, PULL_SETTLE_MS + 20);
          }
          listeners.forEach((fn) => fn());
       },
@@ -94,7 +112,6 @@ export const usePullState = <T extends string | number | boolean>(pull: PullStor
  */
 export const useGestures = (onRefresh: () => Promise<unknown> | void, scrollContainerRef?: React.RefObject<HTMLElement | null>) => {
    const store = useMemo(createPullStore, []);
-   useEffect(() => () => { [store.tf, store.tr, store.yVar, store.nVar, store.durVar].forEach((v) => document.documentElement.style.removeProperty(v)); }, [store]);
    const [isRefreshing, setIsRefreshing] = useState(false);
    const refreshingRef = useRef(false);
    const touchRef = useRef<{ x: number; y: number; lastY: number; decided: boolean; origin: number | null } | null>(null);
@@ -178,6 +195,8 @@ export const useGestures = (onRefresh: () => Promise<unknown> | void, scrollCont
 
    return {
       pull: store as PullStore,
+      /** Spread on every element the pull moves (the ones styled with `pullTransform` / `pullContentStyle`). */
+      pullTarget: { 'data-pull': store.id } as Record<string, number>,
       pullTransform,
       pullTransitionCss,
       /** Style for the pulled content (when it has no other transform/transition).

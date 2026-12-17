@@ -194,12 +194,12 @@ const FeedCard: React.FC<{
     );
 };
 
-const ExploreGlow = React.forwardRef<HTMLDivElement, { posts: Post[]; visible: boolean; style?: React.CSSProperties }>(({ posts, visible, style }, ref) => {
+const ExploreGlow = React.forwardRef<HTMLDivElement, { posts: Post[]; visible: boolean; style?: React.CSSProperties; pullTarget?: Record<string, number> }>(({ posts, visible, style, pullTarget }, ref) => {
     const pics = posts.slice(0, 3).map(p => p.thumbUrl || p.imageUrl).filter(Boolean) as string[];
     if (!pics.length) return null;
     // Fades in and out with the header's background (300 ms) as Explore is entered / left.
     return (
-        <div ref={ref} data-explore-glow data-visible={visible || undefined} aria-hidden className={`absolute top-0 inset-x-0 h-[150px] z-[5] overflow-hidden pointer-events-none transition-opacity duration-300 ${visible ? 'opacity-100' : 'opacity-0'}`} style={{ WebkitMaskImage: 'linear-gradient(to bottom, #000 35%, transparent)', maskImage: 'linear-gradient(to bottom, #000 35%, transparent)', ...style }}>
+        <div ref={ref} {...pullTarget} data-explore-glow data-visible={visible || undefined} aria-hidden className={`absolute top-0 inset-x-0 h-[150px] z-[5] overflow-hidden pointer-events-none transition-opacity duration-300 ${visible ? 'opacity-100' : 'opacity-0'}`} style={{ WebkitMaskImage: 'linear-gradient(to bottom, #000 35%, transparent)', maskImage: 'linear-gradient(to bottom, #000 35%, transparent)', ...style }}>
             <div className="absolute inset-0 flex opacity-60 scale-125" style={{ filter: 'blur(28px) saturate(1.5)' }}>
                 {pics.map((src, i) => <img key={i} src={src} alt="" className={`h-full object-cover ${i === 0 ? 'flex-[2]' : 'flex-1'} min-w-0`} />)}
             </div>
@@ -572,7 +572,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                            activeTab === 'FEEDS' ? feedsScrollRef :
                            activeTab === 'PEOPLE' ? peopleScrollRef : trendsScrollRef;
 
-    const { pull, isRefreshing, pullTransform, pullTransitionCss, pullHandlers, refresh: refreshFromDock } = useGestures(handleRefresh, activeScrollRef);
+    const { pull, isRefreshing, pullTransform, pullTransitionCss, pullTarget, pullHandlers, refresh: refreshFromDock } = useGestures(handleRefresh, activeScrollRef);
     /** Style of the pane the pull moves (only the visible one moves). */
     const pullPaneStyle = (tab: SubTab, restTransform?: string): React.CSSProperties => {
         const active = activeTab === tab && !isSearchMode;
@@ -1135,6 +1135,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                             onScroll={handleSearchResultsScroll}
                             className="space-y-1.5 px-3 pb-20 overflow-y-auto no-scrollbar flex-1 scroll-container pt-[62px] scroll-pt-[60px] relative z-20 bg-[#050505]"
                             style={{ overflowAnchor: 'none', transform: isSearchMode ? pullTransform('translateY(0px)') : 'translateY(0px)', transition: pullTransitionCss }}
+                            {...pullTarget}
                             {...pullHandlers}
                         >
                             {searchCategory === 'POSTS' && postsView === 'grid' ? (
@@ -1162,12 +1163,14 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                     posts={gridPosts}
                     visible={isTransparentHeader && !exploreError}
                     style={{ transform: isTransparentHeader ? pullTransform() : undefined, transition: `opacity 300ms, ${pullTransitionCss}` }}
+                    pullTarget={pullTarget}
                 />
                 <div 
                     ref={exploreScrollRef} 
                     onScroll={onExploreScroll} 
                     className={`absolute inset-0 overflow-y-auto no-scrollbar pb-32 ${activeTab === 'EXPLORE' ? 'z-10' : 'z-0 pointer-events-none'}`}
                     style={pullPaneStyle('EXPLORE', activeTab === 'EXPLORE' ? 'translateY(0px)' : 'none')}
+                    {...pullTarget}
                     {...(activeTab === 'EXPLORE' ? pullHandlers : {})}
                 >
                     {exploreError && gridPosts.length === 0 ? (
@@ -1221,6 +1224,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                     onScroll={onFeedsScroll}
                     className={`absolute inset-0 scroll-pt-[96px] overflow-y-auto no-scrollbar pb-32 z-20 bg-black ${activeTab === 'FEEDS' ? '' : 'pointer-events-none'}`}
                     style={{ overflowAnchor: 'none', ...pullPaneStyle('FEEDS', 'translateY(0px)') }}
+                    {...pullTarget}
                     {...(activeTab === 'FEEDS' ? pullHandlers : {})}
                 >
                     {showFeedsError ? (
@@ -1247,7 +1251,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                     (their pill goes below it). */}
                 {!isSearchMode && <RefreshIndicator pull={pull} isRefreshing={isRefreshing} pillFrom={52} />}
 
-                <div ref={trendsScrollRef} style={pullPaneStyle('TRENDS')} {...(activeTab === 'TRENDS' ? pullHandlers : {})} className={`absolute inset-0 scroll-pt-[100px] overflow-y-auto no-scrollbar pb-[85px] bg-[#161618] ${activeTab === 'TRENDS' ? 'z-10' : 'z-0 pointer-events-none'}`}>
+                <div ref={trendsScrollRef} style={pullPaneStyle('TRENDS')} {...pullTarget} {...(activeTab === 'TRENDS' ? pullHandlers : {})} className={`absolute inset-0 scroll-pt-[100px] overflow-y-auto no-scrollbar pb-[85px] bg-[#161618] ${activeTab === 'TRENDS' ? 'z-10' : 'z-0 pointer-events-none'}`}>
                     <div className="pt-[52px] flex flex-col min-h-full">
                         <NetworkCard samples={networkDay} nowRate={networkNow} latency={latency} servers={networkHosts?.active ?? null} accounts={networkHosts?.accounts ?? null} />
 
@@ -1273,7 +1277,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                     </div>
                 </div>
 
-                <div ref={peopleScrollRef} data-people-pane style={pullPaneStyle('PEOPLE')} {...(activeTab === 'PEOPLE' ? pullHandlers : {})} className={`absolute inset-0 overflow-y-auto no-scrollbar pb-32 bg-[#050505] ${activeTab === 'PEOPLE' ? 'z-10' : 'z-0 pointer-events-none'}`}>
+                <div ref={peopleScrollRef} data-people-pane style={pullPaneStyle('PEOPLE')} {...pullTarget} {...(activeTab === 'PEOPLE' ? pullHandlers : {})} className={`absolute inset-0 overflow-y-auto no-scrollbar pb-32 bg-[#050505] ${activeTab === 'PEOPLE' ? 'z-10' : 'z-0 pointer-events-none'}`}>
                     <ExplorePeople enabled={!!isOnScreen && isAuthenticated && activeTab === 'PEOPLE'} onUserClick={onUserClick} onOpenPack={onListInfo} />
                 </div>
 
