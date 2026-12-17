@@ -178,7 +178,7 @@ const SideMenu = forwardRef<HTMLDivElement, SideMenuProps>(({
   return (
     <div className={`absolute inset-0 z-[70] overflow-hidden ${!isOpen ? 'pointer-events-none' : 'pointer-events-auto'}`}>
         <div 
-            className={`absolute inset-0 bg-black/40 backdrop-blur-[2px] transition-opacity duration-500 will-change-[opacity] backdrop-layer ${isOpen ? 'opacity-100' : 'opacity-0'}`}
+            className={`absolute inset-0 bg-black/40 backdrop-blur-[2px] transition-[opacity,visibility] duration-500 will-change-[opacity] backdrop-layer ${isOpen ? 'opacity-100' : 'opacity-0 invisible'}`}
             onClick={onClose}
         />
 

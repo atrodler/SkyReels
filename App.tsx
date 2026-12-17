@@ -812,6 +812,7 @@ const App: React.FC = () => {
             }
             panel.style.transform = '';
             panel.style.visibility = '';
+            backdrop.style.visibility = '';
         };
         return {
             move: (dx) => {
@@ -821,6 +822,7 @@ const App: React.FC = () => {
                 panel.style.opacity = '1';
                 panel.style.transform = `translateX(${sign * (width - shown)}px)`;
                 backdrop.style.opacity = String(shown / width);
+                backdrop.style.visibility = 'visible';
             },
             settle: (go) => {
                 if (go) open();
