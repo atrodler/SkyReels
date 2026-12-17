@@ -210,3 +210,36 @@ test('Settings → Text Posts → Background: dark and light colours; the words 
   await expect(card(page)).toHaveAttribute('data-text-light', '');
   await expect(words(page)).toHaveCSS('color', 'rgb(20, 20, 20)');
 });
+
+// Owner 2026-12-17: Serif's quote mark stays at the top left whatever the alignment, under the words, which take the
+// whole space and may sit over it.
+test("Serif's quote mark: top left with any alignment, the words may go over it", async ({ page }) => {
+  for (const textAlign of ['right', 'center']) {
+    await page.evaluate((a) => localStorage.setItem('skyreels_device_settings', JSON.stringify({ textStyle: 'serif', textAlign: a })), textAlign).catch(() => {});
+    if (textAlign === 'right') await open(page, { textStyle: 'serif', textAlign }); else await page.reload();
+    await expect(words(page)).toHaveCSS('text-align', textAlign);
+    const quote = (await card(page).locator('[data-text-quote]').boundingBox())!;
+    const text = (await words(page).locator('..').boundingBox())!;
+    expect(quote.x).toBeLessThan(20);
+    // The words' space starts at the same top as the mark (no room kept for it).
+    expect(Math.abs(text.y - (quote.y + 8))).toBeLessThanOrEqual(2);
+  }
+});
+
+// Owner 2026-12-17: on a light background only the server's name turns a darker green; the pill and the white name
+// stay as they are.
+test('on a light background the server name is a darker green, the pill unchanged', async ({ page }) => {
+  const author = { ...BOB, handle: 'bob.bsky.social' };
+  await mockBluesky(page);
+  await page.route(/app\.bsky\.feed\.(getTimeline|getFeed)\b/, (route) => route.fulfill(json({ feed: [{ post: mockPost('long', author, LONG) }] })));
+  await page.addInitScript(() => { localStorage.setItem('skyreels_hide_text_only', '0'); if (!localStorage.getItem('skyreels_device_settings')) localStorage.setItem('skyreels_device_settings', JSON.stringify({ textBackground: 'stone' })); });
+  await page.goto('/');
+  const server = page.locator('[data-active] [data-on-light] [data-handle-server]');
+  await expect(server).toHaveText('bsky.social');
+  await expect(server).toHaveCSS('color', 'rgb(6, 95, 70)');
+  await expect(page.locator('[data-active] [data-on-light] [data-username-pill] > div').first()).toHaveCSS('background-color', 'rgba(0, 0, 0, 0.25)');
+  // A dark background keeps the usual light green.
+  await page.evaluate(() => localStorage.setItem('skyreels_device_settings', JSON.stringify({ textBackground: 'graphite' })));
+  await page.reload();
+  await expect(page.locator('[data-active] [data-handle-server]').first()).toHaveCSS('color', 'rgb(52, 211, 153)');
+});

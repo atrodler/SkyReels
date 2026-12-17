@@ -100,7 +100,7 @@ const UserHandle: React.FC<UserHandleProps> = ({ handle, variant = 'default', ti
             <div className="h-full w-[1px] bg-white/10"></div>
 
             <div className={`${sm ? 'pl-1.5 pr-2 flex-shrink-0' : 'pl-1.5 pr-2.5'} h-full flex items-center justify-center`}>
-                <span className={`${sm ? 'text-[10px]' : 'text-[11px]'} font-bold leading-none tracking-wide text-emerald-400 pb-px`}>{hostServer}</span>
+                <span data-handle-server className={`${sm ? 'text-[10px]' : 'text-[11px]'} font-bold leading-none tracking-wide text-emerald-400 pb-px`}>{hostServer}</span>
             </div>
 
             {isVerified && <VerifiedBadgeSegment />}

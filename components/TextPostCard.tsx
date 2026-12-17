@@ -125,10 +125,12 @@ const TextPostCard: React.FC<Props> = ({ post, live, textStyle, align, fontFamil
                 <div data-text-grain className="absolute inset-0" style={{ backgroundImage: GRAIN, opacity: light ? 0.1 : 0.125, mixBlendMode: light ? 'multiply' : 'screen', filter: light ? 'invert(1)' : undefined }} />
             </div>
             <div className="absolute flex flex-col pointer-events-none" style={box}>
+                {/* Serif's quote mark: always at the top left, whatever the alignment, on a layer of its own under the
+                    words — they take the whole space and may sit over it (owner 2026-12-17). */}
                 {textStyle === 'serif' && (
-                    <div aria-hidden data-text-quote className="leading-none select-none flex-shrink-0" style={{ color: ink, opacity: 0.45, fontFamily: family, fontSize: 96, height: 54, margin: '-8px 0 4px -4px', textAlign: align === 'right' ? 'right' : align === 'center' ? 'center' : 'left' }}>“</div>
+                    <div aria-hidden data-text-quote className="absolute leading-none select-none" style={{ left: -4, top: -8, color: ink, opacity: 0.45, fontFamily: family, fontSize: 96, height: 54 }}>“</div>
                 )}
-                <div ref={boxRef} className="flex-1 min-h-0 overflow-hidden">
+                <div ref={boxRef} className="relative flex-1 min-h-0 overflow-hidden">
                     {/* Keep the lines clear of the actions column: nothing beside the words above it, its width below. */}
                     <span ref={gapRef} aria-hidden className="float-right w-0" />
                     <span ref={sideRef} aria-hidden className="float-right clear-right" style={{ width: ACTIONS_CLEAR, height: 4000 }} />
