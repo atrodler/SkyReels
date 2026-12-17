@@ -881,7 +881,8 @@ const CreatePostModal: React.FC<CreatePostModalProps> = ({ isOpen, onClose, curr
 
             <SubDrawer id="alt" isOpen={panel === 'alt'} onClose={() => setPanel('')} title="Add alt text">
                 <div className="px-3 flex flex-col gap-3">
-                    <div className="flex gap-3 items-start">
+                    {/* The note is as tall as the picture beside it: no empty gap under it (owner 2026-12-17). */}
+                    <div className="flex gap-3 items-stretch">
                         {altTarget === 'gif' && cur.gif
                             ? <img src={cur.gif.preview} alt="" className="w-[84px] h-[84px] rounded-xl object-cover flex-shrink-0 bg-zinc-800" />
                             : altMedia && (isVideo(altMedia.file)

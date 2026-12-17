@@ -4,7 +4,7 @@ import { Icons } from '../../constants';
 /**
  * The composer's first screen (owner 2026-12-15, `docs/design/composer/video-3.png`): Cancel and Drafts on top,
  * "Upload video or photos" (the phone's gallery), "Record video" and "Take picture" (the camera), and
- * "Skip to text" at the bottom right. Every choice lands in the composer as it was, with the media already in.
+ * "Skip to composer" at the bottom right. Every choice lands in the composer as it was, with the media already in.
  */
 interface Props {
     /** The header pill's classes, shared with the composer's own header. */
@@ -70,7 +70,7 @@ const StartScreen: React.FC<Props> = ({ pill, onCancel, onDrafts, onPick, onSkip
             <div className="flex justify-end px-5 pb-[max(14px,env(safe-area-inset-bottom))] pt-2.5 flex-shrink-0">
                 <button onClick={onSkip} data-start-skip
                     className="h-10 px-4 rounded-full bg-white/10 border border-white/20 text-white text-[14px] font-bold flex items-center gap-2 transition-all active:scale-95 hover:bg-white/15">
-                    <Icons.TextAlignStart size={16} />Skip to text<Icons.ChevronRight size={16} />
+                    <Icons.TextAlignStart size={16} />Skip to composer<Icons.ChevronRight size={16} />
                 </button>
             </div>
 

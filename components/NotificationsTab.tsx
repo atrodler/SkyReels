@@ -1,5 +1,6 @@
 
 import React, { useState, useEffect, useRef, forwardRef, useImperativeHandle, useMemo } from 'react';
+import { swipeShouldClose, type SwipeSample } from '../utils/swipeClose';
 import { useGestures } from '../hooks/useGestures';
 import { RefreshIndicator } from './RefreshIndicator';
 import { Icons } from '../constants';
@@ -43,8 +44,9 @@ const NOTIF_FONT = '-apple-system, BlinkMacSystemFont, "SF Pro Text", Inter, sys
 
 const NotificationsMenu = forwardRef<HTMLDivElement, NotificationsMenuProps>(({ isOpen, onClose, onNotificationClick, onUserClick, onOpenProfile, onOpenPost }, ref) => {
     // Internal Gesture State (For Closing)
-    const [internalDragX, setInternalDragX] = useState(0);
-    const [internalDragY, setInternalDragY] = useState(0);
+    // The finger's sideways drag moves the panel directly (no re-render of the list on every move).
+    const dragXRef = useRef(0);
+    const dragSamplesRef = useRef<SwipeSample[]>([]);
     const [isDragging, setIsDragging] = useState(false);
     const dragStartRef = useRef<{ x: number; y: number } | null>(null);
     const dragAxisRef = useRef<'x' | 'y' | null>(null);
@@ -129,51 +131,49 @@ const NotificationsMenu = forwardRef<HTMLDivElement, NotificationsMenuProps>(({ 
     const listScrollRef = useRef<HTMLDivElement>(null);
     const { pull, isRefreshing, pullTransform, pullTransitionCss, pullHandlers } = useGestures(fetchNotifs, listScrollRef);
 
-    // --- GESTURE HANDLING (Swipe Right or Down to Close) ---
+    // --- GESTURE HANDLING (swipe right to close) ---
+    // Owner 2026-12-17: closing needed too long a swipe. It now closes past 60 px, or with a quick flick, and the
+    // panel follows the finger without re-drawing the list on every move.
+    const setPanelX = (x: number) => { if (menuRef.current) (menuRef.current as HTMLElement).style.transform = `translateX(${x}px)`; };
     const handleTouchStart = (e: React.TouchEvent) => {
         dragStartRef.current = { x: e.touches[0].clientX, y: e.touches[0].clientY };
         dragAxisRef.current = null;
+        dragXRef.current = 0;
+        dragSamplesRef.current = [{ x: e.touches[0].clientX, t: e.timeStamp }];
         setIsDragging(true);
         if (menuRef.current) {
             (menuRef.current as any).style.transition = 'none';
         }
     };
 
-const handleTouchMove = (e: React.TouchEvent) => {
+    const handleTouchMove = (e: React.TouchEvent) => {
         const start = dragStartRef.current;
         if (!start) return;
         const dx = e.touches[0].clientX - start.x;
         const dy = e.touches[0].clientY - start.y;
 
-        // Determine axis on first meaningful movement
-        if (!dragAxisRef.current) {
-            if (Math.abs(dx) > 8 || Math.abs(dy) > 8) {
-                // Only allow horizontal drag (right swipe) to trigger panel movement
-                dragAxisRef.current = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
-            }
+        // Which way, on the first meaningful movement: sideways wins unless it is clearly vertical.
+        if (!dragAxisRef.current && (Math.abs(dx) > 6 || Math.abs(dy) > 8)) {
+            dragAxisRef.current = Math.abs(dx) >= Math.abs(dy) ? 'x' : 'y';
         }
-
-        if (dragAxisRef.current === 'x' && dx > 0) {
-            setInternalDragX(dx);
-            setInternalDragY(0);
-        }
-        // y axis dragging is ignored for panel movement to allow scrolling content normally
+        if (dragAxisRef.current !== 'x') return; // vertical: the list scrolls as usual
+        dragXRef.current = Math.max(0, dx);
+        setPanelX(dragXRef.current);
+        const samples = dragSamplesRef.current;
+        samples.push({ x: e.touches[0].clientX, t: e.timeStamp });
+        if (samples.length > 6) samples.shift();
     };
 
     const handleTouchEnd = () => {
+        const close = dragAxisRef.current === 'x' && swipeShouldClose(dragXRef.current, dragSamplesRef.current);
         setIsDragging(false);
         dragStartRef.current = null;
+        dragAxisRef.current = null;
+        dragXRef.current = 0;
         if (menuRef.current) {
             (menuRef.current as any).style.transition = '';
         }
-
-        // Only close on significant right swipe
-        if (internalDragX > 100) {
-            onClose();
-        } else {
-            setInternalDragX(0);
-            setInternalDragY(0);
-        }
+        if (close) onClose();
     };
 
     // A touch can end without touchend: the phone's back gesture (or anything
@@ -184,9 +184,11 @@ const handleTouchMove = (e: React.TouchEvent) => {
         setIsDragging(false);
         dragStartRef.current = null;
         dragAxisRef.current = null;
-        setInternalDragX(0);
-        setInternalDragY(0);
-        if (menuRef.current) (menuRef.current as any).style.transition = '';
+        dragXRef.current = 0;
+        if (menuRef.current) {
+            (menuRef.current as any).style.transition = '';
+            (menuRef.current as any).style.transform = '';
+        }
     };
     useEffect(() => { if (!isOpen) resetDrag(); }, [isOpen]);
 
@@ -306,11 +308,7 @@ const handleTouchMove = (e: React.TouchEvent) => {
             <div
                 ref={menuRef}
                 className={`absolute inset-y-0 right-0 w-full max-w-[380px] bg-[#050505]/85 backdrop-blur-3xl saturate-150 border-l border-white/10 text-white flex flex-col shadow-[-10px_0_40px_rgba(0,0,0,0.5)] transform transition-all duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] will-change-transform ${isOpen && !isDragging ? 'translate-x-0 opacity-100' : 'translate-x-[110%] opacity-0 invisible'}`}
-                style={isDragging && isOpen ? {
-                    transform: `translateX(${internalDragX}px) translateY(${internalDragY}px)`,
-                    opacity: internalDragY > 0 ? Math.max(0.3, 1 - internalDragY / 300) : 1,
-                    visibility: 'visible'
-                } : undefined}
+                style={isDragging && isOpen ? { transform: 'translateX(0px)', opacity: 1, visibility: 'visible' } : undefined}
                 onTouchStart={handleTouchStart}
                 onTouchMove={handleTouchMove}
                 onTouchEnd={handleTouchEnd}

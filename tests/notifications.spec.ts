@@ -334,3 +334,35 @@ test('no red dot when everything was seen', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Open notifications' }).first()).toBeVisible();
   await expect(page.locator('[data-unread-dot]')).toHaveCount(0);
 });
+
+// Owner 2026-12-17: the panel needed too long a swipe to close. Past 60 px it closes; a short slow drag puts it
+// back. (A quick short flick closes it too: tests/unit/swipeClose.unit.ts — this browser bunches touch moves.)
+test('a short swipe to the right closes the notifications panel', async ({ page }) => {
+  await mockBluesky(page);
+  await page.goto('/');
+  await expect(page.getByText('A portrait photo with a caption').first()).toBeVisible();
+  await page.waitForTimeout(800);
+  const panel = page.locator('div.max-w-\\[380px\\]').filter({ has: page.locator('[data-notif-filters]') });
+  const open = async () => {
+    await page.getByRole('button', { name: 'Open notifications' }).first().click();
+    await expect(panel).toHaveClass(/translate-x-0/);
+    await page.waitForTimeout(600);
+  };
+  const cdp = await page.context().newCDPSession(page);
+  const swipe = async (distance: number, stepMs: number) => {
+    const x = 120, y = 300, steps = 10;
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+    for (let i = 1; i <= steps; i++) {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x + (distance * i) / steps, y }] });
+      await page.waitForTimeout(stepMs);
+    }
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await page.waitForTimeout(700);
+  };
+  await open();
+  await swipe(40, 60); // short and slow: stays open, back in place
+  await expect(panel).toHaveClass(/translate-x-0/);
+  expect(await panel.evaluate((el) => el.style.transform)).toBe('');
+  await swipe(70, 60); // 70 px: closes
+  await expect(panel).toHaveClass(/translate-x-\[110%\]/);
+});

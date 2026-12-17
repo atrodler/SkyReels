@@ -1167,9 +1167,10 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
                         <button
                             onClick={() => fileInputRef.current?.click()}
                             aria-label="Add photos or a video"
-                            className="p-2 pr-0 rounded-xl text-zinc-400 hover:text-white transition-colors shrink-0"
+                            className="p-2 pr-0 rounded-xl text-blue-400 hover:text-blue-300 transition-colors shrink-0"
                         >
-                            <Icons.ImagePlus size={21} />
+                            {/* The composer's own picture button (owner 2026-12-17). */}
+                            <Icons.ImagePlay size={22} />
                         </button>
                         <button
                             onClick={() => setIsGifOpen(true)}

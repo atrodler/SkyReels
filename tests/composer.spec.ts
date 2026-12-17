@@ -190,6 +190,10 @@ test('removing a picture does not crash; ALT text and crop on each picture', asy
   await page.locator('[data-alt-button]').click();
   const alt = page.locator('[data-composer-panel="alt"]');
   await expect(alt.locator('[data-alt-warning]')).toHaveText('Alt text describes images for blind and low-vision users, and helps give context to everyone.');
+  // The note fills the room beside the picture, down to the text box (owner 2026-12-17).
+  const note = (await alt.locator('[data-alt-warning]').boundingBox())!;
+  const thumb = (await alt.locator('img, video').first().boundingBox())!;
+  expect(Math.abs(note.y + note.height - (thumb.y + thumb.height))).toBeLessThan(1);
   await alt.getByRole('textbox', { name: 'Alt text' }).fill('A tiny dot');
   await alt.getByRole('button', { name: 'Save' }).click();
   await expect(page.locator('[data-alt-button]')).toHaveAttribute('aria-label', 'Edit ALT text');
@@ -319,7 +323,7 @@ test('a big photo is made to fit Bluesky\'s 2 MB; a small picture is sent as it 
 });
 
 // The first screen (owner 2026-12-15, docs/design/composer/video-3.png): Cancel · Drafts, upload / record video /
-// take picture, Skip to text bottom right. Every choice lands in the composer as it was, with the media in.
+// take picture, Skip to composer bottom right. Every choice lands in the composer as it was, with the media in.
 const start = (page: Page) => page.locator('[data-composer-start]');
 const openStart = async (page: Page) => {
   const { state } = await mockBluesky(page);
@@ -333,7 +337,7 @@ const openStart = async (page: Page) => {
 };
 const fixture = (name: string) => new URL(`./fixtures/${name}`, import.meta.url).pathname;
 
-test('the first screen: Cancel and Drafts on top, three ways to add media, Skip to text bottom right', async ({ page }) => {
+test('the first screen: Cancel and Drafts on top, three ways to add media, Skip to composer bottom right', async ({ page }) => {
   await openStart(page);
   const sheet = (await composer(page).boundingBox())!;
   const cancel = (await start(page).locator('[data-cancel-button]').boundingBox())!;
@@ -359,7 +363,7 @@ test('the first screen: Cancel and Drafts on top, three ways to add media, Skip 
     expect(r.y + r.height).toBeLessThanOrEqual(sheet.y + sheet.height);
     await expect(page.locator(b)).toBeInViewport({ ratio: 1 });
   }
-  // Skip to text: the composer, empty, at the same half height, without the keyboard.
+  // Skip to composer: the composer, empty, at the same half height, without the keyboard.
   await page.locator('[data-start-skip]').click();
   await expect(start(page)).toHaveCount(0);
   await expect(text(page)).toHaveValue('');

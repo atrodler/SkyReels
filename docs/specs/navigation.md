@@ -42,6 +42,8 @@ Owner 2026-12-06 (the rows changed 2026-12-11, see *Notifications panel* below: 
 
 ## Notifications panel (look, owner 2026-12-11)
 
+**Closing with a swipe to the right** (owner 2026-12-17: it needed too long a swipe): past 60 px, or a quick flick past 20 px (`utils/swipeClose.ts`, unit test `tests/unit/swipeClose.unit.ts`); a shorter, slow drag puts it back. The panel follows the finger by setting its `transform` directly, without re-drawing the list on every move (`tests/notifications.spec.ts`, "a short swipe to the right…").
+
 Design: `docs/design/notifications/options-5.png` (rounds 1–5 in the same folder). **Unchanged on purpose:** the panel's width, how it opens, the close button, the bell, swipe right to close (no swipe on rows: that gesture is the panel's).
 
 - **Data** (`getNotifications(cursor)` in `services/atp.ts`): batches of 50; older ones load while scrolling down, with no limit (owner 2026-12-11: every notification Bluesky has; a list too short to scroll keeps loading by itself); every Bluesky reason has its own type (`like`/`like-via-repost` LIKE, `repost`/`repost-via-repost` REPOST, `reply` COMMENT, `quote` QUOTE, `mention` MENTION, `follow` FOLLOW, `subscribed-post` POST, `starterpack-joined`, `verified`/`unverified`; before, mentions and starter packs showed as "followed you"). `postUri` = the post it is about (the liked / reposted / replied-to / quoted one; a mention or a new post is its own); the posts are read with `getPosts` (25 at a time) for the picture, text and counts (`post`, `own`). Those reads are optional: if they fail the rows have no picture.
