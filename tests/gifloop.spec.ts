@@ -53,8 +53,12 @@ test('a GIF in a reply, opened from the comments, plays over and over', async ({
   await expect(actions).toBeVisible();
   await page.waitForLoadState('networkidle');
   await actions.locator('button').nth(2).click();
+  // This browser, like Chrome for Android, says it "maybe" plays HLS itself; the viewer still uses hls.js (a blob:
+  // source), as the full view does — the browser's own player often stayed on the first frame (owner 2026-12-17).
   await page.getByRole('button', { name: 'Play video' }).first().click();
   const video = page.locator('video[controls]').first();
   await expect(video).toBeAttached();
+  expect(await video.evaluate((v: HTMLVideoElement) => v.canPlayType('application/vnd.apple.mpegurl'))).not.toBe('');
+  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.currentSrc)).toMatch(/^blob:/);
   await loops(video);
 });

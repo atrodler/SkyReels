@@ -163,27 +163,35 @@ export const ReplyQuoteCard: React.FC<{ quote: Post | null; onOpen?: (post: Post
 /** A video from Bluesky (an HLS playlist): native where the browser plays HLS, hls.js elsewhere. */
 const HlsVideo: React.FC<{ src: string; poster?: string; active: boolean }> = ({ src, poster, active }) => {
     const ref = useRef<HTMLVideoElement>(null);
+    const activeRef = useRef(active);
+    activeRef.current = active;
     useEffect(() => {
         const video = ref.current;
         if (!video) return;
         // A GIF that stops just before its end starts over (utils/endStall.ts).
         const unwatch = watchEndStall(video);
-        if (!/\.m3u8(\?|$)/.test(src) || video.canPlayType('application/vnd.apple.mpegurl')) { video.src = src; return unwatch; }
+        const start = () => { if (activeRef.current) video.play().catch(() => { /* needs a tap */ }); };
+        const useOwn = () => { video.src = src; start(); };
+        if (!/\.m3u8(\?|$)/.test(src)) { useOwn(); return unwatch; }
+        // Like the full post view (hooks/useVideoPlayback.ts): hls.js first, the browser's own HLS only where
+        // hls.js can't run (iPhone). Chrome for Android says it "maybe" plays HLS itself, and then often stayed
+        // on the first frame (owner 2026-12-17).
         let hls: { destroy: () => void } | null = null, cancelled = false;
         loadHls().then((Hls) => {
             if (cancelled) return;
-            if (!Hls.isSupported()) { video.src = src; return; }
+            if (!Hls.isSupported()) { useOwn(); return; }
             const h = new Hls({ maxBufferLength: 20 });
+            h.on(Hls.Events.MANIFEST_PARSED, start);
             h.loadSource(src);
             h.attachMedia(video);
             hls = h;
-        }).catch(() => { if (!cancelled) video.src = src; });
+        }).catch(() => { if (!cancelled) useOwn(); });
         return () => { cancelled = true; unwatch(); try { hls?.destroy(); } catch { /* gone */ } };
     }, [src]);
     useEffect(() => {
         const video = ref.current;
         if (!video) return;
-        if (active) video.play().catch(() => { /* needs a tap */ });
+        if (active) { if (video.currentSrc || video.src) video.play().catch(() => { /* needs a tap */ }); }
         else video.pause();
     }, [active]);
     return (
