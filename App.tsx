@@ -6,6 +6,7 @@ import type { ProfileSwipeHandle } from './components/ProfileTab';
 import type { MessagesSwipeHandle } from './components/ActivityTab';
 import ReportDrawer from './components/ReportDrawer';
 import MembershipDrawer from './components/MembershipDrawer';
+import AccountsDrawer from './components/AccountsDrawer';
 import HomeFeedSelector from './components/HomeFeedSelector';
 
 // Lazy-loaded tabs — not needed on first paint; each becomes its own JS chunk
@@ -97,7 +98,7 @@ const App: React.FC = () => {
         isExploreTopicsOpen, setIsExploreTopicsOpen, isFeedsTopicsOpen, setIsFeedsTopicsOpen, isNotifDetailsOpen, setIsNotifDetailsOpen,
         isProfileMenuOpen, setIsProfileMenuOpen,
         reportTarget,
-        membershipTarget, setMembershipTarget,
+        membershipTarget, setMembershipTarget, isAccountsOpen, setIsAccountsOpen,
 
         viewingUser, setViewingUser,
         profileUser, setProfileUser,
@@ -556,7 +557,7 @@ const App: React.FC = () => {
         setShareDrawerOpen(false); setContextMenuOpen(false); setIsIdentityDetailsOpen(false); setIsLinksDrawerOpen(false);
         setIsManageFeedsOpen(false); setIsSettingsOpen(false); setIsLibraryDrawerOpen(false); setIsExploreTopicsOpen(false); setIsNotifDetailsOpen(false);
         setIsFeedsTopicsOpen(false); setIsProfileMenuOpen(false); setIsFollowsDrawerOpen(false); setSelectedFeedInfo(null);
-        setSelectedListInfo(null); setViewingQuotedPost(null); setMembershipTarget(null);
+        setSelectedListInfo(null); setViewingQuotedPost(null); setMembershipTarget(null); setIsAccountsOpen(false);
     };
     const handleNavigateToProfile = (user: User) => { closeOverlays(); setProfileSelectedPost(null); setProfileUser(user); setPreviousTabIndex(activeIndex); scrollToPage(3, true); };
     /** A profile's Message button: their chat on Messages, or a notice (and we stay on the profile) when
@@ -1002,7 +1003,7 @@ const App: React.FC = () => {
     useImagePreload(currentFeedPosts, activeFeedItemIndex, 5);
 
     // Drawers other than the side menu / notifications panel (see MainHeader).
-    const isOtherDrawerOpen = !!viewingUser || !!selectedFeedInfo || !!selectedListInfo || isCreateModalOpen || isCommentDrawerOpen || isShareDrawerOpen || isContextMenuOpen || isEditProfileOpen || isIdentityDetailsOpen || isLinksDrawerOpen || isManageFeedsOpen || isSettingsOpen || isLibraryDrawerOpen || isExploreTopicsOpen || isNotifDetailsOpen || isProfileMenuOpen || isFollowsDrawerOpen || !!reportTarget || !!membershipTarget;
+    const isOtherDrawerOpen = !!viewingUser || !!selectedFeedInfo || !!selectedListInfo || isCreateModalOpen || isCommentDrawerOpen || isShareDrawerOpen || isContextMenuOpen || isEditProfileOpen || isIdentityDetailsOpen || isLinksDrawerOpen || isManageFeedsOpen || isSettingsOpen || isLibraryDrawerOpen || isExploreTopicsOpen || isNotifDetailsOpen || isProfileMenuOpen || isFollowsDrawerOpen || !!reportTarget || !!membershipTarget || isAccountsOpen;
     // The Feeds tab's topic grid (isFeedsTopicsOpen) is not in this list: it is part of the page, so the menu
     // and bell stay sharp over it (owner 2026-12-08).
     // An open chat is a screen of the Messages tab, not a drawer: the top buttons stay normal.
@@ -1090,7 +1091,6 @@ const App: React.FC = () => {
                     onManageFeeds={handleManageFeeds}
                     onOpenSearch={handleOpenSearch}
                     currentUser={currentUserProfile}
-                    onAddAccount={() => { setIsMenuOpen(false); setIsAddingAccount(true); switchToPage(0, true); }}
                 />
                 </Suspense>
                 <Suspense fallback={null}><NotificationsMenu
@@ -1317,6 +1317,14 @@ const App: React.FC = () => {
                 <ExitHint />
                 <ReportDrawer />
                 <MembershipDrawer />
+                <AccountsDrawer
+                    currentUser={currentUserProfile}
+                    onAddAccount={() => { setIsAccountsOpen(false); setIsMenuOpen(false); setIsAddingAccount(true); switchToPage(0, true); }}
+                    onViewProfile={(user, isActive) => {
+                        if (isActive) { closeOverlays(); switchToPage(TAB.PROFILE, true); }
+                        else handleNavigateToProfile(user);
+                    }}
+                />
 
                 <Notices />
                 <GlobalModals

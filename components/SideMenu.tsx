@@ -1,10 +1,9 @@
 
 import React, { useState, useRef, forwardRef, useImperativeHandle, useEffect } from 'react';
 import { Icons } from '../constants';
-import AnimatedDropdown from './AnimatedDropdown';
 import { User } from '../types';
 import { useAppStore } from '../store/useAppStore';
-import { logout as atpLogout, signedInUser } from '../services/atp';
+import { signedInUser } from '../services/atp';
 
 interface SideMenuProps {
   /** Unread messages (no requests, no muted chats) for the Messages row's badge. */
@@ -23,7 +22,6 @@ interface SideMenuProps {
     settings?: Record<string, any>;
     onSettingChange?: (id: string, value: any) => void;
     onDiscoverFeeds?: () => void;
-    onAddAccount?: () => void;
     onManageFeeds?: () => void;
     onOpenLibrary?: () => void;
     feeds?: any[];
@@ -115,12 +113,10 @@ const SideMenu = forwardRef<HTMLDivElement, SideMenuProps>(({
     onDiscoverFeeds,
     onOpenSearch,
     currentUser,
-    onAddAccount,
     unreadMessages = 0
 }, ref) => {
-  const { accounts, switchAccount } = useAppStore();
+  const { isAccountsOpen, setIsAccountsOpen } = useAppStore();
   const user = currentUser || signedInUser();
-  const [showUserSwitcher, setShowUserSwitcher] = useState(false);
   
   const [internalDragX, setInternalDragX] = useState(0); 
   const [isDragging, setIsDragging] = useState(false);
@@ -128,12 +124,6 @@ const SideMenu = forwardRef<HTMLDivElement, SideMenuProps>(({
   
   const menuRef = useRef<HTMLDivElement>(null);
   useImperativeHandle(ref, () => menuRef.current!);
-
-  const handleSwitchAccount = async (did: string) => {
-      if (did === user.id) return;
-      await switchAccount(did);
-      setShowUserSwitcher(false);
-  };
 
   const handleNavigation = (action: () => void) => {
       action();
@@ -191,80 +181,34 @@ const SideMenu = forwardRef<HTMLDivElement, SideMenuProps>(({
             onTouchEnd={handleTouchEnd}
             onTouchCancel={resetDrag}
         >
-            <div className="flex-shrink-0 px-3 pt-[7px] pb-2 z-20 flex items-center gap-3">
+            <div className="flex-shrink-0 px-3 pt-[7px] pb-1 z-20 flex items-center gap-3">
                 {/* Spacer for global fixed Menu button */}
                 <div className="w-[40px] h-[40px] flex-shrink-0" />
 
-                <div className="relative flex-1 min-w-0">
-                    <button 
-                        onClick={() => setShowUserSwitcher(!showUserSwitcher)}
-                        className={`w-full flex items-center gap-3 p-1.5 pr-3 rounded-2xl border transition-all active:scale-[0.98] group ${showUserSwitcher ? 'bg-white/10 border-white/20' : 'bg-white/5 border-white/5 hover:bg-white/10 hover:border-white/10'}`}
-                    >
-                        <div className="relative flex-shrink-0">
-                            <div className="w-9 h-9 rounded-full p-[1.5px] bg-gradient-to-tr from-white/20 to-white/5 border border-white/10">
-                                <img src={user.avatarUrl} className="w-full h-full rounded-full bg-gray-800 object-cover" alt="" />
-                            </div>
-                            <div className="absolute -bottom-0.5 -right-0.5 bg-[#09090b] rounded-full p-[1.5px]">
-                                <div className="w-2.5 h-2.5 bg-green-500 rounded-full border border-green-400/20 shadow-[0_0_5px_rgba(34,197,94,0.5)]"></div>
-                            </div>
-                        </div>
-                        
-                        <div className="flex flex-col items-start min-w-0 flex-1">
-                            <span className="text-[13px] font-bold text-white truncate w-full text-left leading-tight group-hover:text-blue-200 transition-colors">
-                                {user.displayName}
-                            </span>
-                            <span className="text-[10px] font-medium text-gray-400 truncate w-full text-left leading-none mt-0.5 font-mono">
-                                @{user.handle.split('.')[0]}
-                            </span>
-                        </div>
-
-                        <div className={`w-6 h-6 rounded-full bg-white/5 flex items-center justify-center transition-all flex-shrink-0 ${showUserSwitcher ? 'bg-white/20 text-white rotate-180' : 'text-gray-500 group-hover:text-white'}`}>
-                            <Icons.ChevronDown size={14} />
-                        </div>
-                    </button>
-
-                    <AnimatedDropdown 
-                        isOpen={showUserSwitcher}
-                        className="absolute top-full left-0 right-0 mt-2 bg-[#1a1a1a] border border-white/10 rounded-2xl shadow-2xl overflow-hidden z-[60] origin-top"
-                    >
-                        <div className="p-1.5 space-y-0.5 max-h-[300px] overflow-y-auto no-scrollbar">
-                            {accounts.map(acc => (
-                                <div key={acc.id} className="relative group/acc">
-                                    <button 
-                                        onClick={() => handleSwitchAccount(acc.id)}
-                                        className={`w-full flex items-center gap-3 p-2 rounded-xl transition-colors ${acc.id === user.id ? 'bg-white/10' : 'hover:bg-white/5'}`}
-                                    >
-                                        <img src={acc.avatarUrl} className="w-8 h-8 rounded-full border border-white/10" alt="" />
-                                        <div className="text-left flex-1 overflow-hidden">
-                                            <div className="text-xs font-bold text-white truncate">{acc.displayName}</div>
-                                            <div className="text-[10px] text-gray-500 truncate">{acc.handle}</div>
-                                        </div>
-                                        {acc.id === user.id && <Icons.Check size={14} className="text-blue-500" />}
-                                    </button>
-                                    {acc.id !== user.id && (
-                                        <button 
-                                            onClick={(e) => { e.stopPropagation(); atpLogout(acc.id); }}
-                                            className="absolute right-2 top-1/2 -translate-y-1/2 opacity-0 group-hover/acc:opacity-100 p-1.5 hover:text-red-400 transition-all text-gray-500"
-                                        >
-                                            <Icons.LogOut size={12} />
-                                        </button>
-                                    )}
-                                </div>
-                            ))}
-
-                            <div className="h-[1px] bg-white/5 my-1 mx-2" />
-                            <button 
-                                onClick={() => handleNavigation(() => onAddAccount?.())}
-                                className="w-full text-left px-3 py-2.5 text-[11px] font-bold text-gray-400 hover:text-white hover:bg-white/5 rounded-xl flex items-center gap-2 transition-colors"
-                            >
-                                <Icons.Plus size={14} /> Add Account
-                            </button>
-                        </div>
-                    </AnimatedDropdown>
-                </div>
+                {/* The account card opens the Accounts drawer (design "C2", owner 2026-12-17, docs/design/accounts/). */}
+                <button
+                    onClick={() => setIsAccountsOpen(true)}
+                    data-account-card
+                    className={`flex-1 min-w-0 flex items-center gap-3 p-1.5 pr-2 rounded-2xl border transition-all active:scale-[0.98] ${isAccountsOpen ? 'bg-white/10 border-white/20' : 'bg-white/5 border-white/5'}`}
+                >
+                    <div className="w-9 h-9 flex-shrink-0 rounded-full p-[1.5px] bg-gradient-to-tr from-white/20 to-white/5 border border-white/10">
+                        <img src={user.avatarUrl} className="w-full h-full rounded-full bg-gray-800 object-cover" alt="" />
+                    </div>
+                    <div className="flex flex-col items-start min-w-0 flex-1">
+                        <span className="text-[13px] font-bold text-white truncate w-full text-left leading-tight">
+                            {user.displayName}
+                        </span>
+                        <span className="text-[11px] text-zinc-400 truncate w-full text-left leading-tight mt-0.5">
+                            @{user.handle.replace(/^@/, '')}
+                        </span>
+                    </div>
+                    <div className="w-6 h-6 rounded-full bg-white/5 text-zinc-400 flex items-center justify-center flex-shrink-0">
+                        <Icons.ChevronsUpDown size={13} />
+                    </div>
+                </button>
             </div>
 
-            <div className="flex-1 overflow-y-auto no-scrollbar py-2">
+            <div className="flex-1 overflow-y-auto no-scrollbar pb-2">
                 <CategoryLabel>Personal</CategoryLabel>
                 <div className="space-y-0.5">
                     <MenuRow 

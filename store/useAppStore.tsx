@@ -54,6 +54,9 @@ interface AppState {
    membershipTarget: { kind: 'lists' | 'packs'; user: User } | null;
    setMembershipTarget: (target: { kind: 'lists' | 'packs'; user: User } | null) => void;
    setReportTarget: (target: ReportTarget | null) => void;
+   /** The Accounts drawer, opened from the side menu's account card (AccountsDrawer). */
+   isAccountsOpen: boolean;
+   setIsAccountsOpen: (open: boolean) => void;
 
    // Global Context Objects
    viewingUser: User | null;
@@ -143,6 +146,7 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
    const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
    const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null);
    const [membershipTarget, setMembershipTarget] = useState<{ kind: 'lists' | 'packs'; user: User } | null>(null);
+   const [isAccountsOpen, setIsAccountsOpen] = useState(false);
 
    const [viewingUser, setViewingUser] = useState<User | null>(null);
    const [profileUser, setProfileUser] = useState<User | null>(null);
@@ -204,6 +208,7 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
          isNotifDetailsOpen, setIsNotifDetailsOpen,
          isProfileMenuOpen, setIsProfileMenuOpen,
          reportTarget, setReportTarget, membershipTarget, setMembershipTarget,
+         isAccountsOpen, setIsAccountsOpen,
 
          viewingUser, setViewingUser, profileUser, setProfileUser, profileMenuUser, setProfileMenuUser,
          identityUser, setIdentityUser, activeLinksUser, setActiveLinksUser,

@@ -61,10 +61,11 @@ test('a failed account switch keeps using the account on screen', async ({ page 
   await feedLoaded(page);
 
   await openMenu(page);
-  await page.getByRole('button', { name: /Alice Mock/ }).first().click();
-  await page.getByRole('button', { name: /Bob Mock/ }).first().click();
+  await page.locator('[data-account-card]').click();
+  await page.locator('[data-account-row="bob.mock.test"]').getByRole('button', { name: 'Switch' }).click();
   await expect.poll(() => bobAttempts).toBeGreaterThan(0);
   await page.waitForTimeout(1000);
+  await page.keyboard.press('Escape'); // the Accounts drawer
   await page.getByRole('button', { name: 'Close menu' }).first().click();
 
   const request = page.waitForRequest((r) => r.url().includes('getPostThread') && r.method() === 'GET');
@@ -79,9 +80,9 @@ test('a successful account switch loads the other account', async ({ page }) => 
   await feedLoaded(page);
 
   await openMenu(page);
-  await page.getByRole('button', { name: /Alice Mock/ }).first().click();
+  await page.locator('[data-account-card]').click();
   const reloaded = page.waitForEvent('load');
-  await page.getByRole('button', { name: /Bob Mock/ }).first().click();
+  await page.locator('[data-account-row="bob.mock.test"]').getByRole('button', { name: 'Switch' }).click();
   await reloaded;
   await feedLoaded(page);
 
@@ -120,8 +121,8 @@ test('adding an account: no dock, menu or bell, only an X where the bell is; the
   await page.waitForTimeout(600);
   const bell = (await page.getByRole('button', { name: 'Open notifications' }).first().boundingBox())!;
   await openMenu(page);
-  await page.getByRole('button', { name: /Alice Mock/ }).first().click();
-  await page.getByRole('button', { name: 'Add Account' }).click();
+  await page.locator('[data-account-card]').click();
+  await page.getByRole('button', { name: 'Add another account' }).click();
   const cancel = page.getByRole('button', { name: 'Cancel adding account' });
   await expect(cancel).toBeVisible();
   const x = (await cancel.boundingBox())!;
@@ -164,4 +165,36 @@ test('the Sign in with Bluesky button shows only where Bluesky can come back to 
   await page.goto(`http://localhost:${port}/`);
   await expect(page.getByRole('button', { name: 'Sign In' }).first()).toBeVisible();
   await expect(page.getByRole('button', { name: 'Sign in with Bluesky' })).toHaveCount(0);
+});
+
+// The Accounts drawer (Switch: the tests above) (design "C2", owner 2026-12-17, docs/design/accounts/): the side menu's card opens it; the
+// active account first, "Switch" on the others, ⋯ → View profile / Sign out, "Add another account" = the login.
+test('the Accounts drawer lists the accounts, signs one out and goes back to the menu', async ({ page }) => {
+  await mockBluesky(page, { accounts: [ALICE, BOB] });
+  await page.goto('/');
+  await feedLoaded(page);
+  await openMenu(page);
+  const card = page.locator('[data-account-card]');
+  await expect(card).toContainText('@alice.mock.test'); // the whole handle, no pill
+  await card.click();
+  const drawer = page.locator('[data-accounts-drawer]');
+  await expect(drawer).toBeVisible();
+  const rows = drawer.locator('[data-account-row]');
+  await expect(rows).toHaveCount(2);
+  await expect(rows.nth(0)).toContainText('@alice.mock.test');
+  await expect(rows.nth(0)).toContainText('Active');
+  await expect(rows.nth(1).getByRole('button', { name: 'Switch' })).toBeVisible();
+
+  // Back closes the drawer and leaves the menu open.
+  await page.goBack();
+  await expect(drawer).toHaveCount(0);
+  await expect(card).toBeVisible();
+
+  // Sign out of the other account: it leaves the list and the storage, the app stays on Alice.
+  await card.click();
+  await page.getByRole('button', { name: 'More for @bob.mock.test' }).click();
+  await page.locator('[data-account-menu]').getByRole('menuitem', { name: 'Sign out' }).click();
+  await expect(rows).toHaveCount(1);
+  expect((await stored(page)).sessions.map((s) => s.did)).toEqual([ALICE.did]);
+  expect((await stored(page)).active).toBe(ALICE.did);
 });

@@ -32,6 +32,10 @@ Design: owner 2026-12-06, `docs/design/share/options-5.png` (main + Share to), `
 
 Every "Report" in the app (post menu, a reply's menu in the comments, an account's menu, a chat message's long-press menu) calls `setReportTarget({ kind, subject, collection?, preview, demo?, onReported? })` from the store and closes its own menu. Design "R1 compact" (owner 2026-12-05, `docs/design/report/options.png`): one glass sheet, steps fold into a line with "Change": 1 category → 2 reason (Bluesky's own lists, `utils/reportReasons.ts`, the `tools.ozone.report.defs#reason…` types; "Other" skips it) → 3 moderation service (Bluesky + labelers subscribed in Settings that take this kind of report, `serviceAccepts`; chosen automatically when only one; messages always go to Bluesky) → 4 details (300 chars) + Send. `submitReport` in `services/atp.ts` sends it, through `withProxy('atproto_labeler', did)` for other services, with the older `com.atproto.moderation.defs` reason when a service doesn't list the new one (`reasonForService`); a missing cid is looked up. A reported post leaves the feed (`onReported`). `tests/report.spec.ts` (+ the message case in `messages.spec.ts`); the fake server records `createReport` with its `atproto-proxy` header (`state.writes[].proxy`).
 
+## Accounts drawer (`components/AccountsDrawer.tsx`)
+
+From the side menu's account card; see `docs/specs/navigation.md` (*Accounts drawer*).
+
 ## Lists / starter packs drawer (`components/MembershipDrawer.tsx`)
 
 From a profile's ⋯ menu; see `docs/specs/profile.md` (*Profile ⋯ menu*). Same pattern as the Report drawer: opened from the store (`setMembershipTarget`), a portal at `z-[940]`, back step `membership`. `tests/profilemenu.spec.ts`.
