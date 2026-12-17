@@ -18,7 +18,6 @@ import { recordView, HISTORY_SEEN_MS } from '../utils/viewHistory';
 import { feedImageSrc } from '../utils/imageSize';
 import TextPostCard from './TextPostCard';
 import { QuoteCard, QuoteTargetCard, QuoteChip } from './QuoteCard';
-import { textBackgroundFor, textInkFor } from '../utils/textFonts';
 
 // Only access localStorage on client-side
 const FOCUS_EASE = 'cubic-bezier(0.32, 0.72, 0, 1)';
@@ -333,7 +332,6 @@ const FeedItem: React.FC<FeedItemProps> = ({
     // We rely on hoisted videoUrl/imageUrl for displaying media
     const isTextOnly = activePost ? (!activePost.imageUrl && !activePost.videoUrl) : false;
     // A text post on a light background: dark counts, no dark shade at the bottom.
-    const textOnLight = isTextOnly && textInkFor(textBackgroundFor(settings?.textBackground).color).light;
 
     // Check for tutorial visibility
     useEffect(() => {
@@ -949,7 +947,6 @@ const FeedItem: React.FC<FeedItemProps> = ({
                 )}
 
                 <PostActions
-                    onLight={textOnLight}
                     activePost={activePost}
                     shouldHideOverlay={shouldHideOverlay}
                     isStoryMode={isStoryMode}

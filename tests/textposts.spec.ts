@@ -228,7 +228,7 @@ test("Serif's quote mark: top left with any alignment, the words may go over it"
 
 // Owner 2026-12-17: a text post (light ones too) has the same bottom shade as every other post, so the author pill keeps its
 // usual colours (the server's name in the same light green).
-test('on a light background the bottom shade is there and the author pill keeps its colours', async ({ page }) => {
+test('on a light background the bottom shade is there; the author pill and the counts keep their colours', async ({ page }) => {
   const author = { ...BOB, handle: 'bob.bsky.social' };
   await mockBluesky(page);
   await page.route(/app\.bsky\.feed\.(getTimeline|getFeed)\b/, (route) => route.fulfill(json({ feed: [{ post: mockPost('long', author, LONG) }] })));
@@ -247,6 +247,8 @@ test('on a light background the bottom shade is there and the author pill keeps 
   expect(lightShade[0]).toContain('rgba(0, 0, 0, 0) 100%');
   const lightColor = await server.evaluate((el) => getComputedStyle(el).color);
   expect(lightColor).toBe('rgb(52, 211, 153)');
+  // The counts and ⋯ stay white, as on every other post (owner 2026-12-17).
+  await expect(page.locator('[data-active] button[aria-label="More options"]')).toHaveCSS('color', 'rgb(255, 255, 255)');
   // Exactly the same as on a dark background.
   await page.evaluate(() => localStorage.setItem('skyreels_device_settings', JSON.stringify({ textBackground: 'graphite' })));
   await page.reload();
