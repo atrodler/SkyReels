@@ -429,7 +429,7 @@ const App: React.FC = () => {
                 if (isMenuOpen) { setIsMenuOpen(false); setIsPaused(false); return; }
 
                 // 3. Profiles and Chats
-                if (isChatOpen) {
+                if (isChatOpen && activeIndex === TAB.ACTIVITY) {
                     setIsChatOpen(false);
                     if (!isMenuOpen && !isNotificationsOpen) setIsPaused(false);
                     return;
@@ -840,9 +840,10 @@ const App: React.FC = () => {
     // Only once the pager is on screen (not while "Loading..." shows).
     useTabSwipe(mainScrollRef, !isAuthChecking && isAuthenticated && !isFullScreenHeld && !isFocusLocked && !isMenuOpen && !isNotificationsOpen,
         (direction) => {
-            // An open chat has no tabs: sideways = menu / notifications.
-            if (isChatOpen) return panelMover(direction === 1 ? 'right' : 'left');
             const page = mainScrollRef.current ? Math.round(mainScrollRef.current.scrollLeft / mainScrollRef.current.clientWidth) : activeIndex;
+            // An open chat has no tabs: sideways = menu / notifications. Only on Messages: a chat left open there
+            // (the dock went to another page) must not take that page's swipes (owner 2026-12-17).
+            if (isChatOpen && page === TAB.ACTIVITY) return panelMover(direction === 1 ? 'right' : 'left');
             const tabs = page === TAB.SEARCH ? searchTabRef.current
                 : page === TAB.ACTIVITY ? messagesSwipeRef.current
                 : page === TAB.PROFILE ? profileSwipeRef.current

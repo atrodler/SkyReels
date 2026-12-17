@@ -889,3 +889,29 @@ test('an empty chat shows "No messages yet" in the middle; with the keyboard up 
   await page.evaluate(() => (window as any).__keyboard(0, 0));
   await expect.poll(async () => (await back.boundingBox())!.y).toBeCloseTo(before, 0);
 });
+
+// Owner 2026-12-17: after leaving a chat with the dock, swipes on the profile opened the menu or the notifications
+// instead of changing its tabs (the chat stays open behind, on Messages, and its swipes were taken for every page).
+test('a chat left open on Messages does not take the swipes of another page', async ({ page }) => {
+  await mockBluesky(page);
+  await mockChat(page);
+  await openMessages(page);
+  await openLuciaChat(page);
+  await page.locator('div[class*="z-[66]"] button').nth(4).click();
+  await page.waitForTimeout(900);
+  expect(await currentTab(page)).toBe(3);
+  const activeTab = () => page.evaluate(() => [...document.querySelectorAll('[data-profile-tabs] button[aria-pressed="true"]')]
+    .find((b) => b.getBoundingClientRect().width > 0)?.getAttribute('aria-label'));
+  expect(await activeTab()).toBe('Posts');
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 330, y: 450 }] });
+  for (let i = 1; i <= 10; i++) {
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 330 - 25 * i, y: 450 }] });
+    await page.waitForTimeout(16);
+  }
+  await page.waitForTimeout(120);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await page.waitForTimeout(800);
+  expect(await activeTab()).toBe('Reposts');
+  await expect(page.getByRole('button', { name: 'Close notifications' })).toBeHidden();
+});
