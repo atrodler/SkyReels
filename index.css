@@ -422,9 +422,3 @@
 
 @keyframes photo-pan { from { transform: translateX(var(--pan, 0px)); } to { transform: translateX(calc(-1 * var(--pan, 0px))); } }
 
-/* A text post on a light background (Settings → Text Posts → Background): the author line stays readable. */
-[data-on-light] [data-username-pill] > span { color: rgba(20, 20, 20, 0.65); filter: none; }
-/* The server's name (bsky.social…) in a darker green: the light green didn't read on a light background; the pill
-   and the white name stay as they are (owner 2026-12-17). */
-[data-on-light] [data-handle-server] { color: #065f46; }
-[data-on-light] .drop-shadow-md { color: rgba(20, 20, 20, 0.75); filter: none; }

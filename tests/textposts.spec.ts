@@ -226,20 +226,27 @@ test("Serif's quote mark: top left with any alignment, the words may go over it"
   }
 });
 
-// Owner 2026-12-17: on a light background only the server's name turns a darker green; the pill and the white name
-// stay as they are.
-test('on a light background the server name is a darker green, the pill unchanged', async ({ page }) => {
+// Owner 2026-12-17: a light text post has the same bottom shade as every other post, so the author pill keeps its
+// usual colours (the server's name in the same light green).
+test('on a light background the bottom shade is there and the author pill keeps its colours', async ({ page }) => {
   const author = { ...BOB, handle: 'bob.bsky.social' };
   await mockBluesky(page);
   await page.route(/app\.bsky\.feed\.(getTimeline|getFeed)\b/, (route) => route.fulfill(json({ feed: [{ post: mockPost('long', author, LONG) }] })));
   await page.addInitScript(() => { localStorage.setItem('skyreels_hide_text_only', '0'); if (!localStorage.getItem('skyreels_device_settings')) localStorage.setItem('skyreels_device_settings', JSON.stringify({ textBackground: 'stone' })); });
   await page.goto('/');
-  const server = page.locator('[data-active] [data-on-light] [data-handle-server]');
-  await expect(server).toHaveText('bsky.social');
-  await expect(server).toHaveCSS('color', 'rgb(6, 95, 70)');
-  await expect(page.locator('[data-active] [data-on-light] [data-username-pill] > div').first()).toHaveCSS('background-color', 'rgba(0, 0, 0, 0.25)');
-  // A dark background keeps the usual light green.
+  const server = page.locator('[data-active] [data-username-pill]').getByText('bsky.social', { exact: true }).first();
+  await expect(server).toBeVisible();
+  const shade = page.locator('[data-active] [data-bottom-shade]');
+  await expect(shade).toHaveCount(1);
+  const measure = () => page.locator('[data-active] [data-bottom-shade]').evaluate((el) => [getComputedStyle(el).backgroundImage, el.getBoundingClientRect().height]);
+  await expect.poll(async () => (await measure())[1]).toBeGreaterThan(0);
+  const lightShade = await measure();
+  const lightColor = await server.evaluate((el) => getComputedStyle(el).color);
+  expect(lightColor).toBe('rgb(52, 211, 153)');
+  // Exactly the same as on a dark background.
   await page.evaluate(() => localStorage.setItem('skyreels_device_settings', JSON.stringify({ textBackground: 'graphite' })));
   await page.reload();
-  await expect(page.locator('[data-active] [data-handle-server]').first()).toHaveCSS('color', 'rgb(52, 211, 153)');
+  await expect(server).toBeVisible();
+  await expect.poll(measure).toEqual(lightShade);
+  expect(await server.evaluate((el) => getComputedStyle(el).color)).toBe(lightColor);
 });

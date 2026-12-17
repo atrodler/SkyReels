@@ -936,7 +936,8 @@ const FeedItem: React.FC<FeedItemProps> = ({
             )}
 
             {/* Not over a text post's words (they end above the author line; the shade greyed their last lines). */}
-            {!textOnLight && <div style={isTextOnly ? { height: TEXT_POST_BOTTOM + bottomOffset } : undefined} className={`absolute bottom-0 left-0 right-0 ${isTextOnly ? '' : 'h-1/3'} bg-gradient-to-t from-black/80 via-black/30 to-transparent pointer-events-none z-40 transition-opacity duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] ${shouldHideOverlay ? 'opacity-0' : 'opacity-100'}`} />}
+            {/* The bottom shade under the author line, on every post, light text posts too (owner 2026-12-17). */}
+            <div data-bottom-shade style={isTextOnly ? { height: TEXT_POST_BOTTOM + bottomOffset } : undefined} className={`absolute bottom-0 left-0 right-0 ${isTextOnly ? '' : 'h-1/3'} bg-gradient-to-t from-black/80 via-black/30 to-transparent pointer-events-none z-40 transition-opacity duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] ${shouldHideOverlay ? 'opacity-0' : 'opacity-100'}`} />
 
             <div className={`absolute inset-0 pointer-events-none z-50 transition-opacity duration-200 ${shouldHideOverlay ? 'opacity-0' : 'opacity-100'}`}>
                 {activePost.videoUrl && (isPaused || pendingPause) && (
@@ -962,7 +963,7 @@ const FeedItem: React.FC<FeedItemProps> = ({
                     onShareClick={(post) => onShareClick(post)}
                     bottomOffset={bottomOffset}
                 />
-                <div data-on-light={textOnLight ? '' : undefined} className={`absolute bottom-0 right-20 left-[13px] flex flex-col justify-end items-start transition-all duration-300 pointer-events-none`} style={{ paddingBottom: `${16 + bottomOffset}px` }}>
+                <div className={`absolute bottom-0 right-20 left-[13px] flex flex-col justify-end items-start transition-all duration-300 pointer-events-none`} style={{ paddingBottom: `${16 + bottomOffset}px` }}>
                     {repostAbove && (
                         <div data-repost-above="" className="flex items-center gap-1 mb-1.5 ml-12 pl-0.5 text-[10px] font-bold leading-none text-white/75 drop-shadow-md">
                             <Icons.Repeat2 size={11} className="stroke-[2.6]" />@{reposterHandle?.split('.')[0]} reposted
