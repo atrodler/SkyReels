@@ -305,3 +305,40 @@ test("a thread's photos each keep their own pan: no jump when a post settles, an
   expect(back.incoming).toBeGreaterThanOrEqual(left - 20);
   expect(left).toBeLessThan(-15);
 });
+
+// Owner 2026-12-17: moving through a thread, a photo post "blinked" as it settled — drawn hidden for a frame and
+// faded in again, although its picture was already loaded beside it while sliding.
+test("a thread's photo post never blinks when it settles, after a text post", async ({ page }) => {
+  const T2 = view(BOB, 't2', 'Only words in the second post.', ROOT, { likes: 77, replies: 5, reposts: 4 }, 29);
+  const T3 = view(BOB, 't3', 'Third and last post of the thread.', uri(BOB, 't2'), { likes: 9, replies: 1, reposts: 0 }, 28, images('t3a'));
+  await mockBluesky(page);
+  await page.route(/app\.bsky\.feed\.getPostThread/, (route) => {
+    const asked = new URL(route.request().url()).searchParams.get('uri') ?? '';
+    const thread = asked === T2.uri ? node(T2, [node(T3)], node(P1)) : asked === T3.uri ? node(T3, [], node(T2, [], node(P1))) : node(P1, [node(T2, [node(T3)])]);
+    return route.fulfill(json({ thread }));
+  });
+  await page.goto('/');
+  await expect(active(page).locator('[data-thread-dots]')).toHaveAttribute('aria-label', 'Post 1 of 3 in this thread');
+  await page.waitForLoadState('networkidle');
+  await page.waitForTimeout(800);
+  await swipeLeft(page);
+  await expect(active(page).locator('[data-thread-dots]')).toHaveAttribute('aria-label', 'Post 2 of 3 in this thread');
+  await page.waitForTimeout(600);
+  // Every frame from now on: how visible the middle's photo is.
+  await page.evaluate(() => {
+    const seen: number[] = [];
+    (window as any).__photoOpacity = seen;
+    const look = () => {
+      const img = document.querySelector('[data-active] [data-thread-slide] img');
+      if (img) seen.push(parseFloat(getComputedStyle(img).opacity));
+      requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  });
+  await swipeLeft(page);
+  await expect(active(page).locator('[data-thread-dots]')).toHaveAttribute('aria-label', 'Post 3 of 3 in this thread');
+  await page.waitForTimeout(500);
+  const seen: number[] = await page.evaluate(() => (window as any).__photoOpacity);
+  expect(seen.length).toBeGreaterThan(5);
+  expect(Math.min(...seen)).toBe(1);
+});

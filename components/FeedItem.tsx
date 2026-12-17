@@ -263,6 +263,9 @@ const FeedItem: React.FC<FeedItemProps> = ({
     const fit: 'cover' | 'contain' = settings?.videoFit === 'contain' ? 'contain' : (objectFit as 'cover' | 'contain');
     // The photo's small copy when it has enough pixels for this screen (utils/imageSize.ts): same look, less memory.
     const photoSrc = activePost && !activePost.videoUrl ? feedImageSrc(activePost.imageUrl, activePost.thumbUrl, activePost.aspectRatio, fit) : activePost?.imageUrl;
+    // A picture already loaded in this visit (a thread's next post, seen beside it while sliding) is shown from the
+    // very first draw, with no fade from black: the "blink" (owner 2026-12-17).
+    const photoShown = imageLoaded || (!!photoSrc && loadedSrcs.has(photoSrc));
     const autoScroll = !isStoryMode && !!settings?.autoScroll;
     const loopVideo = !isStoryMode && !autoScroll;
 
@@ -376,7 +379,9 @@ const FeedItem: React.FC<FeedItemProps> = ({
         // Again once the post is drawn: before that there is no element to measure.
     }, [!!activePost]);
 
-    useEffect(() => {
+    // Before the post is painted (a layout effect): a thread's next photo, already loaded beside it while sliding,
+    // must not be drawn hidden or at the last post's shape for a frame and fade in again — it "blinked" (owner 2026-12-17).
+    useLayoutEffect(() => {
         if (!activePost) return;
         setLiked(activePost.isLiked);
         setLikesCount(activePost.likesCount);
@@ -856,7 +861,7 @@ const FeedItem: React.FC<FeedItemProps> = ({
                                     src={photoSrc}
                                     alt={activePost.imageAlts?.[0] || `Post by ${activePost.author.displayName}`}
                                     loading={isActive ? "eager" : "lazy"}
-                                    className={`pointer-events-none block w-full h-full transition-opacity duration-200 ${imageLoaded ? 'opacity-100' : 'opacity-0'} object-${fit} ${photoFrame.pans ? 'photo-pan' : ''}`}
+                                    className={`pointer-events-none block w-full h-full transition-opacity duration-200 ${photoShown ? 'opacity-100' : 'opacity-0'} object-${fit} ${photoFrame.pans ? 'photo-pan' : ''}`}
                                     // The slow pan moves the photo (a transform, not object-position: no redraw per frame).
                                     style={{ ['--pan' as any]: photoFrame.pan, animationPlayState: isActive && !isFocused ? 'running' : 'paused', animationDelay: `${-(panTimesRef.current.get(activePost.id) ?? 0)}ms` }}
                                     onLoad={handleImageLoad}
@@ -867,7 +872,7 @@ const FeedItem: React.FC<FeedItemProps> = ({
                                 src={photoSrc}
                                 alt={activePost.imageAlts?.[0] || `Post by ${activePost.author.displayName}`}
                                 loading={isActive ? "eager" : "lazy"}
-                                className={`pointer-events-none block w-full h-full transition-opacity duration-200 ${imageLoaded ? 'opacity-100' : 'opacity-0'} object-${fit}`}
+                                className={`pointer-events-none block w-full h-full transition-opacity duration-200 ${photoShown ? 'opacity-100' : 'opacity-0'} object-${fit}`}
                                 onLoad={handleImageLoad}
                             />
                         ) : textCard(activePost, isActive)}
