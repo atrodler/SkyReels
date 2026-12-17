@@ -226,7 +226,7 @@ test("Serif's quote mark: top left with any alignment, the words may go over it"
   }
 });
 
-// Owner 2026-12-17: a light text post has the same bottom shade as every other post, so the author pill keeps its
+// Owner 2026-12-17: a text post (light ones too) has the same bottom shade as every other post, so the author pill keeps its
 // usual colours (the server's name in the same light green).
 test('on a light background the bottom shade is there and the author pill keeps its colours', async ({ page }) => {
   const author = { ...BOB, handle: 'bob.bsky.social' };
@@ -241,6 +241,10 @@ test('on a light background the bottom shade is there and the author pill keeps 
   const measure = () => page.locator('[data-active] [data-bottom-shade]').evaluate((el) => [getComputedStyle(el).backgroundImage, el.getBoundingClientRect().height]);
   await expect.poll(async () => (await measure())[1]).toBeGreaterThan(0);
   const lightShade = await measure();
+  // The same shade as photo and video posts: a third of the post, fading out (not a short strip with a hard edge).
+  const postHeight = await page.locator('[data-active] [data-bottom-shade]').evaluate((el) => ((el as HTMLElement).offsetParent as HTMLElement).getBoundingClientRect().height);
+  expect(Math.abs((lightShade[1] as number) - postHeight / 3)).toBeLessThan(2);
+  expect(lightShade[0]).toContain('rgba(0, 0, 0, 0) 100%');
   const lightColor = await server.evaluate((el) => getComputedStyle(el).color);
   expect(lightColor).toBe('rgb(52, 211, 153)');
   // Exactly the same as on a dark background.
