@@ -94,8 +94,8 @@ const MenuRow: React.FC<{
     </button>
 );
 
-const CategoryLabel: React.FC<{ children: string }> = ({ children }) => (
-    <div className="flex items-center px-4 pt-4 pb-2 opacity-60">
+const CategoryLabel: React.FC<{ children: string; first?: boolean }> = ({ children, first }) => (
+    <div className={`flex items-center px-4 ${first ? 'pt-2' : 'pt-4'} pb-2 opacity-60`}>
         <div className="w-2 h-[1px] bg-white/60 mr-3"></div>
         <span className="text-[9px] font-black text-white/90 uppercase tracking-[0.15em] whitespace-nowrap mr-3">{children}</span>
         <div className="flex-1 h-[1px] bg-white/10"></div>
@@ -181,35 +181,11 @@ const SideMenu = forwardRef<HTMLDivElement, SideMenuProps>(({
             onTouchEnd={handleTouchEnd}
             onTouchCancel={resetDrag}
         >
-            <div className="flex-shrink-0 px-3 pt-[7px] pb-1 z-20 flex items-center gap-3">
-                {/* Spacer for global fixed Menu button */}
-                <div className="w-[40px] h-[40px] flex-shrink-0" />
-
-                {/* The account card opens the Accounts drawer (design "C2", owner 2026-12-17, docs/design/accounts/). */}
-                <button
-                    onClick={() => setIsAccountsOpen(true)}
-                    data-account-card
-                    className={`flex-1 min-w-0 flex items-center gap-3 p-1.5 pr-2 rounded-2xl border transition-all active:scale-[0.98] ${isAccountsOpen ? 'bg-white/10 border-white/20' : 'bg-white/5 border-white/5'}`}
-                >
-                    <div className="w-9 h-9 flex-shrink-0 rounded-full p-[1.5px] bg-gradient-to-tr from-white/20 to-white/5 border border-white/10">
-                        <img src={user.avatarUrl} className="w-full h-full rounded-full bg-gray-800 object-cover" alt="" />
-                    </div>
-                    <div className="flex flex-col items-start min-w-0 flex-1">
-                        <span className="text-[13px] font-bold text-white truncate w-full text-left leading-tight">
-                            {user.displayName}
-                        </span>
-                        <span className="text-[11px] text-zinc-400 truncate w-full text-left leading-tight mt-0.5">
-                            @{user.handle.replace(/^@/, '')}
-                        </span>
-                    </div>
-                    <div className="w-6 h-6 rounded-full bg-white/5 text-zinc-400 flex items-center justify-center flex-shrink-0">
-                        <Icons.ChevronsUpDown size={13} />
-                    </div>
-                </button>
-            </div>
+            {/* Room for the global X (MainHeader, 7 + 40 px); the menu starts right under it (owner 2026-12-17). */}
+            <div className="flex-shrink-0 h-[50px]" />
 
             <div className="flex-1 overflow-y-auto no-scrollbar pb-2">
-                <CategoryLabel>Personal</CategoryLabel>
+                <CategoryLabel first>Personal</CategoryLabel>
                 <div className="space-y-0.5">
                     <MenuRow 
                         label="Profile" 
@@ -280,6 +256,29 @@ const SideMenu = forwardRef<HTMLDivElement, SideMenuProps>(({
             </div>
 
             <div className="p-2 border-t border-white/5 bg-black/20 backdrop-blur-md">
+                    {/* The account card, at the bottom just above Settings (owner 2026-12-17), opens the Accounts drawer
+                        (design "C2", docs/design/accounts/). */}
+                    <button
+                        onClick={() => setIsAccountsOpen(true)}
+                        data-account-card
+                        className={`w-full min-w-0 flex items-center gap-3 p-1.5 pr-2 rounded-2xl border transition-all active:scale-[0.98] ${isAccountsOpen ? 'bg-white/10 border-white/20' : 'bg-white/5 border-white/5'}`}
+                    >
+                        <div className="w-9 h-9 flex-shrink-0 rounded-full p-[1.5px] bg-gradient-to-tr from-white/20 to-white/5 border border-white/10">
+                            <img src={user.avatarUrl} className="w-full h-full rounded-full bg-gray-800 object-cover" alt="" />
+                        </div>
+                        <div className="flex flex-col items-start min-w-0 flex-1">
+                            <span className="text-[13px] font-bold text-white truncate w-full text-left leading-tight">
+                                {user.displayName}
+                            </span>
+                            <span className="text-[11px] text-zinc-400 truncate w-full text-left leading-tight mt-0.5">
+                                @{user.handle.replace(/^@/, '')}
+                            </span>
+                        </div>
+                        <div className="w-6 h-6 rounded-full bg-white/5 text-zinc-400 flex items-center justify-center flex-shrink-0">
+                            <Icons.ChevronsUpDown size={13} />
+                        </div>
+                    </button>
+                <div className="h-1" />
                 <MenuRow 
                     label="Settings" 
                     icon={Icons.Settings} 
