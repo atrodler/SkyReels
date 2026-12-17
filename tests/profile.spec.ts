@@ -727,3 +727,28 @@ test('someone who already follows me: the Follow button says "Follow back" on th
   await card.getByRole('button', { name: 'Follow back', exact: true }).click();
   await expect(card.getByRole('button', { name: 'Following', exact: true })).toBeVisible();
 });
+
+// Owner 2026-12-17: back from a post opened on a profile returns to the same place in its list, not to its top.
+test('back from a post opened on a profile returns to the same place in its list', async ({ page }) => {
+  await openProfile(page);
+  const scroller = page.locator('div.overflow-y-auto.overflow-x-hidden').first();
+  const max = await scroller.evaluate((el) => el.scrollHeight - el.clientHeight);
+  expect(max).toBeGreaterThan(100);
+  const at = Math.min(300, max);
+  await scroller.evaluate((el, top) => { el.scrollTop = top; }, at);
+  await page.waitForTimeout(300);
+  // A tile that shows on screen now.
+  const tiles = page.locator('[data-profile-tab-content] [data-profile-tile]');
+  const n = await tiles.count();
+  let tile = tiles.first();
+  for (let i = n - 1; i >= 0; i--) {
+    const b = await tiles.nth(i).boundingBox();
+    if (b && b.y > 60 && b.y + b.height < page.viewportSize()!.height - 80) { tile = tiles.nth(i); break; }
+  }
+  await tile.click();
+  await expect(tiles.first()).toBeHidden();
+  await page.goBack();
+  await expect(tiles.first()).toBeVisible();
+  await expect.poll(() => page.locator('div.overflow-y-auto.overflow-x-hidden').first().evaluate((el) => el.scrollTop)).toBeGreaterThan(at - 2);
+  expect(await page.locator('div.overflow-y-auto.overflow-x-hidden').first().evaluate((el) => el.scrollTop)).toBeLessThan(at + 2);
+});

@@ -37,3 +37,7 @@ On a profile card and the full profile. No "Copy link to profile" (owner). **Sea
 ## "Follow back" (owner 2026-12-16)
 
 Option "A" of `docs/design/follows-you/options-1.png` (B chip, C photo badge, D line under the stats were rejected): there is no separate "follows you" mark on a profile; **every Follow button in the app says "Follow back" when that person already follows me** (`viewer.followedBy`), then "Following" once I follow them. One helper, `utils/followLabel.ts` (unit test `tests/unit/followLabel.unit.ts`), used by the profile card (`UserCardModal`), the full profile (`ProfileTab`), Followers / Following (`FollowsDrawer`), Discover → People (`ExplorePeople`), search results (`SearchResults`) and the notifications details drawer (which already said it). A new Follow button must use it too. `tests/profile.spec.ts` ("someone who already follows me…"), `tests/explore.spec.ts`.
+
+## Back from a post keeps the place in the list (owner 2026-12-17)
+
+A post opened from a profile's tab replaces the list on screen (`ProfileTab`'s early return), so the list used to come back at its top. `handleScroll` keeps where it was (`savedScrollRef`, per account) and a `useLayoutEffect` puts it back when the post closes (retrying for up to 600 ms while pictures size the tiles). `tests/profile.spec.ts` ("back from a post…").

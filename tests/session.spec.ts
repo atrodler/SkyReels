@@ -62,7 +62,7 @@ test('a failed account switch keeps using the account on screen', async ({ page 
 
   await openMenu(page);
   await page.locator('[data-account-card]').click();
-  await page.locator('[data-account-row="bob.mock.test"]').getByRole('button', { name: 'Switch' }).click();
+  await page.locator('[data-account-row="bob.mock.test"]').getByText('Switch').click();
   await expect.poll(() => bobAttempts).toBeGreaterThan(0);
   await page.waitForTimeout(1000);
   await page.keyboard.press('Escape'); // the Accounts drawer
@@ -82,7 +82,7 @@ test('a successful account switch loads the other account', async ({ page }) => 
   await openMenu(page);
   await page.locator('[data-account-card]').click();
   const reloaded = page.waitForEvent('load');
-  await page.locator('[data-account-row="bob.mock.test"]').getByRole('button', { name: 'Switch' }).click();
+  await page.locator('[data-account-row="bob.mock.test"]').getByText('@bob.mock.test').click(); // anywhere on the row
   await reloaded;
   await feedLoaded(page);
 
@@ -183,7 +183,7 @@ test('the Accounts drawer lists the accounts, signs one out and goes back to the
   await expect(rows).toHaveCount(2);
   await expect(rows.nth(0)).toContainText('@alice.mock.test');
   await expect(rows.nth(0)).toContainText('Active');
-  await expect(rows.nth(1).getByRole('button', { name: 'Switch' })).toBeVisible();
+  await expect(rows.nth(1).getByText('Switch')).toBeVisible();
 
   // Back closes the drawer and leaves the menu open.
   await page.goBack();

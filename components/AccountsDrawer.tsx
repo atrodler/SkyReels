@@ -111,7 +111,13 @@ const AccountsDrawer: React.FC<Props> = ({ currentUser, onAddAccount, onViewProf
                                 <div
                                     key={u.id}
                                     data-account-row={handleOf(u)}
-                                    className={`flex items-center gap-3 h-16 px-3 rounded-2xl border ${active ? 'bg-white/[.07] border-blue-500/40' : 'bg-white/[.03] border-white/5'}`}
+                                    // The whole row switches (owner 2026-12-17); only ⋯ does something else.
+                                    role={active ? undefined : 'button'}
+                                    tabIndex={active ? undefined : 0}
+                                    aria-label={active ? undefined : `Switch to @${handleOf(u)}`}
+                                    onClick={active ? undefined : () => doSwitch(u)}
+                                    onKeyDown={active ? undefined : (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); doSwitch(u); } }}
+                                    className={`flex items-center gap-3 h-16 px-3 rounded-2xl border ${active ? 'bg-white/[.07] border-blue-500/40' : 'bg-white/[.03] border-white/5 cursor-pointer active:bg-white/[.08] transition-colors'}`}
                                 >
                                     <Avatar user={u} size={40} />
                                     <div className="min-w-0 flex-1">
@@ -121,16 +127,12 @@ const AccountsDrawer: React.FC<Props> = ({ currentUser, onAddAccount, onViewProf
                                     {active ? (
                                         <span className="px-2.5 h-7 rounded-full bg-blue-500/15 text-blue-300 text-[11px] font-bold flex items-center shrink-0">Active</span>
                                     ) : (
-                                        <button
-                                            onClick={() => doSwitch(u)}
-                                            disabled={!!busy}
-                                            className="px-3 h-7 rounded-full bg-white text-black text-[11px] font-bold flex items-center gap-1 shrink-0 active:scale-95 transition-transform disabled:opacity-60"
-                                        >
+                                        <span className={`px-3 h-7 rounded-full bg-white text-black text-[11px] font-bold flex items-center gap-1 shrink-0 ${busy && busy !== u.id ? 'opacity-60' : ''}`} data-switch>
                                             {busy === u.id && <Icons.Loader2 size={12} className="animate-spin" />}Switch
-                                        </button>
+                                        </span>
                                     )}
                                     <button
-                                        onClick={(e) => openMenu(u, e)}
+                                        onClick={(e) => { e.stopPropagation(); openMenu(u, e); }}
                                         aria-label={`More for @${handleOf(u)}`}
                                         className={`w-7 h-7 -mr-1 rounded-full flex items-center justify-center shrink-0 ${menu?.user.id === u.id ? 'bg-white/10 text-white' : 'text-zinc-500'}`}
                                     >

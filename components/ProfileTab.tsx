@@ -720,6 +720,29 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
     const stickyHeaderRef = useRef<HTMLDivElement>(null);
     const summaryRef = useRef<HTMLDivElement>(null);
     const isRestoringRef = useRef(false);
+    // While a post is open the profile's list is not drawn, so it would come back at the top: keep where it was
+    // and go back to the same place when the post closes (owner 2026-12-17).
+    const savedScrollRef = useRef<{ userId: string; top: number } | null>(null);
+    const wasPostOpenRef = useRef(!!selectedPost);
+    useLayoutEffect(() => {
+        const wasOpen = wasPostOpenRef.current;
+        wasPostOpenRef.current = !!selectedPost;
+        const saved = savedScrollRef.current;
+        if (!wasOpen || selectedPost || !saved || saved.userId !== user.id) return;
+        let frame = 0;
+        const started = performance.now();
+        const restore = () => {
+            const el = scrollContainerRef.current;
+            if (!el) return;
+            el.scrollTop = saved.top;
+            setScrollY(el.scrollTop);
+            // Pictures still sizing the tiles can make the list too short for a moment: try again briefly.
+            if (Math.abs(el.scrollTop - saved.top) > 1 && performance.now() - started < 600) frame = requestAnimationFrame(restore);
+        };
+        restore();
+        return () => cancelAnimationFrame(frame);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [selectedPost, user.id]);
 
     const handleTabChange = (newTabId: string) => {
         if (onTabChange) onTabChange(newTabId);
@@ -869,6 +892,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
         if (isRestoringRef.current) return;
         const target = e.currentTarget;
         setScrollY(target.scrollTop);
+        savedScrollRef.current = { userId: user.id, top: target.scrollTop };
 
         if (target.scrollHeight - target.scrollTop - target.clientHeight < 200) {
             if (activeFilter && hasNextPage && !isFetchingNextPage) {
