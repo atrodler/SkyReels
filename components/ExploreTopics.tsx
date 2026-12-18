@@ -276,6 +276,7 @@ export const FeedsTopicIsland: React.FC<{
     const current = topics.find(t => t.id === topic) ?? ALL_FEEDS;
     const CurrentIcon = Icons[current.icon] ?? Icons.Hash;
     const dragY = useRef<number | null>(null);
+    const backdropY = useRef<number | null>(null);
     const gridRef = useRef<HTMLDivElement>(null);
     // Dragging the grid down follows the finger and closes it, like every drawer.
     useSheetDrag(gridRef, isOpen, onClose);
@@ -283,8 +284,21 @@ export const FeedsTopicIsland: React.FC<{
     useEffect(() => {
         if (!isOpen) return;
         const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+        // Any touch or click outside the grid closes it at once (owner 2026-12-18): a tap
+        // anywhere (the header too, not only the dimmed page) or a swipe down from anywhere.
+        // The dimmed page closes on its own (below), so the lifted finger's click can't land
+        // on a feed under it.
+        const onDown = (e: PointerEvent) => {
+            const target = e.target as Element;
+            if (gridRef.current?.contains(target) || target.closest?.('[data-feeds-topics-backdrop]')) return;
+            onClose();
+        };
         window.addEventListener('keydown', onKey);
-        return () => window.removeEventListener('keydown', onKey);
+        window.addEventListener('pointerdown', onDown, true);
+        return () => {
+            window.removeEventListener('keydown', onKey);
+            window.removeEventListener('pointerdown', onDown, true);
+        };
     }, [isOpen, onClose]);
 
     // Dragging the island up opens the grid.
@@ -305,6 +319,13 @@ export const FeedsTopicIsland: React.FC<{
             <div
                 data-feeds-topics-backdrop
                 onClick={onClose}
+                onPointerDown={(e) => { backdropY.current = e.clientY; }}
+                onPointerMove={(e) => {
+                    if (backdropY.current !== null && e.clientY - backdropY.current > ISLAND_DRAG_PX) { backdropY.current = null; onClose(); }
+                }}
+                onPointerUp={() => { backdropY.current = null; }}
+                onPointerCancel={() => { backdropY.current = null; }}
+                style={{ touchAction: 'none' }}
                 className={`absolute inset-0 bg-black/30 backdrop-blur-[2px] transition-opacity duration-[400ms] ${isOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0'}`}
             />
             <div className="absolute left-0 right-0 bottom-3 flex justify-center">

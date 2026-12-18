@@ -483,3 +483,58 @@ test('a feed chosen in My Feeds from another page opens on Home right away', asy
   await expect.poll(page0).toBe(0);
   await expect(pill(page).getByRole('button').first()).not.toHaveClass(/bg-white text-black/);
 });
+
+// Owner 2026-12-18: the topics grid "no se cierra con nada". It closes with a tap anywhere
+// outside it (the dimmed page, the header too) and a swipe down from anywhere.
+test('the Feeds tab topics grid closes with a tap outside it or a swipe down from anywhere', async ({ page }) => {
+  await mockBluesky(page);
+  await page.goto('/');
+  await page.waitForLoadState('networkidle');
+  await page.locator('div[class*="z-[66]"] button').nth(1).click();
+  await page.locator('div[class*="z-[60]"] button').nth(1).click();
+  const island = page.locator('[data-feeds-island]');
+  const grid = page.locator('[aria-label="Feed topics"]');
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', p?: { x: number; y: number }) =>
+    cdp.send('Input.dispatchTouchEvent', { type, touchPoints: p ? [p] : [] });
+  const swipeDown = async (x: number, y: number) => {
+    await touch('touchStart', { x, y });
+    for (let i = 1; i <= 12; i++) { await touch('touchMove', { x, y: y + i * 12 }); await page.waitForTimeout(16); }
+    await touch('touchEnd');
+  };
+  const open = async () => {
+    await island.click();
+    await expect(grid).toHaveAttribute('aria-hidden', 'false');
+    await page.waitForTimeout(500);
+  };
+  const box = async () => (await grid.boundingBox())!;
+
+  // A tap on the dimmed page: closes, and the feed under it is not opened.
+  await open();
+  await page.touchscreen.tap(200, 300);
+  await expect(grid).toHaveAttribute('aria-hidden', 'true');
+  await expect(page.locator('[aria-label="Feed topics"]')).toHaveCount(1);
+  await expect(island).toContainText('All');
+  await page.waitForTimeout(500);
+
+  // A tap on the header, above the dimmed page.
+  await open();
+  await page.touchscreen.tap(200, 20);
+  await expect(grid).toHaveAttribute('aria-hidden', 'true');
+  await page.waitForTimeout(500);
+
+  // A swipe down on the dimmed page.
+  await open();
+  await swipeDown(200, 250);
+  await expect(grid).toHaveAttribute('aria-hidden', 'true');
+  await page.waitForTimeout(500);
+
+  // A swipe down that starts on a topic inside the grid: no topic is chosen.
+  await open();
+  const b = await box();
+  await swipeDown(b.x + b.width / 2, b.y + 60);
+  await page.waitForTimeout(300);
+  await swipeDown(b.x + b.width / 2, b.y + 60);
+  await expect(grid).toHaveAttribute('aria-hidden', 'true');
+  await expect(island).toContainText('All');
+});
