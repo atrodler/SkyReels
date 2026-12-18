@@ -111,6 +111,7 @@ test('the Feeds tab island chooses a topic: its feeds, kept after a reload; back
   // Back closes the grid, the topic stays.
   await page.evaluate(() => { history.back(); });
   await expect(grid).toHaveAttribute('aria-hidden', 'true');
+  await expect.poll(async () => (await grid.boundingBox())!.y).toBeGreaterThanOrEqual(await dockTop());
   await expect(island).toContainText('All');
 
   await island.click();
@@ -508,11 +509,21 @@ test('the Feeds tab topics grid closes with a tap outside it or a swipe down fro
     await page.waitForTimeout(500);
   };
   const box = async () => (await grid.boundingBox())!;
+  // Closed for real: slid down behind the dock, not only marked closed (owner 2026-12-18: it stayed
+  // on screen, undimmed, and taps on its topics went to the page under it).
+  const dockTop = async () => (await page.locator('div[class*="z-[66]"]').first().boundingBox())!.y;
+  const gone = async () => {
+    await expect(grid).toHaveAttribute('aria-hidden', 'true');
+    await expect.poll(async () => (await box()).y, { timeout: 3000 }).toBeGreaterThanOrEqual(await dockTop());
+    await page.waitForTimeout(400);
+    expect((await box()).y).toBeGreaterThanOrEqual(await dockTop());
+    await expect(island).toBeInViewport();
+  };
 
   // A tap on the dimmed page: closes, and the feed under it is not opened.
   await open();
   await page.touchscreen.tap(200, 300);
-  await expect(grid).toHaveAttribute('aria-hidden', 'true');
+  await gone();
   await expect(page.locator('[aria-label="Feed topics"]')).toHaveCount(1);
   await expect(island).toContainText('All');
   await page.waitForTimeout(500);
@@ -520,13 +531,13 @@ test('the Feeds tab topics grid closes with a tap outside it or a swipe down fro
   // A tap on the header, above the dimmed page.
   await open();
   await page.touchscreen.tap(200, 20);
-  await expect(grid).toHaveAttribute('aria-hidden', 'true');
+  await gone();
   await page.waitForTimeout(500);
 
   // A swipe down on the dimmed page.
   await open();
   await swipeDown(200, 250);
-  await expect(grid).toHaveAttribute('aria-hidden', 'true');
+  await gone();
   await page.waitForTimeout(500);
 
   // A swipe down that starts on a topic inside the grid: no topic is chosen.
@@ -535,7 +546,7 @@ test('the Feeds tab topics grid closes with a tap outside it or a swipe down fro
   await swipeDown(b.x + b.width / 2, b.y + 60);
   await page.waitForTimeout(300);
   await swipeDown(b.x + b.width / 2, b.y + 60);
-  await expect(grid).toHaveAttribute('aria-hidden', 'true');
+  await gone();
   await expect(island).toContainText('All');
 });
 

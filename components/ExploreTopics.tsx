@@ -278,7 +278,10 @@ export const FeedsTopicIsland: React.FC<{
     const dragY = useRef<number | null>(null);
     const backdropY = useRef<number | null>(null);
     const gridRef = useRef<HTMLDivElement>(null);
-    // Dragging the grid down follows the finger and closes it, like every drawer.
+    // Dragging the grid down follows the finger and closes it, like every drawer. Its open / closed
+    // place is a class, never an inline style: useSheetDrag clears the inline transform after a drag
+    // and when the grid closes, which left it on screen, closed, with taps going to the page under
+    // it (owner 2026-12-18).
     useSheetDrag(gridRef, isOpen, onClose);
 
     useEffect(() => {
@@ -351,8 +354,7 @@ export const FeedsTopicIsland: React.FC<{
                 role="dialog"
                 aria-label="Feed topics"
                 aria-hidden={!isOpen}
-                className={`absolute left-3 right-3 bottom-3 mx-auto max-w-[456px] rounded-[28px] bg-black/60 backdrop-blur-xl border border-white/10 shadow-[0_8px_30px_rgba(0,0,0,0.45)] p-3 transition-transform duration-[400ms] ease-[cubic-bezier(0.32,0.72,0,1)] will-change-transform ${isOpen ? 'pointer-events-auto' : ''}`}
-                style={{ transform: isOpen ? 'translateY(0)' : 'translateY(calc(100% + 16px))' }}
+                className={`absolute left-3 right-3 bottom-3 mx-auto max-w-[456px] rounded-[28px] bg-black/60 backdrop-blur-xl border border-white/10 shadow-[0_8px_30px_rgba(0,0,0,0.45)] p-3 transition-transform duration-[400ms] ease-[cubic-bezier(0.32,0.72,0,1)] will-change-transform ${isOpen ? 'pointer-events-auto translate-y-0' : 'translate-y-[calc(100%+16px)]'}`}
             >
                 <div className="w-9 h-1 rounded-full bg-white/20 mx-auto mb-3" />
                 <div className="grid grid-cols-4 gap-2">
