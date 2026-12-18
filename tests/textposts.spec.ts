@@ -249,6 +249,10 @@ test('on a light background the bottom shade is there; the author pill and the c
   expect(lightColor).toBe('rgb(52, 211, 153)');
   // The counts and ⋯ stay white, as on every other post (owner 2026-12-17).
   await expect(page.locator('[data-active] button[aria-label="More options"]')).toHaveCSS('color', 'rgb(255, 255, 255)');
+  // The ⋯ sits in a small glass pill, so it reads where the shade doesn't reach (owner 2026-12-18, option B).
+  const pill = (await page.locator('[data-active] [data-more-pill]').boundingBox())!;
+  expect([Math.round(pill.width), Math.round(pill.height)]).toEqual([34, 22]);
+  await expect(page.locator('[data-active] [data-more-pill]')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0.2)');
   // Exactly the same as on a dark background.
   await page.evaluate(() => localStorage.setItem('skyreels_device_settings', JSON.stringify({ textBackground: 'graphite' })));
   await page.reload();
