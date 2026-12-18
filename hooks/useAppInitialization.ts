@@ -45,17 +45,22 @@ export const useAppInitialization = () => {
       checkSession();
    }, [checkSession]);
 
-   const handleLoginSuccess = useCallback(async () => {
+   /** After a sign-in. Returns true when the page is loading again for the new account: then nothing else may
+    *  happen meanwhile (closing the login screen steps back in history, and that navigation cancelled the reload,
+    *  so the account signed in before stayed on screen as the new one's). */
+   const handleLoginSuccess = useCallback((): boolean => {
       // A new account is now the active one: load the page again so nothing from the account on screen before
       // (feeds, notifications… in memory and saved) shows as this one's (owner 2026-12-17).
-      if (!cacheIsFor(getActiveDid())) { reloadForAccount(); return; }
-      const profile = await getCurrentUserProfile();
-      setCurrentUserProfile(profile);
-      setIsAuthenticated(true);
-      
-      const sessions = listSessions();
-      const profiles = await Promise.all(sessions.map(s => getProfile(s.did)));
-      setAccounts(profiles.filter(p => p !== null) as User[]);
+      if (!cacheIsFor(getActiveDid())) { reloadForAccount(); return true; }
+      void (async () => {
+         const profile = await getCurrentUserProfile();
+         setCurrentUserProfile(profile);
+         setIsAuthenticated(true);
+         const sessions = listSessions();
+         const profiles = await Promise.all(sessions.map(s => getProfile(s.did)));
+         setAccounts(profiles.filter(p => p !== null) as User[]);
+      })();
+      return false;
    }, []);
 
    const switchAccountAction = useCallback(async (did: string) => {

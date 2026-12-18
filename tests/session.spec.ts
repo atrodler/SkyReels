@@ -256,9 +256,11 @@ test("after adding an account, the feed is the new account's own, never the one 
   await page.getByRole('button', { name: 'Add another account' }).click();
   await page.getByPlaceholder('alice.bsky.social').first().fill('bob.mock.test');
   await page.locator('input[type="password"]').first().fill('xxxx-xxxx-xxxx-xxxx');
+  const reloaded = page.waitForEvent('load'); // the page loads again for Bob (closing the login screen used to cancel it now and then)
   await page.getByRole('button', { name: 'Sign In' }).first().click();
+  await reloaded;
 
-  await expect.poll(async () => (await stored(page)).active).toBe(BOB.did);
+  expect((await stored(page)).active).toBe(BOB.did);
   await expect(page.getByText('What Bob is shown').first()).toBeVisible();
   await expect(page.getByText('What Alice is shown')).toHaveCount(0);
   expect((await stored(page)).sessions.map((s) => s.did)).toEqual([ALICE.did, BOB.did]);

@@ -1138,8 +1138,8 @@ const App: React.FC = () => {
                                         {(!isAuthenticated || isAddingAccount) && (
                                             <LoginOverlay 
                                                 onLoginSuccess={() => {
-                                                    handleLoginSuccess();
-                                                    setIsAddingAccount(false);
+                                                    // Reloading for the new account: leave the login screen as it is.
+                                                    if (!handleLoginSuccess()) setIsAddingAccount(false);
                                                 }}
                                             />
                                         )}
