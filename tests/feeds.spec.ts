@@ -538,3 +538,18 @@ test('the Feeds tab topics grid closes with a tap outside it or a swipe down fro
   await expect(grid).toHaveAttribute('aria-hidden', 'true');
   await expect(island).toContainText('All');
 });
+
+// Owner 2026-12-18: "Explore more feeds" goes straight to Discover's Feeds tab.
+test('"Explore more feeds" in My Feeds opens the Feeds tab of the Discover page', async ({ page }) => {
+  await mockBluesky(page);
+  await page.goto('/');
+  await expect(page.getByText('A portrait photo with a caption').first()).toBeVisible();
+  await page.waitForLoadState('networkidle');
+  await page.getByRole('button', { name: 'Open menu' }).first().click();
+  await page.getByText('My Feeds', { exact: true }).first().click();
+  await expect(page.getByText('Explore more feeds').first()).toBeVisible();
+  await page.waitForTimeout(500);
+  await page.getByText('Explore more feeds').first().click();
+  await expect(page.locator('[data-feeds-island]')).toBeInViewport();
+  await expect(page.getByRole('button', { name: 'feeds', exact: true })).toContainText('feeds');
+});

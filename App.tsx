@@ -1346,7 +1346,7 @@ const App: React.FC = () => {
                         handleDiscoverFeeds: () => {
                             setIsLibraryDrawerOpen(false);
                             setIsManageFeedsOpen(false);
-                            setSearchActiveTab('EXPLORE');
+                            setSearchActiveTab('FEEDS'); // owner 2026-12-18: straight to Discover's Feeds tab
                             scrollToPage(1, true);
                         }, isSettingsOpen, setIsSettingsOpen, settings,
                         handleOpenLinks, activeLinksUser,
