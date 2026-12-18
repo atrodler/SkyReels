@@ -104,4 +104,4 @@ Rules for all three:
 - **The text is no longer repeated under the author** (only the author line, and the quoted post's card when there is one). The bottom shade is **the same as on photo and video posts** (a third of the post, fading out; owner 2026-12-17: the shorter one that covered only the author line ended in a hard edge).
 - **Full screen:** the words are fitted again at once for the full screen box's final size (24 px from its edges); the background keeps the post's size and is only trimmed, like the other posts (no redraw per frame).
 - The buttons, the author line and the dock keep their shape and place.
-- Fonts: all free (SIL OFL / Apache 2.0). For now they load from Google Fonts like the app's other fonts (`index.html` for the three defaults, `loadTextFont` for the others); shipping them inside the app (for the APK offline) is TASKS 2.12.
+- Fonts: all free (SIL OFL / Apache 2.0). The three styles' own fonts (Inter, Newsreader, JetBrains Mono) are inside the app (`public/fonts/fonts.css`, 2026-12-18, the same offline); the other choices still load from Google Fonts when chosen (`loadTextFont`), waiting for the owner's decision.

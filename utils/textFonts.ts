@@ -3,7 +3,7 @@ import type { TextPostStyle } from './deviceSettings';
 /**
  * The fonts a text-only post can use (owner 2026-12-15, docs/specs/feed.md "Text-only posts"): each style
  * offers fonts of its own kind — sans for Sans, serif for Serif, monospace for Mono. All are free (SIL OFL or
- * Apache 2.0). The first of each list is the style's own (already loaded by index.html); the others load
+ * Apache 2.0). The first of each list is the style's own (inside the app, public/fonts/fonts.css); the others load
  * from Google Fonts only when chosen.
  */
 export interface TextFont {
@@ -64,7 +64,7 @@ export const textFontFor = (style: TextPostStyle, family?: string): TextFont => 
 };
 
 const googleFamily = (font: TextFont) => `family=${font.family.replace(/ /g, '+')}:wght@${font.weight}`;
-/** index.html already loads these (Inter, JetBrains Mono, Newsreader). */
+/** Inside the app already (public/fonts/fonts.css). */
 const loaded = new Set<string>(['Inter', 'JetBrains Mono', 'Newsreader']);
 const addSheet = (href: string) => {
     if (typeof document === 'undefined') return;

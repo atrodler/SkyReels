@@ -2070,7 +2070,7 @@ const EmojiDrawer: React.FC<EmojiDrawerProps> = ({ isOpen, onClose, onSelectEmoj
                     ref={scrollContainerRef}
                     onScroll={onScroll}
                     className={`absolute inset-0 overflow-y-auto no-scrollbar pb-8 ${searchTerm ? 'pt-[76px]' : 'pt-[112px]'}`}
-                    style={{ fontFamily: "'Apple Color Emoji', 'Noto Color Emoji', 'Segoe UI Emoji', sans-serif" }}
+                    style={{ fontFamily: "'SkyReels Flags', 'Apple Color Emoji', 'Noto Color Emoji', 'Segoe UI Emoji', sans-serif" }}
                 >
                     {filteredCategories.length === 0 ? (
                         <div className="flex flex-col items-center justify-center pt-16 text-gray-500">
