@@ -2,13 +2,14 @@
 
 > Only what is **still to do**, by category, most important first inside each one. Each task says in plain words what it means for the app, then a short technical note.
 > Numbers in brackets are the old task numbers (details and everything already done: `docs/history/tasks-archive.md`).
-> When a task is done, delete it here and add one line to *Recently done*. Last cleaned: 2026-12-15.
+> When a task is done, delete it here and add one line to *Recently done*. Last cleaned: 2026-12-18.
 
 ---
 
 ## Handoff (read first)
 
-- **State (2026-12-15):** branch `testing` (`atrodler/SkyReels`), all pushed. `npx tsc --noEmit` 0 errors, `npm run test:unit` 36 passed, `npx knip` clean, build passes (< 1 s). Last full suite 2026-12-15 (`PW_WORKERS=3`, 11.9 min): 398 passed, 2 skipped, 1 timing failure; that test and the four other known timing-only failures were fixed the same day (they now wait for the movement or the update instead of reading once; checked with repeated parallel runs, 166 passed). `npm audit`: only zod via `@atproto/*` (16 "high" entries, one cause, see 2.6).
+- **State (2026-12-18):** branch `testing` (`atrodler/SkyReels`), all pushed; Cloudflare publishes it on every push. `npx tsc --noEmit` 0 errors, `npm run test:unit` 48 passed, `npx knip` clean. Last full suite 2026-12-15 (since then only the related specs per change: run the full one before `main`). `npm audit`: only zod via `@atproto/*` (see 2.6).
+- **Owner 2026-12-18: "en términos generales la app ya está lista".** Remaining work is mostly section 0 (moving to `main`) and checks on the phone; the rest is optional polish.
 - **The modernisation plan for 1.0 is finished** (`docs/plans/modernization-1.0.md`, phases 0–8): latest versions (React 19.3, Vite 8, TypeScript 7, Tailwind 4 in the build, `@atproto/api` 0.34, lucide 1.x), Sign in with Bluesky, much lighter start (first JS −51 %, start ~3× faster, memory −14 % / −36 %), unused code and sample data removed, unit tests, APK built on GitHub. No UI change: every screenshot identical.
 - **Session 12 (2026-12-15): the owner's design rounds** (`docs/design/round-12-15/`, rounds 1–5, each picked by the owner before building): chat glows, profile glow and bar, Replies tab, carousel and thread pills, Links drawer, empty tabs, social pill, Explore People and starter packs, grid badges (see *Recently done*). **The owner should check these on the phone** (section 1).
 - **Next big job:** section 0 (moving to `main`), only when the owner says so and after a plan they approve.
@@ -32,8 +33,8 @@
 
 0. **The Stories button (⚡ in the Home pill) stays for now** (owner 2026-12-14). Bluesky has no stories, so its menu is always empty and its feed shows nothing; `FeedItem` still carries the story mode. Revisit later: remove it, or give it real content.
 1. **Try a video reply with a real account.** Replies with a video can't be checked in the tests (Bluesky's video service can't be faked).
-2. **Put the app online with HTTPS, so it can be installed on phones.** [82] Owner 2026-12-09: wanted. A phone only installs the app from a real `https://` address (a self-signed certificate on the dev server is not enough — tried before, the app couldn't be installed). The repository is private, so GitHub Pages needs a paid plan; free options: Cloudflare Pages or Netlify connected to the repository (`npm run build`, folder `dist`). Needs the owner to create the site (an account + connecting GitHub). 2026-12-10: owner chose Cloudflare; its new "Workers & Pages" flow deploys with `npx wrangler deploy`, configured by `wrangler.jsonc` (serves `dist/`). Settings: build `npm run build`, variable `NODE_VERSION=22`, production branch `testing` until `main` also has `wrangler.jsonc`. Waiting for the first deploy / the address. Since 2026-12-14 the deploy also runs a small worker (`worker/index.ts`, `wrangler.jsonc` `main`) that Sign in with Bluesky needs on that address; checked with `wrangler deploy --dry-run`, not yet live.
-3. **Check the app on the phone after the modernisation and the 2026-12-15 design rounds.** Everything from the modernisation should look and work as before, only lighter and faster. New on 12-15, worth a look on a real phone: the chat header staying in place with the keyboard open (`hooks/useKeyboardFrame.ts`, only tested with a fake keyboard in the browser), the thread / carousel pills on top of a post, the social pill, Follow all in a starter pack. Anything odd → section 2.
+2. **Desktop layout: the owner's answer on round 3** (`docs/design/desktop/round3-home.png`, `round3-profile.png`, 2026-12-18): floating glass panels with the app's own elements. Not built; a big job (same code, the app must not get heavier).
+3. **Check the app on the phone after the modernisation and the design rounds of 12-15 → 12-18.** Everything from the modernisation should look and work as before, only lighter and faster. New on 12-15, worth a look on a real phone: the chat header staying in place with the keyboard open (`hooks/useKeyboardFrame.ts`, only tested with a fake keyboard in the browser), the thread / carousel pills on top of a post, the social pill, Follow all in a starter pack. Anything odd → section 2.
 4. **First APK from GitHub.** Actions → *Android APK* → *Run workflow* (branch `testing`); download `SkyReels-debug-apk`. It has never run yet (Claude can't start GitHub Actions from a cloud session): if it fails, give Claude the error.
 (`DOCUMENTATION.md` moved to section 0: rewritten with the 1.0 mockups.)
 
@@ -56,9 +57,7 @@
 ## 3. Missing features
 
 0. **App icon that icon packs (Icon Pack Studio) and Android themed icons can restyle — later (owner 2026-12-13).** Installed from Chrome it can't be done: Chrome builds the app's icon only from PNGs (background and cloud in one picture) and, so far, ignores the manifest's monochrome icon (owner reinstalled: still the PNG). The native Android app (Capacitor) already has the right icon (vector cloud + monochrome layer, `scripts/make-icons.mjs`). Owner's decision: not now, because changes must show at once (the native app needs a new APK for each change). The APK can now be built on GitHub (Actions → *Android APK*, 2026-12-14).
-1. **Add image descriptions (ALT) when creating a post.** [78] Replies have it; the main "Create post" screen (`CreatePostModal`) still sends empty ALT. After it, Settings' "require alt text" can work [84].
-2. **Muted words: expiry date and "exclude people I follow".** [84] Bluesky has both; our add form doesn't.
-3. **Mouse wheel / keyboard in the feeds** (optional, computers only). [88] They use the browser's own snap instead of the touch swipe's feel.
+1. **Mouse wheel / keyboard in the feeds** (optional, computers only). [88] They use the browser's own snap instead of the touch swipe's feel.
 
 ## 4. Speed
 
@@ -125,6 +124,10 @@ Planned as **round 1.1** in `docs/plans/modernization-1.0.md` (owner 2026-12-16:
 - **After a scripted edit, read the diff**: a text that appears twice in a file can be replaced in the wrong place.
 
 ## Recently done
+- 2026-12-18: profile card opens complete (the author is read after 1.5 s on a post; the card waits up to 0.9 s for an unknown one); feed details show the creator at once; Feeds tab topics grid closes from anywhere and really slides away; "Explore more feeds" opens Discover's Feeds tab; text posts are the paper card everywhere (Library, History, Search); the ⋯ button in a small glass pill; desktop mockups rounds 1–3.
+- 2026-12-18: done earlier and found still listed here: the app online on Cloudflare (was 1.2), ALT when creating a post (was 3.1), muted words' expiry and "exclude people I follow" (was 3.2).
+- 2026-12-17: accounts: everything stored on the device and the saved cache are per account, the page reloads when the account changes; Accounts drawer in the side menu; the app reloads itself after a new version is published; text posts: sober colours, the same bottom shade and white counts as every post; videos play by themselves; thread photos no longer blink; lighter pull to refresh; notifications panel closes with a shorter swipe; profile Replies with no text show their media.
+- 2026-12-16: a smaller saved cache (per-post data no longer saved); Following first in My Feeds; feed pill dropdown as wide as its names.
 - 2026-12-15: full suite (3 workers, 11.7 min): 415 passed, 2 skipped, 1 failed: a replies test whose helper found the thread post's new sliding layer instead of the comments drawer's strip (test selector fixed, also in notifications.spec; not an app bug).
 - 2026-12-15: text posts: no more profile glow; Settings → Text Posts → Background (7 dark + 7 light colours), the words black or white by contrast.
 - 2026-12-15: the text post options together in Settings → Text Posts (style, size and alignment always open; the font a row); Settings reopens there after a change until you go back.
