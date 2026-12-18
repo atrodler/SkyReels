@@ -9,9 +9,8 @@ import { User } from '../types';
 import ProfileGlow, { PROFILE_GLOW_HEIGHT, useGlow } from './ProfileGlow';
 import ProfileSummary, { PROFILE_ACTION_BUTTON, PROFILE_ACTION_ICON, profileMainButton } from './ProfileSummary';
 import UserHandle from './UserHandle';
-import { getProfile } from '../services/atp';
-import { useFollowMutation, useUnfollowMutation, queryKeys } from '../hooks/useQueries';
-import { useQueryClient } from '@tanstack/react-query';
+import { getProfile, prefetchProfile, recentProfile } from '../services/atp';
+import { useFollowMutation, useUnfollowMutation } from '../hooks/useQueries';
 interface UserCardModalProps {
     user: User | null;
     onClose: () => void;
@@ -27,8 +26,9 @@ interface UserCardModalProps {
     onTagClick?: (tag: string) => void;
 }
 
-/** How old a profile read elsewhere in the app may be to show at once on the card (then it is read again). */
-const KNOWN_PROFILE_MS = 10 * 60_000;
+/** When their profile hasn't been read yet, the card waits for it at most this long before it opens anyway (then
+ *  fills in): it opens with its bio, photo and counts instead of jumping as they arrive (owner 2026-12-18). */
+const OPEN_WAIT_MS = 900;
 
 const UserCardModal: React.FC<UserCardModalProps> = ({ user, onClose, onOpenProfileMenu, onShareProfile, onOpenIdentityDetails, onNavigateToProfile, onMessageUser, onUserClick, onOpenLinks, onOpenFollows, onTagClick }) => {
     const [internalUser, setInternalUser] = useState<User | null>(null);
@@ -45,17 +45,6 @@ const UserCardModal: React.FC<UserCardModalProps> = ({ user, onClose, onOpenProf
     const [isBioExpanded, setIsBioExpanded] = useState(false);
 
     const followMutation = useFollowMutation();
-    const queryClient = useQueryClient();
-    /** Their whole profile when the app read it lately: the Profile page beside the feed reads the author of the post
-     *  on screen (useProfileQuery), so their card opens complete instead of filling in (owner 2026-12-18). */
-    const knownProfile = (u: User): User | null => {
-        for (const key of [u.handle, u.id]) {
-            if (!key) continue;
-            const state = queryClient.getQueryState<User | null>(queryKeys.profile(key));
-            if (state?.data && Date.now() - state.dataUpdatedAt < KNOWN_PROFILE_MS) return state.data;
-        }
-        return null;
-    };
     const unfollowMutation = useUnfollowMutation();
 
     const drawerRef = useRef<HTMLDivElement>(null);
@@ -81,35 +70,48 @@ const UserCardModal: React.FC<UserCardModalProps> = ({ user, onClose, onOpenProf
         let timeout: ReturnType<typeof setTimeout>;
         let isMounted = true;
 
+        let waitTimer: ReturnType<typeof setTimeout> | undefined;
         if (user) {
-            // Still read again below, in case something changed since.
-            const known = knownProfile(user);
-            const shown = known ? { ...user, ...known } : user;
-            setInternalUser(shown);
-            setIsRendered(true);
-            setIsNavigating(false);
-            setIsFollowing(!!shown.viewer?.following);
-            setFollowUri(shown.viewer?.following);
-            setFollowersCount(shown.followers);
-            setIsBioExpanded(false);
-            setDragOffset(0);
-            setFlyFrom(null);
-            setFlyGo(false);
-            // A touch the browser cut short, or one made while the card was turning into the profile, must not
-            // leave the card stuck mid-drag when it comes back (back from the full profile).
-            setIsDragging(false);
-            pendingDragYRef.current = null;
-            clearTimeout(navigateTimerRef.current);
-            navigateTimerRef.current = undefined;
-            if (drawerRef.current) drawerRef.current.style.transition = '';
-
-            getProfile(user.handle).then(profile => {
-                if (profile && isMounted) {
-                    setInternalUser(prev => prev ? { ...prev, ...profile } : profile);
-                    setFollowersCount(profile.followers);
-                }
-            }).catch(() => {});
-
+            const fill = (profile: User | null) => {
+                if (!profile || !isMounted) return;
+                setInternalUser(prev => prev ? { ...prev, ...profile } : profile);
+                setFollowersCount(profile.followers);
+                setIsFollowing(!!profile.viewer?.following);
+                setFollowUri(profile.viewer?.following);
+            };
+            const open = (profile: User | null) => {
+                if (!isMounted) return;
+                const shown = profile ? { ...user, ...profile } : user;
+                setInternalUser(shown);
+                setIsRendered(true);
+                setIsNavigating(false);
+                setIsFollowing(!!shown.viewer?.following);
+                setFollowUri(shown.viewer?.following);
+                setFollowersCount(shown.followers);
+                setIsBioExpanded(false);
+                setDragOffset(0);
+                setFlyFrom(null);
+                setFlyGo(false);
+                // A touch the browser cut short, or one made while the card was turning into the profile, must not
+                // leave the card stuck mid-drag when it comes back (back from the full profile).
+                setIsDragging(false);
+                pendingDragYRef.current = null;
+                clearTimeout(navigateTimerRef.current);
+                navigateTimerRef.current = undefined;
+                if (drawerRef.current) drawerRef.current.style.transition = '';
+            };
+            // Their profile read lately (the post they wrote was on screen a moment): it opens complete at once.
+            const known = recentProfile(user.id) || recentProfile(user.handle);
+            if (known) open(known);
+            else {
+                // Not read yet: opens when it arrives (or after OPEN_WAIT_MS, then fills in).
+                let opened = false;
+                waitTimer = setTimeout(() => { opened = true; open(null); }, OPEN_WAIT_MS);
+                prefetchProfile(user.handle || user.id).then((profile) => {
+                    if (opened) fill(profile);
+                    else { opened = true; clearTimeout(waitTimer); open(profile); }
+                }).catch(() => { if (!opened) { opened = true; clearTimeout(waitTimer); open(null); } });
+            }
         } else {
             // Exit Sequence
             const cancelled = isNavigating && navigateTimerRef.current !== undefined;
@@ -126,6 +128,7 @@ const UserCardModal: React.FC<UserCardModalProps> = ({ user, onClose, onOpenProf
         return () => {
             isMounted = false;
             clearTimeout(timeout);
+            clearTimeout(waitTimer);
         };
     }, [user]);
     useOpeningSlide(!!user && isRendered, isAnimating, setIsAnimating);

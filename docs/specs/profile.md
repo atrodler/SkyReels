@@ -10,7 +10,14 @@ Header design round 4 "A · Tight" (owner 2026-12-08, `docs/design/profile/optio
 
 ## The card opens complete (owner 2026-12-18)
 
-The card used to open with what the post knows (photo, name, handle) and fill in the bio, counts and follow state a second later. The Profile page beside the feed already reads the author of the post on screen (`useProfileQuery`), so the card now starts from that profile when it is under 10 minutes old (`knownProfile` in `UserCardModal.tsx`, `KNOWN_PROFILE_MS`), then reads it again as before in case something changed. No extra request: a separate read-ahead was tried and dropped, it only repeated that one. `tests/preload.spec.ts`.
+The card used to open with what the post knows (photo, name, handle) and fill in the bio, counts and follow state a second later. Now (second version, 2026-12-18; the first one relied on the Profile page beside the feed, which shows the signed-in user, not the post's author, and its test was a false positive):
+
+- **Read ahead**: after **1.5 s on a post** (`PROFILE_AHEAD_MS` in `FeedItem.tsx`) its author's profile is read once (`prefetchProfile` in `services/atp.ts`); swiping past quickly reads nothing. The social pill's own `getProfile` (media posts) fills the same memory for free.
+- **Memory only, small and short**: at most 40 people, 5 minutes (`PROFILE_CACHE_MAX`, `PROFILE_CACHE_MS`); nothing stored on disk. Emptied on follow/unfollow so counts and the follow button are never stale.
+- **Opening**: a profile known from the last 5 minutes opens the card at once, complete, with no new request. Otherwise the card **waits up to 0.9 s** (`OPEN_WAIT_MS` in `UserCardModal.tsx`) for the profile and opens with it; only on a slower connection does it open with what the post knows and fill in after.
+- The glow (from the author's posts when there is no photo) can still appear a moment later.
+
+`tests/preload.spec.ts` (only Bob's profile is routed, checks inside `[data-user-card]`; both card tests fail without the change).
 
 ## Round 8: glow, tabs at the bottom, Reposts (owner 2026-12-13)
 

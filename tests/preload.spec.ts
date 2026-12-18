@@ -1,38 +1,57 @@
 import { test, expect, type Page } from '@playwright/test';
 import { mockBluesky, mockPost, BOB } from './mockBluesky';
 
-// Owner 2026-12-18: the profile card and the feed details drawer filled in a second after opening. The card now shows
-// the profile the app already read (the Profile page beside the feed reads the author of the post on screen), and
-// the feed's creator comes with the feeds list. Neither asks Bluesky for anything more.
+// Owner 2026-12-18: the profile card and the feed details drawer filled in after opening. The author of a post that
+// stays on screen a moment is read ahead (in memory, a few minutes), and a card whose profile isn't read yet opens
+// once it arrives (900 ms at most); the feed's creator comes with the feeds list.
 
 const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
 const json = (body: unknown) => ({ status: 200, headers: CORS, contentType: 'application/json', body: JSON.stringify(body) });
+const BIO = 'Fresh bio of Bob, read from his profile.';
 
-/** Once `gate.slow` is set, answers to `re` take 5 s (so only what was read before shows at once). */
-const slowAfter = async (page: Page, re: RegExp, answer: () => unknown) => {
-  const gate = { slow: false };
-  await page.route(re, async (route) => {
-    if (route.request().method() === 'OPTIONS') return route.fallback();
-    if (gate.slow) await new Promise((r) => setTimeout(r, 5000));
-    await route.fulfill(json(answer())).catch(() => {});
-  });
-  return gate;
-};
-
-test("the post author's profile card opens complete, with the profile the app already read", async ({ page }) => {
+/** A text post by Bob whose author, as on Bluesky, comes without bio or counts. Bob's profile answers after
+ *  `delay.ms`; everyone else's as the mock does. Returns the requests for Bob's profile. */
+const openWithBob = async (page: Page, delay: { ms: number }) => {
   await mockBluesky(page);
-  // As on Bluesky: a post's author comes without bio or counts; only their profile has them.
   const author = { did: BOB.did, handle: BOB.handle, displayName: BOB.displayName, avatar: BOB.avatar };
   await page.route(/app\.bsky\.feed\.(getTimeline|getFeed)\b/, (route) => route.request().method() === 'OPTIONS' ? route.fallback()
     : route.fulfill(json({ feed: [{ post: mockPost('words', author, 'A few words from Bob, with no picture at all.') }] })));
+  const asked: number[] = [];
+  await page.route(/app\.bsky\.actor\.getProfile\?/, async (route) => {
+    const actor = new URL(route.request().url()).searchParams.get('actor');
+    if (route.request().method() === 'OPTIONS' || (actor !== BOB.did && actor !== BOB.handle)) return route.fallback();
+    asked.push(Date.now());
+    await new Promise((r) => setTimeout(r, delay.ms));
+    await route.fulfill(json({ ...BOB, description: BIO, followersCount: 777 })).catch(() => {});
+  });
   await page.addInitScript(() => localStorage.setItem('skyreels_hide_text_only', '0'));
-  const gate = await slowAfter(page, /app\.bsky\.actor\.getProfile\?/, () => ({ ...BOB, description: 'Fresh bio of Bob, read from his profile.' }));
   await page.goto('/');
   await expect(page.getByText('A few words from Bob').first()).toBeVisible();
-  await page.waitForTimeout(2500); // the post stays on screen a moment
-  gate.slow = true;
+  return asked;
+};
+const card = (page: Page) => page.locator('[data-user-card]');
+
+test("after a moment on a post, its author's profile card opens complete at once", async ({ page }) => {
+  const delay = { ms: 0 };
+  const asked = await openWithBob(page, delay);
+  await page.waitForTimeout(2500); // the post stays on screen a moment: Bob's profile is read ahead
+  expect(asked.length).toBe(1);
+  delay.ms = 5000; // from now on Bob's profile would take 5 s
   await page.locator('[data-active] [data-username-pill]').first().click();
-  await expect(page.locator('[data-user-card]').getByText('Fresh bio of Bob, read from his profile.')).toBeVisible({ timeout: 1000 });
+  await expect(card(page)).toBeVisible({ timeout: 1000 });
+  await expect(card(page).getByText(BIO)).toBeVisible({ timeout: 100 });
+  await expect(card(page)).toContainText('777');
+  expect(asked.length).toBe(1); // nothing asked again
+});
+
+test('a card whose profile is not read yet opens with it, never filling in after', async ({ page }) => {
+  const delay = { ms: 500 };
+  await openWithBob(page, delay);
+  await page.locator('[data-active] [data-username-pill]').first().click(); // at once, before any read-ahead
+  await expect(card(page)).toBeVisible({ timeout: 3000 });
+  // The moment it shows, the bio and counts are already there.
+  expect(await card(page).getByText(BIO).count()).toBe(1);
+  await expect(card(page)).toContainText('777');
 });
 
 test("a saved feed's details show its creator's name and photo at once", async ({ page }) => {

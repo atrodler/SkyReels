@@ -3,7 +3,7 @@ import React, { useState, useEffect, useLayoutEffect, useRef, useCallback, useId
 import { Post, User } from '../types';
 import { Icons, linkifyText } from '../constants';
 import { AUTO_SCROLL_STILL_MS } from '../utils/deviceSettings';
-import { getProfile } from '../services/atp';
+import { getProfile, prefetchProfile } from '../services/atp';
 import { useLikeMutation, useUnlikeMutation, useRepostMutation, useDeleteRepostMutation, useSelfThreadQuery, usePostSocialQuery } from '../hooks/useQueries';
 import type { PostSocial } from '../services/atp';
 import UserHandle from './UserHandle';
@@ -21,6 +21,8 @@ import { QuoteCard, QuoteTargetCard, QuoteChip } from './QuoteCard';
 
 // Only access localStorage on client-side
 const FOCUS_EASE = 'cubic-bezier(0.32, 0.72, 0, 1)';
+/** How long a post stays on screen before its author's profile is read ahead (the History waits as long). */
+const PROFILE_AHEAD_MS = 1500;
 /** Pictures already loaded in this visit: a thread's next post shows its photo at once, with no fade from black. */
 const loadedSrcs = new Set<string>();
 /** The shape (width / height) each loaded photo really has, so a thread's neighbour post is drawn the same size
@@ -256,6 +258,16 @@ const FeedItem: React.FC<FeedItemProps> = ({
         return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [isActive, isStoryMode, activePost?.uri]);
+
+    // The author's profile is read once the post has been on screen a moment (a small request, kept a few minutes
+    // in memory; posts with photos or videos already read it for the social pill), so their profile card opens
+    // complete (owner 2026-12-18).
+    useEffect(() => {
+        const author = activePost?.author?.id || activePost?.author?.handle;
+        if (!isActive || isStoryMode || !author) return;
+        const timer = setTimeout(() => { prefetchProfile(author).catch(() => {}); }, PROFILE_AHEAD_MS);
+        return () => clearTimeout(timer);
+    }, [isActive, isStoryMode, activePost?.author?.id, activePost?.author?.handle]);
 
     // Playback settings from the post menu (stored on this device, for every video).
     const playbackRate: number = isStoryMode ? 1 : (settings?.playbackRate ?? 1);

@@ -245,11 +245,47 @@ export const getProfile = async (handle: string): Promise<User | null> => {
     if (!agent.did || !handle) return null;
     try {
         const res = await agent.getProfile({ actor: handle });
-        return mapProfileToUser(res.data);
+        const user = mapProfileToUser(res.data);
+        rememberProfile(user);
+        return user;
     } catch (e) {
         return null;
     }
 }
+
+/*
+ * Profiles read in the last minutes, in memory only (owner 2026-12-18): the author of a post that stays on screen a
+ * moment is read ahead (`prefetchProfile`; for posts with photos or videos the social pill already reads it), so
+ * their profile card opens with its bio, photo and counts. At most PROFILE_CACHE_MAX people, each kept
+ * PROFILE_CACHE_MS; never saved on the device; forgotten when I follow or unfollow someone.
+ */
+const PROFILE_CACHE_MAX = 40;
+const PROFILE_CACHE_MS = 5 * 60_000;
+const profileCache = new Map<string, { user: User; at: number }>();
+const profileLoading = new Map<string, Promise<User | null>>();
+const rememberProfile = (user: User | null) => {
+    if (!user?.id) return;
+    const entry = { user, at: Date.now() };
+    for (const key of [user.id, user.handle]) { if (key) { profileCache.delete(key); profileCache.set(key, entry); } }
+    while (profileCache.size > PROFILE_CACHE_MAX * 2) profileCache.delete(profileCache.keys().next().value);
+};
+/** A profile read in the last few minutes (by did or handle), or null. */
+export const recentProfile = (actor: string | undefined): User | null => {
+    const hit = actor ? profileCache.get(actor) : undefined;
+    return hit && Date.now() - hit.at < PROFILE_CACHE_MS ? hit.user : null;
+};
+/** Reads a profile ahead of time, once (a read already under way is shared). */
+export const prefetchProfile = (actor: string | undefined): Promise<User | null> => {
+    if (!actor) return Promise.resolve(null);
+    const known = recentProfile(actor);
+    if (known) return Promise.resolve(known);
+    let loading = profileLoading.get(actor);
+    if (!loading) {
+        loading = getProfile(actor).finally(() => profileLoading.delete(actor));
+        profileLoading.set(actor, loading);
+    }
+    return loading;
+};
 
 export const getCurrentUserProfile = async (): Promise<User | null> => {
     if (!agent.did) return null;
@@ -630,6 +666,7 @@ const applyPostInteractionDefaults = async (postUri: string, chosen?: { allow?: 
 
 export const followUser = async (did: string) => {
     if (!agent.did) return;
+    profileCache.clear(); // the profiles read ahead say whether I follow them
     try {
         return await agent.follow(did);
     } catch (e) {
@@ -640,6 +677,7 @@ export const followUser = async (did: string) => {
 
 export const unfollowUser = async (followUri: string) => {
     if (!agent.did) return;
+    profileCache.clear();
     try {
         return await agent.deleteFollow(followUri);
     } catch (e) {
@@ -2083,7 +2121,8 @@ export const getPostSocial = async (post: { uri: string; likesCount: number; aut
     if (!agent.did) throw new Error('getPostSocial: no session yet');
     const [liked, profile] = await Promise.all([
         post.likesCount > 0 ? getLikedByFollows(post.uri, 1) : Promise.resolve([] as User[]),
-        agent.getProfile({ actor: post.author.id }).then((r) => r.data as any),
+        // The author's whole profile: also kept for their profile card (`recentProfile`).
+        agent.getProfile({ actor: post.author.id }).then((r) => { rememberProfile(mapProfileToUser(r.data)); return r.data as any; }),
     ]);
     if (liked.length) return { kind: 'liked', people: liked, count: liked.length };
     const mine = post.author.id === agent.did;
