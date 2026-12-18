@@ -292,3 +292,25 @@ test('swipes move between the filters; @handles are blue (not on grid tiles)', a
   await expect(chosen()).toHaveAttribute('aria-label', 'Posts');
   await expect(page.locator('[data-search-results]')).toHaveCSS('translate', 'none');
 });
+
+// Owner 2026-12-18: a text post in the grid is the profile grid's paper card, under the chips.
+test('a text post in the results grid is the paper card', async ({ page }) => {
+  await openSearch(page);
+  await page.route(/app\.bsky\.feed\.searchPosts/, async (route) => {
+    if (route.request().method() === 'OPTIONS') return route.fallback();
+    await route.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: { posts: [mockPost('words', BOB, 'Only words in this one')] } });
+  });
+  await box(page).fill('words');
+  await box(page).press('Enter');
+  const filters = page.locator('[data-search-filters]');
+  await page.waitForTimeout(800);
+  await filters.getByRole('radio', { name: 'Posts' }).click();
+  await page.locator('[data-search-view]').click();
+  const tile = page.locator('[data-search-tile]').first();
+  await expect(tile.locator('[data-tile-kind="text"]')).toBeVisible();
+  await expect(tile.locator('[data-text-tile]')).toContainText('Only words in this one');
+  // The text starts under the kind chip.
+  const chip = (await tile.locator('[data-tile-kind]').boundingBox())!;
+  const quote = (await tile.locator('[data-text-tile] svg').first().boundingBox())!;
+  expect(quote.y).toBeGreaterThanOrEqual(chip.y + chip.height);
+});

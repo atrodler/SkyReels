@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { mockBluesky, type MockState, SAVED_LIST } from './mockBluesky';
+import { mockBluesky, mockPost, BOB, type MockState, SAVED_LIST } from './mockBluesky';
 
 // Library drawer (owner 2026-12-08, docs/design/library/options-1.png): Saved (Bluesky's own
 // bookmarks), Likes, Lists, History (this device only).
@@ -203,7 +203,7 @@ test('History scrolls inside its rounded box', async ({ page }) => {
   expect(await scroller.evaluate((el) => el.scrollHeight > el.clientHeight + 200)).toBe(true);
   expect(await scroller.evaluate((el) => getComputedStyle(el).borderTopLeftRadius)).toBe('12px');
   await scroller.evaluate((el) => { el.scrollTop = el.scrollHeight; });
-  await expect(library(page).getByText('Post number 39')).toBeInViewport();
+  await expect(library(page).getByText('Post number 39').last()).toBeInViewport(); // .last(): the row's line, not its paper thumbnail
 });
 
 test('history: the posts seen on this device, newest first; can be cleared and switched off', async ({ page }) => {
@@ -286,4 +286,27 @@ test('a text notice shows at the top right under the top buttons, then rises and
   await expect(notice).toHaveCount(0, { timeout: 6000 });
   // It came in, stayed, then left (rising and fading) before being removed.
   expect(await page.evaluate(() => (window as any).noticePhases)).toEqual(['in', 'on', 'out']);
+});
+
+// Owner 2026-12-18: text posts look like the profile grid's paper cards everywhere.
+test('a text post is the profile grid\'s paper card in Likes and in History', async ({ page }) => {
+  await mockBluesky(page, { library: true });
+  await page.addInitScript(() => {
+    localStorage.setItem('skyreels_view_history', JSON.stringify([{ uri: 'at://did:plc:x/app.bsky.feed.post/h1', seenAt: Date.now(), authorName: 'Bob Mock', authorHandle: 'bob.mock.test', text: 'Only words here' }]));
+  });
+  await page.route(/app\.bsky\.feed\.getActorLikes/, async (route) => {
+    if (route.request().method() === 'OPTIONS') return route.fallback();
+    const feed = [{ post: { ...mockPost('words', BOB, 'Just words, no picture'), viewer: { like: 'at://did:plc:testuser1/app.bsky.feed.like/l1' } } }];
+    await route.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: { feed } });
+  });
+  await page.goto('/');
+  await expect(page.getByText('A portrait photo with a caption').first()).toBeVisible();
+  await page.waitForLoadState('networkidle');
+  await openLibrary(page, 'Likes');
+  const paper = tiles(page).first().locator('[data-text-tile]');
+  await expect(paper).toContainText('Just words, no picture');
+  expect(await paper.evaluate((el) => getComputedStyle(el).backgroundImage)).toContain('rgb(251, 248, 241)');
+  await tab(page, 'History').click();
+  const row = library(page).locator('[data-history-row="at://did:plc:x/app.bsky.feed.post/h1"]');
+  await expect(row.locator('[data-text-tile]')).toContainText('Only words here');
 });

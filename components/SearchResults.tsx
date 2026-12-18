@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { followLabel } from '../utils/followLabel';
 import { Post, User } from '../types';
 import { Icons, linkifyText } from '../constants';
-import { TextPostThumbnail } from './TextPostThumbnail';
+import { AuthorPaperText } from './TextPostThumbnail';
 import UserHandle from './UserHandle';
 import { useFollowMutation, useUnfollowMutation } from '../hooks/useQueries';
 import { compactNumber, dayAndAgo } from '../services/mappers';
@@ -332,9 +332,9 @@ export const PostTile: React.FC<{ post: Post; onOpen: () => void; blurred?: bool
         <div data-search-tile onClick={onOpen} className="relative aspect-[3/4] rounded-lg overflow-hidden border border-white/5 bg-zinc-900 cursor-pointer active:scale-[0.98] transition-transform">
             {showPic
                 ? <img src={pic} alt="" onError={() => setBroken(true)} className={`w-full h-full object-cover ${blurred ? 'blur-md scale-110' : ''}`} />
-                : <TextPostThumbnail text={post.text || ''} className="absolute inset-0" />}
-            <span className="absolute inset-x-0 top-0 h-6 bg-gradient-to-b from-black/35 to-transparent pointer-events-none" />
-            <span className="absolute inset-x-0 bottom-0 h-7 bg-gradient-to-t from-black/45 to-transparent pointer-events-none" />
+                : <AuthorPaperText text={post.text || ''} author={post.author} under />}
+            {showPic && <span className="absolute inset-x-0 top-0 h-6 bg-gradient-to-b from-black/35 to-transparent pointer-events-none" />}
+            {showPic && <span className="absolute inset-x-0 bottom-0 h-7 bg-gradient-to-t from-black/45 to-transparent pointer-events-none" />}
             <span data-tile-kind={kind} className="absolute top-[3px] left-[3px] flex pointer-events-none">
                 <Chip>
                     {kind === 'video' ? <Icons.Play size={7} strokeWidth={3} className="fill-white" />

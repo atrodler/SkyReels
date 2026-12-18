@@ -1,5 +1,7 @@
 import React, { useMemo } from 'react';
 import { Icons } from '../constants';
+import { useProfileAccent } from './ProfileGlow';
+import type { User } from '../types';
 
 interface TextPostThumbnailProps {
    text: string;
@@ -52,9 +54,21 @@ export const TextPostThumbnail: React.FC<TextPostThumbnailProps> = ({ text, clas
  * a light card with the text in black, so text posts stand out among the photos; the quote mark in the
  * profile's colour (`accent`, `useProfileAccent`).
  */
-export const PaperTextThumbnail: React.FC<{ text: string; accent: string }> = ({ text, accent }) => (
-   <div data-text-tile className="absolute inset-0 p-3 flex flex-col overflow-hidden" style={{ background: 'linear-gradient(160deg, #fbf8f1, #ece6d9)' }}>
-      <Icons.Quote size={18} className="mb-1 flex-shrink-0" style={{ color: accent, fill: accent }} strokeWidth={0} />
-      <p className="text-[13px] font-extrabold text-[#141414] leading-[1.2] tracking-tight line-clamp-6 break-words">{text}</p>
+export const PaperTextThumbnail: React.FC<{ text: string; accent: string; mini?: boolean; under?: boolean; children?: React.ReactNode }> = ({ text, accent, mini, under, children }) => (
+   <div data-text-tile className={`absolute inset-0 flex flex-col overflow-hidden ${mini ? 'p-1.5' : under ? 'px-2.5 pt-[22px] pb-6' : 'p-3'}`} style={{ background: 'linear-gradient(160deg, #fbf8f1, #ece6d9)' }}>
+      <Icons.Quote size={mini ? 9 : 18} className={`flex-shrink-0 ${mini ? 'mb-0.5' : 'mb-1'}`} style={{ color: accent, fill: accent }} strokeWidth={0} />
+      <p className={mini
+         ? 'text-[6px] font-extrabold text-[#141414] leading-[1.2] line-clamp-4 break-words'
+         : `font-extrabold text-[#141414] leading-[1.2] tracking-tight break-words ${under ? 'text-[12px] line-clamp-5' : 'text-[13px] line-clamp-6'}`}>{text}</p>
+      {children}
    </div>
+);
+
+/**
+ * The same paper card for a post outside its author's profile (Library, History, Search; owner 2026-12-18:
+ * "se deberían ver así de bien en todos lados"): the quote mark in the author's colour. `under`: room for
+ * Search's chips above and below the text.
+ */
+export const AuthorPaperText: React.FC<{ text: string; author: Pick<User, 'avatarUrl' | 'handle'>; mini?: boolean; under?: boolean; children?: React.ReactNode }> = ({ text, author, mini, under, children }) => (
+   <PaperTextThumbnail text={text} accent={useProfileAccent(author)} mini={mini} under={under}>{children}</PaperTextThumbnail>
 );

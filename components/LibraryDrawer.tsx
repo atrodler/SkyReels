@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useLayoutEffect, useCallback } from 'react';
+import { AuthorPaperText } from './TextPostThumbnail';
 import { notify } from '../services/notices';
 import { useQueryClient } from '@tanstack/react-query';
 import { useOpeningSlide } from '../hooks/useOpeningSlide';
@@ -21,7 +22,7 @@ import {
  * Library (owner 2026-12-08, docs/design/library/options-1.png): one glass sheet like Settings.
  * Top: manage (left) · Saved / Likes / Lists / History (middle; only the active one named, the white
  * pill slides) · close (right). Saved and Likes are "A · Tiles" (a 3-column grid of rounded tiles,
- * text posts as small glass cards); Lists are Settings-style rows (mine + the ones I saved); History is
+ * text posts as the profile grid's paper cards); Lists are Settings-style rows (mine + the ones I saved); History is
  * "B · Rows" grouped by day, kept only on this device (utils/viewHistory.ts).
  * Manage removes something different in each tab and says so: Saved → only my bookmark goes; Likes →
  * unlike; Lists → my own list is deleted from my profile (asks first), a saved one is just un-saved;
@@ -155,7 +156,7 @@ const Avatar: React.FC<{ src?: string; size: number }> = ({ src, size }) => (
     <img src={src} alt="" className="rounded-full object-cover bg-zinc-800 flex-shrink-0" style={{ width: size, height: size }} />
 );
 
-/** A post as a tile: its picture, or (text only) its first lines on glass. */
+/** A post as a tile: its picture, or (text only) the profile grid's paper card. */
 const Tile: React.FC<{ post: Post; manage: boolean; selected: boolean; onClick: () => void }> = ({ post, manage, selected, onClick }) => {
     const media = post.thumbUrl || post.imageUrl;
     const first = (post.author.displayName || post.author.handle || '').split(' ')[0];
@@ -176,10 +177,10 @@ const Tile: React.FC<{ post: Post; manage: boolean; selected: boolean; onClick: 
                     <span className="absolute bottom-1 left-1.5 right-1.5 flex items-center gap-1 text-[9px] font-bold text-white drop-shadow truncate"><Avatar src={post.author.avatarUrl} size={12} />{first}</span>
                 </>
             ) : (
-                <div className="absolute inset-0 bg-white/[0.07] border border-white/5 rounded-xl p-2 flex flex-col">
-                    <span className="flex items-center gap-1 mb-1 min-w-0"><Avatar src={post.author.avatarUrl} size={14} /><span className="text-[8.5px] font-bold text-zinc-400 truncate">{first}</span></span>
-                    <span className="text-[9.5px] leading-snug text-zinc-200 font-medium line-clamp-5 break-words">{post.text}</span>
-                </div>
+                // The profile grid's paper card (owner 2026-12-18), the author at the bottom like on a picture.
+                <AuthorPaperText text={post.text} author={post.author}>
+                    <span className="mt-auto pt-1 flex items-center gap-1 text-[9px] font-bold text-[#141414]/70 truncate"><Avatar src={post.author.avatarUrl} size={12} />{first}</span>
+                </AuthorPaperText>
             )}
             {manage && <Check on={selected} />}
             {manage && selected && <span className="absolute inset-0 bg-blue-500/15 ring-2 ring-inset ring-blue-500 rounded-xl" />}
@@ -261,7 +262,7 @@ const HistoryRow: React.FC<{ entry: HistoryEntry; manage: boolean; selected: boo
                 <img src={entry.thumb} alt="" loading="lazy" className="w-full h-full object-cover" />
                 {entry.isVideo && <span className="absolute top-1 left-1 text-white drop-shadow"><Icons.Play size={9} strokeWidth={3} fill="currentColor" /></span>}
               </span>
-            : <span className="w-11 h-14 rounded-lg flex-shrink-0 bg-white/[0.07] flex items-center justify-center text-zinc-500"><Icons.TextAlignStart size={16} /></span>}
+            : <span aria-hidden className="relative w-11 h-14 rounded-lg overflow-hidden flex-shrink-0"><AuthorPaperText text={entry.text} author={{ avatarUrl: entry.authorAvatar, handle: entry.authorHandle }} mini /></span>}
         <span className="flex-1 min-w-0">
             <span className="flex items-center gap-1.5 min-w-0"><Avatar src={entry.authorAvatar} size={14} /><span className="text-[11.5px] font-bold text-white truncate">{entry.authorName}</span></span>
             {entry.text && <span className="block text-[11px] text-zinc-300 leading-snug mt-0.5 line-clamp-2 break-words">{entry.text}</span>}
