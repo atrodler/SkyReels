@@ -10,7 +10,8 @@ import ProfileGlow, { PROFILE_GLOW_HEIGHT, useGlow } from './ProfileGlow';
 import ProfileSummary, { PROFILE_ACTION_BUTTON, PROFILE_ACTION_ICON, profileMainButton } from './ProfileSummary';
 import UserHandle from './UserHandle';
 import { getProfile } from '../services/atp';
-import { useFollowMutation, useUnfollowMutation } from '../hooks/useQueries';
+import { useFollowMutation, useUnfollowMutation, queryKeys } from '../hooks/useQueries';
+import { useQueryClient } from '@tanstack/react-query';
 interface UserCardModalProps {
     user: User | null;
     onClose: () => void;
@@ -25,6 +26,9 @@ interface UserCardModalProps {
     /** A #tag in the bio: search it. */
     onTagClick?: (tag: string) => void;
 }
+
+/** How old a profile read elsewhere in the app may be to show at once on the card (then it is read again). */
+const KNOWN_PROFILE_MS = 10 * 60_000;
 
 const UserCardModal: React.FC<UserCardModalProps> = ({ user, onClose, onOpenProfileMenu, onShareProfile, onOpenIdentityDetails, onNavigateToProfile, onMessageUser, onUserClick, onOpenLinks, onOpenFollows, onTagClick }) => {
     const [internalUser, setInternalUser] = useState<User | null>(null);
@@ -41,6 +45,17 @@ const UserCardModal: React.FC<UserCardModalProps> = ({ user, onClose, onOpenProf
     const [isBioExpanded, setIsBioExpanded] = useState(false);
 
     const followMutation = useFollowMutation();
+    const queryClient = useQueryClient();
+    /** Their whole profile when the app read it lately: the Profile page beside the feed reads the author of the post
+     *  on screen (useProfileQuery), so their card opens complete instead of filling in (owner 2026-12-18). */
+    const knownProfile = (u: User): User | null => {
+        for (const key of [u.handle, u.id]) {
+            if (!key) continue;
+            const state = queryClient.getQueryState<User | null>(queryKeys.profile(key));
+            if (state?.data && Date.now() - state.dataUpdatedAt < KNOWN_PROFILE_MS) return state.data;
+        }
+        return null;
+    };
     const unfollowMutation = useUnfollowMutation();
 
     const drawerRef = useRef<HTMLDivElement>(null);
@@ -67,12 +82,15 @@ const UserCardModal: React.FC<UserCardModalProps> = ({ user, onClose, onOpenProf
         let isMounted = true;
 
         if (user) {
-            setInternalUser(user);
+            // Still read again below, in case something changed since.
+            const known = knownProfile(user);
+            const shown = known ? { ...user, ...known } : user;
+            setInternalUser(shown);
             setIsRendered(true);
             setIsNavigating(false);
-            setIsFollowing(!!user.viewer?.following);
-            setFollowUri(user.viewer?.following);
-            setFollowersCount(user.followers);
+            setIsFollowing(!!shown.viewer?.following);
+            setFollowUri(shown.viewer?.following);
+            setFollowersCount(shown.followers);
             setIsBioExpanded(false);
             setDragOffset(0);
             setFlyFrom(null);
@@ -276,6 +294,7 @@ const UserCardModal: React.FC<UserCardModalProps> = ({ user, onClose, onOpenProf
             />
             <div
                 ref={drawerRef}
+                data-user-card
                 className={`w-full md:max-w-md bg-[#0a0a0a]/95 backdrop-blur-3xl backdrop-saturate-150 rounded-t-[35px] pointer-events-auto border-t border-white/10 shadow-[0_-10px_40px_rgba(0,0,0,0.6)] transform will-change-transform flex flex-col`}
                 style={{
                     transform: currentTransform,

@@ -1047,12 +1047,12 @@ export const getFeedInfo = async (uri: string) => {
  *  pictures of what the rules point to (lists, accounts, posts, feeds). Throws if the feed itself
  *  can't be read; the rest is optional (null / left out when it can't be read). */
 export const getFeedDetails = async (uri: string) => {
-    const { data } = await agent.app.bsky.feed.getFeedGenerator({ feed: uri });
     const [, , repo, , rkey] = uri.split('/');
-    let record: any = null;
-    try {
-        record = (await agent.com.atproto.repo.getRecord({ repo, collection: 'app.bsky.feed.generator', rkey })).data.value;
-    } catch { /* the rules stay unknown */ }
+    // Both at once (one wait instead of two); the rules stay unknown if the record can't be read.
+    const [{ data }, record] = await Promise.all([
+        agent.app.bsky.feed.getFeedGenerator({ feed: uri }),
+        agent.com.atproto.repo.getRecord({ repo, collection: 'app.bsky.feed.generator', rkey }).then(r => r.data.value as any, () => null),
+    ]);
     const look = emptyLookup();
     const refs = feedRuleRefs(record);
     await Promise.all([
@@ -1161,7 +1161,11 @@ export const getSavedFeeds = async (): Promise<any[]> => {
             name: f.displayName,
             description: f.description,
             avatar: f.avatar,
+            // The creator comes whole with the list: kept, so the feed's details drawer shows them at once.
             creatorHandle: f.creator.handle,
+            creatorDid: f.creator.did,
+            creatorName: f.creator.displayName,
+            creatorAvatar: f.creator.avatar,
             viewerState: {
                 ...f.viewer,
                 isPinned: item?.pinned,
@@ -1423,6 +1427,8 @@ export const getActorFeeds = async (actor: string) => {
             description: f.description,
             creatorHandle: f.creator?.handle,
             creatorDid: f.creator?.did,
+            creatorName: f.creator?.displayName,
+            creatorAvatar: f.creator?.avatar,
             likeCount: f.likeCount,
         }));
     } catch { return []; }
