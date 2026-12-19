@@ -19,6 +19,11 @@ The card used to open with what the post knows (photo, name, handle) and fill in
 
 `tests/preload.spec.ts` (only Bob's profile is routed, checks inside `[data-user-card]`; both card tests fail without the change).
 
+
+## A profile without a photo (owner 2026-12-18)
+
+Every profile without a photo shows the same generic picture, option "B · glass with an outline" (`docs/design/round-12-18/avatars.png`): dark glass, a thin light ring, the person icon in outline. Drawn by the app (`utils/defaultAvatar.ts`, a data address: no request, offline too) — before, ui-avatars.com drew one per handle (an invented picture, and each handle was sent to that site). `mapProfileToUser` uses it (`avatarOr`); places that read Bluesky's raw `avatar` use `avatarOr` too; the glow treats it as no photo (`isOwnPhoto`). The saved cache was discarded once (`PERSIST_BUSTER = 'avatar-1'`) so no old drawn picture stays.
+
 ## Round 8: glow, tabs at the bottom, Reposts (owner 2026-12-13)
 
 Mockups `docs/design/profile/options-6.png` … `options-8.png` (choices: G1 glow, "bar keeps the glow", dark glass numbers box, transition T1). Where this disagrees with the text above, this wins.

@@ -3,6 +3,7 @@ import { useAuthorFeedQuery } from '../hooks/useQueries';
 import { useModerationOpts } from '../hooks/usePreferences';
 import { moderateLocalPost } from '../utils/moderation';
 import type { Post, User } from '../types';
+import { isOwnPhoto } from '../utils/defaultAvatar';
 
 /**
  * The glow behind a profile's header (owner 2026-12-14, design "G2", docs/design/profile/options-10-glow.png):
@@ -93,8 +94,8 @@ const postPictures = (posts: Post[], opts: any) => {
  * there is no picture at all (the neutral glow).
  */
 export const useGlow = (user?: Pick<User, 'id' | 'avatarUrl'> | null): Glow | null | undefined => {
-    // A missing photo is drawn by ui-avatars.com (mapProfileToUser): not the person's own picture.
-    const avatar = user?.avatarUrl && !user.avatarUrl.includes('ui-avatars.com') ? user.avatarUrl : undefined;
+    // A missing photo is the app's generic one (mapProfileToUser): not the person's own picture.
+    const avatar = isOwnPhoto(user?.avatarUrl) ? user!.avatarUrl : undefined;
     const opts = useModerationOpts();
     const { data, isPending, isError } = useAuthorFeedQuery(user?.id || '', 'posts_no_replies');
     const posts = ((data?.pages?.[0] as any)?.posts ?? []) as Post[];
@@ -110,7 +111,7 @@ export const useGlow = (user?: Pick<User, 'id' | 'avatarUrl'> | null): Glow | nu
  * colour, dark enough to read on the light text tiles; without one, a colour picked from the handle.
  */
 export const useProfileHue = (user?: Pick<User, 'avatarUrl' | 'handle'> | null) => {
-    const avatar = user?.avatarUrl && !user.avatarUrl.includes('ui-avatars.com') ? user.avatarUrl : undefined;
+    const avatar = isOwnPhoto(user?.avatarUrl) ? user!.avatarUrl : undefined;
     const [, setVersion] = useState(0);
     useEffect(() => {
         if (!avatar || readings.has(avatar)) return;

@@ -46,7 +46,7 @@
 4. **A deactivated, suspended or taken-down account just shows an empty app.** The AT Protocol docs ask apps to say so (the session comes back with `active: false` and a `status`). Needs a small screen or notice: mockup first.
 5. **"Sign in with Bluesky" accounts can't use a few Settings pages.** Bluesky doesn't let apps signed in this way change the email, two-factor sign-in, app passwords or delete the account (`transition:generic` excludes them): those pages should say "Do this in Bluesky" for such accounts (`oauth: true` in the account list).
 6. **`npm audit` shows 16 "high" entries, all one cause:** zod 3 inside `@atproto/api` / `@atproto/oauth-client-browser` (a crafted, oversized input could make validation use a lot of memory). Only fixed in zod 4, which atproto doesn't use yet; the app only validates Bluesky's own answers, so low real risk. Update `@atproto/*` when a release moves to zod 4.
-7. **A profile without a photo gets one drawn by ui-avatars.com** (`mapProfileToUser`): an invented picture (against "only real data") and each handle is sent to that outside site. Bluesky's app draws its own default avatar. Needs the owner's choice of what to show instead (mockup first).
+7. (done 2026-12-18: the generic picture, `utils/defaultAvatar.ts`)
 8. **Sign in with Bluesky is hidden in the Android app** (and on `localhost` / a LAN address). Android needs the app to receive the sign-in return (a custom URL scheme or app link, plus native client metadata). The app password works everywhere.
 9. **Capacitor 9 when Cloudflare builds with Node 24.** Its command-line tool needs Node 24; Cloudflare uses 22 (`NODE_VERSION=22`). Nothing needs it today. Then also `@types/node` 24.
 

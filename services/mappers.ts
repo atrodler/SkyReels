@@ -1,3 +1,4 @@
+import { avatarOr } from '../utils/defaultAvatar';
 import { User, Post, Comment, CommentMedia, QuoteTarget } from '../types';
 
 export const formatRelativeTime = (dateString: string) => {
@@ -68,7 +69,7 @@ export const mapProfileToUser = (profile: any): User => ({
    id: profile.did,
    handle: profile.handle,
    displayName: profile.displayName || profile.handle,
-   avatarUrl: profile.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(profile.handle)}&background=random`,
+   avatarUrl: avatarOr(profile.avatar),
    followers: profile.followersCount || 0,
    following: profile.followsCount || 0,
    postsCount: profile.postsCount || 0,

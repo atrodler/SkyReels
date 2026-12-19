@@ -1,3 +1,4 @@
+import { avatarOr } from '../utils/defaultAvatar';
 import React, { useEffect, useState } from 'react';
 import { followLabel } from '../utils/followLabel';
 import { Post, User } from '../types';
@@ -43,9 +44,8 @@ const RowIcon: React.FC<{ name: string }> = ({ name }) => {
 };
 
 /** A small round photo; an empty grey circle when there's none. */
-const Face: React.FC<{ src?: string; size: number }> = ({ src, size }) => src
-    ? <img src={src} alt="" className="rounded-full object-cover flex-shrink-0 bg-zinc-800" style={{ width: size, height: size }} />
-    : <span className="rounded-full flex-shrink-0 bg-zinc-700" style={{ width: size, height: size }} />;
+const Face: React.FC<{ src?: string; size: number }> = ({ src, size }) =>
+    <img src={avatarOr(src)} alt="" className="rounded-full object-cover flex-shrink-0 bg-zinc-800" style={{ width: size, height: size }} />;
 const pillLight = 'bg-white/[0.07] border border-white/10';
 const pillDark = 'bg-black/55 backdrop-blur-md border border-white/10';
 /** Who: photo + (name) + @handle, as a small pill (round 6, owner 2026-12-09). */

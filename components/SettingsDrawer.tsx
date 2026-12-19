@@ -1,3 +1,4 @@
+import { avatarOr } from '../utils/defaultAvatar';
 import React, { useState, useEffect, useLayoutEffect, useRef, useMemo } from 'react';
 import { notify } from '../services/notices';
 import { useQuery } from '@tanstack/react-query';
@@ -348,7 +349,7 @@ const HiddenPostsPage: React.FC<{ prefs?: BskyPreferences; save: SaveFn }> = ({ 
                         <div key={uri} className={`flex items-center justify-between gap-3 px-3.5 py-2.5 ${idx < visible.length - 1 ? 'border-b border-white/5' : ''}`}>
                             <div className="flex items-center gap-3 min-w-0">
                                 {post?.author?.avatar ? (
-                                    <img src={post.author.avatar} alt="" className="w-8 h-8 rounded-full object-cover bg-white/5 flex-shrink-0" />
+                                    <img src={avatarOr(post.author.avatar)} alt="" className="w-8 h-8 rounded-full object-cover bg-white/5 flex-shrink-0" />
                                 ) : (
                                     <div className="w-8 h-8 rounded-full bg-white/5 border border-white/5 flex items-center justify-center text-gray-500 flex-shrink-0"><Icons.EyeOff size={13} /></div>
                                 )}

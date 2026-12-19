@@ -1,3 +1,4 @@
+import { avatarOr } from '../utils/defaultAvatar';
 import React, { useState, useEffect, useRef, useLayoutEffect, useCallback } from 'react';
 import { AuthorPaperText } from './TextPostThumbnail';
 import { notify } from '../services/notices';
@@ -153,7 +154,7 @@ const Check: React.FC<{ on: boolean }> = ({ on }) => (
 );
 
 const Avatar: React.FC<{ src?: string; size: number }> = ({ src, size }) => (
-    <img src={src} alt="" className="rounded-full object-cover bg-zinc-800 flex-shrink-0" style={{ width: size, height: size }} />
+    <img src={avatarOr(src)} alt="" className="rounded-full object-cover bg-zinc-800 flex-shrink-0" style={{ width: size, height: size }} />
 );
 
 /** A post as a tile: its picture, or (text only) the profile grid's paper card. */

@@ -1,3 +1,4 @@
+import { avatarOr } from '../utils/defaultAvatar';
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useOpeningSlide } from '../hooks/useOpeningSlide';
 import { useSheetDrag } from '../hooks/useSheetDrag';
@@ -577,7 +578,7 @@ const FeedInfoModal: React.FC<FeedInfoModalProps> = ({ isOpen, onClose, feed, sa
         <div className="min-w-0 flex-1">
           <h2 className="text-[19px] font-black text-white leading-tight truncate">{f.name}</h2>
           <button data-feed-creator onClick={() => openCreator(f.creatorDid || f.creatorHandle)} className="flex items-center gap-1.5 mt-1 max-w-full min-w-0 active:opacity-60">
-            {f.creatorAvatar && <img src={f.creatorAvatar} alt="" className="w-4 h-4 rounded-full shrink-0" />}
+            <img src={avatarOr(f.creatorAvatar)} alt="" className="w-4 h-4 rounded-full shrink-0" />
             {f.creatorName && <span className="text-[11px] text-gray-300 font-bold truncate shrink">{f.creatorName}</span>}
             <span className="text-[11px] text-blue-400 truncate">@{f.creatorHandle}</span>
           </button>

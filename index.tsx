@@ -106,8 +106,9 @@ const indexedDBPersister = createAsyncStoragePersister({
             : value),
 });
 
-/** Changing it discards every cache saved on devices. 'dates-1': caches from before dates were kept as dates. */
-const PERSIST_BUSTER = 'dates-1';
+/** Changing it discards every cache saved on devices. 'dates-1': caches from before dates were kept as dates.
+ *  'avatar-1' (2026-12-18): saved people still had photos drawn by ui-avatars.com instead of the generic one. */
+const PERSIST_BUSTER = 'avatar-1';
 
 const rootElement = document.getElementById('root');
 if (!rootElement) {

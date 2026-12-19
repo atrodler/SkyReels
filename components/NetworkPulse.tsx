@@ -1,3 +1,4 @@
+import { avatarOr } from '../utils/defaultAvatar';
 import React, { useMemo } from 'react';
 import { Icons } from '../constants';
 import { compactNumber, NetworkSample } from '../services/networkPulse';
@@ -180,7 +181,7 @@ export const TrendRow: React.FC<{ item: TrendItem; rank: number; onOpen: (item: 
             </div>
             {faces.length > 0 && (
                 <div className="flex mt-1 shrink-0" aria-hidden="true">
-                    {faces.map((a, i) => <img key={a.did} src={a.avatar} alt="" loading="lazy" className="w-5 h-5 rounded-full object-cover border-2 border-[#121214] bg-gray-800" style={{ marginLeft: i ? -7 : 0 }} />)}
+                    {faces.map((a, i) => <img key={a.did} src={avatarOr(a.avatar)} alt="" loading="lazy" className="w-5 h-5 rounded-full object-cover border-2 border-[#121214] bg-gray-800" style={{ marginLeft: i ? -7 : 0 }} />)}
                 </div>
             )}
         </div>

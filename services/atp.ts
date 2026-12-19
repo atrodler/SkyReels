@@ -8,6 +8,7 @@ import { bskyFeedHeaders, rememberFeedOrigin, sendFeedInteraction } from './feed
 import { readDeviceSettings } from '../utils/deviceSettings';
 import { withDeviceIds } from './deviceIds';
 import * as oauth from './oauth';
+import { DEFAULT_AVATAR } from '../utils/defaultAvatar';
 import { fitImage, POST_IMAGE_MAX_BYTES, LINK_THUMB_MAX_BYTES } from '../utils/fitImage';
 
 const SERVICE = 'https://bsky.social';
@@ -58,7 +59,7 @@ export const currentHandle = (): string | undefined => getStoredSessions().find(
  */
 export const signedInUser = (): User => {
     const handle = currentHandle() ?? '';
-    return { id: agent.did ?? '', handle, displayName: handle, avatarUrl: '', followers: 0, following: 0 };
+    return { id: agent.did ?? '', handle, displayName: handle, avatarUrl: DEFAULT_AVATAR, followers: 0, following: 0 };
 };
 
 /**
@@ -1842,7 +1843,7 @@ export const getConversations = async (cursor?: string, limit: number = 20): Pro
                 id: 'unknown',
                 handle: 'unknown',
                 displayName: 'Unknown User',
-                avatarUrl: '',
+                avatarUrl: DEFAULT_AVATAR,
                 followers: 0,
                 following: 0
             };
@@ -2062,7 +2063,7 @@ export const startConversation = async (did: string): Promise<Conversation> => {
             id: did,
             handle: 'unknown',
             displayName: 'User',
-            avatarUrl: '',
+            avatarUrl: DEFAULT_AVATAR,
             followers: 0,
             following: 0
         };

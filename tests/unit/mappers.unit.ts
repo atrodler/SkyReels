@@ -121,3 +121,17 @@ describe('times and numbers', () => {
         expect(compactNumber(2_000_000)).toBe('2M');
     });
 });
+
+describe('a profile without a photo (owner 2026-12-18)', () => {
+  it('gets the app\'s one generic picture, never one drawn by another site', async () => {
+    const { DEFAULT_AVATAR, avatarOr, isOwnPhoto } = await import('../../utils/defaultAvatar');
+    const a = mapProfileToUser({ did: 'did:plc:a', handle: 'a.test' });
+    const b = mapProfileToUser({ did: 'did:plc:b', handle: 'b.test' });
+    expect(a.avatarUrl).toBe(DEFAULT_AVATAR);
+    expect(b.avatarUrl).toBe(DEFAULT_AVATAR);
+    expect(DEFAULT_AVATAR.startsWith('data:image/svg+xml,')).toBe(true);
+    expect(mapProfileToUser({ did: 'did:plc:c', handle: 'c.test', avatar: 'https://cdn.bsky.app/x.jpg' }).avatarUrl).toBe('https://cdn.bsky.app/x.jpg');
+    expect(avatarOr('https://ui-avatars.com/api/?name=x')).toBe(DEFAULT_AVATAR);
+    expect(isOwnPhoto(DEFAULT_AVATAR)).toBe(false);
+  });
+});

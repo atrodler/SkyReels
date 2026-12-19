@@ -1,3 +1,4 @@
+import { avatarOr } from '../utils/defaultAvatar';
 import React, { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import type { BskyPreferences } from '@atproto/api';
@@ -42,8 +43,8 @@ const SmallButton: React.FC<{ onClick: () => void; children: React.ReactNode; la
 const ListRow: React.FC<{ avatar?: string; title: string; subtitle?: string; isLast: boolean; children?: React.ReactNode; round?: boolean }> = ({ avatar, title, subtitle, isLast, children, round = true }) => (
     <div className={`flex items-center justify-between gap-3 px-3.5 py-2.5 ${!isLast ? 'border-b border-white/5' : ''}`}>
         <div className="flex items-center gap-3 min-w-0">
-            {avatar ? (
-                <img src={avatar} alt="" className={`w-8 h-8 ${round ? 'rounded-full' : 'rounded-lg'} object-cover bg-white/5 flex-shrink-0`} />
+            {avatar || round ? (
+                <img src={round ? avatarOr(avatar) : avatar} alt="" className={`w-8 h-8 ${round ? 'rounded-full' : 'rounded-lg'} object-cover bg-white/5 flex-shrink-0`} />
             ) : (
                 <div className={`w-8 h-8 ${round ? 'rounded-full' : 'rounded-lg'} bg-white/5 border border-white/5 flex items-center justify-center text-gray-500 flex-shrink-0`}><Icons.User size={14} /></div>
             )}
