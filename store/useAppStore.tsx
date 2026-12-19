@@ -7,6 +7,9 @@ import type { ReportTarget } from '../utils/reportReasons';
 /** Settings → Hide Text-Only Posts (this app's own setting, kept on the device). */
 import { readDeviceSettings, writeDeviceSettings, type DeviceSettings } from '../utils/deviceSettings';
 
+/** The app's own settings: this device's (`utils/deviceSettings.ts`) and, per account, hiding text-only posts. */
+export type AppSettings = DeviceSettings & { hideTextOnly: boolean };
+
 export const HIDE_TEXT_ONLY_STORAGE_KEY = 'skyreels_hide_text_only';
 
 interface AppState {
@@ -112,8 +115,8 @@ interface AppState {
    setIsScrubbing: (scrubbing: boolean) => void;
 
    // Settings
-   settings: Record<string, any>;
-   setSettings: (settings: Record<string, any>) => void;
+   settings: AppSettings;
+   setSettings: React.Dispatch<React.SetStateAction<AppSettings>>;
    /** Saves device settings (localStorage) and updates `settings`. */
    updateDeviceSettings: (changes: Partial<DeviceSettings>) => DeviceSettings;
 
@@ -195,7 +198,7 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
    const [isFocusLocked, setIsFocusLocked] = useState(false);
    const [isScrubbing, setIsScrubbing] = useState(false);
 
-   const [settings, setSettings] = useState<Record<string, any>>(() => {
+   const [settings, setSettings] = useState<AppSettings>(() => {
       let hideTextOnly = true;
       try { hideTextOnly = accountLocal.getItem(HIDE_TEXT_ONLY_STORAGE_KEY) !== '0'; } catch { /* private mode */ }
       return { hideTextOnly, ...readDeviceSettings() };

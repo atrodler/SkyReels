@@ -1,6 +1,10 @@
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Post } from '../types';
+import type { InfiniteData } from '@tanstack/react-query';
+import { Feed, Post } from '../types';
+
+/** A feed's pages as the query keeps them. */
+type TimelineData = InfiniteData<{ posts: Post[]; cursor?: string }>;
 import { getSavedFeeds, toggleSaveFeed, togglePinFeed, saveFeedLayout } from '../services/atp';
 import { notify } from '../services/notices';
 import { sortFollowingPage } from '../utils/followingSort';
@@ -38,7 +42,7 @@ export function useHomeFeed({ isAuthenticated, isAuthChecking, hideTextOnly }: {
     const [activeFeedUri, setActiveFeedUri] = useState<string | null>(resume?.feedUri ?? null);
     const [selectedFeedTitle, setSelectedFeedTitle] = useState(resume?.feedTitle ?? 'For You');
     const [activeFeedItemIndex, setActiveFeedItemIndex] = useState(0);
-    const [feeds, setFeeds] = useState<any[]>([]);
+    const [feeds, setFeeds] = useState<Feed[]>([]);
     const [followingSort, setFollowingSort] = useState<'RELEVANCE' | 'TIME'>('TIME');
     const feedContainerRef = useRef<HTMLDivElement>(null);
     const infiniteSentinelRef = useRef<HTMLDivElement>(null);
@@ -107,7 +111,7 @@ export function useHomeFeed({ isAuthenticated, isAuthChecking, hideTextOnly }: {
             // On first load, if the central tab has no feed URI yet, pick the first
             // pinned custom feed so the central tab doesn't silently show Following content.
             if (!lastForYouUriRef.current) {
-                const firstPinned = savedFeedsData.find((f: any) => f.viewerState?.isPinned) ?? savedFeedsData[0];
+                const firstPinned = savedFeedsData.find((f) => f.viewerState?.isPinned) ?? savedFeedsData[0];
                 if (firstPinned) {
                     lastForYouUriRef.current = firstPinned.uri;
                     if (activeFeedType === 'FOR_YOU') {
@@ -133,15 +137,15 @@ export function useHomeFeed({ isAuthenticated, isAuthChecking, hideTextOnly }: {
     const initializeRealData = useCallback(async () => {
         if (!isAuthenticated) return;
         await flushFeedFeedback();
-        queryClient.setQueryData(queryKeys.timeline(timelineQueryUri), (old: any) =>
-            old?.pages?.length > 1 ? { pages: old.pages.slice(0, 1), pageParams: old.pageParams.slice(0, 1) } : old);
-        const hadPosts = !!queryClient.getQueryData<any>(queryKeys.timeline(timelineQueryUri))?.pages?.[0]?.posts?.length;
+        queryClient.setQueryData(queryKeys.timeline(timelineQueryUri), (old: TimelineData | undefined) =>
+            (old?.pages?.length ?? 0) > 1 ? { pages: old!.pages.slice(0, 1), pageParams: old!.pageParams.slice(0, 1) } : old);
+        const hadPosts = !!queryClient.getQueryData<TimelineData>(queryKeys.timeline(timelineQueryUri))?.pages?.[0]?.posts?.length;
         const result = await refetch();
         // A failed refresh keeps the old posts on screen: say so, with Bluesky's reason (owner 2026-12-15:
         // "Video" showed the same first video and didn't refresh, with nothing saying why). With no posts,
         // the feed's own error screen says it.
         if (result.isError && hadPosts) {
-            const reason = (result.error as any)?.message;
+            const reason = result.error?.message;
             notify(reason ? `Couldn't refresh this feed: ${reason}` : "Couldn't refresh this feed", 'CircleAlert');
         }
     }, [isAuthenticated, refetch, queryClient, timelineQueryUri]);
@@ -269,7 +273,7 @@ export function useHomeFeed({ isAuthenticated, isAuthChecking, hideTextOnly }: {
 
     // The saved feeds query is kept on the device (IndexedDB): it must get the stored list too,
     // or the app opens again with the old one (owner 2026-12-13: pins came back).
-    const storeSavedFeeds = (list: any[]) => {
+    const storeSavedFeeds = (list: Feed[]) => {
         queryClient.setQueryData(queryKeys.savedFeeds(), list);
         setFeeds([...list]);
     };
@@ -289,7 +293,7 @@ export function useHomeFeed({ isAuthenticated, isAuthChecking, hideTextOnly }: {
     };
 
     /** Manage feeds closed with changes: store them on Bluesky; on failure show the stored list again. */
-    const handleSaveFeedLayout = async (list: any[], openedWith: any[]) => {
+    const handleSaveFeedLayout = async (list: Feed[], openedWith: Feed[]) => {
         try {
             await saveFeedLayout(list.map((f) => ({ uri: f.uri, pinned: !!f.viewerState?.isPinned })), openedWith.map((f) => f.uri));
             queryClient.setQueryData(queryKeys.savedFeeds(), list);

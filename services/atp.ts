@@ -1655,6 +1655,9 @@ export const getActorStarterPacks = async (actor: string): Promise<StarterPackIn
 /** A list as the Library shows it. */
 export interface LibraryList {
     uri: string;
+    /** Same as `uri` where a list is opened from a profile's tabs. */
+    id?: string;
+    description?: string;
     name: string;
     purpose: 'curate' | 'mod' | 'reference';
     avatar?: string;

@@ -70,7 +70,7 @@ Measured by `npm run perf` (budgets that fail if it gets heavier; numbers per ph
 
 Planned as **round 1.1** in `docs/plans/modernization-1.0.md` (owner 2026-12-16: do it when convenient). Done 2026-12-19: phase A (`FeedItem.tsx` split), E (`App.tsx` split), B (App's actions and data in `store/appContext.tsx`) C (the store in four parts) and D (`"strict": true`).
 
-1. **Stricter types.** [13, 51] `@types/react` and `@types/react-dom` are installed and every error they showed is fixed (2026-12-14). `"strict": true` since 2026-12-19 (37 errors fixed, no change in the app). `services/` done 2026-12-19 (about 200 `any` replaced; 2 left on purpose in `backNavigation.ts`). Left: about 295 in hooks, components and utils, folder by folder (biggest: `store/appContext.tsx`, `hooks/useAppBackHistory.ts`, `SearchTab`, Settings, `ManageFeedsDrawer`, `CommentDrawer`, `types.ts`).
+1. **Stricter types.** [13, 51] `@types/react` and `@types/react-dom` are installed and every error they showed is fixed (2026-12-14). `"strict": true` since 2026-12-19 (37 errors fixed, no change in the app). `services/` done 2026-12-19 (about 200 `any` replaced; 2 left on purpose in `backNavigation.ts`). `hooks/` and `store/` done 2026-12-19 too (left on purpose: `useStableActions` in `appContext.tsx`). Left: about 235 in components, utils and `types.ts` (biggest: `SearchTab`, Settings, `ManageFeedsDrawer`, `CommentDrawer`, `types.ts`).
 2. **`App.tsx` split** (done 2026-12-19: 1,366 → ~640 lines, see CLAUDE.md *Key files*). What is left there is the frame; the ~90 props for `GlobalModals` are gone (5.3, phase B).
 3. **Fewer props passed through many layers** — mostly done 2026-12-19 (phase B: `GlobalModals` takes none, `ProfileTab` / `SearchTab` read actions and store values). Left: `isAuthenticated` and the pages' own props. [54, 25]
 4. **One way for drawers to close** (some handle Escape themselves, some rely on the parent). [28]
@@ -122,6 +122,7 @@ Planned as **round 1.1** in `docs/plans/modernization-1.0.md` (owner 2026-12-16:
 - **After a scripted edit, read the diff**: a text that appears twice in a file can be replaced in the wrong place.
 
 ## Recently done
+- 2026-12-19: real types in `hooks/` and `store/` (TASKS 5.1): a feed is `Feed` (`types.ts`), the app's settings `AppSettings`, the back-history states take their type from their value; about 60 `any` fewer. Only types changed.
 - 2026-12-19: real types in `services/` (TASKS 5.1): about 200 `any` replaced by Bluesky's own types or short local ones (what a post, profile, thread, notification or stored account holds). Only types changed: the app works the same.
 - 2026-12-19: strict TypeScript (round 1.1 phase D, TASKS 5.1): `"strict": true` in `tsconfig.json`; the 37 errors it showed are fixed (ref types, typed callback parameters, values that can be empty). Only types changed: the app works exactly the same.
 - 2026-12-19: big files split (no change): `ProfileTab.tsx` 1,271 → 768 lines (`components/profile/`, `hooks/useProfilePosts.ts`), `SearchTab.tsx` 1,328 → ~1,070 (`components/search/`, `hooks/useNetworkPulse.ts`), `EmojiDrawer.tsx` 2,163 → 218 (its data in `components/emojiData.ts`). Left as they are on purpose (owner 2026-12-19): `CreatePostModal.tsx` (the composer) and, for now, `CommentDrawer.tsx`.

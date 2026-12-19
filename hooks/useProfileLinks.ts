@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { useAuthorFeedQuery } from './useQueries';
+import type { AppBskyRichtextFacet } from '@atproto/api';
 import type { Post, User } from '../types';
 import { EMAIL_IN_TEXT } from '../utils/richtext';
 
@@ -24,7 +25,7 @@ const GIF_HOSTS = /^https?:\/\/([a-z0-9-]+\.)*(tenor\.com|giphy\.com|klipy\.com)
 const tidy = (url: string) => url.replace(/[.,!?;:)\]]+$/, '').replace(/\.\.\.$/, '');
 const sameLink = (url: string) => tidy(url).replace(/^https?:\/\//i, '').replace(/^www\./i, '').replace(/\/$/, '').toLowerCase();
 
-const linkFacets = (p: Post): string[] => (p.facets ?? []).flatMap((f: any) => (f.features ?? []).filter((x: any) => x.$type === 'app.bsky.richtext.facet#link').map((x: any) => x.uri as string));
+const linkFacets = (p: Post): string[] => ((p.facets ?? []) as AppBskyRichtextFacet.Main[]).flatMap((f) => (f.features ?? []).filter((x) => x.$type === 'app.bsky.richtext.facet#link').map((x) => (x as AppBskyRichtextFacet.Link).uri));
 /** A mention is @ + a handle (it has a dot); not part of an email address. */
 const mentionsIn = (text: string) => Array.from(text.matchAll(/(?:^|[^\w@.])@([a-z0-9][a-z0-9.-]*\.[a-z0-9.-]*[a-z0-9])/gi), (m) => m[1].toLowerCase());
 const tagsIn = (text: string) => Array.from(text.matchAll(/(?:^|[^\p{L}\p{N}_&/])#([\p{L}\p{N}_]*\p{L}[\p{L}\p{N}_]*)/gu), (m) => m[1]);
@@ -92,6 +93,6 @@ const profileLinksOf = (description: string, posts: Post[], ownerId: string): Pr
 
 export const useProfileLinks = (user?: User | null): ProfileLinks => {
     const { data } = useAuthorFeedQuery(user?.id || '', 'posts_no_replies');
-    const posts = (data?.pages?.[0] as any)?.posts as Post[] | undefined;
+    const posts = data?.pages?.[0]?.posts;
     return useMemo(() => profileLinksOf(user?.description || '', posts ?? [], user?.id || ''), [user?.description, user?.id, posts]);
 };

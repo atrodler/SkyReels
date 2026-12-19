@@ -476,7 +476,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
             <div className="p-4 space-y-3 pb-32">
                 {starterPacks.map(pack => (
                     <StarterPackRow key={pack.uri} pack={pack} onOpen={pack.listUri ? () => onListInfo?.({
-                        id: pack.listUri, uri: pack.listUri, name: pack.name, purpose: 'reference',
+                        id: pack.listUri!, uri: pack.listUri!, name: pack.name, purpose: 'reference',
                         count: pack.count, creatorHandle: pack.creatorHandle, description: pack.description,
                     }) : undefined} />
                 ))}

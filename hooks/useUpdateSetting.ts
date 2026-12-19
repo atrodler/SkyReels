@@ -10,7 +10,7 @@ export function useUpdateSetting() {
     const {
         setSettings, updateDeviceSettings, setIsSettingsOpen, setIsEditProfileOpen, setIsManageFeedsOpen
     } = useStoreSetters();
-    return (id: string, value: any) => {
+    return (id: string, value?: unknown) => {
         switch (id) {
             case 'resetTutorial':
                 localStorage.removeItem('skyreels_has_scrolled');
@@ -18,11 +18,12 @@ export function useUpdateSetting() {
                 return;
             case 'hideTextOnly':
                 try { accountLocal.setItem(HIDE_TEXT_ONLY_STORAGE_KEY, value ? '1' : '0'); } catch { /* private mode */ }
-                setSettings((prev: Record<string, any>) => ({ ...prev, hideTextOnly: !!value }));
+                setSettings((prev) => ({ ...prev, hideTextOnly: !!value }));
                 return;
             case 'device': {
-                const next = updateDeviceSettings(value as Partial<DeviceSettings>);
-                if ('contentLanguages' in value) applyContentLanguages(next.contentLanguages);
+                const changes = value as Partial<DeviceSettings>;
+                const next = updateDeviceSettings(changes);
+                if ('contentLanguages' in changes) applyContentLanguages(next.contentLanguages);
                 return;
             }
             case 'editProfile':

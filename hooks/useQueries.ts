@@ -1,4 +1,5 @@
-import type { Post } from '../types';
+import type { Post, User } from '../types';
+import type { RawPost, RawPostRecord } from '../services/mappers';
 import { useQuery, useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { PROFILE_STALE_MS, SAVED_FEEDS_STALE_MS } from '../config';
 import {
@@ -132,7 +133,7 @@ export const useFollowMutation = () => {
             await queryClient.cancelQueries({ queryKey: queryKeys.profile(did) });
             const previousProfile = queryClient.getQueryData(queryKeys.profile(did));
             
-            queryClient.setQueryData(queryKeys.profile(did), (old: any) => {
+            queryClient.setQueryData(queryKeys.profile(did), (old: User | undefined) => {
                 if (!old) return old;
                 return { ...old, viewer: { ...old.viewer, following: 'optimistic-uri' } };
             });
@@ -271,8 +272,8 @@ export const useSuggestedStarterPacksQuery = (enabled: boolean) => useQuery({
 /** The thread its author wrote as several posts, when `post` is part of one (services/atp.ts `getSelfThread`).
  *  Asked only for the post on screen, and only when it could be: it has replies, or it answers another post. */
 export const useSelfThreadQuery = (post: Post | null | undefined, enabled: boolean) => {
-    const raw = post?.raw as any;
-    const could = !!post?.uri && ((post.commentsCount ?? 0) > 0 || !!raw?.record?.reply);
+    const raw = post?.raw as RawPost | undefined;
+    const could = !!post?.uri && ((post.commentsCount ?? 0) > 0 || !!(raw?.record as RawPostRecord | undefined)?.reply);
     return useQuery({
         queryKey: queryKeys.selfThread(post?.uri ?? ''),
         queryFn: () => getSelfThread(post!.uri),

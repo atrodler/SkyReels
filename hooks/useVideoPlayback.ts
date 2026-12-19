@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 // @ts-ignore
+import type Hls from 'hls.js';
 import { loadHls } from '../utils/loadHls';
 import { watchEndStall } from '../utils/endStall';
 
@@ -24,10 +25,10 @@ const PLAY_GUARD_MS = 500;
 const STILL_LIMIT_MS = 2000;
 
 /** Picks the HLS level for a quality setting (-1 = automatic). */
-const applyQuality = (hls: any, quality: 'auto' | 'hd' | 'saver') => {
+const applyQuality = (hls: Hls | null, quality: 'auto' | 'hd' | 'saver') => {
     const levels = hls?.levels?.length ?? 0;
     if (!levels) return;
-    hls.currentLevel = quality === 'hd' ? levels - 1 : quality === 'saver' ? 0 : -1;
+    hls!.currentLevel = quality === 'hd' ? levels - 1 : quality === 'saver' ? 0 : -1;
 }
 
 /** How far ahead a player buffers: 15 s (up to 30) for the post on screen, 6 s (up to 8) for its neighbours. */
@@ -47,7 +48,7 @@ export const useVideoPlayback = ({
     quality = 'auto',
 }: UseVideoPlaybackOptions) => {
     const videoRef = useRef<HTMLVideoElement>(null);
-    const hlsRef = useRef<any>(null);
+    const hlsRef = useRef<Hls | null>(null);
     const qualityRef = useRef(quality);
     qualityRef.current = quality;
     const playRef = useRef(false);

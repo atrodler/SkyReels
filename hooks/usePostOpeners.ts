@@ -1,4 +1,5 @@
 import { Post, User } from '../types';
+import type { RawPost, RawPostRecord } from '../services/mappers';
 import { getPostByUri, getReplyContext } from '../services/atp';
 import { markNewStep } from '../services/backNavigation';
 import { useStoreSetters, usePlayback } from '../store/useAppStore';
@@ -29,7 +30,7 @@ export function usePostOpeners({ scrollToPage, onUserClick }: {
 
     /** The comments drawer in front of the post just opened, at a reply's level. Its own back step:
      *  back closes the comments, then the post. */
-    const openCommentsAt = (root: Post, path: any) => {
+    const openCommentsAt = (root: Post, path: string[]) => {
         setTimeout(() => {
             markNewStep();
             setIsPaused(true);
@@ -70,7 +71,7 @@ export function usePostOpeners({ scrollToPage, onUserClick }: {
         try {
             const post = await getPostByUri(uri);
             if (!post) return;
-            const rootUri = (post.raw as any)?.record?.reply?.root?.uri;
+            const rootUri = ((post.raw as RawPost | undefined)?.record as RawPostRecord | undefined)?.reply?.root?.uri;
             const target = rootUri && rootUri !== post.uri ? (await getPostByUri(rootUri)) ?? post : post;
             closeNotificationsPanel();
             setProfileUser(null);

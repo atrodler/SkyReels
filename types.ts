@@ -30,6 +30,33 @@ export interface User {
   accountStatus?: 'deactivated' | 'suspended';
 }
 
+/** A custom feed as the app shows it: a saved one (Home's pill, My Feeds, Manage feeds), or one found in
+ *  Explore / search / a profile (the feed details drawer). Made in `services/atp.ts`. */
+export interface Feed {
+  id: string;
+  uri: string;
+  name?: string;
+  description?: string;
+  avatar?: string;
+  creatorHandle?: string;
+  creatorDid?: string;
+  creatorName?: string;
+  creatorAvatar?: string;
+  likeCount?: number;
+  subscribers?: string;
+  cid?: string;
+  /** The service that runs it (e.g. did:web:skyfeed.me). */
+  serviceDid?: string;
+  acceptsInteractions?: boolean;
+  contentMode?: string;
+  labels?: string[];
+  icon?: string;
+  type?: string;
+  created?: string;
+  /** My like of it, and (saved feeds) whether it is saved / pinned on Home. */
+  viewerState?: { like?: string; isPinned?: boolean; isSaved?: boolean };
+}
+
 export interface StoryGroup {
   user: User;
   stories: Post[];

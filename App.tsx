@@ -24,8 +24,8 @@ import { AppContextProvider, type AppActions, type AppData } from './store/appCo
 import Notices from './components/Notices';
 
 import { Icons } from './constants';
-import { Post, User, StoryGroup } from './types';
-import { getProfile, canMessage } from './services/atp';
+import { Feed, Post, User, StoryGroup } from './types';
+import { getProfile, canMessage, type LibraryList } from './services/atp';
 import { notify } from './services/notices';
 
 import { useAppInitialization } from './hooks/useAppInitialization';
@@ -148,9 +148,9 @@ const App: React.FC = () => {
         else if (tab === 'activity') scrollToPage(TAB.ACTIVITY, true);
     }, []);
 
-    const [selectedFeedInfo, setSelectedFeedInfo] = useState<any>(null);
+    const [selectedFeedInfo, setSelectedFeedInfo] = useState<Feed | null>(null);
     /** A list opened from a profile's Lists tab (ListInfoDrawer). */
-    const [selectedListInfo, setSelectedListInfo] = useState<any>(null);
+    const [selectedListInfo, setSelectedListInfo] = useState<LibraryList | null>(null);
     const [showFollowingSortMenu, setShowFollowingSortMenu] = useState(false);
     const [showForYouMenu, setShowForYouMenu] = useState(false);
     const [showStoriesMenu, setShowStoriesMenu] = useState(false);

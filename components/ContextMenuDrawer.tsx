@@ -182,7 +182,7 @@ const PlaybackControls: React.FC<{ kind: PostKind; onFullScreen: () => void }> =
                     />
                 </Category>
                 <Category icon={Icons.Sparkles} name="Quality">
-                    <Segment
+                    <Segment<'auto' | 'hd' | 'saver'>
                         name="Quality"
                         value={settings.videoQuality ?? 'auto'}
                         onChange={videoQuality => updateDeviceSettings({ videoQuality })}

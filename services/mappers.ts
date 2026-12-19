@@ -112,12 +112,12 @@ interface RawEmbedRecord extends Partial<Omit<RawPost, 'record'>> {
    record?: RawEmbedRecord;
 }
 /** What the mappers read from a post's record (Bluesky types it as an open object). */
-interface RawPostRecord {
+export interface RawPostRecord {
    text?: string;
    facets?: Post['facets'];
    langs?: unknown;
    createdAt?: string;
-   reply?: { parent?: { uri?: unknown } };
+   reply?: { parent?: { uri?: unknown }; root?: { uri?: string } };
 }
 /** A post as Bluesky sends it (`PostView`), or a quoted one (`viewRecord`, its `value` given as `record`). */
 export interface RawPost {

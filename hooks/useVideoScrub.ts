@@ -31,7 +31,8 @@ export function useVideoScrub({ videoRef, containerRef, isStoryMode, isScrubbing
         if (!isFinite(duration) || isNaN(duration) || duration <= 0) return;
 
         const rect = progressContainerRef.current.getBoundingClientRect();
-        const clientX = (e as any).clientX !== undefined ? (e as any).clientX : ((e as any).touches && (e as any).touches[0]?.clientX);
+        const ev = e as { clientX?: number; touches?: TouchList };
+        const clientX = ev.clientX !== undefined ? ev.clientX : (ev.touches && ev.touches[0]?.clientX);
         if (clientX === undefined) return;
 
         const x = clientX - rect.left;

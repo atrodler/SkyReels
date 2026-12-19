@@ -27,7 +27,7 @@ let nextPullId = 0;
 /** The content's transform and transition variables don't pass down to what is inside it: a change then
  *  restyles only the moved element, not the whole feed under it. */
 const registerOwnOnly = (name: string) => {
-   try { (CSS as any).registerProperty?.({ name, syntax: '*', inherits: false }); } catch { /* already registered */ }
+   try { CSS.registerProperty?.({ name, syntax: '*', inherits: false }); } catch { /* already registered */ }
 };
 const createPullStore = () => {
    const id = ++nextPullId;

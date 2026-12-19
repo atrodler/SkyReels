@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useRef, useMemo, ReactNode } from 'react';
-import type { Post, User } from '../types';
+import type { Feed, Post, User } from '../types';
+import type { LibraryList } from '../services/atp';
 import type { FollowsDrawer } from '../hooks/useFollowsDrawer';
 
 /**
@@ -28,8 +29,8 @@ export interface AppActions {
     openFollows: (type: 'followers' | 'following', user: User) => void;
     /** A post on the Profile page's viewer (from the Library, a comment...). */
     openPost: (post: Post) => void;
-    openFeedInfo: (feed: any) => void;
-    openListInfo: (list: any) => void;
+    openFeedInfo: (feed: Feed) => void;
+    openListInfo: (list: LibraryList) => void;
     /** The feed details drawer's creator → their card. */
     openFeedCreator: (actor: string) => void;
     /** A post's ⋯ menu (ContextMenuDrawer). */
@@ -41,26 +42,26 @@ export interface AppActions {
     bookmarksRemoved: (uris: string[]) => void;
     toggleSaveFeed: (uri: string) => void;
     togglePinFeed: (uri: string) => void;
-    saveFeedLayout: (feeds: any[], openedWith: any[]) => void;
+    saveFeedLayout: (feeds: Feed[], openedWith: Feed[]) => void;
     /** A feed chosen in My Feeds: it plays on Home. */
     switchFeed: (feedName: string) => void;
     /** Home's Following feed (from My Feeds). */
     openFollowing: () => void;
     /** "Explore more feeds": Discover's Feeds tab. */
     discoverFeeds: () => void;
-    updateSetting: (id: string, value: any) => void;
+    updateSetting: (id: string, value?: unknown) => void;
     /** After Edit Profile saved: the signed-in profile read again. */
     profileUpdated: () => void;
 }
 
 export interface AppData {
     currentUserProfile: User | null;
-    feeds: any[];
-    setFeeds: (feeds: any[]) => void;
-    selectedFeedInfo: any;
-    setSelectedFeedInfo: (feed: any) => void;
-    selectedListInfo: any;
-    setSelectedListInfo: (list: any) => void;
+    feeds: Feed[];
+    setFeeds: (feeds: Feed[]) => void;
+    selectedFeedInfo: Feed | null;
+    setSelectedFeedInfo: (feed: Feed | null) => void;
+    selectedListInfo: LibraryList | null;
+    setSelectedListInfo: (list: LibraryList | null) => void;
     follows: FollowsDrawer;
     libraryInitialTab: string;
     libraryOpenId: number;
@@ -69,7 +70,8 @@ export interface AppData {
 const ActionsContext = createContext<AppActions | undefined>(undefined);
 const DataContext = createContext<AppData | undefined>(undefined);
 
-/** The same object every render, whose functions call the latest ones given. */
+/** The same object every render, whose functions call the latest ones given. (`any` on purpose: it wraps
+ *  functions of every shape and passes their arguments on untouched.) */
 function useStableActions<T extends Record<string, (...args: any[]) => any>>(latest: T): T {
     const ref = useRef(latest);
     ref.current = latest;

@@ -17,28 +17,28 @@ export const useDrawerBackHistory = () => {
 
     // These show an item, so reopening them also needs that item. When closing,
     // it is left as is: the drawer still shows it during its closing animation.
-    useBackState<any>('comments', {
+    useBackState('comments', {
         kind: 'overlay', key: isCommentDrawerOpen ? (selectedPost?.uri ?? 'open') : '', value: isCommentDrawerOpen ? selectedPost : null,
         restore: (post) => { if (post) setSelectedPost(post); setCommentDrawerOpen(!!post); },
     });
     // Menus are transient: an option that opens another sheet (Report, Settings...) takes the menu's step, so back doesn't reopen it.
-    useBackState<any>('contextMenu', {
+    useBackState('contextMenu', {
         kind: 'overlay', transient: true, key: isContextMenuOpen ? (selectedPost?.uri ?? 'open') : '', value: isContextMenuOpen ? selectedPost : null,
         restore: (post) => { if (post) setSelectedPost(post); setContextMenuOpen(!!post); },
     });
-    useBackState<any>('share', {
+    useBackState('share', {
         kind: 'overlay', key: isShareDrawerOpen ? (shareTarget?.data.id ?? 'open') : '', value: isShareDrawerOpen ? shareTarget : null,
         restore: (target) => { if (target) setShareTarget(target); setShareDrawerOpen(!!target); },
     });
-    useBackState<any>('identity', {
+    useBackState('identity', {
         kind: 'overlay', key: isIdentityDetailsOpen ? (identityUser?.id ?? 'open') : '', value: isIdentityDetailsOpen ? identityUser : null,
         restore: (user) => { if (user) setIdentityUser(user); setIsIdentityDetailsOpen(!!user); },
     });
-    useBackState<any>('links', {
+    useBackState('links', {
         kind: 'overlay', key: isLinksDrawerOpen ? (activeLinksUser?.id ?? 'open') : '', value: isLinksDrawerOpen ? activeLinksUser : null,
         restore: (user) => { if (user) setActiveLinksUser(user); setIsLinksDrawerOpen(!!user); },
     });
-    useBackState<any>('profileMenu', {
+    useBackState('profileMenu', {
         kind: 'overlay', transient: true, key: isProfileMenuOpen ? (profileMenuUser?.id ?? 'open') : '', value: isProfileMenuOpen ? profileMenuUser : null,
         restore: (user) => { if (user) setProfileMenuUser(user); setIsProfileMenuOpen(!!user); },
     });

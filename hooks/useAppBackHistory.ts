@@ -5,6 +5,8 @@ import { useDrawerBackHistory } from './useDrawerBackHistory';
 import { startBackNavigation, TAB_STATE_ID, PROFILE_STATE_ID } from '../services/backNavigation';
 import type { HomeFeed } from './useHomeFeed';
 import type { FollowsDrawer } from './useFollowsDrawer';
+import type { Feed } from '../types';
+import type { LibraryList } from '../services/atp';
 
 const TAB = { HOME: 0, SEARCH: 1, ACTIVITY: 2, PROFILE: 3 } as const;
 
@@ -27,8 +29,8 @@ export function useAppBackHistory(p: {
     showStoriesMenu: boolean; setShowStoriesMenu: (v: boolean) => void;
     libraryInitialTab: string; setLibraryInitialTab: (tab: string) => void;
     follows: FollowsDrawer;
-    selectedFeedInfo: any; setSelectedFeedInfo: (feed: any) => void;
-    selectedListInfo: any; setSelectedListInfo: (list: any) => void;
+    selectedFeedInfo: Feed | null; setSelectedFeedInfo: (feed: Feed | null) => void;
+    selectedListInfo: LibraryList | null; setSelectedListInfo: (list: LibraryList | null) => void;
     previousTabIndex: number | null; setPreviousTabIndex: (v: number | null) => void;
 }) {
     const {
@@ -47,7 +49,7 @@ export function useAppBackHistory(p: {
         kind: 'view', key: String(p.settledTab), value: p.settledTab,
         restore: (tab) => p.scrollToPage(tab ?? TAB.HOME, true),
     });
-    useBackState<any>('feed', {
+    useBackState('feed', {
         kind: 'view', tab: TAB.HOME,
         key: activeFeedType === 'FOR_YOU' ? (activeFeedUri ?? '') : activeFeedType,
         value: { type: activeFeedType, uri: activeFeedUri, title: selectedFeedTitle },
@@ -57,7 +59,7 @@ export function useAppBackHistory(p: {
             else doSwitchFeed(feed.type, feed.uri, feed.title);
         },
     });
-    useBackState<any>('searchTab', {
+    useBackState('searchTab', {
         kind: 'view', tab: TAB.SEARCH, key: p.searchActiveTab, value: p.searchActiveTab,
         restore: (tab) => { if (tab) p.setSearchActiveTab(tab); },
     });
@@ -87,11 +89,11 @@ export function useAppBackHistory(p: {
 
     // The drawers kept in the store (comments, menus, share...).
     useDrawerBackHistory();
-    useBackState<any>('library', {
+    useBackState('library', {
         kind: 'overlay', key: isLibraryDrawerOpen ? p.libraryInitialTab : '', value: isLibraryDrawerOpen ? p.libraryInitialTab : null,
         restore: (tab) => { if (tab) p.setLibraryInitialTab(tab); setIsLibraryDrawerOpen(!!tab); },
     });
-    useBackState<any>('follows', {
+    useBackState('follows', {
         kind: 'overlay',
         key: follows.isOpen ? `${follows.type}:${follows.user?.id ?? ''}:${follows.postUri ?? ''}` : '',
         value: follows.isOpen ? { type: follows.type, user: follows.user, postUri: follows.postUri } : null,
@@ -100,27 +102,27 @@ export function useAppBackHistory(p: {
             follows.setIsOpen(!!saved);
         },
     });
-    useBackState<any>('feedInfo', {
+    useBackState('feedInfo', {
         kind: 'overlay', key: p.selectedFeedInfo?.uri ?? (p.selectedFeedInfo ? 'open' : ''), value: p.selectedFeedInfo,
         restore: (feed) => p.setSelectedFeedInfo(feed ?? null),
     });
-    useBackState<any>('listInfo', {
+    useBackState('listInfo', {
         kind: 'overlay', key: p.selectedListInfo?.uri ?? '', value: p.selectedListInfo,
         restore: (list) => p.setSelectedListInfo(list ?? null),
     });
-    useBackState<any>('userCard', {
+    useBackState('userCard', {
         kind: 'overlay', key: viewingUser?.id ?? '', value: viewingUser,
         restore: (user) => setViewingUser(user ?? null),
     });
-    useBackState<any>('quotedPost', {
+    useBackState('quotedPost', {
         kind: 'overlay', key: viewingQuotedPost?.uri ?? '', value: viewingQuotedPost,
         restore: (post) => setViewingQuotedPost(post ?? null),
     });
-    useBackState<any>('profilePost', {
+    useBackState('profilePost', {
         kind: 'overlay', tab: TAB.PROFILE, key: profileSelectedPost?.uri ?? '', value: profileSelectedPost,
         restore: (post) => setProfileSelectedPost(post ?? null),
     });
-    useBackState<any>(PROFILE_STATE_ID, {
+    useBackState(PROFILE_STATE_ID, {
         kind: 'overlay', tab: TAB.PROFILE, key: profileUser?.id ?? '', value: { user: profileUser, from: p.previousTabIndex },
         restore: (profile) => { setProfileUser(profile?.user ?? null); p.setPreviousTabIndex(profile?.from ?? null); },
     });
