@@ -22,8 +22,8 @@ SkyReels/
 
 **Kept in `main` too** (owner 2026-12-19): `docs/specs/` (what another person or AI reads to keep the app consistent)
 and **`tests/`** (the automatic checks that every behaviour in the specs still works: specs, fake Bluesky, unit tests,
-fixtures, screenshots and their three configs). The owner also asked whether the tests could live inside
-`docs/specs/`; see TASKS section 0 for that decision.
+fixtures, screenshots and their three configs). Both stay where they are, as two separate folders
+(owner 2026-12-19); each spec's *Behaviour checklist* names the tests that check it.
 
 ## What else changes in `main` (not just deleting files)
 
