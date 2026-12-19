@@ -260,3 +260,52 @@ test('on a light background the bottom shade is there; the author pill and the c
   await expect.poll(measure).toEqual(lightShade);
   expect(await server.evaluate((el) => getComputedStyle(el).color)).toBe(lightColor);
 });
+
+// Owner 2026-12-18: the font chosen for text posts is kept on the device for offline use; only the chosen one.
+test('the chosen text-post font is kept on the device, works offline, and the previous choice is removed', async ({ page }) => {
+  const fs = await import('fs');
+  const woff2 = fs.readFileSync('public/fonts/newsreader-latin-opsz-normal.woff2');
+  // The fake Bluesky first (it lets Google Fonts through), then these routes, which take precedence.
+  await mockBluesky(page);
+  await page.route(/app\.bsky\.feed\.(getTimeline|getFeed)\b/, (route) => route.fulfill(json({ feed: FEED })));
+  await page.addInitScript(() => {
+    localStorage.setItem('skyreels_hide_text_only', '0');
+    if (!localStorage.getItem('skyreels_device_settings') && !localStorage.getItem('skyreels_device_settings:' + localStorage.getItem('SKYREELS_ACTIVE_DID'))) localStorage.setItem('skyreels_device_settings', JSON.stringify({ textStyle: 'serif', textFonts: { serif: 'Lora' } }));
+  });
+  let online = true;
+  const asked: string[] = [];
+  await page.route(/fonts\.googleapis\.com\/css2/, (route) => {
+    if (!online) return route.abort();
+    const family = new URL(route.request().url()).searchParams.get('family')!.split(':')[0];
+    asked.push(family);
+    const file = `https://fonts.gstatic.com/fake/${family.replace(/\+| /g, '-')}.woff2`;
+    return route.fulfill({ status: 200, headers: { ...CORS, 'content-type': 'text/css' }, body: `/* latin */\n@font-face {\n  font-family: '${family}';\n  font-style: normal;\n  font-weight: 500;\n  src: url(${file}) format('woff2');\n  unicode-range: U+0000-00FF;\n}\n` });
+  });
+  await page.route(/fonts\.gstatic\.com\/fake\//, (route) => online ? route.fulfill({ status: 200, headers: { ...CORS, 'content-type': 'font/woff2' }, body: woff2 }) : route.abort());
+  await page.goto('/');
+  await expect(card(page)).toBeVisible();
+  const kept = () => page.evaluate(async () => (await (await caches.open('skyreels-text-fonts')).keys()).map((r) => r.url));
+  await expect.poll(kept).toEqual(expect.arrayContaining([expect.stringContaining('family=Lora'), expect.stringContaining('/fake/Lora.woff2')]));
+  await expect.poll(() => page.evaluate(() => [...document.fonts].some((f) => f.family.replace(/"/g, '') === 'Lora' && f.status === 'loaded'))).toBe(true);
+
+  // Another serif font chosen: it is kept, Lora is removed.
+  await page.evaluate(() => {
+    const key = 'skyreels_device_settings:' + localStorage.getItem('SKYREELS_ACTIVE_DID');
+    const d = JSON.parse(localStorage.getItem(key) || '{}');
+    localStorage.setItem(key, JSON.stringify({ ...d, textStyle: 'serif', textFonts: { serif: 'Literata' } }));
+  });
+  await page.reload();
+  await expect(card(page)).toBeVisible();
+  await expect.poll(async () => (await kept()).filter((u) => !u.includes('text-fonts-kept')).sort()).toEqual([
+    expect.stringContaining('family=Literata'), expect.stringContaining('/fake/Literata.woff2'),
+  ].sort());
+  const before = asked.length;
+
+  // Offline: drawn from the device, nothing asked.
+  online = false;
+  await page.reload();
+  await expect(card(page)).toBeVisible();
+  // (document.fonts.check is also true when no face of that name exists: look for the face itself.)
+  await expect.poll(() => page.evaluate(() => [...document.fonts].some((f) => f.family.replace(/"/g, '') === 'Literata' && f.status === 'loaded'))).toBe(true);
+  expect(asked.length).toBe(before);
+});

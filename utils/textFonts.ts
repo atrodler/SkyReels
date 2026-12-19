@@ -3,8 +3,8 @@ import type { TextPostStyle } from './deviceSettings';
 /**
  * The fonts a text-only post can use (owner 2026-12-15, docs/specs/feed.md "Text-only posts"): each style
  * offers fonts of its own kind — sans for Sans, serif for Serif, monospace for Mono. All are free (SIL OFL or
- * Apache 2.0). The first of each list is the style's own (inside the app, public/fonts/fonts.css); the others load
- * from Google Fonts only when chosen.
+ * Apache 2.0). The first of each list is the style's own (inside the app, public/fonts/fonts.css); the others are
+ * downloaded from Google Fonts only when chosen, and the chosen one is kept on the device (`loadTextFont`).
  */
 export interface TextFont {
     family: string;
@@ -74,14 +74,76 @@ const addSheet = (href: string) => {
     document.head.appendChild(link);
 };
 
+/**
+ * The chosen fonts are kept on the device for offline use (owner 2026-12-18: "solo las que están activas"): the
+ * first time a font is drawn its files are downloaded from Google Fonts and kept in the browser's Cache Storage
+ * (`TEXT_FONT_CACHE`); after that it is drawn from there, offline too. Only the chosen font of each style (sans,
+ * serif, mono) is kept: choosing another deletes the previous one. The three styles' own fonts are inside the app.
+ */
+export const TEXT_FONT_CACHE = 'skyreels-text-fonts';
+const KEPT_KEY = 'https://skyreels.local/text-fonts-kept';
+const cssUrl = (font: TextFont) => `https://fonts.googleapis.com/css2?${googleFamily(font)}&display=swap`;
+const styleOf = (font: TextFont) => (Object.keys(TEXT_FONTS) as TextPostStyle[]).find((k) => TEXT_FONTS[k].some((x) => x.family === font.family)) ?? 'sans';
+
+type Face = { url: string; range?: string };
+const facesOf = (css: string): Face[] => [...css.matchAll(/@font-face\s*{([^}]*)}/g)].map((m) => ({
+    url: /url\(([^)]+)\)/.exec(m[1])?.[1].replace(/['"]/g, '') ?? '',
+    range: /unicode-range:\s*([^;]+);/.exec(m[1])?.[1].trim(),
+})).filter((f) => f.url);
+
+/** Draws the font from the device, downloading and keeping its files first if needed. false: it couldn't. */
+const keepAndAdd = async (font: TextFont): Promise<boolean> => {
+    if (typeof caches === 'undefined' || typeof FontFace === 'undefined') return false;
+    const cache = await caches.open(TEXT_FONT_CACHE);
+    const sheet = cssUrl(font);
+    let css = await (await cache.match(sheet))?.text();
+    if (!css) {
+        const res = await fetch(sheet);
+        if (!res.ok) return false;
+        css = await res.text();
+        const faces = facesOf(css);
+        // Every file first, then the sheet: a sheet in the cache means its files are there too.
+        for (const f of faces) {
+            const file = await fetch(f.url);
+            if (!file.ok) return false;
+            await cache.put(f.url, file);
+        }
+        await cache.put(sheet, new Response(css, { headers: { 'content-type': 'text/css' } }));
+    }
+    for (const f of facesOf(css)) {
+        const file = await cache.match(f.url);
+        if (!file) return false;
+        const face = new FontFace(font.family, await file.arrayBuffer(), { weight: String(font.weight), ...(f.range ? { unicodeRange: f.range } : {}) });
+        document.fonts.add(await face.load());
+    }
+    // Keep only the chosen font of each style.
+    const kept: Record<string, string> = JSON.parse((await (await cache.match(KEPT_KEY))?.text()) || '{}');
+    const before = kept[styleOf(font)];
+    kept[styleOf(font)] = sheet;
+    await cache.put(KEPT_KEY, new Response(JSON.stringify(kept)));
+    if (before && before !== sheet && !Object.values(kept).includes(before)) {
+        const old = await (await cache.match(before))?.text();
+        for (const f of old ? facesOf(old) : []) await cache.delete(f.url);
+        await cache.delete(before);
+    }
+    return true;
+};
+
 /** Loads a font for posts (once). Resolves when it can be drawn, or after a few seconds if it can't. */
 export const loadTextFont = (font: TextFont): Promise<void> => {
-    if (!loaded.has(font.family)) {
-        loaded.add(font.family);
-        addSheet(`https://fonts.googleapis.com/css2?${googleFamily(font)}&display=swap`);
-    }
     if (typeof document === 'undefined' || !document.fonts) return Promise.resolve();
-    const ready = document.fonts.load(`${font.weight} 20px "${font.family}"`).then(() => undefined, () => undefined);
+    let ready: Promise<void>;
+    if (loaded.has(font.family)) {
+        ready = document.fonts.load(`${font.weight} 20px "${font.family}"`).then(() => undefined, () => undefined);
+    } else {
+        loaded.add(font.family);
+        // Kept on the device; if that can't be done (no Cache Storage), straight from Google Fonts as before.
+        ready = keepAndAdd(font).catch(() => false).then((ok) => {
+            if (ok) return;
+            addSheet(cssUrl(font));
+            return document.fonts.load(`${font.weight} 20px "${font.family}"`).then(() => undefined, () => undefined);
+        });
+    }
     return Promise.race([ready, new Promise<void>((r) => setTimeout(r, 4000))]);
 };
 
