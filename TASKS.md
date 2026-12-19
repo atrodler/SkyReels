@@ -27,7 +27,7 @@
 - **All folders reorganised** as clean and tidy as possible (e.g. the app's code under `src/`, `src/components/` in subfolders by area), checking that **every import and every path in configs points to the right file** (Vite, TypeScript, Capacitor, Cloudflare `wrangler.jsonc`, the service worker, the manifest, the APK workflow).
 - **A new set of mockups, screenshot-like,** with only the final design and behaviour specs of version 1.0 (one per screen / drawer / state), replacing the design rounds.
 - **The documentation rewritten in detail** together with those mockups (`README.md`, `DOCUMENTATION.md`, the specs; `CLAUDE.md` for working on it).
-- Still unused (found 2026-12-14): the two Capacitor template tests in `android/app/src/*/java/com/getcapacitor/myapp/`; `docs/design/` (87 MB: 141 PNGs + 76 drawing scripts); `docs/plans/` and `docs/history/`; `DOCUMENTATION.md` out of date since 2026-12-03. The Stories button stays for now (owner, item 1.0 below).
+- Still unused (checked 2026-12-19): `docs/design/` (131 MB: 233 PNGs + 103 drawing scripts `.cjs`); `docs/plans/` and `docs/history/`. The Stories button stays for now (owner, item 1.0 below).
 
 ## 1. Waiting for the owner
 
