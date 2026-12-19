@@ -1,8 +1,9 @@
 # Explore, Feeds, Trends, Search and feed details
 
-Files (split 2026-12-19, no change): `src/components/search/SearchTab.tsx` (the page) + `src/components/search/` (`searchData`, `FeedCard`, `ExploreGrid` tiles and glow, `TrendsPane`) + `src/hooks/useNetworkPulse.ts` (Trends' network card numbers).
+The Explore / Search page (its sections Explore, Feeds, Trends and People, and the search), the feed details drawer, Manage feeds and a list's drawer.
 
-The Search page sections and the feed details drawer. Moved from CLAUDE.md on 2026-12-09; keep it up to date when this part of the app changes.
+**Code:** `src/components/search/SearchTab.tsx` (the page: Explore, Feeds, Trends, People and the search) + `src/components/search/` (`ExploreTopics`, `ExploreGrid` tiles and glow, `ExplorePeople`, `FeedCard`, `TrendsPane`, `NetworkPulse`, `SearchResults`, `searchData`), `src/components/feeds/` (`FeedInfoModal`, `ManageFeedsDrawer`, `ListInfoDrawer`), `src/services/exploreTopics.ts`, `src/services/networkPulse.ts`, `src/hooks/useNetworkPulse.ts`, `src/services/searchHistory.ts`, `src/utils/feedRules.ts`. The page was split into these files on 2026-12-19 with no change.
+**Designs:** `docs/design/explore/`, `docs/design/explore-people/`, `docs/design/trends/`, `docs/design/search/`, `docs/design/feed-info/`.
 
 ## Explore (`SearchTab` Explore section, `src/services/exploreTopics.ts`, `src/components/search/ExploreTopics.tsx`)
 
@@ -47,3 +48,59 @@ Design "H2" (owner 2026-12-07, `docs/design/feed-info/options-3.png`) with round
 **Following, first** (owner 2026-12-16): Home's Following feed is the first row (`[data-following-feed]`, `FOLLOWING_FEED` in `ManageFeedsDrawer.tsx`), above the "Pinned" title. A tap opens it on Home (`handleOpenFollowing` → `doSwitchFeed('FOLLOWING')`); its ⓘ opens a short info view in the feed details sheet (`kind: 'following'`, `[data-following-info]`: what it shows, its order Time · Relevance, made by Bluesky; no like, save, pin, share or report). In Manage it is locked ("Main Tab"): it can't be selected, unpinned or moved, and it is never part of the stored layout. `tests/feeds.spec.ts` ("My Feeds: Following first…"). Its info says only "Built in" under the name (owner 2026-12-16). **Any feed chosen in My Feeds, from any page, opens on Home straight away** (owner 2026-12-16: App wraps `handleSwitchFeed` / `handleOpenFollowing` with `scrollToPage(TAB.HOME)`; `tests/feeds.spec.ts`, "a feed chosen in My Feeds from another page…"). **"Explore more feeds"** (bottom of My Feeds) closes it and opens Discover on its **Feeds** tab (owner 2026-12-18; it used to open Explore; `handleDiscoverFeeds` in `src/App.tsx`, `tests/feeds.spec.ts`).
 
 Owner 2026-12-13: pinned feeds came back after reopening the app. Pins, order and removals made in My Feeds were only drawn, never stored. Now, when the drawer closes with changes (`ManageFeedsDrawer` `onSave`, compared with how it opened), `saveFeedLayout` (`src/services/atp.ts`) writes them to `savedFeedsPrefV2` (shared with the official app): each feed slot takes the next feed in the new order, lists and Following keep their places, a saved feed the drawer never showed is left alone. `getSavedFeeds` returns feeds in their saved order. Every change to the saved feeds also updates the device copy of the saved feeds query (`storeSavedFeeds` in `src/hooks/useHomeFeed.ts`, persisted in IndexedDB), or the app opened again with the old list. The pin in the feed pill's dropdown pins (it used to un-save). That dropdown (`[data-pinned-feeds-list]`) is as long as its feeds, with no fixed cap (owner 2026-12-14; it was capped at 260 px): only the screen limits it, stopping above the dock and scrolling inside itself (`tests/feeds.spec.ts`, "the pinned feeds dropdown grows…"). Its width follows its longest feed name (owner 2026-12-16, `[data-pinned-feeds-menu]`: `w-max`): never narrower than the old 240 px, never wider than the screen minus 12 px on each side (424 px in the 448 px desktop column), where a longer name ends in "…"; always centred (`tests/feeds.spec.ts`, "…as wide as its longest name…"). Explore's topic pins and Mix are stored on this device (localStorage), per address the app is opened from. `tests/feeds.spec.ts` ("My Feeds: a feed unpinned…"), `tests/explore.spec.ts` ("pins and Mix choices are kept…").
+
+<!-- behaviour-checklist:start -->
+## Behaviour checklist
+
+What the automated tests check for this part of the app, one line per test (`tests/<name>.spec.ts` in the `testing` branch). Each line is a behaviour that must keep working: a change that breaks one is a regression, not a new design. When a behaviour changes on purpose, change its test and this list together.
+
+**`explore.spec.ts`**
+
+- Mix reads feeds from every topic; a topic reads only its own; the choice is remembered
+- The topics list pins topics to the bar and chooses what Mix reads; back closes it
+- Only as many topics as fit can be pinned
+- The first photos glow behind the header, and the content starts below it
+- A tile's feed label opens that feed's details
+- Posts the account would hide or cover are left out of Explore
+- The topics list is drawn over the dock and blurs the menu and bell like every drawer
+- Topics are listed pinned first, each group alphabetical; pinning moves a topic up; handles reorder
+- The glow fades out when leaving Explore for Feeds, and back in
+- The glow starts fading as soon as the finger slides from Explore towards Feeds
+- Explore fills in by itself when the first answers come back empty
+- Pins and Mix choices are kept when the app is opened again
+- People: suggested accounts (See all shows the rest), follow one, a starter pack opens with Follow all
+- A long starter pack: only the box of people scrolls, the header and Follow all stay
+- Explore tiles: feed name top left, likes bottom left, a carousel's count top right
+
+**`feeds.spec.ts`**
+
+- Tapping a feed in the Feeds tab opens it on Home; back returns to the list
+- The Feeds tab island chooses a topic: its feeds, kept after a reload; back closes the grid
+- Feed details drawer: like, rules shown on demand, a list opens, pin, share, report
+- Feed rules: rules of one group of sources stay with it; an apostrophe is kept in words
+- My Feeds: a feed unpinned there is stored on Bluesky and stays unpinned when the app opens again
+- The pinned feeds dropdown grows with the pinned feeds and stops above the dock
+- The pinned feeds dropdown is as wide as its longest name, 240 px at least, within the screen
+- My Feeds: Following first, above Pinned; opens it and shows its info, nothing to edit
+- A feed chosen in My Feeds from another page opens on Home right away
+- The Feeds tab topics grid closes with a tap outside it or a swipe down from anywhere
+- "Explore more feeds" in My Feeds opens the Feeds tab of the Discover page
+
+**`search.spec.ts`**
+
+- Nothing searched yet: a short hint, no invented searches
+- Typing shows suggestions; Enter shows the mixed results and saves the search
+- A tag search, a person opened from the search, removing and clearing the history
+- The filters sit right above the dock
+- Tapping a history search shows its results again; back closes the search
+- A post found opens in Search and scrolls to the next posts; back returns to the results
+- Links, @handles and #tags in a found post are coloured; a #tag searches it
+- Round 6: filters centred with Top / Latest left and the grid switch right; tiles and cards less flat
+- Swipes move between the filters; @handles are blue (not on grid tiles)
+- A text post in the results grid is the paper card
+
+**`trends.spec.ts`**
+
+- The network card and the trends use real data
+
+<!-- behaviour-checklist:end -->

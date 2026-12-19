@@ -1,10 +1,13 @@
 # Drawers
 
-The drawer contract and every drawer except Settings. Moved from CLAUDE.md on 2026-12-09; keep it up to date when this part of the app changes.
+The drawer contract (how every drawer looks, opens, closes and joins back history), how to add one, and every drawer except Settings and the composer.
+
+**Code:** `src/components/drawers/` (`ShareDrawer`, `ReportDrawer`, `LibraryDrawer`, `EmojiDrawer` + `emojiData`), `src/components/comments/` (`CommentDrawer`, `ReplyMenu`, `ReplyMedia`), `src/components/app/GlobalModals.tsx`, `src/hooks/useSheetDrag.ts`, `useExpandableSheet.ts`, `useOpeningSlide.ts`, `src/utils/lazyOnOpen.tsx`, `src/utils/share.ts`, `src/utils/qrCard.ts`, `src/utils/reportReasons.ts`, `src/utils/viewHistory.ts`.
+**Designs:** `docs/design/share/`, `docs/design/comments/`, `docs/design/report/`, `docs/design/library/`.
 
 ## Drawer UI pattern
 
-All drawers follow this interaction contract: backdrop blur → slide-up (`cubic-bezier(0.32, 0.72, 0, 1)`) → swipe-to-close → Escape key → back history (see above). Opening a drawer sets `isPaused = true` in the store to pause video (Settings keeps it paused with an effect in `src/App.tsx`, because the menus that open it resume the video as they close).
+All drawers follow this interaction contract: backdrop blur → slide-up (`cubic-bezier(0.32, 0.72, 0, 1)`) → swipe-to-close → Escape key → back history (`docs/specs/navigation.md`, *Back navigation*). Opening a drawer sets `isPaused = true` in the store to pause video (Settings keeps it paused with an effect in `src/App.tsx`, because the menus that open it resume the video as they close).
 
 Swipe-to-close uses `src/hooks/useSheetDrag.ts` (`useSheetDrag(drawerRef, isRendered, onClose)`): the drag starts only while everything under the finger is scrolled to its top, so a scrolled list first scrolls back up and then, in the same gesture, the drawer follows the finger and closes (>100 px or a flick). Touches on `.no-drag`, `[data-no-sheet-drag]` and inputs never drag. Don't put the drawer's `transform`/`transition` in a React `style` (the hook sets them inline); open/close with the `translate-y-0`/`translate-y-full` classes. `CommentDrawer` (header drag also maximizes) and `UserCardModal` (drag up opens the profile) have their own handlers with the same scroll handoff. Covered by `tests/drawerdrag.spec.ts`.
 
@@ -54,3 +57,79 @@ Owner 2026-12-08 (`docs/design/library/options-1.png`: "A · Tiles" for Saved / 
 ### Comments: a reply to a deleted post (owner 2026-12-12)
 
 A reply whose post was deleted (or is from a blocked account) has nowhere to hang in its thread. Opened from a notification, it is read by itself and shown first under the thread's first post, marked, with a note above it: "Reply to a deleted post" / "Reply to a post from a blocked account" (`Comment.parentGone`, `[data-parent-gone]`), so the post behind doesn't look like what it answered. Real case: a reply to the owner's deleted reply in someone else's thread.
+
+<!-- behaviour-checklist:start -->
+## Behaviour checklist
+
+What the automated tests check for this part of the app, one line per test (`tests/<name>.spec.ts` in the `testing` branch). Each line is a behaviour that must keep working: a change that breaks one is a regression, not a new design. When a behaviour changes on purpose, change its test and this list together.
+
+**`comments.spec.ts`**
+
+- Replies show their photos, video, GIF, link and quote; the buttons and the arrow
+- The viewer: swipe between a reply’s photos, “1 / 2”, the ALT text
+- Someone’s reply: its menu (no Follow / lists), mute the conversation, hide it for me
+- Long press opens the menu; double tap likes
+- A reply on MY post: hide it for everyone (the threadgate), it moves to the hidden ones
+- My reply: pin, interaction settings (quotes; who can reply is the first post’s), delete
+- Reply with a photo and its ALT text
+- "View n replies": the arrow points at the words, the whole line opens the level; deep replies load then
+- A GIF or picture from another site shows in the reply, not as a link
+- The comments of a reply open its whole thread, from the first post down to it
+- Opening the comments again reads the replies again
+- A reply can be a GIF from KLIPY: picker from the GIF button, shown at once, posted as a GIF link
+
+**`replies.spec.ts`**
+
+- Only replies, each under the post it answers: its author, text, thumbnail, thread and deleted posts
+- A tap on a reply opens the post and the comments at its level, the reply highlighted; back closes them
+- A tap on the post answered opens that post, without the comments
+- A photo in a row opens that person's card
+- A reply: handle pill and time, likes / ⋯ at the top right; ♥ likes it; the post answered has its own
+- A reply with no text shows its picture, its GIF or its link instead of an empty row
+
+**`drawerdrag.spec.ts`**
+
+- Scrolled content goes back to the top, then the drawer follows the finger and closes
+- A drag that only scrolls the content leaves the drawer open
+- A short pull from the top springs back
+- Comments: dragging down on the comments (not only the header) closes the drawer
+- Comments: stretching the drawer up or shrinking it down keeps the reply bar at the bottom; full height = the composer's
+
+**`share.spec.ts`**
+
+- Picked people get the post as a message, with the note; then it closes
+- People who take no messages from me are not shown
+- With many people the 8th place is "See more": a long list in the same drawer, picks are kept
+- Share to, QR and the list are views of the same drawer (no second sheet)
+- Copy link copies the bsky.app link and says so for 2 seconds
+- Share to opens the app with the link, remembers it as recent; back returns to the drawer
+- QR code shows the author and a code, and Download saves the card as an image
+- A profile is shared as its link (a DM can only embed posts)
+- On an Android phone, Share to opens the app itself (falls back to the web page), with only the link
+- The QR card shows its final color from the first frame
+- The post menu's Translate opens Google Translate with the post's text, and copies it
+
+**`report.spec.ts`**
+
+- A post is reported with the chosen reason to the chosen moderation service, and leaves the feed
+- "Other" needs no reason; Bluesky is chosen when it is the only service; back closes it
+- A reply is reported from its menu in the comments (its cid is looked up)
+
+**`library.spec.ts`**
+
+- Tabs: Saved shows the bookmarks, Likes the likes; only the active tab is named
+- The post menu's Save really saves (Bluesky bookmark) and the Library shows it
+- Manage Saved: the selected bookmarks go, the posts stay
+- Manage Likes: unlike takes the like back
+- Lists: mine and saved; a list opens its accounts; deleting mine asks first, a saved one is just un-saved
+- A new list is created from the Lists tab
+- A list of mine: rename it, change its description, remove an account
+- A sideways swipe changes tab; manage keeps the content in place with a centred title
+- History scrolls inside its rounded box
+- History: the posts seen on this device, newest first; can be cleared and switched off
+- A tile opens its post; back returns to the Library on the same tab
+- A post opened from the Library still opens the side menu with a sideways swipe
+- A text notice shows at the top right under the top buttons, then rises and fades away
+- A text post is the profile grid's paper card in Likes and in History
+
+<!-- behaviour-checklist:end -->

@@ -1,6 +1,8 @@
 # Settings
 
-`SettingsDrawer`, account preferences, moderation. Moved from CLAUDE.md on 2026-12-09; keep it up to date when this part of the app changes.
+The Settings drawer: the account's Bluesky preferences, moderation, this device's settings and the account itself.
+
+**Code:** `src/components/settings/` (`SettingsDrawer.tsx` the drawer and main list, `SettingsPages.tsx` sub pages, `SettingsAccountPages.tsx` the account pages, `SettingsParts.tsx` rows and sections), `src/services/preferences.ts`, `src/hooks/usePreferences.ts`, `src/services/account.ts`, `src/services/accountAccess.ts`, `src/utils/deviceSettings.ts`, `src/utils/moderation.ts`.
 
 ## Settings (account preferences)
 
@@ -9,7 +11,27 @@ Everything in `src/components/settings/SettingsDrawer.tsx` really works; nothing
 - **This app's own** (`onUpdateSetting` in `src/App.tsx`): Hide Text-Only Posts (localStorage `skyreels_hide_text_only`), swipe tutorial, Edit Profile, Manage Saved Feeds, and the device settings in `src/utils/deviceSettings.ts` (`onUpdateSetting('device', changes)`, localStorage `skyreels_device_settings`, merged into the store's `settings`): Autoplay Videos (off → `FeedItem` pauses each video until tapped), Haptic Feedback (`src/services/capacitor.ts`), content languages (`Accept-Language` header on the agent) and post language (`langs` in `createPost`).
 - **The account itself** (owner 2026-12-19, see *The account* below): handle, email, password, app passwords, two-factor, deactivate, delete, chat data — done in the app when the way you signed in allows it, otherwise greyed with an arrow to bsky.app.
 
-Goal (owner, 2026-12-04): **every option AT Protocol / Bluesky offers must be in Settings.** When `@atproto/api` adds a preference, notification kind or setting record, add it. Besides actor prefs/notification filters/chat declaration it covers: chat alerts (`chat.bsky.notification` chat/chatRequest), push toggles per kind (Push Notifications page; SkyReels itself has no push yet), who can subscribe to your posts (`app.bsky.notification.declaration` record) and your post subscriptions, moderation services (labelers: add by handle, per-label settings, `applyLabelers` sends their DIDs in `atproto-accept-labelers`), muted/blocked accounts, moderation lists, hide-from-logged-out (`!no-unauthenticated` self-label on the profile record), replies by like count, live events, interests, birthday, email two-factor and data export (`com.atproto.sync.getRepo`). New pages live in `src/components/settings/SettingsPages.tsx`; rows/sections in `src/components/settings/SettingsParts.tsx`. Where they are applied: moderation (labels, adult content, muted words, hidden posts, muted/blocked accounts) goes through Bluesky's own `moderatePost` in `src/utils/moderation.ts`, used by `currentFeedPosts` in `src/hooks/useHomeFeed.ts`, Explore and search posts (`SearchTab`), comments (`moderateReply`), profile grids (`ProfileTab`, `{ onProfile: true }`: a muted account's own profile still shows its posts; warned tiles are blurred with the reason, `[data-tile-warning]`), notifications (`isNotificationFiltered`, Bluesky's `moderateNotification`) and people found by search (`isProfileFiltered`, `moderateProfile` 'profileList'; `User.labels` kept for it) — owner 2026-12-09: everywhere, like Bluesky (`tests/moderation.spec.ts`) — "hide" removes the post, "warn" sets `post.contentWarning` and `FeedItem` covers it (video paused) until "Show". It needs `post.raw` (the original `PostView`, kept by `mapPostToLocal`). Bluesky's rules: graphic media counts as adult content (hidden while adult content is off), and your own posts are never removed, only covered. Labels in tests: `mockBluesky(page, { postLabels: { portrait: ['!warn'] } })`. The fake server freezes the page clock at `NOW`; with a frozen clock the app saves its cached data on the device only once (the saver waits for time to pass), so a test that changes something and then reloads needs `mockBluesky(page, { runningClock: true })` and a ~1.5 s wait before `reload()`. Following feed options (`feedViewPrefs.home`) use `post.feedReply`/`repostedBy`/`quotedPost`. Reply order → `sortThreadReplies` (`getPostComments`). Hide badges → `UserHandle`. Who can reply / allow quotes → a threadgate/postgate record written after each new top-level post (`createPost`). Choice rows open a segmented box under the header (design "L1", 2026-12-04): every option shows its icon, the chosen one grows and adds its short name, and a line below explains it; each `Option` needs `label` (pill + accessible name), `short`, `icon`, `caption`. Picking keeps it open; tapping the header closes it. A choice with `alwaysOpen` is shown open, without chevron or pill, and its header does nothing (the **Text Posts** page, owner 2026-12-15: style, size and alignment open, the font a row to its own list; after a change there Settings reopens on that page until the user goes back to the main list — `resumeTextPage` in `SettingsDrawer.tsx`, `docs/specs/feed.md` *Text-only posts*). Subpages (`settingsPage` in the store) are back steps; the post menu's "Mute words & tags" opens that page. `tests/settings.spec.ts`.
+## Goal: everything Bluesky offers (owner 2026-12-04)
+
+**Every option AT Protocol / Bluesky offers must be in Settings.** When `@atproto/api` adds a preference, notification kind or setting record, add it. Besides actor prefs/notification filters/chat declaration it covers: chat alerts (`chat.bsky.notification` chat/chatRequest), push toggles per kind (Push Notifications page; SkyReels itself has no push yet), who can subscribe to your posts (`app.bsky.notification.declaration` record) and your post subscriptions, moderation services (labelers: add by handle, per-label settings, `applyLabelers` sends their DIDs in `atproto-accept-labelers`), muted/blocked accounts, moderation lists, hide-from-logged-out (`!no-unauthenticated` self-label on the profile record), replies by like count, live events, interests, birthday, email two-factor and data export (`com.atproto.sync.getRepo`).
+
+New pages live in `src/components/settings/SettingsPages.tsx`; rows/sections in `src/components/settings/SettingsParts.tsx`.
+
+## Where the settings are applied
+
+Moderation (labels, adult content, muted words, hidden posts, muted/blocked accounts) goes through Bluesky's own `moderatePost` in `src/utils/moderation.ts`, used by `currentFeedPosts` in `src/hooks/useHomeFeed.ts`, Explore and search posts (`SearchTab`), comments (`moderateReply`), profile grids (`ProfileTab`, `{ onProfile: true }`: a muted account's own profile still shows its posts; warned tiles are blurred with the reason, `[data-tile-warning]`), notifications (`isNotificationFiltered`, Bluesky's `moderateNotification`) and people found by search (`isProfileFiltered`, `moderateProfile` 'profileList'; `User.labels` kept for it) — owner 2026-12-09: everywhere, like Bluesky (`tests/moderation.spec.ts`) — "hide" removes the post, "warn" sets `post.contentWarning` and `FeedItem` covers it (video paused) until "Show". It needs `post.raw` (the original `PostView`, kept by `mapPostToLocal`). Bluesky's rules: graphic media counts as adult content (hidden while adult content is off), and your own posts are never removed, only covered.
+
+Following feed options (`feedViewPrefs.home`) use `post.feedReply`/`repostedBy`/`quotedPost`. Reply order → `sortThreadReplies` (`getPostComments`). Hide badges → `UserHandle`. Who can reply / allow quotes → a threadgate/postgate record written after each new top-level post (`createPost`).
+
+## Choice rows and pages
+
+Choice rows open a segmented box under the header (design "L1", 2026-12-04): every option shows its icon, the chosen one grows and adds its short name, and a line below explains it; each `Option` needs `label` (pill + accessible name), `short`, `icon`, `caption`. Picking keeps it open; tapping the header closes it. A choice with `alwaysOpen` is shown open, without chevron or pill, and its header does nothing (the **Text Posts** page, owner 2026-12-15: style, size and alignment open, the font a row to its own list; after a change there Settings reopens on that page until the user goes back to the main list — `resumeTextPage` in `SettingsDrawer.tsx`, `docs/specs/feed.md` *Text-only posts*).
+
+Subpages (`settingsPage` in the store) are back steps; the post menu's "Mute words & tags" opens that page. `tests/settings.spec.ts`.
+
+## Notes for tests
+
+Labels in tests: `mockBluesky(page, { postLabels: { portrait: ['!warn'] } })`. The fake server freezes the page clock at `NOW`; with a frozen clock the app saves its cached data on the device only once (the saver waits for time to pass), so a test that changes something and then reloads needs `mockBluesky(page, { runningClock: true })` and a ~1.5 s wait before `reload()`.
 
 ## The account (owner 2026-12-19)
 
@@ -30,3 +52,56 @@ Every account option AT Protocol offers works inside SkyReels (`src/components/s
 **Also new:** Privacy → *Hide From Algorithmic Feeds* (`app.bsky.actor.contentVisibilityDeclaration` record, `hideFromAlgorithmicRecommendations`). **Signing in**: with two-factor on, Bluesky answers `AuthFactorTokenRequired` and the login shows a code field (before 2026-12-19 turning two-factor on here locked you out of SkyReels with the main password); a deactivated account (`active: false`) gets a "Reactivate" screen (`activateAccount`, main password only; "Not now" signs out). Covered by `tests/settingsaccount.spec.ts` (the fake server's `access` option picks the kind of password; its emailed codes are always `ABCDE-12345`).
 
 **Not in Settings, on purpose:** age assurance (`app.bsky.ageassurance`: done by an outside service, only in some countries), finding friends by phone contacts (`app.bsky.contact`: phone verification), server drafts (`app.bsky.draft`: the composer, which the owner asked not to change) and live status (`app.bsky.actor.status`: a feature, not a setting).
+
+<!-- behaviour-checklist:start -->
+## Behaviour checklist
+
+What the automated tests check for this part of the app, one line per test (`tests/<name>.spec.ts` in the `testing` branch). Each line is a behaviour that must keep working: a change that breaks one is a regression, not a new design. When a behaviour changes on purpose, change its test and this list together.
+
+**`settings.spec.ts`**
+
+- A toggle is saved on Bluesky and read back after a reload
+- A muted word removes matching posts from the feed
+- Back closes a settings page before the drawer
+- Content filters: adult labels stay hidden until adult content is on
+- Chat, notification, reply and feed choices are saved
+- Hide Text-Only Posts is remembered on this device
+- Hiding a post from its menu is saved and can be undone in Settings
+- "Mute words & tags" in a post menu opens the muted words page
+- A labelled post is covered by a warning until "Show"; adult labels are hidden
+- Subscriptions, logged-out visibility, few-likes replies and live events are saved
+- Chat alerts, new notification kinds and push are saved
+- Muted and blocked accounts, lists and post subscriptions can be undone
+- A moderation service can be added, configured and removed
+- Interests, birthday and two-factor sign-in are saved
+- Device settings: languages, autoplay and haptics are remembered
+- Export My Data downloads the account repository
+- A muted word can expire and skip people I follow
+- Coming back from a settings page keeps the list where it was
+- A post hidden from its menu comes back in the feed after "Unhide"
+- The post menu adapts to the post: someone else's photo
+- The post menu adapts to the post: my own post
+- Playback choices in the post menu are remembered on this device
+- Mute thread, mute and block from a post menu are sent to Bluesky
+- Muting someone from a post menu takes all their posts off the feed at once
+- Full screen from the post menu works like holding a finger on the post, and auto scroll keeps going
+- "Show more / less like this" answers with a face at the top, then the menu closes
+- A birthday survives the app being reloaded (dates kept in the saved cache)
+- The video behind Settings stays paused while it is open, and plays again when it closes
+
+**`settingsaccount.spec.ts`**
+
+- Main password: everything is in the app, nothing greyed
+- Change the handle: a bsky.social name, or an own domain once it is verified
+- Email: change it with the code sent to the old one, then confirm the new one
+- Password: a code by email, then the new password
+- App passwords: listed, a new one shown once, one deleted after a second tap
+- Hide from algorithmic feeds is a record on Bluesky
+- Chat data: export downloads the chats; delete asks a second tap
+- Deactivate signs out; signing in again offers to reactivate it
+- Delete the account: a code by email and the main password, then a second tap
+- With two-factor sign-in on, signing in asks for the emailed code
+- App password: what it can't do is greyed with an arrow and opens bsky.app
+- An app password allowed to read messages keeps the chat settings
+
+<!-- behaviour-checklist:end -->

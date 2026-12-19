@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Specs: read before touching a part of the app
 
-Each part of the app has a spec with the owner's decisions (designs, sizes, behaviours, what was tried and rejected). **Before changing a part, read its spec; after changing it, update the spec** (not this file, unless a general rule changes). They keep the app consistent and prevent regressions.
+Each part of the app has a spec with the owner's decisions (designs, sizes, behaviours, what was tried and rejected). **Before changing a part, read its spec; after changing it, update the spec** (not this file, unless a general rule changes). They keep the app consistent and prevent regressions. `docs/specs/README.md` says how a spec is written; each spec ends with a *Behaviour checklist* (one line per test in `tests/`): when a behaviour changes on purpose, change its test and that line together.
 
 | If you touch… | Read |
 |---|---|

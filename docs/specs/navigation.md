@@ -1,6 +1,9 @@
 # Navigation
 
-Back, side swipes, the dock, the top controls, notifications. Moved from CLAUDE.md on 2026-12-09; keep it up to date when this part of the app changes.
+How you move around the app: back, side swipes, the dock, the top controls (menu and bell), the side menu and accounts, the notifications panel and tapping a notification, pull to refresh, text notices.
+
+**Code:** `src/services/backNavigation.ts`, `src/hooks/useBackState.ts`, `useAppBackHistory.ts`, `useDrawerBackHistory.ts`, `usePageSwipes.ts`, `useTabSwipe.ts`, `useDockSameTap.ts`, `useGestures.ts`, `src/components/app/` (`AppDock`, `NavButton`, `MainHeader`, `SideMenu`, `AccountsDrawer`, `LoginOverlay`, `ExitHint`, `Notices`), `src/components/notifications/`, `src/components/shared/RefreshIndicator.tsx`, `src/utils/notificationGroups.ts`, `src/services/notices.ts`.
+**Designs:** `docs/design/notifications/`, `docs/design/pull-refresh/`, `docs/design/accounts/`, `docs/design/toasts/`.
 
 ## Back navigation
 
@@ -74,3 +77,130 @@ See the `src/hooks/useGestures.ts` row in CLAUDE.md's *Key files*.
 ## Text notices (owner 2026-12-13, design "N2", `docs/design/toasts/options-1.png`, smaller)
 
 Every text notice ("Saved to your library", "Link copied", "Muted @x", "Couldn't save…") goes through `notify(text, icon?)` (`src/services/notices.ts`) and shows in `src/components/app/Notices.tsx`, mounted once in `src/App.tsx` above every drawer (`z-[1000]`, `[data-notices]`): a small glass white pill (26 px, `bg-white/70` + blur, black 11 px bold text) with an icon picked from the words (`iconFor`), at the top right just under the top buttons (`top: 56px + safe area`). It pops in quickly from the right (0.18 s: fade + 18 px slide + growing from 85 %), stays about 2 s, then leaves the same way back, a little slower (0.35 s), while rising 8 px, gone before it reaches the top buttons (owner 2026-12-14). Up to 5 at once, the newest on top (the others slide down); a sixth makes the oldest leave. A menu that shows one closes at once (the notice stays on its own). Not notices: the like heart, "Show more / less like this" faces, the "Press back again to exit" hint. Never add a notice of its own inside a component: call `notify`. `tests/library.spec.ts` ("a text notice shows…").
+
+<!-- behaviour-checklist:start -->
+## Behaviour checklist
+
+What the automated tests check for this part of the app, one line per test (`tests/<name>.spec.ts` in the `testing` branch). Each line is a behaviour that must keep working: a change that breaks one is a regression, not a new design. When a behaviour changes on purpose, change its test and this list together.
+
+**`back.spec.ts`**
+
+- Back never replays the pages visited with the dock: it goes to Home, then warns
+- Back goes up inside the page on screen, even after visiting other pages
+- Swiping to another tab can be undone
+- Back undoes a mix of tabs, menus and drawers step by step
+- Something closed with its own button is not reopened by back
+- Closing and opening something right away keeps the history in order
+- Back from a user card returns to notifications, then to the feed
+- Back leaves a search post, then the tab
+- Back from a full profile returns to the card; its arrow skips both
+- Back goes up one level of replies at a time
+- Several quick backs undo several steps and never leave
+- Back leaves an open chat and returns to the conversation list
+- Back restores the previous feed
+- Back keeps the draft of a post
+- Forward reopens what back closed
+- On the first screen, back warns instead of closing, every time
+- Back twice in a row on the first screen does leave
+- After reloading with something open, back still does not close the page
+- On Chrome for Android, back never moves the browser history (no page-change animation)
+
+**`tabswipe.spec.ts`**
+
+- Swipes change only the tabs of the page on screen; past its ends the menu or notifications open
+- Swiping right on Home opens the side menu
+- A short slow swipe stays where it was
+- Back undoes swipes one section at a time
+- Swiping sideways on a photo gallery changes photo, not tab
+- Back skips the profile's tabs and returns to the page before
+- A sideways swipe on a strip never moves to another page
+
+**`dock.spec.ts`**
+
+- The dock receives taps on every tab
+- The dock stays above the quoted post viewer
+- A quoted post's author opens their card
+- The dock does not cover: notifications
+- Side menu: Settings can be tapped
+- Comments: the whole input can be tapped
+- Settings: Log Out can be tapped
+
+**`docktap.spec.ts`**
+
+- Explore: a search opened from Trends → Trends → Explore; a post → the grid
+- Profile: another account's profile → its top → refresh it → my profile → Posts; never another page
+- Home: scrolled down → the first post; at the top → refresh
+- A post opened from Explore follows the post menu's Picture choice (Fill / Fit)
+
+**`layers.spec.ts`**
+
+- An expanded comments drawer covers the top controls
+- Menu, notifications and feed pill blur the same way when a drawer is open
+- The notifications panel covers the menu button; its X stays on top
+- The side menu X stays on top and closes it
+- Another user's profile: the back arrow is not under the menu button
+- An open chat keeps the top buttons normal, also after changing tab
+
+**`pullrefresh.spec.ts`**
+
+- Profile: scroll back up and keep going down → it pulls, in the same gesture
+- A sideways swipe does not pull
+- The dotted gap is ready before the pull: the first move already shows dots, never black
+- A pull writes its values only on what it moves, never on the whole page
+
+**`notifications.spec.ts`**
+
+- A follow opens their card over the panel; expanding hides the panel; back returns to both
+- A like on my own post opens that post
+- A row with more than one like opens the details; "Open post" and the preview open the post itself, no comments
+- A first-level reply Bluesky left out of the thread still opens, marked and on screen
+- A reply to me opens the comments at that reply, with my reply above it
+- A level opened by hand after that is a back step; the next back closes the comments
+- From those comments, a card expanded to the full profile shows it; back returns to the card over the comments
+- In the details, a photo opens that person's card; back closes it, then the details
+- Rows: likes on one post together, replies alone, newest first; the details by kind
+- A row with one person: the photo opens their card, the rest of the row the post
+- The bell's red dot only while there are unseen notifications
+- Filters at the bottom: only that kind; the chosen one shows its name
+- No red dot when everything was seen
+- A short swipe to the right closes the notifications panel
+
+**`notifkinds.spec.ts`**
+
+- A like on my post: its picture and text; opens the post
+- A like on a text post: the text icon; opens the post
+- A repost of my post: its counter; opens the post (not the comments)
+- A reply on my post: the reply in the row; opens the thread at the reply
+- A quote of my post: the quote in the row; opens the quote (not the comments)
+- A mention in a post: "Bob’s post"; opens it
+- A mention in a reply: opens its thread at that reply
+- A new post from someone I get notified about: opens it
+- A follow: the person’s card
+- A starter pack join and a verification: their own rows; open the card
+- A post getPosts leaves out is read through its thread: its picture, its text, it opens
+- A reply to a deleted post: "Deleted post", no "Open post"; the reply still opens
+- One post with everything: a row each (replies, quotes and reposts never join likes), each opens what it should
+- Likes: only the same day together; a person’s likes on several posts the same day: one row, "And n more", its details list the posts
+- Followers: one row per day
+- A repost of my repost: its own row, "reposted your repost"
+- A reply to my deleted reply: the thread’s first post in the row; it opens under that post, saying what it answered
+- Two replies to my deleted reply: a row each (replies never group)
+- The post’s ← arrow goes back like the system back: to the notifications, not the profile
+- Times: on the line above each row — days, weeks, months, then "Feb 2024"
+
+**`session.spec.ts`**
+
+- Saves renewed credentials and uses them on the next launch
+- An expired active account asks for login instead of switching accounts
+- A failed account switch keeps using the account on screen
+- A successful account switch loads the other account
+- Logging out with another account saved shows that other account
+- Adding an account: no dock, menu or bell, only an X where the bell is; the X cancels
+- Coming back from a cancelled Bluesky sign-in keeps the account on screen and cleans the address
+- The Sign in with Bluesky button shows only where Bluesky can come back to the app
+- The Accounts drawer lists the accounts, signs one out and goes back to the menu
+- After switching, the feed is the new account's own, never the one saved for the other
+- After adding an account, the feed is the new account's own, never the one on screen before
+- What is kept on the device (History, device settings) is separate for each account
+
+<!-- behaviour-checklist:end -->

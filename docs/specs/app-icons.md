@@ -1,6 +1,9 @@
 # App icons
 
-The logo, favicon, PWA and Android icons. Moved from CLAUDE.md on 2026-12-09; keep it up to date when this part of the app changes.
+The logo, favicon, PWA and Android icons.
+
+**Code:** `src/components/app/AppLogo.tsx` (the logo in the app), `scripts/make-icons.mjs` (writes every icon file), `public/` (`favicon.svg`, `icon-*`, `apple-touch-icon.png`, `manifest.webmanifest`), `android/app/src/main/res/` (launcher icons).
+**Designs:** `docs/design/share/logos-2.png`.
 
 ## App icon suite (`src/components/app/AppLogo.tsx`)
 

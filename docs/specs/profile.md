@@ -1,6 +1,9 @@
 # Profile
 
-Profile card (`UserCardModal`), full profile (`ProfileTab`), its tabs, Followers / Following. Files (split 2026-12-19, no change): `src/components/profile/ProfileTab.tsx` (the page) + `src/components/profile/` (`PostGrid` and empty tabs, `ProfileRows` for Feeds / Lists / Starter packs, `ReplyRow`, `AvatarLightbox`) + `src/hooks/useProfilePosts.ts` (the posts of a tab). Moved from CLAUDE.md on 2026-12-09; keep it up to date when this part of the app changes.
+The profile card (`UserCardModal`), the full profile (`ProfileTab`), its tabs, its ⋯ menu, Followers / Following, and how a profile that can't be seen as usual looks.
+
+**Code:** `src/components/profile/ProfileTab.tsx` (the page) + `src/components/profile/` (`PostGrid` and empty tabs, `ProfileRows` for Feeds / Lists / Starter packs, `ReplyRow`, `AvatarLightbox`) + `src/hooks/useProfilePosts.ts` (the posts of a tab). Also `src/components/profile/` (`ProfileSummary`, `ProfileTabsBar`, `ProfileGlow`, `ProfileStatus`, `ProfileContextMenu`, `FollowsDrawer`, `LinksDrawer`, `MembershipDrawer`, `EditProfileDrawer`, `IdentityDetailsDrawer`), `src/hooks/useProfileLinks.ts`, `src/hooks/useAvatarColor.ts`.
+**Designs:** `docs/design/profile/`.
 
 ## Profile card → full profile
 
@@ -68,3 +71,62 @@ Option "A" of `docs/design/follows-you/options-1.png` (B chip, C photo badge, D 
 ## Back from a post keeps the place in the list (owner 2026-12-17)
 
 A post opened from a profile's tab replaces the list on screen (`ProfileTab`'s early return), so the list used to come back at its top. `handleScroll` keeps where it was (`savedScrollRef`, per account) and a `useLayoutEffect` puts it back when the post closes (retrying for up to 600 ms while pictures size the tiles). `tests/profile.spec.ts` ("back from a post…").
+
+<!-- behaviour-checklist:start -->
+## Behaviour checklist
+
+What the automated tests check for this part of the app, one line per test (`tests/<name>.spec.ts` in the `testing` branch). Each line is a behaviour that must keep working: a change that breaks one is a regression, not a new design. When a behaviour changes on purpose, change its test and this list together.
+
+**`profile.spec.ts`**
+
+- The top bar shows the handle pill, then the name once scrolled past it
+- DID and PDS host are not on the profile; the handle pill opens them
+- The header: the name alone (the pill is in the top bar), stats under it, photo as tall as both, compact buttons, active tab named
+- No description: nothing is shown (never a made-up one)
+- The pinned post is the first tile, shown once; pinning from the menu keeps the profile record
+- Followers and Following are two drawers with a title, people I follow first, the list in a rounded box
+- Dragging the card up to the full profile never shows the page through the gap under it
+- The card never stays stuck: a cut-short touch puts it back, and after back from the full profile it drags up again
+- Back while the card is growing into the full profile cancels it: the card slides away and the feed stays
+- The card keeps name and pill taking turns; opening the full profile, the pill flies to the top bar
+- Someone's Lists tab opens a list: Save / Pin to Home; a moderation list: Mute / Block; Feeds opens the feed's details
+- The profile's tabs are Bluesky's, in its order; Videos asks for videos, Starter packs opens its people
+- Another tab starts at its top; the tabs float at the bottom
+- Posts shows only the profile's own posts; Reposts shows what they reposted, with its author and repost count
+- The glow: the banner (or photo) behind the header; the bar keeps a strip of it when scrolled
+- No photo: the glow comes from the posts with a picture
+- No pictures at all: a neutral glow in whites and greys, never none
+- The glow: a fixed height reaching into the grid, whatever the description; tiles open
+- A longer description moves the grid down but not the glow
+- The glow mixes the photo with the first 3 posts with a picture, pinned first
+- A carousel tile shows how many pictures it has
+- The description keeps its links, hashtags and mentions; Links gathers them and the latest posts' links
+- Emails: a link in the description; the Links drawer lists them, the description's pinned; the posts' mentions and hashtags too
+- The Links drawer: its top stretches it to the full height; dragging down shrinks it, then closes it
+- A mention in the Links drawer opens that account's card inside SkyReels
+- The profile card's Message button opens the chat with that person
+- The full profile's Message button opens the chat with that person
+- Someone who doesn't take messages: a notice, and the profile stays
+- An open carousel from the profile: the dots pill inside the top bar, centred
+- An empty tab: icon, title and one short line; mine speaks to me, someone else's starts with their name
+- Someone who already follows me: the Follow button says "Follow back" on the card and the full profile
+- Back from a post opened on a profile returns to the same place in its list
+
+**`profilemenu.spec.ts`**
+
+- No "Copy link to profile"; "Search posts" searches that account's posts
+- Mute and block are sent to Bluesky, and the menu then offers to undo them
+- "Report account" opens the report drawer for that account
+- "Add to lists": my lists with a check where they are; a tap takes them out or adds them; a new list has them in it
+- "Add to starter packs": none yet explains it; creating one puts them (and me) in it
+
+**`profilestatus.spec.ts`**
+
+- A deactivated account: the card and the profile say so, with no counts, buttons, posts or tabs
+- A suspended account says Bluesky took it down
+- An account I blocked: counts as dashes, Unblock on the profile; unblocking shows the posts again
+- An account that blocked me: no buttons but the options, nothing to undo
+- A muted account: an amber strip above its posts, which still show; Unmute removes it
+- Muted through a moderation list: the strip names the list and opens it
+
+<!-- behaviour-checklist:end -->

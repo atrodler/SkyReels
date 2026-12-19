@@ -1,6 +1,9 @@
 # Home feed and posts
 
-The vertical feed, a post (`FeedItem`), the post menu, full screen, feed feedback. Moved from CLAUDE.md on 2026-12-09; keep it up to date when this part of the app changes.
+The Home feed and every vertical feed of posts, one post on screen (`FeedItem`), swiping between posts, full screen, the post menu, threads, quotes, text-only posts, sound and video, feed feedback, resuming after a reload.
+
+**Code:** `src/components/feed/` (`FeedItem` and its parts, `HomeFeed`, `HomeFeedSelector`, `ContextMenuDrawer` the post menu, `QuoteCard`, `TextPostCard`, `ImageGallery`, `SocialPill`), `src/hooks/useHomeFeed.ts`, `useSwipePager.ts`, `useThreadSwipe.ts`, `usePostPress.ts`, `usePostEngagement.ts`, `useVideoPlayback.ts`, `useVideoScrub.ts`, `useImagePreload.ts`, `src/services/feedFeedback.ts`, `src/utils/resumeState.ts`, `src/utils/textFonts.ts`, `src/utils/followingSort.ts`, `src/utils/endStall.ts`.
+**Designs:** `docs/design/quotes/`, `docs/design/text-posts/`, `docs/design/threads/` and the round folders named below.
 
 ## FeedItem decomposition
 
@@ -112,3 +115,115 @@ Rules for all three:
 - **Full screen:** the words are fitted again at once for the full screen box's final size (24 px from its edges); the background keeps the post's size and is only trimmed, like the other posts (no redraw per frame).
 - The buttons, the author line and the dock keep their shape and place.
 - Fonts: all free (SIL OFL / Apache 2.0). The three styles' own fonts (Inter, Newsreader, JetBrains Mono) are inside the app (`public/fonts/fonts.css`, 2026-12-18, the same offline); the other choices stay (owner 2026-12-18) and are downloaded from Google Fonts the first time they are drawn, then **kept on the device for offline use, only the chosen one of each style** (`loadTextFont`: Cache Storage `skyreels-text-fonts`, drawn with `FontFace`; choosing another deletes the previous one; `public/sw.js` leaves that cache and Google Fonts alone). Settings' previews of the names still come from Google (online only). `tests/textposts.spec.ts` ("kept on the device").
+
+<!-- behaviour-checklist:start -->
+## Behaviour checklist
+
+What the automated tests check for this part of the app, one line per test (`tests/<name>.spec.ts` in the `testing` branch). Each line is a behaviour that must keep working: a change that breaks one is a regression, not a new design. When a behaviour changes on purpose, change its test and this list together.
+
+**`swipe.spec.ts`**
+
+- A short quick swipe moves one post, in both directions
+- Quick swipes in a row add up and never like a post
+- A long swipe moves only one post
+- A slow drag returns if short and moves if long
+- Reversing a swipe before releasing stays on the post
+- The last post does not scroll past the end
+- Moving after full screen turned on leaves it and continues the gesture
+- A long press still works when the finger trembles a little
+- A slow swipe does not turn on focus mode, but holding does
+- A double tap still likes the post
+- Buttons work when tapped, but not when a swipe starts on them
+- Galleries: sideways changes the image, a diagonal swipe changes the post
+- Pulling down on the first post still refreshes
+- A second finger ends the swipe cleanly
+- A two-finger tap neither likes the post nor turns on full screen
+- A tap on a video shows the pause icon at once, then pauses
+- A double tap on a video likes it without pausing it, not even for a moment
+- Videos start muted; turning the volume up turns the sound on (Android app event, or a volume key)
+- A carousel shows a centred pill of dots under Home's header, the active one with its number
+- Full screen: a carousel box takes the shape of the photo on screen
+
+**`threads.spec.ts`**
+
+- A thread by one person: dots under the header, swipe moves through its posts with their own counts
+- A thread post's comments open at its own level of the thread
+- A post with no replies by its author is not a thread
+- A grid tile of a thread shows two speech bubbles and its number of posts at the bottom right
+- A thread slides only its middle; the pill and the buttons stay put
+- Dragging a thread video's time bar moves the time, not the thread
+- A thread of videos: each one plays when shown, there and back; at rest nothing is transformed
+- Carousel photos wider than the post pan like a single photo: only the one on screen, clipped to its slot
+- A thread's photos each keep their own pan: no jump when a post settles, and back carries on
+- A thread's photo post never blinks when it settles, after a text post
+
+**`quotes.spec.ts`**
+
+- A quote of a photo: "Quoting @bob", a card with only his words, then the quoter's words below it
+- A quote with its own photo: the card shows the quoted photo small
+- Quoting words with no words added: the quoted words are the post, with "Open original post"
+- Quoting a reply: "Replying to @x" on top of the card, no thread numbers
+- A quote of a quote: "Quoting @x" on top of the card
+- Sharing a feed: "Sharing a feed" and a card with its name, maker and likes
+- A repost of a quote: "@bob reposted" above the name, lined up with the name pill
+- A reposted reply: "Reposted by" and a chip to the start of its thread
+- My repost: "Delete repost" in the ⋯ menu takes it back
+- Someone else's repost: no "Delete repost"
+- Deleting my own post asks first: Cancel keeps it, back closes the question, Delete removes it
+
+**`textposts.spec.ts`**
+
+- A text post: Sans by default, its words as big as fit, not repeated under the author
+- Serif and Mono: their font, graphite, the quote mark only in Serif; the alignment applies
+- Settings → Text Posts: every option open; Settings reopens there after a change, until back
+- Settings: the font list follows the style (sans, serif or mono fonts) and the size caps the words
+- Settings → Text Posts → Background: dark and light colours; the words turn black or white for contrast
+- Serif's quote mark: top left with any alignment, the words may go over it
+- On a light background the bottom shade is there; the author pill and the counts keep their colours
+- The chosen text-post font is kept on the device, works offline, and the previous choice is removed
+
+**`socialpill.spec.ts`**
+
+- Liked by people I follow: their faces and first names; a tap lists them
+- Nobody I follow liked it, I don't follow the author: followed by people I follow; a tap opens Followers
+- Otherwise: how many follow the author, "You follow ·" when I do
+
+**`autoplay.spec.ts`**
+
+- A video opened from a profile plays at once, even after pausing one in the feed
+- A video whose first play() is refused still starts playing
+
+**`gifloop.spec.ts`**
+
+- A GIF in the full post view plays over and over
+- A GIF in a reply, opened from the comments, plays over and over
+
+**`preload.spec.ts`**
+
+- After a moment on a post, its author's profile card opens complete at once
+- A card whose profile is not read yet opens with it, never filling in after
+- A saved feed's details show its creator's name and photo at once
+
+**`resume.spec.ts`**
+
+- After a reload the feed comes back to the same post
+- A new tab starts at the top of the feed
+- A long feed: only the pages needed to come back are saved, and it comes back
+- What belongs to one post is not saved on the device, however many posts are seen
+
+**`feedfeedback.spec.ts`**
+
+- A post seen in a feed is told to that feed, through its generator, with its feedContext and reqId
+- "Show more like this" really reaches the feed (requestMore)
+- A feed that does not accept interactions gets nothing, and its posts have no "Show more / less"
+- Bluesky's own feeds are asked like Bluesky's app asks them: languages, interests with their date, place and time zone
+- A refresh that fails says why and keeps the posts
+- Feeds are asked with the device and session ids, the same on a refresh
+
+**`moderation.spec.ts`**
+
+- A profile grid leaves out hidden posts and covers warned ones
+- Notifications from a muted account are left out
+- People with a "hide" label are left out of the search
+
+<!-- behaviour-checklist:end -->

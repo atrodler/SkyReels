@@ -1,6 +1,11 @@
 # Post composer (dock "+")
 
-`src/components/composer/CreatePostModal.tsx`, opened from the dock's "+" (and "Quote" on a post). Goal (owner 2026-12-10): everything Bluesky's composer does, in SkyReels' own glass look. Mockups: `docs/design/composer/` — round 1 (`options-1.png`, all screens) and round 2 (`options-2.png`, the main screen after feedback). Built step by step; `tests/composer.spec.ts`.
+The post composer, opened from the dock's "+" (and "Quote" on a post). Goal (owner 2026-12-10): everything Bluesky's composer does, in SkyReels' own glass look. Built step by step.
+
+> **Protected (owner):** the composer's details, the two bottom rows of buttons and the design for adding a post to a thread must not change. Only optimizations with no change in look or behaviour.
+
+**Code:** `src/components/composer/` (`CreatePostModal.tsx` the composer, `StartScreen.tsx`, `SubDrawer.tsx`, `CropEditor.tsx`, `GifPicker.tsx`), `createPost` in `src/services/atp.ts`, `src/services/gifs.ts`, `src/utils/drafts.ts`, `src/utils/fitImage.ts`, `src/components/drawers/EmojiDrawer.tsx`.
+**Designs:** `docs/design/composer/`: round 1 (`options-1.png`, all screens), round 2 (`options-2.png`, the main screen after feedback), later rounds named below.
 
 ## First screen (built 2026-12-15)
 
@@ -37,3 +42,30 @@ Who can interact, Language, Labels, ALT text, Drafts and GIFs open as **secondar
 ## Posting (`createPost` in `src/services/atp.ts`)
 
 Links, @mentions and #tags become real links (`RichText.detectFacets`). A picture that can't be uploaded stops the post with an error in the composer. A thread is posted in order, each post a reply to the one before; if one fails, the sent ones leave the composer and the rest stay. Options: `langs`, `labels`, `external` (GIF), `interaction` (first post only).
+
+<!-- behaviour-checklist:start -->
+## Behaviour checklist
+
+What the automated tests check for this part of the app, one line per test (`tests/<name>.spec.ts` in the `testing` branch). Each line is a behaviour that must keep working: a change that breaks one is a regression, not a new design. When a behaviour changes on purpose, change its test and this list together.
+
+**`composer.spec.ts`**
+
+- Header keeps its height; grabber, Drafts next to Post; the text box fills the room
+- 300 characters: the ring counts down and Post is blocked over it
+- A thread: "+" under the picture, posted in order as replies, with the chosen languages
+- Labels only with media, written as self-labels
+- Cancel offers a draft; Drafts brings it back
+- Emoji drawer: fixed categories that jump, and Recent first
+- Removing a picture does not crash; ALT text and crop on each picture
+- Earlier posts of a thread can be edited again or deleted
+- GIFs: picker with categories, posted as a GIF link
+- Who can interact: lists and quotes are written with the post
+- The expanded composer ends just under the top pill
+- With the keyboard open, the top and bottom bars stay in view; only the posts scroll
+- A big photo is made to fit Bluesky's 2 MB; a small picture is sent as it is
+- The first screen: Cancel and Drafts on top, three ways to add media, Skip to composer bottom right
+- Cancel on the first screen closes it; the next time it starts there again
+- A video from the first screen lands in the composer with its length; over 3 minutes it turns red
+- A picture taken on the first screen lands in the composer, without a length
+
+<!-- behaviour-checklist:end -->
