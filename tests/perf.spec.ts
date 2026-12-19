@@ -10,7 +10,7 @@ import { mockBluesky, BOB, ALICE, mockPost } from './mockBluesky';
  * `npm run perf`. It builds a long feed of real-size photos, then measures the start, a walk through 40 posts and
  * a tour of every tab and the main drawers: the memory of all the browser's processes (what Chrome's task manager
  * shows), the JS heap, DOM nodes, elements with a blur, and the size of the built files. The numbers are written to
- * `test-results/perf.json`; the budgets below fail the run when the app gets heavier than the last accepted numbers.
+ * `tests/results/perf.json`; the budgets below fail the run when the app gets heavier than the last accepted numbers.
  */
 
 /** The last accepted numbers (raise them only on purpose; lower them as the app gets lighter). */
@@ -23,7 +23,7 @@ const BUDGET = {
   afterTourMemoryMB: 680, // phase 4: 618
 };
 
-const OUT = path.join(process.cwd(), 'test-results', 'perf.json');
+const OUT = path.join(import.meta.dirname, 'results', 'perf.json');
 const PAGE_SIZE = 20, PAGES = 6;
 
 /** Memory of every process of the browser under test, in MB (proportional set size: shared pages split fairly). */

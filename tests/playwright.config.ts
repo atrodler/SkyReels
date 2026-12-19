@@ -15,9 +15,10 @@ const browser =
     ? existsSync(CLOUD_CHROMIUM) ? { executablePath: CLOUD_CHROMIUM } : {}
     : { channel: 'chrome' };
 
+// This file lives in tests/ with the rest of the testing setup (2026-12-19): paths are relative to tests/.
 export default defineConfig({
-  testDir: './tests',
-  outputDir: './test-results',
+  testDir: '.',
+  outputDir: './results',
   // Screenshots are kept for Linux only (see tests/visual.spec.ts).
   snapshotPathTemplate: '{testDir}/__screenshots__/linux/{projectName}/{arg}{ext}',
   fullyParallel: false,
@@ -25,7 +26,7 @@ export default defineConfig({
   // Cloud sessions can run several: PW_WORKERS=3 npm run test:ui (TASKS 6.2).
   workers: Number(process.env.PW_WORKERS) || 1,
   timeout: 120_000,
-  reporter: [['list'], ['html', { open: 'never' }]],
+  reporter: [['list'], ['html', { open: 'never', outputFolder: './report' }]],
   expect: {
     timeout: 15_000,
     toHaveScreenshot: { animations: 'disabled', caret: 'hide', maxDiffPixels: 60 },
@@ -63,5 +64,7 @@ export default defineConfig({
     url: `http://127.0.0.1:${PORT}`,
     reuseExistingServer: false,
     timeout: 120_000,
+    // The app's folder (one up from tests/).
+    cwd: '..',
   },
 });

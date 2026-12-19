@@ -19,7 +19,7 @@
 
 ## 0. Moving to `main` for version 1.0 (owner's decisions 2026-12-14)
 
-**Nothing of this is done yet: no change to the app or the file tree until the owner says so.** First a detailed cleaning and reorganisation plan (in `docs/plans/`), shown to the owner, then the work.
+**The owner's list (2026-12-19) is in `docs/plans/main-branch.md`:** what `main` deletes (kept in `testing`) and what else changes with it. Already done in `testing` 2026-12-19: `.env.example`, `metadata.json`, `scripts/convert-icons.js`, `scripts/patch_tags.mjs`, `lint-staged` deleted; every testing file in `tests/`; `package.json` rewritten. Next (owner's list): `components/` in subfolders (proposal shown to the owner first), then `README.md`, `DOCUMENTATION.md` and `docs/specs/` rewritten in detail.
 
 - **`main` gets only what the app needs.** Everything unnecessary is deleted there: **no tests, no screenshots** (`tests/`, `tests/__screenshots__/`, Playwright / Vitest config and their dependencies), no old mockups or the scripts that drew them, no plans or history notes.
 - **`testing` stays as it is and private:** tests, screenshots, design rounds and work notes live only there.
@@ -27,7 +27,7 @@
 - **All folders reorganised** as clean and tidy as possible (e.g. the app's code under `src/`, `components/` in subfolders by area), checking that **every import and every path in configs points to the right file** (Vite, TypeScript, Capacitor, Cloudflare `wrangler.jsonc`, the service worker, the manifest, the APK workflow).
 - **A new set of mockups, screenshot-like,** with only the final design and behaviour specs of version 1.0 (one per screen / drawer / state), replacing the design rounds.
 - **The documentation rewritten in detail** together with those mockups (`README.md`, `DOCUMENTATION.md`, the specs; `CLAUDE.md` for working on it).
-- Input for the plan (what is unused today, found 2026-12-14): `metadata.json` (AI Studio leftover); `scripts/convert-icons.js` + `npm run icons` and `scripts/patch_tags.mjs` (one-shot scripts, already used); `lint-staged` (no longer called by the pre-commit hook); the Gemini lines in `.env.example`; the two Capacitor template tests in `android/app/src/*/java/com/getcapacitor/myapp/`; `docs/design/` (87 MB: 141 PNGs + 76 drawing scripts); `docs/plans/` and `docs/history/`; `DOCUMENTATION.md` out of date since 2026-12-03. The Stories button stays for now (owner, item 1.0 below).
+- Still unused (found 2026-12-14): the two Capacitor template tests in `android/app/src/*/java/com/getcapacitor/myapp/`; `docs/design/` (87 MB: 141 PNGs + 76 drawing scripts); `docs/plans/` and `docs/history/`; `DOCUMENTATION.md` out of date since 2026-12-03. The Stories button stays for now (owner, item 1.0 below).
 
 ## 1. Waiting for the owner
 

@@ -17,10 +17,9 @@ stats.html
 *.tsbuildinfo
 coverage
 
-# Secrets / environment (keep only the template)
+# Secrets / environment (optional VITE_ variables go in .env.local, see services/env.ts)
 .env
 .env.*
-!.env.example
 *.local
 
 # Signing keys & credentials (Android / general)
@@ -54,6 +53,9 @@ desktop.ini
 *.sln
 *.sw?
 
-# Playwright output (the approved screenshots in tests/__screenshots__ ARE committed)
+# Playwright output, inside tests/ (the approved screenshots in tests/__screenshots__ ARE committed)
+tests/results
+tests/report
+# Where it went before 2026-12-19
 test-results
 playwright-report

@@ -1,20 +1,25 @@
 {
-  "name": "skyreels-v0.5.1",
+  "name": "skyreels",
   "private": true,
-  "version": "0.0.0",
+  "version": "1.0.0",
+  "description": "SkyReels: a full-screen, swipe-through Bluesky (AT Protocol) client. A PWA, also packaged for Android with Capacitor.",
   "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
     "build:android": "vite build && npx cap sync android",
     "analyze": "ANALYZE=true vite build",
-    "icons": "node scripts/convert-icons.js",
     "prepare": "husky",
-    "test:ui": "playwright test --project=mobile --project=desktop --project=android",
-    "perf": "playwright test --project=perf",
-    "test:ui:update": "playwright test visual --update-snapshots",
-    "test:unit": "vitest run"
+    "test": "playwright test --config tests/playwright.config.ts",
+    "test:unit": "vitest run --config tests/vitest.config.ts",
+    "test:ui": "playwright test --config tests/playwright.config.ts --project=mobile --project=desktop --project=android",
+    "test:ui:update": "playwright test --config tests/playwright.config.ts visual --update-snapshots",
+    "perf": "playwright test --config tests/playwright.config.ts --project=perf",
+    "knip": "npx knip --config tests/knip.json"
   },
   "dependencies": {
     "@atproto/api": "^0.34.0",
@@ -38,9 +43,6 @@
     "react-dom": "^19.3.1",
     "react-router-dom": "^7.18.7"
   },
-  "lint-staged": {
-    "**/*.{ts,tsx}": "tsc --noEmit --pretty false"
-  },
   "devDependencies": {
     "@capacitor/cli": "^8.7.1",
     "@playwright/test": "^1.66.0",
@@ -51,7 +53,6 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
     "husky": "^9.1.7",
-    "lint-staged": "^17.7.0",
     "rollup-plugin-visualizer": "^7.3.0",
     "sharp": "^0.35.6",
     "tailwindcss": "^4.3.5",

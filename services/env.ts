@@ -29,8 +29,6 @@ export const env = {
     /** True when running the production build. */
     isProd: import.meta.env.PROD as boolean,
 
-    /** Gemini API key — optional, feature is a stub. */
-    geminiApiKey: import.meta.env.VITE_GEMINI_API_KEY as string | undefined,
 
     /** Replaces the app's own KLIPY key for GIFs (services/gifs.ts), if ever needed. */
     klipyApiKey: import.meta.env.VITE_KLIPY_API_KEY as string | undefined,

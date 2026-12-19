@@ -40,8 +40,9 @@ Requirements: Node.js 22+ (`@atproto/api` needs it; developed on Node 24 / npm 1
 
 ```bash
 npm install                 # also runs `prepare` → installs husky git hooks
-cp .env.example .env.local  # optional — no env var is required today
 ```
+
+No environment variable is needed. Optional ones (`VITE_BSKY_SERVICE`, `VITE_KLIPY_API_KEY`, `ANALYZE`) are described in `services/env.ts`; put them in `.env.local` (git-ignored).
 
 Never copy `node_modules/` between machines/OSes — `esbuild`, `rollup` and `sharp` ship native binaries; always reinstall.
 
@@ -55,17 +56,20 @@ npm run build:android  # vite build + npx cap sync android
 npm run analyze        # Bundle treemap → dist/stats.html (POSIX env syntax: works on Linux/macOS/Git Bash, not cmd/PowerShell)
 npx tsc --noEmit       # Type check
 npm run test:unit      # Unit tests (Vitest, tests/unit/*.unit.ts, < 1 s; also run by the pre-commit hook)
-npx knip               # Unused files, exports and dependencies (knip.json); keep it clean
-npm run perf           # Memory/size measurement with budgets (tests/perf.spec.ts → test-results/perf.json)
+npm run knip           # Unused files, exports and dependencies (tests/knip.json); keep it clean
+npm run perf           # Memory/size measurement with budgets (tests/perf.spec.ts → tests/results/perf.json)
+npm test -- swipe --project=mobile   # Some Playwright specs only (any Playwright arguments after --)
 npm run test:ui        # Playwright: screenshots of the main screens + behaviour tests (~30 min in the cloud, ~12 with PW_WORKERS=3)
 npm run test:ui:update # Re-approve screenshots — ONLY after reviewing an intentional UI change
 ```
+
+**Everything for testing lives in `tests/`** (2026-12-19): the specs, `mockBluesky.ts`, unit tests, fixtures, screenshots and the three configs (`tests/playwright.config.ts`, `tests/vitest.config.ts`, `tests/knip.json`). A bare `npx playwright test` from the root no longer finds the config: use `npm test -- …` or `npx playwright test --config tests/playwright.config.ts …`. Playwright's output goes to `tests/results` and `tests/report` (`npx playwright show-report tests/report`). What `main` will not have: `docs/plans/main-branch.md`.
 
 **Online (HTTPS):** Cloudflare "Workers & Pages" builds the `testing` branch on every push (`npm run build`, then `npx wrangler deploy`, configured by `wrangler.jsonc`, which serves `dist/`). Without `wrangler.jsonc` in a branch, wrangler tries to auto-configure the Vite project and fails.
 
 Verification = `npx tsc --noEmit` + `npm run test:unit` + `npm run test:ui` (it builds first) + a manual check in the browser. No linter is configured.
 
-`npm run test:ui` uses port 4317 and a fake Bluesky backend (`tests/mockBluesky.ts`): no real account is involved. Browser: the installed Chrome on Windows/macOS, Chromium on Linux/cloud (`/opt/pw-browsers/chromium` when present). Run it before and after every change; failures are shown with `npx playwright show-report`. **Never update screenshots or raise `maxDiffPixels` just to get a pass.** Screenshots are kept **for Linux only** (`tests/__screenshots__/linux/`, decided 2026-12-03): fonts render differently on Windows, so `visual.spec.ts` is skipped there and only the behaviour specs run. Create/update screenshots in a cloud session, after reviewing the diff. The app's fonts are inside it (`public/fonts/fonts.css`, `tests/fonts.spec.ts`). Not covered: animations, video playback, open chats, populated lists.
+`npm run test:ui` uses port 4317 and a fake Bluesky backend (`tests/mockBluesky.ts`): no real account is involved. Browser: the installed Chrome on Windows/macOS, Chromium on Linux/cloud (`/opt/pw-browsers/chromium` when present). Run it before and after every change; failures are shown with `npx playwright show-report tests/report`. **Never update screenshots or raise `maxDiffPixels` just to get a pass.** Screenshots are kept **for Linux only** (`tests/__screenshots__/linux/`, decided 2026-12-03): fonts render differently on Windows, so `visual.spec.ts` is skipped there and only the behaviour specs run. Create/update screenshots in a cloud session, after reviewing the diff. The app's fonts are inside it (`public/fonts/fonts.css`, `tests/fonts.spec.ts`). Not covered: animations, video playback, open chats, populated lists.
 
 ### Git hooks
 
@@ -77,7 +81,7 @@ Verification = `npx tsc --noEmit` + `npm run test:unit` + `npm run test:ui` (it 
 - `npx tsc --noEmit` → 0 errors (TypeScript 7, the native compiler: ~1.5 s); `npm run build` passes (Vite 8 / Rolldown, under 1 s).
 - `@types/react` / `@types/react-dom` are installed since 2026-12-14 (phase 6). `tsconfig.json` has `"strict": true` since 2026-12-19 (round 1.1 phase D): new code must pass it (the pre-commit hook checks). `services/` has real types since 2026-12-19 (Bluesky's own `@atproto/api` types, or a short local type saying what the code reads, e.g. `RawPost` / `RawProfile` in `mappers.ts`); `hooks/` and `store/` since 2026-12-19 too (a feed is `Feed` in `types.ts`, a list `LibraryList`, the app's settings `AppSettings` in `store/useAppStore.tsx`); components, utils, `types.ts` and `index.tsx` since 2026-12-19 as well (an icon is `IconType`, a name `IconName`, both in `constants.tsx`; a thrown error is read as `ErrorLike` from `types.ts`). Only 2 `any` are left on purpose (`services/backNavigation.ts` registry, `useStableActions` in `store/appContext.tsx`): new code uses real types. A `useRef<T>(null)` is a `RefObject<T | null>`: hooks that take a ref accept that type.
 - **Icons:** lucide-react 1.x redrew some icons; the 0.555 drawings are kept in `components/icons/legacyLucide.ts` (no UI change). A new icon: import it from `lucide-react` in `constants.tsx`.
-- `EMOJI_TAGS` (`components/emojiData.ts`, the emoji drawer's data, moved out of `EmojiDrawer.tsx` 2026-12-19) must have unique keys (duplicates silently drop tags — the last one wins). `scripts/patch_tags.mjs` is an old one-shot script that once rewrote it; it still points at the old file and must not be run; edit `emojiData.ts` directly.
+- `EMOJI_TAGS` (`components/emojiData.ts`, the emoji drawer's data, moved out of `EmojiDrawer.tsx` 2026-12-19) must have unique keys (duplicates silently drop tags — the last one wins). Edit `emojiData.ts` directly.
 - "Save post" really saves since 2026-12-08 (Bluesky's own bookmarks, see *Library drawer*). Block user, mute user and mute thread really work since 2026-12-04 (Task 75); Mute words and Hide Post since 2026-12-03.
 - **A new version published while the app is open** (owner 2026-12-17, "Failed to fetch dynamically imported module"): the lazy parts (`React.lazy` tabs) of the old version are gone from Cloudflare, which answers with `index.html` instead. `utils/newVersion.ts` reloads the page once by itself (`vite:preloadError` in `index.tsx` + `ErrorBoundary`); a second failure within 20 s shows the error screen, so it never loops. `public/sw.js` never caches an HTML answer for a file. `tests/newversion.spec.ts`.
 - `@atproto/api` 0.34 (2026-12-14) and `@atproto/oauth-client-browser` 0.6: need **Node 22+**; after pulling run `npm install`. `npm audit` lists zod 3 inside them (TASKS 2.6).
@@ -86,7 +90,7 @@ Verification = `npx tsc --noEmit` + `npm run test:unit` + `npm run test:ui` (it 
 
 The owner writes in Spanish: answer in Spanish, in plain language (they are not a developer).
 
-- **Tests per change, full suite periodically** (owner's decision 2026-12-03). After each change run `npx tsc --noEmit` + only the related spec(s) and screenshots, e.g. `npx playwright test swipe` or `npx playwright test visual -g "settings"`. Run the full `npm run test:ui` **only when the owner confirms it** (owner 2026-12-09: it takes long and uses a lot of the usage limit); suggest it every several changes and before anything goes to `main`, but ask first. Exception (owner 2026-12-14): during the modernization plan (`docs/plans/modernization-1.0.md`) run it at the end of each phase without asking. Their PC is slow (full suite 11–20 min there); in the cloud the whole `test:ui` takes ~30 min, or ~12 min with `PW_WORKERS=3` (rerun a failed timing test alone).
+- **Tests per change, full suite periodically** (owner's decision 2026-12-03). After each change run `npx tsc --noEmit` + only the related spec(s) and screenshots, e.g. `npm test -- swipe --project=mobile` or `npm test -- visual -g "settings" --project=mobile`. Run the full `npm run test:ui` **only when the owner confirms it** (owner 2026-12-09: it takes long and uses a lot of the usage limit); suggest it every several changes and before anything goes to `main`, but ask first. Exception (owner 2026-12-14): during the modernization plan (`docs/plans/modernization-1.0.md`) run it at the end of each phase without asking. Their PC is slow (full suite 11–20 min there); in the cloud the whole `test:ui` takes ~30 min, or ~12 min with `PW_WORKERS=3` (rerun a failed timing test alone).
 - **They care most about the UI not breaking.** Check the related screenshots/tests before and after; never update screenshots without reviewing the diff.
 - **Git:** work and push on `testing` only; `main` only when the owner asks. **Never lose work:** in a cloud session, commit and push to `testing` after each finished, verified change without asking (the container is deleted after inactivity) and tell the owner to `git pull origin testing`. End every finished task with one short line confirming it, e.g. "✅ Subido a `testing` (commit `abc1234`)" — the owner wants that confirmation every time. In a local session, remind them to push before leaving.
 - **Two ways of working** (decided 2026-12-03):

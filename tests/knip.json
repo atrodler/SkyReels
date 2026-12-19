@@ -9,8 +9,15 @@
   "project": [
     "**/*.{ts,tsx,js,mjs}"
   ],
+  "playwright": {
+    "config": ["tests/playwright.config.ts"],
+    "entry": ["tests/**/*.spec.ts"]
+  },
+  "vitest": {
+    "config": ["tests/vitest.config.ts"],
+    "entry": ["tests/unit/**/*.unit.{ts,tsx}"]
+  },
   "ignoreDependencies": [
-    "lint-staged",
     "tailwindcss"
   ]
 }
