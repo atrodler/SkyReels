@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { mockBluesky, ALICE, BOB, mockPost } from './mockBluesky';
 
-// The full profile uses the profile card's layout (components/ProfileSummary.tsx).
+// The full profile uses the profile card's layout (components/profile/ProfileSummary.tsx).
 
 const dock = (page: Page, position: number) => page.locator('div[class*="z-[66]"] button').nth(position);
 

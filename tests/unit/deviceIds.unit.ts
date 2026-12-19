@@ -9,14 +9,14 @@ describe('device and session ids', () => {
   });
 
   it('keeps the device id', async () => {
-    const { getDeviceId } = await import('../../services/deviceIds');
+    const { getDeviceId } = await import('../../src/services/deviceIds');
     const id = getDeviceId();
     expect(id).toMatch(/^[0-9a-f-]{36}$/);
     expect(getDeviceId()).toBe(id);
   });
 
   it('keeps the session while in use, a new one after 5 minutes without use', async () => {
-    const { getSessionId } = await import('../../services/deviceIds');
+    const { getSessionId } = await import('../../src/services/deviceIds');
     const t = 1_000_000;
     const a = getSessionId(t);
     expect(getSessionId(t + 4 * 60_000)).toBe(a);
@@ -25,7 +25,7 @@ describe('device and session ids', () => {
   });
 
   it('only for Bluesky services, keeping the other headers', async () => {
-    const { withDeviceIds } = await import('../../services/deviceIds');
+    const { withDeviceIds } = await import('../../src/services/deviceIds');
     const init = withDeviceIds('/xrpc/app.bsky.feed.getFeed', { headers: { 'accept-language': 'es' } });
     const h = new Headers(init?.headers);
     expect(h.get('accept-language')).toBe('es');

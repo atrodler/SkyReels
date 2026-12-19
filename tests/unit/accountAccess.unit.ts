@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { accessFromJwt, canDo } from '../../services/accountAccess';
+import { accessFromJwt, canDo } from '../../src/services/accountAccess';
 
 const jwt = (scope: string) => `x.${Buffer.from(JSON.stringify({ scope, sub: 'did:plc:a' })).toString('base64url')}.sig`;
 

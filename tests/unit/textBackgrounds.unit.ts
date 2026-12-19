@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { TEXT_BACKGROUNDS, textBackgroundFor, textInkFor } from '../../utils/textFonts';
+import { TEXT_BACKGROUNDS, textBackgroundFor, textInkFor } from '../../src/utils/textFonts';
 
 // Text posts' backgrounds (owner 2026-12-17, design "B · Stone"): sober colours; a choice saved with the first,
 // more colourful ones moves to the sober colour in its place.

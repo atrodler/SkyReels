@@ -12,7 +12,7 @@ SkyReels/
 ├── TASKS.md ................. pending work and lessons learned
 ├── .claude/ ................. Claude's launch settings (dev server, preview)
 ├── .husky/ .................. git hook: type check + unit tests before each commit
-├── services/
+├── src/services/
 │   └── demoChat.ts .......... demo conversations (Settings → Advanced); not real data
 ├── tests/ ................... everything for testing, in one folder:
 │   ├── playwright.config.ts   screen tests' setup
@@ -36,9 +36,9 @@ SkyReels/
 Deleting the files is not enough: these places point at them and must be changed in the same step, or the build,
 `npm install` or the app breaks.
 
-- **`services/demoChat.ts`** is used by `services/chat.ts` (every chat action asks `isDemoId` first),
-  `components/ActivityTab.tsx` and `components/ChatView.tsx` (`isDemoId`), and the setting in
-  `utils/deviceSettings.ts` (`demoMessages`) shown in Settings → Advanced. In `main`: chat actions call Bluesky
+- **`src/services/demoChat.ts`** is used by `src/services/chat.ts` (every chat action asks `isDemoId` first),
+  `src/components/messages/ActivityTab.tsx` and `src/components/messages/ChatView.tsx` (`isDemoId`), and the setting in
+  `src/utils/deviceSettings.ts` (`demoMessages`) shown in Settings → Advanced. In `main`: chat actions call Bluesky
   directly, the setting and its row go, and nothing else in the chat changes.
 - **`package.json`**: remove the scripts `test`, `test:unit`, `test:ui`, `test:ui:update`, `perf`, `knip` and
   `prepare` (husky); remove the devDependencies used only for testing: `@playwright/test`, `vitest`, `husky`,
@@ -53,8 +53,10 @@ Deleting the files is not enough: these places point at them and must be changed
 
 ## Already done in `testing` (2026-12-19)
 
-- Deleted: `.env.example` (no variable is needed; optional ones are described in `services/env.ts`), `metadata.json`
+- Deleted: `.env.example` (no variable is needed; optional ones are described in `src/services/env.ts`), `metadata.json`
   (AI Studio leftover), `scripts/convert-icons.js` and `scripts/patch_tags.mjs` (one-shot scripts, already used),
-  `lint-staged` (no longer used), the unused Gemini key in `services/env.ts`.
+  `lint-staged` (no longer used), the unused Gemini key in `src/services/env.ts`.
 - Everything for testing moved into `tests/`: `playwright.config.ts`, `vitest.config.ts`, `knip.json`; Playwright's
   output now goes to `tests/results` and `tests/report` (not committed).
+- The app's code moved into `src/`, and `src/components/` into folders by part of the app (owner's approval,
+  2026-12-19; layout in `CLAUDE.md`, *Folder layout*). The built app is the same, byte for byte in size.

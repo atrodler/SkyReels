@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SWIPE_CLOSE_PX, swipeShouldClose } from '../../utils/swipeClose';
+import { SWIPE_CLOSE_PX, swipeShouldClose } from '../../src/utils/swipeClose';
 
 describe('swipeShouldClose', () => {
     const slow = [{ x: 0, t: 0 }, { x: 40, t: 400 }]; // 0.1 px/ms

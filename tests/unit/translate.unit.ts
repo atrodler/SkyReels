@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { translateAppIntent, translateWebUrl } from '../../utils/translate';
+import { translateAppIntent, translateWebUrl } from '../../src/utils/translate';
 
 describe('translate', () => {
   const text = 'Hola; ¿qué tal? #tag & más';

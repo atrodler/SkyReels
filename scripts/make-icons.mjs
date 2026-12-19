@@ -1,7 +1,7 @@
 // Builds every app icon from the SkyReels logo (owner 2026-12-06, docs/design/share/logos-2.png):
 // the login page's cloud (lucide "cloud") as an outline on a blue → violet gradient.
 // Writes public/favicon.svg, public/icon-*.png/.webp (+ maskable) and the Android launcher icons.
-// Run: node scripts/make-icons.mjs   (keep CLOUD_PATH / colors in sync with components/AppLogo.tsx)
+// Run: node scripts/make-icons.mjs   (keep CLOUD_PATH / colors in sync with components/app/AppLogo.tsx)
 import sharp from 'sharp';
 import { writeFileSync, mkdirSync } from 'fs';
 import { join } from 'path';

@@ -4,7 +4,7 @@
  * reads for "Sign in with Bluesky" (`services/oauthMetadata.ts`). It is built from the address it is asked at, so
  * every deployment (testing, main) describes itself.
  */
-import { OAUTH_METADATA_PATH, oauthClientMetadata } from '../services/oauthMetadata';
+import { OAUTH_METADATA_PATH, oauthClientMetadata } from '../src/services/oauthMetadata';
 
 interface Env { ASSETS: { fetch(request: Request): Promise<Response> } }
 

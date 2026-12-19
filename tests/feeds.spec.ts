@@ -291,7 +291,7 @@ test('feed details drawer: like, rules shown on demand, a list opens, pin, share
 });
 
 test('feed rules: rules of one group of sources stay with it; an apostrophe is kept in words', async () => {
-  const { describeFeed, emptyLookup } = await import('../utils/feedRules');
+  const { describeFeed, emptyLookup } = await import('../src/utils/feedRules');
   const sep = '[^A-Za-z0-9]+';
   const r = describeFeed({ skyfeedBuilder: { blocks: [
     { type: 'input', inputType: 'firehose', firehoseSeconds: 604800 },

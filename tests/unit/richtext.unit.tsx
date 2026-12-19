@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { linkifyText } from '../../utils/richtext';
+import { linkifyText } from '../../src/utils/richtext';
 
 const html = (nodes: React.ReactNode) => renderToStaticMarkup(<>{nodes}</>);
 /** A facet over `part` inside `text`, in UTF-8 bytes as Bluesky counts them. */

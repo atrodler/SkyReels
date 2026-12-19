@@ -191,9 +191,12 @@ test('removing a picture does not crash; ALT text and crop on each picture', asy
   const alt = page.locator('[data-composer-panel="alt"]');
   await expect(alt.locator('[data-alt-warning]')).toHaveText('Alt text describes images for blind and low-vision users, and helps give context to everyone.');
   // The note fills the room beside the picture, down to the text box (owner 2026-12-17).
-  const note = (await alt.locator('[data-alt-warning]').boundingBox())!;
-  const thumb = (await alt.locator('img, video').first().boundingBox())!;
-  expect(Math.abs(note.y + note.height - (thumb.y + thumb.height))).toBeLessThan(1);
+  // Measured again until the picture has its size (it can still be loading when the panel opens).
+  await expect.poll(async () => {
+    const note = (await alt.locator('[data-alt-warning]').boundingBox())!;
+    const thumb = (await alt.locator('img, video').first().boundingBox())!;
+    return Math.abs(note.y + note.height - (thumb.y + thumb.height));
+  }).toBeLessThan(1);
   await alt.getByRole('textbox', { name: 'Alt text' }).fill('A tiny dot');
   await alt.getByRole('button', { name: 'Save' }).click();
   await expect(page.locator('[data-alt-button]')).toHaveAttribute('aria-label', 'Edit ALT text');

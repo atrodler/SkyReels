@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { mockBluesky } from './mockBluesky';
 
-// The ⋯ menu of a profile card / full profile (components/ProfileContextMenu.tsx, owner 2026-12-13).
+// The ⋯ menu of a profile card / full profile (components/profile/ProfileContextMenu.tsx, owner 2026-12-13).
 
 const openBobMenu = async (page: Page, options: Parameters<typeof mockBluesky>[1] = {}) => {
   const { state } = await mockBluesky(page, options);

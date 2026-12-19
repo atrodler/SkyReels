@@ -1,0 +1,653 @@
+import React, { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
+import { Post, User } from '../../types';
+import { AUTO_SCROLL_STILL_MS } from '../../utils/deviceSettings';
+import { getProfile, prefetchProfile } from '../../services/atp';
+import { useStoreSetters, usePlayback, useAccountState } from '../../store/useAppStore';
+import { PostActions } from './PostActions';
+import { ImageGallery } from './ImageGallery';
+import { useVideoPlayback } from '../../hooks/useVideoPlayback';
+import { usePostEngagement } from '../../hooks/usePostEngagement';
+import { usePostPress } from '../../hooks/usePostPress';
+import { useThreadSwipe } from '../../hooks/useThreadSwipe';
+import { useVideoScrub } from '../../hooks/useVideoScrub';
+import { hapticLight } from '../../services/capacitor';
+import { recordView, HISTORY_SEEN_MS } from '../../utils/viewHistory';
+import { feedImageSrc } from '../../utils/imageSize';
+import TextPostCard from './TextPostCard';
+import { loadedSrcs, rememberPhoto } from './photoMemory';
+import { PeekPhoto } from './PeekPhoto';
+import { FOCUS_EASE, THREAD_SLIDE_MS, TEXT_POST_BOTTOM, quoteRoom, quotesWordsOnly } from './postLayout';
+import { PostInfo } from './PostInfo';
+import { RepostConfirm } from './RepostConfirm';
+import { VideoTimeBar } from './VideoTimeBar';
+import { SwipeHint, FocusAura, ThreadPill, ContentWarningCover, HeartBurst, PausedControls } from './PostOverlays';
+
+/** How long a post stays on screen before its author's profile is read ahead (the History waits as long). */
+const PROFILE_AHEAD_MS = 1500;
+const STORY_DURATION = 5000;
+
+const checkHasScrolled = () => {
+    try {
+        return typeof window !== 'undefined' ? localStorage.getItem('skyreels_has_scrolled') : null;
+    } catch {
+        return null;
+    }
+};
+
+interface FeedItemProps {
+    post: Post;
+    stories?: Post[];
+    initialStoryIndex?: number;
+    isActive: boolean;
+    isNearActive?: boolean;
+    onQuoteClick?: (post: Post) => void;
+    isStory?: boolean;
+    onNavigateStory?: (targetId: string, behavior?: ScrollBehavior) => void;
+    onStoryComplete?: () => void;
+    onStoryPrevUser?: () => void;
+    hideOverlay?: boolean;
+    onUserClick?: (user: User) => void;
+    onTagClick?: (tag: string) => void;
+    objectFit?: 'cover' | 'contain';
+    bottomOffset?: number;
+    /** A carousel's counter inside the header bar (viewers with room there), not under it. */
+    galleryCounterInHeader?: boolean;
+}
+
+/**
+ * One post, filling the screen (docs/specs/feed.md): its middle (video, photo, carousel or text card), full screen
+ * on a long press, a thread moved through sideways, and over it the buttons (PostActions), the author and words
+ * (PostInfo) and the video's time bar. Its parts live in `components/feed/` and in the hooks it calls.
+ */
+const FeedItem: React.FC<FeedItemProps> = ({
+    post: initialPost,
+    stories,
+    initialStoryIndex = 0,
+    isActive,
+    isNearActive = false,
+    onQuoteClick,
+    hideOverlay = false,
+    onStoryComplete,
+    onStoryPrevUser,
+    onUserClick,
+    onTagClick,
+    objectFit = 'cover',
+    bottomOffset = 0,
+    galleryCounterInHeader = false,
+}) => {
+    const {
+        setIsPaused, setIsUserPaused, setIsGlobalMuted, setIsFocusLocked, setIsFullScreenHeld, setIsScrubbing:
+        onScrubStateChange, setContextMenuOpen, setSelectedPost, setShareTarget, setShareDrawerOpen,
+        setCommentDrawerOpen
+    } = useStoreSetters();
+    const { isPaused, isGlobalMuted, isFocusLocked } = usePlayback();
+    const { settings } = useAccountState();
+
+    const onCommentClick = (post: Post) => {
+        setSelectedPost(post);
+        setCommentDrawerOpen(true);
+        setIsPaused(true);
+    };
+    const onShareClick = (post: Post) => {
+        setShareTarget({ type: 'POST', data: { ...post } });
+        setShareDrawerOpen(true);
+        setIsPaused(true);
+    };
+    const onTogglePause = () => {
+        const next = !isPaused;
+        setIsPaused(next);
+        setIsUserPaused(next);
+    };
+    const onContextMenuClick = (post: Post) => {
+        setSelectedPost(post);
+        setContextMenuOpen(true);
+    };
+    const isMuted = isGlobalMuted;
+
+    const isStoryMode = !!stories && stories.length > 0;
+    const [currentStoryIndex, setCurrentStoryIndex] = useState(initialStoryIndex);
+    const [, setStoryProgress] = useState(0);
+
+    const containerRef = useRef<HTMLDivElement>(null);
+    const panRef = useRef<HTMLImageElement>(null);
+    const [containerDimensions, setContainerDimensions] = useState({
+        width: typeof window !== 'undefined' ? Math.min(window.innerWidth, 480) : 0,
+        height: typeof window !== 'undefined' ? window.innerHeight : 0
+    });
+
+    const {
+        thread, threadAt, shownPost, hasThreadPost, threadTouch, slide, setSlide, threadFromEnd,
+        galleryIndex, setGalleryIndex, panTimesRef,
+    } = useThreadSwipe({ post: initialPost, isActive, enabled: !isStoryMode, containerRef, panRef, fallbackWidth: () => containerDimensions.width });
+    const activePost = isStoryMode ? (stories ? stories[currentStoryIndex] : null) : shownPost;
+
+    const engagement = usePostEngagement(activePost, onQuoteClick);
+
+    const [showHeartAnimation, setShowHeartAnimation] = useState(false);
+    const [imageLoaded, setImageLoaded] = useState(false);
+    const [aspectRatio, setAspectRatio] = useState<number | null>(null);
+    const [showTutorial, setShowTutorial] = useState(false);
+    const [isScrubbing, setIsScrubbing] = useState(false);
+
+    const shouldRenderVideo = isActive || isNearActive;
+
+    // Content warning from the account's moderation settings (labels, muted
+    // words...): media stays covered, and a video stays paused, until "Show".
+    const [revealedWarningFor, setRevealedWarningFor] = useState<string | null>(null);
+    const isCoveredByWarning = !!activePost?.contentWarning && revealedWarningFor !== activePost.id;
+
+    // Settings → Autoplay Videos off: each video waits, paused, for a tap.
+    const hasVideo = !!activePost?.videoUrl;
+    useEffect(() => {
+        if (isActive && hasVideo && !isStoryMode && settings?.autoplayVideos === false) {
+            setIsPaused(true);
+            setIsUserPaused(true);
+        }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [isActive, hasVideo, activePost?.id]);
+
+    // History (Library): a post that stays on screen a moment is remembered on this device.
+    useEffect(() => {
+        if (!isActive || isStoryMode || !activePost?.uri) return;
+        const timer = setTimeout(() => recordView(activePost), HISTORY_SEEN_MS);
+        return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [isActive, isStoryMode, activePost?.uri]);
+
+    // The author's profile is read once the post has been on screen a moment (a small request, kept a few minutes
+    // in memory; posts with photos or videos already read it for the social pill), so their profile card opens
+    // complete (owner 2026-12-18).
+    useEffect(() => {
+        const author = activePost?.author?.id || activePost?.author?.handle;
+        if (!isActive || isStoryMode || !author) return;
+        const timer = setTimeout(() => { prefetchProfile(author).catch(() => {}); }, PROFILE_AHEAD_MS);
+        return () => clearTimeout(timer);
+    }, [isActive, isStoryMode, activePost?.author?.id, activePost?.author?.handle]);
+
+    // Playback settings from the post menu (stored on this device, for every video).
+    const playbackRate: number = isStoryMode ? 1 : (settings?.playbackRate ?? 1);
+    const fit: 'cover' | 'contain' = settings?.videoFit === 'contain' ? 'contain' : (objectFit as 'cover' | 'contain');
+    // The photo's small copy when it has enough pixels for this screen (utils/imageSize.ts): same look, less memory.
+    const photoSrc = activePost && !activePost.videoUrl ? feedImageSrc(activePost.imageUrl, activePost.thumbUrl, activePost.aspectRatio, fit) : activePost?.imageUrl;
+    // A picture already loaded in this visit (a thread's next post, seen beside it while sliding) is shown from the
+    // very first draw, with no fade from black: the "blink" (owner 2026-12-17).
+    const photoShown = imageLoaded || (!!photoSrc && loadedSrcs.has(photoSrc));
+    const autoScroll = !isStoryMode && !!settings?.autoScroll;
+    const loopVideo = !isStoryMode && !autoScroll;
+
+    const { videoRef } = useVideoPlayback({
+        videoUrl: activePost?.videoUrl,
+        sourceKey: activePost?.id,
+        isActive,
+        isPaused: isPaused || isCoveredByWarning,
+        isScrubbing,
+        isStoryMode,
+        shouldRenderVideo,
+        playbackRate,
+        quality: settings?.videoQuality ?? 'auto',
+    });
+    const scrub = useVideoScrub({ videoRef, containerRef, isStoryMode, isScrubbing, setIsScrubbing, onScrubStateChange });
+
+    /** Auto scroll: snap the feed this post is in to the next post. */
+    const goToNextPost = useCallback(() => {
+        const scroller = containerRef.current?.closest('.snap-y') as HTMLElement | null;
+        if (!scroller) return;
+        scroller.scrollBy({ top: scroller.clientHeight, behavior: 'smooth' });
+    }, []);
+
+    // Photos and text posts move on after a few seconds (videos when they end).
+    useEffect(() => {
+        if (!autoScroll || !isActive || hasVideo || isPaused || isCoveredByWarning) return;
+        const timer = setTimeout(goToNextPost, AUTO_SCROLL_STILL_MS);
+        return () => clearTimeout(timer);
+    }, [autoScroll, isActive, hasVideo, isPaused, isCoveredByWarning, activePost?.id, goToNextPost]);
+
+    const isTextOnly = activePost ? (!activePost.imageUrl && !activePost.videoUrl) : false;
+
+    /** A double tap likes (never unlikes) and shows the big heart. */
+    const handleDoubleTapLike = () => {
+        if (!activePost) return;
+        hapticLight();
+        setShowHeartAnimation(true);
+        setTimeout(() => setShowHeartAnimation(false), 1000);
+        engagement.likeOnDoubleTap();
+    };
+    const { isHolding, pendingPause, pressHandlers } = usePostPress({
+        isActive, isPaused, isFocusLocked,
+        tapToggles: !isStoryMode && !!activePost && (!!activePost.videoUrl || isTextOnly) && !isScrubbing,
+        onTogglePause, onDoubleTap: handleDoubleTapLike, onSetFullScreen: setIsFullScreenHeld, onToggleFocusLock: setIsFocusLocked,
+    });
+
+    const prevImageRef = useRef(activePost?.imageUrl);
+    const storyElapsedTimeRef = useRef(0);
+    const lastFrameTimeRef = useRef<number | null>(null);
+
+    // Check for tutorial visibility
+    useEffect(() => {
+        if (isActive && !checkHasScrolled()) {
+            const timer = setTimeout(() => {
+                if (!checkHasScrolled()) {
+                    setShowTutorial(true);
+                }
+            }, 3000); // Wait 3s before showing hint to not overwhelm
+            return () => clearTimeout(timer);
+        } else {
+            setShowTutorial(false);
+        }
+    }, [isActive]);
+
+    useEffect(() => {
+        if (!containerRef.current) return;
+        const observer = new ResizeObserver((entries) => {
+            for (const entry of entries) {
+                setContainerDimensions({ width: entry.contentRect.width, height: entry.contentRect.height });
+            }
+        });
+        observer.observe(containerRef.current);
+        return () => observer.disconnect();
+        // Again once the post is drawn: before that there is no element to measure.
+    }, [!!activePost]);
+
+    // Before the post is painted (a layout effect): a thread's next photo, already loaded beside it while sliding,
+    // must not be drawn hidden or at the last post's shape for a frame and fade in again — it "blinked" (owner 2026-12-17).
+    // (The like / repost counts and the folded words reset the same way, in usePostEngagement and PostInfo.)
+    useLayoutEffect(() => {
+        if (!activePost) return;
+        scrub.setVideoProgress(0);
+        // A photo already loaded (from the cache, before this ran) keeps the shape it was read with.
+        const shown = panRef.current;
+        const loadedShape = shown?.complete && shown.naturalWidth && shown.src === photoSrc ? shown.naturalWidth / shown.naturalHeight : null;
+        setAspectRatio(loadedShape || activePost.aspectRatio || null);
+        if (activePost.imageUrl !== prevImageRef.current) {
+            setImageLoaded(!!photoSrc && loadedSrcs.has(photoSrc));
+            prevImageRef.current = activePost.imageUrl;
+        }
+    }, [activePost?.id]);
+
+    // ── Stories (the ⚡ menu; Bluesky has none today, TASKS 1.0) ──
+    useEffect(() => {
+        if (isActive && isStoryMode) {
+            setCurrentStoryIndex(initialStoryIndex);
+            setStoryProgress(0);
+            storyElapsedTimeRef.current = 0;
+        }
+    }, [initialStoryIndex, isActive, isStoryMode]);
+
+    const handleNextStory = () => {
+        if (!isStoryMode || !stories) return;
+        if (currentStoryIndex < stories.length - 1) {
+            setCurrentStoryIndex(prev => prev + 1);
+            setStoryProgress(0);
+            storyElapsedTimeRef.current = 0;
+            lastFrameTimeRef.current = null;
+        } else {
+            onStoryComplete?.();
+        }
+    };
+    useEffect(() => {
+        if (!activePost) return;
+        let animationFrameId: number;
+        if (isActive && isStoryMode && !isPaused && !isHolding) {
+            const animate = (time: number) => {
+                if (lastFrameTimeRef.current === null) { lastFrameTimeRef.current = time; }
+                const delta = time - lastFrameTimeRef.current;
+                lastFrameTimeRef.current = time;
+                const video = videoRef.current;
+                if (activePost.videoUrl) {
+                    if (video && video.duration > 0) {
+                        setStoryProgress((video.currentTime / video.duration) * 100);
+                    }
+                } else {
+                    storyElapsedTimeRef.current += delta;
+                    const progress = Math.min((storyElapsedTimeRef.current / STORY_DURATION) * 100, 100);
+                    setStoryProgress(progress);
+                    if (progress >= 100) { handleNextStory(); return; }
+                }
+                animationFrameId = requestAnimationFrame(animate);
+            };
+            animationFrameId = requestAnimationFrame(animate);
+        } else {
+            lastFrameTimeRef.current = null;
+        }
+        return () => { if (animationFrameId) cancelAnimationFrame(animationFrameId); };
+    }, [isActive, isStoryMode, isPaused, isHolding, currentStoryIndex, activePost?.videoUrl]);
+    const handlePrevStory = () => {
+        if (!isStoryMode || !stories) return;
+        if (currentStoryIndex > 0) {
+            setCurrentStoryIndex(prev => prev - 1);
+            setStoryProgress(0);
+            storyElapsedTimeRef.current = 0;
+            lastFrameTimeRef.current = null;
+        } else {
+            onStoryPrevUser?.();
+        }
+    };
+    const handleStoryTap = (e: React.MouseEvent, direction: 'NEXT' | 'PREV') => {
+        e.stopPropagation();
+        if (direction === 'NEXT') handleNextStory(); else handlePrevStory();
+    };
+
+    const handleVideoEnded = () => {
+        if (isStoryMode) { handleNextStory(); } else if (autoScroll && isActive) { goToNextPost(); }
+    };
+    const handleInTextHandleClick = async (handle: string) => {
+        if (!onUserClick) return;
+        try { const profile = await getProfile(handle); if (profile) onUserClick(profile); } catch { /* nothing to open */ }
+    };
+    const handleInTextTagClick = (tag: string) => { onTagClick?.(tag); };
+    const handleVideoMetadata = (e: React.SyntheticEvent<HTMLVideoElement>) => {
+        const v = e.currentTarget;
+        if (v.videoWidth && v.videoHeight) setAspectRatio(v.videoWidth / v.videoHeight);
+    };
+    // A carousel tells the shape of the photo on screen itself (onActiveShape), not only the first one's.
+    const handleGalleryLoad = () => setImageLoaded(true);
+    const handleImageLoad = (e: React.SyntheticEvent<HTMLImageElement>) => {
+        rememberPhoto(e.currentTarget);
+        setImageLoaded(true);
+        const img = e.currentTarget;
+        if (img.naturalWidth && img.naturalHeight) setAspectRatio(img.naturalWidth / img.naturalHeight);
+    };
+
+    // Full screen shows the whole photo: the pan glides back to the middle from where it was
+    // (stopping it at once made the photo jump), and starts again from the middle afterwards.
+    const wasFocusedRef = useRef(false);
+    const focusedNow = isHolding || isFocusLocked;
+    useLayoutEffect(() => {
+        const img = panRef.current;
+        const was = wasFocusedRef.current;
+        wasFocusedRef.current = focusedNow;
+        if (!img || !img.classList.contains('photo-pan') || was === focusedNow) return;
+        if (focusedNow) {
+            const at = getComputedStyle(img).transform;
+            img.style.animation = 'none';
+            img.style.transition = 'none';
+            img.style.transform = at === 'none' ? '' : at;
+            void img.offsetWidth;
+            img.style.transition = `transform 600ms ${FOCUS_EASE}, opacity 200ms`;
+            img.style.transform = 'translateX(0px)';
+        } else {
+            img.style.transition = '';
+            img.style.transform = '';
+            img.style.animation = 'photo-pan 20s linear -10s infinite alternate';
+        }
+    }, [focusedNow]);
+
+    if (!activePost) return null;
+
+    const isFocused = isHolding || isFocusLocked;
+    const shouldHideOverlay = hideOverlay || isFocused || isScrubbing;
+
+    const currentAR = aspectRatio || (isTextOnly ? 0.8 : 9 / 16);
+    /** The post's box in full screen: its whole picture, 12 px from the edges. */
+    const focusSize = () => {
+        const maxW = containerDimensions.width - 24; const maxH = containerDimensions.height - 24;
+        let w = maxW; let h = w / currentAR;
+        if (h > maxH) { h = maxH; w = h * currentAR; }
+        return { w, h };
+    };
+    const getContainerStyle = () => {
+        if (!isFocused) return { width: '100%', height: '100%' };
+        const { w, h } = focusSize();
+        return { width: `${w}px`, height: `${h}px` };
+    };
+    // Owner 2026-12-13: photos flickered entering and leaving full screen. Layers whose size
+    // changes on every frame are drawn again on every frame, and phones can't keep up. So the
+    // auras keep the full-screen box's size (they only fade), and the photo keeps one size and
+    // is scaled (`photoFrame`): only the black box with rounded corners changes size.
+    // Owner 2026-12-14: the coloured border showed at its final size before the photo got there. Out of full
+    // screen the auras are scaled up to the whole post (a transform, still no redraw), so entering they shrink
+    // with the photo on the same curve, and leaving they grow with it while they fade.
+    const focusBoxStyle = (() => {
+        const { w, h } = focusSize();
+        const W = containerDimensions.width, H = containerDimensions.height;
+        const grow = !isFocused && w > 0 && h > 0 && W > 0 && H > 0 ? ` scale(${W / w}, ${H / h})` : '';
+        return { left: '50%', top: '50%', width: `${w}px`, height: `${h}px`, transform: `translate(-50%, -50%)${grow}` } as React.CSSProperties;
+    })();
+    const photoFrame = (() => {
+        const W = containerDimensions.width, H = containerDimensions.height;
+        if (!W || !H) return null;
+        const cover = fit === 'cover';
+        const wide = currentAR > W / H;
+        // The photo at its own shape: covering the post (cut on the sides or top/bottom) or inside it.
+        // Sized by CSS against the post (`container-type: size` on it), so it is right before any measuring.
+        // Shape not known yet: the whole post, like a plain photo.
+        if (!aspectRatio) return { width: '100cqw', height: '100cqh', ratio: undefined, scale: 1, pan: '0px', pans: false };
+        const width = `${cover ? 'max' : 'min'}(100cqw, calc(100cqh * ${currentAR}))`;
+        const pw = cover ? (wide ? H * currentAR : W) : (wide ? W : H * currentAR);
+        return { width, height: undefined, ratio: `${currentAR}`, scale: focusSize().w / pw, pan: cover ? `calc((${width} - 100cqw) / 2)` : '0px', pans: cover };
+    })();
+
+    const focusTransition = `all 600ms ${FOCUS_EASE}`;
+
+    /** A text post's middle (also a thread's neighbour post): its words as big as fit, in the style chosen in
+     *  Settings (owner 2026-12-15, docs/specs/feed.md "Text-only posts"). Under them: the author line, and the
+     *  quoted post's card when it quotes one. */
+    const textCard = (p: Post, live: boolean) => (
+        <TextPostCard
+            post={quotesWordsOnly(p) ? { ...p, text: p.quotedPost!.text, facets: p.quotedPost!.facets, langs: p.quotedPost!.langs, tags: p.quotedPost!.tags } : p}
+            live={live}
+            textStyle={settings?.textStyle ?? 'sans'}
+            align={settings?.textAlign ?? 'left'}
+            fontFamily={settings?.textFonts?.[settings?.textStyle ?? 'sans']}
+            textSize={settings?.textSize ?? 'fill'}
+            background={settings?.textBackground}
+            width={containerDimensions.width}
+            height={containerDimensions.height}
+            bottom={TEXT_POST_BOTTOM + bottomOffset + quoteRoom(p)}
+            focus={live && isFocused ? focusSize() : null}
+            onHandleClick={live ? handleInTextHandleClick : undefined}
+            onTagClick={live ? handleInTextTagClick : undefined}
+        />
+    );
+    const slideTransition = slide.animate ? `transform ${THREAD_SLIDE_MS}ms ${FOCUS_EASE}` : 'none';
+    // Only while a thread slides: at rest the middle has no transform at all. On Android a video inside a
+    // transformed layer stopped drawing (it froze, then wouldn't play) and the full screen card flickered and
+    // showed see-through patches (owner 2026-12-16).
+    const sliding = slide.x !== 0 || slide.animate;
+    /** A thread's previous / next post beside this one while it slides: only its middle (photo, video's first frame,
+     *  or text card), as it will show once it settles — the same picture, so it is already loaded then. */
+    const threadPeek = (p: Post, dir: 1 | -1) => {
+        const keep = (e: React.SyntheticEvent<HTMLImageElement>) => rememberPhoto(e.currentTarget);
+        if (p.videoUrl) return p.imageUrl ? <img src={p.imageUrl} alt="" className={`block w-full h-full object-${fit}`} /> : <div className="w-full h-full bg-zinc-900" />;
+        if (p.images && p.images.length > 1) {
+            const i = dir === 1 ? 0 : p.images.length - 1;
+            const src = feedImageSrc(p.images[i], p.imageThumbs?.[i], p.imageRatios?.[i], fit);
+            // A carousel's photos start their pan from the beginning.
+            if (fit === 'cover') return <PeekPhoto key={src} src={src} shape={p.imageRatios?.[i]} panMs={0} />;
+            return <img src={src} alt="" className={`block w-full h-full object-${fit}`} onLoad={keep} />;
+        }
+        if (p.imageUrl) {
+            const src = feedImageSrc(p.imageUrl, p.thumbUrl, p.aspectRatio, fit);
+            if (fit === 'cover') return <PeekPhoto key={src} src={src} shape={p.aspectRatio} panMs={panTimesRef.current.get(p.id) ?? 0} />;
+            return <img src={src} alt="" className={`block w-full h-full object-${fit}`} onLoad={keep} />;
+        }
+        return textCard(p, false);
+    };
+
+    /** The post's middle: its video, carousel, photo or text card. */
+    const media = activePost.videoUrl ? (
+        shouldRenderVideo ? (
+            <video
+                key={activePost.id}
+                ref={videoRef}
+                poster={activePost.imageUrl}
+                className={`pointer-events-none block w-full h-full transition-opacity duration-500 object-${fit}`}
+                playsInline
+                loop={loopVideo}
+                muted={isMuted}
+                onEnded={handleVideoEnded}
+                onTimeUpdate={scrub.handleTimeUpdate}
+                onLoadedMetadata={handleVideoMetadata}
+            />
+        ) : (
+            /* Off-screen placeholder — show poster image instead of mounting <video> + HLS */
+            activePost.imageUrl ? (
+                <img src={activePost.imageUrl} alt="" className={`pointer-events-none block w-full h-full object-${fit}`} />
+            ) : (
+                <div className="w-full h-full bg-zinc-900" />
+            )
+        )
+    ) : activePost.images && activePost.images.length > 1 ? (
+        // ── Multi-image gallery ──
+        <ImageGallery
+            key={activePost.id}
+            images={activePost.images}
+            thumbs={activePost.imageThumbs}
+            ratios={activePost.imageRatios}
+            alts={activePost.imageAlts}
+            isActive={isActive}
+            isFocused={isFocused}
+            onImageLoad={handleGalleryLoad}
+            onActiveShape={setAspectRatio}
+            fit={fit}
+            counterInHeader={galleryCounterInHeader}
+            passEdges={!!thread && thread.posts.length > 1}
+            hideCounter={!!thread}
+            onIndexChange={setGalleryIndex}
+            startAtEnd={!!thread && threadFromEnd}
+        />
+    ) : activePost.imageUrl && photoFrame ? (
+        <div
+            data-photo-frame
+            className="absolute pointer-events-none will-change-transform"
+            style={{ left: '50%', top: '50%', width: photoFrame.width, height: photoFrame.height, aspectRatio: photoFrame.ratio, transform: `translate(-50%, -50%) scale(${isFocused ? photoFrame.scale : 1})`, transition: `transform 600ms ${FOCUS_EASE}` }}
+        >
+            <img
+                // Its own element per thread post, so each one has its own pan (carried on from
+                // where it was left, `panTimesRef`), like a carousel's photos.
+                key={activePost.id}
+                ref={panRef}
+                src={photoSrc}
+                alt={activePost.imageAlts?.[0] || `Post by ${activePost.author.displayName}`}
+                loading={isActive ? "eager" : "lazy"}
+                className={`pointer-events-none block w-full h-full transition-opacity duration-200 ${photoShown ? 'opacity-100' : 'opacity-0'} object-${fit} ${photoFrame.pans ? 'photo-pan' : ''}`}
+                // The slow pan moves the photo (a transform, not object-position: no redraw per frame).
+                style={{ ['--pan' as string]: photoFrame.pan, animationPlayState: isActive && !isFocused ? 'running' : 'paused', animationDelay: `${-(panTimesRef.current.get(activePost.id) ?? 0)}ms` }}
+                onLoad={handleImageLoad}
+            />
+        </div>
+    ) : activePost.imageUrl ? (
+        <img
+            src={photoSrc}
+            alt={activePost.imageAlts?.[0] || `Post by ${activePost.author.displayName}`}
+            loading={isActive ? "eager" : "lazy"}
+            className={`pointer-events-none block w-full h-full transition-opacity duration-200 ${photoShown ? 'opacity-100' : 'opacity-0'} object-${fit}`}
+            onLoad={handleImageLoad}
+        />
+    ) : textCard(activePost, isActive);
+
+    return (
+        // Each post covers its own top 1 px with a black strip (data-edge): on
+        // phones the feed's height is not a whole number of screen pixels, so the
+        // next post's first row used to show as a line under this one, near the
+        // timeline. Not clip-path: that made phones repaint the whole post on every
+        // frame of the full screen animation, which flickered.
+        <div ref={containerRef} data-active={isActive || undefined} data-paused={isPaused || undefined} data-no-tab-swipe={thread ? true : undefined} {...threadTouch} style={{ containerType: 'size' }} className={`relative w-full h-full snap-start snap-stop-always bg-black overflow-hidden flex-shrink-0 will-change-transform`}>
+            <div aria-hidden="true" data-edge className="absolute top-0 left-0 right-0 h-px bg-black z-[80] pointer-events-none" />
+            <div className={`absolute inset-0 z-0 bg-black transition-opacity duration-[500ms] cubic-bezier(0.32, 0.72, 0, 1) ${isFocused ? 'opacity-100' : 'opacity-0'}`} />
+
+            {isStoryMode && !isFocused && (
+                <>
+                    <div className="absolute top-16 bottom-0 left-0 w-[15%] z-40" onClick={(e) => handleStoryTap(e, 'PREV')} />
+                    <div className="absolute top-16 bottom-0 right-0 w-[15%] z-40" onClick={(e) => handleStoryTap(e, 'NEXT')} />
+                    <div className="absolute top-16 bottom-0 left-[15%] right-[15%] z-40" onClick={(e) => { e.stopPropagation(); onTogglePause(); }} />
+                </>
+            )}
+
+            {showTutorial && <SwipeHint />}
+
+            <div
+                className={`absolute inset-0 flex items-center justify-center cursor-pointer select-none transition-all duration-[600ms] cubic-bezier(0.32, 0.72, 0, 1) ${isFocused ? 'bg-black' : 'bg-[#050505]'}`}
+                {...pressHandlers}
+                onContextMenu={(e) => e.preventDefault()}
+            >
+                <div
+                    className={`relative flex items-center justify-center transition-all overflow-visible will-change-[width,height,transform]`}
+                    style={{ ...getContainerStyle(), transition: focusTransition }}
+                >
+                    <FocusAura kind="behind" style={focusBoxStyle} transition={focusTransition} isFocused={isFocused} />
+
+                    {/* Content Layer */}
+                    <div className={`relative z-10 overflow-hidden bg-black transition-all flex items-center justify-center w-full h-full will-change-[border-radius,box-shadow,transform] ${isFocused ? 'rounded-[28px] shadow-[0_40px_160px_rgba(0,0,0,1)]' : 'rounded-none shadow-none'}`} style={{ transition: focusTransition }}>
+                        {/* A thread's neighbour posts, beside this one while it slides (only their middle). */}
+                        {thread && thread.posts.length > 1 && isActive && ([-1, 1] as const).map((dir) => hasThreadPost(dir) && (
+                            <div key={`${thread.posts[threadAt + dir].id}`} aria-hidden="true" data-thread-peek={dir} className="absolute inset-0 flex items-center justify-center pointer-events-none overflow-hidden"
+                                style={sliding ? { transform: `translateX(calc(${dir * 100}% + ${slide.x}px))`, transition: slideTransition } : { left: `${dir * 100}%`, right: `${-dir * 100}%` }}>
+                                {threadPeek(thread.posts[threadAt + dir], dir)}
+                            </div>
+                        ))}
+                        {/* Clipped at its edges in a thread (owner 2026-12-16): a photo wider than the screen pans
+                            inside it, and while sliding to the next post the rest of it showed, moving on its own. */}
+                        <div data-thread-slide className={`absolute inset-0 flex items-center justify-center ${thread ? 'overflow-hidden' : ''}`} style={thread && sliding ? { transform: `translateX(${slide.x}px)`, transition: slideTransition } : undefined}
+                            onTransitionEnd={(e) => { if (e.target === e.currentTarget && slide.x === 0 && slide.animate) setSlide({ x: 0, animate: false }); }}>
+                            {media}
+                        </div>
+                    </div>
+
+                    <FocusAura kind="border" style={focusBoxStyle} transition={focusTransition} isFocused={isFocused} />
+                </div>
+            </div>
+
+            {thread && (
+                <ThreadPill
+                    count={thread.posts.length} index={threadAt}
+                    photos={activePost.images && activePost.images.length > 1 ? activePost.images.length : 0} photoIndex={galleryIndex}
+                    inHeader={galleryCounterInHeader} isFocused={isFocused}
+                />
+            )}
+
+            {isCoveredByWarning && <ContentWarningCover warning={activePost.contentWarning!} onShow={() => setRevealedWarningFor(activePost.id)} />}
+
+            {showHeartAnimation && <HeartBurst />}
+
+            {/* Not over a text post's words (they end above the author line; the shade greyed their last lines). */}
+            {/* The bottom shade, one and the same on every post, text posts too (owner 2026-12-17: the shorter one
+                text posts had ended in a hard edge). */}
+            <div data-bottom-shade className={`absolute bottom-0 left-0 right-0 h-1/3 bg-gradient-to-t from-black/80 via-black/30 to-transparent pointer-events-none z-40 transition-opacity duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] ${shouldHideOverlay ? 'opacity-0' : 'opacity-100'}`} />
+
+            <div className={`absolute inset-0 pointer-events-none z-50 transition-opacity duration-200 ${shouldHideOverlay ? 'opacity-0' : 'opacity-100'}`}>
+                {activePost.videoUrl && (isPaused || pendingPause) && (
+                    <PausedControls hidden={shouldHideOverlay} isMuted={isMuted} onPlay={onTogglePause} onToggleMute={() => setIsGlobalMuted(!isGlobalMuted)} />
+                )}
+
+                <PostActions
+                    activePost={activePost}
+                    shouldHideOverlay={shouldHideOverlay}
+                    isStoryMode={isStoryMode}
+                    liked={engagement.liked}
+                    likesCount={engagement.likesCount}
+                    reposted={engagement.reposted}
+                    repostsCount={engagement.repostsCount}
+                    onContextMenuClick={(post) => onContextMenuClick(post)}
+                    onToggleLike={engagement.handleToggleLike}
+                    onToggleRepost={engagement.handleToggleRepost}
+                    onCommentClick={(post) => onCommentClick(post)}
+                    onShareClick={(post) => onShareClick(post)}
+                    bottomOffset={bottomOffset}
+                />
+                <PostInfo
+                    post={activePost} isActive={isActive} isNearActive={isNearActive} isStoryMode={isStoryMode} isTextOnly={isTextOnly}
+                    hidden={shouldHideOverlay} bottomOffset={bottomOffset}
+                    onUserClick={onUserClick} onHandleClick={handleInTextHandleClick} onTagClick={handleInTextTagClick}
+                />
+            </div>
+
+            {!isStoryMode && activePost.videoUrl && (
+                <VideoTimeBar
+                    barRef={scrub.progressContainerRef} video={videoRef.current} progress={scrub.videoProgress}
+                    isScrubbing={isScrubbing} tooltipX={scrub.scrubTooltipX} isFocused={isFocused} bottomOffset={bottomOffset}
+                    onScrubStart={scrub.handleScrubStart}
+                />
+            )}
+
+            <RepostConfirm
+                isOpen={engagement.showRepostConfirmation}
+                onClose={engagement.closeRepostConfirmation}
+                onRepost={engagement.confirmRepost}
+                onQuote={engagement.handleQuote}
+            />
+        </div>
+    );
+};
+
+export default React.memo(FeedItem);

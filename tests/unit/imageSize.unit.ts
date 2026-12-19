@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { feedImageSrc } from '../../utils/imageSize';
+import { feedImageSrc } from '../../src/utils/imageSize';
 
 const screen = (innerWidth: number, innerHeight: number, devicePixelRatio: number) => vi.stubGlobal('window', { innerWidth, innerHeight, devicePixelRatio });
 afterEach(() => vi.unstubAllGlobals());

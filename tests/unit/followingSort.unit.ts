@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { sortFollowingPage } from '../../utils/followingSort';
-import type { Post } from '../../types';
+import { sortFollowingPage } from '../../src/utils/followingSort';
+import type { Post } from '../../src/types';
 
 const post = (id: string, at: string, likes = 0): Post => ({ id, uri: id, cid: '', author: {} as any, text: '', imageUrl: '', likesCount: likes, commentsCount: 0, sharesCount: 0, createdAt: at, isLiked: false, tags: [], feedSortAt: at });
 

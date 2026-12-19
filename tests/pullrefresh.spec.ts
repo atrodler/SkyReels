@@ -1,7 +1,7 @@
 import { test, expect, type CDPSession, type Page } from '@playwright/test';
 import { mockBluesky } from './mockBluesky';
 
-// Pull to refresh (hooks/useGestures.ts + components/RefreshIndicator.tsx):
+// Pull to refresh (hooks/useGestures.ts + components/shared/RefreshIndicator.tsx):
 // the same gesture and the same indicator on every screen.
 
 type Point = { x: number; y: number };

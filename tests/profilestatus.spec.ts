@@ -2,7 +2,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { mockBluesky, BOB } from './mockBluesky';
 
 // A profile that can't be seen as usual says why (owner 2026-12-18, docs/design/round-12-18/profile-status.png):
-// deactivated, suspended, a block either way, or a mute. components/ProfileStatus.tsx.
+// deactivated, suspended, a block either way, or a mute. components/profile/ProfileStatus.tsx.
 
 const JSON_HEADERS = { 'access-control-allow-origin': '*' };
 const MOD_LIST = { uri: 'at://did:plc:modder/app.bsky.graph.list/spam', cid: 'bafyreidfayvfuwqa7qlnopdjiqrxzs6blmoeu4rujcjtnci5beludirz2a', name: 'Mock Spam List', purpose: 'app.bsky.graph.defs#modlist', creator: { did: 'did:plc:modder', handle: 'modder.mock.test' } };

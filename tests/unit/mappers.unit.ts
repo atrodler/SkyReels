@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compactNumber, dayAndAgo, mapComment, mapPostToLocal, mapProfileToUser, notifTime, shortTime } from '../../services/mappers';
+import { compactNumber, dayAndAgo, mapComment, mapPostToLocal, mapProfileToUser, notifTime, shortTime } from '../../src/services/mappers';
 
 // Shapes as Bluesky sends them (app.bsky.feed.defs#postView and the embed views).
 const author = { did: 'did:plc:ana', handle: 'ana.bsky.social', displayName: 'Ana', avatar: 'https://cdn.bsky.app/a.jpg', followersCount: 12, followsCount: 3 };
@@ -124,7 +124,7 @@ describe('times and numbers', () => {
 
 describe('a profile without a photo (owner 2026-12-18)', () => {
   it('gets the app\'s one generic picture, never one drawn by another site', async () => {
-    const { DEFAULT_AVATAR, avatarOr, isOwnPhoto } = await import('../../utils/defaultAvatar');
+    const { DEFAULT_AVATAR, avatarOr, isOwnPhoto } = await import('../../src/utils/defaultAvatar');
     const a = mapProfileToUser({ did: 'did:plc:a', handle: 'a.test' });
     const b = mapProfileToUser({ did: 'did:plc:b', handle: 'b.test' });
     expect(a.avatarUrl).toBe(DEFAULT_AVATAR);

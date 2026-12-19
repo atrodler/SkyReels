@@ -8,6 +8,6 @@ const ROOT = path.resolve(import.meta.dirname, '..');
 // tested by Playwright (`npm run test:ui`); its files end in .spec.ts, these in .unit.ts(x).
 export default defineConfig({
     root: ROOT,
-    resolve: { alias: { '@': ROOT } },
+    resolve: { alias: { '@': path.join(ROOT, 'src') } },
     test: { include: ['tests/unit/**/*.unit.{ts,tsx}'], environment: 'node' },
 });

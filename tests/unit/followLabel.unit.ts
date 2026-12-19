@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { followLabel } from '../../utils/followLabel';
+import { followLabel } from '../../src/utils/followLabel';
 
 describe('followLabel', () => {
   it('says Follow back to someone who already follows me', () => {

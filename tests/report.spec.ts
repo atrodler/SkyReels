@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { mockBluesky, MOCK_LABELER_DID, BOB } from './mockBluesky';
 
-// The Report drawer (components/ReportDrawer.tsx): Bluesky's categories and
+// The Report drawer (components/drawers/ReportDrawer.tsx): Bluesky's categories and
 // reasons, then a moderation service. Messages are covered in messages.spec.ts.
 
 const openApp = async (page: Page, subscribedToLabeler = false) => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { groupNotifications, groupPeople, timeBucket } from '../../utils/notificationGroups';
-import type { Notification, User } from '../../types';
+import { groupNotifications, groupPeople, timeBucket } from '../../src/utils/notificationGroups';
+import type { Notification, User } from '../../src/types';
 
 const person = (id: string): User => ({ id, handle: `${id}.test`, displayName: id, avatarUrl: '', followers: 0, following: 0 });
 let n = 0;
