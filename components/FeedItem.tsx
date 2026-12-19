@@ -596,7 +596,7 @@ const FeedItem: React.FC<FeedItemProps> = ({
                 />
             )}
 
-            {isCoveredByWarning && <ContentWarningCover warning={activePost.contentWarning} onShow={() => setRevealedWarningFor(activePost.id)} />}
+            {isCoveredByWarning && <ContentWarningCover warning={activePost.contentWarning!} onShow={() => setRevealedWarningFor(activePost.id)} />}
 
             {showHeartAnimation && <HeartBurst />}
 

@@ -20,9 +20,9 @@ export function useThreadSwipe({ post, isActive, enabled, containerRef, panRef, 
     isActive: boolean;
     /** Not for stories. */
     enabled: boolean;
-    containerRef: RefObject<HTMLDivElement>;
+    containerRef: RefObject<HTMLDivElement | null>;
     /** The photo on screen, whose slow pan is remembered per post. */
-    panRef: RefObject<HTMLImageElement>;
+    panRef: RefObject<HTMLImageElement | null>;
     fallbackWidth: () => number;
 }) {
     const { setIsPaused, setIsUserPaused } = useStoreSetters();

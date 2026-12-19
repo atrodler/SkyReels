@@ -18,9 +18,9 @@ export function useDockSameTap(p: {
     homeFeed: HomeFeed;
     isFollowsDrawerOpen: boolean; setIsFollowsDrawerOpen: (v: boolean) => void;
     setPreviousTabIndex: (v: number | null) => void;
-    searchTabRef: RefObject<SearchTabHandle>;
-    messagesSwipeRef: RefObject<MessagesSwipeHandle>;
-    profileSwipeRef: RefObject<ProfileSwipeHandle>;
+    searchTabRef: RefObject<SearchTabHandle | null>;
+    messagesSwipeRef: RefObject<MessagesSwipeHandle | null>;
+    profileSwipeRef: RefObject<ProfileSwipeHandle | null>;
 }) {
     const {
         isMenuOpen, setIsMenuOpen, isNotificationsOpen, setIsNotificationsOpen,

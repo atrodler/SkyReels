@@ -950,7 +950,7 @@ const CreatePostModal: React.FC<CreatePostModalProps> = ({ isOpen, onClose, curr
             <EmojiDrawer
                 isOpen={isEmojiDrawerOpen}
                 onClose={() => setIsEmojiDrawerOpen(false)}
-                onSelectEmoji={(emoji) => updateCur((p) => ({ text: p.text + emoji }))}
+                onSelectEmoji={(emoji: string) => updateCur((p) => ({ text: p.text + emoji }))}
             />
         </div>
     );

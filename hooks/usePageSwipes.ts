@@ -13,7 +13,7 @@ const TAB = { HOME: 0, SEARCH: 1, ACTIVITY: 2, PROFILE: 3 } as const;
  * Moved out of App.tsx as it was.
  */
 export function usePageSwipes(p: {
-    mainScrollRef: RefObject<HTMLDivElement>;
+    mainScrollRef: RefObject<HTMLDivElement | null>;
     enabled: boolean;
     activeIndex: number;
     isChatOpen: boolean;
@@ -21,9 +21,9 @@ export function usePageSwipes(p: {
     notifMenuPanelRef: RefObject<HTMLElement | null>;
     onOpenMenu: () => void;
     onOpenNotifications: () => void;
-    searchTabRef: RefObject<SearchTabHandle>;
-    messagesSwipeRef: RefObject<MessagesSwipeHandle>;
-    profileSwipeRef: RefObject<ProfileSwipeHandle>;
+    searchTabRef: RefObject<SearchTabHandle | null>;
+    messagesSwipeRef: RefObject<MessagesSwipeHandle | null>;
+    profileSwipeRef: RefObject<ProfileSwipeHandle | null>;
 }) {
     const { mainScrollRef, enabled, activeIndex, isChatOpen, sideMenuPanelRef, notifMenuPanelRef,
         onOpenMenu, onOpenNotifications, searchTabRef, messagesSwipeRef, profileSwipeRef } = p;

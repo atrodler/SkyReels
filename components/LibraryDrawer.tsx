@@ -263,7 +263,7 @@ const HistoryRow: React.FC<{ entry: HistoryEntry; manage: boolean; selected: boo
                 <img src={entry.thumb} alt="" loading="lazy" className="w-full h-full object-cover" />
                 {entry.isVideo && <span className="absolute top-1 left-1 text-white drop-shadow"><Icons.Play size={9} strokeWidth={3} fill="currentColor" /></span>}
               </span>
-            : <span aria-hidden className="relative w-11 h-14 rounded-lg overflow-hidden flex-shrink-0"><AuthorPaperText text={entry.text} author={{ avatarUrl: entry.authorAvatar, handle: entry.authorHandle }} mini /></span>}
+            : <span aria-hidden className="relative w-11 h-14 rounded-lg overflow-hidden flex-shrink-0"><AuthorPaperText text={entry.text} author={{ avatarUrl: entry.authorAvatar!, handle: entry.authorHandle! }} mini /></span>}
         <span className="flex-1 min-w-0">
             <span className="flex items-center gap-1.5 min-w-0"><Avatar src={entry.authorAvatar} size={14} /><span className="text-[11.5px] font-bold text-white truncate">{entry.authorName}</span></span>
             {entry.text && <span className="block text-[11px] text-zinc-300 leading-snug mt-0.5 line-clamp-2 break-words">{entry.text}</span>}

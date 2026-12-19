@@ -18,7 +18,7 @@ export function useUpdateSetting() {
                 return;
             case 'hideTextOnly':
                 try { accountLocal.setItem(HIDE_TEXT_ONLY_STORAGE_KEY, value ? '1' : '0'); } catch { /* private mode */ }
-                setSettings(prev => ({ ...prev, hideTextOnly: !!value }));
+                setSettings((prev: Record<string, any>) => ({ ...prev, hideTextOnly: !!value }));
                 return;
             case 'device': {
                 const next = updateDeviceSettings(value as Partial<DeviceSettings>);

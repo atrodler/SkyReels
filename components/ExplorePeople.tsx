@@ -30,7 +30,7 @@ const BOX = 'rounded-[18px] border border-white/[0.08] bg-white/[0.04]';
 const WhyLine: React.FC<{ user: User }> = ({ user }) => {
     const known = user.viewer?.knownFollowers;
     const people = (known?.followers ?? []).filter((f) => f?.did);
-    if (known?.count > 0 && people.length) {
+    if (known && (known.count ?? 0) > 0 && people.length) {
         const first = people[0];
         return (
             <div data-known-followers className="flex items-center gap-[5px] mt-[3px] min-w-0">
@@ -40,7 +40,7 @@ const WhyLine: React.FC<{ user: User }> = ({ user }) => {
                         : <span key={f.did} className={`w-3.5 h-3.5 rounded-full border-[1.5px] border-[#0b0b0d] bg-zinc-700 ${i ? '-ml-[5px]' : ''}`} />)}
                 </span>
                 <span className="text-[10px] text-zinc-400 truncate">
-                    Followed by <b className="text-zinc-300 font-bold">{first.displayName || first.handle}</b>{known.count > 1 ? ` and ${known.count - 1} more` : ''}
+                    Followed by <b className="text-zinc-300 font-bold">{first.displayName || first.handle}</b>{known.count! > 1 ? ` and ${known.count! - 1} more` : ''}
                 </span>
             </div>
         );

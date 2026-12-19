@@ -191,12 +191,12 @@ export const mapPostToLocal = (postView: any): Post => {
    if (!imageUrl && !videoUrl && quotedPost) {
       if (quotedPost.videoUrl) {
          videoUrl = quotedPost.videoUrl;
-         imageUrl = quotedPost.imageUrl;
-         thumbUrl = quotedPost.thumbUrl;
+         imageUrl = quotedPost.imageUrl!;
+         thumbUrl = quotedPost.thumbUrl!;
          if (!aspectRatio && quotedPost.aspectRatio) aspectRatio = quotedPost.aspectRatio;
       } else if (quotedPost.imageUrl) {
-         imageUrl = quotedPost.imageUrl;
-         thumbUrl = quotedPost.thumbUrl;
+         imageUrl = quotedPost.imageUrl!;
+         thumbUrl = quotedPost.thumbUrl!;
          if (!aspectRatio && quotedPost.aspectRatio) aspectRatio = quotedPost.aspectRatio;
          if (quotedPost.images && quotedPost.images.length > 0) {
             images = quotedPost.images;

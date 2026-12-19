@@ -4,7 +4,7 @@ const clock = (s: number) => `${Math.floor(s / 60)}:${Math.floor(s % 60).toStrin
 
 /** The video's time bar along the post's bottom, and while dragging it the time above the finger. */
 export const VideoTimeBar: React.FC<{
-    barRef: RefObject<HTMLDivElement>;
+    barRef: RefObject<HTMLDivElement | null>;
     video: HTMLVideoElement | null;
     progress: number;
     isScrubbing: boolean;

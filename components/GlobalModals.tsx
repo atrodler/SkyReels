@@ -64,8 +64,8 @@ const GlobalModals: React.FC = () => {
             onClose={() => setSelectedFeedInfo(null)}
             feed={selectedFeedInfo}
             savedFeeds={feeds}
-            onShare={(feed) => { setShareTarget({ type: 'FEED', data: { ...feed, id: feed.uri } }); setShareDrawerOpen(true); }}
-            onOpenFeed={(uri) => { getFeedInfo(uri).then(setSelectedFeedInfo).catch(() => { }); }}
+            onShare={(feed: any) => { setShareTarget({ type: 'FEED', data: { ...feed, id: feed.uri } }); setShareDrawerOpen(true); }}
+            onOpenFeed={(uri: string) => { getFeedInfo(uri).then(setSelectedFeedInfo).catch(() => { }); }}
             onCreatorClick={actions.openFeedCreator}
             onToggleSave={actions.toggleSaveFeed}
             onTogglePin={actions.togglePinFeed}
@@ -114,12 +114,12 @@ const GlobalModals: React.FC = () => {
             isOpen={isLinksDrawerOpen}
             onClose={() => commonClose(setIsLinksDrawerOpen)}
             user={activeLinksUser}
-            onHandleClick={async (handle) => {
+            onHandleClick={async (handle: string) => {
                commonClose(setIsLinksDrawerOpen);
                const profile = await getProfile(handle).catch(() => null);
                if (profile) handleUserClick(profile); else notify("Couldn't open that account");
             }}
-            onTagClick={(tag) => { commonClose(setIsLinksDrawerOpen); handleTagClick(tag); }}
+            onTagClick={(tag: string) => { commonClose(setIsLinksDrawerOpen); handleTagClick(tag); }}
          />
          <ManageFeedsDrawer
             isOpen={isManageFeedsOpen}

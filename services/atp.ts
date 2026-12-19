@@ -300,7 +300,7 @@ const rememberProfile = (user: User | null) => {
     if (!user?.id) return;
     const entry = { user, at: Date.now() };
     for (const key of [user.id, user.handle]) { if (key) { profileCache.delete(key); profileCache.set(key, entry); } }
-    while (profileCache.size > PROFILE_CACHE_MAX * 2) profileCache.delete(profileCache.keys().next().value);
+    while (profileCache.size > PROFILE_CACHE_MAX * 2) profileCache.delete(profileCache.keys().next().value!);
 };
 /** A profile read in the last few minutes (by did or handle), or null. */
 export const recentProfile = (actor: string | undefined): User | null => {
@@ -678,7 +678,7 @@ const applyPostInteractionDefaults = async (postUri: string, chosen?: { allow?: 
             ? { threadgateAllowRules: chosen.allow, postgateEmbeddingRules: chosen.quotes ? [] : [{ $type: 'app.bsky.feed.postgate#disableRule' }] }
             : (await agent.getPreferences()).postInteractionSettings;
         const rkey = postUri.split('/').pop()!;
-        const repo = agent.did;
+        const repo = agent.did!;
         const createdAt = new Date().toISOString();
         if (settings?.threadgateAllowRules) {
             await agent.com.atproto.repo.putRecord({
@@ -1758,7 +1758,7 @@ export const setModListBlocked = async (uri: string, blocked: boolean) => { bloc
 
 /** Changes a list of mine's name and description; the rest of its record stays as it is. Throws on failure. */
 export const updateListDetails = async (uri: string, name: string, description: string) => {
-    const repo = agent.did;
+    const repo = agent.did!;
     const rkey = uri.split('/').pop()!;
     const { data } = await agent.com.atproto.repo.getRecord({ repo, collection: 'app.bsky.graph.list', rkey });
     const record: any = { ...(data.value as any), name };
@@ -1770,7 +1770,7 @@ export const updateListDetails = async (uri: string, name: string, description: 
 /** Adds an account to a list of mine; returns the record's URI (to take it out again). Throws on failure. */
 export const addToList = async (listUri: string, did: string) => {
     const { data } = await agent.com.atproto.repo.createRecord({
-        repo: agent.did,
+        repo: agent.did!,
         collection: 'app.bsky.graph.listitem',
         record: { $type: 'app.bsky.graph.listitem', subject: did, list: listUri, createdAt: new Date().toISOString() },
     });
@@ -1779,7 +1779,7 @@ export const addToList = async (listUri: string, did: string) => {
 
 /** Takes an account out of a list of mine (its listitem record). Throws on failure. */
 export const removeFromList = async (itemUri: string) => {
-    await agent.com.atproto.repo.deleteRecord({ repo: agent.did, collection: 'app.bsky.graph.listitem', rkey: itemUri.split('/').pop()! });
+    await agent.com.atproto.repo.deleteRecord({ repo: agent.did!, collection: 'app.bsky.graph.listitem', rkey: itemUri.split('/').pop()! });
 };
 
 // -- ADDING SOMEONE TO MY LISTS / STARTER PACKS (profile ⋯ menu) --
@@ -1817,7 +1817,7 @@ export const getMyStarterPacksFor = async (did: string): Promise<Membership[]> =
 
 /** A new starter pack named `name` with `did` in it (and me, as Bluesky's app does). Throws on failure. */
 export const createStarterPackWith = async (name: string, did: string) => {
-    const repo = agent.did;
+    const repo = agent.did!;
     const list = await createList(name, 'app.bsky.graph.defs#referencelist');
     await agent.com.atproto.repo.createRecord({
         repo, collection: 'app.bsky.graph.starterpack',

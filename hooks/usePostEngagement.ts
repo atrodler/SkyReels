@@ -33,7 +33,7 @@ export function usePostEngagement(activePost: Post | null | undefined, onQuoteCl
         setLiked(activePost.isLiked);
         setLikesCount(activePost.likesCount);
         setLikeUri(activePost.likeUri);
-        setReposted(activePost.isReposted);
+        setReposted(activePost.isReposted!);
         setRepostsCount(activePost.sharesCount);
         setRepostUri(activePost.repostUri);
     }, [activePost?.id]);

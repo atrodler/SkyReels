@@ -174,8 +174,8 @@ Phase 6 notes:
 - Vite 8.4 (Rolldown) + `@vitejs/plugin-react` 6.3: `vite.config.ts` uses `import.meta.dirname` and
   `rolldownOptions.output.codeSplitting.groups` (the same vendor chunks as before). Build under 1 s.
   `npm run analyze` still works.
-- TypeScript 7.0 (native compiler, `tsc --noEmit` ~1.5 s). It turns `strict` on by default; `tsconfig.json` keeps
-  `"strict": false`, as the code always was.
+- TypeScript 7.0 (native compiler, `tsc --noEmit` ~1.5 s). It turns `strict` on by default; `tsconfig.json` kept
+  `"strict": false` until 2026-12-19 (round 1.1 phase D turned it on).
 - `@types/react` 19.3 + `@types/react-dom` 19.3 installed (TASKS 5.2): 7 errors fixed (missing props in
   `SideMenu`/`CommentDrawer` types, the store's `setSwitchAccount` type, `useRef` initial values, a `videoFit` type);
   the `ErrorBoundary` workaround is gone.
@@ -269,7 +269,7 @@ Phases, most useful first:
   `store/appContext.tsx` (`useAppActions`, stable functions; `useAppData`, App's values). `GlobalModals` takes no props.
 - **C · Smaller global store** (TASKS 4.2, **done 2026-12-19**: `useStoreSetters`, `useUIState`, `usePlayback`, `useAccountState`): split `useAppStore` into a few contexts (drawers/menus, playback,
   settings) so a change in one doesn't make everything that reads the store check again.
-- **D · Strict TypeScript, file by file** (TASKS 5.1): start with `services/` (what talks to Bluesky) and
+- **D · Strict TypeScript** (TASKS 5.1, **done 2026-12-19**: only 37 errors, fixed at once, `"strict": true` for the whole project; the explicit `any` are a later job). Original plan, file by file: start with `services/` (what talks to Bluesky) and
   `utils/`, then hooks, then components; `strict` per folder (e.g. a second tsconfig, or `// @ts-strict` style
   checks) until the whole project passes. Catches bugs before they reach the phone.
 - **E · Continue splitting `App.tsx`** (TASKS 5.2): **done 2026-12-19** (1,366 → ~640 lines): the Home feed

@@ -6,8 +6,8 @@ import { useState, useRef, type RefObject } from 'react';
  * `isScrubbing` lives in the post (the video player and the overlays read it too).
  */
 export function useVideoScrub({ videoRef, containerRef, isStoryMode, isScrubbing, setIsScrubbing, onScrubStateChange }: {
-    videoRef: RefObject<HTMLVideoElement>;
-    containerRef: RefObject<HTMLDivElement>;
+    videoRef: RefObject<HTMLVideoElement | null>;
+    containerRef: RefObject<HTMLDivElement | null>;
     isStoryMode: boolean;
     isScrubbing: boolean;
     setIsScrubbing: (v: boolean) => void;

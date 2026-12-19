@@ -542,7 +542,7 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
                         <EmojiDrawer
                             isOpen={isEmojiDrawerOpen}
                             onClose={() => setIsEmojiDrawerOpen(false)}
-                            onSelectEmoji={(emoji) => {
+                            onSelectEmoji={(emoji: string) => {
                                 if (reactingTo) { handleReact(reactingTo, emoji); setIsEmojiDrawerOpen(false); }
                                 else setInputText(prev => prev + emoji);
                             }}
