@@ -1,4 +1,5 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
+import type { IconType } from '../constants';
 
 /*
  * The profile's tabs (owner 2026-12-08): all show their icon, only the active one its name, on a
@@ -7,7 +8,7 @@ import React, { useLayoutEffect, useRef, useState } from 'react';
  * pill and the tabs move on the same curve and the pill always wraps its tab exactly.
  */
 
-interface ProfileTabDef { id: string; label: string; icon: React.ComponentType<any> }
+interface ProfileTabDef { id: string; label: string; icon: IconType }
 
 const EASE = 'cubic-bezier(0.32, 0.72, 0, 1)';
 const MS = 380;
@@ -42,7 +43,7 @@ const ProfileTabsBar: React.FC<{ tabs: ProfileTabDef[]; active: string; onChange
         const ro = new ResizeObserver(measure);
         ro.observe(row);
         // Fonts can arrive after the first measure.
-        (document as any).fonts?.ready?.then(measure);
+        document.fonts?.ready?.then(measure);
         return () => ro.disconnect();
     }, []);
 

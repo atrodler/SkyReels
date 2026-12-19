@@ -7,8 +7,8 @@ import App from './App';
 import { isSettingQuery } from './hooks/usePreferences';
 import { AppStoreProvider } from './store/useAppStore';
 import { ErrorBoundary } from './components/ErrorBoundary';
-import { QueryClient, defaultShouldDehydrateQuery } from '@tanstack/react-query';
-import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
+import { QueryClient, defaultShouldDehydrateQuery, type Query } from '@tanstack/react-query';
+import { PersistQueryClientProvider, type PersistedClient } from '@tanstack/react-query-persist-client';
 import { get, set, del } from 'idb-keyval';
 import { loadedQueryCacheKey, forgetOtherCaches } from './utils/queryCache';
 import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persister';
@@ -22,7 +22,8 @@ window.addEventListener('vite:preloadError', () => { reloadForNewVersion(); });
 
 /** Before the one retry: Bluesky's rate limit (429) says when it resets (`ratelimit-reset`, seconds since 1970);
  *  wait until then (at most 30 s), as the AT Protocol docs ask. Other errors keep TanStack's own delay. */
-const retryDelay = (attempt: number, error: any) => {
+const retryDelay = (attempt: number, e: unknown) => {
+  const error = e as { status?: number; headers?: Record<string, string> } | null;
   if (error?.status === 429) {
     const reset = Number(error.headers?.['ratelimit-reset']);
     return reset ? Math.min(Math.max(reset * 1000 - Date.now(), 1000), 30_000) : 5_000;
@@ -47,15 +48,18 @@ const queryClient = new QueryClient({
  *  its pages up to the post on screen and one more, so the app can come back to it. Saving runs after every change
  *  (at most once a second), so a long scroll no longer writes hundreds of posts each time. Never changes the live
  *  cache: the dehydrated data is shared with it, so trimmed lists are new objects. */
-const trimForSaving = (client: any) => {
+/** A saved list: its pages and what each page was asked with. */
+type Pages = { pages: { posts?: { id?: string }[] }[]; pageParams: unknown[] };
+
+const trimForSaving = (client: PersistedClient): PersistedClient => {
     const resume = readResumeState();
     const resumeFeed = resume ? resume.feedUri || 'following' : null;
-    const queries = client.clientState.queries.map((q: any) => {
-        const data = q.state?.data;
+    const queries = client.clientState.queries.map((q) => {
+        const data = q.state?.data as Pages | undefined;
         if (!data || !Array.isArray(data.pages) || !Array.isArray(data.pageParams) || data.pages.length <= 1) return q;
         let keep = 1;
         if (q.queryKey[0] === 'timeline' && q.queryKey[1] === resumeFeed && resume?.postId) {
-            const at = data.pages.findIndex((page: any) => page?.posts?.some((post: any) => post?.id === resume.postId));
+            const at = data.pages.findIndex((page) => page?.posts?.some((post) => post?.id === resume.postId));
             keep = at < 0 ? data.pages.length : at + 2;
         }
         if (keep >= data.pages.length) return q;
@@ -81,7 +85,7 @@ for (const key of ['selfThread', 'postSocial']) {
  *  the whole cache is turned into text on every save, on the main thread, while posts slide. */
 const NOT_SAVED = new Set(['selfThread', 'postSocial', 'postComments', 'chatMessages', 'followers', 'following',
     'searchUsers', 'searchPosts', 'searchFeeds', 'hiddenPostsPreview']);
-const shouldSaveQuery = (query: any) => defaultShouldDehydrateQuery(query) && !NOT_SAVED.has(String(query.queryKey[0]));
+const shouldSaveQuery = (query: Query) => defaultShouldDehydrateQuery(query) && !NOT_SAVED.has(String(query.queryKey[0]));
 
 // One saved cache per account (utils/queryCache.ts); the shared one of before and signed-out accounts' go.
 forgetOtherCaches().catch(() => {});
@@ -96,7 +100,7 @@ const indexedDBPersister = createAsyncStoragePersister({
     // Keep dates as dates. Plain JSON turns them into strings, so after the browser reloaded the
     // app (e.g. a phone discarding it in the background) `prefs.birthDate.toLocaleDateString`
     // crashed the whole app. `this[key]` is the value before Date.toJSON runs.
-    serialize: (client) => JSON.stringify(trimForSaving(client), function (this: any, key: string, value: unknown) {
+    serialize: (client) => JSON.stringify(trimForSaving(client), function (this: Record<string, unknown>, key: string, value: unknown) {
         const original = this[key];
         return original instanceof Date ? { __date: isNaN(original.getTime()) ? null : original.toISOString() } : value;
     }),

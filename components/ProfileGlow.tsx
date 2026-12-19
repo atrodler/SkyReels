@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useAuthorFeedQuery } from '../hooks/useQueries';
 import { useModerationOpts } from '../hooks/usePreferences';
+import type { ModerationOpts } from '@atproto/api';
 import { moderateLocalPost } from '../utils/moderation';
 import type { Post, User } from '../types';
 import { isOwnPhoto } from '../utils/defaultAvatar';
@@ -36,7 +37,7 @@ const readVivid = (url: string) => {
                 try {
                     const c = document.createElement('canvas');
                     c.width = c.height = 4;
-                    const ctx = c.getContext('2d', { willReadFrequently: true } as any) as CanvasRenderingContext2D;
+                    const ctx = c.getContext('2d', { willReadFrequently: true }) as CanvasRenderingContext2D;
                     ctx.drawImage(img, 0, 0, 4, 4);
                     const d = ctx.getImageData(0, 0, 4, 4).data;
                     let vivid: [number, number, number] | null = null, best = 0.08;
@@ -70,7 +71,7 @@ const hueOfText = (text: string) => Math.abs([...text].reduce((a, ch) => (ch.cha
 export interface Glow { pictures: string[] }
 
 /** The first 3 posts of the grid with a picture (the pinned one first, as the grid shows it; no reposts, nothing behind a warning). */
-const postPictures = (posts: Post[], opts: any) => {
+const postPictures = (posts: Post[], opts: ModerationOpts | undefined) => {
     const seen = new Set<string>();
     const out: string[] = [];
     for (const p of posts) {
@@ -98,7 +99,7 @@ export const useGlow = (user?: Pick<User, 'id' | 'avatarUrl'> | null, withPosts 
     const avatar = isOwnPhoto(user?.avatarUrl) ? user!.avatarUrl : undefined;
     const opts = useModerationOpts();
     const { data, isPending, isError } = useAuthorFeedQuery(withPosts ? user?.id || '' : '', 'posts_no_replies');
-    const posts = ((data?.pages?.[0] as any)?.posts ?? []) as Post[];
+    const posts = (data?.pages?.[0]?.posts ?? []) as Post[];
     const fromPosts = useMemo(() => postPictures(posts, opts), [posts, opts]);
     if (!user?.id) return undefined;
     // A profile whose posts can't be seen (ProfileStatus): its photo alone, or the neutral glow.

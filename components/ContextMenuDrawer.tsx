@@ -3,8 +3,9 @@ import React, { useState, useEffect, useRef } from 'react';
 import { openTranslation } from '../utils/translate';
 import { useOpeningSlide } from '../hooks/useOpeningSlide';
 import { useSheetDrag } from '../hooks/useSheetDrag';
-import { Icons } from '../constants';
+import { Icons, type IconType } from '../constants';
 import { Post } from '../types';
+import type { AppBskyFeedThreadgate } from '@atproto/api';
 import { agent, muteUser, blockUser, muteThread, deletePost, setPinnedPost, updateInteractionSettings } from '../services/atp';
 import { useDeleteRepostMutation } from '../hooks/useQueries';
 import { useBackOverlay } from '../hooks/useBackState';
@@ -59,7 +60,7 @@ interface ContextMenuDrawerProps {
 // -- Pieces of the menu ----------------------------------------------------------
 
 /** One of the four buttons at the top. */
-const QuickTile: React.FC<{ icon: any; label: string; onClick?: () => void; active?: boolean }> = ({ icon: Icon, label, onClick, active }) => (
+const QuickTile: React.FC<{ icon: IconType; label: string; onClick?: () => void; active?: boolean }> = ({ icon: Icon, label, onClick, active }) => (
     <button
         onClick={onClick}
         aria-pressed={active}
@@ -70,7 +71,7 @@ const QuickTile: React.FC<{ icon: any; label: string; onClick?: () => void; acti
     </button>
 );
 
-const FeedbackButton: React.FC<{ icon: any, label: string, onClick?: () => void }> = ({ icon: Icon, label, onClick }) => (
+const FeedbackButton: React.FC<{ icon: IconType, label: string, onClick?: () => void }> = ({ icon: Icon, label, onClick }) => (
     <button
         onClick={onClick}
         className="flex-1 flex items-center justify-center gap-2 h-[40px] [@media(hover:hover)]:hover:bg-white/5 active:bg-white/10 transition-colors"
@@ -96,7 +97,7 @@ const Rows: React.FC<{ items: SettingItem[]; expandedId?: string | null; onExpan
 
 /** One choice of a playback segment: the chosen one shows its name (and grows
  *  when the others are icons only), like Settings' choices. */
-type Choice<T> = { value: T; label: string; icon?: any };
+type Choice<T> = { value: T; label: string; icon?: IconType };
 function Segment<T>({ name, choices, value, onChange, className = '' }: { name: string; choices: Choice<T>[]; value: T; onChange: (value: T) => void; className?: string }) {
     return (
         <div role="radiogroup" aria-label={name} className={`flex gap-[3px] p-[3px] rounded-[12px] bg-black/25 border border-white/[0.06] ${className}`}>
@@ -124,7 +125,7 @@ function Segment<T>({ name, choices, value, onChange, className = '' }: { name: 
 }
 
 /** A playback category: its small name above its control. */
-const Category: React.FC<{ icon: any; name: string; children: React.ReactNode }> = ({ icon: Icon, name, children }) => (
+const Category: React.FC<{ icon: IconType; name: string; children: React.ReactNode }> = ({ icon: Icon, name, children }) => (
     <div className="min-w-0">
         <div className="flex items-center gap-1 px-1 mb-[3px] h-[13px] text-gray-500">
             <Icon size={11.5} strokeWidth={2.25} className="flex-shrink-0" />
@@ -263,7 +264,7 @@ const ContextMenuDrawer: React.FC<ContextMenuDrawerProps> = ({ isOpen, onClose, 
     const [replyAudience, setReplyAudience] = useState<ReplyAudience>('everybody');
     useEffect(() => {
         setExpandedId(null);
-        setReplyAudience(replyAudienceFromRules((post?.raw as any)?.threadgate?.record?.allow));
+        setReplyAudience(replyAudienceFromRules((post?.raw?.threadgate?.record as AppBskyFeedThreadgate.Record | undefined)?.allow));
     }, [post?.uri]);
     const preferencesMutation = usePreferencesMutation();
     const queryClient = useQueryClient();
@@ -453,7 +454,7 @@ const ContextMenuDrawer: React.FC<ContextMenuDrawerProps> = ({ isOpen, onClose, 
     };
 
     // Pin / unpin on my profile: the post becomes the first of my Posts grid.
-    const isPinned = !!(post?.isPinned || (post as any)?.raw?.viewer?.pinned);
+    const isPinned = !!(post?.isPinned || post?.raw?.viewer?.pinned);
     const handlePinAction = async () => {
         if (!post?.uri || !post.cid) return;
         try {

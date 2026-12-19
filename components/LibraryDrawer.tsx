@@ -6,7 +6,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useOpeningSlide } from '../hooks/useOpeningSlide';
 import { useSheetDrag } from '../hooks/useSheetDrag';
 import { useBackState } from '../hooks/useBackState';
-import { Icons } from '../constants';
+import { Icons, type IconType } from '../constants';
 import type { Post, User } from '../types';
 import {
     agent, getBookmarks, deleteBookmark, getLikedPosts, unlikePost, getMyLists, getSavedLists, unsaveList,
@@ -31,7 +31,7 @@ import {
  */
 
 type LibraryTab = 'Saved' | 'Likes' | 'Lists' | 'History';
-const TABS: { id: LibraryTab; icon: any }[] = [
+const TABS: { id: LibraryTab; icon: IconType }[] = [
     { id: 'Saved', icon: Icons.Bookmark },
     { id: 'Likes', icon: Icons.Heart },
     { id: 'Lists', icon: Icons.List },
@@ -77,7 +77,7 @@ const LibraryTabs: React.FC<{ active: LibraryTab; onChange: (t: LibraryTab) => v
             setWidths(w);
         };
         measure();
-        (document as any).fonts?.ready?.then(measure);
+        document.fonts?.ready?.then(measure);
     }, []);
     const index = TABS.findIndex(t => t.id === active);
     const activeW = widths?.[active] ?? 90;
@@ -127,7 +127,7 @@ const FilterPill: React.FC<{ value: Filter; onChange: (f: Filter) => void }> = (
     useLayoutEffect(() => {
         const place = () => { const el = refs.current[value]; if (el) setBox({ x: el.offsetLeft, w: el.offsetWidth }); };
         place();
-        (document as any).fonts?.ready?.then(place);
+        document.fonts?.ready?.then(place);
     }, [value]);
     const move = `380ms ${EASE}`;
     return (
@@ -202,7 +202,7 @@ const PeopleBox: React.FC<{ scroll?: boolean; children: React.ReactNode }> = ({ 
     ? <div data-list-scroll className="flex-1 min-h-0 overflow-y-auto no-scrollbar overscroll-contain rounded-xl flex flex-col gap-2.5 [&>*]:flex-shrink-0">{children}</div>
     : <>{children}</>;
 
-const Empty: React.FC<{ icon: any; title: string; text: string }> = ({ icon: Icon, title, text }) => (
+const Empty: React.FC<{ icon: IconType; title: string; text: string }> = ({ icon: Icon, title, text }) => (
     <div className="flex flex-col items-center text-center px-8 pt-16 pb-10">
         <div className="w-12 h-12 rounded-full bg-white/5 border border-white/10 flex items-center justify-center text-zinc-400 mb-3"><Icon size={20} /></div>
         <div className="text-[14px] font-bold text-white">{title}</div>
@@ -707,7 +707,7 @@ const LibraryDrawer: React.FC<LibraryDrawerProps> = ({ isOpen, onClose, initialT
                 else {
                     if (!post?.likeUri) throw new Error('No like record');
                     await unlikePost(post.likeUri);
-                    updatePostInCache(queryClient as any, uri, (p) => ({ ...p, isLiked: false, likeUri: undefined, likesCount: Math.max((p.likesCount || 1) - 1, 0) }));
+                    updatePostInCache(queryClient, uri, (p) => ({ ...p, isLiked: false, likeUri: undefined, likesCount: Math.max((p.likesCount || 1) - 1, 0) }));
                 }
             } catch { failed.push(uri); }
         }));

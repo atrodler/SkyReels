@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useOpeningSlide } from '../hooks/useOpeningSlide';
 import { useSheetDrag } from '../hooks/useSheetDrag';
-import { Icons } from '../constants';
+import { Icons, type IconType } from '../constants';
 import { User } from '../types';
 import { muteUser, blockUser } from '../services/atp';
 import { unmuteAccount, unblockAccount } from '../services/preferences';
@@ -22,7 +22,7 @@ interface ProfileContextMenuProps {
 }
 
 const ProfileActionItem: React.FC<{
-    icon?: any,
+    icon?: IconType,
     label: React.ReactNode,
     onClick?: () => void,
     subLabel?: string,

@@ -3,7 +3,7 @@ import React, { useState, useEffect, useRef, forwardRef, useImperativeHandle, us
 import { swipeShouldClose, type SwipeSample } from '../utils/swipeClose';
 import { useGestures } from '../hooks/useGestures';
 import { RefreshIndicator } from './RefreshIndicator';
-import { Icons } from '../constants';
+import { Icons, type IconName } from '../constants';
 import { getNotifications, markNotificationsSeen } from '../services/atp';
 import { useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '../hooks/useQueries';
@@ -17,7 +17,7 @@ import { GroupTile } from './notifications/GroupTile';
 import NotificationDetails from './notifications/NotificationDetails';
 
 /** Filters at the bottom (owner 2026-12-11): Explore's glass bar, icons only, the chosen one with its name. */
-const FILTERS: { id: NotifFilter; label: string; icon: string }[] = [
+const FILTERS: { id: NotifFilter; label: string; icon: IconName }[] = [
     { id: 'all', label: 'All', icon: 'Layers' },
     { id: 'likes', label: 'Likes', icon: 'Heart' },
     { id: 'replies', label: 'Replies', icon: 'MessageCircle' },
@@ -61,7 +61,7 @@ const NotificationsMenu = forwardRef<HTMLDivElement, NotificationsMenuProps>(({ 
     const { isNotifDetailsOpen } = useUIState();
     const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
 
-    const menuRef = useRef(null);
+    const menuRef = useRef<HTMLDivElement>(null);
     useImperativeHandle(ref, () => menuRef.current!);
 
     // Older ones load in batches while scrolling down, with no limit (owner 2026-12-11).
@@ -119,8 +119,8 @@ const NotificationsMenu = forwardRef<HTMLDivElement, NotificationsMenuProps>(({ 
         }, 150);
         return () => clearTimeout(t);
     }, [isOpen, hasLoadedOnce, cursor, notifications, activeFilter]);
-    const onListScroll = (e: any) => {
-        const el = e.currentTarget as HTMLElement;
+    const onListScroll = (e: React.UIEvent<HTMLElement>) => {
+        const el = e.currentTarget;
         if (el.scrollHeight - el.scrollTop - el.clientHeight < 600) loadMore();
     };
 
@@ -143,7 +143,7 @@ const NotificationsMenu = forwardRef<HTMLDivElement, NotificationsMenuProps>(({ 
         dragSamplesRef.current = [{ x: e.touches[0].clientX, t: e.timeStamp }];
         setIsDragging(true);
         if (menuRef.current) {
-            (menuRef.current as any).style.transition = 'none';
+            menuRef.current!.style.transition = 'none';
         }
     };
 
@@ -172,7 +172,7 @@ const NotificationsMenu = forwardRef<HTMLDivElement, NotificationsMenuProps>(({ 
         dragAxisRef.current = null;
         dragXRef.current = 0;
         if (menuRef.current) {
-            (menuRef.current as any).style.transition = '';
+            menuRef.current!.style.transition = '';
         }
         if (close) onClose();
     };
@@ -187,8 +187,8 @@ const NotificationsMenu = forwardRef<HTMLDivElement, NotificationsMenuProps>(({ 
         dragAxisRef.current = null;
         dragXRef.current = 0;
         if (menuRef.current) {
-            (menuRef.current as any).style.transition = '';
-            (menuRef.current as any).style.transform = '';
+            menuRef.current!.style.transition = '';
+            menuRef.current!.style.transform = '';
         }
     };
     useEffect(() => { if (!isOpen) resetDrag(); }, [isOpen]);

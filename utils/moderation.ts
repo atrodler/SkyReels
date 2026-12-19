@@ -1,4 +1,7 @@
-import { moderatePost, moderateNotification, moderateProfile, type ModerationOpts, type ModerationCause } from '@atproto/api';
+import {
+    moderatePost, moderateNotification, moderateProfile, type ModerationOpts, type ModerationCause,
+    type AppBskyActorDefs, type AppBskyFeedDefs, type AppBskyNotificationListNotifications,
+} from '@atproto/api';
 import type { Post } from '../types';
 import type { HomeFeedPrefs } from '../services/preferences';
 
@@ -92,7 +95,7 @@ export interface ReplyModeration {
 }
 
 /** Bluesky's own rules (`moderatePost`) for a reply; replies without the original data are left as they are. */
-export const moderateReply = (raw: any, opts?: ModerationOpts): ReplyModeration => {
+export const moderateReply = (raw: AppBskyFeedDefs.PostView | undefined, opts?: ModerationOpts): ReplyModeration => {
     if (!opts || !raw?.author || !raw?.record) return { remove: false };
     try {
         const decision = moderatePost(raw, opts);
@@ -109,15 +112,15 @@ export const moderateReply = (raw: any, opts?: ModerationOpts): ReplyModeration 
 };
 
 /** Notifications Bluesky would leave out (muted / blocked accounts, muted words, hidden posts...). */
-export const isNotificationFiltered = (raw: any, opts?: ModerationOpts): boolean => {
+export const isNotificationFiltered = (raw: AppBskyNotificationListNotifications.Notification | undefined, opts?: ModerationOpts): boolean => {
     if (!opts || !raw?.author) return false;
     try { return moderateNotification(raw, opts).ui('contentList').filter; } catch { return false; }
 };
 
 /** People Bluesky would leave out of a list of accounts (blocking, a "hide" label...). */
-export const isProfileFiltered = (user: { id: string; handle: string; viewer?: any; labels?: any[] }, opts?: ModerationOpts): boolean => {
+export const isProfileFiltered = (user: { id: string; handle: string; viewer?: object; labels?: unknown[] }, opts?: ModerationOpts): boolean => {
     if (!opts || !user?.id) return false;
     try {
-        return moderateProfile({ did: user.id, handle: user.handle, viewer: user.viewer, labels: user.labels ?? [] } as any, opts).ui('profileList').filter;
+        return moderateProfile({ did: user.id, handle: user.handle, viewer: user.viewer, labels: user.labels ?? [] } as AppBskyActorDefs.ProfileViewBasic, opts).ui('profileList').filter;
     } catch { return false; }
 };

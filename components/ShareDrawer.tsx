@@ -5,7 +5,7 @@ import { useSheetDrag } from '../hooks/useSheetDrag';
 import { useBackState } from '../hooks/useBackState';
 import { useAvatarColorState } from '../hooks/useAvatarColor';
 import { useKeyboardInset } from '../hooks/useKeyboardInset';
-import { Icons } from '../constants';
+import { Icons, type IconType } from '../constants';
 import { Post, User } from '../types';
 import { agent, getConversations, getFollowing, searchUsers, sendDirectMessage } from '../services/atp';
 import { messageLock } from './NewMessageDrawer';
@@ -111,7 +111,7 @@ const SheetHeader: React.FC<{ title: string; onBack?: () => void; onClose: () =>
 );
 
 /** A wide rounded tile: icon box + name + one line (design E5). */
-const WideTile: React.FC<{ icon: any; label: string; sub?: string; onClick: () => void; done?: boolean; className?: string; ariaLabel?: string }> = ({ icon: Icon, label, sub, onClick, done, className = '', ariaLabel }) => (
+const WideTile: React.FC<{ icon: IconType; label: string; sub?: string; onClick: () => void; done?: boolean; className?: string; ariaLabel?: string }> = ({ icon: Icon, label, sub, onClick, done, className = '', ariaLabel }) => (
     <button
         type="button"
         onClick={onClick}

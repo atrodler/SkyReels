@@ -4,7 +4,7 @@ import { Icons, linkifyText } from '../../constants';
 import { useLikeMutation, useUnlikeMutation } from '../../hooks/useQueries';
 import UserHandle from '../UserHandle';
 import { User, Post } from '../../types';
-import { shortTime, compactNumber } from '../../services/mappers';
+import { shortTime, compactNumber, type RawEmbed } from '../../services/mappers';
 
 /** A post's picture, video or GIF in a Replies row: 46 px beside text; `big` for a reply with no text, so a
  *  media-only reply never looks empty (owner 2026-12-17) — as tall as two lines of a post, its own shape. */
@@ -45,7 +45,7 @@ const ReplyLineActions: React.FC<{ post: Post; kind: 'reply' | 'post'; onOpenMen
         setLike({ liked: !was.liked, count: was.count + (was.liked ? -1 : 1), uri: was.uri });
         try {
             if (was.liked && was.uri) { await unlikeMutation.mutateAsync({ postUri: post.uri, likeUri: was.uri }); setLike((l) => ({ ...l, uri: undefined })); }
-            else if (!was.liked) { const res: any = await likeMutation.mutateAsync({ uri: post.uri, cid: post.cid }); if (res?.uri) setLike((l) => ({ ...l, uri: res.uri })); }
+            else if (!was.liked) { const res = await likeMutation.mutateAsync({ uri: post.uri, cid: post.cid }); if (res?.uri) setLike((l) => ({ ...l, uri: res.uri })); }
         } catch { setLike(was); }
     };
     const what = kind === 'reply' ? 'reply' : 'post';
@@ -68,7 +68,7 @@ const ReplyLineActions: React.FC<{ post: Post; kind: 'reply' | 'post'; onOpenMen
 const ReplyBody: React.FC<{ reply: Post }> = ({ reply }) => {
     const text = reply.text?.trim();
     // What the reply itself attached (a quote's own media is the quoted post's, not the reply's).
-    const embed = reply.raw?.embed;
+    const embed = reply.raw?.embed as RawEmbed | undefined;
     const own = embed?.$type === 'app.bsky.embed.recordWithMedia#view' ? embed.media : embed;
     const external = (own?.$type === 'app.bsky.embed.external#view' ? own.external : undefined) as { uri?: string; title?: string } | undefined;
     // A GIF (Tenor, GIPHY, a .gif link) shows as media; any other link card as its title.

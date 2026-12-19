@@ -170,14 +170,14 @@ const App: React.FC = () => {
     // ── Capacitor: Android hardware back button (same history as the browser) ──
     useEffect(() => onHardwareBack(goBack), []);
 
-    const handleSelectFeed = (feed: any) => {
+    const handleSelectFeed = (feed: Feed) => {
         doSwitchFeed('FOR_YOU', feed.uri, feed.name);
         setShowForYouMenu(false);
     };
 
     /** A feed tapped in Search (Feeds tab or results): it plays on Home, which comes to
      *  the front. A normal back step, so back returns to the list (owner 2026-12-07). */
-    const handleOpenFeedFromSearch = (feed: any) => {
+    const handleOpenFeedFromSearch = (feed: Feed) => {
         handleSelectFeed(feed);
         scrollToPage(0, true);
     };

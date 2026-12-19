@@ -1,3 +1,5 @@
+import type React from 'react';
+import type { LucideProps } from 'lucide-react';
 import {
   Activity,
   AlertTriangle,
@@ -213,7 +215,7 @@ export { linkifyText } from './utils/richtext';
 
 // Icons: only the ones the app uses, by name (an `import *` ships all ~1,600).
 // Some are picked by name from data (`icon: 'Hash'`): add new ones here.
-export const Icons: any = {
+const ICONS = {
   Activity,
   AlertTriangle,
   AlignLeft,
@@ -422,6 +424,12 @@ export const Icons: any = {
   Zap,
   Translate: Languages,
 };
+
+/** An icon: Lucide's props (size, className, fill...). Some callers also pass `filled`, which Lucide ignores. */
+export type IconType = React.ComponentType<LucideProps & { filled?: boolean }>;
+export type IconName = keyof typeof ICONS;
+/** By name (`Icons.Hash`), or picked from data (`Icons[topic.icon]`: undefined for a name that isn't here). */
+export const Icons: { [K in IconName]: IconType } & { [name: string]: IconType | undefined } = ICONS;
 
 export const PUBLIC_SERVERS = ['bsky.social', 'atm.blue', 'pds.xyz', 'indigo.social', 'social.garden', 'atp.host', 'public.cat'];
 

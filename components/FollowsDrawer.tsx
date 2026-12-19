@@ -28,7 +28,7 @@ interface FollowsDrawerProps {
 }
 
 const PAGE = 100;
-const followedByMe = (u: User) => !!(u as any).viewer?.following;
+const followedByMe = (u: User) => !!u.viewer?.following;
 
 /** People I follow first, otherwise in Bluesky's order; no one twice. */
 const orderPeople = (known: User[], list: User[]) => {
@@ -71,7 +71,7 @@ const FollowsDrawer: React.FC<FollowsDrawerProps> = ({ isOpen, onClose, user, in
 
     const remember = (users: User[]) => setFollowState(prev => {
         const next = { ...prev };
-        users.forEach(u => { if (!(u.id in next)) next[u.id] = (u as any).viewer?.following ?? null; });
+        users.forEach(u => { if (!(u.id in next)) next[u.id] = u.viewer?.following ?? null; });
         return next;
     });
 
@@ -149,7 +149,7 @@ const FollowsDrawer: React.FC<FollowsDrawerProps> = ({ isOpen, onClose, user, in
         } else {
             setFollowState(prev => ({ ...prev, [person.id]: '' }));
             try {
-                const res: any = await followMutation.mutateAsync(person.id);
+                const res = await followMutation.mutateAsync(person.id);
                 setFollowState(prev => ({ ...prev, [person.id]: res?.uri ?? '' }));
             } catch { setFollowState(prev => ({ ...prev, [person.id]: null })); }
         }

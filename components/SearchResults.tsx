@@ -2,12 +2,12 @@ import { avatarOr } from '../utils/defaultAvatar';
 import React, { useEffect, useState } from 'react';
 import { followLabel } from '../utils/followLabel';
 import { Post, User } from '../types';
-import { Icons, linkifyText } from '../constants';
+import { Icons, linkifyText, type IconName } from '../constants';
 import { AuthorPaperText } from './TextPostThumbnail';
 import UserHandle from './UserHandle';
 import { useFollowMutation, useUnfollowMutation } from '../hooks/useQueries';
 import { compactNumber, dayAndAgo } from '../services/mappers';
-import { searchFeeds, searchUsersTypeahead } from '../services/atp';
+import { searchFeeds, searchUsersTypeahead, type FeedCard } from '../services/atp';
 import {
     addSearchHistory, clearSearchHistory, getSearchHistory, onSearchHistoryChange, removeSearchHistory, type SearchHistoryEntry,
 } from '../services/searchHistory';
@@ -26,7 +26,7 @@ export type PostsView = 'cards' | 'grid';
 const VIEW_KEY = 'SKYREELS_SEARCH_POSTS_VIEW';
 export const loadPostsView = (): PostsView => { try { return accountLocal.getItem(VIEW_KEY) === 'grid' ? 'grid' : 'cards'; } catch { return 'cards'; } };
 export const savePostsView = (v: PostsView) => { try { accountLocal.setItem(VIEW_KEY, v); } catch { /* storage blocked */ } };
-export type SearchResult = { kind: 'user'; user: User } | { kind: 'post'; post: Post } | { kind: 'feed'; feed: any };
+export type SearchResult = { kind: 'user'; user: User } | { kind: 'post'; post: Post } | { kind: 'feed'; feed: FeedCard };
 
 // Round 7 "A" (owner 2026-12-10, docs/design/search/options-7.png): the Feeds tab card's frame and spacing,
 // bigger titles, the app's username pill (UserHandle) for every @handle.
@@ -38,7 +38,7 @@ const Handle: React.FC<{ handle: string }> = ({ handle }) => <span className="fl
 const row = 'flex items-center gap-3 px-3 min-h-[48px] py-1.5';
 const box = 'rounded-xl bg-white/5 border border-white/10 overflow-hidden divide-y divide-white/5';
 const cap = 'text-[10px] font-black text-white/35 uppercase tracking-[0.18em]';
-const RowIcon: React.FC<{ name: string }> = ({ name }) => {
+const RowIcon: React.FC<{ name: IconName }> = ({ name }) => {
     const Icon = Icons[name];
     return <span className="w-[30px] flex justify-center text-zinc-500 flex-shrink-0"><Icon size={16} /></span>;
 };
@@ -128,11 +128,11 @@ export const SearchSuggestions: React.FC<{
     query: string;
     onSearch: (q: string) => void;
     onUserClick: (user: User) => void;
-    onOpenFeed: (feed: any) => void;
+    onOpenFeed: (feed: FeedCard) => void;
 }> = ({ query, onSearch, onUserClick, onOpenFeed }) => {
     const history = useSearchHistory();
     const [people, setPeople] = useState<User[]>([]);
-    const [feeds, setFeeds] = useState<any[]>([]);
+    const [feeds, setFeeds] = useState<FeedCard[]>([]);
     const q = query.trim();
     useEffect(() => {
         let live = true;
@@ -249,7 +249,7 @@ export const UserResult: React.FC<{ user: User; onOpen: () => void }> = ({ user,
 };
 
 /** A feed: picture · name · description · by @creator · likes; ⓘ and Save as in the Feeds tab, centred. */
-export const FeedResult: React.FC<{ feed: any; saved: boolean; onOpen: () => void; onInfo?: (f: any) => void; onToggleSave?: (uri: string) => void }> = ({ feed, saved, onOpen, onInfo, onToggleSave }) => {
+export const FeedResult: React.FC<{ feed: FeedCard; saved: boolean; onOpen: () => void; onInfo?: (f: FeedCard) => void; onToggleSave?: (uri: string) => void }> = ({ feed, saved, onOpen, onInfo, onToggleSave }) => {
     const [busy, setBusy] = useState(false);
     const save = async (e: React.MouseEvent) => {
         e.stopPropagation();
@@ -355,7 +355,7 @@ export const PostTile: React.FC<{ post: Post; onOpen: () => void; blurred?: bool
  * "All": the best matching person and feed first, then the posts with another person or feed every
  * three posts; what's left of them after the posts goes at the end.
  */
-export const mixResults = (users: User[], posts: Post[], feeds: any[]): SearchResult[] => {
+export const mixResults = (users: User[], posts: Post[], feeds: FeedCard[]): SearchResult[] => {
     const u = users.slice(0, 6).map((user) => ({ kind: 'user' as const, user }));
     const f = feeds.slice(0, 4).map((feed) => ({ kind: 'feed' as const, feed }));
     const out: SearchResult[] = [];

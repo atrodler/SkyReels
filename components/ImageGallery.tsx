@@ -136,7 +136,7 @@ export const ImageGallery: React.FC<ImageGalleryProps> = React.memo(({ images, t
                                 className={width ? 'absolute top-0 h-full max-w-none object-cover pointer-events-none photo-pan' : `block w-full h-full object-${fit} pointer-events-none`}
                                 style={width ? {
                                     width, left: `calc((100cqw - ${width}) / 2)`,
-                                    ['--pan' as any]: `calc((${width} - 100cqw) / 2)`,
+                                    ['--pan' as string]: `calc((${width} - 100cqw) / 2)`,
                                     animationPlayState: isActive && !isFocused && idx === activeImageIndex ? 'running' : 'paused',
                                 } : undefined}
                                 onLoad={(e) => {

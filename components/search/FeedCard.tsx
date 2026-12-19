@@ -1,15 +1,16 @@
 /** A feed in the Feeds tab of Explore. Split from SearchTab.tsx 2026-12-19, unchanged. */
 import { Icons } from '../../constants';
+import type { Feed } from '../../types';
 import React, { useState } from 'react';
 
 export const FeedCard: React.FC<{
-    feed: any,
+    feed: Feed,
     isAdded?: boolean,
     onClick?: () => void,
-    onInfo?: (feed: any) => void,
+    onInfo?: (feed: Feed) => void,
     onToggleSave?: (uri: string) => void
 }> = ({ feed, isAdded, onClick, onInfo, onToggleSave }) => {
-    const Icon = (Icons as any)[feed.icon] || Icons.Hash;
+    const Icon = Icons[feed.icon as string] || Icons.Hash;
     const [isProcessing, setIsProcessing] = useState(false);
 
     const handleToggle = async (e: React.MouseEvent) => {

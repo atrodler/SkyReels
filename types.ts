@@ -1,3 +1,8 @@
+import type { AppBskyActorDefs, AppBskyFeedDefs, AppBskyGraphDefs, AppBskyNotificationListNotifications, AppBskyRichtextFacet, ComAtprotoLabelDefs } from '@atproto/api';
+
+
+/** What the app reads from a thrown error (an Error, an XRPC error, a DOMException...). */
+export type ErrorLike = { message?: string; name?: string; error?: string; status?: number } | null | undefined;
 
 export interface User {
   id: string; // This will maps to the DID (did:plc:...)
@@ -19,12 +24,12 @@ export interface User {
     blockedBy?: boolean;
     blocking?: string;
     /** Muted / blocked through a moderation list I subscribe to (Bluesky's list view: uri, name…). */
-    mutedByList?: { uri: string; name: string; [k: string]: any };
-    blockingByList?: { uri: string; name: string; [k: string]: any };
+    mutedByList?: AppBskyGraphDefs.ListViewBasic;
+    blockingByList?: AppBskyGraphDefs.ListViewBasic;
     /** People I follow who follow them (Bluesky sends it with some profiles; raw profile views). */
-    knownFollowers?: { count: number; followers: any[] };
+    knownFollowers?: { count: number; followers: AppBskyActorDefs.ProfileViewBasic[] };
   };
-  labels?: any[];
+  labels?: ComAtprotoLabelDefs.Label[];
   /** Bluesky answered that the account is turned off by its owner ('deactivated') or taken down by moderation
    *  ('suspended'): nothing else of it can be read (owner 2026-12-18, ProfileStatus). */
   accountStatus?: 'deactivated' | 'suspended';
@@ -55,6 +60,8 @@ export interface Feed {
   created?: string;
   /** My like of it, and (saved feeds) whether it is saved / pinned on Home. */
   viewerState?: { like?: string; isPinned?: boolean; isSaved?: boolean };
+  /** Home's Following tab as it shows in Manage feeds (FeedInfoModal shows its own view for it). */
+  kind?: 'following';
 }
 
 export interface StoryGroup {
@@ -89,7 +96,7 @@ export interface Post {
   isPinned?: boolean;
   author: User;
   text: string;
-  facets?: any[]; // Rich text facets (links, mentions)
+  facets?: AppBskyRichtextFacet.Main[]; // Rich text facets (links, mentions)
   videoUrl?: string;
   imageUrl: string;
   // Fix: Added missing thumbUrl property to Post interface to resolve property access errors in SearchTab and atp services
@@ -125,8 +132,9 @@ export interface Post {
   langs?: string[];
   labels?: string[]; // Added for content moderation/filtering
   storyMeta?: StoryMeta; // Added for Story Logic
-  /** The post as Bluesky sent it: moderation (`moderatePost`) needs all of it. */
-  raw?: any;
+  /** The post as Bluesky sent it (a quoted post's view, its `value` given as `record`, looks the same): moderation
+   *  (`moderatePost`) needs all of it. */
+  raw?: AppBskyFeedDefs.PostView;
   /** In a feed, a reply: who it answers (for the Following feed's reply filters). */
   feedReply?: { parentAuthorDid?: string; parentAuthorFollowed: boolean };
   /** In the Following feed: when the item reached the timeline (ISO), the repost's time for a repost — what "Time" sorts by. */
@@ -148,7 +156,7 @@ export interface Comment {
   cid?: string;
   author: User;
   text: string;
-  facets?: any[]; // Rich text facets
+  facets?: AppBskyRichtextFacet.Main[]; // Rich text facets
   createdAt: string;
   replies?: Comment[];
   likesCount?: number;
@@ -166,7 +174,8 @@ export interface Comment {
   quote?: Post | null;
   isBookmarked?: boolean;
   /** The original PostView (moderation, sharing). */
-  raw?: any;
+  /** Bluesky's post view of the reply. */
+  raw?: AppBskyFeedDefs.PostView;
   /** The post it answered is gone (deleted, or from a blocked account): it hangs from the thread's
    *  first post with a note saying so (owner 2026-12-12). */
   parentGone?: 'deleted' | 'blocked';
@@ -222,7 +231,7 @@ export interface Notification {
   goneRoot?: NotificationPost;
   goneMine?: boolean;
   /** Bluesky's notification, for the moderation rules (`moderateNotificationItem`). */
-  raw?: any;
+  raw?: AppBskyNotificationListNotifications.Notification;
 }
 
 // Chat Types

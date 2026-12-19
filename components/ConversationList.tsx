@@ -1,6 +1,6 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Icons } from '../constants';
+import { Icons, type IconType } from '../constants';
 import { Conversation } from '../types';
 import { useBackOverlay } from '../hooks/useBackState';
 import { useOpeningSlide } from '../hooks/useOpeningSlide';
@@ -62,7 +62,7 @@ export const ConversationFilterSegment: React.FC<{
 }> = ({ value, onChange, unread, requests }) => {
     // lineShift: the "new" line sits under the icon's figure, not its box (UserPlus's person
     // is centred at x=9 of 24, the "+" makes the box wider): (9 - 12) / 24 × 18 px.
-    const choices: { value: ConversationFilter; label: string; icon: any; count: number; lineShift?: number }[] = [
+    const choices: { value: ConversationFilter; label: string; icon: IconType; count: number; lineShift?: number }[] = [
         { value: 'all', label: 'All', icon: Icons.Inbox, count: 0 },
         { value: 'unread', label: 'Unread', icon: Icons.MailOpen, count: unread },
         { value: 'requests', label: 'Requests', icon: Icons.UserPlus, count: requests, lineShift: -2.25 },

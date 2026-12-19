@@ -13,7 +13,8 @@ import { fetchHiddenFromAlgorithms, setHiddenFromAlgorithms } from '../services/
 import {
     BSKY_ACCOUNT, HandlePage, EmailPage, PasswordPage, AppPasswordsPage, DeactivatePage, DeleteAccountPage, ChatDataPage,
 } from './SettingsAccountPages';
-import { useStoreSetters, useUIState } from '../store/useAppStore';
+import { useStoreSetters, useUIState, type AppSettings } from '../store/useAppStore';
+import type { RawEmbed, RawPostRecord } from '../services/mappers';
 import { SettingRow, Section, Note, REPLY_AUDIENCE_OPTIONS, type Option, type SettingItem } from './SettingsParts';
 import {
     type SaveFn, LabelersPage, MutedAccountsPage, BlockedAccountsPage, ModerationListsPage, SubscriptionsPage,
@@ -37,13 +38,16 @@ import {
     fetchHiddenFromLoggedOut, setHiddenFromLoggedOut, setHideRepliesByLikeCount, toggleHideLiveEvents, exportRepository,
 } from '../services/preferences';
 
+/** Your defaults for new posts (who can reply, quotes), as Bluesky keeps them. */
+type PostInteraction = NonNullable<BskyPreferences['postInteractionSettings']>;
+
 interface SettingsDrawerProps {
     isOpen: boolean;
     onClose: () => void;
     /** This app's own settings (e.g. hideTextOnly). */
-    settings: Record<string, any>;
+    settings: AppSettings;
     /** This app's own settings and actions: hideTextOnly, resetTutorial, editProfile, manageFeeds. */
-    onUpdateSetting: (id: string, value: any) => void;
+    onUpdateSetting: (id: string, value?: unknown) => void;
 }
 
 interface SettingSection { id: string; title: string; icon: string; items: SettingItem[] }
@@ -339,10 +343,10 @@ const HiddenPostsPage: React.FC<{ prefs?: BskyPreferences; save: SaveFn }> = ({ 
         queryFn: () => fetchPostPreviews(visible),
         enabled: visible.length > 0,
         staleTime: 5 * 60_000,
-        placeholderData: (previous: any) => previous,
+        placeholderData: (previous) => previous,
         retry: 1,
     });
-    const byUri = new Map((posts ?? []).map((p: any) => [p.uri, p]));
+    const byUri = new Map((posts ?? []).map((p) => [p.uri, p]));
     const unhide = (uri: string) => save(
         () => unhidePost(uri),
         p => ({ ...p, moderationPrefs: { ...p.moderationPrefs, hiddenPosts: p.moderationPrefs.hiddenPosts.filter(u => u !== uri) } }),
@@ -354,10 +358,10 @@ const HiddenPostsPage: React.FC<{ prefs?: BskyPreferences; save: SaveFn }> = ({ 
                 {uris.length === 0 ? (
                     <div className="px-3.5 py-5 text-center text-[11px] text-gray-500">{prefs ? 'No hidden posts. Use "Hide" in a post\'s menu.' : 'Loading…'}</div>
                 ) : visible.map((uri, idx) => {
-                    const post: any = byUri.get(uri);
-                    const embed = post?.embed;
+                    const post = byUri.get(uri);
+                    const embed = post?.embed as RawEmbed | undefined;
                     const thumb = embed?.images?.[0]?.thumb ?? embed?.thumbnail ?? embed?.media?.images?.[0]?.thumb ?? embed?.media?.thumbnail;
-                    const text = (post?.record as any)?.text;
+                    const text = (post?.record as RawPostRecord | undefined)?.text;
                     return (
                         <div key={uri} className={`flex items-center justify-between gap-3 px-3.5 py-2.5 ${idx < visible.length - 1 ? 'border-b border-white/5' : ''}`}>
                             <div className="flex items-center gap-3 min-w-0">
@@ -649,18 +653,18 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
                 id: 'posting', title: 'New Posts', icon: 'Edit3', items: [
                     {
                         id: 'replyAudience', label: 'Who Can Reply', icon: 'MessageSquare', kind: 'choice', description: 'Default for your new posts', loading,
-                        options: REPLY_AUDIENCE_OPTIONS, value: replyAudienceFromRules(interaction?.threadgateAllowRules as any),
+                        options: REPLY_AUDIENCE_OPTIONS, value: replyAudienceFromRules(interaction?.threadgateAllowRules as { $type: string }[] | undefined),
                         onSelect: (value: ReplyAudience) => interaction !== undefined || prefs ? save(
                             () => setPostInteractionDefaults(interaction ?? {}, { replies: value }),
-                            p => ({ ...p, postInteractionSettings: { ...p.postInteractionSettings, threadgateAllowRules: (value === 'everybody' ? undefined : value === 'nobody' ? [] : [{ $type: `app.bsky.feed.threadgate#${value === 'followers' ? 'followerRule' : value === 'following' ? 'followingRule' : 'mentionRule'}` }]) as any } }),
+                            p => ({ ...p, postInteractionSettings: { ...p.postInteractionSettings, threadgateAllowRules: (value === 'everybody' ? undefined : value === 'nobody' ? [] : [{ $type: `app.bsky.feed.threadgate#${value === 'followers' ? 'followerRule' : value === 'following' ? 'followingRule' : 'mentionRule'}` }]) as PostInteraction['threadgateAllowRules'] } }),
                         ) : undefined,
                     },
                     {
                         id: 'allowQuotes', label: 'Allow Quote Posts', icon: 'Quote', kind: 'toggle', description: 'Default for your new posts', loading,
-                        value: quotesAllowed(interaction?.postgateEmbeddingRules as any),
+                        value: quotesAllowed(interaction?.postgateEmbeddingRules as { $type: string }[] | undefined),
                         onSelect: (on: boolean) => save(
                             () => setPostInteractionDefaults(interaction ?? {}, { allowQuotes: on }),
-                            p => ({ ...p, postInteractionSettings: { ...p.postInteractionSettings, postgateEmbeddingRules: (on ? [] : [{ $type: 'app.bsky.feed.postgate#disableRule' }]) as any } }),
+                            p => ({ ...p, postInteractionSettings: { ...p.postInteractionSettings, postgateEmbeddingRules: (on ? [] : [{ $type: 'app.bsky.feed.postgate#disableRule' }]) as PostInteraction['postgateEmbeddingRules'] } }),
                         ),
                     },
                 ],

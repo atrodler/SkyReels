@@ -1,6 +1,6 @@
 import React from 'react';
 import { Icons } from '../../constants';
-import { NetworkCard, TrendRow } from '../NetworkPulse';
+import { NetworkCard, TrendRow, type TrendItem } from '../NetworkPulse';
 import type { useNetworkPulse } from '../../hooks/useNetworkPulse';
 
 /** The Trends tab of Explore: the network card and Bluesky's trending topics. Split from SearchTab.tsx
@@ -8,8 +8,8 @@ import type { useNetworkPulse } from '../../hooks/useNetworkPulse';
 export const TrendsPane: React.FC<{
     pulse: ReturnType<typeof useNetworkPulse>;
     isLoading: boolean;
-    trends: any[];
-    onOpenTrend: (trend: any) => void;
+    trends: TrendItem[];
+    onOpenTrend: (trend: TrendItem) => void;
 }> = ({ pulse, isLoading, trends, onOpenTrend }) => (
         <div className="pt-[52px] flex flex-col min-h-full">
             <NetworkCard samples={pulse.networkDay} nowRate={pulse.networkNow} latency={pulse.latency} servers={pulse.networkHosts?.active ?? null} accounts={pulse.networkHosts?.accounts ?? null} />

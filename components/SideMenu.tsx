@@ -1,8 +1,8 @@
 
 import React, { useState, useRef, forwardRef, useImperativeHandle, useEffect } from 'react';
-import { Icons } from '../constants';
-import { User } from '../types';
-import { useStoreSetters, useUIState } from '../store/useAppStore';
+import { Icons, type IconType } from '../constants';
+import { User, Feed } from '../types';
+import { useStoreSetters, useUIState, type AppSettings } from '../store/useAppStore';
 import { signedInUser } from '../services/atp';
 
 interface SideMenuProps {
@@ -18,13 +18,13 @@ interface SideMenuProps {
     onOpenSearch?: () => void;
     // Legacy props kept for compatibility but unused in primary scroller
     onFeedSelect?: (feedName: string) => void;
-    onFeedInfo?: (feed: any) => void;
-    settings?: Record<string, any>;
-    onSettingChange?: (id: string, value: any) => void;
+    onFeedInfo?: (feed: Feed) => void;
+    settings?: AppSettings;
+    onSettingChange?: (id: string, value?: unknown) => void;
     onDiscoverFeeds?: () => void;
     onManageFeeds?: () => void;
     onOpenLibrary?: () => void;
-    feeds?: any[];
+    feeds?: Feed[];
     currentUser?: User | null;
 }
 
@@ -73,7 +73,7 @@ const ScrollingMenuLabel: React.FC<{ text: string }> = ({ text }) => {
 
 const MenuRow: React.FC<{ 
     label: string; 
-    icon: any; 
+    icon: IconType; 
     onClick: () => void; 
     badge?: string | number;
     badgeColor?: string;

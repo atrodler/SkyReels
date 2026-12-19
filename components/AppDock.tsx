@@ -1,6 +1,7 @@
 import React from 'react';
 import NavButton from './NavButton';
 import { useStoreSetters } from '../store/useAppStore';
+import type { SearchTabHandle } from './SearchTab';
 
 interface AppDockProps {
    activeIndex: number | string;
@@ -13,7 +14,7 @@ interface AppDockProps {
    onGoToPage: (index: number, immediate?: boolean) => void;
    /** Red dot on Messages. */
    hasUnreadChats?: boolean;
-   searchTabRef: React.RefObject<any>;
+   searchTabRef: React.RefObject<SearchTabHandle | null>;
    onDockSameTap: (index: number) => void;
 }
 

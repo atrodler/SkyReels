@@ -3,7 +3,7 @@ import { useOpeningSlide } from '../hooks/useOpeningSlide';
 import { useBackOverlay } from '../hooks/useBackState';
 import { useKeyboardInset } from '../hooks/useKeyboardInset';
 import { Icons } from '../constants';
-import { User, Post } from '../types';
+import { User, Post, ErrorLike } from '../types';
 import { createPost, getMyLists, getPostInteractionDefaults, savePostInteractionDefaults, signedInUser, type LibraryList } from '../services/atp';
 import { gifLink, type Gif } from '../services/gifs';
 import { LANGUAGES, languageName, readDeviceSettings } from '../utils/deviceSettings';
@@ -27,8 +27,8 @@ interface CreatePostModalProps {
 /** Bluesky's limit: 300 characters (graphemes: an emoji counts as one) per post. */
 const MAX_CHARS = 300;
 const MAX_ALT = 2000;
-const segmenter = typeof Intl !== 'undefined' && (Intl as any).Segmenter ? new (Intl as any).Segmenter(undefined, { granularity: 'grapheme' }) : null;
-const graphemes = (s: string): string[] => segmenter ? Array.from(segmenter.segment(s), (g: any) => g.segment) : Array.from(s);
+const segmenter = typeof Intl !== 'undefined' && Intl.Segmenter ? new Intl.Segmenter(undefined, { granularity: 'grapheme' }) : null;
+const graphemes = (s: string): string[] => segmenter ? Array.from(segmenter.segment(s), (g) => g.segment) : Array.from(s);
 
 /** Content-warning self-labels Bluesky offers for media: one adult level and/or graphic media. */
 const ADULT_LABELS = [
@@ -402,9 +402,9 @@ const CreatePostModal: React.FC<CreatePostModalProps> = ({ isOpen, onClose, curr
             rememberLangs(langs);
             clearAll();
             onClose();
-        } catch (e: any) {
+        } catch (e) {
             console.error('Post failed', e);
-            setPostError(e?.message || 'The post could not be sent. Try again.');
+            setPostError((e as ErrorLike)?.message || 'The post could not be sent. Try again.');
             // The posts already sent leave the composer; the rest stay to try again.
             if (sent > 0) {
                 const sentIds = new Set(toPost.slice(0, sent).map((p) => p.id));

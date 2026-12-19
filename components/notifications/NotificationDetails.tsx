@@ -66,7 +66,7 @@ const NotificationDetails: React.FC<Props> = ({ group, isOpen, onClose, onOpenIt
             catch { setFollows((p) => ({ ...p, [person.id]: before })); }
         } else {
             setFollows((p) => ({ ...p, [person.id]: '' }));
-            try { const res: any = await followMutation.mutateAsync(person.id); setFollows((p) => ({ ...p, [person.id]: res?.uri ?? '' })); }
+            try { const res = await followMutation.mutateAsync(person.id); setFollows((p) => ({ ...p, [person.id]: res?.uri ?? '' })); }
             catch { setFollows((p) => ({ ...p, [person.id]: null })); }
         }
     };

@@ -1,6 +1,6 @@
 import { avatarOr } from '../utils/defaultAvatar';
 import React, { useMemo } from 'react';
-import { Icons } from '../constants';
+import { Icons, type IconType, type IconName } from '../constants';
 import { compactNumber, NetworkSample } from '../services/networkPulse';
 
 /*
@@ -67,7 +67,7 @@ const LiveDot: React.FC<{ on: boolean }> = ({ on }) => (
 );
 
 /** A small signal card: title, value, and a bottom line in the same color as the icon on the right. */
-const Signal: React.FC<{ label: string; value: string; sub: string; icon: any; color: string }> = ({ label, value, sub, icon: Icon, color }) => (
+const Signal: React.FC<{ label: string; value: string; sub: string; icon: IconType; color: string }> = ({ label, value, sub, icon: Icon, color }) => (
     <div data-network-signal={label.toLowerCase()} className="bg-[#09090b] border border-white/10 rounded-xl px-2.5 py-2 relative overflow-hidden">
         <div className="flex items-center justify-between gap-1 h-[11px]">
             <span className="text-[8px] leading-none font-black text-zinc-500 tracking-[0.12em] uppercase">{label}</span>
@@ -132,7 +132,7 @@ const CATEGORY: Record<string, [string, string]> = {
     culture: ['Culture', '#f59e0b'], entertainment: ['Entertainment', '#a855f7'], 'video-games': ['Games', '#84cc16'],
     pop: ['Pop', '#ec4899'], news: ['News', '#60a5fa'], other: ['Other', '#9ca3af'],
 };
-const STATUS: Record<string, [string, string, keyof typeof Icons]> = {
+const STATUS: Record<string, [string, string, IconName]> = {
     hot: ['Hot', 'text-rose-300 bg-rose-500/15 border-rose-400/25', 'Flame'],
     trending: ['Rising', 'text-emerald-300 bg-emerald-500/15 border-emerald-400/25', 'TrendingUp'],
     saturating: ['Peaking', 'text-amber-300 bg-amber-500/15 border-amber-400/25', 'Flame'],
@@ -159,7 +159,7 @@ export interface TrendItem {
 
 export const TrendRow: React.FC<{ item: TrendItem; rank: number; onOpen: (item: TrendItem) => void }> = ({ item, rank, onOpen }) => {
     const status = item.status ? STATUS[item.status] : undefined;
-    const StatusIcon = status ? (Icons[status[2]] as any) : null;
+    const StatusIcon = status ? Icons[status[2]] : null;
     const category = item.category ? (CATEGORY[item.category] ?? [item.category.replace(/-/g, ' '), '#9ca3af']) : null;
     const when = age(item.startedAt);
     const faces = (item.actors ?? []).filter(a => a.avatar).slice(0, 3);
@@ -169,7 +169,7 @@ export const TrendRow: React.FC<{ item: TrendItem; rank: number; onOpen: (item: 
             <div className="flex-1 min-w-0">
                 <div className="text-[14px] font-bold text-white tracking-tight truncate">{item.displayName || item.topic}</div>
                 <div className="flex items-center gap-1.5 mt-1 text-[10.5px] text-zinc-500 whitespace-nowrap overflow-hidden">
-                    {status && (
+                    {status && StatusIcon && (
                         <span data-trend-status={item.status} className={`inline-flex items-center gap-1 h-[18px] px-1.5 rounded-full border text-[9px] font-black uppercase tracking-wide shrink-0 ${status[1]}`}>
                             <StatusIcon size={10} strokeWidth={2.5} />{status[0]}
                         </span>

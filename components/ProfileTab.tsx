@@ -88,7 +88,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
     // Changing between the profile's tabs is not a back step (owner 2026-12-08): back returns to
     // whatever was before (another page, a profile card...), never to the previous tab.
 
-    useBackState<any>('avatar', {
+    useBackState('avatar', {
         kind: 'overlay', tab: 3, key: avatarRect ? 'open' : '', value: avatarRect,
         restore: (rect) => setAvatarRect(rect ?? null),
     });
@@ -96,8 +96,8 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
     // Touch gesture state removed - horizontal swipe is handled by the parent scroll container
     // const [isFocusLocked, setIsFocusLocked] = useState(false); // This line was moved to props
 
-    const [feeds, setFeeds] = useState<any[]>([]);
-    const [lists, setLists] = useState<any[]>([]);
+    const [feeds, setFeeds] = useState<Awaited<ReturnType<typeof getActorFeeds>>>([]);
+    const [lists, setLists] = useState<Awaited<ReturnType<typeof getActorLists>>>([]);
     const [starterPacks, setStarterPacks] = useState<StarterPackInfo[]>([]);
 
     const [loadingFeedsLists, setLoadingFeedsLists] = useState<Record<string, boolean>>({});

@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useOpeningSlide } from '../hooks/useOpeningSlide';
 import { useSheetDrag } from '../hooks/useSheetDrag';
-import { Icons, PUBLIC_SERVERS } from '../constants';
+import { Icons, PUBLIC_SERVERS, type IconType } from '../constants';
 import { User } from '../types';
 
 interface IdentityDetailsDrawerProps {
@@ -17,7 +17,7 @@ const IdentityRow: React.FC<{
     title: string,
     value: string,
     subValue?: React.ReactNode,
-    icon: any,
+    icon: IconType,
     onCopy: () => void
 }> = ({ title, value, subValue, icon: Icon, onCopy }) => {
     const [copied, setCopied] = useState(false);

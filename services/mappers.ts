@@ -1,3 +1,4 @@
+import type { AppBskyFeedDefs } from '@atproto/api';
 import { avatarOr } from '../utils/defaultAvatar';
 import { User, Post, Comment, CommentMedia, QuoteTarget } from '../types';
 
@@ -83,7 +84,7 @@ export interface RawProfile {
 
 type Ratio = { width: number; height: number };
 /** What the mappers read from an embed view; Bluesky sends one of several kinds, told apart by `$type`. */
-interface RawEmbed {
+export interface RawEmbed {
    $type?: string;
    /** Video (Bluesky always sends its playlist). */
    playlist: string;
@@ -315,7 +316,7 @@ export const mapPostToLocal = (postView: RawPost): Post => {
          ? { replyToDid: record.reply.parent.uri.slice(5).split('/')[0] } : {}),
       tags: [],
       labels: postView.labels?.map((l) => l.val) || [],
-      raw: postView,
+      raw: postView as AppBskyFeedDefs.PostView,
    };
 };
 
@@ -408,7 +409,7 @@ export const mapComment = (threadView: RawThreadNode): Comment => {
       imageUrl: media[0]?.thumb,
       external: ext?.uri ? { uri: ext.uri, title: ext.title || ext.uri, description: ext.description || undefined, thumb: ext.thumb || undefined } : undefined,
       quote: commentQuoteOf(embed),
-      raw: post,
+      raw: post as AppBskyFeedDefs.PostView,
       // Deleted / blocked replies come as other kinds of nodes: left out.
       replies: (threadView.replies || []).filter(isThreadPost).map((r) => mapComment(r)),
    };

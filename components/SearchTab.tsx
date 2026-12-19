@@ -1,5 +1,6 @@
-import { Post, User } from '../types';
-import { getFeedInfo, getPopularFeeds, getTopicFeeds, getProfile, searchFeeds, searchPosts, searchUsers, agent } from '../services/atp';
+import { Post, User, Feed } from '../types';
+import type { TrendItem } from './NetworkPulse';
+import { getFeedInfo, getPopularFeeds, getTopicFeeds, getProfile, searchFeeds, searchPosts, searchUsers, agent, type FeedCard as FeedCardData } from '../services/atp';
 import { SearchHistory, SearchSuggestions, SearchFilters, UserResult, FeedResult, PostResult, PostTile, loadPostsView, savePostsView, type PostsView, mixResults, rememberUser, type SearchFilter, type SearchSort, SEARCH_FILTERS } from './SearchResults';
 import { addSearchHistory, getSearchHistory } from '../services/searchHistory';
 import { useHiddenPostUris, useModerationOpts } from '../hooks/usePreferences';
@@ -61,8 +62,8 @@ interface SearchTabProps {
     externalSearchQuery?: string;
     onExternalSearchHandled?: () => void;
     onPostClick?: (post: Post) => void;
-    onFeedClick?: (feed: any) => void;
-    savedFeeds?: any[];
+    onFeedClick?: (feed: Feed) => void;
+    savedFeeds?: Feed[];
     isDrawerOpen?: boolean;
     /** This page is the one on screen (the dock's Explore). */
     isOnScreen?: boolean;
@@ -108,23 +109,23 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
     const [searchSort, setSearchSort] = useState<SearchSort>('top');
     const [postsView, setPostsView] = useState<PostsView>(loadPostsView);
 
-    const [searchResults, setSearchResults] = useState<{ users: User[], feeds: any[], posts: Post[] }>({ users: [], feeds: [], posts: [] });
+    const [searchResults, setSearchResults] = useState<{ users: User[], feeds: FeedCardData[], posts: Post[] }>({ users: [], feeds: [], posts: [] });
     const [searchCursors, setSearchCursors] = useState<{ users?: string, feeds?: string, posts?: string }>({});
     const [isLoadingMore, setIsLoadingMore] = useState<{ users: boolean, feeds: boolean, posts: boolean }>({ users: false, feeds: false, posts: false });
 
-    const [realProtocolTrends, setRealProtocolTrends] = useState<any[]>([]);
+    const [realProtocolTrends, setRealProtocolTrends] = useState<TrendItem[]>([]);
     const [isFetchingTrends, setIsFetchingTrends] = useState(false);
 
     const [sectionVisibility, setSectionVisibility] = useState({ featured: true, popular: true });
 
-    const [discoverFeeds, setDiscoverFeeds] = useState<any[]>([]);
+    const [discoverFeeds, setDiscoverFeeds] = useState<FeedCardData[]>([]);
     const [discoverFeedsCursor, setDiscoverFeedsCursor] = useState<string | undefined>(undefined);
     const [isLoadingMoreFeeds, setIsLoadingMoreFeeds] = useState(false);
     // Feeds tab's topic (design "D3 · Island"): All = Bluesky's popular feeds; a topic =
     // its hand-picked feeds (Featured) + the popular feeds found by its name (Popular).
     const [feedsTopic, setFeedsTopic] = useState<string>(loadFeedsTopic);
     useBackOverlay('feedsTopics', isFeedsTopicsOpen, setIsFeedsTopicsOpen);
-    const [topicFeeds, setTopicFeeds] = useState<{ topic: string; featured: any[]; popular: any[]; cursor?: string } | null>(null);
+    const [topicFeeds, setTopicFeeds] = useState<{ topic: string; featured: FeedCardData[]; popular: FeedCardData[]; cursor?: string } | null>(null);
     const [topicFeedsError, setTopicFeedsError] = useState(false);
     const topicFeedsLoadRef = useRef(0);
     /** Loads a topic's feeds from the start (`fresh`: clears the list first, for a new topic). Never throws. */
@@ -179,7 +180,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
     const exploreSentinelRef = useRef<HTMLDivElement>(null);
     const hasInitialJumpedRef = useRef<boolean>(false);
 
-    useBackState<any>('searchMode', {
+    useBackState('searchMode', {
         kind: 'overlay', tab: 1, key: isSearchMode ? 'open' : '', value: isSearchMode ? { query: searchQuery, submitted: submittedQuery } : null,
         restore: (search) => {
             setIsSearchMode(!!search); setSearchQuery(search?.query ?? '');
@@ -187,7 +188,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
         },
     });
     const isViewingPost = selectedSearchPost !== null || selectedExploreIndex !== null;
-    useBackState<any>('searchPost', {
+    useBackState('searchPost', {
         kind: 'overlay', tab: 1, key: isViewingPost ? 'open' : '',
         value: isViewingPost ? { post: selectedSearchPost, index: selectedExploreIndex, source: viewerSource } : null,
         restore: (viewer) => {
@@ -378,7 +379,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
             exploreCursorsRef.current = page.cursors;
             setExplorePosts(page.posts);
             setExploreCursor(page.hasMore ? 'more' : undefined);
-        } catch (e: any) {
+        } catch (e) {
             if (id !== exploreLoadIdRef.current) return;
             console.error("Explore fetch error", e);
             setExploreError("Failed to load explore content");
@@ -427,14 +428,14 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
         if (!query.trim() || !isAuthenticated) { setSearchResults({ users: [], feeds: [], posts: [] }); setSearchCursors({}); return; }
         setIsSearching(true);
         try {
-            const none = { items: [] as any[], cursor: undefined as string | undefined };
+            const none = { items: [] as never[], cursor: undefined as string | undefined };
             const [users, posts, feeds] = await Promise.all([
                 searchUsers(query, 25).catch(() => none),
                 searchPosts(query, 25, undefined, sort).catch(() => none),
                 searchFeeds(query, 25).catch(() => none),
             ]);
             if (run !== searchRunRef.current) return;
-            setSearchResults({ users: uniqueBy(users.items as User[], (u) => u.id), posts: uniqueBy(posts.items as Post[], (p) => p.uri), feeds: uniqueBy(feeds.items as any[], (f) => f.uri) });
+            setSearchResults({ users: uniqueBy(users.items as User[], (u) => u.id), posts: uniqueBy(posts.items as Post[], (p) => p.uri), feeds: uniqueBy(feeds.items as FeedCardData[], (f) => f.uri) });
             setSearchCursors({ users: users.cursor, posts: posts.cursor, feeds: feeds.cursor });
             const counted = await addCounts(users.items);
             if (run === searchRunRef.current) setSearchResults((prev) => ({ ...prev, users: counted }));
@@ -742,7 +743,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
 
     const isFeedSaved = (feedUri: string) => savedFeeds?.some(f => f.uri === feedUri);
 
-    const SectionHeader = ({ title, count, isCollapsed, onToggleCollapse, onSeeAll }: any) => {
+    const SectionHeader = ({ title, count, isCollapsed, onToggleCollapse, onSeeAll }: { title: string; count?: number; isCollapsed?: boolean; onToggleCollapse?: () => void; onSeeAll?: () => void }) => {
         const handleToggle = (e?: React.MouseEvent) => {
             if (onToggleCollapse) {
                 e?.stopPropagation();

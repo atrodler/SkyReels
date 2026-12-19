@@ -11,6 +11,7 @@ import {
     deactivateAccount, requestAccountDeletion, deleteAccount, exportChatData, deleteChatData,
 } from '../services/account';
 import { agent, currentHandle, logout } from '../services/atp';
+import type { ErrorLike } from '../types';
 
 /*
  * Settings pages that manage the account itself (owner 2026-12-19): handle, email, password, app passwords,
@@ -27,7 +28,7 @@ const useRun = (toast: Toast) => {
     const run = async (fn: () => Promise<void>, failed = 'That didn\'t work. Try again.') => {
         if (busy) return;
         setBusy(true);
-        try { await fn(); } catch (e: any) { toast(e?.message && e.message.length < 120 ? `${failed} (${e.message})` : failed); } finally { setBusy(false); }
+        try { await fn(); } catch (e) { const err = e as ErrorLike; toast(err?.message && err.message.length < 120 ? `${failed} (${err.message})` : failed); } finally { setBusy(false); }
     };
     return { busy, run };
 };

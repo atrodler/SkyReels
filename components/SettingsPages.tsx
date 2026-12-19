@@ -1,7 +1,7 @@
 import { avatarOr } from '../utils/defaultAvatar';
 import React, { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import type { BskyPreferences } from '@atproto/api';
+import type { AppBskyActorDefs, AppBskyGraphDefs, BskyPreferences } from '@atproto/api';
 import { Icons } from '../constants';
 import { SettingRow, Section, Note, type SettingItem } from './SettingsParts';
 import { preferenceKeys, useSettingQuery, useSettingMutation, useNotificationPreferencesQuery, useNotificationPreferenceMutation } from '../hooks/usePreferences';
@@ -16,6 +16,9 @@ import {
 } from '../services/preferences';
 import { LANGUAGES, type DeviceSettings, type TextPostStyle } from '../utils/deviceSettings';
 import { TEXT_FONTS, TEXT_BACKGROUNDS, textBackgroundFor, textFontFor, textInkFor, previewTextFonts } from '../utils/textFonts';
+
+/** The lists you mute or block (Settings → Moderation Lists). */
+type ModLists = { muted: AppBskyGraphDefs.ListView[]; blocked: AppBskyGraphDefs.ListView[] };
 
 export type SaveFn = (run: () => Promise<unknown>, optimistic?: (prefs: BskyPreferences) => BskyPreferences) => void;
 export type Toast = (message: string) => void;
@@ -159,9 +162,9 @@ export const LabelersPage: React.FC<{ prefs?: BskyPreferences; save: SaveFn; toa
             </div>
             <Section title={`Services (${dids.length})`} icon="ShieldCheck">
                 {dids.map((did, idx) => {
-                    const view = views?.find((v: any) => v.creator?.did === did);
+                    const view = views?.find((v) => v.creator?.did === did);
                     const isBsky = did === BSKY_LABELER_DID;
-                    const defs: any[] = (view?.policies?.labelValueDefinitions ?? []).filter((d: any) => !d.identifier.startsWith('!'));
+                    const defs = (view?.policies?.labelValueDefinitions ?? []).filter((d) => !d.identifier.startsWith('!'));
                     const isOpen = openDid === did;
                     const labelPrefs = subscribed.find(l => l.did === did)?.labels ?? {};
                     return (
@@ -210,11 +213,11 @@ export const LabelersPage: React.FC<{ prefs?: BskyPreferences; save: SaveFn; toa
 
 export const MutedAccountsPage: React.FC<{ toast: Toast }> = ({ toast }) => {
     const { data: accounts, isLoading } = useSettingQuery(preferenceKeys.mutedAccounts(), fetchMutedAccounts);
-    const unmute = useSettingMutation<any[], string>(preferenceKeys.mutedAccounts, unmuteAccount, (list, did) => (list ?? []).filter(a => a.did !== did));
+    const unmute = useSettingMutation<AppBskyActorDefs.ProfileView[], string>(preferenceKeys.mutedAccounts, unmuteAccount, (list, did) => (list ?? []).filter(a => a.did !== did));
     return (
         <>
             <Section title={`Muted (${accounts?.length ?? 0})`} icon="VolumeX">
-                {!accounts?.length ? <Empty>{isLoading ? 'Loading…' : 'You haven\'t muted anyone.'}</Empty> : accounts.map((a: any, idx: number) => (
+                {!accounts?.length ? <Empty>{isLoading ? 'Loading…' : 'You haven\'t muted anyone.'}</Empty> : accounts.map((a, idx) => (
                     <ListRow key={a.did} avatar={a.avatar} title={a.displayName || a.handle} subtitle={`@${a.handle}`} isLast={idx === accounts.length - 1}>
                         <SmallButton onClick={() => unmute.mutate(a.did, { onError: () => toast(SAVE_ERROR) })} label={`Unmute ${a.handle}`}>Unmute</SmallButton>
                     </ListRow>
@@ -227,11 +230,11 @@ export const MutedAccountsPage: React.FC<{ toast: Toast }> = ({ toast }) => {
 
 export const BlockedAccountsPage: React.FC<{ toast: Toast }> = ({ toast }) => {
     const { data: accounts, isLoading } = useSettingQuery(preferenceKeys.blockedAccounts(), fetchBlockedAccounts);
-    const unblock = useSettingMutation<any[], { did: string; uri: string }>(preferenceKeys.blockedAccounts, ({ uri }) => unblockAccount(uri), (list, { did }) => (list ?? []).filter(a => a.did !== did));
+    const unblock = useSettingMutation<AppBskyActorDefs.ProfileView[], { did: string; uri: string }>(preferenceKeys.blockedAccounts, ({ uri }) => unblockAccount(uri), (list, { did }) => (list ?? []).filter(a => a.did !== did));
     return (
         <>
             <Section title={`Blocked (${accounts?.length ?? 0})`} icon="UserX">
-                {!accounts?.length ? <Empty>{isLoading ? 'Loading…' : 'You haven\'t blocked anyone.'}</Empty> : accounts.map((a: any, idx: number) => (
+                {!accounts?.length ? <Empty>{isLoading ? 'Loading…' : 'You haven\'t blocked anyone.'}</Empty> : accounts.map((a, idx) => (
                     <ListRow key={a.did} avatar={a.avatar} title={a.displayName || a.handle} subtitle={`@${a.handle}`} isLast={idx === accounts.length - 1}>
                         <SmallButton onClick={() => a.viewer?.blocking && unblock.mutate({ did: a.did, uri: a.viewer.blocking }, { onError: () => toast(SAVE_ERROR) })} disabled={!a.viewer?.blocking} label={`Unblock ${a.handle}`}>Unblock</SmallButton>
                     </ListRow>
@@ -255,7 +258,7 @@ export const ModerationListsPage: React.FC<{ toast: Toast }> = ({ toast }) => {
         setPending(uri);
         try {
             await (kind === 'muted' ? unmuteList(uri) : unblockList(uri));
-            queryClient.setQueryData(preferenceKeys.moderationLists(), (old: any) => old && { ...old, [kind]: old[kind].filter((l: any) => l.uri !== uri) });
+            queryClient.setQueryData(preferenceKeys.moderationLists(), (old: ModLists | undefined) => old && { ...old, [kind]: old[kind].filter((l) => l.uri !== uri) });
         } catch {
             toast(SAVE_ERROR);
         } finally {
@@ -263,7 +266,7 @@ export const ModerationListsPage: React.FC<{ toast: Toast }> = ({ toast }) => {
         }
     };
     const block = (kind: 'muted' | 'blocked', title: string, icon: string, empty: string) => {
-        const lists: any[] = data?.[kind] ?? [];
+        const lists = data?.[kind] ?? [];
         return (
             <Section title={`${title} (${lists.length})`} icon={icon}>
                 {!lists.length ? <Empty>{isLoading ? 'Loading…' : empty}</Empty> : lists.map((l, idx) => (
@@ -287,7 +290,7 @@ export const ModerationListsPage: React.FC<{ toast: Toast }> = ({ toast }) => {
 
 export const SubscriptionsPage: React.FC<{ toast: Toast }> = ({ toast }) => {
     const { data: accounts, isLoading } = useSettingQuery(preferenceKeys.activitySubscriptions(), fetchActivitySubscriptions);
-    const update = useSettingMutation<any[], { did: string; post: boolean; reply: boolean }>(
+    const update = useSettingMutation<AppBskyActorDefs.ProfileView[], { did: string; post: boolean; reply: boolean }>(
         preferenceKeys.activitySubscriptions,
         ({ did, post, reply }) => setActivitySubscription(did, { post, reply }),
         (list, { did, post, reply }) => (list ?? [])
@@ -298,7 +301,7 @@ export const SubscriptionsPage: React.FC<{ toast: Toast }> = ({ toast }) => {
     return (
         <>
             <Section title={`Subscribed (${accounts?.length ?? 0})`} icon="BellRing">
-                {!accounts?.length ? <Empty>{isLoading ? 'Loading…' : 'You aren\'t subscribed to anyone\'s posts.'}</Empty> : accounts.map((a: any, idx: number) => {
+                {!accounts?.length ? <Empty>{isLoading ? 'Loading…' : 'You aren\'t subscribed to anyone\'s posts.'}</Empty> : accounts.map((a, idx) => {
                     const sub = a.viewer?.activitySubscription ?? { post: false, reply: false };
                     return (
                         <ListRow key={a.did} avatar={a.avatar} title={a.displayName || a.handle} subtitle={`@${a.handle}`} isLast={idx === accounts.length - 1}>

@@ -3,6 +3,7 @@ import AppLogo from './AppLogo';
 import { Icons } from '../constants';
 import { loginToBluesky, blueskySignInAvailable, signInWithBluesky, logout } from '../services/atp';
 import { activateAccount } from '../services/account';
+import type { ErrorLike } from '../types';
 
 /** Bluesky's butterfly (its public logo, as atproto apps use it on their sign-in buttons). */
 const BlueskyButterfly: React.FC<{ size: number }> = ({ size }) => (
@@ -37,7 +38,8 @@ const LoginOverlay: React.FC<LoginOverlayProps> = ({ onLoginSuccess }) => {
     setError('');
     try {
       await signInWithBluesky();
-    } catch (err: any) {
+    } catch (e) {
+      const err = e as ErrorLike;
       setError(err?.message || 'Could not open Bluesky sign-in. Try again.');
     } finally {
       setIsGoingToBluesky(false);
@@ -55,7 +57,8 @@ const LoginOverlay: React.FC<LoginOverlayProps> = ({ onLoginSuccess }) => {
         return;
       }
       onLoginSuccess();
-    } catch (err: any) {
+    } catch (e) {
+      const err = e as ErrorLike;
       if (err?.error === 'AuthFactorTokenRequired') {
         setCodeNeeded(true);
         setError(codeNeeded ? 'That code didn\'t work. Check the email and try again.' : 'Bluesky emailed you a sign-in code. Type it below.');

@@ -522,7 +522,7 @@ const FeedItem: React.FC<FeedItemProps> = ({
                 loading={isActive ? "eager" : "lazy"}
                 className={`pointer-events-none block w-full h-full transition-opacity duration-200 ${photoShown ? 'opacity-100' : 'opacity-0'} object-${fit} ${photoFrame.pans ? 'photo-pan' : ''}`}
                 // The slow pan moves the photo (a transform, not object-position: no redraw per frame).
-                style={{ ['--pan' as any]: photoFrame.pan, animationPlayState: isActive && !isFocused ? 'running' : 'paused', animationDelay: `${-(panTimesRef.current.get(activePost.id) ?? 0)}ms` }}
+                style={{ ['--pan' as string]: photoFrame.pan, animationPlayState: isActive && !isFocused ? 'running' : 'paused', animationDelay: `${-(panTimesRef.current.get(activePost.id) ?? 0)}ms` }}
                 onLoad={handleImageLoad}
             />
         </div>

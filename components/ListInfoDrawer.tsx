@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { notify } from '../services/notices';
 import { useOpeningSlide } from '../hooks/useOpeningSlide';
 import { useSheetDrag } from '../hooks/useSheetDrag';
-import { Icons } from '../constants';
+import { Icons, type IconType } from '../constants';
 import type { User } from '../types';
 import { getListSaveState, setListSaved, setModListMuted, setModListBlocked, getListPeopleToFollow, followAccounts, type LibraryList } from '../services/atp';
 import { ListView } from './LibraryDrawer';
@@ -25,7 +25,7 @@ interface ListInfoDrawerProps {
     onUserClick?: (user: User) => void;
 }
 
-const ActionButton: React.FC<{ on: boolean; onClick: () => void; icon: any; label: string; onLabel: string; tone: 'white' | 'blue' | 'red' }> = ({ on, onClick, icon: Icon, label, onLabel, tone }) => {
+const ActionButton: React.FC<{ on: boolean; onClick: () => void; icon: IconType; label: string; onLabel: string; tone: 'white' | 'blue' | 'red' }> = ({ on, onClick, icon: Icon, label, onLabel, tone }) => {
     const onClass = tone === 'white' ? 'bg-white text-black' : tone === 'blue' ? 'bg-blue-600 text-white' : 'bg-red-500 text-white';
     return (
         <button onClick={onClick} aria-pressed={on}

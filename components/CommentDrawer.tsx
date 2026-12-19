@@ -6,8 +6,10 @@ import { scrollersBetween } from '../hooks/useSheetDrag';
 import { useOpeningSlide } from '../hooks/useOpeningSlide';
 import { useBackState, useBackOverlay } from '../hooks/useBackState';
 import { Icons, linkifyText } from '../constants';
-import { Post, Comment, User } from '../types';
-import { shortTime, mapPostToLocal } from '../services/mappers';
+import { Post, Comment, User, ErrorLike } from '../types';
+import type { AppBskyFeedDefs, AppBskyFeedPost } from '@atproto/api';
+import { shortTime, mapPostToLocal, type RawPostRecord } from '../services/mappers';
+import type { ReplySort } from '../services/atp';
 import { moderateReply, type ReplyModeration } from '../utils/moderation';
 import { hapticLight, hapticMedium } from '../services/capacitor';
 import { ReplyThumb, ReplyMediaBlock, ReplyLinkCard, ReplyQuoteCard, MediaViewer } from './ReplyMedia';
@@ -136,7 +138,7 @@ const CommentItem: React.FC<CommentItemProps> = ({
     const lastTap = useRef(0);
 
     // Replies 6 levels down aren't loaded with the thread: their number then comes from the post.
-    const replyCount = comment.replies?.length || (comment.raw as any)?.replyCount || 0;
+    const replyCount = comment.replies?.length || comment.raw?.replyCount || 0;
     const hasReplies = replyCount > 0;
     const showsViewReplies = hasReplies && !isParent;
     const media = comment.media ?? (comment.imageUrl ? [{ kind: comment.videoUrl ? 'video' as const : 'image' as const, thumb: comment.imageUrl, url: comment.videoUrl || comment.imageUrl }] : []);
@@ -377,19 +379,19 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
     const threadPostRef = useRef<{ uri: string; cid: string } | null>(null);
     // Settings → Thread Sort Order (read when a post's replies load).
     const { data: accountPrefs } = usePreferencesQuery();
-    const threadSortRef = useRef<any>(undefined);
-    threadSortRef.current = accountPrefs?.threadViewPrefs?.sort;
+    const threadSortRef = useRef<ReplySort | undefined>(undefined);
+    threadSortRef.current = accountPrefs?.threadViewPrefs?.sort as ReplySort | undefined;
     // Each level of replies is one step back.
-    useBackState<any>('commentThread', {
+    useBackState('commentThread', {
         kind: 'overlay', key: isOpen ? navigationStack.slice(baseDepth).map(c => c.id).join('|') : '', value: navigationStack,
         // No stored stack: back to the levels it opened on (or closing: they stay under the closing drawer).
         restore: (stack) => setNavigationStack(prev => stack ?? prev.slice(0, baseDepthRef.current)),
     });
-    useBackState<any>('commentMedia', {
+    useBackState('commentMedia', {
         kind: 'overlay', key: isOpen && enlargedMedia ? `${enlargedMedia.comment.id}#${enlargedMedia.index}` : '', value: enlargedMedia,
         restore: (media) => setEnlargedMedia(media ?? null),
     });
-    useBackState<any>('replyMenu', {
+    useBackState('replyMenu', {
         kind: 'overlay', transient: true, key: isOpen && menuComment ? menuComment.id : '', value: menuComment,
         restore: (c) => setMenuComment(c ?? null),
     });
@@ -455,7 +457,7 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
                         const sort = threadSortRef.current;
                         // A reply (e.g. saved, or opened from a profile): its whole thread from the first
                         // post, opened down to it and its own replies; back goes up one level at a time.
-                        const rootRef = (post.raw as any)?.record?.reply?.root;
+                        const rootRef = (post.raw?.record as RawPostRecord | undefined)?.reply?.root;
                         let path = focus ?? null;
                         let openLast = false;
                         if (real && !path && rootRef?.uri && rootRef.uri !== post.uri) {
@@ -731,7 +733,7 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
             const parentUri = target?.uri || threadPostRef.current?.uri || post.uri;
             const parentCid = target?.cid || threadPostRef.current?.cid || post.cid;
             // The conversation's first post: this post's own root when it is itself a reply.
-            const threadRoot = (post.raw as any)?.record?.reply?.root ?? { uri: post.uri, cid: post.cid };
+            const threadRoot = (post.raw?.record as AppBskyFeedPost.Record | undefined)?.reply?.root ?? { uri: post.uri, cid: post.cid };
             const { createPost } = await import('../services/atp');
             const video = draftFiles.find((a) => a.kind === 'video');
             const created = await createPost(
@@ -743,13 +745,14 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
                 gifLinkCard ? { external: gifLinkCard } : undefined,
             );
             if (created) replace(tempId, { ...comment, id: created.uri, uri: created.uri, cid: created.cid });
-        } catch (e: any) {
+        } catch (e) {
             console.error("Failed to post comment", e);
             replace(tempId, null);
             setNewComment(draftText);
             setAttachments(draftFiles);
             setGif(draftGif);
-            showToast(e?.message && /video/i.test(e.message) ? e.message : "Couldn't send the reply");
+            const err = e as ErrorLike;
+            showToast(err?.message && /video/i.test(err.message) ? err.message : "Couldn't send the reply");
         } finally {
             setIsSending(false);
         }
@@ -766,7 +769,7 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
                 await unlikeMutation.mutateAsync({ postUri: c.uri, likeUri: was.likeUri });
                 setLikes(prev => ({ ...prev, [c.id]: { ...prev[c.id], likeUri: undefined } }));
             } else if (!was.liked) {
-                const res: any = await likeMutation.mutateAsync({ uri: c.uri, cid: c.cid });
+                const res = await likeMutation.mutateAsync({ uri: c.uri, cid: c.cid });
                 if (res?.uri) setLikes(prev => ({ ...prev, [c.id]: { ...prev[c.id], likeUri: res.uri } }));
             }
         } catch {
@@ -807,7 +810,7 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
         if (hasUnloadedReplies(c) && c.uri) {
             const settle = (replies: Comment[]) => {
                 // Its count follows what Bluesky gave (deleted or blocked replies aren't shown): no endless loading.
-                const loaded = (x: Comment): Comment => ({ ...x, replies, raw: { ...(x.raw as any), replyCount: replies.length } });
+                const loaded = (x: Comment): Comment => ({ ...x, replies, raw: { ...(x.raw as AppBskyFeedDefs.PostView), replyCount: replies.length } });
                 const walk = (list: Comment[]): Comment[] => list.map(x => x.id === c.id ? loaded(x) : (x.replies ? { ...x, replies: walk(x.replies) } : x));
                 setRootComments(prev => walk(prev));
                 setNavigationStack(prev => prev.map(x => x.id === c.id ? loaded(x) : { ...x, replies: x.replies ? walk(x.replies) : x.replies }));
@@ -1244,7 +1247,7 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
                         index={enlargedMedia.index}
                         onClose={() => setEnlargedMedia(null)}
                         likes={c.uri ? { count: like.count, liked: like.liked, onToggle: () => handleToggleLike(c) } : undefined}
-                        onShare={c.raw ? () => { setShareTarget({ type: 'POST', data: mapPostToLocal(c.raw) }); setShareDrawerOpen(true); } : undefined}
+                        onShare={c.raw ? () => { setShareTarget({ type: 'POST', data: mapPostToLocal(c.raw!) }); setShareDrawerOpen(true); } : undefined}
                     />
                 );
             })()}

@@ -26,7 +26,7 @@ const GifPicker: React.FC<{ onPick: (gif: Gif) => void }> = ({ onPick }) => {
             if (req !== reqRef.current) return;
             setGifs((prev) => (!pos ? page.gifs : [...prev, ...page.gifs]));
             setNext(page.next);
-        } catch (e: any) {
+        } catch (e) {
             if (req !== reqRef.current) return;
             setError('GIFs could not be loaded. Try again.');
         } finally {

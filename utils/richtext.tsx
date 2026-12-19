@@ -1,4 +1,5 @@
 import React from 'react';
+import type { AppBskyRichtextFacet } from '@atproto/api';
 
 const safeHref = (uri: string): string =>
   /^(https?:\/\/|mailto:)/i.test(uri) ? uri : '#';
@@ -14,7 +15,7 @@ export const EMAIL_IN_TEXT = /[a-z0-9._%+-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{
 export const linkifyText = (
   text: string,
   onHandleClick?: (handle: string) => void,
-  facets?: any[],
+  facets?: AppBskyRichtextFacet.Main[],
   onTagClick?: (tag: string) => void
 ) => {
   if (!text) return null;
@@ -33,11 +34,11 @@ export const linkifyText = (
       const facetText = utf8Decoder.decode(bytes.slice(byteStart, byteEnd));
       const feature = facet.features[0];
       if (feature.$type === 'app.bsky.richtext.facet#link') {
-        segments.push(<a key={`f-${i}`} href={safeHref(feature.uri)} target="_blank" rel="noopener noreferrer" className="text-blue-400 font-bold hover:underline" onClick={(e) => e.stopPropagation()}>{facetText}</a>);
+        segments.push(<a key={`f-${i}`} href={safeHref((feature as AppBskyRichtextFacet.Link).uri)} target="_blank" rel="noopener noreferrer" className="text-blue-400 font-bold hover:underline" onClick={(e) => e.stopPropagation()}>{facetText}</a>);
       } else if (feature.$type === 'app.bsky.richtext.facet#mention') {
         segments.push(<span key={`f-${i}`} className="text-blue-400 font-bold hover:underline cursor-pointer" onClick={(e) => { e.stopPropagation(); if (onHandleClick) onHandleClick(facetText.replace('@', '')); }}>{facetText}</span>);
       } else if (feature.$type === 'app.bsky.richtext.facet#tag') {
-        segments.push(<span key={`f-${i}`} className="text-blue-400 font-bold hover:underline cursor-pointer" onClick={(e) => { e.stopPropagation(); if (onTagClick) onTagClick(`#${feature.tag}`); }}>#{feature.tag}</span>);
+        segments.push(<span key={`f-${i}`} className="text-blue-400 font-bold hover:underline cursor-pointer" onClick={(e) => { e.stopPropagation(); if (onTagClick) onTagClick(`#${(feature as AppBskyRichtextFacet.Tag).tag}`); }}>#{(feature as AppBskyRichtextFacet.Tag).tag}</span>);
       } else { segments.push(facetText); }
       lastPos = byteEnd;
     });

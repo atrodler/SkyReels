@@ -2,7 +2,7 @@
 import { emptyLookup, feedRuleRefs } from '../utils/feedRules';
 import { Agent, CredentialSession, RichText } from '@atproto/api';
 import type { AppBskyFeedThreadgate, AtpSessionData, BlobRef, AppBskyActorDefs, AppBskyEmbedRecordWithMedia, AppBskyFeedPost, AppBskyRichtextFacet, AppBskyEmbedRecord, AppBskyFeedDefs, AppBskyGraphDefs, AppBskyNotificationListNotifications, AppBskyFeedPostgate, ChatBskyConvoDefs } from '@atproto/api';
-import { Post, User, Comment, Notification, NotificationPost, Conversation, ChatMessage } from '../types';
+import { Post, User, Comment, Notification, NotificationPost, Conversation, ChatMessage, ErrorLike } from '../types';
 import { formatRelativeTime, mapProfileToUser, mapPostToLocal, mapComment } from './mappers';
 import { logger } from './logger';
 import { bskyFeedHeaders, rememberFeedOrigin, sendFeedInteraction } from './feedFeedback';
@@ -285,7 +285,6 @@ export const getProfile = async (handle: string): Promise<User | null> => {
 }
 
 /** What the code reads from an error Bluesky's client threw (`XRPCError`: status, error name, message). */
-type ErrorLike = { status?: number; error?: string; message?: string } | null | undefined;
 
 /** 'deactivated' / 'suspended' when Bluesky refused a profile for that reason (AccountDeactivated / AccountTakedown). */
 const accountStatusOf = (e: unknown): User['accountStatus'] | undefined => {
@@ -930,7 +929,7 @@ export const muteThread = async (rootUri: string) => {
 
 // -- COMMENTS --
 
-type ReplySort = 'oldest' | 'newest' | 'most-likes' | 'hotness' | 'random';
+export type ReplySort = 'oldest' | 'newest' | 'most-likes' | 'hotness' | 'random';
 
 /** What the code reads from a post's record (Bluesky types it as an open object). */
 type PostRecord = { text?: string; createdAt?: string; reply?: { root?: { uri?: string }; parent?: { uri?: string } } };

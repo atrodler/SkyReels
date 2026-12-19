@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { useAuthorFeedQuery } from './useQueries';
 import type { AppBskyRichtextFacet } from '@atproto/api';
+import type { RawEmbed } from '../services/mappers';
 import type { Post, User } from '../types';
 import { EMAIL_IN_TEXT } from '../utils/richtext';
 
@@ -35,7 +36,7 @@ const emailsIn = (text: string) => Array.from(text.matchAll(EMAIL_IN_TEXT), (m) 
 const linksOfPost = (p: Post): string[] => [
     ...linkFacets(p).filter((u) => !/^mailto:/i.test(u)),
     // The link card: app.bsky.embed.external, alone or next to a quoted post.
-    ...[p.raw?.embed?.external?.uri, p.raw?.embed?.media?.external?.uri].filter((u): u is string => typeof u === 'string' && /^https?:/i.test(u) && !GIF_HOSTS.test(u)),
+    ...[(p.raw?.embed as RawEmbed | undefined)?.external?.uri, (p.raw?.embed as RawEmbed | undefined)?.media?.external?.uri].filter((u): u is string => typeof u === 'string' && /^https?:/i.test(u) && !GIF_HOSTS.test(u)),
 ];
 
 const profileLinksOf = (description: string, posts: Post[], ownerId: string): ProfileLinks => {

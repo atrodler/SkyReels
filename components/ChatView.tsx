@@ -31,7 +31,7 @@ const RING_STYLE: React.CSSProperties = {
 } as React.CSSProperties;
 
 // A message that is a single emoji shows on its own, big, without a bubble.
-const segmenter = typeof Intl !== 'undefined' && (Intl as any).Segmenter ? new (Intl as any).Segmenter(undefined, { granularity: 'grapheme' }) : null;
+const segmenter = typeof Intl !== 'undefined' && Intl.Segmenter ? new Intl.Segmenter(undefined, { granularity: 'grapheme' }) : null;
 const isSingleEmoji = (text?: string) => {
     const t = (text || '').trim();
     if (!t || t.length > 32 || !/\p{Extended_Pictographic}|\p{Regional_Indicator}/u.test(t)) return false;

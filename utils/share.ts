@@ -1,5 +1,5 @@
 import { Capacitor } from '@capacitor/core';
-import { Post, User } from '../types';
+import { Post, User, ErrorLike } from '../types';
 
 /*
  * Share drawer helpers (design: docs/design/share/options-5.png + options-6.png Q1):
@@ -131,8 +131,9 @@ export const systemShare = async (data: { title?: string; text?: string; url?: s
         if (typeof navigator.share !== 'function') return false;
         await navigator.share(data);
         return true;
-    } catch (e: any) {
-        if (e?.name === 'AbortError' || /cancel/i.test(String(e?.message))) return true;
+    } catch (e) {
+        const err = e as ErrorLike;
+        if (err?.name === 'AbortError' || /cancel/i.test(String(err?.message))) return true;
         throw e;
     }
 };
@@ -151,13 +152,13 @@ export const shareImage = async (blob: Blob, fileName: string, title: string): P
         const { Share } = await import('@capacitor/share');
         const { uri } = await Filesystem.writeFile({ path: fileName, data: await blobToBase64(blob), directory: Directory.Cache });
         try { await Share.share({ title, files: [uri], dialogTitle: title }); }
-        catch (e: any) { if (!/cancel/i.test(String(e?.message))) throw e; }
+        catch (e) { if (!/cancel/i.test(String((e as ErrorLike)?.message))) throw e; }
         return 'shared';
     }
     const file = new File([blob], fileName, { type: blob.type });
     if (typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] })) {
         try { await navigator.share({ files: [file], title }); }
-        catch (e: any) { if (e?.name !== 'AbortError') throw e; }
+        catch (e) { if ((e as ErrorLike)?.name !== 'AbortError') throw e; }
         return 'shared';
     }
     await saveImage(blob, fileName);

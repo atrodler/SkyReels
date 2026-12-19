@@ -4,14 +4,14 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useOpeningSlide } from '../hooks/useOpeningSlide';
 import { useSheetDrag } from '../hooks/useSheetDrag';
 import { useBackOverlay } from '../hooks/useBackState';
-import { Icons } from '../constants';
+import { Icons, type IconType } from '../constants';
 import type { Comment } from '../types';
 import {
     agent, muteUser, blockUser, deletePost, setPinnedPost, createBookmark, deleteBookmark,
     setReplyHiddenForEveryone, setThreadMuted, getQuotesAllowed, setQuotesAllowed, getMyPinnedPostUri,
     type ThreadRootInfo,
 } from '../services/atp';
-import { mapPostToLocal } from '../services/mappers';
+import { mapPostToLocal, type RawPostRecord } from '../services/mappers';
 import { hidePost } from '../services/preferences';
 import { usePreferencesMutation } from '../hooks/usePreferences';
 import { useStoreSetters } from '../store/useAppStore';
@@ -43,7 +43,7 @@ interface ReplyMenuProps {
     onBookmarked: (comment: Comment, saved: boolean) => void;
 }
 
-const QuickTile: React.FC<{ icon: any; label: string; onClick: () => void; active?: boolean }> = ({ icon: Icon, label, onClick, active }) => (
+const QuickTile: React.FC<{ icon: IconType; label: string; onClick: () => void; active?: boolean }> = ({ icon: Icon, label, onClick, active }) => (
     <button onClick={onClick} aria-pressed={active}
         className={`flex flex-col items-center justify-center gap-1.5 h-[60px] rounded-xl border active:scale-95 transition-all ${active ? 'bg-blue-500/15 border-blue-400/30' : 'bg-white/5 border-white/5 [@media(hover:hover)]:hover:bg-white/10'}`}>
         <Icon size={16} className={active ? 'text-blue-400 fill-current' : 'text-white/90'} />
@@ -51,7 +51,7 @@ const QuickTile: React.FC<{ icon: any; label: string; onClick: () => void; activ
     </button>
 );
 
-const Row: React.FC<{ icon: any; label: React.ReactNode; ariaLabel?: string; sub?: string; danger?: boolean; value?: string; onClick: () => void }> = ({ icon: Icon, label, ariaLabel, sub, danger, value, onClick }) => (
+const Row: React.FC<{ icon: IconType; label: React.ReactNode; ariaLabel?: string; sub?: string; danger?: boolean; value?: string; onClick: () => void }> = ({ icon: Icon, label, ariaLabel, sub, danger, value, onClick }) => (
     <button onClick={onClick} aria-label={ariaLabel}
         className="w-full flex items-center gap-3 px-3.5 min-h-[44px] py-1.5 border-b border-white/5 last:border-0 text-left active:bg-white/10 [@media(hover:hover)]:hover:bg-white/5 transition-colors">
         <Icon size={16} className={`flex-shrink-0 ${danger ? 'text-red-500/80' : 'text-zinc-500'}`} />
@@ -151,7 +151,7 @@ const ReplyMenu: React.FC<ReplyMenuProps> = ({ comment: commentProp, root, isHid
         try { await work(); after?.(); done(ok); } catch { done(fail, false); }
     };
 
-    const rootUri = root?.uri ?? comment.raw?.record?.reply?.root?.uri ?? comment.uri!;
+    const rootUri = root?.uri ?? (comment.raw?.record as RawPostRecord | undefined)?.reply?.root?.uri ?? comment.uri!;
 
     const handleSave = async () => {
         if (!comment.uri || !comment.cid) return;
@@ -195,7 +195,7 @@ const ReplyMenu: React.FC<ReplyMenuProps> = ({ comment: commentProp, root, isHid
         const uri = comment.uri!;
         preferencesMutation.mutate({
             run: () => hidePost(uri),
-            optimistic: (prefs: any) => ({ ...prefs, moderationPrefs: { ...prefs.moderationPrefs, hiddenPosts: [...prefs.moderationPrefs.hiddenPosts.filter((u: string) => u !== uri), uri] } }),
+            optimistic: (prefs) => ({ ...prefs, moderationPrefs: { ...prefs.moderationPrefs, hiddenPosts: [...prefs.moderationPrefs.hiddenPosts.filter((u: string) => u !== uri), uri] } }),
         });
         onChange('hiddenForMe', comment);
         done('Reply hidden');
@@ -205,10 +205,10 @@ const ReplyMenu: React.FC<ReplyMenuProps> = ({ comment: commentProp, root, isHid
     const handleReport = () => {
         onClose();
         setReportTarget({
-            kind: 'post', subject: { kind: 'record', uri: comment.uri!, cid: comment.cid }, collection: 'app.bsky.feed.post',
+            kind: 'post', subject: { kind: 'record', uri: comment.uri!, cid: comment.cid! }, collection: 'app.bsky.feed.post',
             preview: { name: comment.author.displayName || comment.author.handle, avatarUrl: comment.author.avatarUrl, text: comment.text },
             onReported: () => onChange('reported', comment),
-        } as any);
+        });
     };
     const handlePin = () => {
         const pin = !pinned;
@@ -289,7 +289,7 @@ const ReplyMenu: React.FC<ReplyMenuProps> = ({ comment: commentProp, root, isHid
         </div>
     );
 
-    const QUOTE_CHOICES: { value: boolean; label: string; icon: any }[] = [{ value: true, label: 'Allow', icon: Icons.Check }, { value: false, label: "Don't allow", icon: Icons.Ban }];
+    const QUOTE_CHOICES: { value: boolean; label: string; icon: IconType }[] = [{ value: true, label: 'Allow', icon: Icons.Check }, { value: false, label: "Don't allow", icon: Icons.Ban }];
     const rootIsMine = root?.authorDid === me;
     const interactionView = (
         <div className="flex flex-col gap-2.5" data-reply-interaction>

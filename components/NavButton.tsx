@@ -1,5 +1,5 @@
 import React from 'react';
-import { Icons } from '../constants';
+import { Icons, type IconType } from '../constants';
 import { useStoreSetters } from '../store/useAppStore';
 
 interface NavButtonProps {
@@ -58,7 +58,7 @@ const NavButton: React.FC<NavButtonProps> = ({
 
   // Design "S1" (owner 2026-12-08, docs/design/dock/options-4.png): thin outlines while inactive,
   // solid white on the page on screen, no glow; the red dot only when there's something unread.
-  const OutlineIcon: any = index === 0 ? Icons.Home : index === 1 ? Icons.Compass : index === 2 ? Icons.MessageCircle : Icons.User;
+  const OutlineIcon: IconType = index === 0 ? Icons.Home : index === 1 ? Icons.Compass : index === 2 ? Icons.MessageCircle : Icons.User;
   const SolidIcon = SOLID[index as number];
 
   return (

@@ -34,7 +34,7 @@ export const FocusAura: React.FC<{ kind: 'behind' | 'border'; style: React.CSSPr
             ) : (
                 <div
                     className="absolute inset-[-3px] rounded-[31px] will-change-opacity"
-                    style={{ padding: '3px', overflow: 'hidden', WebkitMask: 'linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)', WebkitMaskComposite: 'xor', maskComposite: 'exclude' } as any}
+                    style={{ padding: '3px', overflow: 'hidden', WebkitMask: 'linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)', WebkitMaskComposite: 'xor', maskComposite: 'exclude' } as React.CSSProperties}
                 >
                     <div className="absolute inset-[-150%] w-[400%] h-[400%] animate-plasma-swirl opacity-100" style={swirl}>
                         <div className="w-full h-full blur-[120px] saturate-[1.3] brightness-[1.02]" style={colours} />

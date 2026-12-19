@@ -1,6 +1,6 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Icons } from '../constants';
+import { Icons, type IconType } from '../constants';
 import { ChatMessage } from '../types';
 import { useBackOverlay } from '../hooks/useBackState';
 
@@ -37,7 +37,7 @@ const SAFE_TOP = 56;   // below the top controls
 const SAFE_BOTTOM = 64; // above the dock
 const SIDE = 12;
 
-const Row: React.FC<{ label: string; icon: any; danger?: boolean; onClick: () => void; trailing?: React.ReactNode }> = ({ label, icon: Icon, danger, onClick, trailing }) => (
+const Row: React.FC<{ label: string; icon: IconType; danger?: boolean; onClick: () => void; trailing?: React.ReactNode }> = ({ label, icon: Icon, danger, onClick, trailing }) => (
     <button
         role="menuitem"
         onClick={onClick}

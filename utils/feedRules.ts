@@ -113,7 +113,7 @@ const period = (secs?: number) => {
 };
 
 const langName = (code: string) => {
-    try { return new (Intl as any).DisplayNames(['en'], { type: 'language' }).of(code) || code; } catch { return code; }
+    try { return new Intl.DisplayNames(['en'], { type: 'language' }).of(code) || code; } catch { return code; }
 };
 
 const ITEM: Record<string, string> = { reply: 'Replies', repost: 'Reposts', post: 'Original posts', hellthread: 'Huge threads', quote: 'Quotes', has_labels: 'Labeled posts' };
@@ -127,7 +127,19 @@ const GRAZE_ORDER: Record<string, { label: string; icon: string }> = {
     personalized: { label: 'Picked for you', icon: 'Sparkles' },
 };
 
-const orderOf = (b: any) => {
+/** One block of a feed built with SkyFeed (`skyfeedBuilder.blocks` in its record). Another app writes them, so any
+ *  field may be missing or of another kind: the code below checks before it relies on one. */
+interface SkyfeedBlock {
+    type?: string; action?: string; key?: string;
+    inputType?: string; feedUri?: string; listUri?: string; did?: string; postUri?: string; collection?: string; tags?: unknown;
+    firehoseSeconds?: number; historySeconds?: number;
+    sortType?: string; sortDirection?: string;
+    invert?: boolean; value?: string; target?: string; subject?: string; operator?: string; labels?: unknown; language?: string;
+}
+/** The parts of a feed's record read here (SkyFeed's blocks, Graze's order). */
+type FeedRecord = { skyfeedBuilder?: { blocks?: unknown }; 'social.graze.feed.order'?: string } | null | undefined;
+
+const orderOf = (b: SkyfeedBlock) => {
     const desc = (b.sortDirection || 'desc') !== 'asc';
     switch (b.sortType) {
         case 'created_at': return { label: desc ? 'Newest first' : 'Oldest first', icon: 'ArrowDownWideNarrow' };
@@ -140,11 +152,11 @@ const orderOf = (b: any) => {
     }
 };
 
-const sourceOf = (b: any, look: FeedLookup): FeedSource[] => {
+const sourceOf = (b: SkyfeedBlock, look: FeedLookup): FeedSource[] => {
     const when = period(b.firehoseSeconds ?? b.historySeconds);
     const withWhen = (note?: string) => [note, when].filter(Boolean).join(' · ') || undefined;
     switch (b.inputType) {
-        case 'feed': return [{ kind: 'feed', label: short(look.feeds[b.feedUri] || 'A feed'), note: withWhen('A feed'), icon: 'Rss', uri: b.feedUri, period: when }];
+        case 'feed': return [{ kind: 'feed', label: short(look.feeds[b.feedUri!] || 'A feed'), note: withWhen('A feed'), icon: 'Rss', uri: b.feedUri, period: when }];
         case 'tags': return (Array.isArray(b.tags) ? b.tags : []).map((t: string) => ({ kind: 'tag' as const, label: short(`#${String(t).replace(/^#/, '')}`), note: withWhen('A tag'), icon: 'Hash' }));
         case 'list': {
             const uri = String(b.listUri || '');
@@ -159,23 +171,23 @@ const sourceOf = (b: any, look: FeedLookup): FeedSource[] => {
         }
         case 'firehose': return [{ kind: 'everything', label: 'All of Bluesky', note: withWhen('Every new post, from any server'), icon: 'Globe', period: when }];
         case 'did': case 'single_did': case 'repo': {
-            const p = look.people[b.did];
+            const p = look.people[b.did!];
             const name = p?.name || (p ? `@${p.handle}` : 'One account');
             if (b.collection === 'like') return [{ kind: 'likes', label: `Liked by ${p ? `@${p.handle}` : 'one account'}`, note: withWhen(), icon: 'Heart', did: b.did }];
             return [{ kind: 'account', label: short(name), note: withWhen(p ? `@${p.handle}` : undefined), icon: 'User', did: b.did, avatar: p?.avatar }];
         }
         case 'post': case 'single_post': {
-            const text = look.posts[b.postUri];
+            const text = look.posts[b.postUri!];
             return [{ kind: 'post', label: text ? `“${short(text, 40)}”` : 'One post', note: 'One post, always in the feed', icon: 'FileText', uri: b.postUri }];
         }
         default: return b.inputType ? [{ kind: 'other', label: short(String(b.inputType).replace(/_/g, ' ')), note: withWhen(), icon: 'Plus' }] : [];
     }
 };
 
-const ruleOf = (b: any, look: FeedLookup): FeedRule | null => {
+const ruleOf = (b: SkyfeedBlock, look: FeedLookup): FeedRule | null => {
     if (b.type === 'regex') {
         const side = b.invert ? 'out' : 'only';
-        const words = regexWords(b.value);
+        const words = regexWords(b.value!);
         const where = whereOf(b.target);
         const key = `re:${side}:${b.target || ''}:${b.value}`;
         if (!words) return { key, side, label: 'Text pattern', icon: 'TextSearch', pattern: String(b.value || ''), where };
@@ -198,7 +210,7 @@ const ruleOf = (b: any, look: FeedLookup): FeedRule | null => {
             if (!b.value) return null;
             return { key: `embed:${b.value}`, side: 'out', label: EMBED[b.value] || `Posts with ${String(b.value)}`, icon: 'Filter' };
         case 'list': {
-            const l = look.lists[b.listUri];
+            const l = look.lists[b.listUri!];
             return { key: `list:${b.listUri}`, side: 'out', label: short(l?.name || 'A list of accounts', 30), icon: 'UserX', uri: String(b.listUri || ''), count: l?.count };
         }
         case 'labels': {
@@ -257,8 +269,9 @@ const mergeSameRules = (groups: Work[]): Work[] => {
 
 const joinAnd = (xs: string[]) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
 
-export const describeFeed = (record: any, look: FeedLookup = emptyLookup()): FeedRules => {
-    const blocks: any[] = Array.isArray(record?.skyfeedBuilder?.blocks) ? record.skyfeedBuilder.blocks : [];
+export const describeFeed = (rec: unknown, look: FeedLookup = emptyLookup()): FeedRules => {
+    const record = rec as FeedRecord;
+    const blocks: SkyfeedBlock[] = Array.isArray(record?.skyfeedBuilder?.blocks) ? record.skyfeedBuilder.blocks : [];
     const grazeOrder = record?.['social.graze.feed.order'];
     const none: FeedRules = { private: true, sentence: '', branches: [], only: [], out: [] };
     if (!blocks.length) return grazeOrder && GRAZE_ORDER[grazeOrder] ? { ...none, order: GRAZE_ORDER[grazeOrder] } : none;
@@ -272,8 +285,8 @@ export const describeFeed = (record: any, look: FeedLookup = emptyLookup()): Fee
             const src = sourceOf(b, look);
             if (src.length) current.push({ sources: src, rules: [] });
         } else if (b.type === 'stash') {
-            if (b.action === 'pop') current = [...current, ...copy(stash[b.key] || [])];
-            else { stash[b.key] = copy(current); current = []; }
+            if (b.action === 'pop') current = [...current, ...copy(stash[b.key!] || [])];
+            else { stash[b.key!] = copy(current); current = []; }
         } else if (b.type === 'sort') {
             order = orderOf(b) || order;
         } else {
@@ -325,8 +338,9 @@ export const describeFeed = (record: any, look: FeedLookup = emptyLookup()): Fee
 };
 
 /** What `getFeedDetails` must look up for the rules: lists, accounts, posts, feeds. */
-export const feedRuleRefs = (record: any) => {
-    const blocks: any[] = Array.isArray(record?.skyfeedBuilder?.blocks) ? record.skyfeedBuilder.blocks : [];
+export const feedRuleRefs = (rec: unknown) => {
+    const record = rec as FeedRecord;
+    const blocks: SkyfeedBlock[] = Array.isArray(record?.skyfeedBuilder?.blocks) ? record.skyfeedBuilder.blocks : [];
     const lists = new Set<string>(), dids = new Set<string>(), posts = new Set<string>(), feeds = new Set<string>();
     for (const b of blocks) {
         if (!b || typeof b !== 'object') continue;

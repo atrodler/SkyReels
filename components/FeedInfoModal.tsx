@@ -4,7 +4,7 @@ import { useOpeningSlide } from '../hooks/useOpeningSlide';
 import { useSheetDrag } from '../hooks/useSheetDrag';
 import { useBackState } from '../hooks/useBackState';
 import { Icons, linkifyText } from '../constants';
-import { User } from '../types';
+import { User, Feed } from '../types';
 import { getFeedDetails, getListPage, likeFeed, unlikeFeed } from '../services/atp';
 import { describeFeed, feedServiceName, FeedRule, FeedSource } from '../utils/feedRules';
 import { SharedFeed } from '../utils/share';
@@ -21,9 +21,9 @@ import { useStoreSetters } from '../store/useAppStore';
 interface FeedInfoModalProps {
   isOpen: boolean;
   onClose: () => void;
-  feed: any;
+  feed: Feed | null;
   /** The account's saved feeds (to show Saved / Pinned). */
-  savedFeeds?: any[];
+  savedFeeds?: Feed[];
   onCreatorClick?: (actor: string) => void;
   onToggleSave?: (feedUri: string) => void | Promise<void>;
   onTogglePin?: (feedUri: string) => void | Promise<void>;
@@ -45,6 +45,8 @@ type SubView =
  *  report sheet): kept on the feed object the back history holds, so back shows it as it was. */
 interface LeftUi { showDetails: boolean; view: SubView | null; scroll: number; like: { uri?: string; count: number } | null }
 const LEFT_UI = '__feedInfoUi';
+/** The feed object, with where the drawer was left kept on it (see `leaving`). */
+type FeedWithUi = Feed & { [LEFT_UI]?: LeftUi };
 /** Details already read, so a return shows them at once (and at the same height). */
 const detailsCache = new Map<string, Awaited<ReturnType<typeof getFeedDetails>>>();
 
@@ -70,7 +72,7 @@ const fmt = (n?: number) => (n ?? 0).toLocaleString('en-US');
 const shortPeriod = (p?: string) => (p ? p.replace(/^last /, '') : undefined);
 
 const Icon: React.FC<{ name: string; size?: number; className?: string }> = ({ name, size = 12, className = '' }) => {
-  const I = (Icons as any)[name] || Icons.Circle;
+  const I = Icons[name] || Icons.Circle;
   return <I size={size} className={className} />;
 };
 
@@ -390,8 +392,8 @@ const FeedInfoModal: React.FC<FeedInfoModalProps> = ({ isOpen, onClose, feed, sa
   useEffect(() => {
     if (!isOpen || !feed?.uri || shownUri.current === feed.uri) return;
     shownUri.current = feed.uri;
-    const left: LeftUi | undefined = feed[LEFT_UI];
-    if (left) delete feed[LEFT_UI];
+    const left: LeftUi | undefined = (feed as FeedWithUi)[LEFT_UI];
+    if (left) delete (feed as FeedWithUi)[LEFT_UI];
     setDetails(detailsCache.get(feed.uri) ?? null); setDetailsFailed(false);
     setLike(left?.like ?? null); setShowDetails(!!left?.showDetails); setView(left?.view ?? null); setSlideFrom(null);
     pendingScroll.current = left?.scroll || null;
@@ -423,13 +425,13 @@ const FeedInfoModal: React.FC<FeedInfoModalProps> = ({ isOpen, onClose, feed, sa
   const isPinned = savedOverride ? savedOverride.pinned : !!savedItem?.viewerState?.isPinned;
   const rules = details ? describeFeed(details.record, details.look) : null;
   const service = details || f.serviceDid ? feedServiceName(f.serviceDid) : '…';
-  const FallbackIcon = (Icons as any)[f.icon] || Icons.Hash;
+  const FallbackIcon = Icons[f.icon as string] || Icons.Hash;
 
   const status = !details
     ? { label: detailsFailed ? 'Unknown' : '…', cls: 'text-gray-400' }
     : details.isValid === false ? { label: 'Broken', cls: 'text-amber-400' }
       : details.isOnline ? { label: '● Online', cls: 'text-green-400' } : { label: '● Offline', cls: 'text-red-400' };
-  const created = monthYear(details?.record?.createdAt || f.created);
+  const created = monthYear((details?.record?.createdAt || f.created) as string | undefined);
 
   const toggleLike = async () => {
     if (!f.cid && !likeUri) return;
@@ -439,16 +441,16 @@ const FeedInfoModal: React.FC<FeedInfoModalProps> = ({ isOpen, onClose, feed, sa
       try { await unlikeFeed(likeUri); } catch { setLike(before); }
     } else {
       setLike({ uri: 'pending', count: likeCount + 1 });
-      try { const uri = await likeFeed(f.uri, f.cid); setLike(l => ({ uri, count: l?.count ?? likeCount + 1 })); }
+      try { const uri = await likeFeed(f.uri, f.cid!); setLike(l => ({ uri, count: l?.count ?? likeCount + 1 })); }
       catch { setLike(before); }
     }
   };
   const toggleSave = () => { setSavedOverride({ saved: !isSaved, pinned: isSaved ? false : isPinned }); onToggleSave?.(f.uri); };
   const togglePin = () => { setSavedOverride({ saved: true, pinned: !isPinned }); onTogglePin?.(f.uri); };
-  const share = () => onShare?.({ uri: f.uri, name: f.name, avatar: f.avatar, creatorHandle: f.creatorHandle, creatorDid: f.creatorDid });
+  const share = () => onShare?.({ uri: f.uri, name: f.name!, avatar: f.avatar, creatorHandle: f.creatorHandle, creatorDid: f.creatorDid });
   /** Before something takes the user out of the drawer: back will show it as it is now. */
   const leaving = () => {
-    if (feed) feed[LEFT_UI] = { showDetails, view, scroll: mainScrollRef.current?.scrollTop ?? 0, like } as LeftUi;
+    if (feed) (feed as FeedWithUi)[LEFT_UI] = { showDetails, view, scroll: mainScrollRef.current?.scrollTop ?? 0, like } as LeftUi;
   };
   const openCreator = (actor: string) => { leaving(); onCreatorClick?.(actor); };
   const openFeed = onOpenFeed && ((uri: string) => { leaving(); onOpenFeed(uri); });
@@ -456,9 +458,9 @@ const FeedInfoModal: React.FC<FeedInfoModalProps> = ({ isOpen, onClose, feed, sa
     leaving();
     setReportTarget({
       kind: 'feed',
-      subject: { kind: 'record', uri: f.uri, cid: f.cid },
+      subject: { kind: 'record', uri: f.uri, cid: f.cid! },
       collection: 'app.bsky.feed.generator',
-      preview: { name: f.name, avatarUrl: f.avatar },
+      preview: { name: f.name!, avatarUrl: f.avatar },
     });
     onClose();
   };
@@ -577,7 +579,7 @@ const FeedInfoModal: React.FC<FeedInfoModalProps> = ({ isOpen, onClose, feed, sa
           : <div className="w-14 h-14 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-center text-white shrink-0"><FallbackIcon size={26} /></div>}
         <div className="min-w-0 flex-1">
           <h2 className="text-[19px] font-black text-white leading-tight truncate">{f.name}</h2>
-          <button data-feed-creator onClick={() => openCreator(f.creatorDid || f.creatorHandle)} className="flex items-center gap-1.5 mt-1 max-w-full min-w-0 active:opacity-60">
+          <button data-feed-creator onClick={() => openCreator((f.creatorDid || f.creatorHandle)!)} className="flex items-center gap-1.5 mt-1 max-w-full min-w-0 active:opacity-60">
             <img src={avatarOr(f.creatorAvatar)} alt="" className="w-4 h-4 rounded-full shrink-0" />
             {f.creatorName && <span className="text-[11px] text-gray-300 font-bold truncate shrink">{f.creatorName}</span>}
             <span className="text-[11px] text-blue-400 truncate">@{f.creatorHandle}</span>

@@ -5,13 +5,16 @@
  * If that happens again within a short while (a real network problem), the error screen shows instead, so it never
  * reloads in a loop.
  */
+
+import type { ErrorLike } from '../types';
+
 const RELOADED_AT = 'skyreels_new_version_reload';
 const AGAIN_AFTER_MS = 20_000;
 
 /** The error a browser gives when a part of the app (a JS file loaded later) can't be loaded. */
 export const isMissingPartError = (error: unknown) =>
     /dynamically imported module|Importing a module script failed|error loading dynamically imported module|Unable to preload CSS/i
-        .test(String((error as any)?.message ?? error ?? ''));
+        .test(String((error as ErrorLike)?.message ?? error ?? ''));
 
 let reloading = false;
 /** Reloads the page for the new version, unless it just did; says whether it is reloading. */

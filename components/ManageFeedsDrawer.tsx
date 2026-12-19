@@ -3,20 +3,21 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useOpeningSlide } from '../hooks/useOpeningSlide';
 import { useSheetDrag } from '../hooks/useSheetDrag';
+import type { Feed } from '../types';
 import { Icons } from '../constants';
 
 interface ManageFeedsDrawerProps {
     isOpen: boolean;
     onClose: () => void;
-    feeds: any[];
-    onFeedsChange: (feeds: any[]) => void;
-    onFeedInfo?: (feed: any) => void;
+    feeds: Feed[];
+    onFeedsChange: (feeds: Feed[]) => void;
+    onFeedInfo?: (feed: Feed) => void;
     onFeedSelect?: (feedName: string) => void;
     /** Opens Home's Following feed. */
     onOpenFollowing?: () => void;
     onDiscoverFeeds?: () => void;
     /** Called when the drawer closes with feeds pinned, unpinned, moved or removed: the new list and the feeds it opened with. */
-    onSave?: (feeds: any[], openedWith: any[]) => void;
+    onSave?: (feeds: Feed[], openedWith: Feed[]) => void;
 }
 
 /** Home's Following feed, listed first (owner 2026-12-16): it can be opened and its info seen, never edited or
@@ -24,10 +25,10 @@ interface ManageFeedsDrawerProps {
 const FOLLOWING_FEED = {
     id: 'following', kind: 'following', name: 'Following', icon: 'Users',
     description: 'Posts from the people you follow.',
-};
+} as Feed; // No uri: it is not a Bluesky feed.
 
 /** What is stored: order, pins, which feeds. */
-const layoutOf = (feeds: any[]) => JSON.stringify(feeds.map(f => [f.uri ?? f.id, !!f.viewerState?.isPinned]));
+const layoutOf = (feeds: Feed[]) => JSON.stringify(feeds.map(f => [f.uri ?? f.id, !!f.viewerState?.isPinned]));
 
 const ManageFeedsDrawer: React.FC<ManageFeedsDrawerProps> = ({ isOpen, onClose, feeds, onFeedsChange, onFeedInfo, onFeedSelect, onOpenFollowing, onDiscoverFeeds, onSave }) => {
     const [isRendered, setIsRendered] = useState(false);
@@ -38,8 +39,8 @@ const ManageFeedsDrawer: React.FC<ManageFeedsDrawerProps> = ({ isOpen, onClose, 
     const [selectedFeedIds, setSelectedFeedIds] = useState<Set<string>>(new Set());
 
     // Undo / Snapshot State
-    const initialFeedsRef = useRef<any[]>([]);
-    const openedWithRef = useRef<any[]>([]);
+    const initialFeedsRef = useRef<Feed[]>([]);
+    const openedWithRef = useRef<Feed[]>([]);
     const feedsRef = useRef(feeds);
     feedsRef.current = feeds;
 
@@ -78,7 +79,7 @@ const ManageFeedsDrawer: React.FC<ManageFeedsDrawerProps> = ({ isOpen, onClose, 
     useSheetDrag(drawerRef, isRendered && draggedIndex === null, onClose);
 
     // ... (rest of logic remains same) ...
-    const getSortedFeeds = (currentFeeds: any[]) => {
+    const getSortedFeeds = (currentFeeds: Feed[]) => {
         const followingFeed = currentFeeds.find(f => f.id === 'feed1');
         const pinnedFeeds = currentFeeds.filter(f => f.viewerState?.isPinned && f.id !== 'feed1');
         const unpinnedFeeds = currentFeeds.filter(f => !f.viewerState?.isPinned && f.id !== 'feed1');
@@ -179,12 +180,12 @@ const ManageFeedsDrawer: React.FC<ManageFeedsDrawerProps> = ({ isOpen, onClose, 
         if (!isManageMode) onClose();
     };
 
-    const handleFeedClick = (feed: any) => {
+    const handleFeedClick = (feed: Feed) => {
         if (isManageMode) {
             if (feed.id !== 'feed1') toggleSelection(feed.id);
         } else {
             if (onFeedSelect) {
-                onFeedSelect(feed.name);
+                onFeedSelect(feed.name!);
                 onClose();
             }
         }
@@ -205,7 +206,7 @@ const ManageFeedsDrawer: React.FC<ManageFeedsDrawerProps> = ({ isOpen, onClose, 
         if (name.includes('video') || name.includes('reel') || name.includes('media')) return Icons.Play;
         if (name.includes('news')) return Icons.Newspaper;
         if (name.includes('hot') || name.includes('trend')) return Icons.Flame;
-        return (Icons as any)[defaultIcon] || Icons.Hash;
+        return Icons[defaultIcon] || Icons.Hash;
     };
 
     const getBulkActionState = () => {
@@ -264,7 +265,7 @@ const ManageFeedsDrawer: React.FC<ManageFeedsDrawerProps> = ({ isOpen, onClose, 
                             </div>
                         </div>
                         {feeds.map((feed, index) => {
-                            const Icon = getFeedIcon(feed.name, feed.icon);
+                            const Icon = getFeedIcon(feed.name!, feed.icon!);
                             const isPinned = feed.viewerState?.isPinned;
                             const isSelected = selectedFeedIds.has(feed.id);
                             const isDraggingItem = draggedIndex === index;

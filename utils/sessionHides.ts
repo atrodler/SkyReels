@@ -4,6 +4,7 @@
 // answers are fresh. Undoing (unmute / unblock) takes the account out again.
 import { useSyncExternalStore } from 'react';
 import type { Post } from '../types';
+import type { RawPostRecord } from '../services/mappers';
 
 let authors = new Set<string>();
 let threads = new Set<string>();
@@ -16,7 +17,7 @@ export const showAuthorAgain = (did: string) => { if (!authors.has(did)) return;
 export const hideThreadNow = (rootUri: string) => { threads = new Set(threads).add(rootUri); changed(); };
 
 /** The thread a post belongs to: its root, or the post itself when it is not a reply. */
-export const threadRootOf = (post: Post): string => (post.raw as any)?.record?.reply?.root?.uri ?? post.uri;
+export const threadRootOf = (post: Post): string => (post.raw?.record as RawPostRecord | undefined)?.reply?.root?.uri ?? post.uri;
 
 const isHidden = (post: Post) => authors.has(post.author.id) || threads.has(threadRootOf(post));
 

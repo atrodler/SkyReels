@@ -18,10 +18,11 @@ export interface SettingItem {
     icon: string;
     description?: string;
     kind: 'toggle' | 'choice' | 'page' | 'action' | 'link';
-    value?: any;
+    value?: unknown;
     options?: Option[];
     /** Toggle → new boolean; choice → option value; page/action/link → true. */
-    onSelect?: (value: any) => void;
+    // Method syntax: each row's handler takes its own kind of value (boolean, an option's value...).
+    onSelect?(value: unknown): void;
     danger?: boolean;
     /** Waiting for the stored value. */
     loading?: boolean;
@@ -53,7 +54,7 @@ const Toggle: React.FC<{ on: boolean; disabled?: boolean }> = ({ on, disabled })
 );
 
 export const SettingRow: React.FC<{ item: SettingItem; isLast: boolean; expanded: boolean; onExpand: (id: string | null) => void }> = ({ item, isLast, expanded, onExpand }) => {
-    const Icon = (Icons as any)[item.icon] || Icons.Settings;
+    const Icon = Icons[item.icon] || Icons.Settings;
     const disabled = !!item.loading;
     const selected = item.options?.find(o => o.value === item.value);
 
@@ -120,7 +121,7 @@ export const SettingRow: React.FC<{ item: SettingItem; isLast: boolean; expanded
                     <div role="listbox" aria-label={item.label} className="flex gap-[3px] p-[3px] rounded-[12px] bg-black/70 border border-white/[0.06]">
                         {item.options!.map(option => {
                             const isSelected = option.value === item.value;
-                            const OptionIcon = (Icons as any)[option.icon] || Icons.Circle;
+                            const OptionIcon = Icons[option.icon] || Icons.Circle;
                             return (
                                 <button
                                     key={option.value}
@@ -155,7 +156,7 @@ export const SettingRow: React.FC<{ item: SettingItem; isLast: boolean; expanded
 };
 
 export const Section: React.FC<{ title: string; icon: string; children: React.ReactNode }> = ({ title, icon, children }) => {
-    const SectionIcon = (Icons as any)[icon] || Icons.List;
+    const SectionIcon = Icons[icon] || Icons.List;
     return (
         <div className="animate-slide-up">
             <div className="px-2 pt-[3px] mb-1 flex items-center gap-1.5 opacity-60">

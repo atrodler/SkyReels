@@ -19,13 +19,13 @@ import { ConversationFilter, ConversationFilterSegment, ConversationGroups, Dele
 import NewMessageDrawer from './NewMessageDrawer';
 import { blockUser } from '../services/atp';
 import { isDemoId } from '../services/demoChat';
-import { Conversation, ChatMessage, User, Post } from '../types';
+import { Conversation, ChatMessage, User, Post, ErrorLike } from '../types';
 import { lazyOnOpen } from '../utils/lazyOnOpen';
 const EmojiDrawer = lazyOnOpen(() => import('./EmojiDrawer'));
 
 /** Why Bluesky didn't open a chat, in words (its errors are technical). */
-const startChatErrorText = (e: any) => {
-    const text = String(e?.message ?? '');
+const startChatErrorText = (e: unknown) => {
+    const text = String((e as ErrorLike)?.message ?? '');
     if (/follow/i.test(text)) return 'They only take messages from people they follow';
     if (/disabled|not accept|none/i.test(text)) return "They don't take messages";
     if (/block/i.test(text)) return "You can't message this account";
@@ -105,7 +105,7 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
     /** Set below, once `useGestures` exists. */
     const refreshFromDockRef = useRef<() => unknown>(() => {});
 
-    useBackState<any>('chat', {
+    useBackState('chat', {
         kind: 'overlay', tab: 2, key: activeConvo?.id ?? '', value: activeConvo,
         restore: (convo) => setActiveConvo(convo ?? null),
     });
@@ -197,7 +197,7 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
                             if (prev.find(c => c.id === newConvo.id)) return prev;
                             return [newConvo, ...prev];
                         });
-                    } catch (e: any) {
+                    } catch (e) {
                         // Shown on the list (the "Opening chat" screen closes right away).
                         console.error("Failed to start chat", e);
                         showListError(startChatErrorText(e), 4500);

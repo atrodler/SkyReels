@@ -9,7 +9,7 @@ import { User } from '../types';
 import ProfileGlow, { PROFILE_GLOW_HEIGHT, useGlow } from './ProfileGlow';
 import ProfileSummary, { PROFILE_ACTION_BUTTON, PROFILE_ACTION_ICON, profileMainButton } from './ProfileSummary';
 import UserHandle from './UserHandle';
-import { agent, getProfile, prefetchProfile, recentProfile } from '../services/atp';
+import { agent, getProfile, prefetchProfile, recentProfile, type LibraryList } from '../services/atp';
 import { useFollowMutation, useUnfollowMutation } from '../hooks/useQueries';
 import { profileStatusOf, hidesPosts, statsModeOf, ProfileStatusCard, MutedStrip } from './ProfileStatus';
 interface UserCardModalProps {
@@ -20,7 +20,7 @@ interface UserCardModalProps {
     onOpenIdentityDetails?: (user: User) => void;
     onNavigateToProfile?: (user: User) => void;
     /** A moderation list that mutes / blocks this account (ProfileStatus). */
-    onOpenList?: (list: any) => void;
+    onOpenList?: (list: LibraryList) => void;
     onMessageUser?: (user: User) => void;
     onUserClick?: (user: User) => void;
     onOpenLinks?: (user: User) => void;

@@ -123,7 +123,7 @@ const ReportDrawer: React.FC = () => {
         const bsky: Service = { did: BSKY_LABELER_DID, name: 'Bluesky Moderation Service', handle: 'moderation.bsky.app' };
         // Messages are always reviewed by Bluesky.
         if (kind === 'message' || !views) return [bsky];
-        const list = (views as any[]).filter(v => v.creator?.did === BSKY_LABELER_DID || serviceAccepts(v, kind, target?.collection)).map(v => ({
+        const list = views.filter(v => v.creator?.did === BSKY_LABELER_DID || serviceAccepts(v, kind, target?.collection)).map(v => ({
             did: v.creator.did,
             name: v.creator.displayName || v.creator.handle,
             handle: v.creator.handle,

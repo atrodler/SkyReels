@@ -1,21 +1,21 @@
-import { Suspense, lazy, useState } from 'react';
+import { Suspense, lazy, useState, type ComponentType } from 'react';
 
-type DrawerProps = { isOpen: boolean; [prop: string]: any };
-type Loader = () => Promise<{ default: any }>;
+type DrawerProps = { isOpen: boolean };
+type Loader<P> = () => Promise<{ default: ComponentType<P> }>;
 
-const loaders: Loader[] = [];
+const loaders: (() => Promise<unknown>)[] = [];
 
 /**
  * A drawer whose code is not part of the first download. Until it first opens it renders nothing, exactly like a
  * closed drawer; once opened it stays mounted so its closing animation and state work as before.
  * `preloadLazyDrawers()` fetches them all when the app is idle, so the first opening never waits for the network.
  */
-export const lazyOnOpen = (load: Loader) => {
-    let promise: ReturnType<Loader> | null = null;
+export const lazyOnOpen = <P extends DrawerProps>(load: Loader<P>) => {
+    let promise: ReturnType<Loader<P>> | null = null;
     const once = () => (promise ??= load());
     loaders.push(once);
-    const Inner: any = lazy(once);
-    const LazyDrawer = (props: DrawerProps) => {
+    const Inner = lazy(once) as unknown as ComponentType<P>;
+    const LazyDrawer = (props: P) => {
         const [opened, setOpened] = useState(false);
         if (props.isOpen && !opened) setOpened(true);
         if (!opened && !props.isOpen) return null;
@@ -27,7 +27,8 @@ export const lazyOnOpen = (load: Loader) => {
 /** Downloads every lazy drawer once the app has started and is idle. */
 export const preloadLazyDrawers = () => {
     const run = () => loaders.forEach((l) => l().catch(() => { /* retried on open */ }));
-    const idle = (window as any).requestIdleCallback as ((cb: () => void, o?: { timeout: number }) => void) | undefined;
+    // Not in every browser (Safari): `window.requestIdleCallback` may be missing.
+    const idle = (window as Partial<Pick<Window, 'requestIdleCallback'>>).requestIdleCallback;
     const t = setTimeout(() => (idle ? idle(run, { timeout: 4000 }) : run()), 2500);
     return () => clearTimeout(t);
 };

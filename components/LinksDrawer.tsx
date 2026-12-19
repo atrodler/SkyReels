@@ -2,7 +2,7 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useOpeningSlide } from '../hooks/useOpeningSlide';
 import { useExpandableSheet, SHEET_FULL_HEIGHT } from '../hooks/useExpandableSheet';
-import { Icons } from '../constants';
+import { Icons, type IconType } from '../constants';
 import { useProfileLinks } from '../hooks/useProfileLinks';
 
 import { User } from '../types';
@@ -38,7 +38,7 @@ const LinksDrawer: React.FC<LinksDrawerProps> = ({ isOpen, onClose, user, onHand
     const expanded = useExpandableSheet(drawerRef, listRef, isRendered, onClose);
 
     const gathered = useProfileLinks(user);
-    type Row = { key: string; title: string; detail: string; icon: any; color: string; badge: string; href?: string; open?: () => void };
+    type Row = { key: string; title: string; detail: string; icon: IconType; color: string; badge: string; href?: string; open?: () => void };
     // The badge says what kind of thing it is (owner 2026-12-16: "From a post" only repeated the section's title).
     const linkRow = (l: { url: string; fromPost: boolean }): Row => {
         const clean = l.url.replace(/^https?:\/\//i, '').replace(/\/$/, '');

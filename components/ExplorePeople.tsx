@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { followLabel } from '../utils/followLabel';
 import { Icons } from '../constants';
 import type { User } from '../types';
-import type { SuggestedStarterPack } from '../services/atp';
+import type { SuggestedStarterPack, LibraryList } from '../services/atp';
 import { useFollowMutation, useUnfollowMutation, useSuggestedPeopleQuery, useSuggestedStarterPacksQuery } from '../hooks/useQueries';
 
 /*
@@ -122,7 +122,7 @@ const Skeleton = () => (
     </div>
 );
 
-export const ExplorePeople: React.FC<{ enabled: boolean; onUserClick?: (u: User) => void; onOpenPack?: (list: any) => void }> = ({ enabled, onUserClick, onOpenPack }) => {
+export const ExplorePeople: React.FC<{ enabled: boolean; onUserClick?: (u: User) => void; onOpenPack?: (list: LibraryList) => void }> = ({ enabled, onUserClick, onOpenPack }) => {
     const people = useSuggestedPeopleQuery(enabled);
     const packs = useSuggestedStarterPacksQuery(enabled);
     const [allPeople, setAllPeople] = useState(false);
@@ -152,7 +152,7 @@ export const ExplorePeople: React.FC<{ enabled: boolean; onUserClick?: (u: User)
                         <div className="mx-2 grid grid-cols-2 gap-2">
                             {shownPacks.map((p) => (
                                 <PackCard key={p.uri} pack={p} onOpen={() => onOpenPack?.({
-                                    id: p.listUri, uri: p.listUri, name: p.name, purpose: 'reference',
+                                    id: p.listUri, uri: p.listUri!, name: p.name, purpose: 'reference',
                                     count: p.count, creatorHandle: p.creatorHandle, description: p.description,
                                 })} />
                             ))}

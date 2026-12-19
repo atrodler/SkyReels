@@ -64,7 +64,7 @@ const GlobalModals: React.FC = () => {
             onClose={() => setSelectedFeedInfo(null)}
             feed={selectedFeedInfo}
             savedFeeds={feeds}
-            onShare={(feed: any) => { setShareTarget({ type: 'FEED', data: { ...feed, id: feed.uri } }); setShareDrawerOpen(true); }}
+            onShare={(feed: SharedFeed) => { setShareTarget({ type: 'FEED', data: { ...feed, id: feed.uri } }); setShareDrawerOpen(true); }}
             onOpenFeed={(uri: string) => { getFeedInfo(uri).then(setSelectedFeedInfo).catch(() => { }); }}
             onCreatorClick={actions.openFeedCreator}
             onToggleSave={actions.toggleSaveFeed}

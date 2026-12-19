@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Icons } from '../constants';
+import { Icons, type IconType } from '../constants';
 import { User } from '../types';
+import type { AppBskyGraphDefs } from '@atproto/api';
+import type { LibraryList } from '../services/atp';
 import { unmuteAccount, unblockAccount } from '../services/preferences';
 import { preferenceKeys } from '../hooks/usePreferences';
 import { queryKeys } from '../hooks/useQueries';
@@ -19,7 +21,7 @@ type Kind = 'deactivated' | 'suspended' | 'blocking' | 'blockedBy' | 'muted';
 interface ProfileStatus {
     kind: Kind;
     /** The moderation list that mutes / blocks them, when it is a list and not me. */
-    list?: { uri: string; name: string; [k: string]: any };
+    list?: AppBskyGraphDefs.ListViewBasic & { creator?: { handle?: string } };
 }
 
 /** Why a profile is hidden or flagged, or null when it shows as usual. My own profile never is. */
@@ -73,7 +75,7 @@ export const useUndoStatus = (user: User) => {
     };
 };
 
-const TEXT: Record<Exclude<Kind, 'muted'>, { icon: any; tone: string; title: string; body: string }> = {
+const TEXT: Record<Exclude<Kind, 'muted'>, { icon: IconType; tone: string; title: string; body: string }> = {
     deactivated: { icon: Icons.Moon, tone: 'bg-white/10 text-gray-300', title: 'This account is deactivated', body: 'Its owner turned it off for now. It may come back; its posts are hidden until then.' },
     suspended: { icon: Icons.ShieldX, tone: 'bg-red-500/15 text-red-400', title: 'This account is suspended', body: "Bluesky's moderation took it down for breaking the rules. Its posts can't be seen." },
     blocking: { icon: Icons.Ban, tone: 'bg-red-500/15 text-red-400', title: 'You blocked this account', body: "You don't see each other's posts, and they can't reply to you or follow you." },
@@ -81,7 +83,7 @@ const TEXT: Record<Exclude<Kind, 'muted'>, { icon: any; tone: string; title: str
 };
 
 /** The glass card in place of the posts (all kinds but a mute). `compact`: the profile card's smaller one. */
-export const ProfileStatusCard: React.FC<{ status: ProfileStatus; user: User; compact?: boolean; onOpenList?: (list: any) => void }> = ({ status, user, compact, onOpenList }) => {
+export const ProfileStatusCard: React.FC<{ status: ProfileStatus; user: User; compact?: boolean; onOpenList?: (list: LibraryList) => void }> = ({ status, user, compact, onOpenList }) => {
     const { busy, unblock } = useUndoStatus(user);
     if (status.kind === 'muted') return null;
     const t = TEXT[status.kind];
@@ -116,7 +118,7 @@ export const ProfileStatusCard: React.FC<{ status: ProfileStatus; user: User; co
 };
 
 /** A muted profile: a strip above its posts, which still show. */
-export const MutedStrip: React.FC<{ status: ProfileStatus; user: User; onOpenList?: (list: any) => void }> = ({ status, user, onOpenList }) => {
+export const MutedStrip: React.FC<{ status: ProfileStatus; user: User; onOpenList?: (list: LibraryList) => void }> = ({ status, user, onOpenList }) => {
     const { busy, unmute } = useUndoStatus(user);
     if (status.kind !== 'muted') return null;
     const list = status.list;
