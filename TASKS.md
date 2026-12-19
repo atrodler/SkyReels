@@ -21,7 +21,7 @@
 
 **The owner's list (2026-12-19) is in `docs/plans/main-branch.md`:** what `main` deletes (kept in `testing`) and what else changes with it. Already done in `testing` 2026-12-19: `.env.example`, `metadata.json`, `scripts/convert-icons.js`, `scripts/patch_tags.mjs`, `lint-staged` deleted; every testing file in `tests/`; `package.json` rewritten. Also done 2026-12-19 (owner approved): the app's code in `src/`, `src/components/` in folders by part of the app (*Folder layout* in `CLAUDE.md`). Also done 2026-12-19: `README.md` and `DOCUMENTATION.md` rewritten from the current code (README's development note is one marked block, easy to drop in `main`); `docs/specs/` improved: `README.md` index and how a spec is written, a Code / Designs header on each spec, `messages.md` and `settings.md` split into sections, and a *Behaviour checklist* at the end of each spec from the test names (regenerate by hand when tests change). The Android template tests (`ExampleUnitTest`, `ExampleInstrumentedTest`) and their test dependencies in `android/app/build.gradle` deleted too (owner 2026-12-19).
 
-- **`main` gets only what the app needs.** Everything unnecessary is deleted there: **no tests, no screenshots** (`tests/`, `tests/__screenshots__/`, Playwright / Vitest config and their dependencies), no old mockups or the scripts that drew them, no plans or history notes.
+- **`main` gets only what the app needs.** Everything unnecessary is deleted there (list in `docs/plans/main-branch.md`). **Changed 2026-12-19 (owner): `tests/` stays in `main` too** (the automatic checks of the specs). Waiting for the owner: keep it as `tests/` (recommended) or move the test files into `docs/specs/`.
 - **`testing` stays as it is and private:** tests, screenshots, design rounds and work notes live only there.
 - **Every Gemini reference removed** (code, comments, `.env.example`, `metadata.json`, docs).
 - **All folders reorganised** as clean and tidy as possible (e.g. the app's code under `src/`, `src/components/` in subfolders by area), checking that **every import and every path in configs points to the right file** (Vite, TypeScript, Capacitor, Cloudflare `wrangler.jsonc`, the service worker, the manifest, the APK workflow).
@@ -93,7 +93,7 @@ Planned as **round 1.1** in `docs/history/modernization-1.0.md` (owner 2026-12-1
 ## Lessons learned (keep in mind)
 
 - **Reproduce before fixing, and check that a test can fail.** Several "confirmed" bugs and passing tests turned out to be test mistakes. Look at the screenshots, not only pass/fail.
-- **CommentDrawer uses mock comments when the post URI contains "mock"** — keep that word out of test data.
+- **CommentDrawer loads nothing when the post URI contains "mock"** (an old guard; it shows an empty thread, never invented comments) — keep that word out of test data.
 - **A busy computer delivers synthetic touch events late** (up to seconds); `tests/swipe.spec.ts` measures real timing and retries. CDP `Input.dispatchTouchEvent` ignores the `timestamp` you pass.
 - **Browsers don't let you change scroll-snap speed**; `useSwipePager` turns it off during a touch gesture and animates the settle.
 - **`will-change: transform` drawers can keep text rasterized mid-animation**: transitions are disabled in tests for stable screenshots.

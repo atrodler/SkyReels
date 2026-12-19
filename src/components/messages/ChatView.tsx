@@ -349,7 +349,7 @@ const ChatView: React.FC<ChatViewProps> = ({
             <CornerGlow glow={peerGlow} corner="top-left" who="peer" />
             <CornerGlow glow={myGlow} corner="bottom-right" who="me" reach={80} opacity={0.9} />
 
-            {/* Header on the top grid (CLAUDE.md → Top controls layer): the global
+            {/* Header on the top grid (docs/specs/navigation.md → Top controls layer): the global
                 menu (x=12) and bell stay visible over it; back sits next to the menu. */}
             <div aria-hidden="true" className="absolute top-0 left-0 right-0 h-[64px] z-[201] bg-gradient-to-b from-black/75 to-transparent pointer-events-none" />
             <div className="absolute top-[7px] left-[60px] right-[60px] z-[202] flex items-center gap-2">

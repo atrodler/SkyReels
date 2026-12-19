@@ -122,7 +122,7 @@ Settings → Advanced → **Demo Messages** mixes fake chats and requests into M
 - Components call `src/services/chat.ts`, which keeps demo conversations away from Bluesky: nothing is sent.
 - Turning the setting on fills Messages right away.
 
-It is a development aid: `main` drops it (`docs/plans/main-branch.md` in `testing`).
+It is a development aid, not part of the released app.
 
 <!-- behaviour-checklist:start -->
 ## Behaviour checklist

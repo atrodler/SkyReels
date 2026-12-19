@@ -6,7 +6,7 @@ import sharp from 'sharp';
 import { mockBluesky, BOB, ALICE, mockPost } from './mockBluesky';
 
 /**
- * How heavy the app is (plan for 1.0, phase 0: docs/history/modernization-1.0.md). Not part of the normal suite:
+ * How heavy the app is (measured since 2026-12-14; budgets in this file). Not part of the normal suite:
  * `npm run perf`. It builds a long feed of real-size photos, then measures the start, a walk through 40 posts and
  * a tour of every tab and the main drawers: the memory of all the browser's processes (what Chrome's task manager
  * shows), the JS heap, DOM nodes, elements with a blur, and the size of the built files. The numbers are written to

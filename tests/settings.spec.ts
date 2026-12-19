@@ -471,7 +471,7 @@ test('full screen from the post menu works like holding a finger on the post, an
   await postMenu(page).getByRole('radio', { name: 'Next' }).click();
   await postMenu(page).getByRole('button', { name: 'Full screen' }).click();
   await expect(postMenu(page)).toHaveCount(0);
-  // Focus mode: the dock hides (it keeps its size, see CLAUDE.md); no browser full screen.
+  // Focus mode: the dock hides (it keeps its size, docs/specs/navigation.md); no browser full screen.
   await expect(page.locator('div[class*="z-[66]"]').first()).toHaveAttribute('data-hidden', /.*/);
   expect(await page.evaluate(() => !!document.fullscreenElement)).toBe(false);
   // The photo moves on by itself after 6 seconds, also in full screen.

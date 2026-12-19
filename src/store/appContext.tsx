@@ -5,7 +5,7 @@ import type { FollowsDrawer } from '../hooks/useFollowsDrawer';
 
 /**
  * What App owns and the rest of the app uses, read from here instead of being passed by hand through every layer
- * (round 1.1 phase B, TASKS 5.3): a new viewer or drawer can't forget one (2026-12-16: the quoted post viewer
+ * (2026-12-19): a new viewer or drawer can't forget one (2026-12-16: the quoted post viewer
  * opened profiles with nothing because one prop was missing).
  *
  * Two contexts:

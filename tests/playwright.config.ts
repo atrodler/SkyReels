@@ -23,7 +23,7 @@ export default defineConfig({
   snapshotPathTemplate: '{testDir}/__screenshots__/linux/{projectName}/{arg}{ext}',
   fullyParallel: false,
   // One browser at a time by default: parallel runs time out on low-end machines (the owner's PC).
-  // Cloud sessions can run several: PW_WORKERS=3 npm run test:ui (TASKS 6.2).
+  // Cloud sessions can run several: PW_WORKERS=3 npm run test:ui.
   workers: Number(process.env.PW_WORKERS) || 1,
   timeout: 120_000,
   reporter: [['list'], ['html', { open: 'never', outputFolder: './report' }]],
@@ -47,7 +47,7 @@ export default defineConfig({
   },
   projects: [
     { name: 'mobile', testIgnore: /perf\.spec/, use: { viewport: { width: 390, height: 844 }, hasTouch: true } },
-    // How heavy the app is (`npm run perf`, docs/history/modernization-1.0.md); not part of the normal suite.
+    // How heavy the app is (`npm run perf`); not part of the normal suite.
     { name: 'perf', testMatch: /perf\.spec/, use: { viewport: { width: 390, height: 844 }, hasTouch: true } },
     // Session logic doesn't depend on the screen size: mobile is enough for it.
     { name: 'desktop', testMatch: /visual/, use: { viewport: { width: 1280, height: 800 } } },

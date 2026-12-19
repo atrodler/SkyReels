@@ -14,49 +14,65 @@ SkyReels/
 ├── .husky/ .................. git hook: type check + unit tests before each commit
 ├── src/services/
 │   └── demoChat.ts .......... demo conversations (Settings → Advanced); not real data
-├── tests/ ................... everything for testing, in one folder:
-│   ├── playwright.config.ts   screen tests' setup
-│   ├── vitest.config.ts       unit tests' setup
-│   ├── knip.json              unused code finder's setup
-│   ├── mockBluesky.ts         the fake Bluesky the tests talk to
-│   ├── *.spec.ts              screen and behaviour tests
-│   ├── unit/                  unit tests
-│   ├── fixtures/              test videos
-│   └── __screenshots__/       approved screenshots
 └── docs/
     ├── plans/ ............... plans (this file included)
     ├── history/ ............. done tasks, old session notes, finished plans
     └── design/ .............. mockups and the scripts that draw them (see *Mockups* below)
 ```
 
-`docs/specs/` **stays in `main`**: it is what another person or AI reads to keep the app consistent.
+**Kept in `main` too** (owner 2026-12-19): `docs/specs/` (what another person or AI reads to keep the app consistent)
+and **`tests/`** (the automatic checks that every behaviour in the specs still works: specs, fake Bluesky, unit tests,
+fixtures, screenshots and their three configs). The owner also asked whether the tests could live inside
+`docs/specs/`; see TASKS section 0 for that decision.
 
-## What else changes in `main` when those are deleted
+## What else changes in `main` (not just deleting files)
 
-Deleting the files is not enough: these places point at them and must be changed in the same step, or the build,
-`npm install` or the app breaks.
+Deleting the files is not enough: these places use or point at them and must be changed in the same step, or the
+build, `npm install`, the tests or the documentation break. Everything marked *(done in testing)* was already fixed
+in `testing` on 2026-12-19, so `main` needs nothing more for it.
 
-- **`src/services/demoChat.ts`** is used by `src/services/chat.ts` (every chat action asks `isDemoId` first),
-  `src/components/messages/ActivityTab.tsx` and `src/components/messages/ChatView.tsx` (`isDemoId`), and the setting in
-  `src/utils/deviceSettings.ts` (`demoMessages`) shown in Settings → Advanced. In `main`: chat actions call Bluesky
-  directly, the setting and its row go, and nothing else in the chat changes.
-- **`package.json`**: remove the scripts `test`, `test:unit`, `test:ui`, `test:ui:update`, `perf`, `knip` and
-  `prepare` (husky); remove the devDependencies used only for testing: `@playwright/test`, `vitest`, `husky`,
-  `sharp` (only `tests/perf.spec.ts` and `scripts/make-icons.mjs` use it; keep it if the icon script stays).
-- **`package-lock.json`**: not edited by hand; `npm install` rewrites it after `package.json` changes.
-- **`.gitignore`**: remove the testing lines (`tests/results`, `tests/report`, and the old `test-results`,
-  `playwright-report`) and the Claude lines.
-- **`README.md`**: remove the marked block at the end (`<!-- Development branch only (removed in main): -->` and the
-  note under it, which points to `CLAUDE.md` and `TASKS.md`).
-- **`DOCUMENTATION.md`**: remove the `demoChat.ts` row and "Demo conversations are answered locally" from the
-  `chat.ts` row (§7), and "Demo Messages is an explicit, labelled setting" (§19); "demo messages" from the
-  `deviceSettings.ts` row (§10).
-- **`src/utils/deviceSettings.ts`**: remove the "Demo Messages" setting (`demoMessages`) and its row in Settings →
-  Advanced (with `demoChat.ts`, see above).
-- **`docs/specs/`**: links to `docs/design/`, `docs/plans/`, `docs/history/` or `tests/` become plain text (or are
-  removed); `messages.md` loses its *Demo conversations* section; the *Behaviour checklist* sections stay (they say
-  what must keep working) but their line about `tests/` changes, and `docs/specs/README.md`'s table of tests goes.
-- **Cloudflare**: it builds `testing` today; `main` needs its own build set up (same `wrangler.jsonc`).
+**1. Demo Messages (`src/services/demoChat.ts`)** — the only deletion that changes the app's code:
+- `src/services/chat.ts`: every chat action asks `isDemoId` first; it calls Bluesky directly instead.
+- `src/components/messages/ActivityTab.tsx` and `ChatView.tsx`: their `isDemoId` checks go.
+- `src/utils/deviceSettings.ts`: the `demoMessages` setting goes; `src/components/settings/SettingsDrawer.tsx`: its
+  row in Settings → Advanced goes.
+- `src/App.tsx` + `src/hooks/useQueries.ts`: `useUnreadChatsQuery(…, withDemo)` and `countUnreadChats(withDemo)` lose
+  their demo argument (the dock's red dot).
+- `tests/messages.spec.ts`: the two Demo Messages tests go (and their lines in `docs/specs/messages.md`'s checklist).
+- `DOCUMENTATION.md`: the `demoChat.ts` row; "Demo conversations are answered locally" in the `chat.ts` row (§7);
+  "demo messages" in the `deviceSettings.ts` row (§10); "Demo Messages is an explicit, labelled setting" (§19).
+- `docs/specs/messages.md`: the *Demo conversations* section; `docs/specs/README.md`: "The one exception, Demo
+  Messages, is an explicit setting".
+- Then: type check, unit tests, the Messages and Settings tests, and a look at Messages and Settings → Advanced.
+
+**2. The git hook (`.husky/`)**:
+- `package.json`: the `prepare` script (`husky`) and the `husky` devDependency go; `npm install` rewrites
+  `package-lock.json` (never edited by hand). The test scripts and their devDependencies (`@playwright/test`,
+  `vitest`, `sharp`) **stay**, because `tests/` stays.
+
+**3. `.gitignore`**: the old lines `test-results` and `playwright-report` and the Claude lines go;
+`tests/results` and `tests/report` stay.
+
+**4. `README.md`**: the marked block at the end (`<!-- Development branch only (removed in main): -->` and the note
+under it, which points to `CLAUDE.md` and `TASKS.md`).
+
+**5. Knowledge that lives only in files `main` deletes** — move it before deleting, or it is lost:
+- `CLAUDE.md`: how to run the tests (commands, `PW_WORKERS`, screenshots only for Linux, never re-approving a
+  screenshot without reviewing it), development tips (the service worker in development, Vite reloading on a phone)
+  → `DOCUMENTATION.md` (a *Development* section). The pull-to-refresh description *(done in testing: copied into
+  `docs/specs/navigation.md`)*.
+- `TASKS.md` → *Lessons learned*: the technical lessons (scroll-snap speed, long press, z-index, `safeHref`, feed
+  position, IntersectionObserver, image limits, tests that wait for a state, …) → `DOCUMENTATION.md`.
+  Pending work and history stay out of `main`.
+
+**6. References to deleted files inside kept files**:
+- To `CLAUDE.md`, `TASKS.md`, `docs/plans/`, `docs/history/` in code comments, tests and specs *(done in testing)*.
+- To `docs/design/…` (about 180 mentions: code comments in ~55 files under `src/`, `scripts/make-icons.mjs`, tests and
+  every spec): they name the mockup a decision came from. They depend on the *Mockups* decision below: if `main`
+  keeps the new final mockups, the mentions are updated to them; if not, they become plain text (the design's name
+  and date, no path).
+
+**7. Cloudflare**: it builds `testing` today; `main` needs its own build set up (same `wrangler.jsonc`).
 
 ## Mockups (owner 2026-12-19)
 

@@ -264,7 +264,7 @@ const FeedItem: React.FC<FeedItemProps> = ({
         }
     }, [activePost?.id]);
 
-    // ── Stories (the ⚡ menu; Bluesky has none today, TASKS 1.0) ──
+    // ── Stories (the ⚡ menu; Bluesky has none today; kept for now, owner 2026-12-14) ──
     useEffect(() => {
         if (isActive && isStoryMode) {
             setCurrentStoryIndex(initialStoryIndex);
