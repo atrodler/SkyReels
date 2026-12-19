@@ -68,7 +68,7 @@ Measured by `npm run perf` (budgets that fail if it gets heavier; numbers per ph
 
 ## 5. Code health (invisible for users, fewer future bugs)
 
-Planned as **round 1.1** in `docs/plans/modernization-1.0.md` (owner 2026-12-16: do it when convenient), which adds: split `FeedItem.tsx` (first), and a smaller store.
+Planned as **round 1.1** in `docs/plans/modernization-1.0.md` (owner 2026-12-16: do it when convenient). Done 2026-12-19: phase A (`FeedItem.tsx` split) and E (`App.tsx` split). Next: B (fewer hand-passed props), C (smaller store), D (strict types).
 
 1. **Stricter types.** [13, 51] `@types/react` and `@types/react-dom` are installed and every error they showed is fixed (2026-12-14). Still `"strict": false`, so many values are `any`; turning strict on is a later, separate job.
 2. **`App.tsx` split** (done 2026-12-19: 1,366 → ~640 lines, see CLAUDE.md *Key files*). What is left there is the frame and the ~90 props built for `GlobalModals`: that goes with 5.3 (round 1.1 phase B).
@@ -123,6 +123,7 @@ Planned as **round 1.1** in `docs/plans/modernization-1.0.md` (owner 2026-12-16:
 - **After a scripted edit, read the diff**: a text that appears twice in a file can be replaced in the wrong place.
 
 ## Recently done
+- 2026-12-19: `FeedItem.tsx` split (round 1.1 phase A): 1,066 lines, many of them hundreds of characters long → ~650 readable lines + its parts in `components/feed/` and five hooks (see `docs/specs/feed.md`). Full suite 495 passed, every screenshot identical, perf within budget.
 - 2026-12-19: full suite (3 workers, 13.5 min): 495 passed, 2 skipped. `App.tsx` split from 1,366 to ~640 lines (round 1.1 phase E: the Home feed, back history, Escape, sideways swipes, dock taps, post openers, bookmarks, Followers drawer, settings, each in its own file); every screenshot identical, `npm run perf` within budget. The 5 desktop screenshots of the ⋯ pill (12-18) and the account rows in Settings were updated after review.
 - 2026-12-19: Settings has every account option in the app (handle with own domain, email, password, app passwords, deactivate, delete, chat data, Hide From Algorithmic Feeds); what the way of signing in doesn't allow is grey with an arrow that opens bsky.app (`services/accountAccess.ts`); sign-in asks for the emailed code (2FA) and offers Reactivate for a deactivated account.
 - 2026-12-19: profiles say when an account is deactivated, suspended, blocked (either way) or muted, with Unblock / Unmute right there (`components/ProfileStatus.tsx`); the app's fonts are inside it, and the chosen text-post font is kept for offline use (only that one); the same generic picture for every profile without a photo.

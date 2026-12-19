@@ -1,0 +1,20 @@
+import { Post } from '../../types';
+
+export const FOCUS_EASE = 'cubic-bezier(0.32, 0.72, 0, 1)';
+/** How long a thread's post takes to slide into place after the finger lets go. */
+export const THREAD_SLIDE_MS = 300;
+/** A text post's words end this far above the post's bottom (+ bottomOffset): the author line and its margins. */
+export const TEXT_POST_BOTTOM = 76;
+/** …and this much higher for what goes between the author line and the words: the quoted post's card, a thin
+ *  "gone" card or a chip, and the "@x reposted" line above the name (docs/specs/feed.md "Quotes"). */
+export const quoteRoom = (p: Post) => {
+    const q = p.quotedPost;
+    const own = !!p.text?.trim() || !!q?.imageUrl || !!q?.videoUrl;
+    const card = q ? (own ? 58 + (q.quotedPost || q.replyToDid ? 14 : 0) : 36)
+        : p.quoteTarget ? (p.quoteTarget.kind === 'gone' ? 36 : 72) : 0;
+    const chip = p.repostedBy && p.threadRoot ? 36 : 0;
+    const above = p.repostedBy && (q || p.quoteTarget) ? 18 : 0;
+    return card + chip + above;
+};
+/** A quote that adds nothing (no words, no media) of a post with only words: those words are the post. */
+export const quotesWordsOnly = (p: Post) => !!p.quotedPost && !p.quoterHasOwnMedia && !p.text?.trim() && !p.quotedPost.imageUrl && !p.quotedPost.videoUrl;

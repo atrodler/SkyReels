@@ -4,11 +4,18 @@ The vertical feed, a post (`FeedItem`), the post menu, full screen, feed feedbac
 
 ## FeedItem decomposition
 
-`components/FeedItem.tsx` delegates to three focused sub-components:
+`components/FeedItem.tsx` is the post's frame: its middle (video, photo, carousel or text card), full screen and the thread's slide. Split on 2026-12-19 (round 1.1 phase A, no change in behaviour: every screenshot identical) into:
 
-- `components/ActionButton.tsx` — single interaction button (memoized) with haptic feedback
-- `components/PostActions.tsx` — full right-side action bar, composes `ActionButton`
+- `components/PostActions.tsx` (+ `ActionButton.tsx`) — the right-side buttons
 - `components/ImageGallery.tsx` — touch-swipe multi-image viewer with dot indicators
+- `components/TextPostCard.tsx` — a text post's middle
+- `components/feed/PostInfo.tsx` — bottom left: "@x reposted", author line, what is quoted, the words, the social pill (`feed/SocialPill.tsx`, its query lives here)
+- `components/feed/PostOverlays.tsx` — swipe hint, full screen auras, thread pill, content-warning cover, double-tap heart, a paused video's Play / Mute
+- `components/feed/VideoTimeBar.tsx` + `hooks/useVideoScrub.ts` — the time bar and dragging it
+- `components/feed/RepostConfirm.tsx` + `hooks/usePostEngagement.ts` — like / repost (optimistic) and "Repost or Quote"
+- `hooks/usePostPress.ts` — tap, double tap, hold for full screen, lock
+- `hooks/useThreadSwipe.ts` — a thread moved through sideways (which post shows, the slide, the pan kept per post)
+- `components/feed/PeekPhoto.tsx`, `feed/photoMemory.ts` (photos already loaded and their shapes), `feed/postLayout.ts` (shared sizes, `quoteRoom`, `quotesWordsOnly`)
 
 ## Swiping between posts
 
@@ -33,7 +40,7 @@ On phones the feed's height is rarely a whole number of screen pixels (e.g. 783 
 
 ## Fullscreen / Focus Lock
 
-A single tap on a video (or text post) plays/pauses only after `DOUBLE_TAP_MS` (280 ms, `config.ts`), so a double tap likes without cutting the video; the pause icon shows at once (`pendingPause` in `FeedItem`), owner 2026-12-06 (`tests/swipe.spec.ts`). Hold the finger **still** 400 ms → Focus mode (headers/dock hide). The dock hides with `transform`/`opacity` only and keeps its 56 px height (`data-hidden` is set while hidden): animating its height resized the feed every frame and made the like button and caption flicker. Moving more than `LONG_PRESS_MOVE_TOLERANCE_PX` (10 px) cancels it, or ends it if it had started, so it never mixes with swipes or pull to refresh. Hold 3 s → Focus Lock (locked until explicit exit). Uses `aspectRatio` from `Post` for container sizing with `object-cover`. Managed via `isFullScreenHeld` / `isFocusLocked` in `useAppStore`.
+A single tap on a video (or text post) plays/pauses only after `DOUBLE_TAP_MS` (280 ms, `config.ts`), so a double tap likes without cutting the video; the pause icon shows at once (`pendingPause` in `hooks/usePostPress.ts`), owner 2026-12-06 (`tests/swipe.spec.ts`). Hold the finger **still** 400 ms → Focus mode (headers/dock hide). The dock hides with `transform`/`opacity` only and keeps its 56 px height (`data-hidden` is set while hidden): animating its height resized the feed every frame and made the like button and caption flicker. Moving more than `LONG_PRESS_MOVE_TOLERANCE_PX` (10 px) cancels it, or ends it if it had started, so it never mixes with swipes or pull to refresh. Hold 3 s → Focus Lock (locked until explicit exit). Uses `aspectRatio` from `Post` for container sizing with `object-cover`. Managed via `isFullScreenHeld` / `isFocusLocked` in `useAppStore`.
 
 ## Coming back after a reload
 

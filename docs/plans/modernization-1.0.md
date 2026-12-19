@@ -260,7 +260,7 @@ Lessons from real bugs of 2026-12-16 that show why:
   card all live in one file and their rules mix. → phase A.
 
 Phases, most useful first:
-- **A · Split `FeedItem.tsx`** into its parts: the video player (+ time bar, scrubbing), the photo / gallery, the
+- **A · Split `FeedItem.tsx`** (**done 2026-12-19**, see `docs/specs/feed.md` *FeedItem decomposition*) into its parts: the video player (+ time bar, scrubbing), the photo / gallery, the
   text card (already `TextPostCard`), the thread carousel (slide, peeks, touch), the overlay (author, caption,
   quote box) and the actions (already `PostActions`). Keep its props stable and the ±2 rendering (`docs/specs/feed.md`);
   one long line → readable functions. Biggest effect on future bugs.
