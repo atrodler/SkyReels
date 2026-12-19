@@ -1,7 +1,7 @@
 /**
  * Cloudflare worker in front of the built app (`wrangler.jsonc`). Everything is served from `dist/` as before; the
  * worker only answers `/oauth-client-metadata.json`, the description of the app that Bluesky's sign-in server
- * reads for "Sign in with Bluesky" (`services/oauthMetadata.ts`). It is built from the address it is asked at, so
+ * reads for "Sign in with Bluesky" (`src/services/oauthMetadata.ts`). It is built from the address it is asked at, so
  * every deployment (testing, main) describes itself.
  */
 import { OAUTH_METADATA_PATH, oauthClientMetadata } from '../src/services/oauthMetadata';

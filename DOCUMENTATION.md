@@ -1,481 +1,582 @@
-# SkyReels — Project Documentation
+# SkyReels — Technical documentation
 
-> Single reference for architecture, version history, component catalog, API surface, and Android build process.
+This is the technical reference for SkyReels: how the app is built, where each thing lives and how the parts work together. How each screen must **look and behave** (the decided design) is in [`docs/specs/`](docs/specs/). Read the relevant spec before changing a part of the app, and update it afterwards.
+
+Last full revision: 2026-12-19.
+
+## Contents
+
+1. [Stack](#1-stack)
+2. [Folder layout](#2-folder-layout)
+3. [How the app starts](#3-how-the-app-starts)
+4. [Screen structure](#4-screen-structure)
+5. [Data flow](#5-data-flow)
+6. [Data types](#6-data-types)
+7. [Services](#7-services-srcservices)
+8. [State](#8-state-srcstore)
+9. [Hooks](#9-hooks-srchooks)
+10. [Utils](#10-utils-srcutils)
+11. [Components](#11-components-srccomponents)
+12. [Sign-in and accounts](#12-sign-in-and-accounts)
+13. [Caching, storage and offline](#13-caching-storage-and-offline)
+14. [Back navigation](#14-back-navigation)
+15. [Styling](#15-styling)
+16. [Performance rules](#16-performance-rules)
+17. [Android (Capacitor)](#17-android-capacitor)
+18. [Hosting (Cloudflare)](#18-hosting-cloudflare)
+19. [Rules for new code](#19-rules-for-new-code)
 
 ---
 
-## Table of Contents
+## 1. Stack
 
-0. [Testing](#0-testing)
-1. [Technology Stack](#1-technology-stack)
-2. [Data Models](#2-data-models)
-3. [Service Layer](#3-service-layer)
-4. [State Management](#4-state-management)
-5. [Custom Hooks](#5-custom-hooks)
-6. [Component Catalog](#6-component-catalog)
-7. [UI Patterns & CSS Conventions](#7-ui-patterns--css-conventions)
-8. [Auth & Multi-Account](#8-auth--multi-account)
-9. [Caching & Offline](#9-caching--offline)
-10. [Android / Capacitor Build](#10-android--capacitor-build)
-11. [Version Changelog](#11-version-changelog)
-
----
-
-## 0. Testing
-
-`npm run test:ui` (Playwright, `playwright.config.ts`) builds the app and tests it on port 4317 against a fake Bluesky (`tests/mockBluesky.ts`): no real account or data is used.
-
-| Spec | Covers |
-|---|---|
-| `visual.spec.ts` | 17 screens × mobile and desktop, compared with approved screenshots (`tests/__screenshots__/linux/`; skipped on Windows/macOS, where fonts render differently) |
-| `dock.spec.ts` | The bottom bar receives taps on normal screens and never covers menus or drawers |
-| `session.spec.ts` | Token renewal, expired sessions, account switching and logout never act as the wrong account |
-| `back.spec.ts` | Back/forward through tabs, drawers, chats, replies and feeds; exit warning |
-| `swipe.spec.ts` | Swipes between posts and the gestures they must not break (double tap, long press, galleries, pull to refresh) |
-
-Not covered: animations, video playback, open chats with messages, populated lists, the phone's real back button.
-
-## 1. Technology Stack
-
-| Layer | Technology | Version | Notes |
+| Layer | Package | Version | Notes |
 |---|---|---|---|
-| Runtime | React | 19.2 | Functional components, hooks only |
-| Build | Vite | 6.2 | `@vitejs/plugin-react` |
-| Language | TypeScript | 5.8 | `ES2022` target, `bundler` module resolution |
-| Routing | react-router-dom | 7.9 | `HashRouter` required for Capacitor `file://` |
-| Icons | lucide-react | 0.555 | Re-exported via `constants.tsx` with safe fallbacks |
-| Video | hls.js | 1.5 | HLS adaptive streaming for Bluesky video embeds |
-| Data Fetching | @tanstack/react-query | 5.90 | Infinite queries, optimistic mutations |
-| Offline Cache | query-async-storage-persister + idb-keyval | 5.90 / 6.2 | IndexedDB-backed persistence, 24 h gcTime |
-| API | @atproto/api | 0.18 | `BskyAgent` for all Bluesky API calls |
-| Native Bridge | @capacitor/core + plugins | 8.2 | Haptics, StatusBar, SplashScreen, back button |
-| State | React Context (`useAppStore`) | — | Single context provider wrapping the entire tree |
+| UI | `react`, `react-dom` | 19.3 | Function components and hooks only |
+| Language | `typescript` | 7.0 | The native compiler. `"strict": true`. `npx tsc --noEmit` takes about 1.5 s |
+| Build | `vite` (Rolldown) + `@vitejs/plugin-react` | 8.4 | `npm run build` takes under 1 s |
+| Styles | `tailwindcss` + `@tailwindcss/vite` | 4.3 | Compiled at build time from `src/index.css`, with Tailwind v3's meaning (§15) |
+| Routing | `react-router-dom` | 7.18 | `HashRouter`, because Capacitor loads the app from `file://` |
+| Server data | `@tanstack/react-query` + `react-query-persist-client` + `query-async-storage-persister` | 5.108 | Infinite queries, optimistic changes, cache saved to IndexedDB |
+| Storage | `idb-keyval` | 6.3 | IndexedDB for the saved query cache |
+| Bluesky | `@atproto/api` | 0.34 | One shared `Agent`. Needs Node 22+ |
+| Sign in with Bluesky | `@atproto/oauth-client-browser` | 0.6 | OAuth in the browser |
+| Video | `hls.js` | 1.7 | Downloaded only when the first HLS video needs it |
+| Icons | `lucide-react` | 1.x | Imported by name in `src/constants.tsx` |
+| QR codes | `qrcode` | 1.5 | The QR card in the Share drawer |
+| Android | `@capacitor/core` + plugins | 8.7 | App, Haptics, StatusBar, SplashScreen |
+| Hosting | Cloudflare Workers & Pages (`wrangler`) | — | Serves `dist/` plus a tiny worker |
+
+**Requirements:** Node.js 22 or newer. Android builds also need JDK 21 and the Android SDK.
+
+**Optional environment variables** go in `.env.local` and are read in `src/services/env.ts`:
+
+| Variable | Default | Use |
+|---|---|---|
+| `VITE_BSKY_SERVICE` | `https://bsky.social` | The server used for App Password sign-in |
+| `VITE_KLIPY_API_KEY` | the app's own key | Replaces the KLIPY key for GIFs |
+| `ANALYZE` | — | `npm run analyze` sets it to write `dist/stats.html` |
 
 ---
 
-## 2. Data Models
+## 2. Folder layout
 
-### `User`
-```typescript
-interface User {
-  id: string;           // DID (did:plc:...)
-  handle: string;       // e.g. "alice.bsky.social"
-  displayName: string;
-  avatarUrl: string;
-  followers: number;
-  following: number;
-  postsCount?: number;
-  bannerUrl?: string;
-  description?: string;
-  cannotMessage?: boolean;
-  viewer?: {
-    following?: string;   // Follow record URI if current user follows them
-    followedBy?: string;
-    muted?: boolean;
-    blockedBy?: boolean;
-    blocking?: string;
-  };
-}
+```
+index.html             loads /src/index.tsx; the viewport (viewport-fit=cover) and theme colour
+package.json           scripts and dependencies (name "skyreels", Node >= 22)
+vite.config.ts         React, Tailwind, the v3 compatibility step, the @ alias, chunks, dev server on port 3000
+tsconfig.json          strict TypeScript, "@/*" → "./src/*"
+capacitor.config.ts    the Android app (id com.skyreels.app, splash, status bar)
+wrangler.jsonc         Cloudflare: serves dist/, runs worker/index.ts first for one address
+src/
+  index.tsx            start: query client, saved cache, providers, service worker, new-version reload
+  App.tsx              the four pages side by side, header, dock, side menu, notifications panel
+  index.css            Tailwind (v3 palette and scales), keyframes, app-wide CSS
+  types.ts             the app's data types (User, Post, Comment, Feed, Notification, Conversation…)
+  constants.tsx        the Icons the app uses, IconType / IconName, PUBLIC_SERVERS
+  config.ts            named numbers shared by several files (swipe speeds, thresholds, OUT_OF_FOCUS_CLASS…)
+  components/          the screens and pieces, one folder per part of the app (§11)
+  hooks/               behaviour shared by components (§9)
+  services/            Bluesky and the device: network calls, sign-in, chat, preferences (§7)
+  store/               the app's state: four contexts + what App shares (§8)
+  utils/               small helpers, most of them pure (§10)
+public/                served as is: icons, fonts (fonts.css + woff2), manifest, sw.js, offline.html
+worker/index.ts        Cloudflare worker: answers /oauth-client-metadata.json
+scripts/
+  tailwind-v3-compat.ts   PostCSS step that turns some Tailwind v4 output back into v3's CSS
+  make-icons.mjs          makes every app icon from one drawing (sharp)
+android/               the Android project (Capacitor)
+docs/specs/            the decided design and behaviour of each part of the app
+.github/workflows/     android-apk.yml: builds a debug APK on GitHub
 ```
 
-### `Post`
-```typescript
-interface Post {
-  id: string;           // AT URI (at://did:plc:.../app.bsky.feed.post/...)
-  uri: string;          // Same as id, explicit for API calls
-  cid: string;          // Content hash / version
-  author: User;
-  text: string;
-  facets?: any[];       // Rich text — links, mentions, tags
-  videoUrl?: string;    // HLS playlist (.m3u8) or direct video URL
-  imageUrl: string;     // Primary image or video poster
-  thumbUrl?: string;
-  images?: string[];    // Only present when post has >1 image (gallery mode)
-  aspectRatio?: number; // width/height — extracted in mapper for pre-sizing
-  likesCount: number;
-  commentsCount: number;
-  sharesCount: number;  // Reposts
-  isLiked: boolean;
-  likeUri?: string;
-  isReposted?: boolean;
-  repostUri?: string;
-  repostedBy?: User;
-  quotedPost?: Post;
-  tags: string[];
-  labels?: string[];    // Content moderation labels
-  storyMeta?: StoryMeta;
-}
+Imports between folders are relative today. The alias `@` resolves to `src/` (in `vite.config.ts`, `tsconfig.json` and the unit-test config), so `@/components/feed/FeedItem` also works.
+
+---
+
+## 3. How the app starts
+
+`src/index.tsx` does the following, in order:
+
+1. Checks the environment variables (`validateEnv`).
+2. Creates the `QueryClient`:
+   - `staleTime` 5 min, `gcTime` 24 h, `retry: 1`, no refetch on window focus.
+   - On a 429 (rate limit), the one retry waits until Bluesky's `ratelimit-reset`, at most 30 s.
+   - Lists seen only while open (a profile's posts, search, comments, followers, a chat) leave memory 30 min after they were last shown.
+   - The two small per-post queries (`selfThread`, `postSocial`) leave memory after 10 min.
+3. Sets up the saved cache (§13): one IndexedDB entry per account. Lists are saved with their first page only, except the Home feed being resumed. Some queries are never saved. Dates survive the save.
+4. Deletes caches that belong to no signed-in account (`forgetOtherCaches`).
+5. Listens for `vite:preloadError`. When a part of an old version is gone, the page reloads once into the new version (`utils/newVersion.ts`).
+6. Renders:
+   ```
+   React.StrictMode
+     └── ErrorBoundary
+           └── PersistQueryClientProvider   (cache saved per account)
+                 └── AppStoreProvider       (src/store/useAppStore.tsx)
+                       └── App              (src/App.tsx, which also provides src/store/appContext.tsx)
+   ```
+7. Registers `public/sw.js`, the service worker.
+
+Inside App, `useAppInitialization` then does three things:
+- resumes the saved session, or shows the login overlay;
+- loads the profile of every saved account;
+- moves the old single-session key to the current format.
+
+---
+
+## 4. Screen structure
+
+`App.tsx` lays out **four pages side by side** in one horizontal scroller (`TAB = { HOME: 0, SEARCH: 1, ACTIVITY: 2, PROFILE: 3 }`):
+
+| Page | Component | What it is |
+|---|---|---|
+| Home | `components/feed/HomeFeed.tsx` + `HomeFeedSelector.tsx` | One post per screen. The pill chooses Following or a pinned feed |
+| Explore / Search | `components/search/SearchTab.tsx` | Explore (topics), Feeds, Trends, People; the search page |
+| Messages | `components/messages/ActivityTab.tsx` | Conversations, requests, the open chat |
+| Profile | `components/profile/ProfileTab.tsx` | Your own profile, or another one opened from anywhere |
+
+Around the pages:
+
+- **Header** (`components/app/MainHeader.tsx`): menu button on the left, notifications bell on the right.
+- **Dock** (`components/app/AppDock.tsx`): Home, Explore, "+" (composer), Messages, Profile.
+- **Side menu** (`SideMenu.tsx`) and **notifications panel** (`components/notifications/NotificationsTab.tsx`) slide in from the sides.
+- **`GlobalModals.tsx`**: every drawer and modal (comments, share, report, post menu, settings, library, composer, profile card…). Most are not part of the first download. Their code loads when the app is idle or when they first open (`utils/lazyOnOpen.tsx`).
+
+`App.tsx` itself keeps three things:
+- `isAnyDrawerOpen`: the OR of every drawer flag, used to pause videos and dim the top controls;
+- `closeOverlays`: closes everything;
+- the actions it shares through `src/store/appContext.tsx`.
+
+The rest of App's work lives in hooks: `useHomeFeed`, `useAppBackHistory`, `useDrawerBackHistory`, `useEscapeKey`, `usePageSwipes`, `useDockSameTap`, `usePostOpeners`, `useBookmarks`, `useFollowsDrawer`, `useUpdateSetting`.
+
+**Sideways swipes:**
+- move only between the tabs of the page on screen (Explore → Feeds → Trends; the profile's tabs);
+- open the side menu or the notifications panel from the edge.
+
+The dock changes page. Details: `docs/specs/navigation.md`.
+
+---
+
+## 5. Data flow
+
+```
+Bluesky (AT Protocol; bsky.social or the account's own server)
+   ↓  src/services/atp.ts        every call, through the one shared `agent`
+   ↓  src/services/mappers.ts    raw answers → Post / User / Comment / Notification
+   ↓  src/hooks/useQueries.ts    TanStack Query hooks + queryKeys (plus useHomeFeed, useProfilePosts…)
+   ↓  components
 ```
 
-### Other Models
-
-| Model | Key Fields |
-|---|---|
-| `Comment` | `id`, `uri`, `cid`, `author`, `text`, `facets`, `replies: Comment[]`, `likesCount`, `likeUri`, `imageUrl`, `videoUrl` |
-| `Notification` | `id`, `type` (`LIKE\|COMMENT\|FOLLOW\|REPOST\|QUOTE`), `user`, `subjectUri` |
-| `Conversation` | `id`, `peer: User`, `lastMessage`, `unreadCount`, `rev` |
-| `ChatMessage` | `id`, `text`, `sender.did`, `sentAt`, `isSelf` |
-| `StoryGroup` | `user`, `stories: Post[]`, `totalCount`, `lastUpdated` |
+- **A failed call throws.** It never returns `[]` or `null` in place of an error. TanStack Query caches and saves whatever is returned, so an empty answer on error would mean "the user has nothing" until the next refetch.
+- **Optimistic changes** (like, repost, follow, save, mute…):
+  - `onMutate` cancels related queries, keeps a snapshot and updates the cache at once.
+  - `onError` puts the snapshot back.
+  - `updatePostInCache` (`utils/cacheUtils.ts`) changes one post in every infinite list that holds it.
+- **Moderation** is applied when posts are read:
+  - `utils/moderation.ts` runs `@atproto/api`'s `moderatePost` with the account's labelers, muted words and hidden posts.
+  - `utils/sessionHides.ts` removes what was just muted or blocked from lists already on screen.
+- **Request headers** match Bluesky's own app:
+  - `atproto-accept-labelers` and `Accept-Language` (`applyLabelers`, `applyContentLanguages`);
+  - its device and session ids (`services/deviceIds.ts`).
 
 ---
 
-## 3. Service Layer
+## 6. Data types
 
-### `services/atp.ts` — Bluesky API Client
+All app types are in `src/types.ts`. Most raw Bluesky types come from `@atproto/api` (for example `AppBskyFeedDefs.PostView`).
 
-One shared `BskyAgent` (`agent`, made by `createAgent()`) → `https://bsky.social`. All functions guard on `agent.session`. Renewed tokens are written back to storage (`persistSession`), only for accounts that are still stored.
-
-#### Session Management
-- **Storage**: `SKYREELS_SESSIONS` (JSON array) + `SKYREELS_ACTIVE_DID` in `localStorage`
-- Old single-key `SKYREELS_SESSION` auto-migrates to array format on startup
-
-| Function | Behaviour |
+| Type | What it holds |
 |---|---|
-| `loginToBluesky(id, pw)` | Appends session to array, sets active DID |
-| `resumeSession()` | Resumes the active account (or the first stored one if the active one is missing). **Never falls back to another account after a failure**: returns `false` and the login screen shows |
-| `switchAccount(did)` | Checks the target session on a **separate** agent, then sets the active DID; the caller reloads. The shared agent never changes account mid-session |
-| `logout(did?)` | Removes the session; if it was the active one, makes the next one active and reloads (or reloads to the login screen if none is left) |
-| `listSessions()` | Returns stored session array |
+| `User` | DID (`id`), handle, name, avatar, banner, description, counts; `viewer` (following / followed by / muted / blocking, directly or by a list, known followers); `labels`; `chatAllowIncoming`; `accountStatus` (`deactivated` / `suspended`) |
+| `Post` | AT URI (`id` = `uri`), `cid`, author, text + `facets`; media: `videoUrl` (HLS), `imageUrl`, `thumbUrl`, `images` / `imageThumbs` / `imageRatios` / `imageAlts` (galleries), `aspectRatio`; counts and my like / repost / bookmark; `repostedBy`; quotes (`quotedPost`, or `quoteTarget` for a gone post or a shared feed / list / pack); `threadRoot`, `replyParent`, `feedReply`; `langs`, `labels`, `contentWarning`; `raw` (Bluesky's own view, for moderation); `feedOrigin` (feed feedback); `exploreSource`; `isPinned` |
+| `Comment` | One reply in the comments drawer: author, text, facets, nested `replies`, `media` (`CommentMedia`: image / video / GIF), link card (`external`), `quote`, `parentGone` |
+| `Feed` | A custom feed: URI, name, avatar, creator, likes, the service that runs it, `viewerState` (liked, saved, pinned). `kind: 'following'` marks Home's Following tab in Manage feeds |
+| `Notification` / `NotificationPost` | A notification (`LIKE`, `COMMENT`, `FOLLOW`, `REPOST`, `QUOTE`, `MENTION`, `POST`, `STARTERPACK`, `VERIFIED`, `OTHER`) and the post it is about |
+| `Conversation` / `ChatMessage` | A chat and its messages (reactions, replies, read state) |
+| `StoryGroup` | Posts grouped by person |
+| `ErrorLike` | What the app reads from any thrown error (`message`, `name`, `error`, `status`) |
 
-#### API Surface
+Types defined elsewhere:
+- `IconType` and `IconName` (an icon and its name): `src/constants.tsx`.
+- `AppSettings` (the app's settings): `src/store/useAppStore.tsx`.
+- `LibraryList`: next to the Library drawer.
 
-| Category | Functions |
+`mappers.ts` reads each picture's **`aspectRatio`**, so a post's frame has its final size before the picture arrives and nothing jumps.
+
+---
+
+## 7. Services (`src/services/`)
+
+### `atp.ts`
+
+`atp.ts` holds the shared `agent` (one `Agent` over `AccountSession`) and **every Bluesky call**, about 115 functions:
+
+| Area | Functions |
 |---|---|
-| Profiles | `getProfile`, `getCurrentUserProfile`, `updateProfile` |
-| Timeline | `getTimeline` (supports feed URIs via `getFeed`), `getAuthorFeed` |
-| Posts | `getPostByUri`, `createPost` (text, images, quotes, facets) |
-| Interactions | `likePost`, `unlikePost`, `repostPost`, `deleteRepost`, `followUser`, `unfollowUser` |
-| Search | `searchUsers`, `searchPosts`, `searchFeeds` |
-| Feeds | `getSavedFeeds`, `toggleSaveFeed`, `getPopularFeeds`, `getActorFeeds` |
-| Notifications | `getNotifications`, `markNotificationsSeen` |
-| Chat | `getConversations`, `getChatMessages`, `sendChatMessage`, `startConversation`, `updateReadStatus` |
-| Moderation | `muteUser`, `blockUser`, `reportPost`, `deletePost`, `pinPost`, `updateInteractionSettings` |
-| Lists | Full CRUD via `$type: 'app.bsky.graph.list'` |
+| Sessions | `resumeSession`, `loginToBluesky`, `signInWithBluesky`, `switchAccount`, `logout`, `listSessions`, `getActiveDid`, `signedInUser` |
+| Posts | `getTimeline`, `getAuthorFeed`, `getPostByUri`; `createPost` (text, pictures, video, GIF, quote, thread, labels, language, who can reply); `deletePost`; likes, reposts, bookmarks; `getPostComments`, `getSelfThread`; hidden replies, mute thread, interaction settings |
+| People | Profiles, follow, mute, block, followers / following, known followers, suggestions |
+| Feeds | Saved and pinned feeds, details, likes, layout, topic feeds, search |
+| Lists and starter packs | Create, edit, members, save; mute / block lists |
+| Notifications | List, count, mark seen |
+| Chat | Conversations, messages, reactions, read state, requests |
+| Reports | `submitReport` |
 
-### `services/mappers.ts` — Data Transformers
+### The other services
 
-| Function | Output | Notes |
+| File | Role |
+|---|---|
+| `mappers.ts` | Pure functions: Bluesky's answers → `Post`, `User`, `Comment`, `Notification`. Also writes times in short form ("5m", "3d"). |
+| `oauth.ts` | "Sign in with Bluesky" (OAuth): where it can work, starting it, coming back from it, restoring an OAuth session. |
+| `oauthMetadata.ts` | The app's OAuth description. Its `client_id` is the URL of this JSON, built from the address it is served at. |
+| `account.ts` | Managing the account from Settings: handle, email, password, app passwords, deactivate, delete. |
+| `accountAccess.ts` | What the current session may do with the account. App Password and OAuth sessions differ, and Settings greys out what the session can't do. |
+| `preferences.ts` | The account's Bluesky preferences: content and moderation, muted words, hidden posts, labelers, Following feed options, threads, interests. Also notification preferences and the chat declaration. |
+| `chat.ts` | Chat actions for Messages. Demo conversations are answered locally. |
+| `demoChat.ts` | Demo conversations (Settings → Advanced → Demo Messages): fake chats to try every part of Messages. Nothing is sent. This is a development aid. |
+| `feedFeedback.ts` | Tells a custom feed what was seen and done with its posts, as Bluesky's app does (`app.bsky.feed.sendInteractions`), plus "Show more / less like this". |
+| `exploreTopics.ts` | Explore's topics: curated community feeds per topic, mixed into one grid. |
+| `networkPulse.ts` | The real numbers of the Trends tab's network card. |
+| `gifs.ts` | GIFs from KLIPY (a Tenor-style API) for the composer and replies. |
+| `searchHistory.ts` | What the account searched (words, people, feeds), per account. |
+| `notices.ts` | Text notices ("Link copied"…), shown by `components/app/Notices.tsx`. |
+| `backNavigation.ts` | The back history (§14). |
+| `capacitor.ts` | Android bridge: status bar, splash screen, haptics, the hardware back button. Every function does nothing in a browser. |
+| `deviceIds.ts` | The device and session ids that Bluesky's app sends with each request. |
+| `env.ts` | Environment variables, with checks and defaults. |
+| `logger.ts` | One place for error logging. |
+
+---
+
+## 8. State (`src/store/`)
+
+### `useAppStore.tsx`: four contexts
+
+The global UI state is split into **four contexts**, so a component draws again only when the part it reads changes:
+
+| Hook | Holds | Draws again when |
 |---|---|---|
-| `mapProfileToUser(profile)` | `User` | Fallback avatar via ui-avatars.com |
-| `mapPostToLocal(postView)` | `Post` | Handles HLS video, multi-image, quoted posts including `recordWithMedia`, **extracts `aspectRatio` at map time** so the UI can pre-size containers before media loads |
-| `mapComment(threadView)` | `Comment` | Recursive for nested replies |
+| `useStoreSetters()` | Only the setters (`setCommentDrawerOpen`, `setSelectedPost`…) | Never |
+| `useUIState()` | Every drawer and menu flag, and what each shows: selected post, profile being viewed, report target, share target, quote, open chat… | A drawer or menu changes |
+| `usePlayback()` | `isGlobalMuted`, `isPaused`, `isUserPaused`, `isFullScreenHeld`, `isFocusLocked`, `isScrubbing` | Playback changes |
+| `useAccountState()` | `settings` (`AppSettings`), `accounts`, `switchAccount` | Settings or accounts change |
 
-### `services/capacitor.ts` — Native Bridge
+`useAppStore()` still returns everything, but it draws again on any change. Components drawn many times (a post, a row) must use the narrow hooks.
 
-All functions are no-ops in a browser (`Capacitor.isNativePlatform()` guard):
+### `appContext.tsx`: what `App` shares
 
-| Function | Purpose |
-|---|---|
-| `initStatusBar()` | Dark, transparent, overlays WebView |
-| `hideSplash()` | Called after first data load |
-| `hapticLight/Medium/Heavy()` | Tactile feedback |
-| `onHardwareBack(handler)` | Returns a cleanup function. If the handler returns `false`, the app closes (`CapApp.exitApp()`) |
+- `useAppActions()`: stable functions (open a profile, a tag, a post, a feed, a menu…), safe in memoized components.
+- `useAppData()`: saved feeds, the feed or list being looked at, the Followers drawer.
 
-### `services/backNavigation.ts` — Back History
+`GlobalModals` takes no props; it reads both.
 
-One real browser history entry per step (tab, feed, menu, drawer, chat, reply level…), shared by the browser and the Android back button. UI state registers itself with `useBackState` / `useBackOverlay` (`hooks/useBackState.ts`). Closing something from the UI removes its step; on the first screen, back shows `ExitHint` and only a second back leaves. Steps are lost on reload. Never re-add an entry on every back: Chrome skips entries added without user interaction.
-
+Local state stays in `useState` inside components.
 
 ---
 
-## 4. State Management
+## 9. Hooks (`src/hooks/`)
 
-`store/useAppStore.tsx` — React Context, single `AppStoreProvider`. Access via `useAppStore()`.
+**Data**
 
-| Category | State keys |
+| Hook | Role |
 |---|---|
-| Drawer flags | `isMenuOpen`, `isNotificationsOpen`, `isCreateModalOpen`, `isCommentDrawerOpen`, `isShareDrawerOpen`, `isContextMenuOpen`, `isEditProfileOpen`, `isIdentityDetailsOpen`, `isLinksDrawerOpen`, `isManageFeedsOpen`, `isSettingsOpen`, `isLibraryDrawerOpen`, `isProfileMenuOpen` |
-| Context objects | `viewingUser`, `profileUser`, `profileMenuUser`, `identityUser`, `activeLinksUser`, `profileSelectedPost`, `selectedPost`, `quotePost`, `shareTarget` |
-| Chat | `isChatOpen`, `activeChatConvo`, `pendingChatUser` |
-| Playback | `isGlobalMuted`, `isPaused`, `isUserPaused`, `isFullScreenHeld`, `isFocusLocked`, `isScrubbing` |
-| Settings | `settings` — `Record<string, any>`, default `{ hideTextOnly: true }` |
-| Multi-account | `accounts: User[]`, `switchAccount(did)`, `setSwitchAccount` |
+| `useQueries.ts` + `queryKeys.ts` | Every TanStack Query hook and mutation, and the `queryKeys` factory (timeline, author feed, saved feeds, comments, notifications, search, chat…). Optimistic like / repost / follow. |
+| `useHomeFeed.ts` | The Home feed: which feed, its pages, Following's order (Time / Relevance), filters, hidden posts, resume after reload. |
+| `useProfilePosts.ts` | The posts of a profile tab, moderated and filtered. |
+| `usePreferences.ts` | Reading and saving Bluesky preferences, with optimistic updates. |
+| `useAppInitialization.ts` | Session resume, old-format migration, loading every saved account's profile. |
+| `useBookmarks.ts` | Saved posts (Bluesky's own bookmarks). |
+| `useProfileLinks.ts` | Everything a profile's Links button gathers. |
+| `useNetworkPulse.ts` | The numbers on the Trends network card. |
 
-`isAnyDrawerOpen` is computed in `App.tsx` by OR-ing all drawer flags. Opening any drawer sets `isPaused = true` to pause video.
+**Video and posts**
+
+| Hook | Role |
+|---|---|
+| `useVideoPlayback.ts` | HLS life cycle in **two effects**: (1) load the source when the video or element changes; (2) play or pause when `isActive`, `isPaused` or `isScrubbing` changes. Keeping them apart avoids reloading HLS on every pause. |
+| `useVideoScrub.ts` | The video time bar, and dragging along it. |
+| `usePostPress.ts` | Fingers on a post: tap (play / pause), double tap (like), hold still (full screen). |
+| `usePostEngagement.ts` | A post's like and repost, optimistic, with the repost confirmation. |
+| `usePostOpeners.ts` | Opening one post (from a notification or a reply) in the profile page's viewer. |
+| `useImagePreload.ts` | Downloads the pictures of the next posts ahead of time. |
+| `useAvatarColor.ts` | The main colour of a profile photo, used for glows. |
+
+**Gestures and navigation**
+
+| Hook | Role |
+|---|---|
+| `useSwipePager.ts` | Touch swipes between posts in the vertical feeds (speed, distance and settle time come from `config.ts`). |
+| `useTabSwipe.ts` / `usePageSwipes.ts` | Sideways swipes between tabs, sections and side panels. |
+| `useThreadSwipe.ts` | A thread by one author, moved through sideways like a carousel. |
+| `useGestures.ts` | Pull to refresh on every screen: resistance `Math.pow(diff, 0.85)`, 70 px threshold. It writes CSS variables, not React state. |
+| `useBackState.ts` | Makes a piece of UI state part of the back history (§14). |
+| `useAppBackHistory.ts` / `useDrawerBackHistory.ts` | Back history for App's own state and for the store's drawers. |
+| `useEscapeKey.ts` | Escape closes the top thing that is open. |
+| `useDockSameTap.ts` | A tap on the dock button of the page already on screen: close what is open, then go to its top. |
+
+**Drawers and screen**
+
+| Hook | Role |
+|---|---|
+| `useSheetDrag.ts` / `useExpandableSheet.ts` / `useOpeningSlide.ts` | Drawers: drag to close, stretch to full height, the opening slide. |
+| `useFollowsDrawer.ts` | The Followers / Following / likes drawer. |
+| `useUpdateSetting.ts` | The app's own settings, kept on the device. |
+| `useKeyboardInset.ts` / `useKeyboardFrame.ts` | The on-screen keyboard: lift a sheet above it; shrink the app to the visible part while a chat is open. |
 
 ---
 
-## 5. Custom Hooks
+## 10. Utils (`src/utils/`)
 
-### `useAppInitialization`
-Session resume, old-format migration, multi-account profile loading. Returns auth state + `switchAccount` (triggers `location.reload()` to flush the query cache).
+| File | Role |
+|---|---|
+| `accountStorage.ts` | Device storage **per account** (`<name>:<did>`). An old shared value is taken by the first account that reads it. |
+| `queryCache.ts` | The saved query cache's key for each account; deleting other accounts' caches. |
+| `deviceSettings.ts` | Settings of this device: autoplay, haptics, content and post languages, playback speed, video fit and quality, auto-scroll, text-post style, demo messages. |
+| `cacheUtils.ts` | `updatePostInCache` and related helpers. |
+| `moderation.ts` | What the account's settings say to do with one post. |
+| `sessionHides.ts` | What was just muted or blocked, removed from lists already on screen. |
+| `feedRules.ts` | A custom feed's rules in plain words ("How it works" in the feed drawer). |
+| `followingSort.ts` | The Following feed's order: Time or Relevance. |
+| `notificationGroups.ts` | Groups notifications into one row per post. |
+| `richtext.tsx` | `linkifyText`: links, mentions, tags and emails, from Bluesky's facets (byte offsets), with a fallback. |
+| `share.ts` / `qrCard.ts` | Share drawer helpers; the QR card picture. |
+| `drafts.ts` | Composer drafts: a whole thread, with media and ALT text. |
+| `fitImage.ts` / `imageSize.ts` | Shrink a picture to Bluesky's limit before upload; choose which copy of a photo to load. |
+| `textFonts.ts` | The fonts a text-only post can use, downloaded and kept on the device. |
+| `viewHistory.ts` | History (posts looked at), kept only on this device. |
+| `resumeState.ts` | Where the Home feed was, for this browser tab (resume after reload). |
+| `newVersion.ts` | Reloads once into a newly published version. |
+| `loadHls.ts` | Downloads hls.js only when needed. |
+| `lazyOnOpen.tsx` | A drawer whose code loads when the app is idle or when it first opens. |
+| `endStall.ts` | Makes videos that claim to be a bit longer than they are (GIFs above all) still end and loop. |
+| `reportReasons.ts` | Report categories and reasons, as in Bluesky's app. |
+| `translate.ts` | Opens a translation of a text. |
+| `dockTap.ts`, `swipeClose.ts`, `followLabel.ts`, `defaultAvatar.ts` | Small helpers: dock taps, swipe-to-close speed, the Follow button's text, the picture for profiles without a photo. |
 
-### `useQueries` — TanStack Query Layer
+---
 
-| Hook | Type | Cache Key |
+## 11. Components (`src/components/`)
+
+There is one folder per part of the app. A new component goes in the folder of the part it belongs to; one used by several parts goes in `shared/`. Each folder's spec is in `docs/specs/`.
+
+| Folder | Files | Spec |
 |---|---|---|
-| `useTimelineQuery(feedUri?)` | Infinite | `['timeline', feedUri]` |
-| `useAuthorFeedQuery(actor, filter)` | Infinite | `['authorFeed', actor, filter]` |
-| `useSavedFeedsQuery()` | Query | `['savedFeeds']` |
-| `useProfileQuery(handle)` | Query | `['profile', handle]` — 5 min stale |
-| `useFollowersQuery(actor)` | Infinite | `['followers', actor]` |
-| `useFollowingQuery(actor)` | Infinite | `['following', actor]` |
-| `useSearchUsersQuery(term)` | Infinite | `['searchUsers', term]` |
-| `useSearchPostsQuery(term)` | Infinite | `['searchPosts', term]` |
-| `useSearchFeedsQuery(term)` | Infinite | `['searchFeeds', term]` |
-| `usePostCommentsQuery(uri)` | Query | `['postComments', uri]` |
-| `useLikedPostsQuery()` | Infinite | `['likedPosts']` |
-| `useNotificationsQuery()` | Infinite | `['notifications']` |
-| `useConversationsQuery()` | Infinite | `['conversations']` |
-| `useChatMessagesQuery(convoId)` | Query | `['chatMessages', id]` — 5 s poll |
+| `app/` | `AppDock`, `NavButton`, `MainHeader`, `NotificationButton`, `SideMenu`, `AppLogo`, `LoginOverlay`, `AccountsDrawer`, `GlobalModals`, `ErrorBoundary`, `ExitHint`, `Notices` | `navigation.md`, `app-icons.md` |
+| `feed/` | `FeedItem` (one post on screen), `HomeFeed`, `HomeFeedSelector`, `PostInfo`, `PostActions`, `ActionButton`, `PostOverlays`, `VideoTimeBar`, `ImageGallery`, `PeekPhoto`, `QuoteCard`, `TextPostCard`, `SocialPill`, `RepostConfirm`, `ContextMenuDrawer` (post menu), `reactionFaces`, `photoMemory`, `postLayout` | `feed.md` |
+| `comments/` | `CommentDrawer`, `ReplyMenu`, `ReplyMedia` | `drawers.md` |
+| `composer/` | `CreatePostModal`, `StartScreen`, `CropEditor`, `GifPicker`, `SubDrawer` | `composer.md` |
+| `profile/` | `ProfileTab`, `ProfileSummary`, `ProfileTabsBar`, `ProfileGlow`, `ProfileStatus`, `PostGrid`, `ProfileRows`, `ReplyRow`, `AvatarLightbox`, `UserCardModal`, `ProfileContextMenu`, `EditProfileDrawer`, `FollowsDrawer`, `LinksDrawer`, `IdentityDetailsDrawer`, `MembershipDrawer` | `profile.md` |
+| `messages/` | `ActivityTab`, `ConversationList`, `ChatView`, `MessageMenu`, `NewMessageDrawer` | `messages.md` |
+| `notifications/` | `NotificationsTab`, `NotificationDetails`, `GroupTile`, `kinds` | `navigation.md` |
+| `search/` | `SearchTab`, `SearchResults`, `ExploreTopics`, `ExploreGrid`, `ExplorePeople`, `FeedCard`, `TrendsPane`, `NetworkPulse`, `searchData` | `explore-feeds.md` |
+| `feeds/` | `FeedInfoModal`, `ManageFeedsDrawer`, `ListInfoDrawer` | `explore-feeds.md` |
+| `settings/` | `SettingsDrawer`, `SettingsPages`, `SettingsAccountPages`, `SettingsParts` | `settings.md` |
+| `drawers/` | `ShareDrawer`, `ReportDrawer`, `LibraryDrawer`, `EmojiDrawer`, `emojiData` | `drawers.md` |
+| `shared/` | `UserHandle`, `RefreshIndicator`, `AnimatedDropdown`, `TextPostThumbnail` | — |
+| `icons/` | `legacyLucide` (icons that keep their lucide 0.555 drawing) | — |
 
-**Optimistic mutations**: `useFollowMutation`, `useLikeMutation`, `useUnlikeMutation`, `useRepostMutation`, `useDeleteRepostMutation`, `useToggleSaveFeedMutation`. `updatePostInCache` walks all infinite caches to update posts in-place.
+**Largest files** (approximate line counts):
 
-### `useVideoPlayback`
-Manages HLS lifecycle via `hls.js`. **Two separate effects by design:**
-1. HLS init — runs on `videoUrl` / mount change
-2. Play/pause — runs on `isActive` / `isPaused` / `isScrubbing` change
-
-Splitting them prevents HLS re-initialization on every play/pause toggle. HLS config: `startLevel: 1`, `maxBufferLength: 15`, `capLevelToPlayerSize: true`.
-
-### `useGestures`
-Pull-to-refresh with logarithmic resistance: `Math.pow(diff, 0.85)`. Trigger threshold: 70 px.
-
-### `useSwipePager`
-Touch swipes in the three vertical feeds (home, profile post viewer, search post viewer). Turns scroll-snap off during the gesture and animates the settle itself (browsers don't allow changing scroll-snap's speed): a short quick swipe moves one post, swipes can be chained, decisions follow the finger. Values in `config.ts` (`FEED_SWIPE_*`). Mouse wheel and keyboard keep native scroll-snap.
-
-### `useBackState` / `useBackOverlay`
-Register a piece of UI state in the back history (see `services/backNavigation.ts`).
-
-### `useImagePreload`
-Creates `new Image()` for the next N post covers to prevent black flashes when scrolling.
+| File | Lines |
+|---|---|
+| `services/atp.ts` | 2,200 |
+| `comments/CommentDrawer.tsx` | 1,270 |
+| `search/SearchTab.tsx` | 1,070 |
+| `composer/CreatePostModal.tsx` | 960 |
+| `drawers/LibraryDrawer.tsx` | 930 |
+| `settings/SettingsDrawer.tsx` | 890 |
+| `profile/ProfileTab.tsx` | 770 |
+| `feed/FeedItem.tsx` | 650 |
+| `App.tsx` | 600 |
 
 ---
 
-## 6. Component Catalog
+## 12. Sign-in and accounts
 
-| Component | Purpose |
-|---|---|
-| `FeedItem` | Core post renderer — HLS video, image gallery, text, double-tap like, fullscreen hold, haptics |
-| `ActionButton` | Single memoized interaction button with haptic feedback (sub-component of `FeedItem`) |
-| `PostActions` | Full right-side action bar; composes `ActionButton` (sub-component of `FeedItem`) |
-| `ImageGallery` | Touch-swipe multi-image viewer with dot indicators (sub-component of `FeedItem`) |
-| `SideMenu` | Left slide-in — account switcher, navigation links, swipe-to-close |
-| `SearchTab` | Explore / Feeds / Trends tabs; Jetstream firehose data, search users/posts/feeds |
-| `ProfileTab` | User profile — Posts / Replies / Media / Feeds / Lists tabs, banner, edit profile |
-| `ActivityTab` | Chat — conversation list, message thread, emoji composer |
-| `CommentDrawer` | Bottom-sheet comment thread with parent chain, nested replies, rich text, emoji |
-| `CreatePostModal` | Post creation — text, images, quote embedding, thread builder, emoji |
-| `EmojiDrawer` | Global glassmorphism emoji picker with category tabs and sticky search bar |
-| `GlobalModals` | Orchestrates all drawers/modals in a single Suspense boundary |
-| `LoginOverlay` | Auth screen — App Password guide; close button in add-account mode (`z-[200]`) |
-| `MainHeader` | Floating top header (`z-[9999]`) — menu + notification buttons |
-| `AppDock` | Bottom nav — 5 tabs, go-back logic, scroll-to-top imperative handle |
-| `NotificationsMenu` | Slide-in right panel — notification list with routing |
-| `ContextMenuDrawer` | Post 3-dot actions — hide, save, report, delete, pin (duplicates removed in v0.6.2) |
-| `ProfileContextMenu` | User actions — mute, block, report |
-| `ShareDrawer` | Share sheet — real followers via `useFollowingQuery`, Copy Link, System Share |
-| `EditProfileDrawer` | Profile editor — display name, bio, avatar |
-| `IdentityDetailsDrawer` | DID / PDS / handle details |
-| `LinksDrawer` | Links extracted from profile bio via `extractProfileLinks` |
-| `ManageFeedsDrawer` | Pin/unpin/discover feeds |
-| `SettingsDrawer` | Declarative settings from `MOCK_SETTINGS_STRUCTURE` in `constants.tsx` |
-| `LibraryDrawer` | Likes tab + Lists CRUD (Saved/History tabs removed — unsupported by AT Protocol) |
-| `FollowsDrawer` | Followers / Following list |
-| `UserCardModal` | Compact user popup with follow/message actions |
-| `FeedInfoModal` | Feed detail popup |
-| `AnimatedDropdown` | CSS scale + opacity transition wrapper |
-| `TextPostThumbnail` | Gradient card for text-only posts |
-| `NavButton` | Gesture navigation touch targets |
-| `UserHandle` | Formatted `@handle` display |
-| `StoriesTab` | Stories placeholder with mock data; not mounted anywhere |
-| `ExitHint` | "Press back again to exit" message (above everything, never takes taps) |
+There are two ways to sign in. Both sit behind the one shared `agent`, and `agent.did` is the signed-in account.
+
+- **App Password** (`loginToBluesky`): a `CredentialSession`. Bluesky replaces the refresh token on every renewal, so each new token is stored at once.
+- **Sign in with Bluesky** (OAuth, `services/oauth.ts`): the butterfly button next to Sign In.
+  - It shows only on `https://` or `http://127.0.0.1`, not on `localhost`, a LAN address or Android yet.
+  - The OAuth library keeps its tokens in its own IndexedDB.
+  - Cloudflare's worker serves `/oauth-client-metadata.json`.
+
+Saved on the device:
+
+```
+localStorage
+├── SKYREELS_SESSIONS     → [{ did, handle, accessJwt, refreshJwt, … } | { did, handle, oauth: true }, …]
+└── SKYREELS_ACTIVE_DID   → "did:plc:…"
+```
+
+The old single-session key moves to this format at start.
+
+**Whenever the app starts acting as another account** (switching, adding one, coming back from Sign in with Bluesky), the page loads again (`reloadForAccount`). This gives each account a clean cache. Expired sessions sign out cleanly, and no request is ever made as the wrong account.
 
 ---
 
-## 7. UI Patterns & CSS Conventions
+## 13. Caching, storage and offline
 
-### Scroll Architecture
+### Query cache
 
-- **Horizontal**: 4 pages (`min-w-full snap-start snap-stop-always`). Custom `scrollToPage()` with a linear 250 ms `requestAnimationFrame` animation.
-- **Vertical feed**: `snap-y snap-mandatory`, `overscroll-behavior-y: contain`; touch swipes are handled by `useSwipePager`. Virtual rendering — only ±2 posts around `activeFeedItemIndex` are mounted (max 5 `FeedItem` nodes). **Do not bypass this** — it prevents OOM on long scroll sessions.
+The TanStack Query cache is saved to IndexedDB with `idb-keyval`.
 
-### Fullscreen / Focus Lock
+- **One saved cache per account:** `skyreels_query_cache:<did>` (`utils/queryCache.ts`).
+- Saved at most once a second.
+- Lists are saved with their first page only. The Home feed being resumed keeps its pages up to the post on screen, plus one more.
+- Never saved: per-post and per-search queries (`selfThread`, `postSocial`, `postComments`, `chatMessages`, `followers`, `following`, `search*`). When they were saved, the app got slower over time.
+- Changing `PERSIST_BUSTER` in `index.tsx` discards every saved cache.
 
-Hold the finger **still** 400 ms → Focus mode (headers/dock hide); moving more than 10 px cancels it, or ends it if it had started. Hold 3 s → Focus Lock (explicit exit required). Container sizing uses `aspectRatio` from `Post` with `object-cover`.
+### Device storage
 
-### Drawer Interaction Contract
+- **Per account** (`utils/accountStorage.ts`, keys `<name>:<did>`): History, drafts, recent emojis and post languages, Explore and Feeds topics, the search view, device settings, hide text-only, where the feed was. New stored data that belongs to a person goes through it too.
+- **Device-wide on purpose:** sessions, device and session ids, share apps, location, the first-swipe hint.
 
-All drawers follow: backdrop blur → slide-up `cubic-bezier(0.32, 0.72, 0, 1)` → swipe-to-close → Escape key → back history (browser and Android back button).
+### Service worker
 
-### Z-Index Stack
+`public/sw.js`, with the cache named `skyreels-<date>`:
 
-| Level | Usage |
-|---|---|
-| `z-10–20` | Feed container, page layers |
-| `z-50` | Tab headers, feed selector |
-| `z-[60]` | Dropdowns, quoted post viewer |
-| `z-[66]` | `AppDock` — below every menu and drawer |
-| `z-[70]` | Side menu, notifications panel |
-| `z-[150]`–`z-[950]` | Drawers and modals |
-| `z-[200]` | Add-account login overlay |
-| `z-[250]` | Initial login overlay |
-| `z-[500]` | Focus lock exit button |
-| `z-[9999]` | `MainHeader` wrapper |
+- Pre-caches the app shell, icons and an offline page.
+- **Pages:** network first, then the cached `index.html`, then `offline.html`.
+- **Files:** cache first, updated from the network. An HTML answer is never stored in place of a missing file (a part of an old version).
+- Bluesky's API is never cached.
+- The text-post fonts have their own cache, managed by `utils/textFonts.ts`.
 
-### CSS Class Conventions
+### A new version published while the app is open
+
+The old version's lazy parts are gone from Cloudflare. `utils/newVersion.ts` reloads the page once by itself. A second failure within 20 s shows the error screen instead, so it never loops.
+
+---
+
+## 14. Back navigation
+
+Back (the browser button, the phone gesture or the Android button) undoes one step at a time: the last drawer, chat, menu, tab or page opened. When nothing is left, it shows "Press back again to exit" (`components/app/ExitHint.tsx`).
+
+- `services/backNavigation.ts` keeps **one browser history entry per step**. `hooks/useBackState.ts` makes a piece of UI state part of that history.
+- **Never** call `history.pushState` or `history.back` anywhere else.
+- On Android, `capacitor.ts` sends the hardware button to the same history. A handler that returns `false` closes the app.
+
+Details and rules: `docs/specs/navigation.md`.
+
+---
+
+## 15. Styling
+
+**Tailwind v4, compiled at build time** from `src/index.css`. There is no `tailwind.config.js` and no CDN. The `@source` lines in `index.css` tell Tailwind where the class names are.
+
+**Classes keep Tailwind v3's meaning**, because the app was designed with v3:
+- `index.css` uses v3's palette and scales.
+- `scripts/tailwind-v3-compat.ts` (a PostCSS step in `vite.config.ts`) turns v4's translate / scale / rotate, `space-*` / `divide-*`, transitions and drop shadows back into v3's CSS.
+- When two classes on one element set the same thing, keep only one: their order in the CSS is not guaranteed.
+
+**Fonts** are bundled in `public/fonts/fonts.css`: Inter, JetBrains Mono, Newsreader and Noto Color Emoji. Text-post styles download their own fonts once.
+
+### Conventions
 
 | Pattern | Classes |
 |---|---|
 | Dark base | `bg-black text-white` |
-| Glassmorphism | `backdrop-blur-xl bg-white/5 border border-white/10` |
+| Glass | `backdrop-blur-xl bg-white/5 border border-white/10` |
 | Easing | `cubic-bezier(0.32, 0.72, 0, 1)` |
-| Native feel | `-webkit-touch-callout: none`, `user-select: none`, `overscroll-behavior: none`, `-webkit-tap-highlight-color: transparent` |
+| Native feel | `-webkit-touch-callout: none`, `user-select: none`, `overscroll-behavior: none`, `-webkit-tap-highlight-color: transparent` (inputs keep text selection) |
 | Safe area | `viewport-fit=cover` + `env(safe-area-inset-*)` |
+| Width | Full width on phones. From 768 px, the app and its drawers keep a 448 px column: `md:max-w-md`, never plain `max-w-md` |
+
+### Layers (z-index)
+
+| Level | Use |
+|---|---|
+| `z-10`–`z-20` | Feed, page layers |
+| `z-50` | Tab headers, feed selector |
+| `z-[60]` | Dropdowns, quoted-post viewer |
+| `z-[66]` | Dock: above the feed, below every menu and drawer |
+| `z-[68]` | Header bar (menu + bell): same rule as the dock |
+| `z-[70]` | Side menu, notifications panel. New menus and drawers need `z-[70]` or more |
+| `z-[150]`–`z-[950]` | Drawers and modals |
+| `z-[200]` | Add-account login |
+| `z-[250]` | First login |
+| `z-[500]` | Focus-lock exit button |
+| `z-[9999]` | Only the X of the open side menu or notifications panel |
+
+The top controls (menu, bell, back buttons) dim with `OUT_OF_FOCUS_CLASS` (`config.ts`) while something is open, and they never move.
 
 ---
 
-## 8. Auth & Multi-Account
+## 16. Performance rules
 
-```
-localStorage
-├── SKYREELS_SESSIONS     → [{ did, accessJwt, refreshJwt, handle, ... }, ...]
-└── SKYREELS_ACTIVE_DID   → "did:plc:abc123..."
-```
-
-Flow:
-1. `useAppInitialization` loads sessions → fetches all profiles
-2. `SideMenu` renders account dropdown from `useAppStore().accounts`
-3. Switch → `switchAccount(did)` → re-auths agent → `location.reload()` (flushes query cache cleanly)
-4. Add account → `LoginOverlay` rendered at `z-[200]` with a close button
+- **±2 virtual rendering** in every vertical feed: only the post on screen and two on each side are mounted, so there are at most 5 `FeedItem`s. Never bypass it; it prevents running out of memory on long sessions.
+- **Stable `FeedItem` props:** memoized components must not get new functions or objects on every draw. Use `useAppActions()` and the narrow store hooks.
+- **Lazy code:**
+  - The Explore, Messages and Profile pages, the side menu and the notifications panel are separate chunks (`React.lazy` in `App.tsx`).
+  - Most drawers load when the app is idle or when they first open (`lazyOnOpen`).
+  - hls.js loads with the first HLS video.
+- **Pictures** for the next posts are preloaded (`useImagePreload`). Containers get their size from `aspectRatio` before media arrives.
+- **Pull to refresh** writes CSS variables on the scroller and the indicator only, never React state or `<html>`.
+- `npm run analyze` writes a bundle treemap to `dist/stats.html`.
 
 ---
 
-## 9. Caching & Offline
+## 17. Android (Capacitor)
 
-```
-QueryClient: staleTime 5 min | gcTime 24 h | retry 1 | refetchOnWindowFocus false
-Persister:   IndexedDB via idb-keyval (createAsyncStoragePersister)
-Provider:    PersistQueryClientProvider → AppStoreProvider → App
-```
+`capacitor.config.ts`:
+- `appId: com.skyreels.app`, `webDir: dist`.
+- The splash screen is hidden by hand after the feed loads.
+- The status bar is transparent and drawn over the app.
 
-Optimistic update flow: `onMutate` → cancel related queries → snapshot + update cache → `onError` rollback.
+| Feature | Plugin | Where |
+|---|---|---|
+| Status bar | `@capacitor/status-bar` | `services/capacitor.ts`, at start |
+| Splash screen | `@capacitor/splash-screen` | Hidden after the first data load |
+| Haptics | `@capacitor/haptics` | Likes, long presses (can be turned off in Settings) |
+| Hardware back | `@capacitor/app` | The back history (§14) |
 
----
+**Build on GitHub** (no Android Studio needed):
+1. Open **Actions → Android APK → Run workflow**.
+2. When the run ends, download `SkyReels-debug-apk` from its *Artifacts*.
 
-## 10. Android / Capacitor Build
+The workflow (`.github/workflows/android-apk.yml`) uses Node 22 and JDK 21.
 
-### Build Pipeline
+**Build by hand:**
 
 ```bash
-npm run build          # Compile web app → dist/
-npx cap sync android   # Copy dist/ into the Android project
-npx cap open android   # Open Android Studio
+npm run build:android    # vite build + npx cap sync android
 ```
 
-For live reload during development, set `server.url` in `capacitor.config.ts` to your machine's local IP (`http://192.168.x.x:3000`) and uncomment the block.
+Then open `android/` in Android Studio. For live reload, uncomment `server.url` in `capacitor.config.ts` and set the computer's local IP.
 
-### Plugin Map
-
-| Feature | Plugin | Initialized in |
-|---|---|---|
-| Status bar (transparent, overlay) | `@capacitor/status-bar` | `App.tsx` |
-| Splash screen (manual hide) | `@capacitor/splash-screen` | After first data load |
-| Haptic feedback | `@capacitor/haptics` | `FeedItem.tsx` (likes, interactions) |
-| Hardware back button | `@capacitor/app` | `App.tsx` → `goBack()` of the back history |
-
-### Capacitor Config (`capacitor.config.ts`)
-
-```typescript
-{
-  appId: 'com.skyreels.app',
-  appName: 'SkyReels',
-  webDir: 'dist',
-  plugins: {
-    SplashScreen: { launchAutoHide: false, backgroundColor: '#000000' },
-    StatusBar: { style: 'DARK', backgroundColor: '#00000000', overlaysWebView: true },
-  }
-}
-```
-
-### Native CSS Requirements
-
-These must be applied globally to eliminate web artifacts on Android:
-
-```css
-body {
-  -webkit-touch-callout: none;
-  user-select: none;
-  -webkit-tap-highlight-color: transparent;
-  overscroll-behavior-y: none;
-}
-input, textarea {
-  -webkit-user-select: auto;
-  user-select: auto;
-}
-```
+`HashRouter` is required, because Capacitor loads the app from `file://`.
 
 ---
 
-## 11. Version Changelog
+## 18. Hosting (Cloudflare)
 
-### 2026-11-30 → 2026-12-03 — Accounts, dock, back, swipe, UI tests (commit `3c5cd88` and later)
-- **Accounts:** renewed tokens are stored; a failed resume no longer switches account silently; account switch is verified on a separate agent; logout reloads into the next account.
-- **Dock:** lowered to `z-[66]`, so it no longer covers Settings, the comment box, "Report post" or Create Post options.
-- **Back navigation:** real step-by-step history for web and Android; closing something doesn't reopen it; exit warning on the first screen.
-- **Swipe:** custom touch swipe in the three vertical feeds (settles in ~80 ms vs ~155 ms with a 4× slower CPU); fewer re-renders and paused off-screen animations; photos fade in over 200 ms instead of 800 ms.
-- **Focus mode:** needs a still finger (400 ms, 10 px tolerance); moving cancels or ends it.
-- **PWA icons** resized to their declared 192/512 px.
-- **Tests:** Playwright suite (88 tests) with screenshots of the main screens.
+Cloudflare *Workers & Pages* builds a branch on every push: `npm run build`, then `npx wrangler deploy`.
 
-### v0.6.1 — Critical Feed & Video Fixes
-- **Sequential HLS Loading**: `useVideoPlayback` now correctly re-initializes HLS when `shouldRenderVideo` changes, preventing playback freezes on remount.
-- **NaN Duration Fix**: Video scrubbing tooltip displays `--:--` instead of `NaN:NaN` when duration metadata is unavailable.
-- **Settings Drawer**: All settings categories enabled with real AT Protocol mappings (Account & Security, Privacy & Safety, Notifications, Advanced/Danger Zone).
-- **Unified Profile Header**: Profile page now uses the global `MainHeader` (hamburger + notifications), consistent with all other tabs.
-- **Notification Swipe**: Panel now closes only on right-swipe — vertical scroll no longer accidentally dismisses it.
-- **Pull-to-Refresh**: Added to Explore and Feeds tabs in `SearchTab`.
-- **Pinned Feeds Submenu**: Auto-closes on click-outside.
-- **Feed Init Stability**: Saved feeds query synced to auth state, fixing empty pinned feeds on first load.
+`wrangler.jsonc`:
+- Serves `dist/` as a single-page app; unknown addresses get `index.html`.
+- Runs `worker/index.ts` first, for `/oauth-client-metadata.json` only. The worker builds that JSON from the address it is asked at, so every deployment describes itself.
 
-### v0.6.2 — Feed, Menus & Library Overhaul
+Without `wrangler.jsonc`, wrangler tries to configure the Vite project by itself and fails.
 
-**Video**
-- Replaced flaky `IntersectionObserver` with deterministic index-based visibility to control HLS init order — prevents playback deadlocks on rapid swipe.
-- Removed duplicate `video.play()` calls between `useVideoPlayback` and `FeedItem` — scrub bar now shows correct time.
+The app can be installed as a PWA only from `https://` (or `localhost`), at the root of the domain (`public/manifest.webmanifest`).
 
-**Menus & Drawers**
-- `ContextMenuDrawer`: Removed Repost, Quote, Copy Link, Share via (these are in dedicated UI elsewhere).
-- `ShareDrawer`: Real AT Protocol followers via `useFollowingQuery` replace mock contacts. Copy Link and System Share migrated here.
-- Quote Repost: `onQuoteClick` in `FeedItem` → `setCreateModalOpen` pre-fills `CreatePostModal` with the quoted post.
+---
 
-**Library Drawer**
-- Removed Saved and History tabs (unsupported by AT Protocol). Default tab is now Likes.
-- Full list CRUD via `app.bsky.graph.list` records in `atp.ts`.
-- Header opacity reduced (`bg-black/50`) for glassmorphism bleed.
-- Liked posts are now tappable (passes `setProfileSelectedPost` into the grid).
+## 19. Rules for new code
 
-**Discover (SearchTab)**
-- Explore tab switched to `app.bsky.feed.generator/whats-hot` (official Bluesky Discover algorithm) — previously used a broken manual query.
-- Feeds tab now loads real network feeds on mount instead of `MOCK_ALL_FEEDS`.
-
-**Trends Tab**
-- Network Load Graph: removed `generateDayCurve` mock; chart now traces the live Jetstream firehose ops/sec in real time.
-- Trending Topics: renders raw `app.bsky.unspecced.getTrendingTopics` payload — no mock enrichment.
-
-**Upload Drawer**
-- Emoji icon opens a glassmorphism slide-up drawer; selected emoji appends to text state.
-- "Add Thread" now works: queues draft posts and dispatches them sequentially via AT Protocol `reply` headers. "AI Polish" button removed.
-
-### v0.6.3 — Emoji Drawer & Thread Builder
-
-**EmojiDrawer** (`components/EmojiDrawer.tsx`)
-- New bottom-sheet component with categorized emojis, sticky search bar, pull-down-to-close gesture.
-- Style matches `ShareDrawer` / `ContextMenu` glassmorphism exactly.
-- Integrated into: `CreatePostModal`, `CommentDrawer`, `ActivityTab` chat input.
-
-**Thread Builder in `CreatePostModal`**
-- "Add Thread" forces the modal to maximum height.
-- Previously queued thread posts render above the active textarea with faded avatars, connecting thread lines, and image previews.
-- **Bug fixed**: post sequencer was writing to `quoteRef` instead of `replyRef` — threads now follow correct AT Protocol root/parent topology.
-- **Resilience**: if a post in a multi-post thread fails (network error, blob timeout), the engine halts, injects the failed post back into the composer, and keeps remaining posts queued — no content is lost.
-
-**Explore Tab Fix**
-- Corrected feed URI from `…/discover` to `…/whats-hot` (the actual Bluesky Discover namespace).
-
-### v0.6.4 — Profile & Discover Polish
-
-- **Profile scroll**: Fixed `overflow` regression in `ProfileTab` that prevented scrolling through posts/grids.
-- **Profile header opacity**: Header now correctly sits under the global `MainHeader` without an opaque block.
-- **Trending Topics**: API call was decoupled from the React lifecycle — now correctly bound to the `TRENDS` tab activation.
-- **Discover dock icon**: Tapping the Search icon in `AppDock` while a post is maximized now dismisses the overlay before returning to the grid, via an imperative handle from `AppDock` → `SearchTab`.
+- **A new API call:**
+  1. Add the function to `services/atp.ts`.
+  2. Add a mapper to `mappers.ts` if it needs a new type.
+  3. Add a hook to `hooks/useQueries.ts`.
+  4. It throws on failure; it never returns empty.
+- **A new drawer** follows the five steps in `docs/specs/drawers.md`: store flag, `isAnyDrawerOpen`, `GlobalModals`, back history, `closeOverlays`.
+- **Only real data:** nothing invented or faked in the app. Demo Messages is an explicit, labelled setting.
+- **Text inside the app is in English.**
+- **Names:**
+  - A callback prop is `onX` (`onClose`, `onUserClick`; a changed value is `onXChange`), never `handleX` or `setX`.
+  - Open flags are `isOpen`.
+  - Store setters come from `useStoreSetters()` and are not passed down as props.
+- **Types:** strict TypeScript. Use Bluesky's own types (`@atproto/api`) or a short local type for what the code reads. No new `any`.
+- **New icons:** import them by name from `lucide-react` in `src/constants.tsx`. Never use `import *`, which would ship every icon.
+- **`EMOJI_TAGS` keys must be unique** (`components/drawers/emojiData.ts`): a duplicate silently drops tags.
+- **Design changes:** check the part's spec in `docs/specs/` first, and update it afterwards.
