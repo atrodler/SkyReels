@@ -29,11 +29,11 @@ Mockup: `docs/design/messages/header-h4-spacing.png`.
   - On a 390 px phone no inbox keeps its name. The tests check 390 and 360 px.
 - **"New message"** sits at `left-[60px]`, next to the menu button.
 - **Search** sits at `right-[60px]`, next to the bell. It opens a field between them (`left/right-[108px]`), and the magnifier becomes an X. Closing it (X or back, back step `messagesSearch`) clears it.
-- **Swiping sideways changes inbox** All → Unread → Requests, like Explore's sections (`MessagesSwipeHandle.subTabMover`): the list slides out and the next one slides in. It never changes page.
+- **Swiping sideways changes inbox** All → Unread → Requests, like Explore's sections (`MessagesSwipeHandle.subTabMover`): the list slides out and the next one slides in. It never changes page: past the last inbox, the swipe opens the notifications panel.
 
 ## Conversation list (`ConversationList.tsx`)
 
-- Rows show the real last message, grouped by day, with unread counts. Text sizes (owner 2026-12-07, smaller): name 13.5 px, preview 12 px, time 10.5 px.
+- Rows show the real last message (each preview says what the message is; before, every one said "Sent an attachment"), grouped by day, with unread counts. Requests are not in All. Text sizes (owner 2026-12-07, smaller): name 13.5 px, preview 12 px, time 10.5 px.
 - The list never shows a failed load as empty:
   - `getConversations` and `getChatMessages` throw on failure;
   - the list retries 3 times, then offers "Try again";
@@ -69,8 +69,8 @@ Mockup: `docs/design/round-12-15/chat-glow.png`.
 - **Their bubbles** are **solid dark grey** `#262628` (owner: not glass), with a 1.5 px ring in their profile's colour.
 - The colours come from `useProfileHue` → `profileGradient`, set as `--chat-mine` / `--chat-theirs` on the chat. Until they are known, blue → violet.
 - Text: Inter 13.5 px, bubbles `rounded-[20px]`; the last bubble of a group has a 6 px corner on its side.
-- A message that is **a single emoji** shows on its own at 56 px, without a bubble (`isSingleEmoji`, `[data-big-emoji]`, owner 2026-12-07).
-- Messages are grouped, with a pill for each day. A shared post opens like a feed post.
+- A message that is **a single emoji** shows on its own at 56 px, without a bubble (`isSingleEmoji`, `[data-big-emoji]`, owner 2026-12-07). An emoji with text keeps its bubble.
+- Messages are grouped, with a pill for each day. A shared post shows as a mini reel; tapping it opens the post viewer, and Close returns to the chat.
 
 *Before M3* (owner 2026-12-07, `docs/design/chat-style/options-4.png` + `implemented.png`), every chat had the same fixed colours:
 - background "F1" (`GLOW`): a blue glow from the top left and violet from the bottom right, near-black;
@@ -83,8 +83,8 @@ M3 replaced those colours; the sizes and shapes above stayed.
 
 - **Header:** tapping the person opens **the profile card, not the full profile** (owner 2026-12-16; App passes `handleUserClick` as `onUserInfoClick`).
 - **Sticking to the bottom:** the chat stays at the bottom while the reader is there (`stickToBottom`). Content growing never unsticks it; only scrolling up does. While reading further up, new messages raise "↓ N new" instead of jumping.
-- **Double tap** on a message sends ❤️, with the heart animation.
-- **Composer:** text and emoji (the emoji drawer opens over the whole app). **No "+" for media**: Bluesky DMs can't carry photos or videos (the lexicon allows only a post or a join link). It stays out until Bluesky supports it (owner 2026-12-09; it used to explain why).
+- **Double tap** on a message sends ❤️, with the heart animation. A second double tap doesn't send it twice.
+- **Composer:** text and emoji. The emoji drawer opens over the whole app, above the dock and the top buttons (a tap there hits the drawer). **No "+" for media**: Bluesky DMs can't carry photos or videos (the lexicon allows only a post or a join link). It stays out until Bluesky supports it (owner 2026-12-09; it used to explain why).
 - **Empty chat** (owner 2026-12-15): "No messages yet" and its icon in the middle of the screen (`[data-chat-empty]`, over the whole chat, not inside the list).
 - **Swipes:** in an open chat, a sideways swipe opens the notifications panel or the menu, never another page. A chat left open on Messages does not take the swipes of another page.
 
@@ -98,17 +98,21 @@ The result: the menu, the bell, back and the person's name stay on top, and the 
 
 - A **reactions bar**. Tapping a reaction I already sent takes it back, as does tapping my chip under the message.
 - **"+"** opens the emoji drawer to pick any emoji as a reaction.
-- A glass menu: **Copy · Translate · Delete for me · Report** (with a reason).
+- A glass menu: **Copy · Translate · Delete for me · Report**.
+- The pressed message is shown over the blur at exactly its own size and line breaks, even when it is long.
+- My own messages have no Report. Delete for me removes the message from my view.
+- Report opens the Report drawer (a category and a reason); a message always goes to Bluesky's moderators.
+- Escape and back close the menu without doing anything.
 
 ## Requests
 
 - Shown as cards (`RequestCards`): **Accept** (moves it to your chats) · **Delete** · **Block** (asks first in a confirmation sheet, then writes a block and removes the request).
-- Requests are not counted in the dock's red dot or the menu's badge: those count only real unread messages, without requests or muted chats.
+- **The dock's red dot and the side menu's badge** (dock design "S1", owner 2026-12-08, `docs/design/dock/options-4.png`) count only unread messages in accepted conversations that aren't muted: never requests or muted chats. The dot stays while on Messages, and goes off once every counted message is read.
 
 ## "New message" (`NewMessageDrawer.tsx`)
 
-- Sections: **Frequent** (the people I talk to most) · **Following** · a people search.
-- A **lock** marks people who don't take messages from me, read from their chat declaration (`User.chatAllowIncoming`: `all`, `following` or `none`). A person who only takes messages from people they follow shows the lock. When starting a chat fails, the drawer says why in words.
+- Sections: **Frequent** (the people I talk to most; tapping one opens our existing chat) · **Following** · a people search (someone new starts a chat). Back closes the drawer.
+- A **lock** marks people who don't take messages from me, read from their chat declaration (`User.chatAllowIncoming`: `all`, `following` or `none`). A person who only takes messages from people they follow shows the lock; with no chat setting, Bluesky's default is "people they follow". When starting a chat fails, the drawer says why in words.
 - Only the Following / People list scrolls, inside its own rounded box (`[data-new-message-list]`), so its corners stay round.
 
 ## The dock and Messages
@@ -120,7 +124,7 @@ Tapping Messages in the dock again steps back: from a chat to its inbox → refr
 Settings → Advanced → **Demo Messages** mixes fake chats and requests into Messages, to try every part of it.
 - `src/services/demoChat.ts`; ids start with `demo-…`; they live in memory only.
 - Components call `src/services/chat.ts`, which keeps demo conversations away from Bluesky: nothing is sent.
-- Turning the setting on fills Messages right away.
+- Turning the setting on fills Messages right away. A demo chat includes a shared photo post, and my message gets an answer a few seconds later.
 
 It is a development aid, not part of the released app.
 

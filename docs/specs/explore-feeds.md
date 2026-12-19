@@ -49,6 +49,11 @@ Design "H2" (owner 2026-12-07, `docs/design/feed-info/options-3.png`) with round
 
 Owner 2026-12-13: pinned feeds came back after reopening the app. Pins, order and removals made in My Feeds were only drawn, never stored. Now, when the drawer closes with changes (`ManageFeedsDrawer` `onSave`, compared with how it opened), `saveFeedLayout` (`src/services/atp.ts`) writes them to `savedFeedsPrefV2` (shared with the official app): each feed slot takes the next feed in the new order, lists and Following keep their places, a saved feed the drawer never showed is left alone. `getSavedFeeds` returns feeds in their saved order. Every change to the saved feeds also updates the device copy of the saved feeds query (`storeSavedFeeds` in `src/hooks/useHomeFeed.ts`, persisted in IndexedDB), or the app opened again with the old list. The pin in the feed pill's dropdown pins (it used to un-save). That dropdown (`[data-pinned-feeds-list]`) is as long as its feeds, with no fixed cap (owner 2026-12-14; it was capped at 260 px): only the screen limits it, stopping above the dock and scrolling inside itself (`tests/feeds.spec.ts`, "the pinned feeds dropdown grows…"). Its width follows its longest feed name (owner 2026-12-16, `[data-pinned-feeds-menu]`: `w-max`): never narrower than the old 240 px, never wider than the screen minus 12 px on each side (424 px in the 448 px desktop column), where a longer name ends in "…"; always centred (`tests/feeds.spec.ts`, "…as wide as its longest name…"). Explore's topic pins and Mix are stored on this device (localStorage), per address the app is opened from. `tests/feeds.spec.ts` ("My Feeds: a feed unpinned…"), `tests/explore.spec.ts` ("pins and Mix choices are kept…").
 
+## Also checked by the tests
+
+- **People → a starter pack's Follow all** asks first and follows only the people I don't follow yet; Cancel follows no one.
+- **Trends' network card**: servers and accounts count only active hosts; every number comes from the network, none is invented.
+
 <!-- behaviour-checklist:start -->
 ## Behaviour checklist
 

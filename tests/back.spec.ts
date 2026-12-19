@@ -223,8 +223,7 @@ test('back from a full profile returns to the card; its arrow skips both', async
   await expect(exitHint(page)).toBeHidden();
 
   // The profile's own arrow returns to the feed, so there is nothing left to undo.
-  // KNOWN BUG: the menu button covers this arrow, so a real tap can't reach it.
-  // Dispatched directly because this test is only about the history.
+  // Dispatched directly because this test is only about the history (layers.spec.ts checks the arrow can be tapped).
   await openProfile();
   await page.locator('button:has(svg.lucide-arrow-left), button:has(svg.lucide-chevron-left)')
     .filter({ visible: true }).last().dispatchEvent('click');
