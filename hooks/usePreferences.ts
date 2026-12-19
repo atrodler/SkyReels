@@ -20,6 +20,7 @@ export const preferenceKeys = {
     chatDeclaration: () => ['chatDeclaration', did()] as const,
     activityDeclaration: () => ['activityDeclaration', did()] as const,
     hiddenFromLoggedOut: () => ['hiddenFromLoggedOut', did()] as const,
+    hiddenFromAlgorithms: () => ['hiddenFromAlgorithms', did()] as const,
     accountStatus: () => ['accountStatus', did()] as const,
     mutedAccounts: () => ['mutedAccounts', did()] as const,
     blockedAccounts: () => ['blockedAccounts', did()] as const,

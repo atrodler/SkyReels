@@ -18,17 +18,17 @@ import { LANGUAGES, type DeviceSettings, type TextPostStyle } from '../utils/dev
 import { TEXT_FONTS, TEXT_BACKGROUNDS, textBackgroundFor, textFontFor, textInkFor, previewTextFonts } from '../utils/textFonts';
 
 export type SaveFn = (run: () => Promise<unknown>, optimistic?: (prefs: BskyPreferences) => BskyPreferences) => void;
-type Toast = (message: string) => void;
+export type Toast = (message: string) => void;
 
 const SAVE_ERROR = 'Couldn\'t save. Check your connection and try again.';
 
 // -- Small shared pieces --------------------------------------------------------
 
-const Empty: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+export const Empty: React.FC<{ children: React.ReactNode }> = ({ children }) => (
     <div className="px-3.5 py-5 text-center text-[11px] text-gray-500">{children}</div>
 );
 
-const SmallButton: React.FC<{ onClick: () => void; children: React.ReactNode; label?: string; disabled?: boolean; danger?: boolean }> = ({ onClick, children, label, disabled, danger }) => (
+export const SmallButton: React.FC<{ onClick: () => void; children: React.ReactNode; label?: string; disabled?: boolean; danger?: boolean }> = ({ onClick, children, label, disabled, danger }) => (
     <button
         onClick={onClick}
         aria-label={label}
@@ -40,7 +40,7 @@ const SmallButton: React.FC<{ onClick: () => void; children: React.ReactNode; la
 );
 
 /** One account / list / service in a list, with an action on the right. */
-const ListRow: React.FC<{ avatar?: string; title: string; subtitle?: string; isLast: boolean; children?: React.ReactNode; round?: boolean }> = ({ avatar, title, subtitle, isLast, children, round = true }) => (
+export const ListRow: React.FC<{ avatar?: string; title: string; subtitle?: string; isLast: boolean; children?: React.ReactNode; round?: boolean }> = ({ avatar, title, subtitle, isLast, children, round = true }) => (
     <div className={`flex items-center justify-between gap-3 px-3.5 py-2.5 ${!isLast ? 'border-b border-white/5' : ''}`}>
         <div className="flex items-center gap-3 min-w-0">
             {avatar || round ? (
@@ -73,14 +73,14 @@ const ChipBox: React.FC<{ children: React.ReactNode; label: string }> = ({ child
     <div role="group" aria-label={label} className="no-drag flex flex-wrap gap-1.5 p-3 bg-white/5 rounded-xl border border-white/5">{children}</div>
 );
 
-const TextInput: React.FC<React.InputHTMLAttributes<HTMLInputElement>> = (props) => (
+export const TextInput: React.FC<React.InputHTMLAttributes<HTMLInputElement>> = (props) => (
     <input
         {...props}
         className="flex-1 min-w-0 bg-white/5 border border-white/5 focus:border-white/15 text-[13px] font-medium text-white placeholder-gray-600 rounded-xl px-3.5 py-2.5 outline-none"
     />
 );
 
-const PrimaryButton: React.FC<{ onClick: () => void; disabled?: boolean; children: React.ReactNode }> = ({ onClick, disabled, children }) => (
+export const PrimaryButton: React.FC<{ onClick: () => void; disabled?: boolean; children: React.ReactNode }> = ({ onClick, disabled, children }) => (
     <button onClick={onClick} disabled={disabled} className="px-4 rounded-xl bg-white text-black text-[12px] font-black disabled:opacity-30 active:scale-95 transition-all">{children}</button>
 );
 

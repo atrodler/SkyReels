@@ -7,7 +7,12 @@ import { useOpeningSlide } from '../hooks/useOpeningSlide';
 import { useSheetDrag } from '../hooks/useSheetDrag';
 import { useBackState } from '../hooks/useBackState';
 import { Icons } from '../constants';
-import { agent, currentHandle, logout } from '../services/atp';
+import { agent, currentHandle, logout, sessionAccess } from '../services/atp';
+import { canDo } from '../services/accountAccess';
+import { fetchHiddenFromAlgorithms, setHiddenFromAlgorithms } from '../services/account';
+import {
+    BSKY_ACCOUNT, HandlePage, EmailPage, PasswordPage, AppPasswordsPage, DeactivatePage, DeleteAccountPage, ChatDataPage,
+} from './SettingsAccountPages';
 import { useAppStore } from '../store/useAppStore';
 import { SettingRow, Section, Note, REPLY_AUDIENCE_OPTIONS, type Option, type SettingItem } from './SettingsParts';
 import {
@@ -43,7 +48,8 @@ interface SettingsDrawerProps {
 
 interface SettingSection { id: string; title: string; icon: string; items: SettingItem[] }
 
-type Page = 'main' | 'labels' | 'labelers' | 'mutedWords' | 'hiddenPosts' | 'mutedAccounts' | 'blockedAccounts' | 'modLists' | 'subscriptions' | 'push' | 'interests' | 'languages' | 'textPosts' | 'textFont' | 'birthday' | 'twoFactor' | 'appState';
+type Page = 'main' | 'labels' | 'labelers' | 'mutedWords' | 'hiddenPosts' | 'mutedAccounts' | 'blockedAccounts' | 'modLists' | 'subscriptions' | 'push' | 'interests' | 'languages' | 'textPosts' | 'textFont' | 'birthday' | 'twoFactor' | 'appState'
+    | 'handle' | 'email' | 'password' | 'appPasswords' | 'deactivate' | 'deleteAccount' | 'chatData';
 const PAGE_TITLES: Record<Page, string> = {
     main: 'Settings',
     labels: 'Content Filters',
@@ -62,10 +68,17 @@ const PAGE_TITLES: Record<Page, string> = {
     birthday: 'Birthday',
     twoFactor: 'Two-Factor Authentication',
     appState: 'Internal App State',
+    handle: 'Change Handle',
+    email: 'Email',
+    password: 'Change Password',
+    appPasswords: 'App Passwords',
+    deactivate: 'Deactivate Account',
+    deleteAccount: 'Delete Account',
+    chatData: 'Chat Data',
 };
 
 const BSKY_SETTINGS = 'https://bsky.app/settings';
-const openExternal = (url: string) => window.open(url, '_blank', 'noopener');
+const BSKY_CHAT_SETTINGS = 'https://bsky.app/messages/settings';
 
 const chatAudienceOptions = (does: string): Option[] => [
     { value: 'all', label: 'Everyone', short: 'Everyone', icon: 'Globe', caption: `Anyone on Bluesky can ${does}.` },
@@ -460,6 +473,11 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
     const subscribeMutation = useSettingMutation<SubscriptionAudience, SubscriptionAudience>(preferenceKeys.activityDeclaration, saveActivityDeclaration, (_c, v) => v);
     const { data: hiddenFromLoggedOut } = useSettingQuery(preferenceKeys.hiddenFromLoggedOut(), fetchHiddenFromLoggedOut, isRendered);
     const loggedOutMutation = useSettingMutation<boolean, boolean>(preferenceKeys.hiddenFromLoggedOut, setHiddenFromLoggedOut, (_c, v) => v);
+    const { data: hiddenFromAlgorithms } = useSettingQuery(preferenceKeys.hiddenFromAlgorithms(), fetchHiddenFromAlgorithms, isRendered);
+    const algorithmsMutation = useSettingMutation<boolean, boolean>(preferenceKeys.hiddenFromAlgorithms, setHiddenFromAlgorithms, (_c, v) => v);
+    // What this session may do with the account (main password, app password, Sign in with Bluesky).
+    const access = isRendered ? sessionAccess() : 'appPassword';
+    const can = (action: Parameters<typeof canDo>[1]) => canDo(access, action);
     const [isExporting, setIsExporting] = useState(false);
 
     const showToast = (message: string) => notify(message);
@@ -554,6 +572,7 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
         const chatNotify = (key: 'chat' | 'chatRequest', label: string, description: string): SettingItem => {
             const pref = chatNotificationPrefs?.[key];
             return {
+                elsewhere: can('chat') ? undefined : BSKY_CHAT_SETTINGS,
                 id: `chatNotify.${key}`, label, icon: key === 'chat' ? 'MessageCircle' : 'Inbox', description, kind: 'choice', options: CHAT_NOTIFY_OPTIONS,
                 value: !pref ? undefined : pref.push === false ? 'off' : (pref.include === 'follows' ? 'follows' : 'all'), loading: !chatNotificationPrefs,
                 onSelect: (choice: string) => chatNotificationMutation.mutate(
@@ -581,11 +600,11 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
         return [
             {
                 id: 'account', title: 'Account & Security', icon: 'Shield', items: [
-                    { id: 'handle', label: 'Change Handle', icon: 'AtSign', kind: 'link', description: 'Opens on bsky.app', onSelect: () => openExternal(`${BSKY_SETTINGS}/account`) },
-                    { id: 'email', label: 'Email', icon: 'Mail', kind: 'link', description: 'Change or verify · opens on bsky.app', onSelect: () => openExternal(`${BSKY_SETTINGS}/account`) },
-                    { id: 'password', label: 'Change Password', icon: 'Key', kind: 'link', description: 'Opens on bsky.app', onSelect: () => openExternal(`${BSKY_SETTINGS}/account`) },
-                    { id: 'appPasswords', label: 'App Passwords', icon: 'Lock', kind: 'link', description: 'Opens on bsky.app', onSelect: () => openExternal(`${BSKY_SETTINGS}/app-passwords`) },
-                    { id: 'twoFactor', label: 'Two-Factor Authentication', icon: 'KeyRound', kind: 'page', description: 'Email code when you sign in', onSelect: () => setSettingsPage('twoFactor') },
+                    { id: 'handle', label: 'Change Handle', icon: 'AtSign', kind: 'page', description: currentHandle() ? `@${currentHandle()}` : undefined, elsewhere: can('handle') ? undefined : BSKY_ACCOUNT, onSelect: () => setSettingsPage('handle') },
+                    { id: 'email', label: 'Email', icon: 'Mail', kind: 'page', description: 'Confirm or change it', elsewhere: can('emailConfirm') ? undefined : BSKY_ACCOUNT, onSelect: () => setSettingsPage('email') },
+                    { id: 'password', label: 'Change Password', icon: 'Key', kind: 'page', description: 'With a code sent to your email', onSelect: () => setSettingsPage('password') },
+                    { id: 'appPasswords', label: 'App Passwords', icon: 'Lock', kind: 'page', description: 'Passwords for other apps', elsewhere: can('appPasswords') ? undefined : `${BSKY_SETTINGS}/app-passwords`, onSelect: () => setSettingsPage('appPasswords') },
+                    { id: 'twoFactor', label: 'Two-Factor Authentication', icon: 'KeyRound', kind: 'page', description: 'Email code when you sign in', elsewhere: can('twoFactor') ? undefined : BSKY_ACCOUNT, onSelect: () => setSettingsPage('twoFactor') },
                     { id: 'birthday', label: 'Birthday', icon: 'Cake', kind: 'page', description: prefs?.birthDate && !isNaN(new Date(prefs.birthDate).getTime()) ? new Date(prefs.birthDate).toLocaleDateString(undefined, { timeZone: 'UTC' }) : 'Only you can see it', onSelect: () => setSettingsPage('birthday') },
                     { id: 'export', label: 'Export My Data', icon: 'Download', kind: 'action', description: 'All your posts, likes and follows (.car file)', loading: isExporting, onSelect: handleExport },
                 ],
@@ -614,6 +633,11 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
                         id: 'loggedOut', label: 'Hide From Logged-out Visitors', icon: 'EyeOff', kind: 'toggle', description: 'Asks apps and sites not to show your profile', value: !!hiddenFromLoggedOut, loading: hiddenFromLoggedOut === undefined,
                         onSelect: (on: boolean) => loggedOutMutation.mutate(on, { onError: onSaveError }),
                     },
+                    {
+                        id: 'hideFromAlgorithms', label: 'Hide From Algorithmic Feeds', icon: 'Sparkles', kind: 'toggle', description: 'Asks feeds and suggestions not to pick your posts', value: !!hiddenFromAlgorithms, loading: hiddenFromAlgorithms === undefined,
+                        onSelect: (on: boolean) => algorithmsMutation.mutate(on, { onError: onSaveError }),
+                    },
+                    { id: 'chatData', label: 'Chat Data', icon: 'MessagesSquare', kind: 'page', description: 'Export or delete your chats', elsewhere: can('chat') ? undefined : BSKY_CHAT_SETTINGS, onSelect: () => setSettingsPage('chatData') },
                     {
                         id: 'hideBadges', label: 'Hide Verification Badges', icon: 'ShieldCheck', kind: 'toggle', value: !!prefs?.verificationPrefs?.hideBadges, loading,
                         onSelect: (on: boolean) => save(() => setVerificationHideBadges(on), p => ({ ...p, verificationPrefs: { ...p.verificationPrefs, hideBadges: on } })),
@@ -689,13 +713,13 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
                 id: 'advanced', title: 'Advanced & Danger Zone', icon: 'Cpu', items: [
                     { id: 'demoMessages', label: 'Demo Messages', icon: 'MessagesSquare', kind: 'toggle', description: 'Fake chats to try the Messages page', value: !!settings.demoMessages, onSelect: (on: boolean) => updateDevice({ demoMessages: on }) },
                     { id: 'appState', label: 'Internal App State', icon: 'Database', kind: 'page', description: 'Your stored preferences', onSelect: () => setSettingsPage('appState') },
-                    { id: 'deactivate', label: 'Deactivate Account', icon: 'UserMinus', kind: 'link', danger: true, description: 'Opens on bsky.app', onSelect: () => openExternal(`${BSKY_SETTINGS}/account`) },
-                    { id: 'delete', label: 'Delete Account', icon: 'Trash2', kind: 'link', danger: true, description: 'Opens on bsky.app', onSelect: () => openExternal(`${BSKY_SETTINGS}/account`) },
+                    { id: 'deactivate', label: 'Deactivate Account', icon: 'UserMinus', kind: 'page', danger: true, description: 'Hide everything until you come back', elsewhere: can('deactivate') ? undefined : BSKY_ACCOUNT, onSelect: () => setSettingsPage('deactivate') },
+                    { id: 'delete', label: 'Delete Account', icon: 'Trash2', kind: 'page', danger: true, description: 'For good, with a code by email', elsewhere: can('delete') ? undefined : BSKY_ACCOUNT, onSelect: () => setSettingsPage('deleteAccount') },
                 ],
             },
         ];
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [prefs, notificationPrefs, chatDeclaration, chatNotificationPrefs, subscribeAudience, hiddenFromLoggedOut, isExporting, settings]);
+    }, [prefs, notificationPrefs, chatDeclaration, chatNotificationPrefs, subscribeAudience, hiddenFromLoggedOut, hiddenFromAlgorithms, isExporting, settings, access]);
 
     const filteredSections = useMemo(() => {
         const query = searchQuery.trim().toLowerCase();
@@ -795,6 +819,13 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
                     {page === 'textFont' && <TextFontPage settings={settings} update={updateText} />}
                     {page === 'birthday' && <BirthdayPage prefs={prefs} save={save} toast={showToast} />}
                     {page === 'twoFactor' && <TwoFactorPage toast={showToast} />}
+                    {page === 'handle' && <HandlePage toast={showToast} />}
+                    {page === 'email' && <EmailPage toast={showToast} canChange={can('emailChange')} />}
+                    {page === 'password' && <PasswordPage toast={showToast} />}
+                    {page === 'appPasswords' && <AppPasswordsPage toast={showToast} canCreate={can('createAppPassword')} />}
+                    {page === 'deactivate' && <DeactivatePage toast={showToast} />}
+                    {page === 'deleteAccount' && <DeleteAccountPage toast={showToast} />}
+                    {page === 'chatData' && <ChatDataPage toast={showToast} />}
 
                     {page === 'main' && (
                         <>

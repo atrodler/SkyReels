@@ -9,6 +9,7 @@ import { readDeviceSettings } from '../utils/deviceSettings';
 import { withDeviceIds } from './deviceIds';
 import * as oauth from './oauth';
 import { DEFAULT_AVATAR } from '../utils/defaultAvatar';
+import { accessFromJwt, type AccessLevel } from './accountAccess';
 import { fitImage, POST_IMAGE_MAX_BYTES, LINK_THUMB_MAX_BYTES } from '../utils/fitImage';
 
 const SERVICE = 'https://bsky.social';
@@ -49,6 +50,18 @@ const accountSession = new AccountSession();
 /** The shared client (`Agent`, as the AT Protocol docs say; `BskyAgent` is deprecated). `agent.did` is the
  *  signed-in account, or undefined before sign-in. */
 export const agent = new Agent(accountSession);
+
+/** What the signed-in session may do with the account (main password, app password or Sign in with Bluesky). */
+export const sessionAccess = (): AccessLevel => {
+    if (getStoredSessions().find((s) => s.did === agent.did)?.oauth) return 'oauth';
+    const c: any = accountSession.current;
+    return accessFromJwt(c instanceof CredentialSession ? c.session?.accessJwt : undefined);
+};
+
+/** After the handle changed: the stored session keeps the new one (the account list shows it). */
+export const rememberOwnHandle = (handle: string) => {
+    saveSessions(getStoredSessions().map((s) => (s.did === agent.did ? { ...s, handle } : s)));
+};
 
 /** The signed-in account's handle, as stored with its session. */
 export const currentHandle = (): string | undefined => getStoredSessions().find((s) => s.did === agent.did)?.handle;
@@ -178,10 +191,12 @@ const finishBlueskySignIn = async () => {
     setActiveDid(session.did);
 };
 
-export const loginToBluesky = async (identifier: string, password: string) => {
+/** Signs in with a password. With two-factor sign-in on, the first try throws `error: 'AuthFactorTokenRequired'`
+ *  (Bluesky has emailed a code) and the second passes that code as `authFactorToken`. */
+export const loginToBluesky = async (identifier: string, password: string, authFactorToken?: string) => {
     try {
         const session = passwordSession();
-        const res = await session.login({ identifier, password });
+        const res = await session.login({ identifier, password, authFactorToken: authFactorToken || undefined });
         accountSession.current = session;
         if (res.success) {
             const sessions = getStoredSessions();
@@ -192,7 +207,7 @@ export const loginToBluesky = async (identifier: string, password: string) => {
         }
         return res;
     } catch (e: any) {
-        throw new Error(e.message || "Login failed");
+        throw Object.assign(new Error(e.message || "Login failed"), { error: e?.error });
     }
 };
 

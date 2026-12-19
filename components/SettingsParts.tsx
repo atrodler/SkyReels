@@ -31,6 +31,9 @@ export interface SettingItem {
     labelNode?: React.ReactNode;
     /** A choice that is always open (no chevron; its header does nothing). */
     alwaysOpen?: boolean;
+    /** Not possible with the way you signed in (services/accountAccess.ts): the row is greyed, a small arrow says it
+     *  is done elsewhere, and a tap opens that page (bsky.app). Owner 2026-12-19. */
+    elsewhere?: string;
 }
 
 
@@ -55,6 +58,7 @@ export const SettingRow: React.FC<{ item: SettingItem; isLast: boolean; expanded
     const selected = item.options?.find(o => o.value === item.value);
 
     const handleClick = () => {
+        if (item.elsewhere) { window.open(item.elsewhere, '_blank', 'noopener'); return; }
         if (disabled) return;
         if (item.kind === 'toggle') item.onSelect?.(!item.value);
         else if (item.kind === 'choice') { if (!item.alwaysOpen) onExpand(expanded ? null : item.id); }
@@ -65,11 +69,12 @@ export const SettingRow: React.FC<{ item: SettingItem; isLast: boolean; expanded
     const iconStyle = item.danger ? 'bg-red-500/10 border-red-500/20 text-red-500' : 'bg-white/5 border-white/5 text-gray-400 [@media(hover:hover)]:group-hover:text-white';
 
     return (
-        <div className={`${!isLast ? 'border-b border-white/5' : ''} ${expanded ? 'bg-white/[0.025]' : ''} transition-colors`}>
+        <div data-setting={item.id} data-elsewhere={item.elsewhere ? '' : undefined} className={`${!isLast ? 'border-b border-white/5' : ''} ${expanded && !item.elsewhere ? 'bg-white/[0.025]' : ''} ${item.elsewhere ? 'opacity-40' : ''} transition-colors`}>
             <button
                 onClick={handleClick}
                 disabled={disabled}
-                aria-expanded={item.kind === 'choice' && !item.alwaysOpen ? expanded : undefined}
+                aria-expanded={item.kind === 'choice' && !item.alwaysOpen && !item.elsewhere ? expanded : undefined}
+                title={item.elsewhere ? 'Done on bsky.app' : undefined}
                 aria-pressed={item.kind === 'toggle' ? !!item.value : undefined}
                 aria-label={item.labelNode ? item.label : undefined}
                 className={`w-full flex items-center justify-between px-3.5 ${item.plain ? 'h-[42px]' : 'py-2.5'} [@media(hover:hover)]:hover:bg-white/5 transition-colors active:bg-white/10 text-left group cursor-pointer disabled:cursor-wait`}
@@ -84,11 +89,13 @@ export const SettingRow: React.FC<{ item: SettingItem; isLast: boolean; expanded
                     )}
                     <div className="flex flex-col min-w-0">
                         <span className={`${item.plain ? 'text-[12px]' : 'text-[12.5px]'} font-bold ${titleColor} truncate leading-tight tracking-tight`}>{item.labelNode ?? item.label}</span>
-                        {item.description && <span className="text-[10px] text-gray-500 leading-tight truncate mt-0.5">{item.description}</span>}
+                        {(item.elsewhere || item.description) && <span className="text-[10px] text-gray-500 leading-tight truncate mt-0.5">{item.elsewhere ? 'On bsky.app' : item.description}</span>}
                     </div>
                 </div>
                 <div className="flex-shrink-0">
-                    {item.kind === 'toggle' ? (
+                    {item.elsewhere ? (
+                        <Icons.ArrowUpRight size={14} strokeWidth={2.5} className="text-gray-400" data-elsewhere-arrow />
+                    ) : item.kind === 'toggle' ? (
                         <Toggle on={!!item.value} disabled={disabled} />
                     ) : item.kind === 'choice' && item.alwaysOpen ? null : item.kind === 'choice' ? (
                         <div className="flex items-center gap-1.5">
@@ -106,7 +113,7 @@ export const SettingRow: React.FC<{ item: SettingItem; isLast: boolean; expanded
                     )}
                 </div>
             </button>
-            {item.kind === 'choice' && expanded && (
+            {item.kind === 'choice' && expanded && !item.elsewhere && (
                 // Segmented box: the chosen option grows to show its name next to
                 // its icon, the others show only their icon; a line below explains it.
                 <div className="px-3.5 pb-2.5 -mt-0.5 animate-slide-down">

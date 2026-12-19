@@ -26,13 +26,18 @@ export const ALICE = profile(1, 'alice.mock.test', 'Alice Mock');
 export const BOB = profile(2, 'bob.mock.test', 'Bob Mock');
 const PROFILES = [ALICE, BOB];
 
+/** The kind of password the fake sessions are signed in with (MockOptions.access): the token's `scope`, as Bluesky's
+ *  server writes it. Set by each mockBluesky call. */
+let sessionScope = 'com.atproto.access';
+const b64url = (o: unknown) => Buffer.from(JSON.stringify(o)).toString('base64url');
 const session = (p: typeof ALICE, suffix = 'old') => ({
   did: p.did,
   handle: p.handle,
   email: 'mock@mock.test',
   emailConfirmed: true,
   active: true,
-  accessJwt: `access-${p.did}-${suffix}`,
+  // A readable token (header.payload.…) whose last part still names the account, as the fake server matches it.
+  accessJwt: `${b64url({ alg: 'ES256K', typ: 'at+jwt' })}.${b64url({ scope: sessionScope, sub: p.did, exp: 4102444800 })}.access-${p.did}-${suffix}`,
   refreshJwt: `refresh-${p.did}-${suffix}`,
 });
 
@@ -160,6 +165,12 @@ export interface MockState {
   /** Accounts whose posts notify you (with viewer.activitySubscription). */
   subscriptions: any[];
   emailAuthFactor: boolean;
+  /** Settings → account (owner 2026-12-19): email, handle, app passwords, hide from algorithmic feeds, deactivated. */
+  email: string;
+  emailConfirmed: boolean;
+  appPasswords: { name: string; createdAt: string; privileged: boolean }[];
+  contentVisibility?: Record<string, any>;
+  deactivated: boolean;
   /** Who does not take messages from the signed-in account (dids), for getConvoAvailability. */
   chatClosed: string[];
   /** Library: saved posts (bookmarks, by post id), liked posts (by post id), my lists. */
@@ -200,6 +211,11 @@ const initialState = (): MockState => ({
   blockedLists: [],
   subscriptions: [{ ...BOB, viewer: { activitySubscription: { post: true, reply: false } } }],
   emailAuthFactor: false,
+  email: 'mock@mock.test',
+  emailConfirmed: true,
+  appPasswords: [{ name: 'SkyReels', createdAt: at(1000), privileged: true }],
+  contentVisibility: undefined,
+  deactivated: false,
   chatClosed: [] as string[],
   bookmarks: [],
   likes: [],
@@ -302,6 +318,7 @@ const statefulResponses = (state: MockState): Record<string, (q: URLSearchParams
     const value = collection === 'chat.bsky.actor.declaration' ? state.declaration
       : collection === 'app.bsky.notification.declaration' ? state.activityDeclaration
       : collection === 'app.bsky.actor.profile' ? state.profileRecord
+      : collection === 'app.bsky.actor.contentVisibilityDeclaration' ? state.contentVisibility
       : collection === 'app.bsky.graph.list' ? (() => {
         const l = state.myLists.find((x) => x.uri.endsWith(`/${q.get('rkey')}`));
         return l && { $type: collection, name: l.name, purpose: l.purpose, description: l.description ?? '', createdAt: at(10) };
@@ -316,6 +333,7 @@ const statefulResponses = (state: MockState): Record<string, (q: URLSearchParams
     if (body?.collection === 'chat.bsky.actor.declaration') state.declaration = body.record;
     if (body?.collection === 'app.bsky.notification.declaration') state.activityDeclaration = body.record;
     if (body?.collection === 'app.bsky.actor.profile') state.profileRecord = body.record;
+    if (body?.collection === 'app.bsky.actor.contentVisibilityDeclaration') state.contentVisibility = body.record;
     if (body?.collection === 'app.bsky.graph.list') {
       state.myLists = state.myLists.map((l) => (l.uri.endsWith(`/${body.rkey}`) ? { ...l, name: body.record.name, description: body.record.description } : l));
     }
@@ -427,9 +445,35 @@ const statefulResponses = (state: MockState): Record<string, (q: URLSearchParams
   'com.atproto.server.requestEmailUpdate': () => ({ tokenRequired: true }),
   'com.atproto.server.updateEmail': (_q, body) => {
     if (body?.token !== 'ABCDE-12345') return { error: 'InvalidToken', message: 'Token is invalid', status: 400 };
-    state.emailAuthFactor = !!body.emailAuthFactor;
+    if (body.emailAuthFactor !== undefined) state.emailAuthFactor = !!body.emailAuthFactor;
+    if (body.email && body.email !== state.email) { state.email = body.email; state.emailConfirmed = false; }
     return {};
   },
+  // Codes the fake server "emails" are always ABCDE-12345.
+  'com.atproto.server.requestEmailConfirmation': () => ({}),
+  'com.atproto.server.confirmEmail': (_q, body) => {
+    if (body?.token !== 'ABCDE-12345') return { error: 'InvalidToken', message: 'Token is invalid', status: 400 };
+    state.emailConfirmed = true;
+    return {};
+  },
+  'com.atproto.server.describeServer': () => ({ did: 'did:web:mock.test', availableUserDomains: ['.bsky.social'] }),
+  'com.atproto.identity.updateHandle': (_q, body) => {
+    if (String(body?.handle).endsWith('.example.com')) return { error: 'InvalidRequest', message: 'External handle did not resolve to DID', status: 400 };
+    return {};
+  },
+  'com.atproto.server.requestPasswordReset': () => ({}),
+  'com.atproto.server.resetPassword': (_q, body) => (body?.token === 'ABCDE-12345' ? {} : { error: 'InvalidToken', message: 'Token is invalid', status: 400 }),
+  'com.atproto.server.listAppPasswords': () => ({ passwords: state.appPasswords }),
+  'com.atproto.server.createAppPassword': (_q, body) => {
+    state.appPasswords = [...state.appPasswords, { name: body?.name, createdAt: at(0), privileged: !!body?.privileged }];
+    return { name: body?.name, password: 'abcd-efgh-ijkl-mnop', createdAt: at(0), privileged: !!body?.privileged };
+  },
+  'com.atproto.server.revokeAppPassword': (_q, body) => { state.appPasswords = state.appPasswords.filter((p) => p.name !== body?.name); return {}; },
+  'com.atproto.server.deactivateAccount': () => { state.deactivated = true; return {}; },
+  'com.atproto.server.activateAccount': () => { state.deactivated = false; return {}; },
+  'com.atproto.server.requestAccountDelete': () => ({}),
+  'com.atproto.server.deleteAccount': (_q, body) => (body?.token === 'ABCDE-12345' && body?.password ? {} : { error: 'InvalidToken', message: 'Token is invalid', status: 400 }),
+  'chat.bsky.actor.deleteAccount': () => ({}),
 });
 
 const svg = (name: string) => {
@@ -474,13 +518,17 @@ export interface MockOptions {
   runningClock?: boolean;
   /** Saved posts, likes, lists of mine and a saved list (Library). */
   library?: boolean;
+  /** How the fake accounts signed in (Settings greys what each can't do): main password (default), app password,
+   *  or an app password allowed to read direct messages. */
+  access?: 'full' | 'appPassword' | 'appPasswordPrivileged';
   /** Override the reply to a token refresh, e.g. to simulate an expired session. */
   onRefresh?: (did: string, refreshJwt: string) => { status: number; body: unknown } | undefined;
 }
 
 /** Installs the fake backend. Returns the list of calls that had no mock,
  *  with `.state`: what the fake server has stored (see `MockState`). */
-export const mockBluesky = async (page: Page, { accounts = [ALICE], activeDid, onRefresh, nestedReplies, postLabels, runningClock, library }: MockOptions = {}) => {
+export const mockBluesky = async (page: Page, { accounts = [ALICE], activeDid, onRefresh, nestedReplies, postLabels, runningClock, library, access = 'full' }: MockOptions = {}) => {
+  sessionScope = access === 'full' ? 'com.atproto.access' : access === 'appPasswordPrivileged' ? 'com.atproto.appPassPrivileged' : 'com.atproto.appPass';
   const state = initialState();
   if (library) withLibrary(state);
   const stateful = statefulResponses(state);
@@ -534,12 +582,16 @@ export const mockBluesky = async (page: Page, { accounts = [ALICE], activeDid, o
       const { identifier } = JSON.parse(request.postData() || '{}');
       const who = PROFILES.find((p) => p.handle === String(identifier).replace(/^@/, '') || p.did === identifier);
       if (!who) return json(route, { error: 'AuthenticationRequired', message: 'Invalid identifier or password' }, 401);
-      return json(route, session(who, 'login'));
+      const { authFactorToken } = JSON.parse(request.postData() || '{}');
+      if (state.emailAuthFactor && authFactorToken !== 'ABCDE-12345') {
+        return json(route, { error: 'AuthFactorTokenRequired', message: 'A sign in code has been sent to your email address' }, 401);
+      }
+      return json(route, { ...session(who, 'login'), ...(state.deactivated ? { active: false, status: 'deactivated' } : {}) });
     }
     if (method === 'com.atproto.server.getSession') {
       const token = request.headers()['authorization'] ?? '';
       const { accessJwt, refreshJwt, ...info } = session(PROFILES.find((p) => token.includes(p.did)) ?? ALICE);
-      return json(route, { ...info, emailAuthFactor: state.emailAuthFactor });
+      return json(route, { ...info, email: state.email, emailConfirmed: state.emailConfirmed, emailAuthFactor: state.emailAuthFactor });
     }
     if (nestedReplies && method === 'app.bsky.feed.getPostThread') {
       const first = { ...reply('r1', ALICE, 'First mock reply.'), replies: [reply('r1a', BOB, 'Nested mock reply.')] };
@@ -552,6 +604,9 @@ export const mockBluesky = async (page: Page, { accounts = [ALICE], activeDid, o
       const reply: any = stateful[method](url.searchParams, body);
       if (reply?.status) return json(route, { error: reply.error, message: reply.message }, reply.status);
       if (reply !== undefined) return json(route, reply);
+    }
+    if (method === 'chat.bsky.actor.exportAccountData') {
+      return route.fulfill({ status: 200, headers: CORS, contentType: 'application/jsonl', body: '{"$type":"chat.bsky.convo.defs#messageView","text":"hi"}\n' });
     }
     if (method === 'com.atproto.sync.getRepo') {
       return route.fulfill({ status: 200, headers: CORS, contentType: 'application/vnd.ipld.car', body: Buffer.from('mock car file') });

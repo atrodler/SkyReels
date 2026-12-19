@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import AppLogo from './AppLogo';
 import { Icons } from '../constants';
-import { loginToBluesky, blueskySignInAvailable, signInWithBluesky } from '../services/atp';
+import { loginToBluesky, blueskySignInAvailable, signInWithBluesky, logout } from '../services/atp';
+import { activateAccount } from '../services/account';
 
 /** Bluesky's butterfly (its public logo, as atproto apps use it on their sign-in buttons). */
 const BlueskyButterfly: React.FC<{ size: number }> = ({ size }) => (
@@ -19,6 +20,12 @@ const LoginOverlay: React.FC<LoginOverlayProps> = ({ onLoginSuccess }) => {
   const [password, setPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
+  // Two-factor sign-in (Settings → Two-Factor Authentication): Bluesky emails a code after the password.
+  const [codeNeeded, setCodeNeeded] = useState(false);
+  const [code, setCode] = useState('');
+  // Signed in to a deactivated account: it can be turned back on here (owner 2026-12-19).
+  const [deactivated, setDeactivated] = useState<{ did: string; handle: string } | null>(null);
+  const [isReactivating, setIsReactivating] = useState(false);
   const [showAppPasswordGuide, setShowAppPasswordGuide] = useState(false);
   // "Sign in with Bluesky" (OAuth, services/oauth.ts): only where Bluesky can send the browser back to the app.
   const [canUseBluesky] = useState(blueskySignInAvailable);
@@ -42,15 +49,41 @@ const LoginOverlay: React.FC<LoginOverlayProps> = ({ onLoginSuccess }) => {
     setIsLoading(true);
     setError('');
     try {
-      await loginToBluesky(identifier, password);
+      const res = await loginToBluesky(identifier, password, codeNeeded ? code.trim() : undefined);
+      if (res?.data && res.data.active === false) {
+        setDeactivated({ did: res.data.did, handle: res.data.handle });
+        return;
+      }
       onLoginSuccess();
     } catch (err: any) {
+      if (err?.error === 'AuthFactorTokenRequired') {
+        setCodeNeeded(true);
+        setError(codeNeeded ? 'That code didn\'t work. Check the email and try again.' : 'Bluesky emailed you a sign-in code. Type it below.');
+        return;
+      }
       setError(
         err?.message || 'Login failed. Check your handle and App Password.'
       );
     } finally {
       setIsLoading(false);
     }
+  };
+
+  const reactivate = async () => {
+    setIsReactivating(true);
+    setError('');
+    try {
+      await activateAccount();
+      onLoginSuccess();
+    } catch {
+      setError('Couldn\'t reactivate it here. Sign in with your main password (not an app password), or reactivate it on bsky.app.');
+    } finally {
+      setIsReactivating(false);
+    }
+  };
+  const cancelDeactivated = async () => {
+    if (deactivated) await logout(deactivated.did);
+    window.location.reload();
   };
 
   return (
@@ -71,6 +104,16 @@ const LoginOverlay: React.FC<LoginOverlayProps> = ({ onLoginSuccess }) => {
             Vertical Video for Bluesky
           </p>
         </div>
+        {deactivated ? (
+          <div data-login-deactivated className="w-full flex flex-col items-center text-center gap-3 p-6 rounded-[22px] bg-zinc-900/70 border border-white/10">
+            <div className="w-12 h-12 rounded-full bg-white/10 text-gray-300 flex items-center justify-center"><Icons.Moon size={20} /></div>
+            <h2 className="text-[17px] font-black text-white">@{deactivated.handle} is deactivated</h2>
+            <p className="text-[12.5px] text-gray-400 leading-snug">Its profile and posts are hidden. Reactivate it to use it again.</p>
+            {error && <p className="text-red-400 text-xs font-bold">{error}</p>}
+            <button onClick={reactivate} disabled={isReactivating} className="w-full h-12 rounded-2xl bg-white text-black font-black disabled:opacity-50">{isReactivating ? 'Reactivating…' : 'Reactivate'}</button>
+            <button onClick={cancelDeactivated} className="text-[12px] font-bold text-gray-500 hover:text-gray-300">Not now</button>
+          </div>
+        ) : (
         <form onSubmit={handleLogin} className="space-y-4 w-full">
           <div className="space-y-1.5">
             <label className="text-[10px] font-black text-white/40 uppercase tracking-[0.2em] ml-4">
@@ -160,6 +203,23 @@ const LoginOverlay: React.FC<LoginOverlayProps> = ({ onLoginSuccess }) => {
               />
             </div>
           </div>
+          {codeNeeded && (
+            <div className="relative group">
+              <div className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500 group-focus-within:text-blue-400 transition-colors">
+                <Icons.KeyRound size={18} />
+              </div>
+              <input
+                type="text"
+                aria-label="Sign-in code from the email"
+                placeholder="XXXXX-XXXXX"
+                autoCapitalize="characters"
+                autoComplete="one-time-code"
+                value={code}
+                onChange={(e) => setCode(e.target.value)}
+                className="w-full bg-white/5 border border-white/10 rounded-2xl pl-12 pr-4 py-4 text-white placeholder-gray-600 focus:border-blue-500/50 focus:bg-white/10 focus:outline-none transition-all duration-300 font-mono"
+              />
+            </div>
+          )}
           {error && (
             <div className="text-red-400 text-xs font-bold text-center bg-red-500/10 border border-red-500/20 py-3 px-4 rounded-2xl animate-slide-down">
               {error}
@@ -195,6 +255,7 @@ const LoginOverlay: React.FC<LoginOverlayProps> = ({ onLoginSuccess }) => {
             )}
           </div>
         </form>
+        )}
         <div className="mt-12 text-center opacity-30">
           <p className="text-[10px] font-bold text-gray-500 uppercase tracking-widest leading-none">
             Powered by AT Protocol
