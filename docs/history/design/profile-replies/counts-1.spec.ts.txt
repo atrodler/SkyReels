@@ -1,0 +1,82 @@
+import { test, expect } from '@playwright/test';
+import { mockBluesky, ALICE, BOB } from './mockBluesky';
+const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
+const json = (b: unknown) => ({ status: 200, headers: CORS, contentType: 'application/json', body: JSON.stringify(b) });
+const CID = 'bafyreidfayvfuwqa7qlnopdjiqrxzs6blmoeu4rujcjtnci5beludirz2a';
+const AT = '2026-01-15T11:30:00.000Z';
+const pv = (id: string, author: any, text: string, likes: number, replies: number, liked = false, reply?: any) => ({ $type: 'app.bsky.feed.defs#postView', uri: `at://${author.did}/app.bsky.feed.post/${id}`, cid: CID, author,
+  record: { $type: 'app.bsky.feed.post', text, createdAt: AT, ...(reply ? { reply: { root: { uri: reply.uri, cid: CID }, parent: { uri: reply.uri, cid: CID } } } : {}) },
+  replyCount: replies, repostCount: 0, likeCount: likes, quoteCount: 0, indexedAt: AT, viewer: liked ? { like: `at://${ALICE.did}/app.bsky.feed.like/${id}` } : {}, labels: [] });
+const IMG = { $type: 'app.bsky.embed.images#view', images: [{ thumb: 'https://img.mock.test/portrait.svg', fullsize: 'https://img.mock.test/portrait.svg', alt: '', aspectRatio: { width: 900, height: 1600 } }] };
+const P1 = { ...pv('p1', BOB, 'A portrait photo with a caption that is long enough to wrap onto a second line.', 128, 14, true), embed: IMG };
+const P2 = pv('p2', BOB, 'Does anyone know a good place for coffee near the old market? Asking for a friend (me).', 23, 9);
+const P3 = pv('p3', BOB, 'Finished the first draft of the essay. Now the hard part: cutting it in half.', 0, 3);
+const P4 = { ...pv('p4', BOB, 'Sunset from the roof today', 1200, 86), embed: IMG };
+const R = (id: string, parent: any, text: string, likes: number, replies: number, liked = false) => ({ post: pv(id, ALICE, text, likes, replies, liked, parent), reply: { root: parent, parent } });
+const FEED = [R('r1', P1, 'Nice photo! The light is perfect.', 4, 1), R('r2', P2, 'The little place behind the bakery. Thank me later ☕', 12, 2, true), R('r3', P3, 'Cutting is the best part, honestly.', 0, 0), R('r4', P4, 'Wow 🧡', 7, 0), R('r5', P2, 'Also: bring cash, no cards there.', 1, 0)];
+const C1 = `[data-profile-replies]{padding:6px 8px 128px;gap:6px}[data-reply-row]{border:1px solid rgba(255,255,255,.08)!important;border-radius:18px;background:rgba(255,255,255,.04);padding:10px 10px 4px!important}`;
+// [name, description, icon size, number font px, look]
+const STYLES: [string, string, number, number, 'outline' | 'glass'][] = [
+  ['D1 · Outline, 22 px', 'Thin outline icons; the number in grey inside. Liked: pink heart, white number.', 22, 8, 'outline'],
+  ['D2 · Glass fill, 22 px', 'Icons filled with a faint glass and a soft outline; the number in white inside.', 22, 8, 'glass'],
+  ['D3 · Glass fill, 26 px', 'Like D2, a bit bigger so long numbers (128, 1.2K) read easier.', 26, 9, 'glass'],
+];
+test('mock', async ({ page, browser }) => {
+  test.setTimeout(120000);
+  await mockBluesky(page);
+  await page.route(/app\.bsky\.feed\.getAuthorFeed/, (route) => new URL(route.request().url()).searchParams.get('filter') !== 'posts_with_replies' ? route.fallback() : route.fulfill(json({ feed: FEED })));
+  await page.goto('/');
+  await expect(page.getByText('A portrait photo with a caption').first()).toBeVisible();
+  await page.waitForTimeout(1000);
+  await page.locator('div[class*="z-[66]"] button').nth(4).click();
+  await page.waitForTimeout(900);
+  await page.locator('[data-profile-tabs] button[aria-label="Replies"]').filter({ visible: true }).first().click();
+  await expect(page.locator('[data-reply-row]').first()).toBeVisible();
+  await page.waitForTimeout(800);
+  await page.locator('[data-reply-row]').first().evaluate((el) => { let s: HTMLElement | null = el.parentElement; while (s && s.scrollHeight <= s.clientHeight + 2) s = s.parentElement; if (s) s.scrollTop = Math.max(0, el.getBoundingClientRect().top + s.scrollTop - 230); });
+  await page.waitForTimeout(800);
+  const shots: string[] = [];
+  for (const [, , size, font, look] of STYLES) {
+    await page.evaluate(({ css, size, font, look, feed }) => {
+      let st = document.getElementById('mock-css'); if (!st) { st = document.createElement('style'); st.id = 'mock-css'; document.head.appendChild(st); } st.textContent = css;
+      document.querySelectorAll('.mock-act').forEach((e) => e.remove());
+      const short = (n: number) => n >= 1000 ? (n / 1000).toFixed(1).replace('.0', '') + 'K' : String(n);
+      const HEART = 'M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z';
+      const BUBBLE = 'M7.9 20A9 9 0 1 0 4 16.1L2 22Z';
+      const icon = (path: string, n: number, liked: boolean, ty: number) => {
+        const fill = liked ? '#db2777' : look === 'glass' ? 'rgba(255,255,255,.08)' : 'none';
+        const stroke = liked ? '#db2777' : look === 'glass' ? 'rgba(255,255,255,.22)' : '#71717a';
+        const ink = liked ? '#fff' : look === 'glass' ? '#e4e4e7' : '#a1a1aa';
+        const txt = n > 0 ? `<text x="12" y="${ty}" text-anchor="middle" dominant-baseline="central" font-size="${font * 24 / size}" font-weight="900" fill="${ink}" font-family="Inter,system-ui,sans-serif" letter-spacing="-.3">${short(n)}</text>` : '';
+        return `<span style="display:inline-flex;padding:2px 2px"><svg width="${size}" height="${size}" viewBox="0 0 24 24"><path d="${path}" fill="${fill}" stroke="${stroke}" stroke-width="${look === 'glass' ? 1.4 : 1.7}" stroke-linejoin="round"/>${txt}</svg></span>`;
+      };
+      const pair = (likes: number, replies: number, liked: boolean) => icon(HEART, likes, liked, 10.6) + icon(BUBBLE, replies, false, 11.6);
+      document.querySelectorAll<HTMLElement>('[data-reply-row]').forEach((row, i) => {
+        const f = feed[i]; if (!f) return;
+        // My reply: replace the heart and bubble buttons' insides.
+        const acts = row.querySelector('[data-reply-actions]') as HTMLElement;
+        const btns = acts.querySelectorAll('button');
+        (btns[0] as HTMLElement).style.display = 'none'; (btns[1] as HTMLElement).style.display = 'none';
+        const mine = document.createElement('span'); mine.className = 'mock-act'; mine.style.cssText = 'display:inline-flex;align-items:center;gap:2px;margin-right:2px';
+        mine.innerHTML = pair(f.r[0], f.r[1], f.r[2]); acts.insertBefore(mine, btns[2]);
+        // The post answered: the same pair at the right of its name line.
+        const line = row.querySelector('[data-reply-parent] > div') as HTMLElement;
+        line.style.justifyContent = 'space-between'; line.style.opacity = '1';
+        (line.firstElementChild as HTMLElement).style.opacity = '.7';
+        const theirs = document.createElement('span'); theirs.className = 'mock-act'; theirs.style.cssText = 'display:inline-flex;align-items:center;gap:2px;margin-right:22px;opacity:.85';
+        theirs.innerHTML = pair(f.p[0], f.p[1], f.p[2]); line.appendChild(theirs);
+      });
+    }, { css: C1, size, font, look, feed: [
+      { p: [128, 14, true], r: [4, 1, false] }, { p: [23, 9, false], r: [12, 2, true] }, { p: [0, 3, false], r: [0, 0, false] },
+      { p: [1200, 86, false], r: [7, 0, false] }, { p: [23, 9, false], r: [1, 0, false] }] });
+    await page.waitForTimeout(400);
+    shots.push((await page.screenshot()).toString('base64'));
+  }
+  const html = `<html><body style="margin:0;padding:32px;background:#0b0b0d;color:#fff;font-family:system-ui,sans-serif;width:${3 * 410 + 32}px">
+  <div style="font-size:26px;font-weight:900">Profile → Replies · C1 + counts inside the icons</div>
+  <div style="font-size:14px;color:#a1a1aa;margin:6px 0 20px;max-width:1180px">C1 glass boxes. Both the post answered and my reply get a heart (likes inside) and a bubble (replies inside). No number when it is 0. Sample: liked heart in pink, 128 and 1.2K to show long numbers.</div>
+  <div style="display:flex;gap:20px">${STYLES.map(([n, d], i) => `<div style="width:390px"><div style="font-size:17px;font-weight:900">${n}</div><div style="font-size:12px;color:#a1a1aa;height:36px;margin:4px 0 8px;line-height:1.35">${d}</div><img style="width:390px;border-radius:24px;border:1px solid #ffffff1a" src="data:image/png;base64,${shots[i]}"></div>`).join('')}</div></body></html>`;
+  const p2 = await browser.newPage({ viewport: { width: 1300, height: 1000 }, deviceScaleFactor: 1.5 });
+  await p2.setContent(html);
+  await p2.screenshot({ path: 'docs/history/design/profile-replies/counts-1.png', fullPage: true });
+});

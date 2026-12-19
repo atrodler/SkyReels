@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { BOB, mockBluesky, mockPost } from './mockBluesky';
 
-// The search page (owner 2026-12-09, design "D1" in docs/design/search/): before searching only the
+// The search page (owner 2026-12-09, design "D1" in docs/history/design/search/): before searching only the
 // history; while typing live suggestions; after searching people, posts and feeds mixed in one list of
 // compact cards, with All · Users · Posts · Feeds and Top / Latest at the bottom.
 

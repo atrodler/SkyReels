@@ -18,7 +18,7 @@ const openProfile = async (page: Page) => {
 /** The name in the profile's top bar (the big one is the other h2). */
 const barName = (page: Page) => page.locator('div.sticky.top-0 h2', { hasText: 'Alice Mock' });
 
-// Owner 2026-12-14 (docs/design/profile/options-10-header.png): the handle pill sits in the top bar, centred, with no
+// Owner 2026-12-14 (docs/history/design/profile/options-10-header.png): the handle pill sits in the top bar, centred, with no
 // arrow; once the name below has gone under the bar, the name takes its place.
 test('the top bar shows the handle pill, then the name once scrolled past it', async ({ page }) => {
   await openProfile(page);
@@ -46,7 +46,7 @@ test('DID and PDS host are not on the profile; the handle pill opens them', asyn
   await expect(page.getByText(/did:plc:/).first()).toBeVisible();
 });
 
-// Design round 4 "A · Tight" (owner 2026-12-08, docs/design/profile/options-4.png).
+// Design round 4 "A · Tight" (owner 2026-12-08, docs/history/design/profile/options-4.png).
 test('the header: the name alone (the pill is in the top bar), stats under it, photo as tall as both, compact buttons, active tab named', async ({ page }) => {
   await openProfile(page);
   const box = async (sel: string) => (await page.locator(sel).filter({ visible: true }).first().boundingBox())!;
@@ -281,7 +281,7 @@ test('back while the card is growing into the full profile cancels it: the card 
   expect(await onProfileTab(page)).toBe(false);
 });
 
-// Owner 2026-12-14 (docs/design/profile/options-10-header.png): the card keeps the name and the pill taking turns;
+// Owner 2026-12-14 (docs/history/design/profile/options-10-header.png): the card keeps the name and the pill taking turns;
 // turning into the full profile, the pill flies up to the centre of the top bar, where the full profile has it.
 test('the card keeps name and pill taking turns; opening the full profile, the pill flies to the top bar', async ({ page }) => {
   const cardPhoto = await openBob(page);
@@ -466,7 +466,7 @@ test('no pictures at all: a neutral glow in whites and greys, never none', async
   await expect(glow).toHaveAttribute('data-glow-neutral', 'true');
 });
 
-// Owner 2026-12-15 (docs/design/round-12-15/profile-glow.png): always 420 px from the top of the profile, whatever the
+// Owner 2026-12-15 (docs/history/design/round-12-15/profile-glow.png): always 420 px from the top of the profile, whatever the
 // description, reaching past the header into the grid's first row.
 const glowAndGrid = async (page: Page) => ({
   glow: (await page.locator('[data-profile-glow]').filter({ visible: true }).first().boundingBox())!,
@@ -488,7 +488,7 @@ test('a longer description moves the grid down but not the glow', async ({ page 
   expect(glow.y + glow.height).toBeGreaterThan(grid.y + 20);
 });
 
-// Owner 2026-12-14 (design "G2", docs/design/profile/options-10-glow.png): the profile photo and the first 3 posts of
+// Owner 2026-12-14 (design "G2", docs/history/design/profile/options-10-glow.png): the profile photo and the first 3 posts of
 // the grid with a picture (the pinned one first; text posts and reposts skipped), blurred, as four overlapping patches.
 test('the glow mixes the photo with the first 3 posts with a picture, pinned first', async ({ page }) => {
   await mockBluesky(page);
@@ -687,7 +687,7 @@ test('an open carousel from the profile: the dots pill inside the top bar, centr
   expect(Math.abs(box.y + box.height / 2 - 27)).toBeLessThan(2);
 });
 
-// Owner 2026-12-15 (design E3 without the glow, docs/design/round-12-15/empty-tabs.png): an empty tab is a glass card
+// Owner 2026-12-15 (design E3 without the glow, docs/history/design/round-12-15/empty-tabs.png): an empty tab is a glass card
 // with the tab's icon, a white title and one short grey line; no button.
 test('an empty tab: icon, title and one short line; mine speaks to me, someone else\'s starts with their name', async ({ page }) => {
   await openProfile(page);

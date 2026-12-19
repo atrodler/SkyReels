@@ -3,7 +3,7 @@ import { agent, getTimeline } from './atp';
 import { accountLocal } from '../utils/accountStorage';
 
 /*
- * Explore's content (owner 2026-12-07, design "V3", docs/design/explore/options-3.png):
+ * Explore's content (owner 2026-12-07, design "V3", docs/history/design/explore/options-3.png):
  * instead of Bluesky's "Discover" feed (mostly the most liked posts), Explore mixes
  * photos and videos from community feeds, picked by hand per topic (2026-12-07, from
  * `getPopularFeedGenerators` searches: mostly media, mostly few likes — real variety).
@@ -152,7 +152,7 @@ export const feedsFor = (topicId: string, mixTopicIds: string[]): ExploreFeed[] 
 };
 
 /*
- * Topic choices (owner 2026-12-07, design "K4", docs/design/explore/options-5.png): a list
+ * Topic choices (owner 2026-12-07, design "K4", docs/history/design/explore/options-5.png): a list
  * where each topic can be pinned to the bar (as many as fit, `pinLimit`) and, separately,
  * be part of Mix. Stored on this device.
  */

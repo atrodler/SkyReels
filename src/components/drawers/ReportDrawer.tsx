@@ -14,7 +14,7 @@ import {
 } from '../../utils/reportReasons';
 
 /*
- * Report drawer (design "R1", compact, owner 2026-12-05; docs/design/report/):
+ * Report drawer (design "R1", compact, owner 2026-12-05; docs/history/design/report/):
  * Bluesky's 4 numbered steps on one glass sheet — category, reason, moderation
  * service, details + send. A chosen step folds into a line with "Change" and
  * the next one opens. Reasons are AT Protocol's (`utils/reportReasons.ts`).

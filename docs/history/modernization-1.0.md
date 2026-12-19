@@ -162,7 +162,7 @@ Phase 5 notes:
   session is a `CredentialSession` (app password) or an OAuth session; `agent.did` replaces `agent.session`.
 - Sign in with Bluesky: `@atproto/oauth-client-browser` 0.6.0, loaded only when used (own 155 kB chunk);
   `services/oauth.ts`, `services/oauthMetadata.ts`, `worker/index.ts` (+ `wrangler.jsonc`: `main`,
-  `run_worker_first` for the metadata only). Button: option C (`docs/design/login/`). Checked against Bluesky:
+  `run_worker_first` for the metadata only). Button: option C (`docs/history/design/login/`). Checked against Bluesky:
   the app reaches its real sign-in page, and Cancel comes back cleanly. Not on Android yet (phase 6).
 - Checked against the docs: picture size limits (lexicon `maxSize`: 2 MB images, 1 MB link thumbnails — the app
   sent photos as they were, so phone photos would fail; now `utils/fitImage.ts`); rate limits (429 waits for

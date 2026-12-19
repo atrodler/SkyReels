@@ -228,7 +228,7 @@ const LoginOverlay: React.FC<LoginOverlayProps> = ({ onLoginSuccess }) => {
               {error}
             </div>
           )}
-          {/* Option C (owner 2026-12-14, docs/design/login/option-C.png): Bluesky's butterfly beside Sign In. */}
+          {/* Option C (owner 2026-12-14, docs/history/design/login/option-C.png): Bluesky's butterfly beside Sign In. */}
           <div className="flex gap-2.5 mt-4">
             <button
               type="submit"

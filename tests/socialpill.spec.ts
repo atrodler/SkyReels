@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { mockBluesky, ALICE, BOB } from './mockBluesky';
 
-// The social pill under a post (owner 2026-12-15, docs/design/round-12-15/social-pill.png), in place of
+// The social pill under a post (owner 2026-12-15, docs/history/design/round-12-15/social-pill.png), in place of
 // "Original Sound": people I follow who liked the post → people I follow who follow its author (when I don't) →
 // how many follow the author. A tap opens those people.
 

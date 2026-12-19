@@ -164,7 +164,7 @@ export const previewTextFonts = (style: TextPostStyle) => {
 export const TEXT_SIZE_CAPS: Record<'large' | 'medium' | 'small', number> = { large: 34, medium: 26, small: 20 };
 
 /** Text posts' background colours, chosen in Settings → Text Posts. Sober (owner 2026-12-17, design "B · Stone",
- *  `docs/design/text-posts/backgrounds-sober.png`): greys with only a hint of colour; the first ones were too
+ *  `docs/history/design/text-posts/backgrounds-sober.png`): greys with only a hint of colour; the first ones were too
  *  colourful. The words turn black or white by themselves, whichever contrasts more (`textInkFor`). */
 export interface TextBackground { id: string; name: string; color: string }
 export const TEXT_BACKGROUNDS: { dark: TextBackground[]; light: TextBackground[] } = {

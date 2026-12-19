@@ -4,7 +4,7 @@ import { feedImageSrc } from '../../utils/imageSize';
 import { Icons } from '../../constants';
 
 /** A thread's dots: one per post, the shown one white (owner 2026-12-15: dots only, no numbers or icons). */
-/** A thread's dots (design "A", owner 2026-12-15, docs/design/round-12-15/thread-pill.png): the post on screen is a
+/** A thread's dots (design "A", owner 2026-12-15, docs/history/design/round-12-15/thread-pill.png): the post on screen is a
  *  small **blue** pill with its number, so it never looks like a carousel's (white) one. */
 export const ThreadDots: React.FC<{ count: number; index: number }> = ({ count, index }) => (
     <span className="flex items-center gap-1.5">
@@ -37,7 +37,7 @@ interface ImageGalleryProps {
     onActiveShape?: (ratio: number) => void;
     /** The post menu's Picture choice (Fill / Fit), as for a single photo or a video. */
     fit?: 'cover' | 'contain';
-    /** Where the counter sits (owner 2026-12-15, design "K2" / "K2b", docs/design/round-12-15/carousel.png): just under
+    /** Where the counter sits (owner 2026-12-15, design "K2" / "K2b", docs/history/design/round-12-15/carousel.png): just under
      *  the app's header (Home, whose header has the feed pill) or inside the header bar (a post opened from a
      *  profile, a notification or search: room between ← and the bell). Always centred on the screen. */
     counterInHeader?: boolean;
@@ -152,7 +152,7 @@ export const ImageGallery: React.FC<ImageGalleryProps> = React.memo(({ images, t
                     );
                 })}
             </div>
-            {/* The counter pill (design "D1", owner 2026-12-15, docs/design/round-12-15/carousel-dots.png): only dots,
+            {/* The counter pill (design "D1", owner 2026-12-15, docs/history/design/round-12-15/carousel-dots.png): only dots,
                 one per picture, centred at the top; the dot of the picture on screen stretches into a small white pill
                 with its number. In a thread, the thread's dots first, a thin line, then these. */}
             {!hideCounter && <div

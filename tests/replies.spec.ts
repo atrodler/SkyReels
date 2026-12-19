@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { mockBluesky, ALICE, BOB } from './mockBluesky';
 
-// Profile → Replies, design "B · Thread" (owner 2026-12-08, docs/design/profile-replies/options-1.png):
+// Profile → Replies, design "B · Thread" (owner 2026-12-08, docs/history/design/profile-replies/options-1.png):
 // the post answered first (its author, 2 lines, a thumbnail when it has media), the reply under it.
 // A tap on a reply opens the thread like a reply notification: the post behind, the comments drawer in
 // front, opened straight at the reply's level, the reply highlighted; the drawer's ← goes up a level,

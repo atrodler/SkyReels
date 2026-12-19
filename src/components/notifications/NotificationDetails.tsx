@@ -14,7 +14,7 @@ import { GroupTile } from './GroupTile';
 
 /**
  * What one row of the notifications panel holds, each person / reply separately (owner 2026-12-11,
- * `docs/design/notifications/options-5.png`): by kind (replies, quotes, mentions, reposts, likes),
+ * `docs/history/design/notifications/options-5.png`): by kind (replies, quotes, mentions, reposts, likes),
  * newest first inside each, the new ones on a lighter background. It scrolls; the kind's title stays
  * on top while its rows pass under it.
  */

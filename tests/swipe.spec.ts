@@ -395,7 +395,7 @@ test('videos start muted; turning the volume up turns the sound on (Android app 
   await expect(root).toHaveAttribute('data-sound', 'on');
 });
 
-// Owner 2026-12-15 (design K2 / K2b, docs/design/round-12-15/carousel.png): an open carousel says so at the top,
+// Owner 2026-12-15 (design K2 / K2b, docs/history/design/round-12-15/carousel.png): an open carousel says so at the top,
 // centred: under the header in Home, inside the header bar in a profile's / search's viewer; no dots by the caption.
 test('a carousel shows a centred pill of dots under Home\'s header, the active one with its number', async ({ page }) => {
   await mockBluesky(page);

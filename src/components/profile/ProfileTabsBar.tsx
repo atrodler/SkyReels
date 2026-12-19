@@ -15,7 +15,7 @@ const MS = 380;
 const PAD = 8;  // px-2
 const GAP = 4;  // gap-1
 
-/** Floating (owner 2026-12-13, docs/design/profile/options-6.png): a glass pill over the grid, right above
+/** Floating (owner 2026-12-13, docs/history/design/profile/options-6.png): a glass pill over the grid, right above
  *  the dock, like Explore's topic bar; as wide as its tabs (the others 30 px, icon only). */
 const FLOAT_OTHER = 30;
 const FLOAT_PAD = 4;

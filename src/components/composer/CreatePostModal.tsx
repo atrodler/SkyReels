@@ -566,7 +566,7 @@ const CreatePostModal: React.FC<CreatePostModalProps> = ({ isOpen, onClose, curr
                     >
                         <span className="w-9 h-1 rounded-full bg-white/25" />
                     </button>
-                    {/* The three header buttons share one pill shape (owner 2026-12-13, docs/design/composer/options-4.png "B"):
+                    {/* The three header buttons share one pill shape (owner 2026-12-13, docs/history/design/composer/options-4.png "B"):
                         Cancel tinted red, Drafts tinted white, Post solid white; no icons. Same 32 px height; Post has
                         no glow and the tinted ones a clear border, so they also look the same size (owner 2026-12-13). */}
                     <button onClick={handleCancel} className={`${HEADER_PILL} bg-red-500/15 border border-red-400/60 text-red-300 hover:bg-red-500/25`} data-cancel-button>Cancel</button>
@@ -766,7 +766,7 @@ const CreatePostModal: React.FC<CreatePostModalProps> = ({ isOpen, onClose, curr
                 </>}
 
                 {/* "Save this post as a draft?": a small card in the middle of the composer, which dims behind it
-                    (owner 2026-12-15, docs/design/composer/draft-dialog.png "B", a little smaller and less see-through). */}
+                    (owner 2026-12-15, docs/history/design/composer/draft-dialog.png "B", a little smaller and less see-through). */}
                 {confirmMounted && (
                     <div className={`absolute inset-0 z-20 bg-black/60 backdrop-blur-[3px] flex items-center justify-center transition-opacity duration-200 ease-out ${confirmVisible ? 'opacity-100' : 'opacity-0'}`}
                         onClick={() => setPanel('')} data-composer-panel="confirm">

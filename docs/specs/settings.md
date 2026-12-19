@@ -4,6 +4,8 @@ The Settings drawer: the account's Bluesky preferences, moderation, this device'
 
 **Code:** `src/components/settings/` (`SettingsDrawer.tsx` the drawer and main list, `SettingsPages.tsx` sub pages, `SettingsAccountPages.tsx` the account pages, `SettingsParts.tsx` rows and sections), `src/services/preferences.ts`, `src/hooks/usePreferences.ts`, `src/services/account.ts`, `src/services/accountAccess.ts`, `src/utils/deviceSettings.ts`, `src/utils/moderation.ts`.
 
+**Final design (1.0):** `docs/design/settings/settings.png`.
+
 ## Settings (account preferences)
 
 Everything in `src/components/settings/SettingsDrawer.tsx` really works; nothing is "Unavailable". Look (design "T2", owner 2026-12-05): the post menu's see-through glass, a bit darker (`bg-[#0a0a0a]/75 backdrop-blur-3xl`, header without its own background), cards and inputs `bg-white/5`, choice boxes `bg-black/70` (owner 2026-12-05: almost black, not solid); never opaque greys like `#121212`. Each row is one of:

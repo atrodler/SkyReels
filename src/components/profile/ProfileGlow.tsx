@@ -7,7 +7,7 @@ import type { Post, User } from '../../types';
 import { isOwnPhoto } from '../../utils/defaultAvatar';
 
 /**
- * The glow behind a profile's header (owner 2026-12-14, design "G2", docs/design/profile/options-10-glow.png):
+ * The glow behind a profile's header (owner 2026-12-14, design "G2", docs/history/design/profile/options-10-glow.png):
  * the profile photo and the pictures of the first 3 posts of the grid that have one (the pinned post counts
  * first; text posts are skipped), blurred like Explore's glow until only their colours remain, as big
  * overlapping patches: the colours mix in the middle and each fades out at its own depth (no straight line),
@@ -15,7 +15,7 @@ import { isOwnPhoto } from '../../utils/defaultAvatar';
  * `amount` 0..1: the profile card has none and gains it as it stretches into the full profile (design "T1").
  */
 /**
- * Always the same height, from the top of the profile (owner 2026-12-15, docs/design/round-12-15/profile-glow.png):
+ * Always the same height, from the top of the profile (owner 2026-12-15, docs/history/design/round-12-15/profile-glow.png):
  * the description never stretches or shrinks it, and it reaches past the header, fading out over the grid's first row.
  */
 export const PROFILE_GLOW_HEIGHT = 420;
@@ -190,7 +190,7 @@ const ProfileGlow: React.FC<{ glow?: Glow | null; amount?: number; className?: s
 };
 
 /**
- * A profile's glow coming out of one corner (owner 2026-12-15, chat design "M3", docs/design/round-12-15/chat-glow.png):
+ * A profile's glow coming out of one corner (owner 2026-12-15, chat design "M3", docs/history/design/round-12-15/chat-glow.png):
  * the same pictures, blurred to their colours, piled in that corner and fading out in a quarter circle.
  */
 const CORNER_SPOTS: [number, number, number, number][] = [[10, 8, 60, 36], [36, 4, 46, 26], [6, 28, 40, 30], [30, 22, 38, 26]];

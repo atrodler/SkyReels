@@ -14,7 +14,7 @@ import {
 import { accountLocal } from '../../utils/accountStorage';
 
 /*
- * The search page (owner 2026-12-09, docs/design/search/options-2.png and options-4.png "D1"):
+ * The search page (owner 2026-12-09, docs/history/design/search/options-2.png and options-4.png "D1"):
  * before searching only the history; while typing live suggestions; the results mixed in one list of
  * separate cards (60 px, at most 3 lines), filters All · Users · Posts · Feeds + Top / Latest at the bottom.
  */
@@ -28,7 +28,7 @@ export const loadPostsView = (): PostsView => { try { return accountLocal.getIte
 export const savePostsView = (v: PostsView) => { try { accountLocal.setItem(VIEW_KEY, v); } catch { /* storage blocked */ } };
 export type SearchResult = { kind: 'user'; user: User } | { kind: 'post'; post: Post } | { kind: 'feed'; feed: FeedCard };
 
-// Round 7 "A" (owner 2026-12-10, docs/design/search/options-7.png): the Feeds tab card's frame and spacing,
+// Round 7 "A" (owner 2026-12-10, docs/history/design/search/options-7.png): the Feeds tab card's frame and spacing,
 // bigger titles, the app's username pill (UserHandle) for every @handle.
 const card = 'flex items-center gap-3 p-2.5 rounded-xl bg-white/5 border border-white/10 cursor-pointer active:scale-[0.99] transition-transform';
 const PIC = 'w-10 h-10 flex-shrink-0';

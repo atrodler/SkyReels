@@ -95,7 +95,7 @@ export const PostInfo: React.FC<{
                     {activePost.tags.map(tag => <span key={tag} className="font-medium text-white/80 ml-1.5">#{tag}</span>)}
                 </div>}
             </div>
-            {/* The social pill (owner 2026-12-15, docs/design/round-12-15/social-pill.png) in place of "Original Sound":
+            {/* The social pill (owner 2026-12-15, docs/history/design/round-12-15/social-pill.png) in place of "Original Sound":
                 its room is kept while it loads, so the name and text never jump. */}
             {!isStoryMode && !isTextOnly && (social.data
                 ? <SocialPill social={social.data} interactive={!shouldHideOverlay} onOpen={openSocial} />

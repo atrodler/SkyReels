@@ -1,7 +1,7 @@
 import React from 'react';
 
 /*
- * The SkyReels icon suite (owner 2026-12-06, docs/design/share/logos-2.png),
+ * The SkyReels icon suite (owner 2026-12-06, docs/history/design/share/logos-2.png),
  * all drawn from the login page's cloud (lucide "cloud") as vectors:
  *   main  — blue → violet tile with the cloud as an outline (app icon, login page, favicon)
  *   black — black tile, white cloud      (solid or outline)

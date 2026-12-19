@@ -20,7 +20,7 @@ import {
 } from '../../utils/viewHistory';
 
 /*
- * Library (owner 2026-12-08, docs/design/library/options-1.png): one glass sheet like Settings.
+ * Library (owner 2026-12-08, docs/history/design/library/options-1.png): one glass sheet like Settings.
  * Top: manage (left) · Saved / Likes / Lists / History (middle; only the active one named, the white
  * pill slides) · close (right). Saved and Likes are "A · Tiles" (a 3-column grid of rounded tiles,
  * text posts as the profile grid's paper cards); Lists are Settings-style rows (mine + the ones I saved); History is

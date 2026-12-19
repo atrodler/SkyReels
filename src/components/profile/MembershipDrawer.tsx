@@ -13,7 +13,7 @@ import type { User } from '../../types';
 
 /*
  * "Add to lists" / "Add to starter packs" from a profile's ⋯ menu (design "L2", owner 2026-12-13,
- * docs/design/profile/options-5.png): my lists or starter packs, a round check on each one the person
+ * docs/history/design/profile/options-5.png): my lists or starter packs, a round check on each one the person
  * is in; a tap adds them or takes them out on Bluesky at once. "New list" / "New starter pack" asks a
  * name and creates it with the person in it. Opened with `setMembershipTarget` in the store.
  */

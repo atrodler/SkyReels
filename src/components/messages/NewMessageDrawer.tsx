@@ -8,7 +8,7 @@ import { useBackOverlay } from '../../hooks/useBackState';
 import { agent, getFollowing, searchUsers } from '../../services/atp';
 
 /*
- * "New message" (design "final" → C3, docs/design/messages): a glass sheet
+ * "New message" (design "final" → C3, docs/history/design/messages): a glass sheet
  * with a people search, the people you talk to most (Frequent) and the
  * accounts you follow. People who don't take messages from you show a lock
  * and why, instead of failing after you pick them.

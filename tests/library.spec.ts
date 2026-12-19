@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { mockBluesky, mockPost, BOB, type MockState, SAVED_LIST } from './mockBluesky';
 
-// Library drawer (owner 2026-12-08, docs/design/library/options-1.png): Saved (Bluesky's own
+// Library drawer (owner 2026-12-08, docs/history/design/library/options-1.png): Saved (Bluesky's own
 // bookmarks), Likes, Lists, History (this device only).
 
 const openApp = async (page: Page, options: Parameters<typeof mockBluesky>[1] = { library: true }) => {
@@ -258,7 +258,7 @@ test('a post opened from the Library still opens the side menu with a sideways s
   await expect(page.getByRole('button', { name: 'Close menu' }).first()).toBeVisible();
 });
 
-// Text notices (owner 2026-12-13, design "N2", docs/design/toasts/options-1.png): a small glass pill at the
+// Text notices (owner 2026-12-13, design "N2", docs/history/design/toasts/options-1.png): a small glass pill at the
 // top right under the top buttons; it fades in, then rises a little while fading out, and is gone.
 test('a text notice shows at the top right under the top buttons, then rises and fades away', async ({ page }) => {
   await openApp(page, {});

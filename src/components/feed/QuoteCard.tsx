@@ -3,7 +3,7 @@ import { Icons } from '../../constants';
 import { Post, QuoteTarget } from '../../types';
 import { useProfileQuery } from '../../hooks/useQueries';
 
-// The quote design "Q1" (owner 2026-12-16, docs/design/quotes/batch-2.png, docs/specs/feed.md "Quotes"):
+// The quote design "Q1" (owner 2026-12-16, docs/history/design/quotes/batch-2.png, docs/specs/feed.md "Quotes"):
 // under the quoter's name a glass card with what the quoted post says (never its @handle again: the arrow
 // line above already names it), its picture when it isn't the big one, and a ">" when it opens.
 

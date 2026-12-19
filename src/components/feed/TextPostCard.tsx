@@ -6,7 +6,7 @@ import { loadTextFont, textBackgroundFor, textFontFor, textInkFor, TEXT_SIZE_CAP
 
 /**
  * A text-only post's middle in the full post view (owner 2026-12-15, docs/specs/feed.md "Text-only posts",
- * mockups docs/design/text-posts/): three styles (each with its font) on a background colour chosen in Settings;
+ * mockups docs/history/design/text-posts/): three styles (each with its font) on a background colour chosen in Settings;
  * the words are black or white, whichever contrasts more.
  * The words fill the free space between the top buttons and the author line, the whole width: the
  * largest size that fits, so a 300-character post still fits and a short one grows.

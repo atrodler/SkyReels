@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { mockBluesky, ALICE, NOW } from './mockBluesky';
 
-// Messages tab, design "final" (docs/design/messages): conversations grouped
+// Messages tab, design "final" (docs/history/design/messages): conversations grouped
 // by day, All / Unread / Requests, search, and swipe left → Read / Profile / Mute / Block / Report / Delete.
 
 const CORS_HEADERS = {
@@ -787,7 +787,7 @@ test('a person who only takes messages from people they follow shows a lock; a f
   await expect(page.getByRole('alert')).toHaveText('They only take messages from people they follow');
 });
 
-// Dock design "S1" (owner 2026-12-08, docs/design/dock/options-4.png): the red dot on Messages and the side
+// Dock design "S1" (owner 2026-12-08, docs/history/design/dock/options-4.png): the red dot on Messages and the side
 // menu's badge count only unread messages in accepted conversations that aren't muted — never requests.
 test('the dock’s red dot and the menu’s badge count only real unread messages, not requests', async ({ page }) => {
   await mockBluesky(page);

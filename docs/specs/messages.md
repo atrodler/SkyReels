@@ -3,11 +3,11 @@
 The Messages page: the conversation list and its header, an open chat, the long-press menu on a message, requests and "New message".
 
 **Code:** `src/components/messages/` (`ActivityTab.tsx` the page, `ConversationList.tsx`, `ChatView.tsx`, `MessageMenu.tsx`, `NewMessageDrawer.tsx`), `src/services/chat.ts`, `src/services/demoChat.ts`, the chat calls in `src/services/atp.ts`, `src/hooks/useKeyboardFrame.ts`.
-**Designs:** `docs/design/messages/` (`README.md`, `final.png`, header and badge mockups), `docs/design/chat-style/`, `docs/design/round-12-15/chat-glow.png`.
+**Final design (1.0):** `docs/design/messages/` (`messages.png`, `chat.png`). **Design rounds:** `docs/history/design/messages/` (`README.md`, `final.png`, header and badge mockups), `docs/history/design/chat-style/`, `docs/history/design/round-12-15/chat-glow.png`.
 
 ## The design (owner, confirmed 2026-12-05)
 
-The owner chose one main option (`docs/design/messages/README.md` + `final.png`) and rejected the alternatives. It has:
+The owner chose one main option (`docs/history/design/messages/README.md` + `final.png`) and rejected the alternatives. It has:
 - a Settings-style glass list, grouped by day;
 - swipe a row to act on it;
 - double tap a message for ❤️; long press for reactions and a glass menu;
@@ -18,11 +18,11 @@ It was built in four stages (all done): the list, the chat look, the long-press 
 
 ## Header (design "H4 · A", owner 2026-12-05)
 
-Mockup: `docs/design/messages/header-h4-spacing.png`.
+Mockup: `docs/history/design/messages/header-h4-spacing.png`.
 
 - **The inbox pill** (`ConversationFilterSegment`) is centred on the screen: All · Unread · Requests.
   - The active inbox is white, with its name and its count; the others show an icon only.
-  - Counts (design "B4", owner 2026-12-05, `docs/design/messages/header-badges.png`): an inbox with something new has a blue icon and a glowing blue line under it (`[data-new]`).
+  - Counts (design "B4", owner 2026-12-05, `docs/history/design/messages/header-badges.png`): an inbox with something new has a blue icon and a glowing blue line under it (`[data-new]`).
   - The pill is roomier than Explore's (`px-1.5 gap-2`, 40 px per icon).
   - When the active tab's name would make the pill touch the side buttons (measured from hidden copies, `PILL_SIDE_ROOM`), the active tab drops its name and keeps icon + count.
   - If even that doesn't fit (narrow phones), the icons come closer (`tight`: `px-1 gap-1`, 34 px).
@@ -62,7 +62,7 @@ Swiping a row left shows its actions. A swipe that starts on a row opens its act
 
 ### Look: design "M3" (owner, since 2026-12-15)
 
-Mockup: `docs/design/round-12-15/chat-glow.png`.
+Mockup: `docs/history/design/round-12-15/chat-glow.png`.
 
 - **Glows:** the other person's profile glow (`useGlow`: their photo + their first posts with a picture, blurred) comes out of the top left corner; mine comes out of the bottom right (`CornerGlow` in `src/components/profile/ProfileGlow.tsx`, `[data-chat-glow="peer" | "me"]`). A demo conversation uses only the photo.
 - **My bubbles** are filled with my profile's colour.
@@ -72,7 +72,7 @@ Mockup: `docs/design/round-12-15/chat-glow.png`.
 - A message that is **a single emoji** shows on its own at 56 px, without a bubble (`isSingleEmoji`, `[data-big-emoji]`, owner 2026-12-07). An emoji with text keeps its bubble.
 - Messages are grouped, with a pill for each day. A shared post shows as a mini reel; tapping it opens the post viewer, and Close returns to the chat.
 
-*Before M3* (owner 2026-12-07, `docs/design/chat-style/options-4.png` + `implemented.png`), every chat had the same fixed colours:
+*Before M3* (owner 2026-12-07, `docs/history/design/chat-style/options-4.png` + `implemented.png`), every chat had the same fixed colours:
 - background "F1" (`GLOW`): a blue glow from the top left and violet from the bottom right, near-black;
 - my messages "G1": filled with the blue → violet `GRADIENT`;
 - theirs: see-through glass `bg-white/10` with "G6"'s 1.5 px gradient border (`RING_STYLE`, a masked ring so the glass stays see-through).
@@ -107,7 +107,7 @@ The result: the menu, the bell, back and the person's name stay on top, and the 
 ## Requests
 
 - Shown as cards (`RequestCards`): **Accept** (moves it to your chats) · **Delete** · **Block** (asks first in a confirmation sheet, then writes a block and removes the request).
-- **The dock's red dot and the side menu's badge** (dock design "S1", owner 2026-12-08, `docs/design/dock/options-4.png`) count only unread messages in accepted conversations that aren't muted: never requests or muted chats. The dot stays while on Messages, and goes off once every counted message is read.
+- **The dock's red dot and the side menu's badge** (dock design "S1", owner 2026-12-08, `docs/history/design/dock/options-4.png`) count only unread messages in accepted conversations that aren't muted: never requests or muted chats. The dot stays while on Messages, and goes off once every counted message is read.
 
 ## "New message" (`NewMessageDrawer.tsx`)
 

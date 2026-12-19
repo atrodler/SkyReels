@@ -2,7 +2,7 @@ import React, { useRef } from 'react';
 import { Icons } from '../../constants';
 
 /**
- * The composer's first screen (owner 2026-12-15, `docs/design/composer/video-3.png`): Cancel and Drafts on top,
+ * The composer's first screen (owner 2026-12-15, `docs/history/design/composer/video-3.png`): Cancel and Drafts on top,
  * "Upload video or photos" (the phone's gallery), "Record video" and "Take picture" (the camera), and
  * "Skip to composer" at the bottom right. Every choice lands in the composer as it was, with the media already in.
  */

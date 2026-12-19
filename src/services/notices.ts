@@ -1,6 +1,6 @@
 /**
  * Text notices ("Saved to your library", "Link copied"…), shown by `components/app/Notices.tsx` at the top right,
- * like a desktop notification (owner 2026-12-13, design "N2", docs/design/toasts/options-1.png). Any part of
+ * like a desktop notification (owner 2026-12-13, design "N2", docs/history/design/toasts/options-1.png). Any part of
  * the app calls `notify(text)`; the icon is picked from the words unless one is given.
  * The like heart and "Show more / less like this" keep their own animations.
  */

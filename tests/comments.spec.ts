@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { mockBluesky, ALICE, BOB } from './mockBluesky';
 
-// Comments drawer, design round 2 (owner 2026-12-08, docs/design/comments/options-2.png): what a reply
+// Comments drawer, design round 2 (owner 2026-12-08, docs/history/design/comments/options-2.png): what a reply
 // can carry (photos, video, GIF, link, quote), the buttons likes · ♥ · reply · ⋯, "View n replies" with
 // its arrow, the ⋯ menu (every option works), the viewer, double tap / long press, replying with photos.
 

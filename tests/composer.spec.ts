@@ -2,7 +2,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { ALICE, mockBluesky } from './mockBluesky';
 
 // The post composer (dock "+"): round 2 of the owner's design (2026-12-10),
-// `docs/design/composer/options-2.png` + `docs/specs/composer.md`.
+// `docs/history/design/composer/options-2.png` + `docs/specs/composer.md`.
 
 const dock = (page: Page, position: number) => page.locator('div[class*="z-[66]"] button').nth(position);
 const composer = (page: Page) => page.locator('[data-composer]');
@@ -325,7 +325,7 @@ test('a big photo is made to fit Bluesky\'s 2 MB; a small picture is sent as it 
   expect(posts(state)[0].embed.images.map((i: any) => i.aspectRatio)).toEqual([{ width: 3000, height: 4000 }, { width: 1, height: 1 }]);
 });
 
-// The first screen (owner 2026-12-15, docs/design/composer/video-3.png): Cancel · Drafts, upload / record video /
+// The first screen (owner 2026-12-15, docs/history/design/composer/video-3.png): Cancel · Drafts, upload / record video /
 // take picture, Skip to composer bottom right. Every choice lands in the composer as it was, with the media in.
 const start = (page: Page) => page.locator('[data-composer-start]');
 const openStart = async (page: Page) => {

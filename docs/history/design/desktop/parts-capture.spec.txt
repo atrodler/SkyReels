@@ -1,0 +1,48 @@
+import { test, expect, type Page } from '@playwright/test';
+import { mockBluesky } from './mockBluesky';
+const OUT = 'docs/history/design/desktop/parts/';
+const dock = (page: Page, i: number) => page.locator('div[class*="z-[66]"] button').nth(i);
+const postAction = (page: Page, i: number) => page.locator('div[class*="right-[10px]"][class*="w-[44px]"]').first().locator('button').nth(i);
+const open = async (page: Page, w: number, h = 900) => {
+  await page.setViewportSize({ width: w, height: h });
+  await mockBluesky(page);
+  await page.goto('/');
+  await expect(page.getByText('A portrait photo with a caption').first()).toBeVisible();
+  await page.addStyleTag({ content: '*, *::before, *::after { transition-duration: 0s !important; transition-delay: 0s !important; }' });
+};
+const settle = async (page: Page) => { await page.evaluate(() => document.fonts.ready); await page.waitForLoadState('networkidle'); await page.waitForTimeout(1500); };
+test('feed', async ({ page }) => { await open(page, 506); await settle(page); await page.screenshot({ path: OUT + 'feed.png' }); });
+test('menu', async ({ page }) => {
+  await open(page, 390);
+  await page.getByRole('button', { name: 'Open menu' }).first().click();
+  await expect(page.getByText('History', { exact: true }).first()).toBeVisible();
+  await settle(page);
+  await page.screenshot({ path: OUT + 'menu.png', clip: { x: 0, y: 0, width: 280, height: 900 } });
+});
+test('comments', async ({ page }) => {
+  await open(page, 420, 1140);
+  await postAction(page, 2).click();
+  await expect(page.getByText('First mock reply.').first()).toBeVisible();
+  await settle(page);
+  await page.screenshot({ path: OUT + 'comments.png', clip: { x: 0, y: 240, width: 420, height: 900 } });
+});
+test('notifications', async ({ page }) => {
+  await open(page, 420);
+  await page.getByRole('button', { name: 'Open notifications' }).first().click();
+  await expect(page.locator('[data-notif-group]').first()).toBeVisible();
+  await settle(page);
+  await page.screenshot({ path: OUT + 'notifications.png' });
+});
+test('explore', async ({ page }) => {
+  await open(page, 700);
+  await dock(page, 1).click();
+  await settle(page);
+  await page.screenshot({ path: OUT + 'explore.png' });
+});
+test('profile', async ({ page }) => {
+  await open(page, 700);
+  await dock(page, 4).click();
+  await expect(page.getByText('Edit profile').first()).toBeVisible();
+  await settle(page);
+  await page.screenshot({ path: OUT + 'profile.png' });
+});

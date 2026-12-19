@@ -67,7 +67,7 @@ under it, which points to `CLAUDE.md` and `TASKS.md`).
 
 **6. References to deleted files inside kept files**:
 - To `CLAUDE.md`, `TASKS.md`, `docs/plans/`, `docs/history/` in code comments, tests and specs *(done in testing)*.
-- To `docs/design/…` (about 180 mentions: code comments in ~55 files under `src/`, `scripts/make-icons.mjs`, tests and
+- To `docs/history/design/…` (about 180 mentions: code comments in ~55 files under `src/`, `scripts/make-icons.mjs`, tests and
   every spec): they name the mockup a decision came from. They depend on the *Mockups* decision below: if `main`
   keeps the new final mockups, the mentions are updated to them; if not, they become plain text (the design's name
   and date, no path).
@@ -76,12 +76,13 @@ under it, which points to `CLAUDE.md` and `TASKS.md`).
 
 ## Mockups (owner 2026-12-19)
 
-- **The current mockups** in `docs/design/` (233 pictures from the design rounds) move to `docs/history/design/` once
-  the new set exists.
-- **A new set of mockups** is to be made: only the final, approved design of version 1.0, one per screen / drawer /
-  state, in `docs/design/` (TASKS section 0).
-- **The drawing scripts** (`docs/design/**/*.cjs`, 103 of them) are **kept** (in `testing`): they redraw the mockups,
-  for the app's consistency in later work and in possible forks.
+- **The design rounds** (233 pictures and their 103 drawing scripts `.cjs`) moved to `docs/history/design/` (done
+  2026-12-19); the scripts are **kept** (in `testing`): they redraw the rounds, for the app's consistency in later work
+  and in possible forks.
+- **The final design of 1.0** is redrawn by hand in `docs/design/` (done 2026-12-19, owner: "redibujarlas a mano"):
+  one sheet per area (feed, composer, explore-feeds, profile, messages, drawers, settings, navigation), a shared kit
+  (`docs/design/kit.cjs`) and a `final.cjs` per area; invented content, only in the drawings (`docs/design/README.md`).
+  Whether `docs/design/` goes to `main` is still open (point 6 above).
 
 ## Already done in `testing` (2026-12-19)
 

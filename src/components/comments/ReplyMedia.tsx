@@ -7,7 +7,7 @@ import { saveImage } from '../../utils/share';
 
 /*
  * What a reply can carry in the comments drawer (design round 2, owner 2026-12-08,
- * docs/design/comments/options-2.png): photos / a video / a GIF, a link card, a quoted post, and
+ * docs/history/design/comments/options-2.png): photos / a video / a GIF, a link card, a quoted post, and
  * the viewer a tap opens.
  * - With text: the first one as a 56 px thumbnail on the right of the text ("1/3", ▶, GIF, ALT).
  * - Without text: bigger, lined up with the text (option "B"); several photos as a small row.

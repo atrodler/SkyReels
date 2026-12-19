@@ -3,7 +3,7 @@ import { RGB } from '../hooks/useAvatarColor';
 import { CLOUD_PATH } from '../components/app/AppLogo';
 
 /*
- * The QR card (design Q1, docs/design/share/options-6.png): a card in the
+ * The QR card (design Q1, docs/history/design/share/options-6.png): a card in the
  * post's colors with the author on top, a classic black-and-white QR code and
  * the SkyReels cloud below. `QR_CARD` sizes are shared by the card on screen
  * and the image made for Download / Share image, so both look the same.

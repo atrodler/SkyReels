@@ -1,6 +1,6 @@
 /**
  * The one picture for every profile without a photo (owner 2026-12-18, option "B · glass with an outline",
- * docs/design/round-12-18/avatars.png): dark glass, a thin light ring and the person icon in outline. Drawn by
+ * docs/history/design/round-12-18/avatars.png): dark glass, a thin light ring and the person icon in outline. Drawn by
  * the app (a data address), so no handle is sent anywhere and it shows offline. Opaque on purpose: the same on
  * any background.
  */

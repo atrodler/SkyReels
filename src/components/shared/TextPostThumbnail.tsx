@@ -50,7 +50,7 @@ export const TextPostThumbnail: React.FC<TextPostThumbnailProps> = ({ text, clas
 };
 
 /**
- * A text post in a profile's grid (owner 2026-12-14, design "T3 · Paper", docs/design/profile/options-10-grid.png):
+ * A text post in a profile's grid (owner 2026-12-14, design "T3 · Paper", docs/history/design/profile/options-10-grid.png):
  * a light card with the text in black, so text posts stand out among the photos; the quote mark in the
  * profile's colour (`accent`, `useProfileAccent`).
  */

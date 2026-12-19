@@ -1,7 +1,7 @@
 import { getActiveDid } from './atp';
 
 /**
- * What the account searched, newest first (owner 2026-12-09, docs/design/search/options-2.png): words,
+ * What the account searched, newest first (owner 2026-12-09, docs/history/design/search/options-2.png): words,
  * #tags and people opened from the search. Kept on this device only, one list per account.
  */
 export type SearchHistoryEntry =

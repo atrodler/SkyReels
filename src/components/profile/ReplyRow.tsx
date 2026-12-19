@@ -30,7 +30,7 @@ const ReplyThumb: React.FC<{ post: Post; big?: boolean; gif?: boolean }> = ({ po
 
 /**
  * A reply in the profile's Replies tab, in the comments drawer's layout (design "R1", owner 2026-12-15,
- * docs/design/round-12-15/replies.png): the handle pill and the time, and on the right of the reply the likes ♥,
+ * docs/history/design/round-12-15/replies.png): the handle pill and the time, and on the right of the reply the likes ♥,
  * reply and ⋯; the text under it. The post it answers sits above, dimmed, in the same layout without counts.
  */
 // The classic ♥ (likes on its left) and ⋯, at the right of each person's line in a Replies row

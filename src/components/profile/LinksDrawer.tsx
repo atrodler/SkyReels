@@ -62,7 +62,7 @@ const LinksDrawer: React.FC<LinksDrawerProps> = ({ isOpen, onClose, user, onHand
         key: `t-${t}`, title: `#${t}`, detail: 'Search posts with this hashtag', icon: Icons.Hash, color: 'text-violet-400 bg-violet-500/10 border-violet-500/20', badge: 'Hashtag',
         open: () => onTagClick?.(`#${t}`),
     });
-    // Design "L1" (owner 2026-12-15, docs/design/round-12-15/links-pinned.png): what is in the description (its links,
+    // Design "L1" (owner 2026-12-15, docs/history/design/round-12-15/links-pinned.png): what is in the description (its links,
     // emails, mentions and hashtags) first, pinned; then the links, emails, mentions and hashtags of the latest posts (owner 2026-12-16).
     const pinned: Row[] = useMemo(() => [
         ...gathered.links.filter((l) => !l.fromPost).map(linkRow),

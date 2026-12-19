@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { mockBluesky } from './mockBluesky';
 
-// Explore (design V3, docs/design/explore/options-3.png): photos and videos mixed
+// Explore (design V3, docs/history/design/explore/options-3.png): photos and videos mixed
 // from community feeds per topic (services/exploreTopics.ts), a topic bar over the
 // content above the dock, each tile saying which feed it came from.
 
@@ -58,7 +58,7 @@ const openSheet = async (page: Page) => {
   return sheet;
 };
 
-// Design K4 (docs/design/explore/options-5.png): pin = in the bar, switch = in Mix.
+// Design K4 (docs/history/design/explore/options-5.png): pin = in the bar, switch = in Mix.
 test('the topics list pins topics to the bar and chooses what Mix reads; back closes it', async ({ page }) => {
   const asked = await openExplore(page);
   const sheet = await openSheet(page);
@@ -242,7 +242,7 @@ test('pins and Mix choices are kept when the app is opened again', async ({ page
   await expect(again.getByRole('switch', { name: 'Movies in Mix' })).toHaveAttribute('aria-checked', 'true');
 });
 
-// Owner 2026-12-15 (design X1, docs/design/round-12-15/explore-people.png): a 4th section in the header's pill with
+// Owner 2026-12-15 (design X1, docs/history/design/round-12-15/explore-people.png): a 4th section in the header's pill with
 // the accounts and starter packs Bluesky suggests; a pack opens its people with Follow all.
 test('People: suggested accounts (See all shows the rest), follow one, a starter pack opens with Follow all', async ({ page }) => {
   const { state } = await mockBluesky(page);

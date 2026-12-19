@@ -5,7 +5,7 @@ import { useOpeningSlide } from '../../hooks/useOpeningSlide';
 import { useSheetDrag } from '../../hooks/useSheetDrag';
 
 /*
- * Explore's topics (owner 2026-12-07, design "V3", docs/design/explore/options-3.png):
+ * Explore's topics (owner 2026-12-07, design "V3", docs/history/design/explore/options-3.png):
  * a glass bar floating over the content right above the dock (the dock itself is
  * untouched), shaped like the tabs pill at the top: the chosen topic with its name,
  * the others only an icon, then a button to choose topics. It holds Mix and the pinned
@@ -82,7 +82,7 @@ const ROW = 46;
 const HANDLE = 'w-5 -mr-1 shrink-0';
 
 /**
- * Topics (design "K4", owner 2026-12-07, docs/design/explore/options-5.png): a list where
+ * Topics (design "K4", owner 2026-12-07, docs/history/design/explore/options-5.png): a list where
  * the pin puts a topic in the bar (as many as fit, `pinLimit`) and the switch puts it
  * in Mix (at least one stays). Pinned topics come first; both groups follow the list's
  * order (alphabetical until changed), which the handle on the left of every row changes
@@ -258,7 +258,7 @@ const EASE = 'cubic-bezier(0.32, 0.72, 0, 1)';
 const ISLAND_DRAG_PX = 24;
 
 /**
- * Feeds tab's topics (design "D3 · Island", owner 2026-12-07, docs/design/feeds/options-3.png):
+ * Feeds tab's topics (design "D3 · Island", owner 2026-12-07, docs/history/design/feeds/options-3.png):
  * a small glass capsule above the dock with the chosen topic only (owner 2026-12-08: no
  * feed count, no arrow, no shadow under it). It is not a drawer: the menu and bell stay sharp.
  * Tapping it or dragging it up slides it down behind the dock and slides up a grid of

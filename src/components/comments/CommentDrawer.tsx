@@ -97,7 +97,7 @@ const LONG_PRESS_MS = 450;
 const MOVE_TOLERANCE = 10;
 
 /**
- * "View n replies" with arrow "B" (owner 2026-12-08, docs/design/comments/options-2.png): a thin line
+ * "View n replies" with arrow "B" (owner 2026-12-08, docs/history/design/comments/options-2.png): a thin line
  * in the words' blue comes down from under the reply's photo, turns with a round corner and ends in an
  * open chevron pointing at them.
  */

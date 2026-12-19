@@ -22,14 +22,14 @@ How the code is built (stack, folders, data flow, services, hooks) is in [`DOCUM
 
 ## How a spec is written
 
-- **Each spec starts with** what it covers, a **Code** line (the files to look at) and a **Designs** line (the approved mockups in `docs/design/<area>/`, `testing` branch only).
+- **Each spec starts with** what it covers, a **Code** line (the files to look at) and a **Final design** line (the 1.0 mockups in `docs/design/<area>/`) and a **Design rounds** line (the earlier approved rounds in `docs/history/design/<area>/`, `testing` branch only).
 - **Decisions carry their source and date**: "owner 2026-12-16" means the app's owner decided it that day. A design name in quotes ("M3", "Q1", "T2") refers to a mockup option the owner picked; the file is named next to it.
 - **What was rejected is written down too**, so it isn't proposed again.
 - **Exact values are kept** (px, colours, durations, texts), because they were tuned with the owner.
 - **`[data-…]` attributes** named in a spec are hooks the tests use to find an element. Keep them when changing the element.
 - **Text inside the app is in English.** Specs are in English.
 - **Only real data**: nothing in the app is invented or faked. The one exception, Demo Messages, is an explicit setting.
-- **Show mockups before design changes**, and save the approved one under `docs/design/<area>/`.
+- **Show mockups before design changes**, save the approved one under `docs/history/design/<area>/`, and once it is built redraw that screen in `docs/design/<area>/final.cjs` (`docs/design/README.md`).
 
 ## Behaviour checklists
 

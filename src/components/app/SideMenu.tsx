@@ -184,7 +184,7 @@ const SideMenu = forwardRef<HTMLDivElement, SideMenuProps>(({
         >
             {/* The account card, right of the global X (MainHeader: 40 px at y 7, centre 27): 50 px tall, centred on the
                 same line, with a 40 px photo, so the photo and the X line up (owner 2026-12-17). It opens the Accounts
-                drawer (design "C2", docs/design/accounts/). */}
+                drawer (design "C2", docs/history/design/accounts/). */}
             <div className="flex-shrink-0 h-[54px] px-3 flex items-center gap-3">
                 <div className="w-[40px] flex-shrink-0" />
                 <button

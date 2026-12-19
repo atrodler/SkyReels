@@ -2179,7 +2179,7 @@ export const getLikedByFollows = async (uri: string, pages = 5): Promise<User[]>
     return users;
 };
 
-/** The social line under a post (owner 2026-12-15, design `docs/design/round-12-15/social-pill.png`), the first
+/** The social line under a post (owner 2026-12-15, design `docs/history/design/round-12-15/social-pill.png`), the first
  *  that applies: people I follow who liked it → people I follow who follow its author (when I don't) → how many
  *  follow the author. Throws on failure. */
 export type PostSocial =

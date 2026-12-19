@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { mockBluesky, mockPost, ALICE, BOB } from './mockBluesky';
 
-// Quotes and reposts in the full post view, design Q1 (owner 2026-12-16, docs/design/quotes/batch-2.png,
+// Quotes and reposts in the full post view, design Q1 (owner 2026-12-16, docs/history/design/quotes/batch-2.png,
 // docs/specs/feed.md "Quotes"): under the quoter's name "Quoting @x", then a card with what the quoted post
 // says (never its @handle again), then the quoter's own words. Signed in as Alice.
 

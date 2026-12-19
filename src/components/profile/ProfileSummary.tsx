@@ -57,7 +57,7 @@ const Stat: React.FC<{ value: number | null; label: string; onClick?: () => void
  * card (UserCardModal) and the full profile (ProfileTab) both use it, so going
  * from one to the other keeps every element in the same place.
  *
- * Design round 4 "A · Tight" (owner 2026-12-08, docs/design/profile/options-4.png): on the left the
+ * Design round 4 "A · Tight" (owner 2026-12-08, docs/history/design/profile/options-4.png): on the left the
  * name and the handle pill taking turns in one line, the stats box right under it; the photo on the
  * right as tall as both; then the action row; the real bio (never a made-up one), three lines ending in "…" — a tap anywhere on it
  * opens it whole, a tap on a link / @handle / #tag opens that instead.

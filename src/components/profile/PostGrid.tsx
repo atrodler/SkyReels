@@ -5,7 +5,7 @@ import { useSelfThreadQuery } from '../../hooks/useQueries';
 import { Post } from '../../types';
 import { PaperTextThumbnail } from '../shared/TextPostThumbnail';
 
-/** What an empty tab says (owner 2026-12-15, design E3 without the glow, docs/design/round-12-15/empty-tabs.png):
+/** What an empty tab says (owner 2026-12-15, design E3 without the glow, docs/history/design/round-12-15/empty-tabs.png):
  *  the tab's icon, a big white title and one short grey line, inside a glass card. Someone else's profile starts with their first name. */
 const EMPTY_TABS: Record<string, { icon: React.ElementType; title: string; other: string; mine: string }> = {
     Posts: { icon: Icons.Grid, title: 'No posts yet', other: "hasn't shared anything yet.", mine: 'Share your first photo or video.' },
@@ -34,7 +34,7 @@ export const EmptyStateCTA: React.FC<{ tab: string, isCurrentUser: boolean, who?
     );
 };
 
-/** The grid (owner 2026-12-14, docs/design/profile/options-10-grid.png): rounded tiles (12 px), 4 px apart and 6 px from the screen's edges. */
+/** The grid (owner 2026-12-14, docs/history/design/profile/options-10-grid.png): rounded tiles (12 px), 4 px apart and 6 px from the screen's edges. */
 const GRID_CLASS = 'grid grid-cols-3 gap-1 px-1.5 w-full';
 const TILE_BADGE = 'absolute top-1.5 flex items-center gap-1 h-[18px] px-1.5 rounded-full bg-black/55 backdrop-blur text-[9px] font-black text-white';
 
@@ -68,7 +68,7 @@ const TileBottomRight: React.FC<{ post: Post }> = ({ post }) => {
 };
 
 export const PostGrid: React.FC<{ posts: Post[]; isLoading: boolean; isFetchingMore: boolean; onPostClick?: (post: Post) => void; isCurrentUser: boolean; who?: string; tabName: string; accent: string }> = ({ posts, isLoading, isFetchingMore, onPostClick, isCurrentUser, who, tabName, accent }) => {
-    // Reposts (owner 2026-12-13, docs/design/profile/options-6.png): whose post it is on top, its reposts below.
+    // Reposts (owner 2026-12-13, docs/history/design/profile/options-6.png): whose post it is on top, its reposts below.
     const reposts = tabName === 'Reposts';
     if (isLoading && posts.length === 0) {
         return (

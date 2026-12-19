@@ -555,7 +555,7 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
     }
 
     // --- RENDER CONVERSATION LIST ---
-    // Design "final" (docs/design/messages): the Settings glass, a soft blue glow at the top.
+    // Design "final" (docs/history/design/messages): the Settings glass, a soft blue glow at the top.
     return (
         <div ref={rootRef} className="w-full h-full bg-black text-white overflow-hidden flex flex-col relative">
             <div aria-hidden="true" className="absolute inset-0 pointer-events-none" style={{ background: 'radial-gradient(120% 50% at 50% -10%, rgba(59,130,246,0.16), transparent 60%)' }} />

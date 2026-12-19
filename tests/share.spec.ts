@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { mockBluesky, BOB } from './mockBluesky';
 
-// Share drawer (components/drawers/ShareDrawer.tsx, docs/design/share/options-5.png + options-6.png Q1):
+// Share drawer (components/drawers/ShareDrawer.tsx, docs/history/design/share/options-5.png + options-6.png Q1):
 // send to people as a DM, copy the link, "Share to" other apps, QR code.
 
 const CORS_HEADERS = {

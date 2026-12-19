@@ -2,7 +2,7 @@ import { Capacitor } from '@capacitor/core';
 import { Post, User, ErrorLike } from '../types';
 
 /*
- * Share drawer helpers (design: docs/design/share/options-5.png + options-6.png Q1):
+ * Share drawer helpers (design: docs/history/design/share/options-5.png + options-6.png Q1):
  * links to the post/profile on bsky.app, "Share to" apps (web share links that
  * open the app on a phone), the last apps used (this device only), the phone's
  * own share menu and the clipboard.

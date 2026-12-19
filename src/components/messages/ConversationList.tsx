@@ -7,7 +7,7 @@ import { useOpeningSlide } from '../../hooks/useOpeningSlide';
 import { useSheetDrag } from '../../hooks/useSheetDrag';
 
 /*
- * Messages list, design "final" (owner, 2026-12-05; docs/design/messages):
+ * Messages list, design "final" (owner, 2026-12-05; docs/history/design/messages):
  * the Settings glass, an All / Unread / Requests segment, conversations grouped
  * by day in glass cards. Swiping a row left shows (Read) / Profile / Mute / Block / Report / Delete
  * (owner 2026-12-16: profile, block and report added); Block and Delete ask first in a glass sheet.
@@ -48,7 +48,7 @@ const ActiveCount: React.FC<{ n: number }> = ({ n }) => (
 
 /**
  * The inboxes as the Messages header's pill (design "H4 · A" + counts "B4",
- * owner 2026-12-05; docs/design/messages/header-badges.png): roomier than
+ * owner 2026-12-05; docs/history/design/messages/header-badges.png): roomier than
  * Explore's. An inbox with something new has a blue icon and a glowing blue
  * line under it; its number shows in the white (active) tab, next to the name.
  * Centred on the screen (`[data-pill-area]`) between "New message" and search;

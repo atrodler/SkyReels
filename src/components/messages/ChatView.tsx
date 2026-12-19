@@ -9,8 +9,8 @@ import { agent, signedInUser } from '../../services/atp';
 import { isDemoId } from '../../services/demoChat';
 
 /*
- * Open chat, design "final" (owner, 2026-12-05; docs/design/messages). Its look since 2026-12-15 (design "M3",
- * docs/design/round-12-15/chat-glow.png): the other person's profile glow comes out of the top left corner and
+ * Open chat, design "final" (owner, 2026-12-05; docs/history/design/messages). Its look since 2026-12-15 (design "M3",
+ * docs/history/design/round-12-15/chat-glow.png): the other person's profile glow comes out of the top left corner and
  * mine out of the bottom right (components/profile/ProfileGlow.tsx `CornerGlow`); my messages filled with my profile's
  * colour, theirs solid dark grey with a thin ring in their profile's colour (owner: solid, not glass); shared posts as
  * mini reels; double

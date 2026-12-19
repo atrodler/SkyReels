@@ -17,7 +17,7 @@ import {
 import { QR_CARD, QR_MARGIN, qrModules, cardColors, drawQrCard } from '../../utils/qrCard';
 
 /*
- * Share drawer (owner 2026-12-06; docs/design/share/options-5.png, options-6.png Q1,
+ * Share drawer (owner 2026-12-06; docs/history/design/share/options-5.png, options-6.png Q1,
  * options-7.png). One glass sheet: what is shared on top → search people → a 4 × 2
  * grid of people (multi-select; the 8th place is "See more" when there are more) →
  * Copy link → Share to… / QR code → message + Send. Send really sends a Bluesky DM
@@ -150,7 +150,7 @@ const PersonCell: React.FC<{ person: Person; selected: boolean; onTap: (p: Perso
 
 /**
  * The grid's last place when there are more people than fit (design "M1", owner
- * 2026-12-06, docs/design/share/options-10.png): the next people's faces stacked in a
+ * 2026-12-06, docs/history/design/share/options-10.png): the next people's faces stacked in a
  * grey circle, a white "+n" badge; opens the long list.
  */
 const SeeMoreCell: React.FC<{ count: number; next: Person[]; onClick: () => void }> = ({ count, next, onClick }) => (

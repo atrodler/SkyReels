@@ -10,7 +10,7 @@ import type { User } from '../../types';
 
 /*
  * "Accounts" from the side menu's account card (design "C2", look "c", owner 2026-12-17,
- * docs/design/accounts/round2-flow.png + round2-button.png): the accounts signed in on this device,
+ * docs/history/design/accounts/round2-flow.png + round2-button.png): the accounts signed in on this device,
  * the active one first with an "Active" tag; the others have "Switch"; ⋯ on each = View profile / Sign out.
  * "Add another account" opens the login screen that already exists. Handles as @text, no pills.
  */

@@ -60,7 +60,7 @@ export const StarterPackRow: React.FC<{ pack: StarterPackInfo; onOpen?: () => vo
 );
 
 /*
- * Profile → Replies, design "B · Thread" (owner 2026-12-08, docs/design/profile-replies/options-1.png):
+ * Profile → Replies, design "B · Thread" (owner 2026-12-08, docs/history/design/profile-replies/options-1.png):
  * the post being answered first — its author's photo with a thin line down to the reply, its text in
  * grey (2 lines) and a thumbnail of its photo/video on the right when it has one (▶ on videos, 1/n for
  * several photos); "in X's thread" when that post is itself a reply. Then the reply, with its author's

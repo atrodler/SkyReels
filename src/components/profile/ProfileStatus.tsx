@@ -11,7 +11,7 @@ import { showAuthorAgain } from '../../utils/sessionHides';
 import { notify } from '../../services/notices';
 
 /*
- * What a profile says when it can't be seen as usual (owner 2026-12-18, docs/design/round-12-18/profile-status.png):
+ * What a profile says when it can't be seen as usual (owner 2026-12-18, docs/history/design/round-12-18/profile-status.png):
  * deactivated or suspended (Bluesky refuses the profile), a block either way (no posts can be seen), or muted
  * (the posts still show, with an amber strip above them). Through a moderation list the line names the list
  * and its button opens it, since only the list can be changed.

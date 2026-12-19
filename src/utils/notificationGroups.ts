@@ -1,7 +1,7 @@
 import type { Notification, User } from '../types';
 
 /**
- * The notifications panel shows one row per post (owner 2026-12-11, `docs/design/notifications/options-5.png`):
+ * The notifications panel shows one row per post (owner 2026-12-11, `docs/history/design/notifications/options-5.png`):
  * everything one post of mine got (likes, replies, reposts, quotes) in one row that keeps updating,
  * new followers in one row, the rest one row each. A tap on a row with more than one thing opens
  * the details drawer (by kind, newest first).
@@ -151,7 +151,7 @@ export const timeBucket = (iso: string | undefined, now: Date = new Date()) => {
 };
 
 /**
- * What a row says, by kind (owner 2026-12-12, round 7 `docs/design/notifications/options-7.png`), in
+ * What a row says, by kind (owner 2026-12-12, round 7 `docs/history/design/notifications/options-7.png`), in
  * 3 lines at most:
  * - reply / quote: who (+ @handle) → "↳ Replied to / Quoted: “…”" (grey) → their words (white);
  * - mention / new post: "Mika mentioned you" → what they wrote (white, 2 lines);

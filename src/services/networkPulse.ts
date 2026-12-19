@@ -1,6 +1,6 @@
 /**
  * Real numbers for the Trends tab's network card (design "A", owner 2026-12-08,
- * docs/design/trends/options-1.png). Nothing here is estimated or invented:
+ * docs/history/design/trends/options-1.png). Nothing here is estimated or invented:
  *
  * - The last 24 h: Jetstream keeps about a day of the network's events and can replay them
  *   from a `cursor` (microseconds). For every hour we read a short slice (`SLICE_S`) and count

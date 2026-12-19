@@ -5,7 +5,7 @@ import { ChatMessage } from '../../types';
 import { useBackOverlay } from '../../hooks/useBackState';
 
 /*
- * Long press on a chat message (design "final" → M3, docs/design/messages):
+ * Long press on a chat message (design "final" → M3, docs/history/design/messages):
  * everything blurs, the message stays sharp where it was, a glass bar of
  * reactions above it and a glass menu below it. Tapping a reaction I already
  * sent takes it back. "+" opens the emoji drawer to react with any emoji.

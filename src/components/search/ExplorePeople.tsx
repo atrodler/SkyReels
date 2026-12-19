@@ -6,7 +6,7 @@ import type { SuggestedStarterPack, LibraryList } from '../../services/atp';
 import { useFollowMutation, useUnfollowMutation, useSuggestedPeopleQuery, useSuggestedStarterPacksQuery } from '../../hooks/useQueries';
 
 /*
- * Explore's People section (owner 2026-12-15, design "X1"; look "V1-A" since 2026-12-16, docs/design/explore-people/): a 4th icon in
+ * Explore's People section (owner 2026-12-15, design "X1"; look "V1-A" since 2026-12-16, docs/history/design/explore-people/): a 4th icon in
  * the Search header's pill. Accounts Bluesky suggests to me, then starter packs, both Bluesky's own suggestions
  * (`getSuggestedPeople` / `getSuggestedStarterPacks` in services/atp.ts). A person opens their card; a pack opens
  * its people (ListInfoDrawer, with Follow all).
@@ -22,7 +22,7 @@ const SectionTitle: React.FC<{ title: string; icon: React.ReactNode; more?: bool
     </div>
 );
 
-/** One rounded glass box per person (design "V1-A", owner 2026-12-16, docs/design/explore-people/options-2.png). */
+/** One rounded glass box per person (design "V1-A", owner 2026-12-16, docs/history/design/explore-people/options-2.png). */
 const BOX = 'rounded-[18px] border border-white/[0.08] bg-white/[0.04]';
 
 /** "Followed by X and N more" (people I follow who follow them, Bluesky's `viewer.knownFollowers`), or

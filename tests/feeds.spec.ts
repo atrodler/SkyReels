@@ -60,7 +60,7 @@ test('tapping a feed in the Feeds tab opens it on Home; back returns to the list
   await expect(page.getByText('Mock Cats').first()).toBeVisible();
 });
 
-// Design "D3 · Island" (owner 2026-12-07, docs/design/feeds/options-3.png): a capsule
+// Design "D3 · Island" (owner 2026-12-07, docs/history/design/feeds/options-3.png): a capsule
 // above the dock with the topic; tapping it opens a grid of every topic, choosing one
 // lists that topic's hand-picked feeds (Featured) + the popular feeds found by its name.
 test('the Feeds tab island chooses a topic: its feeds, kept after a reload; back closes the grid', async ({ page }) => {
@@ -151,7 +151,7 @@ test('the Feeds tab island chooses a topic: its feeds, kept after a reload; back
   await expect(page.getByText('Everything Feed').first()).toBeVisible();
 });
 
-// Design "H2" (owner 2026-12-07, docs/design/feed-info/options-3.png) + round 4's content: the
+// Design "H2" (owner 2026-12-07, docs/history/design/feed-info/options-3.png) + round 4's content: the
 // feed details drawer — creator, ❤️ with its likes (tap = like), Status · Created · Made with,
 // "How it works" closed until Show details (SkyFeed rules as Sources → Only if → Leaves out →
 // Order, the words it looks for, lists that open their accounts), Pin to Home, Share, Report.

@@ -20,7 +20,7 @@ import { notify } from '../../services/notices';
 
 /*
  * The ⋯ menu of a reply in the comments drawer (design round 2, owner 2026-12-08,
- * docs/design/comments/options-2.png): the post menu's look; every option is one Bluesky offers and
+ * docs/history/design/comments/options-2.png): the post menu's look; every option is one Bluesky offers and
  * really works. It changes with whose reply it is:
  * - someone's reply: Save · Translate · Copy text · Share, Mute conversation, Mute words & tags,
  *   Hide reply for me, Mute / Block @handle, Report reply;

@@ -151,7 +151,7 @@ test('coming back from a cancelled Bluesky sign-in keeps the account on screen a
   expect((await stored(page)).active).toBe(ALICE.did);
 });
 
-// Option C (docs/design/login/option-C.png): the butterfly beside Sign In, only where Bluesky can send the browser
+// Option C (docs/history/design/login/option-C.png): the butterfly beside Sign In, only where Bluesky can send the browser
 // back (https, or 127.0.0.1 in development). At `localhost` (and a LAN address, or the Android app) it is hidden.
 test('the Sign in with Bluesky button shows only where Bluesky can come back to the app', async ({ page }) => {
   await mockBluesky(page, { accounts: [] });
@@ -167,7 +167,7 @@ test('the Sign in with Bluesky button shows only where Bluesky can come back to 
   await expect(page.getByRole('button', { name: 'Sign in with Bluesky' })).toHaveCount(0);
 });
 
-// The Accounts drawer (Switch: the tests above) (design "C2", owner 2026-12-17, docs/design/accounts/): the side menu's card opens it; the
+// The Accounts drawer (Switch: the tests above) (design "C2", owner 2026-12-17, docs/history/design/accounts/): the side menu's card opens it; the
 // active account first, "Switch" on the others, ⋯ → View profile / Sign out, "Add another account" = the login.
 test('the Accounts drawer lists the accounts, signs one out and goes back to the menu', async ({ page }) => {
   await mockBluesky(page, { accounts: [ALICE, BOB] });

@@ -57,7 +57,7 @@ const UserCardModal: React.FC<UserCardModalProps> = ({ user, onClose, onOpenProf
     const [dragOffset, setDragOffset] = useState(0);
     // The pending step into the full profile: cancelled if the card closes first (back pressed while it grows).
     const navigateTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-    // Turning into the full profile (owner 2026-12-14, docs/design/profile/options-10-header.png): the handle pill
+    // Turning into the full profile (owner 2026-12-14, docs/history/design/profile/options-10-header.png): the handle pill
     // flies from the name's line up to the centre of the top bar, where the full profile keeps it.
     const [flyFrom, setFlyFrom] = useState<{ x: number; y: number } | null>(null);
     const [flyGo, setFlyGo] = useState(false);

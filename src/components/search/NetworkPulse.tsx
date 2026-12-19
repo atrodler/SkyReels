@@ -4,7 +4,7 @@ import { Icons, type IconType, type IconName } from '../../constants';
 import { compactNumber, NetworkSample } from '../../services/networkPulse';
 
 /*
- * Trends tab, design "A" (owner 2026-12-08, docs/design/trends/options-1.png + options-2.png):
+ * Trends tab, design "A" (owner 2026-12-08, docs/history/design/trends/options-1.png + options-2.png):
  * the old look with real numbers only — actions per second now, the last 24 h chart, latency /
  * servers / accounts (smaller cards, the icon on the right, the bottom line in the icon's color),
  * and each trend with how hot it is, its posts, topic, age and who is posting.

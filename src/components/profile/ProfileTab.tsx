@@ -586,7 +586,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
                         )}
                     </div>
 
-                    {/* Center (owner 2026-12-14, docs/design/profile/options-10-header.png): the handle pill (no arrow, so it
+                    {/* Center (owner 2026-12-14, docs/history/design/profile/options-10-header.png): the handle pill (no arrow, so it
                         sits centred; a tap opens the identity details); once the name below has scrolled under this bar, the
                         name takes its place. */}
                     <div className="flex-1 h-[40px] overflow-hidden relative mx-2 flex items-center justify-center">
@@ -754,7 +754,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
                 </div>
             </div>
             {/* The tabs: a glass pill floating over the grid, right above the dock, like Explore's topic bar
-                (owner 2026-12-13, docs/design/profile/options-6.png). */}
+                (owner 2026-12-13, docs/history/design/profile/options-6.png). */}
             <div ref={stickyHeaderRef} data-profile-tabs-layer className={`absolute left-0 right-0 bottom-3 z-30 flex justify-center px-3 pointer-events-none transition-[opacity,transform] duration-300 ${isFocusLocked || hidden ? 'opacity-0 translate-y-4' : 'opacity-100 translate-y-0'}`}>
                 <div className={`max-w-full ${isFocusLocked || hidden ? '' : 'pointer-events-auto'}`} aria-hidden={hidden || undefined}>
                     <ProfileTabsBar floating tabs={PROFILE_TABS} active={currentTabId} onChange={handleTabChange} />

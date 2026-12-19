@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { mockBluesky, BOB } from './mockBluesky';
 
-// Trends, design "A" (owner 2026-12-08, docs/design/trends/options-1.png + options-2.png): the network
+// Trends, design "A" (owner 2026-12-08, docs/history/design/trends/options-1.png + options-2.png): the network
 // card shows only real numbers — actions per second from the live stream, the last 24 h read from
 // Jetstream's replay (one slice per hour), servers/accounts from the relay — and each trend says
 // how hot it is, its posts, topic, age and who is posting.

@@ -10,7 +10,7 @@ import { describeFeed, feedServiceName, FeedRule, FeedSource } from '../../utils
 import { SharedFeed } from '../../utils/share';
 import { useStoreSetters } from '../../store/useAppStore';
 
-/** The feed details drawer, design "H2" (owner 2026-12-07, `docs/design/feed-info/options-3.png`)
+/** The feed details drawer, design "H2" (owner 2026-12-07, `docs/history/design/feed-info/options-3.png`)
  *  with the flow of round 8 "B · M3" (`options-8.png`): header (photo, name, creator, ❤️ with its
  *  likes) → description → Status · Created · Made with → "How it works", closed until "Show details":
  *  a sentence, then Sources ↓ Includes ↓ Excludes ↓ Order, each a box with its small title outside,
