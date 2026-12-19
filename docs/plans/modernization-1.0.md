@@ -271,7 +271,8 @@ Phases, most useful first:
 - **D · Strict TypeScript, file by file** (TASKS 5.1): start with `services/` (what talks to Bluesky) and
   `utils/`, then hooks, then components; `strict` per folder (e.g. a second tsconfig, or `// @ts-strict` style
   checks) until the whole project passes. Catches bugs before they reach the phone.
-- **E · Continue splitting `App.tsx`** (TASKS 5.2): global Escape, the Home feed (posts, infinite scroll, resume)
-  as a hook, the dock taps.
+- **E · Continue splitting `App.tsx`** (TASKS 5.2): **done 2026-12-19** (1,366 → ~640 lines): the Home feed
+  (`useHomeFeed` + `HomeFeed`), back history, Escape, sideways swipes, dock taps, post openers, bookmarks,
+  Followers drawer, app-only settings, each in its own hook.
 - **F · Fonts inside the app** (TASKS 2.12): ship the text-post fonts (OFL / Apache) instead of Google Fonts, so the
   APK keeps its look offline. The only phase that can move pixels (Inter from another file): review every screenshot.

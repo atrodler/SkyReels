@@ -1,0 +1,93 @@
+import React from 'react';
+import FeedItem from './FeedItem';
+import { RefreshIndicator } from './RefreshIndicator';
+import { Icons } from '../constants';
+import { Post, User } from '../types';
+import { useAppStore } from '../store/useAppStore';
+import { FEED_VIRTUAL_WINDOW } from '../config';
+import type { HomeFeed as HomeFeedState } from '../hooks/useHomeFeed';
+
+/** The Home page's posts, one per screen (±2 rendered, docs/specs/feed.md), with pull to refresh,
+ *  the loading / error screens and the sentinel that loads more. The state lives in useHomeFeed. */
+export default function HomeFeed({ feed, isOnScreen, onUserClick, onTagClick, onQuoteClick }: {
+    feed: HomeFeedState;
+    /** Home is the page on screen: only then does the post on screen play. */
+    isOnScreen: boolean;
+    onUserClick: (user: User) => void;
+    onTagClick: (tag: string) => void;
+    onQuoteClick: (post: Post) => void;
+}) {
+    const { setIsPaused, setIsUserPaused } = useAppStore();
+    const { currentFeedPosts, activeFeedItemIndex, setActiveFeedItemIndex, isLoadingFeed, isFetchingMore, feedError,
+        fetchNextPage, initializeRealData, feedContainerRef, infiniteSentinelRef } = feed;
+    const { pull, isRefreshing, pullContentStyle, pullTarget, pullHandlers } = feed.pullToRefresh;
+    return (
+        <>
+            {/* Pull to refresh: below the feed header and its buttons. */}
+            <RefreshIndicator pull={pull} isRefreshing={isRefreshing} pillFrom={52} />
+            <div
+                ref={feedContainerRef}
+                className="w-full h-full overflow-y-scroll snap-y snap-mandatory no-scrollbar overscroll-behavior-y-contain touch-pan-y rounded-b-[20px] relative z-20 bg-black shadow-[0_-20px_60px_rgba(0,0,0,0.8)]"
+                style={{ overflowAnchor: 'none', ...pullContentStyle }}
+                {...pullTarget}
+                {...pullHandlers}
+                onScroll={(e) => {
+                    const el = e.currentTarget;
+                    const newIndex = Math.round(el.scrollTop / el.clientHeight);
+                    if (newIndex !== activeFeedItemIndex) {
+                        setActiveFeedItemIndex(newIndex);
+                        localStorage.setItem('skyreels_has_scrolled', 'true');
+                        setIsPaused(false);
+                        setIsUserPaused(false);
+                    }
+                }}
+            >
+                {isLoadingFeed ? <div className="w-full h-full flex items-center justify-center"><Icons.Loader2 className="animate-spin" /></div> :
+                    feedError && currentFeedPosts.length === 0 ? (
+                        <div onClick={initializeRealData} className="w-full h-full flex flex-col items-center justify-center gap-4 cursor-pointer bg-black active:scale-[0.98] transition-transform">
+                            <div className="w-16 h-16 rounded-full bg-red-500/10 flex items-center justify-center mb-2">
+                                <Icons.WifiOff size={28} className="text-red-500" />
+                            </div>
+                            <div className="text-white font-bold text-center px-8 text-[15px] max-w-[280px]">
+                                {feedError}
+                            </div>
+                            <button className="px-6 py-2.5 bg-white/10 hover:bg-white/20 rounded-full font-bold text-sm text-white transition-colors mt-2 uppercase tracking-wider">Try Again</button>
+                        </div>
+                    ) : currentFeedPosts.map((post, index) => {
+                        const isVirtualVisible = Math.abs(index - activeFeedItemIndex) <= FEED_VIRTUAL_WINDOW;
+                        if (!isVirtualVisible) {
+                            return <div key={post.id} className="relative w-full h-full bg-black snap-start snap-stop-always" />;
+                        }
+                        return (
+                            <FeedItem
+                                key={post.id}
+                                post={post}
+                                isActive={index === activeFeedItemIndex && isOnScreen}
+                                isNearActive={isVirtualVisible}
+                                onUserClick={onUserClick}
+                                onTagClick={onTagClick}
+                                onQuoteClick={onQuoteClick}
+                            />
+                        );
+                    })}
+                {/* Error indicator when fetching more */}
+                {feedError && currentFeedPosts.length > 0 && (
+                    <div onClick={() => fetchNextPage()} className="w-full h-full snap-start snap-stop-always flex flex-col items-center justify-center bg-black cursor-pointer group">
+                        <div className="w-14 h-14 rounded-full bg-red-500/10 flex items-center justify-center mb-4 group-hover:scale-110 transition-transform duration-300">
+                            <Icons.RefreshCw size={24} className="text-red-500" />
+                        </div>
+                        <div className="text-white/60 font-bold text-[14px] text-center px-8">{feedError}</div>
+                        <button className="px-6 py-2.5 mt-5 bg-white/10 group-hover:bg-white/20 rounded-full font-bold text-xs text-white transition-colors uppercase tracking-widest">Retry Loading</button>
+                    </div>
+                )}
+                {/* Loading indicator when fetching more */}
+                {isFetchingMore && (
+                    <div className="w-full h-24 snap-start snap-stop-always flex items-center justify-center bg-black">
+                        <Icons.Loader2 className="animate-spin text-white/50" />
+                    </div>
+                )}
+                <div ref={infiniteSentinelRef} className="w-full h-px opacity-0 pointer-events-none" />
+            </div>
+        </>
+    );
+}

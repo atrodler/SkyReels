@@ -1,0 +1,132 @@
+import { useEffect } from 'react';
+import { useAppStore } from '../store/useAppStore';
+import { useBackState, useBackOverlay } from './useBackState';
+import { useDrawerBackHistory } from './useDrawerBackHistory';
+import { startBackNavigation, TAB_STATE_ID, PROFILE_STATE_ID } from '../services/backNavigation';
+import type { HomeFeed } from './useHomeFeed';
+import type { FollowsDrawer } from './useFollowsDrawer';
+
+const TAB = { HOME: 0, SEARCH: 1, ACTIVITY: 2, PROFILE: 3 } as const;
+
+type SearchSection = 'EXPLORE' | 'FEEDS' | 'TRENDS' | 'PEOPLE';
+
+/**
+ * Everything App owns that back must be able to undo (services/backNavigation.ts,
+ * docs/specs/navigation.md): the page, the Home feed, Search's section, the paused state, the menus,
+ * the drawers and the views opened on top. Registered in this order; moved out of App.tsx as it was.
+ */
+export function useAppBackHistory(p: {
+    isAuthenticated: boolean;
+    settledTab: number;
+    scrollToPage: (index: number, immediate?: boolean) => void;
+    homeFeed: HomeFeed;
+    searchActiveTab: SearchSection; setSearchActiveTab: (tab: SearchSection) => void;
+    isAddingAccount: boolean; setIsAddingAccount: (v: boolean) => void;
+    showForYouMenu: boolean; setShowForYouMenu: (v: boolean) => void;
+    showFollowingSortMenu: boolean; setShowFollowingSortMenu: (v: boolean) => void;
+    showStoriesMenu: boolean; setShowStoriesMenu: (v: boolean) => void;
+    libraryInitialTab: string; setLibraryInitialTab: (tab: string) => void;
+    follows: FollowsDrawer;
+    selectedFeedInfo: any; setSelectedFeedInfo: (feed: any) => void;
+    selectedListInfo: any; setSelectedListInfo: (list: any) => void;
+    previousTabIndex: number | null; setPreviousTabIndex: (v: number | null) => void;
+}) {
+    const {
+        isMenuOpen, setIsMenuOpen, isNotificationsOpen, setIsNotificationsOpen, isNotifDetailsOpen, setIsNotifDetailsOpen,
+        isCreateModalOpen, setCreateModalOpen, setQuotePost, isEditProfileOpen, setIsEditProfileOpen,
+        isManageFeedsOpen, setIsManageFeedsOpen, isSettingsOpen, setIsSettingsOpen,
+        isFocusLocked, setIsFocusLocked, setIsFullScreenHeld, isLibraryDrawerOpen, setIsLibraryDrawerOpen,
+        isPaused, setIsPaused, isUserPaused,
+        viewingUser, setViewingUser, viewingQuotedPost, setViewingQuotedPost,
+        profileSelectedPost, setProfileSelectedPost, profileUser, setProfileUser,
+    } = useAppStore();
+    const { activeFeedType, activeFeedUri, selectedFeedTitle, setActiveFeedType, doSwitchFeed } = p.homeFeed;
+    const { follows } = p;
+
+    useBackState<number>(TAB_STATE_ID, {
+        kind: 'view', key: String(p.settledTab), value: p.settledTab,
+        restore: (tab) => p.scrollToPage(tab ?? TAB.HOME, true),
+    });
+    useBackState<any>('feed', {
+        kind: 'view', tab: TAB.HOME,
+        key: activeFeedType === 'FOR_YOU' ? (activeFeedUri ?? '') : activeFeedType,
+        value: { type: activeFeedType, uri: activeFeedUri, title: selectedFeedTitle },
+        restore: (feed) => {
+            if (!feed) return;
+            if (feed.type === 'STORIES') setActiveFeedType('STORIES');
+            else doSwitchFeed(feed.type, feed.uri, feed.title);
+        },
+    });
+    useBackState<any>('searchTab', {
+        kind: 'view', tab: TAB.SEARCH, key: p.searchActiveTab, value: p.searchActiveTab,
+        restore: (tab) => { if (tab) p.setSearchActiveTab(tab); },
+    });
+    useBackState<boolean>('paused', {
+        kind: 'data', key: '', value: isPaused,
+        restore: (paused) => setIsPaused(isUserPaused || !!paused),
+    });
+
+    useBackOverlay('menu', isMenuOpen, setIsMenuOpen);
+    useBackOverlay('notifications', isNotificationsOpen, setIsNotificationsOpen);
+    useBackOverlay('notifDetails', isNotifDetailsOpen, setIsNotifDetailsOpen);
+    useBackOverlay('createPost', isCreateModalOpen, (open) => {
+        setCreateModalOpen(open);
+        if (!open) setQuotePost(null);
+    });
+    useBackOverlay('editProfile', isEditProfileOpen, setIsEditProfileOpen);
+    useBackOverlay('manageFeeds', isManageFeedsOpen, setIsManageFeedsOpen);
+    useBackOverlay('settings', isSettingsOpen, setIsSettingsOpen);
+    useBackOverlay('addAccount', p.isAddingAccount, p.setIsAddingAccount);
+    useBackOverlay('focusLock', isFocusLocked, (open) => {
+        setIsFocusLocked(open);
+        if (!open) setIsFullScreenHeld(false);
+    }, { transient: true });
+    useBackOverlay('forYouMenu', p.showForYouMenu, p.setShowForYouMenu, { tab: TAB.HOME, transient: true });
+    useBackOverlay('followingMenu', p.showFollowingSortMenu, p.setShowFollowingSortMenu, { tab: TAB.HOME, transient: true });
+    useBackOverlay('storiesMenu', p.showStoriesMenu, p.setShowStoriesMenu, { tab: TAB.HOME, transient: true });
+
+    // The drawers kept in the store (comments, menus, share...).
+    useDrawerBackHistory();
+    useBackState<any>('library', {
+        kind: 'overlay', key: isLibraryDrawerOpen ? p.libraryInitialTab : '', value: isLibraryDrawerOpen ? p.libraryInitialTab : null,
+        restore: (tab) => { if (tab) p.setLibraryInitialTab(tab); setIsLibraryDrawerOpen(!!tab); },
+    });
+    useBackState<any>('follows', {
+        kind: 'overlay',
+        key: follows.isOpen ? `${follows.type}:${follows.user?.id ?? ''}:${follows.postUri ?? ''}` : '',
+        value: follows.isOpen ? { type: follows.type, user: follows.user, postUri: follows.postUri } : null,
+        restore: (saved) => {
+            if (saved) { follows.setType(saved.type); follows.setUser(saved.user); follows.setPostUri(saved.postUri); }
+            follows.setIsOpen(!!saved);
+        },
+    });
+    useBackState<any>('feedInfo', {
+        kind: 'overlay', key: p.selectedFeedInfo?.uri ?? (p.selectedFeedInfo ? 'open' : ''), value: p.selectedFeedInfo,
+        restore: (feed) => p.setSelectedFeedInfo(feed ?? null),
+    });
+    useBackState<any>('listInfo', {
+        kind: 'overlay', key: p.selectedListInfo?.uri ?? '', value: p.selectedListInfo,
+        restore: (list) => p.setSelectedListInfo(list ?? null),
+    });
+    useBackState<any>('userCard', {
+        kind: 'overlay', key: viewingUser?.id ?? '', value: viewingUser,
+        restore: (user) => setViewingUser(user ?? null),
+    });
+    useBackState<any>('quotedPost', {
+        kind: 'overlay', key: viewingQuotedPost?.uri ?? '', value: viewingQuotedPost,
+        restore: (post) => setViewingQuotedPost(post ?? null),
+    });
+    useBackState<any>('profilePost', {
+        kind: 'overlay', tab: TAB.PROFILE, key: profileSelectedPost?.uri ?? '', value: profileSelectedPost,
+        restore: (post) => setProfileSelectedPost(post ?? null),
+    });
+    useBackState<any>(PROFILE_STATE_ID, {
+        kind: 'overlay', tab: TAB.PROFILE, key: profileUser?.id ?? '', value: { user: profileUser, from: p.previousTabIndex },
+        restore: (profile) => { setProfileUser(profile?.user ?? null); p.setPreviousTabIndex(profile?.from ?? null); },
+    });
+
+    // After the hooks above, so the first step already includes their state.
+    useEffect(() => {
+        if (p.isAuthenticated) startBackNavigation();
+    }, [p.isAuthenticated]);
+}

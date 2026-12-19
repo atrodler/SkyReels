@@ -1,0 +1,36 @@
+import { accountLocal } from '../utils/accountStorage';
+import { useAppStore, HIDE_TEXT_ONLY_STORAGE_KEY } from '../store/useAppStore';
+import { type DeviceSettings } from '../utils/deviceSettings';
+import { applyContentLanguages } from '../services/atp';
+import { logger } from '../services/logger';
+
+/** Settings that belong to this app (everything else in Settings is stored
+ *  on Bluesky and handled by SettingsDrawer itself). */
+export function useUpdateSetting() {
+    const { setSettings, updateDeviceSettings, setIsSettingsOpen, setIsEditProfileOpen, setIsManageFeedsOpen } = useAppStore();
+    return (id: string, value: any) => {
+        switch (id) {
+            case 'resetTutorial':
+                localStorage.removeItem('skyreels_has_scrolled');
+                logger.info("Tutorial reset");
+                return;
+            case 'hideTextOnly':
+                try { accountLocal.setItem(HIDE_TEXT_ONLY_STORAGE_KEY, value ? '1' : '0'); } catch { /* private mode */ }
+                setSettings(prev => ({ ...prev, hideTextOnly: !!value }));
+                return;
+            case 'device': {
+                const next = updateDeviceSettings(value as Partial<DeviceSettings>);
+                if ('contentLanguages' in value) applyContentLanguages(next.contentLanguages);
+                return;
+            }
+            case 'editProfile':
+                setIsSettingsOpen(false);
+                setIsEditProfileOpen(true);
+                return;
+            case 'manageFeeds':
+                setIsSettingsOpen(false);
+                setIsManageFeedsOpen(true);
+                return;
+        }
+    };
+}

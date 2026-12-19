@@ -1,0 +1,314 @@
+import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { Post } from '../types';
+import { getSavedFeeds, toggleSaveFeed, togglePinFeed, saveFeedLayout } from '../services/atp';
+import { notify } from '../services/notices';
+import { sortFollowingPage } from '../utils/followingSort';
+import { flushFeedFeedback, rememberFeedOrigin, sendFeedInteraction } from '../services/feedFeedback';
+import { useTimelineQuery, useSavedFeedsQuery, queryKeys } from './useQueries';
+import { usePreferencesQuery, useModerationOpts, useHiddenPostUris } from './usePreferences';
+import { useSessionHides } from '../utils/sessionHides';
+import { moderateLocalPost, withWarning, passesHomeFeedPrefs } from '../utils/moderation';
+import { readResumeState, writeResumeState } from '../utils/resumeState';
+import { hideSplash } from '../services/capacitor';
+import { INFINITE_SCROLL_ROOT_MARGIN } from '../config';
+import { useGestures } from './useGestures';
+import { useSwipePager } from './useSwipePager';
+import { useImagePreload } from './useImagePreload';
+
+export type HomeFeedType = 'FOLLOWING' | 'FOR_YOU' | 'STORIES';
+
+/**
+ * The Home page's feed: which feed plays (Following or a custom feed), its posts (filtered by
+ * hidden posts, moderation, "hide text-only" and the Following options), loading more, refreshing,
+ * the post on screen, going back to it after a reload in the background, and the saved feeds list.
+ * Moved out of App.tsx as it was (no change in behaviour).
+ */
+export function useHomeFeed({ isAuthenticated, isAuthChecking, hideTextOnly }: {
+    isAuthenticated: boolean;
+    isAuthChecking: boolean;
+    hideTextOnly: boolean;
+}) {
+    const [hiddenPostIds, setHiddenPostIds] = useState<Set<string>>(new Set());
+    // Where the user was before the phone reloaded the page in the background (this tab only).
+    const [resume] = useState(readResumeState);
+    // True until the feed is back on the post the user was looking at.
+    const [isResuming, setIsResuming] = useState(() => !!resume?.postId);
+    const [activeFeedType, setActiveFeedType] = useState<HomeFeedType>(resume?.feedType ?? 'FOR_YOU');
+    const [activeFeedUri, setActiveFeedUri] = useState<string | null>(resume?.feedUri ?? null);
+    const [selectedFeedTitle, setSelectedFeedTitle] = useState(resume?.feedTitle ?? 'For You');
+    const [activeFeedItemIndex, setActiveFeedItemIndex] = useState(0);
+    const [feeds, setFeeds] = useState<any[]>([]);
+    const [followingSort, setFollowingSort] = useState<'RELEVANCE' | 'TIME'>('TIME');
+    const feedContainerRef = useRef<HTMLDivElement>(null);
+    const infiniteSentinelRef = useRef<HTMLDivElement>(null);
+
+    // Remembers the last custom (FOR_YOU) feed URI across tab switches so the
+    // central tab can restore it when coming back from Following.
+    const lastForYouUriRef = useRef<string | null>(resume?.feedType === 'FOR_YOU' ? resume.feedUri : null);
+
+    // Stable key for the active feed — used as cache key and position map key.
+    // FOLLOWING always uses the string 'following'; FOR_YOU uses the AT URI.
+    const activeFeedKey = activeFeedType === 'FOLLOWING' ? 'following' : (activeFeedUri || 'for-you');
+
+    // The query argument: FOLLOWING → undefined (agent.getTimeline), FOR_YOU → AT URI.
+    // When FOR_YOU but no URI yet (app just loaded), also use undefined so we don't
+    // accidentally hit the same cache as Following — handled by enabled flag below.
+    const timelineQueryUri = activeFeedType === 'FOLLOWING' ? undefined : (activeFeedUri || undefined);
+    const { data: timelineData, fetchNextPage, hasNextPage, isFetchingNextPage, isFetching, isError, refetch } = useTimelineQuery(
+        timelineQueryUri,
+        // Disable the query when FOR_YOU but no URI is known yet — wait until
+        // savedFeeds loads and sets the initial feed URI.
+        activeFeedType === 'FOR_YOU' && !activeFeedUri ? false : true,
+        // Coming back after a reload: show the saved posts, not a new batch without our post.
+        !isResuming
+    );
+
+    // Account settings stored on Bluesky: moderation (labels, muted words,
+    // hidden posts, muted/blocked accounts) and the Following feed's options.
+    const moderationOpts = useModerationOpts(isAuthenticated);
+    const { data: accountPrefs } = usePreferencesQuery(isAuthenticated);
+    const homeFeedPrefs = accountPrefs?.feedViewPrefs?.home;
+    const hiddenPostUris = useHiddenPostUris();
+    const isSessionHidden = useSessionHides();
+
+    const currentFeedPosts = useMemo(() => {
+        if (!timelineData) return [];
+        const isFollowing = activeFeedType === 'FOLLOWING';
+        // Following: each page in the chosen order (utils/followingSort.ts).
+        const allPosts = timelineData.pages.flatMap(page => isFollowing ? sortFollowingPage(page.posts, followingSort) : page.posts);
+        const uniquePosts: Post[] = [];
+        const existingUris = new Set();
+        for (const post of allPosts) {
+            if (!existingUris.has(post.uri) && !hiddenPostIds.has(post.id) && !hiddenPostUris.has(post.uri) && !isSessionHidden(post)) {
+                // Filter: Hide text-only posts if enabled.
+                // Quote posts (quotedPost present) are never text-only — they
+                // always render a visual card, even if neither post has media.
+                if (hideTextOnly && !post.imageUrl && !post.videoUrl && !post.quotedPost) {
+                    continue;
+                }
+                if (isFollowing && !passesHomeFeedPrefs(post, homeFeedPrefs)) continue;
+                const moderation = moderateLocalPost(post, moderationOpts);
+                if (moderation.filter) continue;
+                existingUris.add(post.uri);
+                uniquePosts.push(withWarning(post, moderation.warning));
+            }
+        }
+        return uniquePosts;
+    }, [timelineData, hiddenPostIds, hiddenPostUris, isSessionHidden, activeFeedType, followingSort, hideTextOnly, moderationOpts, homeFeedPrefs]);
+    const isLoadingFeed = isFetching && !isFetchingNextPage && currentFeedPosts.length === 0;
+    const isFetchingMore = isFetchingNextPage;
+    const feedError = isError ? "Failed to load feed. Tap here to retry." : null;
+
+    const { data: savedFeedsData } = useSavedFeedsQuery(isAuthenticated);
+    useEffect(() => {
+        if (savedFeedsData) {
+            setFeeds([...savedFeedsData]);
+            // On first load, if the central tab has no feed URI yet, pick the first
+            // pinned custom feed so the central tab doesn't silently show Following content.
+            if (!lastForYouUriRef.current) {
+                const firstPinned = savedFeedsData.find((f: any) => f.viewerState?.isPinned) ?? savedFeedsData[0];
+                if (firstPinned) {
+                    lastForYouUriRef.current = firstPinned.uri;
+                    if (activeFeedType === 'FOR_YOU') {
+                        setActiveFeedUri(firstPinned.uri);
+                        setSelectedFeedTitle(firstPinned.name);
+                    }
+                }
+            }
+        }
+    }, [savedFeedsData, activeFeedType]);
+
+    // ── Capacitor: hide splash once first feed data arrives ──
+    useEffect(() => {
+        if (currentFeedPosts.length > 0) {
+            hideSplash();
+        }
+    }, [currentFeedPosts.length > 0]);
+
+    // Refresh = a fresh first page, like Bluesky's app: the pages already loaded are dropped
+    // first, so the feed is asked for what is new now (not the same pages again, one by one,
+    // with their old cursors). The feed already knows what was seen (feedFeedback.ts).
+    const queryClient = useQueryClient();
+    const initializeRealData = useCallback(async () => {
+        if (!isAuthenticated) return;
+        await flushFeedFeedback();
+        queryClient.setQueryData(queryKeys.timeline(timelineQueryUri), (old: any) =>
+            old?.pages?.length > 1 ? { pages: old.pages.slice(0, 1), pageParams: old.pageParams.slice(0, 1) } : old);
+        const hadPosts = !!queryClient.getQueryData<any>(queryKeys.timeline(timelineQueryUri))?.pages?.[0]?.posts?.length;
+        const result = await refetch();
+        // A failed refresh keeps the old posts on screen: say so, with Bluesky's reason (owner 2026-12-15:
+        // "Video" showed the same first video and didn't refresh, with nothing saying why). With no posts,
+        // the feed's own error screen says it.
+        if (result.isError && hadPosts) {
+            const reason = (result.error as any)?.message;
+            notify(reason ? `Couldn't refresh this feed: ${reason}` : "Couldn't refresh this feed", 'CircleAlert');
+        }
+    }, [isAuthenticated, refetch, queryClient, timelineQueryUri]);
+
+    // Keep refs so the IntersectionObserver callback always reads the latest
+    // values without needing to re-create the observer on every fetch state change.
+    const hasNextPageRef = useRef(hasNextPage);
+    const isFetchingNextPageRef = useRef(isFetchingNextPage);
+    const fetchNextPageRef = useRef(fetchNextPage);
+    useEffect(() => { hasNextPageRef.current = hasNextPage; }, [hasNextPage]);
+    useEffect(() => { isFetchingNextPageRef.current = isFetchingNextPage; }, [isFetchingNextPage]);
+    useEffect(() => { fetchNextPageRef.current = fetchNextPage; }, [fetchNextPage]);
+
+    // Infinite scroll sentinel — observer is only recreated when the DOM nodes change,
+    // not on every fetch state update (which was causing the observer to miss trigger windows).
+    useEffect(() => {
+        const sentinel = infiniteSentinelRef.current;
+        if (!sentinel || !feedContainerRef.current) return;
+
+        const observer = new IntersectionObserver(([entry]) => {
+            if (entry.isIntersecting && hasNextPageRef.current && !isFetchingNextPageRef.current) {
+                fetchNextPageRef.current();
+            }
+        }, {
+            root: feedContainerRef.current,
+            rootMargin: INFINITE_SCROLL_ROOT_MARGIN,
+        });
+
+        observer.observe(sentinel);
+        return () => observer.disconnect();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [infiniteSentinelRef.current, feedContainerRef.current]);
+
+    useEffect(() => {
+        initializeRealData();
+    }, [initializeRealData]);
+
+    // Proactive fetch: when hideTextOnly filters aggressively, a single API page
+    // may yield very few visible posts. Fetch the next page automatically when
+    // the user is within 5 posts of the end of the *filtered* list.
+    useEffect(() => {
+        const nearEnd = currentFeedPosts.length > 0 && activeFeedItemIndex >= currentFeedPosts.length - 5;
+        if (nearEnd && hasNextPage && !isFetchingNextPage) {
+            fetchNextPage();
+        }
+    }, [activeFeedItemIndex, currentFeedPosts.length, hasNextPage, isFetchingNextPage, fetchNextPage]);
+
+    // After a reload in the background: go back to the post the user was looking at.
+    useEffect(() => {
+        if (!isResuming || !resume?.postId || currentFeedPosts.length === 0) return;
+        const index = currentFeedPosts.findIndex((p) => p.id === resume.postId);
+        setIsResuming(false);
+        if (index <= 0) return;
+        setActiveFeedItemIndex(index);
+        // The posts can be ready before the feed is on screen (the app is still starting): wait for it.
+        // (No cleanup: this effect re-runs at once because isResuming changed.)
+        const startedAt = performance.now();
+        const place = () => {
+            const el = feedContainerRef.current as HTMLElement | null;
+            if (el && el.clientHeight > 0 && el.scrollHeight > index * el.clientHeight) { el.scrollTop = index * el.clientHeight; return; }
+            if (performance.now() - startedAt < 5000) requestAnimationFrame(place);
+        };
+        requestAnimationFrame(place);
+    }, [isResuming, resume, currentFeedPosts]);
+
+    // Tell the feed this post was seen, as Bluesky's app does: its ranked feeds (Discover,
+    // Video...) use it to stop serving the same posts again on the next refresh.
+    const activeFeedPost = currentFeedPosts[activeFeedItemIndex];
+    useEffect(() => {
+        const origin = activeFeedPost?.feedOrigin;
+        if (!origin || !activeFeedPost.uri) return;
+        rememberFeedOrigin(activeFeedPost.uri, origin);
+        sendFeedInteraction(activeFeedPost.uri, 'interactionSeen', origin);
+    }, [activeFeedPost]);
+
+    // Remember where the user is, for the next reload of this tab.
+    const activePostId = currentFeedPosts[activeFeedItemIndex]?.id ?? null;
+    useEffect(() => {
+        if (isResuming || activeFeedType === 'STORIES') return;
+        writeResumeState({ feedType: activeFeedType, feedUri: activeFeedUri, feedTitle: selectedFeedTitle, postId: activePostId });
+    }, [isResuming, activeFeedType, activeFeedUri, selectedFeedTitle, activePostId]);
+
+    // Per-feed scroll-position memory: feedKey → saved activeFeedItemIndex.
+    // Written synchronously in the switch handlers so the value is never stale.
+    const feedScrollPositions = useRef<Map<string, number>>(new Map());
+    // Tracks whether the current feed's data has arrived at least once.
+    const prevFeedLengthRef = useRef(0);
+
+    const pullToRefresh = useGestures(initializeRealData, feedContainerRef);
+
+    useSwipePager(feedContainerRef, !isAuthChecking);
+
+    // Save the current feed's scroll position synchronously, then switch.
+    // Using activeFeedItemIndex directly (not from closure) via the ref-captured
+    // value from the onScroll handler which keeps it in sync.
+    const doSwitchFeed = (
+        type: 'FOLLOWING' | 'FOR_YOU',
+        uri: string | null,
+        title?: string  // only used when type === 'FOR_YOU'
+    ) => {
+        // Save departing feed's position synchronously before any state changes
+        feedScrollPositions.current.set(activeFeedKey, activeFeedItemIndex);
+        prevFeedLengthRef.current = 0;
+
+        // When switching to a custom feed, remember its URI so the central tab
+        // can restore it even after we switch away to Following (which sets activeFeedUri=null).
+        if (type === 'FOR_YOU' && uri) lastForYouUriRef.current = uri;
+
+        const nextKey = type === 'FOLLOWING' ? 'following' : (uri || 'for-you');
+        const savedIndex = feedScrollPositions.current.get(nextKey) ?? 0;
+
+        setActiveFeedType(type);
+        setActiveFeedUri(uri);
+        // Never overwrite selectedFeedTitle when switching to Following —
+        // the central tab must keep showing whatever custom feed was last selected.
+        if (type === 'FOR_YOU' && title) setSelectedFeedTitle(title);
+        setActiveFeedItemIndex(savedIndex);
+
+        requestAnimationFrame(() => {
+            if (feedContainerRef.current) {
+                feedContainerRef.current.scrollTop = savedIndex * feedContainerRef.current.clientHeight;
+            }
+        });
+    };
+
+    // The saved feeds query is kept on the device (IndexedDB): it must get the stored list too,
+    // or the app opens again with the old one (owner 2026-12-13: pins came back).
+    const storeSavedFeeds = (list: any[]) => {
+        queryClient.setQueryData(queryKeys.savedFeeds(), list);
+        setFeeds([...list]);
+    };
+
+    const handleToggleSaveFeed = async (uri: string) => {
+        const success = await toggleSaveFeed(uri);
+        if (success) {
+            try { storeSavedFeeds(await getSavedFeeds()); } catch { queryClient.invalidateQueries({ queryKey: queryKeys.savedFeeds() }); }
+        }
+    };
+
+    const handleTogglePinFeed = async (uri: string) => {
+        try {
+            await togglePinFeed(uri);
+            storeSavedFeeds(await getSavedFeeds());
+        } catch { /* the drawer shows the saved state again */ setFeeds(f => [...f]); }
+    };
+
+    /** Manage feeds closed with changes: store them on Bluesky; on failure show the stored list again. */
+    const handleSaveFeedLayout = async (list: any[], openedWith: any[]) => {
+        try {
+            await saveFeedLayout(list.map((f) => ({ uri: f.uri, pinned: !!f.viewerState?.isPinned })), openedWith.map((f) => f.uri));
+            queryClient.setQueryData(queryKeys.savedFeeds(), list);
+        } catch {
+            try { storeSavedFeeds(await getSavedFeeds()); } catch { setFeeds(openedWith); }
+        }
+    };
+
+    useImagePreload(currentFeedPosts, activeFeedItemIndex, 5);
+
+    return {
+        activeFeedType, setActiveFeedType, activeFeedUri, selectedFeedTitle,
+        activeFeedItemIndex, setActiveFeedItemIndex, lastForYouUriRef, doSwitchFeed,
+        feeds, setFeeds, followingSort, setFollowingSort,
+        handleToggleSaveFeed, handleTogglePinFeed, handleSaveFeedLayout,
+        currentFeedPosts, isLoadingFeed, isFetchingMore, feedError, fetchNextPage,
+        initializeRealData, setHiddenPostIds,
+        feedContainerRef, infiniteSentinelRef, pullToRefresh,
+    };
+}
+
+export type HomeFeed = ReturnType<typeof useHomeFeed>;

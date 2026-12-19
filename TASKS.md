@@ -8,7 +8,7 @@
 
 ## Handoff (read first)
 
-- **State (2026-12-18):** branch `testing` (`atrodler/SkyReels`), all pushed; Cloudflare publishes it on every push. `npx tsc --noEmit` 0 errors, `npm run test:unit` 48 passed, `npx knip` clean. Last full suite 2026-12-15 (since then only the related specs per change: run the full one before `main`). `npm audit`: only zod via `@atproto/*` (see 2.6).
+- **State (2026-12-19):** last full suite 2026-12-19 (495 passed). **Before:** branch `testing` (`atrodler/SkyReels`), all pushed; Cloudflare publishes it on every push. `npx tsc --noEmit` 0 errors, `npm run test:unit` 48 passed, `npx knip` clean. Last full suite 2026-12-15 (since then only the related specs per change: run the full one before `main`). `npm audit`: only zod via `@atproto/*` (see 2.6).
 - **Owner 2026-12-18: "en términos generales la app ya está lista".** Remaining work is mostly section 0 (moving to `main`) and checks on the phone; the rest is optional polish.
 - **The modernisation plan for 1.0 is finished** (`docs/plans/modernization-1.0.md`, phases 0–8): latest versions (React 19.3, Vite 8, TypeScript 7, Tailwind 4 in the build, `@atproto/api` 0.34, lucide 1.x), Sign in with Bluesky, much lighter start (first JS −51 %, start ~3× faster, memory −14 % / −36 %), unused code and sample data removed, unit tests, APK built on GitHub. No UI change: every screenshot identical.
 - **Session 12 (2026-12-15): the owner's design rounds** (`docs/design/round-12-15/`, rounds 1–5, each picked by the owner before building): chat glows, profile glow and bar, Replies tab, carousel and thread pills, Links drawer, empty tabs, social pill, Explore People and starter packs, grid badges (see *Recently done*). **The owner should check these on the phone** (section 1).
@@ -71,7 +71,7 @@ Measured by `npm run perf` (budgets that fail if it gets heavier; numbers per ph
 Planned as **round 1.1** in `docs/plans/modernization-1.0.md` (owner 2026-12-16: do it when convenient), which adds: split `FeedItem.tsx` (first), and a smaller store.
 
 1. **Stricter types.** [13, 51] `@types/react` and `@types/react-dom` are installed and every error they showed is fixed (2026-12-14). Still `"strict": false`, so many values are `any`; turning strict on is a later, separate job.
-2. **Split `App.tsx` further** (~1,340 lines). [15] Started 2026-12-14: the feed pill (`HomeFeedSelector`) and the store drawers' back steps (`useDrawerBackHistory`) are out. Next candidates: the global Escape handler, the Home feed (posts, infinite scroll, resume) as a hook, the dock taps.
+2. **`App.tsx` split** (done 2026-12-19: 1,366 → ~640 lines, see CLAUDE.md *Key files*). What is left there is the frame and the ~90 props built for `GlobalModals`: that goes with 5.3 (round 1.1 phase B).
 3. **Fewer props passed through many layers** (`ProfileTab`, `SearchTab`, `isAuthenticated`): move shared state to the store. [54, 25]
 4. **One way for drawers to close** (some handle Escape themselves, some rely on the parent). [28]
 5. **Consistent names for props** (`handleX` / `onX` / `setX`). [52]
@@ -123,6 +123,7 @@ Planned as **round 1.1** in `docs/plans/modernization-1.0.md` (owner 2026-12-16:
 - **After a scripted edit, read the diff**: a text that appears twice in a file can be replaced in the wrong place.
 
 ## Recently done
+- 2026-12-19: full suite (3 workers, 13.5 min): 495 passed, 2 skipped. `App.tsx` split from 1,366 to ~640 lines (round 1.1 phase E: the Home feed, back history, Escape, sideways swipes, dock taps, post openers, bookmarks, Followers drawer, settings, each in its own file); every screenshot identical, `npm run perf` within budget. The 5 desktop screenshots of the ⋯ pill (12-18) and the account rows in Settings were updated after review.
 - 2026-12-19: Settings has every account option in the app (handle with own domain, email, password, app passwords, deactivate, delete, chat data, Hide From Algorithmic Feeds); what the way of signing in doesn't allow is grey with an arrow that opens bsky.app (`services/accountAccess.ts`); sign-in asks for the emailed code (2FA) and offers Reactivate for a deactivated account.
 - 2026-12-19: profiles say when an account is deactivated, suspended, blocked (either way) or muted, with Unblock / Unmute right there (`components/ProfileStatus.tsx`); the app's fonts are inside it, and the chosen text-post font is kept for offline use (only that one); the same generic picture for every profile without a photo.
 - 2026-12-18: profile card opens complete (the author is read after 1.5 s on a post; the card waits up to 0.9 s for an unknown one); feed details show the creator at once; Feeds tab topics grid closes from anywhere and really slides away; "Explore more feeds" opens Discover's Feeds tab; text posts are the paper card everywhere (Library, History, Search); the ⋯ button in a small glass pill; desktop mockups rounds 1–3.
