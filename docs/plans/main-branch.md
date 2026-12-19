@@ -60,3 +60,6 @@ Deleting the files is not enough: these places point at them and must be changed
   output now goes to `tests/results` and `tests/report` (not committed).
 - The app's code moved into `src/`, and `src/components/` into folders by part of the app (owner's approval,
   2026-12-19; layout in `CLAUDE.md`, *Folder layout*). The built app is the same, byte for byte in size.
+- The Android template tests (`android/app/src/test/…/ExampleUnitTest.java`,
+  `android/app/src/androidTest/…/ExampleInstrumentedTest.java`, Capacitor's examples that tested nothing of the app)
+  and their test dependencies in `android/app/build.gradle` deleted (owner, 2026-12-19).
