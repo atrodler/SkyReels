@@ -25,8 +25,8 @@ SkyReels/
 │   └── __screenshots__/       approved screenshots
 └── docs/
     ├── plans/ ............... plans (this file included)
-    ├── history/ ............. done tasks, old session notes
-    └── design/ .............. design rounds and mockups
+    ├── history/ ............. done tasks, old session notes, finished plans
+    └── design/ .............. mockups and the scripts that draw them (see *Mockups* below)
 ```
 
 `docs/specs/` **stays in `main`**: it is what another person or AI reads to keep the app consistent.
@@ -43,13 +43,29 @@ Deleting the files is not enough: these places point at them and must be changed
 - **`package.json`**: remove the scripts `test`, `test:unit`, `test:ui`, `test:ui:update`, `perf`, `knip` and
   `prepare` (husky); remove the devDependencies used only for testing: `@playwright/test`, `vitest`, `husky`,
   `sharp` (only `tests/perf.spec.ts` and `scripts/make-icons.mjs` use it; keep it if the icon script stays).
-  Then `npm install` to rewrite `package-lock.json`.
-- **`.gitignore`**: the lines for `tests/results`, `tests/report`, `test-results`, `playwright-report`, and the Claude
-  lines, can go.
-- **`README.md` / `DOCUMENTATION.md`**: the `main` versions don't mention tests, `CLAUDE.md`, `TASKS.md` or the
-  design rounds.
-- **`docs/specs/`**: links to `docs/design/`, `docs/plans/` or `tests/` become plain text (or are removed).
+- **`package-lock.json`**: not edited by hand; `npm install` rewrites it after `package.json` changes.
+- **`.gitignore`**: remove the testing lines (`tests/results`, `tests/report`, and the old `test-results`,
+  `playwright-report`) and the Claude lines.
+- **`README.md`**: remove the marked block at the end (`<!-- Development branch only (removed in main): -->` and the
+  note under it, which points to `CLAUDE.md` and `TASKS.md`).
+- **`DOCUMENTATION.md`**: remove the `demoChat.ts` row and "Demo conversations are answered locally" from the
+  `chat.ts` row (§7), and "Demo Messages is an explicit, labelled setting" (§19); "demo messages" from the
+  `deviceSettings.ts` row (§10).
+- **`src/utils/deviceSettings.ts`**: remove the "Demo Messages" setting (`demoMessages`) and its row in Settings →
+  Advanced (with `demoChat.ts`, see above).
+- **`docs/specs/`**: links to `docs/design/`, `docs/plans/`, `docs/history/` or `tests/` become plain text (or are
+  removed); `messages.md` loses its *Demo conversations* section; the *Behaviour checklist* sections stay (they say
+  what must keep working) but their line about `tests/` changes, and `docs/specs/README.md`'s table of tests goes.
 - **Cloudflare**: it builds `testing` today; `main` needs its own build set up (same `wrangler.jsonc`).
+
+## Mockups (owner 2026-12-19)
+
+- **The current mockups** in `docs/design/` (233 pictures from the design rounds) move to `docs/history/design/` once
+  the new set exists.
+- **A new set of mockups** is to be made: only the final, approved design of version 1.0, one per screen / drawer /
+  state, in `docs/design/` (TASKS section 0).
+- **The drawing scripts** (`docs/design/**/*.cjs`, 103 of them) are **kept** (in `testing`): they redraw the mockups,
+  for the app's consistency in later work and in possible forks.
 
 ## Already done in `testing` (2026-12-19)
 
@@ -63,3 +79,4 @@ Deleting the files is not enough: these places point at them and must be changed
 - The Android template tests (`android/app/src/test/…/ExampleUnitTest.java`,
   `android/app/src/androidTest/…/ExampleInstrumentedTest.java`, Capacitor's examples that tested nothing of the app)
   and their test dependencies in `android/app/build.gradle` deleted (owner, 2026-12-19).
+- `docs/plans/modernization-1.0.md` moved to `docs/history/` (the plan is finished; owner, 2026-12-19).

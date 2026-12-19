@@ -1,5 +1,7 @@
 # Plan: modern, light and clean SkyReels (1.0)
 
+> **Finished 2026-12-19** (phases 0–8 and round 1.1). Kept as history: what was measured, decided and done. Moved from `docs/plans/` on 2026-12-19.
+
 Owner's request (2026-12-14): read all the code; update every technology to its latest version (TASKS.md and beyond);
 find why the app is heavy and uses so much RAM and make it substantially lighter; follow the latest official AT Protocol
 docs (https://atproto.com, source `bluesky-social/atproto-website`); leave clean code with nothing old or unused.

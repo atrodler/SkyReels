@@ -1,6 +1,6 @@
 /**
  * PostCSS step after Tailwind v4 (vite.config.ts): makes the few utilities whose meaning changed in v4 draw exactly
- * what they drew with Tailwind v3, which the app was designed with (checked class by class, docs/plans/modernization-1.0.md).
+ * what they drew with Tailwind v3, which the app was designed with (checked class by class, docs/history/modernization-1.0.md).
  *
  * - translate-*, scale-*, rotate-*, `transform`: v4 uses the separate CSS `translate` / `scale` / `rotate` properties,
  *   which ADD to an inline `style.transform` or a keyframe transform. In v3 they were part of `transform`, so an inline
