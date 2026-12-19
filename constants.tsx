@@ -135,6 +135,7 @@ import {
   Share2,
   Shield,
   ShieldAlert,
+  ShieldX,
   ShieldBan,
   ShieldCheck,
   Shirt,
@@ -175,6 +176,7 @@ import {
   Volume2,
   WifiOff,
   X,
+  Moon,
 } from 'lucide-react';
 // Icons whose drawing changed in lucide 1.x keep their old drawing (see that file).
 import {
@@ -365,6 +367,7 @@ export const Icons: any = {
   Share2,
   Shield,
   ShieldAlert,
+  ShieldX,
   ShieldBan,
   ShieldCheck,
   Shirt,
@@ -410,6 +413,7 @@ export const Icons: any = {
   VideoOff,
   Volleyball,
   Volume2,
+  Moon,
   VolumeX,
   WifiOff,
   X,

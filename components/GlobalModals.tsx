@@ -150,6 +150,7 @@ const GlobalModals: React.FC<GlobalModalsProps> = (props) => {
             onShareProfile={handleShareProfile}
             onOpenIdentityDetails={handleOpenIdentityDetails}
             onNavigateToProfile={handleNavigateToProfile}
+            onOpenList={setSelectedListInfo}
             onMessageUser={handleMessageUser}
             onUserClick={handleUserClick}
             onOpenLinks={handleOpenLinks}

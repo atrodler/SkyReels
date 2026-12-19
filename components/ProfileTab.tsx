@@ -25,6 +25,8 @@ import { useAppStore } from '../store/useAppStore';
 import { OUT_OF_FOCUS_CLASS, TAB_SWIPE_SETTLE_MS } from '../config';
 import { animateValue, type SwipeDirection, type SubTabSwipe } from '../hooks/useTabSwipe';
 import type { DockLevels } from '../utils/dockTap';
+import { profileStatusOf, hidesPosts, statsModeOf, ProfileStatusCard, MutedStrip, useUndoStatus } from './ProfileStatus';
+import { DEFAULT_AVATAR } from '../utils/defaultAvatar';
 
 /** What App's horizontal swipe can ask the profile (hooks/useTabSwipe.ts). */
 export interface ProfileSwipeHandle {
@@ -591,6 +593,12 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
     const { data: profileQueryData, refetch: refetchProfile } = useProfileQuery(user.handle || user.id);
     const fullProfile = profileQueryData || null;
 
+    // Deactivated, suspended, a block or a mute (ProfileStatus): read from the profile just asked for, not the post's copy.
+    const status = profileStatusOf(fullProfile ? { ...user, ...fullProfile, viewer: fullProfile.viewer } : user, isCurrentUser);
+    const hidden = hidesPosts(status);
+    const accountGone = !!fullProfile?.accountStatus && !isCurrentUser;
+    const { unblock, busy: undoBusy } = useUndoStatus(user);
+
     const displayFollowers = fullProfile?.followers ?? user.followers;
     const displayFollowing = fullProfile?.following ?? user.following;
     const displayPostsCount = fullProfile?.postsCount ?? user.postsCount;
@@ -1000,7 +1008,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
 
     // A hook: before the early return for an open post.
     const profileLinks = useProfileLinks(user);
-    const glow = useGlow(fullProfile ? { ...user, bannerUrl: fullProfile.bannerUrl ?? user.bannerUrl, avatarUrl: fullProfile.avatarUrl || user.avatarUrl } : user);
+    const glow = useGlow(accountGone ? { ...user, bannerUrl: undefined, avatarUrl: DEFAULT_AVATAR } : fullProfile ? { ...user, bannerUrl: fullProfile.bannerUrl ?? user.bannerUrl, avatarUrl: fullProfile.avatarUrl || user.avatarUrl } : user, !hidden);
     const accent = useProfileAccent(user);
 
     if (selectedPost) {
@@ -1058,7 +1066,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
 
     // Only the real description: nothing is shown when there is none (owner 2026-12-08).
     // Shown as it is (owner 2026-12-14): links, hashtags and mentions stay in it.
-    const bioText = user.description || '';
+    const bioText = accountGone ? '' : user.description || '';
 
     // The glow (design "G2"): a fixed height from the top of the profile (owner 2026-12-15), whatever the description;
     // it fades out over the grid's first row.
@@ -1137,11 +1145,15 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
                 <ProfileGlow glow={glow} top={-52} height={glowHeight} />
                 {/* Same layout as the profile card (UserCardModal), so opening it from there is seamless. */}
                 <div ref={summaryRef} className="relative z-10 px-[25px] pt-2 pb-6">
+                    {status?.kind === 'suspended' && (
+                        <div aria-hidden className="absolute -top-[52px] inset-x-0 h-[320px] pointer-events-none" style={{ background: 'radial-gradient(120% 80% at 10% 0%, rgba(220,38,38,0.35), transparent 70%)' }} />
+                    )}
                     <ProfileSummary
                         pillInBar
-                        displayName={user.displayName}
+                        stats={statsModeOf(status)}
+                        displayName={accountGone ? (user.handle || '').split('.')[0] : user.displayName}
                         handle={user.handle}
-                        avatarUrl={user.avatarUrl}
+                        avatarUrl={accountGone ? DEFAULT_AVATAR : user.avatarUrl}
                         postsCount={displayPostsCount || 0}
                         followers={displayFollowers}
                         following={displayFollowing}
@@ -1156,7 +1168,16 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
                         onPostsClick={showPostsTab}
                         onFollowersClick={() => onOpenFollows?.('followers', user)}
                         onFollowingClick={() => onOpenFollows?.('following', user)}
-                        actions={<>
+                        actions={status?.kind === 'deactivated' || status?.kind === 'suspended' || status?.kind === 'blockedBy' ? null
+                            : status?.kind === 'blocking' ? <>
+                            {/* Blocked through a list: the card below opens the list instead. */}
+                            {user.viewer?.blocking || fullProfile?.viewer?.blocking ? (
+                                <button onClick={unblock} disabled={undoBusy} className={profileMainButton(false)}>Unblock</button>
+                            ) : <div className="flex-1" />}
+                            <button onClick={(e) => { e.stopPropagation(); onShareProfile?.(user); }} aria-label="Share" className={PROFILE_ACTION_BUTTON}>
+                                <Icons.Share2 size={PROFILE_ACTION_ICON} />
+                            </button>
+                        </> : <>
                             {!isCurrentUser && !user.cannotMessage && (
                                 <button onClick={() => onMessageUser?.(user)} aria-label="Message" className={PROFILE_ACTION_BUTTON}>
                                     <Icons.MessageCircle size={PROFILE_ACTION_ICON} />
@@ -1177,11 +1198,17 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
                                 <Icons.Share2 size={PROFILE_ACTION_ICON} />
                             </button>
                         </>}
-                    />
+                    >
+                        {status?.kind === 'muted' && <MutedStrip status={status} user={fullProfile ? { ...user, ...fullProfile } : user} onOpenList={onListInfo} />}
+                    </ProfileSummary>
                 </div>
 
                 <div ref={tabContentRef} data-profile-tab-content className="relative w-full min-h-screen">
-                    {tabErrors[currentTabId] ? (
+                    {hidden ? (
+                        <div className="px-3">
+                            <ProfileStatusCard status={status!} user={fullProfile ? { ...user, ...fullProfile } : user} onOpenList={onListInfo} />
+                        </div>
+                    ) : tabErrors[currentTabId] ? (
                         <div onClick={() => fetchTabData(currentTabId)} className="p-20 mt-10 flex flex-col items-center justify-center cursor-pointer active:scale-95 transition-transform group">
                             <div className="w-14 h-14 rounded-full bg-red-500/10 flex items-center justify-center mb-4 group-hover:bg-red-500/20 transition-colors">
                                 <Icons.WifiOff size={28} className="text-red-500" />
@@ -1250,8 +1277,8 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
             </div>
             {/* The tabs: a glass pill floating over the grid, right above the dock, like Explore's topic bar
                 (owner 2026-12-13, docs/design/profile/options-6.png). */}
-            <div ref={stickyHeaderRef} className={`absolute left-0 right-0 bottom-3 z-30 flex justify-center px-3 pointer-events-none transition-[opacity,transform] duration-300 ${isFocusLocked ? 'opacity-0 translate-y-4' : 'opacity-100 translate-y-0'}`}>
-                <div className={`max-w-full ${isFocusLocked ? '' : 'pointer-events-auto'}`}>
+            <div ref={stickyHeaderRef} data-profile-tabs-layer className={`absolute left-0 right-0 bottom-3 z-30 flex justify-center px-3 pointer-events-none transition-[opacity,transform] duration-300 ${isFocusLocked || hidden ? 'opacity-0 translate-y-4' : 'opacity-100 translate-y-0'}`}>
+                <div className={`max-w-full ${isFocusLocked || hidden ? '' : 'pointer-events-auto'}`} aria-hidden={hidden || undefined}>
                     <ProfileTabsBar floating tabs={PROFILE_TABS} active={currentTabId} onChange={handleTabChange} />
                 </div>
             </div>

@@ -35,16 +35,19 @@ interface ProfileSummaryProps {
     children?: React.ReactNode;
     /** The full profile (owner 2026-12-14): the handle pill is in the top bar, so the first line is only the name. */
     pillInBar?: boolean;
+    /** 'dashes': counts shown as "—" and not tappable (a block between us); 'none': no stats box at all (a
+     *  deactivated or suspended account). ProfileStatus decides. */
+    stats?: 'shown' | 'dashes' | 'none';
 }
 
-const Stat: React.FC<{ value: number; label: string; onClick?: () => void; last?: boolean }> = ({ value, label, onClick, last }) => (
+const Stat: React.FC<{ value: number | null; label: string; onClick?: () => void; last?: boolean }> = ({ value, label, onClick, last }) => (
     <button
         type="button"
         data-profile-stat={label.toLowerCase()}
         className={`h-full text-center flex-1 flex flex-col items-center justify-center ${last ? '' : 'border-r border-white/10'} ${onClick ? 'hover:bg-white/5 active:bg-white/10' : 'cursor-default'} transition-colors`}
         onClick={onClick}
     >
-        <span className="text-[14px] font-black text-white leading-tight">{(value || 0).toLocaleString()}</span>
+        <span className="text-[14px] font-black text-white leading-tight">{value === null ? '—' : (value || 0).toLocaleString()}</span>
         <span className="text-[8px] uppercase font-bold text-gray-500 leading-none">{label}</span>
     </button>
 );
@@ -62,8 +65,9 @@ const Stat: React.FC<{ value: number; label: string; onClick?: () => void; last?
 const ProfileSummary: React.FC<ProfileSummaryProps> = ({
     displayName, handle, avatarUrl, postsCount, followers, following, bio,
     isBioExpanded, onToggleBio, onBioHandleClick, onBioTagClick, onOpenIdentity, onAvatarClick, avatarRef,
-    onPostsClick, onFollowersClick, onFollowingClick, actions, children, pillInBar,
+    onPostsClick, onFollowersClick, onFollowingClick, actions, children, pillInBar, stats = 'shown',
 }) => {
+    const dashes = stats === 'dashes';
     const text = bio.trim();
     return (
         <div className="flex flex-col gap-2.5">
@@ -92,11 +96,13 @@ const ProfileSummary: React.FC<ProfileSummaryProps> = ({
                     </button>
                     {/* Dark grey glass (owner 2026-12-13): dark enough to stand out on the profile's glow, grey enough
                         to still show on the plain black card. */}
+                    {stats !== 'none' && (
                     <div data-profile-stats className="flex items-stretch bg-zinc-900/70 backdrop-blur-md rounded-xl border border-white/15 h-12 overflow-hidden">
-                        <Stat value={postsCount} label="Posts" onClick={onPostsClick} />
-                        <Stat value={followers} label="Followers" onClick={onFollowersClick} />
-                        <Stat value={following} label="Following" onClick={onFollowingClick} last />
+                        <Stat value={dashes ? null : postsCount} label="Posts" onClick={dashes ? undefined : onPostsClick} />
+                        <Stat value={dashes ? null : followers} label="Followers" onClick={dashes ? undefined : onFollowersClick} />
+                        <Stat value={dashes ? null : following} label="Following" onClick={dashes ? undefined : onFollowingClick} last />
                     </div>
+                    )}
                 </div>
                 <div
                     data-profile-avatar
@@ -107,7 +113,7 @@ const ProfileSummary: React.FC<ProfileSummaryProps> = ({
                 </div>
             </div>
 
-            <div className="flex items-center gap-2">{actions}</div>
+            {actions && <div className="flex items-center gap-2">{actions}</div>}
 
             {text && (
                 <p

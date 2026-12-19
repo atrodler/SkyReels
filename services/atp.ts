@@ -250,9 +250,26 @@ export const getProfile = async (handle: string): Promise<User | null> => {
         rememberProfile(user);
         return user;
     } catch (e) {
-        return null;
+        const status = accountStatusOf(e);
+        if (!status) return null;
+        // Its profile can't be read: a stand-in that says why (never remembered, so it is asked again next time).
+        let did = handle.startsWith('did:') ? handle : '';
+        if (!did) { try { did = (await agent.resolveHandle({ handle })).data.did; } catch { /* the handle is gone too */ } }
+        const name = handle.startsWith('did:') ? '' : handle;
+        return {
+            id: did || handle, handle: name, displayName: name.split('.')[0], avatarUrl: DEFAULT_AVATAR,
+            description: '', bannerUrl: undefined, followers: 0, following: 0, accountStatus: status,
+        };
     }
 }
+
+/** 'deactivated' / 'suspended' when Bluesky refused a profile for that reason (AccountDeactivated / AccountTakedown). */
+const accountStatusOf = (e: any): User['accountStatus'] | undefined => {
+    const code = `${e?.error || ''} ${e?.message || ''}`;
+    if (/AccountDeactivated|deactivated/i.test(code)) return 'deactivated';
+    if (/AccountTakedown|takendown|taken down|suspended/i.test(code)) return 'suspended';
+    return undefined;
+};
 
 /*
  * Profiles read in the last minutes, in memory only (owner 2026-12-18): the author of a post that stays on screen a

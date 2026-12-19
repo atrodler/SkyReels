@@ -80,7 +80,7 @@ const addSheet = (href: string) => {
  * (`TEXT_FONT_CACHE`); after that it is drawn from there, offline too. Only the chosen font of each style (sans,
  * serif, mono) is kept: choosing another deletes the previous one. The three styles' own fonts are inside the app.
  */
-export const TEXT_FONT_CACHE = 'skyreels-text-fonts';
+const TEXT_FONT_CACHE = 'skyreels-text-fonts';
 const KEPT_KEY = 'https://skyreels.local/text-fonts-kept';
 const cssUrl = (font: TextFont) => `https://fonts.googleapis.com/css2?${googleFamily(font)}&display=swap`;
 const styleOf = (font: TextFont) => (Object.keys(TEXT_FONTS) as TextPostStyle[]).find((k) => TEXT_FONTS[k].some((x) => x.family === font.family)) ?? 'sans';

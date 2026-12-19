@@ -18,10 +18,16 @@ export interface User {
     muted?: boolean;
     blockedBy?: boolean;
     blocking?: string;
+    /** Muted / blocked through a moderation list I subscribe to (Bluesky's list view: uri, name…). */
+    mutedByList?: { uri: string; name: string; [k: string]: any };
+    blockingByList?: { uri: string; name: string; [k: string]: any };
     /** People I follow who follow them (Bluesky sends it with some profiles; raw profile views). */
     knownFollowers?: { count: number; followers: any[] };
   };
   labels?: any[];
+  /** Bluesky answered that the account is turned off by its owner ('deactivated') or taken down by moderation
+   *  ('suspended'): nothing else of it can be read (owner 2026-12-18, ProfileStatus). */
+  accountStatus?: 'deactivated' | 'suspended';
 }
 
 export interface StoryGroup {

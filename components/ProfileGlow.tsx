@@ -93,14 +93,16 @@ const postPictures = (posts: Post[], opts: any) => {
  * while the posts are still loading (nothing is shown yet, so the glow doesn't change once shown); null when
  * there is no picture at all (the neutral glow).
  */
-export const useGlow = (user?: Pick<User, 'id' | 'avatarUrl'> | null): Glow | null | undefined => {
+export const useGlow = (user?: Pick<User, 'id' | 'avatarUrl'> | null, withPosts = true): Glow | null | undefined => {
     // A missing photo is the app's generic one (mapProfileToUser): not the person's own picture.
     const avatar = isOwnPhoto(user?.avatarUrl) ? user!.avatarUrl : undefined;
     const opts = useModerationOpts();
-    const { data, isPending, isError } = useAuthorFeedQuery(user?.id || '', 'posts_no_replies');
+    const { data, isPending, isError } = useAuthorFeedQuery(withPosts ? user?.id || '' : '', 'posts_no_replies');
     const posts = ((data?.pages?.[0] as any)?.posts ?? []) as Post[];
     const fromPosts = useMemo(() => postPictures(posts, opts), [posts, opts]);
     if (!user?.id) return undefined;
+    // A profile whose posts can't be seen (ProfileStatus): its photo alone, or the neutral glow.
+    if (!withPosts) return avatar ? { pictures: [avatar] } : null;
     if (isPending && !isError) return undefined;
     const pictures = [avatar, ...fromPosts].filter(Boolean) as string[];
     return pictures.length ? { pictures } : null;

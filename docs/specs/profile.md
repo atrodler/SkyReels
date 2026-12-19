@@ -24,6 +24,17 @@ The card used to open with what the post knows (photo, name, handle) and fill in
 
 Every profile without a photo shows the same generic picture, option "B · glass with an outline" (`docs/design/round-12-18/avatars.png`): dark glass, a thin light ring, the person icon in outline. Drawn by the app (`utils/defaultAvatar.ts`, a data address: no request, offline too) — before, ui-avatars.com drew one per handle (an invented picture, and each handle was sent to that site). `mapProfileToUser` uses it (`avatarOr`); places that read Bluesky's raw `avatar` use `avatarOr` too; the glow treats it as no photo (`isOwnPhoto`). The saved cache was discarded once (`PERSIST_BUSTER = 'avatar-1'`) so no old drawn picture stays.
 
+## Deactivated, suspended, blocked or muted (owner 2026-12-18)
+
+Approved as drawn in `docs/design/round-12-18/profile-status.png`; `components/ProfileStatus.tsx` (`profileStatusOf`), used by the full profile (`ProfileTab`) and, smaller (`compact`), the profile card (`UserCardModal`). Covered by `tests/profilestatus.spec.ts`.
+
+- **Deactivated / suspended**: Bluesky refuses the profile (`AccountDeactivated` / `AccountTakedown`); `getProfile` then returns a stand-in with `accountStatus` (never remembered in the profile cache). The name is the handle's first part, the generic photo, no bio, no counts box, no buttons; a glass card in place of the posts (moon icon / red shield), and no tabs. Suspended has a faint red glow.
+- **I blocked them** (`viewer.blocking`): counts as "—" (not tappable); the main button is **Unblock** (plus Share); the card says "You blocked this account" with its own Unblock. Unblocking reads the profile again and the posts come back.
+- **They blocked me** (`viewer.blockedBy`): counts as "—", no buttons; "This account blocked you", nothing to undo.
+- **Muted** (`viewer.muted`): everything as usual (the posts still show on their profile) plus an amber strip under the bio, "You muted this account" with **Unmute**.
+- **Through a moderation list** (`blockingByList` / `mutedByList`): the line names the list ("Blocked / Muted by the list *Name*") and the button is **Open list** (only the list can change it).
+- In the card, a hidden profile keeps only the ⋯ button (report, unblock…). The glow of a hidden profile comes from its photo alone (`useGlow(user, false)`), never from its posts.
+
 ## Round 8: glow, tabs at the bottom, Reposts (owner 2026-12-13)
 
 Mockups `docs/design/profile/options-6.png` … `options-8.png` (choices: G1 glow, "bar keeps the glow", dark glass numbers box, transition T1). Where this disagrees with the text above, this wins.

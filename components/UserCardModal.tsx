@@ -9,8 +9,9 @@ import { User } from '../types';
 import ProfileGlow, { PROFILE_GLOW_HEIGHT, useGlow } from './ProfileGlow';
 import ProfileSummary, { PROFILE_ACTION_BUTTON, PROFILE_ACTION_ICON, profileMainButton } from './ProfileSummary';
 import UserHandle from './UserHandle';
-import { getProfile, prefetchProfile, recentProfile } from '../services/atp';
+import { agent, getProfile, prefetchProfile, recentProfile } from '../services/atp';
 import { useFollowMutation, useUnfollowMutation } from '../hooks/useQueries';
+import { profileStatusOf, hidesPosts, statsModeOf, ProfileStatusCard, MutedStrip } from './ProfileStatus';
 interface UserCardModalProps {
     user: User | null;
     onClose: () => void;
@@ -18,6 +19,8 @@ interface UserCardModalProps {
     onShareProfile?: (user: User) => void;
     onOpenIdentityDetails?: (user: User) => void;
     onNavigateToProfile?: (user: User) => void;
+    /** A moderation list that mutes / blocks this account (ProfileStatus). */
+    onOpenList?: (list: any) => void;
     onMessageUser?: (user: User) => void;
     onUserClick?: (user: User) => void;
     onOpenLinks?: (user: User) => void;
@@ -30,7 +33,7 @@ interface UserCardModalProps {
  *  fills in): it opens with its bio, photo and counts instead of jumping as they arrive (owner 2026-12-18). */
 const OPEN_WAIT_MS = 900;
 
-const UserCardModal: React.FC<UserCardModalProps> = ({ user, onClose, onOpenProfileMenu, onShareProfile, onOpenIdentityDetails, onNavigateToProfile, onMessageUser, onUserClick, onOpenLinks, onOpenFollows, onTagClick }) => {
+const UserCardModal: React.FC<UserCardModalProps> = ({ user, onClose, onOpenProfileMenu, onShareProfile, onOpenIdentityDetails, onNavigateToProfile, onMessageUser, onUserClick, onOpenLinks, onOpenFollows, onTagClick, onOpenList }) => {
     const [internalUser, setInternalUser] = useState<User | null>(null);
     const [isRendered, setIsRendered] = useState(false);
     const [isAnimating, setIsAnimating] = useState(false);
@@ -74,14 +77,14 @@ const UserCardModal: React.FC<UserCardModalProps> = ({ user, onClose, onOpenProf
         if (user) {
             const fill = (profile: User | null) => {
                 if (!profile || !isMounted) return;
-                setInternalUser(prev => prev ? { ...prev, ...profile } : profile);
+                setInternalUser(prev => prev ? { ...prev, ...profile, id: prev.id || profile.id } : profile);
                 setFollowersCount(profile.followers);
                 setIsFollowing(!!profile.viewer?.following);
                 setFollowUri(profile.viewer?.following);
             };
             const open = (profile: User | null) => {
                 if (!isMounted) return;
-                const shown = profile ? { ...user, ...profile } : user;
+                const shown = profile ? { ...user, ...profile, id: user.id || profile.id } : user;
                 setInternalUser(shown);
                 setIsRendered(true);
                 setIsNavigating(false);
@@ -261,7 +264,8 @@ const UserCardModal: React.FC<UserCardModalProps> = ({ user, onClose, onOpenProf
         }
     };
 
-    const glow = useGlow(internalUser);
+    const status = profileStatusOf(internalUser, internalUser?.id === agent.did);
+    const glow = useGlow(internalUser, !hidesPosts(status));
     const profileLinks = useProfileLinks(internalUser);
     if (!isRendered || !internalUser) return null;
 
@@ -387,6 +391,7 @@ const UserCardModal: React.FC<UserCardModalProps> = ({ user, onClose, onOpenProf
                     <div>
                     <ProfileSummary
                         pillInBar={isNavigating}
+                        stats={statsModeOf(status)}
                         displayName={internalUser.displayName}
                         handle={internalUser.handle}
                         avatarUrl={internalUser.avatarUrl}
@@ -403,7 +408,13 @@ const UserCardModal: React.FC<UserCardModalProps> = ({ user, onClose, onOpenProf
                         onPostsClick={() => handleExpandToProfile()}
                         onFollowersClick={() => onOpenFollows ? onOpenFollows('followers', internalUser) : handleExpandToProfile()}
                         onFollowingClick={() => onOpenFollows ? onOpenFollows('following', internalUser) : handleExpandToProfile()}
-                        actions={<>
+                        actions={hidesPosts(status) ? <>
+                            {/* Hidden (ProfileStatus): only the profile options, so it can still be reported or unblocked. */}
+                            <div className="flex-1" />
+                            <button onClick={() => onOpenProfileMenu?.(internalUser)} aria-label="Profile options" className={PROFILE_ACTION_BUTTON}>
+                                <Icons.MoreHorizontal size={PROFILE_ACTION_ICON} />
+                            </button>
+                        </> : <>
                             {!internalUser.cannotMessage && (
                                 <button onClick={() => onMessageUser?.(internalUser)} aria-label="Message" className={PROFILE_ACTION_BUTTON}>
                                     <Icons.MessageCircle size={PROFILE_ACTION_ICON} />
@@ -434,6 +445,9 @@ const UserCardModal: React.FC<UserCardModalProps> = ({ user, onClose, onOpenProf
                             </div>
                         </>}
                     >
+                        {status && (status.kind === 'muted'
+                            ? <MutedStrip status={status} user={internalUser} onOpenList={onOpenList ? (l) => { onClose(); onOpenList(l); } : undefined} />
+                            : <ProfileStatusCard compact status={status} user={internalUser} onOpenList={onOpenList ? (l) => { onClose(); onOpenList(l); } : undefined} />)}
                         {/* Identity Info Box */}
                         {/* The box sits 12 px from the edges (the top grid's margin); its content (12 px padding + 1 px border) lines up
                             with the card's 25 px margins (owner 2026-12-09). */}
