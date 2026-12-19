@@ -16,7 +16,7 @@ import { PLAYBACK_RATES } from '../utils/deviceSettings';
 import { notify } from '../services/notices';
 import { usePreferencesMutation, preferenceKeys } from '../hooks/usePreferences';
 import { hideAuthorNow, hideThreadNow, threadRootOf } from '../utils/sessionHides';
-import { useAppStore } from '../store/useAppStore';
+import { useStoreSetters, useAccountState } from '../store/useAppStore';
 import { MORE_FACES, LESS_FACES, type ReactionFace } from './reactionFaces';
 import { feedTakesFeedback, feedTakesFeedbackNow, sendFeedInteraction, flushFeedFeedback } from '../services/feedFeedback';
 
@@ -143,7 +143,8 @@ type PostKind = 'video' | 'photo' | 'text';
  * with Full screen as its own button next to Picture.
  */
 const PlaybackControls: React.FC<{ kind: PostKind; onFullScreen: () => void }> = ({ kind, onFullScreen }) => {
-    const { settings, updateDeviceSettings } = useAppStore();
+    const { updateDeviceSettings } = useStoreSetters();
+    const { settings } = useAccountState();
     const fullScreen = (
         <button
             onClick={onFullScreen}
@@ -266,7 +267,9 @@ const ContextMenuDrawer: React.FC<ContextMenuDrawerProps> = ({ isOpen, onClose, 
     }, [post?.uri]);
     const preferencesMutation = usePreferencesMutation();
     const queryClient = useQueryClient();
-    const { setIsSettingsOpen, setSettingsPage, setIsFocusLocked, setIsFullScreenHeld, setReportTarget } = useAppStore();
+    const {
+        setIsSettingsOpen, setSettingsPage, setIsFocusLocked, setIsFullScreenHeld, setReportTarget
+    } = useStoreSetters();
 
     useEffect(() => {
         let timeout: ReturnType<typeof setTimeout>;

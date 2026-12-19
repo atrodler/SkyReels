@@ -13,7 +13,7 @@ import { hapticLight, hapticMedium } from '../services/capacitor';
 import { ReplyThumb, ReplyMediaBlock, ReplyLinkCard, ReplyQuoteCard, MediaViewer } from './ReplyMedia';
 import ReplyMenu, { type ReplyChange } from './ReplyMenu';
 import { getPostComments, getPostCommentsAt, getProfile, getReplyContext, getReplyReplies, hasUnloadedReplies, signedInUser, type ThreadRootInfo } from '../services/atp';
-import { useAppStore } from '../store/useAppStore';
+import { useStoreSetters, useUIState } from '../store/useAppStore';
 import { usePreferencesQuery, useModerationOpts, useHiddenPostUris } from '../hooks/usePreferences';
 import { useLikeMutation, useUnlikeMutation } from '../hooks/useQueries';
 import UserHandle from './UserHandle';
@@ -350,14 +350,15 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
     const hiddenPostUris = useHiddenPostUris();
     const likeMutation = useLikeMutation();
     const unlikeMutation = useUnlikeMutation();
-    const { setShareTarget, setShareDrawerOpen } = useAppStore();
+    const { setShareTarget, setShareDrawerOpen } = useStoreSetters();
     const [isEmojiDrawerOpen, setIsEmojiDrawerOpen] = useState(false);
     // A GIF from KLIPY instead of photos / a video (owner 2026-12-13); its ALT starts as its title.
     const [isGifOpen, setIsGifOpen] = useState(false);
     const [gif, setGif] = useState<{ gif: Gif; alt: string } | null>(null);
     const [gifAltEditing, setGifAltEditing] = useState(false);
     // From a notification: open the thread down to this reply, one level per back step.
-    const { commentFocus, setCommentFocus } = useAppStore();
+    const { setCommentFocus } = useStoreSetters();
+    const { commentFocus } = useUIState();
     const [focusedId, setFocusedId] = useState<string | null>(null);
     // Levels opened all at once (a reply deep in a thread, a notification): the drawer opens straight on
     // them, with no slide. They aren't back steps: the drawer's ← button goes up through them, the

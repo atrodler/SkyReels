@@ -267,7 +267,7 @@ Phases, most useful first:
 - **B · Fewer hand-passed props** (TASKS 5.3, 5.5): **done 2026-12-19**. `GlobalModals` and the viewers read what they need from the
   store or one context of actions (open profile, open tag, open comments…), so a new viewer can't forget one:
   `store/appContext.tsx` (`useAppActions`, stable functions; `useAppData`, App's values). `GlobalModals` takes no props.
-- **C · Smaller global store** (TASKS 4.2): split `useAppStore` into a few contexts (drawers/menus, playback,
+- **C · Smaller global store** (TASKS 4.2, **done 2026-12-19**: `useStoreSetters`, `useUIState`, `usePlayback`, `useAccountState`): split `useAppStore` into a few contexts (drawers/menus, playback,
   settings) so a change in one doesn't make everything that reads the store check again.
 - **D · Strict TypeScript, file by file** (TASKS 5.1): start with `services/` (what talks to Bluesky) and
   `utils/`, then hooks, then components; `strict` per folder (e.g. a second tsconfig, or `// @ts-strict` style

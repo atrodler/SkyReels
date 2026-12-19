@@ -11,7 +11,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { preferenceKeys } from '../hooks/usePreferences';
 import { queryKeys } from '../hooks/useQueries';
 import { hideAuthorNow, showAuthorAgain } from '../utils/sessionHides';
-import { useAppStore } from '../store/useAppStore';
+import { useStoreSetters } from '../store/useAppStore';
 import { notify } from '../services/notices';
 interface ProfileContextMenuProps {
     isOpen: boolean;
@@ -48,7 +48,7 @@ const ProfileActionItem: React.FC<{
 /** The ⋯ menu of a profile (full profile and profile card). Comments have their own menu
  *  (CommentDrawer). Mute / block show the account's real state and undo it. */
 const ProfileContextMenu: React.FC<ProfileContextMenuProps> = ({ isOpen, onClose, user, onSearchPosts }) => {
-    const { setReportTarget, setMembershipTarget } = useAppStore();
+    const { setReportTarget, setMembershipTarget } = useStoreSetters();
     const queryClient = useQueryClient();
     const [isRendered, setIsRendered] = useState(false);
     const [isAnimating, setIsAnimating] = useState(false);

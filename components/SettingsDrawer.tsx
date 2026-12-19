@@ -13,7 +13,7 @@ import { fetchHiddenFromAlgorithms, setHiddenFromAlgorithms } from '../services/
 import {
     BSKY_ACCOUNT, HandlePage, EmailPage, PasswordPage, AppPasswordsPage, DeactivatePage, DeleteAccountPage, ChatDataPage,
 } from './SettingsAccountPages';
-import { useAppStore } from '../store/useAppStore';
+import { useStoreSetters, useUIState } from '../store/useAppStore';
 import { SettingRow, Section, Note, REPLY_AUDIENCE_OPTIONS, type Option, type SettingItem } from './SettingsParts';
 import {
     type SaveFn, LabelersPage, MutedAccountsPage, BlockedAccountsPage, ModerationListsPage, SubscriptionsPage,
@@ -415,7 +415,8 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
     const [searchQuery, setSearchQuery] = useState('');
     const [appInfoCopied, setAppInfoCopied] = useState(false);
     const [expandedId, setExpandedId] = useState<string | null>(null);
-    const { settingsPage, setSettingsPage, isCommentDrawerOpen } = useAppStore();
+    const { setSettingsPage } = useStoreSetters();
+    const { settingsPage, isCommentDrawerOpen } = useUIState();
     const page = (settingsPage in PAGE_TITLES ? settingsPage : 'main') as Page;
 
     const drawerRef = useRef<HTMLDivElement>(null);

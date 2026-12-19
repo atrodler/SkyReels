@@ -3,7 +3,7 @@ import FeedItem from './FeedItem';
 import { RefreshIndicator } from './RefreshIndicator';
 import { Icons } from '../constants';
 import { Post, User } from '../types';
-import { useAppStore } from '../store/useAppStore';
+import { useStoreSetters } from '../store/useAppStore';
 import { FEED_VIRTUAL_WINDOW } from '../config';
 import type { HomeFeed as HomeFeedState } from '../hooks/useHomeFeed';
 
@@ -17,7 +17,7 @@ export default function HomeFeed({ feed, isOnScreen, onUserClick, onTagClick, on
     onTagClick: (tag: string) => void;
     onQuoteClick: (post: Post) => void;
 }) {
-    const { setIsPaused, setIsUserPaused } = useAppStore();
+    const { setIsPaused, setIsUserPaused } = useStoreSetters();
     const { currentFeedPosts, activeFeedItemIndex, setActiveFeedItemIndex, isLoadingFeed, isFetchingMore, feedError,
         fetchNextPage, initializeRealData, feedContainerRef, infiniteSentinelRef } = feed;
     const { pull, isRefreshing, pullContentStyle, pullTarget, pullHandlers } = feed.pullToRefresh;

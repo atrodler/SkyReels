@@ -14,7 +14,7 @@ import {
 import { mapPostToLocal } from '../services/mappers';
 import { hidePost } from '../services/preferences';
 import { usePreferencesMutation } from '../hooks/usePreferences';
-import { useAppStore } from '../store/useAppStore';
+import { useStoreSetters } from '../store/useAppStore';
 import { KEY_AUTHOR_FEED } from '../hooks/queryKeys';
 import { notify } from '../services/notices';
 
@@ -95,7 +95,9 @@ const ReplyMenu: React.FC<ReplyMenuProps> = ({ comment: commentProp, root, isHid
     const drawerRef = useRef<HTMLDivElement>(null);
     const queryClient = useQueryClient();
     const preferencesMutation = usePreferencesMutation();
-    const { setIsSettingsOpen, setSettingsPage, setReportTarget, setShareTarget, setShareDrawerOpen } = useAppStore();
+    const {
+        setIsSettingsOpen, setSettingsPage, setReportTarget, setShareTarget, setShareDrawerOpen
+    } = useStoreSetters();
 
     const me = agent.did;
     const isMine = !!comment && comment.author.id === me;

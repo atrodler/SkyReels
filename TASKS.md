@@ -63,12 +63,12 @@
 Measured by `npm run perf` (budgets that fail if it gets heavier; numbers per phase in `docs/plans/modernization-1.0.md`).
 
 1. **Long lists (followers, following, search) render every row.** [27] Very long lists could make the phone slow or crash; only the main feed renders a few posts at a time.
-2. **The whole app redraws on some changes** (e.g. entering full screen has one heavy frame). [20, 21, 22] Group `App.tsx`'s many states and memoize the big pages (`ProfileTab`, `SearchTab`).
+2. **The whole app redraws on some changes** (e.g. entering full screen has one heavy frame). [20, 21, 22] The store is split since 2026-12-19 (phase C: posts no longer draw again when a drawer opens or closes); left: group `App.tsx`'s many states and memoize the big pages (`ProfileTab`, `SearchTab`).
 3. **The Stories mode costs a little even unused:** `FeedItem` sets its progress state on every animation frame while a story plays, and `NavButton` still receives props it no longer uses. Goes away with the Stories decision (1.0).
 
 ## 5. Code health (invisible for users, fewer future bugs)
 
-Planned as **round 1.1** in `docs/plans/modernization-1.0.md` (owner 2026-12-16: do it when convenient). Done 2026-12-19: phase A (`FeedItem.tsx` split), E (`App.tsx` split) and B (App's actions and data in `store/appContext.tsx`). Next: C (smaller store), D (strict types).
+Planned as **round 1.1** in `docs/plans/modernization-1.0.md` (owner 2026-12-16: do it when convenient). Done 2026-12-19: phase A (`FeedItem.tsx` split), E (`App.tsx` split), B (App's actions and data in `store/appContext.tsx`) and C (the store in four parts). Next: D (strict types).
 
 1. **Stricter types.** [13, 51] `@types/react` and `@types/react-dom` are installed and every error they showed is fixed (2026-12-14). Still `"strict": false`, so many values are `any`; turning strict on is a later, separate job.
 2. **`App.tsx` split** (done 2026-12-19: 1,366 → ~640 lines, see CLAUDE.md *Key files*). What is left there is the frame; the ~90 props for `GlobalModals` are gone (5.3, phase B).
@@ -123,6 +123,7 @@ Planned as **round 1.1** in `docs/plans/modernization-1.0.md` (owner 2026-12-16:
 - **After a scripted edit, read the diff**: a text that appears twice in a file can be replaced in the wrong place.
 
 ## Recently done
+- 2026-12-19: smaller store (round 1.1 phase C): `useAppStore` is four contexts (setters, drawers / menus, playback, settings and accounts); posts, drawers and pages read only their part, so opening a drawer no longer makes every post on screen draw again. No visible change.
 - 2026-12-19: fewer hand-passed props (round 1.1 phase B): App's actions (open a profile, a tag, a post, a menu…) and data (saved feeds, the feed / list being looked at, the Followers drawer) are in `store/appContext.tsx`; `GlobalModals` takes no props (was ~90) and `ProfileTab` / `SearchTab` lost 30 props (some were never used). No visible change.
 - 2026-12-19: `FeedItem.tsx` split (round 1.1 phase A): 1,066 lines, many of them hundreds of characters long → ~650 readable lines + its parts in `components/feed/` and five hooks (see `docs/specs/feed.md`). Full suite 495 passed, every screenshot identical, perf within budget.
 - 2026-12-19: full suite (3 workers, 13.5 min): 495 passed, 2 skipped. `App.tsx` split from 1,366 to ~640 lines (round 1.1 phase E: the Home feed, back history, Escape, sideways swipes, dock taps, post openers, bookmarks, Followers drawer, settings, each in its own file); every screenshot identical, `npm run perf` within budget. The 5 desktop screenshots of the ⋯ pill (12-18) and the account rows in Settings were updated after review.

@@ -11,7 +11,7 @@ import { notifTime } from '../services/mappers';
 import { Notification, User } from '../types';
 import { useModerationOpts } from '../hooks/usePreferences';
 import { isNotificationFiltered } from '../utils/moderation';
-import { useAppStore } from '../store/useAppStore';
+import { useStoreSetters, useUIState } from '../store/useAppStore';
 import { groupNotifications, groupPeople, rowLines, type NotifFilter, type NotifGroup } from '../utils/notificationGroups';
 import { GroupTile } from './notifications/GroupTile';
 import NotificationDetails from './notifications/NotificationDetails';
@@ -57,7 +57,8 @@ const NotificationsMenu = forwardRef<HTMLDivElement, NotificationsMenuProps>(({ 
     const [activeFilter, setActiveFilter] = useState<NotifFilter>('all');
     // The row whose details are open (the drawer's open flag is in the store: it counts as a drawer).
     const [detailsGroup, setDetailsGroup] = useState<NotifGroup | null>(null);
-    const { isNotifDetailsOpen, setIsNotifDetailsOpen } = useAppStore();
+    const { setIsNotifDetailsOpen } = useStoreSetters();
+    const { isNotifDetailsOpen } = useUIState();
     const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
 
     const menuRef = useRef(null);

@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icons } from '../constants';
-import { useAppStore } from '../store/useAppStore';
+import { useStoreSetters, useUIState } from '../store/useAppStore';
 import { useOpeningSlide } from '../hooks/useOpeningSlide';
 import { useSheetDrag } from '../hooks/useSheetDrag';
 import { useBackOverlay } from '../hooks/useBackState';
@@ -69,7 +69,8 @@ const Card: React.FC<{ children: React.ReactNode; label: string }> = ({ children
 );
 
 const ReportDrawer: React.FC = () => {
-    const { reportTarget, setReportTarget } = useAppStore();
+    const { setReportTarget } = useStoreSetters();
+    const { reportTarget } = useUIState();
     // The drawer keeps showing what it reported while it slides away.
     const [target, setTarget] = useState<ReportTarget | null>(null);
     const [isRendered, setIsRendered] = useState(false);

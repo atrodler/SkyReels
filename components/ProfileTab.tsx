@@ -21,7 +21,7 @@ import { shortTime, compactNumber } from '../services/mappers';
 import FeedItem from './FeedItem';
 import { PaperTextThumbnail } from './TextPostThumbnail';
 import { useImagePreload } from "../hooks/useImagePreload";
-import { useAppStore } from '../store/useAppStore';
+import { useStoreSetters, usePlayback } from '../store/useAppStore';
 import { useAppActions } from '../store/appContext';
 import { OUT_OF_FOCUS_CLASS, TAB_SWIPE_SETTLE_MS } from '../config';
 import { animateValue, type SwipeDirection, type SubTabSwipe } from '../hooks/useTabSwipe';
@@ -533,7 +533,8 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
         messageUser: onMessageUser, openFollows: onOpenFollows, openUser: onUserClick, openTag: onTagClick,
         openFeedInfo: onFeedInfo, openListInfo: onListInfo, openPostMenu: onContextMenuClick,
     } = useAppActions();
-    const { isFullScreenHeld, isFocusLocked, setIsPaused: storeSetPaused, setIsUserPaused: storeSetUserPaused } = useAppStore();
+    const { setIsPaused: storeSetPaused, setIsUserPaused: storeSetUserPaused } = useStoreSetters();
+    const { isFullScreenHeld, isFocusLocked } = usePlayback();
     const [internalTab, setInternalTab] = useState('Posts');
     const [isFollowing, setIsFollowing] = useState(false);
     const [isBioExpanded, setIsBioExpanded] = useState(false);

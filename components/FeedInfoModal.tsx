@@ -8,7 +8,7 @@ import { User } from '../types';
 import { getFeedDetails, getListPage, likeFeed, unlikeFeed } from '../services/atp';
 import { describeFeed, feedServiceName, FeedRule, FeedSource } from '../utils/feedRules';
 import { SharedFeed } from '../utils/share';
-import { useAppStore } from '../store/useAppStore';
+import { useStoreSetters } from '../store/useAppStore';
 
 /** The feed details drawer, design "H2" (owner 2026-12-07, `docs/design/feed-info/options-3.png`)
  *  with the flow of round 8 "B · M3" (`options-8.png`): header (photo, name, creator, ❤️ with its
@@ -302,7 +302,7 @@ const ListPane: React.FC<{ view: Extract<SubView, { kind: 'list' }>; onBack: () 
 };
 
 const FeedInfoModal: React.FC<FeedInfoModalProps> = ({ isOpen, onClose, feed, savedFeeds = [], onCreatorClick, onToggleSave, onTogglePin, onShare, onOpenFeed }) => {
-  const { setReportTarget } = useAppStore();
+  const { setReportTarget } = useStoreSetters();
   const [isRendered, setIsRendered] = useState(false);
   const [isAnimating, setIsAnimating] = useState(false);
   const [showDetails, setShowDetails] = useState(false);

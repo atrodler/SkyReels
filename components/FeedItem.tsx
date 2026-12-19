@@ -2,7 +2,7 @@ import React, { useState, useEffect, useLayoutEffect, useRef, useCallback } from
 import { Post, User } from '../types';
 import { AUTO_SCROLL_STILL_MS } from '../utils/deviceSettings';
 import { getProfile, prefetchProfile } from '../services/atp';
-import { useAppStore } from '../store/useAppStore';
+import { useStoreSetters, usePlayback, useAccountState } from '../store/useAppStore';
 import { PostActions } from './PostActions';
 import { ImageGallery } from './ImageGallery';
 import { useVideoPlayback } from '../hooks/useVideoPlayback';
@@ -76,15 +76,12 @@ const FeedItem: React.FC<FeedItemProps> = ({
     galleryCounterInHeader = false,
 }) => {
     const {
-        isPaused, setIsPaused, setIsUserPaused,
-        isGlobalMuted, setIsGlobalMuted,
-        isFocusLocked, setIsFocusLocked,
-        setIsFullScreenHeld,
-        setIsScrubbing: onScrubStateChange,
-        setContextMenuOpen, setSelectedPost,
-        settings,
-        setShareTarget, setShareDrawerOpen, setCommentDrawerOpen,
-    } = useAppStore();
+        setIsPaused, setIsUserPaused, setIsGlobalMuted, setIsFocusLocked, setIsFullScreenHeld, setIsScrubbing:
+        onScrubStateChange, setContextMenuOpen, setSelectedPost, setShareTarget, setShareDrawerOpen,
+        setCommentDrawerOpen
+    } = useStoreSetters();
+    const { isPaused, isGlobalMuted, isFocusLocked } = usePlayback();
+    const { settings } = useAccountState();
 
     const onCommentClick = (post: Post) => {
         setSelectedPost(post);

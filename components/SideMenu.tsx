@@ -2,7 +2,7 @@
 import React, { useState, useRef, forwardRef, useImperativeHandle, useEffect } from 'react';
 import { Icons } from '../constants';
 import { User } from '../types';
-import { useAppStore } from '../store/useAppStore';
+import { useStoreSetters, useUIState } from '../store/useAppStore';
 import { signedInUser } from '../services/atp';
 
 interface SideMenuProps {
@@ -115,7 +115,8 @@ const SideMenu = forwardRef<HTMLDivElement, SideMenuProps>(({
     currentUser,
     unreadMessages = 0
 }, ref) => {
-  const { isAccountsOpen, setIsAccountsOpen } = useAppStore();
+  const { setIsAccountsOpen } = useStoreSetters();
+  const { isAccountsOpen } = useUIState();
   const user = currentUser || signedInUser();
   
   const [internalDragX, setInternalDragX] = useState(0); 

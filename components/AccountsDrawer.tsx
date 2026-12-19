@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icons } from '../constants';
-import { useAppStore } from '../store/useAppStore';
+import { useStoreSetters, useUIState, useAccountState } from '../store/useAppStore';
 import { useOpeningSlide } from '../hooks/useOpeningSlide';
 import { useSheetDrag } from '../hooks/useSheetDrag';
 import { useBackOverlay } from '../hooks/useBackState';
@@ -28,7 +28,9 @@ const Avatar: React.FC<{ user: User; size: number }> = ({ user, size }) => user.
 const handleOf = (u: User) => u.handle.replace(/^@/, '');
 
 const AccountsDrawer: React.FC<Props> = ({ currentUser, onAddAccount, onViewProfile }) => {
-    const { isAccountsOpen: isOpen, setIsAccountsOpen, accounts, setAccounts, switchAccount } = useAppStore();
+    const { setIsAccountsOpen, setAccounts } = useStoreSetters();
+    const { isAccountsOpen: isOpen } = useUIState();
+    const { accounts, switchAccount } = useAccountState();
     const [isRendered, setIsRendered] = useState(false);
     const [isAnimating, setIsAnimating] = useState(false);
     const [busy, setBusy] = useState<string | null>(null);

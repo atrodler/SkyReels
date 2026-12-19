@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icons } from '../constants';
-import { useAppStore } from '../store/useAppStore';
+import { useStoreSetters, useUIState } from '../store/useAppStore';
 import { useOpeningSlide } from '../hooks/useOpeningSlide';
 import { useSheetDrag } from '../hooks/useSheetDrag';
 import { useBackOverlay } from '../hooks/useBackState';
@@ -39,7 +39,8 @@ const Check: React.FC<{ on: boolean; busy: boolean }> = ({ on, busy }) => busy
         : <span className="w-6 h-6 rounded-full border-2 border-white/25 shrink-0" />;
 
 const MembershipDrawer: React.FC = () => {
-    const { membershipTarget, setMembershipTarget } = useAppStore();
+    const { setMembershipTarget } = useStoreSetters();
+    const { membershipTarget } = useUIState();
     // Keeps showing what it showed while it slides away.
     const [target, setTarget] = useState<{ kind: 'lists' | 'packs'; user: User } | null>(null);
     const [isRendered, setIsRendered] = useState(false);

@@ -12,7 +12,7 @@ import { EXPLORE_TOPICS, MIX_ID, feedsFor, loadExplorePage, loadTopicChoices, sa
 import { NetworkCard, TrendRow } from './NetworkPulse';
 import { JETSTREAM, isCreate, loadNetworkDay, getNetworkHosts, NetworkSample, NetworkHosts } from '../services/networkPulse';
 import { ExploreTopicBar, ExploreTopicsSheet, FeedsTopicIsland, ALL_FEEDS_ID } from './ExploreTopics';
-import { useAppStore } from '../store/useAppStore';
+import { useStoreSetters, useUIState, usePlayback } from '../store/useAppStore';
 import { useAppActions } from '../store/appContext';
 import { createPortal } from 'react-dom';
 import { Icons } from '../constants';
@@ -291,7 +291,12 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
     ref
 ) => {
     const { openUser: onUserClick, openListInfo: onListInfo, openFeedInfo: onFeedInfo, toggleSaveFeed: onToggleSave } = useAppActions();
-    const { setIsPaused: storeSetPaused, setIsUserPaused: storeSetUserPaused, isFullScreenHeld, isFocusLocked, isExploreTopicsOpen: isTopicsSheetOpen, setIsExploreTopicsOpen: setIsTopicsSheetOpen, isFeedsTopicsOpen, setIsFeedsTopicsOpen } = useAppStore();
+    const {
+        setIsPaused: storeSetPaused, setIsUserPaused: storeSetUserPaused, setIsExploreTopicsOpen:
+        setIsTopicsSheetOpen, setIsFeedsTopicsOpen
+    } = useStoreSetters();
+    const { isExploreTopicsOpen: isTopicsSheetOpen, isFeedsTopicsOpen } = useUIState();
+    const { isFullScreenHeld, isFocusLocked } = usePlayback();
     const isFullScreen = isFullScreenHeld || isFocusLocked;
     const [isSearchMode, setIsSearchMode] = useState(false);
     const [searchQuery, setSearchQuery] = useState('');

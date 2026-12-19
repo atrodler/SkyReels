@@ -14,7 +14,7 @@ import { Icons } from '../constants';
 import { countUnread, getConversations, getChatMessages, sendChatMessage, updateReadStatus, startConversation, markConversationRead, setConversationMuted, leaveConversation, acceptConversation, setMessageReaction, deleteMessageForMe } from '../services/chat';
 import MessageMenu, { MessageMenuTarget } from './MessageMenu';
 import ChatView from './ChatView';
-import { useAppStore } from '../store/useAppStore';
+import { useStoreSetters, useAccountState } from '../store/useAppStore';
 import { ConversationFilter, ConversationFilterSegment, ConversationGroups, DeleteConversationSheet, RequestCards } from './ConversationList';
 import NewMessageDrawer from './NewMessageDrawer';
 import { blockUser } from '../services/atp';
@@ -92,7 +92,8 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
     /** Someone picked in "New message": opened like a profile's Message button. */
     const [pickedUser, setPickedUser] = useState<User | null>(null);
     const requestedUser = startChatWithUser ?? pickedUser;
-    const { settings, setViewingQuotedPost, setReportTarget } = useAppStore();
+    const { setViewingQuotedPost, setReportTarget } = useStoreSetters();
+    const { settings } = useAccountState();
     const withDemo = !!settings.demoMessages;
 
     // Pagination State

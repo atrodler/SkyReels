@@ -2,7 +2,7 @@ import React, { useState, useLayoutEffect } from 'react';
 import { Post, User } from '../../types';
 import { Icons, linkifyText } from '../../constants';
 import { usePostSocialQuery } from '../../hooks/useQueries';
-import { useAppStore } from '../../store/useAppStore';
+import { useStoreSetters } from '../../store/useAppStore';
 import UserHandle from '../UserHandle';
 import { QuoteCard, QuoteTargetCard, QuoteChip } from '../QuoteCard';
 import { SocialPill } from './SocialPill';
@@ -24,7 +24,7 @@ export const PostInfo: React.FC<{
     onHandleClick: (handle: string) => void;
     onTagClick: (tag: string) => void;
 }> = ({ post: activePost, isActive, isNearActive, isStoryMode, isTextOnly, hidden: shouldHideOverlay, bottomOffset, onUserClick, onHandleClick, onTagClick }) => {
-    const { setViewingQuotedPost, setIsPaused, setPeopleRequest } = useAppStore();
+    const { setViewingQuotedPost, setIsPaused, setPeopleRequest } = useStoreSetters();
     const [isExpanded, setIsExpanded] = useState(false);
     // Another post (a thread's next one): its words start folded again, before it is painted.
     useLayoutEffect(() => { setIsExpanded(false); }, [activePost.id]);

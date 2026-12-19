@@ -1,7 +1,7 @@
 import { Post, User } from '../types';
 import { getPostByUri, getReplyContext } from '../services/atp';
 import { markNewStep } from '../services/backNavigation';
-import { useAppStore } from '../store/useAppStore';
+import { useStoreSetters, usePlayback } from '../store/useAppStore';
 
 const TAB_PROFILE = 3;
 
@@ -15,9 +15,10 @@ export function usePostOpeners({ scrollToPage, onUserClick }: {
     onUserClick: (user: User) => void;
 }) {
     const {
-        setIsNotificationsOpen, setIsNotifDetailsOpen, isUserPaused, setIsPaused, setIsUserPaused,
-        setProfileUser, setProfileSelectedPost, setSelectedPost, setCommentFocus, setCommentDrawerOpen,
-    } = useAppStore();
+        setIsNotificationsOpen, setIsNotifDetailsOpen, setIsPaused, setIsUserPaused, setProfileUser,
+        setProfileSelectedPost, setSelectedPost, setCommentFocus, setCommentDrawerOpen
+    } = useStoreSetters();
+    const { isUserPaused } = usePlayback();
 
     // Closing the panel together with what opens keeps it in the back history: back returns to it.
     const closeNotificationsPanel = () => { setIsNotificationsOpen(false); setIsNotifDetailsOpen(false); if (!isUserPaused) setIsPaused(false); };

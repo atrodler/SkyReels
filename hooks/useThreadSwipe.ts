@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, type RefObject } from 'react';
 import { Post } from '../types';
 import { useSelfThreadQuery } from './useQueries';
-import { useAppStore } from '../store/useAppStore';
+import { useStoreSetters } from '../store/useAppStore';
 import { SWIPE_SLOP_PX } from '../config';
 import { THREAD_SLIDE_MS } from '../components/feed/postLayout';
 
@@ -25,7 +25,7 @@ export function useThreadSwipe({ post, isActive, enabled, containerRef, panRef, 
     panRef: RefObject<HTMLImageElement>;
     fallbackWidth: () => number;
 }) {
-    const { setIsPaused, setIsUserPaused } = useAppStore();
+    const { setIsPaused, setIsUserPaused } = useStoreSetters();
     const { data: thread } = useSelfThreadQuery(enabled ? post : null, isActive && enabled);
     const [threadIndex, setThreadIndex] = useState<number | null>(null);
     useEffect(() => setThreadIndex(null), [post.id]);

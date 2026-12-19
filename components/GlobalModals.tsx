@@ -1,7 +1,7 @@
 import type { SharedFeed } from '../utils/share';
 import React, { Suspense, useEffect } from 'react';
 import FeedItem from './FeedItem';
-import { useAppStore } from '../store/useAppStore';
+import { useStoreSetters, useUIState, usePlayback, useAccountState } from '../store/useAppStore';
 import { useAppActions, useAppData } from '../store/appContext';
 import UserCardModal from './UserCardModal';
 import ContextMenuDrawer from './ContextMenuDrawer';
@@ -30,15 +30,19 @@ const FollowsDrawer = lazyOnOpen(() => import('./FollowsDrawer'));
  *  context (store/appContext.tsx), so nothing is passed by hand. */
 const GlobalModals: React.FC = () => {
    const {
-      viewingUser, setViewingUser, isUserPaused, setIsPaused,
-      isContextMenuOpen, setContextMenuOpen, selectedPost,
-      isProfileMenuOpen, setIsProfileMenuOpen, profileMenuUser,
-      isEditProfileOpen, setIsEditProfileOpen, isIdentityDetailsOpen, setIsIdentityDetailsOpen, identityUser,
-      isLinksDrawerOpen, setIsLinksDrawerOpen, activeLinksUser,
-      isManageFeedsOpen, setIsManageFeedsOpen, isSettingsOpen, setIsSettingsOpen, settings,
-      isLibraryDrawerOpen, setIsLibraryDrawerOpen, isCreateModalOpen, setCreateModalOpen, quotePost, setQuotePost,
-      isCommentDrawerOpen, setCommentDrawerOpen, isShareDrawerOpen, setShareDrawerOpen, shareTarget, setShareTarget, profileUser,
-   } = useAppStore();
+       setViewingUser, setIsPaused, setContextMenuOpen, setIsProfileMenuOpen, setIsEditProfileOpen,
+       setIsIdentityDetailsOpen, setIsLinksDrawerOpen, setIsManageFeedsOpen, setIsSettingsOpen,
+       setIsLibraryDrawerOpen, setCreateModalOpen, setQuotePost, setCommentDrawerOpen, setShareDrawerOpen,
+       setShareTarget
+   } = useStoreSetters();
+   const {
+       viewingUser, isContextMenuOpen, selectedPost, isProfileMenuOpen, profileMenuUser, isEditProfileOpen,
+       isIdentityDetailsOpen, identityUser, isLinksDrawerOpen, activeLinksUser, isManageFeedsOpen,
+       isSettingsOpen, isLibraryDrawerOpen, isCreateModalOpen, quotePost, isCommentDrawerOpen,
+       isShareDrawerOpen, shareTarget, profileUser
+   } = useUIState();
+   const { isUserPaused } = usePlayback();
+   const { settings } = useAccountState();
    const actions = useAppActions();
    const {
       currentUserProfile, feeds, setFeeds, selectedFeedInfo, setSelectedFeedInfo, selectedListInfo, setSelectedListInfo,
@@ -180,7 +184,7 @@ const GlobalModals: React.FC = () => {
 
 /** A quoted post opened by itself: its author, @mentions and tags open like in any post (owner 2026-12-16). */
 const QuotedPostViewer: React.FC<{ onUserClick: (user: User) => void; onTagClick?: (tag: string) => void }> = ({ onUserClick, onTagClick }) => {
-   const { viewingQuotedPost } = useAppStore();
+   const { viewingQuotedPost } = useUIState();
    if (!viewingQuotedPost) return null;
 
    return (
