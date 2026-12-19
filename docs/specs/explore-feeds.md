@@ -1,5 +1,7 @@
 # Explore, Feeds, Trends, Search and feed details
 
+Files (split 2026-12-19, no change): `components/SearchTab.tsx` (the page) + `components/search/` (`searchData`, `FeedCard`, `ExploreGrid` tiles and glow, `TrendsPane`) + `hooks/useNetworkPulse.ts` (Trends' network card numbers).
+
 The Search page sections and the feed details drawer. Moved from CLAUDE.md on 2026-12-09; keep it up to date when this part of the app changes.
 
 ## Explore (`SearchTab` Explore section, `services/exploreTopics.ts`, `components/ExploreTopics.tsx`)

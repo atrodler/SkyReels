@@ -1,16 +1,11 @@
-// ... imports
-
 import { Post, User } from '../types';
-import { getFeedInfo, getPopularFeeds, getTopicFeeds, getProfile, searchFeeds, searchPosts, searchUsers, getProfilesOf, agent } from '../services/atp';
+import { getFeedInfo, getPopularFeeds, getTopicFeeds, getProfile, searchFeeds, searchPosts, searchUsers, agent } from '../services/atp';
 import { SearchHistory, SearchSuggestions, SearchFilters, UserResult, FeedResult, PostResult, PostTile, loadPostsView, savePostsView, type PostsView, mixResults, rememberUser, type SearchFilter, type SearchSort, SEARCH_FILTERS } from './SearchResults';
 import { addSearchHistory, getSearchHistory } from '../services/searchHistory';
-
 import { useHiddenPostUris, useModerationOpts } from '../hooks/usePreferences';
 import { useSessionHides } from '../utils/sessionHides';
 import { moderateLocalPost, isProfileFiltered } from '../utils/moderation';
 import { EXPLORE_TOPICS, MIX_ID, feedsFor, loadExplorePage, loadTopicChoices, saveTopicChoices, loadTopic, saveTopic, type FeedCursors, type TopicChoices } from '../services/exploreTopics';
-import { NetworkCard, TrendRow } from './NetworkPulse';
-import { JETSTREAM, isCreate, loadNetworkDay, getNetworkHosts, NetworkSample, NetworkHosts } from '../services/networkPulse';
 import { ExploreTopicBar, ExploreTopicsSheet, FeedsTopicIsland, ALL_FEEDS_ID } from './ExploreTopics';
 import { useStoreSetters, useUIState, usePlayback } from '../store/useAppStore';
 import { useAppActions } from '../store/appContext';
@@ -20,10 +15,11 @@ import { ExplorePeople } from './ExplorePeople';
 import { queryKeys } from '../hooks/useQueries';
 import { useQueryClient } from '@tanstack/react-query';
 import React, { useCallback, useEffect, useRef, useState, forwardRef, useImperativeHandle, useMemo } from 'react';
+import { useNetworkPulse } from '../hooks/useNetworkPulse';
+import { TrendsPane } from './search/TrendsPane';
 import { useBackState, useBackOverlay } from '../hooks/useBackState';
 import { useSwipePager } from '../hooks/useSwipePager';
 import FeedItem from './FeedItem';
-import { TextPostThumbnail } from './TextPostThumbnail';
 import { useGestures } from '../hooks/useGestures';
 import { RefreshIndicator } from './RefreshIndicator';
 import { useImagePreload } from '../hooks/useImagePreload';
@@ -31,7 +27,9 @@ import { OUT_OF_FOCUS_CLASS, TAB_SWIPE_SETTLE_MS } from '../config';
 import { animateValue, type SwipeDirection, type SubTabSwipe } from '../hooks/useTabSwipe';
 import { flushSync } from 'react-dom';
 import type { DockLevels } from '../utils/dockTap';
-import { accountLocal } from '../utils/accountStorage';
+import { loadFeedsTopic, addCounts, uniqueBy, saveFeedsTopic } from './search/searchData';
+import { FeedCard } from './search/FeedCard';
+import { ExploreGlow, exploreTileSpan, ExploreGridItem } from './search/ExploreGrid';
 
 // ... interfaces
 
@@ -73,203 +71,6 @@ interface SearchTabProps {
 
 /** Waits before Explore's first page is asked again when it came back empty. */
 const EXPLORE_EMPTY_RETRY_MS = [1200, 2500, 5000];
-
-/** The Feeds tab's topic, kept on this device. */
-const FEEDS_TOPIC_KEY = 'skyreels_feeds_topic';
-const loadFeedsTopic = () => {
-    try {
-        const id = accountLocal.getItem(FEEDS_TOPIC_KEY);
-        if (id && EXPLORE_TOPICS.some(t => t.id === id)) return id;
-    } catch { /* storage blocked */ }
-    return ALL_FEEDS_ID;
-};
-/** Search results carry no counts: they are read with the full profiles (left without them if that fails). */
-const addCounts = async (users: User[]): Promise<User[]> => {
-    if (!users.length) return users;
-    try {
-        const full = new Map((await getProfilesOf(users.map((u) => u.id))).map((u) => [u.id, u]));
-        return users.map((u) => {
-            const f = full.get(u.id);
-            return f ? { ...u, followers: f.followers, following: f.following, postsCount: f.postsCount } : u;
-        });
-    } catch { return users; }
-};
-
-/** Bluesky's search can send the same post / person / feed again on a later page: kept once
- *  (two cards with the same key leave stale cards on screen). */
-const uniqueBy = <T,>(items: T[], key: (t: T) => string): T[] => {
-    const seen = new Set<string>();
-    return items.filter((t) => { const k = key(t); if (seen.has(k)) return false; seen.add(k); return true; });
-};
-
-const saveFeedsTopic = (id: string) => { try { accountLocal.setItem(FEEDS_TOPIC_KEY, id); } catch { /* storage blocked */ } };
-
-const FeedCard: React.FC<{
-    feed: any,
-    isAdded?: boolean,
-    onClick?: () => void,
-    onInfo?: (feed: any) => void,
-    onToggleSave?: (uri: string) => void
-}> = ({ feed, isAdded, onClick, onInfo, onToggleSave }) => {
-    const Icon = (Icons as any)[feed.icon] || Icons.Hash;
-    const [isProcessing, setIsProcessing] = useState(false);
-
-    const handleToggle = async (e: React.MouseEvent) => {
-        e.stopPropagation();
-        if (isProcessing || !onToggleSave) return;
-        setIsProcessing(true);
-        await onToggleSave(feed.uri);
-        setIsProcessing(false);
-    };
-
-    return (
-        <div
-            onClick={onClick}
-            className={`relative flex items-center gap-3 p-2.5 rounded-xl border transition-all group cursor-pointer active:scale-[0.98] ${isAdded ? 'bg-white/5 border-white/10' : 'bg-black/20 border-white/5 hover:bg-white/10'}`}
-        >
-            {feed.avatar ? (
-                <img src={feed.avatar} alt={feed.name} className={`w-9 h-9 rounded-xl object-cover border flex-shrink-0 ${isAdded ? 'border-blue-500/30' : 'border-white/10'}`} />
-            ) : (
-                <div className={`w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 transition-colors border ${isAdded ? 'bg-blue-500/10 text-blue-400 border-blue-500/20' : 'bg-white/5 text-gray-400 border-white/5 group-hover:text-white'}`}>
-                    <Icon size={18} strokeWidth={2} />
-                </div>
-            )}
-            <div className="min-w-0 flex-1">
-                <h3 className={`text-[13px] font-bold truncate leading-tight ${isAdded ? 'text-white' : 'text-gray-200'}`}>
-                    {feed.name}
-                </h3>
-                {feed.description && (
-                    <p className="text-[10px] text-gray-400 truncate leading-tight mt-0.5">
-                        {feed.description}
-                    </p>
-                )}
-                <div className="flex items-center gap-1.5 mt-1 text-[9px] font-medium text-gray-600 uppercase tracking-wide">
-                    <span className="text-blue-400">@{feed.creatorHandle || 'System'}</span>
-                    {feed.subscribers && (
-                        <>
-                            <span className="w-0.5 h-0.5 bg-gray-600 rounded-full" />
-                            <span>{feed.subscribers} subs</span>
-                        </>
-                    )}
-                </div>
-            </div>
-
-            <div className="flex items-center gap-2 flex-shrink-0">
-                <button
-                    onClick={(e) => { e.stopPropagation(); onInfo?.(feed); }}
-                    className="p-2 rounded-lg transition-colors active:scale-95 text-gray-600 hover:text-white hover:bg-white/10"
-                    title="Feed Info"
-                >
-                    <Icons.Info size={18} />
-                </button>
-
-                <button
-                    onClick={handleToggle}
-                    disabled={isProcessing}
-                    className={`w-9 h-9 rounded-lg flex items-center justify-center transition-all active:scale-95 border ${isAdded ? 'bg-blue-600 text-white border-blue-500 shadow-lg shadow-blue-900/20' : 'bg-white/5 text-gray-400 hover:bg-white/10 hover:text-white border-white/5'}`}
-                >
-                    {isProcessing ? (
-                        <Icons.Loader2 size={16} className="animate-spin" />
-                    ) : (
-                        <Icons.Bookmark size={18} filled={isAdded} className={isAdded ? "fill-white" : ""} />
-                    )}
-                </button>
-            </div>
-        </div>
-    );
-};
-
-const ExploreGlow = React.forwardRef<HTMLDivElement, { posts: Post[]; visible: boolean; style?: React.CSSProperties; pullTarget?: Record<string, number> }>(({ posts, visible, style, pullTarget }, ref) => {
-    const pics = posts.slice(0, 3).map(p => p.thumbUrl || p.imageUrl).filter(Boolean) as string[];
-    if (!pics.length) return null;
-    // Fades in and out with the header's background (300 ms) as Explore is entered / left.
-    return (
-        <div ref={ref} {...pullTarget} data-explore-glow data-visible={visible || undefined} aria-hidden className={`absolute top-0 inset-x-0 h-[150px] z-[5] overflow-hidden pointer-events-none transition-opacity duration-300 ${visible ? 'opacity-100' : 'opacity-0'}`} style={{ WebkitMaskImage: 'linear-gradient(to bottom, #000 35%, transparent)', maskImage: 'linear-gradient(to bottom, #000 35%, transparent)', ...style }}>
-            <div className="absolute inset-0 flex opacity-60 scale-125" style={{ filter: 'blur(28px) saturate(1.5)' }}>
-                {pics.map((src, i) => <img key={i} src={src} alt="" className={`h-full object-cover ${i === 0 ? 'flex-[2]' : 'flex-1'} min-w-0`} />)}
-            </div>
-        </div>
-    );
-});
-
-const exploreTileSpan = (index: number) => index % 12 === 0 ? 'col-span-2 row-span-2' : index % 12 === 7 ? 'col-span-2 row-span-2 col-start-2' : '';
-
-const ExploreGridItem: React.FC<{ post: Post, index: number, onClick: () => void, onSourceClick?: (source: { uri: string; name: string }) => void }> = ({ post, index, onClick, onSourceClick }) => {
-    const [status, setStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
-    const [displayUrl, setDisplayUrl] = useState<string>(post.thumbUrl || post.imageUrl || '');
-    const span = exploreTileSpan(index);
-
-    const handleError = () => {
-        if (displayUrl === post.thumbUrl && post.imageUrl && post.imageUrl !== post.thumbUrl) setDisplayUrl(post.imageUrl);
-        else setStatus('error');
-    };
-
-    const source = post.exploreSource;
-    const overlay = (
-        <>
-            {source && (
-                <button
-                    type="button"
-                    data-explore-source={source.uri}
-                    onClick={(e) => { e.stopPropagation(); onSourceClick?.(source); }}
-                    aria-label={`From the feed ${source.name}`}
-                    className={`absolute left-1.5 top-1.5 z-10 ${(post.images?.length ?? 0) > 1 || post.videoUrl ? 'max-w-[calc(100%-52px)]' : 'max-w-[85%]'} h-[18px] px-1.5 rounded-full bg-black/45 backdrop-blur-md text-[9px] font-bold text-white/90 flex items-center gap-1 active:scale-95`}
-                >
-                    <Icons.Rss size={8} strokeWidth={3} className="shrink-0" /><span className="truncate">{source.name}</span>
-                </button>
-            )}
-            {/* Top right: a carousel and how many pictures it has (owner 2026-12-15), or a video. */}
-            {(post.images?.length ?? 0) > 1 ? (
-                <span data-explore-carousel className="absolute right-1.5 top-1.5 z-10 h-[18px] px-1.5 rounded-full bg-black/45 backdrop-blur-md text-[9px] font-black text-white flex items-center gap-1 pointer-events-none">
-                    <Icons.Copy size={10} strokeWidth={2.75} /> {post.images!.length}
-                </span>
-            ) : post.videoUrl ? <Icons.Play size={11} filled className="absolute right-2 top-2 text-white drop-shadow" /> : null}
-            {/* Only the feed's name (top left) and the likes (bottom left, owner 2026-12-15); no author (owner 2026-12-13). */}
-            <div data-explore-likes className="absolute left-1.5 bottom-1.5 flex items-center gap-1 text-[10px] font-bold text-white drop-shadow-lg">
-                <Icons.Heart size={9} strokeWidth={2.5} className="shrink-0" />{post.likesCount.toLocaleString()}
-            </div>
-        </>
-    );
-
-    if (status === 'error' || !displayUrl) {
-        return (
-            <div
-                onClick={onClick}
-                role="button"
-                tabIndex={0}
-                aria-label={post.text || "View Explore Post"}
-                onKeyDown={(e) => { if (e.key === 'Enter') onClick(); }}
-                className={`relative rounded-xl overflow-hidden cursor-pointer bg-white/5 ${span}`}
-            >
-                <TextPostThumbnail text={post.text || "View Post"} className="absolute inset-0 z-0" />
-                {overlay}
-            </div>
-        );
-    }
-
-    return (
-        <div
-            onClick={onClick}
-            role="button"
-            tabIndex={0}
-            aria-label={post.text || "View Explore Post"}
-            onKeyDown={(e) => { if (e.key === 'Enter') onClick(); }}
-            className={`relative rounded-xl bg-[#09090b] overflow-hidden group cursor-pointer ${span}`}
-        >
-            {status !== 'success' && <div className="absolute inset-0 bg-white/[0.05] animate-pulse" />}
-            <img
-                src={displayUrl}
-                className={`w-full h-full object-cover transition-all duration-700 group-hover:scale-105 ${status === 'success' ? 'opacity-100' : 'opacity-0'}`}
-                alt=""
-                loading="lazy"
-                onLoad={() => setStatus('success')}
-                onError={handleError}
-            />
-            <div className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/60 to-transparent pointer-events-none" />
-            {overlay}
-        </div>
-    );
-};
 
 const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
     {
@@ -313,11 +114,6 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
 
     const [realProtocolTrends, setRealProtocolTrends] = useState<any[]>([]);
     const [isFetchingTrends, setIsFetchingTrends] = useState(false);
-    // Trends' network card (components/NetworkPulse.tsx): every number is read from the network.
-    const [networkNow, setNetworkNow] = useState<number | null>(null);
-    const [networkDay, setNetworkDay] = useState<NetworkSample[]>([]);
-    const [networkHosts, setNetworkHosts] = useState<NetworkHosts | null>(null);
-    const [latency, setLatency] = useState<number | null>(null);
 
     const [sectionVisibility, setSectionVisibility] = useState({ featured: true, popular: true });
 
@@ -771,50 +567,9 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
         }
     }, [externalSearchQuery, onExternalSearchHandled]);
 
-    const checkLatency = async () => {
-        const start = performance.now();
-        try {
-            // Use resolveHandle instead of getProfile for a faster, lighter check
-            await agent.resolveHandle({ handle: 'bsky.app' });
-        } catch (e) {
-            // If resolving standard handle fails, network might be down
-        }
-        const end = performance.now();
-        return Math.round(end - start);
-    };
-
-    // While Trends is on screen: actions per second from the live stream (records created), the
-    // last 24 h (read once an hour, kept on this device), servers/accounts and the latency.
+    // While Trends is on screen: the network card's numbers (hooks/useNetworkPulse.ts).
     const isTrendsOnScreen = !!isOnScreen && activeTab === 'TRENDS';
-    useEffect(() => {
-        if (!isTrendsOnScreen) return;
-        let created = 0;
-        let ws: WebSocket | null = null;
-        try {
-            ws = new WebSocket(JETSTREAM);
-            ws.onmessage = (m) => { if (isCreate(m.data)) created++; };
-        } catch { /* no live number */ }
-        // A 3 s window keeps the number steady without hiding real changes.
-        const window: number[] = [];
-        const tick = setInterval(() => {
-            window.push(created);
-            created = 0;
-            if (window.length > 3) window.shift();
-            if (window.length === 3) setNetworkNow(window.reduce((a, b) => a + b, 0) / 3);
-        }, 1000);
-        let alive = true;
-        loadNetworkDay((list) => { if (alive) setNetworkDay(list); }).catch(() => { /* the chart says it is reading */ });
-        getNetworkHosts().then((h) => { if (alive) setNetworkHosts(h); }).catch(() => { /* shows --- */ });
-        const ping = async () => { if (isAuthenticated) { const ms = await checkLatency(); if (alive) setLatency(ms); } };
-        ping();
-        const latencyTimer = setInterval(ping, 10000);
-        return () => {
-            alive = false;
-            clearInterval(tick);
-            clearInterval(latencyTimer);
-            try { ws?.close(); } catch { /* already closed */ }
-        };
-    }, [isTrendsOnScreen, isAuthenticated]); // eslint-disable-line react-hooks/exhaustive-deps
+    const networkPulse = useNetworkPulse(isTrendsOnScreen, isAuthenticated);
 
     const handleTabClick = (tab: SubTab) => {
         if (activeTab === tab) {
@@ -1228,29 +983,12 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                 {!isSearchMode && <RefreshIndicator pull={pull} isRefreshing={isRefreshing} pillFrom={52} />}
 
                 <div ref={trendsScrollRef} style={pullPaneStyle('TRENDS')} {...pullTarget} {...(activeTab === 'TRENDS' ? pullHandlers : {})} className={`absolute inset-0 scroll-pt-[100px] overflow-y-auto no-scrollbar pb-[85px] bg-[#161618] ${activeTab === 'TRENDS' ? 'z-10' : 'z-0 pointer-events-none'}`}>
-                    <div className="pt-[52px] flex flex-col min-h-full">
-                        <NetworkCard samples={networkDay} nowRate={networkNow} latency={latency} servers={networkHosts?.active ?? null} accounts={networkHosts?.accounts ?? null} />
-
-                        <div className="flex-1 flex flex-col mt-2">
-                            <div className="sticky top-[52px] z-30 bg-black/60 backdrop-blur-3xl border-b border-white/10 px-4 py-3 flex items-center justify-between shadow-lg">
-                                <div className="flex items-center gap-2">
-                                    <h3 className="text-[11px] font-black text-white uppercase tracking-[0.2em]">Trending Topics</h3>
-                                    <span className="flex items-center gap-1 bg-blue-500/10 text-blue-400 border border-blue-500/20 px-1.5 py-0.5 rounded-full text-[8px] font-black"><span className="w-1 h-1 bg-blue-500 animate-pulse rounded-full shadow-[0_0_5px_#3b82f6]" />LIVE</span>
-                                </div>
-                            </div>
-                            <div className="flex flex-col bg-[#121214] min-h-full">
-                                {isFetchingTrends ? (
-                                    <div className="py-20 flex flex-col items-center justify-center gap-3 opacity-50"><Icons.Loader2 className="animate-spin text-blue-500" size={20} /><span className="text-[9px] font-black uppercase tracking-[0.2em]">Syncing Protocol Pulse...</span></div>
-                                ) : realProtocolTrends.length > 0 ? (
-                                    <>
-                                        {realProtocolTrends.map((item, idx) => (
-                                            <TrendRow key={item.topic ?? idx} item={item} rank={idx + 1} onOpen={(t) => { setSearchQuery(t.displayName || t.topic); setIsSearchMode(true); }} />
-                                        ))}
-                                    </>
-                                ) : null}
-                            </div>
-                        </div>
-                    </div>
+                    <TrendsPane
+                        pulse={networkPulse}
+                        isLoading={isFetchingTrends}
+                        trends={realProtocolTrends}
+                        onOpenTrend={(t) => { setSearchQuery(t.displayName || t.topic); setIsSearchMode(true); }}
+                    />
                 </div>
 
                 <div ref={peopleScrollRef} data-people-pane style={pullPaneStyle('PEOPLE')} {...pullTarget} {...(activeTab === 'PEOPLE' ? pullHandlers : {})} className={`absolute inset-0 overflow-y-auto no-scrollbar pb-32 bg-[#050505] ${activeTab === 'PEOPLE' ? 'z-10' : 'z-0 pointer-events-none'}`}>
