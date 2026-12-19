@@ -202,7 +202,7 @@ Phase 7 notes:
 - Sample data gone from the app: `CURRENT_USER` ("Sky Walker" with a picsum photo), `MOCK_*`. While the signed-in
   account's profile hasn't loaded (or failed to), screens use `signedInUser()` (`services/atp.ts`): only the DID
   and handle the session knows. Demo Messages (Settings → Advanced) stays: the owner asked for it.
-- `App.tsx` 1,515 → ~1,320 lines: the Home feed pill is `components/HomeFeedSelector.tsx` and the store drawers'
+- `App.tsx` 1,515 → ~1,320 lines: the Home feed pill is `src/components/feed/HomeFeedSelector.tsx` and the store drawers'
   back steps `hooks/useDrawerBackHistory.ts` (moved as they were; App keeps the state, so Escape and back behave
   the same).
 - Not done, for the owner (TASKS 1.0): the Stories button shows an always-empty menu; removing it changes the UI.
@@ -246,7 +246,7 @@ rules, the central back history, the perf budgets. Weak points, all "inside" the
 | Measured 2026-12-16 | Value |
 |---|---|
 | `App.tsx` | 1,344 lines |
-| `components/FeedItem.tsx` | ~1,010 lines, many of them whole functions on one line of hundreds of characters |
+| `src/components/feed/FeedItem.tsx` | ~1,010 lines, many of them whole functions on one line of hundreds of characters |
 | `any` (`: any` / `as any` in components, hooks, services, App) | ~340 |
 | `GlobalModals` | receives ~90 props built by hand in `App.tsx` (`Object.assign({...})`) |
 | JS at start | ~1.7 MB minified (~450 kB gzipped); biggest: `@atproto/api` 918 kB (can't shrink), hls.js 579 kB (loaded only with a video) |
