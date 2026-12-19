@@ -16,7 +16,7 @@ Opening starts with `useOpeningSlide(isOpen && isRendered, isAnimating, setIsAni
 
 1. Add `isXxxOpen` flag + `setIsXxxOpen` to `useAppStore.tsx`
 2. Add it to the `isAnyDrawerOpen` OR-expression in `App.tsx`
-3. Render `<XxxDrawer>` inside `GlobalModals.tsx`
+3. Render `<XxxDrawer>` inside `GlobalModals.tsx` (it takes no props: read flags from `useAppStore`, what App can do from `useAppActions` and App's values from `useAppData`, `store/appContext.tsx`; a new action or value goes there and into `appActions` / `appData` in `App.tsx`)
 4. Add it to the back history in `hooks/useAppBackHistory.ts` (App's own state) or `hooks/useDrawerBackHistory.ts` (store flags) with `useBackOverlay` (or `useBackState` if it shows an item), **or back will skip it**
 5. Close it in `closeOverlays` (`App.tsx`), **or it stays on top of a profile/chat opened from it**
 

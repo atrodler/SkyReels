@@ -12,7 +12,7 @@
 - **Owner 2026-12-18: "en términos generales la app ya está lista".** Remaining work is mostly section 0 (moving to `main`) and checks on the phone; the rest is optional polish.
 - **The modernisation plan for 1.0 is finished** (`docs/plans/modernization-1.0.md`, phases 0–8): latest versions (React 19.3, Vite 8, TypeScript 7, Tailwind 4 in the build, `@atproto/api` 0.34, lucide 1.x), Sign in with Bluesky, much lighter start (first JS −51 %, start ~3× faster, memory −14 % / −36 %), unused code and sample data removed, unit tests, APK built on GitHub. No UI change: every screenshot identical.
 - **Session 12 (2026-12-15): the owner's design rounds** (`docs/design/round-12-15/`, rounds 1–5, each picked by the owner before building): chat glows, profile glow and bar, Replies tab, carousel and thread pills, Links drawer, empty tabs, social pill, Explore People and starter packs, grid badges (see *Recently done*). **The owner should check these on the phone** (section 1).
-- **Next big job:** section 0 (moving to `main`), only when the owner says so and after a plan they approve.
+- **Next big job (owner 2026-12-19):** section 0 (moving to `main`) is **postponed**. First the code optimizations of section 5 and round 1.1 (`docs/plans/modernization-1.0.md`): fewer hand-passed props, smaller store, strict types, one way for drawers to close, consistent prop names, and splitting the big files (`SearchTab`, `ProfileTab`, `CommentDrawer`, `CreatePostModal`, the emoji list). The composer may be optimized too, **only with no change at all in its look or behaviour** (its two bottom rows and the thread design stay exactly as they are). Rule for all of it: the app must not change in UI/UX or behaviour.
 - **How to work:** `CLAUDE.md` (rules, commands, which spec to read) and `docs/specs/` (one file per part of the app). Unit tests `npm run test:unit`; screens `npm run test:ui` (in the cloud `PW_WORKERS=3`); weight `npm run perf`; unused code `npx knip`.
 
 ---
@@ -68,11 +68,11 @@ Measured by `npm run perf` (budgets that fail if it gets heavier; numbers per ph
 
 ## 5. Code health (invisible for users, fewer future bugs)
 
-Planned as **round 1.1** in `docs/plans/modernization-1.0.md` (owner 2026-12-16: do it when convenient). Done 2026-12-19: phase A (`FeedItem.tsx` split) and E (`App.tsx` split). Next: B (fewer hand-passed props), C (smaller store), D (strict types).
+Planned as **round 1.1** in `docs/plans/modernization-1.0.md` (owner 2026-12-16: do it when convenient). Done 2026-12-19: phase A (`FeedItem.tsx` split), E (`App.tsx` split) and B (App's actions and data in `store/appContext.tsx`). Next: C (smaller store), D (strict types).
 
 1. **Stricter types.** [13, 51] `@types/react` and `@types/react-dom` are installed and every error they showed is fixed (2026-12-14). Still `"strict": false`, so many values are `any`; turning strict on is a later, separate job.
-2. **`App.tsx` split** (done 2026-12-19: 1,366 → ~640 lines, see CLAUDE.md *Key files*). What is left there is the frame and the ~90 props built for `GlobalModals`: that goes with 5.3 (round 1.1 phase B).
-3. **Fewer props passed through many layers** (`ProfileTab`, `SearchTab`, `isAuthenticated`): move shared state to the store. [54, 25]
+2. **`App.tsx` split** (done 2026-12-19: 1,366 → ~640 lines, see CLAUDE.md *Key files*). What is left there is the frame; the ~90 props for `GlobalModals` are gone (5.3, phase B).
+3. **Fewer props passed through many layers** — mostly done 2026-12-19 (phase B: `GlobalModals` takes none, `ProfileTab` / `SearchTab` read actions and store values). Left: `isAuthenticated` and the pages' own props. [54, 25]
 4. **One way for drawers to close** (some handle Escape themselves, some rely on the parent). [28]
 5. **Consistent names for props** (`handleX` / `onX` / `setX`). [52]
 
@@ -123,6 +123,7 @@ Planned as **round 1.1** in `docs/plans/modernization-1.0.md` (owner 2026-12-16:
 - **After a scripted edit, read the diff**: a text that appears twice in a file can be replaced in the wrong place.
 
 ## Recently done
+- 2026-12-19: fewer hand-passed props (round 1.1 phase B): App's actions (open a profile, a tag, a post, a menu…) and data (saved feeds, the feed / list being looked at, the Followers drawer) are in `store/appContext.tsx`; `GlobalModals` takes no props (was ~90) and `ProfileTab` / `SearchTab` lost 30 props (some were never used). No visible change.
 - 2026-12-19: `FeedItem.tsx` split (round 1.1 phase A): 1,066 lines, many of them hundreds of characters long → ~650 readable lines + its parts in `components/feed/` and five hooks (see `docs/specs/feed.md`). Full suite 495 passed, every screenshot identical, perf within budget.
 - 2026-12-19: full suite (3 workers, 13.5 min): 495 passed, 2 skipped. `App.tsx` split from 1,366 to ~640 lines (round 1.1 phase E: the Home feed, back history, Escape, sideways swipes, dock taps, post openers, bookmarks, Followers drawer, settings, each in its own file); every screenshot identical, `npm run perf` within budget. The 5 desktop screenshots of the ⋯ pill (12-18) and the account rows in Settings were updated after review.
 - 2026-12-19: Settings has every account option in the app (handle with own domain, email, password, app passwords, deactivate, delete, chat data, Hide From Algorithmic Feeds); what the way of signing in doesn't allow is grey with an arrow that opens bsky.app (`services/accountAccess.ts`); sign-in asks for the emailed code (2FA) and offers Reactivate for a deactivated account.

@@ -22,6 +22,7 @@ import FeedItem from './FeedItem';
 import { PaperTextThumbnail } from './TextPostThumbnail';
 import { useImagePreload } from "../hooks/useImagePreload";
 import { useAppStore } from '../store/useAppStore';
+import { useAppActions } from '../store/appContext';
 import { OUT_OF_FOCUS_CLASS, TAB_SWIPE_SETTLE_MS } from '../config';
 import { animateValue, type SwipeDirection, type SubTabSwipe } from '../hooks/useTabSwipe';
 import type { DockLevels } from '../utils/dockTap';
@@ -47,39 +48,14 @@ interface ProfileTabProps {
     onBack?: () => void;
     activeTab?: string;
     onTabChange?: (tab: string) => void;
-    onOpenProfileMenu?: (user: User) => void;
-    onShareProfile?: (user: User) => void;
     onEditProfile?: () => void;
-    onOpenIdentityDetails?: (user: User) => void;
     onOpenLinks?: () => void;
     onPostClick?: (post: Post) => void;
-    onMessageUser?: (user: User) => void;
-    onOpenFollows?: (type: 'followers' | 'following', user: User) => void;
-    // FeedItem Props for Internal Navigation
     selectedPost?: Post | null;
-    /** A feed in the Feeds tab → its details drawer. */
-    onFeedInfo?: (feed: any) => void;
-    /** A list in the Lists tab → ListInfoDrawer. */
-    onListInfo?: (list: any) => void;
     onSelectPost?: (post: Post | null) => void;
-    onUserClick?: (user: User) => void;
-    onTagClick?: (tag: string) => void;
     onCommentClick?: (post: Post) => void;
-    onTogglePause?: () => void;
-    isPaused?: boolean;
-    isMuted?: boolean;
-    onToggleMute?: () => void;
-    onToggleSave?: (post: Post) => void;
-    onContextMenuClick?: (post: Post) => void;
-    onSetFullScreen?: (isFull: boolean) => void;
-    onSetPaused?: (paused: boolean) => void;
     /** The Profile page is the one on screen: its post viewer plays only then. */
     isOnScreen?: boolean;
-    isSaved?: boolean;
-    checkIsSaved?: (post: Post) => boolean;
-    onQuoteClick?: (post: Post) => void;
-    isFocusLocked?: boolean;
-    onToggleFocusLock?: (locked: boolean) => void;
     isDrawerOpen?: boolean;
 }
 
@@ -546,13 +522,17 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
     user: propUser,
     currentUser,
     onBack,
-    activeTab, onTabChange, onOpenProfileMenu, onShareProfile, onEditProfile,
-    onOpenIdentityDetails, onOpenLinks, onPostClick, onMessageUser, onOpenFollows,
-    selectedPost, onSelectPost, onUserClick, onTagClick, onFeedInfo, onListInfo,
-    onContextMenuClick, onSetFullScreen, onSetPaused, isSaved, checkIsSaved, onQuoteClick, isDrawerOpen, onCommentClick,
+    activeTab, onTabChange, onEditProfile, onOpenLinks, onPostClick,
+    selectedPost, onSelectPost, isDrawerOpen, onCommentClick,
     swipeRef,
     isOnScreen = true,
 }) => {
+    // What opens from here (a card, a menu, a drawer...) comes from App's actions (store/appContext.tsx).
+    const {
+        openProfileMenu: onOpenProfileMenu, shareProfile: onShareProfile, openIdentityDetails: onOpenIdentityDetails,
+        messageUser: onMessageUser, openFollows: onOpenFollows, openUser: onUserClick, openTag: onTagClick,
+        openFeedInfo: onFeedInfo, openListInfo: onListInfo, openPostMenu: onContextMenuClick,
+    } = useAppActions();
     const { isFullScreenHeld, isFocusLocked, setIsPaused: storeSetPaused, setIsUserPaused: storeSetUserPaused } = useAppStore();
     const [internalTab, setInternalTab] = useState('Posts');
     const [isFollowing, setIsFollowing] = useState(false);

@@ -20,6 +20,7 @@ import MainHeader from './components/MainHeader';
 import { useKeyboardFrame } from './hooks/useKeyboardFrame';
 import AppDock from './components/AppDock';
 import GlobalModals from './components/GlobalModals';
+import { AppContextProvider, type AppActions, type AppData } from './store/appContext';
 import Notices from './components/Notices';
 
 import { Icons } from './constants';
@@ -98,7 +99,7 @@ const App: React.FC = () => {
         activeChatConvo, setActiveChatConvo,
         pendingChatUser, setPendingChatUser,
 
-        isGlobalMuted, setIsGlobalMuted,
+        isGlobalMuted,
         isPaused, setIsPaused,
         isUserPaused,
         isFullScreenHeld, setIsFullScreenHeld,
@@ -365,7 +366,48 @@ const App: React.FC = () => {
     const shouldHideMainHeader = isGlobalFocused;
     const headerDockTransition = 'all 450ms cubic-bezier(0.32, 0.72, 0, 1)';
 
+    // What the drawers (and, bit by bit, the pages) read instead of props (store/appContext.tsx).
+    const appActions: AppActions = {
+        openUser: handleUserClick,
+        openTag: handleTagClick,
+        openProfile: handleNavigateToProfile,
+        messageUser: handleMessageUser,
+        openProfileMenu: handleOpenProfileMenu,
+        shareProfile: handleShareProfile,
+        openIdentityDetails: handleOpenIdentityDetails,
+        openLinks: handleOpenLinks,
+        openFollows: follows.open,
+        openPost: handleOpenLibraryPost,
+        openFeedInfo: setSelectedFeedInfo,
+        openListInfo: setSelectedListInfo,
+        openFeedCreator: handleCreatorClickFromFeed,
+        openPostMenu: handleOpenContextMenu,
+        hidePost: handleHidePost,
+        toggleBookmark: handleToggleBookmark,
+        isPostSaved,
+        bookmarksRemoved: (uris) => setBookmarkedPosts(prev => ({ ...prev, ...Object.fromEntries(uris.map(u => [u, false])) })),
+        toggleSaveFeed: handleToggleSaveFeed,
+        togglePinFeed: handleTogglePinFeed,
+        saveFeedLayout: handleSaveFeedLayout,
+        // A feed chosen in My Feeds plays on Home, from any page (owner 2026-12-16).
+        switchFeed: (name) => { handleSwitchFeed(name); scrollToPage(TAB.HOME, true); },
+        openFollowing: () => { doSwitchFeed('FOLLOWING', null); scrollToPage(TAB.HOME, true); },
+        discoverFeeds: () => {
+            setIsLibraryDrawerOpen(false);
+            setIsManageFeedsOpen(false);
+            setSearchActiveTab('FEEDS'); // owner 2026-12-18: straight to Discover's Feeds tab
+            scrollToPage(1, true);
+        },
+        updateSetting: handleUpdateSetting,
+        profileUpdated: checkSession,
+    };
+    const appData: AppData = {
+        currentUserProfile, feeds, setFeeds, selectedFeedInfo, setSelectedFeedInfo, selectedListInfo, setSelectedListInfo,
+        follows, libraryInitialTab, libraryOpenId,
+    };
+
     return (
+        <AppContextProvider actions={appActions} data={appData}>
         <HashRouter>
             <div data-sound={isGlobalMuted ? "off" : "on"} style={keyboardFrame} className={`flex flex-col h-[100dvh] w-full dark:bg-black bg-white font-sans text-white overflow-hidden md:max-w-md mx-auto relative shadow-none border-none`}>
                 {!isAuthenticated && <LoginOverlay onLoginSuccess={handleLoginSuccess} />}
@@ -501,7 +543,7 @@ const App: React.FC = () => {
                             </div>
                             <div className="min-w-full h-full snap-start snap-stop-always overflow-hidden z-20">
                                 <Suspense fallback={<div className="w-full h-full bg-black" />}>
-                                <SearchTab ref={searchTabRef} isAuthenticated={isAuthenticated} isOnScreen={activeIndex === TAB.SEARCH} onOpenMenu={handleOpenMenu} onOpenNotifications={handleOpenNotifications} activeTab={searchActiveTab} onTabChange={setSearchActiveTab} shouldFocusSearch={shouldFocusSearch} onSearchFocusHandled={() => setShouldFocusSearch(false)} externalSearchQuery={externalSearchQuery} onExternalSearchHandled={() => setExternalSearchQuery('')} onUserClick={handleUserClick} onListInfo={setSelectedListInfo} onPostClick={(post) => { setProfileSelectedPost(post); playOpenedPost(); scrollToPage(3, true); }} onFeedClick={handleOpenFeedFromSearch} onFeedInfo={setSelectedFeedInfo} savedFeeds={feeds} onToggleSave={handleToggleSaveFeed} isPaused={isPaused} isMuted={isGlobalMuted} onToggleMute={() => setIsGlobalMuted(!isGlobalMuted)} onContextMenuClick={handleOpenContextMenu} isFullScreen={isGlobalFocused} isFocusLocked={isFocusLocked} onToggleFocusLock={setIsFocusLocked} isDrawerOpen={isAnyDrawerOpen} />
+                                <SearchTab ref={searchTabRef} isAuthenticated={isAuthenticated} isOnScreen={activeIndex === TAB.SEARCH} onOpenMenu={handleOpenMenu} onOpenNotifications={handleOpenNotifications} activeTab={searchActiveTab} onTabChange={setSearchActiveTab} shouldFocusSearch={shouldFocusSearch} onSearchFocusHandled={() => setShouldFocusSearch(false)} externalSearchQuery={externalSearchQuery} onExternalSearchHandled={() => setExternalSearchQuery('')} onPostClick={(post) => { setProfileSelectedPost(post); playOpenedPost(); scrollToPage(3, true); }} onFeedClick={handleOpenFeedFromSearch} savedFeeds={feeds} isDrawerOpen={isAnyDrawerOpen} />
                                 </Suspense>
                             </div>
                             <div className="min-w-full h-full snap-start snap-stop-always overflow-hidden z-20">
@@ -518,31 +560,12 @@ const App: React.FC = () => {
                                     currentUser={currentUserProfile}
                                     onBack={() => { setProfileUser(null); if (previousTabIndex !== null) { scrollToPage(previousTabIndex, true); setPreviousTabIndex(null); } }}
                                     onEditProfile={() => setIsEditProfileOpen(true)}
-                                    onUserClick={handleUserClick}
-                                    onOpenIdentityDetails={handleOpenIdentityDetails}
-                                    onFeedInfo={setSelectedFeedInfo}
-                                    onListInfo={setSelectedListInfo}
-                                    onTagClick={handleTagClick}
-                                    isPaused={isPaused}
-                                    isMuted={isGlobalMuted}
-                                    onToggleMute={() => setIsGlobalMuted(!isGlobalMuted)}
-                                    onToggleSave={handleToggleBookmark}
-                                    onContextMenuClick={handleOpenContextMenu}
-                                    onSetFullScreen={setIsFullScreenHeld}
-                                    onSetPaused={setIsPaused}
-                                    checkIsSaved={isPostSaved}
                                     selectedPost={profileSelectedPost}
                                     onSelectPost={setProfileSelectedPost}
                                     onCommentClick={openProfileReply}
                                     onPostClick={(post) => { setProfileSelectedPost(post); playOpenedPost(); }}
                                     onOpenLinks={() => handleOpenLinks(profileUser || currentUserProfile as User)}
-                                    onMessageUser={handleMessageUser}
-                                    onOpenProfileMenu={handleOpenProfileMenu}
-                                    onShareProfile={handleShareProfile}
-                                    isFocusLocked={isFocusLocked}
-                                    onToggleFocusLock={setIsFocusLocked}
                                     isDrawerOpen={isAnyDrawerOpen}
-                                    onOpenFollows={follows.open}
                                 />
                                 </Suspense>
                             </div>
@@ -596,39 +619,10 @@ const App: React.FC = () => {
                 />
 
                 <Notices />
-                <GlobalModals
-                    {...Object.assign({}, {
-                        selectedFeedInfo, setSelectedFeedInfo, handleCreatorClickFromFeed,
-                        selectedListInfo, setSelectedListInfo,
-                        handleToggleSaveFeed, handleTogglePinFeed, viewingUser, setViewingUser,
-                        isUserPaused, setIsPaused, handleOpenProfileMenu, handleShareProfile,
-                        handleOpenIdentityDetails, handleNavigateToProfile, handleMessageUser,
-                        handleUserClick, isContextMenuOpen, setContextMenuOpen, selectedPost,
-                        handleHidePost, isPostSaved, setBookmarkedPosts, handleToggleBookmark, isProfileMenuOpen,
-                        setIsProfileMenuOpen, profileMenuUser, isEditProfileOpen, setIsEditProfileOpen, isIdentityDetailsOpen,
-                        setIsIdentityDetailsOpen, identityUser, isLinksDrawerOpen, setIsLinksDrawerOpen,
-                        isManageFeedsOpen, setIsManageFeedsOpen, feeds, setFeeds, handleSaveFeedLayout,
-                        // A feed chosen in My Feeds plays on Home, from any page (owner 2026-12-16).
-                        handleSwitchFeed: (name: string) => { handleSwitchFeed(name); scrollToPage(TAB.HOME, true); },
-                        handleOpenFollowing: () => { doSwitchFeed('FOLLOWING', null); scrollToPage(TAB.HOME, true); },
-                        handleDiscoverFeeds: () => {
-                            setIsLibraryDrawerOpen(false);
-                            setIsManageFeedsOpen(false);
-                            setSearchActiveTab('FEEDS'); // owner 2026-12-18: straight to Discover's Feeds tab
-                            scrollToPage(1, true);
-                        }, isSettingsOpen, setIsSettingsOpen, settings,
-                        handleOpenLinks, activeLinksUser,
-                        handleUpdateSetting, isLibraryDrawerOpen, setIsLibraryDrawerOpen, libraryOpenId, handleOpenLibraryPost,
-                        libraryInitialTab, isCreateModalOpen, setCreateModalOpen, quotePost,
-                        setQuotePost, currentUserProfile, isCommentDrawerOpen, setCommentDrawerOpen,
-                        isShareDrawerOpen, setShareDrawerOpen,
-                        shareTarget, handleTagClick, onProfileUpdated: checkSession, profileUser,
-                        onOpenFollows: follows.open,
-                        isFollowsDrawerOpen: follows.isOpen, setIsFollowsDrawerOpen: follows.setIsOpen, followsDrawerUser: follows.user, followsDrawerType: follows.type, followsDrawerPost: follows.postUri
-                    })}
-                />
+                <GlobalModals />
             </div>
         </HashRouter>
+        </AppContextProvider>
     );
 };
 

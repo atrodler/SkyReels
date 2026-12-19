@@ -13,6 +13,7 @@ import { NetworkCard, TrendRow } from './NetworkPulse';
 import { JETSTREAM, isCreate, loadNetworkDay, getNetworkHosts, NetworkSample, NetworkHosts } from '../services/networkPulse';
 import { ExploreTopicBar, ExploreTopicsSheet, FeedsTopicIsland, ALL_FEEDS_ID } from './ExploreTopics';
 import { useAppStore } from '../store/useAppStore';
+import { useAppActions } from '../store/appContext';
 import { createPortal } from 'react-dom';
 import { Icons } from '../constants';
 import { ExplorePeople } from './ExplorePeople';
@@ -57,31 +58,14 @@ interface SearchTabProps {
     onOpenNotifications?: () => void;
     activeTab: SubTab;
     onTabChange: (tab: SubTab) => void;
-    /** A starter pack opens its people (ListInfoDrawer). */
-    onListInfo?: (list: any) => void;
     shouldFocusSearch?: boolean;
     onSearchFocusHandled?: () => void;
     externalSearchQuery?: string;
     onExternalSearchHandled?: () => void;
-    onUserClick?: (user: User) => void;
     onPostClick?: (post: Post) => void;
     onFeedClick?: (feed: any) => void;
-    onFeedInfo?: (feed: any) => void;
     savedFeeds?: any[];
-    onToggleSave?: (uri: string) => void;
-    onTogglePause?: () => void;
-    isPaused?: boolean;
-    isMuted?: boolean;
-    onToggleMute?: () => void;
-    onToggleSavePost?: (post: Post) => void;
-    onContextMenuClick?: (post: Post) => void;
-    isFullScreen?: boolean;
-    onSetFullScreen?: (isFull: boolean) => void;
-    isFocusLocked?: boolean;
-    onToggleFocusLock?: (locked: boolean) => void;
-    onQuoteClick?: (post: Post) => void;
     isDrawerOpen?: boolean;
-    onTagClick?: (tag: string) => void;
     /** This page is the one on screen (the dock's Explore). */
     isOnScreen?: boolean;
 }
@@ -299,30 +283,16 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
         onSearchFocusHandled,
         externalSearchQuery,
         onExternalSearchHandled,
-        onUserClick,
-        onListInfo,
         onPostClick,
         onFeedClick,
-        onFeedInfo,
         savedFeeds,
-        onToggleSave,
-        onTogglePause,
-        isPaused,
-        isMuted,
-        onToggleMute,
-        onToggleSavePost,
-        onContextMenuClick,
-        isFullScreen,
-        onSetFullScreen,
-        isFocusLocked,
-        onToggleFocusLock,
-        onQuoteClick,
         isDrawerOpen,
-        onTagClick
     },
     ref
 ) => {
-    const { setIsPaused: storeSetPaused, setIsUserPaused: storeSetUserPaused, isFullScreenHeld, isExploreTopicsOpen: isTopicsSheetOpen, setIsExploreTopicsOpen: setIsTopicsSheetOpen, isFeedsTopicsOpen, setIsFeedsTopicsOpen } = useAppStore();
+    const { openUser: onUserClick, openListInfo: onListInfo, openFeedInfo: onFeedInfo, toggleSaveFeed: onToggleSave } = useAppActions();
+    const { setIsPaused: storeSetPaused, setIsUserPaused: storeSetUserPaused, isFullScreenHeld, isFocusLocked, isExploreTopicsOpen: isTopicsSheetOpen, setIsExploreTopicsOpen: setIsTopicsSheetOpen, isFeedsTopicsOpen, setIsFeedsTopicsOpen } = useAppStore();
+    const isFullScreen = isFullScreenHeld || isFocusLocked;
     const [isSearchMode, setIsSearchMode] = useState(false);
     const [searchQuery, setSearchQuery] = useState('');
     const [isSearching, setIsSearching] = useState(false);
