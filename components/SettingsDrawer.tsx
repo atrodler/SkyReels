@@ -805,7 +805,7 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
                     {page === 'subscriptions' && <SubscriptionsPage toast={showToast} />}
                     {page === 'push' && <PushPage toast={showToast} />}
                     {page === 'interests' && <InterestsPage prefs={prefs} save={save} />}
-                    {page === 'languages' && <LanguagesPage settings={settings} update={updateDevice} />}
+                    {page === 'languages' && <LanguagesPage settings={settings} onChange={updateDevice} />}
                     {page === 'textPosts' && (
                         <>
                             <Section title="Text-only posts" icon="Type">
@@ -813,11 +813,11 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
                                     <SettingRow key={item.id} item={item} isLast={idx === textPostItems.length - 1} expanded={item.kind === 'choice'} onExpand={() => {}} />
                                 ))}
                             </Section>
-                            <TextBackgroundSection settings={settings} update={updateText} />
+                            <TextBackgroundSection settings={settings} onChange={updateText} />
                             <Note>How posts with only text look in your feeds. Stored on this device.</Note>
                         </>
                     )}
-                    {page === 'textFont' && <TextFontPage settings={settings} update={updateText} />}
+                    {page === 'textFont' && <TextFontPage settings={settings} onChange={updateText} />}
                     {page === 'birthday' && <BirthdayPage prefs={prefs} save={save} toast={showToast} />}
                     {page === 'twoFactor' && <TwoFactorPage toast={showToast} />}
                     {page === 'handle' && <HandlePage toast={showToast} />}

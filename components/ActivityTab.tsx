@@ -51,8 +51,8 @@ interface ActivityTabProps {
     swipeRef?: React.Ref<MessagesSwipeHandle>;
     startChatWithUser?: User | null;
     onChatStarted?: () => void;
-    onChatOpen?: (isOpen: boolean) => void;
-    onUserInfoClick?: (user: User) => void;
+    onChatOpenChange?: (isOpen: boolean) => void;
+    onUserClick?: (user: User) => void;
     isAuthenticated?: boolean;
     onChatConvoChange?: (convo: Conversation | null) => void;
     activeConvoOverride?: Conversation | null;
@@ -62,8 +62,8 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
     swipeRef,
     startChatWithUser,
     onChatStarted,
-    onChatOpen,
-    onUserInfoClick,
+    onChatOpenChange,
+    onUserClick,
     isAuthenticated,
     onChatConvoChange,
     activeConvoOverride
@@ -168,9 +168,9 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
 
     // Notify parent about chat state changes
     useEffect(() => {
-        onChatOpen?.(!!activeConvo);
-        return () => onChatOpen?.(false);
-    }, [activeConvo, onChatOpen]);
+        onChatOpenChange?.(!!activeConvo);
+        return () => onChatOpenChange?.(false);
+    }, [activeConvo, onChatOpenChange]);
 
     // Handle Incoming Chat Request (a profile's Message button, or "New message")
     useEffect(() => {
@@ -518,7 +518,7 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
                 onSend={handleSendMessage}
                 sending={sending}
                 onBack={() => onChatConvoChange?.(null)}
-                onPeerClick={() => onUserInfoClick?.(activeConvo.peer)}
+                onPeerClick={() => onUserClick?.(activeConvo.peer)}
                 onOpenEmoji={() => setIsEmojiDrawerOpen(true)}
                 isEmojiOpen={isEmojiDrawerOpen}
                 onReact={handleReact}
@@ -636,7 +636,7 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
                             onMarkRead={handleMarkRead}
                             onToggleMute={handleToggleMute}
                             onDelete={setDeleteTarget}
-                            onOpenProfile={(c) => onUserInfoClick?.(c.peer)}
+                            onOpenProfile={(c) => onUserClick?.(c.peer)}
                             onBlock={setBlockTarget}
                             onReport={handleReportConversation}
                         />

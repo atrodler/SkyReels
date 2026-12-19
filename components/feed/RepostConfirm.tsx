@@ -2,13 +2,13 @@ import React, { useState, useEffect } from 'react';
 import { Icons } from '../../constants';
 
 /** "Repost or Quote", over the post. Fades and pops in; stays drawn 200 ms after closing for the fade out. */
-export const RepostConfirm: React.FC<{ open: boolean; onClose: () => void; onRepost: () => void; onQuote: () => void }> = ({ open, onClose, onRepost, onQuote }) => {
+export const RepostConfirm: React.FC<{ isOpen: boolean; onClose: () => void; onRepost: () => void; onQuote: () => void }> = ({ isOpen, onClose, onRepost, onQuote }) => {
     const [isVisible, setIsVisible] = useState(false);
     const [shouldRender, setShouldRender] = useState(false);
 
     useEffect(() => {
         let timer: ReturnType<typeof setTimeout>;
-        if (open) {
+        if (isOpen) {
             setShouldRender(true);
             requestAnimationFrame(() => {
                 requestAnimationFrame(() => {
@@ -22,7 +22,7 @@ export const RepostConfirm: React.FC<{ open: boolean; onClose: () => void; onRep
             }, 200);
         }
         return () => clearTimeout(timer);
-    }, [open]);
+    }, [isOpen]);
 
     if (!shouldRender) return null;
     return (

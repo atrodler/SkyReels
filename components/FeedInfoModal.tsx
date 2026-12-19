@@ -229,7 +229,7 @@ const InfoPane: React.FC<{ view: Extract<SubView, { kind: 'info' }>; onBack: () 
 );
 
 /** A list's accounts, as a view of the same sheet, with a search when it is long. */
-const ListPane: React.FC<{ view: Extract<SubView, { kind: 'list' }>; onBack: () => void; onClose: () => void; onUser: (u: User) => void }> = ({ view, onBack, onClose, onUser }) => {
+const ListPane: React.FC<{ view: Extract<SubView, { kind: 'list' }>; onBack: () => void; onClose: () => void; onUserClick: (u: User) => void }> = ({ view, onBack, onClose, onUserClick }) => {
   const [page, setPage] = useState<{ list: Awaited<ReturnType<typeof getListPage>>['list']; members: User[]; cursor?: string } | null>(null);
   const [failed, setFailed] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -281,7 +281,7 @@ const ListPane: React.FC<{ view: Extract<SubView, { kind: 'list' }>; onBack: () 
                 onScroll={e => { const el = e.currentTarget; if (el.scrollHeight - el.scrollTop - el.clientHeight < 300) more(); }}
               >
                 {members.map(u => (
-                  <button key={u.id} type="button" data-feed-list-member onClick={() => onUser(u)} className="w-full flex items-center gap-3 px-3 py-2 border-b border-white/5 last:border-0 text-left active:bg-white/5">
+                  <button key={u.id} type="button" data-feed-list-member onClick={() => onUserClick(u)} className="w-full flex items-center gap-3 px-3 py-2 border-b border-white/5 last:border-0 text-left active:bg-white/5">
                     {u.avatarUrl ? <img src={u.avatarUrl} alt="" className="w-[34px] h-[34px] rounded-full object-cover shrink-0" /> : <div className="w-[34px] h-[34px] rounded-full bg-white/10 shrink-0" />}
                     <div className="min-w-0 flex-1">
                       <div className="text-[12.5px] font-bold text-white truncate">{u.displayName || u.handle}</div>
@@ -657,7 +657,7 @@ const FeedInfoModal: React.FC<FeedInfoModalProps> = ({ isOpen, onClose, feed, sa
             style={slideFrom ? { animation: `feed-view-from-${slideFrom} ${SLIDE_MS}ms ${EASE}`, willChange: 'transform, opacity' } : undefined}
           >
             {!view ? (f.kind === 'following' ? followingView : mainView)
-              : view.kind === 'list' ? <ListPane view={view} onBack={backToMain} onClose={onClose} onUser={u => openCreator(u.id)} />
+              : view.kind === 'list' ? <ListPane view={view} onBack={backToMain} onClose={onClose} onUserClick={u => openCreator(u.id)} />
                 : view.kind === 'words' ? <WordsPane rule={view.rule} feed={{ name: f.name, avatar: f.avatar, creatorHandle: f.creatorHandle }} onBack={backToMain} onClose={onClose} />
                   : <InfoPane view={view} onBack={backToMain} onClose={onClose} />}
           </div>

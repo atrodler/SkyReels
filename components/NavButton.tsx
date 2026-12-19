@@ -1,22 +1,13 @@
 import React from 'react';
 import { Icons } from '../constants';
+import { useStoreSetters } from '../store/useAppStore';
 
 interface NavButtonProps {
   index: number | 'CREATE';
   activeIndex: number;
-  profileSelectedPost: any;
-  profileUser: any;
-  viewingUser: any;
-  isChatOpen: boolean;
-  onSetProfileSelectedPost: (post: any | null) => void;
-  onSetProfileUser: (user: any | null) => void;
-  onSetViewingUser: (user: any | null) => void;
-  onChatClose: () => void;
-  onScrollToPage: (index: number, immediate?: boolean) => void;
+  /** Go to another page of the app (the dock's own tap). */
+  onGoToPage: (index: number, immediate?: boolean) => void;
   onOpenCreate: () => void;
-  onReloadHome: () => void;
-  previousTabIndex: number | null;
-  onRestorePreviousTab: () => void;
   onDockSameTap: (index: number) => void;
   /** Red dot (Messages: unread messages), shown on the active icon too. */
   hasDot?: boolean;
@@ -25,22 +16,12 @@ interface NavButtonProps {
 const NavButton: React.FC<NavButtonProps> = ({
   index,
   activeIndex,
-  profileSelectedPost,
-  profileUser,
-  viewingUser,
-  isChatOpen,
-  onSetProfileSelectedPost,
-  onSetProfileUser,
-  onSetViewingUser,
-  onChatClose,
-  onScrollToPage,
+  onGoToPage,
   onOpenCreate,
-  onReloadHome,
-  previousTabIndex,
-  onRestorePreviousTab,
   onDockSameTap,
   hasDot = false,
 }) => {
+  const { setProfileSelectedPost, setViewingUser } = useStoreSetters();
   const isActive = index === activeIndex;
 
   const handleClick = () => {
@@ -55,10 +36,10 @@ const NavButton: React.FC<NavButtonProps> = ({
     }
 
     // Switching to a different tab — clear overlaid content
-    onSetProfileSelectedPost(null);
-    onSetViewingUser(null);
+    setProfileSelectedPost(null);
+    setViewingUser(null);
     // Don't clear profileUser here — switching tabs doesn't close profile overlay
-    onScrollToPage(index as number, true);
+    onGoToPage(index as number, true);
   };
 
   if (index === 'CREATE') {

@@ -619,8 +619,8 @@ const FeedItem: React.FC<FeedItemProps> = ({
                     reposted={engagement.reposted}
                     repostsCount={engagement.repostsCount}
                     onContextMenuClick={(post) => onContextMenuClick(post)}
-                    handleToggleLike={engagement.handleToggleLike}
-                    handleToggleRepost={engagement.handleToggleRepost}
+                    onToggleLike={engagement.handleToggleLike}
+                    onToggleRepost={engagement.handleToggleRepost}
                     onCommentClick={(post) => onCommentClick(post)}
                     onShareClick={(post) => onShareClick(post)}
                     bottomOffset={bottomOffset}
@@ -641,7 +641,7 @@ const FeedItem: React.FC<FeedItemProps> = ({
             )}
 
             <RepostConfirm
-                open={engagement.showRepostConfirmation}
+                isOpen={engagement.showRepostConfirmation}
                 onClose={engagement.closeRepostConfirmation}
                 onRepost={engagement.confirmRepost}
                 onQuote={engagement.handleQuote}

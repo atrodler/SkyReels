@@ -12,12 +12,12 @@ interface LinksDrawerProps {
     onClose: () => void;
     user?: User | null;
     /** A mention: open that account inside SkyReels. */
-    onOpenMention?: (handle: string) => void;
+    onHandleClick?: (handle: string) => void;
     /** A hashtag: search it inside SkyReels. */
-    onOpenTag?: (tag: string) => void;
+    onTagClick?: (tag: string) => void;
 }
 
-const LinksDrawer: React.FC<LinksDrawerProps> = ({ isOpen, onClose, user, onOpenMention, onOpenTag }) => {
+const LinksDrawer: React.FC<LinksDrawerProps> = ({ isOpen, onClose, user, onHandleClick, onTagClick }) => {
     const [isRendered, setIsRendered] = useState(false);
     const [isAnimating, setIsAnimating] = useState(false);
     const drawerRef = useRef<HTMLDivElement>(null);
@@ -56,11 +56,11 @@ const LinksDrawer: React.FC<LinksDrawerProps> = ({ isOpen, onClose, user, onOpen
     // Mentions and hashtags open inside SkyReels (owner 2026-12-14): the account's card, the hashtag's search.
     const mentionRow = ({ handle: h }: { handle: string }): Row => ({
         key: `m-${h}`, title: h, detail: `@${h}`, icon: Icons.AtSign, color: 'text-blue-400 bg-blue-500/10 border-blue-500/20', badge: 'Mention',
-        open: () => onOpenMention?.(h),
+        open: () => onHandleClick?.(h),
     });
     const tagRow = ({ tag: t }: { tag: string }): Row => ({
         key: `t-${t}`, title: `#${t}`, detail: 'Search posts with this hashtag', icon: Icons.Hash, color: 'text-violet-400 bg-violet-500/10 border-violet-500/20', badge: 'Hashtag',
-        open: () => onOpenTag?.(`#${t}`),
+        open: () => onTagClick?.(`#${t}`),
     });
     // Design "L1" (owner 2026-12-15, docs/design/round-12-15/links-pinned.png): what is in the description (its links,
     // emails, mentions and hashtags) first, pinned; then the links, emails, mentions and hashtags of the latest posts (owner 2026-12-16).
@@ -69,13 +69,13 @@ const LinksDrawer: React.FC<LinksDrawerProps> = ({ isOpen, onClose, user, onOpen
         ...gathered.emails.filter((e) => !e.fromPost).map(emailRow),
         ...gathered.mentions.filter((m) => !m.fromPost).map(mentionRow),
         ...gathered.tags.filter((t) => !t.fromPost).map(tagRow),
-    ], [gathered, onOpenMention, onOpenTag]);
+    ], [gathered, onHandleClick, onTagClick]);
     const fromPosts: Row[] = useMemo(() => [
         ...gathered.links.filter((l) => l.fromPost).map(linkRow),
         ...gathered.emails.filter((e) => e.fromPost).map(emailRow),
         ...gathered.mentions.filter((m) => m.fromPost).map(mentionRow),
         ...gathered.tags.filter((t) => t.fromPost).map(tagRow),
-    ], [gathered, onOpenMention, onOpenTag]);
+    ], [gathered, onHandleClick, onTagClick]);
 
     const rowView = (row: Row, isPinned: boolean) => {
         const inner = (

@@ -677,8 +677,8 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
         setSelectedSearchPost(post);
     };
     const searchLinks = {
-        onTag: (tag: string) => submitSearch(tag),
-        onHandle: (handle: string) => { getProfile(handle).then((u) => { if (u) openSearchUser(u); }).catch(() => {}); },
+        onTagClick: (tag: string) => submitSearch(tag),
+        onHandleClick: (handle: string) => { getProfile(handle).then((u) => { if (u) openSearchUser(u); }).catch(() => {}); },
     };
 
     useEffect(() => {
@@ -1100,7 +1100,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                         </div>
                     ) : searchQuery.trim() !== submittedQuery ? (
                         <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar pt-[52px]">
-                            <SearchSuggestions query={searchQuery} onSearch={(q) => submitSearch(q)} onOpenUser={openSearchUser} onOpenFeed={(f) => onFeedClick?.(f)} />
+                            <SearchSuggestions query={searchQuery} onSearch={(q) => submitSearch(q)} onUserClick={openSearchUser} onOpenFeed={(f) => onFeedClick?.(f)} />
                         </div>
                     ) : (
                         <div className="flex-1 min-h-0 flex flex-col relative">

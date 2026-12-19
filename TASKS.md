@@ -64,7 +64,7 @@ Measured by `npm run perf` (budgets that fail if it gets heavier; numbers per ph
 
 1. **Long lists (followers, following, search) render every row.** [27] Very long lists could make the phone slow or crash; only the main feed renders a few posts at a time.
 2. **The whole app redraws on some changes** (e.g. entering full screen has one heavy frame). [20, 21, 22] The store is split since 2026-12-19 (phase C: posts no longer draw again when a drawer opens or closes); left: group `App.tsx`'s many states and memoize the big pages (`ProfileTab`, `SearchTab`).
-3. **The Stories mode costs a little even unused:** `FeedItem` sets its progress state on every animation frame while a story plays, and `NavButton` still receives props it no longer uses. Goes away with the Stories decision (1.0).
+3. **The Stories mode costs a little even unused:** `FeedItem` sets its progress state on every animation frame while a story plays. Goes away with the Stories decision (1.0).
 
 ## 5. Code health (invisible for users, fewer future bugs)
 
@@ -74,7 +74,6 @@ Planned as **round 1.1** in `docs/plans/modernization-1.0.md` (owner 2026-12-16:
 2. **`App.tsx` split** (done 2026-12-19: 1,366 → ~640 lines, see CLAUDE.md *Key files*). What is left there is the frame; the ~90 props for `GlobalModals` are gone (5.3, phase B).
 3. **Fewer props passed through many layers** — mostly done 2026-12-19 (phase B: `GlobalModals` takes none, `ProfileTab` / `SearchTab` read actions and store values). Left: `isAuthenticated` and the pages' own props. [54, 25]
 4. **One way for drawers to close** (some handle Escape themselves, some rely on the parent). [28]
-5. **Consistent names for props** (`handleX` / `onX` / `setX`). [52]
 
 ## 6. Tests
 
@@ -123,6 +122,7 @@ Planned as **round 1.1** in `docs/plans/modernization-1.0.md` (owner 2026-12-16:
 - **After a scripted edit, read the diff**: a text that appears twice in a file can be replaced in the wrong place.
 
 ## Recently done
+- 2026-12-19: consistent prop names (TASKS 5.5): every callback prop is `onX` (no more `handleX` / `setX` / `doX` props: `HomeFeedSelector`, `MainHeader`, `PostActions`, `ManageFeedsDrawer`, Settings pages), one name per meaning (`onUserClick`, `onTagClick`, `onHandleClick`, `isOpen`); the dock and its buttons read the store instead of 9 props, and lost 9 they never used. No visible change.
 - 2026-12-19: smaller store (round 1.1 phase C): `useAppStore` is four contexts (setters, drawers / menus, playback, settings and accounts); posts, drawers and pages read only their part, so opening a drawer no longer makes every post on screen draw again. No visible change.
 - 2026-12-19: fewer hand-passed props (round 1.1 phase B): App's actions (open a profile, a tag, a post, a menu…) and data (saved feeds, the feed / list being looked at, the Followers drawer) are in `store/appContext.tsx`; `GlobalModals` takes no props (was ~90) and `ProfileTab` / `SearchTab` lost 30 props (some were never used). No visible change.
 - 2026-12-19: `FeedItem.tsx` split (round 1.1 phase A): 1,066 lines, many of them hundreds of characters long → ~650 readable lines + its parts in `components/feed/` and five hooks (see `docs/specs/feed.md`). Full suite 495 passed, every screenshot identical, perf within budget.

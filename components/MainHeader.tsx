@@ -2,14 +2,13 @@ import React from 'react';
 import { Icons } from '../constants';
 import { OUT_OF_FOCUS_CLASS } from '../config';
 import NotificationButton from './NotificationButton';
+import { useStoreSetters } from '../store/useAppStore';
 
 interface MainHeaderProps {
    isMenuOpen: boolean;
    isNotificationsOpen: boolean;
-   handleOpenMenu: () => void;
-   handleOpenNotifications: () => void;
-   setIsMenuOpen: (open: boolean) => void;
-   setIsNotificationsOpen: (open: boolean) => void;
+   onOpenMenu: () => void;
+   onOpenNotifications: () => void;
    shouldHideTopHeader: boolean;
    headerDockTransition: string;
    /** Any menu or drawer is open (including the side menu and notifications). */
@@ -39,10 +38,8 @@ const MENU_BUTTON_CLASS = 'h-[40px] w-[40px] min-w-[40px] flex items-center just
 const MainHeader: React.FC<MainHeaderProps> = ({
    isMenuOpen,
    isNotificationsOpen,
-   handleOpenMenu,
-   handleOpenNotifications,
-   setIsMenuOpen,
-   setIsNotificationsOpen,
+   onOpenMenu,
+   onOpenNotifications,
    shouldHideTopHeader,
    headerDockTransition,
    isAnyDrawerOpen = false,
@@ -51,6 +48,7 @@ const MainHeader: React.FC<MainHeaderProps> = ({
    title,
    onCancelAddAccount,
 }) => {
+   const { setIsMenuOpen, setIsNotificationsOpen } = useStoreSetters();
    if (!isAuthenticated) return null;
    if (onCancelAddAccount) {
       return (
@@ -81,7 +79,7 @@ const MainHeader: React.FC<MainHeaderProps> = ({
                aria-label={isMenuOpen ? 'Close menu' : 'Open menu'}
                aria-hidden={menuCloseOnTop || undefined}
                tabIndex={menuCloseOnTop ? -1 : undefined}
-               onClick={() => isMenuOpen ? setIsMenuOpen(false) : handleOpenMenu()}
+               onClick={() => isMenuOpen ? setIsMenuOpen(false) : onOpenMenu()}
                className={`${MENU_BUTTON_CLASS} ${menuCloseOnTop ? hidden : barState}`}
             >
                {isMenuOpen ? <Icons.X size={20} /> : <Icons.Menu size={20} />}
@@ -94,7 +92,7 @@ const MainHeader: React.FC<MainHeaderProps> = ({
             )}
 
             <NotificationButton
-               onClick={() => isNotificationsOpen ? setIsNotificationsOpen(false) : handleOpenNotifications()}
+               onClick={() => isNotificationsOpen ? setIsNotificationsOpen(false) : onOpenNotifications()}
                isOpen={isNotificationsOpen}
                ariaHidden={notificationsCloseOnTop}
                className={`transition-all duration-300 ${notificationsCloseOnTop ? hidden : barState}`}

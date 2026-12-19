@@ -114,18 +114,18 @@ const GlobalModals: React.FC = () => {
             isOpen={isLinksDrawerOpen}
             onClose={() => commonClose(setIsLinksDrawerOpen)}
             user={activeLinksUser}
-            onOpenMention={async (handle) => {
+            onHandleClick={async (handle) => {
                commonClose(setIsLinksDrawerOpen);
                const profile = await getProfile(handle).catch(() => null);
                if (profile) handleUserClick(profile); else notify("Couldn't open that account");
             }}
-            onOpenTag={(tag) => { commonClose(setIsLinksDrawerOpen); handleTagClick(tag); }}
+            onTagClick={(tag) => { commonClose(setIsLinksDrawerOpen); handleTagClick(tag); }}
          />
          <ManageFeedsDrawer
             isOpen={isManageFeedsOpen}
             onClose={() => commonClose(setIsManageFeedsOpen)}
             feeds={feeds}
-            setFeeds={setFeeds}
+            onFeedsChange={setFeeds}
             onFeedInfo={setSelectedFeedInfo}
             onFeedSelect={actions.switchFeed}
             onOpenFollowing={actions.openFollowing}

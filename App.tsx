@@ -136,7 +136,7 @@ const App: React.FC = () => {
     const {
         activeFeedType, setActiveFeedType, activeFeedUri, selectedFeedTitle, feeds, setFeeds, followingSort, setFollowingSort,
         doSwitchFeed, lastForYouUriRef, activeFeedItemIndex, setActiveFeedItemIndex, feedContainerRef,
-        handleToggleSaveFeed, handleTogglePinFeed, handleSaveFeedLayout, initializeRealData, setHiddenPostIds,
+        handleToggleSaveFeed, handleTogglePinFeed, handleSaveFeedLayout, setHiddenPostIds,
     } = homeFeed;
     const { isPostSaved, setBookmarkedPosts, handleToggleBookmark } = useBookmarks();
 
@@ -425,10 +425,8 @@ const App: React.FC = () => {
                     <MainHeader
                         isMenuOpen={isMenuOpen}
                         isNotificationsOpen={isNotificationsOpen}
-                        handleOpenMenu={handleOpenMenu}
-                        handleOpenNotifications={handleOpenNotifications}
-                        setIsMenuOpen={setIsMenuOpen}
-                        setIsNotificationsOpen={setIsNotificationsOpen}
+                        onOpenMenu={handleOpenMenu}
+                        onOpenNotifications={handleOpenNotifications}
                         shouldHideTopHeader={shouldHideMainHeader}
                         headerDockTransition={headerDockTransition}
                         isAnyDrawerOpen={isAnyDrawerOpen}
@@ -526,15 +524,15 @@ const App: React.FC = () => {
                                         <div className="absolute top-0 left-0 right-0 h-[52px] bg-gradient-to-b from-black/40 to-transparent pointer-events-none z-0" />
                                         <div className="flex justify-center items-center h-[52px] px-16 relative z-20">
                                             <HomeFeedSelector
-                                                activeFeedType={activeFeedType} setActiveFeedType={setActiveFeedType} activeFeedUri={activeFeedUri}
-                                                selectedFeedTitle={selectedFeedTitle} feeds={feeds} followingSort={followingSort} setFollowingSort={setFollowingSort}
-                                                doSwitchFeed={doSwitchFeed} lastForYouUriRef={lastForYouUriRef} handleSwitchFeed={handleSwitchFeed}
-                                                handleTogglePinFeed={handleTogglePinFeed} handleManageFeeds={handleManageFeeds} setSelectedFeedInfo={setSelectedFeedInfo}
-                                                storyGroups={storyGroups} activeFeedItemIndex={activeFeedItemIndex} setActiveFeedItemIndex={setActiveFeedItemIndex}
-                                                feedContainerRef={feedContainerRef} isAnyDrawerOpen={isAnyDrawerOpen}
-                                                showFollowingSortMenu={showFollowingSortMenu} setShowFollowingSortMenu={setShowFollowingSortMenu}
-                                                showForYouMenu={showForYouMenu} setShowForYouMenu={setShowForYouMenu}
-                                                showStoriesMenu={showStoriesMenu} setShowStoriesMenu={setShowStoriesMenu}
+                                                activeFeedType={activeFeedType} onFeedTypeChange={setActiveFeedType} activeFeedUri={activeFeedUri}
+                                                selectedFeedTitle={selectedFeedTitle} feeds={feeds} followingSort={followingSort} onFollowingSortChange={setFollowingSort}
+                                                onSelectFeed={doSwitchFeed} lastForYouUriRef={lastForYouUriRef} onSelectFeedByName={handleSwitchFeed}
+                                                onTogglePinFeed={handleTogglePinFeed} onManageFeeds={handleManageFeeds} onFeedInfo={setSelectedFeedInfo}
+                                                storyGroups={storyGroups} activeFeedItemIndex={activeFeedItemIndex} onActiveIndexChange={setActiveFeedItemIndex}
+                                                feedContainerRef={feedContainerRef} isDrawerOpen={isAnyDrawerOpen}
+                                                showFollowingSortMenu={showFollowingSortMenu} onFollowingSortMenuChange={setShowFollowingSortMenu}
+                                                showForYouMenu={showForYouMenu} onForYouMenuChange={setShowForYouMenu}
+                                                showStoriesMenu={showStoriesMenu} onStoriesMenuChange={setShowStoriesMenu}
                                             />
                                         </div>
                                     </div>
@@ -548,7 +546,7 @@ const App: React.FC = () => {
                             </div>
                             <div className="min-w-full h-full snap-start snap-stop-always overflow-hidden z-20">
                                 <Suspense fallback={<div className="w-full h-full bg-black" />}>
-                                <ActivityTab swipeRef={messagesSwipeRef} startChatWithUser={pendingChatUser} onChatStarted={() => setPendingChatUser(null)} onChatOpen={setIsChatOpen} onChatConvoChange={setActiveChatConvo} onUserInfoClick={handleUserClick} isAuthenticated={isAuthenticated} activeConvoOverride={activeChatConvo} />
+                                <ActivityTab swipeRef={messagesSwipeRef} startChatWithUser={pendingChatUser} onChatStarted={() => setPendingChatUser(null)} onChatOpenChange={setIsChatOpen} onChatConvoChange={setActiveChatConvo} onUserClick={handleUserClick} isAuthenticated={isAuthenticated} activeConvoOverride={activeChatConvo} />
                                 </Suspense>
                             </div>
                             <div className="min-w-full h-full snap-start snap-stop-always overflow-hidden z-20">
@@ -577,30 +575,8 @@ const App: React.FC = () => {
                         shouldHideBottomNav={shouldHideBottomNav}
                         keepSpace={isAuthenticated}
                         headerDockTransition={headerDockTransition}
-                        scrollToPage={switchToPage}
-                        setCreateModalOpen={setCreateModalOpen}
-                        setIsPaused={setIsPaused}
-                        profileSelectedPost={profileSelectedPost}
-                        setProfileSelectedPost={setProfileSelectedPost}
-                        profileUser={profileUser}
-                        setProfileUser={setProfileUser}
-                        viewingUser={viewingUser}
-                        setViewingUser={setViewingUser}
-                        isChatOpen={isChatOpen}
+                        onGoToPage={switchToPage}
                         hasUnreadChats={hasUnreadChats}
-                        onChatClose={() => setActiveChatConvo(null)}
-                        onReloadHome={() => {
-                            if (feedContainerRef.current) feedContainerRef.current.scrollTo({ top: 0, behavior: 'smooth' });
-                            setActiveFeedItemIndex(0);
-                            initializeRealData();
-                        }}
-                        previousTabIndex={previousTabIndex}
-                        onRestorePreviousTab={() => {
-                            if (previousTabIndex !== null) {
-                                scrollToPage(previousTabIndex);
-                                setPreviousTabIndex(null);
-                            }
-                        }}
                         searchTabRef={searchTabRef}
                         onDockSameTap={handleDockSameTap}
                     />

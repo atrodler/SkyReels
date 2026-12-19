@@ -9,7 +9,7 @@ interface ManageFeedsDrawerProps {
     isOpen: boolean;
     onClose: () => void;
     feeds: any[];
-    setFeeds: (feeds: any[]) => void;
+    onFeedsChange: (feeds: any[]) => void;
     onFeedInfo?: (feed: any) => void;
     onFeedSelect?: (feedName: string) => void;
     /** Opens Home's Following feed. */
@@ -29,7 +29,7 @@ const FOLLOWING_FEED = {
 /** What is stored: order, pins, which feeds. */
 const layoutOf = (feeds: any[]) => JSON.stringify(feeds.map(f => [f.uri ?? f.id, !!f.viewerState?.isPinned]));
 
-const ManageFeedsDrawer: React.FC<ManageFeedsDrawerProps> = ({ isOpen, onClose, feeds, setFeeds, onFeedInfo, onFeedSelect, onOpenFollowing, onDiscoverFeeds, onSave }) => {
+const ManageFeedsDrawer: React.FC<ManageFeedsDrawerProps> = ({ isOpen, onClose, feeds, onFeedsChange, onFeedInfo, onFeedSelect, onOpenFollowing, onDiscoverFeeds, onSave }) => {
     const [isRendered, setIsRendered] = useState(false);
     const [isAnimating, setIsAnimating] = useState(false);
 
@@ -60,7 +60,7 @@ const ManageFeedsDrawer: React.FC<ManageFeedsDrawerProps> = ({ isOpen, onClose, 
 
             const sorted = getSortedFeeds(feeds);
             if (JSON.stringify(sorted.map(f => f.id)) !== JSON.stringify(feeds.map(f => f.id))) {
-                setFeeds(sorted);
+                onFeedsChange(sorted);
             }
             openedWithRef.current = sorted;
 
@@ -99,7 +99,7 @@ const ManageFeedsDrawer: React.FC<ManageFeedsDrawerProps> = ({ isOpen, onClose, 
 
     const deleteSelected = () => {
         const remaining = feeds.filter(f => !selectedFeedIds.has(f.id));
-        setFeeds(remaining);
+        onFeedsChange(remaining);
         setSelectedFeedIds(new Set());
     };
 
@@ -116,7 +116,7 @@ const ManageFeedsDrawer: React.FC<ManageFeedsDrawerProps> = ({ isOpen, onClose, 
             return f;
         });
 
-        setFeeds(getSortedFeeds(updated));
+        onFeedsChange(getSortedFeeds(updated));
         setSelectedFeedIds(new Set());
     };
 
@@ -129,7 +129,7 @@ const ManageFeedsDrawer: React.FC<ManageFeedsDrawerProps> = ({ isOpen, onClose, 
             }
             return f;
         });
-        setFeeds(getSortedFeeds(updated));
+        onFeedsChange(getSortedFeeds(updated));
     };
 
     const handleDragStart = (index: number) => {
@@ -154,7 +154,7 @@ const ManageFeedsDrawer: React.FC<ManageFeedsDrawerProps> = ({ isOpen, onClose, 
         newFeeds.splice(draggedIndex, 1);
         newFeeds.splice(index, 0, draggedItem);
 
-        setFeeds(newFeeds);
+        onFeedsChange(newFeeds);
         setDraggedIndex(index);
     };
 
@@ -164,7 +164,7 @@ const ManageFeedsDrawer: React.FC<ManageFeedsDrawerProps> = ({ isOpen, onClose, 
 
     const handleManageToggle = () => {
         if (isManageMode) {
-            setFeeds(initialFeedsRef.current);
+            onFeedsChange(initialFeedsRef.current);
             setIsManageMode(false);
             setSelectedFeedIds(new Set());
         } else {

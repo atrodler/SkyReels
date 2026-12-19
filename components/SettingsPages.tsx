@@ -373,16 +373,16 @@ export const InterestsPage: React.FC<{ prefs?: BskyPreferences; save: SaveFn }> 
 
 // -- Languages (this device) -------------------------------------------------------
 
-export const LanguagesPage: React.FC<{ settings: Partial<DeviceSettings>; update: (changes: Partial<DeviceSettings>) => void }> = ({ settings, update }) => {
+export const LanguagesPage: React.FC<{ settings: Partial<DeviceSettings>; onChange: (changes: Partial<DeviceSettings>) => void }> = ({ settings, onChange }) => {
     const content = settings.contentLanguages ?? [];
     const post = settings.postLanguage ?? '';
-    const toggle = (code: string) => update({ contentLanguages: content.includes(code) ? content.filter(c => c !== code) : [...content, code] });
+    const toggle = (code: string) => onChange({ contentLanguages: content.includes(code) ? content.filter(c => c !== code) : [...content, code] });
     return (
         <>
             <Section title="Post language" icon="Edit3">
                 <div className="p-3 no-drag flex flex-wrap gap-1.5" role="radiogroup" aria-label="Post language">
-                    <Chip role="radio" on={!post} onClick={() => update({ postLanguage: '' })}>Not set</Chip>
-                    {LANGUAGES.map(l => <Chip role="radio" key={l.code} on={post === l.code} onClick={() => update({ postLanguage: l.code })}>{l.name}</Chip>)}
+                    <Chip role="radio" on={!post} onClick={() => onChange({ postLanguage: '' })}>Not set</Chip>
+                    {LANGUAGES.map(l => <Chip role="radio" key={l.code} on={post === l.code} onClick={() => onChange({ postLanguage: l.code })}>{l.name}</Chip>)}
                 </div>
             </Section>
             <Note>Your new posts are tagged with this language, so people who filter by language can find them.</Note>
@@ -499,7 +499,7 @@ export const TwoFactorPage: React.FC<{ toast: Toast }> = ({ toast }) => {
 
 /** The fonts of the chosen text post style (owner 2026-12-15): sans for Sans, serif for Serif, mono for Mono,
  *  each name written in its own font. */
-export const TextFontPage: React.FC<{ settings: Partial<DeviceSettings>; update: (changes: Partial<DeviceSettings>) => void }> = ({ settings, update }) => {
+export const TextFontPage: React.FC<{ settings: Partial<DeviceSettings>; onChange: (changes: Partial<DeviceSettings>) => void }> = ({ settings, onChange }) => {
     const style: TextPostStyle = settings.textStyle ?? 'sans';
     const current = textFontFor(style, settings.textFonts?.[style]);
     useEffect(() => { previewTextFonts(style); }, [style]);
@@ -517,7 +517,7 @@ export const TextFontPage: React.FC<{ settings: Partial<DeviceSettings>; update:
                                 aria-checked={on}
                                 aria-label={font.family}
                                 data-text-font-option={font.family}
-                                onClick={() => update({ textFonts: { ...(settings.textFonts ?? {}), [style]: font.family } })}
+                                onClick={() => onChange({ textFonts: { ...(settings.textFonts ?? {}), [style]: font.family } })}
                                 className={`w-full flex items-center gap-3 px-3.5 py-2.5 text-left no-drag transition-colors active:bg-white/[0.06] ${i < list.length - 1 ? 'border-b border-white/[0.05]' : ''}`}
                             >
                                 <div className="flex-1 min-w-0">
@@ -539,7 +539,7 @@ export const TextFontPage: React.FC<{ settings: Partial<DeviceSettings>; update:
 
 /** The text posts' background colours, dark and light (owner 2026-12-15). Each swatch shows "Aa" in the colour
  *  the words will take on it (black or white, by contrast). */
-export const TextBackgroundSection: React.FC<{ settings: Partial<DeviceSettings>; update: (changes: Partial<DeviceSettings>) => void }> = ({ settings, update }) => {
+export const TextBackgroundSection: React.FC<{ settings: Partial<DeviceSettings>; onChange: (changes: Partial<DeviceSettings>) => void }> = ({ settings, onChange }) => {
     const current = textBackgroundFor(settings.textBackground);
     const row = (title: string, list: typeof TEXT_BACKGROUNDS.dark) => (
         <div className="px-3.5 py-2.5">
@@ -556,7 +556,7 @@ export const TextBackgroundSection: React.FC<{ settings: Partial<DeviceSettings>
                             aria-label={b.name}
                             title={b.name}
                             data-text-background-option={b.id}
-                            onClick={() => update({ textBackground: b.id })}
+                            onClick={() => onChange({ textBackground: b.id })}
                             className={`no-drag aspect-square rounded-[12px] flex items-center justify-center text-[13px] font-bold transition-[box-shadow] ${on ? 'ring-2 ring-blue-400 ring-offset-2 ring-offset-[#121212]' : 'ring-1 ring-white/15'}`}
                             style={{ background: b.color, color: ink }}
                         >

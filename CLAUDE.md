@@ -32,6 +32,7 @@ Several areas often meet (e.g. a new drawer opened from the profile = `drawers.m
 - **A failed API call throws**, never returns empty (*Adding a new API call* below).
 - **Only real data**: the owner wants nothing invented or faked in the app.
 - **Show mockups before design changes**; text inside the app is in English.
+- **Prop names** (2026-12-19): a callback prop is always `onX` (`onClose`, `onUserClick`, `onTagClick`, `onHandleClick`, `onFeedInfo`; a changed value `onXChange`), never `handleX` / `setX` (those are the names of the functions inside a component); open flags are `isOpen`; a store setter is read from `useStoreSetters()`, not passed down.
 
 ## Setup
 

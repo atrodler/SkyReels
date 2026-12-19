@@ -1,5 +1,6 @@
 import React from 'react';
 import NavButton from './NavButton';
+import { useStoreSetters } from '../store/useAppStore';
 
 interface AppDockProps {
    activeIndex: number | string;
@@ -8,22 +9,10 @@ interface AppDockProps {
     *  login screen collapses it. */
    keepSpace?: boolean;
    headerDockTransition: string;
-   scrollToPage: (index: number, immediate?: boolean) => void;
-   setCreateModalOpen: (open: boolean) => void;
-   setIsPaused: (paused: boolean) => void;
-   profileSelectedPost: any;
-   setProfileSelectedPost: (post: any) => void;
-   profileUser: any;
-   setProfileUser: (user: any) => void;
-   viewingUser: any;
-   setViewingUser: (user: any) => void;
-   isChatOpen: boolean;
+   /** Go to another page of the app. */
+   onGoToPage: (index: number, immediate?: boolean) => void;
    /** Red dot on Messages. */
    hasUnreadChats?: boolean;
-   onChatClose: () => void;
-   onReloadHome: () => void;
-   previousTabIndex: number | null;
-   onRestorePreviousTab: () => void;
    searchTabRef: React.RefObject<any>;
    onDockSameTap: (index: number) => void;
 }
@@ -33,38 +22,15 @@ const AppDock: React.FC<AppDockProps> = ({
    shouldHideBottomNav,
    keepSpace = true,
    headerDockTransition,
-   scrollToPage,
-   setCreateModalOpen,
-   setIsPaused,
-   profileSelectedPost,
-   setProfileSelectedPost,
-   profileUser,
-   setProfileUser,
-   viewingUser,
-   setViewingUser,
-   isChatOpen,
+   onGoToPage,
    hasUnreadChats = false,
-   onChatClose,
-   onReloadHome,
-   previousTabIndex,
-   onRestorePreviousTab,
    searchTabRef,
    onDockSameTap,
 }) => {
+   const { setCreateModalOpen, setIsPaused } = useStoreSetters();
    const sharedNavProps = {
       activeIndex: activeIndex as number,
-      profileSelectedPost,
-      profileUser,
-      viewingUser,
-      isChatOpen,
-      onSetProfileSelectedPost: setProfileSelectedPost,
-      onSetProfileUser: setProfileUser,
-      onSetViewingUser: setViewingUser,
-      onChatClose,
-      onScrollToPage: scrollToPage,
-      onReloadHome,
-      previousTabIndex,
-      onRestorePreviousTab,
+      onGoToPage,
       onDockSameTap,
    };
 
@@ -115,11 +81,11 @@ const AppDock: React.FC<AppDockProps> = ({
             <NavButton
                {...sharedNavProps}
                index={1}
-               onScrollToPage={(i, imm) => {
+               onGoToPage={(i, imm) => {
                   if (activeIndex === 1) {
                      searchTabRef?.current?.scrollToTop();
                   } else {
-                     scrollToPage(i, imm ?? true);
+                     onGoToPage(i, imm ?? true);
                   }
                }}
                onOpenCreate={() => { }}
@@ -127,7 +93,7 @@ const AppDock: React.FC<AppDockProps> = ({
             <NavButton
                {...sharedNavProps}
                index={'CREATE'}
-               onScrollToPage={(i) => scrollToPage(i, true)}
+               onGoToPage={(i) => onGoToPage(i, true)}
                onOpenCreate={() => {
                   setIsPaused(true);
                   setCreateModalOpen(true);

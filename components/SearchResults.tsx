@@ -127,9 +127,9 @@ export const SearchHistory: React.FC<{ onSearch: (q: string) => void; onOpenUser
 export const SearchSuggestions: React.FC<{
     query: string;
     onSearch: (q: string) => void;
-    onOpenUser: (user: User) => void;
+    onUserClick: (user: User) => void;
     onOpenFeed: (feed: any) => void;
-}> = ({ query, onSearch, onOpenUser, onOpenFeed }) => {
+}> = ({ query, onSearch, onUserClick, onOpenFeed }) => {
     const history = useSearchHistory();
     const [people, setPeople] = useState<User[]>([]);
     const [feeds, setFeeds] = useState<any[]>([]);
@@ -171,7 +171,7 @@ export const SearchSuggestions: React.FC<{
             {people.length > 0 && (
                 <div className={box}>
                     {people.map((u) => (
-                        <div key={u.id} data-suggested-user role="button" onClick={() => onOpenUser(u)} className={`${row} cursor-pointer active:bg-white/5`}>
+                        <div key={u.id} data-suggested-user role="button" onClick={() => onUserClick(u)} className={`${row} cursor-pointer active:bg-white/5`}>
                             <RowIcon name="User" />
                             <div className="flex-1 min-w-0">
                                 <div className="text-[13px] font-bold leading-tight truncate"><Highlight text={u.displayName} query={q} /></div>
@@ -282,9 +282,9 @@ export const FeedResult: React.FC<{ feed: any; saved: boolean; onOpen: () => voi
 
 /** A post: its still picture (▶ for a video, 1/n for several photos; a text icon for text only) · @handle + day · text. */
 /** Taps on a post's @mentions and #tags (links open in the browser). */
-export type TextLinks = { onHandle?: (handle: string) => void; onTag?: (tag: string) => void };
+export type TextLinks = { onHandleClick?: (handle: string) => void; onTagClick?: (tag: string) => void };
 
-export const PostResult: React.FC<{ post: Post; onOpen: () => void; blurred?: boolean } & TextLinks> = ({ post, onOpen, blurred, onHandle, onTag }) => {
+export const PostResult: React.FC<{ post: Post; onOpen: () => void; blurred?: boolean } & TextLinks> = ({ post, onOpen, blurred, onHandleClick, onTagClick }) => {
     const [broken, setBroken] = useState(false);
     const pic = post.thumbUrl || post.imageUrl;
     const count = post.images?.length ?? 0;
@@ -308,7 +308,7 @@ export const PostResult: React.FC<{ post: Post; onOpen: () => void; blurred?: bo
                     <span data-post-date className="text-[10px] text-zinc-500 font-semibold flex-shrink-0">{dayAndAgo(post.createdAt)}</span>
                 </div>
                 <Handle handle={post.author.handle} />
-                <div data-post-text className="text-[11.5px] leading-[15px] text-zinc-300 line-clamp-2 break-words">{post.text ? linkifyText(post.text, onHandle, post.facets, onTag) : '\u00a0'}</div>
+                <div data-post-text className="text-[11.5px] leading-[15px] text-zinc-300 line-clamp-2 break-words">{post.text ? linkifyText(post.text, onHandleClick, post.facets, onTagClick) : '\u00a0'}</div>
             </div>
         </div>
     );
