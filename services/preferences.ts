@@ -1,5 +1,11 @@
-import type { BskyPreferences, AppBskyActorDefs } from '@atproto/api';
+import type { BskyPreferences, AppBskyActorDefs, AppBskyLabelerDefs } from '@atproto/api';
 import { agent } from './atp';
+
+/** Bluesky answered that the record isn't there (nothing saved yet: its defaults apply). */
+const isRecordNotFound = (e: unknown) => {
+    const err = e as { error?: string; message?: string } | null | undefined;
+    return err?.error === 'RecordNotFound' || /could not locate record/i.test(err?.message || '');
+};
 
 /**
  * Account settings stored on Bluesky (they sync with the official app and any
@@ -78,9 +84,9 @@ export const setPostInteractionDefaults = async (current: AppBskyActorDefs.PostI
     requireSession();
     const threadgateAllowRules = changes.replies !== undefined ? rulesFromReplyAudience(changes.replies) : current.threadgateAllowRules;
     const postgateEmbeddingRules = changes.allowQuotes !== undefined
-        ? (changes.allowQuotes ? [] : [{ $type: 'app.bsky.feed.postgate#disableRule' }])
+        ? (changes.allowQuotes ? [] : [{ $type: 'app.bsky.feed.postgate#disableRule' as const }])
         : current.postgateEmbeddingRules;
-    await agent.setPostInteractionSettings({ threadgateAllowRules: threadgateAllowRules as any, postgateEmbeddingRules: postgateEmbeddingRules as any });
+    await agent.setPostInteractionSettings({ threadgateAllowRules, postgateEmbeddingRules });
 };
 
 // -- Notification preferences (app.bsky.notification, server-side filters + push) --
@@ -95,7 +101,7 @@ export const fetchNotificationPreferences = async (): Promise<NotificationPrefs>
 
 export const saveNotificationPreference = async (key: string, value: { include?: string; list?: boolean; push?: boolean }): Promise<NotificationPrefs> => {
     requireSession();
-    const res = await agent.app.bsky.notification.putPreferencesV2({ [key]: value } as any);
+    const res = await agent.app.bsky.notification.putPreferencesV2({ [key]: value });
     return res.data.preferences as unknown as NotificationPrefs;
 };
 
@@ -111,7 +117,7 @@ export const fetchChatNotificationPreferences = async (): Promise<ChatNotificati
 
 export const saveChatNotificationPreference = async (key: 'chat' | 'chatRequest', value: { include: string; push: boolean }): Promise<ChatNotificationPrefs> => {
     requireSession();
-    const res = await agent.chat.bsky.notification.putPreferences({ [key]: value } as any, CHAT_PROXY);
+    const res = await agent.chat.bsky.notification.putPreferences({ [key]: value }, CHAT_PROXY);
     return res.data.preferences as unknown as ChatNotificationPrefs;
 };
 
@@ -123,10 +129,10 @@ export const fetchChatDeclaration = async (): Promise<ChatDeclaration> => {
     const session = requireSession();
     try {
         const { data } = await agent.com.atproto.repo.getRecord({ repo: session.did, collection: 'chat.bsky.actor.declaration', rkey: 'self' });
-        const value = data.value as any;
+        const value = data.value as { allowIncoming?: ChatAudience; allowGroupInvites?: ChatAudience };
         return { allowIncoming: value?.allowIncoming ?? 'following', allowGroupInvites: value?.allowGroupInvites ?? value?.allowIncoming ?? 'following' };
-    } catch (e: any) {
-        if (e?.error === 'RecordNotFound' || /could not locate record/i.test(e?.message || '')) {
+    } catch (e) {
+        if (isRecordNotFound(e)) {
             return { allowIncoming: 'following', allowGroupInvites: 'following' };
         }
         throw e;
@@ -150,7 +156,7 @@ export const saveChatDeclaration = async (current: ChatDeclaration, changes: Par
 /** Following feed: hide replies with fewer likes than this (0 = off). */
 export const setHideRepliesByLikeCount = async (count: number) => {
     requireSession();
-    await agent.setFeedViewPrefs('home', { hideRepliesByLikeCount: count > 0 ? count : undefined } as any);
+    await agent.setFeedViewPrefs('home', { hideRepliesByLikeCount: count > 0 ? count : undefined });
 };
 
 export const setBirthDate = async (birthDate: string) => { requireSession(); await agent.setPersonalDetails({ birthDate }); };
@@ -180,7 +186,7 @@ export const fetchLabelers = async (dids: string[]) => {
     requireSession();
     if (dids.length === 0) return [];
     const res = await agent.app.bsky.labeler.getServices({ dids, detailed: true });
-    return res.data.views as any[];
+    return res.data.views as AppBskyLabelerDefs.LabelerViewDetailed[];
 };
 
 export const addLabeler = async (did: string) => { requireSession(); await agent.addLabeler(did); };
@@ -196,7 +202,7 @@ export const findLabeler = async (handleOrDid: string) => {
     const input = handleOrDid.trim().replace(/^@/, '');
     const did = input.startsWith('did:') ? input : (await agent.resolveHandle({ handle: input })).data.did;
     const res = await agent.app.bsky.labeler.getServices({ dids: [did], detailed: true });
-    return (res.data.views[0] as any) ?? null;
+    return (res.data.views[0] as AppBskyLabelerDefs.LabelerViewDetailed | undefined) ?? null;
 };
 
 // -- Muted / blocked accounts and moderation lists --------------------------
@@ -224,9 +230,9 @@ export const fetchActivityDeclaration = async (): Promise<SubscriptionAudience> 
     const session = requireSession();
     try {
         const { data } = await agent.com.atproto.repo.getRecord({ repo: session.did, collection: 'app.bsky.notification.declaration', rkey: 'self' });
-        return ((data.value as any)?.allowSubscriptions ?? 'followers') as SubscriptionAudience;
-    } catch (e: any) {
-        if (e?.error === 'RecordNotFound' || /could not locate record/i.test(e?.message || '')) return 'followers';
+        return ((data.value as { allowSubscriptions?: SubscriptionAudience })?.allowSubscriptions ?? 'followers');
+    } catch (e) {
+        if (isRecordNotFound(e)) return 'followers';
         throw e;
     }
 };
@@ -259,21 +265,22 @@ export const fetchHiddenFromLoggedOut = async (): Promise<boolean> => {
     const session = requireSession();
     try {
         const { data } = await agent.com.atproto.repo.getRecord({ repo: session.did, collection: 'app.bsky.actor.profile', rkey: 'self' });
-        const labels = (data.value as any)?.labels?.values ?? [];
-        return labels.some((l: any) => l.val === NO_UNAUTHENTICATED);
-    } catch (e: any) {
-        if (e?.error === 'RecordNotFound' || /could not locate record/i.test(e?.message || '')) return false;
+        const labels = (data.value as { labels?: { values?: { val: string }[] } })?.labels?.values ?? [];
+        return labels.some((l) => l.val === NO_UNAUTHENTICATED);
+    } catch (e) {
+        if (isRecordNotFound(e)) return false;
         throw e;
     }
 };
 
 export const setHiddenFromLoggedOut = async (hidden: boolean) => {
     requireSession();
-    await agent.upsertProfile((existing: any) => {
+    await agent.upsertProfile((existing) => {
         const profile = { ...(existing ?? {}) };
-        const others = (profile.labels?.values ?? []).filter((l: any) => l.val !== NO_UNAUTHENTICATED);
+        const labels = profile.labels as { values?: { val: string }[] } | undefined;
+        const others = (labels?.values ?? []).filter((l) => l.val !== NO_UNAUTHENTICATED);
         const values = hidden ? [...others, { val: NO_UNAUTHENTICATED }] : others;
-        profile.labels = values.length ? { $type: 'com.atproto.label.defs#selfLabels', values } : undefined;
+        profile.labels = values.length ? { $type: 'com.atproto.label.defs#selfLabels' as const, values } : undefined;
         return profile;
     });
 };
@@ -307,5 +314,5 @@ export const confirmEmail = async (email: string, token: string) => { requireSes
 export const exportRepository = async (): Promise<Blob> => {
     const session = requireSession();
     const { data } = await agent.com.atproto.sync.getRepo({ did: session.did });
-    return new Blob([data as any], { type: 'application/vnd.ipld.car' });
+    return new Blob([data as BlobPart], { type: 'application/vnd.ipld.car' });
 };

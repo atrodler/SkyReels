@@ -46,15 +46,21 @@ const locale = () => {
 
 type Media = { url: string; width: number; height: number };
 /** One format, in either of the shapes KLIPY answers with ({url, dims:[w,h]} or {url, width, height}). */
-const media = (m: any): Media | null => {
+/** A format as KLIPY sends it: a bare address, or an object with the address and the size. */
+type KlipyMedia = string | { url?: string; dims?: number[]; width?: number; height?: number } | null | undefined;
+type KlipyFormats = Record<string, KlipyMedia>;
+/** One GIF as KLIPY answers it (Tenor-style `media_formats`, or its own `file` by size). */
+type KlipyGif = { id?: string | number; title?: string; content_description?: string; media_formats?: KlipyFormats; file?: Record<string, KlipyFormats | undefined> } | null | undefined;
+const media = (m: KlipyMedia): Media | null => {
     const url = typeof m === 'string' ? m : m?.url;
     if (!url) return null;
-    const [w, h] = Array.isArray(m?.dims) ? m.dims : [m?.width, m?.height];
+    const o = typeof m === 'string' ? undefined : m;
+    const [w, h] = Array.isArray(o?.dims) ? o.dims : [o?.width, o?.height];
     return { url, width: Number(w) || 0, height: Number(h) || 0 };
 };
 
-const mapGif = (g: any): Gif | null => {
-    const f = g?.media_formats ?? {};
+const mapGif = (g: KlipyGif): Gif | null => {
+    const f: KlipyFormats = g?.media_formats ?? {};
     const file = g?.file ?? {};
     const big = media(f.mediumgif) ?? media(f.gif) ?? media(file.md?.gif) ?? media(file.hd?.gif);
     const small = media(f.tinygif) ?? media(file.sm?.gif) ?? media(file.sm?.webp) ?? big;
@@ -62,8 +68,8 @@ const mapGif = (g: any): Gif | null => {
     if (g?.id == null || !big || !small) return null;
     const size = big.width && big.height ? big : small;
     return {
-        id: String(g.id),
-        title: String(g.title || g.content_description || '').trim(),
+        id: String(g!.id),
+        title: String(g!.title || g!.content_description || '').trim(),
         preview: small.url,
         url: big.url,
         still: still?.url || small.url,

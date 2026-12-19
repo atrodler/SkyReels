@@ -1,7 +1,7 @@
 import { avatarOr } from '../utils/defaultAvatar';
 import { User, Post, Comment, CommentMedia, QuoteTarget } from '../types';
 
-export const formatRelativeTime = (dateString: string) => {
+export const formatRelativeTime = (dateString: string | undefined) => {
    if (!dateString) return '';
    const date = new Date(dateString);
    const now = new Date();
@@ -19,7 +19,7 @@ export const formatRelativeTime = (dateString: string) => {
 };
 
 /** "2h", "3d", "now": short times (comments drawer, a profile's Replies). Takes an ISO date, a Date or text already relative. */
-export const shortTime = (value: any) => {
+export const shortTime = (value: string | Date | null | undefined) => {
    const iso = value instanceof Date ? value.toISOString() : String(value || '');
    if (!/^\d{4}-\d{2}-\d{2}T/.test(iso)) return iso.replace(' ago', '').replace('just now', 'now');
    return formatRelativeTime(iso).replace(' ago', '').replace('just now', 'now');
@@ -65,7 +65,82 @@ export const compactNumber = (n: number) => n < 1000 ? String(n)
    : n < 1_000_000 ? `${(n / 1000).toFixed(n < 10_000 ? 1 : 0).replace(/\.0$/, '')}K`
    : `${(n / 1_000_000).toFixed(1).replace(/\.0$/, '')}M`;
 
-export const mapProfileToUser = (profile: any): User => ({
+/** What the mappers read from a profile Bluesky sends (any of its profile views, also a chat member). */
+export interface RawProfile {
+   did: string;
+   handle: string;
+   displayName?: string;
+   avatar?: string;
+   banner?: string;
+   description?: string;
+   followersCount?: number;
+   followsCount?: number;
+   postsCount?: number;
+   viewer?: User['viewer'];
+   associated?: { chat?: { allowIncoming?: string } };
+   labels?: User['labels'];
+}
+
+type Ratio = { width: number; height: number };
+/** What the mappers read from an embed view; Bluesky sends one of several kinds, told apart by `$type`. */
+interface RawEmbed {
+   $type?: string;
+   /** Video (Bluesky always sends its playlist). */
+   playlist: string;
+   thumbnail?: string;
+   alt?: string;
+   aspectRatio?: Ratio;
+   /** Pictures. */
+   images?: { thumb: string; fullsize: string; alt: string; aspectRatio?: Ratio }[];
+   /** A link card. */
+   external?: { uri: string; title: string; description: string; thumb?: string };
+   /** A quote with media: the media. */
+   media?: RawEmbed;
+   /** A quote: what it points at. */
+   record?: RawEmbedRecord;
+}
+/** What a quote points at: a post (`#viewRecord`), a gone one, a feed, a list, a starter pack; in a quote with media,
+ *  one more level (`record.record`). */
+interface RawEmbedRecord extends Partial<Omit<RawPost, 'record'>> {
+   $type?: string;
+   value?: unknown;
+   displayName?: string;
+   name?: string;
+   avatar?: string;
+   likeCount?: number;
+   creator?: { handle?: string };
+   record?: RawEmbedRecord;
+}
+/** What the mappers read from a post's record (Bluesky types it as an open object). */
+interface RawPostRecord {
+   text?: string;
+   facets?: Post['facets'];
+   langs?: unknown;
+   createdAt?: string;
+   reply?: { parent?: { uri?: unknown } };
+}
+/** A post as Bluesky sends it (`PostView`), or a quoted one (`viewRecord`, its `value` given as `record`). */
+export interface RawPost {
+   uri: string;
+   cid: string;
+   author: RawProfile;
+   record?: unknown;
+   embed?: unknown;
+   embeds?: unknown[];
+   likeCount?: number;
+   replyCount?: number;
+   repostCount?: number;
+   viewer?: { like?: string; repost?: string; bookmarked?: boolean };
+   labels?: { val: string }[];
+}
+/** One node of a thread (`getPostThread`): a post with its replies, or a missing / blocked one. */
+export interface RawThreadNode {
+   post?: RawPost;
+   parent?: unknown;
+   replies?: unknown[];
+}
+
+export const mapProfileToUser = (profile: RawProfile): User => ({
    id: profile.did,
    handle: profile.handle,
    displayName: profile.displayName || profile.handle,
@@ -83,7 +158,7 @@ export const mapProfileToUser = (profile: any): User => ({
 
 /** What a quote embed points at when it isn't a readable post: a post that is gone (deleted, from a
  *  blocked account, or detached by its author) or a feed / list / starter pack shared like a quote. */
-const quoteTargetOf = (embed: any): QuoteTarget | undefined => {
+const quoteTargetOf = (embed: RawEmbed | null): QuoteTarget | undefined => {
    const view = embed?.$type === 'app.bsky.embed.record#view' ? embed.record
       : embed?.$type === 'app.bsky.embed.recordWithMedia#view' ? embed.record?.record : undefined;
    switch (view?.$type) {
@@ -91,11 +166,11 @@ const quoteTargetOf = (embed: any): QuoteTarget | undefined => {
       case 'app.bsky.embed.record#viewBlocked': return { kind: 'gone', reason: 'blocked' };
       case 'app.bsky.embed.record#viewDetached': return { kind: 'gone', reason: 'detached' };
       case 'app.bsky.feed.defs#generatorView':
-         return { kind: 'feed', uri: view.uri, name: view.displayName || 'Feed', by: view.creator?.handle, avatar: view.avatar, likes: view.likeCount };
+         return { kind: 'feed', uri: view.uri!, name: view.displayName || 'Feed', by: view.creator?.handle, avatar: view.avatar, likes: view.likeCount };
       case 'app.bsky.graph.defs#listView':
-         return { kind: 'list', uri: view.uri, name: view.name || 'List', by: view.creator?.handle, avatar: view.avatar };
+         return { kind: 'list', uri: view.uri!, name: view.name || 'List', by: view.creator?.handle, avatar: view.avatar };
       case 'app.bsky.graph.defs#starterPackViewBasic':
-         return { kind: 'pack', uri: view.uri, name: view.record?.name || 'Starter pack', by: view.creator?.handle };
+         return { kind: 'pack', uri: view.uri!, name: view.record?.name || 'Starter pack', by: view.creator?.handle };
       default: return undefined;
    }
 };
@@ -106,8 +181,8 @@ const quoteTargetOf = (embed: any): QuoteTarget | undefined => {
  *  of its own, media is promoted from the quoted post so the feed always
  *  has something visual to show. `aspectRatio` is extracted here so the UI
  *  can pre-size containers before the media loads (zero layout shift). */
-export const mapPostToLocal = (postView: any): Post => {
-   const record = postView.record as any;
+export const mapPostToLocal = (postView: RawPost): Post => {
+   const record = postView.record as RawPostRecord;
    let imageUrl = '';
    let thumbUrl = '';
    let videoUrl = '';
@@ -119,7 +194,7 @@ export const mapPostToLocal = (postView: any): Post => {
 
    // viewRecord (quoted post) uses `embeds[]` (array) instead of `embed` (singular).
    // Normalize to a single `embed` field so all downstream checks work uniformly.
-   const embed = postView.embed ?? postView.embeds?.[0] ?? null;
+   const embed = (postView.embed ?? postView.embeds?.[0] ?? null) as RawEmbed | null;
 
    // --- Extract video embed ---
    // Video can live directly on embed (plain video post) OR under embed.media
@@ -133,8 +208,8 @@ export const mapPostToLocal = (postView: any): Post => {
          : null;
    if (videoEmbed) {
       videoUrl = videoEmbed.playlist;
-      imageUrl = videoEmbed.thumbnail;
-      thumbUrl = videoEmbed.thumbnail;
+      imageUrl = videoEmbed.thumbnail!;
+      thumbUrl = videoEmbed.thumbnail!;
       if (videoEmbed.aspectRatio) {
          aspectRatio = videoEmbed.aspectRatio.width / videoEmbed.aspectRatio.height;
       }
@@ -149,11 +224,11 @@ export const mapPostToLocal = (postView: any): Post => {
 
       if (embedImages && embedImages.length > 0) {
          // Collect all image URLs and alt text for gallery support
-         const shown = embedImages.filter((img: any) => img.fullsize || img.thumb);
-         images = shown.map((img: any) => img.fullsize || img.thumb);
-         imageThumbs = shown.map((img: any) => img.thumb || img.fullsize);
-         imageRatios = shown.map((img: any) => img.aspectRatio?.width > 0 && img.aspectRatio?.height > 0 ? img.aspectRatio.width / img.aspectRatio.height : undefined);
-         imageAlts = embedImages.map((img: any) => img.alt || '');
+         const shown = embedImages.filter((img) => img.fullsize || img.thumb);
+         images = shown.map((img) => img.fullsize || img.thumb);
+         imageThumbs = shown.map((img) => img.thumb || img.fullsize);
+         imageRatios = shown.map((img) => (img.aspectRatio?.width ?? 0) > 0 && (img.aspectRatio?.height ?? 0) > 0 ? img.aspectRatio!.width / img.aspectRatio!.height : undefined);
+         imageAlts = embedImages.map((img) => img.alt || '');
          imageUrl = imageUrl || images[0];
          thumbUrl = thumbUrl || embedImages[0].thumb || images[0];
          if (!aspectRatio && embedImages[0].aspectRatio) {
@@ -175,12 +250,12 @@ export const mapPostToLocal = (postView: any): Post => {
          embed.record?.$type === 'app.bsky.embed.record#viewRecord'
       ) {
          const quotedView = embed.record;
-         quotedPost = mapPostToLocal({ ...quotedView, record: quotedView.value });
+         quotedPost = mapPostToLocal({ ...quotedView, record: quotedView.value } as RawPost);
          // record#view = quote with no own media; media will be promoted from quotedPost below
       } else if (embed.$type === 'app.bsky.embed.recordWithMedia#view') {
          const innerRecord = embed.record?.record;
          if (innerRecord && innerRecord.$type === 'app.bsky.embed.record#viewRecord') {
-            quotedPost = mapPostToLocal({ ...innerRecord, record: innerRecord.value });
+            quotedPost = mapPostToLocal({ ...innerRecord, record: innerRecord.value } as RawPost);
          }
          // recordWithMedia = quoting user provided their own video/images alongside the quote
          quoterHasOwnMedia = true;
@@ -227,7 +302,7 @@ export const mapPostToLocal = (postView: any): Post => {
       likesCount: postView.likeCount || 0,
       commentsCount: postView.replyCount || 0,
       sharesCount: postView.repostCount || 0,
-      createdAt: record.createdAt,
+      createdAt: record.createdAt!,
       isLiked: !!postView.viewer?.like,
       likeUri: postView.viewer?.like,
       isBookmarked: !!postView.viewer?.bookmarked,
@@ -239,17 +314,17 @@ export const mapPostToLocal = (postView: any): Post => {
       ...(typeof record.reply?.parent?.uri === 'string' && record.reply.parent.uri.startsWith('at://')
          ? { replyToDid: record.reply.parent.uri.slice(5).split('/')[0] } : {}),
       tags: [],
-      labels: postView.labels?.map((l: any) => l.val) || [],
+      labels: postView.labels?.map((l) => l.val) || [],
       raw: postView,
    };
 };
 
 /** The photos / video / GIF of a post view's embed (also the media of a quote with media). */
-const commentMediaOf = (embed: any): CommentMedia[] => {
+const commentMediaOf = (embed: RawEmbed | undefined): CommentMedia[] => {
    if (!embed) return [];
    const media = embed.$type === 'app.bsky.embed.recordWithMedia#view' ? embed.media : embed;
    if (media?.$type === 'app.bsky.embed.images#view') {
-      return (media.images || []).map((img: any) => ({
+      return (media.images || []).map((img) => ({
          kind: 'image' as const, thumb: img.thumb || img.fullsize, url: img.fullsize || img.thumb, alt: img.alt || undefined,
          aspectRatio: img.aspectRatio ? img.aspectRatio.width / img.aspectRatio.height : undefined,
       }));
@@ -261,7 +336,7 @@ const commentMediaOf = (embed: any): CommentMedia[] => {
    const ext = media?.$type === 'app.bsky.embed.external#view' ? media.external : null;
    const shown = ext?.uri ? externalImageOf(ext.uri) : null;
    if (shown) {
-      return [{ kind: shown.gif ? 'gif' : 'image', thumb: ext.thumb || shown.url, url: shown.url, alt: ext.title || undefined, aspectRatio: shown.aspectRatio }];
+      return [{ kind: shown.gif ? 'gif' : 'image', thumb: ext!.thumb || shown.url, url: shown.url, alt: ext!.title || undefined, aspectRatio: shown.aspectRatio }];
    }
    return [];
 };
@@ -297,30 +372,31 @@ const externalImageOf = (uri: string): { url: string; gif: boolean; aspectRatio?
 };
 
 /** A post quoted in a reply's embed: the post, null if it can't be shown, undefined if none. */
-const commentQuoteOf = (embed: any): Post | null | undefined => {
+const commentQuoteOf = (embed: RawEmbed | undefined): Post | null | undefined => {
    const rec = embed?.$type === 'app.bsky.embed.record#view' ? embed.record
       : embed?.$type === 'app.bsky.embed.recordWithMedia#view' ? embed.record?.record : undefined;
    if (!rec) return undefined;
    if (rec.$type === 'app.bsky.embed.record#viewRecord') {
-      try { return mapPostToLocal({ ...rec, record: rec.value }); } catch { return null; }
+      try { return mapPostToLocal({ ...rec, record: rec.value } as RawPost); } catch { return null; }
    }
    if (/#view(NotFound|Blocked|Detached)$/.test(rec.$type || '')) return null;
    return undefined; // a feed, list... quoted: not a post
 };
 
-const isThreadPost = (node: any) => !!node?.post?.record && !!node?.post?.author;
+const isThreadPost = (node: unknown): node is RawThreadNode => !!(node as RawThreadNode | undefined)?.post?.record && !!(node as RawThreadNode | undefined)?.post?.author;
 
-export const mapComment = (threadView: any): Comment => {
-   const post = threadView.post;
-   const record = post.record as any;
-   const media = commentMediaOf(post.embed);
-   const ext = post.embed?.$type === 'app.bsky.embed.external#view' && media.length === 0 ? post.embed.external : null;
+export const mapComment = (threadView: RawThreadNode): Comment => {
+   const post = threadView.post!;
+   const record = post.record as RawPostRecord;
+   const embed = post.embed as RawEmbed | undefined;
+   const media = commentMediaOf(embed);
+   const ext = embed?.$type === 'app.bsky.embed.external#view' && media.length === 0 ? embed.external : null;
    return {
       id: post.uri,
       uri: post.uri,
       cid: post.cid,
       author: mapProfileToUser(post.author),
-      text: record.text,
+      text: record.text!,
       facets: record.facets,
       createdAt: formatRelativeTime(record.createdAt),
       createdIso: record.createdAt,
@@ -331,9 +407,9 @@ export const mapComment = (threadView: any): Comment => {
       media: media.length ? media : undefined,
       imageUrl: media[0]?.thumb,
       external: ext?.uri ? { uri: ext.uri, title: ext.title || ext.uri, description: ext.description || undefined, thumb: ext.thumb || undefined } : undefined,
-      quote: commentQuoteOf(post.embed),
+      quote: commentQuoteOf(embed),
       raw: post,
       // Deleted / blocked replies come as other kinds of nodes: left out.
-      replies: (threadView.replies || []).filter(isThreadPost).map((r: any) => mapComment(r)),
+      replies: (threadView.replies || []).filter(isThreadPost).map((r) => mapComment(r)),
    };
 };

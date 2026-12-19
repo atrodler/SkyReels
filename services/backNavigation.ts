@@ -58,7 +58,7 @@ export interface BackStateOptions<T> {
     transient?: boolean;
 }
 
-interface Saved { kind: BackStateKind; key: string; value: any; tab?: number; transient?: boolean }
+interface Saved { kind: BackStateKind; key: string; value: unknown; tab?: number; transient?: boolean }
 type Step = Map<string, Saved>;
 
 export const TAB_STATE_ID = 'tab';
@@ -75,6 +75,7 @@ const EXIT_HINT_MS = 2500;
 const MERGE_WINDOW_MS = 3000;
 const TRAVERSAL_TIMEOUT_MS = 1000;
 
+// `any` on purpose: each state keeps its own kind of value (a number, a user, a post...) and gets it back in `restore`.
 const registry = new Map<string, BackStateOptions<any>>();
 const steps: Step[] = [];
 const exitHintListeners = new Set<(visible: boolean) => void>();
@@ -90,15 +91,18 @@ let exitTimer: ReturnType<typeof setTimeout> | undefined;
 let lastInputAt = 0;
 let pageSwitchAt = -Infinity;
 /** Each page's own steps, as they were when it was left (by page number). */
-const pageSteps = new Map<number, Step[]>();
+const pageSteps = new Map<number | undefined, Step[]>();
 let lastOp: { type: 'none' | 'push' | 'pop' | 'restore'; at: number } = { type: 'none', at: 0 };
 
 /** Chrome on Android with CloseWatcher: steps live in the app, not in the history. */
 const useWatcher = typeof window !== 'undefined'
-    && typeof (window as any).CloseWatcher === 'function'
+    && typeof (window as WindowWithWatcher).CloseWatcher === 'function'
     && /Android/i.test(navigator.userAgent)
     && !Capacitor.isNativePlatform();
-let watcher: { destroy: () => void; requestClose: () => void; onclose: (() => void) | null } | null = null;
+type CloseWatcherLike = { destroy: () => void; requestClose: () => void; onclose: (() => void) | null };
+/** CloseWatcher is new (Chrome 120+): not in TypeScript's own list of what a window has yet. */
+type WindowWithWatcher = Window & { CloseWatcher?: new () => CloseWatcherLike; __skyBack?: () => void };
+let watcher: CloseWatcherLike | null = null;
 /** An Escape key also closes a CloseWatcher; the drawers handle Escape themselves. */
 let escapeAt = -Infinity;
 const ESCAPE_WINDOW_MS = 150;
@@ -107,7 +111,7 @@ const ESCAPE_WINDOW_MS = 150;
 const now = () => performance.now();
 const setLastOp = (type: typeof lastOp.type) => { lastOp = { type, at: now() }; };
 
-const depthOf = (state: any): number | undefined =>
+const depthOf = (state: { skyDepth?: unknown } | null | undefined): number | undefined =>
     typeof state?.skyDepth === 'number' ? state.skyDepth : undefined;
 // Keeps whatever else is in the entry: React Router stores its own index there.
 const withDepth = (depth: number) => ({ ...window.history.state, skyDepth: depth });
@@ -118,7 +122,8 @@ const readStep = (): Step => {
     return step;
 };
 
-const tabOf = (step: Step) => step.get(TAB_STATE_ID)?.value;
+/** The page a step is on (the tab state's value is the page number). */
+const tabOf = (step: Step) => step.get(TAB_STATE_ID)?.value as number | undefined;
 
 /** Ids whose visible state differs between two steps. */
 const changedIds = (a: Step, b: Step): string[] => {
@@ -157,7 +162,7 @@ const syncWatcher = () => {
         return;
     }
     if (watcher) return;
-    const created = new (window as any).CloseWatcher();
+    const created = new (window as WindowWithWatcher).CloseWatcher!();
     watcher = created;
     created.onclose = () => {
         if (watcher === created) watcher = null;
@@ -396,7 +401,7 @@ export const startBackNavigation = () => {
         window.history.replaceState(withDepth(0), '');
         syncWatcher();
         // Tests can't press the phone's back: they ask the watcher directly.
-        if (navigator.webdriver) (window as any).__skyBack = () => watcher?.requestClose();
+        if (navigator.webdriver) (window as WindowWithWatcher).__skyBack = () => watcher?.requestClose();
         return;
     }
 

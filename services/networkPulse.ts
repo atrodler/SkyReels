@@ -72,11 +72,12 @@ const sampleAt = (startMs: number): Promise<NetworkSample | null> => new Promise
     };
     const timer = setTimeout(() => finish(false), SAMPLE_TIMEOUT_MS);
     ws.onmessage = (m) => {
-        let e: any;
+        /** One Jetstream event: its time (microseconds) and, for a new record, which kind. */
+        let e: { time_us?: number; kind?: string; commit?: { operation?: string; collection: string } };
         try { e = JSON.parse(m.data as string); } catch { return; }
         if (typeof e.time_us !== 'number') return;
         if (first === null) first = e.time_us;
-        if (e.time_us - first! > SLICE_S * 1e6) { finish(true); return; }
+        if (e.time_us! - first! > SLICE_S * 1e6) { finish(true); return; }
         if (e.kind !== 'commit' || e.commit?.operation !== 'create') return;
         counts.all++;
         const kind = KINDS[e.commit.collection];

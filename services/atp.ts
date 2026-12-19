@@ -1,6 +1,7 @@
 
 import { emptyLookup, feedRuleRefs } from '../utils/feedRules';
 import { Agent, CredentialSession, RichText } from '@atproto/api';
+import type { AppBskyFeedThreadgate, AtpSessionData, BlobRef, AppBskyActorDefs, AppBskyEmbedRecordWithMedia, AppBskyFeedPost, AppBskyRichtextFacet, AppBskyEmbedRecord, AppBskyFeedDefs, AppBskyGraphDefs, AppBskyNotificationListNotifications, AppBskyFeedPostgate, ChatBskyConvoDefs } from '@atproto/api';
 import { Post, User, Comment, Notification, NotificationPost, Conversation, ChatMessage } from '../types';
 import { formatRelativeTime, mapProfileToUser, mapPostToLocal, mapComment } from './mappers';
 import { logger } from './logger';
@@ -39,7 +40,7 @@ class AccountSession implements SessionLike {
     fetchHandler(path: `/${string}`, init?: RequestInit) { return this.current.fetchHandler(path, withDeviceIds(path, init)); }
     /** The account's own server (PDS): where its data lives and video service tokens are made for. */
     async pdsUrl(): Promise<URL> {
-        const c: any = this.current;
+        const c = this.current as SessionLike & { getTokenInfo?: () => Promise<{ aud: string }> };
         if (c instanceof CredentialSession) return c.pdsUrl ?? c.serviceUrl;
         if (typeof c.getTokenInfo === 'function') return new URL((await c.getTokenInfo()).aud); // OAuth: the PDS the tokens are for
         return new URL(SERVICE);
@@ -54,7 +55,7 @@ export const agent = new Agent(accountSession);
 /** What the signed-in session may do with the account (main password, app password or Sign in with Bluesky). */
 export const sessionAccess = (): AccessLevel => {
     if (getStoredSessions().find((s) => s.did === agent.did)?.oauth) return 'oauth';
-    const c: any = accountSession.current;
+    const c = accountSession.current;
     return accessFromJwt(c instanceof CredentialSession ? c.session?.accessJwt : undefined);
 };
 
@@ -112,7 +113,11 @@ const PROXY_CHAT_DID = 'did:web:api.bsky.chat#bsky_chat';
 const SESSIONS_STORAGE_KEY = 'SKYREELS_SESSIONS';
 const ACTIVE_DID_STORAGE_KEY = 'SKYREELS_ACTIVE_DID';
 
-const getStoredSessions = (): any[] => {
+/** An account kept on the device: an app-password session (Bluesky's tokens, renewed as they change) or a
+ *  Sign in with Bluesky one (`oauth: true`; its tokens live in the OAuth library's storage). */
+type StoredSession = { did: string; handle?: string; oauth?: boolean } & Partial<AtpSessionData>;
+
+const getStoredSessions = (): StoredSession[] => {
     try {
         const sessions = localStorage.getItem(SESSIONS_STORAGE_KEY);
         return sessions ? JSON.parse(sessions) : [];
@@ -122,7 +127,7 @@ const getStoredSessions = (): any[] => {
     }
 };
 
-const saveSessions = (sessions: any[]) => {
+const saveSessions = (sessions: StoredSession[]) => {
     localStorage.setItem(SESSIONS_STORAGE_KEY, JSON.stringify(sessions));
 };
 
@@ -161,7 +166,7 @@ export const resumeSession = async () => {
             } else {
                 const password = passwordSession();
                 accountSession.current = password;
-                await password.resumeSession(session);
+                await password.resumeSession(session as AtpSessionData);
             }
             setActiveDid(session.did);
             return true;
@@ -206,8 +211,9 @@ export const loginToBluesky = async (identifier: string, password: string, authF
             setActiveDid(res.data.did);
         }
         return res;
-    } catch (e: any) {
-        throw Object.assign(new Error(e.message || "Login failed"), { error: e?.error });
+    } catch (e) {
+        const err = e as ErrorLike;
+        throw Object.assign(new Error(err!.message || "Login failed"), { error: err?.error });
     }
 };
 
@@ -222,7 +228,7 @@ export const switchAccount = async (did: string) => {
 
     try {
         if (target.oauth) await oauth.restoreSession(did);
-        else await passwordSession().resumeSession(target);
+        else await passwordSession().resumeSession(target as AtpSessionData);
         setActiveDid(did);
         return true;
     } catch (e) {
@@ -278,9 +284,13 @@ export const getProfile = async (handle: string): Promise<User | null> => {
     }
 }
 
+/** What the code reads from an error Bluesky's client threw (`XRPCError`: status, error name, message). */
+type ErrorLike = { status?: number; error?: string; message?: string } | null | undefined;
+
 /** 'deactivated' / 'suspended' when Bluesky refused a profile for that reason (AccountDeactivated / AccountTakedown). */
-const accountStatusOf = (e: any): User['accountStatus'] | undefined => {
-    const code = `${e?.error || ''} ${e?.message || ''}`;
+const accountStatusOf = (e: unknown): User['accountStatus'] | undefined => {
+    const err = e as ErrorLike;
+    const code = `${err?.error || ''} ${err?.message || ''}`;
     if (/AccountDeactivated|deactivated/i.test(code)) return 'deactivated';
     if (/AccountTakedown|takendown|taken down|suspended/i.test(code)) return 'suspended';
     return undefined;
@@ -330,8 +340,8 @@ export const getCurrentUserProfile = async (): Promise<User | null> => {
  *  authenticated user's Following timeline. */
 /** A reposted reply: the post that starts its thread, so the feed can say "Reply in @x's thread" and open it
  *  (quotes design Q1 case 12, owner 2026-12-16). Bluesky sends the thread's root with the feed item. */
-const withThreadRoot = (p: Post, item: any) => {
-    const root = item.reply?.root;
+const withThreadRoot = (p: Post, item: AppBskyFeedDefs.FeedViewPost) => {
+    const root = item.reply?.root as AppBskyFeedDefs.PostView | undefined;
     if (!item.post?.record?.reply || !root || root.uri === item.post.uri) return;
     if (root.$type === 'app.bsky.feed.defs#postView' || (!root.$type && root.record && root.author)) p.threadRoot = mapPostToLocal(root);
 };
@@ -346,14 +356,14 @@ export const getTimeline = async (cursor?: string, feedUri?: string): Promise<{ 
             cursor: cursor || undefined,
             limit: 20
         }, { headers: await bskyFeedHeaders(feedUri) });
-        const reqId = (res.data as any).reqId as string | undefined;
-        const posts = res.data.feed.map((item: any) => {
+        const reqId = (res.data as { reqId?: string }).reqId;
+        const posts = res.data.feed.map((item) => {
             const p = mapPostToLocal(item.post);
             // Kept so what the user sees / likes is told back to this feed (feedFeedback.ts).
             p.feedOrigin = { feedUri, ...(item.feedContext ? { feedContext: item.feedContext } : {}), ...(reqId ? { reqId } : {}) };
             rememberFeedOrigin(p.uri, p.feedOrigin);
             if (item.reason?.$type === 'app.bsky.feed.defs#reasonRepost') {
-                p.repostedBy = mapProfileToUser(item.reason.by);
+                p.repostedBy = mapProfileToUser((item.reason as AppBskyFeedDefs.ReasonRepost).by);
                 withThreadRoot(p, item);
             }
             return p;
@@ -365,16 +375,16 @@ export const getTimeline = async (cursor?: string, feedUri?: string): Promise<{ 
             limit: 20
         });
         const me = agent.did;
-        const posts = res.data.feed.map((item: any) => {
+        const posts = res.data.feed.map((item) => {
             const p = mapPostToLocal(item.post);
             if (item.reason?.$type === 'app.bsky.feed.defs#reasonRepost') {
-                p.repostedBy = mapProfileToUser(item.reason.by);
+                p.repostedBy = mapProfileToUser((item.reason as AppBskyFeedDefs.ReasonRepost).by);
                 withThreadRoot(p, item);
             }
             // Newest first in "Time": a repost counts from when it was reposted, like in Bluesky.
-            p.feedSortAt = item.reason?.indexedAt || item.post?.indexedAt || item.post?.record?.createdAt;
+            p.feedSortAt = (item.reason as AppBskyFeedDefs.ReasonRepost | undefined)?.indexedAt || item.post?.indexedAt || (item.post?.record as PostRecord | undefined)?.createdAt;
             // Replies: who they answer, for the "hide replies" options of this feed.
-            const parentAuthor = item.reply?.parent?.author ?? (item.post?.record?.reply ? undefined : null);
+            const parentAuthor = (item.reply?.parent as AppBskyFeedDefs.PostView | undefined)?.author ?? (item.post?.record?.reply ? undefined : null);
             if (parentAuthor !== null) {
                 p.feedReply = {
                     parentAuthorDid: parentAuthor?.did,
@@ -391,20 +401,20 @@ export const getAuthorFeed = async (actor: string, filter: string = 'posts_no_re
     if (!agent.did || !actor) return { posts: [] };
     // The Posts tab starts with the pinned post (Bluesky sends it first, marked with reasonPin).
     const res = await agent.getAuthorFeed({ actor, cursor: cursor || undefined, filter, limit: 20, includePins: filter === 'posts_no_replies' });
-    const posts = res.data.feed.map((item: any) => {
+    const posts = res.data.feed.map((item) => {
         const p = mapPostToLocal(item.post);
         if (item.reason?.$type === 'app.bsky.feed.defs#reasonPin') p.isPinned = true;
         if (item.reason?.$type === 'app.bsky.feed.defs#reasonRepost') {
-            p.repostedBy = mapProfileToUser(item.reason.by);
+            p.repostedBy = mapProfileToUser((item.reason as AppBskyFeedDefs.ReasonRepost).by);
             withThreadRoot(p, item);
         }
         // A reply (Replies tab): the post it answers, shown above it. Bluesky sends a notFound /
         // blocked view when that post is gone or hidden from me.
         if (item.post?.record?.reply) {
             const parent = item.reply?.parent, root = item.reply?.root;
-            const isView = (v: any) => !!v && (v.$type === 'app.bsky.feed.defs#postView' || (!v.$type && v.record && v.author));
+            const isView = (v: { $type?: string; record?: unknown; author?: unknown } | undefined): v is AppBskyFeedDefs.PostView => !!v && (v.$type === 'app.bsky.feed.defs#postView' || (!v.$type && !!v.record && !!v.author));
             const parentPost = isView(parent) ? mapPostToLocal(parent) : null;
-            const threadAuthor = isView(root) && parentPost && root.uri !== parent.uri
+            const threadAuthor = isView(root) && parentPost && root.uri !== (parent as AppBskyFeedDefs.PostView).uri
                 ? (root.author?.displayName || root.author?.handle) as string : undefined;
             p.replyParent = { post: parentPost, threadAuthor };
         }
@@ -489,7 +499,9 @@ const VIDEO_SERVICE = 'https://video.bsky.app';
  * server): a service token from my server, the upload, then wait for the job. Returns the blob to
  * embed. Throws (with Bluesky's message) on failure.
  */
-const uploadVideo = async (file: File): Promise<any> => {
+/** What Bluesky's video service answers about an upload job. `blob` is the finished video, as JSON. */
+type VideoJob = { jobId?: string; state?: string; error?: string; message?: string; blob?: BlobRef; jobStatus?: VideoJob };
+const uploadVideo = async (file: File): Promise<BlobRef> => {
     if (!agent.did) throw new Error('Not signed in');
     const did = agent.did;
     const pdsHost = (await accountSession.pdsUrl()).host;
@@ -500,15 +512,15 @@ const uploadVideo = async (file: File): Promise<any> => {
     const up = await fetch(`${VIDEO_SERVICE}/xrpc/app.bsky.video.uploadVideo?did=${encodeURIComponent(did)}&name=${encodeURIComponent(name)}`, {
         method: 'POST', headers: { Authorization: `Bearer ${auth.token}`, 'Content-Type': file.type || 'video/mp4' }, body: file,
     });
-    let job: any = await up.json().catch(() => ({}));
+    let job: VideoJob = await up.json().catch(() => ({}));
     // Uploaded before: the service answers 409 with the same job.
     if (!up.ok && !(up.status === 409 && job?.jobId)) throw new Error(job?.message || 'The video could not be uploaded');
     job = job.jobStatus ?? job;
     for (let i = 0; i < 180 && !job.blob; i++) {
         if (job.state === 'JOB_STATE_FAILED') throw new Error(job.error || job.message || 'The video could not be processed');
         await new Promise((r) => setTimeout(r, 1000));
-        const res = await fetch(`${VIDEO_SERVICE}/xrpc/app.bsky.video.getJobStatus?jobId=${encodeURIComponent(job.jobId)}`);
-        const body = await res.json().catch(() => ({}));
+        const res = await fetch(`${VIDEO_SERVICE}/xrpc/app.bsky.video.getJobStatus?jobId=${encodeURIComponent(job.jobId!)}`);
+        const body: VideoJob = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(body?.message || 'The video could not be processed');
         job = body.jobStatus ?? body;
     }
@@ -521,7 +533,7 @@ const uploadVideo = async (file: File): Promise<any> => {
  *  the record. Quote + images produce a `recordWithMedia` embed. */
 export const createPost = async (
     text: string,
-    facets?: any[],
+    facets?: AppBskyRichtextFacet.Main[],
     reply?: { root: { uri: string, cid: string }, parent: { uri: string, cid: string } },
     quote?: { uri: string, cid: string },
     images?: File[],
@@ -548,8 +560,8 @@ export const createPost = async (
         }
     }
 
-    let embed: any = undefined;
-    let imagesEmbed: any = undefined;
+    let embed: AppBskyFeedPost.Record['embed'] = undefined;
+    let imagesEmbed: AppBskyEmbedRecordWithMedia.Main['media'] | undefined = undefined;
 
     if (media?.video) {
         // Through Bluesky's video service, like the official app; a failure stops the post.
@@ -585,7 +597,7 @@ export const createPost = async (
 
     if (!imagesEmbed && options?.external) {
         const ext = options.external;
-        let thumb: any;
+        let thumb: BlobRef | undefined;
         if (ext.thumbUrl) {
             // The thumbnail is a nicety: the GIF is posted without it if it can't be fetched.
             try {
@@ -604,7 +616,7 @@ export const createPost = async (
 
     if (quote) {
         const recordEmbed = {
-            $type: 'app.bsky.embed.record',
+            $type: 'app.bsky.embed.record' as const,
             record: {
                 uri: quote.uri,
                 cid: quote.cid
@@ -657,18 +669,18 @@ export const createPost = async (
 /** Settings → Posting defaults: who can reply (`undefined` = anyone, [] = nobody, else rules) and quotes. Throws. */
 export const getPostInteractionDefaults = async (): Promise<{ allow?: { $type: string; list?: string }[]; quotes: boolean }> => {
     const prefs = await agent.getPreferences();
-    const s: any = prefs.postInteractionSettings ?? {};
+    const s: { threadgateAllowRules?: { $type: string; list?: string }[]; postgateEmbeddingRules?: { $type?: string }[] } = prefs.postInteractionSettings ?? {};
     return {
         allow: s.threadgateAllowRules,
-        quotes: !(s.postgateEmbeddingRules ?? []).some((r: any) => String(r.$type).endsWith('#disableRule')),
+        quotes: !(s.postgateEmbeddingRules ?? []).some((r) => String(r.$type).endsWith('#disableRule')),
     };
 };
 
 /** Makes these the defaults for new posts (Bluesky's own preference). Throws. */
 export const savePostInteractionDefaults = async (allow: { $type: string; list?: string }[] | undefined, quotes: boolean) => {
     await agent.setPostInteractionSettings({
-        threadgateAllowRules: allow as any,
-        postgateEmbeddingRules: (quotes ? [] : [{ $type: 'app.bsky.feed.postgate#disableRule' }]) as any,
+        threadgateAllowRules: allow as AppBskyFeedThreadgate.Record['allow'],
+        postgateEmbeddingRules: quotes ? [] : [{ $type: 'app.bsky.feed.postgate#disableRule' as const }],
     });
 };
 
@@ -765,7 +777,7 @@ export const updateProfile = async (profileData: { displayName?: string, descrip
             // Profile record might not exist yet
         }
 
-        const newRecord: any = {
+        const newRecord: Record<string, unknown> = {
             $type: 'app.bsky.actor.profile',
             ...(currentRecord || {}),
         };
@@ -793,11 +805,11 @@ export const updateProfile = async (profileData: { displayName?: string, descrip
  */
 export const setPinnedPost = async (post: { uri: string; cid: string } | null): Promise<void> => {
     if (!agent.did) throw new Error('Not signed in');
-    let record: any = { $type: 'app.bsky.actor.profile' };
+    let record: Record<string, unknown> = { $type: 'app.bsky.actor.profile' };
     let swapRecord: string | undefined;
     try {
         const res = await agent.com.atproto.repo.getRecord({ repo: agent.did, collection: 'app.bsky.actor.profile', rkey: 'self' });
-        record = { ...(res.data.value as any) };
+        record = { ...res.data.value };
         swapRecord = res.data.cid;
     } catch { /* no profile record yet */ }
     if (post) record.pinnedPost = { uri: post.uri, cid: post.cid };
@@ -811,7 +823,7 @@ export const setPinnedPost = async (post: { uri: string; cid: string } | null): 
 export const updateInteractionSettings = async (postUri: string, type: 'nobody' | 'following' | 'followers' | 'mentions' | 'everybody'): Promise<boolean> => {
     if (!agent.did) return false;
     try {
-        const rules: Record<string, any[] | undefined> = {
+        const rules: Record<string, { $type: string }[] | undefined> = {
             everybody: undefined,
             nobody: [],
             following: [{ $type: 'app.bsky.feed.threadgate#followingRule' }],
@@ -831,14 +843,15 @@ export const updateInteractionSettings = async (postUri: string, type: 'nobody' 
  * key as the post). The record is removed when it says nothing any more ("everyone", nothing hidden).
  * Throws on failure.
  */
-const writeThreadgate = async (postUri: string, change: (gate: { allow?: any[]; hiddenReplies?: string[] }) => { allow?: any[]; hiddenReplies?: string[] }) => {
+type GateRules = { allow?: { $type?: string; list?: string }[]; hiddenReplies?: string[] };
+const writeThreadgate = async (postUri: string, change: (gate: GateRules) => GateRules) => {
     if (!agent.did) throw new Error('Not signed in');
     const rkey = postUri.split('/').pop()!;
     const repo = agent.did;
-    let current: any = {};
+    let current: GateRules & { createdAt?: string } = {};
     try {
         const res = await agent.com.atproto.repo.getRecord({ repo, collection: 'app.bsky.feed.threadgate', rkey });
-        current = res.data.value as any;
+        current = res.data.value as GateRules & { createdAt?: string };
     } catch { /* none yet */ }
     const next = change({ allow: current.allow, hiddenReplies: current.hiddenReplies });
     const hidden = next.hiddenReplies?.length ? next.hiddenReplies : undefined;
@@ -846,7 +859,7 @@ const writeThreadgate = async (postUri: string, change: (gate: { allow?: any[]; 
         try { await agent.com.atproto.repo.deleteRecord({ repo, collection: 'app.bsky.feed.threadgate', rkey }); } catch { /* wasn't there */ }
         return;
     }
-    const record: any = { $type: 'app.bsky.feed.threadgate', post: postUri, createdAt: current.createdAt || new Date().toISOString() };
+    const record: Record<string, unknown> = { $type: 'app.bsky.feed.threadgate', post: postUri, createdAt: current.createdAt || new Date().toISOString() };
     if (next.allow !== undefined) record.allow = next.allow;
     if (hidden) record.hiddenReplies = hidden;
     await agent.com.atproto.repo.putRecord({ repo, collection: 'app.bsky.feed.threadgate', rkey, record });
@@ -871,9 +884,10 @@ export const getQuotesAllowed = async (postUri: string): Promise<boolean> => {
     if (!agent.did) throw new Error('Not signed in');
     try {
         const res = await agent.com.atproto.repo.getRecord({ repo: agent.did, collection: 'app.bsky.feed.postgate', rkey: postUri.split('/').pop()! });
-        return !((res.data.value as any).embeddingRules || []).some((r: any) => r.$type === 'app.bsky.feed.postgate#disableRule');
-    } catch (e: any) {
-        if (e?.status === 400 || /not found|RecordNotFound/i.test(e?.message || '')) return true;
+        return !((res.data.value as AppBskyFeedPostgate.Record).embeddingRules || []).some((r) => r.$type === 'app.bsky.feed.postgate#disableRule');
+    } catch (e) {
+        const err = e as ErrorLike;
+        if (err?.status === 400 || /not found|RecordNotFound/i.test(err?.message || '')) return true;
         throw e;
     }
 };
@@ -882,14 +896,14 @@ export const getQuotesAllowed = async (postUri: string): Promise<boolean> => {
 export const setQuotesAllowed = async (postUri: string, allowed: boolean) => {
     if (!agent.did) throw new Error('Not signed in');
     const repo = agent.did, rkey = postUri.split('/').pop()!;
-    let current: any = {};
-    try { current = (await agent.com.atproto.repo.getRecord({ repo, collection: 'app.bsky.feed.postgate', rkey })).data.value; } catch { /* none yet */ }
+    let current: Partial<AppBskyFeedPostgate.Record> = {};
+    try { current = (await agent.com.atproto.repo.getRecord({ repo, collection: 'app.bsky.feed.postgate', rkey })).data.value as Partial<AppBskyFeedPostgate.Record>; } catch { /* none yet */ }
     const detached = current.detachedEmbeddingUris?.length ? current.detachedEmbeddingUris : undefined;
     if (allowed && !detached) {
         try { await agent.com.atproto.repo.deleteRecord({ repo, collection: 'app.bsky.feed.postgate', rkey }); } catch { /* wasn't there */ }
         return;
     }
-    const record: any = { $type: 'app.bsky.feed.postgate', post: postUri, createdAt: current.createdAt || new Date().toISOString(),
+    const record: Record<string, unknown> = { $type: 'app.bsky.feed.postgate', post: postUri, createdAt: current.createdAt || new Date().toISOString(),
         embeddingRules: allowed ? [] : [{ $type: 'app.bsky.feed.postgate#disableRule' }] };
     if (detached) record.detachedEmbeddingUris = detached;
     await agent.com.atproto.repo.putRecord({ repo, collection: 'app.bsky.feed.postgate', rkey, record });
@@ -899,7 +913,7 @@ export const setQuotesAllowed = async (postUri: string, allowed: boolean) => {
 export const getMyPinnedPostUri = async (): Promise<string | undefined> => {
     if (!agent.did) throw new Error('Not signed in');
     const res = await agent.getProfile({ actor: agent.did });
-    return (res.data as any).pinnedPost?.uri;
+    return res.data.pinnedPost?.uri;
 };
 
 /** Mutes a thread: no more notifications from it (private, stored by Bluesky). */
@@ -918,27 +932,35 @@ export const muteThread = async (rootUri: string) => {
 
 type ReplySort = 'oldest' | 'newest' | 'most-likes' | 'hotness' | 'random';
 
+/** What the code reads from a post's record (Bluesky types it as an open object). */
+type PostRecord = { text?: string; createdAt?: string; reply?: { root?: { uri?: string }; parent?: { uri?: string } } };
+/** A post as Bluesky sends it, its record read as a post. */
+type PostView = Omit<AppBskyFeedDefs.PostView, 'record'> & { record: PostRecord };
+/** One node of a getPostThread answer: a post (or a missing / blocked one), with its parent and replies. */
+interface ThreadNode { $type?: string; uri?: string; post?: PostView; parent?: ThreadNode; replies?: ThreadNode[] }
+type ThreadReply = ThreadNode & { post: PostView };
+
 /**
  * Orders replies like the official app (Settings → Thread Sort Order): the
  * post author's own replies first, then by the chosen order. Applied at every
  * level of the thread.
  */
-const sortThreadReplies = (replies: any[] | undefined, sort: ReplySort, opDid?: string): any[] => {
-    const list = (replies || []).filter(r => r?.post);
-    const time = (r: any) => new Date(r.post.indexedAt || r.post.record?.createdAt || 0).getTime();
-    const hotness = (r: any) => {
+const sortThreadReplies = (replies: ThreadNode[] | undefined, sort: ReplySort, opDid?: string): ThreadNode[] => {
+    const list = (replies || []).filter((r): r is ThreadReply => !!r?.post);
+    const time = (r: ThreadReply) => new Date(r.post.indexedAt || r.post.record?.createdAt || 0).getTime();
+    const hotness = (r: ThreadReply) => {
         const hours = Math.max(0, (Date.now() - time(r)) / 3_600_000);
         return ((r.post.likeCount || 0) + 1) / Math.pow(hours + 2, 1.8);
     };
     const random = new Map(list.map(r => [r, Math.random()]));
-    const compare: Record<ReplySort, (a: any, b: any) => number> = {
+    const compare: Record<ReplySort, (a: ThreadReply, b: ThreadReply) => number> = {
         oldest: (a, b) => time(a) - time(b),
         newest: (a, b) => time(b) - time(a),
         'most-likes': (a, b) => (b.post.likeCount || 0) - (a.post.likeCount || 0) || time(a) - time(b),
         hotness: (a, b) => hotness(b) - hotness(a),
         random: (a, b) => random.get(a)! - random.get(b)!,
     };
-    const byOp = (r: any) => (opDid && r.post.author?.did === opDid ? 0 : 1);
+    const byOp = (r: ThreadReply) => (opDid && r.post.author?.did === opDid ? 0 : 1);
     return [...list]
         .sort((a, b) => byOp(a) - byOp(b) || (compare[sort] ?? compare.hotness)(a, b))
         .map(r => ({ ...r, replies: sortThreadReplies(r.replies, sort, opDid) }));
@@ -956,7 +978,7 @@ export interface ThreadRootInfo {
     threadMuted: boolean;
 }
 
-const rootInfoOf = (view: any): ThreadRootInfo => ({
+const rootInfoOf = (view: PostView & { threadgate?: { record?: { hiddenReplies?: string[]; allow?: { $type: string; list?: string }[] } } }): ThreadRootInfo => ({
     uri: view.uri,
     authorDid: view.author?.did,
     authorHandle: view.author?.handle,
@@ -970,9 +992,9 @@ export const getPostComments = async (uri: string, sort?: ReplySort): Promise<{ 
     try {
         const res = await agent.getPostThread({ uri, depth: 6, parentHeight: 5 });
         if (res.data.thread) {
-            const thread = res.data.thread as any;
+            const thread = res.data.thread as ThreadNode;
             const replies = sort ? sortThreadReplies(thread.replies, sort, thread.post?.author?.did) : thread.replies;
-            const comments = replies?.map((r: any) => mapComment(r)) || [];
+            const comments = replies?.map((r) => mapComment(r)) || [];
 
             // Walk parent chain upward (up to 5 levels)
             const parentChain: Comment[] = [];
@@ -986,7 +1008,7 @@ export const getPostComments = async (uri: string, sort?: ReplySort): Promise<{ 
                 depth++;
             }
             // The conversation's first post: this one, or the top of the chain when it's the root.
-            const root = !top.post?.record?.reply ? rootInfoOf(top.post) : undefined;
+            const root = !top.post?.record?.reply ? rootInfoOf(top.post!) : undefined;
 
             return { comments, parentChain, root };
         }
@@ -1003,17 +1025,17 @@ export const getPostComments = async (uri: string, sort?: ReplySort): Promise<{ 
 export const getSelfThread = async (uri: string): Promise<{ posts: Post[]; index: number } | null> => {
     if (!agent.did || !uri) throw new Error('getSelfThread: no session yet');
     const { data } = await agent.getPostThread({ uri, depth: 30, parentHeight: 30 });
-    const node = data.thread as any;
+    const node = data.thread as ThreadNode;
     if (!node?.post || node.post.uri !== uri) return null;
     const did = node.post.author?.did;
-    const answers = (child: any, parent: any) => child?.post?.author?.did === did && child.post.record?.reply?.parent?.uri === parent.post.uri;
-    const before: any[] = [];
+    const answers = (child: ThreadNode, parent: ThreadNode): child is ThreadReply => child?.post?.author?.did === did && child.post!.record?.reply?.parent?.uri === parent.post!.uri;
+    const before: PostView[] = [];
     let up = node;
     while (up.parent?.post && answers(up, up.parent)) { before.unshift(up.parent.post); up = up.parent; }
-    const after: any[] = [];
+    const after: PostView[] = [];
     let down = node;
     for (let i = 0; i < 50; i++) {
-        const next = ((down.replies ?? []) as any[])
+        const next = (down.replies ?? [])
             .filter((r) => answers(r, down))
             .sort((a, b) => Date.parse(a.post.record?.createdAt ?? a.post.indexedAt) - Date.parse(b.post.record?.createdAt ?? b.post.indexedAt))[0];
         if (!next) break;
@@ -1030,32 +1052,32 @@ export const getSelfThread = async (uri: string): Promise<{ posts: Post[]; index
 export const getReplyContext = async (uri: string): Promise<{ root: Post; path: string[] } | null> => {
     if (!agent.did || !uri) return null;
     const res = await agent.getPostThread({ uri, depth: 0, parentHeight: 1000 });
-    let node = res.data.thread as any;
+    let node = res.data.thread as ThreadNode;
     if (!node?.post) return null;
     const path: string[] = [];
-    while (node.parent?.post) { path.unshift(node.post.uri); node = node.parent; }
-    const rootUri = node.post.record?.reply?.root?.uri;
-    if (rootUri && rootUri !== node.post.uri) {
+    while (node.parent?.post) { path.unshift(node.post!.uri); node = node.parent; }
+    const rootUri = node.post!.record?.reply?.root?.uri;
+    if (rootUri && rootUri !== node.post!.uri) {
         // The chain is broken (a deleted or blocked post): open the root anyway.
-        path.unshift(node.post.uri);
+        path.unshift(node.post!.uri);
         const root = await getPostByUri(rootUri);
         return root ? { root, path } : null;
     }
-    return { root: mapPostToLocal(node.post), path };
+    return { root: mapPostToLocal(node.post!), path };
 }
 
 /** One reply's own replies, read again from Bluesky (the first load stops 6 levels down), in the
  *  chosen order. `opDid`: the thread's first post's author, whose replies come first. Throws. */
 export const getReplyReplies = async (uri: string, sort?: ReplySort, opDid?: string): Promise<Comment[]> => {
     const res = await agent.getPostThread({ uri, depth: 6, parentHeight: 0 });
-    const thread = res.data.thread as any;
+    const thread = res.data.thread as ThreadNode;
     if (!thread?.post) return [];
     const replies = sort ? sortThreadReplies(thread.replies, sort, opDid) : thread.replies;
-    return (replies || []).filter((r: any) => r?.post?.record && r?.post?.author).map((r: any) => mapComment(r));
+    return (replies || []).filter((r) => r?.post?.record && r?.post?.author).map((r) => mapComment(r));
 };
 
 /** Whether a reply has replies that weren't loaded with it (it sat at the bottom of the first load). */
-export const hasUnloadedReplies = (c: Comment) => !c.replies?.length && ((c.raw as any)?.replyCount ?? 0) > 0;
+export const hasUnloadedReplies = (c: Comment) => !c.replies?.length && ((c.raw as { replyCount?: number } | undefined)?.replyCount ?? 0) > 0;
 
 /** A post's replies (like getPostComments) plus the levels to open to show the
  *  reply `path` ends with: the replies above it, each with its own replies.
@@ -1069,7 +1091,7 @@ export const getPostCommentsAt = async (uri: string, path: string[], sort?: Repl
         const found = list.find((c) => c.uri === target);
         if (found) return found;
         try {
-            const thread = (await agent.getPostThread({ uri: target, depth: 6, parentHeight: 1 })).data.thread as any;
+            const thread = (await agent.getPostThread({ uri: target, depth: 6, parentHeight: 1 })).data.thread as ThreadNode;
             if (!thread?.post?.record || !thread?.post?.author) return undefined;
             const replies = sort ? sortThreadReplies(thread.replies, sort, res.root?.authorDid) : thread.replies;
             const node: Comment = { ...mapComment({ ...thread, parent: undefined, replies }), parentGone: goneOf(thread.parent) };
@@ -1096,13 +1118,13 @@ export const getPostCommentsAt = async (uri: string, path: string[], sort?: Repl
 
 // -- FEEDS & LISTS --
 
-export const getPopularFeeds = async (cursor?: string, limit: number = 50): Promise<{ feeds: any[], cursor?: string }> => {
+export const getPopularFeeds = async (cursor?: string, limit: number = 50): Promise<{ feeds: FeedCard[], cursor?: string }> => {
     if (!agent.did) return { feeds: [], cursor: undefined };
     try {
         const res = await agent.app.bsky.unspecced.getPopularFeedGenerators({ limit, cursor });
         const feeds = res.data.feeds.map(mapFeedGenerator);
         return { feeds, cursor: res.data.cursor };
-    } catch (e: any) {
+    } catch {
         return { feeds: [], cursor: undefined };
     }
 };
@@ -1122,21 +1144,21 @@ export const getFeedDetails = async (uri: string) => {
     // Both at once (one wait instead of two); the rules stay unknown if the record can't be read.
     const [{ data }, record] = await Promise.all([
         agent.app.bsky.feed.getFeedGenerator({ feed: uri }),
-        agent.com.atproto.repo.getRecord({ repo, collection: 'app.bsky.feed.generator', rkey }).then(r => r.data.value as any, () => null),
+        agent.com.atproto.repo.getRecord({ repo, collection: 'app.bsky.feed.generator', rkey }).then(r => r.data.value, () => null),
     ]);
     const look = emptyLookup();
     const refs = feedRuleRefs(record);
     await Promise.all([
         refs.feeds.length ? agent.app.bsky.feed.getFeedGenerators({ feeds: refs.feeds.slice(0, 50) })
-            .then(r => r.data.feeds.forEach((f: any) => { look.feeds[f.uri] = f.displayName; })).catch(() => {}) : null,
+            .then(r => r.data.feeds.forEach((f) => { look.feeds[f.uri] = f.displayName; })).catch(() => {}) : null,
         refs.dids.length ? agent.getProfiles({ actors: refs.dids.slice(0, 25) })
-            .then(r => r.data.profiles.forEach((p: any) => { look.people[p.did] = { handle: p.handle, name: p.displayName, avatar: p.avatar }; })).catch(() => {}) : null,
+            .then(r => r.data.profiles.forEach((p) => { look.people[p.did] = { handle: p.handle, name: p.displayName, avatar: p.avatar }; })).catch(() => {}) : null,
         refs.posts.length ? agent.getPosts({ uris: refs.posts.slice(0, 25) })
-            .then(r => r.data.posts.forEach((p: any) => { look.posts[p.uri] = String((p.record as any)?.text || '').split('\n')[0]; })).catch(() => {}) : null,
+            .then(r => r.data.posts.forEach((p) => { look.posts[p.uri] = String((p.record as PostRecord)?.text || '').split('\n')[0]; })).catch(() => {}) : null,
         // A short list is read whole: its count is the accounts it really shows (Bluesky's count also
         // has deleted, deactivated and blocked ones — "5 accounts" for a list showing 1).
         ...refs.lists.slice(0, 12).map(l => agent.app.bsky.graph.getList({ list: l, limit: 100 })
-            .then(r => { look.lists[l] = { name: r.data.list.name, count: r.data.cursor ? (r.data.list as any).listItemCount : r.data.items.length, avatar: r.data.list.avatar }; }).catch(() => {})),
+            .then(r => { look.lists[l] = { name: r.data.list.name, count: r.data.cursor ? r.data.list.listItemCount : r.data.items.length, avatar: r.data.list.avatar }; }).catch(() => {})),
     ]);
     return { feed: mapFeedGenerator(data.view), isOnline: data.isOnline, isValid: data.isValid, record, look };
 };
@@ -1144,10 +1166,10 @@ export const getFeedDetails = async (uri: string) => {
 /** One page of a list's accounts (the feed details drawer's list view). Throws on failure. */
 export const getListPage = async (uri: string, cursor?: string) => {
     const { data } = await agent.app.bsky.graph.getList({ list: uri, limit: 50, cursor });
-    const l: any = data.list;
+    const l = data.list;
     return {
         list: { name: l.name as string, description: (l.description || '') as string, count: (!cursor && !data.cursor ? data.items.length : l.listItemCount) as number | undefined, avatar: l.avatar as string | undefined, creatorHandle: l.creator?.handle as string, purpose: l.purpose as string },
-        members: data.items.map((i: any) => mapProfileToUser(i.subject)),
+        members: data.items.map((i) => mapProfileToUser(i.subject)),
         cursor: data.cursor,
     };
 };
@@ -1157,7 +1179,9 @@ export const likeFeed = async (uri: string, cid: string) => (await agent.like(ur
 /** Takes back a like (its URI). Throws on failure. */
 export const unlikeFeed = async (likeUri: string) => { await agent.deleteLike(likeUri); };
 
-const mapFeedGenerator = (f: any) => ({
+/** A feed as the app shows it (Explore, Feeds, search, the feed details drawer). */
+export type FeedCard = ReturnType<typeof mapFeedGenerator> & { icon?: string; type?: string };
+const mapFeedGenerator = (f: AppBskyFeedDefs.GeneratorView) => ({
     id: f.uri,
     name: f.displayName,
     description: f.description,
@@ -1173,7 +1197,7 @@ const mapFeedGenerator = (f: any) => ({
     serviceDid: f.did,
     acceptsInteractions: !!f.acceptsInteractions,
     contentMode: f.contentMode as string | undefined,
-    labels: (f.labels ?? []).map((l: any) => l.val as string),
+    labels: (f.labels ?? []).map((l) => l.val as string),
     avatar: f.avatar,
     icon: 'Globe',
     type: 'Community',
@@ -1183,22 +1207,22 @@ const mapFeedGenerator = (f: any) => ({
 
 /** A topic's feeds for the Feeds tab: its hand-picked feeds (`uris`, in that order)
  *  and the popular feeds found by its name. Throws on failure. */
-export const getTopicFeeds = async (uris: string[], term: string, cursor?: string): Promise<{ featured: any[]; popular: any[]; cursor?: string }> => {
+export const getTopicFeeds = async (uris: string[], term: string, cursor?: string): Promise<{ featured: FeedCard[]; popular: FeedCard[]; cursor?: string }> => {
     const [picked, found] = await Promise.all([
         cursor || !uris.length ? Promise.resolve(null) : agent.app.bsky.feed.getFeedGenerators({ feeds: uris }),
         agent.app.bsky.unspecced.getPopularFeedGenerators({ limit: 50, cursor, query: term }),
     ]);
     const featured = picked
-        ? uris.map(u => picked.data.feeds.find((f: any) => f.uri === u)).filter(Boolean).map(mapFeedGenerator)
+        ? uris.map(u => picked.data.feeds.find((f) => f.uri === u)).filter((f): f is AppBskyFeedDefs.GeneratorView => Boolean(f)).map(mapFeedGenerator)
         : [];
     return { featured, popular: found.data.feeds.map(mapFeedGenerator), cursor: found.data.cursor };
 };
 
-export const searchFeeds = async (term: string, limit: number = 20, cursor?: string): Promise<{ items: any[], cursor?: string }> => {
+export const searchFeeds = async (term: string, limit: number = 20, cursor?: string): Promise<{ items: FeedCard[], cursor?: string }> => {
     if (!agent.did) return { items: [] };
     try {
         const res = await agent.app.bsky.unspecced.getPopularFeedGenerators({ limit, cursor, query: term });
-        const items = res.data.feeds.map((f: any) => ({ ...mapFeedGenerator(f), icon: 'Hash', type: 'Search Result' }));
+        const items = res.data.feeds.map((f) => ({ ...mapFeedGenerator(f), icon: 'Hash', type: 'Search Result' }));
         return { items, cursor: res.data.cursor };
     } catch { return { items: [] }; }
 }
@@ -1209,23 +1233,23 @@ export const searchFeeds = async (term: string, limit: number = 20, cursor?: str
  *  Throws when it can't load them (no session yet, network or server error):
  *  returning [] there was stored as "the user has no feeds", and they only
  *  came back after a few reloads. */
-export const getSavedFeeds = async (): Promise<any[]> => {
+export const getSavedFeeds = async () => {
     if (!agent.did) throw new Error('getSavedFeeds: no session yet');
     const prefs = await agent.app.bsky.actor.getPreferences();
-    const savedFeedsPref = prefs.data.preferences.find((p: any) => p.$type === 'app.bsky.actor.defs#savedFeedsPrefV2') as any;
+    const savedFeedsPref = prefs.data.preferences.find((p) => p.$type === 'app.bsky.actor.defs#savedFeedsPrefV2') as AppBskyActorDefs.SavedFeedsPrefV2 | undefined;
 
     if (!savedFeedsPref) return [];
 
     const items = savedFeedsPref.items;
-    const feedUris = items.filter((i: any) => i.type === 'feed').map((i: any) => i.value);
+    const feedUris = items.filter((i) => i.type === 'feed').map((i) => i.value);
 
     if (feedUris.length === 0) return [];
 
     const gens = await agent.app.bsky.feed.getFeedGenerators({ feeds: feedUris });
     // In the order they are saved (the order Manage feeds stores), not the server's.
     const at = (uri: string) => feedUris.indexOf(uri);
-    return [...gens.data.feeds].sort((a: any, b: any) => at(a.uri) - at(b.uri)).map((f: any) => {
-        const item = items.find((i: any) => i.value === f.uri);
+    return [...gens.data.feeds].sort((a, b) => at(a.uri) - at(b.uri)).map((f) => {
+        const item = items.find((i) => i.value === f.uri);
         return {
             id: f.uri,
             uri: f.uri,
@@ -1251,14 +1275,14 @@ export const toggleSaveFeed = async (feedUri: string) => {
     if (!agent.did) return false;
     try {
         const prefs = await agent.app.bsky.actor.getPreferences();
-        const currentPrefs = prefs.data.preferences.filter((p: any) => p.$type !== 'app.bsky.actor.defs#savedFeedsPrefV2');
-        let savedFeedsPref = prefs.data.preferences.find((p: any) => p.$type === 'app.bsky.actor.defs#savedFeedsPrefV2') as any;
+        const currentPrefs = prefs.data.preferences.filter((p) => p.$type !== 'app.bsky.actor.defs#savedFeedsPrefV2');
+        let savedFeedsPref = prefs.data.preferences.find((p) => p.$type === 'app.bsky.actor.defs#savedFeedsPrefV2') as AppBskyActorDefs.SavedFeedsPrefV2 | undefined;
 
         let items = savedFeedsPref ? [...savedFeedsPref.items] : [];
-        const exists = items.find((i: any) => i.value === feedUri);
+        const exists = items.find((i) => i.value === feedUri);
 
         if (exists) {
-            items = items.filter((i: any) => i.value !== feedUri);
+            items = items.filter((i) => i.value !== feedUri);
         } else {
             items.push({ type: 'feed', value: feedUri, pinned: false, id: Math.random().toString(36).substring(7) });
         }
@@ -1279,10 +1303,10 @@ export const toggleSaveFeed = async (feedUri: string) => {
  *  Stored on Bluesky (`savedFeedsPrefV2`, shared with the official app). Throws on failure. */
 export const togglePinFeed = async (feedUri: string) => {
     const prefs = await agent.app.bsky.actor.getPreferences();
-    const others = prefs.data.preferences.filter((p: any) => p.$type !== 'app.bsky.actor.defs#savedFeedsPrefV2');
-    const pref = prefs.data.preferences.find((p: any) => p.$type === 'app.bsky.actor.defs#savedFeedsPrefV2') as any;
+    const others = prefs.data.preferences.filter((p) => p.$type !== 'app.bsky.actor.defs#savedFeedsPrefV2');
+    const pref = prefs.data.preferences.find((p) => p.$type === 'app.bsky.actor.defs#savedFeedsPrefV2') as AppBskyActorDefs.SavedFeedsPrefV2 | undefined;
     const items = pref ? [...pref.items] : [];
-    const i = items.findIndex((it: any) => it.value === feedUri);
+    const i = items.findIndex((it) => it.value === feedUri);
     if (i >= 0) items[i] = { ...items[i], pinned: !items[i].pinned };
     else items.push({ type: 'feed', value: feedUri, pinned: true, id: Math.random().toString(36).substring(7) });
     await agent.app.bsky.actor.putPreferences({ preferences: [...others, { $type: 'app.bsky.actor.defs#savedFeedsPrefV2', items }] });
@@ -1294,15 +1318,15 @@ export const togglePinFeed = async (feedUri: string) => {
  *  (a saved feed it never showed, e.g. one that failed to load, is left as it is). Throws on failure. */
 export const saveFeedLayout = async (feeds: { uri: string; pinned: boolean }[], shown: string[]) => {
     const prefs = await agent.app.bsky.actor.getPreferences();
-    const others = prefs.data.preferences.filter((p: any) => p.$type !== 'app.bsky.actor.defs#savedFeedsPrefV2');
-    const pref = prefs.data.preferences.find((p: any) => p.$type === 'app.bsky.actor.defs#savedFeedsPrefV2') as any;
-    const old: any[] = pref ? pref.items : [];
+    const others = prefs.data.preferences.filter((p) => p.$type !== 'app.bsky.actor.defs#savedFeedsPrefV2');
+    const pref = prefs.data.preferences.find((p) => p.$type === 'app.bsky.actor.defs#savedFeedsPrefV2') as AppBskyActorDefs.SavedFeedsPrefV2 | undefined;
+    const old: AppBskyActorDefs.SavedFeed[] = pref ? pref.items : [];
     const next = feeds.map((f) => {
         const item = old.find((i) => i.type === 'feed' && i.value === f.uri);
         return item ? { ...item, pinned: f.pinned } : { type: 'feed', value: f.uri, pinned: f.pinned, id: Math.random().toString(36).substring(7) };
     });
     // Each feed slot takes the next feed in the new order; removed feeds leave no slot.
-    const items: any[] = [];
+    const items: AppBskyActorDefs.SavedFeed[] = [];
     let n = 0;
     for (const item of old) {
         if (item.type !== 'feed' || !shown.includes(item.value)) items.push(item);
@@ -1357,14 +1381,17 @@ const NOTIFICATION_TYPE: Record<string, Notification['type']> = {
     quote: 'QUOTE', mention: 'MENTION', follow: 'FOLLOW', 'starterpack-joined': 'STARTERPACK', 'subscribed-post': 'POST',
     verified: 'VERIFIED', unverified: 'VERIFIED',
 };
+/** What the code reads from a notification's record (Bluesky types it as an open object). */
+type NotificationRecord = PostRecord & { subject?: { uri?: string }; embed?: { record?: { uri?: string; record?: { uri?: string } } } };
+type RawNotification = Omit<AppBskyNotificationListNotifications.Notification, 'record'> & { record: NotificationRecord };
 /** A thread node that is gone: 'deleted' (not found) or 'blocked'. */
-const goneOf = (n: any): 'deleted' | 'blocked' | undefined =>
+const goneOf = (n: (ThreadNode & { notFound?: boolean; blocked?: boolean }) | undefined): 'deleted' | 'blocked' | undefined =>
     n?.notFound || String(n?.$type).endsWith('#notFoundPost') ? 'deleted' : n?.blocked || String(n?.$type).endsWith('#blockedPost') ? 'blocked' : undefined;
 const POST_REASONS = new Set(['like', 'like-via-repost', 'repost', 'repost-via-repost', 'reply', 'quote']);
 const isPostUri = (uri?: string) => !!uri && uri.includes('/app.bsky.feed.post/');
 /** The post a notification is about: for a like / repost the post itself (also through my repost),
  *  for a reply the post replied to, for a quote the quoted one; a mention or a new post is its own. */
-const notificationPostUri = (n: any): string | undefined => {
+const notificationPostUri = (n: RawNotification): string | undefined => {
     switch (n.reason) {
         case 'like': case 'repost': case 'like-via-repost': case 'repost-via-repost': return n.record?.subject?.uri || n.reasonSubject;
         case 'reply': return n.record?.reply?.parent?.uri || n.reasonSubject;
@@ -1377,24 +1404,24 @@ const notificationPostUri = (n: any): string | undefined => {
 export const getNotifications = async (cursor?: string) => {
     if (!agent.did) return { notifications: [] as Notification[], cursor: undefined as string | undefined };
     const res = await agent.listNotifications({ limit: 50, cursor });
-    const raw: any[] = res.data.notifications;
+    const raw = res.data.notifications as RawNotification[];
     // The posts shown next to them (picture or text, counts): read in groups of 25. Optional: without
     // them the panel still works (no picture), so a failed read is not an error here.
     const uris = [...new Set(raw.flatMap((n) => [notificationPostUri(n), ['reply', 'quote', 'mention', 'subscribed-post'].includes(n.reason) ? n.uri : undefined]).filter(isPostUri) as string[])];
     const posts = new Map<string, NotificationPost>();
     const me = agent.did;
     const readPosts = async (list: string[]) => {
-        const views: any[] = [];
+        const views: PostView[] = [];
         const chunks = Array.from({ length: Math.ceil(list.length / 25) }, (_, i) => list.slice(i * 25, i * 25 + 25));
         const batches = await Promise.allSettled(chunks.map((uris) => agent.getPosts({ uris })));
         const retry: string[] = [];
-        batches.forEach((batch, i) => { if (batch.status === 'fulfilled') views.push(...(batch.value.data.posts as any[])); else retry.push(...chunks[i]); });
+        batches.forEach((batch, i) => { if (batch.status === 'fulfilled') views.push(...(batch.value.data.posts as PostView[])); else retry.push(...chunks[i]); });
         // One bad post makes its whole group fail: read that group's posts one by one.
         const single = await Promise.allSettled(retry.map((u) => agent.getPosts({ uris: [u] })));
-        for (const r of single) if (r.status === 'fulfilled') views.push(...(r.value.data.posts as any[]));
+        for (const r of single) if (r.status === 'fulfilled') views.push(...(r.value.data.posts as PostView[]));
         return views;
     };
-    const pictureOf = (pv: any): string | undefined => {
+    const pictureOf = (pv: PostView): string | undefined => {
         try { const local = mapPostToLocal(pv); return local.thumbUrl || local.imageUrl || undefined; } catch { return undefined; }
     };
     const views = await readPosts(uris);
@@ -1408,13 +1435,13 @@ export const getNotifications = async (cursor?: string) => {
     await Promise.allSettled(unresolved.map(async (n) => {
         const wanted = notificationPostUri(n);
         if (n.reason === 'reply') {
-            const thread = (await agent.getPostThread({ uri: n.uri, depth: 0, parentHeight: 1 })).data.thread as any;
+            const thread = (await agent.getPostThread({ uri: n.uri, depth: 0, parentHeight: 1 })).data.thread as ThreadNode;
             const parent = thread?.parent?.post;
             if (parent) { viewByUri.set(parent.uri, parent); postUriOf.set(n.uri, parent.uri); }
             const gone = goneOf(thread?.parent);
             if (gone) goneOfNotif.set(n.uri, gone);
         } else if (wanted && isPostUri(wanted)) {
-            const thread = (await agent.getPostThread({ uri: wanted, depth: 0, parentHeight: 0 })).data.thread as any;
+            const thread = (await agent.getPostThread({ uri: wanted, depth: 0, parentHeight: 0 })).data.thread as ThreadNode;
             if (thread?.post) { viewByUri.set(thread.post.uri, thread.post); postUriOf.set(n.uri, thread.post.uri); }
             const gone = goneOf(thread);
             if (gone) goneOfNotif.set(n.uri, gone);
@@ -1423,10 +1450,10 @@ export const getNotifications = async (cursor?: string) => {
     if (unresolved.length) console.warn('Notifications: posts read through their thread', unresolved.map((n) => [n.reason, notificationPostUri(n), postUriOf.get(n.uri) ?? 'not found']));
     // A reply without a picture of its own shows the picture of the post that started its thread
     // (however deep the reply is), so you can tell where it comes from (owner 2026-12-12).
-    const rootOf = (pv: any): string | undefined => (pv.record as any)?.reply?.root?.uri;
+    const rootOf = (pv: PostView): string | undefined => pv.record?.reply?.root?.uri;
     // A reply to a gone post still names the post that started its thread: read it, so the row can
     // show where it comes from (owner 2026-12-12: "my deleted reply was on The Verge's post").
-    const goneRootOf = (n: any): string | undefined => {
+    const goneRootOf = (n: RawNotification): string | undefined => {
         const root = n.reason === 'reply' && goneOfNotif.has(n.uri) ? n.record?.reply?.root?.uri : undefined;
         return root && root !== notificationPostUri(n) ? root : undefined;
     };
@@ -1438,11 +1465,11 @@ export const getNotifications = async (cursor?: string) => {
     for (const pv of all) {
         const root = rootOf(pv) ? viewByUri.get(rootOf(pv)!) : undefined;
         posts.set(pv.uri, {
-            uri: pv.uri, text: (pv.record as any)?.text || '', thumb: pictureOf(pv) || (root && pictureOf(root)), isMine: pv.author?.did === me, isReply: !!(pv.record as any)?.reply,
+            uri: pv.uri, text: pv.record?.text || '', thumb: pictureOf(pv) || (root && pictureOf(root)), isMine: pv.author?.did === me, isReply: !!pv.record?.reply,
             authorName: pv.author?.displayName || pv.author?.handle || '', replyCount: pv.replyCount || 0, likeCount: pv.likeCount || 0,
         });
     }
-    const notifications: Notification[] = raw.map((n: any) => {
+    const notifications: Notification[] = raw.map((n) => {
         const type = NOTIFICATION_TYPE[n.reason] || 'OTHER';
         const postUri = postUriOf.get(n.uri) ?? notificationPostUri(n);
         return {
@@ -1490,7 +1517,7 @@ export const getActorFeeds = async (actor: string) => {
     if (!agent.did || !actor) return [];
     try {
         const res = await agent.app.bsky.feed.getActorFeeds({ actor });
-        return res.data.feeds.map((f: any) => ({
+        return res.data.feeds.map((f) => ({
             id: f.uri,
             uri: f.uri,
             name: f.displayName,
@@ -1509,8 +1536,8 @@ export const getActorFeeds = async (actor: string) => {
  *  list shows under Starter packs). Throws on failure, so the tab can offer "Try again". */
 export const getActorLists = async (actor: string) => {
     if (!agent.did || !actor) throw new Error('getActorLists: no session yet');
-    const res = await agent.app.bsky.graph.getLists({ actor, limit: 100, purposes: ['modlist', 'curatelist'] } as any);
-    return res.data.lists.map((l: any) => ({
+    const res = await agent.app.bsky.graph.getLists({ actor, limit: 100, purposes: ['modlist', 'curatelist'] });
+    return res.data.lists.map((l) => ({
         ...mapLibraryList(l),
         id: l.uri,
         description: l.description as string | undefined,
@@ -1542,7 +1569,7 @@ export interface SuggestedStarterPack extends StarterPackInfo {
  *  or the older `actor.getSuggestions` where a server lacks it. Throws on failure. */
 export const getSuggestedPeople = async (limit = 25): Promise<User[]> => {
     if (!agent.did) throw new Error('getSuggestedPeople: no session yet');
-    let actors: any[];
+    let actors: AppBskyActorDefs.ProfileView[];
     try {
         actors = (await agent.app.bsky.unspecced.getSuggestedUsers({ limit })).data.actors;
     } catch {
@@ -1555,8 +1582,8 @@ export const getSuggestedPeople = async (limit = 25): Promise<User[]> => {
 export const getSuggestedStarterPacks = async (limit = 10): Promise<SuggestedStarterPack[]> => {
     if (!agent.did) throw new Error('getSuggestedStarterPacks: no session yet');
     const { data } = await agent.app.bsky.unspecced.getSuggestedStarterPacks({ limit });
-    return (data.starterPacks as any[]).map((sp) => {
-        const record = sp.record ?? {};
+    return (data.starterPacks as (AppBskyGraphDefs.StarterPackView & { listItemCount?: number })[]).map((sp) => {
+        const record = (sp.record ?? {}) as { name?: string; description?: string; list?: string };
         return {
             uri: sp.uri,
             name: record.name || 'Starter pack',
@@ -1567,7 +1594,7 @@ export const getSuggestedStarterPacks = async (limit = 10): Promise<SuggestedSta
             count: sp.list?.listItemCount ?? sp.listItemCount ?? 0,
             joinedWeek: sp.joinedWeekCount ?? 0,
             joinedAllTime: sp.joinedAllTimeCount ?? 0,
-            faces: (sp.listItemsSample ?? []).map((i: any) => i.subject?.avatar).filter(Boolean).slice(0, 4),
+            faces: (sp.listItemsSample ?? []).map((i) => i.subject?.avatar).filter((a): a is string => Boolean(a)).slice(0, 4),
         };
     });
 };
@@ -1580,7 +1607,7 @@ export const getListPeopleToFollow = async (listUri: string): Promise<{ dids: st
     let cursor: string | undefined;
     for (let page = 0; page < 10; page++) {
         const { data } = await agent.app.bsky.graph.getList({ list: listUri, limit: 100, cursor });
-        for (const item of data.items as any[]) {
+        for (const item of data.items) {
             const s = item.subject;
             if (s?.did && s.did !== agent.did && !s.viewer?.following && !s.viewer?.blocking && !todo.includes(s.did)) {
                 todo.push(s.did);
@@ -1606,8 +1633,8 @@ export const getActorStarterPacks = async (actor: string): Promise<StarterPackIn
     let cursor: string | undefined;
     for (let page = 0; page < 5; page++) {
         const res = await agent.app.bsky.graph.getActorStarterPacks({ actor, limit: 100, cursor });
-        for (const sp of res.data.starterPacks as any[]) {
-            const record = sp.record ?? {};
+        for (const sp of res.data.starterPacks as (AppBskyGraphDefs.StarterPackViewBasic & { listItemCount?: number })[]) {
+            const record = (sp.record ?? {}) as { name?: string; description?: string; list?: string };
             out.push({
                 uri: sp.uri,
                 name: record.name || 'Starter pack',
@@ -1637,7 +1664,7 @@ export interface LibraryList {
     /** Pinned on Home (saved lists only). */
     pinned?: boolean;
 }
-const mapLibraryList = (l: any, pinned?: boolean): LibraryList => ({
+const mapLibraryList = (l: AppBskyGraphDefs.ListView, pinned?: boolean): LibraryList => ({
     uri: l.uri, name: l.name, avatar: l.avatar, count: l.listItemCount ?? 0, creatorHandle: l.creator?.handle ?? '',
     purpose: String(l.purpose).endsWith('modlist') ? 'mod' : String(l.purpose).endsWith('referencelist') ? 'reference' : 'curate',
     pinned,
@@ -1650,7 +1677,7 @@ export const getMyLists = async (): Promise<LibraryList[]> => {
     let cursor: string | undefined;
     for (let i = 0; i < 5; i++) {
         const res = await agent.app.bsky.graph.getLists({ actor: agent.did, limit: 100, cursor });
-        out.push(...res.data.lists.map((l: any) => mapLibraryList(l)));
+        out.push(...res.data.lists.map((l) => mapLibraryList(l)));
         cursor = res.data.cursor;
         if (!cursor) break;
     }
@@ -1662,10 +1689,10 @@ export const getMyLists = async (): Promise<LibraryList[]> => {
 export const getSavedLists = async (): Promise<LibraryList[]> => {
     if (!agent.did) throw new Error('getSavedLists: no session yet');
     const prefs = await agent.app.bsky.actor.getPreferences();
-    const pref = prefs.data.preferences.find((p: any) => p.$type === 'app.bsky.actor.defs#savedFeedsPrefV2') as any;
-    const items = (pref?.items ?? []).filter((i: any) => i.type === 'list');
+    const pref = prefs.data.preferences.find((p) => p.$type === 'app.bsky.actor.defs#savedFeedsPrefV2') as AppBskyActorDefs.SavedFeedsPrefV2 | undefined;
+    const items = (pref?.items ?? []).filter((i) => i.type === 'list');
     const me = agent.did;
-    const lists = await Promise.all(items.map(async (item: any) => {
+    const lists = await Promise.all(items.map(async (item) => {
         try {
             const res = await agent.app.bsky.graph.getList({ list: item.value, limit: 1 });
             return mapLibraryList(res.data.list, !!item.pinned);
@@ -1677,9 +1704,9 @@ export const getSavedLists = async (): Promise<LibraryList[]> => {
 /** Stops saving (and pinning) someone else's list. Throws on failure. */
 export const unsaveList = async (uri: string) => {
     const prefs = await agent.app.bsky.actor.getPreferences();
-    const others = prefs.data.preferences.filter((p: any) => p.$type !== 'app.bsky.actor.defs#savedFeedsPrefV2');
-    const pref = prefs.data.preferences.find((p: any) => p.$type === 'app.bsky.actor.defs#savedFeedsPrefV2') as any;
-    const items = (pref?.items ?? []).filter((it: any) => it.value !== uri);
+    const others = prefs.data.preferences.filter((p) => p.$type !== 'app.bsky.actor.defs#savedFeedsPrefV2');
+    const pref = prefs.data.preferences.find((p) => p.$type === 'app.bsky.actor.defs#savedFeedsPrefV2') as AppBskyActorDefs.SavedFeedsPrefV2 | undefined;
+    const items = (pref?.items ?? []).filter((it) => it.value !== uri);
     await agent.app.bsky.actor.putPreferences({ preferences: [...others, { $type: 'app.bsky.actor.defs#savedFeedsPrefV2', items }] });
 };
 
@@ -1706,7 +1733,7 @@ export const deleteList = async (uri: string) => {
         const items: string[] = [];
         for (let i = 0; i < 10; i++) {
             const res = await agent.com.atproto.repo.listRecords({ repo, collection: 'app.bsky.graph.listitem', limit: 100, cursor });
-            items.push(...res.data.records.filter((r: any) => r.value?.list === uri).map((r: any) => r.uri.split('/').pop()));
+            items.push(...res.data.records.filter((r) => r.value?.list === uri).map((r) => r.uri.split('/').pop()!));
             cursor = res.data.cursor;
             if (!cursor) break;
         }
@@ -1722,10 +1749,10 @@ export const deleteList = async (uri: string) => {
 /** A list's details and accounts, with the record of each account in it (to take it out). Throws on failure. */
 export const getListMembers = async (uri: string, cursor?: string) => {
     const { data } = await agent.app.bsky.graph.getList({ list: uri, limit: 50, cursor });
-    const l: any = data.list;
+    const l = data.list;
     return {
         list: { ...mapLibraryList(l), description: (l.description || '') as string, muted: !!l.viewer?.muted, blocked: l.viewer?.blocked as string | undefined },
-        members: data.items.map((i: any) => ({ user: mapProfileToUser(i.subject), itemUri: i.uri as string })),
+        members: data.items.map((i) => ({ user: mapProfileToUser(i.subject), itemUri: i.uri as string })),
         cursor: data.cursor,
     };
 };
@@ -1733,8 +1760,8 @@ export const getListMembers = async (uri: string, cursor?: string) => {
 /** Whether a list is saved / pinned on Home (`savedFeedsPrefV2`, shared with the official app). Throws on failure. */
 export const getListSaveState = async (uri: string) => {
     const prefs = await agent.app.bsky.actor.getPreferences();
-    const pref = prefs.data.preferences.find((p: any) => p.$type === 'app.bsky.actor.defs#savedFeedsPrefV2') as any;
-    const item = (pref?.items ?? []).find((it: any) => it.value === uri);
+    const pref = prefs.data.preferences.find((p) => p.$type === 'app.bsky.actor.defs#savedFeedsPrefV2') as AppBskyActorDefs.SavedFeedsPrefV2 | undefined;
+    const item = (pref?.items ?? []).find((it) => it.value === uri);
     return { saved: !!item, pinned: !!item?.pinned };
 };
 
@@ -1742,11 +1769,11 @@ export const getListSaveState = async (uri: string) => {
  *  Pinning saves it too. Throws on failure. */
 export const setListSaved = async (uri: string, saved: boolean, pinned: boolean) => {
     const prefs = await agent.app.bsky.actor.getPreferences();
-    const others = prefs.data.preferences.filter((p: any) => p.$type !== 'app.bsky.actor.defs#savedFeedsPrefV2');
-    const pref = prefs.data.preferences.find((p: any) => p.$type === 'app.bsky.actor.defs#savedFeedsPrefV2') as any;
+    const others = prefs.data.preferences.filter((p) => p.$type !== 'app.bsky.actor.defs#savedFeedsPrefV2');
+    const pref = prefs.data.preferences.find((p) => p.$type === 'app.bsky.actor.defs#savedFeedsPrefV2') as AppBskyActorDefs.SavedFeedsPrefV2 | undefined;
     let items = [...(pref?.items ?? [])];
-    const i = items.findIndex((it: any) => it.value === uri);
-    if (!saved) items = items.filter((it: any) => it.value !== uri);
+    const i = items.findIndex((it) => it.value === uri);
+    if (!saved) items = items.filter((it) => it.value !== uri);
     else if (i >= 0) items[i] = { ...items[i], pinned };
     else items.push({ type: 'list', value: uri, pinned, id: Math.random().toString(36).substring(2, 9) });
     await agent.app.bsky.actor.putPreferences({ preferences: [...others, { $type: 'app.bsky.actor.defs#savedFeedsPrefV2', items }] });
@@ -1761,7 +1788,7 @@ export const updateListDetails = async (uri: string, name: string, description: 
     const repo = agent.did!;
     const rkey = uri.split('/').pop()!;
     const { data } = await agent.com.atproto.repo.getRecord({ repo, collection: 'app.bsky.graph.list', rkey });
-    const record: any = { ...(data.value as any), name };
+    const record: Record<string, unknown> = { ...data.value, name };
     if (description) record.description = description; else delete record.description;
     delete record.descriptionFacets;
     await agent.com.atproto.repo.putRecord({ repo, collection: 'app.bsky.graph.list', rkey, record, swapRecord: data.cid });
@@ -1799,7 +1826,7 @@ export interface Membership {
 /** My lists (normal and moderation), each saying whether `did` is in it. Throws on failure. */
 export const getMyListsFor = async (did: string): Promise<Membership[]> => {
     const { data } = await agent.app.bsky.graph.getListsWithMembership({ actor: did, limit: 100 });
-    return data.listsWithMembership.map(({ list, listItem }: any) => ({
+    return data.listsWithMembership.map(({ list, listItem }) => ({
         uri: list.uri, listUri: list.uri, name: list.name,
         kind: list.purpose === 'app.bsky.graph.defs#modlist' ? 'modlist' : 'list',
         count: list.listItemCount ?? 0, avatar: list.avatar, itemUri: listItem?.uri,
@@ -1809,10 +1836,13 @@ export const getMyListsFor = async (did: string): Promise<Membership[]> => {
 /** My starter packs, each saying whether `did` is in it. Throws on failure. */
 export const getMyStarterPacksFor = async (did: string): Promise<Membership[]> => {
     const { data } = await agent.app.bsky.graph.getStarterPacksWithMembership({ actor: did, limit: 100 });
-    return data.starterPacksWithMembership.map(({ starterPack, listItem }: any) => ({
-        uri: starterPack.uri, listUri: starterPack.list?.uri ?? starterPack.record?.list, name: starterPack.record?.name ?? 'Starter pack',
-        kind: 'pack' as const, count: starterPack.list?.listItemCount ?? starterPack.listItemCount ?? 0, itemUri: listItem?.uri,
-    }));
+    return data.starterPacksWithMembership.map(({ starterPack: sp, listItem }) => {
+        const starterPack = sp as AppBskyGraphDefs.StarterPackView & { listItemCount?: number; record: { list?: string; name?: string } };
+        return {
+            uri: starterPack.uri, listUri: (starterPack.list?.uri ?? starterPack.record?.list)!, name: starterPack.record?.name ?? 'Starter pack',
+            kind: 'pack' as const, count: starterPack.list?.listItemCount ?? starterPack.listItemCount ?? 0, itemUri: listItem?.uri,
+        };
+    });
 };
 
 /** A new starter pack named `name` with `did` in it (and me, as Bluesky's app does). Throws on failure. */
@@ -1834,9 +1864,9 @@ export const getBookmarks = async (cursor?: string): Promise<{ posts: Post[], cu
     if (!agent.did) throw new Error('getBookmarks: no session yet');
     const res = await agent.app.bsky.bookmark.getBookmarks({ limit: 30, cursor });
     const posts = res.data.bookmarks
-        .map((b: any) => b.item)
-        .filter((item: any) => item?.author && item?.record)
-        .map((item: any) => ({ ...mapPostToLocal(item), isBookmarked: true }));
+        .map((b) => b.item)
+        .filter((item) => (item as AppBskyFeedDefs.PostView)?.author && (item as AppBskyFeedDefs.PostView)?.record)
+        .map((item) => ({ ...mapPostToLocal(item as AppBskyFeedDefs.PostView), isBookmarked: true }));
     return { posts, cursor: res.data.cursor };
 };
 
@@ -1856,8 +1886,8 @@ export const getLikedPosts = async (cursor?: string): Promise<{ posts: Post[], c
     if (!agent.did) throw new Error('getLikedPosts: no session yet');
     const res = await agent.app.bsky.feed.getActorLikes({ actor: agent.did, limit: 30, cursor });
     const posts = res.data.feed
-        .filter((item: any) => item.post)
-        .map((item: any) => mapPostToLocal(item.post));
+        .filter((item) => item.post)
+        .map((item) => mapPostToLocal(item.post));
     return { posts, cursor: res.data.cursor };
 };
 
@@ -1868,9 +1898,9 @@ export const getConversations = async (cursor?: string, limit: number = 20): Pro
     try {
         const { data } = await agent.api.chat.bsky.convo.listConvos({ limit, cursor }, { headers: { 'atproto-proxy': PROXY_CHAT_DID } });
 
-        const convos = data.convos.map((convo: any) => {
+        const convos = data.convos.map((convo) => {
             // Identify the peer (the member who is NOT me)
-            const peerMember = convo.members.find((m: any) => m.did !== agent.did);
+            const peerMember = convo.members.find((m) => m.did !== agent.did);
             const peer: User = peerMember ? mapProfileToUser(peerMember) : {
                 id: 'unknown',
                 handle: 'unknown',
@@ -1881,12 +1911,12 @@ export const getConversations = async (cursor?: string, limit: number = 20): Pro
             };
 
             // Last message: its text, or what it is when it has none.
-            const last = convo.lastMessage as any;
+            const last = convo.lastMessage as (ChatBskyConvoDefs.MessageView & ChatBskyConvoDefs.DeletedMessageView) | undefined;
             const isDeleted = last?.$type === 'chat.bsky.convo.defs#deletedMessageView';
             const isPost = !!last?.embed && String(last.embed.$type ?? '').startsWith('app.bsky.embed.record');
             const lastMsgText = isDeleted ? 'Message deleted'
                 : last?.text || (isPost ? 'Shared a post' : last?.embed ? 'Sent an attachment' : '');
-            const lastMsgTime = last?.sentAt || convo.updatedAt || convo.indexedAt;
+            const lastMsgTime = last?.sentAt || (convo as { updatedAt?: string }).updatedAt || (convo as { indexedAt?: string }).indexedAt;
 
             return {
                 id: convo.id,
@@ -1918,7 +1948,8 @@ export const getChatMessages = async (convoId: string): Promise<ChatMessage[]> =
     try {
         const { data } = await agent.api.chat.bsky.convo.getMessages({ convoId, limit: 50 }, { headers: { 'atproto-proxy': PROXY_CHAT_DID } });
 
-        return data.messages.map((msg: any) => {
+        return data.messages.map((m) => {
+            const msg = m as ChatBskyConvoDefs.MessageView & ChatBskyConvoDefs.DeletedMessageView;
             const me = agent.did;
             if (msg.$type === 'chat.bsky.convo.defs#deletedMessageView') {
                 return {
@@ -1934,9 +1965,10 @@ export const getChatMessages = async (convoId: string): Promise<ChatMessage[]> =
 
             // A shared post: record#view whose record is a viewRecord (mapped like a quoted post).
             let post: ChatMessage['post'];
-            const shared = msg.embed?.$type === 'app.bsky.embed.record#view' ? msg.embed.record : null;
+            const shared = msg.embed?.$type === 'app.bsky.embed.record#view' ? (msg.embed as AppBskyEmbedRecord.View).record : null;
             if (shared?.$type === 'app.bsky.embed.record#viewRecord') {
-                try { post = mapPostToLocal({ ...shared, record: shared.value }); } catch { post = undefined; }
+                const view = shared as AppBskyEmbedRecord.ViewRecord;
+                try { post = mapPostToLocal({ ...view, record: view.value }); } catch { post = undefined; }
             }
 
             return {
@@ -1946,7 +1978,7 @@ export const getChatMessages = async (convoId: string): Promise<ChatMessage[]> =
                 sentAt: formatRelativeTime(msg.sentAt),
                 sentAtIso: msg.sentAt,
                 isSelf: msg.sender?.did === me,
-                reactions: (msg.reactions ?? []).map((r: any) => ({ value: r.value, mine: r.sender?.did === me })),
+                reactions: (msg.reactions ?? []).map((r) => ({ value: r.value, mine: r.sender?.did === me })),
                 post,
             };
         }).reverse(); // Chat usually expects oldest top, newest bottom (flex-col-reverse or array order)
@@ -1980,7 +2012,7 @@ export const countUnreadMessages = async (): Promise<number> => {
     let cursor: string | undefined;
     for (let page = 0; page < 5; page++) {
         const { data } = await agent.api.chat.bsky.convo.listConvos({ readState: 'unread', status: 'accepted', limit: 100, cursor }, { headers: { 'atproto-proxy': PROXY_CHAT_DID } });
-        for (const c of data.convos as any[]) if (c.status !== 'request' && !c.muted) total += c.unreadCount ?? 0;
+        for (const c of data.convos) if (c.status !== 'request' && !c.muted) total += c.unreadCount ?? 0;
         cursor = data.cursor;
         if (!cursor || !data.convos.length) break;
     }
@@ -2002,13 +2034,14 @@ export const updateReadStatus = async (convoId: string) => {
 
 const chatCall = (method: 'muteConvo' | 'unmuteConvo' | 'leaveConvo' | 'acceptConvo' | 'updateRead', convoId: string) => {
     if (!agent.did) throw new Error('Not signed in');
-    return (agent.api.chat.bsky.convo as any)[method]({ convoId }, { headers: { 'atproto-proxy': PROXY_CHAT_DID }, encoding: 'application/json' });
+    return agent.api.chat.bsky.convo[method]({ convoId }, { headers: { 'atproto-proxy': PROXY_CHAT_DID }, encoding: 'application/json' });
 };
 /** Adds or removes my emoji reaction on a message. Throws on failure. */
 export const setMessageReaction = (convoId: string, messageId: string, value: string, on: boolean) => {
     if (!agent.did) throw new Error('Not signed in');
-    const convo = agent.api.chat.bsky.convo as any;
-    return convo[on ? 'addReaction' : 'removeReaction']({ convoId, messageId, value }, { headers: { 'atproto-proxy': PROXY_CHAT_DID }, encoding: 'application/json' });
+    const convo = agent.api.chat.bsky.convo;
+    const opts = { headers: { 'atproto-proxy': PROXY_CHAT_DID }, encoding: 'application/json' as const };
+    return on ? convo.addReaction({ convoId, messageId, value }, opts) : convo.removeReaction({ convoId, messageId, value }, opts);
 };
 /** Marks a conversation as read. Throws on failure. */
 export const markConversationRead = (convoId: string) => chatCall('updateRead', convoId);
@@ -2056,7 +2089,7 @@ export const submitReport = async (
         body = { $type: 'com.atproto.repo.strongRef', uri: subject.uri, cid };
     }
     const client = serviceDid === bskyServiceDid ? agent : agent.withProxy('atproto_labeler', serviceDid as `did:${string}:${string}`);
-    await client.createModerationReport({ reasonType, reason: details.trim() || undefined, subject: body as any });
+    await client.createModerationReport({ reasonType, reason: details.trim() || undefined, subject: body });
 };
 
 /**
@@ -2064,7 +2097,7 @@ export const submitReport = async (
  * doesn't exist yet). Used by the Share drawer: `embed` carries the shared post.
  * Throws on failure (e.g. they don't take messages from me).
  */
-export const sendDirectMessage = async (did: string, message: { text: string; facets?: any[]; embed?: any }) => {
+export const sendDirectMessage = async (did: string, message: ChatBskyConvoDefs.MessageInput) => {
     if (!agent.did || !did) throw new Error('Not signed in');
     const headers = { 'atproto-proxy': PROXY_CHAT_DID };
     const { data } = await agent.api.chat.bsky.convo.getConvoForMembers({ members: [did] }, { headers });
@@ -2090,7 +2123,7 @@ export const startConversation = async (did: string): Promise<Conversation> => {
         const convo = data.convo;
 
         // Map Result to Conversation Object
-        const peerMember = convo.members.find((m: any) => m.did !== agent.did);
+        const peerMember = convo.members.find((m) => m.did !== agent.did);
         const peer: User = peerMember ? mapProfileToUser(peerMember) : {
             id: did,
             handle: 'unknown',
@@ -2104,7 +2137,7 @@ export const startConversation = async (did: string): Promise<Conversation> => {
             id: convo.id,
             peer: peer,
             lastMessage: '',
-            lastMessageAt: formatRelativeTime((convo as any).updatedAt),
+            lastMessageAt: formatRelativeTime((convo as { updatedAt?: string }).updatedAt),
             unreadCount: 0,
             rev: convo.rev
         };
@@ -2135,7 +2168,7 @@ export const getLikedByFollows = async (uri: string, pages = 5): Promise<User[]>
     let cursor: string | undefined;
     for (let page = 0; page < pages; page++) {
         const { data } = await agent.getLikes({ uri, limit: 100, cursor });
-        for (const like of data.likes as any[]) {
+        for (const like of data.likes) {
             if (like.actor?.viewer?.following && like.actor.did !== agent.did) users.push(mapProfileToUser(like.actor));
         }
         cursor = data.cursor;
@@ -2155,13 +2188,13 @@ export const getPostSocial = async (post: { uri: string; likesCount: number; aut
     const [liked, profile] = await Promise.all([
         post.likesCount > 0 ? getLikedByFollows(post.uri, 1) : Promise.resolve([] as User[]),
         // The author's whole profile: also kept for their profile card (`recentProfile`).
-        agent.getProfile({ actor: post.author.id }).then((r) => { rememberProfile(mapProfileToUser(r.data)); return r.data as any; }),
+        agent.getProfile({ actor: post.author.id }).then((r) => { rememberProfile(mapProfileToUser(r.data)); return r.data; }),
     ]);
     if (liked.length) return { kind: 'liked', people: liked, count: liked.length };
     const mine = post.author.id === agent.did;
     const following = !!profile.viewer?.following;
     const known = profile.viewer?.knownFollowers;
-    if (!mine && !following && known?.count > 0 && known.followers?.length) {
+    if (!mine && !following && known && known.count > 0 && known.followers?.length) {
         return { kind: 'followed', people: known.followers.map(mapProfileToUser), count: known.count };
     }
     return { kind: 'followers', count: profile.followersCount ?? 0, following, mine };

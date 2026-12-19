@@ -103,9 +103,10 @@ const VISIBILITY = 'app.bsky.actor.contentVisibilityDeclaration';
 export const fetchHiddenFromAlgorithms = async (): Promise<boolean> => {
     try {
         const { data } = await agent.com.atproto.repo.getRecord({ repo: did(), collection: VISIBILITY, rkey: 'self' });
-        return !!(data.value as any)?.hideFromAlgorithmicRecommendations;
-    } catch (e: any) {
-        if (e?.error === 'RecordNotFound' || /could not locate record/i.test(e?.message || '')) return false;
+        return !!(data.value as { hideFromAlgorithmicRecommendations?: boolean })?.hideFromAlgorithmicRecommendations;
+    } catch (e) {
+        const err = e as { error?: string; message?: string } | null | undefined;
+        if (err?.error === 'RecordNotFound' || /could not locate record/i.test(err?.message || '')) return false;
         throw e;
     }
 };
@@ -123,7 +124,7 @@ export const setHiddenFromAlgorithms = async (hidden: boolean) => {
 export const exportChatData = async (): Promise<Blob> => {
     did();
     const { data } = await agent.chat.bsky.actor.exportAccountData({}, CHAT_PROXY);
-    return new Blob([data as any], { type: 'application/jsonl' });
+    return new Blob([data as BlobPart], { type: 'application/jsonl' });
 };
 
 /** Deletes every chat and message of the account on Bluesky's chat service. Can't be undone. */

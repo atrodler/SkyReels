@@ -4,6 +4,7 @@
 // keeps returning the same top posts. Third-party feeds get it only when they say they
 // accept interactions (`acceptsInteractions` on the generator), and only the events Bluesky
 // sends them too.
+import type { AppBskyFeedDefs } from '@atproto/api';
 import { agent } from './atp';
 import { logger } from './logger';
 
@@ -60,7 +61,7 @@ export const rememberFeedOrigin = (postUri: string, origin: FeedOrigin) => {
 const feedOriginOf = (postUri: string) => origins.get(postUri);
 
 // One queue per feed; the same interaction is sent once.
-const queues = new Map<string, Map<string, any>>();
+const queues = new Map<string, Map<string, AppBskyFeedDefs.Interaction>>();
 const sent = new Set<string>();
 let timer: ReturnType<typeof setTimeout> | null = null;
 
@@ -73,7 +74,7 @@ const flushFeed = async (feedUri: string) => {
     if (!gen) return;
     const all = isFeedbackFeed(feedUri);
     if (!all && !gen.accepts) return;
-    const allowed = interactions.filter((i) => all || THIRD_PARTY_EVENTS.has(i.event.split('#')[1]));
+    const allowed = interactions.filter((i) => all || THIRD_PARTY_EVENTS.has(i.event!.split('#')[1]));
     if (!allowed.length) return;
     try {
         await agent.app.bsky.feed.sendInteractions(
@@ -159,7 +160,7 @@ export const bskyFeedHeaders = async (feedUri: string): Promise<Record<string, s
         interests = {
             did,
             value: agent.getPreferences()
-                .then((p: any) => {
+                .then((p) => {
                     const tags: string[] = p?.interests?.tags ?? [];
                     const updatedAt: string | undefined = p?.interests?.updatedAt;
                     return updatedAt ? `${tags.join(',')};${updatedAt}` : tags.join(',');
