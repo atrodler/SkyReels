@@ -183,6 +183,12 @@ import {
   Moon,
   ZoomIn,
   ZoomOut,
+  Cat,
+  HandHeart,
+  HeartHandshake,
+  Laugh,
+  PartyPopper,
+  ThumbsDown,
 } from 'lucide-react';
 // Icons whose drawing changed in lucide 1.x keep their old drawing (see that file).
 import {
@@ -428,6 +434,12 @@ const ICONS = {
   Zap,
   ZoomIn,
   ZoomOut,
+  Cat,
+  HandHeart,
+  HeartHandshake,
+  Laugh,
+  PartyPopper,
+  ThumbsDown,
   Translate: Languages,
 };
 

@@ -2,9 +2,16 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Icons } from '../../constants';
 import { fetchGifs, registerGifShare, GIF_CATEGORIES, type Gif } from '../../services/gifs';
 
+/** Each category as a white icon (owner 2026-12-20, option A, docs/history/design/gif-picker/options-1.png); its name is read out. */
+const CATEGORY_ICONS: Record<string, React.ElementType> = {
+    Trending: Icons.TrendingUp, Happy: Icons.Smile, LOL: Icons.Laugh, Love: Icons.Heart, Sad: Icons.Frown, Wow: Icons.Sparkles,
+    Angry: Icons.Angry, Yes: Icons.ThumbsUp, No: Icons.ThumbsDown, 'Thank you': Icons.HandHeart, Dance: Icons.Music,
+    Excited: Icons.PartyPopper, Hugs: Icons.HeartHandshake, Cats: Icons.Cat,
+};
+
 /**
  * The GIF picker (inside a composer SubDrawer): search, categories (Trending
- * + moods), a two-column grid that loads more at the end. KLIPY (owner 2026-12-13: no title; the search box
+ * + moods, as white round icons), a two-column grid that loads more at the end. KLIPY (owner 2026-12-13: no title; the search box
  * at the top says "Search a GIF from KLIPY"). Used by the post composer and the comments drawer.
  */
 const GifPicker: React.FC<{ onPick: (gif: Gif) => void }> = ({ onPick }) => {
@@ -65,11 +72,16 @@ const GifPicker: React.FC<{ onPick: (gif: Gif) => void }> = ({ onPick }) => {
                 </div>
             </div>
             {!query.trim() && (
-                <div className="flex gap-1.5 px-3 pt-2.5 pb-2.5 overflow-x-auto no-scrollbar flex-shrink-0" role="tablist" aria-label="GIF categories" data-no-sheet-drag>
-                    {GIF_CATEGORIES.map((c) => (
-                        <button key={c} role="tab" aria-selected={c === category} onClick={() => setCategory(c)}
-                            className={`h-7 px-3 rounded-full flex-shrink-0 text-[12px] font-bold ${c === category ? 'bg-white text-black' : 'bg-white/10 text-zinc-300'}`}>{c}</button>
-                    ))}
+                <div className="flex gap-1 px-3 pt-2.5 pb-2.5 overflow-x-auto no-scrollbar flex-shrink-0" role="tablist" aria-label="GIF categories" data-no-sheet-drag>
+                    {GIF_CATEGORIES.map((c) => {
+                        const Icon = CATEGORY_ICONS[c] ?? Icons.Smile;
+                        return (
+                            <button key={c} role="tab" aria-selected={c === category} aria-label={c} title={c} onClick={() => setCategory(c)}
+                                className={`w-[34px] h-[34px] rounded-full flex-shrink-0 flex items-center justify-center transition-colors ${c === category ? 'bg-white text-black' : 'bg-white/10 text-white'}`}>
+                                <Icon size={17} strokeWidth={2} />
+                            </button>
+                        );
+                    })}
                 </div>
             )}
             {/* Scrolled, the GIFs stop 10 px under the categories (owner 2026-12-20): the space is outside the scroller. */}
