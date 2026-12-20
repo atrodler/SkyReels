@@ -352,3 +352,32 @@ test('a reply can be a GIF from KLIPY: picker from the GIF button, shown at once
   });
   expect(posted()!.body.record.reply).toBeTruthy();
 });
+
+// A phone browser's keyboard: the page keeps its size, only the visible part shrinks (and may slide up).
+test('with the keyboard up the comments fill the space above it: the reply bar right on the keys, the page does not scroll, the comments still do', async ({ page }) => {
+  await page.addInitScript(() => {
+    const vv = Object.assign(new EventTarget(), { height: window.innerHeight, width: window.innerWidth, offsetTop: 0, offsetLeft: 0, scale: 1 }) as any;
+    Object.defineProperty(window, 'visualViewport', { value: vv, configurable: true });
+    (window as any).__keyboard = (h: number, top: number) => { vv.height = window.innerHeight - h; vv.offsetTop = top; vv.dispatchEvent(new Event('resize')); };
+  });
+  await openComments(page);
+  const vh = page.viewportSize()!.height;
+  const KB = 320;
+  await page.locator('#comment-input').focus();
+  await page.evaluate((kb) => (window as any).__keyboard(kb, 0), KB);
+  await page.waitForTimeout(600);
+  const bar = (await page.locator('[data-reply-bar]').boundingBox())!;
+  // Right on the keys: no gap below the bar.
+  expect(bar.y + bar.height).toBeGreaterThan(vh - KB - 2);
+  expect(bar.y + bar.height).toBeLessThanOrEqual(vh - KB + 1);
+  await expect(page.locator('#comment-input')).toBeInViewport();
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  // The comments scroll inside the drawer.
+  const list = page.locator('[data-comment]').first().locator('xpath=ancestor::*[contains(@class,"overflow-y-auto")][1]');
+  expect(await list.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
+  // Keyboard down: back to its usual size, the bar with its usual space below.
+  await page.evaluate(() => (window as any).__keyboard(0, 0));
+  await page.waitForTimeout(600);
+  const after = (await page.locator('[data-reply-bar]').boundingBox())!;
+  expect(after.y + after.height).toBeGreaterThan(vh - 2);
+});

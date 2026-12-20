@@ -65,14 +65,15 @@ const GifPicker: React.FC<{ onPick: (gif: Gif) => void }> = ({ onPick }) => {
                 </div>
             </div>
             {!query.trim() && (
-                <div className="flex gap-1.5 px-3 pt-2.5 overflow-x-auto no-scrollbar flex-shrink-0" role="tablist" aria-label="GIF categories" data-no-sheet-drag>
+                <div className="flex gap-1.5 px-3 pt-2.5 pb-2.5 overflow-x-auto no-scrollbar flex-shrink-0" role="tablist" aria-label="GIF categories" data-no-sheet-drag>
                     {GIF_CATEGORIES.map((c) => (
                         <button key={c} role="tab" aria-selected={c === category} onClick={() => setCategory(c)}
                             className={`h-7 px-3 rounded-full flex-shrink-0 text-[12px] font-bold ${c === category ? 'bg-white text-black' : 'bg-white/10 text-zinc-300'}`}>{c}</button>
                     ))}
                 </div>
             )}
-            <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar px-3 pt-3" onScroll={onScroll} data-gif-grid>
+            {/* Scrolled, the GIFs stop 10 px under the categories (owner 2026-12-20): the space is outside the scroller. */}
+            <div className={`flex-1 min-h-0 overflow-y-auto no-scrollbar px-3 ${query.trim() ? 'pt-3' : ''}`} onScroll={onScroll} data-gif-grid>
                 <div className="flex gap-1.5">
                     {columns.map((col, i) => (
                         <div key={i} className="flex-1 min-w-0 flex flex-col gap-1.5">

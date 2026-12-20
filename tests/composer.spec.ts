@@ -238,6 +238,14 @@ test('GIFs: picker with categories, posted as a GIF link', async ({ page }) => {
   const picker = page.locator('[data-composer-panel="gif"]');
   await expect(picker.getByRole('tab', { name: 'Trending' })).toHaveAttribute('aria-selected', 'true');
   await expect(picker.locator('[data-gif]')).toHaveCount(2);
+  // A 10 px space between the categories and the GIFs, outside the scroller (scrolled GIFs never touch them).
+  const gap = await picker.getByRole('tablist').evaluate((tabs) => {
+    const grid = tabs.parentElement!.querySelector('[data-gif-grid]')!;
+    const lastTab = tabs.lastElementChild!.getBoundingClientRect();
+    return { below: grid.getBoundingClientRect().top - lastTab.bottom, gridTop: grid.getBoundingClientRect().top - tabs.getBoundingClientRect().bottom };
+  });
+  expect(gap.below).toBeGreaterThanOrEqual(8);
+  expect(Math.abs(gap.gridTop)).toBeLessThanOrEqual(1);
   // The search box is at the top and says it searches KLIPY.
   await expect(picker.getByRole('textbox', { name: 'Search GIFs' })).toHaveAttribute('placeholder', 'Search a GIF from KLIPY');
   await picker.getByRole('tab', { name: 'Happy' }).click();

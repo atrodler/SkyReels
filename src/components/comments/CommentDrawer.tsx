@@ -3,6 +3,7 @@ import { notify } from '../../services/notices';
 // ... existing imports ...
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { scrollersBetween } from '../../hooks/useSheetDrag';
+import { useKeyboardInset } from '../../hooks/useKeyboardInset';
 import { useOpeningSlide } from '../../hooks/useOpeningSlide';
 import { useBackState, useBackOverlay } from '../../hooks/useBackState';
 import { Icons, linkifyText } from '../../constants';
@@ -559,6 +560,7 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
         return () => cancelAnimationFrame(frame);
     }, [jumpLevels]);
     useOpeningSlide(isOpen && isRendered, isAnimating, setIsAnimating);
+    const keyboard = useKeyboardInset(isOpen) > 0;
 
     // ... (auto-expanding textarea effect) ...
     useEffect(() => {
@@ -863,7 +865,9 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
     // Owner 2026-12-13: stretching or shrinking the sheet by hand changes its height from the
     // top; the reply bar stays at the bottom. Only a drag past the small height moves it down.
     const { small, max } = sizesRef.current;
-    let targetHeight = isMaximized ? MAX_HEIGHT : SMALL_HEIGHT;
+    // The keyboard up (owner 2026-12-20): the app shrinks to the visible part (useKeyboardFrame in App.tsx) and the
+    // drawer fills it, its reply bar right on the keys; only the comments scroll.
+    let targetHeight = isMaximized || keyboard ? MAX_HEIGHT : SMALL_HEIGHT;
     let slide = dragOffset;
     if (isDragging && dragOffset < 0 && !isMaximized) {
         targetHeight = `${Math.min(small - dragOffset, max)}px`;
@@ -1081,7 +1085,7 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
                 </div>
 
                 {/* ... Footer ... */}
-                <div className="px-2.5 py-2 bg-[#0a0a0a] border-t border-white/5 pb-8 flex-shrink-0 z-50">
+                <div data-reply-bar className={`px-2.5 py-2 bg-[#0a0a0a] border-t border-white/5 ${keyboard ? 'pb-2' : 'pb-8'} flex-shrink-0 z-50`}>
                     {replyingTo && (
                         <div className="mb-2 px-3 py-1.5 bg-blue-600/20 rounded-xl flex items-center justify-between animate-slide-up">
                             <div className="flex items-center gap-2">

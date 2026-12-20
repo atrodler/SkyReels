@@ -58,7 +58,7 @@ What the automated tests check for this part of the app, one line per test (`tes
 - Emoji drawer: fixed categories that jump, and Recent first
 - Removing a picture does not crash; ALT text and crop on each picture
 - Earlier posts of a thread can be edited again or deleted
-- GIFs: picker with categories, posted as a GIF link
+- GIFs: picker with categories, posted as a GIF link (a 10 px space between the categories and the GIFs)
 - Who can interact: lists and quotes are written with the post
 - The expanded composer ends just under the top pill
 - With the keyboard open, the top and bottom bars stay in view; only the posts scroll
