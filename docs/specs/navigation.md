@@ -15,7 +15,7 @@ How you move around the app: back, side swipes, the dock, the top controls (menu
 - **Chrome on Android (owner, 2026-12-06):** going back through history entries made Chrome play its own "previous page" animation (the whole page slid away) even when back only closed a drawer. There (`useWatcher`: `CloseWatcher` exists, Android user agent, not the Capacitor app) the steps are kept in the app, not in the history: one `CloseWatcher` receives the phone's back without moving the history, so Chrome animates nothing; the history holds only the app's own entry, and while "Press back again to exit" shows there is no watcher, so that back leaves. An Escape key also closes a CloseWatcher: it's ignored there (the drawers handle Escape themselves). No forward there. Desktop, the Android app and other browsers keep the history entries. Tests: the `android` Playwright project runs `back` + `notifications` with an Android user agent; they press back with `window.__skyBack` (only under `navigator.webdriver`).
 - **An action that takes the user to another page** (a card expanded to the full profile, Message, a tag) first closes everything drawn over pages (`closeOverlays` in `src/App.tsx`: card, panels, menu, every drawer except the composer); each is a back step, so back reopens them as they were (owner 2026-12-07: My Feeds → feed details → list → account → full profile showed My Feeds on top). Add any new drawer there too.
 - **The ← arrow on a post opened on the profile page's viewer** (`ProfileTab`) is the same as the system back (`goBack()`, owner 2026-12-12): it returns to wherever the post was opened from (notifications panel, search, Library…), not always to the profile.
-- **Changing tab inside a page is not a back step** (owner 2026-12-08): a profile's tabs, Explore's sections, the inboxes; back returns to what was open before. Each page keeps its own state (Explore's open post is still there after a visit to Messages).
+- **Back from a page's tab returns to its first tab** (owner 2026-12-20; before, 2026-12-08, changing tab was not a step at all): on any tab but the first — Explore's sections (Feeds, Trends, People → Explore), the inboxes (Unread, Requests → All), a profile's tabs (→ Posts) — back first goes to the first tab, never to the tab before; one more back returns to what was before the page. Moving between the other tabs is the same single step (an overlay state with key `away`, `''` on the first tab: `searchTab` in `useAppBackHistory.ts`, `messagesInbox` in `ActivityTab`, `profileSubTab` in `ProfileTab`, whose key is the profile's id; its tab is kept with the profile it was chosen on, so another profile starts on Posts and back to the first one shows its tab again). A section opened from the side menu (e.g. People) replaces that step: back returns to where you were. Each page keeps its own state (Explore's open post is still there after a visit to Messages).
 - **The phone's back gesture over an open panel** (side menu, notifications): the gesture starts on the screen edge, over the panel, and the browser cancels the touch (no `touchend`). The panel must close and not stay "held" on screen.
 - **The exit warning expires** after a moment; the page is protected again, and navigating still works normally after it.
 - Don't call `history.pushState`/`history.back` elsewhere. Covered by `tests/back.spec.ts`, except the phone's real button/gesture, which must be checked by hand.
@@ -32,7 +32,7 @@ How you move around the app: back, side swipes, the dock, the top controls (menu
 
 ## Dock icons (`src/components/app/NavButton.tsx`)
 
-Design "S1" (owner 2026-12-08, `docs/history/design/dock/options-4.png`; the dock's shape never changes): thin outlines (`strokeWidth` 1.75, grey) on the pages you're not on, solid white on the page on screen (`SOLID`: lucide's shapes filled, since lucide draws outlines only), no glow; the grey square stays; Create's plus is 22 px / 2.75. **The red dot on Messages** and the side menu's Messages badge (the number) count only unread messages in accepted conversations that aren't muted — **never requests** (owner 2026-12-08); the dot shows also when Messages is the page on screen (`[data-dock-dot]`): `useUnreadChatsQuery` (a number: `countUnreadChats` in `src/services/chat.ts` → `listConvos({ readState: 'unread', status: 'accepted' })`, + demo chats when on; `countUnread` is the shared rule), asked again every minute and when the app comes back; `ActivityTab` sets it at once from its list (opening a chat marks it read) and asks again 3 s later; a message arriving in the open chat is marked read too. `tests/messages.spec.ts` "red dot".
+Design "S1" (owner 2026-12-08, `docs/history/design/dock/options-4.png`; the dock's shape never changes): thin outlines (`strokeWidth` 1.75, grey) on the pages you're not on, solid white on the page on screen (`SOLID`: lucide's shapes filled, since lucide draws outlines only), no glow; the grey square stays; Create's plus is 22 px / 2.75. **The red dot on Messages** and the side menu's Messages badge (the number) count only unread messages in accepted conversations that aren't muted — **never requests** (owner 2026-12-08); the dot shows also when Messages is the page on screen (`[data-dock-dot]`): `useUnreadChatsQuery` (a number: `countUnreadChats` in `src/services/chat.ts` → `listConvos({ readState: 'unread', status: 'accepted' })`; `countUnread` is the shared rule), asked again every minute and when the app comes back; `ActivityTab` sets it at once from its list (opening a chat marks it read) and asks again 3 s later; a message arriving in the open chat is marked read too. `tests/messages.spec.ts` "red dot".
 
 ## Top controls layer
 
@@ -90,6 +90,7 @@ What the automated tests check for this part of the app, one line per test (`tes
 
 - Back never replays the pages visited with the dock: it goes to Home, then warns
 - Back goes up inside the page on screen, even after visiting other pages
+- Back from Explore's sections returns to Explore, then Home
 - Swiping to another tab can be undone
 - Back undoes a mix of tabs, menus and drawers step by step
 - Something closed with its own button is not reopened by back
@@ -113,9 +114,9 @@ What the automated tests check for this part of the app, one line per test (`tes
 - Swipes change only the tabs of the page on screen; past its ends the menu or notifications open
 - Swiping right on Home opens the side menu
 - A short slow swipe stays where it was
-- Back undoes swipes one section at a time
+- Back after swipes returns to the first section, then Home
 - Swiping sideways on a photo gallery changes photo, not tab
-- Back skips the profile's tabs and returns to the page before
+- Back from a profile tab returns to Posts, then to the page before
 - A sideways swipe on a strip never moves to another page
 
 **`dock.spec.ts`**

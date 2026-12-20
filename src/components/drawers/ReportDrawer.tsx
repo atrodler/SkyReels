@@ -116,7 +116,7 @@ const ReportDrawer: React.FC = () => {
 
     // Moderation services: Bluesky's + the ones subscribed to in Settings that take this kind of report.
     const kind = target?.kind ?? 'post';
-    const { data: prefs } = usePreferencesQuery(isOpen && kind !== 'message' && !target?.demo);
+    const { data: prefs } = usePreferencesQuery(isOpen && kind !== 'message');
     const dids = useMemo(() => [BSKY_LABELER_DID, ...(prefs?.moderationPrefs.labelers ?? []).map(l => l.did).filter(d => d !== BSKY_LABELER_DID)], [prefs]);
     const { data: views } = useSettingQuery(preferenceKeys.labelers(dids), () => fetchLabelers(dids), isOpen && !!prefs && kind !== 'message');
     const services: Service[] = useMemo(() => {
@@ -147,9 +147,7 @@ const ReportDrawer: React.FC = () => {
         setSending(true);
         setError(null);
         try {
-            if (!target.demo) {
-                await submitReport(target.subject, reasonForService(reason, category, chosenService.reasonTypes), details, chosenService.did, BSKY_LABELER_DID);
-            }
+            await submitReport(target.subject, reasonForService(reason, category, chosenService.reasonTypes), details, chosenService.did, BSKY_LABELER_DID);
             setSent(true);
             target.onReported?.();
             setTimeout(() => setReportTarget(null), 1400);

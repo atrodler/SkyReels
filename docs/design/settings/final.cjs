@@ -17,12 +17,15 @@ const r = (ic, t, sub = '', right = chev, red = false) => `<div class="flex item
 const chip = (t) => `<span class="flex items-center gap-1 text-zinc-500"><span class="h-[22px] px-2 rounded-md bg-blue-500/10 border border-blue-500/30 text-blue-300 text-[11px] font-bold flex items-center">${t}</span>${I('ChevronDown', 13)}</span>`;
 
 const top = phone(behind + sheetOf(`${sec('Shield', 'Account & Security')}${grp([r('AtSign', 'Change Handle', '@' + P.me.handle), r('Mail', 'Email', 'Confirm or change it'), r('KeyRound', 'Change Password', 'With a code sent to your email'), r('Lock', 'App Passwords', 'Passwords for other apps'), r('ShieldCheck', 'Two-Factor Authentication', 'Email code when you sign in'), r('Cake', 'Birthday', 'Only you can see it'), r('Download', 'Export My Data', 'All your posts, likes and follows (.car file)')])}
-  ${sec('EyeOff', 'Privacy & Safety')}${grp([r('Eye', 'Show Adult Content', '', toggle(false)), r('Funnel', 'Content Filters', '4 hidden'), r('VolumeX', 'Muted Words & Tags', '2 muted')])}`));
+  ${sec('EyeOff', 'Privacy & Safety')}${grp([r('Funnel', 'Content Filters', 'Adult content and labels · 4 hidden'), r('VolumeX', 'Muted Words & Tags', '2 muted'), r('EyeOff', 'Hidden Posts', '1 hidden')])}`));
 
 const middle = phone(behind + sheetOf(`${sec('LayoutDashboard', 'Content & Display')}${grp([r('ListOrdered', 'Reply Order', 'In the comments of a post', chip('Hot')), r('MessageSquare', 'Hide Replies', 'Following feed', toggle(false)), r('Repeat', 'Hide Reposts', 'Following feed', toggle(false)), r('Quote', 'Hide Quote Posts', 'Following feed', toggle(false)),
-  r('Type', 'Text Posts', 'Sans · Inter'), r('AlignLeft', 'Hide Text-Only Posts', 'Only photos and videos in the feed', toggle(true)), r('Play', 'Autoplay Videos', 'Off: tap a video to play it', toggle(true)), r('Vibrate', 'Haptic Feedback', 'Vibration on likes and long presses (Android)', toggle(true)), r('Languages', 'Languages', 'English, Español'), r('Sparkles', 'Interests', 'Topics for suggestions')])}`));
+  r('Type', 'Text Posts Style', 'Sans · Inter'), r('AlignLeft', 'Hide Text-Only Posts', 'Only photos and videos in the feed', toggle(true)), r('Play', 'Autoplay Videos', 'Off: tap a video to play it', toggle(true)), r('Vibrate', 'Haptic Feedback', 'Vibration on likes and long presses (Android)', toggle(true)), r('Languages', 'Languages', 'English, Español'), r('Sparkles', 'Interests', 'Topics for suggestions')])}`));
 
-const bottom = phone(behind + sheetOf(`${sec('Bell', 'Notifications')}${grp([r('Heart', 'Likes', '', chip('Everyone')), r('UserPlus', 'New Followers', '', chip('Everyone')), r('MessageCircle', 'New Messages', 'Chat alerts', chip('Everyone')), r('Smartphone', 'Push Notifications', 'Phone alerts, per kind')])}
+// In-app Notifications: the name (with ›) opens its page of every kind; the switch at the right is separate.
+const inApp = `<div class="flex items-center gap-3 px-3.5 min-h-[52px] py-2"><span class="w-8 h-8 rounded-[10px] bg-white/[.06] border border-white/10 text-zinc-300 border flex items-center justify-center flex-shrink-0">${I('Bell', 15)}</span>
+  <div class="flex-1 min-w-0"><div class="text-[14px] font-bold flex items-center gap-0.5">In-app Notifications${I('ChevronRight', 15, 2.5, 'text-zinc-500')}</div><div class="text-[11px] text-zinc-500 truncate">Likes, replies, follows, messages…</div></div>${toggle(true)}</div>`;
+const bottom = phone(behind + sheetOf(`${sec('Bell', 'Notifications')}${grp([inApp, r('Smartphone', 'Push Notifications', 'Phone alerts, per kind'), r('BellRing', 'Post Subscriptions', 'Accounts whose posts notify you')])}
   ${sec('Cpu', 'Advanced & Danger Zone')}${grp([r('Database', 'Internal App State', 'Your stored preferences'), r('UserX', 'Deactivate Account', 'Hide everything until you come back', chev, true), r('Trash2', 'Delete Account', 'For good, with a code by email', chev, true)])}
   <div class="mt-4 h-[46px] rounded-[16px] bg-red-500/[.06] border border-red-500/30 text-red-400 text-[14px] font-bold flex items-center justify-center gap-2">${I('LogOut', 16)}Log Out</div>
   <div class="text-center mt-5 text-[9px] mono tracking-[.4em] text-zinc-600">SKYREELS V1.0</div><div class="text-center text-[8px] font-black tracking-[.2em] text-blue-500/40 mt-1">AT PROTOCOL FEDERATED</div>`));
@@ -31,6 +34,6 @@ render(__dirname, {
   settings: ['Settings', 'One drawer from the side menu (Settings at its bottom): a search box, then sections. Rows are Settings cards: an icon tile, the name, a short line; on the right a toggle, a choice (blue chip) or › to a page of its own.', [
     col('Account and privacy', 'Account & Security, Privacy & Safety.', top),
     col('Content & Display', 'Feed options, Text Posts, autoplay, languages.', middle),
-    col('Notifications and the end', 'Who notifies you, push; Advanced & Danger Zone in red; Log Out.', bottom),
+    col('Notifications and the end', 'In-app Notifications › (every kind on its page) with its own switch; push; Advanced & Danger Zone in red.', bottom),
   ]],
 });

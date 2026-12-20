@@ -20,7 +20,7 @@ const openSettings = async (page: Page) => {
   await page.waitForTimeout(500);
 };
 
-const settings = (page: Page) => page.getByRole('dialog', { name: /Settings|Change Handle|Email|Change Password|App Passwords|Deactivate Account|Delete Account|Chat Data|Two-Factor/ });
+const settings = (page: Page) => page.getByRole('dialog', { name: /Settings|In-app Notifications|Change Handle|Email|Change Password|App Passwords|Deactivate Account|Delete Account|Chat Data|Two-Factor/ });
 const row = (page: Page, label: string) => settings(page).getByRole('button', { name: new RegExp(`^${label}`) }).first();
 const wrote = (state: MockState, method: string) => state.writes.filter((w) => w.method === method);
 const elsewhere = (page: Page, id: string) => settings(page).locator(`[data-setting="${id}"]`);
@@ -176,10 +176,17 @@ test('with two-factor sign-in on, signing in asks for the emailed code', async (
 test('app password: what it can\'t do is greyed with an arrow and opens bsky.app', async ({ page }) => {
   await openApp(page, { access: 'appPassword' });
   await openSettings(page);
-  for (const id of ['twoFactor', 'deactivate', 'delete', 'chatData', 'chatNotify.chat', 'chatNotify.chatRequest']) {
+  for (const id of ['twoFactor', 'deactivate', 'delete', 'chatData']) {
     await expect(elsewhere(page, id)).toHaveAttribute('data-elsewhere', '');
     await expect(elsewhere(page, id).locator('[data-elsewhere-arrow]')).toBeVisible();
   }
+  // The message notifications are on In-app Notifications' page.
+  await elsewhere(page, 'inApp').getByRole('button').first().click();
+  for (const id of ['chatNotify.chat', 'chatNotify.chatRequest']) {
+    await expect(elsewhere(page, id)).toHaveAttribute('data-elsewhere', '');
+    await expect(elsewhere(page, id).locator('[data-elsewhere-arrow]')).toBeVisible();
+  }
+  await page.getByRole('button', { name: 'Back to settings' }).click();
   // What an app password can do stays normal.
   for (const id of ['handle', 'email', 'password', 'appPasswords', 'hideFromAlgorithms']) {
     await expect(elsewhere(page, id)).not.toHaveAttribute('data-elsewhere', '');
@@ -204,6 +211,7 @@ test('an app password allowed to read messages keeps the chat settings', async (
   await openApp(page, { access: 'appPasswordPrivileged' });
   await openSettings(page);
   await expect(elsewhere(page, 'chatData')).not.toHaveAttribute('data-elsewhere', '');
-  await expect(elsewhere(page, 'chatNotify.chat')).not.toHaveAttribute('data-elsewhere', '');
   await expect(elsewhere(page, 'deactivate')).toHaveAttribute('data-elsewhere', '');
+  await elsewhere(page, 'inApp').getByRole('button').first().click();
+  await expect(elsewhere(page, 'chatNotify.chat')).not.toHaveAttribute('data-elsewhere', '');
 });

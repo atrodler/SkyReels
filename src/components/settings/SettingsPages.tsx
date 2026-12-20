@@ -346,7 +346,7 @@ export const PushPage: React.FC<{ toast: Toast }> = ({ toast }) => {
                     const pref = prefs?.[row.key];
                     const item: SettingItem = {
                         id: `push.${row.key}`, label: row.label, icon: row.icon, kind: 'toggle', value: !!pref?.push, loading: !prefs,
-                        onSelect: (on: boolean) => mutation.mutate({ key: row.key, value: { ...pref, push: on } as NotificationPrefs[string] }, { onError: () => toast(SAVE_ERROR) }),
+                        onSelect: (on: boolean) => mutation.mutate({ [row.key]: { ...pref, push: on } as NotificationPrefs[string] }, { onError: () => toast(SAVE_ERROR) }),
                     };
                     return <SettingRow key={row.key} item={item} isLast={idx === PUSH_ROWS.length - 1} expanded={false} onExpand={() => {}} />;
                 })}

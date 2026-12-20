@@ -28,7 +28,7 @@ How the code is built (stack, folders, data flow, services, hooks) is in [`DOCUM
 - **Exact values are kept** (px, colours, durations, texts), because they were tuned with the owner.
 - **`[data-…]` attributes** named in a spec are hooks the tests use to find an element. Keep them when changing the element.
 - **Text inside the app is in English.** Specs are in English.
-- **Only real data**: nothing in the app is invented or faked. The one exception, Demo Messages, is an explicit setting.
+- **Only real data**: nothing in the app is invented or faked (Demo Messages, the one exception, was removed 2026-12-20).
 - **Show mockups before design changes**, save the approved one under `docs/history/design/<area>/`, and once it is built redraw that screen in `docs/design/<area>/final.cjs` (`docs/design/README.md`).
 
 ## Behaviour checklists

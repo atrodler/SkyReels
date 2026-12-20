@@ -2,7 +2,7 @@
 
 The Messages page: the conversation list and its header, an open chat, the long-press menu on a message, requests and "New message".
 
-**Code:** `src/components/messages/` (`ActivityTab.tsx` the page, `ConversationList.tsx`, `ChatView.tsx`, `MessageMenu.tsx`, `NewMessageDrawer.tsx`), `src/services/chat.ts`, `src/services/demoChat.ts`, the chat calls in `src/services/atp.ts`, `src/hooks/useKeyboardFrame.ts`.
+**Code:** `src/components/messages/` (`ActivityTab.tsx` the page, `ConversationList.tsx`, `ChatView.tsx`, `MessageMenu.tsx`, `NewMessageDrawer.tsx`), `src/services/chat.ts`, the chat calls in `src/services/atp.ts`, `src/hooks/useKeyboardFrame.ts`.
 **Final design (1.0):** `docs/design/messages/` (`messages.png`, `chat.png`). **Design rounds:** `docs/history/design/messages/` (`README.md`, `final.png`, header and badge mockups), `docs/history/design/chat-style/`, `docs/history/design/round-12-15/chat-glow.png`.
 
 ## The design (owner, confirmed 2026-12-05)
@@ -64,7 +64,7 @@ Swiping a row left shows its actions. A swipe that starts on a row opens its act
 
 Mockup: `docs/history/design/round-12-15/chat-glow.png`.
 
-- **Glows:** the other person's profile glow (`useGlow`: their photo + their first posts with a picture, blurred) comes out of the top left corner; mine comes out of the bottom right (`CornerGlow` in `src/components/profile/ProfileGlow.tsx`, `[data-chat-glow="peer" | "me"]`). A demo conversation uses only the photo.
+- **Glows:** the other person's profile glow (`useGlow`: their photo + their first posts with a picture, blurred) comes out of the top left corner; mine comes out of the bottom right (`CornerGlow` in `src/components/profile/ProfileGlow.tsx`, `[data-chat-glow="peer" | "me"]`).
 - **My bubbles** are filled with my profile's colour.
 - **Their bubbles** are **solid dark grey** `#262628` (owner: not glass), with a 1.5 px ring in their profile's colour.
 - The colours come from `useProfileHue` → `profileGradient`, set as `--chat-mine` / `--chat-theirs` on the chat. Until they are known, blue → violet.
@@ -119,14 +119,9 @@ The result: the menu, the bell, back and the person's name stay on top, and the 
 
 Tapping Messages in the dock again steps back: from a chat to its inbox → refresh → All. It never goes to another page (`docs/specs/navigation.md`).
 
-## Demo conversations
+## No demo conversations
 
-Settings → Advanced → **Demo Messages** mixes fake chats and requests into Messages, to try every part of it.
-- `src/services/demoChat.ts`; ids start with `demo-…`; they live in memory only.
-- Components call `src/services/chat.ts`, which keeps demo conversations away from Bluesky: nothing is sent.
-- Turning the setting on fills Messages right away. A demo chat includes a shared photo post, and my message gets an answer a few seconds later.
-
-It is a development aid, not part of the released app.
+The fake chats of Settings → Advanced → Demo Messages (`demoChat.ts`) were removed with the setting (owner 2026-12-20): Messages shows only real conversations.
 
 <!-- behaviour-checklist:start -->
 ## Behaviour checklist
@@ -136,6 +131,7 @@ What the automated tests check for this part of the app, one line per test (`tes
 **`messages.spec.ts`**
 
 - The list shows the real last message, grouped by day, with unread counts
+- Back from another inbox returns to All, then to Home
 - Unread, Requests and the search field filter the list
 - The header: the inbox pill is centred and never touches New message or search${phoneWidth ? 
 - Swiping a conversation left shows Read, Mute and Delete, and they are sent to Bluesky
@@ -152,11 +148,9 @@ What the automated tests check for this part of the app, one line per test (`tes
 - Tapping the person in an open chat's header opens the profile card, not the full profile
 - No + in the composer until Bluesky messages can carry photos or videos
 - The emoji drawer opens over the whole app and adds emojis to the message
-- Demo messages (Settings → Demo Messages): fake chats and requests that never reach Bluesky
 - Requests are cards: Accept moves it to your chats, Block asks first and blocks the account
 - Blocking a request writes a block and removes it
 - "New message": frequent people, people you follow, search, and a lock for who doesn't take messages
-- Turning Demo Messages on in Settings fills Messages right away
 - A person who only takes messages from people they follow shows a lock; a failed start says why
 - The dock’s red dot and the menu’s badge count only real unread messages, not requests
 - An empty chat shows "No messages yet" in the middle; with the keyboard up the header stays in sight

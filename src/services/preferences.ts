@@ -99,9 +99,10 @@ export const fetchNotificationPreferences = async (): Promise<NotificationPrefs>
     return res.data.preferences as unknown as NotificationPrefs;
 };
 
-export const saveNotificationPreference = async (key: string, value: { include?: string; list?: boolean; push?: boolean }): Promise<NotificationPrefs> => {
+/** Saves one or more kinds at once (e.g. "In-app notifications" turns every kind's list on or off). */
+export const saveNotificationPreferences = async (changes: Record<string, { include?: string; list?: boolean; push?: boolean }>): Promise<NotificationPrefs> => {
     requireSession();
-    const res = await agent.app.bsky.notification.putPreferencesV2({ [key]: value });
+    const res = await agent.app.bsky.notification.putPreferencesV2(changes);
     return res.data.preferences as unknown as NotificationPrefs;
 };
 

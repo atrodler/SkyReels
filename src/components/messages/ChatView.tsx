@@ -6,7 +6,6 @@ import { LONG_PRESS_MOVE_TOLERANCE_PX } from '../../config';
 import { CornerGlow, profileGradient, useGlow, useProfileHue } from '../profile/ProfileGlow';
 import { useProfileQuery } from '../../hooks/useQueries';
 import { agent, signedInUser } from '../../services/atp';
-import { isDemoId } from '../../services/demoChat';
 
 /*
  * Open chat, design "final" (owner, 2026-12-05; docs/history/design/messages). Its look since 2026-12-15 (design "M3",
@@ -259,10 +258,8 @@ const ChatView: React.FC<ChatViewProps> = ({
     convo, messages, inputText, onInputChange, onSend, sending, onBack, onPeerClick, onOpenEmoji, isEmojiOpen, onReact, onOpenPost, onLongPress, children,
 }) => {
     const peer = convo.peer;
-    // Both profiles' glows and colours. A demo conversation's person has no posts: just their photo.
-    const demo = isDemoId(convo.id);
-    const fetchedPeerGlow = useGlow(demo ? null : peer);
-    const peerGlow = demo ? (peer.avatarUrl ? { pictures: [peer.avatarUrl] } : null) : fetchedPeerGlow;
+    // Both profiles' glows and colours.
+    const peerGlow = useGlow(peer);
     const { data: me } = useProfileQuery(agent.did ?? '');
     const myGlow = useGlow(me);
     const peerHue = useProfileHue(peer);

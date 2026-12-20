@@ -10,12 +10,16 @@ The Settings drawer: the account's Bluesky preferences, moderation, this device'
 
 Everything in `src/components/settings/SettingsDrawer.tsx` really works; nothing is "Unavailable". Look (design "T2", owner 2026-12-05): the post menu's see-through glass, a bit darker (`bg-[#0a0a0a]/75 backdrop-blur-3xl`, header without its own background), cards and inputs `bg-white/5`, choice boxes `bg-black/70` (owner 2026-12-05: almost black, not solid); never opaque greys like `#121212`. Each row is one of:
 - **Stored on Bluesky** (shared with the official app): `src/services/preferences.ts` (calls, all throw on failure) + `src/hooks/usePreferences.ts` (queries/mutations per account, optimistic, "Couldn't save" toast on error). Actor preferences (`agent.getPreferences()`), notification filters (`app.bsky.notification.putPreferencesV2`), chat declaration record (who can DM you / add you to group chats).
-- **This app's own** (`onUpdateSetting` in `src/App.tsx`): Hide Text-Only Posts (localStorage `skyreels_hide_text_only`), swipe tutorial, Edit Profile, Manage Saved Feeds, and the device settings in `src/utils/deviceSettings.ts` (`onUpdateSetting('device', changes)`, localStorage `skyreels_device_settings`, merged into the store's `settings`): Autoplay Videos (off → `FeedItem` pauses each video until tapped), Haptic Feedback (`src/services/capacitor.ts`), content languages (`Accept-Language` header on the agent) and post language (`langs` in `createPost`).
+- **This app's own** (`onUpdateSetting` in `src/App.tsx`): Hide Text-Only Posts (localStorage `skyreels_hide_text_only`), Edit Profile, Manage Saved Feeds, and the device settings in `src/utils/deviceSettings.ts` (`onUpdateSetting('device', changes)`, localStorage `skyreels_device_settings`, merged into the store's `settings`): Autoplay Videos (off → `FeedItem` pauses each video until tapped), Haptic Feedback (`src/services/capacitor.ts`), content languages (`Accept-Language` header on the agent) and post language (`langs` in `createPost`).
 - **The account itself** (owner 2026-12-19, see *The account* below): handle, email, password, app passwords, two-factor, deactivate, delete, chat data — done in the app when the way you signed in allows it, otherwise greyed with an arrow to bsky.app.
 
 ## Goal: everything Bluesky offers (owner 2026-12-04)
 
 **Every option AT Protocol / Bluesky offers must be in Settings.** When `@atproto/api` adds a preference, notification kind or setting record, add it. Besides actor prefs/notification filters/chat declaration it covers: chat alerts (`chat.bsky.notification` chat/chatRequest), push toggles per kind (Push Notifications page; SkyReels itself has no push yet), who can subscribe to your posts (`app.bsky.notification.declaration` record) and your post subscriptions, moderation services (labelers: add by handle, per-label settings, `applyLabelers` sends their DIDs in `atproto-accept-labelers`), muted/blocked accounts, moderation lists, hide-from-logged-out (`!no-unauthenticated` self-label on the profile record), replies by like count, live events, interests, birthday, email two-factor and data export (`com.atproto.sync.getRepo`).
+
+**Removed** (owner 2026-12-20): Demo Messages (Advanced), Show Swipe Tutorial Again, and the Show Adult Content switch of Privacy & Safety — adult content is set only in **Content Filters**, where it already was.
+
+**Notifications** (owner 2026-12-20): the section starts with **In-app Notifications ›** — a page row with its own switch at the right (`SettingItem.toggle`, `SettingRow` draws two buttons: the name with a small › opens the page; the switch, "Turn In-app Notifications on or off", is separate). The page holds every kind as before: the 12 Bluesky kinds (Likes … Verification Removed), New Messages, Message Requests and Chat Alerts. The switch is on while any Bluesky kind shows in the list (`list !== false`); turning it off/on writes `list` for all 12 kinds in one `putPreferencesV2` (each kind keeps its `include` and `push`). Push Notifications and Post Subscriptions stay below it on the main list. A search in Settings finds the kinds too (an extra "In-app Notifications" section while searching).
 
 New pages live in `src/components/settings/SettingsPages.tsx`; rows/sections in `src/components/settings/SettingsParts.tsx`.
 
@@ -27,7 +31,7 @@ Following feed options (`feedViewPrefs.home`) use `post.feedReply`/`repostedBy`/
 
 ## Choice rows and pages
 
-Choice rows open a segmented box under the header (design "L1", 2026-12-04): every option shows its icon, the chosen one grows and adds its short name, and a line below explains it; each `Option` needs `label` (pill + accessible name), `short`, `icon`, `caption`. Picking keeps it open; tapping the header closes it. A choice with `alwaysOpen` is shown open, without chevron or pill, and its header does nothing (the **Text Posts** page, owner 2026-12-15: style, size and alignment open, the font a row to its own list; after a change there Settings reopens on that page until the user goes back to the main list — `resumeTextPage` in `SettingsDrawer.tsx`, `docs/specs/feed.md` *Text-only posts*).
+Choice rows open a segmented box under the header (design "L1", 2026-12-04): every option shows its icon, the chosen one grows and adds its short name, and a line below explains it; each `Option` needs `label` (pill + accessible name), `short`, `icon`, `caption`. Picking keeps it open; tapping the header closes it. A choice with `alwaysOpen` is shown open, without chevron or pill, and its header does nothing (the **Text Posts Style** page, owner 2026-12-15, names shortened 2026-12-20: Style, Text Size, Text Alignment and Line Spacing open, Text Font a row to its own list; after a change there Settings reopens on that page until the user goes back to the main list — `resumeTextPage` in `SettingsDrawer.tsx`, `docs/specs/feed.md` *Text-only posts*).
 
 Subpages (`settingsPage` in the store) are back steps; the post menu's "Mute words & tags" opens that page. `tests/settings.spec.ts`.
 
@@ -73,6 +77,8 @@ What the automated tests check for this part of the app, one line per test (`tes
 - A labelled post is covered by a warning until "Show"; adult labels are hidden
 - Subscriptions, logged-out visibility, few-likes replies and live events are saved
 - Chat alerts, new notification kinds and push are saved
+- In-app Notifications' switch turns every kind's list off and on at once, and keeps push
+- Settings has no Demo Messages, swipe tutorial or second adult content switch
 - Muted and blocked accounts, lists and post subscriptions can be undone
 - A moderation service can be added, configured and removed
 - Interests, birthday and two-factor sign-in are saved

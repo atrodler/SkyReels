@@ -430,6 +430,7 @@ const FeedItem: React.FC<FeedItemProps> = ({
             align={settings?.textAlign ?? 'left'}
             fontFamily={settings?.textFonts?.[settings?.textStyle ?? 'sans']}
             textSize={settings?.textSize ?? 'fill'}
+            lineSpacing={settings?.textLineSpacing ?? 'normal'}
             background={settings?.textBackground}
             width={containerDimensions.width}
             height={containerDimensions.height}

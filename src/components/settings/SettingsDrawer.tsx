@@ -21,7 +21,7 @@ import {
     PushPage, InterestsPage, LanguagesPage, TextFontPage, TextBackgroundSection, BirthdayPage, TwoFactorPage,
 } from './SettingsPages';
 import { textFontFor } from '../../utils/textFonts';
-import { languageName, type DeviceSettings, type TextPostStyle, type TextPostAlign, type TextPostSize } from '../../utils/deviceSettings';
+import { languageName, type DeviceSettings, type TextPostStyle, type TextPostAlign, type TextPostSize, type TextPostSpacing } from '../../utils/deviceSettings';
 import {
     usePreferencesQuery, usePreferencesMutation,
     useNotificationPreferencesQuery, useNotificationPreferenceMutation,
@@ -46,13 +46,13 @@ interface SettingsDrawerProps {
     onClose: () => void;
     /** This app's own settings (e.g. hideTextOnly). */
     settings: AppSettings;
-    /** This app's own settings and actions: hideTextOnly, resetTutorial, editProfile, manageFeeds. */
+    /** This app's own settings and actions: hideTextOnly, editProfile, manageFeeds. */
     onUpdateSetting: (id: string, value?: unknown) => void;
 }
 
 interface SettingSection { id: string; title: string; icon: string; items: SettingItem[] }
 
-type Page = 'main' | 'labels' | 'labelers' | 'mutedWords' | 'hiddenPosts' | 'mutedAccounts' | 'blockedAccounts' | 'modLists' | 'subscriptions' | 'push' | 'interests' | 'languages' | 'textPosts' | 'textFont' | 'birthday' | 'twoFactor' | 'appState'
+type Page = 'main' | 'labels' | 'labelers' | 'mutedWords' | 'hiddenPosts' | 'mutedAccounts' | 'blockedAccounts' | 'modLists' | 'subscriptions' | 'push' | 'inApp' | 'interests' | 'languages' | 'textPosts' | 'textFont' | 'birthday' | 'twoFactor' | 'appState'
     | 'handle' | 'email' | 'password' | 'appPasswords' | 'deactivate' | 'deleteAccount' | 'chatData';
 const PAGE_TITLES: Record<Page, string> = {
     main: 'Settings',
@@ -67,8 +67,9 @@ const PAGE_TITLES: Record<Page, string> = {
     push: 'Push Notifications',
     interests: 'Interests',
     languages: 'Languages',
-    textPosts: 'Text Posts',
-    textFont: 'Text Post Font',
+    inApp: 'In-app Notifications',
+    textPosts: 'Text Posts Style',
+    textFont: 'Text Font',
     birthday: 'Birthday',
     twoFactor: 'Two-Factor Authentication',
     appState: 'Internal App State',
@@ -108,6 +109,12 @@ const TEXT_SIZE_OPTIONS: Option[] = [
     { value: 'large', label: 'Large', short: 'Large', icon: 'text', caption: 'Up to 34 px; smaller when it doesn’t fit.' },
     { value: 'medium', label: 'Medium', short: 'Medium', icon: 'text', caption: 'Up to 26 px; smaller when it doesn’t fit.' },
     { value: 'small', label: 'Small', short: 'Small', icon: 'text', caption: 'Up to 20 px; smaller when it doesn’t fit.' },
+];
+const TEXT_SPACING_OPTIONS: Option[] = [
+    { value: 'tight', label: 'Tight', short: 'Tight', icon: 'text', caption: 'Lines closer together.' },
+    { value: 'normal', label: 'Normal', short: 'Normal', icon: 'text', caption: 'The style\u2019s own spacing.' },
+    { value: 'relaxed', label: 'Relaxed', short: 'Relaxed', icon: 'text', caption: 'A little more room between lines.' },
+    { value: 'loose', label: 'Loose', short: 'Loose', icon: 'text', caption: 'Plenty of room between lines.' },
 ];
 const TEXT_ALIGN_OPTIONS: Option[] = [
     { value: 'left', label: 'Left', short: 'Left', icon: 'TextAlignStart', caption: 'Lines start at the left edge.' },
@@ -504,10 +511,11 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
     const textStyle = settings.textStyle ?? 'sans';
     // Text Posts page: every choice open (owner 2026-12-15); the font opens its own list.
     const textPostItems: SettingItem[] = [
-        { id: 'textStyle', label: 'Text Post Style', icon: 'Type', kind: 'choice', alwaysOpen: true, description: 'The kind of letters', options: TEXT_STYLE_OPTIONS, value: textStyle, onSelect: (v: string) => updateText({ textStyle: v as TextPostStyle }) },
-        { id: 'textFont', label: 'Text Post Font', icon: 'CaseSensitive', kind: 'page', description: textFontFor(textStyle, settings.textFonts?.[textStyle]).family, onSelect: () => setSettingsPage('textFont') },
-        { id: 'textSize', label: 'Text Post Size', icon: 'ALargeSmall', kind: 'choice', alwaysOpen: true, description: 'Fill uses all the space', options: TEXT_SIZE_OPTIONS, value: settings.textSize ?? 'fill', onSelect: (v: string) => updateText({ textSize: v as TextPostSize }) },
-        { id: 'textAlign', label: 'Text Post Alignment', icon: 'TextAlignStart', kind: 'choice', alwaysOpen: true, description: 'Where lines line up', options: TEXT_ALIGN_OPTIONS, value: settings.textAlign ?? 'left', onSelect: (v: string) => updateText({ textAlign: v as TextPostAlign }) },
+        { id: 'textStyle', label: 'Style', icon: 'Type', kind: 'choice', alwaysOpen: true, description: 'The kind of letters', options: TEXT_STYLE_OPTIONS, value: textStyle, onSelect: (v: string) => updateText({ textStyle: v as TextPostStyle }) },
+        { id: 'textFont', label: 'Text Font', icon: 'CaseSensitive', kind: 'page', description: textFontFor(textStyle, settings.textFonts?.[textStyle]).family, onSelect: () => setSettingsPage('textFont') },
+        { id: 'textSize', label: 'Text Size', icon: 'ALargeSmall', kind: 'choice', alwaysOpen: true, description: 'Fill uses all the space', options: TEXT_SIZE_OPTIONS, value: settings.textSize ?? 'fill', onSelect: (v: string) => updateText({ textSize: v as TextPostSize }) },
+        { id: 'textAlign', label: 'Text Alignment', icon: 'TextAlignStart', kind: 'choice', alwaysOpen: true, description: 'Where lines line up', options: TEXT_ALIGN_OPTIONS, value: settings.textAlign ?? 'left', onSelect: (v: string) => updateText({ textAlign: v as TextPostAlign }) },
+        { id: 'textLineSpacing', label: 'Line Spacing', icon: 'UnfoldVertical', kind: 'choice', alwaysOpen: true, description: 'Space between lines', options: TEXT_SPACING_OPTIONS, value: settings.textLineSpacing ?? 'normal', onSelect: (v: string) => updateText({ textLineSpacing: v as TextPostSpacing }) },
     ];
 
     const handleExport = async () => {
@@ -538,7 +546,7 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
         setTimeout(() => setAppInfoCopied(false), 2000);
     };
 
-    const sections: SettingSection[] = useMemo(() => {
+    const { sections, inAppItems } = useMemo(() => {
         const loading = !prefs;
         const moderation = prefs?.moderationPrefs;
         const home: Partial<HomeFeedPrefs> = prefs?.feedViewPrefs?.home ?? {};
@@ -564,7 +572,7 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
                 options: row.include ? NOTIFY_INCLUDE_OPTIONS : NOTIFY_ONOFF_OPTIONS,
                 onSelect: (choice: string) => {
                     const next = { ...pref, list: choice !== 'off', ...(row.include && choice !== 'off' ? { include: choice } : {}) };
-                    notificationMutation.mutate({ key: row.key, value: next as NotificationPrefs[string] }, { onError: onSaveError });
+                    notificationMutation.mutate({ [row.key]: next as NotificationPrefs[string] }, { onError: onSaveError });
                 },
             };
         };
@@ -592,7 +600,7 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
                 id: 'notify.chat', label: 'Chat Alerts', icon: 'MessageSquareDashed', description: 'In Bluesky\'s notification settings', kind: 'choice', options: CHAT_ACCEPTED_OPTIONS,
                 value: !pref ? undefined : pref.push === false ? 'off' : (pref.include === 'accepted' ? 'accepted' : 'all'), loading: !notificationPrefs,
                 onSelect: (choice: string) => notificationMutation.mutate(
-                    { key: 'chat', value: choice === 'off' ? { include: pref?.include ?? 'all', push: false } : { include: choice, push: true } },
+                    { chat: choice === 'off' ? { include: pref?.include ?? 'all', push: false } : { include: choice, push: true } },
                     { onError: onSaveError },
                 ),
             };
@@ -602,7 +610,29 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
         const languagesSummary = (settings.contentLanguages?.length ? settings.contentLanguages.map(languageName).join(', ') : 'All languages')
             + (settings.postLanguage ? ` · posts in ${languageName(settings.postLanguage)}` : '');
 
-        return [
+        // Every kind of notification, on a page of its own (owner 2026-12-20): Settings → In-app Notifications.
+        const inAppItems: SettingItem[] = [
+            ...NOTIFICATION_ROWS.map(notify),
+            chatNotify('chat', 'New Messages', 'Chat alerts'),
+            chatNotify('chatRequest', 'Message Requests', 'Chats from people you don\'t talk to yet'),
+            chatAlerts,
+        ];
+        // Its switch shows or hides every kind in the notifications list at once (Bluesky's "In-app" for each kind).
+        const inAppOn = NOTIFICATION_ROWS.some((row) => notificationPrefs?.[row.key]?.list !== false);
+        const inApp: SettingItem = {
+            id: 'inApp', label: 'In-app Notifications', icon: 'Bell', kind: 'page', loading: !notificationPrefs,
+            description: inAppOn ? 'Likes, replies, follows, messages…' : 'Off: nothing shows in the bell',
+            onSelect: () => setSettingsPage('inApp'),
+            toggle: {
+                value: inAppOn,
+                onToggle: (on: boolean) => notificationMutation.mutate(
+                    Object.fromEntries(NOTIFICATION_ROWS.map((row) => [row.key, { ...notificationPrefs?.[row.key], list: on } as NotificationPrefs[string]])),
+                    { onError: onSaveError },
+                ),
+            },
+        };
+
+        const sections: SettingSection[] = [
             {
                 id: 'account', title: 'Account & Security', icon: 'Shield', items: [
                     { id: 'handle', label: 'Change Handle', icon: 'AtSign', kind: 'page', description: currentHandle() ? `@${currentHandle()}` : undefined, elsewhere: can('handle') ? undefined : BSKY_ACCOUNT, onSelect: () => setSettingsPage('handle') },
@@ -616,10 +646,6 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
             },
             {
                 id: 'privacy', title: 'Privacy & Safety', icon: 'EyeOff', items: [
-                    {
-                        id: 'adult', label: 'Show Adult Content', icon: 'Eye', kind: 'toggle', value: !!moderation?.adultContentEnabled, loading,
-                        onSelect: (on: boolean) => save(() => setAdultContentEnabled(on), p => ({ ...p, moderationPrefs: { ...p.moderationPrefs, adultContentEnabled: on } })),
-                    },
                     { id: 'labels', label: 'Content Filters', icon: 'Filter', kind: 'page', description: labelSummary ?? 'Show, warn or hide labelled posts', onSelect: () => setSettingsPage('labels') },
                     { id: 'mutedWords', label: 'Muted Words & Tags', icon: 'VolumeX', kind: 'page', description: moderation ? `${moderation.mutedWords.length} muted` : undefined, onSelect: () => setSettingsPage('mutedWords') },
                     { id: 'hiddenPosts', label: 'Hidden Posts', icon: 'EyeOff', kind: 'page', description: moderation ? `${moderation.hiddenPosts.length} hidden` : undefined, onSelect: () => setSettingsPage('hiddenPosts') },
@@ -671,10 +697,7 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
             },
             {
                 id: 'notifications', title: 'Notifications', icon: 'Bell', items: [
-                    ...NOTIFICATION_ROWS.map(notify),
-                    chatNotify('chat', 'New Messages', 'Chat alerts'),
-                    chatNotify('chatRequest', 'Message Requests', 'Chats from people you don\'t talk to yet'),
-                    chatAlerts,
+                    inApp,
                     { id: 'push', label: 'Push Notifications', icon: 'Smartphone', kind: 'page', description: 'Phone alerts, per kind', onSelect: () => setSettingsPage('push') },
                     { id: 'subscriptions', label: 'Post Subscriptions', icon: 'BellRing', kind: 'page', description: 'Accounts whose posts notify you', onSelect: () => setSettingsPage('subscriptions') },
                 ],
@@ -698,14 +721,13 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
                     },
                     homeToggle('hideReposts', 'Hide Reposts', 'Repeat', 'Following feed'),
                     homeToggle('hideQuotePosts', 'Hide Quote Posts', 'Quote', 'Following feed'),
-                    { id: 'textPosts', label: 'Text Posts', icon: 'Type', kind: 'page', description: `${TEXT_STYLE_OPTIONS.find(o => o.value === (settings.textStyle ?? 'sans'))?.label} · ${textFontFor(settings.textStyle ?? 'sans', settings.textFonts?.[settings.textStyle ?? 'sans']).family}`, onSelect: () => setSettingsPage('textPosts') },
+                    { id: 'textPosts', label: 'Text Posts Style', icon: 'Type', kind: 'page', description: `${TEXT_STYLE_OPTIONS.find(o => o.value === (settings.textStyle ?? 'sans'))?.label} · ${textFontFor(settings.textStyle ?? 'sans', settings.textFonts?.[settings.textStyle ?? 'sans']).family}`, onSelect: () => setSettingsPage('textPosts') },
                     { id: 'hideTextOnly', label: 'Hide Text-Only Posts', icon: 'Type', kind: 'toggle', value: !!settings.hideTextOnly, description: 'Only photos and videos in the feed', onSelect: (on: boolean) => onUpdateSetting('hideTextOnly', on) },
                     { id: 'hideLive', label: 'Hide Live Events', icon: 'Radio', kind: 'toggle', description: 'Live event banners in Bluesky apps', value: !!prefs?.liveEventPreferences?.hideAllFeeds, loading, onSelect: toggleLive },
                     { id: 'autoplay', label: 'Autoplay Videos', icon: 'CirclePlay', kind: 'toggle', description: 'Off: tap a video to play it', value: settings.autoplayVideos !== false, onSelect: (on: boolean) => updateDevice({ autoplayVideos: on }) },
                     { id: 'haptics', label: 'Haptic Feedback', icon: 'Vibrate', kind: 'toggle', description: 'Vibration on likes and long presses (Android)', value: settings.haptics !== false, onSelect: (on: boolean) => updateDevice({ haptics: on }) },
                     { id: 'languages', label: 'Languages', icon: 'Languages', kind: 'page', description: languagesSummary, onSelect: () => setSettingsPage('languages') },
                     { id: 'interests', label: 'Interests', icon: 'Sparkles', kind: 'page', description: prefs?.interests?.tags?.length ? `${prefs.interests.tags.length} selected` : 'Topics for suggestions', onSelect: () => setSettingsPage('interests') },
-                    { id: 'resetTutorial', label: 'Show Swipe Tutorial Again', icon: 'RefreshCcw', kind: 'action', onSelect: () => { onUpdateSetting('resetTutorial', true); showToast('The swipe hint will show again'); } },
                     { id: 'manageFeeds', label: 'Manage Saved Feeds', icon: 'List', kind: 'page', onSelect: () => onUpdateSetting('manageFeeds', true) },
                 ],
             },
@@ -716,26 +738,28 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
             },
             {
                 id: 'advanced', title: 'Advanced & Danger Zone', icon: 'Cpu', items: [
-                    { id: 'demoMessages', label: 'Demo Messages', icon: 'MessagesSquare', kind: 'toggle', description: 'Fake chats to try the Messages page', value: !!settings.demoMessages, onSelect: (on: boolean) => updateDevice({ demoMessages: on }) },
                     { id: 'appState', label: 'Internal App State', icon: 'Database', kind: 'page', description: 'Your stored preferences', onSelect: () => setSettingsPage('appState') },
                     { id: 'deactivate', label: 'Deactivate Account', icon: 'UserMinus', kind: 'page', danger: true, description: 'Hide everything until you come back', elsewhere: can('deactivate') ? undefined : BSKY_ACCOUNT, onSelect: () => setSettingsPage('deactivate') },
                     { id: 'delete', label: 'Delete Account', icon: 'Trash2', kind: 'page', danger: true, description: 'For good, with a code by email', elsewhere: can('delete') ? undefined : BSKY_ACCOUNT, onSelect: () => setSettingsPage('deleteAccount') },
                 ],
             },
         ];
+        return { sections, inAppItems };
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [prefs, notificationPrefs, chatDeclaration, chatNotificationPrefs, subscribeAudience, hiddenFromLoggedOut, hiddenFromAlgorithms, isExporting, settings, access]);
 
     const filteredSections = useMemo(() => {
         const query = searchQuery.trim().toLowerCase();
         if (!query) return sections;
-        return sections
+        // The kinds of notification live on their own page; a search finds them too.
+        const inAppSection: SettingSection = { id: 'inApp', title: 'In-app Notifications', icon: 'Bell', items: inAppItems };
+        return [...sections, inAppSection]
             .map(section => ({
                 ...section,
                 items: section.items.filter(item => item.label.toLowerCase().includes(query) || section.title.toLowerCase().includes(query) || item.description?.toLowerCase().includes(query)),
             }))
             .filter(section => section.items.length > 0);
-    }, [sections, searchQuery]);
+    }, [sections, inAppItems, searchQuery]);
 
     if (!isRendered) return null;
 
@@ -808,6 +832,16 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
                     {page === 'modLists' && <ModerationListsPage toast={showToast} />}
                     {page === 'subscriptions' && <SubscriptionsPage toast={showToast} />}
                     {page === 'push' && <PushPage toast={showToast} />}
+                    {page === 'inApp' && (
+                        <>
+                            <Section title="Notifications" icon="Bell">
+                                {inAppItems.map((item, idx) => (
+                                    <SettingRow key={item.id} item={item} isLast={idx === inAppItems.length - 1} expanded={expandedId === item.id} onExpand={setExpandedId} />
+                                ))}
+                            </Section>
+                            <Note>What shows in the bell's list, for each kind. Stored on Bluesky, shared with its app.</Note>
+                        </>
+                    )}
                     {page === 'interests' && <InterestsPage prefs={prefs} save={save} />}
                     {page === 'languages' && <LanguagesPage settings={settings} onChange={updateDevice} />}
                     {page === 'textPosts' && (

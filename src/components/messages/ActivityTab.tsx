@@ -14,11 +14,10 @@ import { Icons } from '../../constants';
 import { countUnread, getConversations, getChatMessages, sendChatMessage, updateReadStatus, startConversation, markConversationRead, setConversationMuted, leaveConversation, acceptConversation, setMessageReaction, deleteMessageForMe } from '../../services/chat';
 import MessageMenu, { MessageMenuTarget } from './MessageMenu';
 import ChatView from './ChatView';
-import { useStoreSetters, useAccountState } from '../../store/useAppStore';
+import { useStoreSetters } from '../../store/useAppStore';
 import { ConversationFilter, ConversationFilterSegment, ConversationGroups, DeleteConversationSheet, RequestCards } from './ConversationList';
 import NewMessageDrawer from './NewMessageDrawer';
 import { blockUser } from '../../services/atp';
-import { isDemoId } from '../../services/demoChat';
 import { Conversation, ChatMessage, User, Post, ErrorLike } from '../../types';
 import { lazyOnOpen } from '../../utils/lazyOnOpen';
 const EmojiDrawer = lazyOnOpen(() => import('../drawers/EmojiDrawer'));
@@ -93,8 +92,6 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
     const [pickedUser, setPickedUser] = useState<User | null>(null);
     const requestedUser = startChatWithUser ?? pickedUser;
     const { setViewingQuotedPost, setReportTarget } = useStoreSetters();
-    const { settings } = useAccountState();
-    const withDemo = !!settings.demoMessages;
 
     // Pagination State
     const [cursor, setCursor] = useState<string | undefined>(undefined);
@@ -111,6 +108,11 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
     });
     useBackOverlay('chatEmoji', isEmojiDrawerOpen, setIsEmojiDrawerOpen, { tab: 2 });
     useBackOverlay('messagesSearch', isSearchOpen, setIsSearchOpen, { tab: 2 });
+    // Another inbox than All is one step: back returns to All (owner 2026-12-20).
+    useBackState<ConversationFilter>('messagesInbox', {
+        kind: 'overlay', tab: 2, key: filter === INBOXES[0] ? '' : 'away', value: filter,
+        restore: (inbox) => setFilter(inbox ?? INBOXES[0]),
+    });
 
     // Only the shown inbox exists: it slides out and the next one slides in (like the profile's tabs).
     const listContentRef = useRef<HTMLDivElement>(null);
@@ -225,7 +227,7 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
         try {
             for (let attempt = 0; ; attempt++) {
                 try {
-                    const { conversations: newConvos, cursor: newCursor } = await getConversations(undefined, 20, withDemo);
+                    const { conversations: newConvos, cursor: newCursor } = await getConversations(undefined, 20);
                     setConversations(newConvos);
                     setCursor(newCursor);
                     setLoadFailed(false);
@@ -251,7 +253,7 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
         if (isFetchingMore || !cursor) return;
         setIsFetchingMore(true);
         try {
-            const { conversations: moreConvos, cursor: nextCursor } = await getConversations(cursor, 15, false);
+            const { conversations: moreConvos, cursor: nextCursor } = await getConversations(cursor, 15);
             setConversations(prev => [...prev, ...moreConvos]);
             setCursor(nextCursor);
         } catch (e) {
@@ -273,7 +275,7 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
         if (isAuthenticated !== false) { // Load if true or undefined (fallback)
             loadConvos();
         }
-    }, [isAuthenticated, withDemo]);
+    }, [isAuthenticated]);
 
     // Leaving a chat: refresh the list (last message, unread).
     const hadChatOpen = useRef(false);
@@ -292,7 +294,7 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
         }, { threshold: 0.6 });
         observer.observe(el);
         return () => observer.disconnect();
-    }, [isAuthenticated, activeConvo, withDemo]);
+    }, [isAuthenticated, activeConvo]);
 
     // Load Chat Messages
     useEffect(() => {
@@ -397,7 +399,6 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
             kind: 'message',
             subject: { kind: 'message', did: message.sender.did, convoId: activeConvo.id, messageId: message.id },
             preview: { name: peer.displayName || peer.handle, avatarUrl: peer.avatarUrl, text: message.text },
-            demo: isDemoId(activeConvo.id),
         });
     }, [activeConvo, setReportTarget]);
     // "Report" in a conversation's swipe actions: the peer's last message when there is one
@@ -405,15 +406,14 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
     const handleReportConversation = useCallback((convo: Conversation) => {
         const peer = convo.peer;
         const preview = { name: peer.displayName || peer.handle, avatarUrl: peer.avatarUrl, text: convo.lastMessage };
-        const demo = isDemoId(convo.id);
         if (convo.lastMessageId && !convo.lastMessageMine) {
             setReportTarget({
                 kind: 'message', title: 'Report conversation',
                 subject: { kind: 'message', did: peer.id, convoId: convo.id, messageId: convo.lastMessageId },
-                preview, demo,
+                preview,
             });
         } else {
-            setReportTarget({ kind: 'account', title: 'Report conversation', subject: { kind: 'account', did: peer.id }, preview, demo });
+            setReportTarget({ kind: 'account', title: 'Report conversation', subject: { kind: 'account', did: peer.id }, preview });
         }
     }, [setReportTarget]);
     useEffect(() => { if (!activeConvo) { setMenuTarget(null); setReactingTo(null); } }, [activeConvo]);
@@ -458,7 +458,7 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
         const before = conversations;
         setConversations(prev => prev.filter(c => c.id !== convo.id));
         try {
-            if (!isDemoId(convo.id) && !(await blockUser(convo.peer.id))) throw new Error('Block failed');
+            if (!(await blockUser(convo.peer.id))) throw new Error('Block failed');
             await leaveConversation(convo.id);
         } catch (e) { console.error('Failed to block', e); setConversations(before); showListError("Couldn't block them"); }
     };

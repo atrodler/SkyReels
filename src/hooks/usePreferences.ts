@@ -4,7 +4,7 @@ import type { BskyPreferences, ModerationOpts } from '@atproto/api';
 import { agent, applyLabelers } from '../services/atp';
 import {
     fetchPreferences, fetchNotificationPreferences, fetchChatNotificationPreferences, fetchChatDeclaration,
-    saveNotificationPreference, saveChatNotificationPreference, saveChatDeclaration,
+    saveNotificationPreferences, saveChatNotificationPreference, saveChatDeclaration,
     type NotificationPrefs, type ChatNotificationPrefs, type ChatDeclaration,
 } from '../services/preferences';
 
@@ -101,12 +101,12 @@ export const useNotificationPreferencesQuery = (enabled = true) => useQuery({
 export const useNotificationPreferenceMutation = () => {
     const queryClient = useQueryClient();
     return useMutation({
-        mutationFn: ({ key, value }: { key: string; value: { include?: string; list?: boolean; push?: boolean } }) => saveNotificationPreference(key, value),
-        onMutate: async ({ key, value }) => {
+        mutationFn: (changes: Record<string, { include?: string; list?: boolean; push?: boolean }>) => saveNotificationPreferences(changes),
+        onMutate: async (changes) => {
             const qk = preferenceKeys.notifications();
             await queryClient.cancelQueries({ queryKey: qk });
             const previous = queryClient.getQueryData<NotificationPrefs>(qk);
-            if (previous) queryClient.setQueryData(qk, { ...previous, [key]: { ...previous[key], ...value } });
+            if (previous) queryClient.setQueryData(qk, { ...previous, ...Object.fromEntries(Object.entries(changes).map(([key, value]) => [key, { ...previous[key], ...value }])) });
             return { previous };
         },
         onError: (_e, _v, context) => { if (context?.previous) queryClient.setQueryData(preferenceKeys.notifications(), context.previous); },

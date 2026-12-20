@@ -1,7 +1,7 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import { linkifyText } from '../../utils/richtext';
 import type { Post } from '../../types';
-import type { TextPostAlign, TextPostSize, TextPostStyle } from '../../utils/deviceSettings';
+import { TEXT_SPACING_FACTORS, type TextPostAlign, type TextPostSize, type TextPostSpacing, type TextPostStyle } from '../../utils/deviceSettings';
 import { loadTextFont, textBackgroundFor, textFontFor, textInkFor, TEXT_SIZE_CAPS } from '../../utils/textFonts';
 
 /**
@@ -39,6 +39,8 @@ interface Props {
     /** The font chosen for this style in Settings (its family; none = the style's own). */
     fontFamily?: string;
     textSize?: TextPostSize;
+    /** Settings → Text Posts Style → Line Spacing. */
+    lineSpacing?: TextPostSpacing;
     /** The background colour's id (Settings → Text Posts → Background). */
     background?: string;
     /** The post's size (px): the background keeps it, so full screen only trims it (no redraw per frame). */
@@ -52,10 +54,11 @@ interface Props {
     onTagClick?: (tag: string) => void;
 }
 
-const TextPostCard: React.FC<Props> = ({ post, live, textStyle, align, fontFamily, textSize = 'fill', background, width, height, bottom, focus, onHandleClick, onTagClick }) => {
+const TextPostCard: React.FC<Props> = ({ post, live, textStyle, align, fontFamily, textSize = 'fill', lineSpacing = 'normal', background, width, height, bottom, focus, onHandleClick, onTagClick }) => {
     const st = STYLES[textStyle] ?? STYLES.sans;
     const font = textFontFor(textStyle, fontFamily);
     const family = `'${font.family}', ${st.fallback}`;
+    const lineHeight = +(st.lineHeight * (TEXT_SPACING_FACTORS[lineSpacing] ?? 1)).toFixed(3);
     const max = textSize === 'fill' ? st.max : Math.min(st.max, TEXT_SIZE_CAPS[textSize]);
     // A font chosen in Settings loads when first needed; the words are fitted again once it can be drawn.
     const [fontVersion, setFontVersion] = useState(0);
@@ -111,7 +114,7 @@ const TextPostCard: React.FC<Props> = ({ post, live, textStyle, align, fontFamil
         }
         place(lo);
         setSize(lo);
-    }, [post.text, post.tags.join(' '), textStyle, align, width, height, bottom, fw, fh, fontsReady, max, family, fontVersion]);
+    }, [post.text, post.tags.join(' '), textStyle, align, width, height, bottom, fw, fh, fontsReady, max, family, fontVersion, lineHeight]);
 
     const box: React.CSSProperties = focus
         ? { left: '50%', top: '50%', width: Math.max(0, focus.w - FOCUS_PAD * 2), height: Math.max(0, focus.h - FOCUS_PAD * 2), transform: 'translate(-50%, -50%)' }
@@ -139,7 +142,7 @@ const TextPostCard: React.FC<Props> = ({ post, live, textStyle, align, fontFamil
                         data-text-size={size}
                         lang={post.langs?.[0] || undefined}
                         className={`whitespace-pre-line [overflow-wrap:anywhere] ${live ? '[&_a]:pointer-events-auto [&_span]:pointer-events-auto' : ''}`}
-                        data-text-font={font.family} style={{ fontFamily: family, fontWeight: font.weight, lineHeight: st.lineHeight, letterSpacing: st.tracking, color: ink, fontSize: size, textAlign: align, hyphens: align === 'justify' ? 'auto' : 'manual', WebkitHyphens: align === 'justify' ? 'auto' : 'manual' } as React.CSSProperties}
+                        data-text-font={font.family} style={{ fontFamily: family, fontWeight: font.weight, lineHeight, letterSpacing: st.tracking, color: ink, fontSize: size, textAlign: align, hyphens: align === 'justify' ? 'auto' : 'manual', WebkitHyphens: align === 'justify' ? 'auto' : 'manual' } as React.CSSProperties}
                     >
                         {linkifyText(post.text, onHandleClick, post.facets, onTagClick)}
                         {tags.map((tag) => <span key={tag} style={{ opacity: 0.7 }}> #{tag}</span>)}

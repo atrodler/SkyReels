@@ -244,6 +244,22 @@ test('pins and Mix choices are kept when the app is opened again', async ({ page
 
 // Owner 2026-12-15 (design X1, docs/history/design/round-12-15/explore-people.png): a 4th section in the header's pill with
 // the accounts and starter packs Bluesky suggests; a pack opens its people with Follow all.
+// Owner 2026-12-20: the side menu has People under Trends; it opens Explore's People section.
+test("the side menu's People opens Explore on People", async ({ page }) => {
+  await mockBluesky(page);
+  await page.goto('/');
+  await expect(page.getByText('A portrait photo with a caption').first()).toBeVisible();
+  await page.getByRole('button', { name: 'Open menu' }).first().click();
+  const y = async (name: string) => (await page.getByRole('button', { name, exact: true }).filter({ visible: true }).first().boundingBox())!.y;
+  await expect(page.getByRole('button', { name: 'People', exact: true }).filter({ visible: true })).toBeInViewport();
+  // Under Trends, above Search.
+  expect(await y('People')).toBeGreaterThan(await y('Trends'));
+  expect(await y('People')).toBeLessThan(await y('Search'));
+  await page.getByRole('button', { name: 'People', exact: true }).filter({ visible: true }).first().click();
+  await expect(page.locator('[data-suggested-people] [data-suggested-person]').first()).toBeInViewport();
+  await expect(page.getByRole('button', { name: 'people', exact: true })).toHaveClass(/bg-white/);
+});
+
 test('People: suggested accounts (See all shows the rest), follow one, a starter pack opens with Follow all', async ({ page }) => {
   const { state } = await mockBluesky(page);
   await page.goto('/');

@@ -23,9 +23,6 @@ export interface DeviceSettings {
     autoScroll: boolean;
     /** HLS level: automatic, highest (HD), or lowest (SD). */
     videoQuality: 'auto' | 'hd' | 'saver';
-    /** Fake chats and requests mixed into Messages, to try every part of it
-     *  (services/demoChat.ts; nothing is sent to Bluesky). */
-    demoMessages: boolean;
     /** How a text-only post looks in the full post view (owner 2026-12-15, docs/specs/feed.md): each style
      *  brings its own font and background. */
     textStyle: TextPostStyle;
@@ -35,12 +32,19 @@ export interface DeviceSettings {
     textFonts: Partial<Record<TextPostStyle, string>>;
     /** How big the words may get: 'fill' = as big as fits; the others cap it (they still shrink to fit). */
     textSize: TextPostSize;
+    /** The space between a text post's lines, around its style's own (owner 2026-12-20). */
+    textLineSpacing: TextPostSpacing;
     /** The text posts' background colour (an id of TEXT_BACKGROUNDS in utils/textFonts.ts; unknown = Graphite). */
     textBackground: string;
 }
 
 export type TextPostSize = 'fill' | 'large' | 'medium' | 'small';
 const TEXT_SIZES: TextPostSize[] = ['fill', 'large', 'medium', 'small'];
+
+export type TextPostSpacing = 'tight' | 'normal' | 'relaxed' | 'loose';
+const TEXT_SPACINGS: TextPostSpacing[] = ['tight', 'normal', 'relaxed', 'loose'];
+/** Each spacing as a multiple of the style's own line height. */
+export const TEXT_SPACING_FACTORS: Record<TextPostSpacing, number> = { tight: 0.92, normal: 1, relaxed: 1.18, loose: 1.36 };
 
 export type TextPostStyle = 'sans' | 'serif' | 'mono';
 export type TextPostAlign = 'left' | 'right' | 'center' | 'justify';
@@ -62,12 +66,11 @@ const DEFAULT_DEVICE_SETTINGS: DeviceSettings = {
     videoFit: 'cover',
     autoScroll: false,
     videoQuality: 'auto',
-    // On by default while developing (npm run dev), off in the real app.
-    demoMessages: !!import.meta.env?.DEV,
     textStyle: 'sans',
     textAlign: 'left',
     textFonts: {},
     textSize: 'fill',
+    textLineSpacing: 'normal',
     textBackground: 'graphite',
 };
 
@@ -85,13 +88,13 @@ export const readDeviceSettings = (): DeviceSettings => {
             videoFit: stored.videoFit === 'contain' ? 'contain' : 'cover',
             autoScroll: stored.autoScroll === true,
             videoQuality: ['hd', 'saver'].includes(stored.videoQuality) ? stored.videoQuality : 'auto',
-            demoMessages: typeof stored.demoMessages === 'boolean' ? stored.demoMessages : DEFAULT_DEVICE_SETTINGS.demoMessages,
             textStyle: TEXT_STYLES.includes(stored.textStyle) ? stored.textStyle : 'sans',
             textAlign: TEXT_ALIGNS.includes(stored.textAlign) ? stored.textAlign : 'left',
             textFonts: stored.textFonts && typeof stored.textFonts === 'object'
                 ? Object.fromEntries(TEXT_STYLES.filter((k) => typeof stored.textFonts[k] === 'string').map((k) => [k, stored.textFonts[k]]))
                 : {},
             textSize: TEXT_SIZES.includes(stored.textSize) ? stored.textSize : 'fill',
+            textLineSpacing: TEXT_SPACINGS.includes(stored.textLineSpacing) ? stored.textLineSpacing : 'normal',
             textBackground: typeof stored.textBackground === 'string' ? stored.textBackground : 'graphite',
         };
     } catch {

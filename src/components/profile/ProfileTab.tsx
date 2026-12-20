@@ -77,7 +77,8 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
     } = useAppActions();
     const { setIsPaused: storeSetPaused, setIsUserPaused: storeSetUserPaused } = useStoreSetters();
     const { isFullScreenHeld, isFocusLocked } = usePlayback();
-    const [internalTab, setInternalTab] = useState('Posts');
+    /** The tab chosen, and whose profile it was chosen on: another profile starts on Posts. */
+    const [chosenTab, setChosenTab] = useState<{ user: string; tab: string } | null>(null);
     const [isFollowing, setIsFollowing] = useState(false);
     const [isBioExpanded, setIsBioExpanded] = useState(false);
     const [scrollY, setScrollY] = useState(0);
@@ -85,8 +86,6 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
     const avatarRef = useRef<HTMLImageElement>(null);
     const [avatarRect, setAvatarRect] = useState<DOMRect | null>(null);
 
-    // Changing between the profile's tabs is not a back step (owner 2026-12-08): back returns to
-    // whatever was before (another page, a profile card...), never to the previous tab.
 
     useBackState('avatar', {
         kind: 'overlay', tab: 3, key: avatarRect ? 'open' : '', value: avatarRect,
@@ -127,7 +126,14 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
     const displayPostsCount = fullProfile?.postsCount ?? user.postsCount;
 
 
+    const internalTab = chosenTab?.user === user.id ? chosenTab.tab : 'Posts';
     const currentTabId = activeTab || internalTab;
+    // Any tab but Posts is one step: back returns to Posts, never to the previous tab (owner 2026-12-20).
+    // The key names the profile, so changing between other tabs stays the same step.
+    useBackState<{ user: string; tab: string }>('profileSubTab', {
+        kind: 'overlay', tab: 3, key: internalTab === 'Posts' ? '' : user.id, value: { user: user.id, tab: internalTab },
+        restore: (saved) => setChosenTab(saved ?? null),
+    });
 
     const { activeFilter, feedData, fetchNextPage, hasNextPage, isFetchingNextPage, isFetching, refetch, activeList, replyList } = useProfilePosts(user.id, currentTabId);
 
@@ -140,7 +146,6 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
         setFeeds([]);
         setLists([]);
         setStarterPacks([]);
-        setInternalTab('Posts');
         setIsBioExpanded(false);
         setLoadingFeedsLists({});
 
@@ -150,6 +155,11 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
             scrollContainerRef.current.scrollTop = 0;
         }
         setScrollY(0);
+    }, [user.id]);
+    // Back to a profile shown on Feeds / Lists / Starter packs (its lists were cleared above): load them again.
+    useEffect(() => {
+        if (['Feeds', 'Lists', 'Starter packs'].includes(currentTabId)) fetchTabData(currentTabId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [user.id]);
 
     const fetchTabData = async (tabId: string, isLoadMore = false) => {
@@ -232,7 +242,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
 
     const handleTabChange = (newTabId: string) => {
         if (onTabChange) onTabChange(newTabId);
-        else setInternalTab(newTabId);
+        else setChosenTab({ user: user.id, tab: newTabId });
 
         if (newTabId === 'Feeds' && feeds.length === 0) fetchTabData('Feeds');
         if (newTabId === 'Lists' && lists.length === 0) fetchTabData('Lists');

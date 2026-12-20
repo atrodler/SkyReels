@@ -13,7 +13,7 @@ const menuPanel = (extra = '') => `<div class="absolute inset-y-0 left-0 w-[280p
   <div class="flex items-center gap-2 px-3 pt-2 h-[52px]"><span class="w-[40px] h-[40px] rounded-full bg-white/10 border border-white/15 flex items-center justify-center">${I('X', 20)}</span>
     <div class="flex-1 h-[48px] rounded-full bg-white/[.06] border border-white/10 flex items-center gap-2.5 pl-1.5 pr-3">${av(P.me, 38)}<div class="min-w-0"><div class="text-[14px] font-bold leading-tight">${P.me.name}</div><div class="text-[11px] text-zinc-400 truncate">@${P.me.handle}</div></div></div></div>
   ${sec('PERSONAL')}${item('User', 'Profile')}${item('MessageCircle', 'Messages')}${item('Grid3x3', 'My Feeds')}
-  ${sec('DISCOVER')}${item('Compass', 'Explore')}${item('Hash', 'Feeds')}${item('TrendingUp', 'Trends')}${item('Search', 'Search')}
+  ${sec('DISCOVER')}${item('Compass', 'Explore')}${item('Hash', 'Feeds')}${item('TrendingUp', 'Trends')}${item('Users', 'People')}${item('Search', 'Search')}
   ${sec('LIBRARY')}${item('Bookmark', 'Saved')}${item('Heart', 'Likes')}${item('List', 'Lists')}${item('History', 'History')}
   <div class="mt-auto border-t border-white/10 h-[52px] flex items-center gap-3.5 px-6 text-[14px] font-semibold text-zinc-200">${I('Settings', 18, 1.75, 'text-zinc-300')}Settings</div></div>${extra}`;
 const menu = phone(behind + dim + menuPanel());

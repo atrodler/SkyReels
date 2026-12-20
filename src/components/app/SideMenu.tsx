@@ -13,7 +13,7 @@ interface SideMenuProps {
     // Navigation Handlers
     onTabChange?: (index: number, immediate?: boolean) => void;
     onLibrarySelect?: (tabName: string) => void;
-    onSearchNavigate?: (tab: 'EXPLORE' | 'FEEDS' | 'TRENDS') => void;
+    onSearchNavigate?: (tab: 'EXPLORE' | 'FEEDS' | 'TRENDS' | 'PEOPLE') => void;
     onOpenSettings?: () => void;
     onOpenSearch?: () => void;
     // Legacy props kept for compatibility but unused in primary scroller
@@ -242,6 +242,11 @@ const SideMenu = forwardRef<HTMLDivElement, SideMenuProps>(({
                         label="Trends" 
                         icon={Icons.TrendingUp} 
                         onClick={() => handleNavigation(() => onSearchNavigate?.('TRENDS'))} 
+                    />
+                    <MenuRow 
+                        label="People" 
+                        icon={Icons.Users} 
+                        onClick={() => handleNavigation(() => onSearchNavigate?.('PEOPLE'))} 
                     />
                     <MenuRow 
                         label="Search" 

@@ -59,9 +59,10 @@ export function useAppBackHistory(p: {
             else doSwitchFeed(feed.type, feed.uri, feed.title);
         },
     });
+    // Explore's sections: any section but the first is one step, so back returns to Explore (owner 2026-12-20).
     useBackState('searchTab', {
-        kind: 'view', tab: TAB.SEARCH, key: p.searchActiveTab, value: p.searchActiveTab,
-        restore: (tab) => { if (tab) p.setSearchActiveTab(tab); },
+        kind: 'overlay', tab: TAB.SEARCH, key: p.searchActiveTab === 'EXPLORE' ? '' : 'away', value: p.searchActiveTab,
+        restore: (tab) => p.setSearchActiveTab(tab ?? 'EXPLORE'),
     });
     useBackState<boolean>('paused', {
         kind: 'data', key: '', value: isPaused,

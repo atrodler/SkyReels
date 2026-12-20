@@ -19,7 +19,7 @@ const openSettings = async (page: Page) => {
   await page.waitForTimeout(500); // opening slide
 };
 
-const settings = (page: Page) => page.getByRole('dialog', { name: /Settings|Content Filters|Muted Words|Hidden Posts|Internal App State|Moderation|Muted Accounts|Blocked Accounts|Post Subscriptions|Push Notifications|Interests|Languages|Birthday|Two-Factor/ });
+const settings = (page: Page) => page.getByRole('dialog', { name: /Settings|In-app Notifications|Content Filters|Muted Words|Hidden Posts|Internal App State|Moderation|Muted Accounts|Blocked Accounts|Post Subscriptions|Push Notifications|Interests|Languages|Birthday|Two-Factor/ });
 const row = (page: Page, label: string) => settings(page).getByRole('button', { name: new RegExp(`^${label}`) });
 
 const pref = (state: MockState, type: string) => state.preferences.find((p) => p.$type === `app.bsky.actor.defs#${type}`);
@@ -112,12 +112,14 @@ test('chat, notification, reply and feed choices are saved', async ({ page }) =>
   await settings(page).getByRole('option', { name: 'No one' }).click();
   await expect.poll(() => state.declaration).toMatchObject({ allowIncoming: 'all', allowGroupInvites: 'none' });
 
+  await row(page, 'In-app Notifications').click();
   await row(page, 'Likes').first().click();
   await settings(page).getByRole('option', { name: 'People I follow' }).click();
   await expect.poll(() => state.notificationPreferences.like).toEqual({ include: 'follows', list: true, push: true });
   await row(page, 'Starter Pack Joins').click();
   await settings(page).getByRole('option', { name: 'Off' }).click();
   await expect.poll(() => state.notificationPreferences.starterpackJoined.list).toBe(false);
+  await page.getByRole('button', { name: 'Back to settings' }).click();
 
   await row(page, 'Who Can Reply').click();
   await settings(page).getByRole('option', { name: 'Your followers' }).click();
@@ -209,6 +211,10 @@ test('chat alerts, new notification kinds and push are saved', async ({ page }) 
   const state = await openApp(page);
   await openSettings(page);
 
+  // Every kind lives on In-app Notifications' own page (owner 2026-12-20); Push and Post Subscriptions stay below it.
+  await expect(row(page, 'New Messages')).toHaveCount(0);
+  await row(page, 'In-app Notifications').click();
+  await expect(page.getByRole('dialog', { name: 'In-app Notifications' })).toBeVisible();
   await row(page, 'New Messages').click();
   await settings(page).getByRole('option', { name: 'People I follow' }).click();
   await expect.poll(() => state.chatNotificationPreferences.chat).toEqual({ include: 'follows', push: true });
@@ -223,11 +229,42 @@ test('chat alerts, new notification kinds and push are saved', async ({ page }) 
   await settings(page).getByRole('option', { name: 'Off' }).click();
   await expect.poll(() => state.notificationPreferences.subscribedPost.list).toBe(false);
 
+  await page.getByRole('button', { name: 'Back to settings' }).click();
   await row(page, 'Push Notifications').click();
   await settings(page).getByRole('button', { name: 'Likes', exact: true }).click();
   await expect.poll(() => state.notificationPreferences.like.push).toBe(false);
   // In-app setting untouched.
   expect(state.notificationPreferences.like.list).toBe(true);
+});
+
+test("In-app Notifications' switch turns every kind's list off and on at once, and keeps push", async ({ page }) => {
+  const state = await openApp(page);
+  await openSettings(page);
+  const toggle = settings(page).getByRole('button', { name: 'Turn In-app Notifications on or off' });
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  await toggle.click();
+  await expect.poll(() => state.notificationPreferences.like.list).toBe(false);
+  await expect.poll(() => state.notificationPreferences.follow.list).toBe(false);
+  expect(state.notificationPreferences.like.push).toBe(true);
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  // The page shows every kind as Off.
+  await row(page, 'In-app Notifications').click();
+  await expect(settings(page).locator('[data-setting="notify.like"]')).toContainText('Off');
+  await page.getByRole('button', { name: 'Back to settings' }).click();
+  await toggle.click();
+  await expect.poll(() => state.notificationPreferences.like.list).toBe(true);
+  await expect.poll(() => state.notificationPreferences.verified.list).toBe(true);
+});
+
+test('Settings has no Demo Messages, swipe tutorial or second adult content switch', async ({ page }) => {
+  await openApp(page);
+  await openSettings(page);
+  for (const name of ['Demo Messages', 'Show Swipe Tutorial Again', 'Show Adult Content']) {
+    await expect(settings(page).getByRole('button', { name: new RegExp(`^${name}`) })).toHaveCount(0);
+  }
+  // Adult content is set in Content Filters.
+  await row(page, 'Content Filters').click();
+  await expect(settings(page).getByText(/adult content/i).first()).toBeVisible();
 });
 
 test('muted and blocked accounts, lists and post subscriptions can be undone', async ({ page }) => {

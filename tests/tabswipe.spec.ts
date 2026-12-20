@@ -122,16 +122,14 @@ test('a short slow swipe stays where it was', async ({ page }) => {
   expect(await where(page)).toBe('search:explore');
 });
 
-test('back undoes swipes one section at a time', async ({ page }) => {
+// Owner 2026-12-20: back after swiping through sections returns to the first one (Explore), not to each one before.
+test('back after swipes returns to the first section, then Home', async ({ page }) => {
   await openApp(page);
   await dock(page, 1).click();
   await page.waitForTimeout(900);
   await swipe(page, -250);
   await swipe(page, -250);
   expect(await where(page)).toBe('search:trends');
-  await page.evaluate(() => { history.back(); });
-  await page.waitForTimeout(900);
-  expect(await where(page)).toBe('search:feeds');
   await page.evaluate(() => { history.back(); });
   await page.waitForTimeout(900);
   expect(await where(page)).toBe('search:explore');
@@ -154,8 +152,8 @@ test('swiping sideways on a photo gallery changes photo, not tab', async ({ page
   expect(await notificationsVisible(page)).toBe(false);
 });
 
-// Owner 2026-12-08: changing the profile's tab is not a back step; back returns to what was before.
-test("back skips the profile's tabs and returns to the page before", async ({ page }) => {
+// Owner 2026-12-20: back from any tab but Posts returns to Posts (never to the previous tab), then to the page before.
+test("back from a profile tab returns to Posts, then to the page before", async ({ page }) => {
   await openApp(page);
   await dock(page, 4).click();
   await page.waitForTimeout(800);
@@ -163,6 +161,9 @@ test("back skips the profile's tabs and returns to the page before", async ({ pa
   await swipe(page, -250);
   await swipe(page, -250);
   expect(await where(page)).toBe('profile:Replies');
+  await page.evaluate(() => { history.back(); });
+  await page.waitForTimeout(900);
+  expect(await where(page)).toBe('profile:Posts');
   await page.evaluate(() => { history.back(); });
   await page.waitForTimeout(900);
   expect(await where(page)).toBe('home');

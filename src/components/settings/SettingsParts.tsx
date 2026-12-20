@@ -35,6 +35,9 @@ export interface SettingItem {
     /** Not possible with the way you signed in (services/accountAccess.ts): the row is greyed, a small arrow says it
      *  is done elsewhere, and a tap opens that page (bsky.app). Owner 2026-12-19. */
     elsewhere?: string;
+    /** A page row with its own switch at the right (owner 2026-12-20, "In-app Notifications ›"): a tap on the name
+     *  opens the page, a tap on the switch turns it on or off. */
+    toggle?: { value: boolean; onToggle(on: boolean): void };
 }
 
 
@@ -65,6 +68,36 @@ export const SettingRow: React.FC<{ item: SettingItem; isLast: boolean; expanded
         else if (item.kind === 'choice') { if (!item.alwaysOpen) onExpand(expanded ? null : item.id); }
         else item.onSelect?.(true);
     };
+
+    if (item.kind === 'page' && item.toggle && !item.elsewhere) {
+        const { value, onToggle } = item.toggle;
+        return (
+            <div data-setting={item.id} className={`${!isLast ? 'border-b border-white/5' : ''} flex items-center`}>
+                <button onClick={() => item.onSelect?.(true)} className="flex-1 min-w-0 flex items-center gap-3 pl-3.5 pr-2 py-2.5 text-left group [@media(hover:hover)]:hover:bg-white/5 active:bg-white/10 transition-colors">
+                    <div className="w-7 h-7 rounded-[10px] flex items-center justify-center flex-shrink-0 transition-colors border shadow-sm bg-white/5 border-white/5 text-gray-400 [@media(hover:hover)]:group-hover:text-white">
+                        <Icon size={15} strokeWidth={2} />
+                    </div>
+                    <div className="flex flex-col min-w-0">
+                        <span className="flex items-center gap-0.5 text-[12.5px] font-bold text-gray-200 [@media(hover:hover)]:group-hover:text-white leading-tight tracking-tight">
+                            <span className="truncate">{item.label}</span>
+                            <Icons.ChevronRight size={14} strokeWidth={2.5} className="flex-shrink-0 text-gray-500" />
+                        </span>
+                        {item.description && <span className="text-[10px] text-gray-500 leading-tight truncate mt-0.5">{item.description}</span>}
+                    </div>
+                </button>
+                <button
+                    onClick={() => onToggle(!value)}
+                    disabled={disabled}
+                    aria-pressed={value}
+                    aria-label={`Turn ${item.label} on or off`}
+                    data-setting-toggle
+                    className="flex-shrink-0 self-stretch pl-3 pr-3.5 flex items-center group disabled:cursor-wait"
+                >
+                    <Toggle on={value} disabled={disabled} />
+                </button>
+            </div>
+        );
+    }
 
     const titleColor = item.danger ? 'text-red-500' : 'text-gray-200 [@media(hover:hover)]:group-hover:text-white';
     const iconStyle = item.danger ? 'bg-red-500/10 border-red-500/20 text-red-500' : 'bg-white/5 border-white/5 text-gray-400 [@media(hover:hover)]:group-hover:text-white';

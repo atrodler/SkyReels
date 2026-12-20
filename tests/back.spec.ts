@@ -96,11 +96,8 @@ test('back goes up inside the page on screen, even after visiting other pages', 
   await back(page); // the post closes, Explore stays
   await expect(viewer).toHaveCount(0);
   expect(await currentTab(page)).toBe(1);
-  await back(page); // explore -> feeds
-  expect(await section()).toBe('feeds');
-  expect(await currentTab(page)).toBe(1);
-  await back(page); // feeds -> explore
   expect(await section()).toBe('explore');
+  // Feeds was left by tapping Explore: back doesn't return to it (owner 2026-12-20: back only goes to the first tab).
   await back(page); // Explore -> Home, not Messages
   expect(await currentTab(page)).toBe(0);
   await expect(exitHint(page)).toBeHidden();
@@ -108,6 +105,26 @@ test('back goes up inside the page on screen, even after visiting other pages', 
   await dock(page, 1).click();
   await page.waitForTimeout(700);
   expect(await section()).toBe('explore');
+});
+
+// Owner 2026-12-20: back from any section but the first returns to the first one, never to the previous section.
+test("back from Explore's sections returns to Explore, then Home", async ({ page }) => {
+  await openApp(page);
+  const section = () => page.evaluate(() => [...document.querySelectorAll('button')]
+    .map((b) => b.textContent?.trim()).find((t) => ['explore', 'feeds', 'trends', 'people'].includes(t ?? '')));
+  await dock(page, 1).click();
+  await page.waitForTimeout(700);
+  for (const name of ['feeds', 'trends', 'people']) {
+    await page.getByRole('button', { name, exact: true }).click();
+    await page.waitForTimeout(500);
+  }
+  expect(await section()).toBe('people');
+  await back(page);
+  expect(await section()).toBe('explore');
+  expect(await currentTab(page)).toBe(1);
+  await back(page);
+  expect(await currentTab(page)).toBe(0);
+  await expect(exitHint(page)).toBeHidden();
 });
 
 test('swiping to another tab can be undone', async ({ page }) => {
@@ -258,23 +275,24 @@ test('several quick backs undo several steps and never leave', async ({ page }) 
   await page.waitForTimeout(600);
   await dock(page, 1).click();
   await page.waitForTimeout(600);
-  for (const name of ['feeds', 'trends', 'explore']) {
+  for (const name of ['feeds', 'trends']) {
     await page.getByRole('button', { name, exact: true }).click();
     await page.waitForTimeout(400);
   }
-  await page.getByLabel('A landscape photo.').first().click();
-  const viewer = page.locator('div.absolute.inset-0.bg-black.animate-slide-up');
-  await expect(viewer.first()).toBeVisible();
-  // 4 steps to undo, with no input and almost no time in between:
-  // post, explore -> trends -> feeds -> explore.
-  for (let i = 0; i < 4; i++) {
+  const search = page.getByPlaceholder('Search Bluesky');
+  await page.getByRole('button', { name: 'Search', exact: true }).filter({ visible: true }).first().click();
+  await expect(search).toBeVisible();
+  // 2 steps to undo, with no input and almost no time in between:
+  // the search, then trends -> explore (back goes to the first section, owner 2026-12-20).
+  for (let i = 0; i < 2; i++) {
     await page.evaluate(pressBack);
     await page.waitForTimeout(60);
   }
   await page.waitForTimeout(1000);
   await expectStillInApp(page);
   expect(await currentTab(page)).toBe(1);
-  await expect(viewer).toHaveCount(0);
+  await expect(search).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'explore', exact: true })).toHaveClass(/bg-white/);
   await expect(exitHint(page)).toBeHidden();
   await back(page);
   expect(await currentTab(page)).toBe(0);

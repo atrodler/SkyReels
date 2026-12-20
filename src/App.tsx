@@ -123,7 +123,7 @@ const App: React.FC = () => {
     const [isAddingAccount, setIsAddingAccount] = useState(false);
 
     // Unread messages (no requests, no muted chats): the dock's red dot and the menu's badge.
-    const { data: unreadMessages = 0 } = useUnreadChatsQuery(!!isAuthenticated, !!settings.demoMessages);
+    const { data: unreadMessages = 0 } = useUnreadChatsQuery(!!isAuthenticated);
     const hasUnreadChats = unreadMessages > 0;
 
     // ── Capacitor: init native APIs on mount ──

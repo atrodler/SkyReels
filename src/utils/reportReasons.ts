@@ -143,8 +143,6 @@ export interface ReportTarget {
     title?: string;
     /** What is shown at the top of the drawer. */
     preview: { name: string; avatarUrl?: string; text?: string };
-    /** Demo conversations (Settings → Advanced): nothing is sent. */
-    demo?: boolean;
     /** After it was sent (e.g. hide the post). */
     onReported?: () => void;
 }
