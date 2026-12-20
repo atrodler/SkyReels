@@ -195,6 +195,7 @@ const QuotedPostViewer: React.FC<{ onUserClick: (user: User) => void; onTagClick
                isActive={true}
                isNearActive={false}
                bottomOffset={56}
+               galleryCounterInHeader
                onUserClick={onUserClick}
                onTagClick={onTagClick}
             />

@@ -35,7 +35,8 @@ const active = (page: Page) => page.locator('[data-active]').first();
 test('a quote of a photo: "Quoting @bob", a card with only his words, then the quoter\'s words below it', async ({ page }) => {
   await open(page, [{ post: mockPost('q', ALICE, 'Saving this one.', quoteOf(viewRecord(BOB_PHOTO))) }]);
   const post = active(page);
-  await expect(post.locator('[data-post-subline]')).toHaveText(/Quoting @bob/);
+  // The whole handle (owner 2026-12-20), not only its first part.
+  await expect(post.locator('[data-post-subline]')).toHaveText(/Quoting @bob\.mock\.test$/);
   const card = post.locator('[data-quote-card]');
   await expect(card).toHaveText(/Golden hour from the ridge/);
   await expect(card).not.toHaveText(/@bob/);
@@ -102,7 +103,7 @@ test('a repost of a quote: "@bob reposted" above the name, lined up with the nam
   await open(page, [{ post: mockPost('q', ALICE, 'Saving this one.', quoteOf(viewRecord(BOB_WORDS)), 30), reason }]);
   const post = active(page);
   const above = post.locator('[data-repost-above]');
-  await expect(above).toHaveText('@bob reposted');
+  await expect(above).toHaveText('@bob.mock.test reposted');
   await expect(post.locator('[data-post-subline]')).toHaveText(/Quoting @bob/);
   const pill = await post.locator('[data-post-subline]').locator('..').boundingBox();
   const line = await above.boundingBox();
@@ -116,7 +117,7 @@ test('a reposted reply: "Reposted by" and a chip to the start of its thread', as
   const reason = { $type: 'app.bsky.feed.defs#reasonRepost', by: ALICE, indexedAt: post.indexedAt };
   await open(page, [{ post, reason, reply: { root: ROOT, parent: ROOT } }]);
   const item = active(page);
-  await expect(item.locator('[data-post-subline]')).toHaveText(/Reposted by @alice/);
+  await expect(item.locator('[data-post-subline]')).toHaveText(/Reposted by @alice\.mock\.test$/);
   const chip = item.locator('[data-quote-chip="thread"]');
   await expect(chip).toHaveText("Reply in @alice's thread");
   await chip.click();
@@ -176,4 +177,30 @@ test('deleting my own post asks first: Cancel keeps it, back closes the question
   await dialog.getByRole('button', { name: 'Delete' }).click();
   await expect.poll(() => state.writes.some((w) => w.method === 'com.atproto.repo.deleteRecord' && w.body?.rkey === 'mine')).toBe(true);
   await expect(page.getByText('Post deleted')).toBeVisible();
+});
+
+test('a very long handle is cut with … and never leaves the screen', async ({ page }) => {
+  const LONG = { ...BOB, handle: 'a-really-long-handle-for-testing.some-custom-domain.example.com' };
+  const reason = { $type: 'app.bsky.feed.defs#reasonRepost', by: LONG, indexedAt: BOB_PHOTO.indexedAt };
+  await open(page, [{ post: mockPost('q', ALICE, 'Saving this one.', quoteOf(viewRecord({ ...BOB_WORDS, author: LONG })), 30), reason }]);
+  const post = active(page);
+  const vw = page.viewportSize()!.width;
+  for (const line of [post.locator('[data-repost-above]'), post.locator('[data-post-subline]')]) {
+    await expect(line).toContainText('@a-really-long-handle');
+    const box = (await line.boundingBox())!;
+    expect(box.x + box.width).toBeLessThanOrEqual(vw - 70);
+  }
+});
+
+test('a quoted carousel opened from the post: its pill sits inside the header (no feed pill there)', async ({ page }) => {
+  const GALLERY = { $type: 'app.bsky.embed.images#view', images: [image('g1'), image('g2'), image('g3')] };
+  const bobGallery = mockPost('bobgallery', BOB, 'Three from the ridge.', GALLERY);
+  await open(page, [{ post: mockPost('q', ALICE, 'Look at these.', quoteOf(viewRecord(bobGallery))) }]);
+  // In Home the quoted photos are the post's (promoted), with their pill under the header.
+  await expect(active(page).locator('[data-gallery-counter="under-header"]')).toBeVisible();
+  await active(page).locator('[data-quote-card]').click();
+  const counter = page.locator('[data-gallery-counter="header"]');
+  await expect(counter).toBeVisible();
+  const box = (await counter.boundingBox())!;
+  expect(box.y).toBeLessThan(30);
 });

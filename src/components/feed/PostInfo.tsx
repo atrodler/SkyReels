@@ -52,26 +52,26 @@ export const PostInfo: React.FC<{
     // A repost of a quote: "@x reposted" goes above the name, the arrow under it says what is quoted.
     const repostAbove = isRepost && (isQuote || !!quoteTarget);
     const subLine: React.ReactNode = quoted
-        ? <>{quoted.author?.avatarUrl && <img src={quoted.author.avatarUrl} alt="" className="w-3 h-3 rounded-full object-cover" />}<span className="text-[10px] font-bold leading-none tracking-wide">Quoting @{quotedHandle?.split('.')[0] ?? ''}</span></>
+        ? <>{quoted.author?.avatarUrl && <img src={quoted.author.avatarUrl} alt="" className="shrink-0 w-3 h-3 rounded-full object-cover" />}<span className="text-[10px] font-bold leading-none tracking-wide truncate py-0.5 -my-0.5">Quoting @{quotedHandle ?? ''}</span></>
         : quoteTarget ? <span className="text-[10px] font-bold leading-none tracking-wide">{quoteTarget.kind === 'gone' ? 'Quoting a post' : `Sharing a ${quoteTarget.kind === 'pack' ? 'starter pack' : quoteTarget.kind}`}</span>
-        : isRepost ? <span className="text-[10px] font-bold leading-none tracking-wide">Reposted by @{reposterHandle?.split('.')[0]}</span>
+        : isRepost ? <span className="text-[10px] font-bold leading-none tracking-wide truncate py-0.5 -my-0.5">Reposted by @{reposterHandle}</span>
         : null;
     const openQuoted = (p: Post) => { setViewingQuotedPost(p); setIsPaused(true); };
 
     return (
         <div className={`absolute bottom-0 right-20 left-[13px] flex flex-col justify-end items-start transition-all duration-300 pointer-events-none`} style={{ paddingBottom: `${16 + bottomOffset}px` }}>
             {repostAbove && (
-                <div data-repost-above="" className="flex items-center gap-1 mb-1.5 ml-12 pl-0.5 text-[10px] font-bold leading-none text-white/75 drop-shadow-md">
-                    <Icons.Repeat2 size={11} className="stroke-[2.6]" />@{reposterHandle?.split('.')[0]} reposted
+                <div data-repost-above="" className="flex items-center gap-1 mb-1.5 ml-12 pl-0.5 max-w-[calc(100%-3rem)] text-[10px] font-bold leading-none text-white/75 drop-shadow-md">
+                    <Icons.Repeat2 size={11} className="shrink-0 stroke-[2.6]" /><span className="truncate py-0.5 -my-0.5">@{reposterHandle} reposted</span>
                 </div>
             )}
-            <div className={`flex items-center space-x-3 mb-2 ${shouldHideOverlay ? 'pointer-events-none' : 'pointer-events-auto'}`}>
-                <img src={activePost.author.avatarUrl} className="w-9 h-9 rounded-full border border-white/20 shadow-lg object-cover bg-black cursor-pointer" alt="User" onClick={(e) => { e.stopPropagation(); onUserClick?.(activePost.author); }} />
-                <div onClick={(e) => { e.stopPropagation(); onUserClick?.(activePost.author); }} className="cursor-pointer flex flex-col items-start">
+            <div className={`flex items-center space-x-3 mb-2 max-w-full ${shouldHideOverlay ? 'pointer-events-none' : 'pointer-events-auto'}`}>
+                <img src={activePost.author.avatarUrl} className="shrink-0 w-9 h-9 rounded-full border border-white/20 shadow-lg object-cover bg-black cursor-pointer" alt="User" onClick={(e) => { e.stopPropagation(); onUserClick?.(activePost.author); }} />
+                <div onClick={(e) => { e.stopPropagation(); onUserClick?.(activePost.author); }} className="cursor-pointer flex flex-col items-start min-w-0">
                     <UserHandle handle={activePost.author.handle} variant="content" timestamp={activePost.createdAt} />
                     {subLine && (
-                        <div data-post-subline="" className="flex items-center gap-1 mt-0.5 ml-1 text-white/80 drop-shadow-md">
-                            <Icons.CornerDownRight size={10} className="stroke-[3]" />
+                        <div data-post-subline="" className="flex items-center gap-1 mt-0.5 ml-1 max-w-full min-w-0 text-white/80 drop-shadow-md">
+                            <Icons.CornerDownRight size={10} className="shrink-0 stroke-[3]" />
                             {subLine}
                         </div>
                     )}

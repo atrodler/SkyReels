@@ -635,6 +635,8 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
         const sections: SettingSection[] = [
             {
                 id: 'account', title: 'Account & Security', icon: 'Shield', items: [
+                    // In Account & Security since 2026-12-20 (owner); it had a Profile section of its own.
+                    { id: 'editProfile', label: 'Edit Profile', icon: 'Edit3', kind: 'page', description: 'Name, bio, picture and banner', onSelect: () => onUpdateSetting('editProfile', true) },
                     { id: 'handle', label: 'Change Handle', icon: 'AtSign', kind: 'page', description: currentHandle() ? `@${currentHandle()}` : undefined, elsewhere: can('handle') ? undefined : BSKY_ACCOUNT, onSelect: () => setSettingsPage('handle') },
                     { id: 'email', label: 'Email', icon: 'Mail', kind: 'page', description: 'Confirm or change it', elsewhere: can('emailConfirm') ? undefined : BSKY_ACCOUNT, onSelect: () => setSettingsPage('email') },
                     { id: 'password', label: 'Change Password', icon: 'Key', kind: 'page', description: 'With a code sent to your email', onSelect: () => setSettingsPage('password') },
@@ -729,11 +731,6 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
                     { id: 'languages', label: 'Languages', icon: 'Languages', kind: 'page', description: languagesSummary, onSelect: () => setSettingsPage('languages') },
                     { id: 'interests', label: 'Interests', icon: 'Sparkles', kind: 'page', description: prefs?.interests?.tags?.length ? `${prefs.interests.tags.length} selected` : 'Topics for suggestions', onSelect: () => setSettingsPage('interests') },
                     { id: 'manageFeeds', label: 'Manage Saved Feeds', icon: 'List', kind: 'page', onSelect: () => onUpdateSetting('manageFeeds', true) },
-                ],
-            },
-            {
-                id: 'profile', title: 'Profile', icon: 'User', items: [
-                    { id: 'editProfile', label: 'Edit Profile', icon: 'Edit3', kind: 'page', description: 'Name, bio, picture and banner', onSelect: () => onUpdateSetting('editProfile', true) },
                 ],
             },
             {

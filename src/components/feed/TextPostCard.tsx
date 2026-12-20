@@ -127,6 +127,10 @@ const TextPostCard: React.FC<Props> = ({ post, live, textStyle, align, fontFamil
             <div aria-hidden className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 pointer-events-none overflow-hidden" style={{ width: width || '100%', height: height || '100%', background: bg.color }}>
                 <div data-text-grain className="absolute inset-0" style={{ backgroundImage: GRAIN, opacity: light ? 0.1 : 0.125, mixBlendMode: light ? 'multiply' : 'screen', filter: light ? 'invert(1)' : undefined }} />
             </div>
+            {/* The words' frame is post-sized and centred too (owner 2026-12-20): leaving full screen the post's box grows
+                for 600 ms, and words placed against it were fitted to its size halfway (smaller, off-centre) and
+                wrapped again on every frame (a flicker). Against this frame they keep their final size and are only trimmed. */}
+            <div data-text-frame className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 pointer-events-none" style={{ width: width || '100%', height: height || '100%' }}>
             <div className="absolute flex flex-col pointer-events-none" style={box}>
                 {/* Serif's quote mark: always at the top left, whatever the alignment, on a layer of its own under the
                     words — they take the whole space and may sit over it (owner 2026-12-17). */}
@@ -148,6 +152,7 @@ const TextPostCard: React.FC<Props> = ({ post, live, textStyle, align, fontFamil
                         {tags.map((tag) => <span key={tag} style={{ opacity: 0.7 }}> #{tag}</span>)}
                     </p>
                 </div>
+            </div>
             </div>
         </div>
     );

@@ -325,3 +325,23 @@ test('the chosen text-post font is kept on the device, works offline, and the pr
   await expect.poll(() => page.evaluate(() => [...document.fonts].some((f) => f.family.replace(/"/g, '') === 'Literata' && f.status === 'loaded'))).toBe(true);
   expect(asked.length).toBe(before);
 });
+
+test('full screen and back: the words never re-fit halfway, and come back exactly as before', async ({ page }) => {
+  // Owner 2026-12-20: after full screen the words were left smaller and off-centre, and flickered on the way.
+  await open(page);
+  const look = () => words(page).evaluate((el) => {
+    const box = el.parentElement!; const r = el.getBoundingClientRect();
+    return `${el.getAttribute('data-text-size')}|${box.style.paddingTop}|${Math.round(r.left)},${Math.round(r.top)},${Math.round(r.width)}`;
+  });
+  const before = await look();
+  const p = (await words(page).boundingBox())!;
+  await page.mouse.move(p.x + 100, p.y + 50);
+  await page.mouse.down();
+  await expect.poll(() => words(page).getAttribute('data-text-size')).not.toBe(before.split('|')[0]);
+  await page.waitForTimeout(700);
+  await page.mouse.up();
+  // While the box grows back (600 ms) the words already have their final size and place.
+  const seen = new Set<string>();
+  for (let i = 0; i < 10; i++) { await page.waitForTimeout(70); seen.add(await look()); }
+  expect([...seen]).toEqual([before]);
+});
