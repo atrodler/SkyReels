@@ -132,18 +132,18 @@ const toggle = (on) => `<span class="w-[36px] h-[22px] rounded-full ${on ? 'bg-b
 const phone = (inner, bg = 'bg-black') => `<div class="relative w-[390px] h-[844px] overflow-hidden rounded-[30px] border border-white/10 ${bg} text-white flex-shrink-0 shadow-2xl">${inner}</div>`;
 const col = (title, note, html) => `<div class="w-[390px]"><div class="text-[13px] font-bold text-white mb-0.5">${title}</div><div class="text-[11px] text-zinc-400 mb-3 h-[30px] leading-[15px]">${note}</div>${html}</div>`;
 const fontsCss = fs.readFileSync(path.join(ROOT, 'public', 'fonts', 'fonts.css'), 'utf8').replace(/url\((['"]?)\/?fonts\//g, `url($1file://${path.join(ROOT, 'public', 'fonts')}/`);
-const doc = (w, title, sub, cols) => `<!doctype html><html><head><meta charset="utf-8"><script src="https://cdn.tailwindcss.com/3.4.16"></script>
+const doc = (w, title, sub, cols, tag = 'SkyReels 1.0 · final design') => `<!doctype html><html><head><meta charset="utf-8"><script src="https://cdn.tailwindcss.com/3.4.16"></script>
 <style>${fontsCss} body{font-family:Inter,-apple-system,sans-serif;-webkit-font-smoothing:antialiased} .mono{font-family:'JetBrains Mono',monospace}</style></head>
-<body class="bg-[#0b0b0c] text-white p-8" style="width:${w}px"><div class="flex items-baseline gap-3"><div class="text-[24px] font-black tracking-tight">${title}</div><div class="text-[12px] text-zinc-500">SkyReels 1.0 · final design</div></div>
+<body class="bg-[#0b0b0c] text-white p-8" style="width:${w}px"><div class="flex items-baseline gap-3"><div class="text-[24px] font-black tracking-tight">${title}</div><div class="text-[12px] text-zinc-500">${tag}</div></div>
 <div class="text-[13px] text-zinc-400 mt-1 mb-6 max-w-[1100px]">${sub}</div><div class="flex gap-7 items-start">${cols.join('')}</div></body></html>`;
 
 /** Draws each sheet `{ file: [title, subtitle, [col(...), ...]] }` into `dir`. */
-const render = async (dir, sheets) => {
+const render = async (dir, sheets, { tag } = {}) => {
   const browser = await chromium.launch(fs.existsSync('/opt/pw-browsers/chromium') ? { executablePath: '/opt/pw-browsers/chromium' } : {});
   for (const [file, [title, sub, cols]] of Object.entries(sheets)) {
     const w = 64 + cols.length * 390 + (cols.length - 1) * 28;
     const p = await browser.newPage({ viewport: { width: w, height: 1000 }, deviceScaleFactor: 2 });
-    await p.setContent(doc(w, title, sub, cols), { waitUntil: 'networkidle' });
+    await p.setContent(doc(w, title, sub, cols, tag), { waitUntil: 'networkidle' });
     await p.evaluate(() => document.fonts.ready);
     await p.waitForTimeout(300);
     await p.screenshot({ path: path.join(dir, `${file}.png`), fullPage: true });
