@@ -83,25 +83,23 @@ const LinksDrawer: React.FC<LinksDrawerProps> = ({ isOpen, onClose, user, onHand
         ...gathered.tags.filter((t) => t.fromPost).map(tagRow),
     ], [gathered, onHandleClick, onTagClick]);
 
+    // Found automatically (no title): one line each, half a profile link's height (owner 2026-12-20) — the icon, the
+    // address / @handle / #tag, what it is, and "open" on the right.
     const rowView = (row: Row, isPinned: boolean) => {
         const inner = (
             <>
-                <div className={`w-10 h-10 rounded-[10px] flex items-center justify-center border transition-transform group-hover:scale-105 shrink-0 ${row.color}`}>
-                    <row.icon size={18} />
+                <div className={`w-[22px] h-[22px] rounded-md flex items-center justify-center border shrink-0 ${row.color}`}>
+                    <row.icon size={12} />
                 </div>
-                <div className="flex-1 min-w-0 text-left">
-                    <div className="flex items-center gap-2 mb-0.5">
-                        <h4 className="font-bold text-white text-[13px] tracking-tight truncate">{row.title}</h4>
-                        <span className="text-[8px] uppercase tracking-wider bg-white/10 px-1.5 py-0.5 rounded text-gray-300 border border-white/5 font-bold shrink-0">{row.badge}</span>
-                    </div>
-                    <p className="text-[11px] text-gray-500 truncate font-mono">{row.detail}</p>
-                </div>
-                <div className="w-7 h-7 rounded-full bg-white/5 flex items-center justify-center text-gray-500 group-hover:text-white transition-colors shrink-0">
+                <span className="min-w-0 truncate text-[12.5px] font-semibold text-white">{row.badge === 'Hashtag' ? row.title : row.detail}</span>
+                <span className="text-[8px] uppercase tracking-wider bg-white/10 px-1.5 py-0.5 rounded text-gray-300 border border-white/5 font-bold shrink-0">{row.badge}</span>
+                <span className="flex-1" />
+                <span className="w-5 flex items-center justify-center text-gray-500 group-hover:text-white transition-colors shrink-0">
                     {row.href ? <Icons.ExternalLink size={12} /> : <Icons.ChevronRight size={14} />}
-                </div>
+                </span>
             </>
         );
-        const cls = `w-full flex items-center gap-3 p-2.5 rounded-xl border transition-all active:scale-95 group ${isPinned ? 'bg-amber-400/[0.09] border-amber-300/25 hover:bg-amber-400/[0.14]' : 'bg-white/5 border-white/5 hover:bg-white/10'}`;
+        const cls = `w-full h-[34px] flex items-center gap-2 px-2 rounded-[10px] border transition-all active:scale-[0.98] group ${isPinned ? 'bg-amber-400/[0.09] border-amber-300/25 hover:bg-amber-400/[0.14]' : 'bg-white/5 border-white/5 hover:bg-white/10'}`;
         return row.href
             ? <a key={row.key} data-profile-link={row.badge} data-pinned-link={isPinned || undefined} href={row.href} {...(row.href.startsWith('mailto:') ? {} : { target: '_blank', rel: 'noopener noreferrer' })} className={cls}>{inner}</a>
             : <button key={row.key} type="button" data-profile-link={row.badge} data-pinned-link={isPinned || undefined} onClick={row.open} className={cls}>{inner}</button>;
@@ -111,15 +109,15 @@ const LinksDrawer: React.FC<LinksDrawerProps> = ({ isOpen, onClose, user, onHand
             {label}<span className="ml-1 text-zinc-600">{n}</span>
         </div>
     );
-    // A profile link: its site's icon, its title and address; a payment page green (as on the profile).
+    // A profile link (the official ones, owner 2026-12-20: all green): its site's icon, its title and address.
     const profileRow = (l: (typeof gathered.profile)[number]) => {
         const pay = isPaymentLink(l.url);
         return (
             <a key={l.uri} data-profile-link="Profile" data-payment-link={pay || undefined} href={l.url} target="_blank" rel="noopener noreferrer"
-                className={`w-full flex items-center gap-3 p-2.5 rounded-xl border transition-all active:scale-95 group ${pay ? 'bg-emerald-500/10 border-emerald-400/30 hover:bg-emerald-500/15' : 'bg-white/5 border-white/10 hover:bg-white/10'}`}>
+                className="w-full flex items-center gap-3 p-2.5 rounded-xl border transition-all active:scale-95 group bg-emerald-500/10 border-emerald-400/30 hover:bg-emerald-500/15">
                 <LinkIcon link={l} size={40} className="rounded-[10px]" />
                 <div className="flex-1 min-w-0 text-left">
-                    <h4 className={`font-bold text-[13px] tracking-tight truncate mb-0.5 ${pay ? 'text-emerald-300' : 'text-white'}`}>{linkLabel(l)}</h4>
+                    <h4 className="font-bold text-[13px] tracking-tight truncate mb-0.5 text-emerald-300">{linkLabel(l)}</h4>
                     <p className="text-[11px] text-gray-500 truncate font-mono">{linkShortUrl(l.url)}</p>
                 </div>
                 <div className="w-7 h-7 rounded-full bg-white/5 flex items-center justify-center text-gray-500 group-hover:text-white transition-colors shrink-0"><Icons.ExternalLink size={12} /></div>
@@ -143,8 +141,9 @@ const LinksDrawer: React.FC<LinksDrawerProps> = ({ isOpen, onClose, user, onHand
                 style={expanded ? { height: SHEET_FULL_HEIGHT } : undefined}
                 className={`w-full md:max-w-md flex flex-col bg-[#121212]/80 backdrop-blur-xl border-t border-white/10 rounded-t-[30px] px-6 pb-10 pointer-events-auto transform transition-transform duration-[400ms] ease-[cubic-bezier(0.32,0.72,0,1)] shadow-2xl ${isAnimating ? 'translate-y-0' : 'translate-y-full'}`}
             >
-                {/* The top: dragging it up stretches the sheet, down shrinks or closes it. */}
-                <div data-sheet-top className="shrink-0 pt-6 pb-6 -mx-6 px-6 cursor-grab">
+                {/* The top: dragging it up stretches the sheet, down shrinks or closes it. A thin top with the handle close
+                    to the edge, as the Share drawer (owner 2026-12-20), so the list gets the room. */}
+                <div data-sheet-top className="shrink-0 pt-3 pb-3 -mx-6 px-6 cursor-grab">
                     <div className="w-10 h-1 bg-white/20 rounded-full mx-auto" />
                 </div>
                 {profile.length + pinned.length + fromPosts.length === 0 ? (
@@ -152,16 +151,16 @@ const LinksDrawer: React.FC<LinksDrawerProps> = ({ isOpen, onClose, user, onHand
                 ) : (
                     <div ref={listRef} data-profile-links className={`min-h-0 overflow-y-auto no-scrollbar ${expanded ? 'flex-1' : 'max-h-[60dvh]'}`}>
                         {profile.length > 0 && (<>
-                            {sectionTitle('Profile links', profile.length, 'text-white', 'data-links-profile')}
+                            {sectionTitle('Profile links', profile.length, 'text-emerald-400', 'data-links-profile')}
                             <div className="space-y-2">{profile.map(profileRow)}</div>
                         </>)}
                         {pinned.length > 0 && (<>
                             <div className={profile.length ? 'mt-5' : ''}>{sectionTitle('From the description', pinned.length, 'text-amber-300', 'data-links-pinned')}</div>
-                            <div className="space-y-2">{pinned.map((r) => rowView(r, true))}</div>
+                            <div className="space-y-1.5">{pinned.map((r) => rowView(r, true))}</div>
                         </>)}
                         {fromPosts.length > 0 && (<>
                             <div className={profile.length + pinned.length ? 'mt-5' : ''}>{sectionTitle('From recent posts', fromPosts.length, 'text-zinc-400', 'data-links-posts')}</div>
-                            <div className="space-y-2">{fromPosts.map((r) => rowView(r, false))}</div>
+                            <div className="space-y-1.5">{fromPosts.map((r) => rowView(r, false))}</div>
                         </>)}
                     </div>
                 )}

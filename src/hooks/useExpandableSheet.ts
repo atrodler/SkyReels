@@ -5,7 +5,8 @@ import { scrollersBetween } from './useSheetDrag';
 /*
  * A bottom sheet that is as tall as its content and can be stretched to the full height by hand (owner
  * 2026-12-16, the Links drawer), like the comments drawer:
- *   - dragging its top (`[data-sheet-top]`) up stretches it from the top; let go past 60 px and it stays full;
+ *   - dragging its top (`[data-sheet-top]`) up stretches it from the top — or from anywhere once its content can't
+ *     scroll further down (owner 2026-12-20); let go past 60 px and it stays full;
  *   - full, dragging down from its top, or from anywhere while the content is at its top, shrinks it back to
  *     its own height (let go past 80 px), and further down slides it away to close it;
  *   - at its own height, dragging down closes it (past 100 px or a quick flick), as every other sheet.
@@ -95,8 +96,11 @@ export const useExpandableSheet = (
             if (touch.origin === null) {
                 const goingDown = y > touch.lastY;
                 touch.lastY = y;
-                // The top moves the sheet both ways; elsewhere only down, once the content is at its top.
-                if (!touch.fromTop && (!goingDown || !touch.scrollers.every((s) => s.scrollTop <= 0))) return;
+                // The top moves the sheet both ways. Elsewhere: down once the content is at its top; up (to stretch it)
+                // once the content can't scroll further down (owner 2026-12-20: "permitir ampliar" from anywhere).
+                const atTop = touch.scrollers.every((s) => s.scrollTop <= 0);
+                const atBottom = touch.scrollers.every((s) => s.scrollTop + s.clientHeight >= s.scrollHeight - 1);
+                if (!touch.fromTop && (goingDown ? !atTop : expandedRef.current || !atBottom)) return;
                 if (touch.fromTop && !goingDown && expandedRef.current) return;
                 touch.origin = y;
                 touch.start = sheet.offsetHeight;

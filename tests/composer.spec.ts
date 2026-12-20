@@ -179,6 +179,21 @@ test('emoji drawer: fixed categories that jump, and Recent first', async ({ page
   await expect(page.locator('[data-emoji-category="Recent"] button').first()).toHaveText('😀');
 });
 
+// Owner 2026-12-20: many emojis were missing (people at work, gestures, clocks, shoes…): the whole Unicode list up to 15.1.
+test('emoji drawer: the full list — people at work, gestures, clocks and the newer ones are there; search finds them', async ({ page }) => {
+  await open(page);
+  await composer(page).getByRole('button', { name: 'Emoji' }).click();
+  await expect(page.locator('[data-emoji-categories]')).toBeVisible();
+  const count = (cat: string) => page.locator(`[data-emoji-category="${cat}"] button`).count();
+  expect(await count('People & Body')).toBeGreaterThan(350);
+  expect(await count('Smileys & Emotion')).toBeGreaterThan(160);
+  for (const [cat, char] of [['People & Body', '👩‍🍳'], ['People & Body', '🫷'], ['Travel & Places', '🕐'], ['Objects', '👟'], ['Animals & Nature', '🫎'], ['Symbols', '©️']]) {
+    await expect(page.locator(`[data-emoji-category="${cat}"] button`).filter({ hasText: char }).first()).toHaveCount(1);
+  }
+  await page.getByRole('textbox', { name: /search/i }).first().fill('cook');
+  await expect(page.locator('button').filter({ hasText: '👩‍🍳' }).first()).toBeVisible();
+});
+
 test('removing a picture does not crash; ALT text and crop on each picture', async ({ page }) => {
   const state = await open(page);
   await page.locator('[data-composer-file]').setInputFiles([{ name: 'a.png', mimeType: 'image/png', buffer: PNG }, { name: 'b.png', mimeType: 'image/png', buffer: PNG }]);

@@ -589,7 +589,7 @@ test('emails: a link in the description; the Links drawer lists them, the descri
 
 // Owner 2026-12-16: the Links drawer stretches from its top to the full height; full, a drag down (from its top, or
 // from anywhere while the list is at its top) brings it back to its own height, and a longer one closes it.
-test('the Links drawer: its top stretches it to the full height; dragging down shrinks it, then closes it', async ({ page }) => {
+test('the Links drawer: its top (or the list, when it can\'t scroll further) stretches it to the full height; dragging down shrinks it, then closes it', async ({ page }) => {
   await openProfileWithBio(page, 'Shooting with @bob.mock.test #film #photo at bobrivera.com');
   const cdp = await page.context().newCDPSession(page);
   const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', p?: { x: number; y: number }) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: p ? [p] : [] });
@@ -607,6 +607,15 @@ test('the Links drawer: its top stretches it to the full height; dragging down s
   const own = (await sheet.boundingBox())!;
   const vh = page.viewportSize()!.height;
   const top = async () => { const b = (await sheet.locator('[data-sheet-top]').boundingBox())!; return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; };
+  // Owner 2026-12-20: the list can't scroll further, so dragging a row up stretches it too.
+  const firstRow = (await sheet.locator('[data-profile-link]').first().boundingBox())!;
+  await drag({ x: firstRow.x + firstRow.width / 2, y: firstRow.y + 10 }, -300);
+  await expect(sheet).toHaveAttribute('data-expanded', 'true');
+  await drag(await top(), 160);
+  await expect(sheet).not.toHaveAttribute('data-expanded');
+  // A thin top: the handle close to the edge (as the Share drawer).
+  const topBox = (await sheet.locator('[data-sheet-top]').boundingBox())!;
+  expect(topBox.height).toBeLessThanOrEqual(30);
   // Up from the top: full height, ending under the top pill (52 px).
   await drag(await top(), -300);
   await expect(sheet).toHaveAttribute('data-expanded', 'true');
@@ -785,6 +794,16 @@ test('profile links: chips under the bio (payment pages green); the Links drawer
   await expect.poll(() => list.locator('[data-profile-link]').evaluateAll((rows) => rows.map((r) => `${r.getAttribute('data-profile-link')}:${r.textContent?.trim().slice(0, 12)}`)))
     .toEqual(['Profile:My sitealice', 'Profile:ko-fi.comko-', 'Profile:bobrivera.co', 'Hashtag:#filmHashtag', 'Link:photos.examp']);
   await expect(list.locator('[data-payment-link]')).toHaveCount(1);
+  // Owner 2026-12-20: the profile links all green; the ones found automatically on one line, about half as tall.
+  await expect(list.locator('[data-links-profile]')).toHaveClass(/text-emerald/);
+  for (const row of await list.locator('[data-profile-link="Profile"]').all()) await expect(row).toHaveClass(/emerald/);
+  const profileH = (await list.locator('[data-profile-link="Profile"]').first().boundingBox())!.height;
+  for (const kind of ['Hashtag', 'Link']) {
+    const b = (await list.locator(`[data-profile-link="${kind}"]`).first().boundingBox())!;
+    expect(b.height).toBeLessThan(profileH * 0.6);
+  }
+  // On that one line: the icon, the address, its kind, and "open" on the right.
+  await expect(list.locator('[data-profile-link="Link"]')).toHaveText(/^photos\.example\.org\/nightLink$/);
 });
 
 test('a long press on a profile link chip shows its whole address and does not open it', async ({ page }) => {
