@@ -873,3 +873,46 @@ test('Edit Profile: a saved link can be renamed or removed (its record is rewrit
   expect(state.profileRecord.links.map((r: any) => r.uri)).toEqual([uri('a')]);
   expect(state.writes.some((w: any) => w.method === 'com.atproto.repo.createRecord')).toBe(false);
 });
+
+// A phone browser's keyboard: the page keeps its size, only the visible part shrinks (and may slide up).
+test('Edit Profile with the keyboard up: the drawer fits above it, the page does not scroll, the field being typed stays in sight', async ({ page }) => {
+  await page.addInitScript(() => {
+    const vv = Object.assign(new EventTarget(), { height: window.innerHeight, width: window.innerWidth, offsetTop: 0, offsetLeft: 0, scale: 1 }) as any;
+    Object.defineProperty(window, 'visualViewport', { value: vv, configurable: true });
+    (window as any).__keyboard = (h: number, top: number) => { vv.height = window.innerHeight - h; vv.offsetTop = top; vv.dispatchEvent(new Event('resize')); };
+  });
+  const uri = (k: string) => `at://${ALICE.did}/app.bsky.actor.link/${k}`;
+  await openEditProfile(page, (s) => {
+    s.linkRecords = Object.fromEntries(Array.from({ length: 6 }, (_, i) => [uri(`l${i}`), { url: `https://site${i}.example.com/` }]));
+    s.profileRecord = { ...s.profileRecord, links: Array.from({ length: 6 }, (_, i) => ({ uri: uri(`l${i}`), cid: 'x' })) };
+  });
+  await expect(page.locator('[data-edit-link]')).toHaveCount(6);
+  const vh = page.viewportSize()!.height;
+  const KB = 320;
+  const drawer = page.locator('[data-edit-content]').locator('xpath=..');
+  const check = async (field: string) => {
+    await page.waitForTimeout(500);
+    const d = (await drawer.boundingBox())!;
+    expect(d.y).toBeGreaterThanOrEqual(0);
+    expect(d.y + d.height).toBeLessThanOrEqual(vh - KB + 1);
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+    const f = (await page.locator(field).boundingBox())!;
+    expect(f.y).toBeGreaterThanOrEqual(d.y);
+    expect(f.y + f.height).toBeLessThanOrEqual(vh - KB + 1);
+  };
+
+  await page.locator('textarea').focus();
+  await page.evaluate((kb) => (window as any).__keyboard(kb, 0), KB);
+  await check('textarea');
+
+  // Adding a link at the end of the list: the form comes up above the keys.
+  await page.getByRole('button', { name: 'Add link' }).click();
+  await check('[data-link-form] input[aria-label="Link address"]');
+  await page.getByLabel('Link title').focus();
+  await check('[data-link-form] input[aria-label="Link title"]');
+
+  // Keyboard down: the drawer is back to its usual size.
+  await page.evaluate(() => (window as any).__keyboard(0, 0));
+  await page.waitForTimeout(500);
+  expect((await drawer.boundingBox())!.y).toBeGreaterThanOrEqual(60);
+});

@@ -356,8 +356,8 @@ const App: React.FC = () => {
         wasSettingsOpenRef.current = keepsPaused;
     }, [keepsPaused, isPaused, isAnyDrawerOpen, isUserPaused]);
 
-    // A chat with the keyboard up: the app follows the visible part of the screen (hooks/useKeyboardFrame.ts).
-    const keyboardFrame = useKeyboardFrame(isChatOpen && activeIndex === TAB.ACTIVITY);
+    // A chat or Edit Profile with the keyboard up: the app follows the visible part of the screen (hooks/useKeyboardFrame.ts).
+    const keyboardFrame = useKeyboardFrame((isChatOpen && activeIndex === TAB.ACTIVITY) || isEditProfileOpen);
     if (isAuthChecking) return <div className="flex h-screen w-full bg-black items-center justify-center text-white">Loading...</div>;
     const isGlobalFocused = isFullScreenHeld || isFocusLocked;
     // Adding an account: only the login and an X where the bell is (owner 2026-12-09).

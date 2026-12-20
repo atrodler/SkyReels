@@ -19,6 +19,7 @@ Bluesky's own **profile links** (Oct 2026, `@atproto/api` 0.34.2): each link is 
 - **Links drawer:** three sections, in this order — **"Profile links"** (`[data-links-profile]`, white title; rows `data-profile-link="Profile"`, a 40 px icon, the title and the short address; payment pages emerald), **"From the description"** (amber), **"From recent posts"**. An address already in the profile links is not listed again below. The Links button counts them too.
 - **Icons:** Bluesky's app uploads the site's icon when it saves a link; SkyReels can't read a site's icon from the browser (CORS) and doesn't ask a third-party service, so a link added from SkyReels shows a generic link icon (also when an icon fails to load).
 - **Edit profile** (`EditProfileDrawer`): "Links (n/10)", one row per link (icon, title or domain, short address; a grip to **drag to reorder**, ✎ to edit, a bin to remove), "Add link" (hidden at 10) opens an inline form: address (`https://` added, `http` turned into `https`, it must have a domain, else "Enter a web address, like example.com") and an optional title (40). Save (`saveProfile` in `src/services/atp.ts`): new links → `createRecord`; an edited one → `putRecord` (a new address drops the old icon); the profile record's `links` in the new order (the rest of the record kept); removed ones → `deleteRecord` after. The profile is updated in the cache at once (Bluesky takes a moment to show it), a refetch 4 s later. An error keeps the drawer open: "Couldn't save your profile. Try again."
+- **Edit profile with the keyboard up** (owner 2026-12-20): the app shrinks to the part of the screen still visible (`useKeyboardFrame` in `App.tsx`, as in a chat), the drawer fills it (12 px from the top) and only its fields scroll inside it (`[data-edit-content]`); the page never scrolls, and the field being typed (name, description, a link's form) is brought into sight above the keys (`[data-edit-field]`, `[data-link-form]`).
 
 ## The card opens complete (owner 2026-12-18)
 
@@ -125,6 +126,7 @@ What the automated tests check for this part of the app, one line per test (`tes
 - A long press on a profile link chip shows its whole address and does not open it
 - Edit Profile: add links with a title, reorder them by dragging, save them as Bluesky profile links (the description untouched)
 - Edit Profile: a saved link can be renamed or removed (its record is rewritten or deleted)
+- Edit Profile with the keyboard up: the drawer fits above it, the page does not scroll, the field being typed stays in sight
 - The profile card's Message button opens the chat with that person
 - The full profile's Message button opens the chat with that person
 - Someone who doesn't take messages: a notice, and the profile stays

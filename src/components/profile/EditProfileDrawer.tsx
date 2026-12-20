@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useOpeningSlide } from '../../hooks/useOpeningSlide';
 import { useSheetDrag } from '../../hooks/useSheetDrag';
+import { useKeyboardInset } from '../../hooks/useKeyboardInset';
 import { Icons } from '../../constants';
 import type { ProfileLink, User } from '../../types';
 import { getProfile, linkAddress, MAX_PROFILE_LINKS, saveProfile, type EditedLink } from '../../services/atp';
@@ -71,6 +72,24 @@ const EditProfileDrawer: React.FC<EditProfileDrawerProps> = ({ isOpen, onClose, 
     }, [isOpen]);
     useOpeningSlide(isOpen && isRendered, isAnimating, setIsAnimating);
     useSheetDrag(drawerRef, isRendered, onClose);
+    // The keyboard (owner 2026-12-20): the app shrinks to the visible part (useKeyboardFrame in App.tsx), the drawer
+    // grows to fill it and its fields scroll inside it, so the page never scrolls and the field stays above the keys.
+    const keyboard = useKeyboardInset(isOpen) > 0;
+    const contentRef = useRef<HTMLDivElement>(null);
+    const showFocused = useCallback(() => {
+        requestAnimationFrame(() => {
+            const el = document.activeElement as HTMLElement | null;
+            if (!el || !contentRef.current?.contains(el)) return;
+            (el.closest('[data-link-form], [data-edit-field]') ?? el).scrollIntoView({ block: 'nearest' });
+        });
+    }, []);
+    useEffect(() => {
+        if (!keyboard) return;
+        showFocused();
+        const vv = window.visualViewport;
+        vv?.addEventListener('resize', showFocused);
+        return () => vv?.removeEventListener('resize', showFocused);
+    }, [keyboard, showFocused]);
 
     const change = (next: Row[]) => { linksTouched.current = true; setLinks(next); };
     const startEdit = (row?: Row) => { setEditError(''); setEditing(row ? { key: row.key, url: row.url, title: row.title ?? '' } : { key: 'new', url: '', title: '' }); };
@@ -172,7 +191,7 @@ const EditProfileDrawer: React.FC<EditProfileDrawerProps> = ({ isOpen, onClose, 
             {/* Drawer */}
             <div
                 ref={drawerRef}
-                className={`w-full md:max-w-md bg-[#0a0a0a]/80 backdrop-blur-3xl saturate-150 rounded-t-[35px] pointer-events-auto border-t border-white/10 shadow-[0_-10px_40px_rgba(0,0,0,0.6)] transform transition-transform duration-[400ms] will-change-transform ease-[cubic-bezier(0.32,0.72,0,1)] ${isAnimating ? 'translate-y-0' : 'translate-y-full'} pb-8 flex flex-col relative max-h-[calc(100dvh-70px)]`}
+                className={`w-full md:max-w-md bg-[#0a0a0a]/80 backdrop-blur-3xl saturate-150 rounded-t-[35px] pointer-events-auto border-t border-white/10 shadow-[0_-10px_40px_rgba(0,0,0,0.6)] transform transition-transform duration-[400ms] will-change-transform ease-[cubic-bezier(0.32,0.72,0,1)] ${isAnimating ? 'translate-y-0' : 'translate-y-full'} ${keyboard ? 'pb-2 max-h-[calc(100%-12px)]' : 'pb-8 max-h-[calc(100%-70px)]'} flex flex-col relative`}
             >
                 {/* ... Content ... */}
                 {/* Handle - Absolutely Positioned */}
@@ -194,7 +213,7 @@ const EditProfileDrawer: React.FC<EditProfileDrawerProps> = ({ isOpen, onClose, 
                 </div>
 
                 {/* Content: scrolls when the links make it taller than the screen. */}
-                <div className="p-6 flex flex-col gap-5 min-h-0 overflow-y-auto no-scrollbar">
+                <div ref={contentRef} onFocus={showFocused} data-edit-content className="p-6 flex flex-col gap-5 min-h-0 overflow-y-auto overscroll-contain no-scrollbar">
 
                     {/* 1. Integrated Avatar & Name Row */}
                     <div className="flex items-start gap-5">
@@ -214,7 +233,7 @@ const EditProfileDrawer: React.FC<EditProfileDrawerProps> = ({ isOpen, onClose, 
                         </div>
 
                         {/* Right: Display Name Input */}
-                        <div className="flex-1 space-y-1.5 pt-0.5">
+                        <div data-edit-field className="flex-1 space-y-1.5 pt-0.5">
                             <label className="text-[10px] font-bold text-gray-500 uppercase tracking-wider ml-1">Display Name</label>
                             <div className="bg-white/5 border border-white/5 rounded-xl px-4 py-3 focus-within:border-blue-500/50 focus-within:bg-white/10 transition-colors flex items-center gap-3 h-[50px]">
                                 <Icons.User size={16} className="text-gray-500 flex-shrink-0" />
@@ -229,7 +248,7 @@ const EditProfileDrawer: React.FC<EditProfileDrawerProps> = ({ isOpen, onClose, 
                     </div>
 
                     {/* 2. Description (Bio) */}
-                    <div className="space-y-1.5">
+                    <div data-edit-field className="space-y-1.5">
                         <label className="text-[10px] font-bold text-gray-500 uppercase tracking-wider ml-1">Description</label>
                         <div className="bg-white/5 border border-white/5 rounded-xl px-4 py-3 focus-within:border-blue-500/50 focus-within:bg-white/10 transition-colors flex items-start gap-3">
                             <Icons.Edit size={16} className="text-gray-500 mt-0.5 flex-shrink-0" />
