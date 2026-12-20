@@ -122,6 +122,7 @@ Planned as **round 1.1** in `docs/history/modernization-1.0.md` (owner 2026-12-1
 - **After a scripted edit, read the diff**: a text that appears twice in a file can be replaced in the wrong place.
 
 ## Recently done
+- 2026-12-20: `main` = `testing` (owner: "pasá todo lo que está en testing a main"; a fast-forward to `fc3c210`, the whole branch as it is — the list of what `main` would leave out, `docs/plans/main-branch.md`, was not applied). Work goes on in `testing`. The "Android APK" workflow now shows in GitHub → Actions (it has to be on `main`).
 - 2026-12-20: Emoji drawer: the whole Unicode list up to 15.1 (1,898; ~320 were missing: people at work, gestures, clocks, shoes…). Links drawer: profile links green, the automatic rows on one line (34 px), a thin top like Share, stretches by dragging up anywhere once the list is at its end.
 - 2026-12-20: Comments with the keyboard up: the app shrinks to the visible part, the drawer fills it and the reply bar sits right on the keys (no page scroll, only the comments scroll). GIF picker: a 10 px space between the categories and the GIFs. The categories as white round icons (option A, `docs/history/design/gif-picker/options-1.png`).
 - 2026-12-20: Edit Profile design A (compact, owner): the photo can be changed (choose / take / remove, then move and scale in a circle; uploaded on Save as a square JPEG ≤ 1000 px, ≤ 1 MB), labels inside the boxes, the description grows with its text, smaller rows; the drawer is as tall as what it holds. 3 new tests.
