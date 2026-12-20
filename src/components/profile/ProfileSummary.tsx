@@ -1,6 +1,8 @@
 import React from 'react';
 import { Icons, linkifyText } from '../../constants';
 import UserHandle from '../shared/UserHandle';
+import type { ProfileLink } from '../../types';
+import { ProfileLinkChips } from './ProfileLinkParts';
 
 /** Shared look of the buttons in the profile's action row: compact 32 px squares (owner 2026-12-08). */
 export const PROFILE_ACTION_BUTTON = 'h-8 w-8 flex-shrink-0 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-white flex items-center justify-center transition-all active:scale-90';
@@ -31,6 +33,8 @@ interface ProfileSummaryProps {
     onFollowingClick?: () => void;
     /** The buttons of the action row (message, follow, links, share...). */
     actions: React.ReactNode;
+    /** Bluesky's profile links, as chips under the bio (design "A", owner 2026-12-20). */
+    profileLinks?: ProfileLink[];
     /** Below the bio (the profile card adds its identity box here). */
     children?: React.ReactNode;
     /** The full profile (owner 2026-12-14): the handle pill is in the top bar, so the first line is only the name. */
@@ -65,7 +69,7 @@ const Stat: React.FC<{ value: number | null; label: string; onClick?: () => void
 const ProfileSummary: React.FC<ProfileSummaryProps> = ({
     displayName, handle, avatarUrl, postsCount, followers, following, bio,
     isBioExpanded, onToggleBio, onBioHandleClick, onBioTagClick, onOpenIdentity, onAvatarClick, avatarRef,
-    onPostsClick, onFollowersClick, onFollowingClick, actions, children, pillInBar, stats = 'shown',
+    onPostsClick, onFollowersClick, onFollowingClick, actions, profileLinks, children, pillInBar, stats = 'shown',
 }) => {
     const dashes = stats === 'dashes';
     const text = bio.trim();
@@ -125,6 +129,8 @@ const ProfileSummary: React.FC<ProfileSummaryProps> = ({
                     {linkifyText(text, onBioHandleClick, undefined, onBioTagClick)}
                 </p>
             )}
+
+            {profileLinks && profileLinks.length > 0 && <ProfileLinkChips links={profileLinks} />}
 
             {children}
         </div>

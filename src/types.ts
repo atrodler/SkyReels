@@ -33,6 +33,20 @@ export interface User {
   /** Bluesky answered that the account is turned off by its owner ('deactivated') or taken down by moderation
    *  ('suspended'): nothing else of it can be read (owner 2026-12-18, ProfileStatus). */
   accountStatus?: 'deactivated' | 'suspended';
+  /** The links the person shows on their profile (Bluesky's `app.bsky.actor.link` records, in their order;
+   *  only in a full profile, `getProfile`). Owner 2026-12-20, docs/specs/profile.md "Profile links". */
+  profileLinks?: ProfileLink[];
+}
+
+/** One profile link as Bluesky sends it (`app.bsky.actor.defs#profileLinkView`). */
+export interface ProfileLink {
+  /** The link record, `at://did/app.bsky.actor.link/rkey`. */
+  uri: string;
+  cid: string;
+  url: string;
+  title?: string;
+  /** The site's icon (an image address), stored with the link when it was saved. */
+  icon?: string;
 }
 
 /** A custom feed as the app shows it: a saved one (Home's pill, My Feeds, Manage feeds), or one found in

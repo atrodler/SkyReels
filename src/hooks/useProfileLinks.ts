@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { useAuthorFeedQuery } from './useQueries';
 import type { AppBskyRichtextFacet } from '@atproto/api';
 import type { RawEmbed } from '../services/mappers';
-import type { Post, User } from '../types';
+import type { Post, ProfileLink, User } from '../types';
 import { EMAIL_IN_TEXT } from '../utils/richtext';
 
 /**
@@ -12,6 +12,8 @@ import { EMAIL_IN_TEXT } from '../utils/richtext';
  * email addresses: the description's, and those in the latest posts (in their text or as mailto: links).
  */
 export interface ProfileLinks {
+    /** The links the person set on their profile (Bluesky's profile links, owner 2026-12-20), in their order. */
+    profile: ProfileLink[];
     links: { url: string; fromPost: boolean }[];
     emails: { address: string; fromPost: boolean }[];
     mentions: { handle: string; fromPost: boolean }[];
@@ -39,9 +41,10 @@ const linksOfPost = (p: Post): string[] => [
     ...[(p.raw?.embed as RawEmbed | undefined)?.external?.uri, (p.raw?.embed as RawEmbed | undefined)?.media?.external?.uri].filter((u): u is string => typeof u === 'string' && /^https?:/i.test(u) && !GIF_HOSTS.test(u)),
 ];
 
-const profileLinksOf = (description: string, posts: Post[], ownerId: string): ProfileLinks => {
+const profileLinksOf = (description: string, posts: Post[], ownerId: string, profile: ProfileLink[]): ProfileLinks => {
     const text = description.slice(0, 2000);
-    const seen = new Set<string>();
+    // A link already among the profile links is listed there only.
+    const seen = new Set<string>(profile.map((l) => sameLink(l.url)));
     const links: ProfileLinks['links'] = [];
     const add = (url: string, fromPost: boolean) => {
         const key = sameLink(url);
@@ -89,11 +92,12 @@ const profileLinksOf = (description: string, posts: Post[], ownerId: string): Pr
         addMentions(p.text || '', true);
         [...tagsIn(p.text || ''), ...(p.tags ?? [])].forEach((t) => addTag(t.replace(/^#/, ''), true));
     });
-    return { links, emails, mentions, tags, total: links.length + emails.length + mentions.length + tags.length };
+    return { profile, links, emails, mentions, tags, total: profile.length + links.length + emails.length + mentions.length + tags.length };
 };
 
 export const useProfileLinks = (user?: User | null): ProfileLinks => {
     const { data } = useAuthorFeedQuery(user?.id || '', 'posts_no_replies');
     const posts = data?.pages?.[0]?.posts;
-    return useMemo(() => profileLinksOf(user?.description || '', posts ?? [], user?.id || ''), [user?.description, user?.id, posts]);
+    const profile = user?.profileLinks;
+    return useMemo(() => profileLinksOf(user?.description || '', posts ?? [], user?.id || '', profile ?? []), [user?.description, user?.id, posts, profile]);
 };

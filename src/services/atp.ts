@@ -761,40 +761,72 @@ export const deletePost = async (uri: string): Promise<boolean> => {
     }
 };
 
-export const updateProfile = async (profileData: { displayName?: string, description?: string }): Promise<boolean> => {
-    if (!agent.did) return false;
+/** A profile link while it is edited: one already saved has its record (`uri`, `cid`) and what it said before. */
+export interface EditedLink {
+    uri?: string;
+    cid?: string;
+    url: string;
+    title?: string;
+    savedUrl?: string;
+    savedTitle?: string;
+}
+/** At most this many links on a profile (Bluesky's `app.bsky.actor.profile` `links`, maxLength 10). */
+export const MAX_PROFILE_LINKS = 10;
+/** A typed address as Bluesky takes it: https, with `https://` added when it was left out. Null when it isn't one. */
+export const linkAddress = (typed: string): string | null => {
+    const t = typed.trim();
+    if (!t) return null;
+    const withScheme = /^[a-z][a-z0-9+.-]*:/i.test(t) ? t.replace(/^http:/i, 'https:') : `https://${t}`;
     try {
-        let currentRecord = null;
-        try {
-            const recordRes = await agent.com.atproto.repo.getRecord({
-                repo: agent.did,
-                collection: 'app.bsky.actor.profile',
-                rkey: 'self'
-            });
-            currentRecord = recordRes.data.value;
-        } catch (e) {
-            // Profile record might not exist yet
-        }
+        const u = new URL(withScheme);
+        return u.protocol === 'https:' && u.hostname.includes('.') ? u.toString() : null;
+    } catch { return null; }
+};
 
-        const newRecord: Record<string, unknown> = {
-            $type: 'app.bsky.actor.profile',
-            ...(currentRecord || {}),
-        };
-
-        if (profileData.displayName !== undefined) newRecord.displayName = profileData.displayName;
-        if (profileData.description !== undefined) newRecord.description = profileData.description;
-
-        await agent.com.atproto.repo.putRecord({
-            repo: agent.did,
-            collection: 'app.bsky.actor.profile',
-            rkey: 'self',
-            record: newRecord
-        });
-        return true;
-    } catch (e) {
-        logger.error("Failed to update profile", e);
-        return false;
+/**
+ * Saves the name, the description and the profile links (owner 2026-12-20, Bluesky's profile links): each link is an
+ * `app.bsky.actor.link` record of its own, and the profile record's `links` lists them in order. New links are
+ * created, changed ones rewritten (a new address drops the old site icon), and removed ones deleted after the profile
+ * no longer lists them. The rest of the profile record (photo, banner, pinned post…) is written back as it is.
+ * Throws when it couldn't be saved.
+ */
+export const saveProfile = async (changes: { displayName: string; description: string; links: EditedLink[]; removed: string[] }): Promise<{ uri: string; cid: string }[]> => {
+    if (!agent.did) throw new Error('Not signed in');
+    const repo = agent.did;
+    const collection = 'app.bsky.actor.link';
+    const rkeyOf = (uri: string) => uri.split('/').pop()!;
+    const refs: { uri: string; cid: string }[] = [];
+    for (const link of changes.links.slice(0, MAX_PROFILE_LINKS)) {
+        const title = link.title?.trim() || undefined;
+        if (!link.uri) {
+            const res = await agent.com.atproto.repo.createRecord({ repo, collection, record: { $type: collection, url: link.url, ...(title ? { title } : {}), createdAt: new Date().toISOString() } });
+            refs.push({ uri: res.data.uri, cid: res.data.cid });
+        } else if (link.url !== link.savedUrl || (title ?? '') !== (link.savedTitle ?? '')) {
+            const rkey = rkeyOf(link.uri);
+            const old = await agent.com.atproto.repo.getRecord({ repo, collection, rkey });
+            const record: Record<string, unknown> = { ...old.data.value, $type: collection, url: link.url };
+            if (title) record.title = title; else delete record.title;
+            if (link.url !== link.savedUrl) delete record.icon;
+            const res = await agent.com.atproto.repo.putRecord({ repo, collection, rkey, record, swapRecord: old.data.cid });
+            refs.push({ uri: res.data.uri, cid: res.data.cid });
+        } else refs.push({ uri: link.uri, cid: link.cid! });
     }
+    let record: Record<string, unknown> = { $type: 'app.bsky.actor.profile' };
+    let swapRecord: string | undefined;
+    try {
+        const res = await agent.com.atproto.repo.getRecord({ repo, collection: 'app.bsky.actor.profile', rkey: 'self' });
+        record = { ...res.data.value };
+        swapRecord = res.data.cid;
+    } catch { /* no profile record yet */ }
+    record.displayName = changes.displayName;
+    if (changes.description) record.description = changes.description; else delete record.description;
+    if (refs.length) record.links = refs; else delete record.links;
+    await agent.com.atproto.repo.putRecord({ repo, collection: 'app.bsky.actor.profile', rkey: 'self', record, swapRecord });
+    for (const uri of changes.removed) {
+        try { await agent.com.atproto.repo.deleteRecord({ repo, collection, rkey: rkeyOf(uri) }); }
+        catch (e) { logger.warn('A removed profile link could not be deleted', e); }
+    }
+    return refs;
 };
 
 /**

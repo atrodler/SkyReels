@@ -22,7 +22,7 @@
     "knip": "npx knip --config tests/knip.json"
   },
   "dependencies": {
-    "@atproto/api": "^0.34.0",
+    "@atproto/api": "0.34.2",
     "@atproto/oauth-client-browser": "^0.6.0",
     "@capacitor/android": "^8.7.1",
     "@capacitor/app": "^8.1.2",

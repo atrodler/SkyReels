@@ -158,6 +158,10 @@ export interface MockState {
   activityDeclaration?: Record<string, any>;
   /** app.bsky.actor.profile record. */
   profileRecord: Record<string, any>;
+  /** Profile links (app.bsky.actor.link records) by their uri. Alice's profile lists hers in profileRecord.links;
+   *  other people's are listed in `otherLinks` (did → uris). */
+  linkRecords: Record<string, { url: string; title?: string; icon?: string }>;
+  otherLinks: Record<string, string[]>;
   mutes: any[];
   blocks: any[];
   mutedLists: any[];
@@ -205,6 +209,8 @@ const initialState = (): MockState => ({
   },
   declaration: { $type: 'chat.bsky.actor.declaration', allowIncoming: 'following' },
   profileRecord: { $type: 'app.bsky.actor.profile', displayName: ALICE.displayName, description: ALICE.description },
+  linkRecords: {},
+  otherLinks: {},
   mutes: [{ ...BOB, viewer: { muted: true } }],
   blocks: [{ ...BOB, did: 'did:plc:testuser3', handle: 'carol.mock.test', displayName: 'Carol Mock', viewer: { blocking: `at://${ALICE.did}/app.bsky.graph.block/b1` } }],
   mutedLists: [MOD_LIST],
@@ -313,12 +319,23 @@ const statefulResponses = (state: MockState): Record<string, (q: URLSearchParams
     // undefined: the usual answer (with the test's labels).
     return pinned ? { feed: [{ post: { ...pinned, viewer: { pinned: true } }, reason: { $type: 'app.bsky.feed.defs#reasonPin' } }, ...FEED] } : undefined;
   },
+  // A profile with its links (Bluesky's profileViewDetailed `links`), when it has any.
+  'app.bsky.actor.getProfile': (q) => {
+    const p = PROFILES.find((x) => [x.did, x.handle].includes(q.get('actor') ?? '')) ?? BOB;
+    const uris: string[] = p.did === ALICE.did ? (state.profileRecord?.links ?? []).map((r: any) => r.uri) : state.otherLinks[p.did] ?? [];
+    const links = uris.filter((uri) => state.linkRecords[uri]).map((uri) => ({ $type: 'app.bsky.actor.defs#profileLinkView', uri, cid: portrait.cid, ...state.linkRecords[uri] }));
+    return links.length ? { ...p, links } : undefined;
+  },
   'com.atproto.repo.getRecord': (q) => {
     const collection = q.get('collection');
     const value = collection === 'chat.bsky.actor.declaration' ? state.declaration
       : collection === 'app.bsky.notification.declaration' ? state.activityDeclaration
       : collection === 'app.bsky.actor.profile' ? state.profileRecord
       : collection === 'app.bsky.actor.contentVisibilityDeclaration' ? state.contentVisibility
+      : collection === 'app.bsky.actor.link' ? (() => {
+        const l = state.linkRecords[`at://${ALICE.did}/${collection}/${q.get('rkey')}`];
+        return l && { $type: collection, url: l.url, ...(l.title ? { title: l.title } : {}), createdAt: at(10) };
+      })()
       : collection === 'app.bsky.graph.list' ? (() => {
         const l = state.myLists.find((x) => x.uri.endsWith(`/${q.get('rkey')}`));
         return l && { $type: collection, name: l.name, purpose: l.purpose, description: l.description ?? '', createdAt: at(10) };
@@ -334,6 +351,10 @@ const statefulResponses = (state: MockState): Record<string, (q: URLSearchParams
     if (body?.collection === 'app.bsky.notification.declaration') state.activityDeclaration = body.record;
     if (body?.collection === 'app.bsky.actor.profile') state.profileRecord = body.record;
     if (body?.collection === 'app.bsky.actor.contentVisibilityDeclaration') state.contentVisibility = body.record;
+    if (body?.collection === 'app.bsky.actor.link') {
+      const uri = `at://${ALICE.did}/${body.collection}/${body.rkey}`;
+      state.linkRecords[uri] = { url: body.record.url, title: body.record.title, icon: body.record.icon ? state.linkRecords[uri]?.icon : undefined };
+    }
     if (body?.collection === 'app.bsky.graph.list') {
       state.myLists = state.myLists.map((l) => (l.uri.endsWith(`/${body.rkey}`) ? { ...l, name: body.record.name, description: body.record.description } : l));
     }
@@ -352,6 +373,7 @@ const statefulResponses = (state: MockState): Record<string, (q: URLSearchParams
     if (body?.collection === 'app.bsky.graph.starterpack') {
       state.myPacks = [{ uri: `at://${ALICE.did}/app.bsky.graph.starterpack/${rkey}`, name: body.record?.name, list: body.record?.list }, ...state.myPacks];
     }
+    if (body?.collection === 'app.bsky.actor.link') state.linkRecords[`at://${ALICE.did}/${body.collection}/${rkey}`] = { url: body.record.url, title: body.record.title };
     if (body?.collection === 'app.bsky.graph.listitem') {
       const list = body.record?.list;
       const subject = PROFILES.find((p) => p.did === body.record?.subject) ?? { ...BOB, did: body.record?.subject };
@@ -410,6 +432,7 @@ const statefulResponses = (state: MockState): Record<string, (q: URLSearchParams
   'app.bsky.graph.muteThread': () => ({}),
   'app.bsky.graph.muteActor': (_q, body) => { const p = PROFILES.find((x) => x.did === body?.actor); if (p) state.mutes = [...state.mutes, p]; return {}; },
   'com.atproto.repo.deleteRecord': (_q, body) => {
+    if (body?.collection === 'app.bsky.actor.link') delete state.linkRecords[`at://${ALICE.did}/${body.collection}/${body.rkey}`];
     if (body?.collection === 'app.bsky.graph.block') state.blocks = state.blocks.filter((b) => !b.viewer?.blocking?.endsWith(`/${body.rkey}`));
     if (body?.collection === 'app.bsky.feed.like') state.likes = state.likes.filter((id) => body.rkey !== `like-${id}`);
     if (body?.collection === 'app.bsky.graph.list') state.myLists = state.myLists.filter((l) => !l.uri.endsWith(`/${body.rkey}`));

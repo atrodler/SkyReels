@@ -95,13 +95,13 @@ test('the header: the name alone (the pill is in the top bar), stats under it, p
 });
 
 /** My profile, with this description. */
-const openProfileWithBio = async (page: Page, description: string, more?: () => Promise<void>) => {
+const openProfileWithBio = async (page: Page, description: string, more?: () => Promise<void>, links?: unknown[]) => {
   await mockBluesky(page);
   await more?.();
   await page.route(/app\.bsky\.actor\.getProfile\b/, (route) => {
     if (route.request().method() === 'OPTIONS') return route.fallback();
     if (!(new URL(route.request().url()).searchParams.get('actor') ?? '').match(/alice|plc:testuser1/)) return route.fallback();
-    return route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' }, contentType: 'application/json', body: JSON.stringify({ ...ALICE, description }) });
+    return route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' }, contentType: 'application/json', body: JSON.stringify({ ...ALICE, description, ...(links ? { links } : {}) }) });
   });
   await page.goto('/');
   await expect(page.getByText('A portrait photo with a caption').first()).toBeVisible();
@@ -550,10 +550,11 @@ test('the description keeps its links, hashtags and mentions; Links gathers them
   await expect(list.locator('[data-profile-link="Link"]:not([data-pinned-link])')).toContainText('photos.example.org');
   await expect(list.locator('[data-profile-link="Mention"]')).toContainText('bob.mock.test');
   await expect(list.locator('[data-profile-link="Hashtag"]')).toContainText('#filmphotography');
-  // Design L1 (owner 2026-12-15): the description's first, pinned; then the links of the posts.
+  // Design L1 (owner 2026-12-15): the description's first (amber); then the links of the posts.
   await expect.poll(() => list.locator('[data-profile-link]').evaluateAll((rows) => rows.map((r) => `${r.getAttribute('data-profile-link')}${r.hasAttribute('data-pinned-link') ? ' 📌' : ''}`)))
     .toEqual(['Link 📌', 'Mention 📌', 'Hashtag 📌', 'Link']);
-  await expect(list.locator('[data-links-pinned]')).toContainText('Pinned');
+  // Owner 2026-12-20: no longer called "pinned".
+  await expect(list.locator('[data-links-pinned]')).toHaveText(/^From the description/);
   await expect(list.locator('[data-links-posts]')).toContainText('From recent posts');
   // A hashtag searches it in SkyReels (once the drawer has finished sliding up).
   await page.waitForTimeout(500);
@@ -751,4 +752,124 @@ test('back from a post opened on a profile returns to the same place in its list
   await expect(tiles.first()).toBeVisible();
   await expect.poll(() => page.locator('div.overflow-y-auto.overflow-x-hidden').first().evaluate((el) => el.scrollTop)).toBeGreaterThan(at - 2);
   expect(await page.locator('div.overflow-y-auto.overflow-x-hidden').first().evaluate((el) => el.scrollTop)).toBeLessThan(at + 2);
+});
+
+// Bluesky's profile links (owner 2026-12-20, docs/history/design/profile-links/options-1.png): design "A" on the profile,
+// design "C" in the Links drawer.
+const linkView = (rkey: string, url: string, title?: string) => ({ $type: 'app.bsky.actor.defs#profileLinkView', uri: `at://${ALICE.did}/app.bsky.actor.link/${rkey}`, cid: 'bafyreib2rxk3rkhh5ylyxj3x3gathxnrb2ux6f5mbtdyxzxnzbp7hb4nm4', url, ...(title ? { title } : {}) });
+
+test('profile links: chips under the bio (payment pages green); the Links drawer lists them first, then the description, then recent posts', async ({ page }) => {
+  const own = mockPost('withlink', ALICE, 'Night walk.');
+  (own.record as any).facets = [{ index: { byteStart: 0, byteEnd: 5 }, features: [{ $type: 'app.bsky.richtext.facet#link', uri: 'https://photos.example.org/night' }] }];
+  await openProfileWithBio(page, 'Prints at bobrivera.com #film', async () => {
+    await page.route(/app\.bsky\.feed\.getAuthorFeed\b/, (route) => {
+      if (route.request().method() === 'OPTIONS') return route.fallback();
+      return route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' }, contentType: 'application/json', body: JSON.stringify({ feed: [{ post: own }] }) });
+    });
+  }, [linkView('l1', 'https://alice.example.com/', 'My site'), linkView('l2', 'https://ko-fi.com/alice'), linkView('l3', 'https://bobrivera.com')]);
+  const chips = page.locator('[data-profile-link-chips]').filter({ visible: true }).first();
+  await expect(chips.locator('[data-profile-link-chip]')).toHaveText(['My site', 'ko-fi.com', 'bobrivera.com']);
+  await expect(chips.locator('[data-profile-link-chip="payment"]')).toHaveText('ko-fi.com');
+  await expect(chips.locator('a').first()).toHaveAttribute('href', 'https://alice.example.com/');
+  // Under the bio, inside the screen.
+  const bio = (await page.locator('[data-profile-bio]').filter({ visible: true }).first().boundingBox())!;
+  const chip = (await chips.locator('a').first().boundingBox())!;
+  expect(chip.y).toBeGreaterThan(bio.y + bio.height - 1);
+
+  await page.getByRole('button', { name: 'Links', exact: true }).filter({ visible: true }).first().click();
+  const list = page.locator('[data-profile-links]');
+  await expect(list.locator('[data-links-profile]')).toHaveText(/^Profile links/);
+  await expect(list.locator('[data-links-pinned]')).toHaveText(/^From the description/);
+  await expect(list).not.toContainText('Pinned');
+  // A link that is also a profile link is listed once, with the profile links.
+  await expect.poll(() => list.locator('[data-profile-link]').evaluateAll((rows) => rows.map((r) => `${r.getAttribute('data-profile-link')}:${r.textContent?.trim().slice(0, 12)}`)))
+    .toEqual(['Profile:My sitealice', 'Profile:ko-fi.comko-', 'Profile:bobrivera.co', 'Hashtag:#filmHashtag', 'Link:photos.examp']);
+  await expect(list.locator('[data-payment-link]')).toHaveCount(1);
+});
+
+test('a long press on a profile link chip shows its whole address and does not open it', async ({ page }) => {
+  await openProfileWithBio(page, 'Hello.', undefined, [linkView('l1', 'https://alice.example.com/shop/prints', 'Shop')]);
+  const chip = page.locator('[data-profile-link-chip]').filter({ visible: true }).first();
+  const box = (await chip.boundingBox())!;
+  const popups: unknown[] = [];
+  page.context().on('page', (p) => popups.push(p));
+  await page.mouse.move(box.x + 10, box.y + 10);
+  await page.mouse.down();
+  await expect(page.locator('[data-profile-link-peek]')).toHaveText('alice.example.com/shop/prints');
+  await page.mouse.up();
+  await page.waitForTimeout(300);
+  expect(popups).toHaveLength(0);
+});
+
+const openEditProfile = async (page: Page, setup?: (state: any) => void) => {
+  const { state } = await mockBluesky(page);
+  setup?.(state);
+  await page.goto('/');
+  await expect(page.getByText('A portrait photo with a caption').first()).toBeVisible();
+  await page.waitForTimeout(1200);
+  await dock(page, 4).click();
+  await page.waitForTimeout(800);
+  await page.locator('button:text-is("Edit profile")').filter({ visible: true }).first().click();
+  await expect(page.getByText('Edit Profile', { exact: true })).toBeVisible();
+  await page.waitForTimeout(500);
+  return state;
+};
+const addLink = async (page: Page, url: string, title = '') => {
+  await page.getByRole('button', { name: 'Add link' }).click();
+  await page.getByLabel('Link address').fill(url);
+  if (title) await page.getByLabel('Link title').fill(title);
+  await page.locator('[data-link-form]').getByRole('button', { name: 'Add', exact: true }).click();
+};
+
+test('Edit Profile: add links with a title, reorder them by dragging, save as Bluesky profile links (the description untouched)', async ({ page }) => {
+  const state = await openEditProfile(page);
+  await expect(page.getByText('Links (0/10)')).toBeVisible();
+  await addLink(page, 'alice.example.com', 'My site');
+  await addLink(page, 'https://ko-fi.com/alice');
+  // Not a web address: it says so and keeps the form.
+  await page.getByRole('button', { name: 'Add link' }).click();
+  await page.getByLabel('Link address').fill('not a link');
+  await page.locator('[data-link-form]').getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(page.getByText('Enter a web address, like example.com')).toBeVisible();
+  await page.locator('[data-link-form]').getByRole('button', { name: 'Cancel' }).click();
+  await expect(page.locator('[data-edit-link]')).toHaveCount(2);
+  await expect(page.getByText('Links (2/10)')).toBeVisible();
+
+  // Drag ko-fi above My site.
+  const grip = (await page.getByRole('button', { name: 'Move ko-fi.com', exact: true }).boundingBox())!;
+  await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
+  await page.mouse.down();
+  for (let i = 1; i <= 6; i++) await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2 - i * 11);
+  await page.mouse.up();
+  await expect.poll(() => page.locator('[data-edit-link]').evaluateAll((rows) => rows.map((r) => r.getAttribute('data-edit-link')))).toEqual(['ko-fi.com/alice', 'alice.example.com']);
+
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByText('Edit Profile', { exact: true })).toBeHidden();
+  const created = state.writes.filter((w: any) => w.method === 'com.atproto.repo.createRecord' && w.body.collection === 'app.bsky.actor.link').map((w: any) => w.body.record);
+  expect(created.map((r: any) => [r.url, r.title])).toEqual([['https://ko-fi.com/alice', undefined], ['https://alice.example.com/', 'My site']]);
+  expect(state.profileRecord.links).toHaveLength(2);
+  expect(state.linkRecords[state.profileRecord.links[0].uri].url).toBe('https://ko-fi.com/alice');
+  expect(state.profileRecord.description).toBe(ALICE.description);
+  // The profile shows them at once, in that order.
+  await expect(page.locator('[data-profile-link-chips]').filter({ visible: true }).first().locator('[data-profile-link-chip]')).toHaveText(['ko-fi.com', 'My site']);
+});
+
+test('Edit Profile: a saved link can be renamed or removed (its record is rewritten or deleted)', async ({ page }) => {
+  const uri = (k: string) => `at://${ALICE.did}/app.bsky.actor.link/${k}`;
+  const state = await openEditProfile(page, (s) => {
+    s.linkRecords = { [uri('a')]: { url: 'https://alice.example.com/', title: 'Old name' }, [uri('b')]: { url: 'https://shop.example.com/' } };
+    s.profileRecord = { ...s.profileRecord, links: [{ uri: uri('a'), cid: 'x' }, { uri: uri('b'), cid: 'x' }] };
+  });
+  await expect(page.locator('[data-edit-link]')).toHaveCount(2);
+  await page.getByRole('button', { name: 'Edit Old name' }).click();
+  await page.getByLabel('Link title').fill('My site');
+  await page.locator('[data-link-form]').getByRole('button', { name: 'Done' }).click();
+  await page.getByRole('button', { name: 'Remove shop.example.com' }).click();
+  await expect(page.getByText('Links (1/10)')).toBeVisible();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByText('Edit Profile', { exact: true })).toBeHidden();
+  expect(state.linkRecords[uri('a')]).toEqual(expect.objectContaining({ url: 'https://alice.example.com/', title: 'My site' }));
+  expect(state.linkRecords[uri('b')]).toBeUndefined();
+  expect(state.profileRecord.links.map((r: any) => r.uri)).toEqual([uri('a')]);
+  expect(state.writes.some((w: any) => w.method === 'com.atproto.repo.createRecord')).toBe(false);
 });

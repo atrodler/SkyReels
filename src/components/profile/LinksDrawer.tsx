@@ -4,6 +4,9 @@ import { useOpeningSlide } from '../../hooks/useOpeningSlide';
 import { useExpandableSheet, SHEET_FULL_HEIGHT } from '../../hooks/useExpandableSheet';
 import { Icons, type IconType } from '../../constants';
 import { useProfileLinks } from '../../hooks/useProfileLinks';
+import { useProfileQuery } from '../../hooks/useQueries';
+import { isPaymentLink, linkLabel, linkShortUrl } from '../../utils/profileLinks';
+import { LinkIcon } from './ProfileLinkParts';
 
 import { User } from '../../types';
 
@@ -37,7 +40,9 @@ const LinksDrawer: React.FC<LinksDrawerProps> = ({ isOpen, onClose, user, onHand
     // Owner 2026-12-16: its top stretches it to the full height; full, a drag down shrinks it back, then closes it.
     const expanded = useExpandableSheet(drawerRef, listRef, isRendered, onClose);
 
-    const gathered = useProfileLinks(user);
+    // The profile links come with the full profile (the page already read it: the same query).
+    const { data: full } = useProfileQuery(isRendered && !user?.profileLinks ? user?.handle || user?.id || '' : '');
+    const gathered = useProfileLinks(user && !user.profileLinks && full?.profileLinks ? { ...user, profileLinks: full.profileLinks } : user);
     type Row = { key: string; title: string; detail: string; icon: IconType; color: string; badge: string; href?: string; open?: () => void };
     // The badge says what kind of thing it is (owner 2026-12-16: "From a post" only repeated the section's title).
     const linkRow = (l: { url: string; fromPost: boolean }): Row => {
@@ -62,8 +67,9 @@ const LinksDrawer: React.FC<LinksDrawerProps> = ({ isOpen, onClose, user, onHand
         key: `t-${t}`, title: `#${t}`, detail: 'Search posts with this hashtag', icon: Icons.Hash, color: 'text-violet-400 bg-violet-500/10 border-violet-500/20', badge: 'Hashtag',
         open: () => onTagClick?.(`#${t}`),
     });
-    // Design "L1" (owner 2026-12-15, docs/history/design/round-12-15/links-pinned.png): what is in the description (its links,
-    // emails, mentions and hashtags) first, pinned; then the links, emails, mentions and hashtags of the latest posts (owner 2026-12-16).
+    // Design "C" (owner 2026-12-20, docs/history/design/profile-links/options-1.png): the profile links first; then what is in
+    // the description (its links, emails, mentions and hashtags; amber, no longer called "pinned"); then the links, emails,
+    // mentions and hashtags of the latest posts (owner 2026-12-16).
     const pinned: Row[] = useMemo(() => [
         ...gathered.links.filter((l) => !l.fromPost).map(linkRow),
         ...gathered.emails.filter((e) => !e.fromPost).map(emailRow),
@@ -86,7 +92,6 @@ const LinksDrawer: React.FC<LinksDrawerProps> = ({ isOpen, onClose, user, onHand
                 <div className="flex-1 min-w-0 text-left">
                     <div className="flex items-center gap-2 mb-0.5">
                         <h4 className="font-bold text-white text-[13px] tracking-tight truncate">{row.title}</h4>
-                        {isPinned && <Icons.Pin size={11} className="text-amber-300 -ml-1 shrink-0" data-link-pin />}
                         <span className="text-[8px] uppercase tracking-wider bg-white/10 px-1.5 py-0.5 rounded text-gray-300 border border-white/5 font-bold shrink-0">{row.badge}</span>
                     </div>
                     <p className="text-[11px] text-gray-500 truncate font-mono">{row.detail}</p>
@@ -101,11 +106,27 @@ const LinksDrawer: React.FC<LinksDrawerProps> = ({ isOpen, onClose, user, onHand
             ? <a key={row.key} data-profile-link={row.badge} data-pinned-link={isPinned || undefined} href={row.href} {...(row.href.startsWith('mailto:') ? {} : { target: '_blank', rel: 'noopener noreferrer' })} className={cls}>{inner}</a>
             : <button key={row.key} type="button" data-profile-link={row.badge} data-pinned-link={isPinned || undefined} onClick={row.open} className={cls}>{inner}</button>;
     };
-    const sectionTitle = (label: string, n: number, pin: boolean, attr: string) => (
-        <div {...{ [attr]: true }} className={`flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest mb-2 ${pin ? 'text-amber-300' : 'text-zinc-400'}`}>
-            {pin && <Icons.Pin size={11} />}{label}<span className="ml-1 text-zinc-600">{n}</span>
+    const sectionTitle = (label: string, n: number, color: string, attr: string) => (
+        <div {...{ [attr]: true }} className={`flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest mb-2 ${color}`}>
+            {label}<span className="ml-1 text-zinc-600">{n}</span>
         </div>
     );
+    // A profile link: its site's icon, its title and address; a payment page green (as on the profile).
+    const profileRow = (l: (typeof gathered.profile)[number]) => {
+        const pay = isPaymentLink(l.url);
+        return (
+            <a key={l.uri} data-profile-link="Profile" data-payment-link={pay || undefined} href={l.url} target="_blank" rel="noopener noreferrer"
+                className={`w-full flex items-center gap-3 p-2.5 rounded-xl border transition-all active:scale-95 group ${pay ? 'bg-emerald-500/10 border-emerald-400/30 hover:bg-emerald-500/15' : 'bg-white/5 border-white/10 hover:bg-white/10'}`}>
+                <LinkIcon link={l} size={40} className="rounded-[10px]" />
+                <div className="flex-1 min-w-0 text-left">
+                    <h4 className={`font-bold text-[13px] tracking-tight truncate mb-0.5 ${pay ? 'text-emerald-300' : 'text-white'}`}>{linkLabel(l)}</h4>
+                    <p className="text-[11px] text-gray-500 truncate font-mono">{linkShortUrl(l.url)}</p>
+                </div>
+                <div className="w-7 h-7 rounded-full bg-white/5 flex items-center justify-center text-gray-500 group-hover:text-white transition-colors shrink-0"><Icons.ExternalLink size={12} /></div>
+            </a>
+        );
+    };
+    const profile = gathered.profile;
 
     if (!isRendered) return null;
 
@@ -126,16 +147,20 @@ const LinksDrawer: React.FC<LinksDrawerProps> = ({ isOpen, onClose, user, onHand
                 <div data-sheet-top className="shrink-0 pt-6 pb-6 -mx-6 px-6 cursor-grab">
                     <div className="w-10 h-1 bg-white/20 rounded-full mx-auto" />
                 </div>
-                {pinned.length + fromPosts.length === 0 ? (
+                {profile.length + pinned.length + fromPosts.length === 0 ? (
                     <div className="py-10 text-center text-gray-500 font-bold uppercase tracking-widest text-xs">No links or mentions</div>
                 ) : (
                     <div ref={listRef} data-profile-links className={`min-h-0 overflow-y-auto no-scrollbar ${expanded ? 'flex-1' : 'max-h-[60dvh]'}`}>
+                        {profile.length > 0 && (<>
+                            {sectionTitle('Profile links', profile.length, 'text-white', 'data-links-profile')}
+                            <div className="space-y-2">{profile.map(profileRow)}</div>
+                        </>)}
                         {pinned.length > 0 && (<>
-                            {sectionTitle('Pinned · from the description', pinned.length, true, 'data-links-pinned')}
+                            <div className={profile.length ? 'mt-5' : ''}>{sectionTitle('From the description', pinned.length, 'text-amber-300', 'data-links-pinned')}</div>
                             <div className="space-y-2">{pinned.map((r) => rowView(r, true))}</div>
                         </>)}
                         {fromPosts.length > 0 && (<>
-                            <div className={pinned.length ? 'mt-5' : ''}>{sectionTitle('From recent posts', fromPosts.length, false, 'data-links-posts')}</div>
+                            <div className={profile.length + pinned.length ? 'mt-5' : ''}>{sectionTitle('From recent posts', fromPosts.length, 'text-zinc-400', 'data-links-posts')}</div>
                             <div className="space-y-2">{fromPosts.map((r) => rowView(r, false))}</div>
                         </>)}
                     </div>

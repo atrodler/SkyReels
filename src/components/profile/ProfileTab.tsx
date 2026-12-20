@@ -495,7 +495,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
     };
 
     // A hook: before the early return for an open post.
-    const profileLinks = useProfileLinks(user);
+    const profileLinks = useProfileLinks(fullProfile?.profileLinks ? { ...user, profileLinks: fullProfile.profileLinks } : user);
     const glow = useGlow(accountGone ? { ...user, bannerUrl: undefined, avatarUrl: DEFAULT_AVATAR } : fullProfile ? { ...user, bannerUrl: fullProfile.bannerUrl ?? user.bannerUrl, avatarUrl: fullProfile.avatarUrl || user.avatarUrl } : user, !hidden);
     const accent = useProfileAccent(user);
 
@@ -656,6 +656,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
                         onPostsClick={showPostsTab}
                         onFollowersClick={() => onOpenFollows?.('followers', user)}
                         onFollowingClick={() => onOpenFollows?.('following', user)}
+                        profileLinks={hidden || accountGone ? undefined : profileLinks.profile}
                         actions={status?.kind === 'deactivated' || status?.kind === 'suspended' || status?.kind === 'blockedBy' ? null
                             : status?.kind === 'blocking' ? <>
                             {/* Blocked through a list: the card below opens the list instead. */}

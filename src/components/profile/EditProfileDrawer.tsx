@@ -1,11 +1,13 @@
-
-// ... imports ...
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { useOpeningSlide } from '../../hooks/useOpeningSlide';
 import { useSheetDrag } from '../../hooks/useSheetDrag';
 import { Icons } from '../../constants';
-import { User } from '../../types';
-import { updateProfile } from '../../services/atp';
+import type { ProfileLink, User } from '../../types';
+import { getProfile, linkAddress, MAX_PROFILE_LINKS, saveProfile, type EditedLink } from '../../services/atp';
+import { queryKeys } from '../../hooks/useQueries';
+import { linkLabel, linkShortUrl } from '../../utils/profileLinks';
+import { LinkIcon } from './ProfileLinkParts';
 
 interface EditProfileDrawerProps {
     isOpen: boolean;
@@ -14,84 +16,148 @@ interface EditProfileDrawerProps {
     onProfileUpdated?: () => void;
 }
 
+/** A link in the list: what is saved plus the icon to show (kept only while its address doesn't change). */
+type Row = EditedLink & { key: string; icon?: string };
+const rowsOf = (links: ProfileLink[] | undefined): Row[] => (links ?? []).map((l) => ({ key: l.uri, uri: l.uri, cid: l.cid, url: l.url, title: l.title, savedUrl: l.url, savedTitle: l.title, icon: l.icon }));
+/** One row's height plus the gap, for dragging to reorder. */
+const ROW_STEP = 62;
+
+/**
+ * Edit Profile (owner 2026-12-20, docs/history/design/profile-links/edit-1.png): name, description and Bluesky's profile
+ * links — up to 10, each with an optional title, reordered by dragging the handle, removed with the bin. The
+ * description is saved as it is written (the links are no longer added to it).
+ */
 const EditProfileDrawer: React.FC<EditProfileDrawerProps> = ({ isOpen, onClose, user, onProfileUpdated }) => {
     const [isRendered, setIsRendered] = useState(false);
     const [isAnimating, setIsAnimating] = useState(false);
     const [isSaving, setIsSaving] = useState(false);
+    const [saveError, setSaveError] = useState('');
+    const queryClient = useQueryClient();
 
     const [displayName, setDisplayName] = useState('');
     const [bio, setBio] = useState('');
-    const [links, setLinks] = useState<string[]>(['']); // Start with one empty link field
+    const [links, setLinks] = useState<Row[]>([]);
+    const [removed, setRemoved] = useState<string[]>([]);
+    const linksTouched = useRef(false);
+    /** The link being added (`key` 'new') or changed: its fields. */
+    const [editing, setEditing] = useState<{ key: string; url: string; title: string } | null>(null);
+    const [editError, setEditError] = useState('');
+    const [drag, setDrag] = useState<{ key: string; from: number; dy: number; startY: number } | null>(null);
 
-    // Drag State
     const drawerRef = useRef(null);
 
     useEffect(() => {
         let timeout: ReturnType<typeof setTimeout>;
-
         if (isOpen) {
             if (user) {
                 setDisplayName(user.displayName || '');
-                // The description as it is (owner 2026-12-14): its links stay where they are. Taking them out and
-                // adding them back at the end on saving moved them and lost the line breaks. The link fields add new ones.
+                // The description as it is (owner 2026-12-14): its links, line breaks and all.
                 setBio(user.description || '');
-                setLinks(['']);
+                setLinks(rowsOf(user.profileLinks));
+                setRemoved([]);
+                setEditing(null);
+                setSaveError('');
+                linksTouched.current = false;
+                // The links as Bluesky has them now (they may have been changed in another app).
+                const id = user.id;
+                getProfile(id).then((fresh) => { if (fresh?.profileLinks && !linksTouched.current) setLinks(rowsOf(fresh.profileLinks)); }).catch(() => { });
             }
             setIsRendered(true);
         } else {
             setIsAnimating(false);
-            timeout = setTimeout(() => setIsRendered(false), 400); // Sync to duration
+            timeout = setTimeout(() => setIsRendered(false), 400);
         }
-
         return () => clearTimeout(timeout);
     }, [isOpen]);
     useOpeningSlide(isOpen && isRendered, isAnimating, setIsAnimating);
     useSheetDrag(drawerRef, isRendered, onClose);
 
-
-
-
-    // ... (handlers remain the same) ...
-    const handleAddLink = () => {
-        if (links.length < 3) {
-            setLinks([...links, '']);
-        }
+    const change = (next: Row[]) => { linksTouched.current = true; setLinks(next); };
+    const startEdit = (row?: Row) => { setEditError(''); setEditing(row ? { key: row.key, url: row.url, title: row.title ?? '' } : { key: 'new', url: '', title: '' }); };
+    const finishEdit = () => {
+        if (!editing) return;
+        const url = linkAddress(editing.url);
+        if (!url) { setEditError('Enter a web address, like example.com'); return; }
+        const title = editing.title.trim().slice(0, 40) || undefined;
+        if (editing.key === 'new') change([...links, { key: `new-${Date.now()}`, url, title }]);
+        else change(links.map((l) => l.key === editing.key ? { ...l, url, title, icon: url === l.savedUrl ? l.icon : undefined } : l));
+        setEditing(null);
+    };
+    const remove = (row: Row) => {
+        change(links.filter((l) => l.key !== row.key));
+        if (row.uri) setRemoved((r) => [...r, row.uri!]);
+        if (editing?.key === row.key) setEditing(null);
     };
 
-    const handleRemoveLink = (index: number) => {
-        const newLinks = [...links];
-        newLinks.splice(index, 1);
-        setLinks(newLinks);
+    // Dragging a handle moves that link up or down the list (owner: "drag to reorder").
+    const onGripDown = (e: React.PointerEvent, row: Row, index: number) => {
+        e.preventDefault();
+        (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+        setDrag({ key: row.key, from: index, dy: 0, startY: e.clientY });
     };
-
-    const handleLinkChange = (index: number, value: string) => {
-        const newLinks = [...links];
-        newLinks[index] = value;
-        setLinks(newLinks);
+    const onGripMove = (e: React.PointerEvent) => { if (drag) setDrag({ ...drag, dy: e.clientY - drag.startY }); };
+    const onGripUp = () => {
+        if (!drag) return;
+        const to = Math.max(0, Math.min(links.length - 1, drag.from + Math.round(drag.dy / ROW_STEP)));
+        if (to !== drag.from) { const next = [...links]; const [moved] = next.splice(drag.from, 1); next.splice(to, 0, moved); change(next); }
+        setDrag(null);
+    };
+    const dragTarget = drag ? Math.max(0, Math.min(links.length - 1, drag.from + Math.round(drag.dy / ROW_STEP))) : -1;
+    const shiftOf = (i: number) => {
+        if (!drag || i === drag.from) return 0;
+        if (drag.from < dragTarget && i > drag.from && i <= dragTarget) return -ROW_STEP;
+        if (drag.from > dragTarget && i < drag.from && i >= dragTarget) return ROW_STEP;
+        return 0;
     };
 
     const handleSave = async () => {
-        if (isSaving) return;
+        if (isSaving || !user) return;
+        if (editing) { finishEdit(); return; }
         setIsSaving(true);
+        setSaveError('');
         try {
-            const validLinks = links.map(l => l.trim()).filter(l => l.length > 0);
-            let finalDesc = bio.trim();
-            if (validLinks.length > 0) {
-                finalDesc += '\n' + validLinks.join('\n');
-            }
-
-            const success = await updateProfile({
-                displayName: displayName.trim(),
-                description: finalDesc || undefined
-            });
-            if (success) {
-                if (onProfileUpdated) onProfileUpdated();
-                onClose();
-            }
+            const description = bio.trim();
+            const refs = await saveProfile({ displayName: displayName.trim(), description, links, removed });
+            // Bluesky takes a moment to show the change: the profile shows it now (and is read again shortly).
+            const profileLinks: ProfileLink[] = refs.map((r, i) => ({ ...r, url: links[i].url, title: links[i].title, icon: links[i].icon }));
+            const patch = (old: User | null | undefined) => old ? { ...old, displayName: displayName.trim() || old.handle, description, profileLinks } : old;
+            for (const key of [user.handle, user.id]) if (key) queryClient.setQueryData(queryKeys.profile(key), patch);
+            setTimeout(() => queryClient.invalidateQueries({ queryKey: ['profile'] }), 4000);
+            onProfileUpdated?.();
+            onClose();
+        } catch {
+            setSaveError("Couldn't save your profile. Try again.");
         } finally {
             setIsSaving(false);
         }
     };
+
+    // The form comes into sight when it opens (at the end of a long list it would be under the edge).
+    const showForm = useCallback((el: HTMLDivElement | null) => { if (el) requestAnimationFrame(() => el.scrollIntoView({ block: 'nearest' })); }, []);
+    // Adding or changing one link: its address, then an optional title (empty: the site's name).
+    const linkForm = editing && (
+        <div ref={showForm} data-link-form className="rounded-2xl border border-blue-500/40 bg-blue-500/[.06] p-3 space-y-2">
+            <div className="bg-white/5 border border-white/10 rounded-xl px-3 h-[48px] flex items-center gap-3 focus-within:border-blue-500/50">
+                <Icons.Link size={16} className="text-gray-500 shrink-0" />
+                <input autoFocus type="url" inputMode="url" aria-label="Link address" placeholder="https://" value={editing.url}
+                    onChange={(e) => { setEditError(''); setEditing({ ...editing, url: e.target.value }); }}
+                    onKeyDown={(e) => { if (e.key === 'Enter') finishEdit(); }}
+                    className="bg-transparent text-sm text-white w-full focus:outline-none placeholder-gray-600" />
+            </div>
+            <div className="bg-white/5 border border-white/10 rounded-xl px-3 h-[48px] flex items-center gap-3 focus-within:border-blue-500/50">
+                <Icons.Type size={16} className="text-gray-500 shrink-0" />
+                <input type="text" aria-label="Link title" maxLength={40} placeholder={`Title (optional)${linkAddress(editing.url) ? `: ${linkLabel({ url: linkAddress(editing.url)! })}` : ''}`} value={editing.title}
+                    onChange={(e) => setEditing({ ...editing, title: e.target.value })}
+                    onKeyDown={(e) => { if (e.key === 'Enter') finishEdit(); }}
+                    className="bg-transparent text-sm text-white w-full focus:outline-none placeholder-gray-600" />
+            </div>
+            {editError && <div className="text-[11.5px] font-bold text-red-400 px-1">{editError}</div>}
+            <div className="flex gap-2">
+                <button type="button" onClick={() => setEditing(null)} className="flex-1 h-[40px] rounded-xl bg-white/5 border border-white/10 text-[13px] font-bold text-zinc-300">Cancel</button>
+                <button type="button" onClick={finishEdit} className="flex-1 h-[40px] rounded-xl bg-white text-black text-[13px] font-bold">{editing.key === 'new' ? 'Add' : 'Done'}</button>
+            </div>
+        </div>
+    );
 
     if (!isRendered) return null;
 
@@ -127,8 +193,8 @@ const EditProfileDrawer: React.FC<EditProfileDrawerProps> = ({ isOpen, onClose, 
                     </button>
                 </div>
 
-                {/* Content - No Scrollbar, compact layout */}
-                <div className="p-6 flex flex-col gap-5">
+                {/* Content: scrolls when the links make it taller than the screen. */}
+                <div className="p-6 flex flex-col gap-5 min-h-0 overflow-y-auto no-scrollbar">
 
                     {/* 1. Integrated Avatar & Name Row */}
                     <div className="flex items-start gap-5">
@@ -176,60 +242,53 @@ const EditProfileDrawer: React.FC<EditProfileDrawerProps> = ({ isOpen, onClose, 
                         </div>
                     </div>
 
-                    {/* 3. Links Section */}
-                    <div className="space-y-1.5">
+                    {/* 3. Links: Bluesky's profile links (owner 2026-12-20). */}
+                    <div data-edit-links className="space-y-2">
                         <div className="flex items-center justify-between">
-                            <label className="text-[10px] font-bold text-gray-500 uppercase tracking-wider ml-1">Add links ({links.length}/3)</label>
+                            <label className="text-[10px] font-bold text-gray-500 uppercase tracking-wider ml-1">Links ({links.length}/{MAX_PROFILE_LINKS})</label>
+                            {links.length > 1 && <span className="text-[10px] font-bold text-gray-600">Drag to reorder</span>}
                         </div>
-
-                        <div className="space-y-2">
-                            {links.map((link, index) => {
-                                const isLast = index === links.length - 1;
-                                const canAdd = links.length < 3;
-                                const isOnlyOne = links.length === 1;
-
-                                return (
-                                    <div key={index} className="flex gap-2 items-center animate-slide-up">
-                                        <div className="flex-1 bg-white/5 border border-white/5 rounded-xl px-4 py-3 focus-within:border-blue-500/50 focus-within:bg-white/10 transition-colors flex items-center gap-3 h-[50px]">
-                                            <Icons.Link size={16} className="text-gray-500 flex-shrink-0" />
-                                            <input
-                                                type="text"
-                                                value={link}
-                                                onChange={(e) => handleLinkChange(index, e.target.value)}
-                                                placeholder="https://"
-                                                className="bg-transparent text-sm font-medium text-white w-full focus:outline-none placeholder-gray-600"
-                                            />
-                                        </div>
-
-                                        <button
-                                            onClick={() => {
-                                                if (isOnlyOne) {
-                                                    handleLinkChange(index, '');
-                                                } else {
-                                                    handleRemoveLink(index);
-                                                }
-                                            }}
-                                            className={`w-[50px] h-[50px] rounded-xl bg-white/5 border border-white/5 flex items-center justify-center transition-colors flex-shrink-0 ${isOnlyOne ? 'hover:bg-white/10 hover:border-white/10 text-gray-500 hover:text-white' : 'hover:bg-red-500/20 hover:border-red-500/30 text-gray-500 hover:text-red-500'}`}
-                                            title={isOnlyOne ? "Clear" : "Remove"}
-                                        >
-                                            {isOnlyOne ? <Icons.Eraser size={18} /> : <Icons.Trash size={18} />}
-                                        </button>
-
-                                        {/* Inline Add Button on the last row */}
-                                        {isLast && canAdd && (
-                                            <button
-                                                onClick={handleAddLink}
-                                                className="w-[50px] h-[50px] rounded-xl bg-blue-500/10 hover:bg-blue-500/20 border border-blue-500/30 hover:border-blue-500/50 flex items-center justify-center text-blue-400 hover:text-blue-300 transition-colors flex-shrink-0"
-                                            >
-                                                <Icons.Plus size={20} />
-                                            </button>
-                                        )}
+                        {links.map((row, index) => editing?.key === row.key ? (
+                            <React.Fragment key={row.key}>{linkForm}</React.Fragment>
+                        ) : (
+                            <div
+                                key={row.key}
+                                data-edit-link={linkShortUrl(row.url)}
+                                className={`flex items-center gap-2 ${drag?.key === row.key ? 'relative z-10' : 'transition-transform duration-200'}`}
+                                style={{ transform: `translateY(${drag?.key === row.key ? drag.dy : shiftOf(index)}px)` }}
+                            >
+                                <button
+                                    type="button"
+                                    aria-label={`Move ${linkLabel(row)}`}
+                                    data-no-sheet-drag
+                                    onPointerDown={(e) => onGripDown(e, row, index)}
+                                    onPointerMove={onGripMove}
+                                    onPointerUp={onGripUp}
+                                    onPointerCancel={onGripUp}
+                                    className="w-5 h-[54px] flex items-center justify-center text-gray-600 touch-none cursor-grab shrink-0"
+                                >
+                                    <Icons.GripVertical size={16} />
+                                </button>
+                                <button type="button" onClick={() => startEdit(row)} aria-label={`Edit ${linkLabel(row)}`} className="flex-1 min-w-0 bg-white/5 border border-white/5 rounded-xl px-3 h-[54px] flex items-center gap-3 text-left active:bg-white/10 transition-colors">
+                                    <LinkIcon link={row} size={26} className="rounded-[7px]" />
+                                    <div className="flex-1 min-w-0">
+                                        <div className="text-[13.5px] font-bold text-white truncate">{linkLabel(row)}</div>
+                                        <div className="text-[11px] text-gray-500 truncate">{linkShortUrl(row.url)}</div>
                                     </div>
-                                )
-                            })}
-                        </div>
+                                    <Icons.Pencil size={15} className="text-gray-500 shrink-0" />
+                                </button>
+                                <button type="button" onClick={() => remove(row)} aria-label={`Remove ${linkLabel(row)}`} className="w-[44px] h-[54px] rounded-xl bg-white/5 border border-white/5 flex items-center justify-center text-gray-500 hover:bg-red-500/20 hover:border-red-500/30 hover:text-red-500 transition-colors shrink-0">
+                                    <Icons.Trash size={17} />
+                                </button>
+                            </div>
+                        ))}
+                        {editing?.key === 'new' ? linkForm : links.length < MAX_PROFILE_LINKS && (
+                            <button type="button" onClick={() => startEdit()} className="w-full h-[50px] rounded-xl bg-blue-500/10 hover:bg-blue-500/20 border border-blue-500/30 flex items-center justify-center gap-2 text-blue-400 text-[13.5px] font-bold transition-colors">
+                                <Icons.Plus size={18} />Add link
+                            </button>
+                        )}
                     </div>
-
+                    {saveError && <div role="alert" className="text-[12px] font-bold text-red-400 text-center">{saveError}</div>}
                 </div>
             </div>
         </div>

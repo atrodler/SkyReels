@@ -408,6 +408,7 @@ const UserCardModal: React.FC<UserCardModalProps> = ({ user, onClose, onOpenProf
                         onPostsClick={() => handleExpandToProfile()}
                         onFollowersClick={() => onOpenFollows ? onOpenFollows('followers', internalUser) : handleExpandToProfile()}
                         onFollowingClick={() => onOpenFollows ? onOpenFollows('following', internalUser) : handleExpandToProfile()}
+                        profileLinks={status && status.kind !== 'muted' ? undefined : profileLinks.profile}
                         actions={hidesPosts(status) ? <>
                             {/* Hidden (ProfileStatus): only the profile options, so it can still be reported or unblocked. */}
                             <div className="flex-1" />

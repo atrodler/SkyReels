@@ -80,6 +80,8 @@ export interface RawProfile {
    viewer?: User['viewer'];
    associated?: { chat?: { allowIncoming?: string } };
    labels?: User['labels'];
+   /** Only in a full profile (profileViewDetailed). */
+   links?: { uri: string; cid: string; url: string; title?: string; icon?: string }[];
 }
 
 type Ratio = { width: number; height: number };
@@ -155,6 +157,7 @@ export const mapProfileToUser = (profile: RawProfile): User => ({
    chatAllowIncoming: profile.associated?.chat?.allowIncoming,
    /** For the moderation rules (`isProfileFiltered`). */
    labels: profile.labels,
+   ...(profile.links ? { profileLinks: profile.links.filter((l) => l.url).map(({ uri, cid, url, title, icon }) => ({ uri, cid, url, title: title || undefined, icon })) } : {}),
 });
 
 /** What a quote embed points at when it isn't a readable post: a post that is gone (deleted, from a

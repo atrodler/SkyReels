@@ -29,6 +29,9 @@ const tabs = (active = 0) => {
   return `<div class="absolute bottom-3 left-1/2 -translate-x-1/2 z-30 h-[42px] rounded-full bg-black/60 backdrop-blur-xl border border-white/10 flex items-center p-1 gap-0.5 shadow-[0_8px_30px_rgba(0,0,0,.6)]">
   ${t.map(([ic, n], i) => i === active ? `<span class="h-[34px] px-3 rounded-full bg-white text-black text-[13px] font-bold flex items-center gap-1.5">${I(ic, 15, 2.25)}${n || ''}</span>` : `<span class="w-[30px] h-[34px] flex items-center justify-center text-zinc-300">${I(ic, 15)}</span>`).join('')}</div>`;
 };
+// Profile links (option A, owner 2026-12-20): chips under the bio, payment pages green.
+const chip = (ic, t, pay) => `<span class="h-[28px] px-2.5 rounded-full ${pay ? 'bg-emerald-500/15 border border-emerald-400/30 text-emerald-200' : 'bg-white/10 border border-white/15 text-white'} text-[12px] font-bold flex items-center gap-1.5 flex-shrink-0">${I(ic, 13)}${t}</span>`;
+const linkChips = (list) => `<div class="flex gap-1.5 mt-2.5 overflow-hidden">${list.map(([ic, t, pay]) => chip(ic, t, pay)).join('')}</div>`;
 const top = (p, right) => topBar(handlePill(p), { right: `<div class="flex gap-2">${right}${bell()}</div>` });
 
 const mine = phone(page(`${glow(P.me)}${top(P.me, glassBtn(I('Ellipsis', 19)))}
@@ -36,8 +39,8 @@ const mine = phone(page(`${glow(P.me)}${top(P.me, glassBtn(I('Ellipsis', 19)))}
   ${grid(286)}${tabs(0)}`) + dock(4));
 
 const theirs = phone(page(`${glow(P.kai, ['aurora', 'city', 'snow'])}${topBar(handlePill(P.kai), { left: `<div class="flex gap-2">${glassBtn(I('Menu', 20))}${glassBtn(I('ChevronLeft', 20))}</div>`, right: `<div class="flex gap-2">${glassBtn(I('Ellipsis', 19))}${bell()}</div>` })}
-  ${summary(P.kai, ['412', '18.2K', '380'], `${round('MessageCircle')}<span class="flex-1 h-[34px] rounded-full bg-white text-black text-[13px] font-bold flex items-center justify-center">Follow back</span>${round('Share2')}`, 'Night skies, long exposures. Prints in my links. <span class="text-blue-400">#astrophotography</span>')}
-  ${grid(270)}${tabs(0)}`) + dock(0));
+  ${summary(P.kai, ['412', '18.2K', '380'], `${round('MessageCircle')}<span class="flex-1 h-[34px] rounded-full bg-white text-black text-[13px] font-bold flex items-center justify-center">Follow back</span>${round('Share2')}`, 'Night skies, long exposures. Prints in my links. <span class="text-blue-400">#astrophotography</span>' + linkChips([['Link', 'Prints shop'], ['Heart', 'ko-fi.com', true], ['Link', 'kaimorel.com']]))}
+  ${grid(306)}${tabs(0)}`) + dock(0));
 
 // The profile card: a tap on someone's photo or @handle anywhere.
 const cardStat = (n, l) => `<div class="flex-1 flex flex-col items-center justify-center border-r border-white/10 last:border-0"><span class="text-[14px] font-black">${n}</span><span class="text-[8px] uppercase font-bold text-gray-500">${l}</span></div>`;
@@ -69,7 +72,7 @@ const followers = phone(page(`${glow(P.me)}${top(P.me, glassBtn(I('Ellipsis', 19
 render(__dirname, {
   profile: ['Profile', 'A glow from the photo (fixed 420 px) behind the name, the numbers and the photo; Edit profile / Follow; the bio; the grid (pinned first, carousel and thread badges, text posts as paper cards); the eight tabs in the bar above the dock.', [
     col('My profile', '@handle pill on top, ⋯, Edit profile and Share.', mine),
-    col('Someone else', '← back, Message, Follow, Share. "Follow back" when they already follow you.', theirs),
+    col('Someone else', '← back, Message, Follow, Share. "Follow back" when they already follow you. Their Bluesky profile links as chips under the bio (payment pages green).', theirs),
     col('Profile card', 'A tap on someone: the card, with their server and DID.', userCard),
   ]],
   'profile-2': ['Profile: tabs and people', 'Each tab keeps the same bar (the chosen one white, with its name). Followers / Following open as a drawer, people you follow first.', [
