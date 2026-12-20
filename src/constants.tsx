@@ -181,6 +181,8 @@ import {
   WifiOff,
   X,
   Moon,
+  ZoomIn,
+  ZoomOut,
 } from 'lucide-react';
 // Icons whose drawing changed in lucide 1.x keep their old drawing (see that file).
 import {
@@ -424,6 +426,8 @@ const ICONS = {
   WifiOff,
   X,
   Zap,
+  ZoomIn,
+  ZoomOut,
   Translate: Languages,
 };
 

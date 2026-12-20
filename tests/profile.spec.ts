@@ -916,3 +916,84 @@ test('Edit Profile with the keyboard up: the drawer fits above it, the page does
   await page.waitForTimeout(500);
   expect((await drawer.boundingBox())!.y).toBeGreaterThanOrEqual(60);
 });
+
+const BLOB_REF = { $type: 'blob', ref: { $link: 'bafkreih6d4oyd2yzjnwmrhq6kq3cqsbgnxbudpikkfrqpkmyg5hsw6ce4i' }, mimeType: 'image/jpeg', size: 1234 };
+const routeUploads = async (page: Page) => {
+  const uploads: { type: string; body: Buffer }[] = [];
+  await page.route(/com\.atproto\.repo\.uploadBlob/, (route) => {
+    uploads.push({ type: route.request().headers()['content-type'], body: route.request().postDataBuffer() ?? Buffer.alloc(0) });
+    return route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ blob: BLOB_REF }) });
+  });
+  return uploads;
+};
+
+test('Edit Profile: a tap on the photo changes it — choose one, move and scale it in a circle, Save uploads a square of at most 1000 px', async ({ page }) => {
+  const { default: sharp } = await import('sharp');
+  const png = await sharp({ create: { width: 1600, height: 1000, channels: 3, background: '#3355aa' } }).png().toBuffer();
+  const state = await openEditProfile(page);
+  const uploads = await routeUploads(page);
+  const choose = async () => {
+    await page.getByRole('button', { name: 'Change photo' }).click();
+    await expect(page.locator('[data-photo-menu]')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Remove photo' })).toBeVisible();
+    const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name: 'Choose a photo' }).click()]);
+    await chooser.setFiles({ name: 'me.png', mimeType: 'image/png', buffer: png });
+    await expect(page.locator('[data-photo-cropper]')).toBeVisible();
+    await expect(page.locator('[data-photo-menu]')).toBeHidden();
+  };
+  await choose();
+  // Back closes the cropper, not the drawer.
+  await page.goBack();
+  await expect(page.locator('[data-photo-cropper]')).toBeHidden();
+  await expect(page.getByText('Edit Profile', { exact: true })).toBeVisible();
+
+  await choose();
+  await page.getByLabel('Zoom').fill('2');
+  const area = (await page.locator('[data-crop-area]').boundingBox())!;
+  await page.mouse.move(area.x + area.width / 2, area.y + area.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(area.x + area.width / 2 + 60, area.y + area.height / 2, { steps: 4 });
+  await page.mouse.up();
+  await page.getByRole('button', { name: 'Use', exact: true }).click();
+  await expect(page.locator('[data-photo-cropper]')).toBeHidden();
+  await expect(page.locator('[data-edit-photo] img')).toHaveAttribute('src', /^blob:/);
+  expect(uploads).toHaveLength(0); // nothing sent before Save
+
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByText('Edit Profile', { exact: true })).toBeHidden();
+  expect(uploads).toHaveLength(1);
+  expect(uploads[0].type).toBe('image/jpeg');
+  const meta = await sharp(uploads[0].body).metadata();
+  expect(meta.width).toBe(meta.height);
+  expect(meta.width!).toBeLessThanOrEqual(1000);
+  expect(uploads[0].body.length).toBeLessThanOrEqual(1_000_000);
+  expect(state.profileRecord.avatar).toEqual(BLOB_REF);
+  expect(state.profileRecord.description).toBe(ALICE.description);
+});
+
+test('Edit Profile: "Remove photo" shows the generic picture and Save removes the photo from the profile', async ({ page }) => {
+  const state = await openEditProfile(page, (s) => { s.profileRecord = { ...s.profileRecord, avatar: BLOB_REF }; });
+  const uploads = await routeUploads(page);
+  await page.getByRole('button', { name: 'Change photo' }).click();
+  await page.getByRole('button', { name: 'Remove photo' }).click();
+  await expect(page.locator('[data-photo-menu]')).toBeHidden();
+  await expect(page.locator('[data-edit-photo] img')).toHaveAttribute('src', /^data:image\/svg/);
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByText('Edit Profile', { exact: true })).toBeHidden();
+  expect(uploads).toHaveLength(0);
+  expect(state.profileRecord.avatar).toBeUndefined();
+});
+
+test('Edit Profile is compact: as tall as what it holds, the description grows with its text', async ({ page }) => {
+  await openEditProfile(page);
+  const vh = page.viewportSize()!.height;
+  const drawer = page.locator('[data-edit-content]').locator('xpath=..');
+  const d = (await drawer.boundingBox())!;
+  // No links: the drawer is well under half the screen, its bottom at the screen's bottom.
+  expect(d.height).toBeLessThan(vh * 0.5);
+  expect(Math.round(d.y + d.height)).toBeGreaterThanOrEqual(vh - 1);
+  const bio = page.getByLabel('Description');
+  const h1 = (await bio.boundingBox())!.height;
+  await bio.fill(Array.from({ length: 4 }, (_, i) => `Line ${i}`).join('\n'));
+  await expect.poll(async () => (await bio.boundingBox())!.height).toBeGreaterThan(h1 + 30);
+});

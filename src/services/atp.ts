@@ -787,12 +787,15 @@ export const linkAddress = (typed: string): string | null => {
  * Saves the name, the description and the profile links (owner 2026-12-20, Bluesky's profile links): each link is an
  * `app.bsky.actor.link` record of its own, and the profile record's `links` lists them in order. New links are
  * created, changed ones rewritten (a new address drops the old site icon), and removed ones deleted after the profile
- * no longer lists them. The rest of the profile record (photo, banner, pinned post…) is written back as it is.
+ * no longer lists them. `avatar`: a new photo, or null to remove it (left out: unchanged). The rest of the profile
+ * record (banner, pinned post…) is written back as it is.
  * Throws when it couldn't be saved.
  */
-export const saveProfile = async (changes: { displayName: string; description: string; links: EditedLink[]; removed: string[] }): Promise<{ uri: string; cid: string }[]> => {
+export const saveProfile = async (changes: { displayName: string; description: string; links: EditedLink[]; removed: string[]; avatar?: Blob | null }): Promise<{ uri: string; cid: string }[]> => {
     if (!agent.did) throw new Error('Not signed in');
     const repo = agent.did;
+    // A new photo (already a square JPEG of at most 1 MB, Bluesky's limit) is uploaded first; null removes it.
+    const avatar = changes.avatar ? (await agent.uploadBlob(new Uint8Array(await changes.avatar.arrayBuffer()), { encoding: changes.avatar.type || 'image/jpeg' })).data.blob : undefined;
     const collection = 'app.bsky.actor.link';
     const rkeyOf = (uri: string) => uri.split('/').pop()!;
     const refs: { uri: string; cid: string }[] = [];
@@ -821,6 +824,7 @@ export const saveProfile = async (changes: { displayName: string; description: s
     record.displayName = changes.displayName;
     if (changes.description) record.description = changes.description; else delete record.description;
     if (refs.length) record.links = refs; else delete record.links;
+    if (avatar) record.avatar = avatar; else if (changes.avatar === null) delete record.avatar;
     await agent.com.atproto.repo.putRecord({ repo, collection: 'app.bsky.actor.profile', rkey: 'self', record, swapRecord });
     for (const uri of changes.removed) {
         try { await agent.com.atproto.repo.deleteRecord({ repo, collection, rkey: rkeyOf(uri) }); }
