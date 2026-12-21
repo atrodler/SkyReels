@@ -93,28 +93,36 @@ const HeartBurst: React.FC = () => (
     </div>
 );
 
-/** A shared post as a mini reel (9:16 cover, play button, author and caption). Tap opens it. */
+/** A shared post as a mini reel (9:16 cover). Owner 2026-12-21: only the kind of post at the top left (Image, Video,
+ *  Carousel, Text), the big play button for a video, and the author (photo + name) at the bottom left; no caption.
+ *  A text-only post shows its words, since they are the post itself. Tap opens it. */
 const SharedPost: React.FC<{ post: Post; onOpen: (post: Post) => void }> = ({ post, onOpen }) => {
     const cover = post.thumbUrl || post.imageUrl || post.images?.[0];
+    const photos = post.images?.length ?? 0;
+    const kind = post.videoUrl ? 'Video' : photos > 1 ? 'Carousel' : cover ? 'Image' : 'Text';
+    const KindIcon = kind === 'Video' ? Icons.Play : kind === 'Carousel' ? Icons.Copy : kind === 'Image' ? Icons.Image : Icons.Type;
     return (
         <button
             onClick={(e) => { e.stopPropagation(); onOpen(post); }}
             aria-label={`Shared post by ${post.author.displayName || post.author.handle}`}
+            data-shared-post
             className="w-[150px] h-[230px] rounded-[18px] overflow-hidden relative border border-white/10 shadow-[0_10px_30px_-10px_rgba(0,0,0,0.8)] bg-gradient-to-br from-gray-700 to-gray-900 text-left active:scale-[0.98] transition-transform"
         >
             {cover && <img src={cover} alt="" draggable={false} className="absolute inset-0 w-full h-full object-cover" />}
-            {post.videoUrl && (
-                <>
-                    <span className="absolute top-2 left-2 px-2 h-[22px] rounded-full bg-black/40 backdrop-blur text-[10px] font-bold text-white flex items-center gap-1"><Icons.Play size={11} fill="white" /> Video</span>
-                    <span className="absolute inset-0 flex items-center justify-center"><span className="w-12 h-12 rounded-full bg-black/35 backdrop-blur-md border border-white/20 flex items-center justify-center text-white"><Icons.Play size={22} className="ml-0.5" fill="white" /></span></span>
-                </>
+            {!cover && post.text && (
+                <span className="absolute inset-x-3 top-10 bottom-12 flex items-center text-[12px] font-semibold text-white/90 leading-snug overflow-hidden"><span className="line-clamp-6">{post.text}</span></span>
             )}
-            <span className="absolute bottom-0 left-0 right-0 p-2.5 bg-gradient-to-t from-black/85 to-transparent">
-                <span className="flex items-center gap-1.5 mb-1">
-                    <img src={post.author.avatarUrl} alt="" className="w-[18px] h-[18px] rounded-full object-cover bg-gray-800" />
+            <span data-shared-kind className="absolute top-2 left-2 px-2 h-[22px] rounded-full bg-black/40 backdrop-blur text-[10px] font-bold text-white flex items-center gap-1">
+                <KindIcon size={11} strokeWidth={2.5} fill={kind === 'Video' ? 'white' : 'none'} /> {kind}{kind === 'Carousel' ? ` · ${photos}` : ''}
+            </span>
+            {post.videoUrl && (
+                <span className="absolute inset-0 flex items-center justify-center"><span className="w-12 h-12 rounded-full bg-black/35 backdrop-blur-md border border-white/20 flex items-center justify-center text-white"><Icons.Play size={22} className="ml-0.5" fill="white" /></span></span>
+            )}
+            <span className="absolute bottom-0 left-0 right-0 p-2.5 pt-6 bg-gradient-to-t from-black/75 to-transparent">
+                <span data-shared-author className="flex items-center gap-1.5">
+                    <img src={post.author.avatarUrl} alt="" className="w-[18px] h-[18px] rounded-full object-cover bg-gray-800 shrink-0" />
                     <span className="text-[11px] font-bold text-white truncate">{post.author.displayName || post.author.handle}</span>
                 </span>
-                {post.text && <span className="block text-[11px] text-white/80 leading-tight line-clamp-2">{post.text}</span>}
             </span>
         </button>
     );

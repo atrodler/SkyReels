@@ -854,11 +854,14 @@ test('Edit Profile: add links with a title, reorder them by dragging, save as Bl
   await expect(page.locator('[data-edit-link]')).toHaveCount(2);
   await expect(page.getByText('Links (2/10)')).toBeVisible();
 
-  // Drag ko-fi above My site.
+  // Drag ko-fi above My site. The row stops at the first place, never above the Links section (owner 2026-12-21).
   const grip = (await page.getByRole('button', { name: 'Move ko-fi.com', exact: true }).boundingBox())!;
+  const firstTop = (await page.locator('[data-edit-link]').first().boundingBox())!.y;
   await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
   await page.mouse.down();
-  for (let i = 1; i <= 6; i++) await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2 - i * 11);
+  for (let i = 1; i <= 20; i++) await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2 - i * 11);
+  const dragged = (await page.locator('[data-edit-link="ko-fi.com/alice"]').boundingBox())!;
+  expect(Math.abs(dragged.y - firstTop)).toBeLessThan(2);
   await page.mouse.up();
   await expect.poll(() => page.locator('[data-edit-link]').evaluateAll((rows) => rows.map((r) => r.getAttribute('data-edit-link')))).toEqual(['ko-fi.com/alice', 'alice.example.com']);
 
@@ -955,6 +958,10 @@ test('Edit Profile: a tap on the photo changes it — choose one, move and scale
     await page.getByRole('button', { name: 'Change photo' }).click();
     await expect(page.locator('[data-photo-menu]')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Remove photo' })).toBeVisible();
+    // A drawer from the bottom, with its handle and title (owner 2026-12-21).
+    const sheet = page.getByRole('dialog', { name: 'Profile photo' });
+    await expect(sheet).toBeVisible();
+    await expect.poll(async () => { const b = (await sheet.boundingBox())!; return Math.round(b.y + b.height); }).toBe(page.viewportSize()!.height);
     const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name: 'Choose a photo' }).click()]);
     await chooser.setFiles({ name: 'me.png', mimeType: 'image/png', buffer: png });
     await expect(page.locator('[data-photo-cropper]')).toBeVisible();

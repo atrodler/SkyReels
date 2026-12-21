@@ -70,7 +70,7 @@ Mockup: `docs/history/design/round-12-15/chat-glow.png`.
 - The colours come from `useProfileHue` → `profileGradient`, set as `--chat-mine` / `--chat-theirs` on the chat. Until they are known, blue → violet.
 - Text: Inter 13.5 px, bubbles `rounded-[20px]`; the last bubble of a group has a 6 px corner on its side.
 - A message that is **a single emoji** shows on its own at 56 px, without a bubble (`isSingleEmoji`, `[data-big-emoji]`, owner 2026-12-07). An emoji with text keeps its bubble.
-- Messages are grouped, with a pill for each day. A shared post shows as a mini reel; tapping it opens the post viewer, and Close returns to the chat.
+- Messages are grouped, with a pill for each day. A shared post shows as a mini reel (150×230): only the kind of post at the top left (Image · Video · Carousel · n · Text), a big play button in the middle for a video, and the author's photo + name at the bottom left; no caption (owner 2026-12-21). A text-only post shows its words. Tapping it opens the post viewer, and Close returns to the chat.
 
 *Before M3* (owner 2026-12-07, `docs/history/design/chat-style/options-4.png` + `implemented.png`), every chat had the same fixed colours:
 - background "F1" (`GLOW`): a blue glow from the top left and violet from the bottom right, near-black;

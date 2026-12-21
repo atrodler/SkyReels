@@ -418,9 +418,19 @@ test('the chat: grouped bubbles, day pill, reactions, and a shared post that ope
   const mineBg = await page.locator('[data-bubble="mine"]').first().evaluate((el) => getComputedStyle(el).backgroundImage);
   expect(mineBg).toContain('linear-gradient');
 
-  // The shared post is a mini reel; tapping it opens the post viewer, and Close returns to the chat.
+  // The shared post is a mini reel: the kind at the top left, the author at the bottom left, no caption (owner
+  // 2026-12-21); tapping it opens the post viewer, and Close returns to the chat.
   const shared = page.getByRole('button', { name: 'Shared post by Cine Club' });
-  await expect(shared).toContainText('The longest single take of the year');
+  await expect(shared.locator('[data-shared-kind]')).toHaveText(/Video|Image|Carousel/);
+  await expect(shared.locator('[data-shared-author]')).toHaveText('Cine Club');
+  await expect(shared).not.toContainText('The longest single take of the year');
+  const box = (await shared.boundingBox())!;
+  const kind = (await shared.locator('[data-shared-kind]').boundingBox())!;
+  const author = (await shared.locator('[data-shared-author]').boundingBox())!;
+  expect(kind.x - box.x).toBeLessThan(14);
+  expect(kind.y - box.y).toBeLessThan(14);
+  expect(author.x - box.x).toBeLessThan(14);
+  expect(box.y + box.height - (author.y + author.height)).toBeLessThan(14);
   await shared.click();
   await expect(page.getByRole('button', { name: 'Close' })).toBeVisible();
   await page.getByRole('button', { name: 'Close' }).click();

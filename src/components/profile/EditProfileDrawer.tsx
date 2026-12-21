@@ -10,6 +10,7 @@ import { queryKeys } from '../../hooks/useQueries';
 import { linkLabel, linkShortUrl } from '../../utils/profileLinks';
 import { LinkIcon } from './ProfileLinkParts';
 import PhotoCropper from './PhotoCropper';
+import SubDrawer, { Group } from '../composer/SubDrawer';
 import { useBackOverlay } from '../../hooks/useBackState';
 import { avatarOr, DEFAULT_AVATAR, isOwnPhoto } from '../../utils/defaultAvatar';
 
@@ -152,7 +153,12 @@ const EditProfileDrawer: React.FC<EditProfileDrawerProps> = ({ isOpen, onClose, 
         (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
         setDrag({ key: row.key, from: index, dy: 0, startY: e.clientY });
     };
-    const onGripMove = (e: React.PointerEvent) => { if (drag) setDrag({ ...drag, dy: e.clientY - drag.startY }); };
+    // The row never leaves the Links section (owner 2026-12-21): from the first place to the last, no further.
+    const onGripMove = (e: React.PointerEvent) => {
+        if (!drag) return;
+        const dy = Math.max(-drag.from * ROW_STEP, Math.min((links.length - 1 - drag.from) * ROW_STEP, e.clientY - drag.startY));
+        setDrag({ ...drag, dy });
+    };
     const onGripUp = () => {
         if (!drag) return;
         const to = Math.max(0, Math.min(links.length - 1, drag.from + Math.round(drag.dy / ROW_STEP)));
@@ -341,19 +347,15 @@ const EditProfileDrawer: React.FC<EditProfileDrawerProps> = ({ isOpen, onClose, 
             <input ref={cameraRef} type="file" accept="image/*" capture="user" onChange={onPhotoFile} className="hidden" />
 
             {/* A tap on the photo: choose one, take one (on a phone) or remove it. */}
-            {isPhotoMenuOpen && (
-                <div data-photo-menu className="absolute inset-0 z-20 pointer-events-auto">
-                    <div className="absolute inset-0 bg-black/50" onClick={() => setIsPhotoMenuOpen(false)} />
-                    <div className="absolute left-3 right-3 bottom-[calc(16px+env(safe-area-inset-bottom))] space-y-2">
-                        <div className="rounded-[18px] bg-[#1c1c1e]/95 backdrop-blur-xl border border-white/10 divide-y divide-white/[.07] overflow-hidden">
-                            <button type="button" onClick={() => pickPhoto(fileRef.current)} className="w-full h-[52px] px-4 flex items-center gap-3 text-[15px] font-semibold text-white active:bg-white/10"><Icons.Image size={18} />Choose a photo</button>
-                            {canTakePhoto() && <button type="button" onClick={() => pickPhoto(cameraRef.current)} className="w-full h-[52px] px-4 flex items-center gap-3 text-[15px] font-semibold text-white active:bg-white/10"><Icons.Camera size={18} />Take a photo</button>}
-                            {hasPhoto && <button type="button" onClick={() => { setPhoto(null); setIsPhotoMenuOpen(false); }} className="w-full h-[52px] px-4 flex items-center gap-3 text-[15px] font-semibold text-red-400 active:bg-white/10"><Icons.Trash size={18} />Remove photo</button>}
-                        </div>
-                        <button type="button" onClick={() => setIsPhotoMenuOpen(false)} className="w-full h-[52px] rounded-[18px] bg-[#1c1c1e]/95 backdrop-blur-xl border border-white/10 text-[15px] font-bold text-white">Cancel</button>
-                    </div>
+            <SubDrawer id="editProfilePhoto" isOpen={isOpen && isPhotoMenuOpen} onClose={() => setIsPhotoMenuOpen(false)} title="Profile photo">
+                <div data-photo-menu className="px-4 pt-2 pb-[env(safe-area-inset-bottom)]">
+                    <Group>
+                        <button type="button" onClick={() => pickPhoto(fileRef.current)} className="w-full h-[50px] px-4 flex items-center gap-3 text-[14px] font-bold text-white active:bg-white/10 transition-colors"><Icons.Image size={18} />Choose a photo</button>
+                        {canTakePhoto() && <button type="button" onClick={() => pickPhoto(cameraRef.current)} className="w-full h-[50px] px-4 flex items-center gap-3 text-[14px] font-bold text-white active:bg-white/10 transition-colors"><Icons.Camera size={18} />Take a photo</button>}
+                        {hasPhoto && <button type="button" onClick={() => { setPhoto(null); setIsPhotoMenuOpen(false); }} className="w-full h-[50px] px-4 flex items-center gap-3 text-[14px] font-bold text-red-400 active:bg-white/10 transition-colors"><Icons.Trash size={18} />Remove photo</button>}
+                    </Group>
                 </div>
-            )}
+            </SubDrawer>
 
             {cropFile && <PhotoCropper file={cropFile} onCancel={() => setCropFile(null)} onUse={(blob, url) => { setPhoto({ blob, url }); setCropFile(null); }} />}
         </div>
