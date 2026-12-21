@@ -42,5 +42,6 @@ Some tests cover the whole app and belong to no single spec:
 | `visual.spec.ts` | Screenshots of the main screens (login, feed, search, composer, Messages, profile, drawers, side menu, notifications, settings) on a phone and a desktop, compared with approved ones. Never update a screenshot without reviewing the difference |
 | `fonts.spec.ts` | The app's fonts come from the app itself, never from Google Fonts; country flags are really drawn, in colour |
 | `newversion.spec.ts` | A part of the app that is gone after an update reloads the page by itself, once; never a reload loop |
+| `serviceworker.spec.ts` | After an update a file whose name stays the same (fonts.css) comes new from the server; offline, the kept copy |
 | `perf.spec.ts` | How heavy the app is (download size, memory), against budgets |
 | `tests/unit/` | Pure functions: account access per sign-in kind, feed rules, notification groups, and others |

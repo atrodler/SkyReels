@@ -1,4 +1,4 @@
-const CACHE_NAME = 'skyreels-20261219';
+const CACHE_NAME = 'skyreels-20261221';
 // The text-post fonts kept on the device (utils/textFonts.ts): the app manages it, a new version keeps it.
 const TEXT_FONT_CACHE = 'skyreels-text-fonts';
 const PRECACHE_ASSETS = [
@@ -52,21 +52,24 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // For static assets: cache-first, fall through to network and update cache
+  // A built file has its version in its name (/assets/name-hash.js): it never changes, so the kept copy is used.
+  // Every other file keeps its name across versions (fonts/fonts.css, the icons, the manifest): the server is asked
+  // first and the kept copy is only for offline use (owner 2026-12-21: the old fonts.css stayed forever, so the new
+  // flags font never showed until the app's data was deleted).
+  const keep = (response) => {
+    if (!response || response.status !== 200 || response.type === 'opaque') return response;
+    // A file that is gone (an old version's part) comes back as the app's page: never keep that in its place
+    // (owner 2026-12-17, "Failed to fetch dynamically imported module").
+    if ((response.headers.get('content-type') || '').includes('text/html')) return response;
+    const cloned = response.clone();
+    caches.open(CACHE_NAME).then((cache) => cache.put(request, cloned));
+    return response;
+  };
+  if (url.origin === self.location.origin && url.pathname.startsWith('/assets/')) {
+    event.respondWith(caches.match(request).then((cached) => cached || fetch(request).then(keep)));
+    return;
+  }
   event.respondWith(
-    caches.match(request).then((cached) => {
-      if (cached) return cached;
-      return fetch(request).then((response) => {
-        if (!response || response.status !== 200 || response.type === 'opaque') {
-          return response;
-        }
-        // A file that is gone (an old version's part) comes back as the app's page: never keep that in its place
-        // (owner 2026-12-17, "Failed to fetch dynamically imported module").
-        if ((response.headers.get('content-type') || '').includes('text/html')) return response;
-        const cloned = response.clone();
-        caches.open(CACHE_NAME).then((cache) => cache.put(request, cloned));
-        return response;
-      });
-    })
+    fetch(request).then(keep).catch(() => caches.match(request).then((cached) => cached || Promise.reject(new Error('offline'))))
   );
 });
