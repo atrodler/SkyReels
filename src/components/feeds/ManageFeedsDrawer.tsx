@@ -1,6 +1,6 @@
 
 // ... imports ...
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { useOpeningSlide } from '../../hooks/useOpeningSlide';
 import { useSheetDrag } from '../../hooks/useSheetDrag';
 import type { Feed } from '../../types';
@@ -48,8 +48,12 @@ const ManageFeedsDrawer: React.FC<ManageFeedsDrawerProps> = ({ isOpen, onClose, 
     const drawerRef = useRef<HTMLDivElement>(null);
     const scrollRef = useRef<HTMLDivElement>(null);
 
-    // Drag State (List Items)
-    const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
+    // Reordering (owner 2026-12-21): the grip moves its row at once — no long press — and the row keeps its own size
+    // while it follows the finger; it stays inside its group (Pinned or More Feeds). The browser's own drag-and-drop
+    // waited for a long press on a phone and drew a resized copy of the row.
+    const [drag, setDrag] = useState<{ id: string; from: number; min: number; max: number; step: number; dy: number } | null>(null);
+    const draggedIndex = drag ? drag.from : null;
+    const dragStart = useRef({ y: 0, scroll: 0, lastY: 0, frame: 0 });
 
     useEffect(() => {
         let timeout: ReturnType<typeof setTimeout>;
@@ -90,6 +94,25 @@ const ManageFeedsDrawer: React.FC<ManageFeedsDrawerProps> = ({ isOpen, onClose, 
 
 
 
+    // Pinning moves the feed up to Pinned (unpinning, down to More Feeds) but the view stays where it was (owner
+    // 2026-12-21: to pin the next feed right there): the row after it keeps its place on the screen.
+    const keepView = useRef<{ id: string; top: number } | null>(null);
+    const keepViewAround = (feedId: string) => {
+        const box = scrollRef.current;
+        const i = feeds.findIndex(f => f.id === feedId);
+        const neighbour = feeds[i + 1] ?? feeds[i - 1];
+        const el = neighbour && box?.querySelector<HTMLElement>(`[data-feed-row="${CSS.escape(neighbour.id)}"]`);
+        keepView.current = el && box ? { id: neighbour.id, top: el.getBoundingClientRect().top } : null;
+    };
+    useLayoutEffect(() => {
+        const keep = keepView.current;
+        const box = scrollRef.current;
+        if (!keep || !box) return;
+        keepView.current = null;
+        const el = box.querySelector<HTMLElement>(`[data-feed-row="${CSS.escape(keep.id)}"]`);
+        if (el) box.scrollTop += el.getBoundingClientRect().top - keep.top;
+    }, [feeds]);
+
     const toggleSelection = (feedId: string) => {
         if (feedId === 'feed1') return;
         const newSet = new Set(selectedFeedIds);
@@ -124,6 +147,7 @@ const ManageFeedsDrawer: React.FC<ManageFeedsDrawerProps> = ({ isOpen, onClose, 
     const handleIndividualPinToggle = (feedId: string, e: React.MouseEvent) => {
         e.stopPropagation();
         if (feedId === 'feed1') return;
+        keepViewAround(feedId);
         const updated = feeds.map(f => {
             if (f.id === feedId) {
                 return { ...f, viewerState: { ...f.viewerState, isPinned: !f.viewerState?.isPinned } };
@@ -133,34 +157,62 @@ const ManageFeedsDrawer: React.FC<ManageFeedsDrawerProps> = ({ isOpen, onClose, 
         onFeedsChange(getSortedFeeds(updated));
     };
 
-    const handleDragStart = (index: number) => {
-        if (feeds[index]?.id === 'feed1') return;
-        setDraggedIndex(index);
+    const dragTarget = drag ? Math.max(drag.min, Math.min(drag.max, drag.from + Math.round(drag.dy / drag.step))) : -1;
+    const updateDrag = () => {
+        const box = scrollRef.current;
+        if (!box) return;
+        const st = dragStart.current;
+        setDrag((d) => d && { ...d, dy: Math.max((d.min - d.from) * d.step, Math.min((d.max - d.from) * d.step, st.lastY - st.y + box.scrollTop - st.scroll)) });
     };
-
-    const handleDragEnter = (index: number) => {
-        if (draggedIndex === null || draggedIndex === index || index === 0) return;
-
-        const draggedFeed = feeds[draggedIndex];
-        const targetFeed = feeds[index];
-        if (!draggedFeed || !targetFeed) return;
-
-        const draggedIsPinned = draggedFeed.viewerState?.isPinned;
-        const targetIsPinned = targetFeed.viewerState?.isPinned;
-
-        if (draggedIsPinned !== targetIsPinned) return;
-
-        const newFeeds = [...feeds];
-        const draggedItem = newFeeds[draggedIndex];
-        newFeeds.splice(draggedIndex, 1);
-        newFeeds.splice(index, 0, draggedItem);
-
-        onFeedsChange(newFeeds);
-        setDraggedIndex(index);
+    const handleGripDown = (e: React.PointerEvent, index: number) => {
+        const feed = feeds[index];
+        if (!feed || feed.id === 'feed1' || e.button !== 0) return;
+        e.preventDefault();
+        e.stopPropagation();
+        (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+        const row = scrollRef.current?.querySelector<HTMLElement>(`[data-feed-row="${CSS.escape(feed.id)}"]`);
+        const pinned = !!feed.viewerState?.isPinned;
+        let min = index, max = index;
+        while (min > 0 && feeds[min - 1].id !== 'feed1' && !!feeds[min - 1].viewerState?.isPinned === pinned) min--;
+        while (max < feeds.length - 1 && !!feeds[max + 1].viewerState?.isPinned === pinned) max++;
+        dragStart.current = { y: e.clientY, lastY: e.clientY, scroll: scrollRef.current?.scrollTop ?? 0, frame: 0 };
+        setDrag({ id: feed.id, from: index, min, max, step: (row?.offsetHeight ?? 60) + 6, dy: 0 });
+        // Near the top or bottom of the list, it scrolls by itself while the finger is held there.
+        const tick = () => {
+            const box = scrollRef.current;
+            if (box) {
+                const r = box.getBoundingClientRect();
+                const y = dragStart.current.lastY;
+                const speed = y < r.top + 56 ? -8 : y > r.bottom - 56 ? 8 : 0;
+                if (speed) { box.scrollTop += speed; updateDrag(); }
+            }
+            dragStart.current.frame = requestAnimationFrame(tick);
+        };
+        dragStart.current.frame = requestAnimationFrame(tick);
     };
-
-    const handleDragEnd = () => {
-        setDraggedIndex(null);
+    const handleGripMove = (e: React.PointerEvent) => {
+        if (!drag) return;
+        dragStart.current.lastY = e.clientY;
+        updateDrag();
+    };
+    const handleGripUp = () => {
+        cancelAnimationFrame(dragStart.current.frame);
+        if (!drag) return;
+        if (dragTarget !== drag.from) {
+            const next = [...feeds];
+            const [moved] = next.splice(drag.from, 1);
+            next.splice(dragTarget, 0, moved);
+            onFeedsChange(next);
+        }
+        setDrag(null);
+    };
+    useEffect(() => () => cancelAnimationFrame(dragStart.current.frame), []);
+    const shiftOf = (i: number) => {
+        if (!drag) return 0;
+        if (i === drag.from) return drag.dy;
+        if (drag.from < dragTarget && i > drag.from && i <= dragTarget) return -drag.step;
+        if (drag.from > dragTarget && i < drag.from && i >= dragTarget) return drag.step;
+        return 0;
     };
 
     const handleManageToggle = () => {
@@ -246,7 +298,7 @@ const ManageFeedsDrawer: React.FC<ManageFeedsDrawerProps> = ({ isOpen, onClose, 
                     </button>
                 </div>
 
-                <div ref={scrollRef} className="flex-1 overflow-y-auto no-scrollbar p-3">
+                <div ref={scrollRef} className="flex-1 overflow-y-auto no-scrollbar p-3 [overflow-anchor:none]">
                     <div className={`space-y-1.5 transition-all duration-300 ${isManageMode && selectedFeedIds.size > 0 ? 'pb-24' : 'pb-2'}`}>
                         {/* Following: first, above Pinned; opens and shows its info, nothing else (owner 2026-12-16). */}
                         <div data-following-feed onClick={() => { if (!isManageMode) { onOpenFollowing?.(); onClose(); } }}
@@ -289,13 +341,10 @@ const ManageFeedsDrawer: React.FC<ManageFeedsDrawerProps> = ({ isOpen, onClose, 
                                     )}
 
                                     <div
-                                        draggable={isManageMode && !isFollowing}
-                                        data-no-sheet-drag={(isManageMode && !isFollowing) || undefined}
-                                        onDragStart={() => handleDragStart(index)}
-                                        onDragEnter={() => handleDragEnter(index)}
-                                        onDragEnd={handleDragEnd}
+                                        data-feed-row={feed.id}
                                         onClick={() => handleFeedClick(feed)}
-                                        className={`feed-item-interactive relative flex items-center gap-3 p-2.5 rounded-xl transition-all border ${isDraggingItem ? 'opacity-50 scale-95 z-50' : 'opacity-100'} ${isSelected ? 'bg-blue-500/20 border-blue-500/50' : isPinned ? 'bg-white/5 border-white/10' : 'bg-black/20 border-white/5 hover:bg-white/5'} ${!isManageMode ? 'cursor-pointer active:scale-[0.98]' : (!isFollowing ? 'cursor-pointer' : '')}`}
+                                        style={drag ? { transform: `translateY(${shiftOf(index)}px)`, transition: isDraggingItem ? 'none' : 'transform 200ms cubic-bezier(0.32, 0.72, 0, 1)' } : undefined}
+                                        className={`feed-item-interactive relative flex items-center gap-3 p-2.5 rounded-xl border ${drag ? '' : 'transition-all'} ${isDraggingItem ? 'z-50 bg-[#1c1c1e] border-white/15 shadow-[0_8px_24px_rgba(0,0,0,0.6)]' : isSelected ? 'bg-blue-500/20 border-blue-500/50' : isPinned ? 'bg-white/5 border-white/10' : 'bg-black/20 border-white/5 hover:bg-white/5'} ${!isManageMode ? 'cursor-pointer active:scale-[0.98]' : (!isFollowing ? 'cursor-pointer' : '')}`}
                                     >
                                         {isManageMode && (
                                             <div className="no-drag flex-shrink-0 w-6 flex items-center justify-center">
@@ -342,7 +391,17 @@ const ManageFeedsDrawer: React.FC<ManageFeedsDrawerProps> = ({ isOpen, onClose, 
                                                 isFollowing ? <div className="px-2 text-gray-600 text-[8px] font-bold uppercase tracking-tight">Main Tab</div> : (
                                                     <>
                                                         <button onClick={(e) => handleIndividualPinToggle(feed.id, e)} aria-label={`${isPinned ? "Unpin" : "Pin"} ${feed.name}`} aria-pressed={!!isPinned} className={`p-1.5 rounded-lg transition-colors ${isPinned ? 'text-blue-500' : 'text-gray-600'}`}><Icons.Pin size={16} className={isPinned ? 'fill-current' : ''} /></button>
-                                                        <div className="text-gray-600 p-1.5"><Icons.GripVertical size={18} /></div>
+                                                        <button
+                                                            type="button"
+                                                            aria-label={`Move ${feed.name}`}
+                                                            data-no-sheet-drag
+                                                            onPointerDown={(e) => handleGripDown(e, index)}
+                                                            onPointerMove={handleGripMove}
+                                                            onPointerUp={handleGripUp}
+                                                            onPointerCancel={handleGripUp}
+                                                            onClick={(e) => e.stopPropagation()}
+                                                            className="text-gray-600 p-1.5 touch-none cursor-grab"
+                                                        ><Icons.GripVertical size={18} /></button>
                                                     </>
                                                 )
                                             ) : <button onClick={(e) => { e.stopPropagation(); onFeedInfo?.(feed); }} className="p-2 rounded-lg text-gray-600 hover:text-white hover:bg-white/10 transition-colors"><Icons.Info size={18} /></button>}

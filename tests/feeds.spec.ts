@@ -564,3 +564,55 @@ test('"Explore more feeds" in My Feeds opens the Feeds tab of the Discover page'
   await expect(page.locator('[data-feeds-island]')).toBeInViewport();
   await expect(page.getByRole('button', { name: 'feeds', exact: true })).toContainText('feeds');
 });
+
+// Owner 2026-12-21: in Manage, the grip moves a feed at once (no long press), the moving row keeps its size, and pinning
+// a feed far down the list sends it up to Pinned while the view stays where it was.
+test('My Feeds → Manage: the grip drags at once, the row keeps its size and stays in its group; pinning keeps the view', async ({ page }) => {
+  const uris = Array.from({ length: 16 }, (_, i) => `at://${BOB.did}/app.bsky.feed.generator/f${i}`);
+  const { state } = await mockBluesky(page);
+  state.preferences = [{ $type: 'app.bsky.actor.defs#savedFeedsPrefV2', items: uris.map((value, i) => ({ id: `f${i}`, type: 'feed', value, pinned: i < 4 })) }];
+  await page.route(/app\.bsky\.feed\.getFeedGenerators\b/, (route) => {
+    if (route.request().method() === 'OPTIONS') return route.fallback();
+    const feeds = uris.map((uri, i) => ({
+      $type: 'app.bsky.feed.defs#generatorView', uri, cid: 'bafyreidfayvfuwqa7qlnopdjiqrxzs6blmoeu4rujcjtnci5beludirz2a', did: 'did:web:feed.mock.test',
+      creator: BOB, displayName: `Feed ${i}`, description: 'A feed', likeCount: 1, indexedAt: '2026-01-01T00:00:00.000Z', labels: [], viewer: {},
+    }));
+    return route.fulfill({ status: 200, headers: CORS, contentType: 'application/json', body: JSON.stringify({ feeds }) });
+  });
+  await page.goto('/');
+  await expect(page.getByText('Feed 0').first()).toBeVisible({ timeout: 15_000 });
+  await page.waitForTimeout(800);
+  await page.getByRole('button', { name: 'Open menu' }).first().click();
+  await page.getByText('My Feeds', { exact: true }).first().click();
+  await expect(page.getByText('Explore more feeds').first()).toBeVisible();
+  await page.waitForTimeout(500);
+  await page.getByRole('button', { name: 'Manage', exact: true }).click();
+  const order = () => page.locator('[data-feed-row]').evaluateAll((rows) => rows.map((r) => r.textContent!.match(/Feed \d+/)![0]));
+  const row = (name: string) => page.locator('[data-feed-row]').filter({ hasText: new RegExp(`^${name}A feed`) });
+  expect((await order()).slice(0, 4)).toEqual(['Feed 0', 'Feed 1', 'Feed 2', 'Feed 3']);
+
+  // Drag Feed 0 down: it moves with the first finger movement, keeping its width and height.
+  const before = (await row('Feed 0').boundingBox())!;
+  const grip = (await page.getByRole('button', { name: 'Move Feed 0' }).boundingBox())!;
+  await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2 + 30);
+  const moving = (await row('Feed 0').boundingBox())!;
+  expect(moving.y - before.y).toBeGreaterThan(25);
+  expect(Math.abs(moving.width - before.width)).toBeLessThan(1);
+  expect(Math.abs(moving.height - before.height)).toBeLessThan(1);
+  // Far down: it stops at the end of Pinned, never into More Feeds.
+  for (let i = 1; i <= 12; i++) await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2 + 30 + i * 30);
+  const lastPinned = (await row('Feed 3').boundingBox())!;
+  expect((await row('Feed 0').boundingBox())!.y).toBeLessThanOrEqual(lastPinned.y + before.height + 8);
+  await page.mouse.up();
+  await expect.poll(async () => (await order()).slice(0, 5)).toEqual(['Feed 1', 'Feed 2', 'Feed 3', 'Feed 0', 'Feed 4']);
+
+  // Pin Feed 12, far down: it goes up to Pinned and the feeds around it stay where they were on the screen.
+  await row('Feed 13').scrollIntoViewIfNeeded();
+  const next = (await row('Feed 13').boundingBox())!.y;
+  await page.getByRole('button', { name: 'Pin Feed 12' }).click();
+  await expect(page.getByRole('button', { name: 'Unpin Feed 12' })).toBeVisible();
+  expect((await order()).slice(0, 5)).toEqual(['Feed 1', 'Feed 2', 'Feed 3', 'Feed 0', 'Feed 12']);
+  expect(Math.abs((await row('Feed 13').boundingBox())!.y - next)).toBeLessThan(2);
+});
