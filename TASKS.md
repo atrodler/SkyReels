@@ -93,6 +93,7 @@ Planned as **round 1.1** in `docs/history/modernization-1.0.md` (owner 2026-12-1
 ## Lessons learned (keep in mind)
 
 - **Reproduce before fixing, and check that a test can fail.** Several "confirmed" bugs and passing tests turned out to be test mistakes. Look at the screenshots, not only pass/fail.
+- **A colour font can "load" and still draw nothing**: Chrome doesn't draw OpenType-SVG colour fonts (only COLR/CBDT). `document.fonts.check` says yes anyway: check the pixels.
 - **CommentDrawer loads nothing when the post URI contains "mock"** (an old guard; it shows an empty thread, never invented comments) — keep that word out of test data.
 - **A busy computer delivers synthetic touch events late** (up to seconds); `tests/swipe.spec.ts` measures real timing and retries. CDP `Input.dispatchTouchEvent` ignores the `timestamp` you pass.
 - **Browsers don't let you change scroll-snap speed**; `useSwipePager` turns it off during a touch gesture and animates the settle.
@@ -122,6 +123,7 @@ Planned as **round 1.1** in `docs/history/modernization-1.0.md` (owner 2026-12-1
 - **After a scripted edit, read the diff**: a text that appears twice in a file can be replaced in the wrong place.
 
 ## Recently done
+- 2026-12-21: Country flags show again (owner: "no se ven las banderas"). The app's flags font (Noto) was an SVG colour font, which Chrome loads but draws empty; replaced by Twemoji's flags (COLR, every browser; also England, Scotland, Wales; MIT + CC-BY 4.0, credited in `public/fonts/fonts.css`). New test draws three flags and checks they have colour (it fails with the old font).
 - 2026-12-20: `main` = `testing` (owner: "pasá todo lo que está en testing a main"; a fast-forward to `fc3c210`, the whole branch as it is — the list of what `main` would leave out, `docs/plans/main-branch.md`, was not applied). Work goes on in `testing`. The "Android APK" workflow now shows in GitHub → Actions (it has to be on `main`).
 - 2026-12-20: Emoji drawer: the whole Unicode list up to 15.1 (1,898; ~320 were missing: people at work, gestures, clocks, shoes…). Links drawer: profile links green, the automatic rows on one line (34 px), a thin top like Share, stretches by dragging up anywhere once the list is at its end.
 - 2026-12-20: Comments with the keyboard up: the app shrinks to the visible part, the drawer fills it and the reply bar sits right on the keys (no page scroll, only the comments scroll). GIF picker: a 10 px space between the categories and the GIFs. The categories as white round icons (option A, `docs/history/design/gif-picker/options-1.png`).

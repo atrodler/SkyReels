@@ -1,11 +1,15 @@
 /*
  * The app's fonts, shipped inside it (owner 2026-12-18: no Google Fonts, so the APK looks the same offline).
  * Only the fonts in use: Inter (the whole app, variable 100–900), Newsreader (Serif text posts, opsz + wght),
- * JetBrains Mono 400 / 500 (Mono text posts, numbers), and the country flags of Noto Color Emoji (Windows'
- * emoji font has none) under their own name, so every other emoji stays the phone's own.
+ * JetBrains Mono 400 / 500 (Mono text posts, numbers), and the country flags (Windows' emoji font has none)
+ * under their own name, so every other emoji stays the phone's own.
  * Copied from Fontsource (@fontsource-variable/inter 5.3.2, @fontsource-variable/newsreader 5.3.1,
- * @fontsource/jetbrains-mono 5.3.1, @fontsource/noto-color-emoji 5.3.4), all SIL OFL 1.1. Each file is only
- * downloaded when a letter of its range is on screen (unicode-range).
+ * @fontsource/jetbrains-mono 5.3.1), all SIL OFL 1.1. Each file is only downloaded when a letter of its range
+ * is on screen (unicode-range).
+ * Flags: "Twemoji Country Flags" from country-flag-emoji-polyfill 0.1.8 (code MIT, (c) 2022 TalkJS). Flag art
+ * from Twemoji (c) Twitter, Inc. and other contributors, CC-BY 4.0 (https://creativecommons.org/licenses/by/4.0/).
+ * It is a COLR font, which every browser draws (2026-12-21: the earlier Noto flags were an SVG color font,
+ * which Chrome draws empty, so no country flag showed on Android or Windows). Also England, Scotland, Wales.
  */
 @font-face {
   font-family: 'Inter';
@@ -210,6 +214,6 @@
   font-style: normal;
   font-display: swap;
   font-weight: 400;
-  src: url(/fonts/noto-color-emoji-0-400-normal.woff2) format('woff2');
-  unicode-range: U+1f1e6-1f1ff;
+  src: url(/fonts/twemoji-country-flags.woff2) format('woff2');
+  unicode-range: U+1F1E6-1F1FF, U+1F3F4, U+E0062-E007F;
 }
