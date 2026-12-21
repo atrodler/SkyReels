@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { mockBluesky, mockPost, BOB, type MockState, SAVED_LIST } from './mockBluesky';
+import { mockBluesky, mockPost, ALICE, BOB, type MockState, SAVED_LIST } from './mockBluesky';
 
 // Library drawer (owner 2026-12-08, docs/history/design/library/options-1.png): Saved (Bluesky's own
 // bookmarks), Likes, Lists, History (this device only).
@@ -129,6 +129,46 @@ test('a new list is created from the Lists tab', async ({ page }) => {
   expect(item?.body.record.subject).toBe('did:plc:testuser2');
   await library(page).getByRole('button', { name: 'Back' }).click();
   await expect(library(page).locator('[data-library-list="Cats"]')).toContainText('1');
+});
+
+// Owner 2026-12-21: starter packs can be created from the Lists tab too, and really work: a starter pack on Bluesky is
+// a list of the "reference" kind plus a starter pack record pointing at it, with me in it (as Bluesky's app does).
+test('a new starter pack is created from the Lists tab: add people, rename it, delete it', async ({ page }) => {
+  const state = await openApp(page);
+  await openLibrary(page, 'Lists');
+  await library(page).getByText('New starter pack').click();
+  await library(page).getByPlaceholder('Starter pack name').fill('Photo friends');
+  await library(page).getByRole('button', { name: 'Create' }).click();
+  // It opens at once, to add people.
+  await expect(library(page).getByPlaceholder('Add people')).toBeVisible();
+  const created = wrote(state, 'com.atproto.repo.createRecord');
+  const list = created.find((w) => w.body.collection === 'app.bsky.graph.list');
+  expect(list?.body.record).toMatchObject({ name: 'Photo friends', purpose: 'app.bsky.graph.defs#referencelist' });
+  const pack = created.find((w) => w.body.collection === 'app.bsky.graph.starterpack');
+  expect(pack?.body.record.name).toBe('Photo friends');
+  expect(pack?.body.record.list).toBe(state.myLists[0].uri);
+  expect(created.filter((w) => w.body.collection === 'app.bsky.graph.listitem').map((w) => w.body.record.subject)).toEqual([ALICE.did]);
+  await library(page).getByPlaceholder('Add people').fill('bob');
+  await library(page).locator('[data-add-row="bob.mock.test"]').getByRole('button', { name: 'Add' }).click();
+  await expect(library(page).locator('[data-member-row="bob.mock.test"]')).toBeVisible();
+  expect(wrote(state, 'com.atproto.repo.createRecord').filter((w) => w.body.collection === 'app.bsky.graph.listitem').map((w) => w.body.record.subject)).toEqual([ALICE.did, BOB.did]);
+  // Renaming it renames the starter pack too (it shows its own name).
+  await library(page).getByRole('button', { name: 'Edit name and description' }).click();
+  await library(page).getByRole('textbox', { name: 'List name' }).fill('Photo walk friends');
+  await library(page).getByRole('textbox', { name: 'Description' }).fill('Out with a camera');
+  await library(page).getByRole('button', { name: 'Save', exact: true }).click();
+  await expect.poll(() => state.myPacks[0]?.name).toBe('Photo walk friends');
+  expect(state.myPacks[0].description).toBe('Out with a camera');
+  // In My lists it says it is a starter pack.
+  await library(page).getByRole('button', { name: 'Back' }).click();
+  await expect(library(page).locator('[data-library-list="Photo walk friends"]')).toContainText('Starter pack · 2 people');
+  // Deleting it deletes the starter pack and its list.
+  await library(page).getByRole('button', { name: 'Manage' }).click();
+  await library(page).getByRole('button', { name: 'Delete Photo walk friends' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Delete starter pack' }).click();
+  await expect(library(page).locator('[data-library-list="Photo walk friends"]')).toHaveCount(0);
+  await expect.poll(() => state.myPacks.length).toBe(0);
+  expect(state.myLists.some((l) => l.name === 'Photo walk friends')).toBe(false);
 });
 
 test("a list of mine: rename it, change its description, remove an account", async ({ page }) => {

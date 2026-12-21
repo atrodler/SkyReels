@@ -1761,10 +1761,13 @@ export const createList = async (name: string, purpose: string = 'app.bsky.graph
 
 /** Deletes a list of mine from my profile (for everyone), then, as Bluesky's app does, the records
  *  of the accounts in it. Throws when the list itself can't be deleted. */
-export const deleteList = async (uri: string) => {
+export const deleteList = async (uri: string, { starterPack = false }: { starterPack?: boolean } = {}) => {
     if (!agent.did) throw new Error('deleteList: no session');
     const repo = agent.did;
     const rkey = uri.split('/').pop()!;
+    // A starter pack's list: its starter pack goes too (as in Bluesky's app), or it would stay pointing at nothing.
+    const pack = starterPack ? await findStarterPackOf(uri) : null;
+    if (pack) await agent.com.atproto.repo.deleteRecord({ repo, collection: 'app.bsky.graph.starterpack', rkey: pack.rkey });
     await agent.com.atproto.repo.deleteRecord({ repo, collection: 'app.bsky.graph.list', rkey });
     try {
         let cursor: string | undefined;
@@ -1830,6 +1833,16 @@ export const updateListDetails = async (uri: string, name: string, description: 
     if (description) record.description = description; else delete record.description;
     delete record.descriptionFacets;
     await agent.com.atproto.repo.putRecord({ repo, collection: 'app.bsky.graph.list', rkey, record, swapRecord: data.cid });
+    // A starter pack's list: the starter pack shows its own name and description, so they change with it.
+    if (String(data.value.purpose).endsWith('#referencelist')) {
+        const pack = await findStarterPackOf(uri);
+        if (pack) {
+            const packRecord: Record<string, unknown> = { ...pack.value, name };
+            if (description) packRecord.description = description; else delete packRecord.description;
+            delete packRecord.descriptionFacets;
+            await agent.com.atproto.repo.putRecord({ repo, collection: 'app.bsky.graph.starterpack', rkey: pack.rkey, record: packRecord, swapRecord: pack.cid });
+        }
+    }
 };
 
 /** Adds an account to a list of mine; returns the record's URI (to take it out again). Throws on failure. */
@@ -1883,16 +1896,38 @@ export const getMyStarterPacksFor = async (did: string): Promise<Membership[]> =
     });
 };
 
-/** A new starter pack named `name` with `did` in it (and me, as Bluesky's app does). Throws on failure. */
-export const createStarterPackWith = async (name: string, did: string) => {
-    const repo = agent.did!;
+/** A new starter pack of mine named `name`: its list (a `referencelist`), the starter pack record pointing at it,
+ *  and me in it, as Bluesky's app does. Returns the list (people are added to the pack through it). Throws on failure. */
+export const createStarterPack = async (name: string) => {
+    if (!agent.did) throw new Error('createStarterPack: no session');
+    const repo = agent.did;
     const list = await createList(name, 'app.bsky.graph.defs#referencelist');
-    await agent.com.atproto.repo.createRecord({
+    const pack = await agent.com.atproto.repo.createRecord({
         repo, collection: 'app.bsky.graph.starterpack',
         record: { $type: 'app.bsky.graph.starterpack', name, list: list.uri, createdAt: new Date().toISOString() },
     });
     await addToList(list.uri, repo);
-    if (did !== repo) await addToList(list.uri, did);
+    return { listUri: list.uri, packUri: pack.data.uri };
+};
+
+/** A new starter pack named `name` with `did` in it (and me). Throws on failure. */
+export const createStarterPackWith = async (name: string, did: string) => {
+    const { listUri } = await createStarterPack(name);
+    if (did !== agent.did) await addToList(listUri, did);
+};
+
+/** My starter pack record whose list is `listUri`, if there is one. */
+const findStarterPackOf = async (listUri: string) => {
+    if (!listUri.includes('/app.bsky.graph.list/')) return null;
+    let cursor: string | undefined;
+    for (let i = 0; i < 5; i++) {
+        const res = await agent.com.atproto.repo.listRecords({ repo: agent.did!, collection: 'app.bsky.graph.starterpack', limit: 100, cursor });
+        const hit = res.data.records.find((r) => (r.value as { list?: string }).list === listUri);
+        if (hit) return { rkey: hit.uri.split('/').pop()!, cid: hit.cid, value: hit.value as Record<string, unknown> };
+        cursor = res.data.cursor;
+        if (!cursor) break;
+    }
+    return null;
 };
 
 // -- SAVED POSTS (Bluesky's own bookmarks: private, the same as in the official app) --

@@ -10,7 +10,7 @@ import { Icons, type IconType } from '../../constants';
 import type { Post, User } from '../../types';
 import {
     agent, getBookmarks, deleteBookmark, getLikedPosts, unlikePost, getMyLists, getSavedLists, unsaveList,
-    createList, deleteList, getListMembers, updateListDetails, addToList, removeFromList, searchUsers, getPostByUri,
+    createList, createStarterPack, deleteList, getListMembers, updateListDetails, addToList, removeFromList, searchUsers, getPostByUri,
     type LibraryList,
     currentHandle,
 } from '../../services/atp';
@@ -218,9 +218,11 @@ const Spinner = () => <div className="py-8 flex justify-center"><Icons.Loader2 s
 
 const ListIcon: React.FC<{ list: LibraryList }> = ({ list }) => list.avatar
     ? <img src={list.avatar} alt="" className="w-9 h-9 rounded-xl object-cover flex-shrink-0 bg-zinc-800" />
+    : list.purpose === 'reference'
+    ? <div className="w-9 h-9 rounded-xl flex-shrink-0 flex items-center justify-center text-white/90 bg-gradient-to-br from-pink-500 to-violet-500"><Icons.Sparkles size={16} /></div>
     : <div className={`w-9 h-9 rounded-xl flex-shrink-0 flex items-center justify-center ${list.purpose === 'mod' ? 'bg-red-500/15 text-red-300' : 'bg-blue-500/15 text-blue-300'}`}>{list.purpose === 'mod' ? <Icons.ShieldBan size={16} /> : <Icons.Users size={16} />}</div>;
 
-const listKind = (l: LibraryList) => l.purpose === 'mod' ? 'Moderation list' : l.purpose === 'reference' ? 'Starter pack list' : 'Curated list';
+const listKind = (l: LibraryList) => l.purpose === 'mod' ? 'Moderation list' : l.purpose === 'reference' ? 'Starter pack' : 'Curated list';
 
 const ListRow: React.FC<{ list: LibraryList; mine: boolean; manage: boolean; onOpen: () => void; onRemove: () => void }> = ({ list, mine, manage, onOpen, onRemove }) => (
     <div data-library-list={list.name} className="flex items-center gap-2.5 px-2.5 h-[54px]">
@@ -514,6 +516,8 @@ const LibraryDrawer: React.FC<LibraryDrawerProps> = ({ isOpen, onClose, initialT
     const [history, setHistory] = useState<HistoryEntry[]>([]);
     const [historyOn, setHistoryOnState] = useState(true);
     const [newListName, setNewListName] = useState<string | null>(null);
+    // What "Create" makes: a list, or a starter pack (owner 2026-12-21).
+    const [newKind, setNewKind] = useState<'list' | 'pack'>('list');
     const [confirm, setConfirm] = useState<{ title: string; text: string; action: string; run: () => void } | null>(null);
     const [busy, setBusy] = useState(false);
     /** A list opened to see (and, if mine, edit) its accounts: a view of the same sheet, a back step. */
@@ -733,11 +737,13 @@ const LibraryDrawer: React.FC<LibraryDrawerProps> = ({ isOpen, onClose, initialT
             title: `Delete “${list.name}”?`,
             text: list.purpose === 'mod'
                 ? `The list is erased from your profile for everyone. Its ${list.count} ${list.count === 1 ? 'person is' : 'people are'} not muted or blocked by it any more.`
+                : list.purpose === 'reference'
+                ? 'The starter pack is erased from your profile for everyone. The people in it are not affected.'
                 : `The list is erased from your profile for everyone, and from the Home of whoever pinned it.`,
-            action: 'Delete list',
+            action: list.purpose === 'reference' ? 'Delete starter pack' : 'Delete list',
             run: async () => {
                 setLists(prev => ({ ...prev, mine: prev.mine.filter(l => l.uri !== list.uri) }));
-                try { await deleteList(list.uri); showToast('List deleted'); }
+                try { await deleteList(list.uri, { starterPack: list.purpose === 'reference' }); showToast(list.purpose === 'reference' ? 'Starter pack deleted' : 'List deleted'); }
                 catch { showToast(`Couldn't delete ${list.name}`); loadLists(); }
             },
         });
@@ -748,8 +754,9 @@ const LibraryDrawer: React.FC<LibraryDrawerProps> = ({ isOpen, onClose, initialT
         if (!name) { setNewListName(null); return; }
         setNewListName(null);
         try {
-            const res = await createList(name);
-            const list: LibraryList = { uri: res.uri, name, purpose: 'curate', count: 0, creatorHandle: currentHandle() ?? '' };
+            const pack = newKind === 'pack';
+            const uri = pack ? (await createStarterPack(name)).listUri : (await createList(name)).uri;
+            const list: LibraryList = { uri, name, purpose: pack ? 'reference' : 'curate', count: pack ? 1 : 0, creatorHandle: currentHandle() ?? '' };
             setLists(prev => ({ ...prev, mine: [list, ...prev.mine] }));
             setOpenList(list); // straight in, to add people
         } catch { showToast(`Couldn't create ${name}`); }
@@ -801,14 +808,19 @@ const LibraryDrawer: React.FC<LibraryDrawerProps> = ({ isOpen, onClose, initialT
             <Label right={<span className="text-[10px] text-zinc-500">{lists.mine.length || ''}</span>}>My lists</Label>
             <Card>
                 {lists.mine.map(l => <ListRow key={l.uri} list={l} mine manage={manage} onOpen={() => setOpenList(l)} onRemove={() => removeList(l, true)} />)}
-                {!manage && (newListName === null ? (
-                    <button onClick={() => setNewListName('')} className="w-full flex items-center gap-2.5 px-2.5 h-[46px] text-blue-400 text-left">
+                {!manage && (newListName === null ? <>
+                    <button onClick={() => { setNewKind('list'); setNewListName(''); }} className="w-full flex items-center gap-2.5 px-2.5 h-[46px] text-blue-400 text-left">
                         <span className="w-9 h-9 rounded-xl bg-blue-500/15 flex items-center justify-center"><Icons.Plus size={17} strokeWidth={2.5} /></span>
                         <span className="text-[12.5px] font-bold">New list</span>
                     </button>
-                ) : (
+                    <button onClick={() => { setNewKind('pack'); setNewListName(''); }} data-new-starter-pack className="w-full flex items-center gap-2.5 px-2.5 h-[46px] text-pink-300 text-left">
+                        <span className="w-9 h-9 rounded-xl bg-pink-500/15 flex items-center justify-center"><Icons.Sparkles size={16} strokeWidth={2.25} /></span>
+                        <span className="text-[12.5px] font-bold">New starter pack</span>
+                    </button>
+                </> : (
                     <div className="flex items-center gap-2 px-2.5 h-[50px]">
-                        <input autoFocus value={newListName} onChange={e => setNewListName(e.target.value)} maxLength={64} placeholder="List name"
+                        <input autoFocus value={newListName} onChange={e => setNewListName(e.target.value)} maxLength={newKind === 'pack' ? 50 : 64} placeholder={newKind === 'pack' ? 'Starter pack name' : 'List name'}
+                            aria-label={newKind === 'pack' ? 'Starter pack name' : 'List name'}
                             onKeyDown={e => { if (e.key === 'Enter') submitNewList(); if (e.key === 'Escape') { e.stopPropagation(); setNewListName(null); } }}
                             className="flex-1 min-w-0 h-9 rounded-lg bg-black/25 border border-white/10 px-3 text-[13px] text-white placeholder-zinc-500 outline-none" />
                         <PillButton filled onClick={submitNewList}>Create</PillButton>

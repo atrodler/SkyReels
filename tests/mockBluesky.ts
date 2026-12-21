@@ -182,7 +182,7 @@ export interface MockState {
   likes: string[];
   myLists: any[];
   /** My starter packs (starterpack records, each with its own list in `myLists`). */
-  myPacks: { uri: string; name: string; list: string }[];
+  myPacks: { uri: string; name: string; description?: string; list: string }[];
   /** Accounts in each list (list uri → listitem records). */
   listItems: Record<string, { uri: string; subject: any }[]>;
   /** Every write the app sent, in order: `method` + JSON body. */
@@ -358,6 +358,9 @@ const statefulResponses = (state: MockState): Record<string, (q: URLSearchParams
     if (body?.collection === 'app.bsky.graph.list') {
       state.myLists = state.myLists.map((l) => (l.uri.endsWith(`/${body.rkey}`) ? { ...l, name: body.record.name, description: body.record.description } : l));
     }
+    if (body?.collection === 'app.bsky.graph.starterpack') {
+      state.myPacks = state.myPacks.map((p) => (p.uri.endsWith(`/${body.rkey}`) ? { ...p, name: body.record.name, description: body.record.description } : p));
+    }
     return { uri: `at://${ALICE.did}/${body?.collection}/${body?.rkey}`, cid: portrait.cid };
   },
   'com.atproto.repo.createRecord': (_q, body) => {
@@ -426,7 +429,12 @@ const statefulResponses = (state: MockState): Record<string, (q: URLSearchParams
     const viewer = list.uri === MOD_LIST.uri ? { muted: state.mutedLists.some((l) => l.uri === list.uri) } : list.viewer;
     return { list: { ...list, viewer, listItemCount: items.length }, items };
   },
-  'com.atproto.repo.listRecords': () => ({ records: [] }),
+  // My starter pack records (so a starter pack's list can find its pack when renamed or deleted).
+  'com.atproto.repo.listRecords': (q) => ({
+    records: q.get('collection') === 'app.bsky.graph.starterpack' && q.get('repo') === ALICE.did
+      ? state.myPacks.map((p) => ({ uri: p.uri, cid: portrait.cid, value: { $type: 'app.bsky.graph.starterpack', name: p.name, ...(p.description ? { description: p.description } : {}), list: p.list, createdAt: at(10) } }))
+      : [],
+  }),
   'com.atproto.repo.applyWrites': () => ({}),
   'com.atproto.moderation.createReport': (_q, body) => ({ id: state.writes.length, reasonType: body?.reasonType, subject: body?.subject, reportedBy: ALICE.did, createdAt: at(0) }),
   'app.bsky.graph.muteThread': () => ({}),
@@ -436,6 +444,7 @@ const statefulResponses = (state: MockState): Record<string, (q: URLSearchParams
     if (body?.collection === 'app.bsky.graph.block') state.blocks = state.blocks.filter((b) => !b.viewer?.blocking?.endsWith(`/${body.rkey}`));
     if (body?.collection === 'app.bsky.feed.like') state.likes = state.likes.filter((id) => body.rkey !== `like-${id}`);
     if (body?.collection === 'app.bsky.graph.list') state.myLists = state.myLists.filter((l) => !l.uri.endsWith(`/${body.rkey}`));
+    if (body?.collection === 'app.bsky.graph.starterpack') state.myPacks = state.myPacks.filter((p) => !p.uri.endsWith(`/${body.rkey}`));
     if (body?.collection === 'app.bsky.graph.listitem') {
       for (const k of Object.keys(state.listItems)) state.listItems[k] = state.listItems[k].filter((i) => !i.uri.endsWith(`/${body.rkey}`));
     }
