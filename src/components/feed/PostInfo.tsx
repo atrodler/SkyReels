@@ -1,7 +1,8 @@
 import React, { useState, useLayoutEffect } from 'react';
 import { Post, User } from '../../types';
 import { Icons, linkifyText } from '../../constants';
-import { usePostSocialQuery } from '../../hooks/useQueries';
+import { usePostSocialQuery, useReadPostsAhead } from '../../hooks/useQueries';
+import { prefetchProfile } from '../../services/atp';
 import { useStoreSetters } from '../../store/useAppStore';
 import UserHandle from '../shared/UserHandle';
 import { QuoteCard, QuoteTargetCard, QuoteChip } from './QuoteCard';
@@ -29,6 +30,7 @@ export const PostInfo: React.FC<{
     // Another post (a thread's next one): its words start folded again, before it is painted.
     useLayoutEffect(() => { setIsExpanded(false); }, [activePost.id]);
 
+    const readPostsAhead = useReadPostsAhead();
     const social = usePostSocialQuery(isStoryMode ? null : activePost, (isActive || !!isNearActive) && !isStoryMode && !isTextOnly);
     const openSocial = () => {
         const s = social.data;
@@ -65,7 +67,8 @@ export const PostInfo: React.FC<{
                     <Icons.Repeat2 size={11} className="shrink-0 stroke-[2.6]" /><span className="truncate py-0.5 -my-0.5">@{reposterHandle} reposted</span>
                 </div>
             )}
-            <div className={`flex items-center space-x-3 mb-2 max-w-full ${shouldHideOverlay ? 'pointer-events-none' : 'pointer-events-auto'}`}>
+            {/* Their card is about to open: what it shows is asked for as the finger goes down (owner 2026-12-22). */}
+            <div onPointerDown={() => { prefetchProfile(activePost.author.id).catch(() => {}); readPostsAhead(activePost.author.id); }} className={`flex items-center space-x-3 mb-2 max-w-full ${shouldHideOverlay ? 'pointer-events-none' : 'pointer-events-auto'}`}>
                 <img src={activePost.author.avatarUrl} className="shrink-0 w-9 h-9 rounded-full border border-white/20 shadow-lg object-cover bg-black cursor-pointer" alt="User" onClick={(e) => { e.stopPropagation(); onUserClick?.(activePost.author); }} />
                 <div onClick={(e) => { e.stopPropagation(); onUserClick?.(activePost.author); }} className="cursor-pointer flex flex-col items-start min-w-0">
                     <UserHandle handle={activePost.author.handle} variant="content" timestamp={activePost.createdAt} />

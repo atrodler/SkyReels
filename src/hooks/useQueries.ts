@@ -1,3 +1,4 @@
+import { useCallback } from 'react';
 import type { Post, User } from '../types';
 import type { RawPost, RawPostRecord } from '../services/mappers';
 import { useQuery, useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -72,6 +73,39 @@ export const useAuthorFeedQuery = (actor: string, filter: string = 'posts_no_rep
         getNextPageParam: (lastPage) => lastPage.cursor || undefined,
         enabled: !!actor,
     });
+};
+
+/** At most this many people's posts read ahead and not opened are kept, for this long. */
+const POSTS_AHEAD_MAX = 8;
+const POSTS_AHEAD_MS = 5 * 60_000;
+
+/**
+ * Reads the first page of someone's posts before their profile card needs it (owner 2026-12-22: the card's bottom box
+ * and its glow come from them), into the same query, so nothing is asked twice. Read ahead it is `meta.ahead`: never
+ * saved on the device (index.tsx) and soon forgotten, unless the card or the profile opens and uses it.
+ */
+export const useReadPostsAhead = () => {
+    const queryClient = useQueryClient();
+    return useCallback((did: string | undefined) => {
+        if (!did?.startsWith('did:')) return;
+        const queryKey = queryKeys.authorFeed(did, 'posts_no_replies');
+        const cache = queryClient.getQueryCache();
+        // Already there (opened before, even if old): the card shows it at once and renews it itself.
+        if (cache.find({ queryKey })?.state.data) return;
+        queryClient.prefetchInfiniteQuery({
+            queryKey,
+            queryFn: () => getAuthorFeed(did, 'posts_no_replies'),
+            initialPageParam: undefined as string | undefined,
+            getNextPageParam: (lastPage: { cursor?: string }) => lastPage.cursor || undefined,
+            gcTime: POSTS_AHEAD_MS,
+            meta: { ahead: true },
+        }).then(() => {
+            cache.findAll({ queryKey: [KEY_AUTHOR_FEED], type: 'inactive', predicate: (q) => !!q.meta?.ahead })
+                .sort((a, b) => b.state.dataUpdatedAt - a.state.dataUpdatedAt)
+                .slice(POSTS_AHEAD_MAX)
+                .forEach((q) => cache.remove(q));
+        });
+    }, [queryClient]);
 };
 
 export const useSavedFeedsQuery = (isAuthenticated: boolean = true) => {

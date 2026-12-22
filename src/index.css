@@ -312,7 +312,9 @@
   /* Profile header: the name and the handle pill take turns in one line (owner 2026-12-08). */
   --animate-name-turn: nameTurn 10s infinite;
   --animate-pill-turn: pillTurn 10s infinite;
+  --animate-soft-in: softIn 350ms ease-out;
 
+  @keyframes softIn { 0% { opacity: 0; } 100% { opacity: 1; } }
   @keyframes nameTurn {
     0%, 45% { transform: translateY(0); opacity: 1; animation-timing-function: cubic-bezier(0.32, 0.72, 0, 1); }
     49% { transform: translateY(-100%); opacity: 0; }

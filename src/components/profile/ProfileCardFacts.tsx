@@ -129,7 +129,7 @@ const ProfileCardFacts: React.FC<{
                 <span className="flex gap-1 flex-shrink-0">{liked.slice(0, 3).map((p) => <Thumb key={p.uri} post={p} accent={accent} onOpen={onOpenPost} />)}</span>
             </div>
         );
-    } else if (kind === 'wait' || (kind === 'top' && likers.isPending)) {
+    } else if (kind === 'wait') {
         // The row keeps its place while what it says is on its way.
         row = (
             <div data-card-row="wait" aria-hidden className={ROW}>
@@ -138,23 +138,28 @@ const ProfileCardFacts: React.FC<{
             </div>
         );
     } else if (kind === 'top' && top) {
+        // The post shows as soon as it is known; if people I follow turn out to have liked it, their faces and
+        // names fade in over its numbers (the picture stays).
         const people = likers.data ?? [];
-        row = people.length ? (
-            <div data-card-row="liked-by" className={ROW}>
-                <button type="button" onClick={() => setPeopleRequest({ type: 'likes', user, postUri: top.uri })} className="flex-1 min-w-0 h-full flex items-center gap-3 active:opacity-70 transition-opacity">
-                    <Faces people={people} />
-                    <RowText label="Post liked by"><Names people={people} count={people.length} /></RowText>
-                </button>
-                <Thumb post={top} accent={accent} onOpen={onOpenPost} />
-            </div>
-        ) : (
-            <div data-card-row="top" className={ROW}>
-                <button type="button" onClick={() => onOpenPost(top)} className="flex-1 min-w-0 h-full flex items-center gap-3 active:opacity-70 transition-opacity">
-                    <Tile className="bg-white/5 text-amber-300"><Icons.TrendingUp size={15} /></Tile>
-                    <RowText label="Top recent post">
-                        <b className="font-bold text-white">{compactNumber(top.likesCount)}</b> {top.likesCount === 1 ? 'like' : 'likes'}
-                        {top.commentsCount > 0 && <> · <b className="font-bold text-white">{compactNumber(top.commentsCount)}</b> {top.commentsCount === 1 ? 'reply' : 'replies'}</>}
-                    </RowText>
+        const liked = people.length > 0;
+        row = (
+            <div data-card-row={liked ? 'liked-by' : 'top'} className={ROW}>
+                <button
+                    key={liked ? 'liked-by' : 'top'}
+                    type="button"
+                    onClick={() => liked ? setPeopleRequest({ type: 'likes', user, postUri: top.uri }) : onOpenPost(top)}
+                    className={`flex-1 min-w-0 h-full flex items-center gap-3 active:opacity-70 transition-opacity ${liked ? 'animate-soft-in' : ''}`}
+                >
+                    {liked ? <>
+                        <Faces people={people} />
+                        <RowText label="Post liked by"><Names people={people} count={people.length} /></RowText>
+                    </> : <>
+                        <Tile className="bg-white/5 text-amber-300"><Icons.TrendingUp size={15} /></Tile>
+                        <RowText label="Top recent post">
+                            <b className="font-bold text-white">{compactNumber(top.likesCount)}</b> {top.likesCount === 1 ? 'like' : 'likes'}
+                            {top.commentsCount > 0 && <> · <b className="font-bold text-white">{compactNumber(top.commentsCount)}</b> {top.commentsCount === 1 ? 'reply' : 'replies'}</>}
+                        </RowText>
+                    </>}
                 </button>
                 <Thumb post={top} accent={accent} onOpen={onOpenPost} />
             </div>

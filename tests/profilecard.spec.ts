@@ -131,3 +131,86 @@ test('a blocked account has no box', async ({ page }) => {
   await openCard(page, { profile: { viewer: { blocking: `at://${ALICE.did}/app.bsky.graph.block/1` } } });
   await expect(card(page).locator('[data-card-facts]')).toHaveCount(0);
 });
+
+// Owner 2026-12-22: the box filled in well after the card opened. Its posts are read once, in time: after 3 s on a
+// post, or as the finger goes down; never after the profile.
+
+/** The feed with Bob's portrait on screen; what was asked about Bob, in order, and how long each answer takes. */
+const openFeed = async (page: Page, { likers = [] as any[] } = {}) => {
+  await mockBluesky(page, { runningClock: true });
+  const log: string[] = [];
+  const delay = { profile: 0, posts: 0, likes: 0 };
+  const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  const actorOf = (url: string) => new URL(url).searchParams.get('actor');
+  await page.route(/app\.bsky\.actor\.getProfile\?/, async (route) => {
+    if (route.request().method() === 'OPTIONS' || ![BOB.did, BOB.handle].includes(actorOf(route.request().url())!)) return route.fallback();
+    log.push('profile asked');
+    await wait(delay.profile);
+    log.push('profile answered');
+    await route.fulfill(json({ ...BOB, createdAt: '2023-04-15T12:00:00.000Z' })).catch(() => {});
+  });
+  await page.route(/app\.bsky\.feed\.getAuthorFeed/, async (route) => {
+    if (route.request().method() === 'OPTIONS' || actorOf(route.request().url()) !== BOB.did) return route.fallback();
+    log.push('posts asked');
+    await wait(delay.posts);
+    await route.fulfill(json({ feed: PLAIN })).catch(() => {});
+  });
+  await page.route(/app\.bsky\.feed\.getLikes/, async (route) => {
+    const uri = new URL(route.request().url()).searchParams.get('uri') ?? '';
+    if (uri.endsWith('/two')) await wait(delay.likes);
+    await route.fulfill(json({ uri, likes: uri.endsWith('/two') ? likers.map((actor) => ({ actor, createdAt: NOW, indexedAt: NOW })) : [] })).catch(() => {});
+  });
+  // Bob's post is words only: a photo's social pill would read his profile at once.
+  const author = { did: BOB.did, handle: BOB.handle, displayName: BOB.displayName, avatar: BOB.avatar };
+  await page.route(/app\.bsky\.feed\.(getTimeline|getFeed)\b/, (route) => route.request().method() === 'OPTIONS' ? route.fallback()
+    : route.fulfill(json({ feed: [{ post: mockPost('words', author, 'A few words from Bob, with no picture at all.') }] })));
+  await page.addInitScript(() => localStorage.setItem('skyreels_hide_text_only', '0'));
+  await page.goto('/');
+  await expect(page.getByText('A few words from Bob').first()).toBeVisible();
+  return { log, delay };
+};
+const name = (page: Page) => page.locator('[data-active] [data-username-pill]').first();
+
+test('3 s on a post read its author\'s posts once: the card opens with its box complete, and nothing is saved on the device', async ({ page }) => {
+  const { log, delay } = await openFeed(page);
+  await page.waitForTimeout(1000);
+  expect(log.filter((l) => l === 'posts asked')).toHaveLength(0); // not yet
+  await expect.poll(() => log.filter((l) => l === 'posts asked').length, { timeout: 5000 }).toBe(1);
+  await page.waitForTimeout(2500); // read, and the app's cache saved after it
+  const saved = await page.evaluate(() => new Promise<string[]>((resolve) => {
+    const open = indexedDB.open('keyval-store');
+    open.onsuccess = () => {
+      const req = open.result.transaction('keyval').objectStore('keyval').get('skyreels_query_cache:' + localStorage.getItem('SKYREELS_ACTIVE_DID'));
+      req.onsuccess = () => resolve(req.result ? JSON.parse(req.result).clientState.queries.map((q: any) => q.queryKey.join(' ')) : []);
+    };
+  }));
+  expect(saved.length).toBeGreaterThan(0);
+  expect(saved.filter((k) => k.startsWith('authorFeed') && k.includes(BOB.did))).toEqual([]);
+  delay.posts = 5000;
+  await name(page).click();
+  await expect(card(page)).toBeVisible();
+  await expect(fact(page, 'last-post')).toContainText('3h ago', { timeout: 500 });
+  await expect(row(page, 'top')).toBeVisible({ timeout: 500 });
+  expect(log.filter((l) => l === 'posts asked')).toHaveLength(1);
+});
+
+test('their posts are asked for as the finger goes down, not after their profile', async ({ page }) => {
+  const { log, delay } = await openFeed(page);
+  delay.profile = 600;
+  await name(page).dispatchEvent('pointerdown');
+  await expect.poll(() => log.includes('posts asked')).toBe(true);
+  await name(page).click();
+  await expect(fact(page, 'last-post')).toContainText('3h ago');
+  expect(log.indexOf('posts asked')).toBeLessThan(log.indexOf('profile answered'));
+  expect(log.filter((l) => l === 'posts asked')).toHaveLength(1);
+  expect(log.filter((l) => l === 'profile asked')).toHaveLength(1);
+});
+
+test('their top post shows while who liked it is on its way; then the faces take its place', async ({ page }) => {
+  const { delay } = await openFeed(page, { likers: [LUCIA, MATEO] });
+  delay.likes = 1500;
+  await name(page).click();
+  await expect(row(page, 'top')).toContainText('1.2K likes', { timeout: 1400 });
+  await expect(row(page, 'liked-by')).toContainText('Lucia and Mateo');
+  await expect(row(page, 'top')).toHaveCount(0);
+});

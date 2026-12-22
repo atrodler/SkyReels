@@ -6,6 +6,7 @@ import { useStoreSetters, usePlayback, useAccountState } from '../../store/useAp
 import { PostActions } from './PostActions';
 import { ImageGallery } from './ImageGallery';
 import { useVideoPlayback } from '../../hooks/useVideoPlayback';
+import { useReadPostsAhead } from '../../hooks/useQueries';
 import { usePostEngagement } from '../../hooks/usePostEngagement';
 import { usePostPress } from '../../hooks/usePostPress';
 import { useThreadSwipe } from '../../hooks/useThreadSwipe';
@@ -24,6 +25,8 @@ import { SwipeHint, FocusAura, ThreadPill, ContentWarningCover, HeartBurst, Paus
 
 /** How long a post stays on screen before its author's profile is read ahead (the History waits as long). */
 const PROFILE_AHEAD_MS = 1500;
+/** The author's latest posts (the card's bottom box and glow) weigh more, 7–20 KB: read after a longer look. */
+const POSTS_AHEAD_MS = 3000;
 const STORY_DURATION = 5000;
 
 const checkHasScrolled = () => {
@@ -163,6 +166,13 @@ const FeedItem: React.FC<FeedItemProps> = ({
         const timer = setTimeout(() => { prefetchProfile(author).catch(() => {}); }, PROFILE_AHEAD_MS);
         return () => clearTimeout(timer);
     }, [isActive, isStoryMode, activePost?.author?.id, activePost?.author?.handle]);
+    const readPostsAhead = useReadPostsAhead();
+    useEffect(() => {
+        const author = activePost?.author?.id;
+        if (!isActive || isStoryMode || !author) return;
+        const timer = setTimeout(() => readPostsAhead(author), POSTS_AHEAD_MS);
+        return () => clearTimeout(timer);
+    }, [isActive, isStoryMode, activePost?.author?.id, readPostsAhead]);
 
     // Playback settings from the post menu (stored on this device, for every video).
     const playbackRate: number = isStoryMode ? 1 : (settings?.playbackRate ?? 1);

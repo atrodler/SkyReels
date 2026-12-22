@@ -18,8 +18,9 @@ Header design round 4 "A · Tight" (owner 2026-12-08, `docs/history/design/profi
 - **First row** (56 px, `[data-card-row]`), the first that applies:
   1. **Followed by** (`followed`; I don't follow them): up to 3 faces, "Lucía, Mateo and 12 more you follow" (`viewer.knownFollowers`, comes with the profile). A tap opens their Followers.
   2. **You liked** (`liked`): "3 of their latest 20" (the real number of own posts looked at) and up to 3 pictures, each opens its post.
-  3. **Post liked by** (`liked-by`): people I follow among the first 100 likes of their most liked recent post. The faces / names open "Liked by people you follow", the picture opens the post. **The only case with a request of its own** (`useLikedByFollowsQuery`), asked only when 1 and 2 don't apply; the row keeps its height meanwhile (`wait`).
+  3. **Post liked by** (`liked-by`): people I follow among the first 100 likes of their most liked recent post. The faces / names open "Liked by people you follow", the picture opens the post. **The only case with a request of its own** (`useLikedByFollowsQuery`), asked only when 1 and 2 don't apply. Meanwhile case 4 shows; if there are likes by people I follow, their faces and names fade in over it (`animate-soft-in`, 350 ms), the picture stays.
   4. **Top recent post** (`top`): "1.2K likes · 84 replies" and its picture; opens the post. No post with likes: no row.
+  - While their posts are on their way (rare since they are read ahead) the row keeps its height, empty (`wait`).
   - Someone **I already follow**: "You liked" goes before "Followed by". The order is the one of when the card opened (following from the card doesn't swap the row). My own card: only 3 and 4.
   - A text post's picture is the grid's paper with its quote mark. Posts hidden or behind a warning are never shown. Reposts don't count; the pinned post only if it is as recent as the others.
 - **Facts** (48 px, `[data-card-fact]`), worked out in `src/utils/profileFacts.ts` (unit tests) from the page of posts the card already loads for the glow: **Joined** ("Apr 2023"; under 30 days: "5 days ago" in amber), **Posts / week** (average of the last 4 weeks; "18+" when the whole page is from this week, "<1", "0"), **Last post** ("3h ago"; over 3 months: the month in amber). Never posted, or the posts can't be read: only Joined.
@@ -44,7 +45,8 @@ The card used to open with what the post knows (photo, name, handle) and fill in
 - **Read ahead**: after **1.5 s on a post** (`PROFILE_AHEAD_MS` in `FeedItem.tsx`) its author's profile is read once (`prefetchProfile` in `src/services/atp.ts`); swiping past quickly reads nothing. The social pill's own `getProfile` (media posts) fills the same memory for free.
 - **Memory only, small and short**: at most 40 people, 5 minutes (`PROFILE_CACHE_MAX`, `PROFILE_CACHE_MS`); nothing stored on disk. Emptied on follow/unfollow so counts and the follow button are never stale.
 - **Opening**: a profile known from the last 5 minutes opens the card at once, complete, with no new request. Otherwise the card **waits up to 0.9 s** (`OPEN_WAIT_MS` in `UserCardModal.tsx`) for the profile and opens with it; only on a slower connection does it open with what the post knows and fill in after.
-- The glow (from the author's posts when there is no photo) can still appear a moment later.
+- **Their latest posts too** (owner 2026-12-22: the bottom box and the glow filled in well after the card opened; measured: 0.3–0.4 s for the posts, asked only on opening, and 0.3–0.7 s for the likes). `useReadPostsAhead` in `src/hooks/useQueries.ts` reads their first page once (7–20 KB, the same query the card, the glow and the profile's grid use), after **3 s on a post** (`POSTS_AHEAD_MS` in `FeedItem.tsx`), **as the finger goes down** on the photo / handle under a post (`PostInfo`, with the profile), and on every other opening **at the same time as the profile**, not after it. Read ahead and not used, it stays in memory only (`meta.ahead`, never saved on the device), 5 minutes, at most 8 people.
+- One read of each at most: a card opened while the profile is being read shares that read (asked by DID everywhere).
 
 `tests/preload.spec.ts` (only Bob's profile is routed, checks inside `[data-user-card]`; both card tests fail without the change).
 
@@ -181,5 +183,8 @@ What the automated tests check for this part of the app, one line per test (`tes
 - A new account and one that stopped posting are said in amber
 - Never posted: only when they joined
 - A blocked account has no box
+- 3 s on a post read its author's posts once: the card opens with its box complete, and nothing is saved on the device
+- Their posts are asked for as the finger goes down, not after their profile
+- Their top post shows while who liked it is on its way; then the faces take its place
 
 <!-- behaviour-checklist:end -->

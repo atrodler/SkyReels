@@ -11,7 +11,7 @@ import ProfileCardFacts from './ProfileCardFacts';
 import ProfileSummary, { PROFILE_ACTION_BUTTON, PROFILE_ACTION_ICON, profileMainButton } from './ProfileSummary';
 import UserHandle from '../shared/UserHandle';
 import { agent, getProfile, prefetchProfile, recentProfile, type LibraryList } from '../../services/atp';
-import { useFollowMutation, useUnfollowMutation } from '../../hooks/useQueries';
+import { useFollowMutation, useReadPostsAhead, useUnfollowMutation } from '../../hooks/useQueries';
 import { profileStatusOf, hidesPosts, statsModeOf, ProfileStatusCard, MutedStrip } from './ProfileStatus';
 interface UserCardModalProps {
     user: User | null;
@@ -51,6 +51,7 @@ const UserCardModal: React.FC<UserCardModalProps> = ({ user, onClose, onOpenProf
 
     const followMutation = useFollowMutation();
     const unfollowMutation = useUnfollowMutation();
+    const readPostsAhead = useReadPostsAhead();
 
     const drawerRef = useRef<HTMLDivElement>(null);
     const scrollContainerRef = useRef<HTMLDivElement>(null);
@@ -77,6 +78,8 @@ const UserCardModal: React.FC<UserCardModalProps> = ({ user, onClose, onOpenProf
 
         let waitTimer: ReturnType<typeof setTimeout> | undefined;
         if (user) {
+            // Their posts at the same time as their profile, not after it (owner 2026-12-22).
+            if (!user.viewer?.blocking && !user.viewer?.blockedBy) readPostsAhead(user.id);
             const fill = (profile: User | null) => {
                 if (!profile || !isMounted) return;
                 setInternalUser(prev => prev ? { ...prev, ...profile, id: prev.id || profile.id } : profile);
@@ -112,7 +115,7 @@ const UserCardModal: React.FC<UserCardModalProps> = ({ user, onClose, onOpenProf
                 // Not read yet: opens when it arrives (or after OPEN_WAIT_MS, then fills in).
                 let opened = false;
                 waitTimer = setTimeout(() => { opened = true; open(null); }, OPEN_WAIT_MS);
-                prefetchProfile(user.handle || user.id).then((profile) => {
+                prefetchProfile(user.id || user.handle).then((profile) => {
                     if (opened) fill(profile);
                     else { opened = true; clearTimeout(waitTimer); open(profile); }
                 }).catch(() => { if (!opened) { opened = true; clearTimeout(waitTimer); open(null); } });
