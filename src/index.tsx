@@ -83,7 +83,7 @@ for (const key of ['selfThread', 'postSocial', 'likedByFollows']) {
 /** Never saved on the device (owner 2026-12-16: the app got slow after a while). They are per post / per search /
  *  per person and only useful while open; saved, they grew with every post seen (real posts weigh ~8 kB each) and
  *  the whole cache is turned into text on every save, on the main thread, while posts slide. */
-const NOT_SAVED = new Set(['selfThread', 'postSocial', 'likedByFollows', 'postComments', 'chatMessages', 'followers', 'following',
+const NOT_SAVED = new Set(['selfThread', 'postSocial', 'likedByFollows', 'identity', 'postComments', 'chatMessages', 'followers', 'following',
     'searchUsers', 'searchPosts', 'searchFeeds', 'hiddenPostsPreview']);
 const shouldSaveQuery = (query: Query) => defaultShouldDehydrateQuery(query) && !query.meta?.ahead && !NOT_SAVED.has(String(query.queryKey[0]));
 

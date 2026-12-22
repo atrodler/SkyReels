@@ -25,7 +25,18 @@ Header design round 4 "A · Tight" (owner 2026-12-08, `docs/history/design/profi
   - A text post's picture is the grid's paper with its quote mark. Posts hidden or behind a warning are never shown. Reposts don't count; the pinned post only if it is as recent as the others.
 - **Facts** (48 px, `[data-card-fact]`), worked out in `src/utils/profileFacts.ts` (unit tests) from the page of posts the card already loads for the glow: **Joined** ("Apr 2023"; under 30 days: "5 days ago" in amber), **Posts / week** (average of the last 4 weeks; "18+" when the whole page is from this week, "<1", "0"), **Last post** ("3h ago"; over 3 months: the month in amber). Never posted, or the posts can't be read: only Joined.
 - Not shown on a blocked / deactivated / suspended account (`hidesPosts`).
-- **Tried and rejected** (rounds 1–4): what they make, their starter pack, their hashtags, "follows you" (the button already says "Follow back"). The Network identity drawer was left as it is (owner: "por ahora").
+- **Tried and rejected** (rounds 1–4): what they make, their starter pack, their hashtags, "follows you" (the button already says "Follow back").
+
+## Network identity (owner 2026-12-22)
+
+`src/components/profile/IdentityDetailsDrawer.tsx`, opened by tapping the handle pill. Design **B improved + footer F1** (`docs/history/design/identity/options-2.png`, `options-2-signals.png`, `options-2-footer.png`; round 1 in `options-1.png`). Before, its DID, server, "24ms" and creation date were invented.
+
+- **Rows:** DID (is the account active), Handle (does it lead to this account), Personal Data Server (does it answer, who runs it), History (created; its changes). *Bluesky's moderation* is a fifth row only when Bluesky labeled who the account is (impersonation, inauthentic, scam, spam, misleading, security; `utils/identityFacts.ts`), never other services' labels.
+- **The sign on each icon:** green = checked and fine · **red = proven only** (the handle leads to another account, taken down / suspended / deleted, a Bluesky label) · amber = a true fact that proves nothing (under 30 days old, handle changed in the last 7 days, handle leading nowhere, deactivated, independent server offline) · grey = **couldn't be checked, never said as their fault** ("Couldn't check it now", "No answer", "You're offline"). A check that fails now never keeps showing its earlier answer.
+- **The notice on top only for red.** It states what is known, it accuses nobody.
+- **History** starts closed; a tap opens the dated changes. **Old handles are never shown** (someone may have changed theirs for privacy). Bluesky moving accounts between its own machines, key changes and annulled entries aren't changes.
+- **Footer:** when it was checked (a tap checks again) and "What is this?" (an open network + the link to the public record, web.plc.directory). The big "Federated Network" button is gone: it said the same for everybody.
+- **Data** (`src/services/identity.ts`, `src/hooks/useIdentity.ts`), asked only with the drawer open, kept 1 min, never saved on the device: `plc.directory/<did>/log/audit`; `resolveHandle` (a bad answer is said only if Bluesky's public service agrees); `getRepoStatus` at the person's server when Bluesky runs it. **An independent server is never contacted**: the app may only connect to Bluesky's addresses and the register (CSP in `index.html`), so Bluesky's relay is asked about it, and there are no milliseconds. A `did:web` account has no register: its history and server say so.
 
 ## Profile links (owner 2026-12-20)
 
@@ -186,5 +197,16 @@ What the automated tests check for this part of the app, one line per test (`tes
 - 3 s on a post read its author's posts once: the card opens with its box complete, and nothing is saved on the device
 - Their posts are asked for as the finger goes down, not after their profile
 - Their top post shows while who liked it is on its way; then the faces take its place
+
+**`identity.spec.ts`**
+
+- All in order: real data, a green sign on each row and no notice; nothing is asked before the drawer opens
+- The history opens with a tap; old handles are never shown
+- A handle that belongs to another account: red, with a notice on top
+- Facts to weigh (new, handle leading nowhere, deactivated) are amber, without a notice
+- A suspended account: red
+- An independent server is asked about at Bluesky's relay, never contacted
+- What can't be checked is grey, never their fault; "Check again" fills it in
+- "What is this?" explains the network and links to the public record
 
 <!-- behaviour-checklist:end -->

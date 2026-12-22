@@ -47,6 +47,7 @@ export const queryKeys = {
     selfThread: (uri: string) => ['selfThread', uri] as const,
     postSocial: (uri: string) => ['postSocial', uri] as const,
     likedByFollows: (uri: string) => ['likedByFollows', uri] as const,
+    identity: (did: string, part: 'log' | 'handle' | 'server', of?: string) => ['identity', did, part, of] as const,
 };
 
 // -- TIMELINE & FEEDS --
