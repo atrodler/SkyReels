@@ -4,9 +4,10 @@ import { followLabel } from '../../utils/followLabel';
 // ... imports ...
 import React, { useEffect, useState, useRef } from 'react';
 import { useOpeningSlide } from '../../hooks/useOpeningSlide';
-import { Icons, PUBLIC_SERVERS } from '../../constants';
-import { User } from '../../types';
+import { Icons } from '../../constants';
+import { Post, User } from '../../types';
 import ProfileGlow, { PROFILE_GLOW_HEIGHT, useGlow } from './ProfileGlow';
+import ProfileCardFacts from './ProfileCardFacts';
 import ProfileSummary, { PROFILE_ACTION_BUTTON, PROFILE_ACTION_ICON, profileMainButton } from './ProfileSummary';
 import UserHandle from '../shared/UserHandle';
 import { agent, getProfile, prefetchProfile, recentProfile, type LibraryList } from '../../services/atp';
@@ -25,6 +26,8 @@ interface UserCardModalProps {
     onUserClick?: (user: User) => void;
     onOpenLinks?: (user: User) => void;
     onOpenFollows?: (type: 'followers' | 'following', user: User) => void;
+    /** One of their posts, from the box at the bottom. */
+    onOpenPost?: (post: Post) => void;
     /** A #tag in the bio: search it. */
     onTagClick?: (tag: string) => void;
 }
@@ -33,12 +36,11 @@ interface UserCardModalProps {
  *  fills in): it opens with its bio, photo and counts instead of jumping as they arrive (owner 2026-12-18). */
 const OPEN_WAIT_MS = 900;
 
-const UserCardModal: React.FC<UserCardModalProps> = ({ user, onClose, onOpenProfileMenu, onShareProfile, onOpenIdentityDetails, onNavigateToProfile, onMessageUser, onUserClick, onOpenLinks, onOpenFollows, onTagClick, onOpenList }) => {
+const UserCardModal: React.FC<UserCardModalProps> = ({ user, onClose, onOpenProfileMenu, onShareProfile, onOpenIdentityDetails, onNavigateToProfile, onMessageUser, onUserClick, onOpenLinks, onOpenFollows, onTagClick, onOpenList, onOpenPost }) => {
     const [internalUser, setInternalUser] = useState<User | null>(null);
     const [isRendered, setIsRendered] = useState(false);
     const [isAnimating, setIsAnimating] = useState(false);
     const [isNavigating, setIsNavigating] = useState(false);
-    const [copiedDid, setCopiedDid] = useState(false);
     const [isDragging, setIsDragging] = useState(false);
 
     // Local Stats & Follow State
@@ -269,20 +271,6 @@ const UserCardModal: React.FC<UserCardModalProps> = ({ user, onClose, onOpenProf
     const profileLinks = useProfileLinks(internalUser);
     if (!isRendered || !internalUser) return null;
 
-    const cleanHandle = internalUser.handle.replace('@', '');
-    const handleParts = cleanHandle.split('.');
-    const hostServer = handleParts.length > 1 ? handleParts.slice(-2).join('.') : 'bsky.social';
-    const isCustomDomain = !PUBLIC_SERVERS.includes(hostServer);
-    const pdsHost = isCustomDomain ? cleanHandle : hostServer;
-    const didDisplay = `${internalUser.id.substring(0, 15)}...${internalUser.id.substring(internalUser.id.length - 4)}`;
-    const fullDid = internalUser.id;
-
-    const handleCopyDid = () => {
-        navigator.clipboard.writeText(fullDid);
-        setCopiedDid(true);
-        setTimeout(() => setCopiedDid(false), 2000);
-    };
-
     const currentTransform = isNavigating
         ? `translate3d(0, 0, 0)`
         : `translate3d(0, ${isAnimating ? 0 : 100}%, 0) translateY(${dragOffset}px)`;
@@ -449,33 +437,18 @@ const UserCardModal: React.FC<UserCardModalProps> = ({ user, onClose, onOpenProf
                         {status && (status.kind === 'muted'
                             ? <MutedStrip status={status} user={internalUser} onOpenList={onOpenList ? (l) => { onClose(); onOpenList(l); } : undefined} />
                             : <ProfileStatusCard compact status={status} user={internalUser} onOpenList={onOpenList ? (l) => { onClose(); onOpenList(l); } : undefined} />)}
-                        {/* Identity Info Box */}
                         {/* The box sits 12 px from the edges (the top grid's margin); its content (12 px padding + 1 px border) lines up
                             with the card's 25 px margins (owner 2026-12-09). */}
-                        <div className={`-mx-[13px] bg-[#0a0a0a]/40 rounded-2xl border border-white/5 flex flex-col overflow-hidden transition-opacity duration-[400ms] ${isNavigating ? 'opacity-0' : 'opacity-100'}`}>
-                            <div className="p-3 flex items-center justify-between border-b border-white/5">
-                                <div className="flex items-center gap-3 min-w-0">
-                                    <div className={`w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 bg-white/5 text-gray-400`}><Icons.Server size={14} /></div>
-                                    <div className="min-w-0">
-                                        <span className="text-[9px] uppercase font-bold text-gray-500 block">PDS Host</span>
-                                        <div className="text-xs font-mono text-gray-300 truncate max-w-[150px]">{pdsHost}</div>
-                                    </div>
-                                </div>
-                                <div className="flex items-center gap-1.5 text-[9px] font-bold text-gray-500 uppercase bg-white/5 px-2 py-1 rounded border border-white/5"><Icons.Globe size={10} /><span>Federated</span></div>
-                            </div>
-                            <button onClick={handleCopyDid} className="p-3 flex items-center justify-between hover:bg-white/5 transition-colors group text-left relative">
-                                <div className="flex items-center gap-3 min-w-0">
-                                    <div className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 bg-white/5 text-gray-400"><Icons.Hash size={14} /></div>
-                                    <div className="min-w-0">
-                                        <span className="text-[9px] uppercase font-bold text-gray-500 block">DID (Identity)</span>
-                                        <div className="text-xs font-mono text-gray-300 truncate max-w-[200px] opacity-80">{didDisplay}</div>
-                                    </div>
-                                </div>
-                                <div className="flex items-center gap-1.5">
-                                    {copiedDid ? <Icons.Check size={14} className="text-green-500" /> : <Icons.Copy size={14} className="text-gray-600 group-hover:text-white transition-colors" />}
-                                </div>
-                            </button>
-                        </div>
+                        {!hidesPosts(status) && (
+                            <ProfileCardFacts
+                                key={internalUser.id}
+                                user={internalUser}
+                                isMe={internalUser.id === agent.did}
+                                onOpenFollowers={() => onOpenFollows ? onOpenFollows('followers', internalUser) : handleExpandToProfile()}
+                                onOpenPost={(post) => onOpenPost?.(post)}
+                                className={`-mx-[13px] transition-opacity duration-[400ms] ${isNavigating ? 'opacity-0' : 'opacity-100'}`}
+                            />
+                        )}
                     </ProfileSummary>
                     </div>
                 </div>

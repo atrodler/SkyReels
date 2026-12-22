@@ -3,7 +3,7 @@ import { User } from '../../types';
 import { Icons } from '../../constants';
 import type { PostSocial } from '../../services/atp';
 
-const firstName = (u: User) => (u.displayName || '').trim().split(/\s+/)[0] || u.handle.split('.')[0];
+export const firstName = (u: User) => (u.displayName || '').trim().split(/\s+/)[0] || u.handle.split('.')[0];
 /** "A", "A and B", "A, B and 3 others you follow". */
 const namesLine = (people: User[], count: number) => {
     const [a, b] = people;

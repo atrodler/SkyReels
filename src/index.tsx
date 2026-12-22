@@ -76,14 +76,14 @@ for (const key of ['authorFeed', 'searchUsers', 'searchPosts', 'searchFeeds', 'p
 }
 // Two small queries per post seen (its social pill and its same-author thread): only for the post on screen, so
 // they leave memory 10 min after it was shown, not 24 h (a long session sees hundreds of posts).
-for (const key of ['selfThread', 'postSocial']) {
+for (const key of ['selfThread', 'postSocial', 'likedByFollows']) {
     queryClient.setQueryDefaults([key], { gcTime: 10 * 60 * 1000 });
 }
 
 /** Never saved on the device (owner 2026-12-16: the app got slow after a while). They are per post / per search /
  *  per person and only useful while open; saved, they grew with every post seen (real posts weigh ~8 kB each) and
  *  the whole cache is turned into text on every save, on the main thread, while posts slide. */
-const NOT_SAVED = new Set(['selfThread', 'postSocial', 'postComments', 'chatMessages', 'followers', 'following',
+const NOT_SAVED = new Set(['selfThread', 'postSocial', 'likedByFollows', 'postComments', 'chatMessages', 'followers', 'following',
     'searchUsers', 'searchPosts', 'searchFeeds', 'hiddenPostsPreview']);
 const shouldSaveQuery = (query: Query) => defaultShouldDehydrateQuery(query) && !NOT_SAVED.has(String(query.queryKey[0]));
 

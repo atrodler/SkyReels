@@ -50,9 +50,9 @@ const userCard = phone(page(`${scene('aurora')}${topBar('<span></span>')}${sheet
   <div class="w-[80px] h-[80px] rounded-full p-[2px] bg-gradient-to-tr from-white/20 to-white/5 border border-white/10 self-end">${av(P.kai, 74)}</div></div>
   <div class="flex items-center gap-2 mt-2.5">${round('MessageCircle')}<span class="flex-1 h-[34px] rounded-full bg-white text-black text-[13px] font-bold flex items-center justify-center">Follow</span>${round('Share2')}${round('Ellipsis')}</div>
   <div class="text-[12.5px] text-zinc-300 mt-2.5">Night skies, long exposures. Prints in my links.</div>
-  <div class="mt-3 rounded-[14px] bg-white/[.03] border border-white/10 divide-y divide-white/[.06]">
-    <div class="flex items-center gap-3 px-3 h-[54px]"><span class="w-8 h-8 rounded-lg bg-white/[.06] flex items-center justify-center text-zinc-400">${I('Server', 15)}</span><div class="flex-1"><div class="text-[9px] font-black tracking-[.14em] text-zinc-500">PDS HOST</div><div class="mono text-[12px]">morel.us-east.host.bsky.network</div></div></div>
-    <div class="flex items-center gap-3 px-3 h-[54px]"><span class="w-8 h-8 rounded-lg bg-white/[.06] flex items-center justify-center text-zinc-400">${I('Hash', 15)}</span><div class="flex-1"><div class="text-[9px] font-black tracking-[.14em] text-zinc-500">DID (IDENTITY)</div><div class="mono text-[12px]">did:plc:7kq3…x2vd</div></div><span class="text-zinc-500">${I('Copy', 14)}</span></div></div></div>`)}`) + dock(0));
+  <div class="mt-3 rounded-2xl bg-white/[.03] border border-white/[.08] divide-y divide-white/[.06]">
+    <div class="flex items-center gap-3 px-3 h-[56px]"><span class="flex flex-shrink-0">${[P.lucia, P.mateo, P.sofi].map((p, i) => `<span class="rounded-full ring-2 ring-[#0f0f10] flex" style="${i ? 'margin-left:-8px' : ''}">${av(p, 28)}</span>`).join('')}</span><div class="flex-1 min-w-0"><div class="text-[9px] font-bold text-gray-500 uppercase tracking-wide">Followed by</div><div class="text-[12px] text-zinc-400 truncate mt-0.5"><b class="text-white">Lucía</b>, <b class="text-white">Mateo</b> and 12 more you follow</div></div><span class="text-zinc-600">${I('ChevronRight', 15)}</span></div>
+    <div class="flex divide-x divide-white/[.06]">${[['Apr 2023', 'Joined'], ['5', 'Posts / week'], ['3h ago', 'Last post']].map(([v, l]) => `<div class="flex-1 flex flex-col items-center justify-center h-[48px]"><span class="text-[12.5px] font-bold">${v}</span><span class="text-[8px] uppercase font-bold text-gray-500 mt-0.5">${l}</span></div>`).join('')}</div></div></div>`)}`) + dock(0));
 
 // Replies tab and the Followers drawer.
 const reply = (to, parent, t, sc, likes) => `<div class="px-4 py-3 border-b border-white/[.06]"><div class="flex gap-2.5 items-start">${av(to, 26)}<div class="min-w-0 text-[12px] leading-[16px]"><span class="font-bold text-zinc-300">${to.name}</span> <span class="text-zinc-400 line-clamp-2">${parent}</span></div></div>
@@ -73,7 +73,7 @@ render(__dirname, {
   profile: ['Profile', 'A glow from the photo (fixed 420 px) behind the name, the numbers and the photo; Edit profile / Follow; the bio; the grid (pinned first, carousel and thread badges, text posts as paper cards); the eight tabs in the bar above the dock.', [
     col('My profile', '@handle pill on top, ⋯, Edit profile and Share.', mine),
     col('Someone else', '← back, Message, Follow, Share. "Follow back" when they already follow you. Their Bluesky profile links as chips under the bio (payment pages green).', theirs),
-    col('Profile card', 'A tap on someone: the card, with their server and DID.', userCard),
+    col('Profile card', 'A tap on someone: the card, with who I know that follows them.', userCard),
   ]],
   'profile-2': ['Profile: tabs and people', 'Each tab keeps the same bar (the chosen one white, with its name). Followers / Following open as a drawer, people you follow first.', [
     col('Replies tab', 'What I answered (their name first, two lines), then my reply, its picture and likes.', replies),

@@ -30,6 +30,8 @@ export interface User {
     knownFollowers?: { count: number; followers: AppBskyActorDefs.ProfileViewBasic[] };
   };
   labels?: ComAtprotoLabelDefs.Label[];
+  /** When the account was made (ISO). */
+  createdAt?: string;
   /** Bluesky answered that the account is turned off by its owner ('deactivated') or taken down by moderation
    *  ('suspended'): nothing else of it can be read (owner 2026-12-18, ProfileStatus). */
   accountStatus?: 'deactivated' | 'suspended';

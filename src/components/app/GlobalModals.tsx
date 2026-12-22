@@ -83,6 +83,7 @@ const GlobalModals: React.FC = () => {
             onUserClick={handleUserClick}
             onOpenLinks={actions.openLinks}
             onOpenFollows={actions.openFollows}
+            onOpenPost={actions.openPost}
             onTagClick={handleTagClick}
          />
          <ContextMenuDrawer

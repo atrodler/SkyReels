@@ -17,7 +17,7 @@ import {
     getSuggestedPeople,
     getSuggestedStarterPacks,
     getSelfThread,
-    getPostSocial,
+    getPostSocial, getLikedByFollows,
 } from '../services/atp';
 import { KEY_TIMELINE, KEY_AUTHOR_FEED, KEY_LIKED_POSTS } from './queryKeys';
 import { updatePostInCache } from '../utils/cacheUtils';
@@ -45,6 +45,7 @@ export const queryKeys = {
     suggestedStarterPacks: () => ['suggestedStarterPacks'] as const,
     selfThread: (uri: string) => ['selfThread', uri] as const,
     postSocial: (uri: string) => ['postSocial', uri] as const,
+    likedByFollows: (uri: string) => ['likedByFollows', uri] as const,
 };
 
 // -- TIMELINE & FEEDS --
@@ -291,6 +292,15 @@ export const usePostSocialQuery = (post: Post | null | undefined, enabled: boole
     queryKey: queryKeys.postSocial(post?.uri ?? ''),
     queryFn: () => getPostSocial(post!),
     enabled: enabled && !!post?.uri && !!post.author?.id,
+    staleTime: 5 * 60_000,
+    retry: false,
+});
+
+/** The people I follow among a post's first 100 likes (the profile card's "Post liked by"): one request. */
+export const useLikedByFollowsQuery = (uri: string | undefined, enabled: boolean) => useQuery({
+    queryKey: queryKeys.likedByFollows(uri ?? ''),
+    queryFn: () => getLikedByFollows(uri!, 1),
+    enabled: enabled && !!uri,
     staleTime: 5 * 60_000,
     retry: false,
 });
