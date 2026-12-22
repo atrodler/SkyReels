@@ -14,7 +14,7 @@ const I = (n, size = 18, sw = 2, cls = '') => {
 };
 
 const ACC = [
-  { name: 'Alejandro', handle: 'alejandro.bsky.social', g: '#60a5fa,#1d4ed8' },
+  { name: 'Lena Ortiz', handle: 'lena.bsky.social', g: '#60a5fa,#1d4ed8' },
   { name: 'SkyReels Dev', handle: 'skyreels.bsky.social', g: '#f9a8d4,#be185d' },
   { name: 'Photo Walks', handle: 'walks.eurosky.social', g: '#fcd34d,#b45309' },
 ];

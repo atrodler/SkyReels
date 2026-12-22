@@ -14,7 +14,7 @@ const I = (n, size = 18, sw = 2, cls = '') => {
 
 // Real-looking accounts (photos stand in as gradients). No invented numbers: nothing shows unread counts per account.
 const ACC = [
-  { name: 'Alejandro', user: 'alejandro', server: 'bsky.social', g: '#60a5fa,#1d4ed8' },
+  { name: 'Lena Ortiz', user: 'lena', server: 'bsky.social', g: '#60a5fa,#1d4ed8' },
   { name: 'SkyReels Dev', user: 'skyreels', server: 'bsky.social', g: '#f9a8d4,#be185d' },
   { name: 'Photo Walks', user: 'walks', server: 'eurosky.social', g: '#fcd34d,#b45309' },
 ];

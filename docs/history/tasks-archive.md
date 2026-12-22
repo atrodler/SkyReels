@@ -71,7 +71,7 @@ Every redesign below went through rounds of mockups first (`docs/history/design/
 **Previous session: Claude Code (Remote Control on the owner's PC) · 2026-11-30 → 2026-12-03 · Session 6**
 
 ### Current state of the codebase
-- Branch `testing` on GitHub (`atrodler/SkyReels`), commit `3c5cd88` + the documentation commit after it. `main` is the stable branch.
+- Branch `testing` on GitHub, commit `3c5cd88` + the documentation commit after it. `main` is the stable branch.
 - `npx tsc --noEmit` → 0 errors. Last full `npm run test:ui`: **92/92 twice** in the cloud (2026-12-03). Testing policy: related specs per change, full suite every few changes.
 - The owner tested on their phone: back navigation works "muy bien"; the faster swipe and the still long press were delivered but not yet confirmed by them.
 - How to work with the owner (Spanish, plain language, tests per change, full suite on request, local vs cloud sessions): see `CLAUDE.md` → *Working on this project*.
@@ -185,7 +185,7 @@ Tasks 1–12 and Task 19 were **verified already complete** before this session 
 - ~~DO NOT use Tailwind v4 for this codebase.~~ Superseded 2026-12-14: v4 is used with a v3-compatibility layer (`index.css`, `scripts/tailwind-v3-compat.ts`), verified class by class and with every screenshot (owner chose the latest stable).
 - **`npm run build` succeeding tells you nothing about whether the app renders.** Always visually verify in the browser after a styling change.
 - **Hard-refresh with `Ctrl+Shift+R`** after changes to `index.html` or the CSS pipeline.
-- **The codebase is on GitHub** (`atrodler/SkyReels`, branch `testing`); commit before risky changes.
+- **The codebase is on GitHub** (branch `testing`); commit before risky changes.
 - **A dev server started by Claude stops after 2 hours** (and with the session). The owner can run `npm run dev` themselves.
 - **Always scan before acting.** Tasks 1–12 and Task 19 were pre-existing — verifying saved wasted effort.
 - **When updating `sw.js`**, bump `CACHE_NAME` date string so users get fresh assets on next deploy.
