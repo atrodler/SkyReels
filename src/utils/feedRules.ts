@@ -186,6 +186,9 @@ const sourceOf = (b: SkyfeedBlock, look: FeedLookup): FeedSource[] => {
 
 const ruleOf = (b: SkyfeedBlock, look: FeedLookup): FeedRule | null => {
     if (b.type === 'regex') {
+        // An empty pattern filters nothing (every post matches it): it isn't a rule, so it isn't listed (owner
+        // 2026-12-22: "Popular Hoy (español)" has one, and its "Text pattern" opened an empty box).
+        if (!String(b.value ?? '').trim()) return null;
         const side = b.invert ? 'out' : 'only';
         const words = regexWords(b.value!);
         const where = whereOf(b.target);

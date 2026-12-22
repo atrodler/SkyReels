@@ -314,6 +314,20 @@ test('feed rules: rules of one group of sources stay with it; an apostrophe is k
   expect(r.out.map((x) => x.label)).toEqual(['Repeats']);
 });
 
+// Owner 2026-12-22: "Popular Hoy (español)" has a text pattern block with nothing in it; its "Text pattern" opened an
+// empty box. An empty pattern filters nothing, so it is not a rule; a real one is still shown as it is.
+test('feed rules: an empty text pattern is not listed; a pattern that is not words is shown as it is', async () => {
+  const { describeFeed, emptyLookup } = await import('../src/utils/feedRules');
+  const r = describeFeed({ skyfeedBuilder: { blocks: [
+    { type: 'input', inputType: 'firehose', firehoseSeconds: 86400 },
+    { type: 'regex', value: '', caseSensitive: false },
+    { type: 'regex', value: '   ', invert: true },
+    { type: 'regex', value: '[ぁ-ん]{2,}', invert: true },
+  ] } }, emptyLookup());
+  const rules = [...r.only, ...r.out, ...r.branches.flatMap((b) => [...b.only, ...b.out])];
+  expect(rules.map((x) => [x.label, x.pattern])).toEqual([['Text pattern', '[ぁ-ん]{2,}']]);
+});
+
 test('My Feeds: a feed unpinned there is stored on Bluesky and stays unpinned when the app opens again', async ({ page }) => {
   const { state } = await mockBluesky(page) as any;
   await page.goto('/');
