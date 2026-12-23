@@ -89,6 +89,3 @@ Built with React, TypeScript, Vite, Tailwind CSS, TanStack Query, hls.js, Capaci
 ## Credits
 
 The fonts and the flag drawings are the work of others; their licenses are in [`public/fonts/LICENSES.txt`](public/fonts/LICENSES.txt).
-
-<!-- Development branch only (removed in main): -->
-> **Development branch:** work happens on `testing`; `main` is the stable branch. Before working on the code, read [`CLAUDE.md`](CLAUDE.md) (how to work on it, and how the tests in `tests/` run) and the handoff at the top of [`TASKS.md`](TASKS.md).

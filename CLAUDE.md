@@ -92,7 +92,7 @@ The owner writes in Spanish: answer in Spanish, in plain language (they are not 
 
 - **Tests per change, full suite periodically** (owner's decision 2026-12-03). After each change run `npx tsc --noEmit` + only the related spec(s) and screenshots, e.g. `npm test -- swipe --project=mobile` or `npm test -- visual -g "settings" --project=mobile`. Run the full `npm run test:ui` **only when the owner confirms it** (owner 2026-12-09: it takes long and uses a lot of the usage limit); suggest it every several changes and before anything goes to `main`, but ask first. (The modernization plan's exception, a full run after each phase without asking, ended with the plan: `docs/history/modernization-1.0.md`, finished 2026-12-19.) Their PC is slow (full suite 11–20 min there); in the cloud the whole `test:ui` takes ~30 min, or ~12 min with `PW_WORKERS=3` (rerun a failed timing test alone).
 - **They care most about the UI not breaking.** Check the related screenshots/tests before and after; never update screenshots without reviewing the diff.
-- **Git:** work and push on `testing` only; `main` only when the owner asks. **Never lose work:** in a cloud session, commit and push to `testing` after each finished, verified change without asking (the container is deleted after inactivity) and tell the owner to `git pull origin testing`. End every finished task with one short line confirming it, e.g. "✅ Subido a `testing` (commit `abc1234`)" — the owner wants that confirmation every time. In a local session, remind them to push before leaving.
+- **Git:** work and push on `testing` only; `main` only when the owner asks. To update `main`: `bash scripts/update-main.sh --push` (owner 2026-12-23: `main` is `testing` minus the files and folders listed in that script, never with code changes of its own; without `--push` it only shows what it would do). **Never lose work:** in a cloud session, commit and push to `testing` after each finished, verified change without asking (the container is deleted after inactivity) and tell the owner to `git pull origin testing`. End every finished task with one short line confirming it, e.g. "✅ Subido a `testing` (commit `abc1234`)" — the owner wants that confirmation every time. In a local session, remind them to push before leaving.
 - **Two ways of working** (decided 2026-12-03):
   - *Local (Remote Control session on their PC):* git, `npm install`, `npm run dev`. They test on their phone at `http://<PC IP>:3000`. A dev server started by Claude stops after 2 hours: say so, and give them `npm run dev` to run themselves.
   - *Cloud session (Anthropic servers):* code changes and tests, then push to `testing`; the owner runs `git pull origin testing` (+ `npm install` if dependencies changed) on the PC to try it. Don't work in both places at once.
@@ -208,7 +208,7 @@ worker/         Cloudflare's worker (Sign in with Bluesky metadata)
 scripts/        build step (tailwind-v3-compat.ts) and the icon generator
 android/        the Android app (Capacitor)
 tests/          everything for testing (testing branch only)
-docs/           specs/ (kept in main) · plans/ · history/ · design/ (testing only)
+docs/           specs/ · design/ · plans/, history/, demo/ (testing only: scripts/update-main.sh)
 ```
 
 A new component goes in the folder of the part of the app it belongs to; one used by several parts goes in `shared/`.
