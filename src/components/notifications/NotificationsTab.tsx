@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect, useRef, forwardRef, useImperativeHandle, useMemo } from 'react';
 import { swipeShouldClose, type SwipeSample } from '../../utils/swipeClose';
 import { useGestures } from '../../hooks/useGestures';

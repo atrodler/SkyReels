@@ -1,4 +1,3 @@
-import React from 'react';
 import FeedItem from './FeedItem';
 import { RefreshIndicator } from '../shared/RefreshIndicator';
 import { Icons } from '../../constants';

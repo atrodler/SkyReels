@@ -1,4 +1,3 @@
-
 import React, { useEffect, useState } from 'react';
 import { useOpeningSlide } from '../../hooks/useOpeningSlide';
 

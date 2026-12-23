@@ -2,9 +2,9 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useOpeningSlide } from '../../hooks/useOpeningSlide';
 import { useSheetDrag } from '../../hooks/useSheetDrag';
 import { useIdentity } from '../../hooks/useIdentity';
-import { Icons, type IconType } from '../../constants';
+import { handleServer, Icons, type IconType } from '../../constants';
 import { User } from '../../types';
-import { handleServer, hostOf, isBlueskyHost, type AccountState } from '../../services/identity';
+import { hostOf, isBlueskyHost, type AccountState } from '../../services/identity';
 import { blueskyLabel, CHANGE_TEXT, dayText, isNewAccount, isRecentChange, shortDid } from '../../utils/identityFacts';
 
 interface IdentityDetailsDrawerProps {

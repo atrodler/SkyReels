@@ -176,7 +176,7 @@ export const useFollowMutation = () => {
 
             return { previousProfile };
         },
-        onError: (err, did, context) => {
+        onError: (_err, did, context) => {
             if (context?.previousProfile) {
                 queryClient.setQueryData(queryKeys.profile(did), context.previousProfile);
             }
@@ -214,9 +214,8 @@ export const useLikeMutation = () => {
 
             return { previousTimeline };
         },
-        onError: (err, { uri }, context) => {
-            // Rollback on failure. A robust implementation would snapshot EVERY query, 
-            // but for simplicity we'll just invalidate to force a refetch if it fails.
+        onError: () => {
+            // Every list may hold this post: they are asked again instead of undoing the like in each one.
             queryClient.invalidateQueries({ queryKey: [KEY_TIMELINE] });
             queryClient.invalidateQueries({ queryKey: [KEY_AUTHOR_FEED] });
         }

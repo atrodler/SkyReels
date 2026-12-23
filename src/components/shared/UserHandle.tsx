@@ -1,6 +1,5 @@
-
 import React from 'react';
-import { PUBLIC_SERVERS } from '../../constants';
+import { handleServer } from '../../constants';
 import { useHideVerificationBadges } from '../../hooks/usePreferences';
 
 interface UserHandleProps {
@@ -13,18 +12,10 @@ interface UserHandleProps {
 
 const CHECK_PATH = "M20 6L9 17l-5-5";
 
-const VERIFIED_ON_PUBLIC = [
-    'sky.walker.bsky.social',
-    'pixel.artist.mastodon.social',
-    'official.admin.social.co',
-    'skywalker.bsky.social',
-    'pixel-artist.atm.blue'
-];
-
 const formatTimeShort = (ts: string) => {
     if (!ts) return '';
     
-    // Handle relative strings (common in mocks or pre-formatted data)
+    // Already written as "10m ago"
     if (typeof ts === 'string' && ts.includes('ago')) {
         let short = ts.replace(' ago', '');
         short = short.replace(' hours', 'h').replace(' hour', 'h');
@@ -56,12 +47,11 @@ const formatTimeShort = (ts: string) => {
 const UserHandle: React.FC<UserHandleProps> = ({ handle, variant = 'default', timestamp, size }) => {
   const sm = size === 'sm';
   const cleanHandle = handle.replace('@', '');
-  const hostServer = PUBLIC_SERVERS.find(server => cleanHandle.endsWith(server));
+  const hostServer = handleServer(cleanHandle);
   
   const hideBadges = useHideVerificationBadges();
-  const isVerified = !hideBadges && (hostServer
-    ? VERIFIED_ON_PUBLIC.includes(cleanHandle)
-    : true);
+  // The check means the handle is the person's own domain; Bluesky writes "handle.invalid" when it doesn't check out.
+  const isVerified = !hideBadges && !hostServer && cleanHandle !== 'handle.invalid';
 
   const textClass = `${sm ? 'text-[10px] truncate' : 'text-[11px]'} font-bold leading-none tracking-wide text-white drop-shadow-sm pb-px`;
   
@@ -102,8 +92,6 @@ const UserHandle: React.FC<UserHandleProps> = ({ handle, variant = 'default', ti
             <div className={`${sm ? 'pl-1.5 pr-2 flex-shrink-0' : 'pl-1.5 pr-2.5'} h-full flex items-center justify-center`}>
                 <span className={`${sm ? 'text-[10px]' : 'text-[11px]'} font-bold leading-none tracking-wide text-emerald-400 pb-px`}>{hostServer}</span>
             </div>
-
-            {isVerified && <VerifiedBadgeSegment />}
         </div>
         
         {timeString && (

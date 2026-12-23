@@ -1,5 +1,5 @@
 import { agent } from './atp';
-import { PUBLIC_SERVERS } from '../constants';
+import { handleServer } from '../constants';
 
 /**
  * What the Network identity drawer shows (docs/specs/profile.md, *Network identity*): read at the source, never
@@ -50,8 +50,6 @@ export interface IdentityLog {
 
 export const hostOf = (url: string | undefined) => (url ?? '').replace(/^https?:\/\//, '').replace(/\/.*$/, '');
 export const isBlueskyHost = (host: string) => host === 'bsky.social' || host.endsWith('.bsky.network');
-/** The public service that gives this handle ("bsky.social"), or undefined for someone's own domain. */
-export const handleServer = (handle: string) => PUBLIC_SERVERS.find((s) => handle.endsWith(`.${s}`));
 
 /** Reads an account's log: its state now and what changed on the way. */
 export const readLog = (entries: LogEntry[]): IdentityLog => {

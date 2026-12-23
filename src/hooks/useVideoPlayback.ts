@@ -1,5 +1,4 @@
 import { useEffect, useRef } from 'react';
-// @ts-ignore
 import type Hls from 'hls.js';
 import { loadHls } from '../utils/loadHls';
 import { watchEndStall } from '../utils/endStall';
@@ -12,7 +11,6 @@ interface UseVideoPlaybackOptions {
     isActive: boolean;
     isPaused: boolean;
     isScrubbing: boolean;
-    isStoryMode: boolean;
     shouldRenderVideo: boolean;
     /** Settings → playback speed (1 = normal). */
     playbackRate?: number;
@@ -42,7 +40,6 @@ export const useVideoPlayback = ({
     isActive, 
     isPaused, 
     isScrubbing, 
-    isStoryMode,
     shouldRenderVideo,
     playbackRate = 1,
     quality = 'auto',

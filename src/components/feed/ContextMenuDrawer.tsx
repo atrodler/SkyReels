@@ -1,4 +1,3 @@
-// ... imports ...
 import React, { useState, useEffect, useRef } from 'react';
 import { openTranslation } from '../../utils/translate';
 import { useOpeningSlide } from '../../hooks/useOpeningSlide';
@@ -288,10 +287,6 @@ const ContextMenuDrawer: React.FC<ContextMenuDrawerProps> = ({ isOpen, onClose, 
     }, [isOpen]);
     useOpeningSlide(isOpen && isRendered, isAnimating, setIsAnimating);
     useSheetDrag(drawerRef, isRendered, onClose);
-
-    // ... (rest of drag handlers and action functions remain same) ...
-
-
 
     // The notice shows at the top right on its own (services/notices.ts), so the menu can close at once.
     const showToast = (message: string, close = true) => {

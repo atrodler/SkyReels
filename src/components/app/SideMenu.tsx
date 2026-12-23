@@ -1,4 +1,3 @@
-
 import React, { useState, useRef, forwardRef, useImperativeHandle, useEffect } from 'react';
 import { Icons, type IconType } from '../../constants';
 import { User, Feed } from '../../types';
@@ -21,7 +20,6 @@ interface SideMenuProps {
     onFeedInfo?: (feed: Feed) => void;
     settings?: AppSettings;
     onSettingChange?: (id: string, value?: unknown) => void;
-    onDiscoverFeeds?: () => void;
     onManageFeeds?: () => void;
     onOpenLibrary?: () => void;
     feeds?: Feed[];
@@ -110,7 +108,6 @@ const SideMenu = forwardRef<HTMLDivElement, SideMenuProps>(({
     onSearchNavigate, 
     onOpenSettings,
     onManageFeeds,
-    onDiscoverFeeds,
     onOpenSearch,
     currentUser,
     unreadMessages = 0
@@ -145,7 +142,7 @@ const SideMenu = forwardRef<HTMLDivElement, SideMenuProps>(({
       if (diff < 0) setInternalDragX(diff);
   };
 
-  const handleTouchEnd = (e: React.TouchEvent) => {
+  const handleTouchEnd = () => {
       setIsDragging(false);
       dragStartRef.current = null;
       if (menuRef.current) menuRef.current.style.transition = ''; 

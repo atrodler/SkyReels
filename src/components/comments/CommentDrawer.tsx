@@ -1,6 +1,4 @@
-
 import { notify } from '../../services/notices';
-// ... existing imports ...
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { scrollersBetween } from '../../hooks/useSheetDrag';
 import { useKeyboardInset } from '../../hooks/useKeyboardInset';
@@ -37,9 +35,6 @@ interface CommentDrawerProps {
     onOpenPost?: (post: Post) => void;
 }
 
-
-
-
 /** A photo or video waiting to be sent with a reply. */
 interface Attachment { file: File; preview: string; alt: string; kind: 'image' | 'video'; size?: { width: number; height: number } }
 
@@ -56,7 +51,6 @@ const videoSize = (src: string): Promise<{ width: number; height: number } | und
 interface CommentItemProps {
     comment: Comment;
     isParent?: boolean;
-    isReply?: boolean;
     isLast?: boolean;
     onReply: (comment: Comment) => void;
     onViewThread: (comment: Comment) => void;
@@ -116,7 +110,6 @@ const ViewRepliesCurve: React.FC<{ onOpen: () => void }> = ({ onOpen }) => (
 const CommentItem: React.FC<CommentItemProps> = ({
     comment,
     isParent,
-    isReply,
     isLast,
     onReply,
     onViewThread,
@@ -424,7 +417,7 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
             setIsRendered(true);
             setDragOffset(0);
 
-            const postUri = post?.uri || 'mock';
+            const postUri = post?.uri ?? '';
             const focus = commentFocus;
             if (lastPostUriRef.current !== postUri || focus) {
                 if (focus) setCommentFocus(null);
@@ -454,7 +447,7 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
                     threadPostRef.current = { uri: post.uri, cid: post.cid };
                     openingLevelsRef.current = null;
                     const load = async () => {
-                        const real = !!post.uri && !post.uri.includes('mock');
+                        const real = !!post.uri;
                         const sort = threadSortRef.current;
                         // A reply (e.g. saved, or opened from a profile): its whole thread from the first
                         // post, opened down to it and its own replies; back goes up one level at a time.
@@ -507,7 +500,7 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
                 // Opened again on the same post: read its replies again (new ones, ones the first load
                 // missed), keeping the open levels.
                 const thread = threadPostRef.current;
-                if (!wasOpenRef.current && thread && !thread.uri.includes('mock')) {
+                if (!wasOpenRef.current && thread) {
                     getPostComments(thread.uri, threadSortRef.current).then((res) => {
                         if (lastPostUriRef.current !== postUri || !res.comments.length) return;
                         setRootComments(res.comments);
@@ -562,7 +555,6 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
     useOpeningSlide(isOpen && isRendered, isAnimating, setIsAnimating);
     const keyboard = useKeyboardInset(isOpen) > 0;
 
-    // ... (auto-expanding textarea effect) ...
     useEffect(() => {
         if (inputRef.current) {
             inputRef.current.style.height = 'auto';
@@ -728,7 +720,7 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
         setGif(null);
         setGifAltEditing(false);
         setReplyingTo(null);
-        if (!post.uri || post.uri.includes('mock')) return;
+        if (!post.uri) return;
         setIsSending(true);
         try {
             // No reply chosen: an answer to the post whose replies are the first level.
@@ -954,7 +946,6 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
                 onTouchEnd={handleTouchEnd}
                 onTouchCancel={() => { dragModeRef.current = null; setIsDragging(false); setDragOffset(0); }}
             >
-                {/* ... Drawer Content ... */}
                 <div className="drawer-header flex-shrink-0 flex flex-col pt-3 pb-1 bg-[#1a1a1a] border-b border-white/5 cursor-grab active:cursor-grabbing z-20">
                     <div className="w-10 h-1 bg-white/20 rounded-full mb-3 mx-auto" />
                     <div className="px-5 w-full flex items-center justify-between h-8">
@@ -1058,7 +1049,7 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
                             </div>
                         </div>
 
-                        {navigationStack.map((parent, idx) => {
+                        {navigationStack.map((parent) => {
                             const filteredReplies = visible(parent.replies || []);
                             return (
                                 <div key={parent.id} className="w-full flex-shrink-0 h-full flex flex-col border-l border-white/5">
@@ -1072,7 +1063,7 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
                                         style={{ WebkitOverflowScrolling: 'touch' }}
                                     >
                                         <div className="pb-32 pt-2">
-                                            {renderLevel(parent.id, filteredReplies, (_c, i, all) => ({ isReply: true, isLast: i === all.length - 1, showLine: true }))}
+                                            {renderLevel(parent.id, filteredReplies, (_c, i, all) => ({ isLast: i === all.length - 1, showLine: true }))}
                                             {hasUnloadedReplies(parent) && (
                                                 <div data-replies-loading className="flex justify-center py-6 opacity-30"><Icons.Loader2 className="animate-spin" size={16} /></div>
                                             )}
@@ -1084,7 +1075,6 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
                     </div>
                 </div>
 
-                {/* ... Footer ... */}
                 <div data-reply-bar className={`px-2.5 py-2 bg-[#0a0a0a] border-t border-white/5 ${keyboard ? 'pb-2' : 'pb-8'} flex-shrink-0 z-50`}>
                     {replyingTo && (
                         <div className="mb-2 px-3 py-1.5 bg-blue-600/20 rounded-xl flex items-center justify-between animate-slide-up">

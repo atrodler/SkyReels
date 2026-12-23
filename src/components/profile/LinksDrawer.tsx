@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useOpeningSlide } from '../../hooks/useOpeningSlide';
 import { useExpandableSheet, SHEET_FULL_HEIGHT } from '../../hooks/useExpandableSheet';

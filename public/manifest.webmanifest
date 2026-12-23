@@ -1,7 +1,7 @@
 {
   "name": "SkyReels",
   "short_name": "SkyReels",
-  "description": "A beautiful Bluesky video client",
+  "description": "A full-screen, swipe-through client for Bluesky",
   "start_url": "/",
   "display": "standalone",
   "orientation": "portrait",

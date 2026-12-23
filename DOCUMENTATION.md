@@ -2,7 +2,7 @@
 
 This is the technical reference for SkyReels: how the app is built, where each thing lives and how the parts work together. How each screen must **look and behave** (the decided design) is in [`docs/specs/`](docs/specs/). Read the relevant spec before changing a part of the app, and update it afterwards.
 
-Last full revision: 2026-12-19.
+Last full revision: 2026-12-19. Checked for 1.0 beta: 2026-12-23.
 
 ## Contents
 
@@ -53,7 +53,6 @@ Last full revision: 2026-12-19.
 
 | Variable | Default | Use |
 |---|---|---|
-| `VITE_BSKY_SERVICE` | `https://bsky.social` | The server used for App Password sign-in |
 | `VITE_KLIPY_API_KEY` | the app's own key | Replaces the KLIPY key for GIFs |
 | `ANALYZE` | — | `npm run analyze` sets it to write `dist/stats.html` |
 
@@ -98,16 +97,15 @@ Imports between folders are relative today. The alias `@` resolves to `src/` (in
 
 `src/index.tsx` does the following, in order:
 
-1. Checks the environment variables (`validateEnv`).
-2. Creates the `QueryClient`:
+1. Creates the `QueryClient`:
    - `staleTime` 5 min, `gcTime` 24 h, `retry: 1`, no refetch on window focus.
    - On a 429 (rate limit), the one retry waits until Bluesky's `ratelimit-reset`, at most 30 s.
    - Lists seen only while open (a profile's posts, search, comments, followers, a chat) leave memory 30 min after they were last shown.
    - The two small per-post queries (`selfThread`, `postSocial`) leave memory after 10 min.
-3. Sets up the saved cache (§13): one IndexedDB entry per account. Lists are saved with their first page only, except the Home feed being resumed. Some queries are never saved. Dates survive the save.
-4. Deletes caches that belong to no signed-in account (`forgetOtherCaches`).
-5. Listens for `vite:preloadError`. When a part of an old version is gone, the page reloads once into the new version (`utils/newVersion.ts`).
-6. Renders:
+2. Sets up the saved cache (§13): one IndexedDB entry per account. Lists are saved with their first page only, except the Home feed being resumed. Some queries are never saved. Dates survive the save.
+3. Deletes caches that belong to no signed-in account (`forgetOtherCaches`).
+4. Listens for `vite:preloadError`. When a part of an old version is gone, the page reloads once into the new version (`utils/newVersion.ts`).
+5. Renders:
    ```
    React.StrictMode
      └── ErrorBoundary
@@ -115,7 +113,7 @@ Imports between folders are relative today. The alias `@` resolves to `src/` (in
                  └── AppStoreProvider       (src/store/useAppStore.tsx)
                        └── App              (src/App.tsx, which also provides src/store/appContext.tsx)
    ```
-7. Registers `public/sw.js`, the service worker.
+6. Registers `public/sw.js`, the service worker.
 
 Inside App, `useAppInitialization` then does three things:
 - resumes the saved session, or shows the login overlay;
@@ -243,8 +241,9 @@ Types defined elsewhere:
 | `backNavigation.ts` | The back history (§14). |
 | `capacitor.ts` | Android bridge: status bar, splash screen, haptics, the hardware back button. Every function does nothing in a browser. |
 | `deviceIds.ts` | The device and session ids that Bluesky's app sends with each request. |
-| `env.ts` | Environment variables, with checks and defaults. |
-| `logger.ts` | One place for error logging. |
+| `env.ts` | The optional environment variable. |
+| `identity.ts` | The Network identity drawer: the account's public record, whose the handle is, its server. |
+| `logger.ts` | Errors in the browser's console. Nothing is sent anywhere. |
 
 ---
 
@@ -424,7 +423,7 @@ The TanStack Query cache is saved to IndexedDB with `idb-keyval`.
 - **One saved cache per account:** `skyreels_query_cache:<did>` (`utils/queryCache.ts`).
 - Saved at most once a second.
 - Lists are saved with their first page only. The Home feed being resumed keeps its pages up to the post on screen, plus one more.
-- Never saved: per-post and per-search queries (`selfThread`, `postSocial`, `postComments`, `chatMessages`, `followers`, `following`, `search*`). When they were saved, the app got slower over time.
+- Never saved: per-post and per-search queries (`selfThread`, `postSocial`, `likedByFollows`, `identity`, `postComments`, `chatMessages`, `followers`, `following`, `search*`). When they were saved, the app got slower over time.
 - Changing `PERSIST_BUSTER` in `index.tsx` discards every saved cache.
 
 ### Device storage
@@ -438,7 +437,7 @@ The TanStack Query cache is saved to IndexedDB with `idb-keyval`.
 
 - Pre-caches the app shell, icons and an offline page.
 - **Pages:** network first, then the cached `index.html`, then `offline.html`.
-- **Files:** cache first, updated from the network. An HTML answer is never stored in place of a missing file (a part of an old version).
+- **Files with a hash in their name** (`/assets/`): the kept copy first. **Every other file** (fonts, icons, manifest): the network first, the kept copy only offline. An HTML answer is never stored in place of a missing file (a part of an old version).
 - Bluesky's API is never cached.
 - The text-post fonts have their own cache, managed by `utils/textFonts.ts`.
 
@@ -469,7 +468,7 @@ Details and rules: `docs/specs/navigation.md`.
 - `scripts/tailwind-v3-compat.ts` (a PostCSS step in `vite.config.ts`) turns v4's translate / scale / rotate, `space-*` / `divide-*`, transitions and drop shadows back into v3's CSS.
 - When two classes on one element set the same thing, keep only one: their order in the CSS is not guaranteed.
 
-**Fonts** are bundled in `public/fonts/fonts.css`: Inter, JetBrains Mono, Newsreader and Noto Color Emoji. Text-post styles download their own fonts once.
+**Fonts** are bundled in `public/fonts/fonts.css`: Inter, JetBrains Mono, Newsreader and the country flags of Twemoji (licenses in `public/fonts/LICENSES.txt`). Text-post styles download their own fonts once.
 
 ### Conventions
 

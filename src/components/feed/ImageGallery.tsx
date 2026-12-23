@@ -1,9 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { SWIPE_SLOP_PX } from '../../config';
 import { feedImageSrc } from '../../utils/imageSize';
-import { Icons } from '../../constants';
 
-/** A thread's dots: one per post, the shown one white (owner 2026-12-15: dots only, no numbers or icons). */
 /** A thread's dots (design "A", owner 2026-12-15, docs/history/design/round-12-15/thread-pill.png): the post on screen is a
  *  small **blue** pill with its number, so it never looks like a carousel's (white) one. */
 export const ThreadDots: React.FC<{ count: number; index: number }> = ({ count, index }) => (

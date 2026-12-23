@@ -1,5 +1,3 @@
-
-// ... imports ...
 import React, { useState, useEffect, useRef } from 'react';
 import { useOpeningSlide } from '../../hooks/useOpeningSlide';
 import { useSheetDrag } from '../../hooks/useSheetDrag';

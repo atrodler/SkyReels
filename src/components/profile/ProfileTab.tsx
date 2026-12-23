@@ -92,9 +92,6 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
         restore: (rect) => setAvatarRect(rect ?? null),
     });
 
-    // Touch gesture state removed - horizontal swipe is handled by the parent scroll container
-    // const [isFocusLocked, setIsFocusLocked] = useState(false); // This line was moved to props
-
     const [feeds, setFeeds] = useState<Awaited<ReturnType<typeof getActorFeeds>>>([]);
     const [lists, setLists] = useState<Awaited<ReturnType<typeof getActorLists>>>([]);
     const [starterPacks, setStarterPacks] = useState<StarterPackInfo[]>([]);
@@ -199,7 +196,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
         }
     };
 
-    const handleAvatarClick = (e: React.MouseEvent) => {
+    const handleAvatarClick = () => {
         if (avatarRef.current) {
             const rect = avatarRef.current.getBoundingClientRect();
             setAvatarRect(rect);

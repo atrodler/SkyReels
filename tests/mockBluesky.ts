@@ -7,7 +7,6 @@ const at = (minutesAgo: number) => new Date(NOW.getTime() - minutesAgo * 60_000)
 
 const profile = (n: number, handle: string, displayName: string) => ({
   $type: 'app.bsky.actor.defs#profileViewDetailed',
-  // Must not contain "mock": CommentDrawer skips the API for such URIs.
   did: `did:plc:testuser${n}`,
   handle,
   displayName,

@@ -32,7 +32,6 @@ import { loadFeedsTopic, addCounts, uniqueBy, saveFeedsTopic } from './searchDat
 import { FeedCard } from './FeedCard';
 import { ExploreGlow, exploreTileSpan, ExploreGridItem } from './ExploreGrid';
 
-// ... interfaces
 
 const getSearchHistoryUser = (did: string) => getSearchHistory().find((e): e is Extract<ReturnType<typeof getSearchHistory>[number], { kind: 'user' }> => e.kind === 'user' && e.did === did);
 
@@ -53,15 +52,12 @@ const SUB_TAB_TRANSITION = `translate ${TAB_SWIPE_SETTLE_MS}ms cubic-bezier(0.32
 
 interface SearchTabProps {
     isAuthenticated: boolean;
-    onOpenMenu?: () => void;
-    onOpenNotifications?: () => void;
     activeTab: SubTab;
     onTabChange: (tab: SubTab) => void;
     shouldFocusSearch?: boolean;
     onSearchFocusHandled?: () => void;
     externalSearchQuery?: string;
     onExternalSearchHandled?: () => void;
-    onPostClick?: (post: Post) => void;
     onFeedClick?: (feed: Feed) => void;
     savedFeeds?: Feed[];
     isDrawerOpen?: boolean;
@@ -77,15 +73,12 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
     {
         isAuthenticated,
         isOnScreen,
-        onOpenMenu,
-        onOpenNotifications,
         activeTab,
         onTabChange,
         shouldFocusSearch,
         onSearchFocusHandled,
         externalSearchQuery,
         onExternalSearchHandled,
-        onPostClick,
         onFeedClick,
         savedFeeds,
         isDrawerOpen,

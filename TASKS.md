@@ -95,7 +95,6 @@ Planned as **round 1.1** in `docs/history/modernization-1.0.md` (owner 2026-12-1
 - **Reproduce before fixing, and check that a test can fail.** Several "confirmed" bugs and passing tests turned out to be test mistakes. Look at the screenshots, not only pass/fail.
 - **Files without a hash in their name must not be served cache-first** by `public/sw.js`: a new version would never reach the phone.
 - **A colour font can "load" and still draw nothing**: Chrome doesn't draw OpenType-SVG colour fonts (only COLR/CBDT). `document.fonts.check` says yes anyway: check the pixels.
-- **CommentDrawer loads nothing when the post URI contains "mock"** (an old guard; it shows an empty thread, never invented comments) — keep that word out of test data.
 - **A busy computer delivers synthetic touch events late** (up to seconds); `tests/swipe.spec.ts` measures real timing and retries. CDP `Input.dispatchTouchEvent` ignores the `timestamp` you pass.
 - **Browsers don't let you change scroll-snap speed**; `useSwipePager` turns it off during a touch gesture and animates the settle.
 - **`will-change: transform` drawers can keep text rasterized mid-animation**: transitions are disabled in tests for stable screenshots.
@@ -124,6 +123,7 @@ Planned as **round 1.1** in `docs/history/modernization-1.0.md` (owner 2026-12-1
 - **After a scripted edit, read the diff**: a text that appears twice in a file can be replaced in the wrong place.
 
 ## Recently done
+- 2026-12-23: Clean-up for 1.0 beta (`1.0.0-beta.1`): README rewritten; sample-data leftovers out (invented "verified" accounts, a check mark on `handle.invalid`, the "mock" guard that could leave a real post without replies); unused code and an option that did nothing (`VITE_BSKY_SERVICE`) out; unused names are now an error; the fonts' licenses in `public/fonts/LICENSES.txt`.
 - 2026-12-22: The Network identity drawer shows real data (it was invented), a sign on each row, a notice only when something is proven wrong, the account's history, and a thin footer instead of "Federated Network" (`docs/specs/profile.md`, *Network identity*).
 - 2026-12-22: The profile card's bottom box no longer fills in late (owner): the author's latest posts are read ahead (3 s on a post, or as the finger goes down; memory only), at the same time as the profile, and the top post shows while its likes are asked for. Spec: `profile.md`, *The card opens complete*.
 - 2026-12-22: The profile card's bottom box says what ties me to that person (people I follow who follow them → posts of theirs I liked → people I follow who liked their top recent post → that post) and Joined · Posts / week · Last post, instead of PDS host / DID (owner's pick: round 5, `docs/history/design/profile-card/`). Spec: `profile.md`, *The card's bottom box*.

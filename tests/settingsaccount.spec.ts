@@ -77,7 +77,7 @@ test('password: a code by email, then the new password', async ({ page }) => {
   await row(page, 'Change Password').click();
   await expect(settings(page).getByRole('textbox', { name: 'Email of your account' })).toHaveValue('mock@mock.test');
   await settings(page).getByRole('button', { name: 'Send code' }).click();
-  expect(wrote(state, 'com.atproto.server.requestPasswordReset')[0].body).toEqual({ email: 'mock@mock.test' });
+  await expect.poll(() => wrote(state, 'com.atproto.server.requestPasswordReset')[0]?.body).toEqual({ email: 'mock@mock.test' });
   await settings(page).getByRole('textbox', { name: 'Code from the email' }).fill('ABCDE-12345');
   await settings(page).getByLabel('New password').fill('a-new-password');
   await settings(page).getByRole('button', { name: 'Save' }).click();

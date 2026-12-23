@@ -211,7 +211,7 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
    }, []);
 
    const [accounts, setAccounts] = useState<User[]>([]);
-   const [switchAccountFn, setSwitchAccountFn] = useState<((did: string) => Promise<void>)>(() => async (did: string) => { console.warn("switchAccount not initialized"); });
+   const [switchAccountFn, setSwitchAccountFn] = useState<((did: string) => Promise<void>)>(() => async () => { console.warn("switchAccount not initialized"); });
 
    // Four contexts, so a component reads only the part it needs and draws again only when that part changes
    // (round 1.1 phase C): the setters never change; drawers / menus / what they show; playback; settings and accounts.

@@ -1,7 +1,5 @@
-
 import { useProfileLinks } from '../../hooks/useProfileLinks';
 import { followLabel } from '../../utils/followLabel';
-// ... imports ...
 import React, { useEffect, useState, useRef } from 'react';
 import { useOpeningSlide } from '../../hooks/useOpeningSlide';
 import { Icons } from '../../constants';
@@ -141,7 +139,6 @@ const UserCardModal: React.FC<UserCardModalProps> = ({ user, onClose, onOpenProf
     }, [user]);
     useOpeningSlide(!!user && isRendered, isAnimating, setIsAnimating);
 
-    // ... (rest of component remains same) ...
     // Touch that began on scrolled content: once the content reaches its top
     // and the finger keeps going down, the card follows it (see useSheetDrag).
     const pendingDragYRef = useRef<number | null>(null);
@@ -187,7 +184,7 @@ const UserCardModal: React.FC<UserCardModalProps> = ({ user, onClose, onOpenProf
         setDragOffset(deltaY);
     };
 
-    const handleTouchEnd = (e: React.TouchEvent) => {
+    const handleTouchEnd = () => {
         pendingDragYRef.current = null;
         if (!isDragging || isNavigating) return;
         setIsDragging(false);
@@ -306,7 +303,6 @@ const UserCardModal: React.FC<UserCardModalProps> = ({ user, onClose, onOpenProf
                 onTouchEnd={handleTouchEnd}
                 onTouchCancel={handleTouchCancel}
             >
-                {/* ... Content ... */}
                 {/* Under the card (dragged up, or growing to the full profile): solid, the card's own black, never
                     see-through (owner 2026-12-08). Turns pure black with the card while it becomes the profile. */}
                 <div

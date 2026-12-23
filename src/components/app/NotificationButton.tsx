@@ -1,4 +1,3 @@
-
 import React from 'react';
 import { Icons } from '../../constants';
 import { agent } from '../../services/atp';

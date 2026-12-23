@@ -449,5 +449,7 @@ export type IconName = keyof typeof ICONS;
 /** By name (`Icons.Hash`), or picked from data (`Icons[topic.icon]`: undefined for a name that isn't here). */
 export const Icons: { [K in IconName]: IconType } & { [name: string]: IconType | undefined } = ICONS;
 
-export const PUBLIC_SERVERS = ['bsky.social', 'atm.blue', 'pds.xyz', 'indigo.social', 'social.garden', 'atp.host', 'public.cat'];
+const PUBLIC_SERVERS = ['bsky.social', 'atm.blue', 'pds.xyz', 'indigo.social', 'social.garden', 'atp.host', 'public.cat'];
+/** The public service that gives this handle ("bsky.social"), or undefined for someone's own domain. */
+export const handleServer = (handle: string) => PUBLIC_SERVERS.find((s) => handle.endsWith(`.${s}`));
 

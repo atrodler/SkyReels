@@ -191,7 +191,6 @@ const FeedItem: React.FC<FeedItemProps> = ({
         isActive,
         isPaused: isPaused || isCoveredByWarning,
         isScrubbing,
-        isStoryMode,
         shouldRenderVideo,
         playbackRate,
         quality: settings?.videoQuality ?? 'auto',

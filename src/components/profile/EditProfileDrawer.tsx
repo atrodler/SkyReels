@@ -238,7 +238,6 @@ const EditProfileDrawer: React.FC<EditProfileDrawerProps> = ({ isOpen, onClose, 
                 ref={drawerRef}
                 className={`w-full md:max-w-md bg-[#0a0a0a]/80 backdrop-blur-3xl saturate-150 rounded-t-[35px] pointer-events-auto border-t border-white/10 shadow-[0_-10px_40px_rgba(0,0,0,0.6)] transform transition-transform duration-[400ms] will-change-transform ease-[cubic-bezier(0.32,0.72,0,1)] ${isAnimating ? 'translate-y-0' : 'translate-y-full'} ${keyboard ? 'pb-2 max-h-[calc(100%-12px)]' : 'pb-[calc(20px+env(safe-area-inset-bottom))] max-h-[calc(100%-70px)]'} flex flex-col relative`}
             >
-                {/* ... Content ... */}
                 {/* Handle - Absolutely Positioned */}
                 <div className="absolute top-2 left-1/2 -translate-x-1/2 w-10 h-1 bg-white/20 rounded-full pointer-events-none z-20" />
 

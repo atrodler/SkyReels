@@ -1,87 +1,94 @@
+<img src="public/favicon.svg" width="72" alt="SkyReels logo">
+
 # SkyReels
 
-A full-screen, swipe-through client for [Bluesky](https://bsky.app) (the AT Protocol). One post fills the screen at a time: photos, videos, galleries and text posts, swiped up and down. It runs in the browser as an installable app (PWA) and is also packaged for Android with Capacitor.
+**A full-screen, swipe-through client for [Bluesky](https://bsky.app).** One post fills the screen at a time: photos, videos, galleries and text, swiped up and down. It runs in the browser, installs as an app, and is also packaged for Android.
 
-Everything shown comes from the signed-in account's real Bluesky data. Settings, saved posts, muted words, blocks and so on are stored by Bluesky, so they are the same in the official app.
+**Version 1.0 beta.** The app is complete enough for daily use and still being tested: see [Known limits](#known-limits).
+
+SkyReels is an independent project. It is not made or endorsed by Bluesky.
 
 ## What it does
 
-- **Sign in** with Bluesky's own sign-in page ("Sign in with Bluesky", OAuth) or with an App Password. Several accounts can be kept on one device and switched from the side menu. Each account's cache and local data stay separate.
-- **Home:** the Following feed (sorted by time or relevance) or any pinned custom feed, one post per screen. Videos (HLS) start by themselves. Galleries swipe sideways. A thread written by one person opens as a carousel. Double tap likes. Holding a finger still shows the post full screen.
-- **A post:** comments with nested replies, GIFs and pictures in replies, quotes, reposts, share (link, QR card, other apps), report, save, "show more / less like this" for custom feeds, translate, mute and block.
-- **Explore:** topics built from community feeds, people to follow, the Feeds directory, trends and a network activity card. **Search** covers posts, people, feeds and tags, with history and suggestions.
-- **Messages:** Bluesky chats with requests, reactions, replies and a new-message search.
-- **Notifications:** grouped one row per post, with filters and details.
-- **Profiles:** a header with a glow made from the person's photo and posts, and tabs for Posts, Reposts, Replies, Media, Videos, Feeds, Lists and Starter packs. Also followers / following, links, lists and starter packs, editing your own profile, and notices for deactivated, suspended, blocked or muted accounts.
-- **Composer:** text, pictures with crop and ALT text, video, GIFs, threads, labels, language, who can reply or quote, and drafts.
-- **Library:** saved posts, liked posts, history (kept on the device only), lists and feeds.
-- **Settings:** the account's Bluesky preferences (content, moderation, muted words, notifications, privacy), the account itself (handle, email, password, app passwords), and device settings.
-- **Back** (browser, phone gesture or Android button) steps back through whatever was opened, and warns before leaving the app.
+| | |
+|---|---|
+| **Home** | The Following feed (by time or relevance) or any pinned feed, one post per screen. Videos start by themselves, galleries swipe sideways, a thread by one person opens as a carousel, double tap likes, and holding a finger still shows the post full screen. |
+| **Posts** | Nested replies with pictures, videos and GIFs, quotes, reposts, sharing (link, QR card, other apps), saving, translating, reporting, and "show more / less like this" in the feeds that support it. |
+| **Explore and search** | Topics made from community feeds, people to follow, the feeds directory and trends. Search covers posts, people, feeds and tags. |
+| **Messages** | Bluesky's chats: requests, reactions, replies and sending posts. |
+| **Notifications** | Grouped by post, with filters. |
+| **Profiles** | Posts, reposts, replies, media, videos, feeds, lists and starter packs. A short card says what connects you with that person, and *Network identity* checks their handle and their server. |
+| **Composer** | Text, photos with crop and ALT text, video, GIFs, threads, content labels, languages, who can reply or quote, and drafts. |
+| **Library** | Saved and liked posts, lists, starter packs and the history of what you saw. |
+| **Settings** | Your Bluesky preferences (content, moderation, muted words, notifications, privacy), your account, and this device's options. |
 
-## Requirements
+You can keep several accounts on one device; each one's data stays separate.
 
-- **Node.js 22 or newer.** `@atproto/api` needs it. The app is developed on Node 24 / npm 11.
-- For Android builds only: JDK 21 and the Android SDK, or use the GitHub workflow below, which needs neither.
+## Your data
 
-## Run it
+- **There is no SkyReels server with your data.** The app talks to Bluesky directly from your device. Settings, saved posts, muted words and blocks are kept by Bluesky, so they are the same in its official app.
+- **On your device only:** the sign-in, drafts, the history of posts you saw, recent searches and a copy of what was loaded, to open faster.
+- **Other services** are asked only when they are needed: [KLIPY](https://klipy.com) when you search GIFs, [plc.directory](https://plc.directory) (the network's public register) when you open *Network identity*, and Google Fonts when you look at or choose a text style whose font is not in the app. GIFs inside posts load from the site that hosts them.
+- No ads and no analytics.
+
+## Known limits
+
+- **Sign in with Bluesky** works on `https://` and `http://127.0.0.1`, not in the Android app yet. An [App Password](https://bsky.app/settings/app-passwords) works everywhere.
+- **Signing in with an App Password** is for accounts hosted by Bluesky, not on independent servers.
+- **On a computer** the app keeps its phone width; there is no wide layout yet.
+- **There is no iOS package.** On an iPhone, use *Share → Add to Home Screen* in Safari.
+
+## Install it
+
+- **From the browser:** open the published address and choose *Install* or *Add to Home Screen*. Browsers offer it only on `https://` or `localhost`.
+- **Android (APK):** on GitHub, open **Actions → Android APK → Run workflow**. When it ends, download `SkyReels-debug-apk` from the run's *Artifacts*. It is a test build, not one signed for a store.
+
+## Run it on your computer
+
+You need **Node.js 22 or newer**.
 
 ```bash
 npm install
-npm run dev        # http://localhost:3000, also reachable from other devices on the network
+npm run dev        # http://localhost:3000, also reachable from other devices on your network
 ```
 
-No environment variable is needed. The optional ones (`VITE_BSKY_SERVICE`, `VITE_KLIPY_API_KEY`, `ANALYZE`) are described in `src/services/env.ts`. Put them in `.env.local`, which git ignores.
+Nothing has to be configured. To use your own GIF key, put `VITE_KLIPY_API_KEY=…` in `.env.local`.
 
-Do not copy `node_modules/` between computers or systems: `esbuild`, `rollup` and `sharp` include native programs. Always run `npm install` again.
+Don't copy `node_modules/` between computers: some packages include programs made for one system. Run `npm install` again.
 
-## Build
+| Command | What it does |
+|---|---|
+| `npm run build` | The finished app, in `dist/` |
+| `npm run preview` | Serves `dist/` at http://localhost:4173 |
+| `npx tsc --noEmit` | Checks the types |
+| `npm run test:unit` | The quick tests, about a second |
+| `npm run test:ui` | Every screen and behaviour, against a fake Bluesky (about 30 minutes) |
+| `npm run build:android` | Builds and copies the app into `android/` (needs JDK 21 and the Android SDK to go on) |
 
-```bash
-npm run build      # the finished app → dist/
-npm run preview    # serve dist/ at http://localhost:4173
-npx tsc --noEmit   # type check
-npm run analyze    # bundle treemap → dist/stats.html
-```
+## Publish it
 
-## Install as an app
+Cloudflare *Workers & Pages* builds a branch on every push: `npm run build`, then `npx wrangler deploy`, configured in `wrangler.jsonc`. The small worker in `worker/` only answers the file that *Sign in with Bluesky* asks for.
 
-- **Browser (PWA):** browsers only offer "Install" on `https://` or `localhost`. On a phone, `http://<computer IP>:3000` gives only a shortcut. The app must be published over HTTPS, at the root of the domain, to install it there.
-- **Sign in with Bluesky** works only on `https://` or `http://127.0.0.1` (not `localhost`, a LAN address or Android yet). Elsewhere, sign in with an App Password.
-- **Android:** on GitHub, open **Actions → Android APK → Run workflow**. When the run ends, download `SkyReels-debug-apk` from its *Artifacts* (`.github/workflows/android-apk.yml`). To build it by hand:
+## What is in each folder
 
-  ```bash
-  npm run build:android    # build + copy dist/ into android/
-  ```
+| Folder or file | What it is |
+|---|---|
+| `src/` | The app: screens, components and logic |
+| `public/` | Icons, fonts, and what makes it installable and usable offline |
+| `worker/` | Cloudflare's worker, for *Sign in with Bluesky* |
+| `android/` | The Android app (Capacitor) |
+| `scripts/` | A build step for the styles, and the icon generator |
+| `tests/` | The automatic tests |
+| `docs/specs/` | How each part of the app must look and behave |
+| `DOCUMENTATION.md` | The technical reference |
 
-  Then open `android/` in Android Studio.
+Built with React, TypeScript, Vite, Tailwind CSS, TanStack Query, hls.js, Capacitor and Bluesky's own `@atproto` libraries.
 
-## Publish online
+**To change something,** read [`DOCUMENTATION.md`](DOCUMENTATION.md) and the matching file in [`docs/specs/`](docs/specs/) first, and update the spec afterwards.
 
-Cloudflare *Workers & Pages* builds a branch on every push: `npm run build`, then `npx wrangler deploy`. `wrangler.jsonc` serves `dist/`. The small worker in `worker/index.ts` only answers `/oauth-client-metadata.json`, which "Sign in with Bluesky" needs. Without `wrangler.jsonc`, wrangler tries to configure the project by itself and fails.
+## Credits
 
-## Where things are
-
-```
-index.html            the page that loads src/index.tsx
-src/                  the app (React + TypeScript)
-  App.tsx             the four pages side by side, header, dock, side menu
-  components/         by part of the app: app/ feed/ comments/ composer/ profile/ messages/
-                      notifications/ search/ feeds/ settings/ drawers/ shared/ icons/
-  hooks/              behaviour shared by components (gestures, queries, back history…)
-  services/           Bluesky calls (atp.ts), mappers, sign-in, chat, preferences…
-  store/              the app's state (React Context)
-  utils/              small pure helpers
-public/               served as is: icons, fonts, manifest, service worker, offline page
-worker/               Cloudflare worker (Sign in with Bluesky)
-scripts/              build step (tailwind-v3-compat.ts) and the icon generator (make-icons.mjs)
-android/              the Android app (Capacitor)
-docs/specs/           how each part of the app must look and behave
-```
-
-## Read next
-
-- [`DOCUMENTATION.md`](DOCUMENTATION.md): the technical reference (stack, architecture, data, state, services, hooks, components, sign-in, caching, Android, hosting).
-- [`docs/specs/`](docs/specs/): the decided design and behaviour of each part of the app. Read the relevant spec before changing that part, and update it afterwards.
+The fonts and the flag drawings are the work of others; their licenses are in [`public/fonts/LICENSES.txt`](public/fonts/LICENSES.txt).
 
 <!-- Development branch only (removed in main): -->
 > **Development branch:** work happens on `testing`; `main` is the stable branch. Before working on the code, read [`CLAUDE.md`](CLAUDE.md) (how to work on it, and how the tests in `tests/` run) and the handoff at the top of [`TASKS.md`](TASKS.md).

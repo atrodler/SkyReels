@@ -87,13 +87,13 @@ const App: React.FC = () => {
 
         viewingUser, setViewingUser,
         profileUser, setProfileUser,
-        profileMenuUser, setProfileMenuUser,
-        identityUser, setIdentityUser,
-        activeLinksUser, setActiveLinksUser,
+        setProfileMenuUser,
+        setIdentityUser,
+        setActiveLinksUser,
         profileSelectedPost, setProfileSelectedPost,
-        selectedPost, setSelectedPost, viewingQuotedPost, setViewingQuotedPost,
-        quotePost, setQuotePost,
-        shareTarget, setShareTarget,
+        setSelectedPost, viewingQuotedPost, setViewingQuotedPost,
+        setQuotePost,
+        setShareTarget,
 
         isChatOpen, setIsChatOpen,
         activeChatConvo, setActiveChatConvo,
@@ -541,7 +541,7 @@ const App: React.FC = () => {
                             </div>
                             <div className="min-w-full h-full snap-start snap-stop-always overflow-hidden z-20">
                                 <Suspense fallback={<div className="w-full h-full bg-black" />}>
-                                <SearchTab ref={searchTabRef} isAuthenticated={isAuthenticated} isOnScreen={activeIndex === TAB.SEARCH} onOpenMenu={handleOpenMenu} onOpenNotifications={handleOpenNotifications} activeTab={searchActiveTab} onTabChange={setSearchActiveTab} shouldFocusSearch={shouldFocusSearch} onSearchFocusHandled={() => setShouldFocusSearch(false)} externalSearchQuery={externalSearchQuery} onExternalSearchHandled={() => setExternalSearchQuery('')} onPostClick={(post) => { setProfileSelectedPost(post); playOpenedPost(); scrollToPage(3, true); }} onFeedClick={handleOpenFeedFromSearch} savedFeeds={feeds} isDrawerOpen={isAnyDrawerOpen} />
+                                <SearchTab ref={searchTabRef} isAuthenticated={isAuthenticated} isOnScreen={activeIndex === TAB.SEARCH} activeTab={searchActiveTab} onTabChange={setSearchActiveTab} shouldFocusSearch={shouldFocusSearch} onSearchFocusHandled={() => setShouldFocusSearch(false)} externalSearchQuery={externalSearchQuery} onExternalSearchHandled={() => setExternalSearchQuery('')} onFeedClick={handleOpenFeedFromSearch} savedFeeds={feeds} isDrawerOpen={isAnyDrawerOpen} />
                                 </Suspense>
                             </div>
                             <div className="min-w-full h-full snap-start snap-stop-always overflow-hidden z-20">

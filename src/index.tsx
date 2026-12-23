@@ -1,7 +1,6 @@
 import React from 'react';
 import './index.css';
 import ReactDOM from 'react-dom/client';
-import { validateEnv } from './services/env';
 import { QUERY_STALE_MS, QUERY_GC_MS } from './config';
 import App from './App';
 import { isSettingQuery } from './hooks/usePreferences';
@@ -15,7 +14,6 @@ import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persi
 import { readResumeState } from './utils/resumeState';
 import { reloadForNewVersion } from './utils/newVersion';
 
-validateEnv();
 
 // A part of the app from a version that is no longer published: reload into the new one (utils/newVersion.ts).
 window.addEventListener('vite:preloadError', () => { reloadForNewVersion(); });

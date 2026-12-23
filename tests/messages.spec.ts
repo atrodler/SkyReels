@@ -309,7 +309,8 @@ test('a finger swipe on a conversation opens its actions without changing tab; e
   };
 
   const box = (await row(page, 'Mateo').locator('[role="button"]').first().boundingBox())!;
-  await fingerSwipe(box.x + box.width - 40, box.y + box.height / 2, -170);
+  // Past half of the six buttons, so it opens whatever the speed (a busy machine moves the finger slowly).
+  await fingerSwipe(box.x + box.width - 40, box.y + box.height / 2, -230);
   expect(await currentTab(page)).toBe(2);
   await expect(row(page, 'Mateo').getByRole('button', { name: 'Mute', exact: true })).toBeInViewport();
 

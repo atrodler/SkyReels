@@ -59,9 +59,6 @@ const EmojiDrawer: React.FC<EmojiDrawerProps> = ({ isOpen, onClose, onSelectEmoj
     useOpeningSlide(isOpen && isRendered, isAnimating, setIsAnimating);
     useSheetDrag(drawerRef, isRendered, onClose);
 
-
-
-
     if (!isRendered) return null;
 
     const lower = searchTerm.toLowerCase();
@@ -133,7 +130,7 @@ const EmojiDrawer: React.FC<EmojiDrawerProps> = ({ isOpen, onClose, onSelectEmoj
                             <p className="text-sm">No emojis found</p>
                         </div>
                     ) : (
-                        filteredCategories.map((category, idx) => (
+                        filteredCategories.map((category) => (
                             <div key={category.name} data-emoji-category={category.name}>
                                 {/* Category label — sticky just below the header overlay.
                                     backdrop-blur here blurs emojis scrolling behind the label. */}
