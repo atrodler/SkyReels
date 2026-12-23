@@ -4,8 +4,8 @@
 > The owner updates `main` from `testing` regularly and wants it that simple. One command does it, and holds the list:
 > `bash scripts/update-main.sh` (shows what it would do), `… --push` (does it). To keep something else out of `main`,
 > add it to the list there, after checking that nothing that stays needs it or links to it.
-> So Demo Messages, the `husky` lines of `package.json`, `.gitignore` and the names of old mockups in comments
-> **stay as they are in `main`**. If Demo Messages must go, it goes in `testing`.
+> So the `husky` lines of `package.json`, `.gitignore` and the names of old mockups in comments
+> **stay as they are in `main`**. (Demo Messages was removed from `testing` itself on 2026-12-20.)
 > Everything below is the earlier plan (2026-12-19), kept as a record; it is no longer followed.
 
 Owner's decisions, 2026-12-19. `testing` keeps everything (it is the working branch, private). When version 1.0 moves
