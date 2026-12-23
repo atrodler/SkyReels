@@ -11,8 +11,9 @@ const SWAP = 38; // pictures two phones take to change places
 const CUTS = {
   home: [[1030, 1104, 26], [1199, 1199]], // the card becomes the profile · Replies
   explore: [[20, 20], [637, 637], [716, 716], [776, 776]], // opening Explore · results · Posts · gallery
-  feeds: [], compose: [[74, 74], [108, 150], [682, 682]], // the composer · waiting for the keyboard · the profile
-  end: [],
+  feeds: [[337, 337], [416, 416], [458, 458]], // the words, back, My feeds
+  compose: [[74, 74], [108, 150], [280, 280, 8], [313, 313, 8], [346, 346, 8], [615, 615], [682, 682], [1182, 1182]], // the composer · waiting for the keyboard · the emojis · posted · the profile · saved
+  end: [[633, 633]], // sent
 };
 let at = 0;
 const clips = ['home', 'explore', 'feeds', 'compose', 'end'].map((name) => {
@@ -20,7 +21,7 @@ const clips = ['home', 'explore', 'feeds', 'compose', 'end'].map((name) => {
   // Which recorded picture each picture of the video shows, and the reverse.
   const source = []; for (let s = 0; s < c.frames;) { source.push(Math.floor(s)); s += c.speeds.findLast((x) => x.f <= s)?.rate ?? 1; const cut = CUTS[name]?.find(([a, b]) => s >= a && s < b); if (cut) s = cut[1]; }
   const when = (f) => { const i = source.findIndex((s) => s >= f); return i < 0 ? source.length - 1 : i; };
-  const clip = { name, start: at, source, fingers: c.fingers.map((e) => ({ ...e, f: when(e.f) })), camera: c.camera.map((e) => ({ ...e, f: when(e.f) })), fades: [...c.fades, ...(CUTS[name] ?? []).map(([, to, n = 14]) => [to, n])].map(([f, n]) => [when(f), n]) };
+  const clip = { name, start: at, source, fingers: c.fingers.map((e) => ({ ...e, f: when(e.f) })), /* closer than 1.26 the sides of the screen are cut */ camera: c.camera.map((e) => ({ ...e, zoom: Math.min(e.zoom, 1.26), f: when(e.f) })), fades: [...c.fades, ...(CUTS[name] ?? []).map(([, to, n = 14]) => [to, n])].map(([f, n]) => [when(f), n]) };
   at += source.length - SWAP / 2;
   return clip;
 });
