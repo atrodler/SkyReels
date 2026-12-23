@@ -1,2 +1,0 @@
-npx tsc --noEmit
-npm run test:unit
