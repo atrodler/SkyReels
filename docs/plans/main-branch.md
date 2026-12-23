@@ -97,3 +97,5 @@ under it, which points to `CLAUDE.md` and `TASKS.md`).
   `android/app/src/androidTest/…/ExampleInstrumentedTest.java`, Capacitor's examples that tested nothing of the app)
   and their test dependencies in `android/app/build.gradle` deleted (owner, 2026-12-19).
 - `docs/plans/modernization-1.0.md` moved to `docs/history/` (the plan is finished; owner, 2026-12-19).
+
+**Added 2026-12-23:** `docs/demo/` (how the demo video is made) uses `tests/mockBluesky.ts`: it stays on `testing` only.

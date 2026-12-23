@@ -4,7 +4,8 @@
     "src/index.tsx",
     "worker/index.ts",
     "public/sw.js",
-    "scripts/*.{mjs,ts}"
+    "scripts/*.{mjs,ts}",
+    "docs/demo/*.mjs"
   ],
   "project": [
     "**/*.{ts,tsx,js,mjs}"
