@@ -31,7 +31,7 @@ window.render=async(f)=>{
   for(const[j,n]of c.fades)if(s>=j&&s<j+n){const b=await picture(c,j-1),al=1-io((s-j+1)/(n+1));g.globalAlpha=A.globalAlpha=al;g.drawImage(b,0,0,W,H);if(!p)A.drawImage(b,0,0,33,54);g.globalAlpha=1}
   A.globalAlpha=1;finger(c,s,el.lastElementChild);
   // The place looked at goes towards the middle of the picture, as far as the phone still fills the width.
-  const v=camera(c,s);let sc=v.z,x=(195-v.x)*PX*v.z*.55*cl((v.z-1)/.25),y=(422-v.y)*PX*v.z*cl((v.z-1)/.25),r=0,z=0,op=1;const my=Math.max(0,(1824*sc-1920)/2+60);y=Math.max(-my,Math.min(my,y));
+  const v=camera(c,s);let sc=v.z,x=(195-v.x)*PX*v.z*.55*cl((v.z-1)/.25),y=(422-v.y)*PX*v.z*cl((v.z-1)/.25),r=0,z=0,op=1;const my=Math.max(0,(1824*sc-1920)/2+60);y=Math.max(-my,Math.min(my,y));const mx=Math.max(0,(856*sc-1080)/2+8);x=Math.max(-mx,Math.min(mx,x));
   if(sc<=1.001)x=y=0;
   if(swap){x+=p?-1180*k:1180*(1-k);r=p?14*k:-14*(1-k);z=-240*Math.sin(Math.PI*k)}
   if(i===0){const q=io(f/70);sc*=lerp(1.35,1,q)}
