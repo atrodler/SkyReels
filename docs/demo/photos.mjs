@@ -25,6 +25,8 @@ export const VIDEOS = {
   waves: ['Sunrise Glow Over Surf Beach with Pink Horizon and Vibrant Sand Tones.webm', 2],
   snowfall: ['Sahalie Falls during Winter jm1101.webm', 2],
 };
+// Profile photos, cut from the photos: nobody's face. person → [photo, left, top, side] in its 1080 × 1920 pixels
+export const FACES = { sol: ['dusk', 130, 480, 820], nora: ['road', 180, 80, 800], kai: ['moon', 240, 170, 560], lena: ['dog', 290, 820, 560], ivo: ['parrot', 330, 130, 560], mira: ['jelly', 60, 660, 960], teo: ['path', 60, 700, 960] };
 
 const wait = (s) => new Promise((r) => setTimeout(r, s * 1000));
 const get = async (url) => {
@@ -47,7 +49,7 @@ console.log(files.length, 'files, all CC0');
 for (const { n, f, at, from, info } of files) {
   const src = path.join(raw, n + (from === undefined ? '.jpg' : '.webm'));
   if (!fs.existsSync(src)) {
-    const url = (from === undefined ? info.thumburl.replace('//thumb.', '//upload.') : info.url).split('?')[0];
+    const url = (from === undefined ? info.thumburl.replace('//thumb.', '//upload.') : info.url.replace('/commons/', '/commons/transcoded/') + '/' + info.url.split('?')[0].split('/').pop() + '.1080p.vp9.webm').split('?')[0]; // a video: its ready-made 1080p copy
     fs.writeFileSync(src, Buffer.from(await (await get(url)).arrayBuffer())); console.log(n, '←', f); await wait(3);
   }
   const fill = `scale=1080:1920:force_original_aspect_ratio=increase:flags=lanczos,crop=1080:1920:(iw-1080)*${at ?? 0.5}:(ih-1920)/2`;
@@ -59,4 +61,5 @@ for (const { n, f, at, from, info } of files) {
     ff('-i', path.join(out, n + '.webm'), '-frames:v', '1', '-q:v', '2', path.join(out, n + '.jpg'));
   }
 }
+for (const [n, [f, x, y, side]] of Object.entries(FACES)) execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', path.join(out, f + '.jpg'), '-vf', `crop=${side}:${side}:${x}:${y},scale=600:600:flags=lanczos`, '-q:v', '2', path.join(out, n + '.jpg')]);
 console.log('ready');
