@@ -20,10 +20,10 @@ export const PHOTOS = {
   rain: ['Night Live (Unsplash).jpg'], falls: ['Bridge over a green waterfall (Unsplash).jpg'], alley: ['Colorful alleyway (Unsplash).jpg', 0.3],
   storm: ['Lightning Ground Storm (Unsplash).jpg'], breakfast: ['Avocado and Egg Toast (Unsplash).jpg'], dusk: ['Night colors (Unsplash).jpg'], coast: ['Waves in front of the mountains (Unsplash).jpg'],
 };
-// name → [file on Commons, first second used]
+// name → [file on Commons, first second used, where to cut it from left to right]
 export const VIDEOS = {
-  waves: ['Sunrise Glow Over Surf Beach with Pink Horizon and Vibrant Sand Tones.webm', 2],
-  snowfall: ['Sahalie Falls during Winter jm1101.webm', 2],
+  waves: ['Aerial Shot Of Sea With Speedboat.webm', 3, 0.355],
+  snowfall: ['Sahalie Falls during Winter jm1101.webm', 10.4],
 };
 // Profile photos, cut from the photos: nobody's face. person → [photo, left, top, side] in its 1080 × 1920 pixels
 export const FACES = { sol: ['dusk', 130, 480, 820], nora: ['road', 180, 80, 800], kai: ['moon', 240, 170, 560], lena: ['dog', 290, 820, 560], ivo: ['parrot', 330, 130, 560], mira: ['jelly', 60, 660, 960], teo: ['path', 60, 700, 960] };
@@ -40,7 +40,7 @@ const get = async (url) => {
 };
 const api = async (q) => { for (let i = 0; i < 20; i++) { const d = await (await get('https://commons.wikimedia.org/w/api.php?' + new URLSearchParams({ action: 'query', format: 'json', formatversion: '2', ...q }))).json(); if (d.query) return d.query; await wait(8); } throw new Error('Commons is too busy'); };
 
-const wanted = [...Object.entries(PHOTOS).map(([n, [f, at = 0.5]]) => ({ n, f, at })), ...Object.entries(VIDEOS).map(([n, [f, from]]) => ({ n, f, from }))];
+const wanted = [...Object.entries(PHOTOS).map(([n, [f, at = 0.5]]) => ({ n, f, at })), ...Object.entries(VIDEOS).map(([n, [f, from, at = 0.5]]) => ({ n, f, from, at }))];
 const pages = (await api({ prop: 'imageinfo', iiprop: 'url|size|extmetadata', iiurlwidth: '1280', iiextmetadatafilter: 'LicenseShortName', titles: wanted.map((w) => 'File:' + w.f).join('|') })).pages;
 const files = wanted.map((w) => { const p = pages.find((x) => x.title === 'File:' + w.f); if (!p?.imageinfo) throw new Error('not on Commons: ' + w.f); return { ...w, info: p.imageinfo[0] }; });
 for (const { f, info } of files) if (info.extmetadata.LicenseShortName?.value !== 'CC0') throw new Error(`${f}: licence is ${info.extmetadata.LicenseShortName?.value}`);
@@ -52,12 +52,12 @@ for (const { n, f, at, from, info } of files) {
     const url = (from === undefined ? info.thumburl.replace('//thumb.', '//upload.') : info.url.replace('/commons/', '/commons/transcoded/') + '/' + info.url.split('?')[0].split('/').pop() + '.1080p.vp9.webm').split('?')[0]; // a video: its ready-made 1080p copy
     fs.writeFileSync(src, Buffer.from(await (await get(url)).arrayBuffer())); console.log(n, '←', f); await wait(3);
   }
-  const fill = `scale=1080:1920:force_original_aspect_ratio=increase:flags=lanczos,crop=1080:1920:(iw-1080)*${at ?? 0.5}:(ih-1920)/2`;
+  const fill = `scale=1080:1920:force_original_aspect_ratio=increase:flags=lanczos,crop=1080:1920:(iw-1080)*${at}:(ih-1920)/2`;
   const ff = (...a) => execFileSync('ffmpeg', ['-y', '-loglevel', 'error', ...a]);
   if (from === undefined) ff('-i', src, '-vf', fill, '-q:v', '2', path.join(out, n + '.jpg'));
   // Every picture of the video a key picture, so it can be moved through picture by picture.
   else if (!fs.existsSync(path.join(out, n + '.webm'))) {
-    ff('-ss', String(from), '-t', '13', '-i', src, '-an', '-vf', fill + ',fps=60', '-c:v', 'libvpx-vp9', '-g', '1', '-crf', '22', '-b:v', '0', '-deadline', 'realtime', '-cpu-used', '6', '-row-mt', '1', '-pix_fmt', 'yuv420p', path.join(out, n + '.webm'));
+    ff('-ss', String(from), '-t', '13', '-i', src, '-an', '-vf', fill + ',unsharp=5:5:0.5,fps=60', '-c:v', 'libvpx-vp9', '-g', '1', '-crf', '27', '-b:v', '0', '-deadline', 'realtime', '-cpu-used', '6', '-row-mt', '1', '-pix_fmt', 'yuv420p', path.join(raw, n + '-60.webm')); fs.renameSync(path.join(raw, n + '-60.webm'), path.join(out, n + '.webm'));
     ff('-i', path.join(out, n + '.webm'), '-frames:v', '1', '-q:v', '2', path.join(out, n + '.jpg'));
   }
 }
