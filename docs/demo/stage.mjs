@@ -16,9 +16,12 @@ fs.rmSync(out, { recursive: true, force: true }); fs.mkdirSync(out, { recursive:
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.webm': 'video/webm', '.webmanifest': 'application/json' };
 const server = http.createServer((q, r) => {
   const p = decodeURIComponent(new URL(q.url, 'http://x').pathname);
-  const file = p === '/aurora.webm' ? art('aurora.webm') : path.join(DIST, p === '/' ? 'index.html' : p);
+  const file = p.endsWith('.webm') ? art(p.slice(1)) : path.join(DIST, p === '/' ? 'index.html' : p);
   if (!fs.existsSync(file)) { r.writeHead(404); return r.end(); }
-  const b = fs.readFileSync(file); const type = TYPES[path.extname(file)] ?? 'application/octet-stream';
+  let b = fs.readFileSync(file);
+  // Only in the recording: the invented server skyreels.social counts as a known one, so its people get the name + server pill.
+  if (/constants-.*\.js$/.test(p)) b = Buffer.from(b.toString().replace('`bsky.social`,`atm.blue`', '`bsky.social`,`skyreels.social`,`atm.blue`'));
+  const type = TYPES[path.extname(file)] ?? 'application/octet-stream';
   const m = /bytes=(\d+)-(\d*)/.exec(q.headers.range ?? '');
   if (!m) { r.writeHead(200, { 'content-type': type, 'accept-ranges': 'bytes', 'content-length': b.length }); return r.end(b); }
   const a = +m[1], z = m[2] ? +m[2] : b.length - 1;
@@ -56,6 +59,11 @@ await page.addInitScript(() => {
       try { const t = window.__held ? 0 : Number(a.currentTime) || 0; a.pause(); a.currentTime = t; at.set(a, t); } catch { /* scroll-driven */ }
     }
   };
+  // One that starts between two pictures (a finger, an answer that arrives) would run in real time until the next: it waits at 0.
+  for (const e of ['transitionrun', 'animationstart']) document.addEventListener(e, () => window.__held && window.__hold(), true);
+  // Only in the recording: the profile card's height grows from where it is (in the app it jumps to full height at once,
+  // because a height of its own, `auto`, can't be animated).
+  window.addEventListener('touchend', () => { const c = document.querySelector('[data-user-card]'); if (c) { c.style.height = c.offsetHeight + 'px'; void c.offsetHeight; c.style.boxShadow = '0 260px 0 0 #000'; } }, true); // the shadow: nothing shows under it while it grows
   window.__tick = async (ms) => {
     for (const a of document.getAnimations()) {
       if (!at.has(a)) continue;
@@ -79,7 +87,8 @@ await page.waitForTimeout(2500);
 const cdp = await context.newCDPSession(page);
 
 // ── Pictures, 16 ms apart
-const STEP = 16; let n = 0; const fingers = []; let filming = false;
+let STEP = 16; let n = 0; // STEP: the app's ms a picture; less is slower (`pace`)
+const pace = (ms = 16) => { STEP = ms; }; const fingers = []; let filming = false;
 const start = async () => {
   await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now()) + 1000));
   await page.evaluate(() => { window.__hold(); window.__held = true; });
@@ -132,5 +141,5 @@ const finish = async () => {
   console.log(name, n, 'pictures'); await browser.close(); server.close();
 };
 await start();
-return { page, base, art, frame, wait, tap, tapOn, swipe, touch, settle, film, until, cam, camOn, speed, fade, type, finish };
+return { page, base, art, frame, wait, tap, tapOn, swipe, touch, settle, film, until, cam, camOn, speed, pace, fade, type, finish };
 }

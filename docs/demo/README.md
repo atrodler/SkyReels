@@ -5,9 +5,11 @@ Two vertical videos (1080 × 1920, 60 pictures a second, no sound) of the real a
 - **The short one** (23 s, with captions): `record.mjs` + `montage.mjs`.
 - **The tour** (almost every section of the app, no words outside the phone — owner 2026-12-23): `tour.mjs` + `tour-montage.mjs`.
 
-Nobody real is in them: the people are invented (`.demo` addresses don't exist on the internet), the pictures are drawn by `art.cjs`, and the app talks to the tests' fake Bluesky (`tests/mockBluesky.ts`). The app's address is not shown.
+Nobody real is in them: the people are invented, the pictures and the faces are drawn by `art.cjs`, and the app talks to the tests' fake Bluesky (`tests/mockBluesky.ts`). The app's address is not shown.
 
-What differs from the app: the names of the community feeds on Explore's tiles are hidden (they are real feeds, the pictures are not theirs), the still moment while the profile card becomes the profile is cut, a few sudden screen changes get a short fade, and writing in Edit Profile is sped up.
+The tour is version 2 (owner's feedback, 2026-12-24): one phone all along; social pills on the posts; full screen; another feed from the Home pill; the post's ⋯ menu; a like on a reply that isn't the author's, with the Author tag in sight; Edit Profile at normal speed; every Library tab. The people's handles are `…skyreels.social` (name + server pill) or a domain (verified pill). Nobody had those handles on Bluesky that day; check again before making a new video (`com.atproto.identity.resolveHandle`), and never use a `…bsky.social` name that resolves.
+
+What differs from the app, only in the recording (`stage.mjs`): the names of the community feeds on Explore's tiles are hidden (they are real feeds, the pictures are not theirs); `skyreels.social` counts as a known server; the profile card grows to the full profile without the jump it has in the app, a bit slower, and the still moment before its photos is cut; screens the app changes at once get a short fade.
 
 To make them again (needs `ffmpeg`; `W` is any empty folder outside the project). First the pictures, for both:
 
@@ -17,6 +19,10 @@ npm run build && mkdir -p W/art && NODE_PATH=node_modules node docs/demo/art.cjs
 
 ```bash
 ffmpeg -framerate 60 -i W/art/v%03d.jpg -c:v libvpx-vp9 -g 1 -crf 20 -b:v 0 -deadline realtime -cpu-used 6 -pix_fmt yuv420p W/art/aurora.webm
+```
+
+```bash
+ffmpeg -framerate 60 -i W/art/w%03d.jpg -c:v libvpx-vp9 -g 1 -crf 20 -b:v 0 -deadline realtime -cpu-used 6 -pix_fmt yuv420p W/art/waves.webm
 ```
 
 The short one:
@@ -29,10 +35,10 @@ for s in feed profile explore; do node docs/demo/record.mjs W $s; done
 node docs/demo/montage.mjs W W/SkyReels-demo.mp4
 ```
 
-The tour (about 20 minutes: its pictures are bigger, for the close-ups):
+The tour (about an hour: its pictures are bigger, for the close-ups):
 
 ```bash
-for s in home explore feeds compose end; do node docs/demo/tour.mjs W $s & done; wait
+for s in home explore compose end; do node docs/demo/tour.mjs W $s & done; wait
 ```
 
 ```bash
