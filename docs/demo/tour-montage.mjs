@@ -8,7 +8,12 @@ import { encode } from './encode.mjs';
 const [work, outFile, every = '1'] = process.argv.slice(2);
 const JOIN = 16; // pictures the fade from one scene to the next takes: they end and start on the same screen, in the same phone
 /** Recorded pictures left out, with a short fade over the jump, 14 pictures unless a third number says how many ([n, n]: nothing left out, only the fade). */
-const CUTS = {};
+const CUTS = {
+  home: [[662, 662], [1055, 1055, 20], [1746, 1772, 24], [1904, 1904]], // back to the comments · Night Sky · the card is the profile, its photos arrive · Replies
+  explore: [[211, 211, 8], [284, 284, 8], [608, 608, 8], [641, 641], [704, 704], [752, 752, 18], [1246, 1246], [1298, 1298, 8], [1346, 1346]], // topics · the search, Posts, gallery · the words
+  compose: [[296, 296, 10], [336, 336, 10], [376, 376, 10], [760, 760, 18], [1099, 1099, 8], [1234, 1234, 8], [1285, 1285, 8], [1424, 1424, 8]], // the emojis · my profile · the links
+  end: [[425, 425], [514, 514], [603, 603], [744, 757, 20]], // Likes, Lists, History · the new post
+};
 let at = 0;
 const clips = ['home', 'explore', 'compose', 'end'].map((name) => {
   const c = JSON.parse(fs.readFileSync(path.join(work, name + '.json'), 'utf8'));
