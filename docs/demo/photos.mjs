@@ -1,6 +1,6 @@
 // Real photos and videos for the tour, from Wikimedia Commons: photos that Unsplash gave as CC0, videos marked CC0.
 // Nothing is kept in the repository: `node docs/demo/photos.mjs <W>` puts them in <W>/art as 1080 × 1920 pictures.
-// The site limits how fast files can be taken, so it goes one by one and waits when told to (15–20 min in all);
+// The site limits how fast files can be taken, so it goes one by one and waits when told to (about 40 min in all);
 // run it again to continue where it stopped. Each file's licence is read first: anything but CC0 stops the script.
 import fs from 'fs';
 import path from 'path';
