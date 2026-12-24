@@ -10,8 +10,8 @@ const JOIN = 16; // pictures the fade from one scene to the next takes: they end
 /** Recorded pictures left out, with a short fade over the jump, 14 pictures unless a third number says how many ([n, n]: nothing left out, only the fade). */
 const CUTS = {
   home: [[662, 662], [1055, 1055, 20], [1740, 1772, 24], [1904, 1904]], // back to the comments · Night Sky · the card is the profile, its photos arrive · Replies
-  explore: [[211, 211, 8], [284, 284, 8], [608, 608, 8], [641, 641], [704, 704], [752, 752, 18], [1246, 1246], [1298, 1298, 8], [1346, 1346]], // topics · the search, Posts, gallery · the words
-  compose: [[296, 296, 10], [336, 336, 10], [376, 376, 10], [760, 760, 18], [1099, 1099, 8], [1234, 1234, 8], [1285, 1285, 8], [1424, 1424, 8]], // the emojis · my profile · the links
+  explore: [[211, 211, 8], [284, 284, 8], [597, 616, 16], [641, 641], [704, 704], [752, 752, 18], [1112, 1112, 10], [1246, 1246], [1298, 1298, 8], [1346, 1346]], // topics · the search, Posts, gallery · the words
+  compose: [[296, 296, 10], [336, 336, 10], [376, 376, 10], [687, 687, 10], [760, 760, 18], [834, 834, 16], [1099, 1099, 8], [1234, 1234, 8], [1285, 1285, 8], [1424, 1424, 8]], // the emojis · posted · my profile, the new post · the links
   end: [[425, 437, 14], [514, 527, 14], [603, 615, 14], [744, 757, 20]], // Likes, Lists, History · the new post
 };
 let at = 0;
