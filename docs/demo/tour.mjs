@@ -1,5 +1,5 @@
 // The long demo video (a tour of the app): its people, posts, feeds and scenes. Nobody and nothing real: invented
-// people (nobody had these handles on 2026-12-24), feeds and trends, pictures from art.cjs, a fake Bluesky.
+// people (nobody had these handles on 2026-12-24), feeds and trends, photos and videos from photos.mjs, a fake Bluesky.
 // node docs/demo/tour.mjs <work dir with art/> <scene> [only every nth picture]
 import path from 'node:path';
 import { mockBluesky, mockPost, ALICE, BOB, NOW } from '../../tests/mockBluesky.ts';
@@ -12,65 +12,65 @@ const ago = (min) => new Date(NOW.getTime() - min * 60_000).toISOString();
 
 // ── People
 const did = (s) => 'did:plc:' + (s + 'k4sky7ridge5qxmwe2abcdefgh').slice(0, 24);
-const ME = Object.assign(ALICE, { did: did('solvega'), handle: 'sol.skyreels.social', displayName: 'Sol Vega', description: '', avatar: pic('av-sol'), banner: pic('blossom'), followersCount: 1286, followsCount: 214, postsCount: 97 });
+const ME = Object.assign(ALICE, { did: did('solvega'), handle: 'sol.skyreels.social', displayName: 'Sol Vega', description: '', avatar: pic('av-sol'), banner: pic('trail'), followersCount: 1286, followsCount: 214, postsCount: 97 });
 const mine = (kind, n) => `at://${ME.did}/app.bsky.${kind}/${n}`;
-const NORA = Object.assign(BOB, { did: did('noravale'), handle: 'noravale.com', displayName: 'Nora Vale', avatar: pic('av-nora'), banner: pic('sunset'), description: 'Mountains, long walks and first light.\nPrints and wallpapers every Sunday.', followersCount: 18240, followsCount: 312, postsCount: 486, createdAt: '2023-04-15T12:00:00.000Z' });
+const NORA = Object.assign(BOB, { did: did('noravale'), handle: 'noravale.com', displayName: 'Nora Vale', avatar: pic('av-nora'), banner: pic('lake'), description: 'Mountains, long walks and first light.\nPrints and wallpapers every Sunday.', followersCount: 18240, followsCount: 312, postsCount: 486, createdAt: '2023-04-15T12:00:00.000Z' });
 const person = (n, name, about, handle = name.split(' ')[0].toLowerCase() + '.skyreels.social') => ({ did: did(name.toLowerCase().replace(/\W/g, '')), handle, displayName: name, description: about, avatar: pic('av-' + name.split(' ')[0].toLowerCase()), labels: [], associated: { chat: { allowIncoming: 'all' } }, viewer: { following: mine('graph.follow', n) }, followersCount: 2400 + n * 713, followsCount: 200, postsCount: 90 + n * 31, indexedAt: ago(9999) });
-const KAI = person(3, 'Kai Moreno', 'Night skies and slow videos.', 'kaimoreno.app'), LENA = person(4, 'Lena Fox', 'Small places, long roads.'), IVO = person(5, 'Ivo Park', 'Paint, mostly on my hands.', 'ivopark.studio'), MIRA = person(6, 'Mira Sol', 'The sea, every day.'), TEO = person(7, 'Teo Lind', 'Fog collector.');
+const KAI = person(3, 'Kai Moreno', 'Night skies and slow videos.', 'kaimoreno.app'), LENA = person(4, 'Lena Fox', 'Small places, long roads.'), IVO = person(5, 'Ivo Park', 'Colour, wherever it is.', 'ivopark.studio'), MIRA = person(6, 'Mira Sol', 'The sea, every day.'), TEO = person(7, 'Teo Lind', 'Fog collector.');
 const PEOPLE = [NORA, KAI, LENA, IVO, MIRA, TEO];
 
 // ── Posts
 const images = (...n) => ({ $type: 'app.bsky.embed.images#view', images: n.map((x) => ({ thumb: pic(x), fullsize: pic(x), alt: '', aspectRatio: { width: 1080, height: 1920 } })) });
 const post = (id, who, text, embed, min, likes, replies = 4, reposts = 6) => ({ ...mockPost(id, who, text, embed, min), likeCount: likes, replyCount: replies, repostCount: reposts });
 const video = (n) => ({ $type: 'app.bsky.embed.video#view', cid: CID, playlist: n, thumbnail: pic(n), aspectRatio: { width: 1080, height: 1920 } });
-const AURORA = post('aurora', KAI, 'The sky would not stop dancing tonight', video('aurora'), 95, 3870, 112, 264);
-const CABIN = post('cabin', LENA, 'Three quiet places I keep going back to', images('cabin', 'autumn', 'lighthouse'), 42, 1204, 14, 31);
+const SNOWFALL = post('snowfall', KAI, 'First snow at the falls. Nobody else around ❄️', video('snowfall'), 95, 3870, 112, 264);
+const CABIN = post('cabin', LENA, 'Three quiet places I keep going back to', images('hut', 'path', 'lake'), 42, 1204, 14, 31);
 const WAVES = post('waves', MIRA, 'One minute of this fixes any day 🌊', video('waves'), 130, 2962, 37, 185);
-const FEED = [AURORA, CABIN, WAVES];
-const PLANET = post('planet', NORA, 'The view I would wake up early for 🪐', images('planet'), 25, 2418, 63, 210);
-const NIGHT = [PLANET, post('nstars', KAI, 'No moon, no clouds.', images('stars'), 70, 940), post('njelly', MIRA, 'Night, but under water.', images('jelly'), 120, 811)];
+const FEED = [SNOWFALL, CABIN, WAVES];
+const MOONRISE = post('moonrise', NORA, 'The view I would wake up early for 🌕', images('moon'), 25, 2418, 63, 210);
+const NIGHT = [MOONRISE, post('nstars', KAI, 'No moon, no clouds.', images('stars'), 70, 940), post('njelly', MIRA, 'Night, but under water.', images('jelly'), 120, 811)];
 // Who, of the people I follow, liked each post (the pill under its text).
-const LIKED = { aurora: [MIRA, TEO, NORA, LENA, IVO], cabin: [KAI, IVO, MIRA], waves: [LENA, KAI, TEO, IVO], 'l-forest': [LENA, MIRA], 'l-dunes': [KAI, TEO, MIRA], new: [KAI, MIRA, LENA] };
+const LIKED = { snowfall: [MIRA, TEO, NORA, LENA, IVO], cabin: [KAI, IVO, MIRA], waves: [LENA, KAI, TEO, IVO], 'l-forest': [LENA, MIRA], 'l-valley': [KAI, TEO, MIRA], new: [KAI, MIRA, LENA] };
 const node = (p, replies = []) => ({ $type: 'app.bsky.feed.defs#threadViewPost', post: { ...p, replyCount: replies.length }, replies });
 const answerTo = (parent, p) => ({ ...p, record: { ...p.record, reply: { root: { uri: CABIN.uri, cid: CID }, parent: { uri: parent.uri, cid: CID } } } });
 const re = (id, who, text, min, likes, replies = [], parent = CABIN) => node(answerTo(parent, post(id, who, text, undefined, min, likes, 0, 0)), replies);
 const R1 = post('r1', KAI, '', undefined, 38, 0);
 const THREAD = node(CABIN, [
-  re('r1', KAI, 'The first one looks like a painting. Where is this?', 38, 24, [
-    re('r1a', LENA, 'Up north, two hours by train. Go in January!', 35, 18, [], R1), re('r1d', MIRA, 'I will bring the coffee ☕ Who is in?', 31, 14, [], R1),
-    re('r1c', TEO, 'Me! Went last year, the snow was unreal.', 27, 9, [], R1), re('r1b', LENA, 'Then it is a plan 🎒', 24, 11, [], R1), re('r1e', KAI, 'Best comments section of the week.', 20, 6, [], R1)]),
-  re('r2', MIRA, 'That little window with the light on 😍', 36, 17), re('r3', IVO, 'I would hang the second one on my wall.', 30, 12, [re('r3a', LENA, 'I can send you a print!', 28, 8)]),
-  re('r4', TEO, 'Is the lighthouse open to visitors?', 25, 7), re('r5', KAI, 'Worth every step.', 19, 5), re('r6', MIRA, 'The last one is my new wallpaper', 12, 9)]);
-const ALL = ['koi', 'canyon', 'neon', 'lavender', 'jelly', 'sunset', 'terraces', 'blossom', 'planet', 'autumn', 'beach', 'stars', 'cabin', 'paint', 'moon', 'lighthouse', 'flower', 'dunes', 'waves', 'balloons', 'city', 'forest', 'rain', 'aurora'];
-const NORAS = ['planet', 'sunset', 'canyon', 'lavender', 'forest', 'moon', 'terraces', 'koi', 'stars', 'dunes', 'jelly', 'city', 'beach', 'rain', 'flower', 'paint', 'neon', 'aurora'].map((n, i) => ({ post: post(`n${i}-` + n, NORA, '', images(n), 25 + i * 2 * DAY, 1204 - i * 47, 20, 9) }));
-const NORAS_REPLIES = [[KAI, 'aurora', 'The sky would not stop dancing tonight', 'I could watch this for hours.'], [MIRA, 'waves', 'One minute of this fixes any day 🌊', 'Can I have two?'], [LENA, 'autumn', 'Three quiet places I keep going back to', 'The one with the river is my favourite.'], [IVO, 'paint', 'Third layer. Or fourth.', 'This is how my coffee looks when I am tired.'], [TEO, 'forest', 'Fog, again. I am not complaining.', 'Keep them coming, please.']].map(([who, p, text, words], i) => {
+  re('r1', KAI, 'The first one looks like another planet. Where is this?', 38, 24, [
+    re('r1a', LENA, 'Up north, two hours by train. Go in September!', 35, 18, [], R1), re('r1d', MIRA, 'I will bring the coffee ☕ Who is in?', 31, 14, [], R1),
+    re('r1c', TEO, 'Me! Went last year, the light was unreal.', 27, 9, [], R1), re('r1b', LENA, 'Then it is a plan 🎒', 24, 11, [], R1), re('r1e', KAI, 'Best comments section of the week.', 20, 6, [], R1)]),
+  re('r2', MIRA, 'That tiny house under the mountain 😍', 36, 17), re('r3', IVO, 'I would hang the second one on my wall.', 30, 12, [re('r3a', LENA, 'I can send you a print!', 28, 8)]),
+  re('r4', TEO, 'Is that water as cold as it looks?', 25, 7), re('r5', KAI, 'Worth every step.', 19, 5), re('r6', MIRA, 'The last one is my new wallpaper', 12, 9)]);
+const ALL = ['parrot', 'road', 'neon', 'petals', 'jelly', 'sunset', 'valley', 'cat', 'moon', 'autumn', 'pineapple', 'stars', 'hut', 'windows', 'dog', 'lake', 'breakfast', 'falls', 'waves', 'balloons', 'city', 'forest', 'rain', 'storm'];
+const NORAS = ['moon', 'road', 'lake', 'autumn', 'forest', 'sunset', 'valley', 'dog', 'stars', 'path', 'falls', 'hut', 'coast', 'trail', 'storm', 'petals', 'balloons', 'cat'].map((n, i) => ({ post: post(`n${i}-` + n, NORA, '', images(n), 25 + i * 2 * DAY, 1204 - i * 47, 20, 9) }));
+const NORAS_REPLIES = [[KAI, 'snowfall', 'First snow at the falls. Nobody else around ❄️', 'I could watch this for hours.'], [MIRA, 'waves', 'One minute of this fixes any day 🌊', 'Can I have two?'], [LENA, 'path', 'Three quiet places I keep going back to', 'The foggy one is my favourite.'], [IVO, 'windows', 'Five minutes late because of this.', 'I would have missed the whole day.'], [TEO, 'forest', 'Fog, again. I am not complaining.', 'Keep them coming, please.']].map(([who, p, text, words], i) => {
   const root = post('q' + i, who, text, images(p), 300 + i * 200, 420 - i * 31);
   const mineP = post('a' + i, NORA, words, undefined, 280 + i * 200, 32 - i * 4, 1, 0);
   return { post: { ...mineP, record: { ...mineP.record, reply: { root: { uri: root.uri, cid: CID }, parent: { uri: root.uri, cid: CID } } } }, reply: { root, parent: root } };
 });
-const MY_POSTS = ['blossom', 'neon', 'beach', 'flower', 'terraces', 'rain', 'city', 'koi', 'moon'].map((n, i) => ({ post: post('m' + i, ME, '', images(n), 3 * DAY + i * 4 * DAY, 210 - i * 13) }));
+const MY_POSTS = ['trail', 'breakfast', 'pineapple', 'cat', 'alley', 'rain', 'city', 'coast', 'dusk'].map((n, i) => ({ post: post('m' + i, ME, '', images(n), 3 * DAY + i * 4 * DAY, 210 - i * 13) }));
 const WORDS = 'First flight of the year', ABOUT = 'Chasing balloons and good light.', LINKS = [['solvega.com/prints', 'Prints'], ['solvega.com/journal', 'Journal']];
 
 // ── Feeds, a list and trends
 const feedUri = (n) => `at://${NORA.did}/app.bsky.feed.generator/${n}`;
-const FEEDS = [['photos', 'Photos', 'moon', 'Good pictures from all over.'], ['quiet', 'Quiet Landscapes', 'forest', 'Mountains, lakes and first light. Real photos, newest first.'], ['night', 'Night Sky', 'stars', 'Stars, auroras and long exposures.'], ['street', 'City Lights', 'city', 'Streets after dark.'], ['joys', 'Small Joys', 'balloons', 'One nice thing a day.'], ['sea', 'By the Sea', 'beach', 'Waves, harbours and salt.'], ['colour', 'Pure Colour', 'paint', 'Paintings and abstract work.'], ['flowers', 'In Bloom', 'flower', 'Whatever is flowering now.']]
+const FEEDS = [['photos', 'Photos', 'moon', 'Good pictures from all over.'], ['quiet', 'Quiet Landscapes', 'forest', 'Mountains, lakes and first light. Real photos, newest first.'], ['night', 'Night Sky', 'stars', 'Stars, full moons and long exposures.'], ['street', 'City Lights', 'city', 'Streets after dark.'], ['joys', 'Small Joys', 'cat', 'One nice thing a day.'], ['sea', 'By the Sea', 'coast', 'Waves, harbours and salt.'], ['colour', 'Pure Colour', 'windows', 'The brighter the better.'], ['flowers', 'In Bloom', 'petals', 'Whatever is flowering now.']]
   .map(([id, displayName, a, description], i) => ({ $type: 'app.bsky.feed.defs#generatorView', uri: feedUri(id), cid: CID, did: 'did:web:skyfeed.me', creator: PEOPLE[i % 6], displayName, description, avatar: pic('av-' + a), likeCount: 4120 - i * 377, indexedAt: '2024-03-10T00:00:00.000Z', acceptsInteractions: true, labels: [], viewer: {} }));
 const LIST = `at://${NORA.did}/app.bsky.graph.list/hikers`;
 const RULES = { $type: 'app.bsky.feed.generator', did: 'did:web:skyfeed.me', displayName: 'Quiet Landscapes', createdAt: '2024-03-05T00:00:00.000Z', skyfeedBuilder: { blocks: [
   { type: 'input', inputType: 'feed', feedUri: feedUri('night') }, { type: 'input', inputType: 'list', listUri: LIST, historySeconds: 604800 },
   { type: 'regex', value: 'mountain|sunrise|lake|forest|fog|#landscape', target: 'text|alt_text', caseSensitive: false }, { type: 'regex', value: 'promo|giveaway', invert: true },
   { type: 'remove', subject: 'item', value: 'reply' }, { type: 'remove', subject: 'image_count' }, { type: 'sort', sortType: 'created_at', sortDirection: 'desc' }] } };
-const QUIET = ['forest', 'dunes', 'lavender', 'canyon'].map((n, i) => ({ post: post('l-' + n, [TEO, LENA, NORA, IVO][i], ['Fog, again. I am not complaining.', 'Wind did this.', 'Purple season.', 'Look up.'][i], images(n), 20 + i * 40, 731 - i * 90, 12, 20) }));
+const QUIET = ['forest', 'valley', 'autumn', 'road'].map((n, i) => ({ post: post('l-' + n, [TEO, LENA, NORA, IVO][i], ['Fog, again. I am not complaining.', 'Not one straight line.', 'My favourite road, from above.', 'Keep going.'][i], images(n), 20 + i * 40, 731 - i * 90, 12, 20) }));
 const TRENDS = [['Comet over the Andes', 12840, 'hot', 'science-tech', 5, [KAI, NORA, TEO]], ['Balloon festival', 8420, 'trending', 'culture', 9, [LENA, MIRA]], ['First autumn colours', 5310, 'trending', 'other', 14, [NORA, TEO]], ['Midnight photo walk', 3275, 'saturated', 'culture', 20, [IVO, KAI]], ['Open studio weekend', 2190, 'cooling', 'culture', 31, [IVO]], ['Slow trains', 1460, 'cooling', 'other', 40, [MIRA]]]
   .map(([displayName, postCount, status, category, h, actors], i) => ({ topic: 't' + i, displayName, postCount, status, category, startedAt: ago(h * 60), link: '/x' + i, actors }));
-const FOUND = [['stars', KAI, 'Comet over the Andes, 40 seconds, no filter.'], ['cabin', LENA, 'Waiting for the comet over the Andes. Tea is ready.'], ['aurora', NORA, 'Not the comet over the Andes, but the sky was busy tonight.'], ['forest', TEO, 'Came for the comet over the Andes. Fog won.'], ['sunset', LENA, 'Ten minutes before the comet over the Andes.'], ['city', IVO, 'You can see the comet over the Andes even from here!'], ['moon', MIRA, 'The moon tried to steal the show.'], ['planet', IVO, 'Painted from memory. It may have grown a bit.'], ['lighthouse', MIRA, 'Best seat in the house.'], ['dunes', LENA, 'Camp for tonight.'], ['neon', IVO, 'Nobody here is looking up.'], ['balloons', LENA, 'A closer look at the sky.'], ['canyon', TEO, 'It is faint, but it is there.'], ['flower', NORA, 'Up all night, home for breakfast.'], ['waves', MIRA, 'And then the sun came up.'], ['terraces', NORA, 'On the way down.'], ['rain', IVO, 'Clouds. Of course.'], ['jelly', MIRA, 'Glowing things, sea edition.']]
+const FOUND = [['stars', KAI, 'Comet over the Andes, 40 seconds, no filter.'], ['hut', LENA, 'Waiting for the comet over the Andes. Tea is ready.'], ['moon', NORA, 'The moon tried to steal the show from the comet over the Andes.'], ['forest', TEO, 'Came for the comet over the Andes. Fog won.'], ['sunset', LENA, 'Ten minutes before the comet over the Andes.'], ['city', IVO, 'You can see the comet over the Andes even from here!'], ['dusk', MIRA, 'Got it!'], ['lake', NORA, 'Best seat in the house.'], ['road', TEO, 'On the way to see it.'], ['storm', MIRA, 'Not the light we were waiting for.'], ['neon', IVO, 'Nobody here is looking up.'], ['balloons', LENA, 'A closer look at the sky.'], ['valley', TEO, 'Camp for tonight.'], ['cat', NORA, 'Up all night. So is he.'], ['coast', MIRA, 'And then the sun came up.'], ['breakfast', NORA, 'Home for breakfast.'], ['rain', IVO, 'Clouds. Of course.'], ['trail', LENA, 'On the way down.']]
   .map(([p, who, text], i) => post('c' + i, who, text, images(p), 12 + i * 17, 1840 - i * 97, 30 - i, 62 - i * 3));
 
 const asked = [];
 const mixed = (names, tag, k) => names.map((n, i) => ({ post: post(`${tag}-${n}`, PEOPLE[(i + k) % 6], '', images(n), 60 + i * 50, 90 + ((k * 137 + i * 77) % 880)) }));
 
 const setup = async ({ page, answer, base }) => {
-  for (const p of [AURORA, WAVES]) p.embed.playlist = `${base}/${p.uri.split('/').pop()}.webm`;
+  for (const p of [SNOWFALL, WAVES]) p.embed.playlist = `${base}/${p.uri.split('/').pop()}.webm`;
   const { state } = await mockBluesky(page, { runningClock: true });
   state.profileRecord = { $type: 'app.bsky.actor.profile', displayName: ME.displayName };
   const saved = state.preferences.find((p) => p.$type.endsWith('V2'));
@@ -103,9 +103,9 @@ const setup = async ({ page, answer, base }) => {
   await answer(/app\.bsky\.feed\.getPostThread/, { thread: THREAD });
   await answer(/app\.bsky\.feed\.getLikes/, (q) => ({ uri: q.get('uri'), likes: (LIKED[q.get('uri').split('/').pop()] ?? []).map((actor, i) => ({ actor: actor === NORA ? { ...NORA, viewer: { following: mine('graph.follow', 'n') } } : actor, createdAt: ago(5 + i), indexedAt: ago(5 + i) })) }));
   // The library's other tabs
-  await answer(/app\.bsky\.feed\.getActorLikes/, { feed: ['planet', 'waves', 'autumn', 'jelly', 'lavender', 'paint', 'koi', 'canyon', 'blossom', 'lighthouse', 'terraces', 'sunset'].map((n, i) => ({ post: { ...post('k-' + n, PEOPLE[i % 6], '', n === 'waves' ? WAVES.embed : images(n), 60 + i * 90, 900 - i * 41), viewer: { like: mine('feed.like', n) } } })) });
-  await answer(/app\.bsky\.graph\.getLists\?/, { lists: [['Photographers I love', 'sunset', 24], ['People from the north trail', 'forest', 11], ['Painters', 'paint', 38], ['Friends', 'balloons', 9], ['Night sky people', 'stars', 57]].map(([name, a, listItemCount], i) => ({ uri: mine('graph.list', 'l' + i), cid: CID, name, purpose: 'app.bsky.graph.defs#curatelist', creator: ME, listItemCount, avatar: pic('av-' + a), indexedAt: ago(9999), viewer: {}, labels: [] })) });
-  if (sceneName === 'end') await page.addInitScript(({ k, v }) => localStorage.setItem(k, v), { k: 'skyreels_view_history:' + ME.did, v: JSON.stringify([...QUIET.map((x) => x.post), PLANET, WAVES, CABIN, AURORA, ...FOUND.slice(0, 6)].map((p, i) => ({ uri: p.uri, seenAt: NOW.getTime() - (4 + i * (i > 7 ? 190 : 9)) * 60_000, authorName: p.author.displayName, authorHandle: p.author.handle, authorAvatar: p.author.avatar, text: p.record.text, thumb: p.embed.thumbnail ?? p.embed.images[0].thumb, isVideo: !!p.embed.playlist }))) });
+  await answer(/app\.bsky\.feed\.getActorLikes/, { feed: ['moon', 'waves', 'autumn', 'jelly', 'dog', 'windows', 'parrot', 'road', 'alley', 'lake', 'valley', 'sunset'].map((n, i) => ({ post: { ...post('k-' + n, PEOPLE[i % 6], '', n === 'waves' ? WAVES.embed : images(n), 60 + i * 90, 900 - i * 41), viewer: { like: mine('feed.like', n) } } })) });
+  await answer(/app\.bsky\.graph\.getLists\?/, { lists: [['Photographers I love', 'sunset', 24], ['People from the north trail', 'forest', 11], ['Street photographers', 'neon', 38], ['Friends', 'balloons', 9], ['Night sky people', 'stars', 57]].map(([name, a, listItemCount], i) => ({ uri: mine('graph.list', 'l' + i), cid: CID, name, purpose: 'app.bsky.graph.defs#curatelist', creator: ME, listItemCount, avatar: pic('av-' + a), indexedAt: ago(9999), viewer: {}, labels: [] })) });
+  if (sceneName === 'end') await page.addInitScript(({ k, v }) => localStorage.setItem(k, v), { k: 'skyreels_view_history:' + ME.did, v: JSON.stringify([...QUIET.map((x) => x.post), MOONRISE, WAVES, CABIN, SNOWFALL, ...FOUND.slice(0, 6)].map((p, i) => ({ uri: p.uri, seenAt: NOW.getTime() - (4 + i * (i > 7 ? 190 : 9)) * 60_000, authorName: p.author.displayName, authorHandle: p.author.handle, authorAvatar: p.author.avatar, text: p.record.text, thumb: p.embed.thumbnail ?? p.embed.images[0].thumb, isVideo: !!p.embed.playlist }))) });
   await answer(/app\.bsky\.feed\.searchPosts/, { posts: FOUND, hitsTotal: 1284 });
   await answer(/app\.bsky\.actor\.searchActors/, { actors: PEOPLE });
   await answer(/app\.bsky\.graph\.getFollows\?/, { subject: ME, follows: PEOPLE });
@@ -157,7 +157,7 @@ const setup = async ({ page, answer, base }) => {
   page.on('filechooser', (f) => f.setFiles(path.join(work, 'art', 'balloons.jpg')));
 };
 
-const st = await openStage({ work, name: sceneName, every, scale: 3, setup, firstText: 'The sky would not stop dancing' });
+const st = await openStage({ work, name: sceneName, every, scale: 3, setup, firstText: 'First snow at the falls' });
 const { page, wait, tap, tapOn, swipe, settle, film, until, cam, camOn, pace, touch, type, finish } = st;
 const up = () => swipe(205, 610, 215, 270);
 const nav = page.locator('div[class*="z-[66]"] button');

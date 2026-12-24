@@ -1,0 +1,62 @@
+// Real photos and videos for the tour, from Wikimedia Commons: photos that Unsplash gave as CC0, videos marked CC0.
+// Nothing is kept in the repository: `node docs/demo/photos.mjs <W>` puts them in <W>/art as 1080 × 1920 pictures.
+// The site limits how fast files can be taken, so it goes one by one and waits when told to (15–20 min in all);
+// run it again to continue where it stopped. Each file's licence is read first: anything but CC0 stops the script.
+import fs from 'fs';
+import path from 'path';
+import { execFileSync } from 'child_process';
+
+const out = path.join(process.argv[2], 'art'), raw = path.join(process.argv[2], 'raw');
+fs.mkdirSync(out, { recursive: true }); fs.mkdirSync(raw, { recursive: true });
+// name in tour.mjs → [file on Commons, where to cut it from left (0) to right (1)]
+export const PHOTOS = {
+  balloons: ['Cappadocia, Turkey (Unsplash jt3DrVBcYy4).jpg'], hut: ['House in the mountain (Unsplash).jpg'], path: ['Autumn in a misty forest (Unsplash).jpg'],
+  lake: ['Moraine Lake, Canada (Unsplash gLmPXl7fuZs).jpg'], moon: ['Moon rise at Haleakala Summit (Unsplash).jpg'], stars: ['Milky Way over a hill.jpeg'],
+  jelly: ['Jellyfish (Unsplash D W-652G3KE).jpg'], sunset: ['Hug Point Sunset (Unsplash).jpg'], road: ['Road along steep mountains (Unsplash).jpg'],
+  parrot: ['Hungry Parrot (Unsplash).jpg', 0.3], neon: ['Dotonbori, Osaka, Japan (Unsplash).jpg'], petals: ['Dew on pink petals (Unsplash).jpg', 0.75],
+  valley: ['Waterfalls in Iceland (Unsplash lAQilfrd3bo).jpg'], trail: ['Autumn orchard path (Unsplash).jpg', 0.6], autumn: ['Autumn road from above (Unsplash).jpg', 0.4],
+  pineapple: ['Dreamland Beach, Indonesia (Unsplash jb6HWarT3ok).jpg'], windows: ['Neon tinted windows (Unsplash).jpg'], cat: ['Cat face in sunlight (Unsplash).jpg', 0.45],
+  dog: ['Dog on a log (Unsplash).jpg', 0.45], city: ['Lights On Manhattan Bridge (Unsplash).jpg', 0.8], forest: ['Foggy morning at the Gorge (Unsplash).jpg'],
+  rain: ['Night Live (Unsplash).jpg'], falls: ['Bridge over a green waterfall (Unsplash).jpg'], alley: ['Colorful alleyway (Unsplash).jpg', 0.3],
+  storm: ['Lightning Ground Storm (Unsplash).jpg'], breakfast: ['Avocado and Egg Toast (Unsplash).jpg'], dusk: ['Night colors (Unsplash).jpg'], coast: ['Waves in front of the mountains (Unsplash).jpg'],
+};
+// name → [file on Commons, first second used]
+export const VIDEOS = {
+  waves: ['Sunrise Glow Over Surf Beach with Pink Horizon and Vibrant Sand Tones.webm', 2],
+  snowfall: ['Sahalie Falls during Winter jm1101.webm', 2],
+};
+
+const wait = (s) => new Promise((r) => setTimeout(r, s * 1000));
+const get = async (url) => {
+  for (let i = 0; i < 40; i++) {
+    const r = await fetch(url, { headers: { 'User-Agent': 'demo-video-maker/1.0' } }).catch((e) => { if (e.cause?.code === 'ENOTFOUND') throw new Error('no network (behind a proxy, set NODE_USE_ENV_PROXY=1)'); return null; });
+    if (r?.ok) return r;
+    if (r && r.status !== 429 && r.status < 500) throw new Error(`${r.status} ${url}`);
+    await wait((Number(r?.headers.get('retry-after')) || 10) + 5);
+  }
+  throw new Error('no answer: ' + url);
+};
+const api = async (q) => { for (let i = 0; i < 20; i++) { const d = await (await get('https://commons.wikimedia.org/w/api.php?' + new URLSearchParams({ action: 'query', format: 'json', formatversion: '2', ...q }))).json(); if (d.query) return d.query; await wait(8); } throw new Error('Commons is too busy'); };
+
+const wanted = [...Object.entries(PHOTOS).map(([n, [f, at = 0.5]]) => ({ n, f, at })), ...Object.entries(VIDEOS).map(([n, [f, from]]) => ({ n, f, from }))];
+const pages = (await api({ prop: 'imageinfo', iiprop: 'url|size|extmetadata', iiurlwidth: '1280', iiextmetadatafilter: 'LicenseShortName', titles: wanted.map((w) => 'File:' + w.f).join('|') })).pages;
+const files = wanted.map((w) => { const p = pages.find((x) => x.title === 'File:' + w.f); if (!p?.imageinfo) throw new Error('not on Commons: ' + w.f); return { ...w, info: p.imageinfo[0] }; });
+for (const { f, info } of files) if (info.extmetadata.LicenseShortName?.value !== 'CC0') throw new Error(`${f}: licence is ${info.extmetadata.LicenseShortName?.value}`);
+console.log(files.length, 'files, all CC0');
+
+for (const { n, f, at, from, info } of files) {
+  const src = path.join(raw, n + (from === undefined ? '.jpg' : '.webm'));
+  if (!fs.existsSync(src)) {
+    const url = (from === undefined ? info.thumburl.replace('//thumb.', '//upload.') : info.url).split('?')[0];
+    fs.writeFileSync(src, Buffer.from(await (await get(url)).arrayBuffer())); console.log(n, '←', f); await wait(3);
+  }
+  const fill = `scale=1080:1920:force_original_aspect_ratio=increase:flags=lanczos,crop=1080:1920:(iw-1080)*${at ?? 0.5}:(ih-1920)/2`;
+  const ff = (...a) => execFileSync('ffmpeg', ['-y', '-loglevel', 'error', ...a]);
+  if (from === undefined) ff('-i', src, '-vf', fill, '-q:v', '2', path.join(out, n + '.jpg'));
+  // Every picture of the video a key picture, so it can be moved through picture by picture.
+  else if (!fs.existsSync(path.join(out, n + '.webm'))) {
+    ff('-ss', String(from), '-t', '13', '-i', src, '-an', '-vf', fill + ',fps=60', '-c:v', 'libvpx-vp9', '-g', '1', '-crf', '22', '-b:v', '0', '-deadline', 'realtime', '-cpu-used', '6', '-row-mt', '1', '-pix_fmt', 'yuv420p', path.join(out, n + '.webm'));
+    ff('-i', path.join(out, n + '.webm'), '-frames:v', '1', '-q:v', '2', path.join(out, n + '.jpg'));
+  }
+}
+console.log('ready');
