@@ -30,7 +30,7 @@ const server = http.createServer((q, r) => {
 await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
 const base = `http://127.0.0.1:${server.address().port}`;
 
-const browser = await chromium.launch({ executablePath: fs.existsSync('/opt/pw-browsers/chromium') ? '/opt/pw-browsers/chromium' : undefined, args: ['--disable-lcd-text', '--font-render-hinting=none', '--autoplay-policy=no-user-gesture-required'] });
+const browser = await chromium.launch({ executablePath: fs.existsSync('/opt/pw-browsers/chromium') ? '/opt/pw-browsers/chromium' : undefined, args: ['--disable-lcd-text', '--font-render-hinting=none', '--autoplay-policy=no-user-gesture-required', /* every piece of the screen drawn before the picture is taken */ '--run-all-compositor-stages-before-draw', '--disable-checker-imaging', '--disable-new-content-rendering-timeout', '--disable-image-animation-resync', '--force-gpu-mem-available-mb=4096'] });
 const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, serviceWorkers: 'block', locale: 'en-US', timezoneId: 'UTC' });
 const page = await context.newPage();
 page.on('pageerror', (e) => console.log('page error:', e.message));
@@ -80,7 +80,7 @@ await page.addInitScript(() => {
 
 await page.goto(base);
 // The tiles' feed names are real community feeds: not next to invented pictures.
-await page.addStyleTag({ content: '[data-explore-source]{display:none!important}' });
+await page.addStyleTag({ content: '[data-explore-source]{display:none!important} *{caret-animation:manual!important}' /* the text cursor stays on: it blinks on the real clock, not on ours */ });
 await page.getByText(firstText).first().waitFor({ timeout: 15000 }).catch(async (e) => { await page.screenshot({ path: path.join(work, `fail-${name}.png`) }); throw e; });
 await page.waitForLoadState('networkidle');
 await page.waitForTimeout(2500);
@@ -88,7 +88,7 @@ const cdp = await context.newCDPSession(page);
 
 // ── Pictures, 16 ms apart
 let STEP = 16; let n = 0; // STEP: the app's ms a picture; less is slower (`pace`)
-const pace = (ms = 16) => { STEP = ms; }; const fingers = []; let filming = false;
+const pace = (ms = 16) => { STEP = ms; }; const fingers = []; let filming = false, again = 0;
 const start = async () => {
   await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now()) + 1000));
   await page.evaluate(() => { window.__hold(); window.__held = true; });
@@ -97,7 +97,13 @@ const frame = async () => {
   await page.clock.runFor(STEP);
   await page.evaluate(async (ms) => { await window.__tick(ms); window.__hold(); }, STEP);
   if (!filming) return;
-  if (n % +every === 0) { const { data } = await cdp.send('Page.captureScreenshot', { format: 'jpeg', quality: 95, clip: { x: 0, y: 0, width: 390, height: 844, scale } }); fs.writeFileSync(path.join(out, String(n).padStart(4, '0') + '.jpg'), Buffer.from(data, 'base64')); }
+  const [from, to] = (process.env.ONLY ?? '0-99999').split('-'); // ONLY=900-1100: just those pictures, for checking
+  if (n % +every === 0 && n >= +from && n <= +to) {
+    // Nothing moves between pictures, so two in a row are the same: if not, the first had pieces still to draw (black boxes).
+    const shoot = async () => (await cdp.send('Page.captureScreenshot', { format: 'jpeg', quality: 95, clip: { x: 0, y: 0, width: 390, height: 844, scale } })).data;
+    let a = await shoot(); for (let i = 0; i < 6; i++) { const b = await shoot(); const same = a === b; a = b; if (same) break; again++; }
+    fs.writeFileSync(path.join(out, String(n).padStart(4, '0') + '.jpg'), Buffer.from(a, 'base64'));
+  }
   n++;
 };
 /** The first pictures after an action give the fake server real time to answer (the page's clock stands still). */
@@ -138,7 +144,7 @@ const camOn = async (loc, zoom) => { const b = await spot(loc) ?? await loc.firs
 const type = async (text, pictures = 2) => { for (const c of text) { await page.keyboard.insertText(c); for (let i = 0; i < pictures; i++) await frame(); } };
 const finish = async () => {
   fs.writeFileSync(path.join(work, name + '.json'), JSON.stringify({ frames: n, fingers, camera, speeds, fades }));
-  console.log(name, n, 'pictures'); await browser.close(); server.close();
+  console.log(name, n, 'pictures', again, 'taken again'); await browser.close(); server.close();
 };
 await start();
 return { page, base, art, frame, wait, tap, tapOn, swipe, touch, settle, film, until, cam, camOn, speed, pace, fade, type, finish };
