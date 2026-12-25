@@ -7,7 +7,7 @@ import { PostActions } from './PostActions';
 import { ImageGallery } from './ImageGallery';
 import { useVideoPlayback } from '../../hooks/useVideoPlayback';
 import { useDesktop, setPostOnScreen, getPostOnScreen } from '../../utils/desktop';
-import { PostStage, SoundButton } from '../desktop/PostStage';
+import { PostStage } from '../desktop/PostStage';
 import { useReadPostsAhead } from '../../hooks/useQueries';
 import { usePostEngagement } from '../../hooks/usePostEngagement';
 import { usePostPress } from '../../hooks/usePostPress';
@@ -414,9 +414,16 @@ const FeedItem: React.FC<FeedItemProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [desktop, isActive, activePost?.id]);
 
+    /** Big screens: the shape the post had before this one of its thread, kept by its text posts. */
+    const lastStageRef = useRef<{ id: string; shape: number; below: boolean } | null>(null);
+    /** Big screens: full screen's light is only there once it was used (its blurs weigh even while hidden). */
+    const auraUsedRef = useRef(false);
+
     if (!activePost) return null;
 
     const isFocused = isHolding || isFocusLocked;
+    if (isFocused) auraUsedRef.current = true;
+    const hasAura = !desktop || auraUsedRef.current;
     const shouldHideOverlay = hideOverlay || isFocused || isScrubbing;
 
     const currentAR = aspectRatio || (isTextOnly ? 0.8 : 9 / 16);
@@ -461,6 +468,21 @@ const FeedItem: React.FC<FeedItemProps> = ({
 
     const focusTransition = `all 600ms ${FOCUS_EASE}`;
 
+    // Big screens: the card has its picture's own shape; a text post and an upright video the phone's 9:16. The words
+    // stay over an upright picture and go under the others (a carousel: the same for all its photos).
+    const pictureShape = aspectRatio || activePost.aspectRatio || 1;
+    const ownShape = isTextOnly ? 9 / 16
+        : wholePhoto ? Math.min(5, Math.max(0.2, pictureShape))
+        : (activePost.aspectRatio || aspectRatio || 0) > 1.05 ? Math.min(activePost.aspectRatio || aspectRatio || 0, 2.4) : 9 / 16;
+    const upright = (r?: number | null) => !!r && r >= 0.5 && r <= 0.85;
+    const ownBelow = wholePhoto ? !(photoCount ? (activePost.imageRatios ?? [null]).every(upright) : upright(pictureShape)) : ownShape > 1.05;
+    // A thread's text post keeps the shape of the post shown before it (owner 2026-12-25: one movement less), unless its
+    // words would not fit in it (a very long or very tall photo).
+    const kept = isTextOnly && thread && lastStageRef.current?.id === initialPost.id && lastStageRef.current.shape >= 0.5 && lastStageRef.current.shape <= 2.4 ? lastStageRef.current : null;
+    const stageShape = kept?.shape ?? ownShape;
+    const wordsBelow = desktop && (kept?.below ?? ownBelow);
+    if (desktop && !isTextOnly) lastStageRef.current = { id: initialPost.id, shape: ownShape, below: ownBelow };
+
     /** A text post's middle (also a thread's neighbour post): its words as big as fit, in the style chosen in
      *  Settings (owner 2026-12-15, docs/specs/feed.md "Text-only posts"). Under them: the author line, and the
      *  quoted post's card when it quotes one. */
@@ -476,7 +498,7 @@ const FeedItem: React.FC<FeedItemProps> = ({
             background={settings?.textBackground}
             width={containerDimensions.width}
             height={containerDimensions.height}
-            bottom={TEXT_POST_BOTTOM + bottomOffset + quoteRoom(p)}
+            bottom={wordsBelow ? 24 : TEXT_POST_BOTTOM + bottomOffset + quoteRoom(p)}
             focus={live && isFocused ? focusSize() : null}
             onHandleClick={live ? handleInTextHandleClick : undefined}
             onTagClick={live ? handleInTextTagClick : undefined}
@@ -580,14 +602,6 @@ const FeedItem: React.FC<FeedItemProps> = ({
         />
     ) : textCard(activePost, isActive);
 
-    // Big screens: the card has its picture's own shape; a text post and an upright video the phone's 9:16. The words
-    // stay over an upright picture and go under the others (a carousel: the same for all its photos).
-    const pictureShape = aspectRatio || activePost.aspectRatio || 1;
-    const stageShape = isTextOnly ? 9 / 16
-        : wholePhoto ? Math.min(5, Math.max(0.2, pictureShape))
-        : (activePost.aspectRatio || aspectRatio || 0) > 1.05 ? Math.min(activePost.aspectRatio || aspectRatio || 0, 2.4) : 9 / 16;
-    const upright = (r?: number | null) => !!r && r >= 0.5 && r <= 0.85;
-    const wordsBelow = desktop && (wholePhoto ? !(photoCount ? (activePost.imageRatios ?? [null]).every(upright) : upright(pictureShape)) : stageShape > 1.05);
     const actions = (
         <PostActions
             activePost={activePost}
@@ -641,7 +655,7 @@ const FeedItem: React.FC<FeedItemProps> = ({
                     className={`relative flex items-center justify-center transition-all overflow-visible will-change-[width,height,transform]`}
                     style={{ ...getContainerStyle(), transition: focusTransition }}
                 >
-                    <FocusAura kind="behind" style={focusBoxStyle} transition={focusTransition} isFocused={isFocused} />
+                    {hasAura && <FocusAura kind="behind" style={focusBoxStyle} transition={focusTransition} isFocused={isFocused} />}
 
                     {/* Content Layer */}
                     <div className={`relative z-10 overflow-hidden bg-black transition-all flex items-center justify-center w-full h-full will-change-[border-radius,box-shadow,transform] ${isFocused ? 'rounded-[28px] shadow-[0_40px_160px_rgba(0,0,0,1)]' : 'rounded-none shadow-none'}`} style={{ transition: focusTransition }}>
@@ -660,7 +674,7 @@ const FeedItem: React.FC<FeedItemProps> = ({
                         </div>
                     </div>
 
-                    <FocusAura kind="border" style={focusBoxStyle} transition={focusTransition} isFocused={isFocused} />
+                    {hasAura && <FocusAura kind="border" style={focusBoxStyle} transition={focusTransition} isFocused={isFocused} />}
                 </div>
             </div>
 
@@ -696,10 +710,6 @@ const FeedItem: React.FC<FeedItemProps> = ({
                     isScrubbing={isScrubbing} tooltipX={scrub.scrubTooltipX} isFocused={isFocused} bottomOffset={bottomOffset}
                     onScrubStart={scrub.handleScrubStart}
                 />
-            )}
-
-            {desktop && !isStoryMode && isActive && activePost.videoUrl && !isFocused && (
-                <SoundButton isMuted={isMuted} onToggle={() => setIsGlobalMuted(!isGlobalMuted)} />
             )}
 
             <RepostConfirm

@@ -86,6 +86,8 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
     const [chosenTab, setChosenTab] = useState<{ user: string; tab: string } | null>(null);
     const [isFollowing, setIsFollowing] = useState(false);
     const desktop = useDesktop();
+    /** From here on the big name is under the top bar. */
+    const nameHiddenAt = desktop ? 60 : 8 + 24;
     const [isBioExpanded, setIsBioExpanded] = useState(false);
     const [scrollY, setScrollY] = useState(0);
 
@@ -392,7 +394,8 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
     const handleScroll = (e: React.UIEvent<HTMLDivElement>) => {
         if (isRestoringRef.current) return;
         const target = e.currentTarget;
-        setScrollY(target.scrollTop);
+        // Only what the top bar shows depends on it: not a new draw per step of the scroll.
+        setScrollY(target.scrollTop > nameHiddenAt ? nameHiddenAt + 1 : target.scrollTop > 2 ? 3 : 0);
         savedScrollRef.current = { userId: user.id, top: target.scrollTop };
 
         if (target.scrollHeight - target.scrollTop - target.clientHeight < 200) {
@@ -513,7 +516,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
         // an older post) shows on its own, never someone else's first post instead.
         const displayList = activeList.some(p => p.id === selectedPost.id) ? activeList : [selectedPost];
         return (
-            <div className="absolute inset-0 z-50 bg-black desk:bg-transparent animate-slide-up desk:animate-[desk-in_180ms_ease-out]">
+            <div className="post-tall absolute inset-0 z-50 bg-black desk:bg-transparent animate-slide-up desk:animate-[desk-in_180ms_ease-out]">
                 <div className={`absolute top-[7px] left-[60px] desk:left-0 z-[60] transition-opacity duration-300 ${(isFullScreenHeld || isFocusLocked) ? 'opacity-0 pointer-events-none' : 'opacity-100 pointer-events-auto'}`}>
                     <button
                         // The same as the system back (owner 2026-12-12): back to wherever the post was
@@ -573,7 +576,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
     const barIsGlass = scrollY > 2;
     // The name shows in the top bar once the big one (24 px tall, 8 px below
     // the 52 px bar) has gone under it.
-    const showHeaderName = scrollY > (desktop ? 60 : 8 + 24);
+    const showHeaderName = scrollY > nameHiddenAt;
 
     // Left of Follow on phones, right of it on a big screen.
     const messageButton = !isCurrentUser && !user.cannotMessage && (
@@ -584,7 +587,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
 
     return (
         <div className="w-full h-full bg-black desk-glass-over relative overflow-hidden desk:rounded-[28px] desk:border desk:border-white/10">
-            <div className="absolute top-[-100px] left-[-20%] right-[-20%] h-[600px] bg-gradient-to-b from-[#1a1a1a] via-[#0a0a0a] to-transparent opacity-80 pointer-events-none rounded-[100%] blur-3xl z-[-1]"></div>
+            <div className="absolute top-[-100px] left-[-20%] right-[-20%] h-[600px] bg-gradient-to-b from-[#1a1a1a] via-[#0a0a0a] to-transparent opacity-80 pointer-events-none rounded-[100%] blur-3xl z-[-1] desk:hidden"></div>
 
             {/* Pull to refresh, like Feeds / Trends (owner 2026-12-10): the gap opens from the screen's top, under
                 the toolbar, so the moving layer keeps the toolbar's height of room above the profile; drawn above the list. */}

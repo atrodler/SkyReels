@@ -22,11 +22,11 @@ import MainHeader from './components/app/MainHeader';
 import { useKeyboardFrame } from './hooks/useKeyboardFrame';
 import AppDock from './components/app/AppDock';
 import GlobalModals from './components/app/GlobalModals';
-import { AppContextProvider, type AppActions, type AppData } from './store/appContext';
+import { AppContextProvider, useStableActions, type AppActions, type AppData } from './store/appContext';
 import Notices from './components/app/Notices';
 
 import { Icons } from './constants';
-import { Feed, Post, User, StoryGroup } from './types';
+import { Feed, Notification, Post, User, StoryGroup } from './types';
 import { getProfile, canMessage, type LibraryList } from './services/atp';
 import { notify } from './services/notices';
 
@@ -406,6 +406,37 @@ const App: React.FC = () => {
         searchTabRef.current?.leaveSearch();
         setSearchActiveTab(tab);
     };
+    // What the pages and the notifications panel are given: always the same functions, so they are not drawn again each
+    // time the feed changes post (App draws then).
+    const give = useStableActions({
+        searchFocused: () => setShouldFocusSearch(false),
+        externalSearchDone: () => { setExternalSearchQuery(''); setExternalSearchPosts(false); },
+        openFeedFromSearch: handleOpenFeedFromSearch,
+        chatStarted: () => setPendingChatUser(null),
+        leaveProfile: () => { setProfileUser(null); if (previousTabIndex !== null) { scrollToPage(previousTabIndex, true); setPreviousTabIndex(null); } },
+        editProfile: () => setIsEditProfileOpen(true),
+        openReply: openProfileReply,
+        openProfilePost: (post: Post) => { setProfileSelectedPost(post); playOpenedPost(); },
+        openShownLinks: () => handleOpenLinks(profileUser || currentUserProfile as User),
+        closeNotifications: () => { setIsNotificationsOpen(false); if (!isUserPaused) setIsPaused(false); },
+        openNotifiedProfile: handleNavigateToProfile,
+        openNotifiedPost: (notif: Notification) => { const uri = notif.post ? notif.postUri : notif.goneRoot?.uri; if (uri) openNotificationPost(uri); },
+        openNotification: async (notif: Notification) => {
+            if (notif.type === 'FOLLOW') {
+                // Keep notifications open; open profile on top
+                handleUserClick(notif.user);
+                return;
+            }
+            // Each kind opens its post the same way (owner 2026-12-12): the post on the profile
+            // page's viewer; when that post is a reply, its thread behind with the comments in
+            // front at it, marked. A reply / quote / mention / new post: that post itself. A like /
+            // repost: the post it was on. Nothing to open: the person's card.
+            const own = notif.type === 'COMMENT' || notif.type === 'QUOTE' || notif.type === 'MENTION' || notif.type === 'POST';
+            const target = own ? notif.id : notif.type === 'LIKE' || notif.type === 'REPOST' ? notif.postUri : undefined;
+            if (target) await openNotificationThread(target, notif.user);
+            else handleUserClick(notif.user);
+        },
+    });
     if (isAuthChecking) return <div className="flex h-screen w-full bg-black items-center justify-center text-white">Loading...</div>;
     const isGlobalFocused = isFullScreenHeld || isFocusLocked;
     // Adding an account: only the login and an X where the bell is (owner 2026-12-09).
@@ -532,26 +563,11 @@ const App: React.FC = () => {
                 <Suspense fallback={null}><NotificationsMenu
                     ref={notifMenuPanelRef}
                     isOpen={isNotificationsOpen}
-                    onClose={() => { setIsNotificationsOpen(false); if (!isUserPaused) setIsPaused(false); }}
+                    onClose={give.closeNotifications}
                     onUserClick={handleUserClick}
-                    onOpenProfile={handleNavigateToProfile}
-                    onOpenPost={(notif) => { const uri = notif.post ? notif.postUri : notif.goneRoot?.uri; if (uri) openNotificationPost(uri); }}
-                    onNotificationClick={async (notif) => {
-                        if (notif.type === 'FOLLOW') {
-                            // Keep notifications open; open profile on top
-                            handleUserClick(notif.user);
-                            return;
-                        }
-
-                        // Each kind opens its post the same way (owner 2026-12-12): the post on the profile
-                        // page's viewer; when that post is a reply, its thread behind with the comments in
-                        // front at it, marked. A reply / quote / mention / new post: that post itself. A like /
-                        // repost: the post it was on. Nothing to open: the person's card.
-                        const own = notif.type === 'COMMENT' || notif.type === 'QUOTE' || notif.type === 'MENTION' || notif.type === 'POST';
-                        const target = own ? notif.id : notif.type === 'LIKE' || notif.type === 'REPOST' ? notif.postUri : undefined;
-                        if (target) await openNotificationThread(target, notif.user);
-                        else handleUserClick(notif.user);
-                    }}
+                    onOpenProfile={give.openNotifiedProfile}
+                    onOpenPost={give.openNotifiedPost}
+                    onNotificationClick={give.openNotification}
                 />
                 </Suspense>
 
@@ -604,12 +620,12 @@ const App: React.FC = () => {
                             </div>
                             <div inert={offScreen(TAB.SEARCH)} style={offScreen(TAB.SEARCH) ? RESTING_PAGE : undefined} className="min-w-full h-full snap-start snap-stop-always overflow-hidden z-20 desk:py-3 desk:pr-3">
                                 <Suspense fallback={<div className="w-full h-full bg-black desk:bg-transparent" />}>
-                                <SearchTab ref={searchTabRef} isAuthenticated={isAuthenticated} isOnScreen={activeIndex === TAB.SEARCH} activeTab={searchActiveTab} onTabChange={setSearchActiveTab} shouldFocusSearch={shouldFocusSearch} onSearchFocusHandled={() => setShouldFocusSearch(false)} externalSearchQuery={externalSearchQuery} externalSearchPosts={externalSearchPosts} onExternalSearchHandled={() => { setExternalSearchQuery(''); setExternalSearchPosts(false); }} onFeedClick={handleOpenFeedFromSearch} savedFeeds={feeds} isDrawerOpen={isAnyDrawerOpen} />
+                                <SearchTab ref={searchTabRef} isAuthenticated={isAuthenticated} isOnScreen={activeIndex === TAB.SEARCH} activeTab={searchActiveTab} onTabChange={setSearchActiveTab} shouldFocusSearch={shouldFocusSearch} onSearchFocusHandled={give.searchFocused} externalSearchQuery={externalSearchQuery} externalSearchPosts={externalSearchPosts} onExternalSearchHandled={give.externalSearchDone} onFeedClick={give.openFeedFromSearch} savedFeeds={feeds} isDrawerOpen={isAnyDrawerOpen} />
                                 </Suspense>
                             </div>
                             <div inert={offScreen(TAB.ACTIVITY)} style={offScreen(TAB.ACTIVITY) ? RESTING_PAGE : undefined} className="min-w-full h-full snap-start snap-stop-always overflow-hidden z-20 desk:py-3 desk:pr-3">
                                 <Suspense fallback={<div className="w-full h-full bg-black desk:bg-transparent" />}>
-                                <ActivityTab swipeRef={messagesSwipeRef} startChatWithUser={pendingChatUser} onChatStarted={() => setPendingChatUser(null)} onChatOpenChange={setIsChatOpen} onChatConvoChange={setActiveChatConvo} onUserClick={handleUserClick} isAuthenticated={isAuthenticated} activeConvoOverride={activeChatConvo} />
+                                <ActivityTab swipeRef={messagesSwipeRef} startChatWithUser={pendingChatUser} onChatStarted={give.chatStarted} onChatOpenChange={setIsChatOpen} onChatConvoChange={setActiveChatConvo} onUserClick={handleUserClick} isAuthenticated={isAuthenticated} activeConvoOverride={activeChatConvo} />
                                 </Suspense>
                             </div>
                             {/* `relative`: an open post fills this page, not the whole app. */}
@@ -620,13 +636,13 @@ const App: React.FC = () => {
                                     isOnScreen={activeIndex === TAB.PROFILE}
                                     user={profileUser || currentUserProfile}
                                     currentUser={currentUserProfile}
-                                    onBack={() => { setProfileUser(null); if (previousTabIndex !== null) { scrollToPage(previousTabIndex, true); setPreviousTabIndex(null); } }}
-                                    onEditProfile={() => setIsEditProfileOpen(true)}
+                                    onBack={give.leaveProfile}
+                                    onEditProfile={give.editProfile}
                                     selectedPost={profileSelectedPost}
                                     onSelectPost={setProfileSelectedPost}
-                                    onCommentClick={openProfileReply}
-                                    onPostClick={(post) => { setProfileSelectedPost(post); playOpenedPost(); }}
-                                    onOpenLinks={() => handleOpenLinks(profileUser || currentUserProfile as User)}
+                                    onCommentClick={give.openReply}
+                                    onPostClick={give.openProfilePost}
+                                    onOpenLinks={give.openShownLinks}
                                     isDrawerOpen={isAnyDrawerOpen}
                                 />
                                 </Suspense>

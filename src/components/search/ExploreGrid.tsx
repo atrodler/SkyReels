@@ -64,7 +64,7 @@ export const ExploreGridItem: React.FC<{ post: Post, index: number, onClick: () 
                 tabIndex={0}
                 aria-label={post.text || "View Explore Post"}
                 onKeyDown={(e) => { if (e.key === 'Enter') onClick(); }}
-                className={`relative desk:[contain:strict] rounded-xl overflow-hidden cursor-pointer bg-white/5 ${span}`}
+                className={`relative desk-tile rounded-xl overflow-hidden cursor-pointer bg-white/5 ${span}`}
             >
                 <TextPostThumbnail text={post.text || "View Post"} className="absolute inset-0 z-0" />
                 {overlay}
@@ -79,9 +79,9 @@ export const ExploreGridItem: React.FC<{ post: Post, index: number, onClick: () 
             tabIndex={0}
             aria-label={post.text || "View Explore Post"}
             onKeyDown={(e) => { if (e.key === 'Enter') onClick(); }}
-            className={`relative desk:[contain:strict] rounded-xl bg-[#09090b] overflow-hidden group cursor-pointer ${span}`}
+            className={`relative desk-tile rounded-xl bg-[#09090b] overflow-hidden group cursor-pointer ${span}`}
         >
-            {status !== 'success' && <div className="absolute inset-0 bg-white/[0.05] animate-pulse" />}
+            {status !== 'success' && <div className="absolute inset-0 bg-white/[0.05] animate-pulse desk:animate-none" />}
             <img
                 src={displayUrl}
                 className={`w-full h-full object-cover transition-all desk:transition-[opacity,scale,transform] duration-700 group-hover:scale-105 ${status === 'success' ? 'opacity-100' : 'opacity-0'}`}

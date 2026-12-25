@@ -78,7 +78,7 @@ const DataContext = createContext<AppData | undefined>(undefined);
 
 /** The same object every render, whose functions call the latest ones given. (`any` on purpose: it wraps
  *  functions of every shape and passes their arguments on untouched.) */
-function useStableActions<T extends Record<string, (...args: any[]) => any>>(latest: T): T {
+export function useStableActions<T extends Record<string, (...args: any[]) => any>>(latest: T): T {
     const ref = useRef(latest);
     ref.current = latest;
     return useMemo(() => {

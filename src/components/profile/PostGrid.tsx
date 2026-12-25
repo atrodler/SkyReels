@@ -93,7 +93,7 @@ export const PostGrid: React.FC<{ posts: Post[]; isLoading: boolean; isFetchingM
                     data-post-uri={post.uri}
                     key={post.id}
                     onClick={() => onPostClick?.(post)}
-                    className="relative group cursor-pointer overflow-hidden rounded-[12px] bg-[#1a1a1a] aspect-[3/4] hover:opacity-100 opacity-95 transition-opacity"
+                    className="relative desk-tile group cursor-pointer overflow-hidden rounded-[12px] bg-[#1a1a1a] aspect-[3/4] hover:opacity-100 opacity-95 transition-opacity"
                 >
                     {post.imageUrl ? (
                         <img loading="lazy" src={post.thumbUrl || post.imageUrl} className={`w-full h-full object-cover transition-transform duration-500 group-hover:scale-105 ${post.contentWarning ? 'blur-xl scale-110' : ''}`} alt="" />

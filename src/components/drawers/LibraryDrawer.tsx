@@ -168,7 +168,7 @@ const Tile: React.FC<{ post: Post; manage: boolean; selected: boolean; onClick: 
             data-library-tile={post.uri}
             aria-label={`${post.author.displayName || post.author.handle}: ${post.text.slice(0, 60)}`}
             aria-pressed={manage ? selected : undefined}
-            className="relative rounded-xl overflow-hidden text-left active:scale-[0.97] transition-transform"
+            className="relative desk-tile rounded-xl overflow-hidden text-left active:scale-[0.97] transition-transform"
             style={{ aspectRatio: '3 / 4' }}
         >
             {media ? (

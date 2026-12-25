@@ -206,7 +206,9 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
     const subTabIndex = SUB_TABS.indexOf(activeTab);
     const paneStyle = (tab: SubTab, extraTransition = ''): React.CSSProperties => ({
         translate: `${(SUB_TABS.indexOf(tab) - subTabIndex) * 100}% 0`,
-        transition: [extraTransition, SUB_TAB_TRANSITION].filter(Boolean).join(', '),
+        transition: [extraTransition, SUB_TAB_TRANSITION, desktop && SUB_TABS.indexOf(tab) !== subTabIndex && 'visibility 0s 300ms'].filter(Boolean).join(', '),
+        // Big screens: a section out of sight is not drawn, nor its loading animations.
+        ...(desktop && SUB_TABS.indexOf(tab) !== subTabIndex ? { visibility: 'hidden' } : {}),
     });
 
     useImperativeHandle(ref, () => ({
@@ -1016,7 +1018,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                 </div>
 
                 {(selectedSearchPost !== null || selectedExploreIndex !== null) && (
-                    <div className="absolute inset-0 z-[200] bg-black animate-slide-up desk:animate-[desk-in_180ms_ease-out] overflow-hidden">
+                    <div className="post-tall absolute inset-0 z-[200] bg-black animate-slide-up desk:animate-[desk-in_180ms_ease-out] overflow-hidden">
                         {desktop && <PostGlow />}
                         <div className={`absolute top-[7px] left-[60px] desk:left-3 desk:top-3 z-[210] flex items-center gap-1 pointer-events-auto transition-opacity duration-300 ${isFocusLocked || isFullScreen || isFullScreenHeld ? 'opacity-0 pointer-events-none' : (isDrawerOpen ? OUT_OF_FOCUS_CLASS : 'opacity-100')}`}>
                             <button

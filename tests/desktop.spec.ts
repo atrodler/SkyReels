@@ -158,6 +158,64 @@ test('leaving a page in full screen leaves full screen', async ({ page }) => {
   await expect.poll(() => page.locator('[data-explore-header]').evaluate((el) => getComputedStyle(el.parentElement!).opacity)).toBe('1');
 });
 
+test('in a thread, a text post keeps the shape of the video before it; the video has one sound button', async ({ page }) => {
+  await mockBluesky(page, { trueShapes: true });
+  const video = { $type: 'app.bsky.embed.video#view', cid: 'bafyreidfayvfuwqa7qlnopdjiqrxzs6blmoeu4rujcjtnci5beludirz2a', playlist: 'https://video.bsky.app/watch/clip/playlist.m3u8', thumbnail: 'https://img.mock.test/v.svg', aspectRatio: { width: 1200, height: 1000 } };
+  const first = mockPost('clip', BOB, 'An almost wide video.', video);
+  const second = mockPost('words', BOB, 'Only words here.', undefined, 29);
+  const ref = { uri: first.uri, cid: first.cid };
+  (second.record as Record<string, unknown>).reply = { root: ref, parent: ref };
+  first.replyCount = 1;
+  const node = (post: unknown, replies: unknown[] = []) => ({ $type: 'app.bsky.feed.defs#threadViewPost', post, replies });
+  await page.route(/app\.bsky\.feed\.(getTimeline|getFeed)\b/, (r) => r.fulfill(reply({ feed: [{ post: first }] })));
+  await page.route(/app\.bsky\.feed\.getPostThread/, (r) => r.fulfill(reply({ thread: node(first, [node(second)]) })));
+  await page.goto('/');
+  await expect(page.locator('[data-thread-dots]').first()).toBeVisible();
+  await page.waitForTimeout(1000);
+  await expect(activeStage(page).getByRole('button', { name: /mute|sound/i })).toHaveCount(0);
+  const card = async () => (await activeStage(page).locator('[data-post-card]').boundingBox())!;
+  const before = await card();
+  expect(before.width / before.height).toBeCloseTo(1.2, 1);
+  await page.keyboard.press('ArrowRight');
+  await expect(activeStage(page).getByText('Only words here.').first()).toBeVisible();
+  await page.waitForTimeout(600);
+  expect(await card()).toEqual(before);
+});
+
+test('the notifications panel scrolls and its rows open', async ({ page }) => {
+  await mockBluesky(page, { trueShapes: true });
+  const follows = Array.from({ length: 30 }, (_, i) => {
+    const day = new Date(NOW.getTime() - (i + 1) * 86_400_000).toISOString();
+    return { uri: `at://${BOB.did}/app.bsky.graph.follow/f${i}`, cid: 'bafyreidfayvfuwqa7qlnopdjiqrxzs6blmoeu4rujcjtnci5beludirz2a', author: BOB, reason: 'follow', record: { $type: 'app.bsky.graph.follow', subject: ALICE.did, createdAt: day }, isRead: true, indexedAt: day, labels: [] };
+  });
+  await page.route(/app\.bsky\.notification\.listNotifications/, (r) => r.fulfill(reply({ notifications: follows })));
+  await page.goto('/');
+  await expect(activePost(page).getByText('A portrait photo with a caption')).toBeVisible();
+  await page.setViewportSize({ width: 1440, height: 600 });
+  await row(page, 'notifications').click();
+  const side = page.locator('[data-side-panel]').filter({ has: page.locator('[data-notif-thumb]') });
+  await expect(side).toBeInViewport();
+  await page.waitForTimeout(500);
+  const b = (await side.boundingBox())!;
+  // The mouse reaches the panel, not what is behind it.
+  expect(await page.evaluate(([x, y]) => !!document.elementFromPoint(x, y)?.closest('[data-side-panel]'), [b.x + b.width / 2, b.y + b.height / 2])).toBe(true);
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+  await page.mouse.wheel(0, 300);
+  await expect.poll(() => side.evaluate((el) => [...el.querySelectorAll('.overflow-y-auto')].some((e) => e.scrollTop > 0))).toBe(true);
+  await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+  await expect(page.locator('[data-profile-viewer], [data-notif-details], [data-user-card]').filter({ visible: true }).first()).toBeVisible();
+});
+
+test('nothing goes on moving on a page out of sight', async ({ page }) => {
+  await openApp(page);
+  await row(page, 'explore').click();
+  await page.waitForTimeout(500);
+  await row(page, 'home').click();
+  await page.waitForTimeout(800);
+  const moving = await page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running' && a.effect?.getComputedTiming().iterations === Infinity && (a.effect as KeyframeEffect).target?.closest('[data-explore-tile], [data-explore-grid]')).length);
+  expect(moving).toBe(0);
+});
+
 test('from the card to the full profile: never a phone-sized profile in between', async ({ page }) => {
   await openApp(page);
   await activeStage(page).locator('img[alt="User"]').click();
@@ -191,19 +249,19 @@ test('from the card to the full profile: never a phone-sized profile in between'
   expect(Math.abs(follow.y + follow.height / 2 - (stats.y + stats.height / 2))).toBeLessThan(2);
 });
 
-test('Trends and People in two columns, with an edge to drag', async ({ page }) => {
+test('Trends and People in two columns of the same page: no edge to drag', async ({ page }) => {
   await openApp(page);
   await row(page, 'trends').click();
   await expect(page.locator('[data-network-card]')).toBeInViewport();
   await page.waitForTimeout(400);
   const topics = (await page.getByText('Trending topics').boundingBox())!, network = await box(page, '[data-network-card]');
   expect(network.x).toBeGreaterThan(topics.x + topics.width);
-  await dragHandle(page, 'Resize the network column', -100);
-  expect(Math.round((await box(page, '[data-network-card]')).width - network.width)).toBe(100);
+  await expect(page.getByRole('separator')).toHaveCount(0);
   await row(page, 'people').click();
   await expect(page.locator('[data-suggested-packs]')).toBeInViewport();
   await page.waitForTimeout(400);
   const people = await box(page, '[data-suggested-people]'), packs = await box(page, '[data-suggested-packs]');
+  await expect(page.getByRole('separator')).toHaveCount(0);
   expect(packs.x).toBeGreaterThanOrEqual(people.x + people.width);
   expect(Math.abs(packs.y - people.y)).toBeLessThan(2);
   // No room for both: one above the other, as before.
@@ -353,6 +411,12 @@ test('profile: tabs with names on top, more columns; a post opened there goes ba
   expect((await tabs.boundingBox())!.y).toBeLessThan(tops[0]);
   await tiles.first().click();
   await expect(activeStage(page)).toBeInViewport();
+  // No feed pill over it: the post takes the whole height (12 px above and under).
+  await page.waitForTimeout(500);
+  const stage = (await activeStage(page).boundingBox())!, card = (await activeStage(page).locator('[data-post-card]').boundingBox())!;
+  expect(Math.round(card.height)).toBe(Math.round(stage.height - 24));
+  const back = (await page.getByRole('button', { name: 'Back' }).boundingBox())!;
+  expect(back.x + back.width).toBeLessThanOrEqual(card.x);
   await page.getByRole('button', { name: 'Back' }).click();
   await expect(tiles.first()).toBeInViewport();
 });

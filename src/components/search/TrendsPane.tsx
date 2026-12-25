@@ -38,7 +38,7 @@ export const TrendsPane: React.FC<{
     );
     // A big screen: the topics on the left, the servers on the right (owner 2026-12-25).
     if (desktop) return (
-        <SplitColumns id="trends" label="Resize the network column" sized="second" initial={400} min={300} rest={300} stack className="pt-[52px]"
+        <SplitColumns id="trends" sized="second" initial={400} min={300} rest={300} stack className="pt-[52px]"
             first={topics} second={<div className="sticky top-[58px]">{network}</div>} />
     );
     return <div className="pt-[52px] flex flex-col min-h-full">{network}{topics}</div>;

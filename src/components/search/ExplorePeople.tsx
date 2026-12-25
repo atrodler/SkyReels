@@ -171,7 +171,7 @@ export const ExplorePeople: React.FC<{ enabled: boolean; onUserClick?: (u: User)
         <div data-explore-people className="pt-[52px] pb-6">
             {/* A big screen: the accounts on the left, the starter packs on the right (owner 2026-12-25). */}
             {desktop && starterPacks
-                ? <SplitColumns id="people" label="Resize the starter packs" sized="second" initial={400} min={300} rest={300} stack first={accounts} second={starterPacks} />
+                ? <SplitColumns id="people" sized="second" initial={400} min={300} rest={300} stack first={accounts} second={starterPacks} />
                 : <>{accounts}{starterPacks}</>}
             {failed && (
                 <div className="flex justify-center mt-4">

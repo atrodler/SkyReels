@@ -110,8 +110,3 @@ export const PostStage: React.FC<{
         </div>
     );
 };
-
-/** A video's sound, over the card's corner. */
-export const SoundButton: React.FC<{ isMuted: boolean; onToggle: () => void }> = ({ isMuted, onToggle }) => (
-    <button data-card-sound aria-label={isMuted ? 'Sound on' : 'Sound off'} onPointerDown={stop} onClick={onToggle} className={`${SMALL} right-3 top-3`}>{isMuted ? <Icons.VolumeX size={17} /> : <Icons.Volume2 size={17} />}</button>
-);

@@ -434,6 +434,8 @@
     [data-resizing] .desk-col { transition: none; }
     /* See-through black over the post's light, which is already blurred: no blur of its own (each one costs). */
     .desk-glass { background-color: rgb(5 5 6 / 0.58); }
+    /* A grid's tile: nothing in it moves the others, and far from the screen it isn't drawn at all. */
+    .desk-tile { contain: strict; content-visibility: auto; }
   }
   /* Where a panel or the menu opens over the page, what is behind must not get in the way of reading. */
   @media (min-width: 768px) and (min-height: 560px) and (max-width: 1099px) {
@@ -443,20 +445,23 @@
   /* A post's place on a big screen (PostStage), worked out by the browser itself, so nothing is measured or drawn
    * again by React while the columns move. --shape: width / height; --lane: room for the side arrows; --words: room
    * for the words under it. The post is centred, and moves aside only where there is no room for both sides. */
-  .post-stage { container: post-stage / size; }
+  /* --top: what the feed pill needs over the post; where there is no pill (.post-tall: a profile, Discover, a quoted
+   * post) it takes the whole height. */
+  .post-stage { container: post-stage / size; --top: 60px; }
+  .post-tall .post-stage { --top: 12px; }
   .post-parts {
     --l: calc(72px + var(--lane)); --r: calc(72px + var(--lane));
-    --mh: calc(100cqh - 72px - var(--words));
+    --mh: calc(100cqh - var(--top) - 12px - var(--words));
     --w: max(0px, min(100cqw - var(--l) - var(--r), var(--mh) * var(--shape)));
     --h: calc(var(--w) / var(--shape));
     --x: clamp(var(--l), (100cqw - var(--w)) / 2, 100cqw - var(--r) - var(--w));
-    --y: calc(60px + (var(--mh) - var(--h)) / 2);
-    --col: min(max(var(--h), 400px), 100cqh - 72px);
+    --y: calc(var(--top) + (var(--mh) - var(--h)) / 2);
+    --col: min(max(var(--h), 400px), 100cqh - var(--top) - 12px);
   }
-  @container post-stage (max-width: 899px) { .post-parts { --l: calc(12px + var(--lane)); } }
+  @container post-stage (max-width: 899px) { .post-parts { --l: calc(12px + var(--lane)); } .post-tall .post-parts { --l: calc(60px + var(--lane)); } }
   .post-card { left: var(--x); top: var(--y); width: var(--w); height: var(--h); }
   .post-below { top: calc(var(--y) + var(--h) + 12px); bottom: 12px; width: max(var(--w), min(360px, 100cqw - 24px)); left: clamp(12px, var(--x) + (var(--w) - max(var(--w), min(360px, 100cqw - 24px))) / 2, 100cqw - 12px - max(var(--w), min(360px, 100cqw - 24px))); }
-  .post-side { left: calc(var(--x) + var(--w) + var(--lane) + 6px); top: max(60px, var(--y) + (var(--h) - var(--col)) / 2); height: var(--col); }
+  .post-side { left: calc(var(--x) + var(--w) + var(--lane) + 6px); top: max(var(--top), var(--y) + (var(--h) - var(--col)) / 2); height: var(--col); }
   .post-arrow { top: calc(var(--y) + var(--h) / 2 - 18px); }
   .post-arrow-left { left: calc(var(--x) - 48px); }
   .post-arrow-right { left: calc(var(--x) + var(--w) + 12px); }
@@ -478,8 +483,32 @@
   /* Shorter movements and lighter blurs than on a phone (owner 2026-12-25: nothing may feel slow). The composer keeps its own. */
   :root { --blur-3xl: 24px; --blur-2xl: 20px; }
   [data-phone-pace] { --blur-3xl: 64px; --blur-2xl: 40px; }
-  .duration-300:not([data-phone-pace] *) { transition-duration: 180ms; }
-  .duration-500:not([data-phone-pace] *), .duration-700:not([data-phone-pace] *), .duration-\[400ms\]:not([data-phone-pace] *) { transition-duration: 240ms; }
+  .duration-300 { transition-duration: 180ms; }
+  .duration-500, .duration-700, .duration-\[400ms\] { transition-duration: 240ms; }
+  /* A list over a see-through page: on a computer's screen the browser does not scroll it by itself (it keeps its text
+   * sharper that way) but draws everything in it again at each step. This makes it a layer of its own: only moved. */
+  .overflow-y-auto, .overflow-y-scroll { will-change: scroll-position, transform; }
+  /* No glass blur: what is behind is already the soft light, or a video that would be blurred again on every frame. */
+  [class*='backdrop-blur']:not([data-phone-pace] *, [data-testid='content-warning']) { backdrop-filter: none; }
+  /* So what floats over photos and text is nearly solid instead, to be read as well as with the blur. */
+  :is(.bg-black\/45, .bg-black\/50, .bg-black\/55, .bg-black\/60, .bg-black\/70, .bg-black\/40)[class*='backdrop-blur']:not(.inset-0, [data-phone-pace] *) { background-color: rgb(9 11 13 / 0.88); }
+  :is(.bg-\[\#0a0a0a\]\/60, .bg-\[\#0a0a0a\]\/75, .bg-\[\#0a0a0a\]\/80, .bg-\[\#0a0a0a\]\/85, .bg-\[\#050505\]\/80, .bg-\[\#121212\]\/80, .bg-\[\#141414\]\/80)[class*='backdrop-blur']:not([data-phone-pace] *) { background-color: rgb(10 12 14 / 0.96); }
+  .bg-white\/\[0\.07\][class*='backdrop-blur']:not([data-phone-pace] *) { background-color: rgb(28 31 35 / 0.96); }
+  .hover\:bg-white\/10[class*='backdrop-blur']:not([data-phone-pace] *):hover { background-color: rgb(42 46 51 / 0.95); }
+  /* The post's own layers, made for a phone's full screen: a card needs none until it is used. */
+  .post-card [class*='will-change'] { will-change: auto; }
+  [data-refresh-pill='idle'] { display: none; }
+  /* Tiles: still ones. The pointer crosses one after another while the grid scrolls, and each zoom, fade, shadow or blur
+   * of theirs made the browser arrange the whole screen's layers again. Under the pointer: a thin light border. */
+  .desk-tile, .desk-tile * { transition: none; backdrop-filter: none; }
+  .desk-tile { opacity: 1; }
+  .desk-tile:hover img:not(.scale-110) { transform: none; }
+  .desk-tile [class*='drop-shadow'] { filter: none; text-shadow: 0 1px 3px rgb(0 0 0 / 0.8); }
+  .desk-tile:hover::after { content: ''; position: absolute; inset: 0; z-index: 20; border: 1px solid rgb(255 255 255 / 0.35); border-radius: inherit; pointer-events: none; }
+  [data-phone-pace] .duration-300 { transition-duration: 300ms; }
+  [data-phone-pace] .duration-500 { transition-duration: 500ms; }
+  [data-phone-pace] .duration-700 { transition-duration: 700ms; }
+  [data-phone-pace] .duration-\[400ms\] { transition-duration: 400ms; }
   .desk-panel { transition: translate 220ms cubic-bezier(0.32, 0.72, 0, 1), transform 220ms cubic-bezier(0.32, 0.72, 0, 1), opacity 220ms, visibility 220ms; }
 }
 @media (min-width: 768px) and (min-height: 560px) and (max-width: 999px) {

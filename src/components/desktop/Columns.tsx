@@ -19,9 +19,7 @@ export const ColumnHandle: React.FC<{
     onDone: (px: number) => void;
     className?: string;
     style?: React.CSSProperties;
-    /** In a column that scrolls: the grip stays in sight. */
-    sticky?: boolean;
-}> = ({ label, width, min, max, initial, side, onDrag, onDone, className = '', style, sticky }) => {
+}> = ({ label, width, min, max, initial, side, onDrag, onDone, className = '', style }) => {
     const drag = useRef<{ x: number; from: number; now: number; frame: number } | null>(null);
     const clamp = (px: number) => Math.round(Math.max(min, Math.min(max(), px)));
     const end = () => {
@@ -39,7 +37,7 @@ export const ColumnHandle: React.FC<{
             aria-label={label}
             tabIndex={0}
             data-column-handle
-            className={`group flex justify-center flex-shrink-0 w-3 cursor-col-resize touch-none outline-offset-0 ${sticky ? '' : 'items-center'} ${className}`}
+            className={`group flex justify-center flex-shrink-0 w-3 cursor-col-resize touch-none outline-offset-0 items-center ${className}`}
             style={style}
             onPointerDown={(e) => {
                 if (e.button !== 0) return;
@@ -65,16 +63,18 @@ export const ColumnHandle: React.FC<{
                 onDone(clamp(width() + step * side));
             }}
         >
-            <span aria-hidden="true" className={`${sticky ? 'sticky top-[45dvh]' : ''} w-1 h-10 rounded-full bg-white/15 group-hover:bg-white/60 group-active:bg-white transition-colors duration-150`} />
+            <span aria-hidden="true" className="w-1 h-10 rounded-full bg-white/15 group-hover:bg-white/60 group-active:bg-white transition-colors duration-150" />
         </div>
     );
 };
 
-/** Two columns side by side; `sized` has its own width (dragged), the other takes the rest. With `stack` they go one
- *  above the other where there is no room for both. */
+/** Two columns side by side; `sized` has its own width, the other takes the rest. With a `label` they are two sections
+ *  of the app (the conversations and a chat) and the edge between them can be dragged; without one, two parts of the same
+ *  page, always as they come (owner 2026-12-25). With `stack` they go one above the other where there is no room for both. */
 export const SplitColumns: React.FC<{
     id: string;
-    label: string;
+    /** The edge to drag. */
+    label?: string;
     first: React.ReactNode;
     second: React.ReactNode;
     sized: 'first' | 'second';
@@ -89,7 +89,7 @@ export const SplitColumns: React.FC<{
 }> = ({ id, label, first, second, sized, initial, min, rest, stack, columnClass = '', className = '' }) => {
     const ref = useRef<HTMLDivElement>(null);
     const column = useRef<HTMLDivElement>(null);
-    const [px, setPx] = useState(() => readWidth(id, initial));
+    const [px, setPx] = useState(() => (label ? readWidth(id, initial) : initial));
     const css = (w: number) => `clamp(${min}px, ${w}px, calc(100% - ${rest + EDGE}px))`;
     const cell = (which: 'first' | 'second', content: React.ReactNode) => (
         <div
@@ -105,9 +105,8 @@ export const SplitColumns: React.FC<{
         <div ref={ref} data-split={id} className={`split ${stack ? 'split-stack' : ''} ${className}`}>
             <div className="split-row flex min-h-full h-full">
                 {cell('first', first)}
-                <ColumnHandle
+                {!label ? <div className="split-gap flex-shrink-0 w-3" /> : <ColumnHandle
                     label={label}
-                    sticky={stack}
                     width={() => column.current?.offsetWidth ?? px}
                     min={min}
                     max={() => (ref.current?.clientWidth ?? 0) - rest - EDGE}
@@ -115,7 +114,7 @@ export const SplitColumns: React.FC<{
                     side={sized === 'first' ? 1 : -1}
                     onDrag={(w) => { if (column.current) column.current.style.width = `${w}px`; }}
                     onDone={(w) => { if (column.current) column.current.style.width = css(w); setPx(w); saveWidth(id, w); }}
-                />
+                />}
                 {cell('second', second)}
             </div>
         </div>

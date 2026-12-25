@@ -198,7 +198,7 @@ const QuotedPostViewer: React.FC<{ onUserClick: (user: User) => void; onTagClick
    if (!viewingQuotedPost) return null;
 
    return (
-      <div data-stage-box={desktop || undefined} className={desktop ? 'desk-col absolute inset-y-0 left-[var(--stage-left)] right-[var(--stage-right)] z-[60] rounded-[28px] overflow-hidden' : 'fixed inset-x-0 top-0 bottom-0 z-[60] flex justify-center'}>
+      <div data-stage-box={desktop || undefined} className={desktop ? 'desk-col absolute inset-y-0 left-[var(--stage-left)] right-[var(--stage-right)] z-[60] rounded-[28px] overflow-hidden post-tall' : 'fixed inset-x-0 top-0 bottom-0 z-[60] flex justify-center'}>
          {desktop && <PostGlow />}
          <div className={`relative w-full h-full ${desktop ? '' : 'md:max-w-md'}`}>
             <FeedItem
@@ -215,4 +215,4 @@ const QuotedPostViewer: React.FC<{ onUserClick: (user: User) => void; onTagClick
    );
 };
 
-export default GlobalModals;
+export default React.memo(GlobalModals);
