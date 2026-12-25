@@ -9,10 +9,15 @@ test.skip(process.platform !== 'linux', 'Screenshots are only kept for Linux (ru
 // Compares each screen with its approved screenshot. If a change to the UI is
 // intentional, review the diff first and then run `npm run test:ui:update`.
 
-const dock = (page: Page, position: number) => page.locator('div[class*="z-[66]"] button').nth(position);
+// On a big screen (the `desktop` project) the menu at the left does what the dock and the side menu do on a phone.
+const isBig = (page: Page) => page.viewportSize()!.width >= 768;
+const row = (page: Page, id: string) => page.locator(`[data-side-row="${id}"]`);
+const dock = (page: Page, position: number) => isBig(page)
+  ? row(page, ['home', 'explore', 'new', 'messages', 'profile'][position])
+  : page.locator('div[class*="z-[66]"] button').nth(position);
 // Order in PostActions: 0 context menu, 1 like, 2 comments, 3 repost, 4 share.
 const postAction = (page: Page, position: number) =>
-  page.locator('div[class*="right-[10px]"][class*="w-[44px]"]').first().locator('button').nth(position);
+  page.locator(isBig(page) ? '[data-post-stage] div[class*="w-[44px]"]' : 'div[class*="right-[10px]"][class*="w-[44px]"]').first().locator('button').nth(position);
 
 const settle = async (page: Page) => {
   await page.evaluate(() => document.fonts.ready);
@@ -125,6 +130,7 @@ for (const [position, name, text] of [
 }
 
 test('side menu', async ({ page }) => {
+  test.skip(isBig(page), 'Always in sight on a big screen: in every other screenshot');
   await openApp(page);
   await page.getByRole('button', { name: 'Open menu' }).first().click();
   await snapshot(page, 'side-menu', page.getByText('History', { exact: true }).first());
@@ -132,7 +138,7 @@ test('side menu', async ({ page }) => {
 
 test('notifications', async ({ page }) => {
   await openApp(page);
-  await page.getByRole('button', { name: 'Open notifications' }).first().click();
+  await (isBig(page) ? row(page, 'notifications') : page.getByRole('button', { name: 'Open notifications' }).first()).click();
   await snapshot(page, 'notifications', page.locator('[data-notif-group]').first());
 });
 
@@ -142,15 +148,16 @@ for (const [label, name, text] of [
 ] as const) {
   test(`drawer ${name}`, async ({ page }) => {
     await openApp(page);
-    await page.getByRole('button', { name: 'Open menu' }).first().click();
+    if (!isBig(page)) await page.getByRole('button', { name: 'Open menu' }).first().click();
     await page.getByText(label, { exact: true }).first().click();
+    await page.mouse.move(0, 0);
     await snapshot(page, `drawer-${name}`, page.getByText(text).first());
   });
 }
 
 test('drawer settings', async ({ page }) => {
   await openApp(page);
-  await page.getByRole('button', { name: 'Open menu' }).first().click();
+  if (!isBig(page)) await page.getByRole('button', { name: 'Open menu' }).first().click();
   await page.getByText('Settings', { exact: true }).first().click();
   // Otherwise the row that opens under the pointer is captured as hovered.
   await page.mouse.move(0, 0);

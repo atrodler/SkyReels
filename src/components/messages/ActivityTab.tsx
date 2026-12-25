@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback, useImperativeHandle } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useRef, useCallback, useImperativeHandle } from 'react';
 import { openTranslation } from '../../utils/translate';
 import { notify } from '../../services/notices';
 import { useQueryClient } from '@tanstack/react-query';
@@ -8,6 +8,7 @@ import { TAB_SWIPE_SETTLE_MS } from '../../config';
 import { animateValue, type SwipeDirection, type SubTabSwipe } from '../../hooks/useTabSwipe';
 import type { DockLevels } from '../../utils/dockTap';
 import { useBackState, useBackOverlay } from '../../hooks/useBackState';
+import { useDesktop } from '../../utils/desktop';
 import { useGestures } from '../../hooks/useGestures';
 import { RefreshIndicator } from '../shared/RefreshIndicator';
 import { Icons } from '../../constants';
@@ -70,6 +71,7 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
     const [conversations, setConversations] = useState<Conversation[]>([]);
     const [isLoading, setIsLoading] = useState(false);
     const [activeConvo, setActiveConvo] = useState<Conversation | null>(null);
+    const desktop = useDesktop();
     const [messages, setMessages] = useState<ChatMessage[]>([]);
     const [inputText, setInputText] = useState('');
     const [sending, setSending] = useState(false);
@@ -296,6 +298,15 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
         return () => observer.disconnect();
     }, [isAuthenticated, activeConvo]);
 
+    // Another conversation right after one (big screens have the list beside the chat): nothing of the last one stays,
+    // neither its messages nor the words being written to them.
+    const openConvoId = useRef<string | undefined>(undefined);
+    useLayoutEffect(() => {
+        const before = openConvoId.current;
+        openConvoId.current = activeConvo?.id;
+        if (before && activeConvo && before !== activeConvo.id) { setMessages([]); setInputText(''); setMenuTarget(null); setReactingTo(null); }
+    }, [activeConvo]);
+
     // Load Chat Messages
     useEffect(() => {
         if (activeConvo) {
@@ -305,6 +316,7 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
             const fetchMessages = async () => {
                 try {
                     const list = await getChatMessages(activeConvo.id);
+                    if (openConvoId.current !== activeConvo.id) return;
                     setMessages(list);
                     const newest = list[list.length - 1];
                     if (lastId !== undefined && newest && newest.id !== lastId && !newest.isSelf) updateReadStatus(activeConvo.id);
@@ -340,8 +352,10 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
         setSending(true);
         try {
             await sendChatMessage(activeConvo.id, inputText);
+            if (openConvoId.current !== activeConvo.id) return;
             setInputText('');
-            setMessages(await getChatMessages(activeConvo.id));
+            const list = await getChatMessages(activeConvo.id);
+            if (openConvoId.current === activeConvo.id) setMessages(list);
         } catch (e) {
             console.error("Failed to send", e);
         } finally {
@@ -487,8 +501,7 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
         .filter(c => !query || [c.peer.displayName, c.peer.handle, c.lastMessage].some(v => (v || '').toLowerCase().includes(query)));
 
     // Loading Overlay
-    if (isInitializingChat) {
-        return (
+    const opening = isInitializingChat ? (
             <div className="absolute inset-0 z-[100] bg-black flex items-center justify-center flex-col animate-fade-in">
                 {initializationError ? (
                     <>
@@ -504,13 +517,12 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
                     </>
                 )}
             </div>
-        );
-    }
+    ) : null;
 
     // --- RENDER CHAT DETAIL VIEW --- (design "final": components/messages/ChatView.tsx)
-    if (activeConvo) {
-        return (
+    const chat = activeConvo ? (
             <ChatView
+                key={activeConvo.id}
                 convo={activeConvo}
                 messages={messages}
                 inputText={inputText}
@@ -551,12 +563,12 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
                     document.body,
                 )}
             </ChatView>
-        );
-    }
+    ) : null;
+    if (!desktop && (opening || chat)) return opening || chat;
 
     // --- RENDER CONVERSATION LIST ---
     // Design "final" (docs/history/design/messages): the Settings glass, a soft blue glow at the top.
-    return (
+    const list = (
         <div ref={rootRef} className="w-full h-full bg-black text-white overflow-hidden flex flex-col relative">
             <div aria-hidden="true" className="absolute inset-0 pointer-events-none" style={{ background: 'radial-gradient(120% 50% at 50% -10%, rgba(59,130,246,0.16), transparent 60%)' }} />
             {/* Header on the top grid (design "H4 · A", owner 2026-12-05): menu (x=12) and
@@ -564,11 +576,11 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
                 the inbox pill centred on the screen. Search opens a field between the two. */}
             <div className="relative h-[52px] shrink-0 z-30">
                 <h1 className="sr-only">Messages</h1>
-                <button aria-label="New message" onClick={() => setIsNewMessageOpen(true)} className="absolute top-[7px] left-[60px] w-[40px] h-[40px] flex items-center justify-center rounded-full bg-black/60 backdrop-blur-3xl border border-white/20 text-white hover:bg-white/10 transition-colors shadow-2xl">
+                <button aria-label="New message" onClick={() => setIsNewMessageOpen(true)} className="absolute top-[7px] left-[60px] desk:left-3 w-[40px] h-[40px] flex items-center justify-center rounded-full bg-black/60 backdrop-blur-3xl border border-white/20 text-white hover:bg-white/10 transition-colors shadow-2xl">
                     <Icons.SquarePen size={20} />
                 </button>
                 {isSearchOpen ? (
-                    <div className="absolute top-[7px] left-[108px] right-[108px] h-[40px] px-3 flex items-center gap-2 bg-black/60 backdrop-blur-3xl border border-white/20 rounded-full">
+                    <div className="absolute top-[7px] left-[108px] right-[108px] desk:left-[60px] desk:right-[60px] h-[40px] px-3 flex items-center gap-2 bg-black/60 backdrop-blur-3xl border border-white/20 rounded-full">
                         <Icons.Search size={16} className="text-gray-500 flex-shrink-0" />
                         <input
                             ref={searchInputRef}
@@ -589,7 +601,7 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
                 <button
                     aria-label={isSearchOpen ? 'Close search' : 'Search messages'}
                     onClick={() => setIsSearchOpen(!isSearchOpen)}
-                    className="absolute top-[7px] right-[60px] w-[40px] h-[40px] flex items-center justify-center rounded-full bg-black/60 backdrop-blur-3xl border border-white/20 text-white hover:bg-white/10 transition-colors shadow-2xl"
+                    className="absolute top-[7px] right-[60px] desk:right-3 w-[40px] h-[40px] flex items-center justify-center rounded-full bg-black/60 backdrop-blur-3xl border border-white/20 text-white hover:bg-white/10 transition-colors shadow-2xl"
                 >
                     {isSearchOpen ? <Icons.X size={20} /> : <Icons.Search size={20} />}
                 </button>
@@ -632,6 +644,7 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
                     <>
                         <ConversationGroups
                             conversations={visibleConversations}
+                            activeId={desktop ? activeConvo?.id : undefined}
                             onOpen={setActiveConvo}
                             onMarkRead={handleMarkRead}
                             onToggleMute={handleToggleMute}
@@ -668,6 +681,22 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
             <DeleteConversationSheet convo={deleteTarget} onCancel={cancelDelete} onConfirm={handleConfirmDelete} />
             <DeleteConversationSheet convo={blockTarget} onCancel={cancelBlock} onConfirm={handleConfirmBlock} block />
             <NewMessageDrawer isOpen={isNewMessageOpen} onClose={closeNewMessage} frequent={frequentPeople} onPick={setPickedUser} />
+        </div>
+    );
+    if (!desktop) return list;
+    // A big screen: the conversations and the open chat side by side (docs/specs/desktop.md).
+    const panel = 'relative h-full overflow-hidden rounded-[28px] border border-white/10 bg-black';
+    return (
+        <div data-messages-panels className="w-full h-full flex gap-3">
+            <div className={`${panel} w-[42%] max-w-[348px] flex-shrink-0`}>{list}</div>
+            <div className={`${panel} flex-1 min-w-0`}>
+                {opening || chat || (
+                    <div data-no-chat className="h-full flex flex-col items-center justify-center gap-3 opacity-40">
+                        <Icons.MessageCircle size={40} className="text-gray-500" />
+                        <p className="text-sm font-bold text-gray-400">Choose a conversation</p>
+                    </div>
+                )}
+            </div>
         </div>
     );
 };

@@ -1,5 +1,6 @@
 /** The profile's post grid (Posts, Reposts, Media, Videos tabs) and what an empty tab says. Split from ProfileTab.tsx 2026-12-19, unchanged. */
 import React, { useState, useEffect, useRef } from 'react';
+import { isDesktop } from '../../utils/desktop';
 import { Icons } from '../../constants';
 import { useSelfThreadQuery } from '../../hooks/useQueries';
 import { Post } from '../../types';
@@ -35,7 +36,7 @@ export const EmptyStateCTA: React.FC<{ tab: string, isCurrentUser: boolean, who?
 };
 
 /** The grid (owner 2026-12-14, docs/history/design/profile/options-10-grid.png): rounded tiles (12 px), 4 px apart and 6 px from the screen's edges. */
-const GRID_CLASS = 'grid grid-cols-3 gap-1 px-1.5 w-full';
+const GRID_CLASS = 'grid grid-cols-3 gap-1 px-1.5 w-full desk:grid-cols-[repeat(auto-fill,minmax(170px,1fr))] desk:gap-2 desk:px-5';
 const TILE_BADGE = 'absolute top-1.5 flex items-center gap-1 h-[18px] px-1.5 rounded-full bg-black/55 backdrop-blur text-[9px] font-black text-white';
 
 /**
@@ -73,7 +74,7 @@ export const PostGrid: React.FC<{ posts: Post[]; isLoading: boolean; isFetchingM
     if (isLoading && posts.length === 0) {
         return (
             <div className={GRID_CLASS}>
-                {Array.from({ length: 9 }).map((_, i) => (
+                {Array.from({ length: isDesktop() ? 15 : 9 }).map((_, i) => (
                     <div key={i} className="aspect-[3/4] bg-white/5 animate-pulse rounded-[12px]" />
                 ))}
             </div>

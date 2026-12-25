@@ -357,8 +357,8 @@ const ChatView: React.FC<ChatViewProps> = ({
             {/* Header on the top grid (docs/specs/navigation.md → Top controls layer): the global
                 menu (x=12) and bell stay visible over it; back sits next to the menu. */}
             <div aria-hidden="true" className="absolute top-0 left-0 right-0 h-[64px] z-[201] bg-gradient-to-b from-black/75 to-transparent pointer-events-none" />
-            <div className="absolute top-[7px] left-[60px] right-[60px] z-[202] flex items-center gap-2">
-                <button aria-label="Back" onClick={onBack} className="h-[40px] w-[40px] min-w-[40px] flex items-center justify-center rounded-full bg-black/60 backdrop-blur-3xl border border-white/20 text-white hover:bg-white/10 transition-all duration-300 shadow-2xl shrink-0">
+            <div className="absolute top-[7px] left-[60px] right-[60px] desk:left-3 desk:right-3 z-[202] flex items-center gap-2">
+                <button aria-label="Back" onClick={onBack} className="desk:hidden h-[40px] w-[40px] min-w-[40px] flex items-center justify-center rounded-full bg-black/60 backdrop-blur-3xl border border-white/20 text-white hover:bg-white/10 transition-all duration-300 shadow-2xl shrink-0">
                     <Icons.ChevronLeft size={20} />
                 </button>
                 <button onClick={onPeerClick} className="h-[40px] flex items-center gap-2 pl-1 pr-3 rounded-full bg-black/40 backdrop-blur-2xl border border-white/10 min-w-0 active:opacity-70 transition-opacity">

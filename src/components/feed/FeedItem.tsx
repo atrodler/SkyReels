@@ -6,6 +6,8 @@ import { useStoreSetters, usePlayback, useAccountState } from '../../store/useAp
 import { PostActions } from './PostActions';
 import { ImageGallery } from './ImageGallery';
 import { useVideoPlayback } from '../../hooks/useVideoPlayback';
+import { useDesktop, setPostOnScreen, getPostOnScreen } from '../../utils/desktop';
+import { PostStage, CardButtons } from '../desktop/PostStage';
 import { useReadPostsAhead } from '../../hooks/useQueries';
 import { usePostEngagement } from '../../hooks/usePostEngagement';
 import { usePostPress } from '../../hooks/usePostPress';
@@ -87,10 +89,13 @@ const FeedItem: React.FC<FeedItemProps> = ({
     const { isPaused, isGlobalMuted, isFocusLocked } = usePlayback();
     const { settings } = useAccountState();
 
+    const desktop = useDesktop();
+
     const onCommentClick = (post: Post) => {
         setSelectedPost(post);
         setCommentDrawerOpen(true);
-        setIsPaused(true);
+        // On a big screen the comments open beside the post, which goes on playing.
+        if (!desktop) setIsPaused(true);
     };
     const onShareClick = (post: Post) => {
         setShareTarget({ type: 'POST', data: { ...post } });
@@ -120,7 +125,7 @@ const FeedItem: React.FC<FeedItemProps> = ({
     });
 
     const {
-        thread, threadAt, shownPost, hasThreadPost, threadTouch, slide, setSlide, threadFromEnd,
+        thread, threadAt, shownPost, hasThreadPost, goThread, threadTouch, slide, setSlide, threadFromEnd,
         galleryIndex, setGalleryIndex, panTimesRef,
     } = useThreadSwipe({ post: initialPost, isActive, enabled: !isStoryMode, containerRef, panRef, fallbackWidth: () => containerDimensions.width });
     const activePost = isStoryMode ? (stories ? stories[currentStoryIndex] : null) : shownPost;
@@ -256,7 +261,7 @@ const FeedItem: React.FC<FeedItemProps> = ({
         observer.observe(containerRef.current);
         return () => observer.disconnect();
         // Again once the post is drawn: before that there is no element to measure.
-    }, [!!activePost]);
+    }, [!!activePost, desktop]);
 
     // Before the post is painted (a layout effect): a thread's next photo, already loaded beside it while sliding,
     // must not be drawn hidden or at the last post's shape for a frame and fade in again — it "blinked" (owner 2026-12-17).
@@ -381,6 +386,29 @@ const FeedItem: React.FC<FeedItemProps> = ({
             img.style.animation = 'photo-pan 20s linear -10s infinite alternate';
         }
     }, [focusedNow]);
+
+    // Big screens: what the glow, the comments and the keyboard need of the post on screen (utils/desktop.ts).
+    const galleryStepRef = useRef<((dir: 1 | -1) => void) | null>(null);
+    const stageStepRef = useRef<((dir: 1 | -1) => void) | null>(null);
+    const photoCount = activePost?.images && activePost.images.length > 1 ? activePost.images.length : 0;
+    const photoAhead = (dir: 1 | -1) => galleryIndex + dir >= 0 && galleryIndex + dir < photoCount;
+    const canGoSide = (dir: 1 | -1) => photoAhead(dir) || hasThreadPost(dir);
+    const goSide = (dir: 1 | -1) => { if (photoAhead(dir)) galleryStepRef.current?.(dir); else goThread(dir); };
+    const togglePauseHere = () => { if (activePost?.videoUrl || isTextOnly) onTogglePause(); };
+    const controlsRef = useRef({ goSide, togglePauseHere });
+    controlsRef.current = { goSide, togglePauseHere };
+    useEffect(() => {
+        if (!desktop || !isActive || !activePost) return;
+        const me = {
+            post: activePost,
+            step: (dir: 1 | -1) => stageStepRef.current?.(dir),
+            side: (dir: 1 | -1) => controlsRef.current.goSide(dir),
+            togglePause: () => controlsRef.current.togglePauseHere(),
+        };
+        setPostOnScreen(me);
+        return () => { if (getPostOnScreen() === me) setPostOnScreen(null); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [desktop, isActive, activePost?.id]);
 
     if (!activePost) return null;
 
@@ -515,6 +543,7 @@ const FeedItem: React.FC<FeedItemProps> = ({
             passEdges={!!thread && thread.posts.length > 1}
             hideCounter={!!thread}
             onIndexChange={setGalleryIndex}
+            stepRef={galleryStepRef}
             startAtEnd={!!thread && threadFromEnd}
         />
     ) : activePost.imageUrl && photoFrame ? (
@@ -547,13 +576,40 @@ const FeedItem: React.FC<FeedItemProps> = ({
         />
     ) : textCard(activePost, isActive);
 
-    return (
+    // Its picture's own shape, when it is wide (big screens: the card takes it).
+    const ownShape = activePost.aspectRatio || (photoCount ? null : aspectRatio);
+    const wideShape = desktop && !isTextOnly && ownShape && ownShape > 1.05 ? Math.min(ownShape, 2.4) : 0;
+    const actions = (
+        <PostActions
+            activePost={activePost}
+            shouldHideOverlay={shouldHideOverlay}
+            isStoryMode={isStoryMode}
+            liked={engagement.liked}
+            likesCount={engagement.likesCount}
+            reposted={engagement.reposted}
+            repostsCount={engagement.repostsCount}
+            onContextMenuClick={(post) => onContextMenuClick(post)}
+            onToggleLike={engagement.handleToggleLike}
+            onToggleRepost={engagement.handleToggleRepost}
+            onCommentClick={(post) => onCommentClick(post)}
+            onShareClick={(post) => onShareClick(post)}
+            bottomOffset={bottomOffset}
+        />
+    );
+    const info = (
+        <PostInfo
+            post={activePost} isActive={isActive} isNearActive={isNearActive} isStoryMode={isStoryMode} isTextOnly={isTextOnly}
+            hidden={shouldHideOverlay} bottomOffset={bottomOffset} below={!!wideShape}
+            onUserClick={onUserClick} onHandleClick={handleInTextHandleClick} onTagClick={handleInTextTagClick}
+        />
+    );
+    const card = (
         // Each post covers its own top 1 px with a black strip (data-edge): on
         // phones the feed's height is not a whole number of screen pixels, so the
         // next post's first row used to show as a line under this one, near the
         // timeline. Not clip-path: that made phones repaint the whole post on every
         // frame of the full screen animation, which flickered.
-        <div ref={containerRef} data-active={isActive || undefined} data-paused={isPaused || undefined} data-no-tab-swipe={thread ? true : undefined} {...threadTouch} style={{ containerType: 'size' }} className={`relative w-full h-full snap-start snap-stop-always bg-black overflow-hidden flex-shrink-0 will-change-transform`}>
+        <div ref={containerRef} data-active={isActive || undefined} data-paused={isPaused || undefined} data-no-tab-swipe={thread ? true : undefined} {...threadTouch} style={{ containerType: 'size' }} className={`relative w-full h-full ${desktop ? '' : 'snap-start snap-stop-always'} bg-black overflow-hidden flex-shrink-0 will-change-transform`}>
             <div aria-hidden="true" data-edge className="absolute top-0 left-0 right-0 h-px bg-black z-[80] pointer-events-none" />
             <div className={`absolute inset-0 z-0 bg-black transition-opacity duration-[500ms] cubic-bezier(0.32, 0.72, 0, 1) ${isFocused ? 'opacity-100' : 'opacity-0'}`} />
 
@@ -614,33 +670,15 @@ const FeedItem: React.FC<FeedItemProps> = ({
             {/* Not over a text post's words (they end above the author line; the shade greyed their last lines). */}
             {/* The bottom shade, one and the same on every post, text posts too (owner 2026-12-17: the shorter one
                 text posts had ended in a hard edge). */}
-            <div data-bottom-shade className={`absolute bottom-0 left-0 right-0 h-1/3 bg-gradient-to-t from-black/80 via-black/30 to-transparent pointer-events-none z-40 transition-opacity duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] ${shouldHideOverlay ? 'opacity-0' : 'opacity-100'}`} />
+            {!wideShape && <div data-bottom-shade className={`absolute bottom-0 left-0 right-0 h-1/3 bg-gradient-to-t from-black/80 via-black/30 to-transparent pointer-events-none z-40 transition-opacity duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] ${shouldHideOverlay ? 'opacity-0' : 'opacity-100'}`} />}
 
             <div className={`absolute inset-0 pointer-events-none z-50 transition-opacity duration-200 ${shouldHideOverlay ? 'opacity-0' : 'opacity-100'}`}>
                 {activePost.videoUrl && (isPaused || pendingPause) && (
                     <PausedControls hidden={shouldHideOverlay} isMuted={isMuted} onPlay={onTogglePause} onToggleMute={() => setIsGlobalMuted(!isGlobalMuted)} />
                 )}
 
-                <PostActions
-                    activePost={activePost}
-                    shouldHideOverlay={shouldHideOverlay}
-                    isStoryMode={isStoryMode}
-                    liked={engagement.liked}
-                    likesCount={engagement.likesCount}
-                    reposted={engagement.reposted}
-                    repostsCount={engagement.repostsCount}
-                    onContextMenuClick={(post) => onContextMenuClick(post)}
-                    onToggleLike={engagement.handleToggleLike}
-                    onToggleRepost={engagement.handleToggleRepost}
-                    onCommentClick={(post) => onCommentClick(post)}
-                    onShareClick={(post) => onShareClick(post)}
-                    bottomOffset={bottomOffset}
-                />
-                <PostInfo
-                    post={activePost} isActive={isActive} isNearActive={isNearActive} isStoryMode={isStoryMode} isTextOnly={isTextOnly}
-                    hidden={shouldHideOverlay} bottomOffset={bottomOffset}
-                    onUserClick={onUserClick} onHandleClick={handleInTextHandleClick} onTagClick={handleInTextTagClick}
-                />
+                {!desktop && actions}
+                {!wideShape && info}
             </div>
 
             {!isStoryMode && activePost.videoUrl && (
@@ -651,6 +689,10 @@ const FeedItem: React.FC<FeedItemProps> = ({
                 />
             )}
 
+            {desktop && !isStoryMode && isActive && (
+                <CardButtons hidden={isFocused} canGo={canGoSide} onGo={goSide} sound={activePost.videoUrl ? { isMuted, onToggle: () => setIsGlobalMuted(!isGlobalMuted) } : undefined} />
+            )}
+
             <RepostConfirm
                 isOpen={engagement.showRepostConfirmation}
                 onClose={engagement.closeRepostConfirmation}
@@ -659,6 +701,9 @@ const FeedItem: React.FC<FeedItemProps> = ({
             />
         </div>
     );
+    return desktop
+        ? <PostStage wideShape={wideShape} isActive={isActive} actions={actions} info={info} stepRef={stageStepRef}>{card}</PostStage>
+        : card;
 };
 
 export default React.memo(FeedItem);

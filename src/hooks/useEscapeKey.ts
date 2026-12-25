@@ -18,7 +18,7 @@ export function useEscapeKey(p: {
     scrollToPage: (index: number, immediate?: boolean) => void;
 }) {
     const {
-        isMenuOpen, setIsMenuOpen, isNotificationsOpen,
+        isMenuOpen, setIsMenuOpen, isNotificationsOpen, setIsNotificationsOpen,
         isCreateModalOpen, setCreateModalOpen, isCommentDrawerOpen, setCommentDrawerOpen,
         isShareDrawerOpen, setShareDrawerOpen, isContextMenuOpen, setContextMenuOpen,
         isEditProfileOpen, setIsEditProfileOpen, isIdentityDetailsOpen, setIsIdentityDetailsOpen,
@@ -66,6 +66,8 @@ export function useEscapeKey(p: {
                 if (isProfileMenuOpen) { setIsProfileMenuOpen(false); if (!viewingUser && !isUserPaused) setIsPaused(false); return; }
                 if (isFollowsDrawerOpen) { setIsFollowsDrawerOpen(false); if (!isUserPaused) setIsPaused(false); return; }
                 if (isMenuOpen) { setIsMenuOpen(false); setIsPaused(false); return; }
+
+                if (isNotificationsOpen) { setIsNotificationsOpen(false); if (!isUserPaused) setIsPaused(false); return; }
 
                 // 3. Profiles and Chats
                 if (isChatOpen && activeIndex === TAB_ACTIVITY) {

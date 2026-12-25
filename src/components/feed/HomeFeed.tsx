@@ -26,7 +26,7 @@ export default function HomeFeed({ feed, isOnScreen, onUserClick, onTagClick, on
             <RefreshIndicator pull={pull} isRefreshing={isRefreshing} pillFrom={52} />
             <div
                 ref={feedContainerRef}
-                className="w-full h-full overflow-y-scroll snap-y snap-mandatory no-scrollbar overscroll-behavior-y-contain touch-pan-y rounded-b-[20px] relative z-20 bg-black shadow-[0_-20px_60px_rgba(0,0,0,0.8)]"
+                className="w-full h-full overflow-y-scroll snap-y snap-mandatory no-scrollbar overscroll-behavior-y-contain touch-pan-y rounded-b-[20px] relative z-20 bg-black shadow-[0_-20px_60px_rgba(0,0,0,0.8)] desk:bg-transparent desk:shadow-none desk:rounded-none"
                 style={{ overflowAnchor: 'none', ...pullContentStyle }}
                 {...pullTarget}
                 {...pullHandlers}
@@ -43,7 +43,7 @@ export default function HomeFeed({ feed, isOnScreen, onUserClick, onTagClick, on
             >
                 {isLoadingFeed ? <div className="w-full h-full flex items-center justify-center"><Icons.Loader2 className="animate-spin" /></div> :
                     feedError && currentFeedPosts.length === 0 ? (
-                        <div onClick={initializeRealData} className="w-full h-full flex flex-col items-center justify-center gap-4 cursor-pointer bg-black active:scale-[0.98] transition-transform">
+                        <div onClick={initializeRealData} className="w-full h-full flex flex-col items-center justify-center gap-4 cursor-pointer bg-black desk:bg-transparent active:scale-[0.98] transition-transform">
                             <div className="w-16 h-16 rounded-full bg-red-500/10 flex items-center justify-center mb-2">
                                 <Icons.WifiOff size={28} className="text-red-500" />
                             </div>
@@ -55,7 +55,7 @@ export default function HomeFeed({ feed, isOnScreen, onUserClick, onTagClick, on
                     ) : currentFeedPosts.map((post, index) => {
                         const isVirtualVisible = Math.abs(index - activeFeedItemIndex) <= FEED_VIRTUAL_WINDOW;
                         if (!isVirtualVisible) {
-                            return <div key={post.id} className="relative w-full h-full bg-black snap-start snap-stop-always" />;
+                            return <div key={post.id} className="relative w-full h-full bg-black desk:bg-transparent snap-start snap-stop-always" />;
                         }
                         return (
                             <FeedItem
@@ -71,7 +71,7 @@ export default function HomeFeed({ feed, isOnScreen, onUserClick, onTagClick, on
                     })}
                 {/* Error indicator when fetching more */}
                 {feedError && currentFeedPosts.length > 0 && (
-                    <div onClick={() => fetchNextPage()} className="w-full h-full snap-start snap-stop-always flex flex-col items-center justify-center bg-black cursor-pointer group">
+                    <div onClick={() => fetchNextPage()} className="w-full h-full snap-start snap-stop-always flex flex-col items-center justify-center bg-black desk:bg-transparent cursor-pointer group">
                         <div className="w-14 h-14 rounded-full bg-red-500/10 flex items-center justify-center mb-4 group-hover:scale-110 transition-transform duration-300">
                             <Icons.RefreshCw size={24} className="text-red-500" />
                         </div>
@@ -81,7 +81,7 @@ export default function HomeFeed({ feed, isOnScreen, onUserClick, onTagClick, on
                 )}
                 {/* Loading indicator when fetching more */}
                 {isFetchingMore && (
-                    <div className="w-full h-24 snap-start snap-stop-always flex items-center justify-center bg-black">
+                    <div className="w-full h-24 snap-start snap-stop-always flex items-center justify-center bg-black desk:bg-transparent">
                         <Icons.Loader2 className="animate-spin text-white/50" />
                     </div>
                 )}

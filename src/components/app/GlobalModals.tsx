@@ -1,4 +1,6 @@
 import type { SharedFeed } from '../../utils/share';
+import PostGlow from '../desktop/PostGlow';
+import { useDesktop } from '../../utils/desktop';
 import React, { Suspense, useEffect } from 'react';
 import FeedItem from '../feed/FeedItem';
 import { useStoreSetters, useUIState, usePlayback, useAccountState } from '../../store/useAppStore';
@@ -189,16 +191,18 @@ const GlobalModals: React.FC = () => {
 /** A quoted post opened by itself: its author, @mentions and tags open like in any post (owner 2026-12-16). */
 const QuotedPostViewer: React.FC<{ onUserClick: (user: User) => void; onTagClick?: (tag: string, author?: User) => void }> = ({ onUserClick, onTagClick }) => {
    const { viewingQuotedPost } = useUIState();
+   const desktop = useDesktop();
    if (!viewingQuotedPost) return null;
 
    return (
-      <div className="fixed inset-x-0 top-0 bottom-0 z-[60] flex justify-center">
-         <div className="relative w-full md:max-w-md h-full">
+      <div className={desktop ? 'absolute inset-y-0 left-[var(--stage-left)] right-[var(--stage-right)] z-[60] rounded-[28px] overflow-hidden' : 'fixed inset-x-0 top-0 bottom-0 z-[60] flex justify-center'}>
+         {desktop && <PostGlow />}
+         <div className={`relative w-full h-full ${desktop ? '' : 'md:max-w-md'}`}>
             <FeedItem
                post={viewingQuotedPost}
                isActive={true}
                isNearActive={false}
-               bottomOffset={56}
+               bottomOffset={desktop ? 0 : 56}
                galleryCounterInHeader
                onUserClick={onUserClick}
                onTagClick={onTagClick}

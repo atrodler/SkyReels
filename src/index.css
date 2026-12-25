@@ -18,6 +18,8 @@
 @custom-variant dark (&:where(.dark, .dark *));
 /* v3 hover: also on touch screens (v4 only applies it on devices with a mouse). */
 @custom-variant hover (&:hover);
+/* The big-screen layout (docs/specs/desktop.md). The same condition as DESKTOP in src/utils/desktop.ts. */
+@custom-variant desk (@media (min-width: 768px) and (min-height: 560px));
 
 @theme {
   /* v3 palette (hex), not v4's oklch one: the colours stay identical. */

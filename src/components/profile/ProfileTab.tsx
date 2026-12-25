@@ -6,6 +6,8 @@ import { useGestures } from '../../hooks/useGestures';
 import { RefreshIndicator } from '../shared/RefreshIndicator';
 import { flushSync } from 'react-dom';
 import { useBackState } from '../../hooks/useBackState';
+import { SegmentTabs } from '../shared/SegmentTabs';
+import { useDesktop } from '../../utils/desktop';
 import ProfileTabsBar from './ProfileTabsBar';
 import ProfileGlow, { PROFILE_GLOW_HEIGHT, useGlow, useProfileAccent } from './ProfileGlow';
 import { useSwipePager } from '../../hooks/useSwipePager';
@@ -80,6 +82,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
     /** The tab chosen, and whose profile it was chosen on: another profile starts on Posts. */
     const [chosenTab, setChosenTab] = useState<{ user: string; tab: string } | null>(null);
     const [isFollowing, setIsFollowing] = useState(false);
+    const desktop = useDesktop();
     const [isBioExpanded, setIsBioExpanded] = useState(false);
     const [scrollY, setScrollY] = useState(0);
 
@@ -501,8 +504,8 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
         // an older post) shows on its own, never someone else's first post instead.
         const displayList = activeList.some(p => p.id === selectedPost.id) ? activeList : [selectedPost];
         return (
-            <div className="absolute inset-0 z-50 bg-black animate-slide-up">
-                <div className={`absolute top-[7px] left-[60px] z-[60] transition-opacity duration-300 ${(isFullScreenHeld || isFocusLocked) ? 'opacity-0 pointer-events-none' : 'opacity-100 pointer-events-auto'}`}>
+            <div className="absolute inset-0 z-50 bg-black desk:bg-transparent animate-slide-up">
+                <div className={`absolute top-[7px] left-[60px] desk:left-0 z-[60] transition-opacity duration-300 ${(isFullScreenHeld || isFocusLocked) ? 'opacity-0 pointer-events-none' : 'opacity-100 pointer-events-auto'}`}>
                     <button
                         // The same as the system back (owner 2026-12-12): back to wherever the post was
                         // opened from (notifications, search…), not always to the profile.
@@ -521,7 +524,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
                 >
                     {displayList.map((post, index) => {
                         if (Math.abs(index - profileFeedIndex) > 2) {
-                            return <div key={post.id} className="relative w-full h-full bg-black snap-start snap-stop-always" />;
+                            return <div key={post.id} className="relative w-full h-full bg-black desk:bg-transparent snap-start snap-stop-always" />;
                         }
                         return (
                             <FeedItem
@@ -535,12 +538,12 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
                         );
                     })}
                     {activeFilter && hasNextPage && !isFetchingNextPage && (
-                        <div ref={profileSentinelRef} className="w-full h-screen snap-start snap-stop-always flex items-center justify-center bg-black">
+                        <div ref={profileSentinelRef} className="w-full h-screen snap-start snap-stop-always flex items-center justify-center bg-black desk:bg-transparent">
                             <div className="w-2 h-2 rounded-full bg-white/10" />
                         </div>
                     )}
                     {isFetchingNextPage && (
-                        <div className="w-full h-screen snap-start snap-stop-always flex items-center justify-center bg-black">
+                        <div className="w-full h-screen snap-start snap-stop-always flex items-center justify-center bg-black desk:bg-transparent">
                             <Icons.Loader2 className="animate-spin text-white/40" size={28} />
                         </div>
                     )}
@@ -561,10 +564,10 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
     const barIsGlass = scrollY > 2;
     // The name shows in the top bar once the big one (24 px tall, 8 px below
     // the 52 px bar) has gone under it.
-    const showHeaderName = scrollY > 8 + 24;
+    const showHeaderName = scrollY > (desktop ? 60 : 8 + 24);
 
     return (
-        <div className="w-full h-full bg-black relative overflow-hidden">
+        <div className="w-full h-full bg-black relative overflow-hidden desk:rounded-[28px] desk:border desk:border-white/10">
             <div className="absolute top-[-100px] left-[-20%] right-[-20%] h-[600px] bg-gradient-to-b from-[#1a1a1a] via-[#0a0a0a] to-transparent opacity-80 pointer-events-none rounded-[100%] blur-3xl z-[-1]"></div>
 
             {/* Pull to refresh, like Feeds / Trends (owner 2026-12-10): the gap opens from the screen's top, under
@@ -587,7 +590,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
                     <div className="flex items-center gap-1 flex-shrink-0 min-w-[88px]">
                         {onBack && !isCurrentUser && (
                             // ml-[48px]: one grid step right of the menu button (MainHeader, 12-52 px), drawn above this toolbar.
-                            <button onClick={onBack} aria-label="Back" className={`ml-[48px] w-[40px] h-[40px] flex items-center justify-center rounded-full bg-black/60 backdrop-blur-3xl border border-white/20 text-white hover:bg-white/10 transition-all shadow-2xl ${isDrawerOpen ? OUT_OF_FOCUS_CLASS : 'pointer-events-auto'}`}>
+                            <button onClick={onBack} aria-label="Back" className={`ml-[48px] desk:ml-0 w-[40px] h-[40px] flex items-center justify-center rounded-full bg-black/60 backdrop-blur-3xl border border-white/20 text-white hover:bg-white/10 transition-all shadow-2xl ${isDrawerOpen ? OUT_OF_FOCUS_CLASS : 'pointer-events-auto'}`}>
                                 <Icons.ChevronLeft size={20} />
                             </button>
                         )}
@@ -597,7 +600,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
                         sits centred; a tap opens the identity details); once the name below has scrolled under this bar, the
                         name takes its place. */}
                     <div className="flex-1 h-[40px] overflow-hidden relative mx-2 flex items-center justify-center">
-                        <button
+                        {!desktop && <button
                             type="button"
                             data-bar-pill
                             onClick={() => onOpenIdentityDetails?.(user)}
@@ -607,7 +610,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
                             className={`absolute inset-0 flex items-center justify-center transition-all duration-300 ease-out active:opacity-70 ${showHeaderName ? 'opacity-0 -translate-y-3 pointer-events-none' : 'opacity-100 translate-y-0'}`}
                         >
                             <span className={`flex ${isDrawerOpen ? OUT_OF_FOCUS_CLASS : ''}`}><UserHandle handle={user.handle} /></span>
-                        </button>
+                        </button>}
                         <h2
                             className={`text-lg font-black text-white leading-tight truncate text-center pointer-events-none transition-all duration-300 ease-out ${showHeaderName ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-3'}`}
                             aria-hidden={!showHeaderName}
@@ -618,7 +621,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
 
                     {/* mr-[48px]: one grid step left of the notifications button (MainHeader), drawn above this toolbar. */}
                     <div className="flex items-center gap-2 flex-shrink-0 min-w-[88px] justify-end">
-                        <button onClick={() => onOpenProfileMenu?.(user)} aria-label="Profile options" className={`mr-[48px] w-[40px] h-[40px] flex items-center justify-center rounded-full bg-black/60 backdrop-blur-3xl border border-white/20 text-white hover:bg-white/10 transition-all shadow-2xl ${isDrawerOpen ? OUT_OF_FOCUS_CLASS : ''}`}>
+                        <button onClick={() => onOpenProfileMenu?.(user)} aria-label="Profile options" className={`mr-[48px] desk:mr-0 w-[40px] h-[40px] flex items-center justify-center rounded-full bg-black/60 backdrop-blur-3xl border border-white/20 text-white hover:bg-white/10 transition-all shadow-2xl ${isDrawerOpen ? OUT_OF_FOCUS_CLASS : ''}`}>
                             <Icons.MoreHorizontal size={20} />
                         </button>
                     </div>
@@ -629,12 +632,13 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
                 {/* The glow starts at the screen's top, behind the bar (this layer starts under it). */}
                 <ProfileGlow glow={glow} top={-52} height={glowHeight} />
                 {/* Same layout as the profile card (UserCardModal), so opening it from there is seamless. */}
-                <div ref={summaryRef} className="relative z-10 px-[25px] pt-2 pb-6">
+                <div ref={summaryRef} className="relative z-10 px-[25px] pt-2 pb-6 desk:pt-0 desk:-mt-7 desk:pb-4">
                     {status?.kind === 'suspended' && (
                         <div aria-hidden className="absolute -top-[52px] inset-x-0 h-[320px] pointer-events-none" style={{ background: 'radial-gradient(120% 80% at 10% 0%, rgba(220,38,38,0.35), transparent 70%)' }} />
                     )}
                     <ProfileSummary
                         pillInBar
+                        wide={desktop}
                         stats={statsModeOf(status)}
                         displayName={accountGone ? (user.handle || '').split('.')[0] : user.displayName}
                         handle={user.handle}
@@ -689,7 +693,13 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
                     </ProfileSummary>
                 </div>
 
-                <div ref={tabContentRef} data-profile-tab-content className="relative w-full min-h-screen">
+                {/* Big screens: the tabs with their names under the summary, staying under the bar as the page scrolls. */}
+                {desktop && !hidden && (
+                    <div data-profile-tabs className="sticky top-[58px] z-[150] px-5 pb-3 pointer-events-none">
+                        <div className="w-fit max-w-full overflow-x-auto no-scrollbar rounded-full pointer-events-auto"><SegmentTabs label="Profile tabs" tabs={PROFILE_TABS} active={currentTabId} onChange={handleTabChange} /></div>
+                    </div>
+                )}
+                <div ref={tabContentRef} data-profile-tab-content className={`relative w-full min-h-screen ${['Posts', 'Reposts', 'Media', 'Videos'].includes(currentTabId) ? '' : 'desk:max-w-[680px] desk:mx-auto'}`}>
                     {hidden ? (
                         <div className="px-3">
                             <ProfileStatusCard status={status!} user={fullProfile ? { ...user, ...fullProfile } : user} onOpenList={onListInfo} />
@@ -763,11 +773,11 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
             </div>
             {/* The tabs: a glass pill floating over the grid, right above the dock, like Explore's topic bar
                 (owner 2026-12-13, docs/history/design/profile/options-6.png). */}
-            <div ref={stickyHeaderRef} data-profile-tabs-layer className={`absolute left-0 right-0 bottom-3 z-30 flex justify-center px-3 pointer-events-none transition-[opacity,transform] duration-300 ${isFocusLocked || hidden ? 'opacity-0 translate-y-4' : 'opacity-100 translate-y-0'}`}>
+            {!desktop && <div ref={stickyHeaderRef} data-profile-tabs-layer className={`absolute left-0 right-0 bottom-3 z-30 flex justify-center px-3 pointer-events-none transition-[opacity,transform] duration-300 ${isFocusLocked || hidden ? 'opacity-0 translate-y-4' : 'opacity-100 translate-y-0'}`}>
                 <div className={`max-w-full ${isFocusLocked || hidden ? '' : 'pointer-events-auto'}`} aria-hidden={hidden || undefined}>
                     <ProfileTabsBar floating tabs={PROFILE_TABS} active={currentTabId} onChange={handleTabChange} />
                 </div>
-            </div>
+            </div>}
             {avatarRect && <AvatarLightbox rect={avatarRect} src={user.avatarUrl} onClose={() => setAvatarRect(null)} />}
         </div>
     );

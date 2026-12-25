@@ -1,6 +1,8 @@
 import { notify } from '../../services/notices';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { scrollersBetween } from '../../hooks/useSheetDrag';
+import { useDesktop } from '../../utils/desktop';
+import { SIDE_PANEL } from '../desktop/layout';
 import { useKeyboardInset } from '../../hooks/useKeyboardInset';
 import { useOpeningSlide } from '../../hooks/useOpeningSlide';
 import { useBackState, useBackOverlay } from '../../hooks/useBackState';
@@ -322,6 +324,7 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
     const [replyingTo, setReplyingTo] = useState<Comment | null>(null);
     const [isLoadingComments, setIsLoadingComments] = useState(false);
     const [isRendered, setIsRendered] = useState(false);
+    const desktop = useDesktop();
     const [isAnimating, setIsAnimating] = useState(false);
     const [isMaximized, setIsMaximized] = useState(false);
     // The viewer: a reply's photos / video / GIF, at one of them.
@@ -868,7 +871,8 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
         targetHeight = `${Math.max(max - dragOffset, small)}px`;
         slide = Math.max(0, dragOffset - (max - small));
     }
-    const currentTransform = `translate3d(0, ${isAnimating ? 0 : 100}%, 0) translateY(${slide}px)`;
+    // A big screen: a panel at the right, beside the post (docs/specs/desktop.md); what is inside is the same.
+    const currentTransform = desktop ? `translateX(${isAnimating ? '0px' : 'calc(100% + 24px)'})` : `translate3d(0, ${isAnimating ? 0 : 100}%, 0) translateY(${slide}px)`;
     const stackDepth = navigationStack.length;
 
     // Left out: hidden for me (here or in Settings), deleted, reported, blocked accounts, Bluesky's "hide".
@@ -931,23 +935,23 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
     };
 
     return (
-        <div className="absolute inset-0 z-[250] flex items-end justify-center pointer-events-none overflow-hidden">
-            <div
+        <div data-comments-panel={desktop || undefined} className={`absolute inset-0 flex pointer-events-none overflow-hidden ${desktop ? 'z-[69] justify-end p-3' : 'z-[250] items-end justify-center'}`}>
+            {!desktop && <div
                 className={`absolute inset-0 bg-black/60 transition-opacity duration-300 pointer-events-auto ${isAnimating ? 'opacity-100' : 'opacity-0'}`}
                 onClick={onClose}
-            />
+            />}
 
             <div
                 ref={drawerRef}
-                className="w-full md:max-w-md bg-[#121212] rounded-t-[35px] pointer-events-auto border-t border-white/10 shadow-[0_-10px_50px_rgba(0,0,0,0.8)] flex flex-col transition-all duration-[400ms] ease-[cubic-bezier(0.32,0.72,0,1)] overflow-hidden"
-                style={{ transform: currentTransform, height: targetHeight, contain: 'strict' }}
-                onTouchStart={handleTouchStart}
+                className={`${desktop ? 'bg-[#0b0b0c]/90 backdrop-blur-2xl rounded-[28px] border' : 'w-full md:max-w-md bg-[#121212] rounded-t-[35px] border-t shadow-[0_-10px_50px_rgba(0,0,0,0.8)]'} pointer-events-auto border-white/10 flex flex-col transition-all duration-[400ms] ease-[cubic-bezier(0.32,0.72,0,1)] overflow-hidden`}
+                style={{ transform: currentTransform, height: desktop ? '100%' : targetHeight, width: desktop ? SIDE_PANEL : undefined, contain: 'strict' }}
+                onTouchStart={desktop ? undefined : handleTouchStart}
                 onTouchMove={handleTouchMove}
                 onTouchEnd={handleTouchEnd}
                 onTouchCancel={() => { dragModeRef.current = null; setIsDragging(false); setDragOffset(0); }}
             >
-                <div className="drawer-header flex-shrink-0 flex flex-col pt-3 pb-1 bg-[#1a1a1a] border-b border-white/5 cursor-grab active:cursor-grabbing z-20">
-                    <div className="w-10 h-1 bg-white/20 rounded-full mb-3 mx-auto" />
+                <div className="drawer-header flex-shrink-0 flex flex-col pt-3 pb-1 desk:pb-3 bg-[#1a1a1a] desk:bg-transparent border-b border-white/5 cursor-grab active:cursor-grabbing desk:cursor-auto z-20">
+                    <div className="desk:hidden w-10 h-1 bg-white/20 rounded-full mb-3 mx-auto" />
                     <div className="px-5 w-full flex items-center justify-between h-8">
                         <div className="flex items-center gap-3">
                             {stackDepth > 0 && (
@@ -976,10 +980,10 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
                         </div>
 
                         <div className="flex items-center gap-2">
-                            <button onClick={() => setIsMaximized(!isMaximized)} className="w-7 h-7 rounded-full bg-white/5 flex items-center justify-center text-zinc-400 hover:text-white transition-colors no-drag">
+                            <button onClick={() => setIsMaximized(!isMaximized)} className="desk:hidden w-7 h-7 rounded-full bg-white/5 flex items-center justify-center text-zinc-400 hover:text-white transition-colors no-drag">
                                 {isMaximized ? <Icons.ChevronDown size={18} /> : <Icons.ChevronUp size={18} />}
                             </button>
-                            <button onClick={onClose} className="w-7 h-7 rounded-full bg-white/5 flex items-center justify-center text-zinc-400 hover:text-white transition-colors no-drag">
+                            <button onClick={onClose} aria-label="Close comments" className="w-7 h-7 rounded-full bg-white/5 flex items-center justify-center text-zinc-400 hover:text-white transition-colors no-drag">
                                 <Icons.X size={15} strokeWidth={3} />
                             </button>
                         </div>
@@ -1075,7 +1079,7 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
                     </div>
                 </div>
 
-                <div data-reply-bar className={`px-2.5 py-2 bg-[#0a0a0a] border-t border-white/5 ${keyboard ? 'pb-2' : 'pb-8'} flex-shrink-0 z-50`}>
+                <div data-reply-bar className={`px-2.5 py-2 bg-[#0a0a0a] border-t border-white/5 ${keyboard || desktop ? 'pb-2' : 'pb-8'} flex-shrink-0 z-50`}>
                     {replyingTo && (
                         <div className="mb-2 px-3 py-1.5 bg-blue-600/20 rounded-xl flex items-center justify-between animate-slide-up">
                             <div className="flex items-center gap-2">

@@ -16,6 +16,7 @@ const ActivityTab = React.lazy(() => import('./components/messages/ActivityTab')
 const ProfileTab = React.lazy(() => import('./components/profile/ProfileTab'));
 const SideMenu = React.lazy(() => import('./components/app/SideMenu'));
 const NotificationsMenu = React.lazy(() => import('./components/notifications/NotificationsTab'));
+const DesktopFrame = React.lazy(() => import('./components/desktop/DesktopFrame'));
 import LoginOverlay from './components/app/LoginOverlay';
 import MainHeader from './components/app/MainHeader';
 import { useKeyboardFrame } from './hooks/useKeyboardFrame';
@@ -38,6 +39,8 @@ import { useEscapeKey } from './hooks/useEscapeKey';
 import { useAppBackHistory } from './hooks/useAppBackHistory';
 import { usePageSwipes } from './hooks/usePageSwipes';
 import { useDockSameTap } from './hooks/useDockSameTap';
+import { useDesktopFrame } from './hooks/useDesktopFrame';
+import { useDesktopKeys } from './hooks/useDesktopKeys';
 import { useUpdateSetting } from './hooks/useUpdateSetting';
 import { useAppStore } from './store/useAppStore';
 import { goBack, markPageSwitch } from './services/backNavigation';
@@ -163,6 +166,9 @@ const App: React.FC = () => {
     const messagesSwipeRef = useRef<MessagesSwipeHandle>(null);
 
     const handleUpdateSetting = useUpdateSetting();
+    // Tablets and computers: the menu always in sight, panels at the sides (docs/specs/desktop.md).
+    const frame = useDesktopFrame({ pagerRef: mainScrollRef, page: settledTab });
+    const { desktop } = frame;
 
     useEscapeKey({
         activeIndex, drawerTriggerRef, showForYouMenu, setShowForYouMenu, showFollowingSortMenu, setShowFollowingSortMenu,
@@ -204,7 +210,7 @@ const App: React.FC = () => {
     };
 
     const handleOpenMenu = () => { setIsMenuOpen(true); setIsPaused(true); };
-    const handleOpenNotifications = () => { setIsNotificationsOpen(true); setIsPaused(true); };
+    const handleOpenNotifications = () => { setIsNotificationsOpen(true); if (!desktop) setIsPaused(true); };
     const handleOpenSettings = () => { setIsSettingsOpen(true); setIsMenuOpen(false); };
     const handleManageFeeds = () => { setIsManageFeedsOpen(true); setIsMenuOpen(false); setShowForYouMenu(false); };
     const handleOpenSearch = () => { scrollToPage(1, true); setIsMenuOpen(false); };
@@ -305,7 +311,7 @@ const App: React.FC = () => {
     // ── Horizontal swipes: only between the tabs of the page on screen ──
     // Only once the pager is on screen (not while "Loading..." shows).
     usePageSwipes({
-        mainScrollRef, enabled: !isAuthChecking && isAuthenticated && !isFullScreenHeld && !isFocusLocked && !isMenuOpen && !isNotificationsOpen,
+        mainScrollRef, enabled: !desktop && !isAuthChecking && isAuthenticated && !isFullScreenHeld && !isFocusLocked && !isMenuOpen && !isNotificationsOpen,
         activeIndex, isChatOpen, sideMenuPanelRef, notifMenuPanelRef, onOpenMenu: handleOpenMenu, onOpenNotifications: handleOpenNotifications,
         searchTabRef, messagesSwipeRef, profileSwipeRef,
     });
@@ -343,11 +349,13 @@ const App: React.FC = () => {
     const storyGroups: StoryGroup[] = [];
 
     // Drawers other than the side menu / notifications panel (see MainHeader).
-    const isOtherDrawerOpen = !!viewingUser || !!selectedFeedInfo || !!selectedListInfo || isCreateModalOpen || isCommentDrawerOpen || isShareDrawerOpen || isContextMenuOpen || isEditProfileOpen || isIdentityDetailsOpen || isLinksDrawerOpen || isManageFeedsOpen || isSettingsOpen || isLibraryDrawerOpen || isExploreTopicsOpen || isNotifDetailsOpen || isProfileMenuOpen || follows.isOpen || !!reportTarget || !!membershipTarget || !!hashtagTarget || isAccountsOpen;
+    const isOtherDrawerOpen = !!viewingUser || !!selectedFeedInfo || !!selectedListInfo || isCreateModalOpen || (isCommentDrawerOpen && !desktop) || isShareDrawerOpen || isContextMenuOpen || isEditProfileOpen || isIdentityDetailsOpen || isLinksDrawerOpen || isManageFeedsOpen || isSettingsOpen || isLibraryDrawerOpen || isExploreTopicsOpen || isNotifDetailsOpen || isProfileMenuOpen || follows.isOpen || !!reportTarget || !!membershipTarget || !!hashtagTarget || isAccountsOpen;
     // The Feeds tab's topic grid (isFeedsTopicsOpen) is not in this list: it is part of the page, so the menu
     // and bell stay sharp over it (owner 2026-12-08).
     // An open chat is a screen of the Messages tab, not a drawer: the top buttons stay normal.
-    const isAnyDrawerOpen = isMenuOpen || isNotificationsOpen || isOtherDrawerOpen;
+    // On a big screen the comments and the notifications are panels beside the page: nothing is behind them.
+    const isAnyDrawerOpen = isMenuOpen || (isNotificationsOpen && !desktop) || isOtherDrawerOpen;
+    useDesktopKeys(desktop && !isAnyDrawerOpen, frame.toggleSound);
     // Settings opens from menus that resume the video as they close: keep it paused while Settings
     // is open, and resume it when Settings closes (any way: X, swipe, Escape, back) with nothing else open.
     // The Report drawer opens from the post menu the same way; a hashtag's menu pauses it too.
@@ -364,6 +372,27 @@ const App: React.FC = () => {
 
     // A chat, Edit Profile or the comments with the keyboard up: the app follows the visible part of the screen (hooks/useKeyboardFrame.ts).
     const keyboardFrame = useKeyboardFrame((isChatOpen && activeIndex === TAB.ACTIVITY) || isEditProfileOpen || isCommentDrawerOpen);
+    /** A row of the big screens' menu: what the side menu, the dock and the bell do on a phone. */
+    const handleSidebarSelect = (id: string) => {
+        frame.foldMenu();
+        if (id === 'notifications') { if (isNotificationsOpen) setIsNotificationsOpen(false); else handleOpenNotifications(); return; }
+        if (id === 'new') { setIsPaused(true); setCreateModalOpen(true); return; }
+        if (id === 'settings') { handleOpenSettings(); return; }
+        if (id === 'myfeeds') { handleManageFeeds(); return; }
+        if (['Saved', 'Likes', 'Lists', 'History'].includes(id)) { handleLibrarySelect(id); return; }
+        const discover = { explore: 'EXPLORE', feeds: 'FEEDS', trends: 'TRENDS', people: 'PEOPLE' } as const;
+        const page = id === 'home' ? TAB.HOME : id === 'messages' ? TAB.ACTIVITY : id === 'profile' ? TAB.PROFILE : TAB.SEARCH;
+        const samePage = page === activeIndex;
+        closeOverlays();
+        if (page === TAB.PROFILE && profileUser) { setProfileUser(null); setProfileSelectedPost(null); setPreviousTabIndex(null); switchToPage(page, true); return; }
+        if (page !== TAB.SEARCH) { if (samePage) handleDockSameTap(page); else switchToPage(page, true); return; }
+        switchToPage(page, true);
+        if (id === 'search') { setShouldFocusSearch(true); return; }
+        const tab = discover[id as keyof typeof discover];
+        if (samePage && tab === searchActiveTab) { handleDockSameTap(page); return; }
+        searchTabRef.current?.leaveSearch();
+        setSearchActiveTab(tab);
+    };
     if (isAuthChecking) return <div className="flex h-screen w-full bg-black items-center justify-center text-white">Loading...</div>;
     const isGlobalFocused = isFullScreenHeld || isFocusLocked;
     // Adding an account: only the login and an X where the bell is (owner 2026-12-09).
@@ -371,6 +400,9 @@ const App: React.FC = () => {
     const shouldHideTopHeader = isGlobalFocused || isAddingAccount;
     const shouldHideMainHeader = isGlobalFocused;
     const headerDockTransition = 'all 450ms cubic-bezier(0.32, 0.72, 0, 1)';
+
+    /** Big screens: the Tab key must not reach a page that isn't on screen (the browser would slide to it). */
+    const offScreen = (page: number) => desktop && settledTab !== page;
 
     // What the drawers (and, bit by bit, the pages) read instead of props (store/appContext.tsx).
     const appActions: AppActions = {
@@ -418,11 +450,20 @@ const App: React.FC = () => {
     return (
         <AppContextProvider actions={appActions} data={appData}>
         <HashRouter>
-            <div data-sound={isGlobalMuted ? "off" : "on"} style={keyboardFrame} className={`flex flex-col h-[100dvh] w-full dark:bg-black bg-white font-sans text-white overflow-hidden md:max-w-md mx-auto relative shadow-none border-none`}>
+            <div data-sound={isGlobalMuted ? "off" : "on"} style={{ ...keyboardFrame, ...frame.vars }} className={`flex flex-col h-[100dvh] w-full dark:bg-black bg-white font-sans text-white overflow-hidden ${desktop ? '' : 'md:max-w-md'} mx-auto relative shadow-none border-none`}>
                 {!isAuthenticated && <LoginOverlay onLoginSuccess={handleLoginSuccess} />}
 
+                {desktop && isAuthenticated && (
+                    <Suspense fallback={null}>
+                        <DesktopFrame
+                            compact={frame.compact} onCompactChange={frame.setCompact} user={currentUserProfile}
+                            place={isNotificationsOpen ? 'notifications' : activeIndex === TAB.HOME ? 'home' : activeIndex === TAB.ACTIVITY ? 'messages' : activeIndex === TAB.PROFILE ? (profileUser ? '' : 'profile') : searchActiveTab.toLowerCase() as 'explore' | 'feeds' | 'trends' | 'people'}
+                            unreadMessages={unreadMessages} onSelect={handleSidebarSelect}
+                        />
+                    </Suspense>
+                )}
                 {isGlobalFocused && (
-                    <div className="absolute top-4 left-4 z-[500] animate-fade-in pointer-events-auto">
+                    <div className="absolute top-4 left-4 desk:left-[var(--stage-left)] z-[500] animate-fade-in pointer-events-auto">
                         <button onClick={(e) => { e.stopPropagation(); setIsFocusLocked(false); setIsFullScreenHeld(false); if (!isUserPaused) setIsPaused(false); }} className={`w-9 h-9 rounded-xl flex items-center justify-center backdrop-blur-xl border transition-all duration-[800ms] ease-[cubic-bezier(0.32,0.72,0,1)] active:scale-90 relative overflow-hidden group ${isFocusLocked ? 'bg-blue-600/15 border-blue-400/15 shadow-[0_0_15px_rgba(59,130,246,0.25)]' : 'bg-white/5 border-white/5 opacity-50 hover:opacity-100'}`}>
                             <Cloud size={16} className={isFocusLocked ? 'text-blue-200' : 'text-white'} />
                         </button>
@@ -430,7 +471,7 @@ const App: React.FC = () => {
                 )}
 
                 {/* No z-index here: MainHeader places its own layers (z-[68] bar, z-[9999] close button). */}
-                <div className="relative">
+                {(!desktop || !isAuthenticated || isAddingAccount) && <div className="relative">
                     <MainHeader
                         isMenuOpen={isMenuOpen}
                         isNotificationsOpen={isNotificationsOpen}
@@ -443,12 +484,12 @@ const App: React.FC = () => {
                         isAuthenticated={isAuthenticated}
                         onCancelAddAccount={isAddingAccount ? () => setIsAddingAccount(false) : undefined}
                     />
-                </div>
+                </div>}
 
                 {/* Back button for quoted post viewer — z-[65] sits below menu panels (z-[70]) but above feed */}
                 {!!viewingQuotedPost && isAuthenticated && !shouldHideMainHeader && (
-                    <div className="absolute top-0 left-0 right-0 z-[65] h-[52px] px-3 flex items-start pt-[7px] pointer-events-none">
-                        <div className="flex items-center gap-2 ml-[48px] pointer-events-auto">
+                    <div className="absolute top-0 left-0 desk:left-[var(--stage-left)] right-0 z-[65] h-[52px] px-3 flex items-start pt-[7px] pointer-events-none">
+                        <div className="flex items-center gap-2 ml-[48px] desk:ml-0 pointer-events-auto">
                             <button
                                 aria-label="Close"
                                 onClick={() => { setViewingQuotedPost(null); if (!isUserPaused) setIsPaused(false); }}
@@ -460,7 +501,7 @@ const App: React.FC = () => {
                     </div>
                 )}
 
-                <Suspense fallback={null}>
+                {!desktop && <Suspense fallback={null}>
                 <SideMenu
                     ref={sideMenuPanelRef}
                     isOpen={isMenuOpen}
@@ -474,7 +515,7 @@ const App: React.FC = () => {
                     onOpenSearch={handleOpenSearch}
                     currentUser={currentUserProfile}
                 />
-                </Suspense>
+                </Suspense>}
                 <Suspense fallback={null}><NotificationsMenu
                     ref={notifMenuPanelRef}
                     isOpen={isNotificationsOpen}
@@ -501,8 +542,8 @@ const App: React.FC = () => {
                 />
                 </Suspense>
 
-                <div className="flex-1 flex flex-col min-h-0 bg-black">
-                    <div className="flex-1 min-h-0 rounded-b-[32px] overflow-hidden bg-black relative z-10 transition-all duration-300">
+                <div className="flex-1 flex flex-col min-h-0 bg-black desk:bg-transparent" style={desktop ? { marginLeft: frame.left, marginRight: frame.right } : undefined}>
+                    <div className="flex-1 min-h-0 rounded-b-[32px] desk:rounded-none overflow-hidden bg-black desk:bg-transparent relative z-10 transition-all duration-300">
                         {/* The pager keeps the same scrolling in full screen (sideways swipes are off there via useTabSwipe):
                             switching it to overflow-hidden and back made phones redraw every tab, and photos and text posts flickered when leaving full screen. */}
                         {/* Pages change only with the dock / the app's own code (owner 2026-12-07), never with a
@@ -511,7 +552,7 @@ const App: React.FC = () => {
                             was passed on by the browser to this pager and moved to another page. Always hidden,
                             never switched (switching auto ⇄ hidden made phones redraw every tab). */}
                         <div ref={mainScrollRef} onScroll={handleHorizontalScroll} className="h-full w-full flex flex-row overflow-x-hidden snap-x snap-mandatory no-scrollbar">
-                            <div className="min-w-full h-full snap-start snap-stop-always relative bg-black z-10">
+                            <div inert={offScreen(TAB.HOME)} className="min-w-full h-full snap-start snap-stop-always relative bg-black desk:bg-transparent z-10">
                                 <div className="w-full h-full relative">
                                     <div
                                         className={`absolute top-0 left-0 right-0 bottom-0 z-[200] transition-opacity duration-500 ${(!isAuthenticated || isAddingAccount) ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'}`}
@@ -530,7 +571,7 @@ const App: React.FC = () => {
                                         className={`absolute top-0 left-0 right-0 z-50 pointer-events-none transition-all`}
                                         style={{ transition: headerDockTransition, opacity: shouldHideTopHeader ? 0 : 1, transform: shouldHideTopHeader ? 'translateY(-10px)' : 'translateY(0)' }}
                                     >
-                                        <div className="absolute top-0 left-0 right-0 h-[52px] bg-gradient-to-b from-black/40 to-transparent pointer-events-none z-0" />
+                                        <div className="absolute top-0 left-0 right-0 h-[52px] desk:hidden bg-gradient-to-b from-black/40 to-transparent pointer-events-none z-0" />
                                         <div className="flex justify-center items-center h-[52px] px-16 relative z-20">
                                             <HomeFeedSelector
                                                 activeFeedType={activeFeedType} onFeedTypeChange={setActiveFeedType} activeFeedUri={activeFeedUri}
@@ -548,19 +589,19 @@ const App: React.FC = () => {
                                     <HomeFeed feed={homeFeed} isOnScreen={activeIndex === TAB.HOME} onUserClick={handleUserClick} onTagClick={handleHashtagClick} onQuoteClick={handleQuoteClick} />
                                 </div>
                             </div>
-                            <div className="min-w-full h-full snap-start snap-stop-always overflow-hidden z-20">
-                                <Suspense fallback={<div className="w-full h-full bg-black" />}>
+                            <div inert={offScreen(TAB.SEARCH)} className="min-w-full h-full snap-start snap-stop-always overflow-hidden z-20 desk:py-3 desk:pr-3">
+                                <Suspense fallback={<div className="w-full h-full bg-black desk:bg-transparent" />}>
                                 <SearchTab ref={searchTabRef} isAuthenticated={isAuthenticated} isOnScreen={activeIndex === TAB.SEARCH} activeTab={searchActiveTab} onTabChange={setSearchActiveTab} shouldFocusSearch={shouldFocusSearch} onSearchFocusHandled={() => setShouldFocusSearch(false)} externalSearchQuery={externalSearchQuery} externalSearchPosts={externalSearchPosts} onExternalSearchHandled={() => { setExternalSearchQuery(''); setExternalSearchPosts(false); }} onFeedClick={handleOpenFeedFromSearch} savedFeeds={feeds} isDrawerOpen={isAnyDrawerOpen} />
                                 </Suspense>
                             </div>
-                            <div className="min-w-full h-full snap-start snap-stop-always overflow-hidden z-20">
-                                <Suspense fallback={<div className="w-full h-full bg-black" />}>
+                            <div inert={offScreen(TAB.ACTIVITY)} className="min-w-full h-full snap-start snap-stop-always overflow-hidden z-20 desk:py-3 desk:pr-3">
+                                <Suspense fallback={<div className="w-full h-full bg-black desk:bg-transparent" />}>
                                 <ActivityTab swipeRef={messagesSwipeRef} startChatWithUser={pendingChatUser} onChatStarted={() => setPendingChatUser(null)} onChatOpenChange={setIsChatOpen} onChatConvoChange={setActiveChatConvo} onUserClick={handleUserClick} isAuthenticated={isAuthenticated} activeConvoOverride={activeChatConvo} />
                                 </Suspense>
                             </div>
                             {/* `relative`: an open post fills this page, not the whole app. */}
-                            <div className="relative min-w-full h-full snap-start snap-stop-always overflow-hidden z-20">
-                                <Suspense fallback={<div className="w-full h-full bg-black" />}>
+                            <div inert={offScreen(TAB.PROFILE)} className="relative min-w-full h-full snap-start snap-stop-always overflow-hidden z-20 desk:py-3 desk:pr-3">
+                                <Suspense fallback={<div className="w-full h-full bg-black desk:bg-transparent" />}>
                                 <ProfileTab
                                     swipeRef={profileSwipeRef}
                                     isOnScreen={activeIndex === TAB.PROFILE}
@@ -580,7 +621,7 @@ const App: React.FC = () => {
                         </div>
                     </div>
 
-                    <AppDock
+                    {!desktop && <AppDock
                         activeIndex={activeIndex}
                         shouldHideBottomNav={shouldHideBottomNav}
                         keepSpace={isAuthenticated}
@@ -589,7 +630,7 @@ const App: React.FC = () => {
                         hasUnreadChats={hasUnreadChats}
                         searchTabRef={searchTabRef}
                         onDockSameTap={handleDockSameTap}
-                    />
+                    />}
                 </div>
 
                 <ExitHint />

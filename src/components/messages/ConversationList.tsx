@@ -137,6 +137,7 @@ export const ConversationFilterSegment: React.FC<{
 };
 
 interface RowProps {
+    isCurrent?: boolean;
     convo: Conversation;
     isLast: boolean;
     isSwipeOpen: boolean;
@@ -151,7 +152,7 @@ interface RowProps {
 }
 
 /** One conversation. Drag it left (finger or mouse) to show its actions. */
-const ConversationRow: React.FC<RowProps> = ({ convo, isLast, isSwipeOpen, onSwipeOpen, onOpen, onMarkRead, onToggleMute, onDelete, onOpenProfile, onBlock, onReport }) => {
+const ConversationRow: React.FC<RowProps> = ({ convo, isCurrent, isLast, isSwipeOpen, onSwipeOpen, onOpen, onMarkRead, onToggleMute, onDelete, onOpenProfile, onBlock, onReport }) => {
     const unread = convo.unreadCount > 0;
     const actions = [
         ...(unread ? [{ id: 'read', label: 'Read', icon: Icons.MailOpen, className: 'text-white bg-blue-500/90 shadow-[0_0_14px_rgba(59,130,246,0.6)]', run: () => onMarkRead(convo) }] : []),
@@ -254,8 +255,11 @@ const ConversationRow: React.FC<RowProps> = ({ convo, isLast, isSwipeOpen, onSwi
                 onPointerMove={onPointerMove}
                 onPointerUp={onPointerEnd}
                 onPointerCancel={onPointerEnd}
+                // A mouse has no swipe: the right button shows the row's buttons.
+                onContextMenu={(e) => { e.preventDefault(); if (gesture.current === null) onSwipeOpen(isSwipeOpen ? null : convo.id); }}
+                aria-current={isCurrent || undefined}
                 data-moved={offset !== 0 ? '' : undefined}
-                className="relative flex items-center gap-3 px-3.5 py-3 cursor-pointer select-none bg-[#0f0f10] [@media(hover:hover)]:hover:bg-[#151516]"
+                className={`relative flex items-center gap-3 px-3.5 py-3 cursor-pointer select-none ${isCurrent ? 'bg-[#232325]' : 'bg-[#0f0f10] [@media(hover:hover)]:hover:bg-[#151516]'}`}
                 style={{
                     touchAction: 'pan-y',
                     transform: `translateX(${offset}px)`,
@@ -294,6 +298,8 @@ const ConversationRow: React.FC<RowProps> = ({ convo, isLast, isSwipeOpen, onSwi
 
 interface ListProps {
     conversations: Conversation[];
+    /** The conversation open beside the list (big screens). */
+    activeId?: string;
     onOpen: (convo: Conversation) => void;
     onMarkRead: (convo: Conversation) => void;
     onToggleMute: (convo: Conversation) => void;
@@ -304,7 +310,7 @@ interface ListProps {
 }
 
 /** Conversations grouped by day ("Today", "This week", "Earlier") in glass cards. */
-export const ConversationGroups: React.FC<ListProps> = ({ conversations, onOpen, onMarkRead, onToggleMute, onDelete, onOpenProfile, onBlock, onReport }) => {
+export const ConversationGroups: React.FC<ListProps> = ({ conversations, activeId, onOpen, onMarkRead, onToggleMute, onDelete, onOpenProfile, onBlock, onReport }) => {
     const [swipeOpenId, setSwipeOpenId] = useState<string | null>(null);
     const groups = useMemo(() => {
         const out: { title: string; items: Conversation[] }[] = [];
@@ -327,6 +333,7 @@ export const ConversationGroups: React.FC<ListProps> = ({ conversations, onOpen,
                             <ConversationRow
                                 key={convo.id}
                                 convo={convo}
+                                isCurrent={convo.id === activeId}
                                 isLast={i === group.items.length - 1}
                                 isSwipeOpen={swipeOpenId === convo.id}
                                 onSwipeOpen={setSwipeOpenId}

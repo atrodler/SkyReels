@@ -2,6 +2,7 @@ import { Post, User } from '../types';
 import type { RawPost, RawPostRecord } from '../services/mappers';
 import { getPostByUri, getReplyContext } from '../services/atp';
 import { markNewStep } from '../services/backNavigation';
+import { isDesktop } from '../utils/desktop';
 import { useStoreSetters, usePlayback } from '../store/useAppStore';
 
 const TAB_PROFILE = 3;
@@ -33,7 +34,7 @@ export function usePostOpeners({ scrollToPage, onUserClick }: {
     const openCommentsAt = (root: Post, path: string[]) => {
         setTimeout(() => {
             markNewStep();
-            setIsPaused(true);
+            if (!isDesktop()) setIsPaused(true);
             setSelectedPost(root);
             setCommentFocus(path);
             setCommentDrawerOpen(true);

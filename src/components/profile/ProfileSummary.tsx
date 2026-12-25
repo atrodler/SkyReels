@@ -42,6 +42,8 @@ interface ProfileSummaryProps {
     /** 'dashes': counts shown as "—" and not tappable (a block between us); 'none': no stats box at all (a
      *  deactivated or suspended account). ProfileStatus decides. */
     stats?: 'shown' | 'dashes' | 'none';
+    /** A big screen's full profile (docs/specs/desktop.md): the same pieces side by side, a bigger photo on the left. */
+    wide?: boolean;
 }
 
 const Stat: React.FC<{ value: number | null; label: string; onClick?: () => void; last?: boolean }> = ({ value, label, onClick, last }) => (
@@ -69,10 +71,55 @@ const Stat: React.FC<{ value: number | null; label: string; onClick?: () => void
 const ProfileSummary: React.FC<ProfileSummaryProps> = ({
     displayName, handle, avatarUrl, postsCount, followers, following, bio,
     isBioExpanded, onToggleBio, onBioHandleClick, onBioTagClick, onOpenIdentity, onAvatarClick, avatarRef,
-    onPostsClick, onFollowersClick, onFollowingClick, actions, profileLinks, children, pillInBar, stats = 'shown',
+    onPostsClick, onFollowersClick, onFollowingClick, actions, profileLinks, children, pillInBar, stats = 'shown', wide,
 }) => {
     const dashes = stats === 'dashes';
     const text = bio.trim();
+    const statsBox = (className: string) => stats !== 'none' && (
+        <div data-profile-stats className={`flex items-stretch bg-zinc-900/70 backdrop-blur-md rounded-xl border border-white/15 h-12 overflow-hidden ${className}`}>
+            <Stat value={dashes ? null : postsCount} label="Posts" onClick={dashes ? undefined : onPostsClick} />
+            <Stat value={dashes ? null : followers} label="Followers" onClick={dashes ? undefined : onFollowersClick} />
+            <Stat value={dashes ? null : following} label="Following" onClick={dashes ? undefined : onFollowingClick} last />
+        </div>
+    );
+    const photo = (size: string) => (
+        <div
+            data-profile-avatar
+            className={`${size} flex-shrink-0 rounded-full p-[2px] bg-gradient-to-tr from-white/20 to-white/5 border border-white/10 overflow-hidden active:scale-95 transition-transform cursor-pointer`}
+            onClick={onAvatarClick}
+        >
+            <img ref={avatarRef} src={avatarUrl} className="w-full h-full rounded-full object-cover bg-black" alt={displayName} />
+        </div>
+    );
+    const words = (className: string) => text && (
+        <p
+            data-profile-bio
+            data-expanded={isBioExpanded || undefined}
+            onClick={onToggleBio}
+            className={`px-0.5 text-gray-300 leading-snug font-medium whitespace-pre-line break-words cursor-pointer ${className} ${isBioExpanded ? '' : 'line-clamp-3'}`}
+        >
+            {linkifyText(text, onBioHandleClick, undefined, onBioTagClick)}
+        </p>
+    );
+    const chips = profileLinks && profileLinks.length > 0 && <ProfileLinkChips links={profileLinks} />;
+    if (wide) return (
+        <div className="flex items-start gap-6 pt-1">
+            {photo('w-[124px] h-[124px]')}
+            <div className="flex-1 min-w-0 flex flex-col items-start gap-2.5">
+                <button type="button" onClick={onOpenIdentity} aria-label="Identity details" data-profile-name-row className="max-w-[calc(100%-56px)] flex items-center gap-3 text-left active:opacity-70 transition-opacity">
+                    <h2 className="text-[26px] font-black text-white leading-8 truncate tracking-tight">{displayName}</h2>
+                    <UserHandle handle={handle} />
+                </button>
+                <div className="flex flex-wrap items-center gap-2.5">
+                    {statsBox('w-[290px]')}
+                    {actions && <div className="flex items-center gap-2 [&>button.flex-1]:min-w-[120px]">{actions}</div>}
+                </div>
+                {words('text-[13px] max-w-[680px]')}
+                {chips}
+                {children}
+            </div>
+        </div>
+    );
     return (
         <div className="flex flex-col gap-2.5">
             {/* Line 1: the name and the handle pill take turns, sliding up (`animate-name-turn` /
@@ -100,37 +147,16 @@ const ProfileSummary: React.FC<ProfileSummaryProps> = ({
                     </button>
                     {/* Dark grey glass (owner 2026-12-13): dark enough to stand out on the profile's glow, grey enough
                         to still show on the plain black card. */}
-                    {stats !== 'none' && (
-                    <div data-profile-stats className="flex items-stretch bg-zinc-900/70 backdrop-blur-md rounded-xl border border-white/15 h-12 overflow-hidden">
-                        <Stat value={dashes ? null : postsCount} label="Posts" onClick={dashes ? undefined : onPostsClick} />
-                        <Stat value={dashes ? null : followers} label="Followers" onClick={dashes ? undefined : onFollowersClick} />
-                        <Stat value={dashes ? null : following} label="Following" onClick={dashes ? undefined : onFollowingClick} last />
-                    </div>
-                    )}
+                    {statsBox('')}
                 </div>
-                <div
-                    data-profile-avatar
-                    className="w-[80px] h-[80px] flex-shrink-0 rounded-full p-[2px] bg-gradient-to-tr from-white/20 to-white/5 border border-white/10 overflow-hidden active:scale-95 transition-transform cursor-pointer"
-                    onClick={onAvatarClick}
-                >
-                    <img ref={avatarRef} src={avatarUrl} className="w-full h-full rounded-full object-cover bg-black" alt={displayName} />
-                </div>
+                {photo('w-[80px] h-[80px]')}
             </div>
 
             {actions && <div className="flex items-center gap-2">{actions}</div>}
 
-            {text && (
-                <p
-                    data-profile-bio
-                    data-expanded={isBioExpanded || undefined}
-                    onClick={onToggleBio}
-                    className={`px-0.5 text-[11.5px] text-gray-300 leading-snug font-medium whitespace-pre-line break-words cursor-pointer ${isBioExpanded ? '' : 'line-clamp-3'}`}
-                >
-                    {linkifyText(text, onBioHandleClick, undefined, onBioTagClick)}
-                </p>
-            )}
+            {words('text-[11.5px]')}
 
-            {profileLinks && profileLinks.length > 0 && <ProfileLinkChips links={profileLinks} />}
+            {chips}
 
             {children}
         </div>

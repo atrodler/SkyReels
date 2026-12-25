@@ -297,17 +297,17 @@ const NotificationsMenu = forwardRef<HTMLDivElement, NotificationsMenuProps>(({ 
     const sectionTitle = (t: string) => <div className="px-4 pt-2.5 pb-2 text-[9.5px] font-black uppercase tracking-[0.15em] text-gray-500">{t}</div>;
 
     return (
-        <div className={`absolute inset-0 z-[70] overflow-hidden ${!isOpen ? 'pointer-events-none' : 'pointer-events-auto'}`}>
+        <div className={`absolute inset-0 z-[70] overflow-hidden desk:pointer-events-none ${!isOpen ? 'pointer-events-none' : 'pointer-events-auto'}`}>
             {/* Backdrop */}
             <div
-                className={`absolute inset-0 bg-black/40 backdrop-blur-[2px] transition-[opacity,visibility] duration-500 will-change-[opacity] backdrop-layer ${isOpen ? 'opacity-100' : 'opacity-0 invisible'}`}
+                className={`absolute inset-0 bg-black/40 backdrop-blur-[2px] transition-[opacity,visibility] duration-500 will-change-[opacity] backdrop-layer desk:hidden ${isOpen ? 'opacity-100' : 'opacity-0 invisible'}`}
                 onClick={onClose}
             />
 
             {/* Menu Panel - Slides from RIGHT */}
             <div
                 ref={menuRef}
-                className={`absolute inset-y-0 right-0 w-full max-w-[380px] bg-[#050505]/85 backdrop-blur-3xl saturate-150 border-l border-white/10 text-white flex flex-col shadow-[-10px_0_40px_rgba(0,0,0,0.5)] transform transition-all duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] will-change-transform ${isOpen && !isDragging ? 'translate-x-0 opacity-100' : 'translate-x-[110%] opacity-0 invisible'}`}
+                className={`absolute inset-y-0 right-0 w-full max-w-[380px] desk:inset-y-3 desk:right-3 desk:w-[400px] desk:max-w-none desk:rounded-[28px] desk:border desk:overflow-hidden desk:shadow-none bg-[#050505]/85 backdrop-blur-3xl saturate-150 border-l border-white/10 text-white flex flex-col shadow-[-10px_0_40px_rgba(0,0,0,0.5)] transform transition-all duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] will-change-transform ${isOpen && !isDragging ? 'translate-x-0 opacity-100' : 'translate-x-[110%] opacity-0 invisible'}`}
                 style={isDragging && isOpen ? { transform: 'translateX(0px)', opacity: 1, visibility: 'visible' } : undefined}
                 onTouchStart={handleTouchStart}
                 onTouchMove={handleTouchMove}
@@ -324,7 +324,8 @@ const NotificationsMenu = forwardRef<HTMLDivElement, NotificationsMenuProps>(({ 
                     </div>
 
                     {/* Spacer for global fixed Notifications button */}
-                    <div className="w-[40px] h-[40px] flex-shrink-0" />
+                    <div className="w-[40px] h-[40px] flex-shrink-0 desk:hidden" />
+                    <button onClick={onClose} aria-label="Close notifications" className="hidden desk:flex w-7 h-7 my-1.5 rounded-full bg-white/5 items-center justify-center text-zinc-400 hover:text-white transition-colors"><Icons.X size={15} strokeWidth={3} /></button>
                 </div>
 
                 {/* Scrollable Content */}

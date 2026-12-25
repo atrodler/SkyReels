@@ -1,0 +1,39 @@
+import { useSyncExternalStore } from 'react';
+import type { Post } from '../types';
+
+/** The big-screen layout (docs/specs/desktop.md): tablets, notebooks, PCs. A phone on its side is too short for it.
+ *  The same condition as the `desk:` classes (src/index.css): change both together. */
+const DESKTOP = '(min-width: 768px) and (min-height: 560px)';
+/** Wide enough for the menu with its names all the time; narrower, only its icons. */
+const ROOMY = '(min-width: 1100px)';
+/** Wide enough for the comments beside the post; narrower, they open over it. */
+const BESIDE = '(min-width: 1000px)';
+
+const useMedia = (query: string) => useSyncExternalStore(
+    (notify) => {
+        const m = window.matchMedia(query);
+        m.addEventListener('change', notify);
+        return () => m.removeEventListener('change', notify);
+    },
+    () => window.matchMedia(query).matches,
+);
+export const useDesktop = () => useMedia(DESKTOP);
+export const useRoomy = () => useMedia(ROOMY);
+export const usePanelBeside = () => useMedia(BESIDE);
+
+/** The post on screen (big screens only): the glow behind the app, the open comments and the keyboard follow it. */
+export interface PostOnScreen {
+    post: Post;
+    /** Next (1) / previous (-1) post of its feed. */
+    step: (dir: 1 | -1) => void;
+    /** Next / previous photo of its carousel or post of its thread. */
+    side: (dir: 1 | -1) => void;
+    togglePause: () => void;
+}
+let onScreen: PostOnScreen | null = null;
+const listeners = new Set<() => void>();
+export const setPostOnScreen = (p: PostOnScreen | null) => { onScreen = p; listeners.forEach((l) => l()); };
+export const getPostOnScreen = () => onScreen;
+export const usePostOnScreen = () => useSyncExternalStore((l) => { listeners.add(l); return () => { listeners.delete(l); }; }, getPostOnScreen);
+/** The same, once, outside a component. */
+export const isDesktop = () => window.matchMedia(DESKTOP).matches;

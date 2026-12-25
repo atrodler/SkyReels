@@ -17,6 +17,7 @@ How the code is built (stack, folders, data flow, services, hooks) is in [`DOCUM
 | [`messages.md`](messages.md) | Conversation list, chat, the long-press menu, requests, New message |
 | [`profile.md`](profile.md) | Profile card, full profile, tabs, ⋯ menu, Followers / Following, deactivated / blocked / muted profiles |
 | [`navigation.md`](navigation.md) | Back, side swipes, the dock, the top controls, side menu and accounts, notifications, pull to refresh, text notices |
+| [`desktop.md`](desktop.md) | Big screens (tablets, notebooks, PCs): the menu always in sight, the post as a card, panels at the sides, keyboard and mouse wheel |
 | [`settings.md`](settings.md) | Settings: Bluesky preferences, moderation, device settings, the account itself |
 | [`app-icons.md`](app-icons.md) | The logo, favicon, PWA and Android icons |
 

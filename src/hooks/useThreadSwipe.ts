@@ -93,7 +93,7 @@ export function useThreadSwipe({ post, isActive, enabled, containerRef, panRef, 
     } : {};
 
     return {
-        thread, threadAt, shownPost, hasThreadPost, threadTouch, slide, setSlide, threadFromEnd,
+        thread, threadAt, shownPost, hasThreadPost, goThread, threadTouch, slide, setSlide, threadFromEnd,
         galleryIndex, setGalleryIndex, panTimesRef,
     };
 }
