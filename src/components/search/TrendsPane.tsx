@@ -1,4 +1,6 @@
 import React from 'react';
+import { useDesktop } from '../../utils/desktop';
+import { SplitColumns } from '../desktop/Columns';
 import { Icons } from '../../constants';
 import { NetworkCard, TrendRow, type TrendItem } from './NetworkPulse';
 import type { useNetworkPulse } from '../../hooks/useNetworkPulse';
@@ -10,18 +12,18 @@ export const TrendsPane: React.FC<{
     isLoading: boolean;
     trends: TrendItem[];
     onOpenTrend: (trend: TrendItem) => void;
-}> = ({ pulse, isLoading, trends, onOpenTrend }) => (
-        <div className="pt-[52px] flex flex-col min-h-full">
-            <NetworkCard samples={pulse.networkDay} nowRate={pulse.networkNow} latency={pulse.latency} servers={pulse.networkHosts?.active ?? null} accounts={pulse.networkHosts?.accounts ?? null} />
-
-            <div className="flex-1 flex flex-col mt-2">
-                <div className="sticky top-[52px] z-30 bg-black/60 backdrop-blur-3xl border-b border-white/10 px-4 py-3 flex items-center justify-between shadow-lg">
+}> = ({ pulse, isLoading, trends, onOpenTrend }) => {
+    const desktop = useDesktop();
+    const network = <NetworkCard samples={pulse.networkDay} nowRate={pulse.networkNow} latency={pulse.latency} servers={pulse.networkHosts?.active ?? null} accounts={pulse.networkHosts?.accounts ?? null} />;
+    const topics = (
+            <div className="flex-1 flex flex-col mt-2 desk:mt-1">
+                <div className="sticky top-[52px] z-30 bg-black/60 backdrop-blur-3xl desk:rounded-t-2xl border-b border-white/10 px-4 py-3 flex items-center justify-between shadow-lg">
                     <div className="flex items-center gap-2">
                         <h3 className="text-[11px] font-black text-white uppercase tracking-[0.2em]">Trending Topics</h3>
                         <span className="flex items-center gap-1 bg-blue-500/10 text-blue-400 border border-blue-500/20 px-1.5 py-0.5 rounded-full text-[8px] font-black"><span className="w-1 h-1 bg-blue-500 animate-pulse rounded-full shadow-[0_0_5px_#3b82f6]" />LIVE</span>
                     </div>
                 </div>
-                <div className="flex flex-col bg-[#121214] min-h-full">
+                <div className="flex flex-col bg-[#121214] desk:bg-white/[0.03] desk:rounded-b-2xl desk:overflow-hidden min-h-full">
                     {isLoading ? (
                         <div className="py-20 flex flex-col items-center justify-center gap-3 opacity-50"><Icons.Loader2 className="animate-spin text-blue-500" size={20} /><span className="text-[9px] font-black uppercase tracking-[0.2em]">Syncing Protocol Pulse...</span></div>
                     ) : trends.length > 0 ? (
@@ -33,5 +35,11 @@ export const TrendsPane: React.FC<{
                     ) : null}
                 </div>
             </div>
-        </div>
-);
+    );
+    // A big screen: the topics on the left, the servers on the right (owner 2026-12-25).
+    if (desktop) return (
+        <SplitColumns id="trends" label="Resize the network column" sized="second" initial={400} min={300} rest={300} stack className="pt-[52px]"
+            first={topics} second={<div className="sticky top-[58px]">{network}</div>} />
+    );
+    return <div className="pt-[52px] flex flex-col min-h-full">{network}{topics}</div>;
+};

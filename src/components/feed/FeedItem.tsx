@@ -7,7 +7,7 @@ import { PostActions } from './PostActions';
 import { ImageGallery } from './ImageGallery';
 import { useVideoPlayback } from '../../hooks/useVideoPlayback';
 import { useDesktop, setPostOnScreen, getPostOnScreen } from '../../utils/desktop';
-import { PostStage, CardButtons } from '../desktop/PostStage';
+import { PostStage, SoundButton } from '../desktop/PostStage';
 import { useReadPostsAhead } from '../../hooks/useQueries';
 import { usePostEngagement } from '../../hooks/usePostEngagement';
 import { usePostPress } from '../../hooks/usePostPress';
@@ -182,7 +182,9 @@ const FeedItem: React.FC<FeedItemProps> = ({
 
     // Playback settings from the post menu (stored on this device, for every video).
     const playbackRate: number = isStoryMode ? 1 : (settings?.playbackRate ?? 1);
-    const fit: 'cover' | 'contain' = settings?.videoFit === 'contain' ? 'contain' : (objectFit as 'cover' | 'contain');
+    // A big screen shows a photo whole: its card has the photo's own shape, so there is nothing to pan (owner 2026-12-25).
+    const wholePhoto = desktop && !isStoryMode && !!activePost && !activePost.videoUrl && !!activePost.imageUrl;
+    const fit: 'cover' | 'contain' = wholePhoto || settings?.videoFit === 'contain' ? 'contain' : (objectFit as 'cover' | 'contain');
     // The photo's small copy when it has enough pixels for this screen (utils/imageSize.ts): same look, less memory.
     const photoSrc = activePost && !activePost.videoUrl ? feedImageSrc(activePost.imageUrl, activePost.thumbUrl, activePost.aspectRatio, fit) : activePost?.imageUrl;
     // A picture already loaded in this visit (a thread's next post, seen beside it while sliding) is shown from the
@@ -230,6 +232,7 @@ const FeedItem: React.FC<FeedItemProps> = ({
     const { isHolding, pendingPause, pressHandlers } = usePostPress({
         isActive, isPaused, isFocusLocked,
         tapToggles: !isStoryMode && !!activePost && (!!activePost.videoUrl || isTextOnly) && !isScrubbing,
+        canFullScreen: !wholePhoto,
         onTogglePause, onDoubleTap: handleDoubleTapLike, onSetFullScreen: setIsFullScreenHeld, onToggleFocusLock: setIsFocusLocked,
     });
 
@@ -252,7 +255,8 @@ const FeedItem: React.FC<FeedItemProps> = ({
     }, [isActive]);
 
     useEffect(() => {
-        if (!containerRef.current) return;
+        // A whole photo is sized by CSS alone: measuring it would draw the post again on every step of a resize.
+        if (!containerRef.current || wholePhoto) return;
         const observer = new ResizeObserver((entries) => {
             for (const entry of entries) {
                 setContainerDimensions({ width: entry.contentRect.width, height: entry.contentRect.height });
@@ -261,7 +265,7 @@ const FeedItem: React.FC<FeedItemProps> = ({
         observer.observe(containerRef.current);
         return () => observer.disconnect();
         // Again once the post is drawn: before that there is no element to measure.
-    }, [!!activePost, desktop]);
+    }, [!!activePost, desktop, wholePhoto]);
 
     // Before the post is painted (a layout effect): a thread's next photo, already loaded beside it while sliding,
     // must not be drawn hidden or at the last post's shape for a frame and fade in again — it "blinked" (owner 2026-12-17).
@@ -539,7 +543,7 @@ const FeedItem: React.FC<FeedItemProps> = ({
             onImageLoad={handleGalleryLoad}
             onActiveShape={setAspectRatio}
             fit={fit}
-            counterInHeader={galleryCounterInHeader}
+            counterInHeader={galleryCounterInHeader || desktop}
             passEdges={!!thread && thread.posts.length > 1}
             hideCounter={!!thread}
             onIndexChange={setGalleryIndex}
@@ -576,9 +580,14 @@ const FeedItem: React.FC<FeedItemProps> = ({
         />
     ) : textCard(activePost, isActive);
 
-    // Its picture's own shape, when it is wide (big screens: the card takes it).
-    const ownShape = activePost.aspectRatio || (photoCount ? null : aspectRatio);
-    const wideShape = desktop && !isTextOnly && ownShape && ownShape > 1.05 ? Math.min(ownShape, 2.4) : 0;
+    // Big screens: the card has its picture's own shape; a text post and an upright video the phone's 9:16. The words
+    // stay over an upright picture and go under the others (a carousel: the same for all its photos).
+    const pictureShape = aspectRatio || activePost.aspectRatio || 1;
+    const stageShape = isTextOnly ? 9 / 16
+        : wholePhoto ? Math.min(5, Math.max(0.2, pictureShape))
+        : (activePost.aspectRatio || aspectRatio || 0) > 1.05 ? Math.min(activePost.aspectRatio || aspectRatio || 0, 2.4) : 9 / 16;
+    const upright = (r?: number | null) => !!r && r >= 0.5 && r <= 0.85;
+    const wordsBelow = desktop && (wholePhoto ? !(photoCount ? (activePost.imageRatios ?? [null]).every(upright) : upright(pictureShape)) : stageShape > 1.05);
     const actions = (
         <PostActions
             activePost={activePost}
@@ -599,7 +608,7 @@ const FeedItem: React.FC<FeedItemProps> = ({
     const info = (
         <PostInfo
             post={activePost} isActive={isActive} isNearActive={isNearActive} isStoryMode={isStoryMode} isTextOnly={isTextOnly}
-            hidden={shouldHideOverlay} bottomOffset={bottomOffset} below={!!wideShape}
+            hidden={shouldHideOverlay} bottomOffset={bottomOffset} below={wordsBelow}
             onUserClick={onUserClick} onHandleClick={handleInTextHandleClick} onTagClick={handleInTextTagClick}
         />
     );
@@ -659,7 +668,7 @@ const FeedItem: React.FC<FeedItemProps> = ({
                 <ThreadPill
                     count={thread.posts.length} index={threadAt}
                     photos={activePost.images && activePost.images.length > 1 ? activePost.images.length : 0} photoIndex={galleryIndex}
-                    inHeader={galleryCounterInHeader} isFocused={isFocused}
+                    inHeader={galleryCounterInHeader || desktop} isFocused={isFocused}
                 />
             )}
 
@@ -670,7 +679,7 @@ const FeedItem: React.FC<FeedItemProps> = ({
             {/* Not over a text post's words (they end above the author line; the shade greyed their last lines). */}
             {/* The bottom shade, one and the same on every post, text posts too (owner 2026-12-17: the shorter one
                 text posts had ended in a hard edge). */}
-            {!wideShape && <div data-bottom-shade className={`absolute bottom-0 left-0 right-0 h-1/3 bg-gradient-to-t from-black/80 via-black/30 to-transparent pointer-events-none z-40 transition-opacity duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] ${shouldHideOverlay ? 'opacity-0' : 'opacity-100'}`} />}
+            {!wordsBelow && <div data-bottom-shade className={`absolute bottom-0 left-0 right-0 h-1/3 bg-gradient-to-t from-black/80 via-black/30 to-transparent pointer-events-none z-40 transition-opacity duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] ${shouldHideOverlay ? 'opacity-0' : 'opacity-100'}`} />}
 
             <div className={`absolute inset-0 pointer-events-none z-50 transition-opacity duration-200 ${shouldHideOverlay ? 'opacity-0' : 'opacity-100'}`}>
                 {activePost.videoUrl && (isPaused || pendingPause) && (
@@ -678,7 +687,7 @@ const FeedItem: React.FC<FeedItemProps> = ({
                 )}
 
                 {!desktop && actions}
-                {!wideShape && info}
+                {!wordsBelow && info}
             </div>
 
             {!isStoryMode && activePost.videoUrl && (
@@ -689,8 +698,8 @@ const FeedItem: React.FC<FeedItemProps> = ({
                 />
             )}
 
-            {desktop && !isStoryMode && isActive && (
-                <CardButtons hidden={isFocused} canGo={canGoSide} onGo={goSide} sound={activePost.videoUrl ? { isMuted, onToggle: () => setIsGlobalMuted(!isGlobalMuted) } : undefined} />
+            {desktop && !isStoryMode && isActive && activePost.videoUrl && !isFocused && (
+                <SoundButton isMuted={isMuted} onToggle={() => setIsGlobalMuted(!isGlobalMuted)} />
             )}
 
             <RepostConfirm
@@ -702,7 +711,8 @@ const FeedItem: React.FC<FeedItemProps> = ({
         </div>
     );
     return desktop
-        ? <PostStage wideShape={wideShape} isActive={isActive} actions={actions} info={info} stepRef={stageStepRef}>{card}</PostStage>
+        ? <PostStage shape={stageShape} below={wordsBelow} isActive={isActive} actions={actions} info={info} stepRef={stageStepRef}
+            side={photoCount > 1 || (thread && thread.posts.length > 1) ? { canGo: canGoSide, onGo: goSide, hidden: isFocused } : undefined}>{card}</PostStage>
         : card;
 };
 

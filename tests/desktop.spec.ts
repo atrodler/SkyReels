@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { mockBluesky, ALICE, BOB, NOW } from './mockBluesky';
+import { mockBluesky, mockPost, ALICE, BOB, NOW } from './mockBluesky';
 
 // The big-screen layout (docs/specs/desktop.md): the menu always in sight, the post as a card with its buttons
 // beside it, comments and notifications as panels at the right, the conversations beside the chat.
@@ -18,7 +18,7 @@ const panel = (page: Page) => page.locator('[data-comments-panel]');
 const box = async (page: Page, selector: string) => (await page.locator(selector).filter({ visible: true }).first().boundingBox())!;
 
 const openApp = async (page: Page) => {
-  await mockBluesky(page);
+  await mockBluesky(page, { trueShapes: true });
   await page.goto('/');
   await expect(activePost(page).getByText('A portrait photo with a caption')).toBeVisible();
   await page.waitForTimeout(1200);
@@ -36,17 +36,180 @@ test('the menu is always in sight; no dock, no menu or bell buttons', async ({ p
   expect(settings.y).toBeGreaterThan(820);
 });
 
-test('folding the menu moves nothing else, and is remembered', async ({ page }) => {
+test('folding the menu gives its room to the page, and is remembered', async ({ page }) => {
   await openApp(page);
-  const places = async () => [await box(page, '[data-post-card]'), await box(page, 'button[aria-haspopup="listbox"]'), await box(page, '[data-side-row="home"] svg')];
-  const before = await places();
+  await row(page, 'explore').click();
+  const grid = () => box(page, '[data-explore-grid]');
+  const icon = await box(page, '[data-side-row="home"] svg');
+  await page.waitForTimeout(400);
+  const before = await grid();
   await page.locator('[data-sidebar-toggle]').click();
   await expect(page.locator('[data-sidebar="compact"]')).toBeVisible();
-  await page.waitForTimeout(500);
-  expect((await box(page, '[data-sidebar]')).width).toBeLessThan(80);
-  expect(await places()).toEqual(before);
+  await expect.poll(async () => Math.round((await grid()).width - before.width)).toBe(168);
+  const side = await box(page, '[data-sidebar]'), after = await grid();
+  expect(after.x - (side.x + side.width)).toBeLessThan(16);
+  expect(await box(page, '[data-side-row="home"] svg')).toEqual(icon);
+  await expect(page.locator('[data-explore-grid]')).toBeInViewport();
   await page.reload();
   await expect(page.locator('[data-sidebar="compact"]')).toBeVisible();
+});
+
+const dragHandle = async (page: Page, name: string, dx: number) => {
+  const h = (await page.getByRole('separator', { name }).boundingBox())!;
+  const x = h.x + h.width / 2, y = h.y + h.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + dx, y, { steps: 6 });
+  await page.waitForTimeout(100);
+  await page.mouse.up();
+  await page.waitForTimeout(300);
+};
+
+test('the edge between the page and the right column is dragged, kept, and a double click undoes it', async ({ page }) => {
+  await openApp(page);
+  await openComments(page);
+  await expect(panel(page)).toBeVisible();
+  await page.waitForTimeout(400);
+  const width = async () => (await panel(page).locator('> div').boundingBox())!.width;
+  const stage = async () => (await activeStage(page).boundingBox())!;
+  expect(await width()).toBe(400);
+  const before = await stage();
+  await dragHandle(page, 'Resize the panel', -120);
+  expect(await width()).toBe(520);
+  expect(Math.round(before.width - (await stage()).width)).toBe(120);
+  // Never narrower than 320 px, and the other panels share the width.
+  await dragHandle(page, 'Resize the panel', 600);
+  expect(await width()).toBe(320);
+  await row(page, 'Saved').click();
+  await page.waitForTimeout(400);
+  expect((await box(page, '[data-library]')).width).toBe(320);
+  await page.getByRole('separator', { name: 'Resize the panel' }).dblclick();
+  await expect.poll(async () => (await box(page, '[data-library]')).width).toBe(400);
+  await page.getByRole('separator', { name: 'Resize the panel' }).press('ArrowLeft');
+  await expect.poll(async () => (await box(page, '[data-library]')).width).toBe(416);
+  await page.reload();
+  await expect(activePost(page)).toBeVisible();
+  await openComments(page);
+  await expect(panel(page)).toBeVisible();
+  await expect.poll(width).toBe(416);
+});
+
+test('the Library is a column at the far right: the page goes on beside it', async ({ page }) => {
+  await openApp(page);
+  await row(page, 'Saved').click();
+  const library = page.locator('[data-library]');
+  await expect(library).toBeInViewport();
+  await page.waitForTimeout(400);
+  const sheet = await box(page, '[data-library]'), card = await box(page, '[data-post-card]');
+  expect(sheet.x + sheet.width).toBe(1440 - 12);
+  expect(sheet.height).toBe(900 - 24);
+  expect(sheet.x).toBeGreaterThan(card.x + card.width);
+  await expect(activePost(page)).not.toHaveAttribute('data-paused', 'true');
+  // Another row changes its tab; the page behind still works; back closes it.
+  await row(page, 'History').click();
+  await expect(library.getByRole('button', { name: 'History' })).toBeVisible();
+  await expect(library).toBeInViewport();
+  await page.getByRole('button', { name: 'Next post' }).click();
+  await expect(activeStage(page).getByText('A landscape photo.')).toBeInViewport();
+  await openComments(page);
+  await expect(library).toHaveCount(0);
+  await row(page, 'Saved').click();
+  await expect(library).toBeInViewport();
+  await expect(panel(page)).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(library).toHaveCount(0);
+});
+
+test('a photo is always whole: no pan, no full screen', async ({ page }) => {
+  await openApp(page);
+  const img = activePost(page).locator('[data-photo-frame] img');
+  await page.waitForTimeout(400);
+  const card = await box(page, '[data-post-card]'), photo = (await img.boundingBox())!;
+  const natural = await img.evaluate((el: HTMLImageElement) => el.naturalWidth / el.naturalHeight);
+  expect(card.width / card.height).toBeCloseTo(natural, 1);
+  expect(Math.abs(photo.width - card.width)).toBeLessThan(2);
+  await expect(img).not.toHaveClass(/photo-pan/);
+  await page.mouse.move(card.x + card.width / 2, card.y + 200);
+  await page.mouse.down();
+  await page.waitForTimeout(1800);
+  await page.mouse.up();
+  await expect(activeStage(page).getByRole('button', { name: 'More options' })).toBeVisible();
+  await expect(page.locator('div[class*="z-[500]"]')).toHaveCount(0);
+});
+
+test('leaving a page in full screen leaves full screen', async ({ page }) => {
+  await mockBluesky(page, { trueShapes: true });
+  // A video still has full screen.
+  const video = { $type: 'app.bsky.embed.video#view', cid: 'bafyreidfayvfuwqa7qlnopdjiqrxzs6blmoeu4rujcjtnci5beludirz2a', playlist: 'https://video.bsky.app/watch/clip/playlist.m3u8', thumbnail: 'https://img.mock.test/v.svg', aspectRatio: { width: 9, height: 16 } };
+  await page.route(/app\.bsky\.feed\.(getTimeline|getFeed)\b/, (r) => r.fulfill(reply({ feed: [{ post: mockPost('clip', ALICE, 'A video.', video) }] })));
+  await page.goto('/');
+  await expect(activePost(page).getByText('A video.')).toBeVisible();
+  await page.waitForTimeout(1000);
+  const card = (await activeStage(page).locator('[data-post-card]').boundingBox())!;
+  await page.mouse.move(card.x + card.width / 2, card.y + 200);
+  await page.mouse.down();
+  await expect(page.locator('div[class*="z-[500]"]')).toBeVisible();
+  await page.waitForTimeout(2500);
+  await page.mouse.up();
+  await expect(page.locator('div[class*="z-[500]"]')).toBeVisible();
+  await row(page, 'explore').click();
+  await expect(page.locator('div[class*="z-[500]"]')).toHaveCount(0);
+  await expect(page.getByRole('tablist', { name: 'Discover' })).toBeInViewport();
+  await expect.poll(() => page.locator('[data-explore-header]').evaluate((el) => getComputedStyle(el.parentElement!).opacity)).toBe('1');
+});
+
+test('from the card to the full profile: never a phone-sized profile in between', async ({ page }) => {
+  await openApp(page);
+  await activeStage(page).locator('img[alt="User"]').click();
+  const card = page.locator('[data-user-card]');
+  await expect(card).toBeInViewport();
+  await page.waitForTimeout(400);
+  const height = (await card.boundingBox())!.height;
+  await page.evaluate(() => {
+    const w = window as unknown as { tallest: number; pills: number };
+    w.tallest = 0; w.pills = 0;
+    const look = () => {
+      w.tallest = Math.max(w.tallest, document.querySelector('[data-user-card]')?.getBoundingClientRect().height ?? 0);
+      w.pills += document.querySelectorAll('[data-flying-pill]').length;
+      requestAnimationFrame(look);
+    };
+    look();
+  });
+  await card.locator('[data-profile-avatar]').click();
+  await expect(page.locator('[data-profile-tab-content]')).toBeInViewport();
+  await expect(card).toHaveCount(0);
+  expect(await page.evaluate(() => (window as unknown as { tallest: number }).tallest)).toBeLessThanOrEqual(height + 1);
+  expect(await page.evaluate(() => (window as unknown as { pills: number }).pills)).toBe(0);
+  // Follow first, right of the counts; every button as tall as it.
+  const actions = page.locator('[data-profile-actions] button');
+  await expect(actions.first()).toHaveText(/Follow/);
+  await expect(actions.nth(1)).toHaveAttribute('aria-label', 'Message');
+  const heights = await actions.evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height));
+  expect(new Set(heights)).toEqual(new Set([40]));
+  const stats = await box(page, '[data-profile-stats]'), follow = (await actions.first().boundingBox())!;
+  expect(follow.x).toBeGreaterThan(stats.x + stats.width);
+  expect(Math.abs(follow.y + follow.height / 2 - (stats.y + stats.height / 2))).toBeLessThan(2);
+});
+
+test('Trends and People in two columns, with an edge to drag', async ({ page }) => {
+  await openApp(page);
+  await row(page, 'trends').click();
+  await expect(page.locator('[data-network-card]')).toBeInViewport();
+  await page.waitForTimeout(400);
+  const topics = (await page.getByText('Trending topics').boundingBox())!, network = await box(page, '[data-network-card]');
+  expect(network.x).toBeGreaterThan(topics.x + topics.width);
+  await dragHandle(page, 'Resize the network column', -100);
+  expect(Math.round((await box(page, '[data-network-card]')).width - network.width)).toBe(100);
+  await row(page, 'people').click();
+  await expect(page.locator('[data-suggested-packs]')).toBeInViewport();
+  await page.waitForTimeout(400);
+  const people = await box(page, '[data-suggested-people]'), packs = await box(page, '[data-suggested-packs]');
+  expect(packs.x).toBeGreaterThanOrEqual(people.x + people.width);
+  expect(Math.abs(packs.y - people.y)).toBeLessThan(2);
+  // No room for both: one above the other, as before.
+  await page.setViewportSize({ width: 780, height: 900 });
+  await page.waitForTimeout(400);
+  if ((await box(page, '[data-split="people"]')).width < 640) expect((await box(page, '[data-suggested-packs]')).y).toBeGreaterThan((await box(page, '[data-suggested-people]')).y);
 });
 
 test('on a short screen every row of the menu fits, none under New post', async ({ page }) => {
@@ -62,7 +225,6 @@ test('the feed pill sits at the top, centred over the post', async ({ page }) =>
   const pill = (await page.locator('button[aria-haspopup="listbox"]').first().locator('xpath=../..').boundingBox())!;
   expect(pill.y).toBeLessThan(16);
   expect(Math.abs(pill.x + pill.width / 2 - (card.x + card.width / 2))).toBeLessThan(2);
-  expect(card.height / card.width).toBeCloseTo(16 / 9, 1);
 });
 
 test('next / previous, the wheel and the arrow keys change post; a wide photo keeps its shape', async ({ page }) => {
@@ -96,8 +258,17 @@ test('a carousel moves with its arrows and the keyboard', async ({ page }) => {
   await expect(activeStage(page).getByText('A gallery with three images.')).toBeInViewport();
   await page.waitForTimeout(500);
   const photo = (n: number) => activeStage(page).getByLabel(`Photo ${n} of 3`);
+  // Outside the picture, and clear of the post's buttons.
+  const card = (await activeStage(page).locator('[data-post-card]').boundingBox())!;
+  const arrow = (await activeStage(page).getByRole('button', { name: 'Next photo' }).boundingBox())!;
+  const like = (await activeStage(page).getByRole('button', { name: 'More options' }).boundingBox())!;
+  expect(arrow.x).toBeGreaterThan(card.x + card.width);
+  expect(arrow.x + arrow.width).toBeLessThanOrEqual(like.x);
   await activeStage(page).getByRole('button', { name: 'Next photo' }).click();
   await expect(photo(2)).toBeVisible();
+  await page.waitForTimeout(400);
+  const second = (await activeStage(page).locator('[data-post-card]').boundingBox())!, back = (await activeStage(page).getByRole('button', { name: 'Previous photo' }).boundingBox())!;
+  expect(back.x + back.width).toBeLessThan(second.x);
   await page.keyboard.press('ArrowRight');
   await expect(photo(3)).toBeVisible();
   await expect(activeStage(page).getByRole('button', { name: 'Next photo' })).toHaveCount(0);
@@ -187,7 +358,7 @@ test('profile: tabs with names on top, more columns; a post opened there goes ba
 });
 
 test('messages: the conversations beside the chat; changing chat leaves nothing of the last one', async ({ page }) => {
-  await mockBluesky(page);
+  await mockBluesky(page, { trueShapes: true });
   const me = { did: ALICE.did, handle: ALICE.handle, displayName: ALICE.displayName, avatar: ALICE.avatar };
   const peers = [{ did: 'did:plc:peer3', handle: 'ana.mock.test', displayName: 'Ana' }, { did: BOB.did, handle: BOB.handle, displayName: 'Bob Mock' }];
   const said = (i: number) => ({ $type: 'chat.bsky.convo.defs#messageView', id: `m${i}`, rev: '1', text: `Hello from ${peers[i].displayName}`, sender: { did: peers[i].did }, sentAt: new Date(NOW.getTime() - 60_000 * (i + 1)).toISOString() });
@@ -207,7 +378,7 @@ test('messages: the conversations beside the chat; changing chat leaves nothing 
   await field.fill('only for Ana');
   await convo(1).click();
   await expect(field).toHaveValue('');
-  const chat = page.locator('[data-messages-panels] > div').nth(1);
+  const chat = page.locator('[data-split="messages"] [data-split-column="second"]');
   await expect(chat.getByText('Hello from Bob Mock')).toBeVisible();
   await expect(chat.getByText('Hello from Ana')).toHaveCount(0);
 });

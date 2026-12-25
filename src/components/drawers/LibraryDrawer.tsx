@@ -1,3 +1,4 @@
+import { useDesktop } from '../../utils/desktop';
 import { avatarOr } from '../../utils/defaultAvatar';
 import React, { useState, useEffect, useRef, useLayoutEffect, useCallback } from 'react';
 import { AuthorPaperText } from '../shared/TextPostThumbnail';
@@ -499,6 +500,7 @@ const FILTER_ENOUGH = 15;
 const SWIPE_MIN_PX = 60;
 
 const LibraryDrawer: React.FC<LibraryDrawerProps> = ({ isOpen, onClose, initialTab = 'Saved', openId, onOpenPost, onUserClick, onBookmarksRemoved }) => {
+    const desktop = useDesktop();
     const queryClient = useQueryClient();
     const [isRendered, setIsRendered] = useState(false);
     const [isAnimating, setIsAnimating] = useState(false);
@@ -586,6 +588,7 @@ const LibraryDrawer: React.FC<LibraryDrawerProps> = ({ isOpen, onClose, initialT
     useEffect(() => {
         let timeout: ReturnType<typeof setTimeout>;
         if (isOpen) {
+            openedId.current = openId;
             const fresh = remembered.openId !== openId;
             const first = (fresh ? initialTab : remembered.tab) as LibraryTab;
             remembered = { openId, tab: TABS.some(t => t.id === first) ? first : 'Saved' };
@@ -610,8 +613,18 @@ const LibraryDrawer: React.FC<LibraryDrawerProps> = ({ isOpen, onClose, initialT
         return () => clearTimeout(timeout);
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [isOpen]);
+    // A big screen's menu is still there while it is open: another row changes its tab.
+    const openedId = useRef(openId);
+    useEffect(() => {
+        if (!isOpen || openedId.current === openId) return;
+        openedId.current = openId;
+        setOpenList(null);
+        setTab(initialTab as LibraryTab);
+        remembered = { openId, tab: initialTab as LibraryTab };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [isOpen, openId]);
     useOpeningSlide(isOpen && isRendered, isAnimating, setIsAnimating);
-    useSheetDrag(drawerRef, isRendered, onClose);
+    useSheetDrag(drawerRef, isRendered && !desktop, onClose);
 
 
     /** Changes the open list (and its row in the Lists tab). */
@@ -851,19 +864,23 @@ const LibraryDrawer: React.FC<LibraryDrawerProps> = ({ isOpen, onClose, initialT
     </>;
 
     return (
-        <div className="absolute inset-0 z-[160] flex items-end justify-center pointer-events-none">
+        <div className="absolute inset-0 z-[160] desk:z-[69] flex items-end justify-center desk:justify-end desk:p-3 overflow-hidden pointer-events-none">
             <style>{SLIDE_KEYFRAMES}</style>
-            <div className={`absolute inset-0 bg-black/55 backdrop-blur-[6px] pointer-events-auto transition-opacity duration-[400ms] ease-out ${isAnimating ? 'opacity-100' : 'opacity-0'}`} onClick={onClose} />
+            {!desktop && <div className={`absolute inset-0 bg-black/55 backdrop-blur-[6px] pointer-events-auto transition-opacity duration-[400ms] ease-out ${isAnimating ? 'opacity-100' : 'opacity-0'}`} onClick={onClose} />}
             <div
                 ref={drawerRef}
-                role="dialog"
-                aria-modal="true"
+                // A big screen: a column at the far right, beside the page (docs/specs/desktop.md).
+                role={desktop ? 'region' : 'dialog'}
+                aria-modal={desktop ? undefined : true}
+                data-side-panel={desktop || undefined}
                 aria-label="Library"
                 data-library
-                className={`relative w-full md:max-w-md h-[calc(100dvh-44px)] flex flex-col rounded-t-[35px] bg-[#0a0a0a]/75 backdrop-blur-3xl border-t border-white/10 pointer-events-auto overflow-hidden transition-transform duration-[400ms] ease-[cubic-bezier(0.32,0.72,0,1)] ${isAnimating ? 'translate-y-0' : 'translate-y-full'}`}
+                className={`relative flex flex-col pointer-events-auto overflow-hidden border-white/10 ${desktop
+                    ? `h-full w-[var(--panel-w)] rounded-[28px] desk-glass border desk-panel ${isAnimating ? 'translate-x-0' : 'translate-x-[calc(100%+24px)]'}`
+                    : `w-full md:max-w-md h-[calc(100dvh-44px)] rounded-t-[35px] bg-[#0a0a0a]/75 backdrop-blur-3xl border-t transition-transform duration-[400ms] ease-[cubic-bezier(0.32,0.72,0,1)] ${isAnimating ? 'translate-y-0' : 'translate-y-full'}`}`}
             >
                 <div className="px-3 pt-2.5 pb-2.5 flex-shrink-0">
-                    <div className="mx-auto w-10 h-1.5 rounded-full bg-white/20 mb-2.5" />
+                    <div className="desk:hidden mx-auto w-10 h-1.5 rounded-full bg-white/20 mb-2.5" />
                     {openList ? (
                         <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 h-10">
                             <div className="justify-self-start"><RoundButton label="Back" onClick={() => setOpenList(null)}><Icons.ArrowLeft size={17} /></RoundButton></div>

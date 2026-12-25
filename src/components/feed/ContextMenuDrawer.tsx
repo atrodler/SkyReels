@@ -1,3 +1,4 @@
+import { useDesktop } from '../../utils/desktop';
 import React, { useState, useEffect, useRef } from 'react';
 import { openTranslation } from '../../utils/translate';
 import { useOpeningSlide } from '../../hooks/useOpeningSlide';
@@ -143,6 +144,7 @@ type PostKind = 'video' | 'photo' | 'text';
  * with Full screen as its own button next to Picture.
  */
 const PlaybackControls: React.FC<{ kind: PostKind; onFullScreen: () => void }> = ({ kind, onFullScreen }) => {
+    const desktop = useDesktop();
     const { updateDeviceSettings } = useStoreSetters();
     const { settings } = useAccountState();
     const fullScreen = (
@@ -191,7 +193,8 @@ const PlaybackControls: React.FC<{ kind: PostKind; onFullScreen: () => void }> =
                 </Category>
             </>}
             {whenItEnds}
-            {kind === 'text' ? (
+            {/* A big screen always shows a photo whole. */}
+            {kind === 'photo' && desktop ? null : kind === 'text' ? (
                 <Category icon={Icons.Maximize} name="Screen">{fullScreen}</Category>
             ) : (
                 <Category icon={Icons.Proportions || Icons.Scan} name="Picture">

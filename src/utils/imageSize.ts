@@ -8,18 +8,22 @@
  *  pixels per CSS pixel) that is almost always the original; on a desktop the 448 px
  *  column usually gets the thumbnail. */
 
+import { isDesktop } from './desktop';
+
 const THUMB_MAX = 1000;
 
-/** The post's box in CSS pixels: the whole screen, or the 448 px column from 768 px wide (`md:max-w-md`). */
-const postBox = () => {
+/** The post's box in CSS pixels: the whole screen; on a big screen what the menu and the post's buttons leave, for a
+ *  photo shown whole; else the 448 px column from 768 px wide (`md:max-w-md`). */
+const postBox = (fit: 'cover' | 'contain') => {
    const w = window.innerWidth, h = window.innerHeight;
+   if (fit === 'contain' && isDesktop()) return { w: w - 340, h: h - 72 };
    return { w: w >= 768 ? Math.min(448, w) : w, h };
 };
 
 /** `full` or `thumb` for a photo of shape `ratio` (width / height) shown filling (`cover`) or inside (`contain`) the post. */
 export const feedImageSrc = (full: string, thumb: string | undefined, ratio: number | undefined, fit: 'cover' | 'contain'): string => {
    if (!thumb || thumb === full || !ratio || !(ratio > 0) || typeof window === 'undefined') return full;
-   const { w, h } = postBox();
+   const { w, h } = postBox(fit);
    const shownWidth = fit === 'cover' ? Math.max(w, h * ratio) : Math.min(w, h * ratio);
    const needed = shownWidth * (window.devicePixelRatio || 1);
    const thumbWidth = ratio >= 1 ? THUMB_MAX : THUMB_MAX * ratio;

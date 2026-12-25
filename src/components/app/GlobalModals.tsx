@@ -152,6 +152,8 @@ const GlobalModals: React.FC = () => {
             onUserClick={handleUserClick}
             onBookmarksRemoved={actions.bookmarksRemoved}
          />
+         {/* The composer keeps its own timings and blurs on big screens (src/index.css). */}
+         <div data-phone-pace className="contents">
          <CreatePostModal
             isOpen={isCreateModalOpen}
             onClose={() => { setCreateModalOpen(false); if (!isUserPaused) setIsPaused(false); setQuotePost(null); }}
@@ -159,6 +161,7 @@ const GlobalModals: React.FC = () => {
             quotedPost={quotePost}
             initialText={composerText}
          />
+         </div>
          <CommentDrawer
             isOpen={isCommentDrawerOpen}
             onClose={() => { setCommentDrawerOpen(false); if (!isUserPaused) setIsPaused(false); }}
@@ -195,7 +198,7 @@ const QuotedPostViewer: React.FC<{ onUserClick: (user: User) => void; onTagClick
    if (!viewingQuotedPost) return null;
 
    return (
-      <div className={desktop ? 'absolute inset-y-0 left-[var(--stage-left)] right-[var(--stage-right)] z-[60] rounded-[28px] overflow-hidden' : 'fixed inset-x-0 top-0 bottom-0 z-[60] flex justify-center'}>
+      <div data-stage-box={desktop || undefined} className={desktop ? 'desk-col absolute inset-y-0 left-[var(--stage-left)] right-[var(--stage-right)] z-[60] rounded-[28px] overflow-hidden' : 'fixed inset-x-0 top-0 bottom-0 z-[60] flex justify-center'}>
          {desktop && <PostGlow />}
          <div className={`relative w-full h-full ${desktop ? '' : 'md:max-w-md'}`}>
             <FeedItem

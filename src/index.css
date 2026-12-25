@@ -426,3 +426,63 @@
 
 @keyframes photo-pan { from { transform: translateX(var(--pan, 0px)); } to { transform: translateX(calc(-1 * var(--pan, 0px))); } }
 
+/* ---- Big screens (docs/specs/desktop.md) ---- */
+@layer components {
+  @media (min-width: 768px) and (min-height: 560px) {
+    /* The columns' edges move together when one opens, folds or closes; at once while an edge is dragged. */
+    .desk-col { transition: margin 220ms cubic-bezier(0.32, 0.72, 0, 1), width 220ms cubic-bezier(0.32, 0.72, 0, 1), left 220ms cubic-bezier(0.32, 0.72, 0, 1), right 220ms cubic-bezier(0.32, 0.72, 0, 1); }
+    [data-resizing] .desk-col { transition: none; }
+    /* See-through black over the post's light, which is already blurred: no blur of its own (each one costs). */
+    .desk-glass { background-color: rgb(5 5 6 / 0.58); }
+  }
+  /* Where a panel or the menu opens over the page, what is behind must not get in the way of reading. */
+  @media (min-width: 768px) and (min-height: 560px) and (max-width: 1099px) {
+    .desk-glass { background-color: rgb(5 5 6 / 0.8); backdrop-filter: blur(20px); }
+  }
+
+  /* A post's place on a big screen (PostStage), worked out by the browser itself, so nothing is measured or drawn
+   * again by React while the columns move. --shape: width / height; --lane: room for the side arrows; --words: room
+   * for the words under it. The post is centred, and moves aside only where there is no room for both sides. */
+  .post-stage { container: post-stage / size; }
+  .post-parts {
+    --l: calc(72px + var(--lane)); --r: calc(72px + var(--lane));
+    --mh: calc(100cqh - 72px - var(--words));
+    --w: max(0px, min(100cqw - var(--l) - var(--r), var(--mh) * var(--shape)));
+    --h: calc(var(--w) / var(--shape));
+    --x: clamp(var(--l), (100cqw - var(--w)) / 2, 100cqw - var(--r) - var(--w));
+    --y: calc(60px + (var(--mh) - var(--h)) / 2);
+    --col: min(max(var(--h), 400px), 100cqh - 72px);
+  }
+  @container post-stage (max-width: 899px) { .post-parts { --l: calc(12px + var(--lane)); } }
+  .post-card { left: var(--x); top: var(--y); width: var(--w); height: var(--h); }
+  .post-below { top: calc(var(--y) + var(--h) + 12px); bottom: 12px; width: max(var(--w), min(360px, 100cqw - 24px)); left: clamp(12px, var(--x) + (var(--w) - max(var(--w), min(360px, 100cqw - 24px))) / 2, 100cqw - 12px - max(var(--w), min(360px, 100cqw - 24px))); }
+  .post-side { left: calc(var(--x) + var(--w) + var(--lane) + 6px); top: max(60px, var(--y) + (var(--h) - var(--col)) / 2); height: var(--col); }
+  .post-arrow { top: calc(var(--y) + var(--h) / 2 - 18px); }
+  .post-arrow-left { left: calc(var(--x) - 48px); }
+  .post-arrow-right { left: calc(var(--x) + var(--w) + 12px); }
+  /* Another photo's shape: the post grows or shrinks to it. */
+  .post-morph > * { transition: left 240ms cubic-bezier(0.32, 0.72, 0, 1), top 240ms cubic-bezier(0.32, 0.72, 0, 1), width 240ms cubic-bezier(0.32, 0.72, 0, 1), height 240ms cubic-bezier(0.32, 0.72, 0, 1); }
+
+  /* Two columns with an edge to drag (SplitColumns). */
+  .split { container-type: inline-size; }
+  @container (max-width: 639px) {
+    .split-stack > .split-row { display: block; }
+    .split-stack .split-sized { width: auto !important; }
+    .split-stack [data-column-handle] { display: none; }
+  }
+}
+/* The same see-through black for a page or panel that is solid on phones (after the utilities, so it wins there), and a
+ * panel that comes in from the side as fast as the page makes room for it. */
+@media (min-width: 768px) and (min-height: 560px) {
+  .desk-glass-over { background-color: rgb(5 5 6 / 0.58); backdrop-filter: none; }
+  /* Shorter movements and lighter blurs than on a phone (owner 2026-12-25: nothing may feel slow). The composer keeps its own. */
+  :root { --blur-3xl: 24px; --blur-2xl: 20px; }
+  [data-phone-pace] { --blur-3xl: 64px; --blur-2xl: 40px; }
+  .duration-300:not([data-phone-pace] *) { transition-duration: 180ms; }
+  .duration-500:not([data-phone-pace] *), .duration-700:not([data-phone-pace] *), .duration-\[400ms\]:not([data-phone-pace] *) { transition-duration: 240ms; }
+  .desk-panel { transition: translate 220ms cubic-bezier(0.32, 0.72, 0, 1), transform 220ms cubic-bezier(0.32, 0.72, 0, 1), opacity 220ms, visibility 220ms; }
+}
+@media (min-width: 768px) and (min-height: 560px) and (max-width: 999px) {
+  [data-side-panel].desk-glass-over { background-color: rgb(5 5 6 / 0.8); backdrop-filter: blur(20px); }
+}
+@keyframes desk-in { from { opacity: 0.35; transform: translateY(10px); } to { opacity: 1; transform: none; } }

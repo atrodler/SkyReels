@@ -9,6 +9,7 @@ import { animateValue, type SwipeDirection, type SubTabSwipe } from '../../hooks
 import type { DockLevels } from '../../utils/dockTap';
 import { useBackState, useBackOverlay } from '../../hooks/useBackState';
 import { useDesktop } from '../../utils/desktop';
+import { SplitColumns } from '../desktop/Columns';
 import { useGestures } from '../../hooks/useGestures';
 import { RefreshIndicator } from '../shared/RefreshIndicator';
 import { Icons } from '../../constants';
@@ -569,7 +570,7 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
     // --- RENDER CONVERSATION LIST ---
     // Design "final" (docs/history/design/messages): the Settings glass, a soft blue glow at the top.
     const list = (
-        <div ref={rootRef} className="w-full h-full bg-black text-white overflow-hidden flex flex-col relative">
+        <div ref={rootRef} className="w-full h-full bg-black desk:bg-transparent text-white overflow-hidden flex flex-col relative">
             <div aria-hidden="true" className="absolute inset-0 pointer-events-none" style={{ background: 'radial-gradient(120% 50% at 50% -10%, rgba(59,130,246,0.16), transparent 60%)' }} />
             {/* Header on the top grid (design "H4 · A", owner 2026-12-05): menu (x=12) and
                 bell are global; "New message" next to the menu, search next to the bell,
@@ -685,18 +686,19 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
     );
     if (!desktop) return list;
     // A big screen: the conversations and the open chat side by side (docs/specs/desktop.md).
-    const panel = 'relative h-full overflow-hidden rounded-[28px] border border-white/10 bg-black';
     return (
-        <div data-messages-panels className="w-full h-full flex gap-3">
-            <div className={`${panel} w-[42%] max-w-[348px] flex-shrink-0`}>{list}</div>
-            <div className={`${panel} flex-1 min-w-0`}>
-                {opening || chat || (
+        <div data-messages-panels className="w-full h-full">
+            <SplitColumns
+                id="messages" label="Resize the conversations" sized="first" initial={348} min={240} rest={300} className="h-full"
+                columnClass="relative h-full overflow-hidden rounded-[28px] border border-white/10 desk-glass"
+                first={list}
+                second={opening || chat || (
                     <div data-no-chat className="h-full flex flex-col items-center justify-center gap-3 opacity-40">
                         <Icons.MessageCircle size={40} className="text-gray-500" />
                         <p className="text-sm font-bold text-gray-400">Choose a conversation</p>
                     </div>
                 )}
-            </div>
+            />
         </div>
     );
 };

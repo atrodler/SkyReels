@@ -35,7 +35,7 @@
 
 0. **The Stories button (⚡ in the Home pill) stays for now** (owner 2026-12-14). Bluesky has no stories, so its menu is always empty and its feed shows nothing; `FeedItem` still carries the story mode. Revisit later: remove it, or give it real content.
 1. **Try a video reply with a real account.** Replies with a video can't be checked in the tests (Bluesky's video service can't be faked).
-2. **Desktop layout: built 2026-12-25** (`docs/specs/desktop.md`). The owner has to try it on their notebook and tablet and say what to improve.
+2. **Desktop layout: built 2026-12-25** (`docs/specs/desktop.md`), second round with the owner's 14 points the same day (columns that resize, whole photos, Library as a column, covers…). The owner has to try it again on their notebook and tablet.
 3. **Check the app on the phone after the modernisation and the design rounds of 12-15 → 12-18.** Everything from the modernisation should look and work as before, only lighter and faster. New on 12-15, worth a look on a real phone: the chat header staying in place with the keyboard open (`src/hooks/useKeyboardFrame.ts`, only tested with a fake keyboard in the browser), the thread / carousel pills on top of a post, the social pill, Follow all in a starter pack. Anything odd → section 2.
 4. **First APK from GitHub.** Actions → *Android APK* → *Run workflow* (branch `testing`); download `SkyReels-debug-apk`. It has never run yet (Claude can't start GitHub Actions from a cloud session): if it fails, give Claude the error.
 (`DOCUMENTATION.md` moved to section 0: rewritten with the 1.0 mockups.)

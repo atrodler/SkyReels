@@ -1,12 +1,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Icons } from '../../constants';
 
-/** Room around the post, in px: the feed pill (or a viewer's back button) above; the buttons at both sides, so the
- *  post stays centred under the pill; a wide post's author and words below it. */
-const TOP = 60, BOTTOM = 12, SIDE = 72, WORDS = 132, GAP = 12;
-/** The two arrows and the post's buttons, one above the other: a short (wide) post's column is taller than it. */
-const COLUMN = 400;
-const ROUND = 'w-[42px] h-[42px] flex items-center justify-center rounded-full bg-black/50 backdrop-blur-xl border border-white/15 text-white hover:bg-white/20 active:scale-90 transition disabled:opacity-30 disabled:pointer-events-none';
+const ROUND = 'w-[42px] h-[42px] flex items-center justify-center rounded-full bg-black/50 border border-white/15 text-white hover:bg-white/20 active:scale-90 transition disabled:opacity-30 disabled:pointer-events-none';
 
 /** The post `dir` away from this one in its feed, moved to. */
 const goTo = (stage: HTMLElement | null, dir: 1 | -1) => {
@@ -36,34 +31,38 @@ const onWheel = (e: WheelEvent) => {
     goTo(stage, e.deltaY > 0 ? 1 : -1);
 };
 
+const stop = (e: React.SyntheticEvent) => e.stopPropagation();
+const SMALL = 'absolute z-[70] w-9 h-9 flex items-center justify-center rounded-full bg-black/45 border border-white/15 text-white hover:bg-white/20 active:scale-90 transition pointer-events-auto';
+/** How long the post takes to grow or shrink to another photo's shape (`.post-morph`). */
+const MORPH_MS = 260;
+
 /**
- * A post on a big screen (docs/specs/desktop.md): the phone's post (`children`) as a rounded card in the middle —
- * 9:16, or its own shape when it is wide —, its buttons beside it and next / previous above them. A wide post's
- * author and words go under it, where there is room; on the others they stay over the picture, like on a phone.
+ * A post on a big screen (docs/specs/desktop.md): the phone's post (`children`) as a rounded card in the middle, its
+ * buttons beside it, next / previous above them, and at both sides, outside the picture, the arrows of a carousel or a
+ * thread. Where everything goes is plain CSS (`.post-parts`, src/index.css), so nothing is drawn again while the
+ * columns change width. The author and words go under it (`below`) or stay over the picture, like on a phone.
  */
 export const PostStage: React.FC<{
-    /** Its picture's width / height when it is wide, else 0. */
-    wideShape: number;
+    /** The card's width / height. */
+    shape: number;
+    below: boolean;
     isActive: boolean;
     actions: React.ReactNode;
     info: React.ReactNode;
     /** The buttons' step, for the keyboard. */
     stepRef: React.RefObject<((dir: 1 | -1) => void) | null>;
+    /** A carousel or a thread: its arrows. */
+    side?: { canGo: (dir: 1 | -1) => boolean; onGo: (dir: 1 | -1) => void; hidden: boolean };
     children: React.ReactNode;
-}> = ({ wideShape, isActive, actions, info, stepRef, children }) => {
+}> = ({ shape, below, isActive, actions, info, stepRef, side, children }) => {
     const ref = useRef<HTMLDivElement>(null);
-    const [size, setSize] = useState({ w: 0, h: 0 });
+    const parts = useRef<HTMLDivElement>(null);
     const [around, setAround] = useState({ before: false, after: false });
-    useLayoutEffect(() => {
+    useEffect(() => {
         const el = ref.current;
-        if (!el) return;
-        const measure = () => setSize({ w: el.clientWidth, h: el.clientHeight });
-        measure();
-        const observer = new ResizeObserver(measure);
-        observer.observe(el);
         // Not React's: that one can't stop the browser's own scroll.
-        el.addEventListener('wheel', onWheel, { passive: false });
-        return () => { observer.disconnect(); el.removeEventListener('wheel', onWheel); };
+        el?.addEventListener('wheel', onWheel, { passive: false });
+        return () => el?.removeEventListener('wheel', onWheel);
     }, []);
     useEffect(() => {
         stepRef.current = (dir) => goTo(ref.current, dir);
@@ -73,55 +72,46 @@ export const PostStage: React.FC<{
         const before = inFeed && !!el?.previousElementSibling, after = inFeed && !!el?.nextElementSibling;
         setAround((a) => (a.before === before && a.after === after ? a : { before, after }));
     });
+    // Only a change of shape is animated: with the columns the post must follow at once.
+    const lastShape = useRef(shape);
+    useLayoutEffect(() => {
+        const el = parts.current;
+        if (!el || lastShape.current === shape) return;
+        lastShape.current = shape;
+        if (!isActive) return;
+        el.classList.add('post-morph');
+        const timer = setTimeout(() => el.classList.remove('post-morph'), MORPH_MS);
+        return () => { clearTimeout(timer); el.classList.remove('post-morph'); };
+    }, [shape, isActive]);
 
-    const roomW = Math.max(0, size.w - 2 * SIDE), roomH = Math.max(0, size.h - TOP - BOTTOM);
-    const shape = wideShape || 9 / 16;
-    const maxH = wideShape ? Math.max(0, roomH - WORDS) : roomH;
-    const w = Math.round(Math.min(roomW, maxH * shape)), h = Math.round(w / shape);
-    const left = Math.round((size.w - w) / 2);
-    const top = wideShape ? TOP + Math.round((maxH - h) / 2) : TOP + Math.round((roomH - h) / 2);
-    const columnH = Math.min(Math.max(h, COLUMN), size.h - TOP - BOTTOM);
-    const columnTop = Math.max(TOP, Math.round(top + (h - columnH) / 2));
     return (
-        <div ref={ref} data-post-stage className="relative w-full h-full snap-start snap-stop-always overflow-hidden flex-shrink-0">
-            {w > 0 && (
-                <>
-                    <div data-post-card className="absolute rounded-[28px] overflow-hidden shadow-[0_24px_80px_rgba(0,0,0,0.55)]" style={{ left, top, width: w, height: h }}>
-                        {children}
-                        <div aria-hidden="true" className="absolute inset-0 rounded-[28px] border border-white/10 pointer-events-none z-[90]" />
-                    </div>
-                    {!!wideShape && <div data-post-below className="absolute overflow-y-auto no-scrollbar" style={{ left, top: top + h + GAP, width: w, bottom: BOTTOM }}>{info}</div>}
-                    <div className="absolute z-[50] pointer-events-none" style={{ left: left + w + 6, top: columnTop, width: 60, height: columnH }}>
-                        {(around.before || around.after) && isActive && (
-                            <div className="absolute top-0 left-[8px] flex flex-col gap-2 pointer-events-auto">
-                                <button aria-label="Previous post" disabled={!around.before} onClick={() => goTo(ref.current, -1)} className={ROUND}><Icons.ChevronUp size={20} /></button>
-                                <button aria-label="Next post" disabled={!around.after} onClick={() => goTo(ref.current, 1)} className={ROUND}><Icons.ChevronDown size={20} /></button>
-                            </div>
-                        )}
-                        <div className="absolute inset-x-0 bottom-0 h-0">{actions}</div>
-                    </div>
-                </>
-            )}
+        <div ref={ref} data-post-stage className="post-stage relative w-full h-full snap-start snap-stop-always overflow-hidden flex-shrink-0">
+            <div ref={parts} className="post-parts absolute inset-0" style={{ '--shape': shape, '--lane': side ? '48px' : '0px', '--words': below ? '132px' : '0px' } as React.CSSProperties}>
+                <div data-post-card className="post-card absolute rounded-[28px] overflow-hidden shadow-[0_16px_40px_rgba(0,0,0,0.5)]">
+                    {children}
+                    <div aria-hidden="true" className="absolute inset-0 rounded-[28px] border border-white/10 pointer-events-none z-[90]" />
+                </div>
+                {below && <div data-post-below className="post-below absolute overflow-y-auto no-scrollbar">{info}</div>}
+                {side && isActive && !side.hidden && ([-1, 1] as const).map((dir) => side.canGo(dir) && (
+                    <button key={dir} aria-label={dir === 1 ? 'Next photo' : 'Previous photo'} onPointerDown={stop} onClick={() => side.onGo(dir)} className={`${SMALL} post-arrow ${dir === 1 ? 'post-arrow-right' : 'post-arrow-left'}`}>
+                        {dir === 1 ? <Icons.ChevronRight size={18} /> : <Icons.ChevronLeft size={18} />}
+                    </button>
+                ))}
+                <div className="post-side absolute z-[50] w-[60px] pointer-events-none">
+                    {(around.before || around.after) && isActive && (
+                        <div className="absolute top-0 left-[8px] flex flex-col gap-2 pointer-events-auto">
+                            <button aria-label="Previous post" disabled={!around.before} onClick={() => goTo(ref.current, -1)} className={ROUND}><Icons.ChevronUp size={20} /></button>
+                            <button aria-label="Next post" disabled={!around.after} onClick={() => goTo(ref.current, 1)} className={ROUND}><Icons.ChevronDown size={20} /></button>
+                        </div>
+                    )}
+                    <div className="absolute inset-x-0 bottom-0 h-0">{actions}</div>
+                </div>
+            </div>
         </div>
     );
 };
 
-/** Over the card, for a mouse: previous / next photo (or post of a thread) and a video's sound. */
-export const CardButtons: React.FC<{
-    hidden: boolean;
-    canGo: (dir: 1 | -1) => boolean;
-    onGo: (dir: 1 | -1) => void;
-    /** Only a video has sound. */
-    sound?: { isMuted: boolean; onToggle: () => void };
-}> = ({ hidden, canGo, onGo, sound }) => {
-    if (hidden) return null;
-    const stop = (e: React.SyntheticEvent) => e.stopPropagation();
-    const small = 'absolute z-[70] w-9 h-9 flex items-center justify-center rounded-full bg-black/45 backdrop-blur-xl border border-white/15 text-white hover:bg-black/70 active:scale-90 transition pointer-events-auto';
-    return (
-        <>
-            {canGo(-1) && <button aria-label="Previous photo" onPointerDown={stop} onClick={() => onGo(-1)} className={`${small} left-3 top-1/2 -mt-[18px]`}><Icons.ChevronLeft size={18} /></button>}
-            {canGo(1) && <button aria-label="Next photo" onPointerDown={stop} onClick={() => onGo(1)} className={`${small} right-3 top-1/2 -mt-[18px]`}><Icons.ChevronRight size={18} /></button>}
-            {sound && <button data-card-sound aria-label={sound.isMuted ? 'Sound on' : 'Sound off'} onPointerDown={stop} onClick={sound.onToggle} className={`${small} right-3 top-3`}>{sound.isMuted ? <Icons.VolumeX size={17} /> : <Icons.Volume2 size={17} />}</button>}
-        </>
-    );
-};
+/** A video's sound, over the card's corner. */
+export const SoundButton: React.FC<{ isMuted: boolean; onToggle: () => void }> = ({ isMuted, onToggle }) => (
+    <button data-card-sound aria-label={isMuted ? 'Sound on' : 'Sound off'} onPointerDown={stop} onClick={onToggle} className={`${SMALL} right-3 top-3`}>{isMuted ? <Icons.VolumeX size={17} /> : <Icons.Volume2 size={17} />}</button>
+);

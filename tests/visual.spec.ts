@@ -27,7 +27,7 @@ const settle = async (page: Page) => {
 };
 
 const openApp = async (page: Page) => {
-  await mockBluesky(page);
+  await mockBluesky(page, { trueShapes: isBig(page) });
   await page.goto('/');
   await expect(page.getByText('A portrait photo with a caption').first()).toBeVisible();
   // Drawers use will-change: transform, so Chrome can keep text drawn halfway
@@ -59,7 +59,7 @@ const snapshot = async (page: Page, name: string, expected: Locator, mask: Locat
 };
 
 test('login', async ({ page }) => {
-  await mockBluesky(page, { accounts: [] });
+  await mockBluesky(page, { accounts: [], trueShapes: isBig(page) });
   await page.goto('/');
   await snapshot(page, 'login', page.getByRole('button', { name: 'Sign In' }).first());
 });

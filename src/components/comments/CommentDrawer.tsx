@@ -2,7 +2,6 @@ import { notify } from '../../services/notices';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { scrollersBetween } from '../../hooks/useSheetDrag';
 import { useDesktop } from '../../utils/desktop';
-import { SIDE_PANEL } from '../desktop/layout';
 import { useKeyboardInset } from '../../hooks/useKeyboardInset';
 import { useOpeningSlide } from '../../hooks/useOpeningSlide';
 import { useBackState, useBackOverlay } from '../../hooks/useBackState';
@@ -943,8 +942,9 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
 
             <div
                 ref={drawerRef}
-                className={`${desktop ? 'bg-[#0b0b0c]/90 backdrop-blur-2xl rounded-[28px] border' : 'w-full md:max-w-md bg-[#121212] rounded-t-[35px] border-t shadow-[0_-10px_50px_rgba(0,0,0,0.8)]'} pointer-events-auto border-white/10 flex flex-col transition-all duration-[400ms] ease-[cubic-bezier(0.32,0.72,0,1)] overflow-hidden`}
-                style={{ transform: currentTransform, height: desktop ? '100%' : targetHeight, width: desktop ? SIDE_PANEL : undefined, contain: 'strict' }}
+                data-side-panel={desktop || undefined}
+                className={`${desktop ? 'desk-glass rounded-[28px] border w-[var(--panel-w)]' : 'w-full md:max-w-md bg-[#121212] rounded-t-[35px] border-t shadow-[0_-10px_50px_rgba(0,0,0,0.8)]'} pointer-events-auto border-white/10 flex flex-col ${desktop ? 'desk-panel' : 'transition-all duration-[400ms] ease-[cubic-bezier(0.32,0.72,0,1)]'} overflow-hidden`}
+                style={{ transform: currentTransform, height: desktop ? '100%' : targetHeight, contain: 'strict' }}
                 onTouchStart={desktop ? undefined : handleTouchStart}
                 onTouchMove={handleTouchMove}
                 onTouchEnd={handleTouchEnd}
@@ -1079,7 +1079,7 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
                     </div>
                 </div>
 
-                <div data-reply-bar className={`px-2.5 py-2 bg-[#0a0a0a] border-t border-white/5 ${keyboard || desktop ? 'pb-2' : 'pb-8'} flex-shrink-0 z-50`}>
+                <div data-reply-bar className={`px-2.5 py-2 bg-[#0a0a0a] desk:bg-black/20 border-t border-white/5 ${keyboard || desktop ? 'pb-2' : 'pb-8'} flex-shrink-0 z-50`}>
                     {replyingTo && (
                         <div className="mb-2 px-3 py-1.5 bg-blue-600/20 rounded-xl flex items-center justify-between animate-slide-up">
                             <div className="flex items-center gap-2">

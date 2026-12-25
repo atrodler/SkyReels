@@ -1,15 +1,15 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { usePlayback, useStoreSetters, useUIState } from '../store/useAppStore';
 import { getPostOnScreen, useDesktop, usePanelBeside, usePostOnScreen, useRoomy } from '../utils/desktop';
-import { readCompact, saveCompact, SIDEBAR_COMPACT, SIDEBAR_FULL, SIDE_PANEL } from '../components/desktop/layout';
+import { EDGE, PAGE_MIN, readCompact, readWidth, saveCompact, saveWidth, SIDEBAR_COMPACT, SIDEBAR_FULL, SIDE_PANEL, SIDE_PANEL_MIN } from '../components/desktop/layout';
 
-const EDGE = 12;
 /** The open comments change to the next post's once it has stayed a moment. */
 const FOLLOW_MS = 300;
 
 /**
- * Big screens (docs/specs/desktop.md): the frame around the pages. The menu's room on the left never changes with
- * its two widths, so nothing moves; the comments or the notifications take a room on the right while they are open.
+ * Big screens (docs/specs/desktop.md): the frame around the pages, in columns. The menu on the left (two widths), the
+ * page, and on the right the comments, the notifications or the Library while they are open: the page always fills
+ * what is left, sliding to its new width (`.desk-col`, src/index.css). The right column's edge can be dragged.
  */
 export function useDesktopFrame({ pagerRef, page }: { pagerRef: RefObject<HTMLDivElement | null>; page: number }) {
     const desktop = useDesktop();
@@ -21,8 +21,8 @@ export function useDesktopFrame({ pagerRef, page }: { pagerRef: RefObject<HTMLDi
     const [unfolded, setUnfolded] = useState(false);
     const compact = roomy ? chosen : !unfolded;
     const setCompact = (v: boolean) => { if (roomy) { setChosen(v); saveCompact(v); } else setUnfolded(!v); };
-    const { isCommentDrawerOpen, isNotificationsOpen, selectedPost } = useUIState();
-    const { setCommentDrawerOpen, setIsNotificationsOpen, setSelectedPost, setCommentFocus, setIsGlobalMuted } = useStoreSetters();
+    const { isCommentDrawerOpen, isNotificationsOpen, isLibraryDrawerOpen, selectedPost } = useUIState();
+    const { setCommentDrawerOpen, setIsNotificationsOpen, setIsLibraryDrawerOpen, setSelectedPost, setCommentFocus, setIsGlobalMuted } = useStoreSetters();
     const { isGlobalMuted } = usePlayback();
 
     // The pages stay in place when their width changes (the window, a panel on the right).
@@ -41,9 +41,10 @@ export function useDesktopFrame({ pagerRef, page }: { pagerRef: RefObject<HTMLDi
         return () => observer.disconnect();
     });
 
-    // One panel on the right at a time: the one just opened.
-    useEffect(() => { if (desktop && isCommentDrawerOpen) setIsNotificationsOpen(false); }, [desktop, isCommentDrawerOpen, setIsNotificationsOpen]);
-    useEffect(() => { if (desktop && isNotificationsOpen) setCommentDrawerOpen(false); }, [desktop, isNotificationsOpen, setCommentDrawerOpen]);
+    // One column on the right at a time: the one just opened.
+    useEffect(() => { if (desktop && isCommentDrawerOpen) { setIsNotificationsOpen(false); setIsLibraryDrawerOpen(false); } }, [desktop, isCommentDrawerOpen, setIsNotificationsOpen, setIsLibraryDrawerOpen]);
+    useEffect(() => { if (desktop && isNotificationsOpen) { setCommentDrawerOpen(false); setIsLibraryDrawerOpen(false); } }, [desktop, isNotificationsOpen, setCommentDrawerOpen, setIsLibraryDrawerOpen]);
+    useEffect(() => { if (desktop && isLibraryDrawerOpen) { setCommentDrawerOpen(false); setIsNotificationsOpen(false); } }, [desktop, isLibraryDrawerOpen, setCommentDrawerOpen, setIsNotificationsOpen]);
 
     // The open comments are always the ones of the post on screen, and close when there is none.
     const uri = usePostOnScreen()?.post.uri;
@@ -65,13 +66,39 @@ export function useDesktopFrame({ pagerRef, page }: { pagerRef: RefObject<HTMLDi
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [desktop, uri]);
 
-    const panelOpen = isCommentDrawerOpen || isNotificationsOpen;
-    const left = desktop ? EDGE + (roomy ? SIDEBAR_FULL : SIDEBAR_COMPACT) + EDGE : 0;
-    const right = desktop && beside && panelOpen ? SIDE_PANEL + EDGE : 0;
+    const panelOpen = desktop && (isCommentDrawerOpen || isNotificationsOpen || isLibraryDrawerOpen);
+    const [panelPx, setPanelPx] = useState(() => readWidth('panel', SIDE_PANEL));
+    const left = desktop ? EDGE + (roomy && !compact ? SIDEBAR_FULL : SIDEBAR_COMPACT) + EDGE : 0;
+    /** What the column on the right can't take: the menu and a readable page (a narrow screen: it opens over the page). */
+    const kept = beside ? left + PAGE_MIN + EDGE : left + EDGE;
+    const panelWidth = `max(${SIDE_PANEL_MIN}px, min(${panelPx}px, calc(100vw - ${kept}px)))`;
+    const right = panelOpen && beside ? `calc(${panelWidth} + ${EDGE}px)` : '0px';
+    const contentRef = useRef<HTMLDivElement>(null);
+    const parts = (selector: string) => [...document.querySelectorAll<HTMLElement>(selector)];
+    const panel = panelOpen ? {
+        width: () => parts('[data-side-panel]').find((el) => el.getBoundingClientRect().right <= window.innerWidth)?.offsetWidth ?? panelPx,
+        max: () => window.innerWidth - kept,
+        onDrag: (px: number) => {
+            for (const el of parts('[data-side-panel]')) el.style.width = `${px}px`;
+            for (const el of parts('[data-column-handle].absolute')) el.style.right = `${px + EDGE}px`;
+            if (!beside) return;
+            if (contentRef.current) contentRef.current.style.marginRight = `${px + EDGE}px`;
+            for (const el of parts('[data-stage-box]')) el.style.right = `${px + EDGE}px`;
+        },
+        onDone: (px: number) => {
+            // From here on they follow the saved width again.
+            for (const el of parts('[data-side-panel]')) el.style.width = '';
+            for (const el of parts('[data-column-handle].absolute')) el.style.right = `calc(var(--panel-w) + ${EDGE}px)`;
+            for (const el of parts('[data-stage-box]')) el.style.right = '';
+            setPanelPx(px);
+            saveWidth('panel', px);
+        },
+    } : null;
     return {
-        desktop, compact, setCompact, foldMenu: () => setUnfolded(false), left, right, isGlobalMuted,
+        desktop, compact, setCompact, foldMenu: () => setUnfolded(false), isGlobalMuted, contentRef, panel,
+        contentStyle: (desktop ? { marginLeft: left, marginRight: right } : undefined) as React.CSSProperties | undefined,
         toggleSound: () => setIsGlobalMuted(!isGlobalMuted),
-        /** For what is placed by hand over the pages (a quoted post, a page's own back button). */
-        vars: (desktop ? { '--stage-left': `${left}px`, '--stage-right': `${right}px` } : {}) as React.CSSProperties,
+        /** For what is placed by hand over the pages (a quoted post, a page's own back button) and the right column. */
+        vars: (desktop ? { '--stage-left': `${left}px`, '--stage-right': right, '--panel-w': panelWidth } : {}) as React.CSSProperties,
     };
 }

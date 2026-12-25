@@ -1,3 +1,4 @@
+import { useDesktop } from '../../utils/desktop';
 import { useProfileLinks } from '../../hooks/useProfileLinks';
 import { followLabel } from '../../utils/followLabel';
 import React, { useEffect, useState, useRef } from 'react';
@@ -39,6 +40,9 @@ const UserCardModal: React.FC<UserCardModalProps> = ({ user, onClose, onOpenProf
     const [isRendered, setIsRendered] = useState(false);
     const [isAnimating, setIsAnimating] = useState(false);
     const [isNavigating, setIsNavigating] = useState(false);
+    /** Big screens: the card fades away while the full profile fades in under it; it never grows into a phone's profile. */
+    const desktop = useDesktop();
+    const [isLeaving, setIsLeaving] = useState(false);
     const [isDragging, setIsDragging] = useState(false);
 
     // Local Stats & Follow State
@@ -91,6 +95,7 @@ const UserCardModal: React.FC<UserCardModalProps> = ({ user, onClose, onOpenProf
                 setInternalUser(shown);
                 setIsRendered(true);
                 setIsNavigating(false);
+                setIsLeaving(false);
                 setIsFollowing(!!shown.viewer?.following);
                 setFollowUri(shown.viewer?.following);
                 setFollowersCount(shown.followers);
@@ -221,6 +226,11 @@ const UserCardModal: React.FC<UserCardModalProps> = ({ user, onClose, onOpenProf
 
     const handleExpandToProfile = () => {
         if (!internalUser || isNavigating) return;
+        if (desktop) {
+            setIsLeaving(true);
+            onNavigateToProfile?.(internalUser);
+            return;
+        }
         const drawer = drawerRef.current, row = drawer?.querySelector('[data-profile-name-row]');
         if (drawer && row) {
             const d = drawer.getBoundingClientRect(), r = row.getBoundingClientRect();
@@ -271,11 +281,11 @@ const UserCardModal: React.FC<UserCardModalProps> = ({ user, onClose, onOpenProf
     const profileLinks = useProfileLinks(internalUser);
     if (!isRendered || !internalUser) return null;
 
-    const currentTransform = isNavigating
-        ? `translate3d(0, 0, 0)`
+    const currentTransform = isNavigating ? `translate3d(0, 0, 0)`
+        : isLeaving ? 'translate3d(0, 24px, 0)'
         : `translate3d(0, ${isAnimating ? 0 : 100}%, 0) translateY(${dragOffset}px)`;
 
-    const transitionString = isDragging ? 'none' : `transform ${ANIMATION_DURATION}ms ${ANIMATION_EASING}, height ${ANIMATION_DURATION}ms ${ANIMATION_EASING}, border-radius ${ANIMATION_DURATION}ms ${ANIMATION_EASING}, background-color 300ms ease`;
+    const transitionString = isDragging ? 'none' : desktop ? 'transform 240ms cubic-bezier(0.32, 0.72, 0, 1), opacity 160ms ease-out' : `transform ${ANIMATION_DURATION}ms ${ANIMATION_EASING}, height ${ANIMATION_DURATION}ms ${ANIMATION_EASING}, border-radius ${ANIMATION_DURATION}ms ${ANIMATION_EASING}, background-color 300ms ease`;
 
     // Only the real description: nothing is shown when there is none (owner 2026-12-08).
     // Shown as it is (owner 2026-12-14): links, hashtags and mentions stay in it.
@@ -284,15 +294,16 @@ const UserCardModal: React.FC<UserCardModalProps> = ({ user, onClose, onOpenProf
     return (
         <div className={`absolute inset-0 z-[900] flex items-end justify-center overflow-hidden ${isNavigating ? 'pointer-events-auto' : 'pointer-events-none'}`}>
             <div
-                className={`absolute inset-0 bg-black/60 backdrop-blur-sm pointer-events-auto transition-opacity duration-300 ease-out ${isAnimating && !isNavigating ? 'opacity-100' : 'opacity-0'}`}
+                className={`absolute inset-0 bg-black/60 backdrop-blur-sm pointer-events-auto transition-opacity duration-300 ease-out ${isAnimating && !isNavigating && !isLeaving ? 'opacity-100' : 'opacity-0'}`}
                 onClick={onClose}
             />
             <div
                 ref={drawerRef}
                 data-user-card
-                className={`w-full md:max-w-md bg-[#0a0a0a]/95 backdrop-blur-3xl backdrop-saturate-150 rounded-t-[35px] pointer-events-auto border-t border-white/10 shadow-[0_-10px_40px_rgba(0,0,0,0.6)] transform will-change-transform flex flex-col`}
+                className={`w-full md:max-w-md bg-[#0a0a0a]/95 backdrop-blur-3xl backdrop-saturate-150 rounded-t-[35px] ${isLeaving ? 'pointer-events-none' : 'pointer-events-auto'} border-t border-white/10 shadow-[0_-10px_40px_rgba(0,0,0,0.6)] transform will-change-transform flex flex-col`}
                 style={{
                     transform: currentTransform,
+                    opacity: isLeaving ? 0 : undefined,
                     height: isNavigating ? '100%' : 'auto',
                     borderRadius: isNavigating ? '0px' : '35px 35px 0 0',
                     backgroundColor: isNavigating ? '#000000' : 'rgba(10, 10, 10, 0.95)',

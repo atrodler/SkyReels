@@ -20,7 +20,7 @@ const ROW = 'clamp(21px, calc((100dvh - 196px) / 16.6), 36px)';
 /**
  * The menu of big screens (docs/specs/desktop.md): the side menu's rows, always in sight, plus what the dock and the
  * bell do on a phone. Two widths, chosen with the small arrow on its edge: with names or only icons. Every icon stays
- * exactly where it is in both; only the names come and go.
+ * exactly where it is in both; the names come and go and the page takes the room.
  */
 const DesktopSidebar: React.FC<{
     compact: boolean;
@@ -66,10 +66,10 @@ const DesktopSidebar: React.FC<{
         <nav
             data-sidebar={compact ? 'compact' : 'full'}
             aria-label="Main menu"
-            className="absolute left-3 top-3 bottom-3 z-[68] text-white transition-[width] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]"
+            className="absolute left-3 top-3 bottom-3 z-[68] text-white desk-col"
             style={{ width: compact ? SIDEBAR_COMPACT : SIDEBAR_FULL, '--row': ROW } as React.CSSProperties}
         >
-            <div className="absolute inset-0 rounded-[28px] bg-[#050505]/70 backdrop-blur-2xl border border-white/10" />
+            <div className="absolute inset-0 rounded-[28px] desk-glass border border-white/10" />
             <div className="relative h-full flex flex-col py-2">
                 <button
                     data-account-card
@@ -106,7 +106,17 @@ const DesktopSidebar: React.FC<{
                     <span className={`text-[13.5px] font-bold whitespace-nowrap overflow-hidden ${fade}`}>New post</span>
                     {tip('New post')}
                 </button>
-                {row('settings', 'Settings', Icons.Settings)}
+                {/* The menu's round corner is right under it: its highlight is a rounded box, like New post's. */}
+                <button
+                    data-side-row="settings"
+                    aria-label="Settings"
+                    onClick={() => onSelect('settings')}
+                    className="group relative mx-[9px] h-[var(--row)] min-h-[30px] flex-shrink-0 flex items-center rounded-[16px] text-gray-300 hover:text-white hover:bg-white/10 transition-colors"
+                >
+                    <span className="w-[44px] flex-shrink-0 flex justify-center"><Icons.Settings size={18} strokeWidth={2} /></span>
+                    <span className={`text-[13px] font-medium tracking-wide ${fade}`}>Settings</span>
+                    {tip('Settings')}
+                </button>
             </div>
             <button
                 data-sidebar-toggle

@@ -40,7 +40,9 @@ const session = (p: typeof ALICE, suffix = 'old') => ({
   refreshJwt: `refresh-${p.did}-${suffix}`,
 });
 
-const image = (id: string, width: number, height: number) => ({
+/** The size each picture was declared with (`trueShapes` serves them so; the rest of the tests get a square). */
+const SIZES = new Map<string, [number, number]>();
+const image = (id: string, width: number, height: number) => (SIZES.set(id, [width, height]), {
   thumb: `https://img.mock.test/${id}.svg`,
   fullsize: `https://img.mock.test/${id}.svg`,
   alt: `Mock image ${id}`,
@@ -507,11 +509,11 @@ const statefulResponses = (state: MockState): Record<string, (q: URLSearchParams
   'chat.bsky.actor.deleteAccount': () => ({}),
 });
 
-const svg = (name: string) => {
+const svg = (name: string, [w, h]: [number, number] = [900, 900]) => {
   const hue = [...name].reduce((sum, c) => sum + c.charCodeAt(0) * 7, 0) % 360;
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="900" height="900" preserveAspectRatio="none">
-    <rect width="900" height="900" fill="hsl(${hue} 45% 35%)"/>
-    <circle cx="450" cy="450" r="260" fill="hsl(${hue} 60% 60%)"/></svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" preserveAspectRatio="none">
+    <rect width="${w}" height="${h}" fill="hsl(${hue} 45% 35%)"/>
+    <circle cx="${w / 2}" cy="${h / 2}" r="260" fill="hsl(${hue} 60% 60%)"/></svg>`;
 };
 
 const CORS = {
@@ -541,6 +543,8 @@ export interface MockOptions {
   activeDid?: string;
   /** Adds a reply to the first comment, to test nested threads. */
   nestedReplies?: boolean;
+  /** Pictures come at the size they say (a big screen's posts take their shape). */
+  trueShapes?: boolean;
   /** Moderation labels on posts, by post id (e.g. `{ portrait: ['graphic-media'] }`). */
   postLabels?: Record<string, string[]>;
   /** Let the page clock run (from NOW) instead of freezing it. A frozen clock
@@ -558,7 +562,7 @@ export interface MockOptions {
 
 /** Installs the fake backend. Returns the list of calls that had no mock,
  *  with `.state`: what the fake server has stored (see `MockState`). */
-export const mockBluesky = async (page: Page, { accounts = [ALICE], activeDid, onRefresh, nestedReplies, postLabels, runningClock, library, access = 'full' }: MockOptions = {}) => {
+export const mockBluesky = async (page: Page, { accounts = [ALICE], activeDid, onRefresh, nestedReplies, postLabels, runningClock, library, access = 'full', trueShapes }: MockOptions = {}) => {
   sessionScope = access === 'full' ? 'com.atproto.access' : access === 'appPasswordPrivileged' ? 'com.atproto.appPassPrivileged' : 'com.atproto.appPass';
   const state = initialState();
   if (library) withLibrary(state);
@@ -597,7 +601,7 @@ export const mockBluesky = async (page: Page, { accounts = [ALICE], activeDid, o
     if (['fonts.googleapis.com', 'fonts.gstatic.com'].includes(url.hostname)) return route.continue();
     if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS });
     if (request.resourceType() === 'image') {
-      return route.fulfill({ headers: CORS, contentType: 'image/svg+xml', body: svg(url.hostname + url.pathname) });
+      return route.fulfill({ headers: CORS, contentType: 'image/svg+xml', body: svg(url.hostname + url.pathname, trueShapes ? SIZES.get(url.pathname.slice(1, -4)) : undefined) });
     }
 
     const method = url.pathname.match(/^\/xrpc\/(.+)$/)?.[1];

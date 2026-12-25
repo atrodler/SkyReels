@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { followLabel } from '../../utils/followLabel';
+import { useDesktop } from '../../utils/desktop';
+import { SplitColumns } from '../desktop/Columns';
 import { Icons } from '../../constants';
 import type { User } from '../../types';
 import type { SuggestedStarterPack, LibraryList } from '../../services/atp';
@@ -14,6 +16,9 @@ import { useFollowMutation, useUnfollowMutation, useSuggestedPeopleQuery, useSug
 
 const FIRST_PEOPLE = 5;
 const FIRST_PACKS = 4;
+/** A big screen has room for more. */
+const FIRST_PEOPLE_WIDE = 16;
+const FIRST_PACKS_WIDE = 10;
 
 const SectionTitle: React.FC<{ title: string; icon: React.ReactNode; more?: boolean; open: boolean; onToggle: () => void }> = ({ title, icon, more, open, onToggle }) => (
     <div className="flex items-center justify-between px-4 mt-4 mb-2">
@@ -123,33 +128,35 @@ const Skeleton = () => (
 );
 
 export const ExplorePeople: React.FC<{ enabled: boolean; onUserClick?: (u: User) => void; onOpenPack?: (list: LibraryList) => void }> = ({ enabled, onUserClick, onOpenPack }) => {
+    const desktop = useDesktop();
+    const firstPeople = desktop ? FIRST_PEOPLE_WIDE : FIRST_PEOPLE, firstPacks = desktop ? FIRST_PACKS_WIDE : FIRST_PACKS;
     const people = useSuggestedPeopleQuery(enabled);
     const packs = useSuggestedStarterPacksQuery(enabled);
     const [allPeople, setAllPeople] = useState(false);
     const [allPacks, setAllPacks] = useState(false);
     const peopleList = people.data ?? [];
     const packList = (packs.data ?? []).filter((p) => p.listUri);
-    const shownPeople = allPeople ? peopleList : peopleList.slice(0, FIRST_PEOPLE);
-    const shownPacks = allPacks ? packList : packList.slice(0, FIRST_PACKS);
+    const shownPeople = allPeople ? peopleList : peopleList.slice(0, firstPeople);
+    const shownPacks = allPacks ? packList : packList.slice(0, firstPacks);
     const failed = people.isError && packs.isError;
 
-    return (
-        <div data-explore-people className="pt-[52px] pb-6">
+    const accounts = (
             <section data-suggested-people>
-                <SectionTitle title="Suggested accounts" icon={<Icons.Users size={14} />} more={peopleList.length > FIRST_PEOPLE} open={allPeople} onToggle={() => setAllPeople((v) => !v)} />
+                <SectionTitle title="Suggested accounts" icon={<Icons.Users size={14} />} more={peopleList.length > firstPeople} open={allPeople} onToggle={() => setAllPeople((v) => !v)} />
                 {people.isPending && enabled ? <Skeleton /> : shownPeople.length > 0 ? (
-                    <div className="mx-2 flex flex-col gap-1.5">
+                    <div className="mx-2 flex flex-col gap-1.5 desk:grid desk:grid-cols-[repeat(auto-fill,minmax(320px,1fr))] desk:gap-2">
                         {shownPeople.map((u) => <PersonRow key={u.id} user={u} onOpen={() => onUserClick?.(u)} />)}
                     </div>
                 ) : !people.isPending && <div className="mx-4 text-[12px] text-zinc-500">{people.isError ? "Couldn't load suggestions." : 'No suggestions right now.'}</div>}
             </section>
-            {(packs.isPending || packList.length > 0) && (
+    );
+    const starterPacks = (packs.isPending || packList.length > 0) && (
                 <section data-suggested-packs>
-                    <SectionTitle title="Starter packs" icon={<Icons.Package size={14} />} more={packList.length > FIRST_PACKS} open={allPacks} onToggle={() => setAllPacks((v) => !v)} />
+                    <SectionTitle title="Starter packs" icon={<Icons.Package size={14} />} more={packList.length > firstPacks} open={allPacks} onToggle={() => setAllPacks((v) => !v)} />
                     {packs.isPending ? (
                         <div className="mx-2 grid grid-cols-2 gap-2">{[0, 1].map((i) => <div key={i} className={`h-[140px] animate-pulse ${BOX}`} />)}</div>
                     ) : (
-                        <div className="mx-2 grid grid-cols-2 gap-2">
+                        <div className="mx-2 grid grid-cols-2 desk:grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-2">
                             {shownPacks.map((p) => (
                                 <PackCard key={p.uri} pack={p} onOpen={() => onOpenPack?.({
                                     id: p.listUri, uri: p.listUri!, name: p.name, purpose: 'reference',
@@ -159,7 +166,13 @@ export const ExplorePeople: React.FC<{ enabled: boolean; onUserClick?: (u: User)
                         </div>
                     )}
                 </section>
-            )}
+    );
+    return (
+        <div data-explore-people className="pt-[52px] pb-6">
+            {/* A big screen: the accounts on the left, the starter packs on the right (owner 2026-12-25). */}
+            {desktop && starterPacks
+                ? <SplitColumns id="people" label="Resize the starter packs" sized="second" initial={400} min={300} rest={300} stack first={accounts} second={starterPacks} />
+                : <>{accounts}{starterPacks}</>}
             {failed && (
                 <div className="flex justify-center mt-4">
                     <button onClick={() => { people.refetch(); packs.refetch(); }} className="h-8 px-4 rounded-full bg-white/10 text-[12px] font-bold text-white">Try again</button>

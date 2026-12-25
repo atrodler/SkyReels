@@ -76,7 +76,7 @@ const ProfileSummary: React.FC<ProfileSummaryProps> = ({
     const dashes = stats === 'dashes';
     const text = bio.trim();
     const statsBox = (className: string) => stats !== 'none' && (
-        <div data-profile-stats className={`flex items-stretch bg-zinc-900/70 backdrop-blur-md rounded-xl border border-white/15 h-12 overflow-hidden ${className}`}>
+        <div data-profile-stats className={`flex items-stretch ${wide ? 'bg-black/45 rounded-full px-1.5' : 'bg-zinc-900/70 backdrop-blur-md rounded-xl'} border border-white/15 h-12 overflow-hidden ${className}`}>
             <Stat value={dashes ? null : postsCount} label="Posts" onClick={dashes ? undefined : onPostsClick} />
             <Stat value={dashes ? null : followers} label="Followers" onClick={dashes ? undefined : onFollowersClick} />
             <Stat value={dashes ? null : following} label="Following" onClick={dashes ? undefined : onFollowingClick} last />
@@ -110,11 +110,12 @@ const ProfileSummary: React.FC<ProfileSummaryProps> = ({
                     <h2 className="text-[26px] font-black text-white leading-8 truncate tracking-tight">{displayName}</h2>
                     <UserHandle handle={handle} />
                 </button>
+                {words('text-[13px] max-w-[680px]')}
                 <div className="flex flex-wrap items-center gap-2.5">
                     {statsBox('w-[290px]')}
-                    {actions && <div className="flex items-center gap-2 [&>button.flex-1]:min-w-[120px]">{actions}</div>}
+                    {/* All the same height; the wide one (Follow) is first, next to the counts (owner 2026-12-25). */}
+                    {actions && <div data-profile-actions className="flex items-center gap-2.5 [&>button]:h-10 [&>button]:rounded-full [&>button:not(.flex-1)]:w-10 [&>button:not(.flex-1)]:bg-black/45 [&>button:not(.flex-1):hover]:bg-white/15 [&>button.flex-1]:flex-none [&>button.flex-1]:min-w-[104px] [&>button.flex-1]:px-6 [&>button.flex-1]:text-[13px]">{actions}</div>}
                 </div>
-                {words('text-[13px] max-w-[680px]')}
                 {chips}
                 {children}
             </div>
