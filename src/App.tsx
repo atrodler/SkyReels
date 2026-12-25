@@ -5,6 +5,7 @@ import type { ProfileSwipeHandle } from './components/profile/ProfileTab';
 import type { MessagesSwipeHandle } from './components/messages/ActivityTab';
 import ReportDrawer from './components/drawers/ReportDrawer';
 import MembershipDrawer from './components/profile/MembershipDrawer';
+import HashtagMenu from './components/drawers/HashtagMenu';
 import AccountsDrawer from './components/app/AccountsDrawer';
 import HomeFeedSelector from './components/feed/HomeFeedSelector';
 import HomeFeed from './components/feed/HomeFeed';
@@ -63,6 +64,8 @@ const App: React.FC = () => {
     const [searchActiveTab, setSearchActiveTab] = useState<'EXPLORE' | 'FEEDS' | 'TRENDS' | 'PEOPLE'>('EXPLORE');
     const [shouldFocusSearch, setShouldFocusSearch] = useState(false);
     const [externalSearchQuery, setExternalSearchQuery] = useState('');
+    /** The search asked for from outside opens on its Posts results (from a hashtag's menu). */
+    const [externalSearchPosts, setExternalSearchPosts] = useState(false);
     const sideMenuPanelRef = useRef(null);
     const notifMenuPanelRef = useRef(null);
     const drawerTriggerRef = useRef<HTMLElement | null>(null);
@@ -83,7 +86,7 @@ const App: React.FC = () => {
         isExploreTopicsOpen, setIsExploreTopicsOpen, setIsFeedsTopicsOpen, isNotifDetailsOpen, setIsNotifDetailsOpen,
         isProfileMenuOpen, setIsProfileMenuOpen,
         reportTarget,
-        membershipTarget, setMembershipTarget, isAccountsOpen, setIsAccountsOpen,
+        membershipTarget, setMembershipTarget, hashtagTarget, setHashtagTarget, setComposerText, isAccountsOpen, setIsAccountsOpen,
 
         viewingUser, setViewingUser,
         profileUser, setProfileUser,
@@ -216,7 +219,7 @@ const App: React.FC = () => {
         setShareDrawerOpen(false); setContextMenuOpen(false); setIsIdentityDetailsOpen(false); setIsLinksDrawerOpen(false);
         setIsManageFeedsOpen(false); setIsSettingsOpen(false); setIsLibraryDrawerOpen(false); setIsExploreTopicsOpen(false); setIsNotifDetailsOpen(false);
         setIsFeedsTopicsOpen(false); setIsProfileMenuOpen(false); follows.setIsOpen(false); setSelectedFeedInfo(null);
-        setSelectedListInfo(null); setViewingQuotedPost(null); setMembershipTarget(null); setIsAccountsOpen(false);
+        setSelectedListInfo(null); setViewingQuotedPost(null); setMembershipTarget(null); setHashtagTarget(null); setIsAccountsOpen(false);
     };
     const handleNavigateToProfile = (user: User) => { closeOverlays(); setProfileSelectedPost(null); setProfileUser(user); setPreviousTabIndex(activeIndex); scrollToPage(3, true); };
     /** A profile's Message button: their chat on Messages, or a notice (and we stay on the profile) when
@@ -232,6 +235,9 @@ const App: React.FC = () => {
     const { playOpenedPost, openNotificationThread, openNotificationPost, openProfileReply } =
         usePostOpeners({ scrollToPage: (index, immediate) => scrollToPage(index, immediate), onUserClick: handleUserClick });
     const handleTagClick = useCallback((tag: string) => { closeOverlays(); setExternalSearchQuery(tag); setShouldFocusSearch(true); scrollToPage(1, true); }, []);
+    const handleHashtagClick = useCallback((tag: string, author?: User) => { setHashtagTarget({ tag: tag.replace(/^#/, ''), author }); }, []);
+    const handleSearchPosts = (query: string) => { setExternalSearchPosts(true); handleTagClick(query); };
+    const handlePostWithText = (text: string) => { closeOverlays(); setComposerText(text); setCreateModalOpen(true); setIsPaused(true); };
     const handleQuoteClick = useCallback((post: Post) => { setQuotePost(post); setCreateModalOpen(true); setIsPaused(true); }, []);
     const handleOpenContextMenu = (post: Post) => { drawerTriggerRef.current = document.activeElement as HTMLElement; setSelectedPost(post); setContextMenuOpen(true); setIsPaused(true); };
     const handleOpenIdentityDetails = (user: User) => { drawerTriggerRef.current = document.activeElement as HTMLElement; setIdentityUser(user); setIsIdentityDetailsOpen(true); setIsPaused(true); };
@@ -337,15 +343,15 @@ const App: React.FC = () => {
     const storyGroups: StoryGroup[] = [];
 
     // Drawers other than the side menu / notifications panel (see MainHeader).
-    const isOtherDrawerOpen = !!viewingUser || !!selectedFeedInfo || !!selectedListInfo || isCreateModalOpen || isCommentDrawerOpen || isShareDrawerOpen || isContextMenuOpen || isEditProfileOpen || isIdentityDetailsOpen || isLinksDrawerOpen || isManageFeedsOpen || isSettingsOpen || isLibraryDrawerOpen || isExploreTopicsOpen || isNotifDetailsOpen || isProfileMenuOpen || follows.isOpen || !!reportTarget || !!membershipTarget || isAccountsOpen;
+    const isOtherDrawerOpen = !!viewingUser || !!selectedFeedInfo || !!selectedListInfo || isCreateModalOpen || isCommentDrawerOpen || isShareDrawerOpen || isContextMenuOpen || isEditProfileOpen || isIdentityDetailsOpen || isLinksDrawerOpen || isManageFeedsOpen || isSettingsOpen || isLibraryDrawerOpen || isExploreTopicsOpen || isNotifDetailsOpen || isProfileMenuOpen || follows.isOpen || !!reportTarget || !!membershipTarget || !!hashtagTarget || isAccountsOpen;
     // The Feeds tab's topic grid (isFeedsTopicsOpen) is not in this list: it is part of the page, so the menu
     // and bell stay sharp over it (owner 2026-12-08).
     // An open chat is a screen of the Messages tab, not a drawer: the top buttons stay normal.
     const isAnyDrawerOpen = isMenuOpen || isNotificationsOpen || isOtherDrawerOpen;
     // Settings opens from menus that resume the video as they close: keep it paused while Settings
     // is open, and resume it when Settings closes (any way: X, swipe, Escape, back) with nothing else open.
-    // The Report drawer opens from the post menu the same way.
-    const keepsPaused = isSettingsOpen || !!reportTarget;
+    // The Report drawer opens from the post menu the same way; a hashtag's menu pauses it too.
+    const keepsPaused = isSettingsOpen || !!reportTarget || !!hashtagTarget;
     const wasSettingsOpenRef = useRef(false);
     useEffect(() => {
         if (keepsPaused) {
@@ -370,6 +376,9 @@ const App: React.FC = () => {
     const appActions: AppActions = {
         openUser: handleUserClick,
         openTag: handleTagClick,
+        openHashtag: handleHashtagClick,
+        searchPosts: handleSearchPosts,
+        postWithText: handlePostWithText,
         openProfile: handleNavigateToProfile,
         messageUser: handleMessageUser,
         openProfileMenu: handleOpenProfileMenu,
@@ -536,12 +545,12 @@ const App: React.FC = () => {
                                             />
                                         </div>
                                     </div>
-                                    <HomeFeed feed={homeFeed} isOnScreen={activeIndex === TAB.HOME} onUserClick={handleUserClick} onTagClick={handleTagClick} onQuoteClick={handleQuoteClick} />
+                                    <HomeFeed feed={homeFeed} isOnScreen={activeIndex === TAB.HOME} onUserClick={handleUserClick} onTagClick={handleHashtagClick} onQuoteClick={handleQuoteClick} />
                                 </div>
                             </div>
                             <div className="min-w-full h-full snap-start snap-stop-always overflow-hidden z-20">
                                 <Suspense fallback={<div className="w-full h-full bg-black" />}>
-                                <SearchTab ref={searchTabRef} isAuthenticated={isAuthenticated} isOnScreen={activeIndex === TAB.SEARCH} activeTab={searchActiveTab} onTabChange={setSearchActiveTab} shouldFocusSearch={shouldFocusSearch} onSearchFocusHandled={() => setShouldFocusSearch(false)} externalSearchQuery={externalSearchQuery} onExternalSearchHandled={() => setExternalSearchQuery('')} onFeedClick={handleOpenFeedFromSearch} savedFeeds={feeds} isDrawerOpen={isAnyDrawerOpen} />
+                                <SearchTab ref={searchTabRef} isAuthenticated={isAuthenticated} isOnScreen={activeIndex === TAB.SEARCH} activeTab={searchActiveTab} onTabChange={setSearchActiveTab} shouldFocusSearch={shouldFocusSearch} onSearchFocusHandled={() => setShouldFocusSearch(false)} externalSearchQuery={externalSearchQuery} externalSearchPosts={externalSearchPosts} onExternalSearchHandled={() => { setExternalSearchQuery(''); setExternalSearchPosts(false); }} onFeedClick={handleOpenFeedFromSearch} savedFeeds={feeds} isDrawerOpen={isAnyDrawerOpen} />
                                 </Suspense>
                             </div>
                             <div className="min-w-full h-full snap-start snap-stop-always overflow-hidden z-20">
@@ -585,6 +594,7 @@ const App: React.FC = () => {
                 <ExitHint />
                 <ReportDrawer />
                 <MembershipDrawer />
+                <HashtagMenu />
                 <AccountsDrawer
                     currentUser={currentUserProfile}
                     onAddAccount={() => { setIsAccountsOpen(false); setIsMenuOpen(false); setIsAddingAccount(true); switchToPage(0, true); }}

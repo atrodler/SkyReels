@@ -307,7 +307,10 @@ const commit = () => {
     // 3. An option was chosen in a dropdown: that replaces the dropdown's step.
     const leavesTransient = index > 0 && closed.some((id) => previous.get(id)?.transient);
     if (isFollowUp || leavesTransient) {
+        const depth = index;
         replaceStep(current);
+        // What the option opens may arrive a moment later (a search on another page): still this step.
+        if (leavesTransient && index === depth) setLastOp('push');
         return;
     }
 

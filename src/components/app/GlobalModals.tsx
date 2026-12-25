@@ -33,12 +33,12 @@ const GlobalModals: React.FC = () => {
        setViewingUser, setIsPaused, setContextMenuOpen, setIsProfileMenuOpen, setIsEditProfileOpen,
        setIsIdentityDetailsOpen, setIsLinksDrawerOpen, setIsManageFeedsOpen, setIsSettingsOpen,
        setIsLibraryDrawerOpen, setCreateModalOpen, setQuotePost, setCommentDrawerOpen, setShareDrawerOpen,
-       setShareTarget
+       setShareTarget, setComposerText
    } = useStoreSetters();
    const {
        viewingUser, isContextMenuOpen, selectedPost, isProfileMenuOpen, profileMenuUser, isEditProfileOpen,
        isIdentityDetailsOpen, identityUser, isLinksDrawerOpen, activeLinksUser, isManageFeedsOpen,
-       isSettingsOpen, isLibraryDrawerOpen, isCreateModalOpen, quotePost, isCommentDrawerOpen,
+       isSettingsOpen, isLibraryDrawerOpen, isCreateModalOpen, quotePost, composerText, isCommentDrawerOpen,
        isShareDrawerOpen, shareTarget, profileUser
    } = useUIState();
    const { isUserPaused } = usePlayback();
@@ -49,8 +49,10 @@ const GlobalModals: React.FC = () => {
       follows, libraryInitialTab, libraryOpenId,
    } = useAppData();
    const handleUserClick = actions.openUser;
-   const handleTagClick = actions.openTag;
+   const handleTagClick = actions.openHashtag;
    useEffect(preloadLazyDrawers, []);
+   // However the composer closes, the next one starts empty.
+   useEffect(() => { if (!isCreateModalOpen) setComposerText(''); }, [isCreateModalOpen]);
 
    const commonClose = (stateSetter: (val: boolean) => void) => {
       stateSetter(false);
@@ -98,7 +100,7 @@ const GlobalModals: React.FC = () => {
             isOpen={isProfileMenuOpen}
             onClose={() => { setIsProfileMenuOpen(false); if (!viewingUser && !isUserPaused) setIsPaused(false); }}
             user={profileMenuUser}
-            onSearchPosts={handleTagClick}
+            onSearchPosts={actions.openTag}
          />
          <EditProfileDrawer
             isOpen={isEditProfileOpen}
@@ -120,7 +122,7 @@ const GlobalModals: React.FC = () => {
                const profile = await getProfile(handle).catch(() => null);
                if (profile) handleUserClick(profile); else notify("Couldn't open that account");
             }}
-            onTagClick={(tag: string) => { commonClose(setIsLinksDrawerOpen); handleTagClick(tag); }}
+            onTagClick={(tag: string) => handleTagClick(tag, activeLinksUser ?? undefined)}
          />
          <ManageFeedsDrawer
             isOpen={isManageFeedsOpen}
@@ -153,6 +155,7 @@ const GlobalModals: React.FC = () => {
             onClose={() => { setCreateModalOpen(false); if (!isUserPaused) setIsPaused(false); setQuotePost(null); }}
             currentUser={currentUserProfile}
             quotedPost={quotePost}
+            initialText={composerText}
          />
          <CommentDrawer
             isOpen={isCommentDrawerOpen}
@@ -184,7 +187,7 @@ const GlobalModals: React.FC = () => {
 };
 
 /** A quoted post opened by itself: its author, @mentions and tags open like in any post (owner 2026-12-16). */
-const QuotedPostViewer: React.FC<{ onUserClick: (user: User) => void; onTagClick?: (tag: string) => void }> = ({ onUserClick, onTagClick }) => {
+const QuotedPostViewer: React.FC<{ onUserClick: (user: User) => void; onTagClick?: (tag: string, author?: User) => void }> = ({ onUserClick, onTagClick }) => {
    const { viewingQuotedPost } = useUIState();
    if (!viewingQuotedPost) return null;
 

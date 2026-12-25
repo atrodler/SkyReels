@@ -47,6 +47,9 @@ describe('linkifyText without facets', () => {
         expect(out).toContain('>@ana.test</span>');
         expect(out).toContain('>#news</span>');
     });
+    it('keeps a tag whole when it has accents', () => {
+        expect(html(linkifyText('Mira #fotografía_2, ya'))).toContain('>#fotografía_2</span>, ya');
+    });
     it('leaves plain text as it is', () => {
         expect(html(linkifyText('Just words.'))).toBe('Just words.');
         expect(linkifyText('')).toBeNull();

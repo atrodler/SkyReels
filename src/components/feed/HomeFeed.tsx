@@ -13,7 +13,7 @@ export default function HomeFeed({ feed, isOnScreen, onUserClick, onTagClick, on
     /** Home is the page on screen: only then does the post on screen play. */
     isOnScreen: boolean;
     onUserClick: (user: User) => void;
-    onTagClick: (tag: string) => void;
+    onTagClick: (tag: string, author?: User) => void;
     onQuoteClick: (post: Post) => void;
 }) {
     const { setIsPaused, setIsUserPaused } = useStoreSetters();

@@ -19,6 +19,12 @@ export interface AppActions {
     openUser: (user: User) => void;
     /** A #tag or a search: Search with it typed in. */
     openTag: (tag: string) => void;
+    /** A #hashtag tapped in a text: its menu (HashtagMenu). `author` = who wrote that text. */
+    openHashtag: (tag: string, author?: User) => void;
+    /** Search, straight on its Posts results. */
+    searchPosts: (query: string) => void;
+    /** The composer in text mode, with these words already in it. */
+    postWithText: (text: string) => void;
     /** Someone's full profile, on the Profile page. */
     openProfile: (user: User) => void;
     messageUser: (user: User) => void;

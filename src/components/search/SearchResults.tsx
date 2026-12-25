@@ -282,7 +282,7 @@ export const FeedResult: React.FC<{ feed: FeedCard; saved: boolean; onOpen: () =
 
 /** A post: its still picture (▶ for a video, 1/n for several photos; a text icon for text only) · @handle + day · text. */
 /** Taps on a post's @mentions and #tags (links open in the browser). */
-export type TextLinks = { onHandleClick?: (handle: string) => void; onTagClick?: (tag: string) => void };
+export type TextLinks = { onHandleClick?: (handle: string) => void; onTagClick?: (tag: string, author?: User) => void };
 
 export const PostResult: React.FC<{ post: Post; onOpen: () => void; blurred?: boolean } & TextLinks> = ({ post, onOpen, blurred, onHandleClick, onTagClick }) => {
     const [broken, setBroken] = useState(false);
@@ -308,7 +308,7 @@ export const PostResult: React.FC<{ post: Post; onOpen: () => void; blurred?: bo
                     <span data-post-date className="text-[10px] text-zinc-500 font-semibold flex-shrink-0">{dayAndAgo(post.createdAt)}</span>
                 </div>
                 <Handle handle={post.author.handle} />
-                <div data-post-text className="text-[11.5px] leading-[15px] text-zinc-300 line-clamp-2 break-words">{post.text ? linkifyText(post.text, onHandleClick, post.facets, onTagClick) : '\u00a0'}</div>
+                <div data-post-text className="text-[11.5px] leading-[15px] text-zinc-300 line-clamp-2 break-words">{post.text ? linkifyText(post.text, onHandleClick, post.facets, onTagClick && ((tag) => onTagClick(tag, post.author))) : '\u00a0'}</div>
             </div>
         </div>
     );

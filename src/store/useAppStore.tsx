@@ -12,6 +12,9 @@ export type AppSettings = DeviceSettings & { hideTextOnly: boolean };
 
 export const HIDE_TEXT_ONLY_STORAGE_KEY = 'skyreels_hide_text_only';
 
+/** A tapped #hashtag (without its #) and whose text it was in, when that is known. */
+export interface HashtagTarget { tag: string; author?: User }
+
 interface AppState {
    // Global Overlay/Drawer States
    isMenuOpen: boolean;
@@ -58,6 +61,12 @@ interface AppState {
    membershipTarget: { kind: 'lists' | 'packs'; user: User } | null;
    setMembershipTarget: (target: { kind: 'lists' | 'packs'; user: User } | null) => void;
    setReportTarget: (target: ReportTarget | null) => void;
+   /** The hashtag tapped, whose menu is open (components/drawers/HashtagMenu.tsx). */
+   hashtagTarget: HashtagTarget | null;
+   setHashtagTarget: (target: HashtagTarget | null) => void;
+   /** Words the composer opens with ("Post with #hashtag"); emptied when it closes. */
+   composerText: string;
+   setComposerText: (text: string) => void;
    /** The Accounts drawer, opened from the side menu's account card (AccountsDrawer). */
    isAccountsOpen: boolean;
    setIsAccountsOpen: (open: boolean) => void;
@@ -129,7 +138,7 @@ interface AppState {
 }
 
 
-type SetterKey = 'setIsMenuOpen' | 'setIsNotificationsOpen' | 'setCreateModalOpen' | 'setCommentDrawerOpen' | 'setShareDrawerOpen' | 'setContextMenuOpen' | 'setIsEditProfileOpen' | 'setIsIdentityDetailsOpen' | 'setIsLinksDrawerOpen' | 'setIsManageFeedsOpen' | 'setIsSettingsOpen' | 'setSettingsPage' | 'setIsLibraryDrawerOpen' | 'setIsExploreTopicsOpen' | 'setIsFeedsTopicsOpen' | 'setIsNotifDetailsOpen' | 'setIsProfileMenuOpen' | 'setReportTarget' | 'setMembershipTarget' | 'setIsAccountsOpen' | 'setViewingUser' | 'setProfileUser' | 'setProfileMenuUser' | 'setIdentityUser' | 'setActiveLinksUser' | 'setProfileSelectedPost' | 'setSelectedPost' | 'setCommentFocus' | 'setPeopleRequest' | 'setQuotePost' | 'setViewingQuotedPost' | 'setShareTarget' | 'setIsChatOpen' | 'setActiveChatConvo' | 'setPendingChatUser' | 'setIsGlobalMuted' | 'setIsPaused' | 'setIsUserPaused' | 'setIsFullScreenHeld' | 'setIsFocusLocked' | 'setIsScrubbing' | 'setSettings' | 'updateDeviceSettings' | 'setAccounts' | 'setSwitchAccount';
+type SetterKey = 'setIsMenuOpen' | 'setIsNotificationsOpen' | 'setCreateModalOpen' | 'setCommentDrawerOpen' | 'setShareDrawerOpen' | 'setContextMenuOpen' | 'setIsEditProfileOpen' | 'setIsIdentityDetailsOpen' | 'setIsLinksDrawerOpen' | 'setIsManageFeedsOpen' | 'setIsSettingsOpen' | 'setSettingsPage' | 'setIsLibraryDrawerOpen' | 'setIsExploreTopicsOpen' | 'setIsFeedsTopicsOpen' | 'setIsNotifDetailsOpen' | 'setIsProfileMenuOpen' | 'setReportTarget' | 'setMembershipTarget' | 'setHashtagTarget' | 'setComposerText' | 'setIsAccountsOpen' | 'setViewingUser' | 'setProfileUser' | 'setProfileMenuUser' | 'setIdentityUser' | 'setActiveLinksUser' | 'setProfileSelectedPost' | 'setSelectedPost' | 'setCommentFocus' | 'setPeopleRequest' | 'setQuotePost' | 'setViewingQuotedPost' | 'setShareTarget' | 'setIsChatOpen' | 'setActiveChatConvo' | 'setPendingChatUser' | 'setIsGlobalMuted' | 'setIsPaused' | 'setIsUserPaused' | 'setIsFullScreenHeld' | 'setIsFocusLocked' | 'setIsScrubbing' | 'setSettings' | 'updateDeviceSettings' | 'setAccounts' | 'setSwitchAccount';
 type PlaybackKey = 'isGlobalMuted' | 'isPaused' | 'isUserPaused' | 'isFullScreenHeld' | 'isFocusLocked' | 'isScrubbing';
 type AccountKey = 'settings' | 'accounts' | 'switchAccount';
 type StoreSetters = Pick<AppState, SetterKey>;
@@ -162,6 +171,8 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
    const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
    const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null);
    const [membershipTarget, setMembershipTarget] = useState<{ kind: 'lists' | 'packs'; user: User } | null>(null);
+   const [hashtagTarget, setHashtagTarget] = useState<HashtagTarget | null>(null);
+   const [composerText, setComposerText] = useState('');
    const [isAccountsOpen, setIsAccountsOpen] = useState(false);
 
    const [viewingUser, setViewingUser] = useState<User | null>(null);
@@ -220,7 +231,7 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
       setContextMenuOpen, setIsEditProfileOpen, setIsIdentityDetailsOpen, setIsLinksDrawerOpen,
       setIsManageFeedsOpen, setIsSettingsOpen, setSettingsPage, setIsLibraryDrawerOpen,
       setIsExploreTopicsOpen, setIsFeedsTopicsOpen, setIsNotifDetailsOpen, setIsProfileMenuOpen,
-      setReportTarget, setMembershipTarget, setIsAccountsOpen, setViewingUser, setProfileUser,
+      setReportTarget, setMembershipTarget, setHashtagTarget, setComposerText, setIsAccountsOpen, setViewingUser, setProfileUser,
       setProfileMenuUser, setIdentityUser, setActiveLinksUser, setProfileSelectedPost, setSelectedPost,
       setCommentFocus, setPeopleRequest, setQuotePost, setViewingQuotedPost, setShareTarget, setIsChatOpen,
       setActiveChatConvo, setPendingChatUser, setIsGlobalMuted, setIsPaused, setIsUserPaused,
@@ -233,14 +244,14 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
       isMenuOpen, isNotificationsOpen, isCreateModalOpen, isCommentDrawerOpen, isShareDrawerOpen,
       isContextMenuOpen, isEditProfileOpen, isIdentityDetailsOpen, isLinksDrawerOpen, isManageFeedsOpen,
       isSettingsOpen, settingsPage, isLibraryDrawerOpen, isExploreTopicsOpen, isFeedsTopicsOpen, isNotifDetailsOpen,
-      isProfileMenuOpen, reportTarget, membershipTarget, isAccountsOpen, viewingUser, profileUser,
+      isProfileMenuOpen, reportTarget, membershipTarget, hashtagTarget, composerText, isAccountsOpen, viewingUser, profileUser,
       profileMenuUser, identityUser, activeLinksUser, profileSelectedPost, selectedPost, commentFocus,
       peopleRequest, quotePost, viewingQuotedPost, shareTarget, isChatOpen, activeChatConvo, pendingChatUser
    }), [
       isMenuOpen, isNotificationsOpen, isCreateModalOpen, isCommentDrawerOpen, isShareDrawerOpen,
       isContextMenuOpen, isEditProfileOpen, isIdentityDetailsOpen, isLinksDrawerOpen, isManageFeedsOpen,
       isSettingsOpen, settingsPage, isLibraryDrawerOpen, isExploreTopicsOpen, isFeedsTopicsOpen, isNotifDetailsOpen,
-      isProfileMenuOpen, reportTarget, membershipTarget, isAccountsOpen, viewingUser, profileUser,
+      isProfileMenuOpen, reportTarget, membershipTarget, hashtagTarget, composerText, isAccountsOpen, viewingUser, profileUser,
       profileMenuUser, identityUser, activeLinksUser, profileSelectedPost, selectedPost, commentFocus,
       peopleRequest, quotePost, viewingQuotedPost, shareTarget, isChatOpen, activeChatConvo, pendingChatUser
    ]);

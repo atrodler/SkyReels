@@ -2,7 +2,7 @@
 
 The drawer contract (how every drawer looks, opens, closes and joins back history), how to add one, and every drawer except Settings and the composer.
 
-**Code:** `src/components/drawers/` (`ShareDrawer`, `ReportDrawer`, `LibraryDrawer`, `EmojiDrawer` + `emojiData`), `src/components/comments/` (`CommentDrawer`, `ReplyMenu`, `ReplyMedia`), `src/components/app/GlobalModals.tsx`, `src/hooks/useSheetDrag.ts`, `useExpandableSheet.ts`, `useOpeningSlide.ts`, `src/utils/lazyOnOpen.tsx`, `src/utils/share.ts`, `src/utils/qrCard.ts`, `src/utils/reportReasons.ts`, `src/utils/viewHistory.ts`.
+**Code:** `src/components/drawers/` (`ShareDrawer`, `ReportDrawer`, `LibraryDrawer`, `EmojiDrawer` + `emojiData`, `HashtagMenu`), `src/components/comments/` (`CommentDrawer`, `ReplyMenu`, `ReplyMedia`), `src/components/app/GlobalModals.tsx`, `src/hooks/useSheetDrag.ts`, `useExpandableSheet.ts`, `useOpeningSlide.ts`, `src/utils/lazyOnOpen.tsx`, `src/utils/share.ts`, `src/utils/qrCard.ts`, `src/utils/reportReasons.ts`, `src/utils/viewHistory.ts`.
 **Final design (1.0):** `docs/design/drawers/` (`drawers.png`, `library.png`). **Design rounds:** `docs/history/design/share/`, `docs/history/design/comments/`, `docs/history/design/report/`, `docs/history/design/library/`.
 
 ## Drawer UI pattern
@@ -41,6 +41,17 @@ Design: owner 2026-12-06, `docs/history/design/share/options-5.png` (main + Shar
 - "View n replies": the chevron and the words share one centre line (±1.5 px); a tap on the arrow opens the level too, and reads replies Bluesky counted but didn't send.
 - Bluesky's own GIFs (Tenor) play (the .gif, not its still picture). A link to a picture without text shows the big picture; any other link keeps its card.
 - A reply written with no one chosen answers the first post.
+
+## Hashtag menu (`src/components/drawers/HashtagMenu.tsx`)
+
+What a tap on a #hashtag opens (owner 2026-12-25, design **"B"**, `docs/history/design/hashtag-menu/options-1.png`, made a bit more compact: rows 43 px, 13 px text, 6 px between boxes). The words on the left with the hashtag in blue, a one-colour icon on the right, four boxes in this order:
+
+1. **See #x posts** (Search, straight on its Posts results) and **See #x posts by @user** (the same with `from:handle #x`; on my own text "See my #x posts"; missing when the author isn't known).
+2. **Post with #x**: the composer in text mode with the hashtag already written (`composerText` in the store → the composer's `initialText`; emptied when it closes). A post still being written gets the hashtag at its end.
+3. **Copy #x**: the row says "Copied" for 0.8 s and the menu closes.
+4. **Mute #x** / **Unmute #x**: Bluesky's own muted words, for the hashtag only (`targets: ['tag']`, `src/utils/tagMutes.ts`): posts with the plain word still show. Posts with it leave the lists at once; it is listed in Settings → Muted Words & Tags.
+
+**Where:** posts, replies, descriptions, Search's results and the Links drawer, always through `openHashtag(tag, author?)` (`useAppActions()`); the drawer it was tapped in stays open behind it (`z-[955]`, above all of them). Not from it: Trends and Search's own rows (they already are searches) and a profile's "Search posts" (`openTag`). It pauses the video while open, closes by itself with back or Escape, and is `transient` in the back history: one back from the search returns to where the hashtag was tapped. `tests/hashtag.spec.ts`, `tests/unit/tagMutes.unit.ts`.
 
 ## Report drawer (`src/components/drawers/ReportDrawer.tsx`)
 
@@ -128,6 +139,18 @@ What the automated tests check for this part of the app, one line per test (`tes
 - On an Android phone, Share to opens the app itself (falls back to the web page), with only the link
 - The QR card shows its final color from the first frame
 - The post menu's Translate opens Google Translate with the post's text, and copies it
+
+**`hashtag.spec.ts`**
+
+- Four boxes, in order; words on the left, icons on the right, all of one colour
+- "See posts" opens the search on Posts; back returns to the post
+- "by @user" searches only that account's posts with the hashtag
+- On my own post it says "See my … posts"
+- "Post with" opens the composer in text mode with the hashtag written; the next post starts empty
+- "Copy" copies it, says so and closes
+- "Mute" mutes the hashtag on Bluesky and its posts leave the feed; then it offers "Unmute"
+- Back and Escape close only the menu
+- In a post opened inside Search: the results take its place, and it is searched there
 
 **`report.spec.ts`**
 

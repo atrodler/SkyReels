@@ -46,7 +46,7 @@ export const linkifyText = (
     return segments;
   }
   // An email first, so its name isn't taken for a link or its @domain for a handle.
-  const regex = /([a-z0-9._%+-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}|(?:https?:\/\/|www\.)[^\s/$.?#].[^\s]*|(?:\b[a-z0-9][a-z0-9-]*\.)+(?:com|org|net|io|me|app|social|blue|xyz|dev|ai|gov|edu|uk|ca|de|jp|fr|au|us|ru|ch|it|nl|se|no|es|br)\b(?:\/[^\s]*)?|@[a-zA-Z0-9.-]+|#\w+)/gi;
+  const regex = /([a-z0-9._%+-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}|(?:https?:\/\/|www\.)[^\s/$.?#].[^\s]*|(?:\b[a-z0-9][a-z0-9-]*\.)+(?:com|org|net|io|me|app|social|blue|xyz|dev|ai|gov|edu|uk|ca|de|jp|fr|au|us|ru|ch|it|nl|se|no|es|br)\b(?:\/[^\s]*)?|@[a-zA-Z0-9.-]+|#[\p{L}\p{M}\p{N}_]+)/giu;
   const parts = text.split(regex);
   return parts.map((part, i) => {
     if (!part) return null;

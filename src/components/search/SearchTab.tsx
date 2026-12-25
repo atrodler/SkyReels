@@ -57,6 +57,8 @@ interface SearchTabProps {
     shouldFocusSearch?: boolean;
     onSearchFocusHandled?: () => void;
     externalSearchQuery?: string;
+    /** That search opens on its Posts results. */
+    externalSearchPosts?: boolean;
     onExternalSearchHandled?: () => void;
     onFeedClick?: (feed: Feed) => void;
     savedFeeds?: Feed[];
@@ -78,6 +80,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
         shouldFocusSearch,
         onSearchFocusHandled,
         externalSearchQuery,
+        externalSearchPosts,
         onExternalSearchHandled,
         onFeedClick,
         savedFeeds,
@@ -85,7 +88,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
     },
     ref
 ) => {
-    const { openUser: onUserClick, openListInfo: onListInfo, openFeedInfo: onFeedInfo, toggleSaveFeed: onToggleSave } = useAppActions();
+    const { openUser: onUserClick, openListInfo: onListInfo, openFeedInfo: onFeedInfo, toggleSaveFeed: onToggleSave, openHashtag } = useAppActions();
     const {
         setIsPaused: storeSetPaused, setIsUserPaused: storeSetUserPaused, setIsExploreTopicsOpen:
         setIsTopicsSheetOpen, setIsFeedsTopicsOpen
@@ -467,7 +470,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
         setSelectedSearchPost(post);
     };
     const searchLinks = {
-        onTagClick: (tag: string) => submitSearch(tag),
+        onTagClick: openHashtag,
         onHandleClick: (handle: string) => { getProfile(handle).then((u) => { if (u) openSearchUser(u); }).catch(() => {}); },
     };
 
@@ -556,10 +559,14 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
     useEffect(() => {
         if (externalSearchQuery) {
             setIsSearchMode(true);
+            // A post open here (its hashtag was tapped) makes way for the results; back brings it back.
+            setSelectedSearchPost(null);
+            setSelectedExploreIndex(null);
+            if (externalSearchPosts) setSearchCategory('POSTS');
             submitSearch(externalSearchQuery);
             onExternalSearchHandled?.();
         }
-    }, [externalSearchQuery, onExternalSearchHandled]);
+    }, [externalSearchQuery, externalSearchPosts, onExternalSearchHandled]);
 
     // While Trends is on screen: the network card's numbers (hooks/useNetworkPulse.ts).
     const isTrendsOnScreen = !!isOnScreen && activeTab === 'TRENDS';
@@ -1032,6 +1039,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                                         isActive={!!isOnScreen && index === activeExploreViewIndex}
                                         isNearActive={isVirtualVisible}
                                         onUserClick={onUserClick}
+                                        onTagClick={openHashtag}
                                         galleryCounterInHeader
                                     />
                                 );

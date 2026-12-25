@@ -24,6 +24,9 @@ test('no "Copy link to profile"; "Search posts" searches that account\'s posts',
   await expect(menu.getByRole('button', { name: /Copy link/ })).toHaveCount(0);
   await menu.getByRole('button', { name: 'Search posts' }).click();
   await expect(page.locator('input[type="search"], input[placeholder*="Search"]').filter({ visible: true }).first()).toHaveValue('from:bob.mock.test');
+  // One back returns to where the menu was opened (not to Explore first).
+  await page.evaluate(() => { const w = window as any; if (w.__skyBack) w.__skyBack(); else history.back(); });
+  await expect(page.locator('div[class*="z-[900]"] img[alt="Bob Mock"]')).toBeInViewport();
 });
 
 test('mute and block are sent to Bluesky, and the menu then offers to undo them', async ({ page }) => {

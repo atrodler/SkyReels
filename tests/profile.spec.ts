@@ -117,7 +117,7 @@ test('no description: nothing is shown (never a made-up one)', async ({ page }) 
   await expect(page.getByText(/Digital (explorer|creator)/)).toHaveCount(0);
 });
 
-test('a long description ends in … and opens with a tap anywhere; a #tag searches it', async ({ page }) => {
+test('a long description ends in … and opens with a tap anywhere; a #tag opens its menu', async ({ page }) => {
   const long = 'Street photography in Buenos Aires, film and digital. New series every month about the city at night, its bars, buses and the people who keep it awake until the morning comes back. Prints and zines in the shop, write me for anything. #streetphotography';
   await openProfileWithBio(page, long);
   const bio = page.locator('[data-profile-bio]').filter({ visible: true }).first();
@@ -128,6 +128,7 @@ test('a long description ends in … and opens with a tap anywhere; a #tag searc
   await expect(bio).toHaveAttribute('data-expanded', 'true');
   expect(await bio.evaluate((el) => el.scrollHeight <= el.clientHeight + 1)).toBe(true);
   await bio.getByText('#streetphotography').click();
+  await page.locator('[data-hashtag-row="posts"]').click();
   await expect(page.locator('input[type="text"], input[type="search"]').filter({ visible: true }).first()).toHaveValue('#streetphotography');
 });
 
@@ -556,10 +557,11 @@ test('the description keeps its links, hashtags and mentions; Links gathers them
   // Owner 2026-12-20: no longer called "pinned".
   await expect(list.locator('[data-links-pinned]')).toHaveText(/^From the description/);
   await expect(list.locator('[data-links-posts]')).toContainText('From recent posts');
-  // A hashtag searches it in SkyReels (once the drawer has finished sliding up).
+  // A hashtag opens its menu, and from there its search in SkyReels (once the drawer has finished sliding up).
   await page.waitForTimeout(500);
   await list.locator('[data-profile-link="Hashtag"]').click();
-  await expect(page.getByLabel('Search', { exact: true })).toHaveValue('#filmphotography');
+  await page.locator('[data-hashtag-row="posts"]').click();
+  await expect(page.getByRole('textbox', { name: 'Search' })).toHaveValue('#filmphotography');
 });
 
 // Owner 2026-12-16: email addresses are links in the description and rows in the Links drawer (mailto:), from the

@@ -166,7 +166,7 @@ test('a post found opens in Search and scrolls to the next posts; back returns t
   await expect(page.locator('[data-search-tile]').first()).toBeVisible();
 });
 
-test('links, @handles and #tags in a found post are coloured; a #tag searches it', async ({ page }) => {
+test('links, @handles and #tags in a found post are coloured; a #tag opens its menu', async ({ page }) => {
   await openSearch(page);
   await page.route(/app\.bsky\.feed\.searchPosts/, async (route) => {
     if (route.request().method() === 'OPTIONS') return route.fallback();
@@ -178,6 +178,7 @@ test('links, @handles and #tags in a found post are coloured; a #tag searches it
   await expect(card.locator('[data-post-text] .text-blue-400')).toHaveCount(3);
   await expect(card.locator('[data-username-pill]')).toContainText('bob.mock.test'); // the author, as the app's username pill
   await card.getByText('#sunset').click();
+  await page.locator('[data-hashtag-row="posts"]').click();
   await expect(box(page)).toHaveValue('#sunset');
 });
 

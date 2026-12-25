@@ -95,7 +95,7 @@ export const PostInfo: React.FC<{
                 {/* A text-only post's words are in its middle now (TextPostCard), not repeated here. */}
                 {!isTextOnly && <div className={`text-[12.5px] leading-normal transition-all duration-300 font-normal drop-shadow-[0_2px_4px_rgba(0,0,0,1)] ${isExpanded ? '' : 'line-clamp-3'}`} onClick={(e) => { e.stopPropagation(); setIsExpanded(!isExpanded); }}>
                     {linkifyText(activePost.text, onHandleClick, activePost.facets, onTagClick)}
-                    {activePost.tags.map(tag => <span key={tag} className="font-medium text-white/80 ml-1.5">#{tag}</span>)}
+                    {activePost.tags.map(tag => <span key={tag} onClick={(e) => { e.stopPropagation(); onTagClick(tag); }} className="font-medium text-white/80 ml-1.5 cursor-pointer">#{tag}</span>)}
                 </div>}
             </div>
             {/* The social pill (owner 2026-12-15, docs/history/design/round-12-15/social-pill.png) in place of "Original Sound":

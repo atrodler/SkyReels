@@ -22,6 +22,8 @@ interface CreatePostModalProps {
     onClose: () => void;
     currentUser?: User | null;
     quotedPost?: Post | null;
+    /** Words already written when it opens ("Post with #hashtag"). */
+    initialText?: string;
 }
 
 /** Bluesky's limit: 300 characters (graphemes: an emoji counts as one) per post. */
@@ -127,7 +129,7 @@ type PanelId = '' | 'interaction' | 'labels' | 'language' | 'drafts' | 'alt' | '
 /** The header buttons' common shape: Post's pill (32 px tall, 14 px bold). */
 const HEADER_PILL = 'h-8 px-4 rounded-full text-[14px] font-bold flex items-center gap-1.5 whitespace-nowrap transition-all active:scale-95';
 
-const CreatePostModal: React.FC<CreatePostModalProps> = ({ isOpen, onClose, currentUser, quotedPost }) => {
+const CreatePostModal: React.FC<CreatePostModalProps> = ({ isOpen, onClose, currentUser, quotedPost, initialText = '' }) => {
     const [posts, setPosts] = useState<ComposerPost[]>(() => [newPost()]);
     const [active, setActive] = useState(0);
     const [isPosting, setIsPosting] = useState(false);
@@ -234,7 +236,13 @@ const CreatePostModal: React.FC<CreatePostModalProps> = ({ isOpen, onClose, curr
     }, [panel === 'confirm']);
 
     // A new post starts on the first screen; a quote, or a post still being written, goes straight to the composer.
-    useEffect(() => { if (isOpen) setShowStart(!quotedPost && !hasContent); }, [isOpen]);
+    useEffect(() => { if (isOpen) setShowStart(!quotedPost && !hasContent && !initialText); }, [isOpen]);
+    // "Post with #hashtag" (owner 2026-12-25): straight to the composer with it written, after what was there.
+    useEffect(() => {
+        if (!isOpen || !initialText) return;
+        setPosts((ps) => ps.map((p, i) => (i !== active || p.text.split(/\s+/).includes(initialText) ? p
+            : { ...p, text: `${p.text.trim() ? `${p.text.trimEnd()} ` : ''}${initialText} ` })));
+    }, [isOpen, initialText]);
     // Media picked (or a draft loaded) from the first screen: on to the composer, with it already in.
     useEffect(() => { if (showStart && hasContent) setShowStart(false); }, [hasContent]);
     // Straight to the composer, at its usual half height and without the keyboard (owner 2026-12-15).

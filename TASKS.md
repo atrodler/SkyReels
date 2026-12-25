@@ -125,6 +125,7 @@ Planned as **round 1.1** in `docs/history/modernization-1.0.md` (owner 2026-12-1
 - **After a scripted edit, read the diff**: a text that appears twice in a file can be replaced in the wrong place.
 
 ## Recently done
+- 2026-12-25: A tap on a #hashtag opens a small menu (owner, design "B"): its posts, its posts by that person, post with it, copy, mute (`docs/specs/drawers.md`, *Hashtag menu*). One back after choosing something in a menu that searches returns to where it was opened (it stopped at Explore first). Hashtags with accents are whole in descriptions.
 - 2026-12-23: Clean-up for 1.0 beta (`1.0.0-beta.1`): README rewritten; sample-data leftovers out (invented "verified" accounts, a check mark on `handle.invalid`, the "mock" guard that could leave a real post without replies); unused code and an option that did nothing (`VITE_BSKY_SERVICE`) out; unused names are now an error; the fonts' licenses in `public/fonts/LICENSES.txt`.
 - 2026-12-22: The Network identity drawer shows real data (it was invented), a sign on each row, a notice only when something is proven wrong, the account's history, and a thin footer instead of "Federated Network" (`docs/specs/profile.md`, *Network identity*).
 - 2026-12-22: The profile card's bottom box no longer fills in late (owner): the author's latest posts are read ahead (3 s on a post, or as the finger goes down; memory only), at the same time as the profile, and the top post shows while its likes are asked for. Spec: `profile.md`, *The card opens complete*.

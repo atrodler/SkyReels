@@ -72,7 +72,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
     // What opens from here (a card, a menu, a drawer...) comes from App's actions (store/appContext.tsx).
     const {
         openProfileMenu: onOpenProfileMenu, shareProfile: onShareProfile, openIdentityDetails: onOpenIdentityDetails,
-        messageUser: onMessageUser, openFollows: onOpenFollows, openUser: onUserClick, openTag: onTagClick,
+        messageUser: onMessageUser, openFollows: onOpenFollows, openUser: onUserClick, openHashtag: onTagClick,
         openFeedInfo: onFeedInfo, openListInfo: onListInfo, openPostMenu: onContextMenuClick,
     } = useAppActions();
     const { setIsPaused: storeSetPaused, setIsUserPaused: storeSetUserPaused } = useStoreSetters();
@@ -646,7 +646,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
                         isBioExpanded={isBioExpanded}
                         onToggleBio={() => setIsBioExpanded(!isBioExpanded)}
                         onBioHandleClick={handleBioHandleClick}
-                        onBioTagClick={onTagClick}
+                        onBioTagClick={(tag) => onTagClick(tag, user)}
                         onOpenIdentity={() => onOpenIdentityDetails?.(user)}
                         onAvatarClick={handleAvatarClick}
                         avatarRef={avatarRef}

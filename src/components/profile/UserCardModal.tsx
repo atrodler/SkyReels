@@ -27,7 +27,7 @@ interface UserCardModalProps {
     /** One of their posts, from the box at the bottom. */
     onOpenPost?: (post: Post) => void;
     /** A #tag in the bio: search it. */
-    onTagClick?: (tag: string) => void;
+    onTagClick?: (tag: string, author?: User) => void;
 }
 
 /** When their profile hasn't been read yet, the card waits for it at most this long before it opens anyway (then
@@ -389,7 +389,7 @@ const UserCardModal: React.FC<UserCardModalProps> = ({ user, onClose, onOpenProf
                         isBioExpanded={isBioExpanded}
                         onToggleBio={() => setIsBioExpanded(!isBioExpanded)}
                         onBioHandleClick={handleBioHandleClick}
-                        onBioTagClick={onTagClick ? (tag) => { onClose(); onTagClick(tag); } : undefined}
+                        onBioTagClick={onTagClick ? (tag) => onTagClick(tag, internalUser) : undefined}
                         onOpenIdentity={() => onOpenIdentityDetails?.(internalUser)}
                         onAvatarClick={() => handleExpandToProfile()}
                         onPostsClick={() => handleExpandToProfile()}

@@ -50,7 +50,8 @@ interface FeedItemProps {
     onStoryPrevUser?: () => void;
     hideOverlay?: boolean;
     onUserClick?: (user: User) => void;
-    onTagClick?: (tag: string) => void;
+    /** A #hashtag of the post, and who wrote it. */
+    onTagClick?: (tag: string, author?: User) => void;
     objectFit?: 'cover' | 'contain';
     bottomOffset?: number;
     /** A carousel's counter inside the header bar (viewers with room there), not under it. */
@@ -343,7 +344,7 @@ const FeedItem: React.FC<FeedItemProps> = ({
         if (!onUserClick) return;
         try { const profile = await getProfile(handle); if (profile) onUserClick(profile); } catch { /* nothing to open */ }
     };
-    const handleInTextTagClick = (tag: string) => { onTagClick?.(tag); };
+    const handleInTextTagClick = (tag: string) => { onTagClick?.(tag, activePost?.author); };
     const handleVideoMetadata = (e: React.SyntheticEvent<HTMLVideoElement>) => {
         const v = e.currentTarget;
         if (v.videoWidth && v.videoHeight) setAspectRatio(v.videoWidth / v.videoHeight);

@@ -29,7 +29,7 @@ interface CommentDrawerProps {
     post: Post | null;
     currentUser?: User | null;
     onUserClick?: (user: User) => void;
-    onTagClick?: (tag: string) => void;
+    onTagClick?: (tag: string, author?: User) => void;
     onOpenProfileMenu?: (user: User, text?: string, uri?: string, commentId?: string) => void;
     /** A quoted post inside a reply was tapped. */
     onOpenPost?: (post: Post) => void;
@@ -56,7 +56,7 @@ interface CommentItemProps {
     onViewThread: (comment: Comment) => void;
     onHandleClick?: (handle: string) => void;
     onUserClick?: (user: User) => void;
-    onTagClick?: (tag: string) => void;
+    onTagClick?: (tag: string, author?: User) => void;
     /** Its ⋯ menu (also a long press). */
     onOpenMenu: (comment: Comment) => void;
     /** Its photos / video / GIF in the viewer, at that one. */
@@ -180,7 +180,7 @@ const CommentItem: React.FC<CommentItemProps> = ({
         );
     }
 
-    const textPart = comment.text ? linkifyText(comment.text, onHandleClick, comment.facets, onTagClick) : null;
+    const textPart = comment.text ? linkifyText(comment.text, onHandleClick, comment.facets, onTagClick && ((tag) => onTagClick(tag, comment.author))) : null;
 
     return (
         <div data-comment={comment.uri} data-focused={isFocused || undefined}
