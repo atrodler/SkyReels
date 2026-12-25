@@ -558,7 +558,8 @@ const App: React.FC = () => {
                                 <ActivityTab swipeRef={messagesSwipeRef} startChatWithUser={pendingChatUser} onChatStarted={() => setPendingChatUser(null)} onChatOpenChange={setIsChatOpen} onChatConvoChange={setActiveChatConvo} onUserClick={handleUserClick} isAuthenticated={isAuthenticated} activeConvoOverride={activeChatConvo} />
                                 </Suspense>
                             </div>
-                            <div className="min-w-full h-full snap-start snap-stop-always overflow-hidden z-20">
+                            {/* `relative`: an open post fills this page, not the whole app. */}
+                            <div className="relative min-w-full h-full snap-start snap-stop-always overflow-hidden z-20">
                                 <Suspense fallback={<div className="w-full h-full bg-black" />}>
                                 <ProfileTab
                                     swipeRef={profileSwipeRef}

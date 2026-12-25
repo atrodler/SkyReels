@@ -151,6 +151,7 @@ What the automated tests check for this part of the app, one line per test (`tes
 - "Mute" mutes the hashtag on Bluesky and its posts leave the feed; then it offers "Unmute"
 - Back and Escape close only the menu
 - In a post opened inside Search: the results take its place, and it is searched there
+- In a post opened in a profile: the search is what shows, back returns to the post; the dock leaves it too
 
 **`report.spec.ts`**
 

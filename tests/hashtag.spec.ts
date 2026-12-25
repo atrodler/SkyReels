@@ -133,3 +133,31 @@ test('in a post opened inside Search: the results take its place, and it is sear
   await expect(tag).toHaveCount(0);
   await expect(page.locator('[data-search-result="post"]').first()).toBeInViewport();
 });
+
+// Owner 2026-12-25: the dock said Explore, but the post still covered the search.
+test('in a post opened in a profile: the search is what shows, back returns to the post; the dock leaves it too', async ({ page }) => {
+  await mockBluesky(page);
+  const feed = { feed: [mockPost('mine', ALICE, TEXT, image), mockPost('mine2', ALICE, 'The one after', image)].map((post) => ({ post })) };
+  await page.route(/app\.bsky\.feed\.getAuthorFeed\b/, (route) => route.request().method() === 'OPTIONS' ? route.fallback()
+    : route.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: feed }));
+  await page.goto('/');
+  await expect(page.getByText('A portrait photo with a caption').first()).toBeVisible();
+  await dock(page, 4).click();
+  await page.waitForTimeout(800);
+  await page.locator('[data-profile-tile]').first().click();
+  const tag = page.locator('.line-clamp-3').getByText('#landscape');
+  await tag.click();
+  await expect(menu(page)).toBeInViewport();
+  await page.waitForTimeout(500);
+  await row(page, 'posts').click();
+  await expect(searchBox(page)).toHaveValue('#landscape');
+  await expect(tag).not.toBeInViewport();
+  // Really on top: a result can be tapped.
+  await page.locator('[data-search-result="post"]').first().click({ trial: true });
+  await back(page);
+  await expect(tag).toBeInViewport();
+  await expect(menu(page)).toHaveCount(0);
+  await dock(page, 0).click();
+  await expect(tag).not.toBeInViewport();
+  await expect(page.getByText('A portrait photo with a caption').first()).toBeInViewport();
+});
