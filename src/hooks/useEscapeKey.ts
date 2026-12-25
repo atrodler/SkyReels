@@ -1,3 +1,4 @@
+import { isDesktop } from '../utils/desktop';
 import { useEffect, type MutableRefObject } from 'react';
 import { useAppStore } from '../store/useAppStore';
 
@@ -45,7 +46,7 @@ export function useEscapeKey(p: {
                 if (isFocusLocked || isFullScreenHeld) {
                     setIsFocusLocked(false);
                     setIsFullScreenHeld(false);
-                    setIsPaused(false);
+                    if (!isDesktop() || !isUserPaused) setIsPaused(false);
                     return;
                 }
 

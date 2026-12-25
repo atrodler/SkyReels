@@ -1,51 +1,76 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { usePostOnScreen } from '../../utils/desktop';
 
 const W = 96, H = 54;
+/** A post passed quickly doesn't light up; the change from one light to the next, in few, tiny steps. */
+const SETTLE_MS = 180, FADE_MS = 900, STEP_MS = 40;
 
-/** The picture's colours, painted once: blurred, darkened, no filter left for the browser to work out on each frame. */
-const paint = (canvas: HTMLCanvasElement, img: HTMLImageElement) => {
-    const ctx = canvas.getContext('2d', { alpha: false });
-    if (!ctx || !img.naturalWidth) return;
-    ctx.fillStyle = '#000';
-    ctx.fillRect(0, 0, W, H);
-    // A little bigger than the canvas (cover), so the blur brings no dark edges in.
-    const scale = Math.max((W * 1.2) / img.naturalWidth, (H * 1.2) / img.naturalHeight);
-    const w = img.naturalWidth * scale, h = img.naturalHeight * scale;
-    ctx.globalAlpha = 0.3;
-    ctx.filter = 'blur(5px) saturate(1.5)';
-    ctx.drawImage(img, (W - w) / 2, (H - h) / 2, w, h);
+const canvasOf = (w: number, h: number) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+
+/** The picture's colours, blurred by making it tiny and big again (no filter to work out). */
+const lightOf = (img: HTMLImageElement) => {
+    const tiny = canvasOf(12, 7), light = canvasOf(W, H);
+    const t = tiny.getContext('2d'), l = light.getContext('2d');
+    if (!t || !l) return null;
+    t.imageSmoothingQuality = 'high';
+    t.filter = 'saturate(1.5)';
+    const scale = Math.max(12 / img.naturalWidth, 7 / img.naturalHeight), w = img.naturalWidth * scale, h = img.naturalHeight * scale;
+    t.drawImage(img, (12 - w) / 2, (7 - h) / 2, w, h);
+    l.fillStyle = '#000';
+    l.fillRect(0, 0, W, H);
+    l.globalAlpha = 0.3;
+    l.imageSmoothingQuality = 'high';
+    // Its edge pixels stay out: smoothing darkens them.
+    l.drawImage(tiny, 0.5, 0.5, 11, 6, 0, 0, W, H);
+    return light;
 };
 
-const Light: React.FC<{ img: HTMLImageElement }> = ({ img }) => {
-    const ref = useRef<HTMLCanvasElement>(null);
-    useEffect(() => { if (ref.current) paint(ref.current, img); }, [img]);
-    return <canvas ref={ref} width={W} height={H} className="absolute inset-0 w-full h-full animate-fade-in" />;
-};
-
-/** Big screens: the soft light of the post on screen, behind everything. It keeps the last picture while there is none
- *  (a text post, another page), and a new one fades in over it. */
+/**
+ * Big screens: the soft light of the post on screen, behind everything. It keeps the last one while there is no picture
+ * (a text post, another page). One canvas of 96 × 54 px, stretched: a new post's light is mixed into it little by
+ * little, so no big layer is added, faded or drawn by React (owner 2026-12-25: the change was abrupt and heavy).
+ */
 const PostGlow: React.FC = () => {
     const post = usePostOnScreen()?.post;
     const src = post ? post.thumbUrl || post.imageUrl : undefined;
-    const [layers, setLayers] = useState<HTMLImageElement[]>([]);
+    const ref = useRef<HTMLCanvasElement>(null);
+    const shown = useRef<string>(undefined);
     useEffect(() => {
-        if (!src) return;
-        let alive = true;
-        const img = new Image();
-        img.onload = () => { if (alive) setLayers((l) => (l[l.length - 1]?.src === img.src ? l : [...l.slice(-1), img])); };
-        img.src = src;
-        return () => { alive = false; };
+        if (!src || src === shown.current) return;
+        let alive = true, frame = 0;
+        const timer = setTimeout(async () => {
+            const img = new Image();
+            img.decoding = 'async';
+            img.src = src;
+            // Decoded away from the page's own thread.
+            try { await img.decode(); } catch { return; }
+            const ctx = ref.current?.getContext('2d', { alpha: false });
+            const next = alive && img.naturalWidth ? lightOf(img) : null;
+            if (!ctx || !next) return;
+            const before = canvasOf(W, H);
+            before.getContext('2d')?.drawImage(ctx.canvas, 0, 0);
+            const first = !shown.current;
+            shown.current = src;
+            const start = performance.now();
+            let last = 0;
+            const step = (now: number) => {
+                const p = first ? 1 : Math.min(1, Math.max(0, now - start) / FADE_MS);
+                if (now - last >= STEP_MS || p === 1) {
+                    last = now;
+                    ctx.globalAlpha = 1;
+                    ctx.drawImage(before, 0, 0);
+                    ctx.globalAlpha = p * p * (3 - 2 * p);
+                    ctx.drawImage(next, 0, 0);
+                }
+                if (p < 1) frame = requestAnimationFrame(step);
+            };
+            frame = requestAnimationFrame(step);
+        }, shown.current ? SETTLE_MS : 0);
+        return () => { alive = false; clearTimeout(timer); cancelAnimationFrame(frame); };
     }, [src]);
-    // Once the new one covers it, the old one goes.
-    useEffect(() => {
-        if (layers.length < 2) return;
-        const timer = setTimeout(() => setLayers((l) => l.slice(-1)), 1000);
-        return () => clearTimeout(timer);
-    }, [layers]);
     return (
         <div aria-hidden="true" data-post-glow className="absolute inset-0 overflow-hidden pointer-events-none bg-black">
-            {layers.map((img) => <Light key={img.src} img={img} />)}
+            <canvas ref={ref} width={W} height={H} className="absolute inset-0 w-full h-full" />
         </div>
     );
 };

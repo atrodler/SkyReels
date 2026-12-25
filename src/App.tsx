@@ -17,6 +17,7 @@ const ProfileTab = React.lazy(() => import('./components/profile/ProfileTab'));
 const SideMenu = React.lazy(() => import('./components/app/SideMenu'));
 const NotificationsMenu = React.lazy(() => import('./components/notifications/NotificationsTab'));
 const DesktopFrame = React.lazy(() => import('./components/desktop/DesktopFrame'));
+const FullScreen = React.lazy(() => import('./components/desktop/FullScreen'));
 import LoginOverlay from './components/app/LoginOverlay';
 import MainHeader from './components/app/MainHeader';
 import { useKeyboardFrame } from './hooks/useKeyboardFrame';
@@ -363,7 +364,7 @@ const App: React.FC = () => {
     // An open chat is a screen of the Messages tab, not a drawer: the top buttons stay normal.
     // On a big screen the comments, the notifications and the Library are columns beside the page: nothing is behind them.
     const isAnyDrawerOpen = isMenuOpen || (isNotificationsOpen && !desktop) || isOtherDrawerOpen;
-    useDesktopKeys(desktop && !isAnyDrawerOpen, frame.toggleSound);
+    useDesktopKeys(desktop && !isAnyDrawerOpen, frame.toggleSound, () => { setIsFullScreenHeld(!isFocusLocked); setIsFocusLocked(!isFocusLocked); });
     // Settings opens from menus that resume the video as they close: keep it paused while Settings
     // is open, and resume it when Settings closes (any way: X, swipe, Escape, back) with nothing else open.
     // The Report drawer opens from the post menu the same way; a hashtag's menu pauses it too.
@@ -494,7 +495,7 @@ const App: React.FC = () => {
     return (
         <AppContextProvider actions={appActions} data={appData}>
         <HashRouter>
-            <div data-sound={isGlobalMuted ? "off" : "on"} style={{ ...keyboardFrame, ...frame.vars }} className={`flex flex-col h-[100dvh] w-full dark:bg-black bg-white font-sans text-white overflow-hidden ${desktop ? '' : 'md:max-w-md'} mx-auto relative shadow-none border-none`}>
+            <div data-sound={isGlobalMuted ? "off" : "on"} data-full={frame.full || undefined} style={{ ...keyboardFrame, ...frame.vars }} className={`flex flex-col h-[100dvh] w-full dark:bg-black bg-white font-sans text-white overflow-hidden ${desktop ? '' : 'md:max-w-md'} mx-auto relative shadow-none border-none`}>
                 {!isAuthenticated && <LoginOverlay onLoginSuccess={handleLoginSuccess} />}
 
                 {desktop && isAuthenticated && (
@@ -506,8 +507,9 @@ const App: React.FC = () => {
                         />
                     </Suspense>
                 )}
-                {isGlobalFocused && (
-                    <div className="absolute top-4 left-4 desk:left-[var(--stage-left)] desk-col z-[500] animate-fade-in pointer-events-auto">
+                {frame.full && <Suspense fallback={null}><FullScreen onLeave={leaveFullScreen} /></Suspense>}
+                {isGlobalFocused && !desktop && (
+                    <div className="absolute top-4 left-4 z-[500] animate-fade-in pointer-events-auto">
                         <button onClick={(e) => { e.stopPropagation(); setIsFocusLocked(false); setIsFullScreenHeld(false); if (!isUserPaused) setIsPaused(false); }} className={`w-9 h-9 rounded-xl flex items-center justify-center backdrop-blur-xl border transition-all duration-[800ms] ease-[cubic-bezier(0.32,0.72,0,1)] active:scale-90 relative overflow-hidden group ${isFocusLocked ? 'bg-blue-600/15 border-blue-400/15 shadow-[0_0_15px_rgba(59,130,246,0.25)]' : 'bg-white/5 border-white/5 opacity-50 hover:opacity-100'}`}>
                             <Cloud size={16} className={isFocusLocked ? 'text-blue-200' : 'text-white'} />
                         </button>
@@ -618,18 +620,18 @@ const App: React.FC = () => {
                                     <HomeFeed feed={homeFeed} isOnScreen={activeIndex === TAB.HOME} onUserClick={handleUserClick} onTagClick={handleHashtagClick} onQuoteClick={handleQuoteClick} />
                                 </div>
                             </div>
-                            <div inert={offScreen(TAB.SEARCH)} style={offScreen(TAB.SEARCH) ? RESTING_PAGE : undefined} className="min-w-full h-full snap-start snap-stop-always overflow-hidden z-20 desk:py-3 desk:pr-3">
+                            <div inert={offScreen(TAB.SEARCH)} style={offScreen(TAB.SEARCH) ? RESTING_PAGE : undefined} className="min-w-full h-full snap-start snap-stop-always overflow-hidden z-20 desk-page">
                                 <Suspense fallback={<div className="w-full h-full bg-black desk:bg-transparent" />}>
                                 <SearchTab ref={searchTabRef} isAuthenticated={isAuthenticated} isOnScreen={activeIndex === TAB.SEARCH} activeTab={searchActiveTab} onTabChange={setSearchActiveTab} shouldFocusSearch={shouldFocusSearch} onSearchFocusHandled={give.searchFocused} externalSearchQuery={externalSearchQuery} externalSearchPosts={externalSearchPosts} onExternalSearchHandled={give.externalSearchDone} onFeedClick={give.openFeedFromSearch} savedFeeds={feeds} isDrawerOpen={isAnyDrawerOpen} />
                                 </Suspense>
                             </div>
-                            <div inert={offScreen(TAB.ACTIVITY)} style={offScreen(TAB.ACTIVITY) ? RESTING_PAGE : undefined} className="min-w-full h-full snap-start snap-stop-always overflow-hidden z-20 desk:py-3 desk:pr-3">
+                            <div inert={offScreen(TAB.ACTIVITY)} style={offScreen(TAB.ACTIVITY) ? RESTING_PAGE : undefined} className="min-w-full h-full snap-start snap-stop-always overflow-hidden z-20 desk-page">
                                 <Suspense fallback={<div className="w-full h-full bg-black desk:bg-transparent" />}>
                                 <ActivityTab swipeRef={messagesSwipeRef} startChatWithUser={pendingChatUser} onChatStarted={give.chatStarted} onChatOpenChange={setIsChatOpen} onChatConvoChange={setActiveChatConvo} onUserClick={handleUserClick} isAuthenticated={isAuthenticated} activeConvoOverride={activeChatConvo} />
                                 </Suspense>
                             </div>
                             {/* `relative`: an open post fills this page, not the whole app. */}
-                            <div inert={offScreen(TAB.PROFILE)} style={offScreen(TAB.PROFILE) ? RESTING_PAGE : undefined} className="relative min-w-full h-full snap-start snap-stop-always overflow-hidden z-20 desk:py-3 desk:pr-3">
+                            <div inert={offScreen(TAB.PROFILE)} style={offScreen(TAB.PROFILE) ? RESTING_PAGE : undefined} className="relative min-w-full h-full snap-start snap-stop-always overflow-hidden z-20 desk-page">
                                 <Suspense fallback={<div className="w-full h-full bg-black desk:bg-transparent" />}>
                                 <ProfileTab
                                     swipeRef={profileSwipeRef}

@@ -314,7 +314,9 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
     }, [selectedPost]);
 
     useEffect(() => {
-        if (selectedPost && activeList.length > 0) {
+        // Also with nothing in this profile's list (or not read yet): the post is shown alone, first and only. It kept the
+        // place of the last post seen in another profile, and nothing showed (from the Library, owner 2026-12-25).
+        if (selectedPost) {
             const index = activeList.findIndex(p => p.id === selectedPost.id);
             if (index === -1) setProfileFeedIndex(0);
             else {
@@ -601,7 +603,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
                 {...pullHandlers}
             >
                 {/* Header Toolbar */}
-                <div data-profile-bar data-glass={barIsGlass || undefined} className={`flex items-start justify-between px-3 pt-[7px] sticky top-0 z-[160] h-[52px] transition-colors duration-300 ${barIsGlass ? 'bg-[#050505]/[0.88] backdrop-blur-xl' : 'bg-transparent'} ${isFocusLocked ? 'opacity-0 pointer-events-none' : 'opacity-100 pointer-events-auto'}`}>
+                <div data-profile-bar data-glass={barIsGlass || undefined} className={`flex items-start justify-between px-3 pt-[7px] sticky top-0 z-[160] h-[52px] transition-colors duration-300 ${barIsGlass ? 'bg-[#050505]/[0.88] backdrop-blur-xl' : 'bg-transparent'} ${isFocusLocked ? 'opacity-0 pointer-events-none' : `opacity-100 pointer-events-auto ${barIsGlass ? '' : 'desk:pointer-events-none'}`}`}>
                     <div aria-hidden data-bar-glow className={`absolute inset-0 overflow-hidden -z-10 pointer-events-none transition-opacity duration-300 ${barIsGlass ? 'opacity-[0.28]' : 'opacity-0'}`}>
                         {/* The glow's own height, so the strip shows its top part as it is (the patches are placed in % of it). */}
                         {!banner && <ProfileGlow glow={glow} height={glowHeight} strip />}
@@ -640,7 +642,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
 
                     {/* mr-[48px]: one grid step left of the notifications button (MainHeader), drawn above this toolbar. */}
                     <div className="flex items-center gap-2 flex-shrink-0 min-w-[88px] justify-end">
-                        <button onClick={() => onOpenProfileMenu?.(user)} aria-label="Profile options" className={`mr-[48px] desk:mr-0 w-[40px] h-[40px] flex items-center justify-center rounded-full bg-black/60 backdrop-blur-3xl border border-white/20 text-white hover:bg-white/10 transition-all shadow-2xl ${isDrawerOpen ? OUT_OF_FOCUS_CLASS : ''}`}>
+                        <button onClick={() => onOpenProfileMenu?.(user)} aria-label="Profile options" className={`mr-[48px] desk:mr-0 w-[40px] h-[40px] flex items-center justify-center rounded-full bg-black/60 backdrop-blur-3xl border border-white/20 text-white hover:bg-white/10 transition-all shadow-2xl ${isDrawerOpen ? OUT_OF_FOCUS_CLASS : 'desk:pointer-events-auto'}`}>
                             <Icons.MoreHorizontal size={20} />
                         </button>
                     </div>

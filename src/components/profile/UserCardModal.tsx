@@ -403,6 +403,7 @@ const UserCardModal: React.FC<UserCardModalProps> = ({ user, onClose, onOpenProf
                         onBioTagClick={onTagClick ? (tag) => onTagClick(tag, internalUser) : undefined}
                         onOpenIdentity={() => onOpenIdentityDetails?.(internalUser)}
                         onAvatarClick={() => handleExpandToProfile()}
+                        opensProfile={desktop}
                         onPostsClick={() => handleExpandToProfile()}
                         onFollowersClick={() => onOpenFollows ? onOpenFollows('followers', internalUser) : handleExpandToProfile()}
                         onFollowingClick={() => onOpenFollows ? onOpenFollows('following', internalUser) : handleExpandToProfile()}

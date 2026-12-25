@@ -184,7 +184,9 @@ const FeedItem: React.FC<FeedItemProps> = ({
     const playbackRate: number = isStoryMode ? 1 : (settings?.playbackRate ?? 1);
     // A big screen shows a photo whole: its card has the photo's own shape, so there is nothing to pan (owner 2026-12-25).
     const wholePhoto = desktop && !isStoryMode && !!activePost && !activePost.videoUrl && !!activePost.imageUrl;
-    const fit: 'cover' | 'contain' = wholePhoto || settings?.videoFit === 'contain' ? 'contain' : (objectFit as 'cover' | 'contain');
+    // Full screen on a big screen is the whole window with only the media in it (owner 2026-12-25, docs/specs/desktop.md).
+    const isWindowFull = desktop && isFocusLocked;
+    const fit: 'cover' | 'contain' = wholePhoto || isWindowFull || settings?.videoFit === 'contain' ? 'contain' : (objectFit as 'cover' | 'contain');
     // The photo's small copy when it has enough pixels for this screen (utils/imageSize.ts): same look, less memory.
     const photoSrc = activePost && !activePost.videoUrl ? feedImageSrc(activePost.imageUrl, activePost.thumbUrl, activePost.aspectRatio, fit) : activePost?.imageUrl;
     // A picture already loaded in this visit (a thread's next post, seen beside it while sliding) is shown from the
@@ -232,7 +234,9 @@ const FeedItem: React.FC<FeedItemProps> = ({
     const { isHolding, pendingPause, pressHandlers } = usePostPress({
         isActive, isPaused, isFocusLocked,
         tapToggles: !isStoryMode && !!activePost && (!!activePost.videoUrl || isTextOnly) && !isScrubbing,
-        canFullScreen: !wholePhoto,
+        canFullScreen: !isWindowFull,
+        lockAtOnce: desktop,
+        tapLeaves: !desktop || wholePhoto,
         onTogglePause, onDoubleTap: handleDoubleTapLike, onSetFullScreen: setIsFullScreenHeld, onToggleFocusLock: setIsFocusLocked,
     });
 
@@ -415,16 +419,15 @@ const FeedItem: React.FC<FeedItemProps> = ({
     }, [desktop, isActive, activePost?.id]);
 
     /** Big screens: the shape the post had before this one of its thread, kept by its text posts. */
-    const lastStageRef = useRef<{ id: string; shape: number; below: boolean } | null>(null);
-    /** Big screens: full screen's light is only there once it was used (its blurs weigh even while hidden). */
-    const auraUsedRef = useRef(false);
+    const lastStageRef = useRef<{ id: string; shape: number } | null>(null);
 
     if (!activePost) return null;
 
     const isFocused = isHolding || isFocusLocked;
-    if (isFocused) auraUsedRef.current = true;
-    const hasAura = !desktop || auraUsedRef.current;
+    /** The phone's full screen: the picture in a box with a coloured light around it. */
+    const isBoxed = isFocused && !desktop;
     const shouldHideOverlay = hideOverlay || isFocused || isScrubbing;
+    const shouldHideControls = hideOverlay || isBoxed || isScrubbing;
 
     const currentAR = aspectRatio || (isTextOnly ? 0.8 : 9 / 16);
     /** The post's box in full screen: its whole picture, 12 px from the edges. */
@@ -435,7 +438,7 @@ const FeedItem: React.FC<FeedItemProps> = ({
         return { w, h };
     };
     const getContainerStyle = () => {
-        if (!isFocused) return { width: '100%', height: '100%' };
+        if (!isBoxed) return { width: '100%', height: '100%' };
         const { w, h } = focusSize();
         return { width: `${w}px`, height: `${h}px` };
     };
@@ -469,19 +472,14 @@ const FeedItem: React.FC<FeedItemProps> = ({
     const focusTransition = `all 600ms ${FOCUS_EASE}`;
 
     // Big screens: the card has its picture's own shape; a text post and an upright video the phone's 9:16. The words
-    // stay over an upright picture and go under the others (a carousel: the same for all its photos).
+    // are always over it (owner 2026-12-25), so it never gets too thin for them: a very long picture has black at its sides.
     const pictureShape = aspectRatio || activePost.aspectRatio || 1;
     const ownShape = isTextOnly ? 9 / 16
-        : wholePhoto ? Math.min(5, Math.max(0.2, pictureShape))
-        : (activePost.aspectRatio || aspectRatio || 0) > 1.05 ? Math.min(activePost.aspectRatio || aspectRatio || 0, 2.4) : 9 / 16;
-    const upright = (r?: number | null) => !!r && r >= 0.5 && r <= 0.85;
-    const ownBelow = wholePhoto ? !(photoCount ? (activePost.imageRatios ?? [null]).every(upright) : upright(pictureShape)) : ownShape > 1.05;
-    // A thread's text post keeps the shape of the post shown before it (owner 2026-12-25: one movement less), unless its
-    // words would not fit in it (a very long or very tall photo).
-    const kept = isTextOnly && thread && lastStageRef.current?.id === initialPost.id && lastStageRef.current.shape >= 0.5 && lastStageRef.current.shape <= 2.4 ? lastStageRef.current : null;
-    const stageShape = kept?.shape ?? ownShape;
-    const wordsBelow = desktop && (kept?.below ?? ownBelow);
-    if (desktop && !isTextOnly) lastStageRef.current = { id: initialPost.id, shape: ownShape, below: ownBelow };
+        : wholePhoto ? Math.min(2.6, Math.max(0.45, pictureShape))
+        : (activePost.aspectRatio || aspectRatio || 0) > 1.05 ? Math.min(activePost.aspectRatio || aspectRatio || 0, 2.6) : 9 / 16;
+    // A thread's text post keeps the shape of the post shown before it (owner 2026-12-25: one movement less).
+    const stageShape = isTextOnly && thread && lastStageRef.current?.id === initialPost.id ? lastStageRef.current.shape : ownShape;
+    if (desktop && !isTextOnly) lastStageRef.current = { id: initialPost.id, shape: ownShape };
 
     /** A text post's middle (also a thread's neighbour post): its words as big as fit, in the style chosen in
      *  Settings (owner 2026-12-15, docs/specs/feed.md "Text-only posts"). Under them: the author line, and the
@@ -498,8 +496,8 @@ const FeedItem: React.FC<FeedItemProps> = ({
             background={settings?.textBackground}
             width={containerDimensions.width}
             height={containerDimensions.height}
-            bottom={wordsBelow ? 24 : TEXT_POST_BOTTOM + bottomOffset + quoteRoom(p)}
-            focus={live && isFocused ? focusSize() : null}
+            bottom={TEXT_POST_BOTTOM + bottomOffset + quoteRoom(p)}
+            focus={!live || !isFocused ? null : desktop ? { w: containerDimensions.width, h: containerDimensions.height } : focusSize()}
             onHandleClick={live ? handleInTextHandleClick : undefined}
             onTagClick={live ? handleInTextTagClick : undefined}
         />
@@ -561,7 +559,7 @@ const FeedItem: React.FC<FeedItemProps> = ({
             ratios={activePost.imageRatios}
             alts={activePost.imageAlts}
             isActive={isActive}
-            isFocused={isFocused}
+            isFocused={isBoxed}
             onImageLoad={handleGalleryLoad}
             onActiveShape={setAspectRatio}
             fit={fit}
@@ -576,7 +574,7 @@ const FeedItem: React.FC<FeedItemProps> = ({
         <div
             data-photo-frame
             className="absolute pointer-events-none will-change-transform"
-            style={{ left: '50%', top: '50%', width: photoFrame.width, height: photoFrame.height, aspectRatio: photoFrame.ratio, transform: `translate(-50%, -50%) scale(${isFocused ? photoFrame.scale : 1})`, transition: `transform 600ms ${FOCUS_EASE}` }}
+            style={{ left: '50%', top: '50%', width: photoFrame.width, height: photoFrame.height, aspectRatio: photoFrame.ratio, transform: `translate(-50%, -50%) scale(${isBoxed ? photoFrame.scale : 1})`, transition: `transform 600ms ${FOCUS_EASE}` }}
         >
             <img
                 // Its own element per thread post, so each one has its own pan (carried on from
@@ -622,7 +620,7 @@ const FeedItem: React.FC<FeedItemProps> = ({
     const info = (
         <PostInfo
             post={activePost} isActive={isActive} isNearActive={isNearActive} isStoryMode={isStoryMode} isTextOnly={isTextOnly}
-            hidden={shouldHideOverlay} bottomOffset={bottomOffset} below={wordsBelow}
+            hidden={shouldHideOverlay} bottomOffset={bottomOffset}
             onUserClick={onUserClick} onHandleClick={handleInTextHandleClick} onTagClick={handleInTextTagClick}
         />
     );
@@ -655,10 +653,10 @@ const FeedItem: React.FC<FeedItemProps> = ({
                     className={`relative flex items-center justify-center transition-all overflow-visible will-change-[width,height,transform]`}
                     style={{ ...getContainerStyle(), transition: focusTransition }}
                 >
-                    {hasAura && <FocusAura kind="behind" style={focusBoxStyle} transition={focusTransition} isFocused={isFocused} />}
+                    {!desktop && <FocusAura kind="behind" style={focusBoxStyle} transition={focusTransition} isFocused={isFocused} />}
 
                     {/* Content Layer */}
-                    <div className={`relative z-10 overflow-hidden bg-black transition-all flex items-center justify-center w-full h-full will-change-[border-radius,box-shadow,transform] ${isFocused ? 'rounded-[28px] shadow-[0_40px_160px_rgba(0,0,0,1)]' : 'rounded-none shadow-none'}`} style={{ transition: focusTransition }}>
+                    <div className={`relative z-10 overflow-hidden bg-black transition-all flex items-center justify-center w-full h-full will-change-[border-radius,box-shadow,transform] ${isBoxed ? 'rounded-[28px] shadow-[0_40px_160px_rgba(0,0,0,1)]' : 'rounded-none shadow-none'}`} style={{ transition: focusTransition }}>
                         {/* A thread's neighbour posts, beside this one while it slides (only their middle). */}
                         {thread && thread.posts.length > 1 && isActive && ([-1, 1] as const).map((dir) => hasThreadPost(dir) && (
                             <div key={`${thread.posts[threadAt + dir].id}`} aria-hidden="true" data-thread-peek={dir} className="absolute inset-0 flex items-center justify-center pointer-events-none overflow-hidden"
@@ -674,7 +672,7 @@ const FeedItem: React.FC<FeedItemProps> = ({
                         </div>
                     </div>
 
-                    {hasAura && <FocusAura kind="border" style={focusBoxStyle} transition={focusTransition} isFocused={isFocused} />}
+                    {!desktop && <FocusAura kind="border" style={focusBoxStyle} transition={focusTransition} isFocused={isFocused} />}
                 </div>
             </div>
 
@@ -682,7 +680,7 @@ const FeedItem: React.FC<FeedItemProps> = ({
                 <ThreadPill
                     count={thread.posts.length} index={threadAt}
                     photos={activePost.images && activePost.images.length > 1 ? activePost.images.length : 0} photoIndex={galleryIndex}
-                    inHeader={galleryCounterInHeader || desktop} isFocused={isFocused}
+                    inHeader={galleryCounterInHeader || desktop} isFocused={isBoxed}
                 />
             )}
 
@@ -693,21 +691,21 @@ const FeedItem: React.FC<FeedItemProps> = ({
             {/* Not over a text post's words (they end above the author line; the shade greyed their last lines). */}
             {/* The bottom shade, one and the same on every post, text posts too (owner 2026-12-17: the shorter one
                 text posts had ended in a hard edge). */}
-            {!wordsBelow && <div data-bottom-shade className={`absolute bottom-0 left-0 right-0 h-1/3 bg-gradient-to-t from-black/80 via-black/30 to-transparent pointer-events-none z-40 transition-opacity duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] ${shouldHideOverlay ? 'opacity-0' : 'opacity-100'}`} />}
+            <div data-bottom-shade className={`absolute bottom-0 left-0 right-0 h-1/3 desk:h-[max(34%,min(100%,210px))] bg-gradient-to-t from-black/80 via-black/30 to-transparent pointer-events-none z-40 transition-opacity duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] ${shouldHideOverlay ? 'opacity-0' : 'opacity-100'}`} />
 
-            <div className={`absolute inset-0 pointer-events-none z-50 transition-opacity duration-200 ${shouldHideOverlay ? 'opacity-0' : 'opacity-100'}`}>
+            <div className={`absolute inset-0 pointer-events-none z-50 transition-opacity duration-200 ${shouldHideControls ? 'opacity-0' : 'opacity-100'}`}>
                 {activePost.videoUrl && (isPaused || pendingPause) && (
-                    <PausedControls hidden={shouldHideOverlay} isMuted={isMuted} onPlay={onTogglePause} onToggleMute={() => setIsGlobalMuted(!isGlobalMuted)} />
+                    <PausedControls hidden={shouldHideControls} isMuted={isMuted} onPlay={onTogglePause} onToggleMute={() => setIsGlobalMuted(!isGlobalMuted)} />
                 )}
 
                 {!desktop && actions}
-                {!wordsBelow && info}
+                {!isWindowFull && info}
             </div>
 
             {!isStoryMode && activePost.videoUrl && (
                 <VideoTimeBar
                     barRef={scrub.progressContainerRef} video={videoRef.current} progress={scrub.videoProgress}
-                    isScrubbing={isScrubbing} tooltipX={scrub.scrubTooltipX} isFocused={isFocused} bottomOffset={bottomOffset}
+                    isScrubbing={isScrubbing} tooltipX={scrub.scrubTooltipX} isFocused={isBoxed} bottomOffset={bottomOffset}
                     onScrubStart={scrub.handleScrubStart}
                 />
             )}
@@ -721,8 +719,9 @@ const FeedItem: React.FC<FeedItemProps> = ({
         </div>
     );
     return desktop
-        ? <PostStage shape={stageShape} below={wordsBelow} isActive={isActive} actions={actions} info={info} stepRef={stageStepRef}
-            side={photoCount > 1 || (thread && thread.posts.length > 1) ? { canGo: canGoSide, onGo: goSide, hidden: isFocused } : undefined}>{card}</PostStage>
+        ? <PostStage shape={stageShape} isActive={isActive} actions={actions} stepRef={stageStepRef}
+            onFullScreen={isFocused ? undefined : () => { setIsFullScreenHeld(true); setIsFocusLocked(true); }}
+            side={photoCount > 1 || (thread && thread.posts.length > 1) ? { canGo: canGoSide, onGo: goSide } : undefined}>{card}</PostStage>
         : card;
 };
 

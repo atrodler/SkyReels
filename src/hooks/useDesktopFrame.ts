@@ -23,7 +23,9 @@ export function useDesktopFrame({ pagerRef, page }: { pagerRef: RefObject<HTMLDi
     const setCompact = (v: boolean) => { if (roomy) { setChosen(v); saveCompact(v); } else setUnfolded(!v); };
     const { isCommentDrawerOpen, isNotificationsOpen, isLibraryDrawerOpen, selectedPost } = useUIState();
     const { setCommentDrawerOpen, setIsNotificationsOpen, setIsLibraryDrawerOpen, setSelectedPost, setCommentFocus, setIsGlobalMuted } = useStoreSetters();
-    const { isGlobalMuted } = usePlayback();
+    const { isGlobalMuted, isFocusLocked } = usePlayback();
+    /** Full screen: the pages take the whole window; the menu and the right column wait hidden (`[data-full]`, src/index.css). */
+    const full = desktop && isFocusLocked;
 
     // The pages stay in place when their width changes (the window, a panel on the right).
     const pageRef = useRef(page);
@@ -68,14 +70,14 @@ export function useDesktopFrame({ pagerRef, page }: { pagerRef: RefObject<HTMLDi
 
     const panelOpen = desktop && (isCommentDrawerOpen || isNotificationsOpen || isLibraryDrawerOpen);
     const [panelPx, setPanelPx] = useState(() => readWidth('panel', SIDE_PANEL));
-    const left = desktop ? EDGE + (roomy && !compact ? SIDEBAR_FULL : SIDEBAR_COMPACT) + EDGE : 0;
+    const left = full ? 0 : desktop ? EDGE + (roomy && !compact ? SIDEBAR_FULL : SIDEBAR_COMPACT) + EDGE : 0;
     /** What the column on the right can't take: the menu and a readable page (a narrow screen: it opens over the page). */
     const kept = beside ? left + PAGE_MIN + EDGE : left + EDGE;
     const panelWidth = `max(${SIDE_PANEL_MIN}px, min(${panelPx}px, calc(100vw - ${kept}px)))`;
-    const right = panelOpen && beside ? `calc(${panelWidth} + ${EDGE}px)` : '0px';
+    const right = panelOpen && beside && !full ? `calc(${panelWidth} + ${EDGE}px)` : '0px';
     const contentRef = useRef<HTMLDivElement>(null);
     const parts = (selector: string) => [...document.querySelectorAll<HTMLElement>(selector)];
-    const panel = panelOpen ? {
+    const panel = panelOpen && !full ? {
         width: () => parts('[data-side-panel]').find((el) => el.getBoundingClientRect().right <= window.innerWidth)?.offsetWidth ?? panelPx,
         max: () => window.innerWidth - kept,
         onDrag: (px: number) => {
@@ -95,7 +97,7 @@ export function useDesktopFrame({ pagerRef, page }: { pagerRef: RefObject<HTMLDi
         },
     } : null;
     return {
-        desktop, compact, setCompact, foldMenu: () => setUnfolded(false), isGlobalMuted, contentRef, panel,
+        desktop, full, compact, setCompact, foldMenu: () => setUnfolded(false), isGlobalMuted, contentRef, panel,
         contentStyle: (desktop ? { marginLeft: left, marginRight: right } : undefined) as React.CSSProperties | undefined,
         toggleSound: () => setIsGlobalMuted(!isGlobalMuted),
         /** For what is placed by hand over the pages (a quoted post, a page's own back button) and the right column. */

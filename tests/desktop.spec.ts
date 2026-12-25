@@ -120,7 +120,7 @@ test('the Library is a column at the far right: the page goes on beside it', asy
   await expect(library).toHaveCount(0);
 });
 
-test('a photo is always whole: no pan, no full screen', async ({ page }) => {
+test('a photo is always whole: no pan; holding it opens it in full screen, a click closes it', async ({ page }) => {
   await openApp(page);
   const img = activePost(page).locator('[data-photo-frame] img');
   await page.waitForTimeout(400);
@@ -131,10 +131,149 @@ test('a photo is always whole: no pan, no full screen', async ({ page }) => {
   await expect(img).not.toHaveClass(/photo-pan/);
   await page.mouse.move(card.x + card.width / 2, card.y + 200);
   await page.mouse.down();
-  await page.waitForTimeout(1800);
+  await expect(page.locator('[data-full-control]')).toBeVisible();
   await page.mouse.up();
+  await page.waitForTimeout(300);
+  await expect(page.locator('[data-full-control]')).toBeVisible();
+  await page.mouse.click(400, 300);
+  await expect(page.locator('[data-full-control]')).toHaveCount(0);
   await expect(activeStage(page).getByRole('button', { name: 'More options' })).toBeVisible();
-  await expect(page.locator('div[class*="z-[500]"]')).toHaveCount(0);
+});
+
+test('full screen: the whole window, only the picture and its arrows; Escape leaves', async ({ page }) => {
+  await openApp(page);
+  await page.keyboard.press('ArrowDown');
+  await page.waitForTimeout(700);
+  await page.keyboard.press('ArrowDown');
+  await expect(activeStage(page).getByText('A gallery with three images.')).toBeInViewport();
+  await page.waitForTimeout(500);
+  const before = (await activeStage(page).locator('[data-post-card]').boundingBox())!;
+  await page.mouse.move(before.x + 100, before.y + 100);
+  await activeStage(page).getByRole('button', { name: 'Full screen' }).click();
+  const size = () => page.evaluate(() => [window.innerWidth, window.innerHeight]);
+  const card = activeStage(page).locator('[data-post-card]');
+  await expect.poll(async () => { const b = (await card.boundingBox())!, [w, h] = await size(); return [b.x, b.y, b.width - w, b.height - h].map(Math.round); }).toEqual([0, 0, 0, 0]);
+  await expect(page.locator('[data-sidebar]')).toBeHidden();
+  await expect(activeStage(page).getByRole('button', { name: 'More options' })).toBeHidden();
+  await expect(activeStage(page).getByText('A gallery with three images.')).toHaveCount(0);
+  await page.mouse.move(300, 300);
+  await activeStage(page).getByRole('button', { name: 'Next photo' }).click();
+  await expect(activeStage(page).locator('[aria-label="Photo 2 of 3"]')).toBeVisible();
+  // The mouse still for a moment: only the picture.
+  await expect(page.locator('html')).toHaveAttribute('data-idle', '', { timeout: 6000 });
+  await page.mouse.move(400, 400);
+  await expect(page.locator('html')).not.toHaveAttribute('data-idle', '');
+  await page.getByRole('button', { name: 'Exit full screen' }).click();
+  await expect(page.locator('[data-sidebar]')).toBeVisible();
+  await expect.poll(async () => Math.round((await card.boundingBox())!.y)).toBeGreaterThanOrEqual(60);
+  await page.keyboard.press('f');
+  await expect(page.locator('[data-sidebar]')).toBeHidden();
+  await page.waitForTimeout(300);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('[data-sidebar]')).toBeVisible();
+});
+
+test('the buttons at the side stay put with or without the arrows of a carousel; Play and Mute at the top of a paused video', async ({ page }) => {
+  await mockBluesky(page, { trueShapes: true });
+  const pics = (n: number) => ({ $type: 'app.bsky.embed.images#view', images: Array.from({ length: n }, () => ({ thumb: 'https://img.mock.test/portrait.svg', fullsize: 'https://img.mock.test/portrait.svg', alt: '', aspectRatio: { width: 900, height: 1600 } })) });
+  const video = { $type: 'app.bsky.embed.video#view', cid: 'bafyreidfayvfuwqa7qlnopdjiqrxzs6blmoeu4rujcjtnci5beludirz2a', playlist: 'https://video.bsky.app/watch/clip/playlist.m3u8', thumbnail: 'https://img.mock.test/v.svg', aspectRatio: { width: 9, height: 16 } };
+  await page.route(/app\.bsky\.feed\.(getTimeline|getFeed)\b/, (r) => r.fulfill(reply({ feed: [mockPost('one', ALICE, 'One photo.', pics(1)), mockPost('three', ALICE, 'Three photos.', pics(3)), mockPost('clip', ALICE, 'A video.', video)].map((post) => ({ post })) })));
+  await page.goto('/');
+  await expect(activePost(page).getByText('One photo.')).toBeVisible();
+  await page.waitForTimeout(1000);
+  const like = async () => (await activeStage(page).getByRole('button', { name: 'More options' }).boundingBox())!;
+  const one = await like();
+  await page.keyboard.press('ArrowDown');
+  await expect(activeStage(page).getByText('Three photos.')).toBeInViewport();
+  await page.waitForTimeout(700);
+  expect(await like()).toEqual(one);
+  const next = (await activeStage(page).getByRole('button', { name: 'Next photo' }).boundingBox())!, down = (await activeStage(page).getByRole('button', { name: 'Next post' }).boundingBox())!;
+  expect(next.y).toBeGreaterThan(down.y + down.height);
+  expect(next.y + next.height).toBeLessThanOrEqual(one.y + 4);
+  await page.keyboard.press('ArrowDown');
+  await expect(activeStage(page).getByText('A video.')).toBeInViewport();
+  await page.waitForTimeout(700);
+  await page.keyboard.press(' ');
+  const card = (await activeStage(page).locator('[data-post-card]').boundingBox())!;
+  await page.waitForTimeout(500);
+  expect(Math.round((await activeStage(page).getByRole('button', { name: 'Play' }).boundingBox())!.y - card.y)).toBe(12);
+});
+
+test('a post opened from the Library after seeing another profile far down', async ({ page }) => {
+  await mockBluesky(page, { trueShapes: true, library: true });
+  // Bob has many posts; the signed-in account none.
+  const many = Array.from({ length: 9 }, (_, i) => ({ post: mockPost(`b${i}`, BOB, `Bob's post ${i}.`, { $type: 'app.bsky.embed.images#view', images: [{ thumb: 'https://img.mock.test/portrait.svg', fullsize: 'https://img.mock.test/portrait.svg', alt: '', aspectRatio: { width: 900, height: 1600 } }] }) }));
+  await page.route(/app\.bsky\.feed\.getAuthorFeed/, (r) => r.fulfill(reply({ feed: decodeURIComponent(r.request().url()).includes(ALICE.did) || r.request().url().includes(ALICE.handle) ? [] : many })));
+  await page.goto('/');
+  await expect(activePost(page).getByText('A portrait photo with a caption')).toBeVisible();
+  await page.waitForTimeout(1000);
+  await activeStage(page).locator('img[alt="User"]').click();
+  await page.locator('[data-user-card] [data-profile-avatar]').click();
+  await expect(page.locator('[data-profile-tab-content]')).toBeInViewport();
+  await page.waitForTimeout(400);
+  await page.locator('[data-profile-tile]').nth(6).click();
+  await expect(activeStage(page).getByText("Bob's post 6.")).toBeInViewport();
+  await row(page, 'profile').click();
+  await expect(page.getByText("Bob's post 6.")).toHaveCount(0);
+  await row(page, 'Saved').click();
+  await page.locator('[data-library-tile]').first().click();
+  await expect(page.locator('[data-library]')).toBeInViewport();
+  await expect(activeStage(page).getByText('A portrait photo with a caption')).toBeInViewport();
+});
+
+test('the profile card says its photo opens the full profile, where the whole name row opens the identity', async ({ page }) => {
+  await openApp(page);
+  await activeStage(page).locator('img[alt="User"]').click();
+  await expect(page.locator('[data-user-card] [data-open-profile-hint]')).toBeVisible();
+  await page.locator('[data-user-card] [data-profile-avatar]').click();
+  await expect(page.locator('[data-profile-tab-content]')).toBeInViewport();
+  await page.waitForTimeout(500);
+  const pill = await box(page, '[data-profile-name-row] [data-username-pill]');
+  // Every corner of it answers, not only its bottom.
+  for (const [dx, dy] of [[3, 3], [pill.width - 4, 3], [3, pill.height - 3], [pill.width / 2, 2]]) {
+    expect(await page.evaluate(([x, y]) => !!document.elementFromPoint(x, y)?.closest('[data-profile-name-row]'), [pill.x + dx, pill.y + dy])).toBe(true);
+  }
+});
+
+test('the composer takes a picture and records a video with the computer\'s camera', async ({ page }) => {
+  await page.addInitScript(() => {
+    const camera = (id: string, label: string) => ({ deviceId: id, groupId: '', kind: 'videoinput', label, toJSON: () => ({}) });
+    const devices = {
+      getUserMedia: async () => {
+        const c = document.createElement('canvas');
+        c.width = 640; c.height = 360;
+        const ctx = c.getContext('2d')!;
+        setInterval(() => { ctx.fillStyle = `hsl(${Date.now() / 20 % 360} 70% 50%)`; ctx.fillRect(0, 0, 640, 360); }, 50);
+        return c.captureStream(20);
+      },
+      enumerateDevices: async () => [camera('a', 'Webcam'), camera('b', 'USB camera')],
+    };
+    Object.defineProperty(navigator, 'mediaDevices', { value: devices });
+  });
+  await openApp(page);
+  await row(page, 'new').click();
+  await page.locator('[data-start-photo]').click();
+  const camera = page.locator('[data-camera]');
+  await expect(camera.getByRole('combobox', { name: 'Camera' }).locator('option')).toHaveText(['Webcam', 'USB camera']);
+  // Escape closes the camera only.
+  await page.keyboard.press('Escape');
+  await expect(camera).toHaveCount(0);
+  await page.locator('[data-start-photo]').click();
+  await camera.getByRole('button', { name: 'Shoot' }).click();
+  await camera.getByRole('button', { name: 'Try again' }).click();
+  await camera.getByRole('button', { name: 'Shoot' }).click();
+  await camera.getByRole('button', { name: 'Use picture' }).click();
+  await expect(page.locator('[data-composer] img[src^="blob:"]')).toBeVisible();
+  // The same with a video, in a composer started again.
+  await page.reload();
+  await expect(activePost(page)).toBeVisible();
+  await row(page, 'new').click();
+  await page.locator('[data-start-record]').click();
+  await camera.getByRole('button', { name: 'Start recording' }).click();
+  await page.waitForTimeout(1500);
+  await camera.getByRole('button', { name: 'Stop recording' }).click();
+  await camera.getByRole('button', { name: 'Use video' }).click();
+  await expect(page.locator('[data-composer] video')).toBeVisible();
 });
 
 test('leaving a page in full screen leaves full screen', async ({ page }) => {
@@ -148,12 +287,14 @@ test('leaving a page in full screen leaves full screen', async ({ page }) => {
   const card = (await activeStage(page).locator('[data-post-card]').boundingBox())!;
   await page.mouse.move(card.x + card.width / 2, card.y + 200);
   await page.mouse.down();
-  await expect(page.locator('div[class*="z-[500]"]')).toBeVisible();
-  await page.waitForTimeout(2500);
+  await expect(page.locator('[data-full-control]')).toBeVisible();
   await page.mouse.up();
-  await expect(page.locator('div[class*="z-[500]"]')).toBeVisible();
+  await page.waitForTimeout(400);
+  await expect(page.locator('[data-full-control]')).toBeVisible();
+  // The menu waits hidden: the page changes with the keyboard's way out, or from outside.
+  await page.keyboard.press('Escape');
   await row(page, 'explore').click();
-  await expect(page.locator('div[class*="z-[500]"]')).toHaveCount(0);
+  await expect(page.locator('[data-full-control]')).toHaveCount(0);
   await expect(page.getByRole('tablist', { name: 'Discover' })).toBeInViewport();
   await expect.poll(() => page.locator('[data-explore-header]').evaluate((el) => getComputedStyle(el.parentElement!).opacity)).toBe('1');
 });
@@ -293,8 +434,12 @@ test('next / previous, the wheel and the arrow keys change post; a wide photo ke
   await page.waitForTimeout(500);
   const card = (await activeStage(page).locator('[data-post-card]').boundingBox())!;
   expect(card.width / card.height).toBeGreaterThan(1.5);
-  const words = (await activeStage(page).locator('[data-post-below]').boundingBox())!;
-  expect(words.y).toBeGreaterThanOrEqual(card.y + card.height);
+  // The author, the words and the pill are inside the picture, also a wide one (owner 2026-12-25).
+  for (const part of ['[data-username-pill]', '[data-social-pill]']) {
+    const b = (await activeStage(page).locator(part).boundingBox())!;
+    expect(b.x).toBeGreaterThanOrEqual(card.x);
+    expect(b.y + b.height).toBeLessThanOrEqual(card.y + card.height);
+  }
   // The arrows never touch the buttons under them.
   const down = (await page.getByRole('button', { name: 'Next post' }).boundingBox())!;
   const more = (await activeStage(page).getByRole('button', { name: 'More options' }).boundingBox())!;
@@ -321,7 +466,7 @@ test('a carousel moves with its arrows and the keyboard', async ({ page }) => {
   const arrow = (await activeStage(page).getByRole('button', { name: 'Next photo' }).boundingBox())!;
   const like = (await activeStage(page).getByRole('button', { name: 'More options' }).boundingBox())!;
   expect(arrow.x).toBeGreaterThan(card.x + card.width);
-  expect(arrow.x + arrow.width).toBeLessThanOrEqual(like.x);
+  expect(arrow.y + arrow.height).toBeLessThanOrEqual(like.y + 4);
   await activeStage(page).getByRole('button', { name: 'Next photo' }).click();
   await expect(photo(2)).toBeVisible();
   await page.waitForTimeout(400);
@@ -478,4 +623,13 @@ test('a phone, also on its side, keeps the phone layout', async ({ page }) => {
   await page.setViewportSize({ width: 900, height: 420 });
   await expect(page.locator('div[class*="z-[66]"]')).toBeVisible();
   await expect(page.locator('[data-sidebar]')).toHaveCount(0);
+});
+
+test('feed details keeps its glass: what is behind does not show through', async ({ page }) => {
+  await openApp(page);
+  await row(page, 'feeds').click();
+  await page.getByRole('button', { name: 'Feed info' }).first().click();
+  const sheet = page.getByRole('dialog', { name: 'Feed details' });
+  await expect(sheet).toBeInViewport();
+  expect(await sheet.evaluate((el) => getComputedStyle(el).backdropFilter)).toContain('blur');
 });

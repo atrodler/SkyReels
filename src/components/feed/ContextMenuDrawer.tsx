@@ -147,15 +147,17 @@ const PlaybackControls: React.FC<{ kind: PostKind; onFullScreen: () => void }> =
     const desktop = useDesktop();
     const { updateDeviceSettings } = useStoreSetters();
     const { settings } = useAccountState();
+    /** Nothing beside it: a text post, or a photo on a big screen (always whole: no Fill / Fit). */
+    const alone = kind === 'text' || (kind === 'photo' && desktop);
     const fullScreen = (
         <button
             onClick={onFullScreen}
             aria-label="Full screen"
             title="Full screen"
-            className={`h-[36px] flex-shrink-0 rounded-[12px] bg-black/25 border border-white/[0.06] flex items-center justify-center gap-1.5 text-gray-300 [@media(hover:hover)]:hover:text-white active:bg-white/[0.08] transition-colors ${kind === 'text' ? 'w-full' : 'w-[36px]'}`}
+            className={`h-[36px] flex-shrink-0 rounded-[12px] bg-black/25 border border-white/[0.06] flex items-center justify-center gap-1.5 text-gray-300 [@media(hover:hover)]:hover:text-white active:bg-white/[0.08] transition-colors ${alone ? 'w-full' : 'w-[36px]'}`}
         >
             <Icons.Maximize size={16} />
-            {kind === 'text' && <span className="text-[11px] font-bold">Full screen</span>}
+            {alone && <span className="text-[11px] font-bold">Full screen</span>}
         </button>
     );
     const whenItEnds = (
@@ -194,7 +196,7 @@ const PlaybackControls: React.FC<{ kind: PostKind; onFullScreen: () => void }> =
             </>}
             {whenItEnds}
             {/* A big screen always shows a photo whole. */}
-            {kind === 'photo' && desktop ? null : kind === 'text' ? (
+            {alone ? (
                 <Category icon={Icons.Maximize} name="Screen">{fullScreen}</Category>
             ) : (
                 <Category icon={Icons.Proportions || Icons.Scan} name="Picture">

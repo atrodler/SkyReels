@@ -2,7 +2,7 @@
 
 The same app with its pieces placed for a wide screen. Nothing is rebuilt: a post, a reply, a conversation, a profile's tiles are the phone's own components; only the frame around them changes. **The phone must look and weigh the same**: every rule here is behind `useDesktop()` or a `desk:` class.
 
-**Code:** `src/utils/desktop.ts` (`useDesktop`, `useRoomy`, the post on screen), `src/hooks/useDesktopFrame.ts` (the frame: rooms left and right, panels, comments that follow), `src/hooks/useDesktopKeys.ts`, `src/components/desktop/` (`DesktopFrame` = `PostGlow` + `DesktopSidebar`, a file phones never download; `PostStage`; `Columns.tsx` = the edges to drag and `SplitColumns`; `ProfileBanner`; `layout.ts` with the sizes), `src/components/shared/SegmentTabs.tsx`. In `src/index.css`, the `desk:` variant and the *Big screens* part at the end (`.desk-col`, `.desk-glass`, `.post-parts`, `.split`).
+**Code:** `src/utils/desktop.ts` (`useDesktop`, `useRoomy`, the post on screen), `src/hooks/useDesktopFrame.ts` (the frame: rooms left and right, panels, comments that follow), `src/hooks/useDesktopKeys.ts`, `src/components/desktop/` (`DesktopFrame` = `PostGlow` + `DesktopSidebar`, a file phones never download; `PostStage`; `Columns.tsx` = the edges to drag and `SplitColumns`; `ProfileBanner`; `FullScreen`; `CameraCapture`; `layout.ts` with the sizes), `src/components/shared/SegmentTabs.tsx`. In `src/index.css`, the `desk:` variant and the *Big screens* part at the end (`.desk-col`, `.desk-glass`, `.post-parts`, `.split`).
 **Design rounds:** `docs/history/design/desktop/` (round 4 is the approved base, with the owner's five corrections below).
 
 ## When
@@ -17,12 +17,12 @@ The same app with its pieces placed for a wide screen. Nothing is rebuilt: a pos
 2. **What is inside looks like the phone.** The comments are no drawer here (no grip, no maximize, no dark background behind), but the replies, their levels and the reply bar are the same.
 3. **The feed pill is always at the top, centred over the page.**
 4. **New post is at the bottom of the menu, right above Settings.**
-5. Kept from the mockups: next / previous beside the post at its top right; the author's photo, handle pill, words and time at the post's bottom (under it when it is wide); the profile's tabs on top with their names; Discover's tabs with a long search field always in sight; several panels at once in Messages; no dock.
+5. Kept from the mockups: next / previous beside the post at its top right; the author's photo, handle pill, words and time at the post's bottom (always over the picture, see 20); the profile's tabs on top with their names; Discover's tabs with a long search field always in sight; several panels at once in Messages; no dock.
 
 Second round, after trying it (2026-12-25):
 
 6. **Light and quick.** No movement over ~240 ms, no slow blur: see *Keeping it light*.
-7. **A photo is always whole**: the card takes the photo's own shape, also for each photo of a carousel or thread, so it never pans and has no full screen (nor the menu's Fill / Fit). Videos and text posts keep both.
+7. **A photo is always whole**: the card takes the photo's own shape, also for each photo of a carousel or thread, so it never pans (nor has the menu's Fill / Fit). Full screen: see 24.
 8. **The arrows of a carousel or thread are outside the picture**, at its sides.
 9. **Panels are see-through black**, never a flat colour. Explore has no glow at the top.
 10. **The edge between two sections can be dragged** (a post and its comments, the conversations and the chat, a page and the Library), except the menu's. **Not between two parts of one page** (Trends, People): those columns are fixed.
@@ -39,6 +39,18 @@ Third round (2026-12-25):
 18. **A post with no feed pill over it** (opened from a profile, Discover, a quoted post) **takes the whole height**: `.post-tall`, 12 px above and under.
 19. **Scrolling must be fluid everywhere**: no glass blur at all outside the composer, see *Keeping it light*.
 
+Fourth round (2026-12-25):
+
+20. **The author, time, words and pill are always inside the picture**, also a wide one: nothing goes under it.
+21. **Play and Mute of a paused video are at the card's very top** (12 px).
+22. **The ‹ › of a carousel or thread never move the post's buttons**: › goes in the empty part of their column, between ⌃ ⌄ and the menu button.
+23. **The light behind changes softly and only once a post stays**: see *Keeping it light*.
+24. **Full screen is the whole screen with only the picture or video**: see *Full screen*.
+25. **The profile card's photo wears a small arrow** (it opens the full profile; the card can't be slid up here).
+26. **Feed details keeps its glass blur** (`data-glass-sheet`): without it, it was see-through.
+27. **In a full profile the whole handle pill and the name can be clicked**: the bar over them lets clicks through until it is glass.
+28. **The composer's Take picture / Record video open the computer's camera** (`CameraCapture`).
+
 ## The frame
 
 - 12 px around everything. Panels have 28 px corners and a thin `white/10` border. Behind it all, the post on screen as a soft light (`PostGlow`: its small picture, blurred); it keeps the last one on pages with no post.
@@ -51,10 +63,22 @@ Third round (2026-12-25):
 
 ## A post
 
-- `PostStage` puts the phone's post (`FeedItem`'s own box) in a rounded card. **A photo: its own shape. A wide video: its shape. An upright video or a text post: 9:16** (in a thread, a text post keeps the last shape). The author and words stay over an upright picture (between 1:2 and 0.85) and go under any other; a carousel does the same for all its photos. Between two photos of different shape the card grows or shrinks (240 ms).
-- The post's buttons are at its right, and above them the two arrows. A carousel or thread has ‹ › outside, in a lane of their own between the picture and the buttons. Where there is no room at both sides the card moves left.
-- **Mouse wheel: one notch, one post** (a trackpad's long push also counts as one). **Keys:** ↓ ↑ post, ← → photo of a carousel or post of a thread, space play / pause, M sound, Escape closes what is open.
-- Over the card: only the dots of a carousel or thread, and the phone's own controls.
+- `PostStage` puts the phone's post (`FeedItem`'s own box) in a rounded card. **A photo: its own shape. A wide video: its shape. An upright video or a text post: 9:16** (in a thread, a text post keeps the last shape). The card never gets thinner than 0.45 nor wider than 2.6: a longer picture is whole with black beside it. The author and words are always over the picture, on a darker bottom of at least 210 px; opened words scroll inside the card (`data-post-words`). Between two photos of different shape the card grows or shrinks (240 ms).
+- The post's buttons are at its right, and above them the two arrows. A carousel or thread has ‹ › outside, › in that same column (`--arrow-y`); the buttons are in the same place with or without them. Where there is no room at both sides the card moves left.
+- **Mouse wheel: one notch, one post** (a trackpad's long push also counts as one). **Keys:** ↓ ↑ post, ← → photo of a carousel or post of a thread, space play / pause, M sound, F full screen, Escape closes what is open.
+- Over the card: only the dots of a carousel or thread, and the phone's own controls, and a full screen button that shows under the mouse.
+
+## Full screen
+
+- **In:** the button at the card's top right, F, the post menu, or holding the mouse on the post (it stays, no need to hold 3 s). **Out:** Escape, F, the X, or a click on a photo; a click on a video plays / pauses.
+- The browser's own full screen is asked for; where it isn't given, the app's whole window is used. Leaving one leaves the other.
+- Only the media, whole on black, and what moves inside it: ‹ › at the screen's sides, a carousel's or thread's dots, a video's time bar, Play and Mute while paused. The wheel and the arrow keys still change post.
+- With the mouse still for 2 s the controls and the pointer hide too (`data-idle`).
+- It is CSS: `[data-full]` on App's root hides the rest and gives the card the window. The panel at the right is only hidden: it is there again on leaving. The phone's full screen (a box with a coloured light) isn't used here.
+
+## The camera
+
+`CameraCapture`, downloaded when first opened, only on big screens; phones open their own camera app as always. Live picture (as in a mirror; what is kept isn't turned), the camera's list when there are several (the chosen one is remembered on the device), a video with sound up to 3 minutes (mp4 where the browser can, else webm), then *Use* or *Try again*. The camera is off as soon as something is shot or it is closed. No camera, not allowed, used by another app or a page without https: it says so. Escape closes only the camera.
 
 ## Pages
 
@@ -67,12 +91,11 @@ Third round (2026-12-25):
 - **The columns move with one CSS transition** (`.desk-col`); no React draw per frame. While an edge is dragged the sizes are written straight to the columns, and React knows only at the end.
 - **A post's place is plain CSS** (`.post-parts`, container units): nothing is measured. Don't bring back a `ResizeObserver` there.
 - **Pages not on screen are not laid out** (`content-visibility: hidden`, `RESTING_PAGE` in `App.tsx`).
-- **The light behind** is painted once, blurred and darkened, on a 96 × 54 canvas that is stretched (`PostGlow`): no CSS filter.
+- **The light behind** (`PostGlow`) is one 96 × 54 canvas, stretched. A new post's picture is decoded away from the page's own thread once the post has stayed 180 ms, made tiny and big again (that is the blur), and mixed into the last light in 900 ms, 25 small steps a second: no layers added, no CSS filter, no React draw.
 - **Every list that scrolls is a layer of its own** (`will-change: scroll-position, transform` on `.overflow-y-auto`). On a computer's screen (density 1) the browser otherwise draws a list over a see-through page again at every step: this was the main cause of the slow scrolling.
-- **No `backdrop-filter`** (except the composer and content warnings): what floats over photos is nearly solid black instead.
+- **No `backdrop-filter`** (except the composer, content warnings and Feed details): what floats over photos is nearly solid black instead.
 - **Tiles** (`.desk-tile`) aren't drawn far from the screen, and have no zoom, fade, blur or filter shadow; under the mouse, a thin light border. No loading pulse on them, and Discover's sections out of sight are hidden: hundreds of endless animations used to run on every page.
 - **App draws on every new post; the pages don't**: what it gives them are stable functions (`useStableActions`). Don't pass them an inline arrow.
-- Full screen's aura is only there once full screen was used.
 - On big screens the usual 300 / 400 / 500 / 700 ms transitions are 180 / 240 ms (end of `src/index.css`), except in the composer.
 
 ## Behaviour checklist
@@ -83,7 +106,13 @@ Third round (2026-12-25):
 - folding the menu gives its room to the page, and is remembered
 - the edge between the page and the right column is dragged, kept, and a double click undoes it
 - the Library is a column at the far right: the page goes on beside it
-- a photo is always whole: no pan, no full screen
+- a photo is always whole: no pan; holding it opens it in full screen, a click closes it
+- full screen: the whole window, only the picture and its arrows; Escape leaves
+- the buttons at the side stay put with or without the arrows of a carousel; Play and Mute at the top of a paused video
+- a post opened from the Library after seeing another profile far down
+- the profile card says its photo opens the full profile, where the whole name row opens the identity
+- the composer takes a picture and records a video with the computer's camera
+- feed details keeps its glass: what is behind does not show through
 - leaving a page in full screen leaves full screen
 - from the card to the full profile: never a phone-sized profile in between
 - in a thread, a text post keeps the shape of the video before it; the video has one sound button

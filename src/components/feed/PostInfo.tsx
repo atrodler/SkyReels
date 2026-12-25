@@ -21,12 +21,10 @@ export const PostInfo: React.FC<{
     isTextOnly: boolean;
     hidden: boolean;
     bottomOffset: number;
-    /** Under the picture (a wide post on a big screen), not over it. */
-    below?: boolean;
     onUserClick?: (user: User) => void;
     onHandleClick: (handle: string) => void;
     onTagClick: (tag: string) => void;
-}> = ({ post: activePost, isActive, isNearActive, isStoryMode, isTextOnly, hidden: shouldHideOverlay, bottomOffset, below, onUserClick, onHandleClick, onTagClick }) => {
+}> = ({ post: activePost, isActive, isNearActive, isStoryMode, isTextOnly, hidden: shouldHideOverlay, bottomOffset, onUserClick, onHandleClick, onTagClick }) => {
     const { setViewingQuotedPost, setIsPaused, setPeopleRequest } = useStoreSetters();
     const [isExpanded, setIsExpanded] = useState(false);
     // Another post (a thread's next one): its words start folded again, before it is painted.
@@ -63,7 +61,7 @@ export const PostInfo: React.FC<{
     const openQuoted = (p: Post) => { setViewingQuotedPost(p); setIsPaused(true); };
 
     return (
-        <div className={`${below ? 'relative px-1' : 'absolute bottom-0 right-20 desk:right-3 left-[13px]'} flex flex-col justify-end items-start transition-all duration-300 pointer-events-none`} style={{ paddingBottom: below ? undefined : `${16 + bottomOffset}px` }}>
+        <div className="absolute bottom-0 right-20 desk:right-3 left-[13px] flex flex-col justify-end items-start transition-all duration-300 pointer-events-none" style={{ paddingBottom: `${16 + bottomOffset}px` }}>
             {repostAbove && (
                 <div data-repost-above="" className="flex items-center gap-1 mb-1.5 ml-12 pl-0.5 max-w-[calc(100%-3rem)] text-[10px] font-bold leading-none text-white/75 drop-shadow-md">
                     <Icons.Repeat2 size={11} className="shrink-0 stroke-[2.6]" /><span className="truncate py-0.5 -my-0.5">@{reposterHandle} reposted</span>
@@ -95,7 +93,7 @@ export const PostInfo: React.FC<{
 
             <div className={`w-full text-white pr-2 ${shouldHideOverlay ? 'pointer-events-none' : 'pointer-events-auto'}`}>
                 {/* A text-only post's words are in its middle now (TextPostCard), not repeated here. */}
-                {!isTextOnly && <div className={`text-[12.5px] leading-normal transition-all duration-300 font-normal drop-shadow-[0_2px_4px_rgba(0,0,0,1)] ${isExpanded ? '' : 'line-clamp-3'}`} onClick={(e) => { e.stopPropagation(); setIsExpanded(!isExpanded); }}>
+                {!isTextOnly && <div data-post-words={isExpanded || undefined} className={`text-[12.5px] leading-normal transition-all duration-300 font-normal drop-shadow-[0_2px_4px_rgba(0,0,0,1)] ${isExpanded ? 'desk:max-h-[45cqh] desk:overflow-y-auto no-scrollbar' : 'line-clamp-3'}`} onClick={(e) => { e.stopPropagation(); setIsExpanded(!isExpanded); }}>
                     {linkifyText(activePost.text, onHandleClick, activePost.facets, onTagClick)}
                     {activePost.tags.map(tag => <span key={tag} onClick={(e) => { e.stopPropagation(); onTagClick(tag); }} className="font-medium text-white/80 ml-1.5 cursor-pointer">#{tag}</span>)}
                 </div>}

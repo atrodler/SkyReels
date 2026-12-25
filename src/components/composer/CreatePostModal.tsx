@@ -319,8 +319,8 @@ const CreatePostModal: React.FC<CreatePostModalProps> = ({ isOpen, onClose, curr
         setDrafts(await readDrafts());
     };
 
-    const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
-        const picked = e.target.files ? Array.from(e.target.files) as File[] : [];
+    const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement> | File) => {
+        const picked = e instanceof File ? [e] : e.target.files ? Array.from(e.target.files) as File[] : [];
         if (fileInputRef.current) fileInputRef.current.value = ''; // the same file can be picked again
         if (!picked.length) return;
         const video = picked.find((f) => isVideo(f));

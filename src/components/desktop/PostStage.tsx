@@ -17,7 +17,7 @@ const goTo = (stage: HTMLElement | null, dir: 1 | -1) => {
 const WHEEL_REST_MS = 400, WHEEL_AGAIN_MS = 900, WHEEL_PAUSE_MS = 120;
 const wheel = { steppedAt: 0, at: 0, size: 0 };
 const onWheel = (e: WheelEvent) => {
-    const words = (e.target as Element).closest('[data-post-below]');
+    const words = (e.target as Element).closest('[data-post-words]');
     if (e.ctrlKey || Math.abs(e.deltaX) > Math.abs(e.deltaY) || (words && words.scrollHeight > words.clientHeight + 1)) return;
     const stage = e.currentTarget as HTMLElement;
     if (!stage.closest('.snap-y')) return;
@@ -40,21 +40,21 @@ const MORPH_MS = 260;
  * A post on a big screen (docs/specs/desktop.md): the phone's post (`children`) as a rounded card in the middle, its
  * buttons beside it, next / previous above them, and at both sides, outside the picture, the arrows of a carousel or a
  * thread. Where everything goes is plain CSS (`.post-parts`, src/index.css), so nothing is drawn again while the
- * columns change width. The author and words go under it (`below`) or stay over the picture, like on a phone.
+ * columns change width. In full screen the same CSS (`[data-full]`) gives the card the whole window.
  */
 export const PostStage: React.FC<{
     /** The card's width / height. */
     shape: number;
-    below: boolean;
     isActive: boolean;
     actions: React.ReactNode;
-    info: React.ReactNode;
     /** The buttons' step, for the keyboard. */
     stepRef: React.RefObject<((dir: 1 | -1) => void) | null>;
     /** A carousel or a thread: its arrows. */
-    side?: { canGo: (dir: 1 | -1) => boolean; onGo: (dir: 1 | -1) => void; hidden: boolean };
+    side?: { canGo: (dir: 1 | -1) => boolean; onGo: (dir: 1 | -1) => void };
+    /** Not given while already in full screen. */
+    onFullScreen?: () => void;
     children: React.ReactNode;
-}> = ({ shape, below, isActive, actions, info, stepRef, side, children }) => {
+}> = ({ shape, isActive, actions, stepRef, side, onFullScreen, children }) => {
     const ref = useRef<HTMLDivElement>(null);
     const parts = useRef<HTMLDivElement>(null);
     const [around, setAround] = useState({ before: false, after: false });
@@ -86,13 +86,18 @@ export const PostStage: React.FC<{
 
     return (
         <div ref={ref} data-post-stage className="post-stage relative w-full h-full snap-start snap-stop-always overflow-hidden flex-shrink-0">
-            <div ref={parts} className="post-parts absolute inset-0" style={{ '--shape': shape, '--lane': side ? '48px' : '0px', '--words': below ? '132px' : '0px' } as React.CSSProperties}>
-                <div data-post-card className="post-card absolute rounded-[28px] overflow-hidden shadow-[0_16px_40px_rgba(0,0,0,0.5)]">
+            <div ref={parts} className="post-parts absolute inset-0" style={{ '--shape': shape } as React.CSSProperties}>
+                <div data-post-card className="post-card group/card absolute rounded-[28px] overflow-hidden shadow-[0_16px_40px_rgba(0,0,0,0.5)]">
                     {children}
-                    <div aria-hidden="true" className="absolute inset-0 rounded-[28px] border border-white/10 pointer-events-none z-[90]" />
+                    {onFullScreen && isActive && (
+                        <button aria-label="Full screen" title="Full screen (F)" onClick={onFullScreen}
+                            className="absolute right-3 top-3 z-[70] w-10 h-10 flex items-center justify-center rounded-full bg-black/60 border border-white/15 text-white opacity-0 group-hover/card:opacity-100 focus-visible:opacity-100 hover:bg-black/80 transition-opacity">
+                            <Icons.Maximize size={17} />
+                        </button>
+                    )}
+                    <div aria-hidden="true" data-post-edge className="absolute inset-0 rounded-[28px] border border-white/10 pointer-events-none z-[90]" />
                 </div>
-                {below && <div data-post-below className="post-below absolute overflow-y-auto no-scrollbar">{info}</div>}
-                {side && isActive && !side.hidden && ([-1, 1] as const).map((dir) => side.canGo(dir) && (
+                {side && isActive && ([-1, 1] as const).map((dir) => side.canGo(dir) && (
                     <button key={dir} aria-label={dir === 1 ? 'Next photo' : 'Previous photo'} onPointerDown={stop} onClick={() => side.onGo(dir)} className={`${SMALL} post-arrow ${dir === 1 ? 'post-arrow-right' : 'post-arrow-left'}`}>
                         {dir === 1 ? <Icons.ChevronRight size={18} /> : <Icons.ChevronLeft size={18} />}
                     </button>

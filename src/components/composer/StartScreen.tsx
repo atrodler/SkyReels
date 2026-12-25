@@ -1,5 +1,8 @@
-import React, { useRef } from 'react';
+import React, { Suspense, useRef, useState } from 'react';
 import { Icons } from '../../constants';
+import { isDesktop } from '../../utils/desktop';
+
+const CameraCapture = React.lazy(() => import('../desktop/CameraCapture'));
 
 /**
  * The composer's first screen (owner 2026-12-15, `docs/history/design/composer/video-3.png`): Cancel and Drafts on top,
@@ -12,7 +15,7 @@ interface Props {
     onCancel: () => void;
     onDrafts: () => void;
     /** Files picked or shot: the composer adds them like its own picture button does. */
-    onPick: (e: React.ChangeEvent<HTMLInputElement>) => void;
+    onPick: (picked: React.ChangeEvent<HTMLInputElement> | File) => void;
     onSkip: () => void;
 }
 
@@ -24,6 +27,9 @@ const StartScreen: React.FC<Props> = ({ pill, onCancel, onDrafts, onPick, onSkip
         onPick(e);
         e.target.value = ''; // the same file can be picked again
     };
+    // A phone opens its own camera app. A computer has none (it showed its files): the camera opens here (owner 2026-12-25).
+    const [camera, setCamera] = useState<'photo' | 'video' | null>(null);
+    const shoot = (kind: 'photo' | 'video') => { if (isDesktop()) setCamera(kind); else (kind === 'video' ? record : photo).current?.click(); };
     // Dragging the top bar down closes it, like the composer's.
     const dragRef = useRef<number | null>(null);
 
@@ -54,12 +60,12 @@ const StartScreen: React.FC<Props> = ({ pill, onCancel, onDrafts, onPick, onSkip
                     <span className="text-[12px] text-white/70 leading-none">From your gallery</span>
                 </button>
                 <div className="flex gap-2.5 mt-2.5 flex-[2_1_0] min-h-0 max-h-[130px]">
-                    <button onClick={() => record.current?.click()} data-start-record
+                    <button onClick={() => shoot('video')} data-start-record
                         className={`${tile} flex-1 gap-2 bg-white/[0.07] border border-white/10 text-white`}>
                         <span className="w-10 h-10 rounded-xl bg-white/15 flex items-center justify-center flex-shrink-0"><Icons.Video size={21} strokeWidth={2} /></span>
                         <span className="text-[14px] font-bold leading-tight">Record video</span>
                     </button>
-                    <button onClick={() => photo.current?.click()} data-start-photo
+                    <button onClick={() => shoot('photo')} data-start-photo
                         className={`${tile} flex-1 gap-2 bg-white/[0.07] border border-white/10 text-white`}>
                         <span className="w-10 h-10 rounded-xl bg-white/15 flex items-center justify-center flex-shrink-0"><Icons.Camera size={21} strokeWidth={2} /></span>
                         <span className="text-[14px] font-bold leading-tight">Take picture</span>
@@ -74,6 +80,11 @@ const StartScreen: React.FC<Props> = ({ pill, onCancel, onDrafts, onPick, onSkip
                 </button>
             </div>
 
+            {camera && (
+                <Suspense fallback={null}>
+                    <CameraCapture kind={camera} onClose={() => setCamera(null)} onDone={(file) => { setCamera(null); onPick(file); }} />
+                </Suspense>
+            )}
             {/* The gallery (pictures and a video, like the composer's picture button), and the camera. */}
             <input type="file" ref={upload} className="hidden" multiple accept="image/*,video/*" onChange={pick} data-start-file />
             <input type="file" ref={record} className="hidden" accept="video/*" capture="environment" onChange={pick} data-start-record-file />

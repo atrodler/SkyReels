@@ -27,6 +27,8 @@ interface ProfileSummaryProps {
     /** The handle pill: identity details (DID, PDS host) open only from here. */
     onOpenIdentity?: () => void;
     onAvatarClick?: (e: React.MouseEvent) => void;
+    /** The photo wears a small arrow: it opens the full profile. */
+    opensProfile?: boolean;
     avatarRef?: React.Ref<HTMLImageElement>;
     onPostsClick?: () => void;
     onFollowersClick?: () => void;
@@ -71,7 +73,7 @@ const Stat: React.FC<{ value: number | null; label: string; onClick?: () => void
 const ProfileSummary: React.FC<ProfileSummaryProps> = ({
     displayName, handle, avatarUrl, postsCount, followers, following, bio,
     isBioExpanded, onToggleBio, onBioHandleClick, onBioTagClick, onOpenIdentity, onAvatarClick, avatarRef,
-    onPostsClick, onFollowersClick, onFollowingClick, actions, profileLinks, children, pillInBar, stats = 'shown', wide,
+    onPostsClick, onFollowersClick, onFollowingClick, actions, profileLinks, children, pillInBar, stats = 'shown', wide, opensProfile,
 }) => {
     const dashes = stats === 'dashes';
     const text = bio.trim();
@@ -89,6 +91,15 @@ const ProfileSummary: React.FC<ProfileSummaryProps> = ({
             onClick={onAvatarClick}
         >
             <img ref={avatarRef} src={avatarUrl} className="w-full h-full rounded-full object-cover bg-black" alt={displayName} />
+        </div>
+    );
+    /** Big screens' profile card: a small arrow says that the photo opens the full profile (owner 2026-12-25). */
+    const photoWithHint = (size: string) => !opensProfile ? photo(size) : (
+        <div className="relative flex-shrink-0 self-start group/photo" title="Open full profile">
+            {photo(size)}
+            <span aria-hidden data-open-profile-hint className="absolute -right-0.5 -bottom-0.5 w-7 h-7 rounded-full bg-white text-black border-[3px] border-[#0a0a0a] flex items-center justify-center pointer-events-none transition-transform group-hover/photo:scale-110">
+                <Icons.ArrowUpRight size={14} strokeWidth={3} />
+            </span>
         </div>
     );
     const words = (className: string) => text && (
@@ -150,7 +161,7 @@ const ProfileSummary: React.FC<ProfileSummaryProps> = ({
                         to still show on the plain black card. */}
                     {statsBox('')}
                 </div>
-                {photo('w-[80px] h-[80px]')}
+                {photoWithHint('w-[80px] h-[80px]')}
             </div>
 
             {actions && <div className="flex items-center gap-2">{actions}</div>}

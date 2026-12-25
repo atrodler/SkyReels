@@ -14,12 +14,16 @@ export function usePostPress(p: {
     tapToggles: boolean;
     /** Holding enters full screen (not a photo on a big screen: it is always whole). */
     canFullScreen: boolean;
+    /** Big screens: holding goes straight to full screen and stays there. */
+    lockAtOnce?: boolean;
+    /** In full screen, a tap leaves it (not on a big screen's video: it plays / pauses there too). */
+    tapLeaves?: boolean;
     onTogglePause: () => void;
     onDoubleTap: () => void;
     onSetFullScreen: (v: boolean) => void;
     onToggleFocusLock: (v: boolean) => void;
 }) {
-    const { isActive, isPaused, isFocusLocked, tapToggles, canFullScreen, onTogglePause, onDoubleTap, onSetFullScreen, onToggleFocusLock } = p;
+    const { isActive, isPaused, isFocusLocked, tapToggles, canFullScreen, lockAtOnce = false, tapLeaves = true, onTogglePause, onDoubleTap, onSetFullScreen, onToggleFocusLock } = p;
     const [isHolding, setIsHolding] = useState(false);
     const holdTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const lockTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -82,6 +86,10 @@ export function usePostPress(p: {
         }
         wasLockedOnDownRef.current = isFocusLocked;
         if (!canFullScreen) return;
+        if (lockAtOnce) {
+            lockTimerRef.current = setTimeout(() => { lockTimerRef.current = null; onSetFullScreen(true); onToggleFocusLock(true); }, FOCUS_HOLD_MS);
+            return;
+        }
         holdTimerRef.current = setTimeout(() => { setIsHolding(true); onSetFullScreen(true); }, FOCUS_HOLD_MS);
         lockTimerRef.current = setTimeout(() => {
             onToggleFocusLock(true);
@@ -96,7 +104,7 @@ export function usePostPress(p: {
         if (holdTimerRef.current) { clearTimeout(holdTimerRef.current); holdTimerRef.current = null; }
         const reachedLockThreshold = canFullScreen && lockTimerRef.current === null;
         if (lockTimerRef.current) { clearTimeout(lockTimerRef.current); lockTimerRef.current = null; }
-        if (isFocusLocked && wasLockedOnDownRef.current && !isHolding && !reachedLockThreshold) {
+        if (tapLeaves && isFocusLocked && wasLockedOnDownRef.current && !isHolding && !reachedLockThreshold) {
             onToggleFocusLock(false);
             onSetFullScreen(false);
             return;
