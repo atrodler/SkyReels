@@ -6,7 +6,7 @@ import { prefetchProfile } from '../../services/atp';
 import { useStoreSetters } from '../../store/useAppStore';
 import UserHandle from '../shared/UserHandle';
 import { QuoteCard, QuoteTargetCard, QuoteChip } from './QuoteCard';
-import { SocialPill } from './SocialPill';
+import { SocialPill, ViewsPill } from './SocialPill';
 import { quotesWordsOnly } from './postLayout';
 
 /**
@@ -21,11 +21,13 @@ export const PostInfo: React.FC<{
     isTextOnly: boolean;
     hidden: boolean;
     bottomOffset: number;
+    /** Mine and with a number from Bluesky, and I didn't turn it off. */
+    showsViews: boolean;
     onUserClick?: (user: User) => void;
     onHandleClick: (handle: string) => void;
     onTagClick: (tag: string) => void;
-}> = ({ post: activePost, isActive, isNearActive, isStoryMode, isTextOnly, hidden: shouldHideOverlay, bottomOffset, onUserClick, onHandleClick, onTagClick }) => {
-    const { setViewingQuotedPost, setIsPaused, setPeopleRequest } = useStoreSetters();
+}> = ({ post: activePost, isActive, isNearActive, isStoryMode, isTextOnly, hidden: shouldHideOverlay, bottomOffset, showsViews, onUserClick, onHandleClick, onTagClick }) => {
+    const { setViewingQuotedPost, setIsPaused, setPeopleRequest, setViewsPost } = useStoreSetters();
     const [isExpanded, setIsExpanded] = useState(false);
     // Another post (a thread's next one): its words start folded again, before it is painted.
     useLayoutEffect(() => { setIsExpanded(false); }, [activePost.id]);
@@ -59,6 +61,10 @@ export const PostInfo: React.FC<{
         : isRepost ? <span className="text-[10px] font-bold leading-none tracking-wide truncate py-0.5 -my-0.5">Reposted by @{reposterHandle}</span>
         : null;
     const openQuoted = (p: Post) => { setViewingQuotedPost(p); setIsPaused(true); };
+
+    const socialPill = social.data
+        ? <SocialPill social={social.data} interactive={!shouldHideOverlay} onOpen={openSocial} />
+        : social.isPending && isActive ? <div className="h-[22px] mt-2" aria-hidden="true" /> : null;
 
     return (
         <div className="absolute bottom-0 right-20 desk:right-3 left-[13px] flex flex-col justify-end items-start transition-all duration-300 pointer-events-none" style={{ paddingBottom: `${16 + bottomOffset}px` }}>
@@ -100,9 +106,14 @@ export const PostInfo: React.FC<{
             </div>
             {/* The social pill (owner 2026-12-15, docs/history/design/round-12-15/social-pill.png) in place of "Original Sound":
                 its room is kept while it loads, so the name and text never jump. */}
-            {!isStoryMode && !isTextOnly && (social.data
-                ? <SocialPill social={social.data} interactive={!shouldHideOverlay} onOpen={openSocial} />
-                : social.isPending && isActive ? <div className="h-[22px] mt-2" aria-hidden="true" /> : null)}
+            {!isStoryMode && !isTextOnly && !showsViews && socialPill}
+            {/* My post's views beside it; a text-only post has them alone. They come together: neither moves the other. */}
+            {showsViews && (
+                <div className="flex items-center gap-1.5 max-w-full">
+                    {!isTextOnly && socialPill}
+                    {(isTextOnly || !social.isPending) && <ViewsPill count={activePost.viewsCount!} interactive={!shouldHideOverlay} onOpen={() => setViewsPost(activePost)} />}
+                </div>
+            )}
         </div>
     );
 };

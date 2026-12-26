@@ -126,6 +126,8 @@ export interface Post {
   likesCount: number;
   commentsCount: number;
   sharesCount: number; // Reposts
+  /** Bluesky's estimate of how many times it was seen: sent only to the post's author, and only for newer posts. */
+  viewsCount?: number;
   createdAt: string;
   isLiked: boolean;
   likeUri?: string; // URI of the like record if liked by viewer

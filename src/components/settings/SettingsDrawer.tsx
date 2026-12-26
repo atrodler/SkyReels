@@ -30,7 +30,7 @@ import {
     useNotificationPreferencesQuery, useNotificationPreferenceMutation,
     useChatDeclarationQuery, useChatDeclarationMutation,
     useChatNotificationPreferencesQuery, useChatNotificationPreferenceMutation,
-    useSettingQuery, useSettingMutation, preferenceKeys,
+    useSettingQuery, useSettingMutation, preferenceKeys, useViewCountPrefs, useShowViewCountsMutation,
 } from '../../hooks/usePreferences';
 import {
     CONTENT_LABELS, type LabelVisibility, type ThreadSort, type HomeFeedPrefs, type ReplyAudience, type ChatAudience,
@@ -493,6 +493,8 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
     const { data: hiddenFromLoggedOut } = useSettingQuery(preferenceKeys.hiddenFromLoggedOut(), fetchHiddenFromLoggedOut, isRendered);
     const loggedOutMutation = useSettingMutation<boolean, boolean>(preferenceKeys.hiddenFromLoggedOut, setHiddenFromLoggedOut, (_c, v) => v);
     const { data: hiddenFromAlgorithms } = useSettingQuery(preferenceKeys.hiddenFromAlgorithms(), fetchHiddenFromAlgorithms, isRendered);
+    const { data: viewCounts } = useViewCountPrefs(isRendered);
+    const viewCountsMutation = useShowViewCountsMutation();
     const algorithmsMutation = useSettingMutation<boolean, boolean>(preferenceKeys.hiddenFromAlgorithms, setHiddenFromAlgorithms, (_c, v) => v);
     // What this session may do with the account (main password, app password, Sign in with Bluesky).
     const access = isRendered ? sessionAccess() : 'appPassword';
@@ -732,6 +734,10 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
                     homeToggle('hideQuotePosts', 'Hide Quote Posts', 'Quote', 'Following feed'),
                     { id: 'textPosts', label: 'Text Posts Style', icon: 'Type', kind: 'page', description: `${TEXT_STYLE_OPTIONS.find(o => o.value === (settings.textStyle ?? 'sans'))?.label} · ${textFontFor(settings.textStyle ?? 'sans', settings.textFonts?.[settings.textStyle ?? 'sans']).family}`, onSelect: () => setSettingsPage('textPosts') },
                     { id: 'hideTextOnly', label: 'Hide Text-Only Posts', icon: 'Type', kind: 'toggle', value: !!settings.hideTextOnly, description: 'Only photos and videos in the feed', onSelect: (on: boolean) => onUpdateSetting('hideTextOnly', on) },
+                    {
+                        id: 'showViews', label: 'Views on My Posts', icon: 'Eye', kind: 'toggle', description: 'An estimate from Bluesky only you can see', value: !!viewCounts?.show, loading: !viewCounts,
+                        onSelect: (on: boolean) => viewCountsMutation.mutate(on, { onError: onSaveError }),
+                    },
                     { id: 'hideLive', label: 'Hide Live Events', icon: 'Radio', kind: 'toggle', description: 'Live event banners in Bluesky apps', value: !!prefs?.liveEventPreferences?.hideAllFeeds, loading, onSelect: toggleLive },
                     { id: 'autoplay', label: 'Autoplay Videos', icon: 'CirclePlay', kind: 'toggle', description: 'Off: tap a video to play it', value: settings.autoplayVideos !== false, onSelect: (on: boolean) => updateDevice({ autoplayVideos: on }) },
                     { id: 'haptics', label: 'Haptic Feedback', icon: 'Vibrate', kind: 'toggle', description: 'Vibration on likes and long presses (Android)', value: settings.haptics !== false, onSelect: (on: boolean) => updateDevice({ haptics: on }) },
@@ -750,7 +756,7 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
         ];
         return { sections, inAppItems };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [prefs, notificationPrefs, chatDeclaration, chatNotificationPrefs, subscribeAudience, hiddenFromLoggedOut, hiddenFromAlgorithms, isExporting, settings, access]);
+    }, [prefs, notificationPrefs, chatDeclaration, chatNotificationPrefs, subscribeAudience, hiddenFromLoggedOut, hiddenFromAlgorithms, viewCounts, isExporting, settings, access]);
 
     const filteredSections = useMemo(() => {
         const query = searchQuery.trim().toLowerCase();

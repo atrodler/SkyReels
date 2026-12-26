@@ -3,6 +3,8 @@ import React, { useState, useEffect, useRef } from 'react';
 import { isDesktop } from '../../utils/desktop';
 import { Icons } from '../../constants';
 import { useSelfThreadQuery } from '../../hooks/useQueries';
+import { hasViews, useShowsViews } from '../../hooks/usePreferences';
+import { compactNumber } from '../../services/mappers';
 import { Post } from '../../types';
 import { PaperTextThumbnail } from '../shared/TextPostThumbnail';
 
@@ -43,9 +45,9 @@ const TILE_BADGE = 'absolute top-1.5 flex items-center gap-1 h-[18px] px-1.5 rou
  * Bottom right of a grid tile: a thread by the post's author (owner 2026-12-15) — the spool icon and how many of their
  * posts it has, `[data-tile-thread]` (a carousel says so only at the top right; its dots here were removed, owner 2026-12-15). A thread is only known by asking Bluesky
  * (`useSelfThreadQuery`, the same one the open post uses), so it is asked once the tile is on screen, and only for
- * posts with replies.
+ * posts with replies. `lifted`: above the line of numbers, which reaches it when my post's views are there.
  */
-const TileBottomRight: React.FC<{ post: Post }> = ({ post }) => {
+const TileBottomRight: React.FC<{ post: Post; lifted: boolean }> = ({ post, lifted }) => {
     const ref = useRef<HTMLSpanElement>(null);
     const [seen, setSeen] = useState(false);
     const could = (post.commentsCount ?? 0) > 0;
@@ -60,7 +62,7 @@ const TileBottomRight: React.FC<{ post: Post }> = ({ post }) => {
     return (
         <span ref={ref} className="absolute bottom-0 right-0 pointer-events-none">
             {thread && thread.posts.length > 1 ? (
-                <span data-tile-thread={thread.posts.length} aria-label={`Thread of ${thread.posts.length} posts`} className="absolute bottom-1.5 right-1.5 flex items-center gap-1 h-[18px] px-1.5 rounded-full bg-black/55 backdrop-blur text-[9px] font-black text-white">
+                <span data-tile-thread={thread.posts.length} aria-label={`Thread of ${thread.posts.length} posts`} className={`absolute ${lifted ? 'bottom-[26px]' : 'bottom-1.5'} right-1.5 flex items-center gap-1 h-[18px] px-1.5 rounded-full bg-black/55 backdrop-blur text-[9px] font-black text-white`}>
                     <Icons.Spool size={10} strokeWidth={2.5} /> {thread.posts.length}
                 </span>
             ) : null}
@@ -71,6 +73,7 @@ const TileBottomRight: React.FC<{ post: Post }> = ({ post }) => {
 export const PostGrid: React.FC<{ posts: Post[]; isLoading: boolean; isFetchingMore: boolean; onPostClick?: (post: Post) => void; isCurrentUser: boolean; who?: string; tabName: string; accent: string }> = ({ posts, isLoading, isFetchingMore, onPostClick, isCurrentUser, who, tabName, accent }) => {
     // Reposts (owner 2026-12-13, docs/history/design/profile/options-6.png): whose post it is on top, its reposts below.
     const reposts = tabName === 'Reposts';
+    const showsViews = useShowsViews(isCurrentUser && !reposts && posts.some(hasViews));
     if (isLoading && posts.length === 0) {
         return (
             <div className={GRID_CLASS}>
@@ -131,10 +134,16 @@ export const PostGrid: React.FC<{ posts: Post[]; isLoading: boolean; isFetchingM
                             <Icons.Play size={9} strokeWidth={0} className="fill-white" />
                         </span>
                     ) : null}
-                    <TileBottomRight post={post} />
+                    <TileBottomRight post={post} lifted={showsViews && hasViews(post)} />
                     <div className={`absolute bottom-2 left-2 flex items-center gap-1 ${post.imageUrl || post.contentWarning ? 'text-white' : 'text-black/70'}`}>
                         {reposts ? <Icons.Repeat2 size={11} /> : <Icons.Heart size={10} strokeWidth={2.75} />}
-                        <span className={`text-[10px] font-bold ${post.imageUrl ? 'drop-shadow-md' : ''}`}>{reposts ? (post.sharesCount ?? 0) : post.likesCount}</span>
+                        <span className={`text-[10px] font-bold ${post.imageUrl ? 'drop-shadow-md' : ''}`}>{reposts ? (post.sharesCount ?? 0) : showsViews && hasViews(post) ? compactNumber(post.likesCount) : post.likesCount}</span>
+                        {/* My posts' views (owner 2026-12-26, design "F"); a post without the number stays as it was. */}
+                        {showsViews && hasViews(post) && (
+                            <span data-tile-views aria-label={`${post.viewsCount} ${post.viewsCount === 1 ? 'view' : 'views'}`} className={`flex items-center gap-0.5 ml-0.5 text-[10px] font-bold ${post.imageUrl ? 'drop-shadow-md' : ''}`}>
+                                <Icons.Eye size={11} strokeWidth={2.5} /> {compactNumber(post.viewsCount)}
+                            </span>
+                        )}
                     </div>
                 </div>
             ))}

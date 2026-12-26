@@ -135,6 +135,7 @@ export interface RawPost {
    likeCount?: number;
    replyCount?: number;
    repostCount?: number;
+   viewCount?: number;
    viewer?: { like?: string; repost?: string; bookmarked?: boolean };
    labels?: { val: string }[];
 }
@@ -309,6 +310,7 @@ export const mapPostToLocal = (postView: RawPost): Post => {
       likesCount: postView.likeCount || 0,
       commentsCount: postView.replyCount || 0,
       sharesCount: postView.repostCount || 0,
+      viewsCount: postView.viewCount || undefined,
       createdAt: record.createdAt!,
       isLiked: !!postView.viewer?.like,
       likeUri: postView.viewer?.like,

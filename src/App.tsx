@@ -10,6 +10,7 @@ import type { MessagesSwipeHandle } from './components/messages/ActivityTab';
 import ReportDrawer from './components/drawers/ReportDrawer';
 import MembershipDrawer from './components/profile/MembershipDrawer';
 import HashtagMenu from './components/drawers/HashtagMenu';
+import ViewsDrawer from './components/drawers/ViewsDrawer';
 import AccountsDrawer from './components/app/AccountsDrawer';
 import HomeFeedSelector from './components/feed/HomeFeedSelector';
 import HomeFeed from './components/feed/HomeFeed';
@@ -100,7 +101,7 @@ const App: React.FC = () => {
         isExploreTopicsOpen, setIsExploreTopicsOpen, setIsFeedsTopicsOpen, isNotifDetailsOpen, setIsNotifDetailsOpen,
         isProfileMenuOpen, setIsProfileMenuOpen,
         reportTarget,
-        membershipTarget, setMembershipTarget, hashtagTarget, setHashtagTarget, setComposerText, isAccountsOpen, setIsAccountsOpen,
+        membershipTarget, setMembershipTarget, hashtagTarget, setHashtagTarget, viewsPost, setViewsPost, setComposerText, isAccountsOpen, setIsAccountsOpen,
 
         viewingUser, setViewingUser,
         profileUser, setProfileUser,
@@ -245,7 +246,7 @@ const App: React.FC = () => {
         setShareDrawerOpen(false); setContextMenuOpen(false); setIsIdentityDetailsOpen(false); setIsLinksDrawerOpen(false);
         setIsExploreTopicsOpen(false); setIsNotifDetailsOpen(false);
         setIsFeedsTopicsOpen(false); setIsProfileMenuOpen(false); follows.setIsOpen(false); setSelectedFeedInfo(null);
-        setSelectedListInfo(null); setViewingQuotedPost(null); setMembershipTarget(null); setHashtagTarget(null); setIsAccountsOpen(false); setIsShortcutsOpen(false);
+        setSelectedListInfo(null); setViewingQuotedPost(null); setMembershipTarget(null); setHashtagTarget(null); setViewsPost(null); setIsAccountsOpen(false); setIsShortcutsOpen(false);
     };
     const handleNavigateToProfile = (user: User) => { closeOverlays(); setProfileSelectedPost(null); setProfileUser(user); setPreviousTabIndex(activeIndex); scrollToPage(3, true); };
     /** A profile's Message button: their chat on Messages, or a notice (and we stay on the profile) when
@@ -383,7 +384,7 @@ const App: React.FC = () => {
     const storyGroups: StoryGroup[] = [];
 
     // Drawers other than the side menu / notifications panel (see MainHeader).
-    const isOtherDrawerOpen = !!viewingUser || !!selectedFeedInfo || !!selectedListInfo || (isCreateModalOpen && !frame.side.composer) || (isCommentDrawerOpen && !desktop) || isShareDrawerOpen || isContextMenuOpen || isEditProfileOpen || isIdentityDetailsOpen || isLinksDrawerOpen || (isManageFeedsOpen && !frame.side.myfeeds) || (isSettingsOpen && !frame.side.settings) || (isLibraryDrawerOpen && !frame.side.library) || isExploreTopicsOpen || isNotifDetailsOpen || isProfileMenuOpen || follows.isOpen || !!reportTarget || !!membershipTarget || !!hashtagTarget || isAccountsOpen || isShortcutsOpen;
+    const isOtherDrawerOpen = !!viewingUser || !!selectedFeedInfo || !!selectedListInfo || (isCreateModalOpen && !frame.side.composer) || (isCommentDrawerOpen && !desktop) || isShareDrawerOpen || isContextMenuOpen || isEditProfileOpen || isIdentityDetailsOpen || isLinksDrawerOpen || (isManageFeedsOpen && !frame.side.myfeeds) || (isSettingsOpen && !frame.side.settings) || (isLibraryDrawerOpen && !frame.side.library) || isExploreTopicsOpen || isNotifDetailsOpen || isProfileMenuOpen || follows.isOpen || !!reportTarget || !!membershipTarget || !!hashtagTarget || !!viewsPost || isAccountsOpen || isShortcutsOpen;
     // The Feeds tab's topic grid (isFeedsTopicsOpen) is not in this list: it is part of the page, so the menu
     // and bell stay sharp over it (owner 2026-12-08).
     // An open chat is a screen of the Messages tab, not a drawer: the top buttons stay normal.
@@ -391,8 +392,8 @@ const App: React.FC = () => {
     const isAnyDrawerOpen = isMenuOpen || (isNotificationsOpen && !desktop) || isOtherDrawerOpen;
     // Settings opens from menus that resume the video as they close: keep it paused while Settings
     // is open, and resume it when Settings closes (any way: X, swipe, Escape, back) with nothing else open.
-    // The Report drawer opens from the post menu the same way; a hashtag's menu pauses it too.
-    const keepsPaused = (isSettingsOpen && !frame.side.settings) || !!reportTarget || !!hashtagTarget || (desktop && isAddingAccount);
+    // The Report drawer opens from the post menu the same way; a hashtag's menu and a post's views pause it too.
+    const keepsPaused = (isSettingsOpen && !frame.side.settings) || !!reportTarget || !!hashtagTarget || !!viewsPost || (desktop && isAddingAccount);
     const wasSettingsOpenRef = useRef(false);
     useEffect(() => {
         if (keepsPaused) {
@@ -719,6 +720,7 @@ const App: React.FC = () => {
                 <ReportDrawer />
                 <MembershipDrawer />
                 <HashtagMenu />
+                <ViewsDrawer />
                 <AccountsDrawer
                     currentUser={currentUserProfile}
                     onAddAccount={() => { setIsAccountsOpen(false); setIsMenuOpen(false); setIsAddingAccount(true); if (!desktop) switchToPage(0, true); }}

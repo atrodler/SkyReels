@@ -85,6 +85,8 @@ Videos start muted; turning the device's volume up turns the sound on (`useAppSt
 
 **The social pill** (owner 2026-12-15, `docs/history/design/round-12-15/social-pill.png`; replaces the old made-up "Original Sound"): under the caption, a small glass pill with real information about the post on screen, the first that applies (`getPostSocial` in `src/services/atp.ts`, `usePostSocialQuery`, asked for the post on screen and the ones rendered around it — so it is ready when a swipe arrives (owner 2026-12-15: it appeared late) —, not for text-only posts or stories): **P1** "Liked by Lucia, Kenji and 3 others you follow" — people I follow who liked it (the first 100 likes), up to 3 faces; **P2** "Followed by Lucia, Ana and 12 others you follow" — only when I don't follow the author and it isn't mine (Bluesky's `knownFollowers`); **P3** "2,468 followers", with "You follow · " before it when I do. A tap opens the people: P1 the "Liked by people you follow" drawer (`FollowsDrawer` type `likes`), P2/P3 the author's Followers (people I follow first). While it loads the line keeps its height; if Bluesky can't answer there is no pill. `tests/socialpill.spec.ts`.
 
+**Views on my own posts** (owner 2026-12-26, design **"B"** + "E" + "F", `docs/history/design/post-views/`): a second pill beside the social one, eye + "1.8K views" (`ViewsPill` in `SocialPill.tsx`, `[data-views-pill]`). The number is Bluesky's estimate (`viewCount` on a post → `Post.viewsCount`): it is sent **only to the post's author**, only for posts made since Bluesky started counting, and never as 0; without it nothing is shown, never a made-up number. Like in Bluesky's app it also needs the account to be an adult's (`declaredAgePref`, or the birthday) and "show views" on (`hidePostViewCounts` in `bskyAppStatePref`, the same setting as Bluesky's app; `useShowsViews` in `src/hooks/usePreferences.ts`, asked only when there is a number). The social pill shortens to make room; both appear together. A text-only post has the views pill alone, with its words 30 px higher (`VIEWS_ROOM`). A tap opens the drawer (`docs/specs/drawers.md`, *Post views*); in the profile's grid: `docs/specs/profile.md`. `tests/views.spec.ts`.
+
 
 **Quotes and reposts** (owner 2026-12-16, design "Q1", `docs/history/design/quotes/batch-1.png` and `batch-2.png`; `src/components/feed/QuoteCard.tsx`). Under the quoter's name pill an arrow line says what is quoted — "Quoting @x" with x's tiny avatar, "Quoting a post" (the quoted post is gone), "Sharing a feed / list / starter pack" — and under it a glass card with **only what the quoted post says** (its @handle is never repeated: the arrow line already names it), tappable (">", opens the quoted post). **The card always goes above the quoter's own words.** The quoted post's picture is the big one when the quoter added none (the mapper promotes it); when the quoter has their own photo or video, the card shows the quoted one small (44 px, with a ▶ for a video). Cases (`tests/quotes.spec.ts`):
 - **Quoted post with only words, quoter added nothing**: the quoted words are the post (the big text card), and instead of a card a chip **"Open original post ›"** with the author's avatar (owner: not "Open @x's post", it repeated the name).
@@ -197,6 +199,15 @@ What the automated tests check for this part of the app, one line per test (`tes
 - Serif's quote mark: top left with any alignment, the words may go over it
 - On a light background the bottom shade is there; the author pill and the counts keep their colours
 - The chosen text-post font is kept on the device, works offline, and the previous choice is removed
+
+**`views.spec.ts`**
+
+- My post: its views beside the social pill; a tap explains them, back closes; someone else's post has none
+- A long social pill gets shorter: the views stay whole, left of the buttons
+- No number from Bluesky, or an account that is not an adult's: nothing is shown
+- "Show views on my posts" off hides them, is saved with the rest of Bluesky's app state, and Settings brings them back
+- A text-only post of mine: the views under the author, the words end above them
+- My profile's grid: views beside the likes, clear of the thread badge; a post without them stays the same
 
 **`socialpill.spec.ts`**
 

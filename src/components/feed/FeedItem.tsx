@@ -9,6 +9,7 @@ import { useVideoPlayback } from '../../hooks/useVideoPlayback';
 import { useDesktop, setPostOnScreen, getPostOnScreen } from '../../utils/desktop';
 import { PostStage } from '../desktop/PostStage';
 import { useReadPostsAhead } from '../../hooks/useQueries';
+import { hasViews, useShowsViews } from '../../hooks/usePreferences';
 import { usePostEngagement } from '../../hooks/usePostEngagement';
 import { usePostPress } from '../../hooks/usePostPress';
 import { useThreadSwipe } from '../../hooks/useThreadSwipe';
@@ -20,7 +21,7 @@ import TextPostCard from './TextPostCard';
 import { loadedSrcs, rememberPhoto, srcShapes } from './photoMemory';
 import { PeekPhoto } from './PeekPhoto';
 import { TextBox } from '../desktop/TextBox';
-import { FOCUS_EASE, STAGE_MOVE_MS, THREAD_SLIDE_MS, TEXT_POST_BOTTOM, quoteRoom, quotesWordsOnly } from './postLayout';
+import { FOCUS_EASE, STAGE_MOVE_MS, THREAD_SLIDE_MS, TEXT_POST_BOTTOM, VIEWS_ROOM, quoteRoom, quotesWordsOnly } from './postLayout';
 import { PostInfo } from './PostInfo';
 import { useAppActions } from '../../store/appContext';
 import { RepostConfirm } from './RepostConfirm';
@@ -245,6 +246,8 @@ const FeedItem: React.FC<FeedItemProps> = ({
         return () => clearTimeout(timer);
     }, [autoScroll, isActive, hasVideo, isPaused, isCoveredByWarning, activePost?.id, goToNextPost]);
 
+    // My own posts' views (owner 2026-12-26): Bluesky sends the number, and only to me.
+    const showsViews = useShowsViews(!isStoryMode && (!!activePost && hasViews(activePost) || !!thread?.posts.some(hasViews)));
     const isTextOnly = activePost ? (!activePost.imageUrl && !activePost.videoUrl) : false;
 
     /** A double tap likes (never unlikes) and shows the big heart. */
@@ -560,7 +563,7 @@ const FeedItem: React.FC<FeedItemProps> = ({
             background={settings?.textBackground}
             width={width}
             height={height}
-            bottom={TEXT_POST_BOTTOM + bottomOffset + quoteRoom(p)}
+            bottom={TEXT_POST_BOTTOM + bottomOffset + quoteRoom(p) + (showsViews && hasViews(p) ? VIEWS_ROOM : 0)}
             focus={!live || !isFocused ? null : desktop ? { w: width, h: height } : focusSize()}
             onHandleClick={live ? handleInTextHandleClick : undefined}
             onTagClick={live ? handleInTextTagClick : undefined}
@@ -687,7 +690,7 @@ const FeedItem: React.FC<FeedItemProps> = ({
     const info = (
         <PostInfo
             post={activePost} isActive={isActive} isNearActive={isNearActive} isStoryMode={isStoryMode} isTextOnly={isTextOnly}
-            hidden={shouldHideOverlay} bottomOffset={bottomOffset}
+            hidden={shouldHideOverlay} bottomOffset={bottomOffset} showsViews={showsViews && hasViews(activePost)}
             onUserClick={onUserClick} onHandleClick={handleInTextHandleClick} onTagClick={handleInTextTagClick}
         />
     );

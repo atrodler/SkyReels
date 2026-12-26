@@ -2,6 +2,7 @@ import React from 'react';
 import { User } from '../../types';
 import { Icons } from '../../constants';
 import type { PostSocial } from '../../services/atp';
+import { compactNumber } from '../../services/mappers';
 
 export const firstName = (u: User) => (u.displayName || '').trim().split(/\s+/)[0] || u.handle.split('.')[0];
 /** "A", "A and B", "A, B and 3 others you follow". */
@@ -22,7 +23,7 @@ export const SocialPill: React.FC<{ social: PostSocial; interactive: boolean; on
             type="button"
             data-social-pill={social.kind}
             onClick={(e) => { e.stopPropagation(); onOpen(); }}
-            className={`mt-2 inline-flex max-w-full items-center gap-1.5 h-[22px] ${faces.length ? 'pl-1' : 'pl-2'} pr-2.5 rounded-full bg-white/5 backdrop-blur-md border border-white/5 text-[10px] font-medium text-white active:scale-95 transition-transform ${interactive ? 'pointer-events-auto' : 'pointer-events-none'}`}
+            className={`mt-2 inline-flex min-w-0 max-w-full items-center gap-1.5 h-[22px] ${faces.length ? 'pl-1' : 'pl-2'} pr-2.5 rounded-full bg-white/5 backdrop-blur-md border border-white/5 text-[10px] font-medium text-white active:scale-95 transition-transform ${interactive ? 'pointer-events-auto' : 'pointer-events-none'}`}
         >
             {faces.length > 0 ? (
                 <span className="flex -space-x-1.5 shrink-0">
@@ -36,3 +37,16 @@ export const SocialPill: React.FC<{ social: PostSocial; interactive: boolean; on
         </button>
     );
 };
+
+/** My post's views, beside the social pill (owner 2026-12-26, design "B"). A tap says what the number is (ViewsDrawer). */
+export const ViewsPill: React.FC<{ count: number; interactive: boolean; onOpen: () => void }> = ({ count, interactive, onOpen }) => (
+    <button
+        type="button"
+        data-views-pill
+        onClick={(e) => { e.stopPropagation(); onOpen(); }}
+        className={`mt-2 inline-flex shrink-0 items-center gap-1.5 h-[22px] pl-2 pr-2.5 rounded-full bg-white/5 backdrop-blur-md border border-white/5 text-[10px] font-medium text-white whitespace-nowrap active:scale-95 transition-transform ${interactive ? 'pointer-events-auto' : 'pointer-events-none'}`}
+    >
+        <Icons.Eye size={11} className="shrink-0" />
+        <span><b className="font-bold">{compactNumber(count)}</b> {count === 1 ? 'view' : 'views'}</span>
+    </button>
+);

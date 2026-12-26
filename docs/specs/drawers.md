@@ -2,7 +2,7 @@
 
 The drawer contract (how every drawer looks, opens, closes and joins back history), how to add one, and every drawer except Settings and the composer.
 
-**Code:** `src/components/drawers/` (`ShareDrawer`, `ReportDrawer`, `LibraryDrawer`, `EmojiDrawer` + `emojiData`, `HashtagMenu`), `src/components/comments/` (`CommentDrawer`, `ReplyMenu`, `ReplyMedia`), `src/components/app/GlobalModals.tsx`, `src/hooks/useSheetDrag.ts`, `useExpandableSheet.ts`, `useOpeningSlide.ts`, `src/utils/lazyOnOpen.tsx`, `src/utils/share.ts`, `src/utils/qrCard.ts`, `src/utils/reportReasons.ts`, `src/utils/viewHistory.ts`.
+**Code:** `src/components/drawers/` (`ShareDrawer`, `ReportDrawer`, `LibraryDrawer`, `EmojiDrawer` + `emojiData`, `HashtagMenu`, `ViewsDrawer`), `src/components/comments/` (`CommentDrawer`, `ReplyMenu`, `ReplyMedia`), `src/components/app/GlobalModals.tsx`, `src/hooks/useSheetDrag.ts`, `useExpandableSheet.ts`, `useOpeningSlide.ts`, `src/utils/lazyOnOpen.tsx`, `src/utils/share.ts`, `src/utils/qrCard.ts`, `src/utils/reportReasons.ts`, `src/utils/viewHistory.ts`.
 **Final design (1.0):** `docs/design/drawers/` (`drawers.png`, `library.png`). **Design rounds:** `docs/history/design/share/`, `docs/history/design/comments/`, `docs/history/design/report/`, `docs/history/design/library/`.
 
 ## Drawer UI pattern
@@ -52,6 +52,10 @@ What a tap on a #hashtag opens (owner 2026-12-25, design **"B"**, `docs/history/
 4. **Mute #x** / **Unmute #x**: Bluesky's own muted words, for the hashtag only (`targets: ['tag']`, `src/utils/tagMutes.ts`): posts with the plain word still show. Posts with it leave the lists at once; it is listed in Settings → Muted Words & Tags.
 
 **Where:** posts, replies, descriptions, Search's results and the Links drawer, always through `openHashtag(tag, author?)` (`useAppActions()`); the drawer it was tapped in stays open behind it (`z-[955]`, above all of them). Not from it: Trends and Search's own rows (they already are searches) and a profile's "Search posts" (`openTag`). It pauses the video while open, closes by itself with back or Escape, and is `transient` in the back history: one back from the search returns to where the hashtag was tapped. `tests/hashtag.spec.ts`, `tests/unit/tagMutes.unit.ts`.
+
+## Post views (`src/components/drawers/ViewsDrawer.tsx`)
+
+What a tap on my post's "1.8K views" opens (owner 2026-12-26, design "E", `docs/history/design/post-views/options-2.png`): the whole number, what it means ("About how many times people saw this post on Bluesky. Only you can see this number.") and the switch **Show views on my posts** (Bluesky's own setting; also Settings → Content & Display → *Views on My Posts*, the way back once it is off). `viewsPost` in the store; pauses the video; closes with a swipe, a tap outside, Escape or back. `tests/views.spec.ts` (listed in `feed.md`).
 
 ## Report drawer (`src/components/drawers/ReportDrawer.tsx`)
 

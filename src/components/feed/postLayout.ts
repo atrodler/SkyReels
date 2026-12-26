@@ -7,6 +7,8 @@ export const THREAD_SLIDE_MS = 300;
 export const STAGE_MOVE_MS = 340;
 /** A text post's words end this far above the post's bottom (+ bottomOffset): the author line and its margins. */
 export const TEXT_POST_BOTTOM = 76;
+/** …and this much higher on my own post with its views under the author line. */
+export const VIEWS_ROOM = 30;
 /** …and this much higher for what goes between the author line and the words: the quoted post's card, a thin
  *  "gone" card or a chip, and the "@x reposted" line above the name (docs/specs/feed.md "Quotes"). */
 export const quoteRoom = (p: Post) => {
