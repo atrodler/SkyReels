@@ -811,6 +811,135 @@ test('My feeds keeps its glass; every thumbnail has its border, and a shadow ins
   await page.mouse.move(5, 5);
   expect(await look('borderTopWidth')).toBe('1px');
   expect(await look('boxShadow')).toBe('none');
+  const quiet = await tile.evaluate((el) => getComputedStyle(el, '::after').borderTopColor);
   await tile.hover();
   await expect.poll(() => look('boxShadow')).toContain('inset');
+  // Dark, and lighter under the pointer (owner 2026-12-26).
+  const alpha = (c: string) => Number(c.match(/[\d.]+(?=\))/)![0]);
+  expect(alpha(quiet)).toBeLessThan(0.2);
+  expect(alpha(await tile.evaluate((el) => getComputedStyle(el, '::after').borderTopColor))).toBeGreaterThan(0.3);
+});
+
+test('Shift + ? lists the shortcuts; the keys open what they say, not while writing', async ({ page }) => {
+  const { state } = await mockBluesky(page, { trueShapes: true });
+  await page.goto('/');
+  await expect(activePost(page).getByText('A portrait photo with a caption')).toBeVisible();
+  await page.waitForTimeout(1200);
+  const list = page.getByRole('dialog', { name: 'Keyboard shortcuts' });
+  await page.keyboard.press('Shift+?');
+  await expect(list).toBeInViewport();
+  await expect(list.locator('[data-shortcut="home"]')).toContainText('G');
+  // Behind it nothing answers.
+  await page.keyboard.press('n');
+  await expect(page.locator('[data-composer]')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(list).toHaveCount(0);
+  // The post.
+  await page.keyboard.press('j');
+  await expect(activeStage(page).getByText('A landscape photo.')).toBeInViewport();
+  await page.keyboard.press('k');
+  await expect(activeStage(page).getByText('A portrait photo with a caption')).toBeInViewport();
+  await page.waitForTimeout(600);
+  await page.keyboard.press('l');
+  await expect.poll(() => state.writes.filter((w) => JSON.stringify(w).includes('app.bsky.feed.like')).length).toBe(1);
+  await page.keyboard.press('b');
+  await expect.poll(() => state.writes.some((w) => w.method === 'app.bsky.bookmark.createBookmark')).toBe(true);
+  await page.keyboard.press('c');
+  await expect(panel(page)).toBeInViewport();
+  await page.keyboard.press('c');
+  await expect(panel(page)).toHaveCount(0);
+  await page.keyboard.press('r');
+  await expect(activeStage(page).getByText('Repost or Quote')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByText('Repost or Quote')).toHaveCount(0);
+  await page.keyboard.press('s');
+  await expect(page.locator('[role="dialog"][aria-modal="true"]').first()).toBeInViewport();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('[role="dialog"][aria-modal="true"]')).toHaveCount(0);
+  // What opens, and the places.
+  await page.keyboard.press(',');
+  await expect(page.getByRole('dialog', { name: 'Settings' })).toBeInViewport();
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(400);
+  await page.keyboard.press('y');
+  await expect(page.locator('[data-my-feeds]')).toBeInViewport();
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(400);
+  await page.keyboard.press('g');
+  await page.keyboard.press('s');
+  await expect(page.locator('[data-library]')).toBeInViewport();
+  for (const [key, id] of [['p', 'profile'], ['m', 'messages'], ['e', 'explore'], ['h', 'home']]) {
+    await page.keyboard.press('g');
+    await page.keyboard.press(key);
+    await expect(row(page, id)).toHaveAttribute('aria-current', 'page');
+  }
+  await page.keyboard.press('n');
+  await page.getByRole('button', { name: /skip/i }).click();
+  await page.locator('[data-composer-text]').pressSequentially('gp, n?');
+  await expect(page.locator('[data-composer-text]')).toHaveValue('gp, n?');
+  await expect(row(page, 'home')).toHaveAttribute('aria-current', 'page');
+  await expect(list).toHaveCount(0);
+});
+
+test('adding an account: the sign-in has the whole window, only an X; it goes back to where it was', async ({ page }) => {
+  await openApp(page);
+  await row(page, 'explore').click();
+  await page.getByRole('button', { name: 'Accounts' }).click();
+  await page.getByRole('button', { name: 'Add another account' }).click();
+  const screen = page.locator('[data-add-account-screen]');
+  await expect(screen.getByPlaceholder('alice.bsky.social')).toBeVisible();
+  expect(await screen.boundingBox()).toEqual({ x: 0, y: 0, width: 1440, height: 900 });
+  await expect(page.locator('[data-sidebar]')).toHaveCount(0);
+  const x = page.getByRole('button', { name: 'Cancel adding account' });
+  await expect(x).toHaveCount(1);
+  await x.click();
+  await expect(screen).toHaveCount(0);
+  await expect(row(page, 'explore')).toHaveAttribute('aria-current', 'page');
+});
+
+test('a photo opened from the comments is as big as the window allows, with no edge to drag over it', async ({ page }) => {
+  await mockBluesky(page, { trueShapes: true });
+  const answer = mockPost('answer', BOB, 'Look at this', { $type: 'app.bsky.embed.images#view', images: [1, 2].map(() => ({ thumb: 'https://img.mock.test/landscape.svg', fullsize: 'https://img.mock.test/landscape.svg', alt: '', aspectRatio: { width: 1600, height: 900 } })) });
+  const root = mockPost('portrait', BOB, 'A portrait photo with a caption');
+  const node = (post: unknown, replies: unknown[] = []) => ({ $type: 'app.bsky.feed.defs#threadViewPost', post, replies });
+  await page.route(/app\.bsky\.feed\.getPostThread/, (r) => r.fulfill(reply({ thread: node(root, [node(answer)]) })));
+  await page.goto('/');
+  await expect(activePost(page).getByText('A portrait photo with a caption')).toBeVisible();
+  await page.waitForTimeout(1200);
+  await openComments(page);
+  const edge = page.locator('[data-column-handle]').first();
+  await expect(edge).toBeVisible();
+  await page.locator('[data-reply-thumb]').first().click();
+  const viewer = page.locator('[data-media-viewer]');
+  const photo = viewer.locator('img').first();
+  await expect.poll(async () => (await photo.boundingBox())!.width).toBeGreaterThan(1000);
+  const b = (await photo.boundingBox())!;
+  expect(b.width / b.height).toBeCloseTo(16 / 9, 1);
+  expect(b.y + b.height).toBeLessThan(860);
+  await expect(edge).toBeHidden();
+  // The arrows change its photo, not the post behind.
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowRight');
+  await expect(viewer.locator('[data-viewer-count]')).toHaveText('2 / 2');
+  await page.keyboard.press('Escape');
+  await expect(viewer).toHaveCount(0);
+  await expect(edge).toBeVisible();
+  await expect(activeStage(page).getByText('A portrait photo with a caption')).toBeInViewport();
+});
+
+test('My feeds has small round buttons: edit and side mode at the left, close at the right', async ({ page }) => {
+  await openApp(page);
+  await row(page, 'myfeeds').click();
+  const sheet = page.locator('[data-my-feeds]');
+  await page.waitForTimeout(500);
+  const at = async (name: string) => (await sheet.getByRole('button', { name, exact: true }).boundingBox())!.x;
+  expect(await at('Manage')).toBeLessThan(await at('Move to the side'));
+  expect(await at('Move to the side')).toBeLessThan(720);
+  expect(await at('Close')).toBeGreaterThan(850);
+  await expect(sheet.getByRole('button', { name: 'Done' })).toHaveCount(0);
+  await sheet.getByRole('button', { name: 'Manage' }).click();
+  await expect(sheet.getByRole('button', { name: 'Save' })).toBeVisible();
+  await sheet.getByRole('button', { name: 'Cancel' }).click();
+  await sheet.getByRole('button', { name: 'Close' }).click();
+  await expect(sheet).toHaveCount(0);
 });

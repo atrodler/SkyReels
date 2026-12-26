@@ -60,7 +60,14 @@ Fourth round (owner 2026-12-26):
 33. **A scrolled profile has a round button at its bottom right** that goes back to the top.
 34. **Discover → Feeds: the Featured / Popular bands** touch the header, go from edge to edge and stay under the header while scrolling.
 35. **A post opened from the Library goes on through that same tab**, in its order (`src/utils/openedList.ts`): Saved and Likes with the filter chosen, reading more near the end; History from the entry opened, both ways, in the order it had then.
-36. **Every thumbnail has the thin light border** (profiles, Explore, Library); the one under the pointer gets a shadow inside.
+36. **Every thumbnail has a thin border** (profiles, Explore, Library), dark enough to only make it stand out (white 13 %); under the pointer it is lighter (40 %) and gets a shadow inside.
+
+Fifth round (owner 2026-12-26):
+
+37. **Shift + ? shows every keyboard shortcut**; see *Keyboard*.
+38. **A photo or video opened from the comments** is as big as the window allows (a small picture, up to twice its size), and the edges of the columns can't be seen or dragged meanwhile (`data-viewing`).
+39. **Adding an account: the sign-in has the whole window** (`AddAccountScreen`), only an X; closing it goes back to the page it was opened from.
+40. **My feeds has the Library's small round buttons**: edit and side mode at the left, X at the right; Cancel / Save only while editing. In the Library the side mode button is at the left too. Phones keep Manage / Done.
 
 ## The frame
 
@@ -86,6 +93,13 @@ Fourth round (owner 2026-12-26):
 - **The composer:** only where it is placed changes, plus the button beside Cancel (the owner wants nothing else of it touched). Its own sheets open inside the column.
 - **My feeds** stays open when a feed is chosen; pins and order are stored on Done of its Manage mode, or when it closes.
 - Going to another page from the menu closes the columns (not the composer), as before.
+
+## Keyboard
+
+- The one list is `src/components/desktop/shortcuts.ts`: `useDesktopKeys` obeys it and `ShortcutsDialog` shows it. A new shortcut is a row there, plus what it does in `App.tsx` (a row of the menu needs nothing: its id is enough).
+- Single keys for the post and for what opens; **G and then a letter** (1.5 s to press it) for places and the Library.
+- They do nothing while writing, with a drawer or dialog open on top, or with Ctrl / Alt / Cmd. A drawer in side mode doesn't stop them.
+- Repost or Quote opened with R: Enter reposts, Escape or R closes it.
 
 ## Full screen
 
@@ -113,7 +127,7 @@ Fourth round (owner 2026-12-26):
 - **The light behind** (`PostGlow`) is one 96 × 54 canvas, stretched. A new post's picture is decoded away from the page's own thread once the post has stayed 180 ms, made tiny and big again (that is the blur), and mixed into the last light in 900 ms, 25 small steps a second: no layers added, no CSS filter, no React draw.
 - **Every list that scrolls is a layer of its own** (`will-change: scroll-position, transform` on `.overflow-y-auto`). On a computer's screen (density 1) the browser otherwise draws a list over a see-through page again at every step: this was the main cause of the slow scrolling.
 - **No `backdrop-filter`** (except the composer, content warnings, and the drawers from the bottom while they are open): what floats over photos is nearly solid black instead.
-- **Tiles** (`.desk-tile`) aren't drawn far from the screen, and have no zoom, fade, blur or filter shadow; a thin light border always, and under the mouse a shadow inside (no transition). No loading pulse on them, and Discover's sections out of sight are hidden: hundreds of endless animations used to run on every page.
+- **Tiles** (`.desk-tile`) aren't drawn far from the screen, and have no zoom, fade, blur or filter shadow; a thin dark border always, and under the mouse a lighter one and a shadow inside (no transition). No loading pulse on them, and Discover's sections out of sight are hidden: hundreds of endless animations used to run on every page.
 - **App draws on every new post; the pages don't**: what it gives them are stable functions (`useStableActions`). Don't pass them an inline arrow.
 - On big screens the usual 300 / 400 / 500 / 700 ms transitions are 180 / 240 ms (end of `src/index.css`), except in the composer.
 
@@ -143,6 +157,10 @@ Fourth round (owner 2026-12-26):
 - a scrolled profile has a button back to its top
 - Discover → Feeds: the bands go from edge to edge, touch the header and stay under it
 - My feeds keeps its glass; every thumbnail has its border, and a shadow inside under the pointer
+- Shift + ? lists the shortcuts; the keys open what they say, not while writing
+- adding an account: the sign-in has the whole window, only an X; it goes back to where it was
+- a photo opened from the comments is as big as the window allows, with no edge to drag over it
+- My feeds has small round buttons: edit and side mode at the left, close at the right
 - the notifications panel scrolls and its rows open
 - nothing goes on moving on a page out of sight
 - Trends and People in two columns of the same page: no edge to drag

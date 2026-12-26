@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { useOpeningSlide } from '../../hooks/useOpeningSlide';
+import { useDesktop } from '../../utils/desktop';
 import { useSideMode } from '../../utils/sideMode';
 import SideModeButton from '../shared/SideModeButton';
 import { useSheetDrag } from '../../hooks/useSheetDrag';
@@ -26,6 +27,8 @@ const FOLLOWING_FEED = {
     id: 'following', kind: 'following', name: 'Following', icon: 'Users',
     description: 'Posts from the people you follow.',
 } as Feed; // No uri: it is not a Bluesky feed.
+
+const ROUND = 'w-9 h-9 flex-shrink-0 rounded-full bg-white/5 border border-white/10 flex items-center justify-center text-zinc-300 hover:text-white active:scale-90 transition-all';
 
 /** What is stored: order, pins, which feeds. */
 const layoutOf = (feeds: Feed[]) => JSON.stringify(feeds.map(f => [f.uri ?? f.id, !!f.viewerState?.isPinned]));
@@ -81,6 +84,8 @@ const ManageFeedsDrawer: React.FC<ManageFeedsDrawerProps> = ({ isOpen, onClose, 
     useOpeningSlide(isOpen && isRendered, isAnimating, setIsAnimating);
     // Not while a feed is being reordered.
     const side = useSideMode('myfeeds');
+    /** Big screens (owner 2026-12-26): Library's small round buttons — edit and side mode left, close right; Cancel / Save only while editing. */
+    const roundButtons = useDesktop() && !isManageMode;
     useSheetDrag(drawerRef, isRendered && draggedIndex === null && !side, onClose);
     /** What was chosen opens beside it; as a drawer it makes way. */
     const closeUnlessSide = () => { if (!side) onClose(); };
@@ -289,16 +294,20 @@ const ManageFeedsDrawer: React.FC<ManageFeedsDrawerProps> = ({ isOpen, onClose, 
                 <div data-sheet-grip className="absolute top-3 left-1/2 -translate-x-1/2 w-10 h-1 bg-white/20 rounded-full pointer-events-none z-20" />
 
                 <div className="h-[60px] flex items-center justify-between px-6 desk:px-4 border-b border-white/5 flex-shrink-0 relative">
-                    <button onClick={handleManageToggle} className={`text-[11px] font-bold uppercase tracking-wide px-4 py-1.5 rounded-full shadow-lg transition-all active:scale-95 ${isManageMode ? 'bg-red-500 text-white' : 'bg-white text-black'}`}>
+                    {roundButtons ? (
+                        <div className="flex items-center gap-1.5">
+                            <button onClick={handleManageToggle} aria-label="Manage" title="Manage" className={ROUND}><Icons.SquareCheckBig size={17} /></button>
+                            <SideModeButton id="myfeeds" className="desk:w-9 desk:h-9" />
+                        </div>
+                    ) : <button onClick={handleManageToggle} className={`text-[11px] font-bold uppercase tracking-wide px-4 py-1.5 rounded-full shadow-lg transition-all active:scale-95 ${isManageMode ? 'bg-red-500 text-white' : 'bg-white text-black'}`}>
                         {isManageMode ? 'Cancel' : 'Manage'}
-                    </button>
+                    </button>}
                     <h3 className="text-sm font-black text-white uppercase tracking-wider absolute left-1/2 -translate-x-1/2 pointer-events-none">
                         {isManageMode && selectedFeedIds.size > 0 ? `Selected (${selectedFeedIds.size})` : 'My Feeds'}
                     </h3>
-                    <SideModeButton id="myfeeds" className="ml-auto mr-2" />
-                    <button onClick={handleDone} className="text-[11px] font-bold uppercase tracking-wide px-4 py-1.5 rounded-full shadow-lg transition-all active:scale-95 bg-white text-black">
+                    {roundButtons ? <button onClick={onClose} aria-label="Close" className={ROUND}><Icons.X size={17} /></button> : <button onClick={handleDone} className="text-[11px] font-bold uppercase tracking-wide px-4 py-1.5 rounded-full shadow-lg transition-all active:scale-95 bg-white text-black">
                         {isManageMode ? 'Save' : 'Done'}
-                    </button>
+                    </button>}
                 </div>
 
                 <div ref={scrollRef} className="flex-1 overflow-y-auto no-scrollbar p-3 [overflow-anchor:none]">

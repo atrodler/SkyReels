@@ -1,3 +1,5 @@
+import { useBackOverlay } from './hooks/useBackState';
+import { getPostOnScreen } from './utils/desktop';
 import { setOpenedList, type PostList } from './utils/openedList';
 import React, { useState, useEffect, useRef, useCallback, Suspense } from 'react';
 import { HashRouter } from 'react-router-dom';
@@ -18,6 +20,8 @@ const ProfileTab = React.lazy(() => import('./components/profile/ProfileTab'));
 const SideMenu = React.lazy(() => import('./components/app/SideMenu'));
 const NotificationsMenu = React.lazy(() => import('./components/notifications/NotificationsTab'));
 const DesktopFrame = React.lazy(() => import('./components/desktop/DesktopFrame'));
+const ShortcutsDialog = React.lazy(() => import('./components/desktop/ShortcutsDialog'));
+const AddAccountScreen = React.lazy(() => import('./components/desktop/AddAccountScreen'));
 const FullScreen = React.lazy(() => import('./components/desktop/FullScreen'));
 import LoginOverlay from './components/app/LoginOverlay';
 import MainHeader from './components/app/MainHeader';
@@ -132,6 +136,8 @@ const App: React.FC = () => {
     }, [initSwitchAccount, setSwitchAccount]);
 
     const [isAddingAccount, setIsAddingAccount] = useState(false);
+    /** Big screens: the list of keyboard shortcuts (Shift + ?). */
+    const [isShortcutsOpen, setIsShortcutsOpen] = useState(false);
 
     // Unread messages (no requests, no muted chats): the dock's red dot and the menu's badge.
     const { data: unreadMessages = 0 } = useUnreadChatsQuery(!!isAuthenticated);
@@ -230,7 +236,7 @@ const App: React.FC = () => {
         setShareDrawerOpen(false); setContextMenuOpen(false); setIsIdentityDetailsOpen(false); setIsLinksDrawerOpen(false);
         setIsManageFeedsOpen(false); setIsSettingsOpen(false); setIsLibraryDrawerOpen(false); setIsExploreTopicsOpen(false); setIsNotifDetailsOpen(false);
         setIsFeedsTopicsOpen(false); setIsProfileMenuOpen(false); follows.setIsOpen(false); setSelectedFeedInfo(null);
-        setSelectedListInfo(null); setViewingQuotedPost(null); setMembershipTarget(null); setHashtagTarget(null); setIsAccountsOpen(false);
+        setSelectedListInfo(null); setViewingQuotedPost(null); setMembershipTarget(null); setHashtagTarget(null); setIsAccountsOpen(false); setIsShortcutsOpen(false);
     };
     const handleNavigateToProfile = (user: User) => { closeOverlays(); setProfileSelectedPost(null); setProfileUser(user); setPreviousTabIndex(activeIndex); scrollToPage(3, true); };
     /** A profile's Message button: their chat on Messages, or a notice (and we stay on the profile) when
@@ -312,6 +318,7 @@ const App: React.FC = () => {
     }, [activeIndex]);
 
     // ── Back history: everything that back must be able to undo ──
+    useBackOverlay('shortcuts', isShortcutsOpen, setIsShortcutsOpen);
     useAppBackHistory({
         isAuthenticated, settledTab, scrollToPage, homeFeed, searchActiveTab, setSearchActiveTab,
         isAddingAccount, setIsAddingAccount, showForYouMenu, setShowForYouMenu,
@@ -361,17 +368,16 @@ const App: React.FC = () => {
     const storyGroups: StoryGroup[] = [];
 
     // Drawers other than the side menu / notifications panel (see MainHeader).
-    const isOtherDrawerOpen = !!viewingUser || !!selectedFeedInfo || !!selectedListInfo || (isCreateModalOpen && !frame.side.composer) || (isCommentDrawerOpen && !desktop) || isShareDrawerOpen || isContextMenuOpen || isEditProfileOpen || isIdentityDetailsOpen || isLinksDrawerOpen || (isManageFeedsOpen && !frame.side.myfeeds) || (isSettingsOpen && !frame.side.settings) || (isLibraryDrawerOpen && !frame.side.library) || isExploreTopicsOpen || isNotifDetailsOpen || isProfileMenuOpen || follows.isOpen || !!reportTarget || !!membershipTarget || !!hashtagTarget || isAccountsOpen;
+    const isOtherDrawerOpen = !!viewingUser || !!selectedFeedInfo || !!selectedListInfo || (isCreateModalOpen && !frame.side.composer) || (isCommentDrawerOpen && !desktop) || isShareDrawerOpen || isContextMenuOpen || isEditProfileOpen || isIdentityDetailsOpen || isLinksDrawerOpen || (isManageFeedsOpen && !frame.side.myfeeds) || (isSettingsOpen && !frame.side.settings) || (isLibraryDrawerOpen && !frame.side.library) || isExploreTopicsOpen || isNotifDetailsOpen || isProfileMenuOpen || follows.isOpen || !!reportTarget || !!membershipTarget || !!hashtagTarget || isAccountsOpen || isShortcutsOpen;
     // The Feeds tab's topic grid (isFeedsTopicsOpen) is not in this list: it is part of the page, so the menu
     // and bell stay sharp over it (owner 2026-12-08).
     // An open chat is a screen of the Messages tab, not a drawer: the top buttons stay normal.
     // On a big screen the comments, the notifications and the drawers in side mode are columns beside the page: nothing is behind them.
     const isAnyDrawerOpen = isMenuOpen || (isNotificationsOpen && !desktop) || isOtherDrawerOpen;
-    useDesktopKeys(desktop && !isAnyDrawerOpen, frame.toggleSound, () => { setIsFullScreenHeld(!isFocusLocked); setIsFocusLocked(!isFocusLocked); });
     // Settings opens from menus that resume the video as they close: keep it paused while Settings
     // is open, and resume it when Settings closes (any way: X, swipe, Escape, back) with nothing else open.
     // The Report drawer opens from the post menu the same way; a hashtag's menu pauses it too.
-    const keepsPaused = (isSettingsOpen && !frame.side.settings) || !!reportTarget || !!hashtagTarget;
+    const keepsPaused = (isSettingsOpen && !frame.side.settings) || !!reportTarget || !!hashtagTarget || (desktop && isAddingAccount);
     const wasSettingsOpenRef = useRef(false);
     useEffect(() => {
         if (keepsPaused) {
@@ -410,6 +416,27 @@ const App: React.FC = () => {
         searchTabRef.current?.leaveSearch();
         setSearchActiveTab(tab);
     };
+    /** What a keyboard shortcut does (components/desktop/shortcuts.ts); a row of the menu has its own id. */
+    useDesktopKeys(desktop && !!isAuthenticated && !isAddingAccount && !isAnyDrawerOpen, (id) => {
+        const at = getPostOnScreen();
+        if (id === 'sound') { frame.toggleSound(); return; }
+        if (id === 'full') { setIsFullScreenHeld(!isFocusLocked); setIsFocusLocked(!isFocusLocked); return; }
+        leaveFullScreen();
+        if (id === 'post:comments') { if (isCommentDrawerOpen) setCommentDrawerOpen(false); else at?.comments(); }
+        else if (id === 'post:repost') at?.repost();
+        else if (id === 'post:share') at?.share();
+        else if (id === 'post:menu') at?.menu();
+        else if (id === 'post:save') {
+            if (!at) return;
+            const wasSaved = isPostSaved(at.post);
+            handleToggleBookmark(at.post).then((ok) => notify(ok ? (wasSaved ? 'Removed from saved' : 'Saved to your library') : wasSaved ? 'Couldn\'t remove it from saved' : 'Couldn\'t save it', ok ? 'Bookmark' : 'CircleAlert'));
+        }
+        else if (id === 'post:author') { if (at) handleUserClick(at.post.author); }
+        else if (id === 'accounts') setIsAccountsOpen(true);
+        else if (id === 'menu') frame.setCompact(!frame.compact);
+        else if (id === 'help') setIsShortcutsOpen(true);
+        else handleSidebarSelect(id);
+    });
     // What the pages and the notifications panel are given: always the same functions, so they are not drawn again each
     // time the feed changes post (App draws then).
     const give = useStableActions({
@@ -501,7 +528,7 @@ const App: React.FC = () => {
             <div data-sound={isGlobalMuted ? "off" : "on"} data-full={frame.full || undefined} style={{ ...keyboardFrame, ...frame.vars }} className={`flex flex-col h-[100dvh] w-full dark:bg-black bg-white font-sans text-white overflow-hidden ${desktop ? '' : 'md:max-w-md'} mx-auto relative shadow-none border-none`}>
                 {!isAuthenticated && <LoginOverlay onLoginSuccess={handleLoginSuccess} />}
 
-                {desktop && isAuthenticated && (
+                {desktop && isAuthenticated && !isAddingAccount && (
                     <Suspense fallback={null}>
                         <DesktopFrame
                             compact={frame.compact} onCompactChange={frame.setCompact} user={currentUserProfile}
@@ -510,6 +537,8 @@ const App: React.FC = () => {
                         />
                     </Suspense>
                 )}
+                {desktop && isShortcutsOpen && <Suspense fallback={null}><ShortcutsDialog onClose={() => setIsShortcutsOpen(false)} /></Suspense>}
+                {desktop && isAddingAccount && <Suspense fallback={null}><AddAccountScreen onLoginSuccess={() => { if (!handleLoginSuccess()) setIsAddingAccount(false); }} onClose={() => setIsAddingAccount(false)} /></Suspense>}
                 {frame.full && <Suspense fallback={null}><FullScreen onLeave={leaveFullScreen} /></Suspense>}
                 {isGlobalFocused && !desktop && (
                     <div className="absolute top-4 left-4 z-[500] animate-fade-in pointer-events-auto">
@@ -520,7 +549,7 @@ const App: React.FC = () => {
                 )}
 
                 {/* No z-index here: MainHeader places its own layers (z-[68] bar, z-[9999] close button). */}
-                {(!desktop || !isAuthenticated || isAddingAccount) && <div className="relative">
+                {(!desktop || !isAuthenticated) && <div className="relative">
                     <MainHeader
                         isMenuOpen={isMenuOpen}
                         isNotificationsOpen={isNotificationsOpen}
@@ -589,9 +618,9 @@ const App: React.FC = () => {
                             <div inert={offScreen(TAB.HOME)} style={offScreen(TAB.HOME) ? RESTING_PAGE : undefined} className="min-w-full h-full snap-start snap-stop-always relative bg-black desk:bg-transparent z-10">
                                 <div className="w-full h-full relative">
                                     <div
-                                        className={`absolute top-0 left-0 right-0 bottom-0 z-[200] transition-opacity duration-500 ${(!isAuthenticated || isAddingAccount) ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'}`}
+                                        className={`absolute top-0 left-0 right-0 bottom-0 z-[200] transition-opacity duration-500 ${(!isAuthenticated || (isAddingAccount && !desktop)) ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'}`}
                                     >
-                                        {(!isAuthenticated || isAddingAccount) && (
+                                        {(!isAuthenticated || (isAddingAccount && !desktop)) && (
                                             <LoginOverlay 
                                                 onLoginSuccess={() => {
                                                     // Reloading for the new account: leave the login screen as it is.
@@ -673,7 +702,7 @@ const App: React.FC = () => {
                 <HashtagMenu />
                 <AccountsDrawer
                     currentUser={currentUserProfile}
-                    onAddAccount={() => { setIsAccountsOpen(false); setIsMenuOpen(false); setIsAddingAccount(true); switchToPage(0, true); }}
+                    onAddAccount={() => { setIsAccountsOpen(false); setIsMenuOpen(false); setIsAddingAccount(true); if (!desktop) switchToPage(0, true); }}
                     onViewProfile={(user, isActive) => {
                         if (isActive) { closeOverlays(); switchToPage(TAB.PROFILE, true); }
                         else handleNavigateToProfile(user);

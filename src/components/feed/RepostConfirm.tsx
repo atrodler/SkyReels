@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import { isDesktop } from '../../utils/desktop';
 import { Icons } from '../../constants';
 
 /** "Repost or Quote", over the post. Fades and pops in; stays drawn 200 ms after closing for the fade out. */
@@ -24,6 +25,18 @@ export const RepostConfirm: React.FC<{ isOpen: boolean; onClose: () => void; onR
         return () => clearTimeout(timer);
     }, [isOpen]);
 
+    // Opened with the keyboard (big screens): Enter reposts, Escape closes only this.
+    const repostRef = useRef<HTMLButtonElement>(null);
+    const close = useRef(onClose);
+    close.current = onClose;
+    useEffect(() => {
+        if (!isOpen || !shouldRender || !isDesktop()) return;
+        repostRef.current?.focus({ preventScroll: true });
+        const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopImmediatePropagation(); close.current(); } };
+        window.addEventListener('keydown', onKey, true);
+        return () => window.removeEventListener('keydown', onKey, true);
+    }, [isOpen, shouldRender]);
+
     if (!shouldRender) return null;
     return (
         <div data-no-swipe className={`absolute inset-0 z-[100] bg-black/60 backdrop-blur-sm flex flex-col items-center justify-center cursor-default transition-opacity duration-200 ease-out touch-pan-x ${isVisible ? 'opacity-100' : 'opacity-0'}`} onClick={(e) => { e.stopPropagation(); onClose(); }}>
@@ -33,7 +46,7 @@ export const RepostConfirm: React.FC<{ isOpen: boolean; onClose: () => void; onR
                     <div className="flex flex-col items-start min-w-0"><h3 className="text-base font-bold text-white text-left">Repost or Quote</h3><p className="text-gray-400 text-left text-xs leading-relaxed">Share this with your followers</p></div>
                 </div>
                 <div className="flex flex-col gap-2 w-full">
-                    <button onClick={(e) => { e.stopPropagation(); onRepost(); }} className="w-full py-3 rounded-xl bg-green-500 text-black font-bold text-xs hover:bg-green-400 transition-colors shadow-[0_0_20px_rgba(34,197,94,0.4)] flex items-center justify-center gap-2"><Icons.Repeat size={16} /> Repost</button>
+                    <button ref={repostRef} onClick={(e) => { e.stopPropagation(); onRepost(); }} className="w-full py-3 rounded-xl bg-green-500 text-black font-bold text-xs hover:bg-green-400 transition-colors shadow-[0_0_20px_rgba(34,197,94,0.4)] flex items-center justify-center gap-2"><Icons.Repeat size={16} /> Repost</button>
                     <button onClick={(e) => { e.stopPropagation(); onQuote(); }} className="w-full py-3 rounded-xl bg-blue-600 text-white font-bold text-xs hover:bg-blue-500 transition-colors shadow-[0_0_20px_rgba(37,99,235,0.4)] flex items-center justify-center gap-2"><Icons.Quote size={16} fill="currentColor" /> Quote Post</button>
                     <button onClick={(e) => { e.stopPropagation(); onClose(); }} className="w-full py-3 rounded-xl bg-white/5 text-white font-bold text-xs hover:bg-white/10 transition-colors mt-1">Cancel</button>
                 </div>

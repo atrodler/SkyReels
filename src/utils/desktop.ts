@@ -29,6 +29,12 @@ export interface PostOnScreen {
     /** Next / previous photo of its carousel or post of its thread. */
     side: (dir: 1 | -1) => void;
     togglePause: () => void;
+    /** What its buttons do. */
+    like: () => void;
+    comments: () => void;
+    repost: () => void;
+    share: () => void;
+    menu: () => void;
 }
 let onScreen: PostOnScreen | null = null;
 const listeners = new Set<() => void>();

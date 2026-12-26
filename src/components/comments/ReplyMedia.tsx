@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { loadHls } from '../../utils/loadHls';
 import { watchEndStall } from '../../utils/endStall';
+import { useDesktop } from '../../utils/desktop';
 import { Icons } from '../../constants';
 import type { Comment, CommentMedia, Post } from '../../types';
 import { saveImage } from '../../utils/share';
@@ -161,7 +162,7 @@ export const ReplyQuoteCard: React.FC<{ quote: Post | null; onOpen?: (post: Post
 };
 
 /** A video from Bluesky (an HLS playlist): native where the browser plays HLS, hls.js elsewhere. */
-const HlsVideo: React.FC<{ src: string; poster?: string; active: boolean }> = ({ src, poster, active }) => {
+const HlsVideo: React.FC<{ src: string; poster?: string; active: boolean; onShape?: (ratio: number) => void }> = ({ src, poster, active, onShape }) => {
     const ref = useRef<HTMLVideoElement>(null);
     const activeRef = useRef(active);
     activeRef.current = active;
@@ -195,8 +196,8 @@ const HlsVideo: React.FC<{ src: string; poster?: string; active: boolean }> = ({
         else video.pause();
     }, [active]);
     return (
-        <video ref={ref} poster={poster} controls playsInline loop muted
-            className="max-w-full max-h-full rounded-2xl object-contain" onClick={(e) => e.stopPropagation()} />
+        <video ref={ref} poster={poster} onLoadedMetadata={(e) => { const v = e.currentTarget; if (v.videoWidth) onShape?.(v.videoWidth / v.videoHeight); }} controls playsInline loop muted
+            className={`max-w-full max-h-full rounded-2xl object-contain ${onShape ? 'w-full h-full' : ''}`} onClick={(e) => e.stopPropagation()} />
     );
 };
 
@@ -225,6 +226,20 @@ export const MediaViewer: React.FC<MediaViewerProps> = ({ media, index: startInd
     const closeRef = useRef<() => void>(() => {});
 
     useEffect(() => { requestAnimationFrame(() => setVisible(true)); }, []);
+    // Big screens (owner 2026-12-26): as big as the window lets it be, whatever its own size. The edges of the columns
+    // hide meanwhile (`data-viewing`, src/index.css).
+    const desktop = useDesktop();
+    const [shapes, setShapes] = useState<Record<number, { ratio: number; widest?: number }>>({});
+    const setShape = (i: number, ratio: number, widest?: number) => setShapes((s) => ({ ...s, [i]: { ratio, widest } }));
+    const sizeOf = (i: number): React.CSSProperties | undefined => {
+        const ratio = shapes[i]?.ratio ?? media[i].aspectRatio;
+        return desktop && ratio ? { width: `min(100cqw, calc(100cqh * ${ratio}), ${shapes[i]?.widest ?? 9999}px)`, aspectRatio: ratio } : undefined;
+    };
+    useEffect(() => {
+        const root = document.documentElement;
+        root.setAttribute('data-viewing', '');
+        return () => root.removeAttribute('data-viewing');
+    }, []);
     useEffect(() => {
         const onKey = (e: KeyboardEvent) => {
             if (e.key === 'Escape') { e.stopImmediatePropagation(); closeRef.current(); return; }
@@ -307,7 +322,7 @@ export const MediaViewer: React.FC<MediaViewerProps> = ({ media, index: startInd
         <div data-media-viewer role="dialog" aria-modal="true" aria-label="Media viewer"
             className="absolute inset-0 z-[1000] flex justify-center pointer-events-auto overflow-hidden" onClick={close}>
             <div className={`absolute inset-0 bg-black/95 transition-opacity duration-300 ${visible ? 'opacity-100' : 'opacity-0'}`} />
-            <div className={`relative w-full md:max-w-md h-full flex flex-col transition-opacity duration-300 ${visible ? 'opacity-100' : 'opacity-0'}`}>
+            <div className={`relative w-full ${desktop ? '' : 'md:max-w-md'} h-full flex flex-col transition-opacity duration-300 ${visible ? 'opacity-100' : 'opacity-0'}`}>
                 <div className="flex-shrink-0 h-[76px] flex items-center justify-between px-5 pt-[env(safe-area-inset-top)]">
                     <span data-viewer-count className="text-[11px] font-black text-white/70 tabular-nums">{media.length > 1 ? `${index + 1} / ${media.length}` : ''}</span>
                     <button onClick={(e) => { e.stopPropagation(); close(); }} aria-label="Close"
@@ -320,12 +335,15 @@ export const MediaViewer: React.FC<MediaViewerProps> = ({ media, index: startInd
                     <div className="absolute inset-0 flex"
                         style={{ transform: `translate3d(calc(${-index * 100}% + ${dragX}px), 0, 0)`, transition: touching ? 'none' : 'transform 0.3s cubic-bezier(0.32, 0.72, 0, 1)' }}>
                         {media.map((m, i) => (
-                            <div key={i} className="w-full h-full flex-shrink-0 flex items-center justify-center px-4">
+                            <div key={i} className={`w-full h-full flex-shrink-0 flex items-center justify-center ${desktop ? 'px-12 [container-type:size]' : 'px-4'}`}>
                                 <div className="allow-zoom max-w-full max-h-full flex items-center justify-center" onClick={onMediaClick}
-                                    style={i === index ? { transform: `translate3d(${pos.x}px, ${pos.y}px, 0) scale(${scale})`, transition: touching ? 'none' : 'transform 0.3s cubic-bezier(0.32, 0.72, 0, 1)' } : undefined}>
+                                    style={{ ...sizeOf(i), ...(i === index ? { transform: `translate3d(${pos.x}px, ${pos.y}px, 0) scale(${scale})`, transition: touching ? 'none' : 'transform 0.3s cubic-bezier(0.32, 0.72, 0, 1)' } : undefined) }}>
                                     {m.kind === 'video'
-                                        ? <HlsVideo src={m.url} poster={m.thumb} active={i === index} />
-                                        : <img src={m.url} alt={m.alt || ''} draggable={false} className="max-w-full max-h-[calc(100dvh-260px)] rounded-2xl object-contain border border-white/5" />}
+                                        ? <HlsVideo src={m.url} poster={m.thumb} active={i === index} onShape={desktop ? (r) => setShape(i, r) : undefined} />
+                                        : <img src={m.url} alt={m.alt || ''} draggable={false}
+                                            // A small picture grows to twice its size at most.
+                                            onLoad={desktop ? (e) => { const p = e.currentTarget; if (p.naturalWidth) setShape(i, p.naturalWidth / p.naturalHeight, p.naturalWidth * 2); } : undefined}
+                                            className={`max-w-full rounded-2xl object-contain border border-white/5 ${desktop ? 'max-h-full w-full h-full' : 'max-h-[calc(100dvh-260px)]'}`} />}
                                 </div>
                             </div>
                         ))}

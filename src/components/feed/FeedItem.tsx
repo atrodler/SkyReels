@@ -406,8 +406,16 @@ const FeedItem: React.FC<FeedItemProps> = ({
     const canGoSide = (dir: 1 | -1) => photoAhead(dir) || hasThreadPost(dir);
     const goSide = (dir: 1 | -1) => { if (photoAhead(dir)) galleryStepRef.current?.(dir); else goThread(dir); };
     const togglePauseHere = () => { if (activePost?.videoUrl || isTextOnly) onTogglePause(); };
-    const controlsRef = useRef({ goSide, togglePauseHere });
-    controlsRef.current = { goSide, togglePauseHere };
+    const press = {
+        goSide, togglePauseHere,
+        like: engagement.handleToggleLike,
+        comments: () => { if (activePost) onCommentClick(activePost); },
+        repost: () => { if (engagement.showRepostConfirmation) engagement.closeRepostConfirmation(); else engagement.handleToggleRepost(); },
+        share: () => { if (activePost) onShareClick(activePost); },
+        menu: () => { if (activePost) onContextMenuClick(activePost); },
+    };
+    const controlsRef = useRef(press);
+    controlsRef.current = press;
     useEffect(() => {
         if (!desktop || !isActive || !activePost) return;
         const me = {
@@ -415,6 +423,11 @@ const FeedItem: React.FC<FeedItemProps> = ({
             step: (dir: 1 | -1) => stageStepRef.current?.(dir),
             side: (dir: 1 | -1) => controlsRef.current.goSide(dir),
             togglePause: () => controlsRef.current.togglePauseHere(),
+            like: () => { controlsRef.current.like(); },
+            comments: () => controlsRef.current.comments(),
+            repost: () => controlsRef.current.repost(),
+            share: () => controlsRef.current.share(),
+            menu: () => controlsRef.current.menu(),
         };
         setPostOnScreen(me);
         return () => { if (getPostOnScreen() === me) setPostOnScreen(null); };

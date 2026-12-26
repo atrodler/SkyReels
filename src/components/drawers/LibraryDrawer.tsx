@@ -931,15 +931,15 @@ const LibraryDrawer: React.FC<LibraryDrawerProps> = ({ isOpen, onClose, initialT
                         </div>
                     ) : (
                         <div className="flex items-center justify-between h-10">
+                            <div className="flex items-center gap-1.5">
                             <button onClick={() => canManage && setManage(true)} aria-label="Manage" disabled={!canManage}
                                 className="w-9 h-9 flex-shrink-0 rounded-full bg-white/5 border border-white/10 flex items-center justify-center text-zinc-300 hover:text-white active:scale-90 transition-all disabled:opacity-30">
                                 <Icons.SquareCheckBig size={17} />
                             </button>
-                            <LibraryTabs active={tab} onChange={setTab} />
-                            <div className="flex items-center gap-1.5">
-                                <SideModeButton id="library" className="desk:w-9 desk:h-9" />
-                                <RoundButton label="Close" onClick={onClose}><Icons.X size={17} /></RoundButton>
+                            <SideModeButton id="library" className="desk:w-9 desk:h-9" />
                             </div>
+                            <LibraryTabs active={tab} onChange={setTab} />
+                            <RoundButton label="Close" onClick={onClose}><Icons.X size={17} /></RoundButton>
                         </div>
                     )}
                 </div>
