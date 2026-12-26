@@ -9,7 +9,8 @@ import ProfileGlow, { PROFILE_GLOW_HEIGHT, useGlow } from './ProfileGlow';
 import ProfileCardFacts from './ProfileCardFacts';
 import ProfileSummary, { PROFILE_ACTION_BUTTON, PROFILE_ACTION_ICON, profileMainButton } from './ProfileSummary';
 import UserHandle from '../shared/UserHandle';
-import { agent, getProfile, prefetchProfile, recentProfile, type LibraryList } from '../../services/atp';
+import { useAppActions } from '../../store/appContext';
+import { agent, prefetchProfile, recentProfile, type LibraryList } from '../../services/atp';
 import { useFollowMutation, useReadPostsAhead, useUnfollowMutation } from '../../hooks/useQueries';
 import { profileStatusOf, hidesPosts, statsModeOf, ProfileStatusCard, MutedStrip } from './ProfileStatus';
 interface UserCardModalProps {
@@ -22,7 +23,6 @@ interface UserCardModalProps {
     /** A moderation list that mutes / blocks this account (ProfileStatus). */
     onOpenList?: (list: LibraryList) => void;
     onMessageUser?: (user: User) => void;
-    onUserClick?: (user: User) => void;
     onOpenLinks?: (user: User) => void;
     onOpenFollows?: (type: 'followers' | 'following', user: User) => void;
     /** One of their posts, from the box at the bottom. */
@@ -35,9 +35,10 @@ interface UserCardModalProps {
  *  fills in): it opens with its bio, photo and counts instead of jumping as they arrive (owner 2026-12-18). */
 const OPEN_WAIT_MS = 900;
 
-const UserCardModal: React.FC<UserCardModalProps> = ({ user, onClose, onOpenProfileMenu, onShareProfile, onOpenIdentityDetails, onNavigateToProfile, onMessageUser, onUserClick, onOpenLinks, onOpenFollows, onTagClick, onOpenList, onOpenPost }) => {
+const UserCardModal: React.FC<UserCardModalProps> = ({ user, onClose, onOpenProfileMenu, onShareProfile, onOpenIdentityDetails, onNavigateToProfile, onMessageUser, onOpenLinks, onOpenFollows, onTagClick, onOpenList, onOpenPost }) => {
     const [internalUser, setInternalUser] = useState<User | null>(null);
     const [isRendered, setIsRendered] = useState(false);
+    const { openHandle: handleBioHandleClick } = useAppActions();
     const [isAnimating, setIsAnimating] = useState(false);
     const [isNavigating, setIsNavigating] = useState(false);
     /** Big screens: the card fades away while the full profile fades in under it; it never grows into a phone's profile. */
@@ -267,14 +268,6 @@ const UserCardModal: React.FC<UserCardModalProps> = ({ user, onClose, onOpenProf
         }
     };
 
-    const handleBioHandleClick = async (handle: string) => {
-        if (onUserClick) {
-            try {
-                const profile = await getProfile(handle);
-                if (profile) onUserClick(profile);
-            } catch {}
-        }
-    };
 
     const status = profileStatusOf(internalUser, internalUser?.id === agent.did);
     const glow = useGlow(internalUser, !hidesPosts(status));

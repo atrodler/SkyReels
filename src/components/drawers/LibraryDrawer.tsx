@@ -4,6 +4,9 @@ import type { PostList } from '../../utils/openedList';
 import SideModeButton from '../shared/SideModeButton';
 import { avatarOr } from '../../utils/defaultAvatar';
 import React, { useState, useEffect, useRef, useLayoutEffect, useCallback } from 'react';
+import { useAppActions } from '../../store/appContext';
+import { linkifyText } from '../../utils/richtext';
+import { columnWaits } from '../../utils/escapeOrder';
 import { AuthorPaperText } from '../shared/TextPostThumbnail';
 import { notify } from '../../services/notices';
 import { useQueryClient } from '@tanstack/react-query';
@@ -322,6 +325,7 @@ export const ListView: React.FC<{
      *  actions stay on top (ListInfoDrawer, owner 2026-12-15). Otherwise everything scrolls with the caller. */
     scrollPeople?: boolean;
 }> = ({ list, onPatch, onUserClick, onToast, onLoaded, actions, scrollPeople }) => {
+    const { openHandle, openHashtag } = useAppActions();
     const [members, setMembers] = useState<{ items: Member[]; cursor?: string; status: 'loading' | 'error' | 'done' | 'more' }>({ items: [], status: 'loading' });
     const [description, setDescription] = useState('');
     const [editing, setEditing] = useState<{ name: string; description: string } | null>(null);
@@ -435,7 +439,7 @@ export const ListView: React.FC<{
                         <div className="flex-1 min-w-0">
                             <div className="text-[14px] font-black text-white break-words">{list.name}</div>
                             <div className="text-[10.5px] text-zinc-500">{listKind(list)} · {list.count} {list.count === 1 ? 'person' : 'people'}{mine ? '' : ` · by @${list.creatorHandle}`}</div>
-                            {description && <div className="text-[12px] text-zinc-300 leading-snug mt-1.5 whitespace-pre-line break-words">{description}</div>}
+                            {description && <div className="text-[12px] text-zinc-300 leading-snug mt-1.5 whitespace-pre-line break-words">{linkifyText(description, openHandle, undefined, (tag) => openHashtag(tag))}</div>}
                         </div>
                         {mine && (
                             <button onClick={() => setEditing({ name: list.name, description })} aria-label="Edit name and description"
@@ -645,7 +649,8 @@ const LibraryDrawer: React.FC<LibraryDrawerProps> = ({ isOpen, onClose, initialT
         const onKey = (e: KeyboardEvent) => {
             if (e.key !== 'Escape') return;
             // As a column there can be something over it (full screen, a drawer): that closes first (useEscapeKey).
-            if (side && !confirm && !openList && !manage) return;
+            // So does what the page itself has open, unless the column is being used.
+            if (side && ((!confirm && !openList && !manage) || columnWaits())) return;
             e.stopImmediatePropagation();
             if (confirm) setConfirm(null);
             else if (openList) setOpenList(null);

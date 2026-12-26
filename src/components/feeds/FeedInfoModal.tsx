@@ -5,6 +5,7 @@ import { useSheetDrag } from '../../hooks/useSheetDrag';
 import { useBackState } from '../../hooks/useBackState';
 import { Icons, linkifyText } from '../../constants';
 import { User, Feed } from '../../types';
+import { useAppActions } from '../../store/appContext';
 import { getFeedDetails, getListPage, likeFeed, unlikeFeed } from '../../services/atp';
 import { describeFeed, feedServiceName, FeedRule, FeedSource } from '../../utils/feedRules';
 import { SharedFeed } from '../../utils/share';
@@ -304,6 +305,7 @@ const ListPane: React.FC<{ view: Extract<SubView, { kind: 'list' }>; onBack: () 
 };
 
 const FeedInfoModal: React.FC<FeedInfoModalProps> = ({ isOpen, onClose, feed, savedFeeds = [], onCreatorClick, onToggleSave, onTogglePin, onShare, onOpenFeed }) => {
+  const { openHashtag } = useAppActions();
   const { setReportTarget } = useStoreSetters();
   const [isRendered, setIsRendered] = useState(false);
   const [isAnimating, setIsAnimating] = useState(false);
@@ -597,7 +599,7 @@ const FeedInfoModal: React.FC<FeedInfoModalProps> = ({ isOpen, onClose, feed, sa
         </button>
       </div>
 
-      {f.description && <p className="text-[13px] text-gray-300 leading-relaxed">{linkifyText(f.description)}</p>}
+      {f.description && <p className="text-[13px] text-gray-300 leading-relaxed">{linkifyText(f.description, openCreator, undefined, (tag) => openHashtag(tag))}</p>}
 
       {/* one row of facts */}
       <div className="rounded-xl bg-white/5 border border-white/5 flex divide-x divide-white/5" data-feed-stats>

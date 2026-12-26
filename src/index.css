@@ -410,6 +410,10 @@
 }
 
 @layer components {
+  /* Photo grain over a text post's background, in the feed and in the grids (owner 2026-12-27): one small picture already
+   * made, repeated; nothing is worked out while the app runs. On a sharp screen its specks stay fine. */
+  .text-grain { background-image: url('./assets/grain.png'); background-size: 160px; pointer-events: none; }
+  @media (min-resolution: 1.5dppx) { .text-grain { background-size: 100px; } }
   /* The photo's slow pan in the feed (FeedItem): a transform, drawn by the GPU. */
   .photo-pan { animation: photo-pan 20s linear infinite alternate; }
   .no-scrollbar::-webkit-scrollbar { display: none; }

@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { getPostOnScreen } from '../utils/desktop';
 import { isClosing, letGoOfClosed, lightNextPrompt } from './usePromptKeys';
+import { backToPage } from '../utils/escapeOrder';
 import { SHORTCUTS } from '../components/desktop/shortcuts';
 
 const BY_KEYS = new Map(SHORTCUTS.flatMap((g) => g.rows).filter((s) => !s.told).flatMap((s) => [s.keys, ...(s.also ? [s.also] : [])].map((k) => [k, s.id] as const)));
@@ -35,6 +36,7 @@ export function useDesktopKeys(enabled: boolean, run: (id: string) => void) {
             const at = getPostOnScreen();
             if ((id.startsWith('post:') || id === 'full' || id === 'sound') && !at) return;
             e.preventDefault();
+            if (id.startsWith('post:')) backToPage();
             if (e.repeat && !HELD.includes(id)) return;
             if (id === 'post:next') at?.step(1);
             else if (id === 'post:previous') at?.step(-1);

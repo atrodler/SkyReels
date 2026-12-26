@@ -11,7 +11,8 @@ export const EMAIL_IN_TEXT = /[a-z0-9._%+-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{
  *  When `facets` are provided (AT Proto rich-text annotations), byte offsets
  *  are used for precise slicing via `TextEncoder` — necessary because AT Proto
  *  indexes into UTF-8 bytes, not JavaScript UTF-16 code units. Falls back to
- *  regex-based URL/handle detection when no facets are present. */
+ *  regex-based URL/handle detection when no facets are present.
+ *  `onHandleClick` gets the handle, or the account's DID from a facet (its handle may have changed since). */
 export const linkifyText = (
   text: string,
   onHandleClick?: (handle: string) => void,
@@ -36,7 +37,7 @@ export const linkifyText = (
       if (feature.$type === 'app.bsky.richtext.facet#link') {
         segments.push(<a key={`f-${i}`} href={safeHref((feature as AppBskyRichtextFacet.Link).uri)} target="_blank" rel="noopener noreferrer" className="text-blue-400 font-bold hover:underline" onClick={(e) => e.stopPropagation()}>{facetText}</a>);
       } else if (feature.$type === 'app.bsky.richtext.facet#mention') {
-        segments.push(<span key={`f-${i}`} className="text-blue-400 font-bold hover:underline cursor-pointer" onClick={(e) => { e.stopPropagation(); if (onHandleClick) onHandleClick(facetText.replace('@', '')); }}>{facetText}</span>);
+        segments.push(<span key={`f-${i}`} className="text-blue-400 font-bold hover:underline cursor-pointer" onClick={(e) => { e.stopPropagation(); if (onHandleClick) onHandleClick((feature as AppBskyRichtextFacet.Mention).did || facetText.replace('@', '')); }}>{facetText}</span>);
       } else if (feature.$type === 'app.bsky.richtext.facet#tag') {
         segments.push(<span key={`f-${i}`} className="text-blue-400 font-bold hover:underline cursor-pointer" onClick={(e) => { e.stopPropagation(); if (onTagClick) onTagClick(`#${(feature as AppBskyRichtextFacet.Tag).tag}`); }}>#{(feature as AppBskyRichtextFacet.Tag).tag}</span>);
       } else { segments.push(facetText); }
@@ -46,7 +47,7 @@ export const linkifyText = (
     return segments;
   }
   // An email first, so its name isn't taken for a link or its @domain for a handle.
-  const regex = /([a-z0-9._%+-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}|(?:https?:\/\/|www\.)[^\s/$.?#].[^\s]*|(?:\b[a-z0-9][a-z0-9-]*\.)+(?:com|org|net|io|me|app|social|blue|xyz|dev|ai|gov|edu|uk|ca|de|jp|fr|au|us|ru|ch|it|nl|se|no|es|br)\b(?:\/[^\s]*)?|@[a-zA-Z0-9.-]+|#[\p{L}\p{M}\p{N}_]+)/giu;
+  const regex = /([a-z0-9._%+-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}|(?:https?:\/\/|www\.)[^\s/$.?#].[^\s]*|(?:\b[a-z0-9][a-z0-9-]*\.)+(?:com|org|net|io|me|app|social|blue|xyz|dev|ai|gov|edu|uk|ca|de|jp|fr|au|us|ru|ch|it|nl|se|no|es|br)\b(?:\/[^\s]*)?|@[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)+|#[\p{L}\p{M}\p{N}_]+)/giu;
   const parts = text.split(regex);
   return parts.map((part, i) => {
     if (!part) return null;

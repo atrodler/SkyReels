@@ -1,12 +1,17 @@
 import { isDesktop } from '../utils/desktop';
-import { useEffect, type MutableRefObject } from 'react';
+import { useEffect, type MutableRefObject, type RefObject } from 'react';
+import { closePageStep, PROFILE_STATE_ID } from '../services/backNavigation';
+import { isColumnInUse, setSomethingBefore, watchColumnUse } from '../utils/escapeOrder';
+import { staysBeside } from '../utils/sideMode';
+import type { SearchTabHandle } from '../components/search/SearchTab';
 import { useAppStore } from '../store/useAppStore';
 
-const TAB_ACTIVITY = 2;
+const TAB_SEARCH = 1, TAB_ACTIVITY = 2, TAB_PROFILE = 3;
 
 /**
  * Escape on a keyboard: closes the top thing that is open (full screen, a drawer, a chat, a
  * dropdown, a card, a post, someone's profile), one per press. Moved out of App.tsx as it was.
+ * On a big screen the column beside the page has its own turn (utils/escapeOrder.ts).
  */
 export function useEscapeKey(p: {
     activeIndex: number;
@@ -17,6 +22,8 @@ export function useEscapeKey(p: {
     isFollowsDrawerOpen: boolean; setIsFollowsDrawerOpen: (v: boolean) => void;
     previousTabIndex: number | null; setPreviousTabIndex: (v: number | null) => void;
     scrollToPage: (index: number, immediate?: boolean) => void;
+    searchTabRef: RefObject<SearchTabHandle | null>;
+    isFeedInfoOpen: boolean; closeFeedInfo: () => void;
 }) {
     const {
         isMenuOpen, setIsMenuOpen, isNotificationsOpen, setIsNotificationsOpen,
@@ -30,14 +37,39 @@ export function useEscapeKey(p: {
         viewingUser, setViewingUser, profileUser, setProfileUser, profileSelectedPost, setProfileSelectedPost,
         isChatOpen, setIsChatOpen, setIsPaused, isUserPaused,
         isFullScreenHeld, setIsFullScreenHeld, isFocusLocked, setIsFocusLocked,
+        viewingQuotedPost, setViewingQuotedPost, 
     } = useAppStore();
     const {
         activeIndex, drawerTriggerRef, showForYouMenu, setShowForYouMenu, showFollowingSortMenu, setShowFollowingSortMenu,
         showStoriesMenu, setShowStoriesMenu, isFollowsDrawerOpen, setIsFollowsDrawerOpen, previousTabIndex, setPreviousTabIndex,
-        scrollToPage,
+        scrollToPage, searchTabRef, isFeedInfoOpen, closeFeedInfo,
     } = p;
 
+    useEffect(watchColumnUse, []);
+
     useEffect(() => {
+        /** Big screens: what the page went into, the last first; closes it, or only says whether there is one. */
+        const pageStep = (close: boolean): boolean => {
+            if (!isDesktop()) return false;
+            const resume = () => { if (!isUserPaused) setIsPaused(false); };
+            if (viewingQuotedPost) { if (close) { setViewingQuotedPost(null); resume(); } return true; }
+            if (activeIndex === TAB_SEARCH && searchTabRef.current?.isPostOpen()) { if (close) { searchTabRef.current.closePost(); resume(); } return true; }
+            if (activeIndex !== TAB_PROFILE) return false;
+            if (profileSelectedPost) {
+                if (close) { if (!closePageStep('profilePost')) setProfileSelectedPost(null); resume(); }
+                return true;
+            }
+            if (!profileUser) return false;
+            if (close && !closePageStep(PROFILE_STATE_ID)) {
+                setProfileUser(null);
+                if (previousTabIndex !== null) { scrollToPage(previousTabIndex, true); setPreviousTabIndex(null); }
+            }
+            return true;
+        };
+        const overPage = () => isFocusLocked || isFullScreenHeld || isShareDrawerOpen || isContextMenuOpen || isEditProfileOpen || isIdentityDetailsOpen
+            || isLinksDrawerOpen || isNotifDetailsOpen || isProfileMenuOpen || isFollowsDrawerOpen || !!viewingUser || isFeedInfoOpen;
+        setSomethingBefore(() => overPage() || (!isColumnInUse() && pageStep(false)));
+
         const handleKeyDown = (e: KeyboardEvent) => {
             if (e.key === 'Escape') {
                 e.preventDefault();
@@ -53,17 +85,22 @@ export function useEscapeKey(p: {
                 // A video paused by hand stays paused when what closes was beside it (big screens).
                 const resume = () => { if (!isDesktop() || !isUserPaused) setIsPaused(false); };
 
+                // Big screens: a column beside the page waits for what is over the page and, unless it is the one being
+                // used, for what the page went into.
+                const beside = (id: Parameters<typeof staysBeside>[0]) => staysBeside(id) && (overPage() || (!isColumnInUse() && pageStep(false)));
+
                 // 2. Modals and Drawers
-                if (isCreateModalOpen) { setCreateModalOpen(false); resume(); return; }
-                if (isCommentDrawerOpen) { setCommentDrawerOpen(false); resume(); drawerTriggerRef.current?.focus(); drawerTriggerRef.current = null; return; }
+                if (isCreateModalOpen && !beside('composer')) { setCreateModalOpen(false); resume(); return; }
+                if (isCommentDrawerOpen && !beside('comments')) { setCommentDrawerOpen(false); resume(); drawerTriggerRef.current?.focus(); drawerTriggerRef.current = null; return; }
                 if (isShareDrawerOpen) { setShareDrawerOpen(false); setIsPaused(false); drawerTriggerRef.current?.focus(); drawerTriggerRef.current = null; return; }
                 if (isContextMenuOpen) { setContextMenuOpen(false); setIsPaused(false); drawerTriggerRef.current?.focus(); drawerTriggerRef.current = null; return; }
                 if (isEditProfileOpen) { setIsEditProfileOpen(false); return; }
                 if (isIdentityDetailsOpen) { setIsIdentityDetailsOpen(false); setIsPaused(false); drawerTriggerRef.current?.focus(); drawerTriggerRef.current = null; return; }
                 if (isLinksDrawerOpen) { setIsLinksDrawerOpen(false); setIsPaused(false); drawerTriggerRef.current?.focus(); drawerTriggerRef.current = null; return; }
-                if (isManageFeedsOpen) { setIsManageFeedsOpen(false); resume(); return; }
-                if (isSettingsOpen) { setIsSettingsOpen(false); if (!isUserPaused) setIsPaused(false); return; }
-                if (isLibraryDrawerOpen) { setIsLibraryDrawerOpen(false); resume(); return; }
+                if (isFeedInfoOpen && !viewingUser) { closeFeedInfo(); return; }
+                if (isManageFeedsOpen && !beside('myfeeds')) { setIsManageFeedsOpen(false); resume(); return; }
+                if (isSettingsOpen && !beside('settings')) { setIsSettingsOpen(false); if (!isUserPaused) setIsPaused(false); return; }
+                if (isLibraryDrawerOpen && !beside('library')) { setIsLibraryDrawerOpen(false); resume(); return; }
                 if (isNotifDetailsOpen) { setIsNotifDetailsOpen(false); return; }
                 if (isExploreTopicsOpen) { setIsExploreTopicsOpen(false); return; }
                 if (isFeedsTopicsOpen) { setIsFeedsTopicsOpen(false); return; }
@@ -71,7 +108,11 @@ export function useEscapeKey(p: {
                 if (isFollowsDrawerOpen) { setIsFollowsDrawerOpen(false); if (!isUserPaused) setIsPaused(false); return; }
                 if (isMenuOpen) { setIsMenuOpen(false); setIsPaused(false); return; }
 
-                if (isNotificationsOpen) { setIsNotificationsOpen(false); if (!isUserPaused) setIsPaused(false); return; }
+                if (isNotificationsOpen && !beside('notifications')) { setIsNotificationsOpen(false); if (!isUserPaused) setIsPaused(false); return; }
+
+                // The card opened over the page, then what the page went into (big screens).
+                if (isDesktop() && viewingUser) { setViewingUser(null); if (!isUserPaused) setIsPaused(false); return; }
+                if (pageStep(true)) return;
 
                 // 3. Profiles and Chats
                 if (isChatOpen && activeIndex === TAB_ACTIVITY) {
@@ -116,6 +157,6 @@ export function useEscapeKey(p: {
         isContextMenuOpen, isEditProfileOpen, isIdentityDetailsOpen, isLinksDrawerOpen, isManageFeedsOpen,
         isSettingsOpen, isLibraryDrawerOpen, isExploreTopicsOpen, isFeedsTopicsOpen, isNotifDetailsOpen, isProfileMenuOpen, isMenuOpen, isNotificationsOpen,
         showForYouMenu, showFollowingSortMenu, showStoriesMenu, viewingUser, profileSelectedPost,
-        profileUser, previousTabIndex, isChatOpen, isFollowsDrawerOpen, isUserPaused
+        profileUser, previousTabIndex, isChatOpen, isFollowsDrawerOpen, isUserPaused, activeIndex, viewingQuotedPost, isFeedInfoOpen
     ]);
 }

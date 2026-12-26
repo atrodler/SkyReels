@@ -18,6 +18,8 @@ import type { FollowsDrawer } from '../hooks/useFollowsDrawer';
 export interface AppActions {
     /** Someone's card (UserCardModal). */
     openUser: (user: User) => void;
+    /** The card of an @mention (its handle or DID); says so when it can't be opened. */
+    openHandle: (actor: string) => Promise<void>;
     /** A #tag or a search: Search with it typed in. */
     openTag: (tag: string) => void;
     /** A #hashtag tapped in a text: its menu (HashtagMenu). `author` = who wrote that text. */

@@ -42,6 +42,9 @@ const getSearchHistoryUser = (did: string) => getSearchHistory().find((e): e is 
 export interface SearchTabHandle {
     scrollToTop: () => void;
     popState: () => boolean;
+    /** A post opened from the grid or the results. */
+    isPostOpen: () => boolean;
+    closePost: () => void;
     /** Back to the sections, whatever is open over them (big screens' menu). */
     leaveSearch: () => void;
     /** Tapping Explore in the dock again (utils/dockTap.ts). */
@@ -297,6 +300,8 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
             setSelectedExploreIndex(null);
             if (isSearchMode) closeSearch();
         },
+        isPostOpen: () => selectedSearchPost !== null || selectedExploreIndex !== null,
+        closePost: () => { setSelectedSearchPost(null); setSelectedExploreIndex(null); },
         popState: () => {
             if (isFeedsTopicsOpen) { setIsFeedsTopicsOpen(false); return true; }
             if (selectedSearchPost !== null || selectedExploreIndex !== null) {

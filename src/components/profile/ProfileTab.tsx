@@ -16,7 +16,7 @@ import ProfileTabsBar from './ProfileTabsBar';
 import ProfileGlow, { PROFILE_GLOW_HEIGHT, useGlow, useProfileAccent } from './ProfileGlow';
 import { useSwipePager } from '../../hooks/useSwipePager';
 import { Icons } from '../../constants';
-import { getActorFeeds, getActorLists, getActorStarterPacks, followUser, unfollowUser, getProfile, signedInUser, agent, type StarterPackInfo } from '../../services/atp';
+import { getActorFeeds, getActorLists, getActorStarterPacks, followUser, unfollowUser, signedInUser, agent, type StarterPackInfo } from '../../services/atp';
 import { useProfileQuery } from '../../hooks/useQueries';
 import ProfileSummary, { PROFILE_ACTION_BUTTON, PROFILE_ACTION_ICON, profileMainButton } from './ProfileSummary';
 import UserHandle from '../shared/UserHandle';
@@ -80,6 +80,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
         openProfileMenu: onOpenProfileMenu, shareProfile: onShareProfile, openIdentityDetails: onOpenIdentityDetails,
         messageUser: onMessageUser, openFollows: onOpenFollows, openUser: onUserClick, openHashtag: onTagClick,
         openFeedInfo: onFeedInfo, openListInfo: onListInfo, openPostMenu: onContextMenuClick,
+        openHandle: handleBioHandleClick,
     } = useAppActions();
     const { setIsPaused: storeSetPaused, setIsUserPaused: storeSetUserPaused } = useStoreSetters();
     const { isFullScreenHeld, isFocusLocked } = usePlayback();
@@ -437,14 +438,6 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
         }
     };
 
-    const handleBioHandleClick = async (handle: string) => {
-        if (onUserClick) {
-            try {
-                const profile = await getProfile(handle);
-                if (profile) onUserClick(profile);
-            } catch {}
-        }
-    };
 
     const renderReplies = () => {
         if (isLoadingActiveTab && replyList.length === 0) {

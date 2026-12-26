@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
 import { Post, User } from '../../types';
 import { AUTO_SCROLL_STILL_MS } from '../../utils/deviceSettings';
-import { getProfile, prefetchProfile } from '../../services/atp';
+import { agent, prefetchProfile } from '../../services/atp';
 import { useStoreSetters, usePlayback, useAccountState } from '../../store/useAppStore';
 import { PostActions } from './PostActions';
 import { ImageGallery } from './ImageGallery';
@@ -27,7 +27,6 @@ import { RepostConfirm } from './RepostConfirm';
 import { FeedbackFace, FACE_MS, pickFace, type Feedback } from './FeedbackFace';
 import { askFeedFor, feedTakesFeedback } from '../../services/feedFeedback';
 import { notify } from '../../services/notices';
-import { agent } from '../../services/atp';
 import { VideoTimeBar } from './VideoTimeBar';
 import { SwipeHint, FocusAura, ThreadPill, ContentWarningCover, HeartBurst, PausedControls } from './PostOverlays';
 
@@ -154,7 +153,7 @@ const FeedItem: React.FC<FeedItemProps> = ({
 
     const [showHeartAnimation, setShowHeartAnimation] = useState(false);
     const [feedbackFace, setFeedbackFace] = useState<Feedback | null>(null);
-    const { hidePost } = useAppActions();
+    const { hidePost, openHandle: handleInTextHandleClick } = useAppActions();
     const [imageLoaded, setImageLoaded] = useState(false);
     const [aspectRatio, setAspectRatio] = useState<number | null>(null);
     const [showTutorial, setShowTutorial] = useState(false);
@@ -393,10 +392,6 @@ const FeedItem: React.FC<FeedItemProps> = ({
 
     const handleVideoEnded = () => {
         if (isStoryMode) { handleNextStory(); } else if (autoScroll && isActive) { goToNextPost(); }
-    };
-    const handleInTextHandleClick = async (handle: string) => {
-        if (!onUserClick) return;
-        try { const profile = await getProfile(handle); if (profile) onUserClick(profile); } catch { /* nothing to open */ }
     };
     const handleInTextTagClick = (tag: string) => { onTagClick?.(tag, activePost?.author); };
     const handleVideoMetadata = (e: React.SyntheticEvent<HTMLVideoElement>) => {

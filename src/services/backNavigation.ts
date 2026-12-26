@@ -287,7 +287,7 @@ const commit = () => {
 
     // 1. Something was closed from the UI: go back to the step before it opened.
     const onlyClosed = closed.length > 0 && opened.length === 0;
-    if (onlyClosed && (!viewChanged || closed.includes(PROFILE_STATE_ID))) {
+    if (onlyClosed && (!viewChanged || closed.some((id) => CLOSE_ON_LEAVE.has(id)))) {
         for (let i = index - 1; i >= 0; i--) {
             if (isSame(steps[i], current)) {
                 popTo(i, current);
@@ -443,6 +443,22 @@ export const goBack = (): boolean => {
         return true;
     }
     window.history.back();
+    return true;
+};
+
+/** Closes a post or profile opened on the Profile page (Escape on big screens): the page goes back to where it was opened
+ *  from, whatever was opened beside it since. False when that isn't known. */
+export const closePageStep = (id: string): boolean => {
+    const key = registry.get(id)?.key;
+    if (!started || !key) return false;
+    let at = index;
+    while (at >= 0 && steps[at].get(id)?.key === key) at--;
+    if (at < 0) return false;
+    const step = steps[at];
+    for (const own of [...CLOSE_ON_LEAVE, TAB_STATE_ID]) {
+        const entry = registry.get(own), saved = step.get(own);
+        if (entry && saved && saved.key !== entry.key) entry.restore(saved.value);
+    }
     return true;
 };
 

@@ -2,6 +2,7 @@
 import React, { useState, useEffect } from 'react';
 import { Icons, linkifyText } from '../../constants';
 import { useLikeMutation, useUnlikeMutation } from '../../hooks/useQueries';
+import { useAppActions } from '../../store/appContext';
 import UserHandle from '../shared/UserHandle';
 import { User, Post } from '../../types';
 import { shortTime, compactNumber, type RawEmbed } from '../../services/mappers';
@@ -66,6 +67,7 @@ const ReplyLineActions: React.FC<{ post: Post; kind: 'reply' | 'post'; onOpenMen
 /** The reply's own content: its text with a thumbnail beside it, or — without text — its media big, else its link
  *  card's title or the post it quotes, so no reply shows empty (owner 2026-12-17). */
 const ReplyBody: React.FC<{ reply: Post }> = ({ reply }) => {
+    const { openHandle, openHashtag } = useAppActions();
     const text = reply.text?.trim();
     // What the reply itself attached (a quote's own media is the quoted post's, not the reply's).
     const embed = reply.raw?.embed as RawEmbed | undefined;
@@ -83,7 +85,7 @@ const ReplyBody: React.FC<{ reply: Post }> = ({ reply }) => {
         <div className="pb-1">
             {text ? (
                 <div className="flex gap-2.5 items-start">
-                    <div className="flex-1 min-w-0 text-[13.5px] text-white leading-snug break-words">{linkifyText(reply.text)}</div>
+                    <div className="flex-1 min-w-0 text-[13.5px] text-white leading-snug break-words">{linkifyText(reply.text, openHandle, reply.facets, (tag) => openHashtag(tag, reply.author))}</div>
                     {(hasMedia || (linkCard && (reply.thumbUrl || reply.imageUrl))) && <ReplyThumb post={reply} gif={gifLink} />}
                 </div>
             ) : hasMedia ? (

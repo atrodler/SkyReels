@@ -10,8 +10,6 @@ import ContextMenuDrawer from '../feed/ContextMenuDrawer';
 import LibraryDrawer from '../drawers/LibraryDrawer';
 import ListInfoDrawer from '../feeds/ListInfoDrawer';
 import { Post, User } from '../../types';
-import { getProfile } from '../../services/atp';
-import { notify } from '../../services/notices';
 import { getFeedInfo } from '../../services/atp';
 import { lazyOnOpen, preloadLazyDrawers } from '../../utils/lazyOnOpen';
 
@@ -84,7 +82,6 @@ const GlobalModals: React.FC = () => {
             onNavigateToProfile={actions.openProfile}
             onOpenList={setSelectedListInfo}
             onMessageUser={actions.messageUser}
-            onUserClick={handleUserClick}
             onOpenLinks={actions.openLinks}
             onOpenFollows={actions.openFollows}
             onOpenPost={actions.openPost}
@@ -121,8 +118,7 @@ const GlobalModals: React.FC = () => {
             user={activeLinksUser}
             onHandleClick={async (handle: string) => {
                commonClose(setIsLinksDrawerOpen);
-               const profile = await getProfile(handle).catch(() => null);
-               if (profile) handleUserClick(profile); else notify("Couldn't open that account");
+               await actions.openHandle(handle);
             }}
             onTagClick={(tag: string) => handleTagClick(tag, activeLinksUser ?? undefined)}
          />

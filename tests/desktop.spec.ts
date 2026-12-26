@@ -1290,3 +1290,71 @@ test('what a key opens is gone through with the arrows; the feed waits until it 
   }
   expect(await shownPost(page)).toBe(start);
 });
+
+test('Escape goes back in the page first, then closes the column beside it; the column being used goes first', async ({ page }) => {
+  await mockBluesky(page, { trueShapes: true, library: true });
+  const many = Array.from({ length: 9 }, (_, i) => ({ post: mockPost(`b${i}`, BOB, `Bob's post ${i}.`, { $type: 'app.bsky.embed.images#view', images: [{ thumb: 'https://img.mock.test/portrait.svg', fullsize: 'https://img.mock.test/portrait.svg', alt: '', aspectRatio: { width: 900, height: 1600 } }] }) }));
+  await page.route(/app\.bsky\.feed\.getAuthorFeed/, (r) => r.fulfill(reply({ feed: many })));
+  await page.goto('/');
+  await expect(activePost(page).getByText('A portrait photo with a caption')).toBeVisible();
+  await page.waitForTimeout(1000);
+  const library = page.locator('[data-library]'), card = page.locator('[data-user-card]'), post = page.getByText("Bob's post 6.").filter({ visible: true });
+  const profile = page.locator('[data-profile-tab-content]');
+  const escape = async () => { await page.keyboard.press('Escape'); await page.waitForTimeout(500); };
+  const openProfile = async () => {
+    await page.keyboard.press('u');
+    await page.locator('[data-user-card] [data-profile-avatar]').click();
+    await expect(profile).toBeInViewport();
+    await expect(card).toHaveCount(0);
+  };
+  const openPost = async () => { await page.locator('[data-profile-tile]').nth(6).click(); await expect(post.first()).toBeInViewport(); };
+  const openLibrary = async () => { await row(page, 'Saved').click(); await expect(library).toBeInViewport(); await page.waitForTimeout(400); };
+
+  // The column was there before: post, profile, column.
+  await openLibrary();
+  // The card over the page closes before all of it.
+  await page.keyboard.press('u');
+  await expect(card).toBeInViewport();
+  await page.waitForTimeout(500);
+  await escape();
+  await expect(card).toHaveCount(0);
+  await expect(library).toBeInViewport();
+  await openProfile();
+  await openPost();
+  await escape();
+  await expect(post).toHaveCount(0);
+  await expect(profile).toBeInViewport();
+  await expect(library).toBeInViewport();
+  await escape();
+  await expect(profile).not.toBeInViewport();
+  await expect(activePost(page).getByText('A portrait photo with a caption')).toBeInViewport();
+  await expect(library).toBeInViewport();
+  await escape();
+  await expect(library).toHaveCount(0);
+
+  // Opened after them: the same.
+  await openProfile();
+  await openPost();
+  await openLibrary();
+  await escape();
+  await expect(post).toHaveCount(0);
+  await expect(library).toBeInViewport();
+  // Clicked: now it is the column that closes, and the profile stays.
+  await library.click({ position: { x: 200, y: 500 } });
+  await escape();
+  await expect(library).toHaveCount(0);
+  await expect(profile).toBeInViewport();
+  await escape();
+  await expect(activePost(page).getByText('A portrait photo with a caption')).toBeInViewport();
+
+  // A post opened in Explore closes too, before the column.
+  await row(page, 'explore').click();
+  await page.locator('[data-explore-grid] [role="button"], [data-explore-grid] button').first().click();
+  await expect(activeStage(page)).toBeInViewport();
+  await openLibrary();
+  await escape();
+  await expect(page.locator('[data-explore-grid]')).toBeInViewport();
+  await expect(library).toBeInViewport();
+  await escape();
+  await expect(library).toHaveCount(0);
+});

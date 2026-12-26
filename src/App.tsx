@@ -187,6 +187,7 @@ const App: React.FC = () => {
         activeIndex, drawerTriggerRef, showForYouMenu, setShowForYouMenu, showFollowingSortMenu, setShowFollowingSortMenu,
         showStoriesMenu, setShowStoriesMenu, isFollowsDrawerOpen: follows.isOpen, setIsFollowsDrawerOpen: follows.setIsOpen,
         previousTabIndex, setPreviousTabIndex, scrollToPage: (index, immediate) => scrollToPage(index, immediate),
+        searchTabRef, isFeedInfoOpen: !!selectedFeedInfo, closeFeedInfo: () => setSelectedFeedInfo(null),
     });
 
     // ── Capacitor: Android hardware back button (same history as the browser) ──
@@ -365,10 +366,16 @@ const App: React.FC = () => {
         setIsLinksDrawerOpen(true);
     }, []);
 
-    /** The creator's name in the feed details drawer → their card. */
+    /** An @mention anywhere → the account's card. */
+    const openHandle = async (actor: string) => {
+        const user = await getProfile(actor).catch(() => null);
+        if (user) handleUserClick(user);
+        else notify('Couldn\'t open that account', 'CircleAlert');
+    };
+    /** The creator's name, or an @mention, in the feed details drawer → their card. */
     const handleCreatorClickFromFeed = async (actor: string) => {
-        const user = await getProfile(actor);
-        if (!user) return;
+        const user = await getProfile(actor).catch(() => null);
+        if (!user) { notify('Couldn\'t open that account', 'CircleAlert'); return; }
         setSelectedFeedInfo(null);
         handleUserClick(user);
     };
@@ -491,6 +498,7 @@ const App: React.FC = () => {
     // What the drawers (and, bit by bit, the pages) read instead of props (store/appContext.tsx).
     const appActions: AppActions = {
         openUser: handleUserClick,
+        openHandle,
         openTag: handleTagClick,
         openHashtag: handleHashtagClick,
         searchPosts: handleSearchPosts,

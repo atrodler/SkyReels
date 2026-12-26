@@ -17,8 +17,6 @@ const STYLES: Record<TextPostStyle, { fallback: string; lineHeight: number; max:
     mono: { fallback: 'monospace', lineHeight: 1.25, max: 38, tracking: '0' },
 };
 const MIN_SIZE = 12;
-/** A faint paper grain over every background. */
-const GRAIN = `url("data:image/svg+xml;utf8,${encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .5 0'/></filter><rect width='160' height='160' filter='url(#n)'/></svg>")}")`;
 
 /** Where the words go while the post's buttons show: under the top buttons, above the author line, the whole
  *  width (owner 2026-12-15); beside the actions column the lines are shorter. */
@@ -130,7 +128,7 @@ const TextPostCard: React.FC<Props> = ({ post, live, textStyle, align, fontFamil
         <div data-text-post={textStyle} data-text-align={align} data-text-background={bg.id} data-text-light={light ? '' : undefined} className="w-full h-full relative overflow-hidden bg-black">
             {/* Post-sized and centred, so the full screen animation only trims it. */}
             <div aria-hidden className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 pointer-events-none overflow-hidden" style={{ width: width || '100%', height: height || '100%', background: bg.color }}>
-                <div data-text-grain className="absolute inset-0" style={{ backgroundImage: GRAIN, opacity: light ? 0.1 : 0.125, mixBlendMode: light ? 'multiply' : 'screen', filter: light ? 'invert(1)' : undefined }} />
+                <div data-text-grain className="text-grain absolute inset-0" />
             </div>
             {/* The words' frame is post-sized and centred too (owner 2026-12-20): leaving full screen the post's box grows
                 for 600 ms, and words placed against it were fitted to its size halfway (smaller, off-centre) and

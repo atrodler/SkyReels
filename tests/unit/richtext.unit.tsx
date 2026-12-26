@@ -19,7 +19,7 @@ describe('linkifyText with facets (byte offsets)', () => {
         expect(out).toContain('Olé 🎉🎉 mira <a href="https://example.com/a"');
         expect(out).toContain('>https://example.com/a</a> ok');
     });
-    it('mentions and tags call back with the handle / the tag', () => {
+    it('mentions and tags call back with the DID of the account / the tag', () => {
         const text = 'hi @bo.test #cats';
         const onHandle = vi.fn(), onTag = vi.fn();
         const nodes = linkifyText(text, onHandle, [
@@ -28,7 +28,7 @@ describe('linkifyText with facets (byte offsets)', () => {
         ], onTag) as React.ReactElement<any>[];
         const stop = { stopPropagation() {} };
         nodes.filter((n) => typeof n === 'object').forEach((n) => n.props.onClick(stop));
-        expect(onHandle).toHaveBeenCalledWith('bo.test');
+        expect(onHandle).toHaveBeenCalledWith('did:plc:bo');
         expect(onTag).toHaveBeenCalledWith('#cats');
     });
     it('a link facet to a non-web address is not clickable', () => {

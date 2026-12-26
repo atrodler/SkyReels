@@ -9,12 +9,13 @@ import { Icons, linkifyText } from '../../constants';
 import { Post, Comment, User, ErrorLike } from '../../types';
 import type { AppBskyFeedDefs, AppBskyFeedPost } from '@atproto/api';
 import { shortTime, mapPostToLocal, type RawPostRecord } from '../../services/mappers';
+import { useAppActions } from '../../store/appContext';
 import type { ReplySort } from '../../services/atp';
 import { moderateReply, type ReplyModeration } from '../../utils/moderation';
 import { hapticLight, hapticMedium } from '../../services/capacitor';
 import { ReplyThumb, ReplyMediaBlock, ReplyLinkCard, ReplyQuoteCard, MediaViewer } from './ReplyMedia';
 import ReplyMenu, { type ReplyChange } from './ReplyMenu';
-import { getPostComments, getPostCommentsAt, getProfile, getReplyContext, getReplyReplies, hasUnloadedReplies, signedInUser, type ThreadRootInfo } from '../../services/atp';
+import { getPostComments, getPostCommentsAt, getReplyContext, getReplyReplies, hasUnloadedReplies, signedInUser, type ThreadRootInfo } from '../../services/atp';
 import { useStoreSetters, useUIState } from '../../store/useAppStore';
 import { usePreferencesQuery, useModerationOpts, useHiddenPostUris } from '../../hooks/usePreferences';
 import { useLikeMutation, useUnlikeMutation } from '../../hooks/useQueries';
@@ -784,14 +785,7 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
         else if (change === 'blocked') setBlockedDids(prev => new Set(prev).add(c.author.id));
     }, []);
 
-    const handleInTextHandleClick = useCallback(async (handle: string) => {
-        if (onUserClick) {
-            try {
-                const profile = await getProfile(handle);
-                if (profile) onUserClick(profile);
-            } catch {}
-        }
-    }, [onUserClick]);
+    const { openHandle: handleInTextHandleClick } = useAppActions();
 
     const handleViewThread = (c: Comment) => {
         if (navigationStack.length === 0) {

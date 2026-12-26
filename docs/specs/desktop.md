@@ -83,6 +83,7 @@ Sixth round (owner 2026-12-27):
 49. **A grid with empty room under it asks for more by itself** (search, Explore, Feeds; `useFillPage`): on a wide window a whole page of results fits, with nothing to scroll. Each page is asked for once; a failed one waits for a scroll.
 50. **The emoji drawer is light**: solid instead of blurred, rows out of sight not drawn, two categories first and the rest right after it opens (`EmojiGrid`, `[data-emoji-drawer]` in `src/index.css`). Its look on phones is untouched.
 51. **What a shortcut opens is gone through with the keyboard**, and the page behind waits until it is closed (*Keyboard*). L shows the heart; + / - are "Show more / less like this", with their faces over the post.
+52. **Escape goes back in the page before it closes the column beside it** (`src/utils/escapeOrder.ts`, `useEscapeKey`): what is over the page (full screen, a card, a drawer), then what the page went into — a post, someone's profile, a post opened in Explore or Search: what has a back button at the top left —, then the column. Only when the column is the one being used (the last click was in it, or something is being written in it) it goes first; a shortcut about the post gives the turn back to the page. A post or profile closed this way returns to where it was opened from (`closePageStep`).
 
 ## The frame
 
@@ -185,6 +186,7 @@ Sixth round (owner 2026-12-27):
 - the Library keeps its tabs in the middle, whichever is chosen
 - Discover: nothing shows between the header and the bands while scrolling, in Feeds and in Trends
 - Search: the posts as a gallery use the whole width
+- Escape goes back in the page first, then closes the column beside it; the column being used goes first
 - L shows the heart; + and - show their faces over the post and reach the feed
 - what a key opens is gone through with the arrows; the feed waits until it is closed
 - Search: the gallery asks for more posts while there is empty room under it, each page once
