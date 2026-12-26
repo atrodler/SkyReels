@@ -36,7 +36,11 @@ class AccountSession implements SessionLike {
     current: SessionLike = passwordSession();
     get did() { return this.current.did; }
     /** Requests to Bluesky's services carry the device and session ids its app sends (deviceIds.ts). */
-    fetchHandler(path: `/${string}`, init?: RequestInit) { return this.current.fetchHandler(path, withDeviceIds(path, init)); }
+    fetchHandler(path: `/${string}`, init?: RequestInit) {
+        // A feed is always asked to the server, never taken from the browser's own copy of an earlier answer.
+        const fresh: RequestInit | undefined = /^\/xrpc\/app\.bsky\.feed\.get(Feed|Timeline)\?/.test(path) ? { ...init, cache: 'no-store' } : init;
+        return this.current.fetchHandler(path, withDeviceIds(path, fresh));
+    }
     /** The account's own server (PDS): where its data lives and video service tokens are made for. */
     async pdsUrl(): Promise<URL> {
         const c = this.current as SessionLike & { getTokenInfo?: () => Promise<{ aud: string }> };
@@ -50,6 +54,9 @@ const accountSession = new AccountSession();
 /** The shared client (`Agent`, as the AT Protocol docs say; `BskyAgent` is deprecated). `agent.did` is the
  *  signed-in account, or undefined before sign-in. */
 export const agent = new Agent(accountSession);
+
+/** A request with only the headers given (services/feedCheck.ts compares them). */
+export const askPlainly = (path: `/${string}`, init: RequestInit) => accountSession.current.fetchHandler(path, init);
 
 /** What the signed-in session may do with the account (main password, app password or Sign in with Bluesky). */
 export const sessionAccess = (): AccessLevel => {

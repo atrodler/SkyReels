@@ -63,6 +63,7 @@ const feedOriginOf = (postUri: string) => origins.get(postUri);
 // One queue per feed; the same interaction is sent once.
 const queues = new Map<string, Map<string, AppBskyFeedDefs.Interaction>>();
 const sent = new Set<string>();
+const keyOf = (feedUri: string, i: AppBskyFeedDefs.Interaction) => JSON.stringify([feedUri, i.item, i.event, i.feedContext ?? '', i.reqId ?? '']);
 let timer: ReturnType<typeof setTimeout> | null = null;
 
 const flushFeed = async (feedUri: string) => {
@@ -83,6 +84,8 @@ const flushFeed = async (feedUri: string) => {
         );
     } catch (e) {
         logger.warn('feed feedback: send failed', e); // like Bluesky's app: never bother the user
+        // Told again with the next batch: a "seen" that got lost would bring the same post back on every refresh.
+        for (const i of allowed) if (!queue.has(keyOf(feedUri, i))) queue.set(keyOf(feedUri, i), i);
     }
 };
 
@@ -97,7 +100,7 @@ export const flushFeedFeedback = (waitMs = 1500): Promise<void> => {
 /** Queues one interaction with a post served by a feed. Posts not from a feed are ignored. */
 export const sendFeedInteraction = (postUri: string, event: FeedEvent, origin = feedOriginOf(postUri)) => {
     if (!origin?.feedUri || !agent.did) return;
-    const key = JSON.stringify([origin.feedUri, postUri, event, origin.feedContext ?? '', origin.reqId ?? '']);
+    const key = keyOf(origin.feedUri, { item: postUri, event: `app.bsky.feed.defs#${event}`, feedContext: origin.feedContext, reqId: origin.reqId });
     if (sent.has(key)) return;
     sent.add(key);
     let queue = queues.get(origin.feedUri);
@@ -137,28 +140,13 @@ if (typeof document !== 'undefined') {
 }
 
 // Headers Bluesky's app sends to its own feeds (social-app `createBskyFeedHeaders` + `createBskyTopicsHeader`,
-// checked 2026-12-13), so they rank for this account the way they do in Bluesky: the platform, the place
-// Bluesky's own service finds for this connection (ip.bsky.app, as the app asks it at start), the time zone,
+// checked 2026-12-13), so they rank for this account the way they do in Bluesky: the platform, the time zone,
 // and the account's interests with when they were last changed. Third-party feeds never get them.
 let interests: { did: string; value: Promise<string> } | null = null;
 
-type Geo = { countryCode?: string; regionCode?: string; city?: string; ip?: string };
-const GEO_KEY = 'skyreels_bsky_geolocation';
-let geo: Promise<Geo | null> | null = null;
-/** Bluesky's geolocation service, asked once per launch (the last answer is used while it answers). */
-const geolocation = (): Promise<Geo | null> => {
-    if (!geo) {
-        let cached: Geo | null = null;
-        try { cached = JSON.parse(localStorage.getItem(GEO_KEY) || 'null'); } catch { /* none */ }
-        const fresh = fetch('https://ip.bsky.app/geolocation')
-            .then((r) => (r.ok ? r.json() : null))
-            .then((g: Geo | null) => { if (g) { try { localStorage.setItem(GEO_KEY, JSON.stringify(g)); } catch { /* private mode */ } } return g; })
-            .catch(() => null);
-        geo = cached ? Promise.resolve(cached) : fresh;
-        if (cached) fresh.then((g) => { if (g) geo = Promise.resolve(g); });
-    }
-    return geo;
-};
+// Not the place: Bluesky's service for it (ip.bsky.app) answers only to bsky.app (checked 2026-12-26), so what an earlier
+// version had kept was sent for ever, an old place and connection. It is deleted.
+try { localStorage.removeItem('skyreels_bsky_geolocation'); } catch { /* private mode */ }
 
 export const bskyFeedHeaders = async (feedUri: string): Promise<Record<string, string>> => {
     if (!isBlueskyOwnedFeed(feedUri) || !agent.did) return {};
@@ -176,12 +164,8 @@ export const bskyFeedHeaders = async (feedUri: string): Promise<Record<string, s
         };
     }
     const headers: Record<string, string> = { 'x-atproto-bsky-platform': 'web' };
-    const [topics, place] = await Promise.all([interests.value, geolocation()]);
+    const topics = await interests.value;
     if (topics) headers['x-atproto-bsky-topics'] = topics;
-    if (place?.countryCode) headers['x-atproto-bsky-geo-country'] = place.countryCode;
-    if (place?.regionCode) headers['x-atproto-bsky-geo-region'] = place.regionCode;
-    if (place?.city) headers['x-atproto-bsky-geo-city'] = encodeURIComponent(place.city);
-    if (place?.ip) headers['x-atproto-bsky-geo-ip'] = place.ip;
     try {
         const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
         if (tz) headers['x-atproto-bsky-timezone'] = tz;

@@ -161,3 +161,6 @@ if (import.meta.hot) {
     if (backgrounded) return new Promise<void>(() => {});
   });
 }
+
+// ?feedcheck: why Bluesky's "Video" feed brings the same posts on this device (services/feedCheck.ts).
+if (new URLSearchParams(location.search).has('feedcheck')) import('./services/feedCheck').then((m) => m.openFeedCheck()).catch(() => {});

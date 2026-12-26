@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { mockBluesky, BOB } from './mockBluesky';
+import { mockBluesky, mockPost, BOB } from './mockBluesky';
 
 // Feed feedback (services/feedFeedback.ts), owner 2026-12-09: Bluesky's feeds kept showing the
 // same posts in SkyReels while the official app got new ones. Like Bluesky's app, SkyReels now
@@ -68,7 +68,7 @@ test('a feed that does not accept interactions gets nothing, and its posts have 
   expect(sentInteractions(state)).toHaveLength(0);
 });
 
-test("Bluesky's own feeds are asked like Bluesky's app asks them: languages, interests with their date, place and time zone", async ({ page }) => {
+test("Bluesky's own feeds are asked like Bluesky's app asks them: languages, interests with their date and time zone", async ({ page }) => {
   // Owner 2026-12-13: Bluesky's "Video" feed showed other things than in Bluesky.
   const { state } = await mockBluesky(page) as any;
   const THEVIDS = 'at://did:plc:z72i7hdynmk6r22z27h6tvur/app.bsky.feed.generator/thevids';
@@ -82,18 +82,15 @@ test("Bluesky's own feeds are asked like Bluesky's app asks them: languages, int
   const json = (body: any) => ({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(body) });
   await page.route(/app\.bsky\.feed\.getFeedGenerators\b/, (route) => route.fulfill(json({ feeds: [generator] })));
   await page.route(/app\.bsky\.feed\.getFeedGenerator\?/, (route) => route.fulfill(json({ view: generator, isOnline: true, isValid: true })));
-  await page.route(/ip\.bsky\.app\/geolocation/, (route) => route.fulfill({ status: 200, contentType: 'application/json',
-    headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ countryCode: 'AR', regionCode: 'C', city: 'Buenos Aires', ip: '203.0.113.7' }) }));
+  // Kept by an earlier version: an old place, never sent again (Bluesky's service answers only to its own app).
+  await page.addInitScript(() => localStorage.setItem('skyreels_bsky_geolocation', JSON.stringify({ countryCode: 'AR', ip: '203.0.113.7' })));
   const request = page.waitForRequest((r) => r.url().includes('app.bsky.feed.getFeed?') && r.url().includes('thevids'));
   await page.goto('/');
   const h = (await request).headers();
   expect(h['accept-language']).toBeTruthy();
   expect(h['accept-language']).not.toMatch(/[;-]/); // plain language codes, like Bluesky's app
   expect(h['x-atproto-bsky-topics']).toBe('art,video;2026-12-01T10:00:00.000Z');
-  expect(h['x-atproto-bsky-geo-country']).toBe('AR');
-  expect(h['x-atproto-bsky-geo-region']).toBe('C');
-  expect(h['x-atproto-bsky-geo-city']).toBe('Buenos%20Aires');
-  expect(h['x-atproto-bsky-geo-ip']).toBe('203.0.113.7');
+  expect(Object.keys(h).filter((k) => k.includes('-geo-'))).toEqual([]);
   expect(h['x-atproto-bsky-timezone']).toBeTruthy();
   expect(h['x-atproto-bsky-platform']).toBe('web');
 });
@@ -144,4 +141,50 @@ test('feeds are asked with the device and session ids, the same on a refresh', a
   expect(seen[0].lang).toBeTruthy();
   expect(seen.at(-1)!.device).toBe(seen[0].device);
   expect(seen.at(-1)!.session).toBe(seen[0].session);
+});
+
+// Owner 2026-12-26: "Video" stayed the same after a refresh.
+test('a refresh asks for the first page again and shows what the feed answers, in its order; a "seen" that failed is told again', async ({ page }) => {
+  const { state } = await mockBluesky(page, { runningClock: true }) as any;
+  const asked: (string | null)[] = [];
+  let failing = true;
+  await page.route(/app\.bsky\.feed\.getFeed\?/, (route) => {
+    if (route.request().method() === 'OPTIONS') return route.fallback();
+    const cursor = new URL(route.request().url()).searchParams.get('cursor');
+    asked.push(cursor);
+    const n = asked.length;
+    const feed = Array.from({ length: 6 }, (_, i) => ({ feedContext: `c${n}`, post: mockPost(`r${n}-${i}`, BOB, `Answer ${n}, post ${i}.`, { $type: 'app.bsky.embed.images#view', images: [{ thumb: 'https://img.mock.test/portrait.svg', fullsize: 'https://img.mock.test/portrait.svg', alt: '', aspectRatio: { width: 900, height: 1600 } }] }) }));
+    return route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*', 'cache-control': 'public, max-age=600' }, body: JSON.stringify({ feed, reqId: `q${n}`, cursor: `next${n}` }) });
+  });
+  await page.route(/sendInteractions/, (route) => (route.request().method() === 'POST' && failing ? route.fulfill({ status: 502, headers: { 'access-control-allow-origin': '*' }, contentType: 'application/json', body: '{"error":"UpstreamFailure"}' }) : route.fallback()));
+  await page.goto('/');
+  const top = page.locator('[data-active]').first();
+  await expect(top).toContainText(/Answer \d+, post 0\./);
+  await page.waitForLoadState('networkidle');
+  const seen = (await top.textContent())!.match(/Answer (\d+)/)![1];
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (type: string, p?: { x: number; y: number }) => cdp.send('Input.dispatchTouchEvent', { type: type as any, touchPoints: p ? [p] : [] });
+  for (let round = 0; round < 2; round++) {
+    const before = asked.length;
+    await touch('touchStart', { x: 195, y: 300 });
+    for (let i = 1; i <= 20; i++) { await touch('touchMove', { x: 195, y: 300 + 10 * i }); await page.waitForTimeout(16); }
+    await touch('touchEnd');
+    await expect.poll(() => asked.length).toBeGreaterThan(before);
+    expect(asked[before]).toBeNull();
+    await expect(top).toContainText(`Answer ${before + 1}, post 0.`);
+    failing = false;
+    await page.waitForTimeout(800);
+  }
+  const told = sentInteractions(state).flatMap((w: any) => w.body.interactions.map((i: any) => i.reqId));
+  expect(told).toContain(`q${seen}`);
+});
+
+test('?feedcheck compares the ways of asking for "Video", with nothing about the account', async ({ page }) => {
+  await mockBluesky(page, { runningClock: true });
+  await page.goto('/?feedcheck');
+  const report = page.locator('[data-feed-check]');
+  await expect(report).toContainText('Done.', { timeout: 30_000 });
+  await expect(report).toContainText('2. again: 200');
+  await expect(report).toContainText('9. "seen" accepted');
+  expect(await report.textContent()).not.toMatch(/alice/i);
 });
