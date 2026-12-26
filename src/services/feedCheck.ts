@@ -31,6 +31,10 @@ const runFeedCheck = async (show: (text: string) => void) => {
     const chosen = readDeviceSettings().contentLanguages;
     const language = (chosen.length ? chosen : [...new Set(navigator.languages.map((l) => l.split('-')[0]))]).join(',');
     say(`sign-in: ${sessionAccess()} · languages chosen in Settings: ${chosen.join(',') || 'none'} · sent: ${language}`);
+    // What is kept on the device: names and sizes only, without the account's id.
+    say(`kept: ${Object.keys(localStorage).map((k) => `${k.replace(/did:[a-z]+:[\w.:%-]+/g, '*')}=${localStorage.getItem(k)?.length ?? 0}`).sort().join(' ')}`);
+    const databases = await indexedDB.databases?.().catch(() => []) ?? [];
+    say(`databases: ${databases.map((d) => d.name).join(' ')} · caches: ${(await globalThis.caches?.keys().catch(() => []) ?? []).join(' ')} · app: ${import.meta.url.split('/').pop()}`);
     const asApp = { ...own, 'accept-language': language };
     let base: Answer | undefined;
     const compare = async (name: string, get: () => Promise<Answer>) => {

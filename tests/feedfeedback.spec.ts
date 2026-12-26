@@ -186,5 +186,6 @@ test('?feedcheck compares the ways of asking for "Video", with nothing about the
   await expect(report).toContainText('Done.', { timeout: 30_000 });
   await expect(report).toContainText('2. again: 200');
   await expect(report).toContainText('9. "seen" accepted');
-  expect(await report.textContent()).not.toMatch(/alice/i);
+  await expect(report).toContainText('kept: ');
+  expect(await report.textContent()).not.toMatch(/alice|did:plc/i);
 });
