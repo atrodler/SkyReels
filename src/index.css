@@ -452,13 +452,14 @@
   .post-stage { container: post-stage / size; --top: 60px; }
   .post-tall .post-stage { --top: 12px; }
   .post-parts {
-    --l: 72px; --r: 72px;
+    /* Left: just the ‹ of a carousel or thread (36 px); right: the post's buttons. */
+    --l: 46px; --r: 72px;
     --mh: calc(100cqh - var(--top) - 12px);
     --w: max(0px, min(var(--max-w), 100cqw - var(--l) - var(--r), var(--mh) * var(--shape)));
     --h: calc(var(--w) / var(--shape));
     --x: clamp(var(--l), (100cqw - var(--w)) / 2, 100cqw - var(--r) - var(--w));
-    /* Always right under the feed pill (owner 2026-12-27); with no pill, in the middle. */
-    --y: var(--top);
+    /* In the middle of the page; a tall one starts right under the feed pill (owner 2026-12-27). */
+    --y: max(var(--top), (100cqh - var(--h)) / 2);
     /* A text post's card (TEXT_CARD_SHAPE and TEXT_CARD_WIDTH in FeedItem), whatever the shape on screen now. */
     --text-w: max(0px, min(1080px, 100cqw - var(--l) - var(--r), var(--mh) * 1.6));
     --text-h: calc(var(--text-w) / 1.6);
@@ -468,13 +469,12 @@
     --arrow-y: min(var(--y) + var(--h) / 2 - 18px, var(--col-y) + var(--col) - 352px);
   }
   @container post-stage (max-width: 899px) { .post-parts { --l: 12px; } .post-tall .post-parts { --l: 60px; } }
-  .post-tall .post-parts { --y: calc(var(--top) + (var(--mh) - var(--h)) / 2); }
   /* The words keep their final size while the card around them changes shape: it only uncovers them. */
   .post-text { position: relative; flex-shrink: 0; width: var(--text-w); height: var(--text-h); }
   .post-card { left: var(--x); top: var(--y); width: var(--w); height: var(--h); }
   .post-side { left: calc(var(--x) + var(--w) + 6px); top: var(--col-y); height: var(--col); }
   .post-arrow { top: var(--arrow-y); }
-  .post-arrow-left { left: max(8px, var(--x) - 48px); }
+  .post-arrow-left { left: max(4px, var(--x) - 42px); }
   .post-arrow-right { left: calc(var(--x) + var(--w) + 16px); }
   /* Another photo's or thread post's shape: the post grows or shrinks to it while that one slides in (STAGE_MOVE_MS). */
   .post-morph > * { transition: left 340ms cubic-bezier(0.32, 0.72, 0, 1), top 340ms cubic-bezier(0.32, 0.72, 0, 1), width 340ms cubic-bezier(0.32, 0.72, 0, 1), height 340ms cubic-bezier(0.32, 0.72, 0, 1); }
@@ -504,6 +504,15 @@
   /* So what floats over photos and text is nearly solid instead, to be read as well as with the blur. */
   :is(.bg-black\/45, .bg-black\/50, .bg-black\/55, .bg-black\/60, .bg-black\/70, .bg-black\/40)[class*='backdrop-blur']:not(.inset-0, [data-phone-pace] *) { background-color: rgb(9 11 13 / 0.88); }
   :is(.bg-\[\#0a0a0a\]\/60, .bg-\[\#0a0a0a\]\/75, .bg-\[\#0a0a0a\]\/80, .bg-\[\#0a0a0a\]\/85, .bg-\[\#050505\]\/80, .bg-\[\#121212\]\/80, .bg-\[\#141414\]\/80)[class*='backdrop-blur']:not([data-phone-pace] *) { background-color: rgb(10 12 14 / 0.96); }
+  /* The emoji drawer: about 1,900 emojis. Solid (its header and names, in EmojiDrawer.tsx, too) instead of blurred (behind it a video plays: each blur was worked out
+   * again on every frame), the rows out of sight are not drawn, and the one under the pointer is only lit. */
+  [data-emoji-veil][class] { background-color: rgb(0 0 0 / 0.72); backdrop-filter: none; }
+  [data-emoji-drawer] { container-type: inline-size; }
+  [data-emoji-grid] { content-visibility: auto; contain-intrinsic-height: calc(var(--rows) * (max(44px, (100cqw - 32px) / 9) + 2px) - 2px); }
+  /* Not filled yet: the same height, so nothing moves when it is. */
+  [data-emoji-grid]:empty { height: calc(var(--rows) * (max(44px, (100cqw - 32px) / 9) + 2px) + 6px); }
+  [data-emoji-grid] button { transition: none; }
+  [data-emoji-grid] button:hover { scale: 1; transform: none; }
   /* Discover's header and the bands stuck under it: nothing of what scrolls shows through (owner 2026-12-27). */
   :is([data-explore-header], [data-section-header], [data-trends-band])[class*='backdrop-blur'][class] { background-color: rgb(10 12 14); }
   /* A drawer from the bottom keeps its glass, as on a phone (owner 2026-12-26: without it My feeds was see-through). */

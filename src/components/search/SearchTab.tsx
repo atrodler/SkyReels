@@ -22,6 +22,7 @@ import React, { useCallback, useEffect, useRef, useState, forwardRef, useImperat
 import { useNetworkPulse } from '../../hooks/useNetworkPulse';
 import { TrendsPane } from './TrendsPane';
 import { useBackState, useBackOverlay } from '../../hooks/useBackState';
+import { useFillPage } from '../../hooks/useFillPage';
 import { useSwipePager } from '../../hooks/useSwipePager';
 import FeedItem from '../feed/FeedItem';
 import { useGestures } from '../../hooks/useGestures';
@@ -750,6 +751,25 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
         } catch (e) { console.error(`Load more ${type} failed`, e); }
         finally { setIsLoadingMore(prev => ({ ...prev, [type.toLowerCase()]: false })); }
     };
+
+    const searchMore = searchCategory === 'USERS' ? 'USERS' : searchCategory === 'FEEDS' ? 'FEEDS' : 'POSTS';
+    const searchMoreKey = searchMore.toLowerCase() as 'users' | 'feeds' | 'posts';
+    const isSearchShown = !!isOnScreen && isSearchMode && !!submittedQuery && searchQuery.trim() === submittedQuery;
+    useFillPage(searchResultsRef, {
+        next: isSearchShown && !isSearching && !isLoadingMore[searchMoreKey] && searchCursors[searchMoreKey] ? [submittedQuery, searchSort, searchMore, searchCursors[searchMoreKey]].join('|') : undefined,
+        count: searchResults[searchMoreKey].length,
+        load: () => handleLoadMoreSearchResults(searchMore),
+    });
+    useFillPage(feedsScrollRef, {
+        next: isOnScreen && !isSearchMode && activeTab === 'FEEDS' && sectionVisibility.popular && !isLoadingMoreFeeds && moreFeedsCursor ? `${feedsTopic}|${moreFeedsCursor}` : undefined,
+        count: popularFeeds.length,
+        load: handleLoadMoreFeeds,
+    });
+    useFillPage(exploreScrollRef, {
+        next: isOnScreen && !isSearchMode && activeTab === 'EXPLORE' && !isLoadingExplore && !isExploreLoadingMore && exploreCursor ? `${exploreTopic}|${explorePosts.length}` : undefined,
+        count: explorePosts.length,
+        load: handleLoadMoreExplore,
+    });
 
     const handleSearchResultsScroll = (e: React.UIEvent<HTMLDivElement>) => {
         const { scrollTop, scrollHeight, clientHeight } = e.currentTarget;

@@ -75,10 +75,13 @@ Sixth round (owner 2026-12-27):
 42. **Settings has the other drawers' header**: side mode button (and back) at the left, name in the middle, X at the right. As a column it stays open when an action opens something (Edit Profile…). Phones keep Done.
 43. **The Library's tabs are always centred** (equal sides, whatever buttons they have).
 44. **A video takes its own shape too, whole** (4:5, square, wide…); the ⋯ menu has no Fill / Fit here. With no shape declared, its first picture tells it before the post is reached.
-45. **The post always starts right under the feed pill**, whatever its shape. With no pill (`.post-tall`) it is centred.
+45. **A wide post is in the middle of the page**, a tall one starts right under the feed pill; and it uses the width: at its left only the room of the ‹ of a carousel or thread (46 px). (For a few hours every post started under the pill: on a wide one it looked forced.)
 46. **The box changes shape together with the slide** of a thread or carousel, not after it (`STAGE_MOVE_MS`, 340 ms).
 47. **Full screen and a resized window keep the post**: `useSwipePager` puts the feed back on it before it is painted.
 48. **Discover's bands (Featured, Popular, Trending Topics)** leave no gap with the header, also while one pushes the other, and are solid. **The search gallery** has as many columns as fit.
+
+49. **A grid with empty room under it asks for more by itself** (search, Explore, Feeds; `useFillPage`): on a wide window a whole page of results fits, with nothing to scroll. Each page is asked for once; a failed one waits for a scroll.
+50. **The emoji drawer is light**: solid instead of blurred, rows out of sight not drawn, two categories first and the rest right after it opens (`EmojiGrid`, `[data-emoji-drawer]` in `src/index.css`). Its look on phones is untouched.
 
 ## The frame
 
@@ -173,12 +176,13 @@ Sixth round (owner 2026-12-27):
 - a photo opened from the comments is as big as the window allows, with no edge to drag over it
 - My feeds has small round buttons: edit and side mode at the left, close at the right
 - full screen and a resized window stay on the same post
-- a video has its own shape, whole; every post starts right under the feed pill
+- a video has its own shape, whole; a wide one in the middle of the page, using its width
 - in a thread the box changes shape together with the slide, and the words keep their size
 - Settings: side button at the left, name in the middle, X at the right; as a column it stays after an action
 - the Library keeps its tabs in the middle, whichever is chosen
 - Discover: nothing shows between the header and the bands while scrolling, in Feeds and in Trends
 - Search: the posts as a gallery use the whole width
+- Search: the gallery asks for more posts while there is empty room under it, each page once
 - the emoji drawer inside the composer as a column has round top corners
 - the notifications panel scrolls and its rows open
 - nothing goes on moving on a page out of sight

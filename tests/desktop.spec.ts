@@ -983,7 +983,7 @@ test('full screen and a resized window stay on the same post', async ({ page }) 
   }
 });
 
-test('a video has its own shape, whole; every post starts right under the feed pill', async ({ page }) => {
+test('a video has its own shape, whole; a wide one in the middle of the page, using its width', async ({ page }) => {
   await mockBluesky(page, { trueShapes: true });
   // The last one says no shape: its first picture (a square here) tells it, before it is reached.
   const shapes: [string, number][] = [['nine', 9 / 16], ['four', 4 / 5], ['wide', 16 / 9], ['none', 1]];
@@ -995,7 +995,14 @@ test('a video has its own shape, whole; every post starts right under the feed p
     if (name !== 'nine') { await page.keyboard.press('j'); await expect(activePost(page)).toContainText(name); await page.waitForTimeout(700); }
     const b = await cardBox(page);
     expect(b.width / b.height).toBeCloseTo(shape, 1);
-    expect(Math.round(b.y)).toBe(60);
+    // Tall: right under the feed pill. Wide: in the middle, and only an arrow's room between it and the menu.
+    if (shape < 1) expect(Math.round(b.y)).toBe(60);
+    if (name === 'wide') {
+      expect(Math.abs(b.y + b.height / 2 - 450)).toBeLessThanOrEqual(1);
+      const menu = (await page.locator('[data-sidebar]').boundingBox())!;
+      expect(Math.round(b.x - (menu.x + menu.width))).toBe(12 + 46);
+      expect(Math.round(1440 - (b.x + b.width))).toBe(72);
+    }
     await expect(activePost(page).locator('video')).toHaveClass(/object-contain/);
   }
 });
@@ -1128,4 +1135,45 @@ test('the emoji drawer inside the composer as a column has round top corners', a
   await page.getByRole('button', { name: 'Emoji', exact: true }).click();
   await page.waitForTimeout(700);
   expect(await page.locator('[data-emoji-categories]').locator('..').evaluate((el) => getComputedStyle(el).borderTopLeftRadius)).toBe('35px');
+  // Light: nothing in it blurs what is behind; it fills by itself with nothing moving, and a category is where its icon goes.
+  const drawer = page.locator('[data-emoji-drawer]');
+  expect(await drawer.evaluate((el) => [el, el.previousElementSibling!, ...el.querySelectorAll('*')].filter((x) => getComputedStyle(x).backdropFilter !== 'none').length)).toBe(0);
+  await expect.poll(() => drawer.locator('[data-emoji-grid]:empty').count()).toBe(0);
+  await drawer.getByRole('tab', { name: 'Flags' }).click();
+  await page.waitForTimeout(300);
+  const flags = (await drawer.locator('[data-emoji-category="Flags"]').boundingBox())!, head = (await drawer.locator('[data-emoji-header]').boundingBox())!;
+  expect(Math.abs(flags.y - (head.y + head.height))).toBeLessThan(4);
+});
+
+test('Search: the gallery asks for more posts while there is empty room under it, each page once', async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await mockBluesky(page, { trueShapes: true });
+  const asked: string[] = [];
+  // Five pages of 25; the sixth fails.
+  await page.route(/app\.bsky\.feed\.searchPosts/, (r) => {
+    const cursor = new URL(r.request().url()).searchParams.get('cursor') ?? '0', n = Number(cursor);
+    if (n) asked.push(cursor);
+    if (n >= 5) return r.fulfill({ ...reply({ error: 'x', message: 'x' }), status: 500 });
+    return r.fulfill(reply({ cursor: String(n + 1), posts: Array.from({ length: 25 }, (_, i) => mockPost(`s${n}x${i}`, BOB, `Found ${n} ${i}`, landscape)) }));
+  });
+  await page.goto('/');
+  await expect(activePost(page)).toBeVisible();
+  await row(page, 'search').click();
+  await page.getByRole('textbox', { name: 'Search' }).fill('photo');
+  await page.keyboard.press('Enter');
+  await page.getByRole('radio', { name: 'Posts' }).click();
+  await page.getByRole('button', { name: 'Show as grid' }).click();
+  const results = page.locator('[data-search-results]');
+  const room = () => results.evaluate((el) => el.scrollHeight - el.clientHeight);
+  // Nothing was scrolled.
+  await expect.poll(room).toBeGreaterThan(300);
+  await page.waitForTimeout(800);
+  const before = asked.length;
+  expect(new Set(asked).size).toBe(before);
+  await results.evaluate((el) => el.scrollTo(0, el.scrollHeight));
+  await expect.poll(() => asked.length).toBeGreaterThan(before);
+  // A page that fails is not asked for over and over.
+  await results.evaluate((el) => el.scrollTo(0, el.scrollHeight));
+  await page.waitForTimeout(2500);
+  expect(asked.filter((c) => c === '5').length).toBeLessThan(5);
 });

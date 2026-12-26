@@ -1,4 +1,5 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useMemo, useCallback, useRef } from 'react';
+import { isDesktop, useDesktop } from '../../utils/desktop';
 import { useOpeningSlide } from '../../hooks/useOpeningSlide';
 import { useSheetDrag } from '../../hooks/useSheetDrag';
 import { Icons } from '../../constants';
@@ -32,7 +33,28 @@ const nameOf = (char: string) => {
     return '';
 };
 
+type Emoji = (typeof EMOJI_CATEGORIES)[number]['emojis'][number];
+/** One category's emojis; drawn again only when they change, not when the lit category or anything else does. */
+const EmojiGrid = React.memo(({ emojis, filled, onPick }: { emojis: Emoji[]; filled: boolean; onPick: (char: string) => void }) => (
+    <div data-emoji-grid className="grid grid-cols-9 gap-0.5 px-2 py-1" style={{ '--rows': Math.ceil(emojis.length / 9) } as React.CSSProperties}>
+        {filled ? emojis.map((emoji, emojiIdx) => (
+            <button
+                key={emojiIdx}
+                onClick={(ev) => { ev.stopPropagation(); onPick(emoji.char); }}
+                className="text-[25px] leading-none hover:scale-125 transition-transform active:scale-95 flex items-center justify-center aspect-square min-h-[44px] rounded-lg hover:bg-white/10"
+                title={emoji.name}
+            >
+                {emoji.char}
+            </button>
+        )) : null}
+    </div>
+));
+/** Big screens: the drawer opens with these many categories; the rest are filled one by one once it is in place. */
+const FILLED_FIRST = 2, FILL_AFTER_MS = 260, FILL_EVERY_MS = 40, ALL = 99;
+
 const EmojiDrawer: React.FC<EmojiDrawerProps> = ({ isOpen, onClose, onSelectEmoji }) => {
+    const desktop = useDesktop();
+    const glass = (backgroundColor: string, blur: string): React.CSSProperties => desktop ? { backgroundColor: '#18181b' } : { backgroundColor, backdropFilter: blur, WebkitBackdropFilter: blur };
     const [searchTerm, setSearchTerm] = useState('');
     const [recent, setRecent] = useState<string[]>(readRecent);
     const [activeCat, setActiveCat] = useState(0);
@@ -43,6 +65,18 @@ const EmojiDrawer: React.FC<EmojiDrawerProps> = ({ isOpen, onClose, onSelectEmoj
 
     const drawerRef = useRef<HTMLDivElement>(null);
     const scrollContainerRef = useRef<HTMLDivElement>(null);
+
+    const [filled, setFilled] = useState(ALL);
+    useLayoutEffect(() => { if (isOpen && !isRendered && isDesktop()) setFilled(FILLED_FIRST); }, [isOpen, isRendered]);
+    useEffect(() => {
+        if (!isRendered || !isOpen || filled > EMOJI_CATEGORIES.length) return;
+        const timer = setTimeout(() => setFilled((n) => n + 1), filled === FILLED_FIRST ? FILL_AFTER_MS : FILL_EVERY_MS);
+        return () => clearTimeout(timer);
+    }, [isRendered, isOpen, filled]);
+    const recentEmojis = useMemo(() => recent.map((char) => e(char, nameOf(char))), [recent]);
+    const pickRef = useRef<(char: string) => void>(() => {});
+    pickRef.current = (char) => { setRecent(rememberEmoji(char)); onSelectEmoji(char); };
+    const onPick = useCallback((char: string) => pickRef.current(char), []);
 
     useEffect(() => {
         let timeout: ReturnType<typeof setTimeout>;
@@ -71,10 +105,9 @@ const EmojiDrawer: React.FC<EmojiDrawerProps> = ({ isOpen, onClose, onSelectEmoj
             }),
           })).filter(cat => cat.emojis.length > 0)
         : [
-            ...(recent.length ? [{ name: 'Recent', emojis: recent.map((char) => e(char, nameOf(char))) }] : []),
+            ...(recent.length ? [{ name: 'Recent', emojis: recentEmojis }] : []),
             ...EMOJI_CATEGORIES,
           ];
-    const pick = (char: string) => { setRecent(rememberEmoji(char)); onSelectEmoji(char); };
     const sectionTops = () => {
         const box = scrollContainerRef.current;
         if (!box) return [];
@@ -86,6 +119,7 @@ const EmojiDrawer: React.FC<EmojiDrawerProps> = ({ isOpen, onClose, onSelectEmoj
         const top = sectionTops()[idx];
         if (!box || top === undefined) return;
         setActiveCat(idx);
+        setFilled(ALL);
         box.scrollTo({ top: Math.max(0, top - headerHeight()) });
     };
     const onScroll = () => {
@@ -104,6 +138,7 @@ const EmojiDrawer: React.FC<EmojiDrawerProps> = ({ isOpen, onClose, onSelectEmoj
         <div className="absolute inset-0 z-[300] flex flex-col justify-end items-center pointer-events-none">
             {/* Backdrop */}
             <div
+                data-emoji-veil
                 className={`absolute inset-0 bg-black/60 backdrop-blur-sm pointer-events-auto transition-opacity ease-[cubic-bezier(0.32,0.72,0,1)] ${isAnimating ? 'opacity-100' : 'opacity-0'}`}
                 onClick={(e) => { e.stopPropagation(); onClose(); }}
             />
@@ -111,6 +146,7 @@ const EmojiDrawer: React.FC<EmojiDrawerProps> = ({ isOpen, onClose, onSelectEmoj
             {/* Bottom Sheet */}
             <div
                 ref={drawerRef}
+                data-emoji-drawer
                 className={`w-full md:max-w-md bg-zinc-900 rounded-t-[35px] border-t border-white/20 shadow-[0_-10px_40px_rgba(0,0,0,0.5),inset_0_1px_0_0_rgba(255,255,255,0.15)] pointer-events-auto relative overflow-hidden transform transition-transform ease-[cubic-bezier(0.32,0.72,0,1)] will-change-transform h-[65dvh] ${isAnimating ? 'translate-y-0' : 'translate-y-full'}`}
                 onClick={(e) => e.stopPropagation()}
             >
@@ -130,26 +166,15 @@ const EmojiDrawer: React.FC<EmojiDrawerProps> = ({ isOpen, onClose, onSelectEmoj
                             <p className="text-sm">No emojis found</p>
                         </div>
                     ) : (
-                        filteredCategories.map((category) => (
+                        filteredCategories.map((category, at) => (
                             <div key={category.name} data-emoji-category={category.name}>
                                 {/* Category label — sticky just below the header overlay.
                                     backdrop-blur here blurs emojis scrolling behind the label. */}
                                 <h3 className="text-[10px] font-bold text-gray-300/70 uppercase tracking-widest px-4 py-1.5 sticky top-0 z-10 border-b border-white/[0.06]"
-                                    style={{ backgroundColor: 'rgba(18,18,18,0.55)', backdropFilter: 'blur(16px)', WebkitBackdropFilter: 'blur(16px)' }}>
+                                    style={glass('rgba(18,18,18,0.55)', 'blur(16px)')}>
                                     {category.name}
                                 </h3>
-                                <div className="grid grid-cols-9 gap-0.5 px-2 py-1">
-                                    {category.emojis.map((emoji, emojiIdx) => (
-                                        <button
-                                            key={emojiIdx}
-                                            onClick={(e) => { e.stopPropagation(); pick(emoji.char); }}
-                                            className="text-[25px] leading-none hover:scale-125 transition-transform active:scale-95 flex items-center justify-center aspect-square min-h-[44px] rounded-lg hover:bg-white/10"
-                                            title={emoji.name}
-                                        >
-                                            {emoji.char}
-                                        </button>
-                                    ))}
-                                </div>
+                                <EmojiGrid emojis={category.emojis} filled={!!searchTerm || at < filled} onPick={onPick} />
                             </div>
                         ))
                     )}
@@ -160,8 +185,9 @@ const EmojiDrawer: React.FC<EmojiDrawerProps> = ({ isOpen, onClose, onSelectEmoj
                     creating the iOS frosted-glass translucency effect.           */}
                 <div
                     ref={headerRef}
+                    data-emoji-header
                     className="absolute -top-px left-0 right-0 z-20 desk:rounded-t-[35px] border-b border-white/[0.08]"
-                    style={{ backgroundColor: 'rgba(18,18,18,0.72)', backdropFilter: 'blur(28px) saturate(180%)', WebkitBackdropFilter: 'blur(28px) saturate(180%)' }}
+                    style={glass('rgba(18,18,18,0.72)', 'blur(28px) saturate(180%)')}
                 >
                     {/* Pull Indicator */}
                     <div

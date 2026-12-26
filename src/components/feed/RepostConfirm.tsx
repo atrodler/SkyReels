@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { isDesktop } from '../../utils/desktop';
 import { Icons } from '../../constants';
 
@@ -29,7 +29,8 @@ export const RepostConfirm: React.FC<{ isOpen: boolean; onClose: () => void; onR
     const repostRef = useRef<HTMLButtonElement>(null);
     const close = useRef(onClose);
     close.current = onClose;
-    useEffect(() => {
+    // As soon as it is drawn: a quick Escape came before and was lost.
+    useLayoutEffect(() => {
         if (!isOpen || !shouldRender || !isDesktop()) return;
         repostRef.current?.focus({ preventScroll: true });
         const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopImmediatePropagation(); close.current(); } };
