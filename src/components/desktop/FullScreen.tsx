@@ -4,8 +4,8 @@ import { Icons } from '../../constants';
 const IDLE_MS = 2000;
 
 /**
- * Full screen on a big screen (docs/specs/desktop.md): the browser's own, so the picture has the whole monitor, and a
- * way out. What it hides and where the post goes is CSS (`[data-full]`, src/index.css). With the mouse still for a
+ * Full screen on a big screen (docs/specs/desktop.md): the browser's own, so the post has the whole monitor, and a
+ * way out for a touch screen, which has no Escape key. What it hides and where the post goes is CSS (`[data-full]`, src/index.css). With the mouse still for a
  * moment the controls and the pointer hide too.
  */
 const FullScreen: React.FC<{ onLeave: () => void }> = ({ onLeave }) => {
@@ -41,7 +41,7 @@ const FullScreen: React.FC<{ onLeave: () => void }> = ({ onLeave }) => {
     }, []);
     return (
         <button data-full-control aria-label="Exit full screen" title="Exit full screen (Esc)" onClick={() => onLeave()}
-            className="absolute right-5 top-5 z-[500] w-12 h-12 flex items-center justify-center rounded-full bg-black/60 border border-white/15 text-white hover:bg-white/20 active:scale-90">
+            className="hidden pointer-coarse:flex absolute right-5 top-5 z-[500] w-12 h-12 items-center justify-center rounded-full bg-black/60 border border-white/15 text-white hover:bg-white/20 active:scale-90">
             <Icons.X size={20} />
         </button>
     );

@@ -437,8 +437,10 @@ const App: React.FC = () => {
         const at = getPostOnScreen();
         if (id === 'sound') { frame.toggleSound(); return; }
         if (id === 'full') { setIsFullScreenHeld(!isFocusLocked); setIsFocusLocked(!isFocusLocked); return; }
-        leaveFullScreen();
-        if (id === 'post:comments') { if (isCommentDrawerOpen) setCommentDrawerOpen(false); else at?.comments(); }
+        // The post's own buttons are there in full screen; what they open goes over it.
+        const wasFull = frame.full;
+        if (!['post:repost', 'post:share', 'post:menu', 'post:save'].includes(id)) leaveFullScreen();
+        if (id === 'post:comments') { if (isCommentDrawerOpen && !wasFull) setCommentDrawerOpen(false); else at?.comments(); }
         else if (id === 'post:repost') at?.repost();
         else if (id === 'post:share') at?.share();
         else if (id === 'post:menu') at?.menu();

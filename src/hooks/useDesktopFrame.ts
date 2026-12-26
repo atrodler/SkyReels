@@ -23,7 +23,7 @@ export function useDesktopFrame({ pagerRef, page }: { pagerRef: RefObject<HTMLDi
     const compact = roomy ? chosen : !unfolded;
     const setCompact = (v: boolean) => { if (roomy) { setChosen(v); saveCompact(v); } else setUnfolded(!v); };
     const { isCommentDrawerOpen, isNotificationsOpen, isLibraryDrawerOpen, isSettingsOpen, isManageFeedsOpen, isCreateModalOpen, selectedPost } = useUIState();
-    const { setCommentDrawerOpen, setIsNotificationsOpen, setIsLibraryDrawerOpen, setIsSettingsOpen, setIsManageFeedsOpen, setCreateModalOpen, setSelectedPost, setCommentFocus, setIsGlobalMuted, setIsPaused } = useStoreSetters();
+    const { setCommentDrawerOpen, setIsNotificationsOpen, setIsLibraryDrawerOpen, setIsSettingsOpen, setIsManageFeedsOpen, setCreateModalOpen, setSelectedPost, setCommentFocus, setIsGlobalMuted, setIsPaused, setIsFocusLocked, setIsFullScreenHeld } = useStoreSetters();
     const { isGlobalMuted, isFocusLocked, isUserPaused } = usePlayback();
     /** Full screen: the pages take the whole window; the menu and the right column wait hidden (`[data-full]`, src/index.css). */
     const full = desktop && isFocusLocked;
@@ -58,6 +58,8 @@ export function useDesktopFrame({ pagerRef, page }: { pagerRef: RefObject<HTMLDi
         openBefore.current = openNow;
         const opened = [...openNow].findIndex((v, i) => v === '1' && last[i] !== '1');
         if (opened < 0) return;
+        // Asked for from full screen (Comments, Quote…): there it would open hidden.
+        if (full) { setIsFocusLocked(false); setIsFullScreenHeld(false); }
         columns.forEach(([open, close], i) => { if (open && i !== opened) close(false); });
         // Opened from a menu, or as a drawer until now, it had paused the post: beside it, it goes on.
         if (opened > 1 && !isUserPaused) setIsPaused(false);

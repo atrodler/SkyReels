@@ -110,11 +110,12 @@ const FeedItem: React.FC<FeedItemProps> = ({
 
     const desktop = useDesktop();
 
+    const leaveFull = () => { setIsFocusLocked(false); setIsFullScreenHeld(false); };
     const onCommentClick = (post: Post) => {
         setSelectedPost(post);
         setCommentDrawerOpen(true);
-        // On a big screen the comments open beside the post, which goes on playing.
-        if (!desktop) setIsPaused(true);
+        // On a big screen the comments open beside the post, which goes on playing (from full screen: it ends).
+        if (desktop) leaveFull(); else setIsPaused(true);
     };
     const onShareClick = (post: Post) => {
         setShareTarget({ type: 'POST', data: { ...post } });
@@ -205,7 +206,7 @@ const FeedItem: React.FC<FeedItemProps> = ({
     const playbackRate: number = isStoryMode ? 1 : (settings?.playbackRate ?? 1);
     // A big screen shows a photo whole: its card has the photo's own shape, so there is nothing to pan (owner 2026-12-25).
     const wholePhoto = desktop && !isStoryMode && !!activePost && !activePost.videoUrl && !!activePost.imageUrl;
-    // Full screen on a big screen is the whole window with only the media in it (owner 2026-12-25, docs/specs/desktop.md).
+    // Full screen on a big screen is the whole window with only the post, its light and its buttons (owner 2026-12-27, docs/specs/desktop.md).
     const isWindowFull = desktop && isFocusLocked;
     // A video too: its card has its shape, so nothing is cut (owner 2026-12-27).
     const wholeMedia = wholePhoto || (desktop && !isStoryMode && !!activePost?.videoUrl);
@@ -668,7 +669,8 @@ const FeedItem: React.FC<FeedItemProps> = ({
     const actions = (
         <PostActions
             activePost={activePost}
-            shouldHideOverlay={shouldHideOverlay}
+            // On a big screen they stay in full screen (owner 2026-12-27).
+            shouldHideOverlay={shouldHideControls}
             isStoryMode={isStoryMode}
             liked={engagement.liked}
             likesCount={engagement.likesCount}
@@ -780,7 +782,7 @@ const FeedItem: React.FC<FeedItemProps> = ({
                 isOpen={engagement.showRepostConfirmation}
                 onClose={engagement.closeRepostConfirmation}
                 onRepost={engagement.confirmRepost}
-                onQuote={engagement.handleQuote}
+                onQuote={() => { if (desktop) leaveFull(); engagement.handleQuote(); }}
             />
         </div>
     );

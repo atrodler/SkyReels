@@ -535,17 +535,15 @@
   [data-side-panel] > [data-side-sheet] { height: 100% !important; max-height: none; max-width: none; border-width: 1px; border-radius: 28px; box-shadow: none; }
   [data-side-panel] > [data-side-sheet].translate-y-full { transform: translateX(100%); }
   [data-side-panel] > [data-side-sheet]:not([data-composer]) { background-color: rgb(5 5 6 / 0.58); backdrop-filter: none; }
-  /* Full screen: the post's picture has the whole window; everything else is gone but what moves inside the post. After a
-   * moment without the mouse (data-idle) those go too. */
+  /* Full screen: the post in its frame, its light behind and its buttons beside it, on the whole window; everything else
+   * is gone. After a moment without the mouse (data-idle) the pointer and what moves inside the post hide too. */
   [data-full] .desk-col, [data-full] .post-morph > * { transition: none; }
   [data-full] .desk-page { padding: 0; }
-  [data-full] .desk-page > *, [data-full] [data-stage-box] { border-radius: 0; border-color: transparent; }
-  [data-full] :is([data-sidebar], [data-side-panel], [data-post-edge], .post-side) { display: none; }
-  [data-full] .post-card { left: 0; top: 0; width: 100%; height: 100%; border-radius: 0; box-shadow: none; animation: desk-full 200ms ease-out; }
-  [data-full] .post-text { width: 100%; height: 100%; }
-  [data-full] .post-arrow { top: calc(50% - 24px); width: 48px; height: 48px; }
-  [data-full] .post-arrow-left { left: 20px; }
-  [data-full] .post-arrow-right { left: auto; right: 20px; }
+  [data-full] .desk-page > *, [data-full] [data-stage-box] { border-radius: 0; border-color: transparent; background-color: transparent; }
+  [data-full] :is([data-sidebar], [data-side-panel]) { display: none; }
+  /* No feed pill over it: the whole height, the same margin above and below. */
+  [data-full] .post-stage { --top: 12px; }
+  [data-full] .post-card { animation: desk-full 200ms ease-out; }
   [data-full] :is(.post-arrow, .progress-bar-container, [data-full-control], [data-thread-dots], [data-gallery-counter]) { transition: opacity 200ms; }
   [data-idle] [data-full] { cursor: none; }
   [data-idle] [data-full] * { cursor: none; }

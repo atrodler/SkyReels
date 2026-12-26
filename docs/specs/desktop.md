@@ -45,7 +45,7 @@ Fourth round (2026-12-25):
 21. **Play and Mute of a paused video are at the card's very top** (12 px).
 22. **The ‹ › of a carousel or thread never move the post's buttons**: › goes in the empty part of their column, between ⌃ ⌄ and the menu button.
 23. **The light behind changes softly and only once a post stays**: see *Keeping it light*.
-24. **Full screen is the whole screen with only the picture or video**: see *Full screen*.
+24. **Full screen is the whole screen with only the post in its frame, its light and its buttons** (owner 2026-12-27; before, only the picture on black): see *Full screen*.
 25. **The profile card's photo wears a small arrow** (it opens the full profile; the card can't be slid up here).
 26. **Feed details keeps its glass blur**; since 32 every drawer from the bottom does.
 27. **In a full profile the whole handle pill and the name can be clicked**: the bar over them lets clicks through until it is glass.
@@ -121,11 +121,11 @@ Sixth round (owner 2026-12-27):
 
 ## Full screen
 
-- **In:** the button at the card's top right, F, the post menu, or holding the mouse on the post (it stays, no need to hold 3 s). **Out:** Escape, F, the X, or a click on a photo; a click on a video plays / pauses.
+- **In:** F, the post menu, or holding the mouse on the post (it stays, no need to hold 3 s). **Out:** Escape, F, or a click on a photo; a click on a video plays / pauses. The X at the top right is only for touch screens.
 - The browser's own full screen is asked for; where it isn't given, the app's whole window is used. Leaving one leaves the other.
-- Only the media, whole on black, and what moves inside it: ‹ › at the screen's sides, a carousel's or thread's dots, a video's time bar, Play and Mute while paused. The wheel and the arrow keys still change post.
-- With the mouse still for 2 s the controls and the pointer hide too (`data-idle`).
-- It is CSS: `[data-full]` on App's root hides the rest and gives the card the window. The panel at the right is only hidden: it is there again on leaving. The phone's full screen (a box with a coloured light) isn't used here.
+- Only the post in its frame, its light behind, and at its right all its buttons with ⌃ ⌄ (owner 2026-12-27). No author, social pill, words, bottom shade, menu, column or feed pill; the post takes the height they leave. What moves inside the post stays: the ‹ › and dots of a carousel or thread, a video's time bar, Play and Mute while paused; with the mouse still for 2 s these and the pointer hide too (`data-idle`), the buttons don't.
+- The buttons work there: like, repost, share and the menu open over it. What opens in the column at the right (comments, a quote) leaves full screen, or it would open hidden.
+- It is CSS: `[data-full]` on App's root hides the rest. The panel at the right is only hidden: it is there again on leaving. The phone's full screen (a box with a coloured light) isn't used here.
 
 ## The camera
 
@@ -158,7 +158,8 @@ Sixth round (owner 2026-12-27):
 - the edge between the page and the right column is dragged, kept, and a double click undoes it
 - the Library is a column at the far right: the page goes on beside it
 - a photo is always whole: no pan; holding it opens it in full screen, a click closes it
-- full screen: the whole window, only the picture and its arrows; Escape leaves
+- full screen: the post in its frame, its light and its buttons, nothing else; Escape leaves
+- full screen: the buttons work there; the comments leave it
 - the buttons at the side stay put with or without the arrows of a carousel; Play and Mute at the top of a paused video
 - a post opened from the Library after seeing another profile far down
 - the profile card says its photo opens the full profile, where the whole name row opens the identity

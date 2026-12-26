@@ -131,16 +131,16 @@ test('a photo is always whole: no pan; holding it opens it in full screen, a cli
   await expect(img).not.toHaveClass(/photo-pan/);
   await page.mouse.move(card.x + card.width / 2, card.y + 200);
   await page.mouse.down();
-  await expect(page.locator('[data-full-control]')).toBeVisible();
+  await expect(page.locator('[data-full]')).toHaveCount(1);
   await page.mouse.up();
   await page.waitForTimeout(300);
-  await expect(page.locator('[data-full-control]')).toBeVisible();
-  await page.mouse.click(400, 300);
+  await expect(page.locator('[data-full]')).toHaveCount(1);
+  await page.mouse.click(720, 300);
   await expect(page.locator('[data-full-control]')).toHaveCount(0);
   await expect(activeStage(page).getByRole('button', { name: 'More options' })).toBeVisible();
 });
 
-test('full screen: the whole window, only the picture and its arrows; Escape leaves', async ({ page }) => {
+test('full screen: the post in its frame, its light and its buttons, nothing else; Escape leaves', async ({ page }) => {
   await openApp(page);
   await page.keyboard.press('ArrowDown');
   await page.waitForTimeout(700);
@@ -152,11 +152,22 @@ test('full screen: the whole window, only the picture and its arrows; Escape lea
   // No button for it on the post: F, the ⋯ menu or holding it (owner 2026-12-26).
   await expect(activeStage(page).getByRole('button', { name: 'Full screen' })).toHaveCount(0);
   await page.keyboard.press('f');
-  const size = () => page.evaluate(() => [window.innerWidth, window.innerHeight]);
   const card = activeStage(page).locator('[data-post-card]');
-  await expect.poll(async () => { const b = (await card.boundingBox())!, [w, h] = await size(); return [b.x, b.y, b.width - w, b.height - h].map(Math.round); }).toEqual([0, 0, 0, 0]);
   await expect(page.locator('[data-sidebar]')).toBeHidden();
-  await expect(activeStage(page).getByRole('button', { name: 'More options' })).toBeHidden();
+  await page.waitForTimeout(500);
+  // Taller than before (no feed pill), in the middle of the window, with its frame and its light.
+  const now = (await card.boundingBox())!;
+  expect(now.height).toBeGreaterThan(before.height);
+  expect(Math.abs(now.x + now.width / 2 - 720)).toBeLessThan(2);
+  expect(Math.abs(now.y + now.height / 2 - 450)).toBeLessThan(2);
+  expect(await card.evaluate((el) => getComputedStyle(el).borderRadius)).toBe('28px');
+  await expect(card.locator('[data-post-edge]')).toBeVisible();
+  await expect(page.locator('[data-post-glow]').first()).toBeInViewport();
+  await expect(activeStage(page).getByRole('button', { name: 'More options' })).toBeInViewport();
+  await expect(activeStage(page).getByRole('button', { name: 'Next post' })).toBeInViewport();
+  await expect(card.locator('[data-bottom-shade]')).toHaveCSS('opacity', '0');
+  // The X is for touch screens.
+  await expect(page.locator('[data-full-control]')).toBeHidden();
   await expect(activeStage(page).getByText('A gallery with three images.')).toHaveCount(0);
   await page.mouse.move(300, 300);
   await activeStage(page).getByRole('button', { name: 'Next photo' }).click();
@@ -165,7 +176,7 @@ test('full screen: the whole window, only the picture and its arrows; Escape lea
   await expect(page.locator('html')).toHaveAttribute('data-idle', '', { timeout: 6000 });
   await page.mouse.move(400, 400);
   await expect(page.locator('html')).not.toHaveAttribute('data-idle', '');
-  await page.getByRole('button', { name: 'Exit full screen' }).click();
+  await page.keyboard.press('f');
   await expect(page.locator('[data-sidebar]')).toBeVisible();
   await expect.poll(async () => Math.round((await card.boundingBox())!.y)).toBeGreaterThanOrEqual(60);
   await page.keyboard.press('f');
@@ -173,6 +184,30 @@ test('full screen: the whole window, only the picture and its arrows; Escape lea
   await page.waitForTimeout(300);
   await page.keyboard.press('Escape');
   await expect(page.locator('[data-sidebar]')).toBeVisible();
+});
+
+test('full screen: the buttons work there; the comments leave it', async ({ page }) => {
+  await openApp(page);
+  const full = page.locator('[data-full]'), buttons = activeStage(page).locator('div[class*="w-[44px"] button');
+  await page.keyboard.press('f');
+  await expect(full).toHaveCount(1);
+  await buttons.nth(1).click();
+  await expect(full).toHaveCount(1);
+  await buttons.nth(4).click();
+  await expect(page.locator('[data-share-preview]')).toBeInViewport();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('[data-share-preview]')).toHaveCount(0);
+  await expect(full).toHaveCount(1);
+  await openComments(page);
+  await expect(full).toHaveCount(0);
+  await expect(panel(page)).toBeInViewport();
+  // Open from before, it waits hidden: its button shows it again.
+  await page.waitForTimeout(600); // the browser's own full screen takes a moment to end
+  await page.keyboard.press('f');
+  await expect(panel(page)).toBeHidden();
+  await openComments(page);
+  await expect(full).toHaveCount(0);
+  await expect(panel(page)).toBeInViewport();
 });
 
 test('the buttons at the side stay put with or without the arrows of a carousel; Play and Mute at the top of a paused video', async ({ page }) => {
@@ -289,10 +324,10 @@ test('leaving a page in full screen leaves full screen', async ({ page }) => {
   const card = (await activeStage(page).locator('[data-post-card]').boundingBox())!;
   await page.mouse.move(card.x + card.width / 2, card.y + 200);
   await page.mouse.down();
-  await expect(page.locator('[data-full-control]')).toBeVisible();
+  await expect(page.locator('[data-full]')).toHaveCount(1);
   await page.mouse.up();
   await page.waitForTimeout(400);
-  await expect(page.locator('[data-full-control]')).toBeVisible();
+  await expect(page.locator('[data-full]')).toHaveCount(1);
   // The menu waits hidden: the page changes with the keyboard's way out, or from outside.
   await page.keyboard.press('Escape');
   await row(page, 'explore').click();

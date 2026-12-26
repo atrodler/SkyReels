@@ -39,7 +39,7 @@ const SMALL = 'absolute z-[70] w-9 h-9 flex items-center justify-center rounded-
  * A post on a big screen (docs/specs/desktop.md): the phone's post (`children`) as a rounded card in the middle, its
  * buttons beside it, next / previous above them, and at both sides, outside the picture, the arrows of a carousel or a
  * thread. Where everything goes is plain CSS (`.post-parts`, src/index.css), so nothing is drawn again while the
- * columns change width. In full screen the same CSS (`[data-full]`) gives the card the whole window.
+ * columns change width. In full screen the same CSS gives it the whole window's height.
  */
 export const PostStage: React.FC<{
     /** The card's width / height. */

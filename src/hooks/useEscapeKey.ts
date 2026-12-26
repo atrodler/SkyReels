@@ -66,8 +66,9 @@ export function useEscapeKey(p: {
             }
             return true;
         };
-        const overPage = () => isFocusLocked || isFullScreenHeld || isShareDrawerOpen || isContextMenuOpen || isEditProfileOpen || isIdentityDetailsOpen
+        const drawerOver = () => isShareDrawerOpen || isContextMenuOpen || isEditProfileOpen || isIdentityDetailsOpen
             || isLinksDrawerOpen || isNotifDetailsOpen || isProfileMenuOpen || isFollowsDrawerOpen || !!viewingUser || isFeedInfoOpen;
+        const overPage = () => isFocusLocked || isFullScreenHeld || drawerOver();
         setSomethingBefore(() => overPage() || (!isColumnInUse() && pageStep(false)));
 
         const handleKeyDown = (e: KeyboardEvent) => {
@@ -75,7 +76,8 @@ export function useEscapeKey(p: {
                 e.preventDefault();
 
                 // 1. Fullscreen states
-                if (isFocusLocked || isFullScreenHeld) {
+                // (Big screens: a drawer opened in full screen, with the post's buttons, closes before it.)
+                if ((isFocusLocked || isFullScreenHeld) && !(isDesktop() && drawerOver())) {
                     setIsFocusLocked(false);
                     setIsFullScreenHeld(false);
                     if (!isDesktop() || !isUserPaused) setIsPaused(false);
