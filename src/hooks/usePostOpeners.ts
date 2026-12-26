@@ -3,6 +3,7 @@ import type { RawPost, RawPostRecord } from '../services/mappers';
 import { getPostByUri, getReplyContext } from '../services/atp';
 import { markNewStep } from '../services/backNavigation';
 import { isDesktop } from '../utils/desktop';
+import { setOpenedList } from '../utils/openedList';
 import { useStoreSetters, usePlayback } from '../store/useAppStore';
 
 const TAB_PROFILE = 3;
@@ -41,6 +42,9 @@ export function usePostOpeners({ scrollToPage, onUserClick }: {
         }, 60);
     };
 
+    /** Not one of a list opened before (utils/openedList.ts). */
+    const showAlone = (post: Post) => { setOpenedList(null); setProfileSelectedPost(post); };
+
     /** A post from a notification: the thread's first post behind (Profile page viewer) and, for a reply,
      *  its comments in front at that reply's level. Someone's card when it can't be read. */
     const openNotificationThread = async (target: string, user: User) => {
@@ -52,14 +56,14 @@ export function usePostOpeners({ scrollToPage, onUserClick }: {
                 if (!alone) { onUserClick(user); return; }
                 closeNotificationsPanel();
                 setProfileUser(null);
-                setProfileSelectedPost(alone);
+                showAlone(alone);
                 playOpenedPost();
                 scrollToPage(TAB_PROFILE, true);
                 return;
             }
             closeNotificationsPanel();
             setProfileUser(null);
-            setProfileSelectedPost(context.root);
+            showAlone(context.root);
             playOpenedPost();
             scrollToPage(TAB_PROFILE, true);
             if (context.path.length > 0) openCommentsAt(context.root, context.path);
@@ -76,7 +80,7 @@ export function usePostOpeners({ scrollToPage, onUserClick }: {
             const target = rootUri && rootUri !== post.uri ? (await getPostByUri(rootUri)) ?? post : post;
             closeNotificationsPanel();
             setProfileUser(null);
-            setProfileSelectedPost(target);
+            showAlone(target);
             playOpenedPost();
             scrollToPage(TAB_PROFILE, true);
         } catch { /* stays where it is */ }
@@ -88,11 +92,11 @@ export function usePostOpeners({ scrollToPage, onUserClick }: {
     const openProfileReply = async (reply: Post) => {
         try {
             const context = await getReplyContext(reply.uri);
-            if (!context) { setProfileSelectedPost(reply); playOpenedPost(); return; }
-            setProfileSelectedPost(context.root);
+            if (!context) { showAlone(reply); playOpenedPost(); return; }
+            showAlone(context.root);
             playOpenedPost();
             if (context.path.length > 0) openCommentsAt(context.root, context.path);
-        } catch { setProfileSelectedPost(reply); playOpenedPost(); }
+        } catch { showAlone(reply); playOpenedPost(); }
     };
 
     return { playOpenedPost, openNotificationThread, openNotificationPost, openProfileReply };

@@ -1,5 +1,6 @@
 import React, { Suspense, useRef, useState } from 'react';
 import { Icons } from '../../constants';
+import SideModeButton from '../shared/SideModeButton';
 import { isDesktop } from '../../utils/desktop';
 
 const CameraCapture = React.lazy(() => import('../desktop/CameraCapture'));
@@ -45,8 +46,9 @@ const StartScreen: React.FC<Props> = ({ pill, onCancel, onDrafts, onPick, onSkip
                     if (start !== null && e.changedTouches[0].clientY - start > 30) onCancel();
                 }}
             >
-                <span className="absolute top-0 left-1/2 -translate-x-1/2 pt-1.5"><span className="block w-9 h-1 rounded-full bg-white/25" /></span>
+                <span data-sheet-grip className="absolute top-0 left-1/2 -translate-x-1/2 pt-1.5"><span className="block w-9 h-1 rounded-full bg-white/25" /></span>
                 <button onClick={onCancel} className={`${pill} bg-red-500/15 border border-red-400/60 text-red-300 hover:bg-red-500/25`} data-cancel-button>Cancel</button>
+                <SideModeButton id="composer" className="ml-2 mr-auto" />
                 <button onClick={onDrafts} className={`${pill} bg-white/10 border border-white/30 text-white hover:bg-white/15`} data-drafts-button>Drafts</button>
             </div>
 

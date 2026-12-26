@@ -4,6 +4,8 @@ import { notify } from '../../services/notices';
 import { useQuery } from '@tanstack/react-query';
 import type { BskyPreferences, AppBskyActorDefs } from '@atproto/api';
 import { useOpeningSlide } from '../../hooks/useOpeningSlide';
+import { useSideMode } from '../../utils/sideMode';
+import SideModeButton from '../shared/SideModeButton';
 import { useSheetDrag } from '../../hooks/useSheetDrag';
 import { useBackState } from '../../hooks/useBackState';
 import { Icons } from '../../constants';
@@ -452,7 +454,8 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
         return () => clearTimeout(timeout);
     }, [isOpen, setSettingsPage]);
     useOpeningSlide(isOpen && isRendered, isAnimating, setIsAnimating);
-    useSheetDrag(drawerRef, isRendered, onClose);
+    const side = useSideMode('settings');
+    useSheetDrag(drawerRef, isRendered && !side, onClose);
 
     // Each subpage is one step back.
     useBackState<string>('settingsPage', {
@@ -762,21 +765,23 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
 
     return (
         // Opened from a reply's menu ("Mute words & tags"): above the comments drawer (z-[250]).
-        <div className={`absolute inset-0 ${isCommentDrawerOpen ? 'z-[280]' : 'z-[160]'} flex items-end justify-center pointer-events-none`}>
+        <div data-side-panel={side || undefined} className={`absolute inset-0 ${isCommentDrawerOpen ? 'z-[280]' : 'z-[160]'} flex items-end justify-center pointer-events-none`}>
             <div
+                data-sheet-backdrop
                 className={`absolute inset-0 bg-black/70 backdrop-blur-md pointer-events-auto transition-opacity duration-[400ms] ease-out ${isAnimating ? 'opacity-100' : 'opacity-0'}`}
                 onClick={onClose}
             />
 
             <div
                 ref={drawerRef}
-                role="dialog"
+                role={side ? 'region' : 'dialog'}
+                data-side-sheet
                 aria-label={PAGE_TITLES[page]}
                 className={`w-full md:max-w-md bg-[#0a0a0a]/75 backdrop-blur-3xl saturate-150 rounded-t-[36px] pointer-events-auto border-t border-white/10 shadow-[0_-12px_60px_rgba(0,0,0,0.9)] transform transition-transform duration-[400ms] will-change-transform ease-[cubic-bezier(0.32,0.72,0,1)] ${isAnimating ? 'translate-y-0' : 'translate-y-full'} flex flex-col h-[calc(100dvh-70px)]`}
             >
                 {/* Sticky Header */}
                 <div className="flex-shrink-0 pt-2.5 pb-2 px-4 z-20 border-b border-white/5 rounded-t-[36px]">
-                    <div className="w-10 h-1 bg-white/20 rounded-full mx-auto mb-3" />
+                    <div data-sheet-grip className="w-10 h-1 bg-white/20 rounded-full mx-auto mb-3" />
 
                     <div className="flex items-center justify-between mb-3 px-1">
                         <div className="flex items-center gap-1.5 min-w-0">
@@ -787,6 +792,7 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
                             )}
                             <h2 className="text-[17px] font-black text-white tracking-tight leading-none pl-1 truncate">{PAGE_TITLES[page]}</h2>
                         </div>
+                        <SideModeButton id="settings" className="ml-auto mr-2 -my-1" />
                         <button
                             onClick={onClose}
                             className="bg-white text-black text-[10px] font-black uppercase tracking-wider px-3.5 py-1.5 rounded-full hover:bg-gray-200 transition-all shadow-lg active:scale-95 no-drag"

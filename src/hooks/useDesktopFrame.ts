@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { usePlayback, useStoreSetters, useUIState } from '../store/useAppStore';
 import { getPostOnScreen, useDesktop, usePanelBeside, usePostOnScreen, useRoomy } from '../utils/desktop';
+import { useSideModes } from '../utils/sideMode';
 import { EDGE, PAGE_MIN, readCompact, readWidth, saveCompact, saveWidth, SIDEBAR_COMPACT, SIDEBAR_FULL, SIDE_PANEL, SIDE_PANEL_MIN } from '../components/desktop/layout';
 
 /** The open comments change to the next post's once it has stayed a moment. */
@@ -8,7 +9,7 @@ const FOLLOW_MS = 300;
 
 /**
  * Big screens (docs/specs/desktop.md): the frame around the pages, in columns. The menu on the left (two widths), the
- * page, and on the right the comments, the notifications or the Library while they are open: the page always fills
+ * page, and on the right the comments, the notifications or a drawer in side mode (utils/sideMode.ts) while they are open: the page always fills
  * what is left, sliding to its new width (`.desk-col`, src/index.css). The right column's edge can be dragged.
  */
 export function useDesktopFrame({ pagerRef, page }: { pagerRef: RefObject<HTMLDivElement | null>; page: number }) {
@@ -21,9 +22,9 @@ export function useDesktopFrame({ pagerRef, page }: { pagerRef: RefObject<HTMLDi
     const [unfolded, setUnfolded] = useState(false);
     const compact = roomy ? chosen : !unfolded;
     const setCompact = (v: boolean) => { if (roomy) { setChosen(v); saveCompact(v); } else setUnfolded(!v); };
-    const { isCommentDrawerOpen, isNotificationsOpen, isLibraryDrawerOpen, selectedPost } = useUIState();
-    const { setCommentDrawerOpen, setIsNotificationsOpen, setIsLibraryDrawerOpen, setSelectedPost, setCommentFocus, setIsGlobalMuted } = useStoreSetters();
-    const { isGlobalMuted, isFocusLocked } = usePlayback();
+    const { isCommentDrawerOpen, isNotificationsOpen, isLibraryDrawerOpen, isSettingsOpen, isManageFeedsOpen, isCreateModalOpen, selectedPost } = useUIState();
+    const { setCommentDrawerOpen, setIsNotificationsOpen, setIsLibraryDrawerOpen, setIsSettingsOpen, setIsManageFeedsOpen, setCreateModalOpen, setSelectedPost, setCommentFocus, setIsGlobalMuted, setIsPaused } = useStoreSetters();
+    const { isGlobalMuted, isFocusLocked, isUserPaused } = usePlayback();
     /** Full screen: the pages take the whole window; the menu and the right column wait hidden (`[data-full]`, src/index.css). */
     const full = desktop && isFocusLocked;
 
@@ -43,10 +44,25 @@ export function useDesktopFrame({ pagerRef, page }: { pagerRef: RefObject<HTMLDi
         return () => observer.disconnect();
     });
 
-    // One column on the right at a time: the one just opened.
-    useEffect(() => { if (desktop && isCommentDrawerOpen) { setIsNotificationsOpen(false); setIsLibraryDrawerOpen(false); } }, [desktop, isCommentDrawerOpen, setIsNotificationsOpen, setIsLibraryDrawerOpen]);
-    useEffect(() => { if (desktop && isNotificationsOpen) { setCommentDrawerOpen(false); setIsLibraryDrawerOpen(false); } }, [desktop, isNotificationsOpen, setCommentDrawerOpen, setIsLibraryDrawerOpen]);
-    useEffect(() => { if (desktop && isLibraryDrawerOpen) { setCommentDrawerOpen(false); setIsNotificationsOpen(false); } }, [desktop, isLibraryDrawerOpen, setCommentDrawerOpen, setIsNotificationsOpen]);
+    // One column on the right at a time: the one just opened (or just moved there). The composer keeps what was written.
+    const side = useSideModes();
+    const columns: [open: boolean, close: (open: boolean) => void][] = [
+        [isCommentDrawerOpen, setCommentDrawerOpen], [isNotificationsOpen, setIsNotificationsOpen],
+        [isLibraryDrawerOpen && side.library, setIsLibraryDrawerOpen], [isSettingsOpen && side.settings, setIsSettingsOpen],
+        [isManageFeedsOpen && side.myfeeds, setIsManageFeedsOpen], [isCreateModalOpen && side.composer, setCreateModalOpen],
+    ];
+    const openNow = columns.map(([open]) => (desktop && open ? '1' : '0')).join('');
+    const openBefore = useRef(openNow);
+    useEffect(() => {
+        const last = openBefore.current;
+        openBefore.current = openNow;
+        const opened = [...openNow].findIndex((v, i) => v === '1' && last[i] !== '1');
+        if (opened < 0) return;
+        columns.forEach(([open, close], i) => { if (open && i !== opened) close(false); });
+        // Opened from a menu, or as a drawer until now, it had paused the post: beside it, it goes on.
+        if (opened > 1 && !isUserPaused) setIsPaused(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [openNow]);
 
     // The open comments are always the ones of the post on screen, and close when there is none.
     const uri = usePostOnScreen()?.post.uri;
@@ -68,7 +84,7 @@ export function useDesktopFrame({ pagerRef, page }: { pagerRef: RefObject<HTMLDi
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [desktop, uri]);
 
-    const panelOpen = desktop && (isCommentDrawerOpen || isNotificationsOpen || isLibraryDrawerOpen);
+    const panelOpen = openNow.includes('1');
     const [panelPx, setPanelPx] = useState(() => readWidth('panel', SIDE_PANEL));
     const left = full ? 0 : desktop ? EDGE + (roomy && !compact ? SIDEBAR_FULL : SIDEBAR_COMPACT) + EDGE : 0;
     /** What the column on the right can't take: the menu and a readable page (a narrow screen: it opens over the page). */
@@ -97,7 +113,7 @@ export function useDesktopFrame({ pagerRef, page }: { pagerRef: RefObject<HTMLDi
         },
     } : null;
     return {
-        desktop, full, compact, setCompact, foldMenu: () => setUnfolded(false), isGlobalMuted, contentRef, panel,
+        desktop, full, side, compact, setCompact, foldMenu: () => setUnfolded(false), isGlobalMuted, contentRef, panel,
         contentStyle: (desktop ? { marginLeft: left, marginRight: right } : undefined) as React.CSSProperties | undefined,
         toggleSound: () => setIsGlobalMuted(!isGlobalMuted),
         /** For what is placed by hand over the pages (a quoted post, a page's own back button) and the right column. */

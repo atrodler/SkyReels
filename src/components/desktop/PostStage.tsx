@@ -51,10 +51,10 @@ export const PostStage: React.FC<{
     stepRef: React.RefObject<((dir: 1 | -1) => void) | null>;
     /** A carousel or a thread: its arrows. */
     side?: { canGo: (dir: 1 | -1) => boolean; onGo: (dir: 1 | -1) => void };
-    /** Not given while already in full screen. */
-    onFullScreen?: () => void;
+    /** The card's widest (px): a text post doesn't need more. */
+    maxWidth?: number;
     children: React.ReactNode;
-}> = ({ shape, isActive, actions, stepRef, side, onFullScreen, children }) => {
+}> = ({ shape, isActive, actions, stepRef, side, maxWidth, children }) => {
     const ref = useRef<HTMLDivElement>(null);
     const parts = useRef<HTMLDivElement>(null);
     const [around, setAround] = useState({ before: false, after: false });
@@ -86,15 +86,9 @@ export const PostStage: React.FC<{
 
     return (
         <div ref={ref} data-post-stage className="post-stage relative w-full h-full snap-start snap-stop-always overflow-hidden flex-shrink-0">
-            <div ref={parts} className="post-parts absolute inset-0" style={{ '--shape': shape } as React.CSSProperties}>
-                <div data-post-card className="post-card group/card absolute rounded-[28px] overflow-hidden shadow-[0_16px_40px_rgba(0,0,0,0.5)]">
+            <div ref={parts} className="post-parts absolute inset-0" style={{ '--shape': shape, '--max-w': `${maxWidth ?? 9999}px` } as React.CSSProperties}>
+                <div data-post-card className="post-card absolute rounded-[28px] overflow-hidden shadow-[0_16px_40px_rgba(0,0,0,0.5)]">
                     {children}
-                    {onFullScreen && isActive && (
-                        <button aria-label="Full screen" title="Full screen (F)" onClick={onFullScreen}
-                            className="absolute right-3 top-3 z-[70] w-10 h-10 flex items-center justify-center rounded-full bg-black/60 border border-white/15 text-white opacity-0 group-hover/card:opacity-100 focus-visible:opacity-100 hover:bg-black/80 transition-opacity">
-                            <Icons.Maximize size={17} />
-                        </button>
-                    )}
                     <div aria-hidden="true" data-post-edge className="absolute inset-0 rounded-[28px] border border-white/10 pointer-events-none z-[90]" />
                 </div>
                 {side && isActive && ([-1, 1] as const).map((dir) => side.canGo(dir) && (

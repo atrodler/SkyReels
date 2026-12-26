@@ -50,17 +50,20 @@ export function useEscapeKey(p: {
                     return;
                 }
 
+                // A video paused by hand stays paused when what closes was beside it (big screens).
+                const resume = () => { if (!isDesktop() || !isUserPaused) setIsPaused(false); };
+
                 // 2. Modals and Drawers
-                if (isCreateModalOpen) { setCreateModalOpen(false); setIsPaused(false); return; }
-                if (isCommentDrawerOpen) { setCommentDrawerOpen(false); setIsPaused(false); drawerTriggerRef.current?.focus(); drawerTriggerRef.current = null; return; }
+                if (isCreateModalOpen) { setCreateModalOpen(false); resume(); return; }
+                if (isCommentDrawerOpen) { setCommentDrawerOpen(false); resume(); drawerTriggerRef.current?.focus(); drawerTriggerRef.current = null; return; }
                 if (isShareDrawerOpen) { setShareDrawerOpen(false); setIsPaused(false); drawerTriggerRef.current?.focus(); drawerTriggerRef.current = null; return; }
                 if (isContextMenuOpen) { setContextMenuOpen(false); setIsPaused(false); drawerTriggerRef.current?.focus(); drawerTriggerRef.current = null; return; }
                 if (isEditProfileOpen) { setIsEditProfileOpen(false); return; }
                 if (isIdentityDetailsOpen) { setIsIdentityDetailsOpen(false); setIsPaused(false); drawerTriggerRef.current?.focus(); drawerTriggerRef.current = null; return; }
                 if (isLinksDrawerOpen) { setIsLinksDrawerOpen(false); setIsPaused(false); drawerTriggerRef.current?.focus(); drawerTriggerRef.current = null; return; }
-                if (isManageFeedsOpen) { setIsManageFeedsOpen(false); setIsPaused(false); return; }
+                if (isManageFeedsOpen) { setIsManageFeedsOpen(false); resume(); return; }
                 if (isSettingsOpen) { setIsSettingsOpen(false); if (!isUserPaused) setIsPaused(false); return; }
-                if (isLibraryDrawerOpen) { setIsLibraryDrawerOpen(false); setIsPaused(false); return; }
+                if (isLibraryDrawerOpen) { setIsLibraryDrawerOpen(false); resume(); return; }
                 if (isNotifDetailsOpen) { setIsNotifDetailsOpen(false); return; }
                 if (isExploreTopicsOpen) { setIsExploreTopicsOpen(false); return; }
                 if (isFeedsTopicsOpen) { setIsFeedsTopicsOpen(false); return; }
@@ -113,6 +116,6 @@ export function useEscapeKey(p: {
         isContextMenuOpen, isEditProfileOpen, isIdentityDetailsOpen, isLinksDrawerOpen, isManageFeedsOpen,
         isSettingsOpen, isLibraryDrawerOpen, isExploreTopicsOpen, isFeedsTopicsOpen, isNotifDetailsOpen, isProfileMenuOpen, isMenuOpen, isNotificationsOpen,
         showForYouMenu, showFollowingSortMenu, showStoriesMenu, viewingUser, profileSelectedPost,
-        profileUser, previousTabIndex, isChatOpen, isFollowsDrawerOpen
+        profileUser, previousTabIndex, isChatOpen, isFollowsDrawerOpen, isUserPaused
     ]);
 }

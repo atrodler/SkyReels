@@ -25,6 +25,9 @@ import { RepostConfirm } from './RepostConfirm';
 import { VideoTimeBar } from './VideoTimeBar';
 import { SwipeHint, FocusAura, ThreadPill, ContentWarningCover, HeartBurst, PausedControls } from './PostOverlays';
 
+/** Big screens: a text post's card, and the widest it gets. */
+const TEXT_CARD_SHAPE = 1.6, TEXT_CARD_WIDTH = 1080;
+
 /** How long a post stays on screen before its author's profile is read ahead (the History waits as long). */
 const PROFILE_AHEAD_MS = 1500;
 /** The author's latest posts (the card's bottom box and glow) weigh more, 7–20 KB: read after a longer look. */
@@ -418,8 +421,6 @@ const FeedItem: React.FC<FeedItemProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [desktop, isActive, activePost?.id]);
 
-    /** Big screens: the shape the post had before this one of its thread, kept by its text posts. */
-    const lastStageRef = useRef<{ id: string; shape: number } | null>(null);
 
     if (!activePost) return null;
 
@@ -471,15 +472,13 @@ const FeedItem: React.FC<FeedItemProps> = ({
 
     const focusTransition = `all 600ms ${FOCUS_EASE}`;
 
-    // Big screens: the card has its picture's own shape; a text post and an upright video the phone's 9:16. The words
+    // Big screens: the card has its picture's own shape; an upright video the phone's 9:16; a text post is always wide,
+    // also in a thread (owner 2026-12-26: it reads better). The author and words
     // are always over it (owner 2026-12-25), so it never gets too thin for them: a very long picture has black at its sides.
     const pictureShape = aspectRatio || activePost.aspectRatio || 1;
-    const ownShape = isTextOnly ? 9 / 16
+    const stageShape = isTextOnly ? TEXT_CARD_SHAPE
         : wholePhoto ? Math.min(2.6, Math.max(0.45, pictureShape))
         : (activePost.aspectRatio || aspectRatio || 0) > 1.05 ? Math.min(activePost.aspectRatio || aspectRatio || 0, 2.6) : 9 / 16;
-    // A thread's text post keeps the shape of the post shown before it (owner 2026-12-25: one movement less).
-    const stageShape = isTextOnly && thread && lastStageRef.current?.id === initialPost.id ? lastStageRef.current.shape : ownShape;
-    if (desktop && !isTextOnly) lastStageRef.current = { id: initialPost.id, shape: ownShape };
 
     /** A text post's middle (also a thread's neighbour post): its words as big as fit, in the style chosen in
      *  Settings (owner 2026-12-15, docs/specs/feed.md "Text-only posts"). Under them: the author line, and the
@@ -691,7 +690,7 @@ const FeedItem: React.FC<FeedItemProps> = ({
             {/* Not over a text post's words (they end above the author line; the shade greyed their last lines). */}
             {/* The bottom shade, one and the same on every post, text posts too (owner 2026-12-17: the shorter one
                 text posts had ended in a hard edge). */}
-            <div data-bottom-shade className={`absolute bottom-0 left-0 right-0 h-1/3 desk:h-[max(34%,min(100%,210px))] bg-gradient-to-t from-black/80 via-black/30 to-transparent pointer-events-none z-40 transition-opacity duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] ${shouldHideOverlay ? 'opacity-0' : 'opacity-100'}`} />
+            <div data-bottom-shade className={`absolute bottom-0 left-0 right-0 h-1/3 ${isTextOnly ? 'desk:h-[120px]' : 'desk:h-[max(34%,min(100%,210px))]'} bg-gradient-to-t from-black/80 via-black/30 to-transparent pointer-events-none z-40 transition-opacity duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] ${shouldHideOverlay ? 'opacity-0' : 'opacity-100'}`} />
 
             <div className={`absolute inset-0 pointer-events-none z-50 transition-opacity duration-200 ${shouldHideControls ? 'opacity-0' : 'opacity-100'}`}>
                 {activePost.videoUrl && (isPaused || pendingPause) && (
@@ -719,8 +718,7 @@ const FeedItem: React.FC<FeedItemProps> = ({
         </div>
     );
     return desktop
-        ? <PostStage shape={stageShape} isActive={isActive} actions={actions} stepRef={stageStepRef}
-            onFullScreen={isFocused ? undefined : () => { setIsFullScreenHeld(true); setIsFocusLocked(true); }}
+        ? <PostStage shape={stageShape} maxWidth={isTextOnly ? TEXT_CARD_WIDTH : undefined} isActive={isActive} actions={actions} stepRef={stageStepRef}
             side={photoCount > 1 || (thread && thread.posts.length > 1) ? { canGo: canGoSide, onGo: goSide } : undefined}>{card}</PostStage>
         : card;
 };

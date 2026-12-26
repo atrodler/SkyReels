@@ -10,6 +10,8 @@ import { LANGUAGES, languageName, readDeviceSettings } from '../../utils/deviceS
 import { readDrafts, saveDraft, deleteDraft, type Draft, type DraftPost } from '../../utils/drafts';
 import { lazyOnOpen } from '../../utils/lazyOnOpen';
 const EmojiDrawer = lazyOnOpen(() => import('../drawers/EmojiDrawer'));
+import { useSideMode } from '../../utils/sideMode';
+import SideModeButton from '../shared/SideModeButton';
 import SubDrawer, { Group, GroupTitle } from './SubDrawer';
 import CropEditor from './CropEditor';
 import GifPicker from './GifPicker';
@@ -493,6 +495,11 @@ const CreatePostModal: React.FC<CreatePostModalProps> = ({ isOpen, onClose, curr
         if (myLists === null) getMyLists().then(setMyLists).catch(() => setMyLists([]));
     };
 
+    // Big screens: a column beside the page (docs/specs/desktop.md); its place is CSS (`[data-side-panel]`, src/index.css).
+    const side = useSideMode('composer');
+    // Beside the page a post can be quoted while it is on its first screen.
+    useEffect(() => { if (isOpen && quotedPost) setShowStart(false); }, [quotedPost]);
+
     if (!isRendered) return null;
 
     const avatar = (dim = false) => <img src={user.avatarUrl} className={`w-10 h-10 rounded-full border border-white/20 object-cover flex-shrink-0 bg-zinc-800 ${dim ? 'opacity-60' : ''}`} alt="" />;
@@ -543,9 +550,10 @@ const CreatePostModal: React.FC<CreatePostModalProps> = ({ isOpen, onClose, curr
     );
 
     return (
-        <div className="absolute inset-0 z-[150] flex flex-col justify-end items-center pointer-events-none" style={{ paddingBottom: keyboard }}>
+        <div data-side-panel={side || undefined} className="absolute inset-0 z-[150] flex flex-col justify-end items-center pointer-events-none" style={{ paddingBottom: keyboard }}>
             {/* Backdrop */}
             <div
+                data-sheet-backdrop
                 className={`absolute inset-0 bg-black/20 backdrop-blur-[2px] pointer-events-auto transition-opacity duration-[400ms] ease-[cubic-bezier(0.32,0.72,0,1)] ${isAnimating ? 'opacity-100' : 'opacity-0'}`}
                 onClick={handleCancel}
             />
@@ -553,6 +561,7 @@ const CreatePostModal: React.FC<CreatePostModalProps> = ({ isOpen, onClose, curr
             {/* Bottom Sheet - Apple Liquid Glass Style */}
             <div
                 data-composer
+                data-side-sheet
                 className={`w-full md:max-w-md bg-zinc-900/50 backdrop-blur-3xl saturate-150 rounded-t-[35px] border-t border-white/20 shadow-[0_-10px_40px_rgba(0,0,0,0.5),inset_0_1px_0_0_rgba(255,255,255,0.15)] pointer-events-auto relative flex flex-col transform transition-[transform,height] duration-[400ms] ease-[cubic-bezier(0.32,0.72,0,1)] will-change-transform ${isAnimating ? 'translate-y-0' : 'translate-y-full'} overflow-hidden`}
                 style={{ height: sheetHeight }}
             >
@@ -578,6 +587,7 @@ const CreatePostModal: React.FC<CreatePostModalProps> = ({ isOpen, onClose, curr
                         Cancel tinted red, Drafts tinted white, Post solid white; no icons. Same 32 px height; Post has
                         no glow and the tinted ones a clear border, so they also look the same size (owner 2026-12-13). */}
                     <button onClick={handleCancel} className={`${HEADER_PILL} bg-red-500/15 border border-red-400/60 text-red-300 hover:bg-red-500/25`} data-cancel-button>Cancel</button>
+                    <SideModeButton id="composer" className="ml-2 mr-auto" />
                     <div className="flex items-center gap-2">
                         <button
                             onClick={openDrafts}

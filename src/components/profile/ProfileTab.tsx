@@ -1,3 +1,4 @@
+import { readMoreOpened, setOpenedList, useOpenedList } from '../../utils/openedList';
 import { useModerationOpts } from '../../hooks/usePreferences';
 import ProfileBanner from '../desktop/ProfileBanner';
 import { isBannerCovered } from '../../utils/moderation';
@@ -90,6 +91,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
     const nameHiddenAt = desktop ? 60 : 8 + 24;
     const [isBioExpanded, setIsBioExpanded] = useState(false);
     const [scrollY, setScrollY] = useState(0);
+    const [isFarDown, setIsFarDown] = useState(false);
 
     const avatarRef = useRef<HTMLImageElement>(null);
     const [avatarRect, setAvatarRect] = useState<DOMRect | null>(null);
@@ -305,7 +307,17 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
         },
     }));
 
-    useImagePreload(activeList, profileFeedIndex, 5);
+    // The post open: among the posts of the list it was opened from (the Library, big screens), or of this profile. One that
+    // is in neither (a notification, a search, an older post) shows on its own, never someone else's first post instead.
+    const openedList = useOpenedList();
+    const fromList = !!selectedPost && !!openedList?.posts.some(p => p.id === selectedPost.id);
+    const viewerPosts = fromList ? openedList!.posts : activeList;
+    useImagePreload(viewerPosts, profileFeedIndex, 5);
+    useEffect(() => {
+        if (fromList && profileFeedIndex >= viewerPosts.length - 4) readMoreOpened();
+    }, [fromList, profileFeedIndex, viewerPosts.length]);
+    /** From this profile's own grid: its next posts, whatever was open before. */
+    const openFromGrid = (post: Post) => { setOpenedList(null); (onSelectPost ?? onPostClick)?.(post); };
 
     // A post opened here plays at once, even if a video was paused before (owner 2026-12-17).
     useEffect(() => {
@@ -317,7 +329,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
         // Also with nothing in this profile's list (or not read yet): the post is shown alone, first and only. It kept the
         // place of the last post seen in another profile, and nothing showed (from the Library, owner 2026-12-25).
         if (selectedPost) {
-            const index = activeList.findIndex(p => p.id === selectedPost.id);
+            const index = viewerPosts.findIndex(p => p.id === selectedPost.id);
             if (index === -1) setProfileFeedIndex(0);
             else {
                 setProfileFeedIndex(index);
@@ -328,7 +340,9 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
                 }, 0);
             }
         }
-    }, [selectedPost]);
+    // The list's own reader is new each time it is opened: the same post opened again from the Library, after going on to others.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [selectedPost, openedList?.load]);
 
     const handleProfileFeedScroll = () => {
         if (profileFeedRef.current) {
@@ -397,6 +411,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
         if (isRestoringRef.current) return;
         const target = e.currentTarget;
         // Only what the top bar shows depends on it: not a new draw per step of the scroll.
+        setIsFarDown(target.scrollTop > target.clientHeight * 0.4);
         setScrollY(target.scrollTop > nameHiddenAt ? nameHiddenAt + 1 : target.scrollTop > 2 ? 3 : 0);
         savedScrollRef.current = { userId: user.id, top: target.scrollTop };
 
@@ -514,9 +529,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
     const banner = cover && !isBannerCovered(fullProfile ? { ...user, ...fullProfile } : user, moderation) ? cover : undefined;
 
     if (selectedPost) {
-        // A post that isn't in this profile's list (from a notification, a search,
-        // an older post) shows on its own, never someone else's first post instead.
-        const displayList = activeList.some(p => p.id === selectedPost.id) ? activeList : [selectedPost];
+        const displayList = viewerPosts.some(p => p.id === selectedPost.id) ? viewerPosts : [selectedPost];
         return (
             <div className="post-tall absolute inset-0 z-50 bg-black desk:bg-transparent animate-slide-up desk:animate-[desk-in_180ms_ease-out]">
                 <div className={`absolute top-[7px] left-[60px] desk:left-0 z-[60] transition-opacity duration-300 ${(isFullScreenHeld || isFocusLocked) ? 'opacity-0 pointer-events-none' : 'opacity-100 pointer-events-auto'}`}>
@@ -551,12 +564,12 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
                             />
                         );
                     })}
-                    {activeFilter && hasNextPage && !isFetchingNextPage && (
+                    {!fromList && activeFilter && hasNextPage && !isFetchingNextPage && (
                         <div ref={profileSentinelRef} className="w-full h-screen snap-start snap-stop-always flex items-center justify-center bg-black desk:bg-transparent">
                             <div className="w-2 h-2 rounded-full bg-white/10" />
                         </div>
                     )}
-                    {isFetchingNextPage && (
+                    {!fromList && isFetchingNextPage && (
                         <div className="w-full h-screen snap-start snap-stop-always flex items-center justify-center bg-black desk:bg-transparent">
                             <Icons.Loader2 className="animate-spin text-white/40" size={28} />
                         </div>
@@ -737,7 +750,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
                                     posts={activeList}
                                     isLoading={isLoadingActiveTab}
                                     isFetchingMore={isFetchingNextPage}
-                                    onPostClick={onSelectPost ? onSelectPost : onPostClick}
+                                    onPostClick={openFromGrid}
                                     isCurrentUser={isCurrentUser}
                                     who={firstName}
                                     tabName="Posts"
@@ -749,7 +762,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
                                     posts={activeList}
                                     isLoading={isLoadingActiveTab}
                                     isFetchingMore={isFetchingNextPage}
-                                    onPostClick={onSelectPost ? onSelectPost : onPostClick}
+                                    onPostClick={openFromGrid}
                                     isCurrentUser={isCurrentUser}
                                     who={firstName}
                                     tabName="Reposts"
@@ -761,7 +774,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
                                     posts={activeList}
                                     isLoading={isLoadingActiveTab}
                                     isFetchingMore={isFetchingNextPage}
-                                    onPostClick={onSelectPost ? onSelectPost : onPostClick}
+                                    onPostClick={openFromGrid}
                                     isCurrentUser={isCurrentUser}
                                     who={firstName}
                                     tabName="Media"
@@ -773,7 +786,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
                                     posts={activeList}
                                     isLoading={isLoadingActiveTab}
                                     isFetchingMore={isFetchingNextPage}
-                                    onPostClick={onSelectPost ? onSelectPost : onPostClick}
+                                    onPostClick={openFromGrid}
                                     isCurrentUser={isCurrentUser}
                                     who={firstName}
                                     tabName="Videos"
@@ -796,6 +809,14 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
                     <ProfileTabsBar floating tabs={PROFILE_TABS} active={currentTabId} onChange={handleTabChange} />
                 </div>
             </div>}
+            {/* Big screens (a phone has its dock for this): back to the top, once scrolled (owner 2026-12-26). */}
+            {desktop && (
+                <button data-profile-top aria-label="Back to top" title="Back to top" tabIndex={isFarDown ? 0 : -1} aria-hidden={!isFarDown}
+                    onClick={() => scrollContainerRef.current?.scrollTo({ top: 0, behavior: 'smooth' })}
+                    className={`absolute bottom-5 right-5 z-[155] w-11 h-11 flex items-center justify-center rounded-full bg-white text-black shadow-[0_8px_24px_rgba(0,0,0,0.5)] hover:bg-zinc-200 active:scale-90 transition-all duration-300 ${isFarDown ? 'opacity-100' : 'opacity-0 translate-y-3 pointer-events-none'}`}>
+                    <Icons.ArrowUp size={20} strokeWidth={2.5} />
+                </button>
+            )}
             {avatarRect && <AvatarLightbox rect={avatarRect} src={user.avatarUrl} onClose={() => setAvatarRect(null)} />}
         </div>
     );

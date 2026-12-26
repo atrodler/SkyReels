@@ -1,4 +1,7 @@
 import { useDesktop } from '../../utils/desktop';
+import { useSideMode } from '../../utils/sideMode';
+import type { PostList } from '../../utils/openedList';
+import SideModeButton from '../shared/SideModeButton';
 import { avatarOr } from '../../utils/defaultAvatar';
 import React, { useState, useEffect, useRef, useLayoutEffect, useCallback } from 'react';
 import { AuthorPaperText } from '../shared/TextPostThumbnail';
@@ -11,7 +14,7 @@ import { Icons, type IconType } from '../../constants';
 import type { Post, User } from '../../types';
 import {
     agent, getBookmarks, deleteBookmark, getLikedPosts, unlikePost, getMyLists, getSavedLists, unsaveList,
-    createList, createStarterPack, deleteList, getListMembers, updateListDetails, addToList, removeFromList, searchUsers, getPostByUri,
+    createList, createStarterPack, deleteList, getListMembers, updateListDetails, addToList, removeFromList, searchUsers, getPostByUri, getPostsByUris,
     type LibraryList,
     currentHandle,
 } from '../../services/atp';
@@ -45,7 +48,8 @@ interface LibraryDrawerProps {
     initialTab?: string;
     /** Changes every time the Library is opened from the menu (not when back reopens it). */
     openId?: number;
-    onOpenPost?: (post: Post) => void;
+    /** `list`: the tab's posts, to go on through them (big screens). */
+    onOpenPost?: (post: Post, list?: PostList) => void;
     onUserClick?: (user: User) => void;
     /** Posts taken out of Saved here (the post menu shows them unsaved). */
     onBookmarksRemoved?: (uris: string[]) => void;
@@ -498,9 +502,12 @@ const FILTER_SEARCH_PAGES = 20;
 /** Enough matches to fill the screen. */
 const FILTER_ENOUGH = 15;
 const SWIPE_MIN_PX = 60;
+/** Bluesky gives 25 posts at a time; of them, this many are before the one opened from the History. */
+const HISTORY_PAGE = 25, HISTORY_BEFORE = 12;
 
 const LibraryDrawer: React.FC<LibraryDrawerProps> = ({ isOpen, onClose, initialTab = 'Saved', openId, onOpenPost, onUserClick, onBookmarksRemoved }) => {
     const desktop = useDesktop();
+    const side = useSideMode('library');
     const queryClient = useQueryClient();
     const [isRendered, setIsRendered] = useState(false);
     const [isAnimating, setIsAnimating] = useState(false);
@@ -624,7 +631,7 @@ const LibraryDrawer: React.FC<LibraryDrawerProps> = ({ isOpen, onClose, initialT
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [isOpen, openId]);
     useOpeningSlide(isOpen && isRendered, isAnimating, setIsAnimating);
-    useSheetDrag(drawerRef, isRendered && !desktop, onClose);
+    useSheetDrag(drawerRef, isRendered && !side, onClose);
 
 
     /** Changes the open list (and its row in the Lists tab). */
@@ -637,6 +644,8 @@ const LibraryDrawer: React.FC<LibraryDrawerProps> = ({ isOpen, onClose, initialT
         if (!isOpen) return;
         const onKey = (e: KeyboardEvent) => {
             if (e.key !== 'Escape') return;
+            // As a column there can be something over it (full screen, a drawer): that closes first (useEscapeKey).
+            if (side && !confirm && !openList && !manage) return;
             e.stopImmediatePropagation();
             if (confirm) setConfirm(null);
             else if (openList) setOpenList(null);
@@ -645,7 +654,7 @@ const LibraryDrawer: React.FC<LibraryDrawerProps> = ({ isOpen, onClose, initialT
         };
         window.addEventListener('keydown', onKey, true);
         return () => window.removeEventListener('keydown', onKey, true);
-    }, [isOpen, onClose, confirm, openList, manage]);
+    }, [isOpen, onClose, confirm, openList, manage, side]);
 
     // ---- what is on screen ----
     const postsTabState = tab === 'Saved' ? saved : tab === 'Likes' ? likes : null;
@@ -697,7 +706,29 @@ const LibraryDrawer: React.FC<LibraryDrawerProps> = ({ isOpen, onClose, initialT
     });
 
     const openPost = async (uri: string, post?: Post) => {
-        if (post) { onOpenPost?.(post); return; }
+        if (post) {
+            const which = tab, only = activeFilter;
+            onOpenPost?.(post, desktop ? {
+                posts: gridPosts, cursor: postsTabState?.cursor,
+                load: async (cursor) => {
+                    const res = await (which === 'Saved' ? getBookmarks : getLikedPosts)(cursor);
+                    return { posts: res.posts.filter((p) => matches(p, only)), cursor: res.cursor };
+                },
+            } : undefined);
+            return;
+        }
+        if (desktop) {
+            // History keeps only their addresses: read in pages from a few before this one, as they are now (each post
+            // seen from here on moves to the top of the History).
+            const uris = history.map((h) => h.uri), from = Math.max(0, uris.indexOf(uri) - HISTORY_BEFORE);
+            const load = async (at: string) => {
+                const next = Number(at) + HISTORY_PAGE;
+                return { posts: await getPostsByUris(uris.slice(Number(at), next)), cursor: next < uris.length ? String(next) : undefined };
+            };
+            const page = await load(String(from)).catch(() => null);
+            const found = page?.posts.find((p) => p.uri === uri);
+            if (page && found) { onOpenPost?.(found, { ...page, load }); return; }
+        }
         const fresh = await getPostByUri(uri);
         if (fresh) onOpenPost?.(fresh);
         else showToast('This post is no longer available');
@@ -864,23 +895,23 @@ const LibraryDrawer: React.FC<LibraryDrawerProps> = ({ isOpen, onClose, initialT
     </>;
 
     return (
-        <div className="absolute inset-0 z-[160] desk:z-[69] flex items-end justify-center desk:justify-end desk:p-3 overflow-hidden pointer-events-none">
+        <div className={`absolute inset-0 flex items-end overflow-hidden pointer-events-none ${side ? 'z-[69] justify-end p-3' : 'z-[160] justify-center'}`}>
             <style>{SLIDE_KEYFRAMES}</style>
-            {!desktop && <div className={`absolute inset-0 bg-black/55 backdrop-blur-[6px] pointer-events-auto transition-opacity duration-[400ms] ease-out ${isAnimating ? 'opacity-100' : 'opacity-0'}`} onClick={onClose} />}
+            {!side && <div className={`absolute inset-0 bg-black/55 backdrop-blur-[6px] pointer-events-auto transition-opacity duration-[400ms] ease-out ${isAnimating ? 'opacity-100' : 'opacity-0'}`} onClick={onClose} />}
             <div
                 ref={drawerRef}
                 // A big screen: a column at the far right, beside the page (docs/specs/desktop.md).
-                role={desktop ? 'region' : 'dialog'}
-                aria-modal={desktop ? undefined : true}
-                data-side-panel={desktop || undefined}
+                role={side ? 'region' : 'dialog'}
+                aria-modal={side ? undefined : true}
+                data-side-panel={side || undefined}
                 aria-label="Library"
                 data-library
-                className={`relative flex flex-col pointer-events-auto overflow-hidden border-white/10 ${desktop
+                className={`relative flex flex-col pointer-events-auto overflow-hidden border-white/10 ${side
                     ? `h-full w-[var(--panel-w)] rounded-[28px] desk-glass border desk-panel ${isAnimating ? 'translate-x-0' : 'translate-x-[calc(100%+24px)]'}`
                     : `w-full md:max-w-md h-[calc(100dvh-44px)] rounded-t-[35px] bg-[#0a0a0a]/75 backdrop-blur-3xl border-t transition-transform duration-[400ms] ease-[cubic-bezier(0.32,0.72,0,1)] ${isAnimating ? 'translate-y-0' : 'translate-y-full'}`}`}
             >
                 <div className="px-3 pt-2.5 pb-2.5 flex-shrink-0">
-                    <div className="desk:hidden mx-auto w-10 h-1.5 rounded-full bg-white/20 mb-2.5" />
+                    {!side && <div className="mx-auto w-10 h-1.5 rounded-full bg-white/20 mb-2.5" />}
                     {openList ? (
                         <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 h-10">
                             <div className="justify-self-start"><RoundButton label="Back" onClick={() => setOpenList(null)}><Icons.ArrowLeft size={17} /></RoundButton></div>
@@ -905,7 +936,10 @@ const LibraryDrawer: React.FC<LibraryDrawerProps> = ({ isOpen, onClose, initialT
                                 <Icons.SquareCheckBig size={17} />
                             </button>
                             <LibraryTabs active={tab} onChange={setTab} />
-                            <RoundButton label="Close" onClick={onClose}><Icons.X size={17} /></RoundButton>
+                            <div className="flex items-center gap-1.5">
+                                <SideModeButton id="library" className="desk:w-9 desk:h-9" />
+                                <RoundButton label="Close" onClick={onClose}><Icons.X size={17} /></RoundButton>
+                            </div>
                         </div>
                     )}
                 </div>

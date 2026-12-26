@@ -434,6 +434,14 @@ export const getPostByUri = async (uri: string): Promise<Post | null> => {
     }
 }
 
+/** Up to 25 posts at once, in the order asked; the ones gone are left out. */
+export const getPostsByUris = async (uris: string[]): Promise<Post[]> => {
+    if (!uris.length) return [];
+    const res = await agent.getPosts({ uris });
+    const found = new Map(res.data.posts.map((p) => [p.uri, mapPostToLocal(p)]));
+    return uris.flatMap((u) => found.get(u) ?? []);
+};
+
 // -- INTERACTIONS --
 
 export const likePost = async (uri: string, cid: string) => {

@@ -1,3 +1,4 @@
+import type { PostList } from '../utils/openedList';
 import React, { createContext, useContext, useRef, useMemo, ReactNode } from 'react';
 import type { Feed, Post, User } from '../types';
 import type { LibraryList } from '../services/atp';
@@ -34,7 +35,8 @@ export interface AppActions {
     openLinks: (user: User) => void;
     openFollows: (type: 'followers' | 'following', user: User) => void;
     /** A post on the Profile page's viewer (from the Library, a comment...). */
-    openPost: (post: Post) => void;
+    /** `list`: the posts it is one of, to go on through them (big screens). */
+    openPost: (post: Post, list?: PostList) => void;
     openFeedInfo: (feed: Feed) => void;
     openListInfo: (list: LibraryList) => void;
     /** The feed details drawer's creator → their card. */

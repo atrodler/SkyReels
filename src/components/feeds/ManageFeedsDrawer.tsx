@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { useOpeningSlide } from '../../hooks/useOpeningSlide';
+import { useSideMode } from '../../utils/sideMode';
+import SideModeButton from '../shared/SideModeButton';
 import { useSheetDrag } from '../../hooks/useSheetDrag';
 import type { Feed } from '../../types';
 import { Icons } from '../../constants';
@@ -78,7 +80,10 @@ const ManageFeedsDrawer: React.FC<ManageFeedsDrawerProps> = ({ isOpen, onClose, 
     }, [isOpen]);
     useOpeningSlide(isOpen && isRendered, isAnimating, setIsAnimating);
     // Not while a feed is being reordered.
-    useSheetDrag(drawerRef, isRendered && draggedIndex === null, onClose);
+    const side = useSideMode('myfeeds');
+    useSheetDrag(drawerRef, isRendered && draggedIndex === null && !side, onClose);
+    /** What was chosen opens beside it; as a drawer it makes way. */
+    const closeUnlessSide = () => { if (!side) onClose(); };
 
     const getSortedFeeds = (currentFeeds: Feed[]) => {
         const followingFeed = currentFeeds.find(f => f.id === 'feed1');
@@ -223,7 +228,9 @@ const ManageFeedsDrawer: React.FC<ManageFeedsDrawerProps> = ({ isOpen, onClose, 
     const handleDone = () => {
         setIsManageMode(false);
         setSelectedFeedIds(new Set());
-        if (!isManageMode) onClose();
+        if (!isManageMode) { onClose(); return; }
+        // As a column it can stay open for long: stored now, not when it closes.
+        if (side && layoutOf(feeds) !== layoutOf(openedWithRef.current)) { onSave?.(feeds, openedWithRef.current); openedWithRef.current = feeds; }
     };
 
     const handleFeedClick = (feed: Feed) => {
@@ -232,7 +239,7 @@ const ManageFeedsDrawer: React.FC<ManageFeedsDrawerProps> = ({ isOpen, onClose, 
         } else {
             if (onFeedSelect) {
                 onFeedSelect(feed.name!);
-                onClose();
+                closeUnlessSide();
             }
         }
     };
@@ -270,22 +277,25 @@ const ManageFeedsDrawer: React.FC<ManageFeedsDrawerProps> = ({ isOpen, onClose, 
     if (!isRendered) return null;
 
     return (
-        <div className="absolute inset-0 z-[160] flex items-end justify-center pointer-events-none">
-            <div className={`absolute inset-0 bg-black/60 backdrop-blur-sm pointer-events-auto transition-opacity duration-[400ms] ease-[cubic-bezier(0.32,0.72,0,1)] ${isAnimating ? 'opacity-100' : 'opacity-0'}`} onClick={onClose} />
+        <div data-side-panel={side || undefined} className="absolute inset-0 z-[160] flex items-end justify-center pointer-events-none">
+            <div data-sheet-backdrop className={`absolute inset-0 bg-black/60 backdrop-blur-sm pointer-events-auto transition-opacity duration-[400ms] ease-[cubic-bezier(0.32,0.72,0,1)] ${isAnimating ? 'opacity-100' : 'opacity-0'}`} onClick={onClose} />
 
             <div
                 ref={drawerRef}
+                data-my-feeds
+                data-side-sheet
                 className={`w-full md:max-w-md bg-[#0a0a0a]/90 backdrop-blur-3xl saturate-150 rounded-t-[35px] pointer-events-auto border-t border-white/10 shadow-[0_-10px_40px_rgba(0,0,0,0.6)] transform will-change-transform flex flex-col min-h-[50vh] max-h-[calc(100dvh-70px)] transition-transform duration-[400ms] ease-[cubic-bezier(0.32,0.72,0,1)] ${isAnimating ? 'translate-y-0' : 'translate-y-full'}`}
             >
-                <div className="absolute top-3 left-1/2 -translate-x-1/2 w-10 h-1 bg-white/20 rounded-full pointer-events-none z-20" />
+                <div data-sheet-grip className="absolute top-3 left-1/2 -translate-x-1/2 w-10 h-1 bg-white/20 rounded-full pointer-events-none z-20" />
 
-                <div className="h-[60px] flex items-center justify-between px-6 border-b border-white/5 flex-shrink-0 relative">
+                <div className="h-[60px] flex items-center justify-between px-6 desk:px-4 border-b border-white/5 flex-shrink-0 relative">
                     <button onClick={handleManageToggle} className={`text-[11px] font-bold uppercase tracking-wide px-4 py-1.5 rounded-full shadow-lg transition-all active:scale-95 ${isManageMode ? 'bg-red-500 text-white' : 'bg-white text-black'}`}>
                         {isManageMode ? 'Cancel' : 'Manage'}
                     </button>
                     <h3 className="text-sm font-black text-white uppercase tracking-wider absolute left-1/2 -translate-x-1/2 pointer-events-none">
                         {isManageMode && selectedFeedIds.size > 0 ? `Selected (${selectedFeedIds.size})` : 'My Feeds'}
                     </h3>
+                    <SideModeButton id="myfeeds" className="ml-auto mr-2" />
                     <button onClick={handleDone} className="text-[11px] font-bold uppercase tracking-wide px-4 py-1.5 rounded-full shadow-lg transition-all active:scale-95 bg-white text-black">
                         {isManageMode ? 'Save' : 'Done'}
                     </button>
@@ -294,7 +304,7 @@ const ManageFeedsDrawer: React.FC<ManageFeedsDrawerProps> = ({ isOpen, onClose, 
                 <div ref={scrollRef} className="flex-1 overflow-y-auto no-scrollbar p-3 [overflow-anchor:none]">
                     <div className={`space-y-1.5 transition-all duration-300 ${isManageMode && selectedFeedIds.size > 0 ? 'pb-24' : 'pb-2'}`}>
                         {/* Following: first, above Pinned; opens and shows its info, nothing else (owner 2026-12-16). */}
-                        <div data-following-feed onClick={() => { if (!isManageMode) { onOpenFollowing?.(); onClose(); } }}
+                        <div data-following-feed onClick={() => { if (!isManageMode) { onOpenFollowing?.(); closeUnlessSide(); } }}
                             className={`relative flex items-center gap-3 p-2.5 rounded-xl border bg-white/5 border-white/10 ${isManageMode ? 'opacity-60' : 'cursor-pointer active:scale-[0.98] transition-all'}`}>
                             {isManageMode && <div className="flex-shrink-0 w-6 flex items-center justify-center"><Icons.Lock size={12} className="text-gray-500" /></div>}
                             <div className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 border bg-blue-500/10 text-blue-400 border-blue-500/20"><Icons.Users size={18} strokeWidth={2} /></div>

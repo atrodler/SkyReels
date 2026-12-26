@@ -26,7 +26,7 @@ Second round, after trying it (2026-12-25):
 8. **The arrows of a carousel or thread are outside the picture**, at its sides.
 9. **Panels are see-through black**, never a flat colour. Explore has no glow at the top.
 10. **The edge between two sections can be dragged** (a post and its comments, the conversations and the chat, a page and the Library), except the menu's. **Not between two parts of one page** (Trends, People): those columns are fixed.
-11. **The Library is a column at the far right**, not a drawer.
+11. **The Library is a column at the far right**; since 2026-12-26 it can also be a drawer (29).
 12. **A full profile shows its cover behind the header**; Follow comes first, right of the numbers, then Message, Links, Share, all 40 px tall.
 13. **Leaving a page leaves full screen**: before, Discover's tabs stayed hidden.
 14. **From the profile card to the full profile** the card fades away (160 ms) while the profile fades in: never a phone-sized profile in between.
@@ -35,7 +35,7 @@ Second round, after trying it (2026-12-25):
 Third round (2026-12-25):
 
 16. **A video has only the phone's sound button** (plus M).
-17. **In a thread, a text post keeps the shape of the post seen before it**, so nothing resizes.
+17. ~~In a thread, a text post keeps the shape of the post seen before it~~: replaced by 30.
 18. **A post with no feed pill over it** (opened from a profile, Discover, a quoted post) **takes the whole height**: `.post-tall`, 12 px above and under.
 19. **Scrolling must be fluid everywhere**: no glass blur at all outside the composer, see *Keeping it light*.
 
@@ -47,16 +47,27 @@ Fourth round (2026-12-25):
 23. **The light behind changes softly and only once a post stays**: see *Keeping it light*.
 24. **Full screen is the whole screen with only the picture or video**: see *Full screen*.
 25. **The profile card's photo wears a small arrow** (it opens the full profile; the card can't be slid up here).
-26. **Feed details keeps its glass blur** (`data-glass-sheet`): without it, it was see-through.
+26. **Feed details keeps its glass blur**; since 32 every drawer from the bottom does.
 27. **In a full profile the whole handle pill and the name can be clicked**: the bar over them lets clicks through until it is glass.
 28. **The composer's Take picture / Record video open the computer's camera** (`CameraCapture`).
+
+Fourth round (owner 2026-12-26):
+
+29. **Settings, the composer, My feeds and the Library can each be a drawer or a column at the right** ("sidebar mode"), with a small round button in their header (`SideModeButton`). The first three start as drawers, the Library as a column; the choice is kept on the device, one per drawer (`src/utils/sideMode.ts`). See *Side mode*.
+30. **A text-only post is always a wide card** (16:10, up to 1080 px), also inside a thread, with words up to 1.5 times bigger than on a phone.
+31. **No full-screen button on the post**: F, the ⋯ menu or holding the post.
+32. **Every drawer from the bottom keeps its glass blur** (`rounded-t-[…]` + `backdrop-blur`): without it My feeds was see-through.
+33. **A scrolled profile has a round button at its bottom right** that goes back to the top.
+34. **Discover → Feeds: the Featured / Popular bands** touch the header, go from edge to edge and stay under the header while scrolling.
+35. **A post opened from the Library goes on through that same tab**, in its order (`src/utils/openedList.ts`): Saved and Likes with the filter chosen, reading more near the end; History from the entry opened, both ways, in the order it had then.
+36. **Every thumbnail has the thin light border** (profiles, Explore, Library); the one under the pointer gets a shadow inside.
 
 ## The frame
 
 - 12 px around everything. Panels have 28 px corners and a thin `white/10` border. Behind it all, the post on screen as a soft light (`PostGlow`: its small picture, blurred); it keeps the last one on pages with no post.
 - **Menu:** the account card (opens Accounts), Home, Notifications, then the side menu's groups, New post, Settings (its highlight is a rounded box: the menu's round corner is right under it). The row of the page on screen is marked. Tapping the row of the page you are on does what the dock does on a phone (up, refresh, first tab). On a short screen (a notebook's browser) the rows are lower, so all of them fit without scrolling. With only icons, the name shows beside the icon under the mouse.
-- **Right column (400 px to start with), one at a time:** comments, notifications or the Library. Opening it narrows the page; the video goes on playing. None of them counts as an open drawer (`isAnyDrawerOpen`). A post opened from the Library leaves it open; another Library row of the menu changes its tab.
-- **Edges to drag** (`ColumnHandle`, a small grip in the gap): right column 320 px to whatever leaves the page 440 px; Messages' conversations. `SplitColumns` without a `label` has fixed columns (Trends, People). A double click goes back to the first size, ← → move it with the keyboard. Kept on the device (`skyreels_width_<id>`), the right column's shared by its three panels.
+- **Right column (400 px to start with), one at a time:** comments, notifications, or a drawer in side mode (the Library, Settings, the composer, My feeds). Opening it narrows the page; the video goes on playing. None of them counts as an open drawer (`isAnyDrawerOpen`). A post opened from the Library leaves it open; another Library row of the menu changes its tab.
+- **Edges to drag** (`ColumnHandle`, a small grip in the gap): right column 350 px (the composer's rows need it) to whatever leaves the page 440 px; Messages' conversations. `SplitColumns` without a `label` has fixed columns (Trends, People). A double click goes back to the first size, ← → move it with the keyboard. Kept on the device (`skyreels_width_<id>`), the right column's shared by its three panels.
 - **Open comments follow the post on screen** (300 ms after it changes) and close when no post is on screen. They are one back step, whatever posts were seen meanwhile.
 - Every other drawer (post menu, Share, Settings, the composer…) is the phone's 448 px sheet, centred. The composer is untouched: it also keeps its own timings and blurs (`data-phone-pace`).
 - Side swipes are off. The pages that aren't on screen are `inert`, so the Tab key can't slide to them. When the window changes size, the page on screen stays.
@@ -67,6 +78,14 @@ Fourth round (2026-12-25):
 - The post's buttons are at its right, and above them the two arrows. A carousel or thread has ‹ › outside, › in that same column (`--arrow-y`); the buttons are in the same place with or without them. Where there is no room at both sides the card moves left.
 - **Mouse wheel: one notch, one post** (a trackpad's long push also counts as one). **Keys:** ↓ ↑ post, ← → photo of a carousel or post of a thread, space play / pause, M sound, F full screen, Escape closes what is open.
 - Over the card: only the dots of a carousel or thread, and the phone's own controls, and a full screen button that shows under the mouse.
+
+## Side mode
+
+- The drawer is the same component; only its place changes. Its outer box gets `data-side-panel` and its sheet `data-side-sheet`; the CSS at the end of `src/index.css` puts it in the column, and hides its background (`data-sheet-backdrop`) and grip (`data-sheet-grip`). The Library has its own classes for it.
+- In side mode it doesn't count in `isAnyDrawerOpen`, doesn't pause the post, and can't be dragged closed. `useDesktopFrame` keeps one column at a time: the one just opened closes the others. The composer closed that way keeps what was written.
+- **The composer:** only where it is placed changes, plus the button beside Cancel (the owner wants nothing else of it touched). Its own sheets open inside the column.
+- **My feeds** stays open when a feed is chosen; pins and order are stored on Done of its Manage mode, or when it closes.
+- Going to another page from the menu closes the columns (not the composer), as before.
 
 ## Full screen
 
@@ -93,8 +112,8 @@ Fourth round (2026-12-25):
 - **Pages not on screen are not laid out** (`content-visibility: hidden`, `RESTING_PAGE` in `App.tsx`).
 - **The light behind** (`PostGlow`) is one 96 × 54 canvas, stretched. A new post's picture is decoded away from the page's own thread once the post has stayed 180 ms, made tiny and big again (that is the blur), and mixed into the last light in 900 ms, 25 small steps a second: no layers added, no CSS filter, no React draw.
 - **Every list that scrolls is a layer of its own** (`will-change: scroll-position, transform` on `.overflow-y-auto`). On a computer's screen (density 1) the browser otherwise draws a list over a see-through page again at every step: this was the main cause of the slow scrolling.
-- **No `backdrop-filter`** (except the composer, content warnings and Feed details): what floats over photos is nearly solid black instead.
-- **Tiles** (`.desk-tile`) aren't drawn far from the screen, and have no zoom, fade, blur or filter shadow; under the mouse, a thin light border. No loading pulse on them, and Discover's sections out of sight are hidden: hundreds of endless animations used to run on every page.
+- **No `backdrop-filter`** (except the composer, content warnings, and the drawers from the bottom while they are open): what floats over photos is nearly solid black instead.
+- **Tiles** (`.desk-tile`) aren't drawn far from the screen, and have no zoom, fade, blur or filter shadow; a thin light border always, and under the mouse a shadow inside (no transition). No loading pulse on them, and Discover's sections out of sight are hidden: hundreds of endless animations used to run on every page.
 - **App draws on every new post; the pages don't**: what it gives them are stable functions (`useStableActions`). Don't pass them an inline arrow.
 - On big screens the usual 300 / 400 / 500 / 700 ms transitions are 180 / 240 ms (end of `src/index.css`), except in the composer.
 
@@ -115,7 +134,15 @@ Fourth round (2026-12-25):
 - feed details keeps its glass: what is behind does not show through
 - leaving a page in full screen leaves full screen
 - from the card to the full profile: never a phone-sized profile in between
-- in a thread, a text post keeps the shape of the video before it; the video has one sound button
+- a text post is always a wide card, also in a thread; the video has one sound button
+- Settings / the composer / My feeds: a drawer that a small button turns into a column, remembered
+- the composer as a column keeps what is written, and its own sheets stay inside it
+- the Library as a drawer: a post opened from it closes it
+- a post opened from the Library goes on through that tab, in its order, reading more as it nears the end
+- a post opened from the History goes on to the one seen before it
+- a scrolled profile has a button back to its top
+- Discover → Feeds: the bands go from edge to edge, touch the header and stay under it
+- My feeds keeps its glass; every thumbnail has its border, and a shadow inside under the pointer
 - the notifications panel scrolls and its rows open
 - nothing goes on moving on a page out of sight
 - Trends and People in two columns of the same page: no edge to drag

@@ -29,6 +29,8 @@ const RIGHT = 18;
 const ACTIONS_CLEAR = 44;
 /** In full screen (no buttons): this far from the box's edges. */
 const FOCUS_PAD = 24;
+/** From this width (px) a card is a big screen's. */
+const WIDE_CARD = 700;
 
 interface Props {
     post: Post;
@@ -59,7 +61,9 @@ const TextPostCard: React.FC<Props> = ({ post, live, textStyle, align, fontFamil
     const font = textFontFor(textStyle, fontFamily);
     const family = `'${font.family}', ${st.fallback}`;
     const lineHeight = +(st.lineHeight * (TEXT_SPACING_FACTORS[lineSpacing] ?? 1)).toFixed(3);
-    const max = textSize === 'fill' ? st.max : Math.min(st.max, TEXT_SIZE_CAPS[textSize]);
+    // A wide card (big screens) has room for bigger words.
+    const biggest = Math.round(st.max * (width >= WIDE_CARD ? 1.5 : 1));
+    const max = textSize === 'fill' ? biggest : Math.min(biggest, TEXT_SIZE_CAPS[textSize]);
     // A font chosen in Settings loads when first needed; the words are fitted again once it can be drawn.
     const [fontVersion, setFontVersion] = useState(0);
     useLayoutEffect(() => {
@@ -90,7 +94,8 @@ const TextPostCard: React.FC<Props> = ({ post, live, textStyle, align, fontFamil
         const box = boxRef.current, p = textRef.current, gap = gapRef.current, side = sideRef.current;
         if (!box || !p || !gap || !side || !box.clientHeight || !box.clientWidth) return;
         const H = box.clientHeight;
-        const actions = focus ? null : box.closest('.snap-start')?.querySelector('[aria-label="More options"]');
+        // On a big screen they are beside the card, not over it.
+        const actions = focus || box.closest('[data-post-card]') ? null : box.closest('.snap-start')?.querySelector('[aria-label="More options"]');
         // From the box's top to where the actions column starts (none in full screen).
         const actionsAt = actions ? actions.getBoundingClientRect().top - box.getBoundingClientRect().top - 6 : Infinity;
         side.style.display = actions ? '' : 'none';

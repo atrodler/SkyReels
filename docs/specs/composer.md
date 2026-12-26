@@ -43,6 +43,8 @@ Who can interact, Language, Labels, ALT text, Drafts and GIFs open as **secondar
 
 "Post with #hashtag" (a hashtag's menu, owner 2026-12-25) opens the composer in text mode with the hashtag already written (`initialText`); nothing else in the composer changes.
 
+Big screens only (owner 2026-12-26): a small button beside Cancel turns the composer into a column at the right and back (`docs/specs/desktop.md`, *Side mode*). Nothing else in it changes; on phones the button doesn't exist.
+
 Links, @mentions and #tags become real links (`RichText.detectFacets`). A picture that can't be uploaded stops the post with an error in the composer. Bluesky takes pictures of up to 2 MB (the lexicon's `maxSize`): a bigger photo is shrunk to fit before upload (`src/utils/fitImage.ts`); a smaller one is sent untouched. A thread is posted in order, each post a reply to the one before; if one fails, the sent ones leave the composer and the rest stay. Options: `langs`, `labels`, `external` (GIF), `interaction` (first post only).
 
 <!-- behaviour-checklist:start -->

@@ -1,3 +1,4 @@
+import { setOpenedList, type PostList } from './utils/openedList';
 import React, { useState, useEffect, useRef, useCallback, Suspense } from 'react';
 import { HashRouter } from 'react-router-dom';
 import { type SearchTabHandle } from './components/search/SearchTab';
@@ -255,10 +256,12 @@ const App: React.FC = () => {
     const [libraryOpenId, setLibraryOpenId] = useState(0);
     const handleLibrarySelect = (tabName: string) => { setLibraryInitialTab(tabName); setLibraryOpenId(n => n + 1); setIsLibraryDrawerOpen(true); };
     /** A post from the Library opens on the Profile page's viewer; back returns to the Library as it was. */
-    const handleOpenLibraryPost = (post: Post) => {
+    const handleOpenLibraryPost = (post: Post, list?: PostList) => {
+        const beside = frame.side.library && isLibraryDrawerOpen;
         closeOverlays();
-        // On a big screen the Library is a column: it stays beside the post.
-        if (desktop) setIsLibraryDrawerOpen(true);
+        // As a column (big screens) it stays beside the post.
+        if (beside) setIsLibraryDrawerOpen(true);
+        setOpenedList(list ?? null);
         setProfileSelectedPost(post); playOpenedPost(); scrollToPage(3, true);
     };
     const handleSearchNavigate = (tab: 'EXPLORE' | 'FEEDS' | 'TRENDS' | 'PEOPLE') => { scrollToPage(1, true); setTimeout(() => setSearchActiveTab(tab), 400); };
@@ -358,17 +361,17 @@ const App: React.FC = () => {
     const storyGroups: StoryGroup[] = [];
 
     // Drawers other than the side menu / notifications panel (see MainHeader).
-    const isOtherDrawerOpen = !!viewingUser || !!selectedFeedInfo || !!selectedListInfo || isCreateModalOpen || (isCommentDrawerOpen && !desktop) || isShareDrawerOpen || isContextMenuOpen || isEditProfileOpen || isIdentityDetailsOpen || isLinksDrawerOpen || isManageFeedsOpen || isSettingsOpen || (isLibraryDrawerOpen && !desktop) || isExploreTopicsOpen || isNotifDetailsOpen || isProfileMenuOpen || follows.isOpen || !!reportTarget || !!membershipTarget || !!hashtagTarget || isAccountsOpen;
+    const isOtherDrawerOpen = !!viewingUser || !!selectedFeedInfo || !!selectedListInfo || (isCreateModalOpen && !frame.side.composer) || (isCommentDrawerOpen && !desktop) || isShareDrawerOpen || isContextMenuOpen || isEditProfileOpen || isIdentityDetailsOpen || isLinksDrawerOpen || (isManageFeedsOpen && !frame.side.myfeeds) || (isSettingsOpen && !frame.side.settings) || (isLibraryDrawerOpen && !frame.side.library) || isExploreTopicsOpen || isNotifDetailsOpen || isProfileMenuOpen || follows.isOpen || !!reportTarget || !!membershipTarget || !!hashtagTarget || isAccountsOpen;
     // The Feeds tab's topic grid (isFeedsTopicsOpen) is not in this list: it is part of the page, so the menu
     // and bell stay sharp over it (owner 2026-12-08).
     // An open chat is a screen of the Messages tab, not a drawer: the top buttons stay normal.
-    // On a big screen the comments, the notifications and the Library are columns beside the page: nothing is behind them.
+    // On a big screen the comments, the notifications and the drawers in side mode are columns beside the page: nothing is behind them.
     const isAnyDrawerOpen = isMenuOpen || (isNotificationsOpen && !desktop) || isOtherDrawerOpen;
     useDesktopKeys(desktop && !isAnyDrawerOpen, frame.toggleSound, () => { setIsFullScreenHeld(!isFocusLocked); setIsFocusLocked(!isFocusLocked); });
     // Settings opens from menus that resume the video as they close: keep it paused while Settings
     // is open, and resume it when Settings closes (any way: X, swipe, Escape, back) with nothing else open.
     // The Report drawer opens from the post menu the same way; a hashtag's menu pauses it too.
-    const keepsPaused = isSettingsOpen || !!reportTarget || !!hashtagTarget;
+    const keepsPaused = (isSettingsOpen && !frame.side.settings) || !!reportTarget || !!hashtagTarget;
     const wasSettingsOpenRef = useRef(false);
     useEffect(() => {
         if (keepsPaused) {
@@ -390,9 +393,9 @@ const App: React.FC = () => {
         frame.foldMenu();
         leaveFullScreen();
         if (id === 'notifications') { if (isNotificationsOpen) setIsNotificationsOpen(false); else handleOpenNotifications(); return; }
-        if (id === 'new') { setIsPaused(true); setCreateModalOpen(true); return; }
-        if (id === 'settings') { handleOpenSettings(); return; }
-        if (id === 'myfeeds') { handleManageFeeds(); return; }
+        if (id === 'new') { if (!frame.side.composer) setIsPaused(true); setCreateModalOpen(true); return; }
+        if (id === 'settings') { if (isSettingsOpen) setIsSettingsOpen(false); else handleOpenSettings(); return; }
+        if (id === 'myfeeds') { if (isManageFeedsOpen) setIsManageFeedsOpen(false); else handleManageFeeds(); return; }
         if (['Saved', 'Likes', 'Lists', 'History'].includes(id)) { handleLibrarySelect(id); return; }
         const discover = { explore: 'EXPLORE', feeds: 'FEEDS', trends: 'TRENDS', people: 'PEOPLE' } as const;
         const page = id === 'home' ? TAB.HOME : id === 'messages' ? TAB.ACTIVITY : id === 'profile' ? TAB.PROFILE : TAB.SEARCH;
@@ -417,7 +420,7 @@ const App: React.FC = () => {
         leaveProfile: () => { setProfileUser(null); if (previousTabIndex !== null) { scrollToPage(previousTabIndex, true); setPreviousTabIndex(null); } },
         editProfile: () => setIsEditProfileOpen(true),
         openReply: openProfileReply,
-        openProfilePost: (post: Post) => { setProfileSelectedPost(post); playOpenedPost(); },
+        openProfilePost: (post: Post) => { setOpenedList(null); setProfileSelectedPost(post); playOpenedPost(); },
         openShownLinks: () => handleOpenLinks(profileUser || currentUserProfile as User),
         closeNotifications: () => { setIsNotificationsOpen(false); if (!isUserPaused) setIsPaused(false); },
         openNotifiedProfile: handleNavigateToProfile,

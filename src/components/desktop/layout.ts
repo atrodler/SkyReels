@@ -3,9 +3,9 @@ export const SIDEBAR_FULL = 232;
 export const SIDEBAR_COMPACT = 64;
 /** The gap around and between columns. */
 export const EDGE = 12;
-/** The column on the right (comments, notifications, Library): as it comes, and how far it can be dragged. */
+/** The column on the right (comments, notifications, a drawer in side mode): as it comes, and how far it can be dragged. */
 export const SIDE_PANEL = 400;
-export const SIDE_PANEL_MIN = 320;
+export const SIDE_PANEL_MIN = 350;
 /** What the page always keeps beside it. */
 export const PAGE_MIN = 440;
 const COMPACT_KEY = 'skyreels_sidebar_compact';
