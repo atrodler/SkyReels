@@ -502,7 +502,7 @@ test('comments open beside the post, which goes on playing, and follow it to the
   await expect(activeStage(page).getByText('A landscape photo.')).toBeInViewport();
 });
 
-test('comments close with the post they belong to; only one panel at the right', async ({ page }) => {
+test('a column stays open on every page, also its own post gone; only another column closes it', async ({ page }) => {
   await openApp(page);
   await openComments(page);
   await expect(panel(page)).toBeVisible();
@@ -512,8 +512,26 @@ test('comments close with the post they belong to; only one panel at the right',
   await openComments(page);
   await expect(panel(page)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Close notifications' })).not.toBeInViewport();
-  await row(page, 'explore').click();
+  const pages = ['explore', 'feeds', 'trends', 'people', 'messages', 'profile', 'home'];
+  for (const id of pages) {
+    await row(page, id).click();
+    await expect(row(page, id)).toHaveAttribute('aria-current', 'page');
+    await page.waitForTimeout(400);
+    await expect(panel(page)).toBeInViewport();
+  }
+  await row(page, 'notifications').click();
   await expect(panel(page)).toHaveCount(0);
+  for (const id of pages) {
+    await row(page, id).click();
+    await expect(row(page, id)).toHaveAttribute('aria-current', 'page');
+    await expect(page.getByRole('button', { name: 'Close notifications' })).toBeInViewport();
+  }
+  // The same page's row again: up, not the column closed.
+  await row(page, 'home').click();
+  await page.waitForTimeout(300);
+  await expect(page.getByRole('button', { name: 'Close notifications' })).toBeInViewport();
+  await page.getByRole('button', { name: 'Close notifications' }).click();
+  await expect(page.getByRole('button', { name: 'Close notifications' })).not.toBeInViewport();
 });
 
 test('the pages of the menu; a resized window stays on its page', async ({ page }) => {
@@ -942,4 +960,172 @@ test('My feeds has small round buttons: edit and side mode at the left, close at
   await sheet.getByRole('button', { name: 'Cancel' }).click();
   await sheet.getByRole('button', { name: 'Close' }).click();
   await expect(sheet).toHaveCount(0);
+});
+
+const landscape = { $type: 'app.bsky.embed.images#view', images: [{ thumb: 'https://img.mock.test/landscape.svg', fullsize: 'https://img.mock.test/landscape.svg', alt: '', aspectRatio: { width: 1600, height: 900 } }] };
+const clip = (width: number, height: number, declared = true) => ({ $type: 'app.bsky.embed.video#view', cid: 'bafyreidfayvfuwqa7qlnopdjiqrxzs6blmoeu4rujcjtnci5beludirz2a', playlist: 'https://video.bsky.app/watch/clip/playlist.m3u8', thumbnail: 'https://img.mock.test/v.svg', ...(declared ? { aspectRatio: { width, height } } : {}) });
+const feedOf = (page: Page, posts: unknown[]) => page.route(/app\.bsky\.feed\.(getTimeline|getFeed)\b/, (r) => r.fulfill(reply({ feed: posts.map((post) => ({ post })) })));
+const cardBox = async (page: Page) => (await activeStage(page).locator('[data-post-card]').boundingBox())!;
+
+test('full screen and a resized window stay on the same post', async ({ page }) => {
+  await mockBluesky(page, { trueShapes: true });
+  await feedOf(page, Array.from({ length: 20 }, (_, i) => mockPost(`p${i}`, BOB, `Post number ${i}.`, landscape)));
+  await page.goto('/');
+  await expect(activePost(page)).toContainText('Post number 0.');
+  await page.waitForTimeout(1000);
+  for (let i = 1; i <= 6; i++) { await page.keyboard.press('j'); await expect(activeStage(page).getByText(`Post number ${i}.`)).toBeInViewport(); await page.waitForTimeout(500); }
+  for (const [width, height] of [[1920, 1300], [1440, 800], [1920, 1400], [1300, 600]]) {
+    await page.keyboard.press(height > 1000 ? 'f' : 'Escape');
+    await page.setViewportSize({ width, height });
+    await page.waitForTimeout(700);
+    const at = await page.evaluate(() => { const feed = document.querySelector('[data-post-stage] [data-active]')!.closest('.snap-y')!; return [feed.scrollTop / feed.clientHeight, [...feed.children].findIndex((c) => c.querySelector('[data-active]'))]; });
+    expect(at).toEqual([6, 6]);
+  }
+});
+
+test('a video has its own shape, whole; every post starts right under the feed pill', async ({ page }) => {
+  await mockBluesky(page, { trueShapes: true });
+  // The last one says no shape: its first picture (a square here) tells it, before it is reached.
+  const shapes: [string, number][] = [['nine', 9 / 16], ['four', 4 / 5], ['wide', 16 / 9], ['none', 1]];
+  await feedOf(page, [mockPost('nine', BOB, 'nine', clip(900, 1600)), mockPost('four', BOB, 'four', clip(800, 1000)), mockPost('wide', BOB, 'wide', clip(1600, 900)), mockPost('none', BOB, 'none', clip(0, 0, false))]);
+  await page.goto('/');
+  await expect(activePost(page)).toContainText('nine');
+  await page.waitForTimeout(1200);
+  for (const [name, shape] of shapes) {
+    if (name !== 'nine') { await page.keyboard.press('j'); await expect(activePost(page)).toContainText(name); await page.waitForTimeout(700); }
+    const b = await cardBox(page);
+    expect(b.width / b.height).toBeCloseTo(shape, 1);
+    expect(Math.round(b.y)).toBe(60);
+    await expect(activePost(page).locator('video')).toHaveClass(/object-contain/);
+  }
+});
+
+test('in a thread the box changes shape together with the slide, and the words keep their size', async ({ page }) => {
+  await mockBluesky(page, { trueShapes: true });
+  const first = mockPost('clip', BOB, 'An upright video.', clip(900, 1600));
+  const second = mockPost('words', BOB, 'Only words here.', undefined, 29);
+  const ref = { uri: first.uri, cid: first.cid };
+  (second.record as Record<string, unknown>).reply = { root: ref, parent: ref };
+  first.replyCount = 1;
+  const node = (post: unknown, replies: unknown[] = []) => ({ $type: 'app.bsky.feed.defs#threadViewPost', post, replies });
+  await feedOf(page, [first]);
+  await page.route(/app\.bsky\.feed\.getPostThread/, (r) => r.fulfill(reply({ thread: node(first, [node(second)]) })));
+  await page.goto('/');
+  await expect(page.locator('[data-thread-dots]').first()).toBeVisible();
+  await page.waitForTimeout(1000);
+  const move = (key: string) => page.evaluate((k) => new Promise<{ t: number; w: number; gap: number; size: string }[]>((done) => {
+    const seen: { t: number; w: number; gap: number; size: string }[] = [];
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true }));
+    const start = performance.now();
+    const look = () => {
+      const card = document.querySelector('[data-active]')!.closest('[data-post-card]')!, words = card.querySelector('[data-text-size]');
+      const b = card.getBoundingClientRect(), slide = card.querySelector('[data-thread-slide]')!.getBoundingClientRect();
+      const peek = [...card.querySelectorAll('[data-thread-peek]')].map((p) => p.getBoundingClientRect())[0];
+      // The two posts always touch: one's edge is the other's.
+      const gap = peek ? Math.min(Math.abs(peek.left - slide.right), Math.abs(slide.left - peek.right)) : 0;
+      seen.push({ t: performance.now() - start, w: b.width, gap, size: words?.getAttribute('data-text-size') ?? '' });
+      if (performance.now() - start < 900) requestAnimationFrame(look); else done(seen);
+    };
+    requestAnimationFrame(look);
+  }), key);
+  for (const key of ['ArrowRight', 'ArrowLeft']) {
+    const seen = await move(key);
+    const from = seen[0].w, to = seen.at(-1)!.w;
+    expect(Math.abs(to - from)).toBeGreaterThan(400);
+    const done = (w: number) => Math.abs(w - from) / Math.abs(to - from);
+    // On its way while the post slides, always forward, no jump, and there with it.
+    expect(seen.find((s) => done(s.w) > 0.1)!.t).toBeLessThan(200);
+    expect(seen.find((s) => done(s.w) > 0.99)!.t).toBeLessThan(560);
+    seen.slice(1).forEach((s, i) => expect(done(s.w)).toBeGreaterThanOrEqual(done(seen[i].w) - 0.01));
+    expect(seen.filter((s) => done(s.w) > 0.05 && done(s.w) < 0.95).length).toBeGreaterThan(3);
+    expect(Math.max(...seen.map((s) => s.gap))).toBeLessThan(2);
+    expect(new Set(seen.map((s) => s.size).filter(Boolean)).size).toBe(1);
+  }
+});
+
+test('Settings: side button at the left, name in the middle, X at the right; as a column it stays after an action', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('skyreels_side_settings', '1'));
+  await openApp(page);
+  await row(page, 'settings').click();
+  const sheet = page.locator('[data-side-sheet]:has([data-side-mode])');
+  await page.waitForTimeout(500);
+  await expect(sheet.getByRole('button', { name: 'Done' })).toHaveCount(0);
+  const mid = async (l: ReturnType<Page['locator']>) => { const b = (await l.boundingBox())!; return b.x + b.width / 2; };
+  const middle = await mid(sheet);
+  expect(Math.abs(await mid(sheet.getByRole('heading', { name: 'Settings', exact: true })) - middle)).toBeLessThan(1.5);
+  expect(await mid(sheet.locator('[data-side-mode]'))).toBeLessThan(middle - 100);
+  expect(await mid(sheet.getByRole('button', { name: 'Close', exact: true }))).toBeGreaterThan(middle + 100);
+  await sheet.getByText('Edit Profile').first().click();
+  await expect(page.getByRole('button', { name: /^save$/i }).first()).toBeInViewport();
+  await expect(sheet).toBeInViewport();
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(500);
+  await expect(sheet).toBeInViewport();
+  await sheet.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(sheet).toHaveCount(0);
+});
+
+test('the Library keeps its tabs in the middle, whichever is chosen', async ({ page }) => {
+  await openApp(page);
+  await row(page, 'Saved').click();
+  const tabs = page.locator('[data-library]').getByRole('tablist');
+  for (const name of ['Saved', 'Likes', 'Lists', 'History']) {
+    await tabs.getByRole('tab', { name }).click();
+    await page.waitForTimeout(500);
+    const t = (await tabs.boundingBox())!, d = (await page.locator('[data-library]').boundingBox())!;
+    expect(Math.abs(t.x + t.width / 2 - (d.x + d.width / 2))).toBeLessThan(1.5);
+  }
+});
+
+test('Discover: nothing shows between the header and the bands while scrolling, in Feeds and in Trends', async ({ page }) => {
+  await mockBluesky(page, { trueShapes: true });
+  const feed = (i: number) => ({ $type: 'app.bsky.feed.defs#generatorView', uri: `at://${BOB.did}/app.bsky.feed.generator/f${i}`, cid: 'bafyreidfayvfuwqa7qlnopdjiqrxzs6blmoeu4rujcjtnci5beludirz2a', did: BOB.did, creator: BOB, displayName: `Feed ${i}`, description: 'words', likeCount: i, indexedAt: NOW });
+  await page.route(/getPopularFeedGenerators/, (r) => r.fulfill(reply({ feeds: Array.from({ length: 60 }, (_, i) => feed(i)) })));
+  await page.route(/getTrends\b/, (r) => r.fulfill(reply({ trends: Array.from({ length: 40 }, (_, i) => ({ topic: `t${i}`, displayName: `Topic number ${i}`, link: '/x', startedAt: NOW, postCount: 100 + i, actors: [] })) })));
+  await page.goto('/');
+  await expect(activePost(page)).toBeVisible();
+  await row(page, 'feeds').click();
+  await expect(page.locator('[data-section-header]')).toHaveCount(2);
+  await page.waitForTimeout(900);
+  /** What is painted at each px under the header, down to the first band's end: only bands. */
+  const between = (band: string) => page.evaluate((b) => {
+    const head = document.querySelector('[data-explore-header]')!.getBoundingClientRect();
+    return Array.from({ length: 24 }, (_, i) => document.elementFromPoint(head.left + 200, head.bottom + 0.5 + i)?.closest(b)).filter((e) => !e).length;
+  }, band);
+  await page.mouse.move(800, 500);
+  for (let i = 0; i < 25; i++) { expect(await between('[data-section-header]')).toBe(0); await page.mouse.wheel(0, 12); await page.waitForTimeout(40); }
+  await row(page, 'trends').click();
+  await expect(page.getByText('Topic number 0')).toBeVisible();
+  await page.waitForTimeout(600);
+  await page.mouse.move(810, 520);
+  for (let i = 0; i < 12; i++) { expect(await between('[data-trends-band]')).toBe(0); await page.mouse.wheel(0, 25); await page.waitForTimeout(40); }
+  await expect(page.getByText('Topic number 0')).not.toBeInViewport();
+  expect(await page.locator('[data-trends-band]').evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgb(10, 12, 14)');
+});
+
+test('Search: the posts as a gallery use the whole width', async ({ page }) => {
+  await openApp(page);
+  await row(page, 'search').click();
+  await page.getByRole('textbox', { name: 'Search' }).fill('photo');
+  await page.keyboard.press('Enter');
+  await page.getByRole('radio', { name: 'Posts' }).click();
+  await page.getByRole('button', { name: 'Show as grid' }).click();
+  const grid = page.locator('[data-search-grid]');
+  const columns = () => grid.evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').length);
+  await expect(grid).toBeVisible();
+  expect((await grid.boundingBox())!.width).toBeGreaterThan(1100);
+  expect(await columns()).toBeGreaterThanOrEqual(7);
+  await row(page, 'notifications').click();
+  await page.waitForTimeout(500);
+  expect(await columns()).toBeLessThan(6);
+});
+
+test('the emoji drawer inside the composer as a column has round top corners', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('skyreels_side_composer', '1'));
+  await openApp(page);
+  await row(page, 'new').click();
+  await page.getByRole('button', { name: /skip/i }).click();
+  await page.getByRole('button', { name: 'Emoji', exact: true }).click();
+  await page.waitForTimeout(700);
+  expect(await page.locator('[data-emoji-categories]').locator('..').evaluate((el) => getComputedStyle(el).borderTopLeftRadius)).toBe('35px');
 });

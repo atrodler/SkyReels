@@ -1,9 +1,10 @@
 import { useState, useEffect, useRef, type RefObject } from 'react';
+import { flushSync } from 'react-dom';
 import { Post } from '../types';
 import { useSelfThreadQuery } from './useQueries';
 import { useStoreSetters } from '../store/useAppStore';
 import { SWIPE_SLOP_PX } from '../config';
-import { THREAD_SLIDE_MS } from '../components/feed/postLayout';
+import { STAGE_MOVE_MS, THREAD_SLIDE_MS } from '../components/feed/postLayout';
 
 /**
  * A thread one person wrote as several posts (owner 2026-12-15): swiping sideways moves through its posts, like a
@@ -15,7 +16,7 @@ import { THREAD_SLIDE_MS } from '../components/feed/postLayout';
  * the new post's when it settles. A gallery swipes its photos first and leaves the swipe past its first / last photo
  * to the post (`passEdges`).
  */
-export function useThreadSwipe({ post, isActive, enabled, containerRef, panRef, fallbackWidth }: {
+export function useThreadSwipe({ post, isActive, enabled, containerRef, panRef, fallbackWidth, stage }: {
     post: Post;
     isActive: boolean;
     /** Not for stories. */
@@ -24,6 +25,8 @@ export function useThreadSwipe({ post, isActive, enabled, containerRef, panRef, 
     /** The photo on screen, whose slow pan is remembered per post. */
     panRef: RefObject<HTMLImageElement | null>;
     fallbackWidth: () => number;
+    /** A big screen: the post's box changes shape with the slide, so it is measured in parts of the box (`slide.to`). */
+    stage: boolean;
 }) {
     const { setIsPaused, setIsUserPaused } = useStoreSetters();
     const { data: thread } = useSelfThreadQuery(enabled ? post : null, isActive && enabled);
@@ -34,7 +37,7 @@ export function useThreadSwipe({ post, isActive, enabled, containerRef, panRef, 
     const shownPost = thread && threadAt !== thread.index ? thread.posts[threadAt] : post;
 
     const [threadFromEnd, setThreadFromEnd] = useState(false);
-    const [slide, setSlide] = useState<{ x: number; animate: boolean }>({ x: 0, animate: false });
+    const [slide, setSlide] = useState<{ x: number; animate: boolean; ready?: boolean; to?: 1 | -1 }>({ x: 0, animate: false });
     const slidingRef = useRef(false);
     const slideTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     useEffect(() => () => { if (slideTimerRef.current) clearTimeout(slideTimerRef.current); }, []);
@@ -50,7 +53,9 @@ export function useThreadSwipe({ post, isActive, enabled, containerRef, panRef, 
     const goThread = (dir: 1 | -1) => {
         if (!thread || slidingRef.current || !hasThreadPost(dir)) return false;
         slidingRef.current = true;
-        setSlide({ x: -dir * (containerRef.current?.clientWidth || fallbackWidth()), animate: true });
+        // The neighbour goes to its starting place first: the slide needs somewhere to start from.
+        if (stage && slide.x === 0) { flushSync(() => setSlide({ x: 0, animate: false, ready: true })); void containerRef.current?.offsetWidth; }
+        setSlide({ to: stage ? dir : undefined, x: -dir * (containerRef.current?.clientWidth || fallbackWidth()), animate: true });
         slideTimerRef.current = setTimeout(() => {
             savePan();
             setThreadIndex(threadAt + dir);
@@ -61,7 +66,7 @@ export function useThreadSwipe({ post, isActive, enabled, containerRef, panRef, 
             setGalleryIndex(0);
             setSlide({ x: 0, animate: false });
             slidingRef.current = false;
-        }, THREAD_SLIDE_MS);
+        }, stage ? STAGE_MOVE_MS : THREAD_SLIDE_MS);
         return true;
     };
     const threadTouchRef = useRef<{ x: number; y: number; axis: 'x' | 'y' | null; dx: number } | null>(null);

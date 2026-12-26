@@ -64,7 +64,8 @@ export function useDesktopFrame({ pagerRef, page }: { pagerRef: RefObject<HTMLDi
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [openNow]);
 
-    // The open comments are always the ones of the post on screen, and close when there is none.
+    // The open comments are always the ones of the post on screen. With none they stay as they are beside the page (owner
+    // 2026-12-27: only another column closes one); over the page they close.
     const uri = usePostOnScreen()?.post.uri;
     const shownUri = useRef(selectedPost?.uri);
     shownUri.current = selectedPost?.uri;
@@ -75,7 +76,7 @@ export function useDesktopFrame({ pagerRef, page }: { pagerRef: RefObject<HTMLDi
         if (!desktop || !isCommentDrawerOpen || before === uri) return;
         const timer = setTimeout(() => {
             const now = getPostOnScreen()?.post;
-            if (!now) { setCommentDrawerOpen(false); return; }
+            if (!now) { if (!beside) setCommentDrawerOpen(false); return; }
             if (now.uri === shownUri.current) return;
             setCommentFocus(null);
             setSelectedPost(now);

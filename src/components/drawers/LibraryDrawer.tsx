@@ -930,7 +930,8 @@ const LibraryDrawer: React.FC<LibraryDrawerProps> = ({ isOpen, onClose, initialT
                             </div>
                         </div>
                     ) : (
-                        <div className="flex items-center justify-between h-10">
+                        // Big screens: equal sides, so the tabs are centred with two buttons at one of them (owner 2026-12-27).
+                        <div className="flex items-center justify-between h-10 desk:grid desk:grid-cols-[1fr_auto_1fr] desk:gap-1.5">
                             <div className="flex items-center gap-1.5">
                             <button onClick={() => canManage && setManage(true)} aria-label="Manage" disabled={!canManage}
                                 className="w-9 h-9 flex-shrink-0 rounded-full bg-white/5 border border-white/10 flex items-center justify-center text-zinc-300 hover:text-white active:scale-90 transition-all disabled:opacity-30">
@@ -939,7 +940,7 @@ const LibraryDrawer: React.FC<LibraryDrawerProps> = ({ isOpen, onClose, initialT
                             <SideModeButton id="library" className="desk:w-9 desk:h-9" />
                             </div>
                             <LibraryTabs active={tab} onChange={setTab} />
-                            <RoundButton label="Close" onClick={onClose}><Icons.X size={17} /></RoundButton>
+                            <div className="justify-self-end"><RoundButton label="Close" onClick={onClose}><Icons.X size={17} /></RoundButton></div>
                         </div>
                     )}
                 </div>

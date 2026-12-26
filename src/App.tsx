@@ -1,5 +1,6 @@
 import { useBackOverlay } from './hooks/useBackState';
 import { getPostOnScreen } from './utils/desktop';
+import { staysBeside } from './utils/sideMode';
 import { setOpenedList, type PostList } from './utils/openedList';
 import React, { useState, useEffect, useRef, useCallback, Suspense } from 'react';
 import { HashRouter } from 'react-router-dom';
@@ -230,11 +231,17 @@ const App: React.FC = () => {
     /** Before an action takes the user to another page (a full profile, a chat, a tag search):
      *  nothing may stay drawn over that page (owner 2026-12-07: My Feeds → a feed's details → a list →
      *  an account → its full profile showed My Feeds again on top). Each of them is a back step, so
-     *  back reopens them as they were. The composer stays (it holds a draft). */
+     *  back reopens them as they were. The composer stays (it holds a draft), and so does what is a column beside
+     *  the page on a big screen (owner 2026-12-27: only another column closes it). */
     const closeOverlays = () => {
-        setViewingUser(null); setIsNotificationsOpen(false); setIsMenuOpen(false); setCommentDrawerOpen(false);
+        setViewingUser(null); setIsMenuOpen(false);
+        if (!staysBeside('notifications')) setIsNotificationsOpen(false);
+        if (!staysBeside('comments')) setCommentDrawerOpen(false);
+        if (!staysBeside('myfeeds')) setIsManageFeedsOpen(false);
+        if (!staysBeside('settings')) setIsSettingsOpen(false);
+        if (!staysBeside('library')) setIsLibraryDrawerOpen(false);
         setShareDrawerOpen(false); setContextMenuOpen(false); setIsIdentityDetailsOpen(false); setIsLinksDrawerOpen(false);
-        setIsManageFeedsOpen(false); setIsSettingsOpen(false); setIsLibraryDrawerOpen(false); setIsExploreTopicsOpen(false); setIsNotifDetailsOpen(false);
+        setIsExploreTopicsOpen(false); setIsNotifDetailsOpen(false);
         setIsFeedsTopicsOpen(false); setIsProfileMenuOpen(false); follows.setIsOpen(false); setSelectedFeedInfo(null);
         setSelectedListInfo(null); setViewingQuotedPost(null); setMembershipTarget(null); setHashtagTarget(null); setIsAccountsOpen(false); setIsShortcutsOpen(false);
     };
@@ -532,7 +539,7 @@ const App: React.FC = () => {
                     <Suspense fallback={null}>
                         <DesktopFrame
                             compact={frame.compact} onCompactChange={frame.setCompact} user={currentUserProfile}
-                            place={isNotificationsOpen ? 'notifications' : activeIndex === TAB.HOME ? 'home' : activeIndex === TAB.ACTIVITY ? 'messages' : activeIndex === TAB.PROFILE ? (profileUser ? '' : 'profile') : searchActiveTab.toLowerCase() as 'explore' | 'feeds' | 'trends' | 'people'}
+                            isNotificationsOpen={isNotificationsOpen} place={activeIndex === TAB.HOME ? 'home' : activeIndex === TAB.ACTIVITY ? 'messages' : activeIndex === TAB.PROFILE ? (profileUser ? '' : 'profile') : searchActiveTab.toLowerCase() as 'explore' | 'feeds' | 'trends' | 'people'}
                             unreadMessages={unreadMessages} onSelect={handleSidebarSelect} panel={frame.panel}
                         />
                     </Suspense>

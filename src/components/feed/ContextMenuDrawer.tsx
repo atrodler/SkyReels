@@ -147,8 +147,8 @@ const PlaybackControls: React.FC<{ kind: PostKind; onFullScreen: () => void }> =
     const desktop = useDesktop();
     const { updateDeviceSettings } = useStoreSetters();
     const { settings } = useAccountState();
-    /** Nothing beside it: a text post, or a photo on a big screen (always whole: no Fill / Fit). */
-    const alone = kind === 'text' || (kind === 'photo' && desktop);
+    /** Nothing beside it: a text post, or anything on a big screen (always whole: no Fill / Fit). */
+    const alone = kind === 'text' || desktop;
     const fullScreen = (
         <button
             onClick={onFullScreen}
@@ -195,7 +195,7 @@ const PlaybackControls: React.FC<{ kind: PostKind; onFullScreen: () => void }> =
                 </Category>
             </>}
             {whenItEnds}
-            {/* A big screen always shows a photo whole. */}
+            {/* A big screen always shows photos and videos whole. */}
             {alone ? (
                 <Category icon={Icons.Maximize} name="Screen">{fullScreen}</Category>
             ) : (

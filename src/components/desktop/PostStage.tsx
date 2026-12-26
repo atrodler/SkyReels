@@ -1,5 +1,6 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Icons } from '../../constants';
+import { STAGE_MOVE_MS } from '../feed/postLayout';
 
 const ROUND = 'w-[42px] h-[42px] flex items-center justify-center rounded-full bg-black/50 border border-white/15 text-white hover:bg-white/20 active:scale-90 transition disabled:opacity-30 disabled:pointer-events-none';
 
@@ -33,8 +34,6 @@ const onWheel = (e: WheelEvent) => {
 
 const stop = (e: React.SyntheticEvent) => e.stopPropagation();
 const SMALL = 'absolute z-[70] w-9 h-9 flex items-center justify-center rounded-full bg-black/45 border border-white/15 text-white hover:bg-white/20 active:scale-90 transition pointer-events-auto';
-/** How long the post takes to grow or shrink to another photo's shape (`.post-morph`). */
-const MORPH_MS = 260;
 
 /**
  * A post on a big screen (docs/specs/desktop.md): the phone's post (`children`) as a rounded card in the middle, its
@@ -80,7 +79,7 @@ export const PostStage: React.FC<{
         lastShape.current = shape;
         if (!isActive) return;
         el.classList.add('post-morph');
-        const timer = setTimeout(() => el.classList.remove('post-morph'), MORPH_MS);
+        const timer = setTimeout(() => el.classList.remove('post-morph'), STAGE_MOVE_MS + 20);
         return () => { clearTimeout(timer); el.classList.remove('post-morph'); };
     }, [shape, isActive]);
 

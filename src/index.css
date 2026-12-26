@@ -457,20 +457,27 @@
     --w: max(0px, min(var(--max-w), 100cqw - var(--l) - var(--r), var(--mh) * var(--shape)));
     --h: calc(var(--w) / var(--shape));
     --x: clamp(var(--l), (100cqw - var(--w)) / 2, 100cqw - var(--r) - var(--w));
-    --y: calc(var(--top) + (var(--mh) - var(--h)) / 2);
+    /* Always right under the feed pill (owner 2026-12-27); with no pill, in the middle. */
+    --y: var(--top);
+    /* A text post's card (TEXT_CARD_SHAPE and TEXT_CARD_WIDTH in FeedItem), whatever the shape on screen now. */
+    --text-w: max(0px, min(1080px, 100cqw - var(--l) - var(--r), var(--mh) * 1.6));
+    --text-h: calc(var(--text-w) / 1.6);
     /* The column at its right: ⌃ ⌄ on top, the buttons at the bottom, and between them the › of a carousel or thread. */
     --col: min(max(var(--h), 450px), 100cqh - var(--top) - 12px);
     --col-y: max(var(--top), var(--y) + (var(--h) - var(--col)) / 2);
     --arrow-y: min(var(--y) + var(--h) / 2 - 18px, var(--col-y) + var(--col) - 352px);
   }
   @container post-stage (max-width: 899px) { .post-parts { --l: 12px; } .post-tall .post-parts { --l: 60px; } }
+  .post-tall .post-parts { --y: calc(var(--top) + (var(--mh) - var(--h)) / 2); }
+  /* The words keep their final size while the card around them changes shape: it only uncovers them. */
+  .post-text { position: relative; flex-shrink: 0; width: var(--text-w); height: var(--text-h); }
   .post-card { left: var(--x); top: var(--y); width: var(--w); height: var(--h); }
   .post-side { left: calc(var(--x) + var(--w) + 6px); top: var(--col-y); height: var(--col); }
   .post-arrow { top: var(--arrow-y); }
   .post-arrow-left { left: max(8px, var(--x) - 48px); }
   .post-arrow-right { left: calc(var(--x) + var(--w) + 16px); }
-  /* Another photo's shape: the post grows or shrinks to it. */
-  .post-morph > * { transition: left 240ms cubic-bezier(0.32, 0.72, 0, 1), top 240ms cubic-bezier(0.32, 0.72, 0, 1), width 240ms cubic-bezier(0.32, 0.72, 0, 1), height 240ms cubic-bezier(0.32, 0.72, 0, 1); }
+  /* Another photo's or thread post's shape: the post grows or shrinks to it while that one slides in (STAGE_MOVE_MS). */
+  .post-morph > * { transition: left 340ms cubic-bezier(0.32, 0.72, 0, 1), top 340ms cubic-bezier(0.32, 0.72, 0, 1), width 340ms cubic-bezier(0.32, 0.72, 0, 1), height 340ms cubic-bezier(0.32, 0.72, 0, 1); }
 
   /* Two columns with an edge to drag (SplitColumns). */
   .split { container-type: inline-size; }
@@ -497,6 +504,8 @@
   /* So what floats over photos and text is nearly solid instead, to be read as well as with the blur. */
   :is(.bg-black\/45, .bg-black\/50, .bg-black\/55, .bg-black\/60, .bg-black\/70, .bg-black\/40)[class*='backdrop-blur']:not(.inset-0, [data-phone-pace] *) { background-color: rgb(9 11 13 / 0.88); }
   :is(.bg-\[\#0a0a0a\]\/60, .bg-\[\#0a0a0a\]\/75, .bg-\[\#0a0a0a\]\/80, .bg-\[\#0a0a0a\]\/85, .bg-\[\#050505\]\/80, .bg-\[\#121212\]\/80, .bg-\[\#141414\]\/80)[class*='backdrop-blur']:not([data-phone-pace] *) { background-color: rgb(10 12 14 / 0.96); }
+  /* Discover's header and the bands stuck under it: nothing of what scrolls shows through (owner 2026-12-27). */
+  :is([data-explore-header], [data-section-header], [data-trends-band])[class*='backdrop-blur'][class] { background-color: rgb(10 12 14); }
   /* A drawer from the bottom keeps its glass, as on a phone (owner 2026-12-26: without it My feeds was see-through). */
   [class*='rounded-t-['][class*='backdrop-blur']:not([data-phone-pace] *) { backdrop-filter: blur(40px); }
   .bg-white\/\[0\.07\][class*='backdrop-blur']:not([data-phone-pace] *) { background-color: rgb(28 31 35 / 0.96); }
@@ -517,6 +526,7 @@
   [data-full] .desk-page > *, [data-full] [data-stage-box] { border-radius: 0; border-color: transparent; }
   [data-full] :is([data-sidebar], [data-side-panel], [data-post-edge], .post-side) { display: none; }
   [data-full] .post-card { left: 0; top: 0; width: 100%; height: 100%; border-radius: 0; box-shadow: none; animation: desk-full 200ms ease-out; }
+  [data-full] .post-text { width: 100%; height: 100%; }
   [data-full] .post-arrow { top: calc(50% - 24px); width: 48px; height: 48px; }
   [data-full] .post-arrow-left { left: 20px; }
   [data-full] .post-arrow-right { left: auto; right: 20px; }
@@ -545,5 +555,8 @@
 @media (min-width: 768px) and (min-height: 560px) and (max-width: 999px) {
   [data-side-panel].desk-glass-over, [data-side-panel] > [data-side-sheet]:not([data-composer]) { background-color: rgb(5 5 6 / 0.8); backdrop-filter: blur(20px); }
 }
+/* Lengths, so what is inside the card gets them already worked out (the card is a container of its own). */
+@property --text-w { syntax: '<length>'; inherits: true; initial-value: 0px; }
+@property --text-h { syntax: '<length>'; inherits: true; initial-value: 0px; }
 @keyframes desk-in { from { opacity: 0.35; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 @keyframes desk-full { from { opacity: 0; } to { opacity: 1; } }

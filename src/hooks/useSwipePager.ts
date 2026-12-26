@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import type { RefObject } from 'react';
+import { isDesktop } from '../utils/desktop';
 import {
     FEED_SWIPE_DURATION_MS, FEED_SWIPE_MIN_DURATION_MS, FEED_SWIPE_FLICK_VELOCITY, FEED_SWIPE_DISTANCE_RATIO, SWIPE_SLOP_PX,
 } from '../config';
@@ -30,6 +31,28 @@ interface Drag {
  * `enabled` must be true only while the element is mounted.
  */
 export const useSwipePager = (ref: RefObject<HTMLElement | null>, enabled: boolean) => {
+    // Big screens: the post on screen stays when the feed changes height (full screen, a resized window). It kept its
+    // scroll in pixels, which in a taller feed is an earlier post, and that one played (owner 2026-12-27).
+    useEffect(() => {
+        const el = ref.current;
+        if (!enabled || !el) return;
+        let height = el.clientHeight;
+        let at = height ? Math.round(el.scrollTop / height) : 0;
+        const keep = () => {
+            const now = el.clientHeight;
+            if (!now || now === height) return false;
+            height = now;
+            if (isDesktop()) el.scrollTop = at * now;
+            return true;
+        };
+        // Before the feed's own handler, which reads the post from the scroll and the height.
+        const onScroll = (e: Event) => { if (e.target === el && !keep() && height) at = Math.round(el.scrollTop / height); };
+        window.addEventListener('scroll', onScroll, true);
+        const observer = new ResizeObserver(() => { keep(); });
+        observer.observe(el);
+        return () => { window.removeEventListener('scroll', onScroll, true); observer.disconnect(); };
+    }, [ref, enabled]);
+
     useEffect(() => {
         const el = ref.current as HTMLElement | null;
         if (!enabled || !el) return;

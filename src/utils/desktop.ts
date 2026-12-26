@@ -43,3 +43,5 @@ export const getPostOnScreen = () => onScreen;
 export const usePostOnScreen = () => useSyncExternalStore((l) => { listeners.add(l); return () => { listeners.delete(l); }; }, getPostOnScreen);
 /** The same, once, outside a component. */
 export const isDesktop = () => window.matchMedia(DESKTOP).matches;
+/** A panel opened now sits beside the page. */
+export const isPanelBeside = () => isDesktop() && window.matchMedia(BESIDE).matches;

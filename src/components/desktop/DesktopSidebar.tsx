@@ -5,7 +5,7 @@ import { signedInUser } from '../../services/atp';
 import { useStoreSetters } from '../../store/useAppStore';
 import { SIDEBAR_COMPACT, SIDEBAR_FULL } from './layout';
 
-type SidebarPlace = 'home' | 'notifications' | 'profile' | 'messages' | 'explore' | 'feeds' | 'trends' | 'people' | '';
+type SidebarPlace = 'home' | 'profile' | 'messages' | 'explore' | 'feeds' | 'trends' | 'people' | '';
 
 const GROUPS: { title?: string; rows: { id: string; label: string; icon: IconType }[] }[] = [
     { rows: [{ id: 'home', label: 'Home', icon: Icons.Home }, { id: 'notifications', label: 'Notifications', icon: Icons.Bell }] },
@@ -26,12 +26,14 @@ const DesktopSidebar: React.FC<{
     compact: boolean;
     onCompactChange: (compact: boolean) => void;
     place: SidebarPlace;
+    /** Its column is open: its row is lit too, beside the page's (both stay). */
+    isNotificationsOpen: boolean;
     user: User | null;
     unreadMessages: number;
     unreadNotifications: number;
     /** A row, 'new' (New post) or 'settings'. */
     onSelect: (id: string) => void;
-}> = ({ compact, onCompactChange, place, user, unreadMessages, unreadNotifications, onSelect }) => {
+}> = ({ compact, onCompactChange, place, isNotificationsOpen, user, unreadMessages, unreadNotifications, onSelect }) => {
     const { setIsAccountsOpen } = useStoreSetters();
     const me = user || signedInUser();
     const fade = `transition-opacity duration-200 ${compact ? 'opacity-0' : 'opacity-100'}`;
@@ -43,14 +45,16 @@ const DesktopSidebar: React.FC<{
     const row = (id: string, label: string, Icon: IconType) => {
         const n = count(id);
         const here = id === place;
+        const open = id === 'notifications' ? isNotificationsOpen : undefined;
         return (
             <button
                 key={id}
                 data-side-row={id}
                 aria-label={label}
                 aria-current={here ? 'page' : undefined}
+                aria-expanded={open}
                 onClick={() => onSelect(id)}
-                className={`group relative w-full h-[var(--row)] flex-shrink-0 flex items-center border-l-2 transition-colors hover:bg-white/10 ${here ? 'bg-white/[0.08] border-white/80 text-white' : 'border-transparent text-gray-300 hover:text-white'}`}
+                className={`group relative w-full h-[var(--row)] flex-shrink-0 flex items-center border-l-2 transition-colors hover:bg-white/10 ${here ? 'bg-white/[0.08] border-white/80 text-white' : open ? 'border-transparent bg-white/[0.05] text-white' : 'border-transparent text-gray-300 hover:text-white'}`}
             >
                 <span className="relative w-[58px] flex-shrink-0 flex justify-center">
                     <Icon size={18} strokeWidth={2} />

@@ -69,19 +69,30 @@ Fifth round (owner 2026-12-26):
 39. **Adding an account: the sign-in has the whole window** (`AddAccountScreen`), only an X; closing it goes back to the page it was opened from.
 40. **My feeds has the Library's small round buttons**: edit and side mode at the left, X at the right; Cancel / Save only while editing. In the Library the side mode button is at the left too. Phones keep Manage / Done.
 
+Sixth round (owner 2026-12-27):
+
+41. **A column at the right is closed only by another one** (or its own X / Escape): going to another page, or doing something in it, never does (`staysBeside` in `src/utils/sideMode.ts`). Also the comments: on a page with no post they stay with the last one's. Under 1000 px, where it lies over the page, it still closes.
+42. **Settings has the other drawers' header**: side mode button (and back) at the left, name in the middle, X at the right. As a column it stays open when an action opens something (Edit Profile…). Phones keep Done.
+43. **The Library's tabs are always centred** (equal sides, whatever buttons they have).
+44. **A video takes its own shape too, whole** (4:5, square, wide…); the ⋯ menu has no Fill / Fit here. With no shape declared, its first picture tells it before the post is reached.
+45. **The post always starts right under the feed pill**, whatever its shape. With no pill (`.post-tall`) it is centred.
+46. **The box changes shape together with the slide** of a thread or carousel, not after it (`STAGE_MOVE_MS`, 340 ms).
+47. **Full screen and a resized window keep the post**: `useSwipePager` puts the feed back on it before it is painted.
+48. **Discover's bands (Featured, Popular, Trending Topics)** leave no gap with the header, also while one pushes the other, and are solid. **The search gallery** has as many columns as fit.
+
 ## The frame
 
 - 12 px around everything. Panels have 28 px corners and a thin `white/10` border. Behind it all, the post on screen as a soft light (`PostGlow`: its small picture, blurred); it keeps the last one on pages with no post.
 - **Menu:** the account card (opens Accounts), Home, Notifications, then the side menu's groups, New post, Settings (its highlight is a rounded box: the menu's round corner is right under it). The row of the page on screen is marked. Tapping the row of the page you are on does what the dock does on a phone (up, refresh, first tab). On a short screen (a notebook's browser) the rows are lower, so all of them fit without scrolling. With only icons, the name shows beside the icon under the mouse.
 - **Right column (400 px to start with), one at a time:** comments, notifications, or a drawer in side mode (the Library, Settings, the composer, My feeds). Opening it narrows the page; the video goes on playing. None of them counts as an open drawer (`isAnyDrawerOpen`). A post opened from the Library leaves it open; another Library row of the menu changes its tab.
 - **Edges to drag** (`ColumnHandle`, a small grip in the gap): right column 350 px (the composer's rows need it) to whatever leaves the page 440 px; Messages' conversations. `SplitColumns` without a `label` has fixed columns (Trends, People). A double click goes back to the first size, ← → move it with the keyboard. Kept on the device (`skyreels_width_<id>`), the right column's shared by its three panels.
-- **Open comments follow the post on screen** (300 ms after it changes) and close when no post is on screen. They are one back step, whatever posts were seen meanwhile.
+- **Open comments follow the post on screen** (300 ms after it changes); on a page with no post they stay with the last one's (41). They are one back step, whatever posts were seen meanwhile.
 - Every other drawer (post menu, Share, Settings, the composer…) is the phone's 448 px sheet, centred. The composer is untouched: it also keeps its own timings and blurs (`data-phone-pace`).
 - Side swipes are off. The pages that aren't on screen are `inert`, so the Tab key can't slide to them. When the window changes size, the page on screen stays.
 
 ## A post
 
-- `PostStage` puts the phone's post (`FeedItem`'s own box) in a rounded card. **A photo: its own shape. A wide video: its shape. An upright video or a text post: 9:16** (in a thread, a text post keeps the last shape). The card never gets thinner than 0.45 nor wider than 2.6: a longer picture is whole with black beside it. The author and words are always over the picture, on a darker bottom of at least 210 px; opened words scroll inside the card (`data-post-words`). Between two photos of different shape the card grows or shrinks (240 ms).
+- `PostStage` puts the phone's post (`FeedItem`'s own box) in a rounded card. **A photo or video: its own shape. A text post: 16:10.** The card never gets thinner than 0.45 nor wider than 2.6: a longer picture is whole with black beside it. The author and words are always over the picture, on a darker bottom of at least 210 px; opened words scroll inside the card (`data-post-words`). Between two photos or thread posts of different shape the card grows or shrinks while the next one slides in (340 ms): `slide.to` in `useThreadSwipe` gives it the next shape at once, and a text post's words are laid out at their final size (`TextBox`, `.post-text`), so they are only uncovered.
 - The post's buttons are at its right, and above them the two arrows. A carousel or thread has ‹ › outside, › in that same column (`--arrow-y`); the buttons are in the same place with or without them. Where there is no room at both sides the card moves left.
 - **Mouse wheel: one notch, one post** (a trackpad's long push also counts as one). **Keys:** ↓ ↑ post, ← → photo of a carousel or post of a thread, space play / pause, M sound, F full screen, Escape closes what is open.
 - Over the card: only the dots of a carousel or thread, and the phone's own controls, and a full screen button that shows under the mouse.
@@ -92,7 +103,7 @@ Fifth round (owner 2026-12-26):
 - In side mode it doesn't count in `isAnyDrawerOpen`, doesn't pause the post, and can't be dragged closed. `useDesktopFrame` keeps one column at a time: the one just opened closes the others. The composer closed that way keeps what was written.
 - **The composer:** only where it is placed changes, plus the button beside Cancel (the owner wants nothing else of it touched). Its own sheets open inside the column.
 - **My feeds** stays open when a feed is chosen; pins and order are stored on Done of its Manage mode, or when it closes.
-- Going to another page from the menu closes the columns (not the composer), as before.
+- Going to another page leaves the columns open (41).
 
 ## Keyboard
 
@@ -161,6 +172,14 @@ Fifth round (owner 2026-12-26):
 - adding an account: the sign-in has the whole window, only an X; it goes back to where it was
 - a photo opened from the comments is as big as the window allows, with no edge to drag over it
 - My feeds has small round buttons: edit and side mode at the left, close at the right
+- full screen and a resized window stay on the same post
+- a video has its own shape, whole; every post starts right under the feed pill
+- in a thread the box changes shape together with the slide, and the words keep their size
+- Settings: side button at the left, name in the middle, X at the right; as a column it stays after an action
+- the Library keeps its tabs in the middle, whichever is chosen
+- Discover: nothing shows between the header and the bands while scrolling, in Feeds and in Trends
+- Search: the posts as a gallery use the whole width
+- the emoji drawer inside the composer as a column has round top corners
 - the notifications panel scrolls and its rows open
 - nothing goes on moving on a page out of sight
 - Trends and People in two columns of the same page: no edge to drag
@@ -169,7 +188,7 @@ Fifth round (owner 2026-12-26):
 - next / previous, the wheel and the arrow keys change post; a wide photo keeps its shape
 - a carousel moves with its arrows (outside the picture) and the keyboard
 - comments open beside the post, which goes on playing, and follow it to the next one
-- comments close with the post they belong to; only one panel at the right
+- a column stays open on every page, also its own post gone; only another column closes it
 - the pages of the menu; a resized window stays on its page
 - Discover: tabs with names and the search field always there
 - profile: tabs with names on top, more columns; a post opened there goes back to it

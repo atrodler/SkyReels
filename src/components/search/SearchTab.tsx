@@ -782,7 +782,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
             <div
                 data-section-header
                 onClick={onToggleCollapse ? handleToggle : undefined}
-                className={`sticky top-[52px] z-[40] bg-[#050505]/80 backdrop-blur-2xl border-b border-white/5 py-2.5 px-3 desk:px-5 flex items-center justify-between transition-all duration-300 ${onToggleCollapse ? 'cursor-pointer active:bg-[#111]/80' : ''}`}
+                className={`sticky top-[52px] desk:top-[51px] z-[40] bg-[#050505]/80 backdrop-blur-2xl border-b border-white/5 py-2.5 px-3 desk:px-5 flex items-center justify-between transition-all duration-300 ${onToggleCollapse ? 'cursor-pointer active:bg-[#111]/80' : ''}`}
             >
                 <div className="flex items-center gap-3">
                     <div className={`w-1 h-3.5 rounded-full ${accentClass}`} />
@@ -887,13 +887,13 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                             ref={searchResultsRef}
                             data-search-results
                             onScroll={handleSearchResultsScroll}
-                            className="space-y-1.5 px-3 desk:px-[max(12px,calc(50%-340px))] pb-20 overflow-y-auto no-scrollbar flex-1 scroll-container pt-[62px] scroll-pt-[60px] relative z-20 bg-[#050505]"
+                            className={`space-y-1.5 px-3 ${searchCategory === 'POSTS' && postsView === 'grid' ? 'desk:px-4' : 'desk:px-[max(12px,calc(50%-340px))]'} pb-20 overflow-y-auto no-scrollbar flex-1 scroll-container pt-[62px] scroll-pt-[60px] relative z-20 bg-[#050505]`}
                             style={{ overflowAnchor: 'none', transform: isSearchMode ? pullTransform('translateY(0px)') : 'translateY(0px)', transition: pullTransitionCss }}
                             {...pullTarget}
                             {...pullHandlers}
                         >
                             {searchCategory === 'POSTS' && postsView === 'grid' ? (
-                                <div data-search-grid className="grid grid-cols-3 desk:grid-cols-4 gap-1 desk:gap-2">
+                                <div data-search-grid className="grid grid-cols-3 desk:grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-1 desk:gap-2">
                                     {shownResults.map((r) => r.kind === 'post' && <PostTile key={`p:${r.post.uri}`} post={r.post} blurred={!!r.post.contentWarning} onOpen={() => openSearchPost(r.post)} />)}
                                 </div>
                             ) : shownResults.map((r) => r.kind === 'user'
@@ -990,11 +990,11 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                             <button className="px-6 py-2.5 bg-white/5 hover:bg-white/10 rounded-full font-bold text-[11px] text-white uppercase tracking-[0.2em] transition-colors">Try Again</button>
                         </div>
                     ) : (
-                        <div className="px-3 desk:px-0 desk:pt-[52px] pt-[60px] pb-2 space-y-2">
+                        <div className="px-3 desk:px-0 desk:pt-[52px] pt-[60px] pb-2 space-y-2 desk:space-y-0">
                             {feedsLoading ? (
                                 <div data-feeds-loading className="pt-24 flex justify-center"><Icons.Loader2 className="animate-spin text-blue-500" size={22} /></div>
                             ) : (<>
-                            <div className="animate-slide-up"><SectionHeader title="Featured" count={featuredFeeds.length} isCollapsed={!sectionVisibility.featured} onToggleCollapse={() => setSectionVisibility(prev => ({ ...prev, featured: !prev.featured }))} />{sectionVisibility.featured && <div className="space-y-1.5 mt-2 transition-all duration-300 desk:px-4 desk:grid desk:grid-cols-[repeat(auto-fill,minmax(340px,1fr))] desk:gap-2 desk:space-y-0">{featuredFeeds.map(f => <FeedCard key={f.id} feed={f} isAdded={isFeedSaved(f.uri)} onClick={() => onFeedClick?.(f)} onInfo={onFeedInfo} onToggleSave={onToggleSave} />)}</div>}</div>
+                            <div className="animate-slide-up"><SectionHeader title="Featured" count={featuredFeeds.length} isCollapsed={!sectionVisibility.featured} onToggleCollapse={() => setSectionVisibility(prev => ({ ...prev, featured: !prev.featured }))} />{sectionVisibility.featured && <div className="space-y-1.5 mt-2 transition-all duration-300 desk:px-4 desk:grid desk:grid-cols-[repeat(auto-fill,minmax(340px,1fr))] desk:gap-2 desk:space-y-0 desk:pb-3">{featuredFeeds.map(f => <FeedCard key={f.id} feed={f} isAdded={isFeedSaved(f.uri)} onClick={() => onFeedClick?.(f)} onInfo={onFeedInfo} onToggleSave={onToggleSave} />)}</div>}</div>
                             <div className="animate-slide-up" style={{ animationDelay: '0.1s' }}><SectionHeader title="Popular" count={popularFeeds.length} isCollapsed={!sectionVisibility.popular} onToggleCollapse={() => setSectionVisibility(prev => ({ ...prev, popular: !prev.popular }))} />{sectionVisibility.popular && <div className="space-y-1.5 mt-2 transition-all duration-300 desk:px-4 desk:grid desk:grid-cols-[repeat(auto-fill,minmax(340px,1fr))] desk:gap-2 desk:space-y-0">{popularFeeds.map(f => <FeedCard key={f.id} feed={f} isAdded={isFeedSaved(f.uri)} onClick={() => onFeedClick?.(f)} onInfo={onFeedInfo} onToggleSave={onToggleSave} />)}{moreFeedsCursor && <div className="py-8 flex justify-center"><Icons.Loader2 className={`animate-spin text-blue-500 ${isLoadingMoreFeeds ? 'opacity-100' : 'opacity-0'}`} size={20} /></div>}</div>}</div>
                             </>)}
                         </div>
@@ -1005,7 +1005,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                     (their pill goes below it). */}
                 {!isSearchMode && <RefreshIndicator pull={pull} isRefreshing={isRefreshing} pillFrom={52} />}
 
-                <div ref={trendsScrollRef} style={pullPaneStyle('TRENDS')} {...pullTarget} {...(activeTab === 'TRENDS' ? pullHandlers : {})} className={`absolute inset-0 scroll-pt-[100px] overflow-y-auto no-scrollbar pb-[85px] desk:pt-1.5 desk:px-4 bg-[#161618] desk:bg-transparent ${activeTab === 'TRENDS' ? 'z-10' : 'z-0 pointer-events-none'}`}>
+                <div ref={trendsScrollRef} style={pullPaneStyle('TRENDS')} {...pullTarget} {...(activeTab === 'TRENDS' ? pullHandlers : {})} className={`absolute inset-0 scroll-pt-[100px] overflow-y-auto no-scrollbar pb-[85px] desk:pr-4 bg-[#161618] desk:bg-transparent ${activeTab === 'TRENDS' ? 'z-10' : 'z-0 pointer-events-none'}`}>
                     <TrendsPane
                         pulse={networkPulse}
                         isLoading={isFetchingTrends}

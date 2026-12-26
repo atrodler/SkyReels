@@ -3,6 +3,7 @@ import type { RawPost, RawPostRecord } from '../services/mappers';
 import { getPostByUri, getReplyContext } from '../services/atp';
 import { markNewStep } from '../services/backNavigation';
 import { isDesktop } from '../utils/desktop';
+import { staysBeside } from '../utils/sideMode';
 import { setOpenedList } from '../utils/openedList';
 import { useStoreSetters, usePlayback } from '../store/useAppStore';
 
@@ -24,7 +25,8 @@ export function usePostOpeners({ scrollToPage, onUserClick }: {
     const { isUserPaused } = usePlayback();
 
     // Closing the panel together with what opens keeps it in the back history: back returns to it.
-    const closeNotificationsPanel = () => { setIsNotificationsOpen(false); setIsNotifDetailsOpen(false); if (!isUserPaused) setIsPaused(false); };
+    // As a column of a big screen it stays.
+    const closeNotificationsPanel = () => { if (!staysBeside('notifications')) setIsNotificationsOpen(false); setIsNotifDetailsOpen(false); if (!isUserPaused) setIsPaused(false); };
 
     /** A post opened on its own (profile grid, search, Library, a notification) starts playing, like a feed's
      *  post: the video autoplays instead of waiting paused for a tap (owner 2026-12-17). */

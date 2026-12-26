@@ -3,6 +3,8 @@ import { Post } from '../../types';
 export const FOCUS_EASE = 'cubic-bezier(0.32, 0.72, 0, 1)';
 /** How long a thread's post takes to slide into place after the finger lets go. */
 export const THREAD_SLIDE_MS = 300;
+/** Big screens: that slide, and the post's box taking the next one's shape with it (`.post-morph`, src/index.css). */
+export const STAGE_MOVE_MS = 340;
 /** A text post's words end this far above the post's bottom (+ bottomOffset): the author line and its margins. */
 export const TEXT_POST_BOTTOM = 76;
 /** …and this much higher for what goes between the author line and the words: the quoted post's card, a thin

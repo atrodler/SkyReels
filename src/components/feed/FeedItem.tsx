@@ -17,9 +17,10 @@ import { hapticLight } from '../../services/capacitor';
 import { recordView, HISTORY_SEEN_MS } from '../../utils/viewHistory';
 import { feedImageSrc } from '../../utils/imageSize';
 import TextPostCard from './TextPostCard';
-import { loadedSrcs, rememberPhoto } from './photoMemory';
+import { loadedSrcs, rememberPhoto, srcShapes } from './photoMemory';
 import { PeekPhoto } from './PeekPhoto';
-import { FOCUS_EASE, THREAD_SLIDE_MS, TEXT_POST_BOTTOM, quoteRoom, quotesWordsOnly } from './postLayout';
+import { TextBox } from '../desktop/TextBox';
+import { FOCUS_EASE, STAGE_MOVE_MS, THREAD_SLIDE_MS, TEXT_POST_BOTTOM, quoteRoom, quotesWordsOnly } from './postLayout';
 import { PostInfo } from './PostInfo';
 import { RepostConfirm } from './RepostConfirm';
 import { VideoTimeBar } from './VideoTimeBar';
@@ -27,6 +28,17 @@ import { SwipeHint, FocusAura, ThreadPill, ContentWarningCover, HeartBurst, Paus
 
 /** Big screens: a text post's card, and the widest it gets. */
 const TEXT_CARD_SHAPE = 1.6, TEXT_CARD_WIDTH = 1080;
+const stageLimits = (shape: number) => Math.min(2.6, Math.max(0.45, shape));
+/** Big screens: the shape of a post's card, told from its data (and from what has already loaded): its photo's (a
+ *  carousel's first or, coming back to it, last one), its video's, or a text post's. */
+const shapeOf = (p: Post, dir: 1 | -1) => {
+    if (!p.imageUrl && !p.videoUrl) return TEXT_CARD_SHAPE;
+    if (p.videoUrl) return stageLimits(p.aspectRatio || srcShapes.get(p.imageUrl) || 9 / 16);
+    const i = p.images && dir === -1 ? p.images.length - 1 : 0;
+    const declared = p.images ? p.imageRatios?.[i] : p.aspectRatio;
+    const src = p.images ? feedImageSrc(p.images[i], p.imageThumbs?.[i], declared, 'contain') : feedImageSrc(p.imageUrl, p.thumbUrl, declared, 'contain');
+    return stageLimits((src && srcShapes.get(src)) || declared || 1);
+};
 
 /** How long a post stays on screen before its author's profile is read ahead (the History waits as long). */
 const PROFILE_AHEAD_MS = 1500;
@@ -130,7 +142,7 @@ const FeedItem: React.FC<FeedItemProps> = ({
     const {
         thread, threadAt, shownPost, hasThreadPost, goThread, threadTouch, slide, setSlide, threadFromEnd,
         galleryIndex, setGalleryIndex, panTimesRef,
-    } = useThreadSwipe({ post: initialPost, isActive, enabled: !isStoryMode, containerRef, panRef, fallbackWidth: () => containerDimensions.width });
+    } = useThreadSwipe({ post: initialPost, isActive, enabled: !isStoryMode, containerRef, panRef, fallbackWidth: () => containerDimensions.width, stage: desktop });
     const activePost = isStoryMode ? (stories ? stories[currentStoryIndex] : null) : shownPost;
 
     const engagement = usePostEngagement(activePost, onQuoteClick);
@@ -189,7 +201,9 @@ const FeedItem: React.FC<FeedItemProps> = ({
     const wholePhoto = desktop && !isStoryMode && !!activePost && !activePost.videoUrl && !!activePost.imageUrl;
     // Full screen on a big screen is the whole window with only the media in it (owner 2026-12-25, docs/specs/desktop.md).
     const isWindowFull = desktop && isFocusLocked;
-    const fit: 'cover' | 'contain' = wholePhoto || isWindowFull || settings?.videoFit === 'contain' ? 'contain' : (objectFit as 'cover' | 'contain');
+    // A video too: its card has its shape, so nothing is cut (owner 2026-12-27).
+    const wholeMedia = wholePhoto || (desktop && !isStoryMode && !!activePost?.videoUrl);
+    const fit: 'cover' | 'contain' = wholeMedia || isWindowFull || settings?.videoFit === 'contain' ? 'contain' : (objectFit as 'cover' | 'contain');
     // The photo's small copy when it has enough pixels for this screen (utils/imageSize.ts): same look, less memory.
     const photoSrc = activePost && !activePost.videoUrl ? feedImageSrc(activePost.imageUrl, activePost.thumbUrl, activePost.aspectRatio, fit) : activePost?.imageUrl;
     // A picture already loaded in this visit (a thread's next post, seen beside it while sliding) is shown from the
@@ -244,6 +258,8 @@ const FeedItem: React.FC<FeedItemProps> = ({
     });
 
     const prevImageRef = useRef(activePost?.imageUrl);
+    /** The post `aspectRatio` was last set for. */
+    const shapedRef = useRef<string | null>(null);
     const storyElapsedTimeRef = useRef(0);
     const lastFrameTimeRef = useRef<number | null>(null);
 
@@ -262,8 +278,9 @@ const FeedItem: React.FC<FeedItemProps> = ({
     }, [isActive]);
 
     useEffect(() => {
-        // A whole photo is sized by CSS alone: measuring it would draw the post again on every step of a resize.
-        if (!containerRef.current || wholePhoto) return;
+        // On a big screen CSS alone sizes it (a text post measures its own box, TextBox): measuring it here would draw
+        // the post again on every step of a resize.
+        if (!containerRef.current || desktop) return;
         const observer = new ResizeObserver((entries) => {
             for (const entry of entries) {
                 setContainerDimensions({ width: entry.contentRect.width, height: entry.contentRect.height });
@@ -272,7 +289,7 @@ const FeedItem: React.FC<FeedItemProps> = ({
         observer.observe(containerRef.current);
         return () => observer.disconnect();
         // Again once the post is drawn: before that there is no element to measure.
-    }, [!!activePost, desktop, wholePhoto]);
+    }, [!!activePost, desktop]);
 
     // Before the post is painted (a layout effect): a thread's next photo, already loaded beside it while sliding,
     // must not be drawn hidden or at the last post's shape for a frame and fade in again — it "blinked" (owner 2026-12-17).
@@ -283,12 +300,23 @@ const FeedItem: React.FC<FeedItemProps> = ({
         // A photo already loaded (from the cache, before this ran) keeps the shape it was read with.
         const shown = panRef.current;
         const loadedShape = shown?.complete && shown.naturalWidth && shown.src === photoSrc ? shown.naturalWidth / shown.naturalHeight : null;
-        setAspectRatio(loadedShape || activePost.aspectRatio || null);
+        shapedRef.current = activePost.id;
+        setAspectRatio(loadedShape || (desktop && activePost.images ? shapeOf(activePost, threadFromEnd ? -1 : 1) : activePost.aspectRatio) || null);
         if (activePost.imageUrl !== prevImageRef.current) {
             setImageLoaded(!!photoSrc && loadedSrcs.has(photoSrc));
             prevImageRef.current = activePost.imageUrl;
         }
     }, [activePost?.id]);
+
+    // Big screens: a video with no declared shape has its first picture's, known before it is reached.
+    const shapelessCover = desktop && activePost?.videoUrl && !activePost.aspectRatio ? activePost.imageUrl : undefined;
+    useEffect(() => {
+        if (!shapelessCover || srcShapes.has(shapelessCover)) return;
+        const img = new Image();
+        img.onload = () => { rememberPhoto(img); setAspectRatio((now) => now ?? srcShapes.get(shapelessCover) ?? null); };
+        img.src = shapelessCover;
+        return () => { img.onload = null; };
+    }, [shapelessCover]);
 
     // ── Stories (the ⚡ menu; Bluesky has none today; kept for now, owner 2026-12-14) ──
     useEffect(() => {
@@ -485,18 +513,20 @@ const FeedItem: React.FC<FeedItemProps> = ({
 
     const focusTransition = `all 600ms ${FOCUS_EASE}`;
 
-    // Big screens: the card has its picture's own shape; an upright video the phone's 9:16; a text post is always wide,
-    // also in a thread (owner 2026-12-26: it reads better). The author and words
-    // are always over it (owner 2026-12-25), so it never gets too thin for them: a very long picture has black at its sides.
-    const pictureShape = aspectRatio || activePost.aspectRatio || 1;
-    const stageShape = isTextOnly ? TEXT_CARD_SHAPE
-        : wholePhoto ? Math.min(2.6, Math.max(0.45, pictureShape))
-        : (activePost.aspectRatio || aspectRatio || 0) > 1.05 ? Math.min(activePost.aspectRatio || aspectRatio || 0, 2.6) : 9 / 16;
+    // Big screens: the card has its photo's or video's own shape; a text post is always wide, also in a thread (owner
+    // 2026-12-26: it reads better). The author and words are always over it (owner 2026-12-25), so it never gets too
+    // thin for them: a very long picture has black at its sides. While a thread slides it already takes the next one's.
+    const nextUp = desktop && slide.to && thread ? thread.posts[threadAt + slide.to] : null;
+    const stageShape = nextUp ? shapeOf(nextUp, slide.to!)
+        : !isTextOnly && shapedRef.current === activePost.id && aspectRatio ? stageLimits(aspectRatio) : shapeOf(activePost, threadFromEnd ? -1 : 1);
+    const isWideText = nextUp ? !nextUp.imageUrl && !nextUp.videoUrl : isTextOnly;
 
     /** A text post's middle (also a thread's neighbour post): its words as big as fit, in the style chosen in
      *  Settings (owner 2026-12-15, docs/specs/feed.md "Text-only posts"). Under them: the author line, and the
      *  quoted post's card when it quotes one. */
-    const textCard = (p: Post, live: boolean) => (
+    const textCard = (p: Post, live: boolean) => desktop
+        ? <TextBox>{(w, h) => words(p, live, w, h)}</TextBox> : words(p, live, containerDimensions.width, containerDimensions.height);
+    const words = (p: Post, live: boolean, width: number, height: number) => (
         <TextPostCard
             post={quotesWordsOnly(p) ? { ...p, text: p.quotedPost!.text, facets: p.quotedPost!.facets, langs: p.quotedPost!.langs, tags: p.quotedPost!.tags } : p}
             live={live}
@@ -506,19 +536,21 @@ const FeedItem: React.FC<FeedItemProps> = ({
             textSize={settings?.textSize ?? 'fill'}
             lineSpacing={settings?.textLineSpacing ?? 'normal'}
             background={settings?.textBackground}
-            width={containerDimensions.width}
-            height={containerDimensions.height}
+            width={width}
+            height={height}
             bottom={TEXT_POST_BOTTOM + bottomOffset + quoteRoom(p)}
-            focus={!live || !isFocused ? null : desktop ? { w: containerDimensions.width, h: containerDimensions.height } : focusSize()}
+            focus={!live || !isFocused ? null : desktop ? { w: width, h: height } : focusSize()}
             onHandleClick={live ? handleInTextHandleClick : undefined}
             onTagClick={live ? handleInTextTagClick : undefined}
         />
     );
-    const slideTransition = slide.animate ? `transform ${THREAD_SLIDE_MS}ms ${FOCUS_EASE}` : 'none';
+    const slideTransition = slide.animate ? `transform ${desktop ? STAGE_MOVE_MS : THREAD_SLIDE_MS}ms ${FOCUS_EASE}` : 'none';
     // Only while a thread slides: at rest the middle has no transform at all. On Android a video inside a
     // transformed layer stopped drawing (it froze, then wouldn't play) and the full screen card flickered and
     // showed see-through patches (owner 2026-12-16).
-    const sliding = slide.x !== 0 || slide.animate;
+    const sliding = slide.x !== 0 || slide.animate || !!slide.ready;
+    /** Where the post `dir` places from this one goes. By parts of the box where it changes width meanwhile. */
+    const slideTo = (dir: number) => slide.to ? `translateX(${(dir - slide.to) * 100}%)` : dir ? `translateX(calc(${dir * 100}% + ${slide.x}px))` : `translateX(${slide.x}px)`;
     /** A thread's previous / next post beside this one while it slides: only its middle (photo, video's first frame,
      *  or text card), as it will show once it settles — the same picture, so it is already loaded then. */
     const threadPeek = (p: Post, dir: 1 | -1) => {
@@ -595,7 +627,7 @@ const FeedItem: React.FC<FeedItemProps> = ({
                 ref={panRef}
                 src={photoSrc}
                 alt={activePost.imageAlts?.[0] || `Post by ${activePost.author.displayName}`}
-                loading={isActive ? "eager" : "lazy"}
+                loading={isActive || desktop ? "eager" : "lazy"}
                 className={`pointer-events-none block w-full h-full transition-opacity duration-200 ${photoShown ? 'opacity-100' : 'opacity-0'} object-${fit} ${photoFrame.pans ? 'photo-pan' : ''}`}
                 // The slow pan moves the photo (a transform, not object-position: no redraw per frame).
                 style={{ ['--pan' as string]: photoFrame.pan, animationPlayState: isActive && !isFocused ? 'running' : 'paused', animationDelay: `${-(panTimesRef.current.get(activePost.id) ?? 0)}ms` }}
@@ -672,13 +704,13 @@ const FeedItem: React.FC<FeedItemProps> = ({
                         {/* A thread's neighbour posts, beside this one while it slides (only their middle). */}
                         {thread && thread.posts.length > 1 && isActive && ([-1, 1] as const).map((dir) => hasThreadPost(dir) && (
                             <div key={`${thread.posts[threadAt + dir].id}`} aria-hidden="true" data-thread-peek={dir} className="absolute inset-0 flex items-center justify-center pointer-events-none overflow-hidden"
-                                style={sliding ? { transform: `translateX(calc(${dir * 100}% + ${slide.x}px))`, transition: slideTransition } : { left: `${dir * 100}%`, right: `${-dir * 100}%` }}>
+                                style={sliding ? { transform: slideTo(dir), transition: slideTransition } : { left: `${dir * 100}%`, right: `${-dir * 100}%` }}>
                                 {threadPeek(thread.posts[threadAt + dir], dir)}
                             </div>
                         ))}
                         {/* Clipped at its edges in a thread (owner 2026-12-16): a photo wider than the screen pans
                             inside it, and while sliding to the next post the rest of it showed, moving on its own. */}
-                        <div data-thread-slide className={`absolute inset-0 flex items-center justify-center ${thread ? 'overflow-hidden' : ''}`} style={thread && sliding ? { transform: `translateX(${slide.x}px)`, transition: slideTransition } : undefined}
+                        <div data-thread-slide className={`absolute inset-0 flex items-center justify-center ${thread ? 'overflow-hidden' : ''}`} style={thread && sliding ? { transform: slideTo(0), transition: slideTransition } : undefined}
                             onTransitionEnd={(e) => { if (e.target === e.currentTarget && slide.x === 0 && slide.animate) setSlide({ x: 0, animate: false }); }}>
                             {media}
                         </div>
@@ -731,7 +763,7 @@ const FeedItem: React.FC<FeedItemProps> = ({
         </div>
     );
     return desktop
-        ? <PostStage shape={stageShape} maxWidth={isTextOnly ? TEXT_CARD_WIDTH : undefined} isActive={isActive} actions={actions} stepRef={stageStepRef}
+        ? <PostStage shape={stageShape} maxWidth={isWideText ? TEXT_CARD_WIDTH : undefined} isActive={isActive} actions={actions} stepRef={stageStepRef}
             side={photoCount > 1 || (thread && thread.posts.length > 1) ? { canGo: canGoSide, onGo: goSide } : undefined}>{card}</PostStage>
         : card;
 };

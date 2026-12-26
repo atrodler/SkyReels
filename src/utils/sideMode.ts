@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { useDesktop } from './desktop';
+import { isPanelBeside, useDesktop } from './desktop';
 
 /**
  * Big screens (docs/specs/desktop.md): the drawers that can also be a column at the right, beside the page, and which
@@ -31,4 +31,7 @@ export const useSideModes = (): Modes => {
     const now = useSyncExternalStore((l) => { listeners.add(l); return () => { listeners.delete(l); }; }, () => modes);
     return useDesktop() ? now : NONE;
 };
+/** Whether it is, now, a column beside the page: going to another page or doing something in it doesn't close it
+ *  (owner 2026-12-27). Outside a component. */
+export const staysBeside = (id: SideDrawer | 'comments' | 'notifications') => isPanelBeside() && (id === 'comments' || id === 'notifications' || modes[id]);
 export const useSideMode = (id: SideDrawer) => useSideModes()[id];

@@ -160,7 +160,7 @@ const EmojiDrawer: React.FC<EmojiDrawerProps> = ({ isOpen, onClose, onSelectEmoj
                     creating the iOS frosted-glass translucency effect.           */}
                 <div
                     ref={headerRef}
-                    className="absolute -top-px left-0 right-0 z-20 border-b border-white/[0.08]"
+                    className="absolute -top-px left-0 right-0 z-20 desk:rounded-t-[35px] border-b border-white/[0.08]"
                     style={{ backgroundColor: 'rgba(18,18,18,0.72)', backdropFilter: 'blur(28px) saturate(180%)', WebkitBackdropFilter: 'blur(28px) saturate(180%)' }}
                 >
                     {/* Pull Indicator */}

@@ -5,6 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import type { BskyPreferences, AppBskyActorDefs } from '@atproto/api';
 import { useOpeningSlide } from '../../hooks/useOpeningSlide';
 import { useSideMode } from '../../utils/sideMode';
+import { useDesktop } from '../../utils/desktop';
 import SideModeButton from '../shared/SideModeButton';
 import { useSheetDrag } from '../../hooks/useSheetDrag';
 import { useBackState } from '../../hooks/useBackState';
@@ -56,6 +57,8 @@ interface SettingSection { id: string; title: string; icon: string; items: Setti
 
 type Page = 'main' | 'labels' | 'labelers' | 'mutedWords' | 'hiddenPosts' | 'mutedAccounts' | 'blockedAccounts' | 'modLists' | 'subscriptions' | 'push' | 'inApp' | 'interests' | 'languages' | 'textPosts' | 'textFont' | 'birthday' | 'twoFactor' | 'appState'
     | 'handle' | 'email' | 'password' | 'appPasswords' | 'deactivate' | 'deleteAccount' | 'chatData';
+/** Big screens' header buttons, like the Library's. */
+const ROUND = 'no-drag w-9 h-9 flex-shrink-0 rounded-full bg-white/5 border border-white/10 flex items-center justify-center text-zinc-300 hover:text-white hover:bg-white/10 active:scale-90 transition-all';
 const PAGE_TITLES: Record<Page, string> = {
     main: 'Settings',
     labels: 'Content Filters',
@@ -454,6 +457,7 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
         return () => clearTimeout(timeout);
     }, [isOpen, setSettingsPage]);
     useOpeningSlide(isOpen && isRendered, isAnimating, setIsAnimating);
+    const desktop = useDesktop();
     const side = useSideMode('settings');
     useSheetDrag(drawerRef, isRendered && !side, onClose);
 
@@ -783,7 +787,17 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
                 <div className="flex-shrink-0 pt-2.5 pb-2 px-4 z-20 border-b border-white/5 rounded-t-[36px]">
                     <div data-sheet-grip className="w-10 h-1 bg-white/20 rounded-full mx-auto mb-3" />
 
-                    <div className="flex items-center justify-between mb-3 px-1">
+                    {desktop ? (
+                        // Equal sides, so the title is always centred; the same buttons as the other drawers (owner 2026-12-27).
+                        <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 h-10 mb-2">
+                            <div className="flex items-center gap-1.5">
+                                {page !== 'main' && <button onClick={goUp} aria-label="Back to settings" className={ROUND}><Icons.ChevronLeft size={18} /></button>}
+                                <SideModeButton id="settings" className="desk:w-9 desk:h-9" />
+                            </div>
+                            <h2 className="text-[15px] font-black text-white tracking-tight truncate">{PAGE_TITLES[page]}</h2>
+                            <button onClick={onClose} aria-label="Close" className={`${ROUND} justify-self-end`}><Icons.X size={17} /></button>
+                        </div>
+                    ) : <div className="flex items-center justify-between mb-3 px-1">
                         <div className="flex items-center gap-1.5 min-w-0">
                             {page !== 'main' && (
                                 <button onClick={goUp} aria-label="Back to settings" className="no-drag -ml-1.5 w-7 h-7 rounded-full flex items-center justify-center text-gray-300 hover:text-white hover:bg-white/10">
@@ -792,14 +806,13 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
                             )}
                             <h2 className="text-[17px] font-black text-white tracking-tight leading-none pl-1 truncate">{PAGE_TITLES[page]}</h2>
                         </div>
-                        <SideModeButton id="settings" className="ml-auto mr-2 -my-1" />
                         <button
                             onClick={onClose}
                             className="bg-white text-black text-[10px] font-black uppercase tracking-wider px-3.5 py-1.5 rounded-full hover:bg-gray-200 transition-all shadow-lg active:scale-95 no-drag"
                         >
                             Done
                         </button>
-                    </div>
+                    </div>}
 
                     {page === 'main' && (
                         <div className="relative group no-drag mb-2">
