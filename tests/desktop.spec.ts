@@ -202,9 +202,8 @@ test('full screen: the buttons work there; the comments leave it', async ({ page
   await expect(full).toHaveCount(0);
   await expect(panel(page)).toBeInViewport();
   // Open from before, it waits hidden: its button shows it again.
-  await page.waitForTimeout(600); // the browser's own full screen takes a moment to end
   await page.keyboard.press('f');
-  await expect(panel(page)).toBeHidden();
+  await expect(panel(page).locator('[data-side-panel]')).toBeHidden();
   await openComments(page);
   await expect(full).toHaveCount(0);
   await expect(panel(page)).toBeInViewport();
