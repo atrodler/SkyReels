@@ -504,6 +504,9 @@
   /* So what floats over photos and text is nearly solid instead, to be read as well as with the blur. */
   :is(.bg-black\/45, .bg-black\/50, .bg-black\/55, .bg-black\/60, .bg-black\/70, .bg-black\/40)[class*='backdrop-blur']:not(.inset-0, [data-phone-pace] *) { background-color: rgb(9 11 13 / 0.88); }
   :is(.bg-\[\#0a0a0a\]\/60, .bg-\[\#0a0a0a\]\/75, .bg-\[\#0a0a0a\]\/80, .bg-\[\#0a0a0a\]\/85, .bg-\[\#050505\]\/80, .bg-\[\#121212\]\/80, .bg-\[\#141414\]\/80)[class*='backdrop-blur']:not([data-phone-pace] *) { background-color: rgb(10 12 14 / 0.96); }
+  /* Going through a prompt with the arrow keys (hooks/usePromptKeys.ts): the ring inside, so no box cuts it. */
+  [data-with-keys] :focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
+  [data-with-keys] :focus-visible:not([class*="bg-"]) { background-color: rgb(255 255 255 / 0.1); }
   /* The emoji drawer: about 1,900 emojis. Solid (its header and names, in EmojiDrawer.tsx, too) instead of blurred (behind it a video plays: each blur was worked out
    * again on every frame), the rows out of sight are not drawn, and the one under the pointer is only lit. */
   [data-emoji-veil][class] { background-color: rgb(0 0 0 / 0.72); backdrop-filter: none; }

@@ -22,7 +22,12 @@ import { PeekPhoto } from './PeekPhoto';
 import { TextBox } from '../desktop/TextBox';
 import { FOCUS_EASE, STAGE_MOVE_MS, THREAD_SLIDE_MS, TEXT_POST_BOTTOM, quoteRoom, quotesWordsOnly } from './postLayout';
 import { PostInfo } from './PostInfo';
+import { useAppActions } from '../../store/appContext';
 import { RepostConfirm } from './RepostConfirm';
+import { FeedbackFace, FACE_MS, pickFace, type Feedback } from './FeedbackFace';
+import { askFeedFor, feedTakesFeedback } from '../../services/feedFeedback';
+import { notify } from '../../services/notices';
+import { agent } from '../../services/atp';
 import { VideoTimeBar } from './VideoTimeBar';
 import { SwipeHint, FocusAura, ThreadPill, ContentWarningCover, HeartBurst, PausedControls } from './PostOverlays';
 
@@ -148,6 +153,8 @@ const FeedItem: React.FC<FeedItemProps> = ({
     const engagement = usePostEngagement(activePost, onQuoteClick);
 
     const [showHeartAnimation, setShowHeartAnimation] = useState(false);
+    const [feedbackFace, setFeedbackFace] = useState<Feedback | null>(null);
+    const { hidePost } = useAppActions();
     const [imageLoaded, setImageLoaded] = useState(false);
     const [aspectRatio, setAspectRatio] = useState<number | null>(null);
     const [showTutorial, setShowTutorial] = useState(false);
@@ -244,9 +251,12 @@ const FeedItem: React.FC<FeedItemProps> = ({
     const handleDoubleTapLike = () => {
         if (!activePost) return;
         hapticLight();
+        showHeart();
+        engagement.likeOnDoubleTap();
+    };
+    const showHeart = () => {
         setShowHeartAnimation(true);
         setTimeout(() => setShowHeartAnimation(false), 1000);
-        engagement.likeOnDoubleTap();
     };
     const { isHolding, pendingPause, pressHandlers } = usePostPress({
         isActive, isPaused, isFocusLocked,
@@ -436,7 +446,22 @@ const FeedItem: React.FC<FeedItemProps> = ({
     const togglePauseHere = () => { if (activePost?.videoUrl || isTextOnly) onTogglePause(); };
     const press = {
         goSide, togglePauseHere,
-        like: engagement.handleToggleLike,
+        // The heart as with a double click; taking a like back has none.
+        like: () => { if (!engagement.liked) showHeart(); engagement.handleToggleLike(); },
+        feedback: async (kind: Feedback['kind']) => {
+            if (!activePost || feedbackFace) return;
+            // The same rule as in the post menu: only a feed that listens, never one's own post.
+            if (activePost.author.id === agent.did || !(await feedTakesFeedback(activePost.feedOrigin).catch(() => false))) {
+                notify(activePost.author.id === agent.did ? 'It isn\'t for your own posts' : 'This feed isn\'t taking “more / less like this”', 'CircleAlert');
+                return;
+            }
+            askFeedFor(kind, activePost);
+            setFeedbackFace(pickFace(kind));
+            setTimeout(() => {
+                setFeedbackFace(null);
+                if (kind === 'less') hidePost(activePost.id);
+            }, FACE_MS);
+        },
         comments: () => { if (activePost) onCommentClick(activePost); },
         repost: () => { if (engagement.showRepostConfirmation) engagement.closeRepostConfirmation(); else engagement.handleToggleRepost(); },
         share: () => { if (activePost) onShareClick(activePost); },
@@ -456,6 +481,7 @@ const FeedItem: React.FC<FeedItemProps> = ({
             repost: () => controlsRef.current.repost(),
             share: () => controlsRef.current.share(),
             menu: () => controlsRef.current.menu(),
+            feedback: (kind: Feedback['kind']) => { void controlsRef.current.feedback(kind); },
         };
         setPostOnScreen(me);
         return () => { if (getPostOnScreen() === me) setPostOnScreen(null); };
@@ -731,6 +757,7 @@ const FeedItem: React.FC<FeedItemProps> = ({
             {isCoveredByWarning && <ContentWarningCover warning={activePost.contentWarning!} onShow={() => setRevealedWarningFor(activePost.id)} />}
 
             {showHeartAnimation && <HeartBurst />}
+            {feedbackFace && <FeedbackFace {...feedbackFace} className="inset-0 items-center z-30" />}
 
             {/* Not over a text post's words (they end above the author line; the shade greyed their last lines). */}
             {/* The bottom shade, one and the same on every post, text posts too (owner 2026-12-17: the shorter one

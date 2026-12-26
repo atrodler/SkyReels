@@ -111,6 +111,13 @@ export const sendFeedInteraction = (postUri: string, event: FeedEvent, origin = 
     if (!timer) timer = setTimeout(() => { timer = null; void flushFeedFeedback(); }, FEEDBACK_FLUSH_MS);
 };
 
+/** "Show more / less like this" about a post, sent at once. */
+export const askFeedFor = (kind: 'more' | 'less', post: { uri?: string; feedOrigin?: FeedOrigin }) => {
+    if (!post.uri || !post.feedOrigin) return;
+    sendFeedInteraction(post.uri, kind === 'more' ? 'requestMore' : 'requestLess', post.feedOrigin);
+    void flushFeedFeedback();
+};
+
 /** Whether "Show more / less like this" reaches the feed that served this post (only feeds
  *  that accept interactions; never Following, a profile or search). */
 export const feedTakesFeedback = async (origin?: FeedOrigin) => {

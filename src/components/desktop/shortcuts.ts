@@ -2,8 +2,9 @@
  * The keyboard shortcuts of big screens (docs/specs/desktop.md): the only list of them. `useDesktopKeys` obeys it and
  * `ShortcutsDialog` (Shift + ?) shows it. `keys`: what is pressed, as the browser names it in lower case; two with a
  * space between are pressed one after the other. `also`: another key for the same.
+ * `told`: only listed; something else obeys it (usePromptKeys, useEscapeKey).
  */
-export interface Shortcut { id: string; keys: string; also?: string; label: string }
+export interface Shortcut { id: string; keys: string; also?: string; label: string; told?: true }
 export const SHORTCUTS: { title: string; rows: Shortcut[] }[] = [
     { title: 'The post', rows: [
         { id: 'post:next', keys: 'arrowdown', also: 'j', label: 'Next post' },
@@ -14,12 +15,19 @@ export const SHORTCUTS: { title: string; rows: Shortcut[] }[] = [
         { id: 'sound', keys: 'm', label: 'Sound on / off' },
         { id: 'full', keys: 'f', label: 'Full screen' },
         { id: 'post:like', keys: 'l', label: 'Like' },
+        { id: 'post:more', keys: '+', also: '=', label: 'Show more like this' },
+        { id: 'post:less', keys: '-', label: 'Show less like this' },
         { id: 'post:comments', keys: 'c', label: 'Comments' },
         { id: 'post:repost', keys: 'r', label: 'Repost or quote' },
         { id: 'post:share', keys: 's', label: 'Share' },
         { id: 'post:save', keys: 'b', label: 'Save' },
         { id: 'post:author', keys: 'u', label: 'Its author' },
-        { id: 'post:menu', keys: '.', label: 'More options' },
+        { id: 'post:menu', keys: '.', label: 'Menu (three dots)' },
+    ] },
+    { title: 'In a menu', rows: [
+        { id: 'move', keys: 'arrows', label: 'Move through it', told: true },
+        { id: 'choose', keys: 'enter', label: 'Choose', told: true },
+        { id: 'close', keys: 'escape', label: 'Close what is on top', told: true },
     ] },
     { title: 'Go to', rows: [
         { id: 'home', keys: 'g h', label: 'Home' },
@@ -45,6 +53,5 @@ export const SHORTCUTS: { title: string; rows: Shortcut[] }[] = [
         { id: 'accounts', keys: 'a', label: 'Accounts' },
         { id: 'menu', keys: 'w', label: 'Menu with names / only icons' },
         { id: 'help', keys: '?', label: 'These shortcuts' },
-        { id: 'close', keys: 'escape', label: 'Close what is on top' },
     ] },
 ];

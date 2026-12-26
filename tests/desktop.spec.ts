@@ -874,6 +874,9 @@ test('Shift + ? lists the shortcuts; the keys open what they say, not while writ
   await expect(page.locator('[role="dialog"][aria-modal="true"]').first()).toBeInViewport();
   await page.keyboard.press('Escape');
   await expect(page.locator('[role="dialog"][aria-modal="true"]')).toHaveCount(0);
+  // Enter and an arrow with nothing open: Enter is only for menus.
+  await page.keyboard.press('Enter');
+  await expect(row(page, 'home')).toHaveAttribute('aria-current', 'page');
   // What opens, and the places.
   await page.keyboard.press(',');
   await expect(page.getByRole('dialog', { name: 'Settings' })).toBeInViewport();
@@ -1176,4 +1179,114 @@ test('Search: the gallery asks for more posts while there is empty room under it
   await results.evaluate((el) => el.scrollTo(0, el.scrollHeight));
   await page.waitForTimeout(2500);
   expect(asked.filter((c) => c === '5').length).toBeLessThan(5);
+});
+
+const shownPost = (page: Page) => page.evaluate(() => { const feed = document.querySelector('[data-post-stage] [data-active]')!.closest('.snap-y')!; return Math.round(feed.scrollTop / feed.clientHeight); });
+const focused = (page: Page) => page.evaluate(() => (document.activeElement?.getAttribute('aria-label') || document.activeElement?.textContent || '').trim());
+
+test('L shows the heart; + and - show their faces over the post and reach the feed', async ({ page }) => {
+  const { state } = await mockBluesky(page, { trueShapes: true });
+  await page.goto('/');
+  await expect(activePost(page).getByText('A portrait photo with a caption')).toBeVisible();
+  await page.waitForTimeout(1200);
+  const heart = activeStage(page).locator('.animate-heart-beat');
+  await page.keyboard.press('l');
+  await expect(heart).toBeVisible();
+  await expect(heart).toHaveCount(0);
+  // Taking it back has no heart.
+  await page.keyboard.press('l');
+  await page.waitForTimeout(150);
+  await expect(heart).toHaveCount(0);
+  const events = () => state.writes.filter((w) => w.method === 'app.bsky.feed.sendInteractions').flatMap((w) => (w.body as { interactions: { event: string }[] }).interactions.map((i) => i.event.split('#')[1]));
+  await page.keyboard.press('+');
+  await expect(activeStage(page).locator('[data-feedback-face="more"]')).toBeInViewport();
+  await expect.poll(events).toContain('requestMore');
+  await expect(page.locator('[data-feedback-face]')).toHaveCount(0);
+  await expect(activePost(page).getByText('A portrait photo with a caption')).toBeVisible();
+  await page.keyboard.press('-');
+  await expect(activeStage(page).locator('[data-feedback-face="less"]')).toBeInViewport();
+  await expect.poll(events).toContain('requestLess');
+  // As in the menu, the post leaves.
+  await expect(activePost(page).getByText('A landscape photo.')).toBeVisible();
+  // A feed that doesn't listen (Following): it says so, and nothing is shown or sent.
+  await page.getByRole('button', { name: 'Following', exact: true }).first().click();
+  await page.waitForTimeout(1500);
+  await page.keyboard.press('+');
+  await expect(page.getByText(/This feed isn't taking|It isn't for your own posts/)).toBeVisible();
+  await expect(page.locator('[data-feedback-face]')).toHaveCount(0);
+});
+
+test('what a key opens is gone through with the arrows; the feed waits until it is closed', async ({ page }) => {
+  await mockBluesky(page, { trueShapes: true });
+  await page.goto('/');
+  await expect(activePost(page).getByText('A portrait photo with a caption')).toBeVisible();
+  await page.waitForTimeout(1200);
+  const start = await shownPost(page);
+  const press = async (...keys: string[]) => { for (const k of keys) await page.keyboard.press(k); };
+  // Repost or Quote.
+  await press('r');
+  await expect.poll(() => focused(page)).toBe('Repost');
+  await press('ArrowDown');
+  expect(await focused(page)).toBe('Quote Post');
+  await press('ArrowDown', 'ArrowDown', 'ArrowRight', 'j');
+  expect(await focused(page)).toBe('Cancel');
+  await press('ArrowUp');
+  expect(await focused(page)).toBe('Quote Post');
+  await page.waitForTimeout(500);
+  expect(await shownPost(page)).toBe(start);
+  await press('Escape');
+  await expect(page.getByText('Repost or Quote')).toHaveCount(0);
+  await press('ArrowDown');
+  await expect.poll(() => shownPost(page)).toBe(start + 1);
+  await page.waitForTimeout(700);
+  await press('ArrowUp');
+  await expect.poll(() => shownPost(page)).toBe(start);
+  await page.waitForTimeout(700);
+  // The three-dot menu.
+  const menu = page.getByRole('dialog', { name: 'Post options' });
+  await press('.');
+  await expect.poll(() => focused(page)).toBe('Save');
+  await press('ArrowRight');
+  expect(await focused(page)).toBe('Translate');
+  await press('ArrowLeft', 'ArrowDown', 'ArrowDown');
+  expect(await focused(page)).toBe('Show more like this');
+  await press('ArrowRight');
+  expect(await focused(page)).toBe('Show less like this');
+  for (let i = 0; i < 9; i++) await press('ArrowDown');
+  expect(await focused(page)).toBe('Report post');
+  // Only the menu moves, never the page behind it.
+  expect(await page.evaluate(() => [...document.querySelectorAll('.overflow-hidden')].filter((el) => el.scrollTop && el.contains(document.querySelector('[data-sidebar]'))).length)).toBe(0);
+  expect((await page.locator('[data-sidebar]').boundingBox())!.y).toBe(12);
+  // Enter chooses, and what it opens is gone through too.
+  await press('Enter');
+  const report = page.getByRole('dialog', { name: /report/i });
+  await expect(report).toBeInViewport();
+  await expect.poll(() => report.evaluate((el) => el.contains(document.activeElement))).toBe(true);
+  await press('Escape');
+  await expect(report).toHaveCount(0);
+  // Closed with Escape, the feed answers at once; closed with the mouse, too.
+  await press('.');
+  await expect.poll(() => focused(page)).toBe('Save');
+  expect(await shownPost(page)).toBe(start);
+  await press('Escape', 'ArrowDown');
+  await expect.poll(() => shownPost(page)).toBe(start + 1);
+  await page.waitForTimeout(700);
+  await press('.');
+  await expect(menu).toBeInViewport();
+  await page.waitForTimeout(500);
+  await page.mouse.click(1300, 200);
+  await press('ArrowUp');
+  await expect.poll(() => shownPost(page)).toBe(start);
+  await page.waitForTimeout(700);
+  // Share, the author's card, the accounts.
+  for (const key of ['s', 'u', 'a']) {
+    await press(key);
+    await expect.poll(() => page.evaluate(() => !!document.activeElement?.closest('[data-with-keys]')), key).toBe(true);
+    const was = await focused(page);
+    await press('ArrowDown', 'ArrowDown');
+    expect(await focused(page), key).not.toBe(was);
+    await press('Escape');
+    await page.waitForTimeout(600);
+  }
+  expect(await shownPost(page)).toBe(start);
 });

@@ -1,4 +1,4 @@
-import { useDesktop } from '../../utils/desktop';
+import { isDesktop, useDesktop } from '../../utils/desktop';
 import React, { useState, useEffect, useRef } from 'react';
 import { openTranslation } from '../../utils/translate';
 import { useOpeningSlide } from '../../hooks/useOpeningSlide';
@@ -18,34 +18,8 @@ import { notify } from '../../services/notices';
 import { usePreferencesMutation, preferenceKeys } from '../../hooks/usePreferences';
 import { hideAuthorNow, hideThreadNow, threadRootOf } from '../../utils/sessionHides';
 import { useStoreSetters, useAccountState } from '../../store/useAppStore';
-import { MORE_FACES, LESS_FACES, type ReactionFace } from './reactionFaces';
-import { feedTakesFeedback, feedTakesFeedbackNow, sendFeedInteraction, flushFeedFeedback } from '../../services/feedFeedback';
-
-const FACE_STYLE = {
-    more: { ink: '#60a5fa', glow: 'rgba(59, 130, 246, 0.75)' },
-    less: { ink: '#d1d5db', glow: 'rgba(209, 213, 219, 0.5)' },
-};
-
-/** Eyes, brows and mouth only, glowing like neon; drawn 24 px above the menu. */
-const FeedbackFace = ({ kind, face }: { kind: 'more' | 'less'; face: ReactionFace }) => {
-    const { ink, glow } = FACE_STYLE[kind];
-    return (
-        <div className="absolute bottom-full mb-6 left-0 right-0 flex justify-center pointer-events-none" role="status">
-            <span className="sr-only">{kind === 'more' ? 'We\'ll show more like this' : 'We\'ll show less like this'}</span>
-            <div aria-hidden="true" data-feedback-face={kind} data-face-name={face.name} className="animate-heart-beat">
-                <svg
-                    width="96" height="96" viewBox="0 0 24 24" overflow="visible"
-                    style={{ ['--ink' as string]: ink, ['--zz' as string]: ink, filter: `drop-shadow(0 0 6px ${glow}) drop-shadow(0 0 16px ${glow})` }}
-                >
-                    <g
-                        transform={`rotate(${face.rotate} 12 12) translate(12 12) scale(1.35) translate(-12 -12.6)`}
-                        dangerouslySetInnerHTML={{ __html: face.svg }}
-                    />
-                </svg>
-            </div>
-        </div>
-    );
-};
+import { FeedbackFace, FACE_MS, pickFace, type Feedback } from './FeedbackFace';
+import { feedTakesFeedback, feedTakesFeedbackNow, askFeedFor } from '../../services/feedFeedback';
 
 interface ContextMenuDrawerProps {
     isOpen: boolean;
@@ -225,7 +199,7 @@ const ContextMenuDrawer: React.FC<ContextMenuDrawerProps> = ({ isOpen, onClose, 
     const [isRendered, setIsRendered] = useState(false);
     const [isAnimating, setIsAnimating] = useState(false);
     /** "Show more / less like this": only a happy or sad face, at the top. */
-    const [feedbackFace, setFeedbackFace] = useState<{ kind: 'more' | 'less'; face: ReactionFace } | null>(null);
+    const [feedbackFace, setFeedbackFace] = useState<Feedback | null>(null);
     // "Show more / less like this" only where it really reaches the feed: a feed that accepts
     // interactions served this post (never Following, a profile or search) — like Bluesky's app.
     const [takesFeedback, setTakesFeedback] = useState(false);
@@ -262,6 +236,13 @@ const ContextMenuDrawer: React.FC<ContextMenuDrawerProps> = ({ isOpen, onClose, 
         return () => clearTimeout(t);
     }, [confirmDelete]);
     useEffect(() => { if (!isOpen) setConfirmDelete(null); }, [isOpen]);
+    // Escape closes only the question (big screens), not the menu under it.
+    useEffect(() => {
+        if (!confirmDelete || !isDesktop()) return;
+        const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); setConfirmDelete(null); } };
+        window.addEventListener('keydown', onKey, true);
+        return () => window.removeEventListener('keydown', onKey, true);
+    }, [confirmDelete]);
     useBackOverlay('postMenuDeleteConfirm', !!confirmDelete, (open) => { if (!open) setConfirmDelete(null); }, { transient: true });
     const postKind: PostKind = post?.videoUrl ? 'video' : (post?.imageUrl || post?.images?.length) ? 'photo' : 'text';
     const [expandedId, setExpandedId] = useState<string | null>(null);
@@ -361,17 +342,13 @@ const ContextMenuDrawer: React.FC<ContextMenuDrawerProps> = ({ isOpen, onClose, 
         // The post is removed only after the face's animation: removing it closes
         // this menu at once, which cut the face off halfway.
         const hiddenId = type === 'less' && onPostHidden ? post?.id : undefined;
-        if (post?.uri && post.feedOrigin) {
-            sendFeedInteraction(post.uri, type === 'more' ? 'requestMore' : 'requestLess', post.feedOrigin);
-            void flushFeedFeedback();
-        }
-        const faces = type === 'more' ? MORE_FACES : LESS_FACES;
-        setFeedbackFace({ kind: type, face: faces[Math.floor(Math.random() * faces.length)] });
+        if (post) askFeedFor(type, post);
+        setFeedbackFace(pickFace(type));
         setTimeout(() => {
             setFeedbackFace(null);
             onClose();
             if (hiddenId) onPostHidden!(hiddenId);
-        }, 900);
+        }, FACE_MS);
     };
 
     // The whole thread leaves every list on screen, not only this post (utils/sessionHides).
@@ -487,7 +464,7 @@ const ContextMenuDrawer: React.FC<ContextMenuDrawerProps> = ({ isOpen, onClose, 
             >
                 {/* "Show more / less like this": a random reaction face pops up just above the menu,
                     with the like heart's animation (design "S2", owner 2026-12-05) */}
-                {feedbackFace && <FeedbackFace kind={feedbackFace.kind} face={feedbackFace.face} />}
+                {feedbackFace && <FeedbackFace {...feedbackFace} className="bottom-full mb-6 left-0 right-0" />}
 
                 {/* Handle */}
                 <div className="w-10 h-1 bg-white/20 rounded-full mx-auto mt-3 mb-4 pointer-events-none flex-shrink-0" />

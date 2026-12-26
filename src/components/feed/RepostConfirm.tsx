@@ -25,22 +25,29 @@ export const RepostConfirm: React.FC<{ isOpen: boolean; onClose: () => void; onR
         return () => clearTimeout(timer);
     }, [isOpen]);
 
-    // Opened with the keyboard (big screens): Enter reposts, Escape closes only this.
+    // Opened with the keyboard (big screens): the arrows go through it (hooks/usePromptKeys.ts), Enter chooses, Escape or R closes only this.
+    const boxRef = useRef<HTMLDivElement>(null);
     const repostRef = useRef<HTMLButtonElement>(null);
     const close = useRef(onClose);
     close.current = onClose;
     // As soon as it is drawn: a quick Escape came before and was lost.
     useLayoutEffect(() => {
         if (!isOpen || !shouldRender || !isDesktop()) return;
+        const box = boxRef.current;
         repostRef.current?.focus({ preventScroll: true });
-        const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopImmediatePropagation(); close.current(); } };
+        const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' || (e.key.toLowerCase() === 'r' && !e.ctrlKey && !e.metaKey)) { e.preventDefault(); e.stopImmediatePropagation(); close.current(); } };
         window.addEventListener('keydown', onKey, true);
-        return () => window.removeEventListener('keydown', onKey, true);
+        return () => {
+            window.removeEventListener('keydown', onKey, true);
+            // The keyboard goes back to the feed.
+            const at = document.activeElement as HTMLElement | null;
+            if (box?.contains(at)) at?.blur();
+        };
     }, [isOpen, shouldRender]);
 
     if (!shouldRender) return null;
     return (
-        <div data-no-swipe className={`absolute inset-0 z-[100] bg-black/60 backdrop-blur-sm flex flex-col items-center justify-center cursor-default transition-opacity duration-200 ease-out touch-pan-x ${isVisible ? 'opacity-100' : 'opacity-0'}`} onClick={(e) => { e.stopPropagation(); onClose(); }}>
+        <div data-no-swipe ref={boxRef} role={isOpen ? 'dialog' : undefined} aria-modal={isOpen || undefined} aria-label="Repost or quote" className={`absolute inset-0 z-[100] bg-black/60 backdrop-blur-sm flex flex-col items-center justify-center cursor-default transition-opacity duration-200 ease-out touch-pan-x ${isVisible ? 'opacity-100' : 'opacity-0'}`} onClick={(e) => { e.stopPropagation(); onClose(); }}>
             <div className={`bg-zinc-900/85 backdrop-blur-3xl border border-white/10 rounded-3xl p-5 w-[280px] shadow-2xl flex flex-col transition-all duration-200 ease-[cubic-bezier(0.18,0.89,0.32,1.28)] ${isVisible ? 'scale-100 opacity-100 translate-y-0' : 'scale-90 opacity-0 translate-y-2'}`} onClick={(e) => e.stopPropagation()}>
                 <div className="flex items-center gap-4 mb-4">
                     <div className="w-12 h-12 rounded-full bg-green-500/20 flex items-center justify-center text-green-400 border border-green-500/30 shadow-[0_0_15px_rgba(74,222,128,0.2)] flex-shrink-0"><Icons.Repeat size={24} /></div>

@@ -35,6 +35,8 @@ export interface PostOnScreen {
     repost: () => void;
     share: () => void;
     menu: () => void;
+    /** "Show more / less like this", with its face over the post. */
+    feedback: (kind: 'more' | 'less') => void;
 }
 let onScreen: PostOnScreen | null = null;
 const listeners = new Set<() => void>();
