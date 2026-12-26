@@ -128,7 +128,7 @@ const TextPostCard: React.FC<Props> = ({ post, live, textStyle, align, fontFamil
         <div data-text-post={textStyle} data-text-align={align} data-text-background={bg.id} data-text-light={light ? '' : undefined} className="w-full h-full relative overflow-hidden bg-black">
             {/* Post-sized and centred, so the full screen animation only trims it. */}
             <div aria-hidden className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 pointer-events-none overflow-hidden" style={{ width: width || '100%', height: height || '100%', background: bg.color }}>
-                <div data-text-grain className="text-grain absolute inset-0" />
+                <div data-text-grain className={`${light ? 'text-grain-dark' : 'text-grain'} absolute inset-0`} />
             </div>
             {/* The words' frame is post-sized and centred too (owner 2026-12-20): leaving full screen the post's box grows
                 for 600 ms, and words placed against it were fitted to its size halfway (smaller, off-centre) and

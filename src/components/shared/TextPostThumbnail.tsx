@@ -58,7 +58,7 @@ export const TextPostThumbnail: React.FC<TextPostThumbnailProps> = ({ text, clas
  */
 export const PaperTextThumbnail: React.FC<{ text: string; accent: string; mini?: boolean; under?: boolean; children?: React.ReactNode }> = ({ text, accent, mini, under, children }) => (
    <div data-text-tile className={`absolute inset-0 flex flex-col overflow-hidden ${mini ? 'p-1.5' : under ? 'px-2.5 pt-[22px] pb-6' : 'p-3'}`} style={{ background: 'linear-gradient(160deg, #fbf8f1, #ece6d9)' }}>
-      <div aria-hidden className="text-grain absolute inset-0" />
+      <div aria-hidden className="text-grain-dark absolute inset-0" />
       <Icons.Quote size={mini ? 9 : 18} className={`flex-shrink-0 ${mini ? 'mb-0.5' : 'mb-1'}`} style={{ color: accent, fill: accent }} strokeWidth={0} />
       <p className={mini
          ? 'text-[6px] font-extrabold text-[#141414] leading-[1.2] line-clamp-4 break-words'

@@ -56,8 +56,8 @@ const fitsItsSpace = async (page: Page) => {
 test('a text post: Sans by default, its words as big as fit, not repeated under the author', async ({ page }) => {
   await open(page);
   await expect(card(page)).toHaveAttribute('data-text-post', 'sans');
-  // The grain: a picture already made, nothing worked out on the go.
-  expect(await card(page).locator('[data-text-grain]').evaluate((el) => { const s = getComputedStyle(el); return [/grain.*\.png/.test(s.backgroundImage), s.filter, s.mixBlendMode]; })).toEqual([true, 'none', 'normal']);
+  // The grain: a drawing (a picture, stretched, looked coarse), with nothing blended or filtered.
+  expect(await card(page).locator('[data-text-grain]').evaluate((el) => { const s = getComputedStyle(el); return [/svg/.test(s.backgroundImage), s.filter, s.mixBlendMode]; })).toEqual([true, 'none', 'normal']);
   await expect(card(page)).toHaveAttribute('data-text-align', 'left');
   await expect(words(page)).toHaveCSS('font-family', /Inter/);
   await expect(words(page)).toContainText('Wish me luck.');
