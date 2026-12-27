@@ -58,7 +58,7 @@ const BrowserTab: React.FC<{ name: string; onOpenNotification: (n: Notification)
             const news = conversations.filter((c) => c.unreadCount > 0 && !c.muted && c.status !== 'request' && !c.lastMessageMine && Date.parse(c.lastMessageDate ?? '') > since.current.messages);
             if (!news.length) return;
             since.current.messages = Math.max(...news.map((c) => Date.parse(c.lastMessageDate!)));
-            for (const c of news.slice(0, MOST)) showSystemNotice(c.peer.displayName || c.peer.handle, { body: c.lastMessage, icon: c.peer.avatarUrl, tag: `chat:${c.id}`, onClick: () => open.current.onOpenMessages() });
+            for (const c of news.slice(0, MOST)) showSystemNotice(c.peer.displayName || c.peer.handle, { body: c.lastMessageBy ? `${c.lastMessageBy}: ${c.lastMessage}` : c.lastMessage, icon: c.peer.avatarUrl, tag: `chat:${c.id}`, onClick: () => open.current.onOpenMessages() });
         }).catch(() => { /* next time */ });
     }, [messages, on]);
     return null;

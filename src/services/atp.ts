@@ -1,9 +1,10 @@
 import { isAutomated, tickOf } from '../utils/verification';
 import { emptyLookup, feedRuleRefs } from '../utils/feedRules';
 import { Agent, CredentialSession, RichText } from '@atproto/api';
-import type { AppBskyFeedThreadgate, AtpSessionData, BlobRef, AppBskyActorDefs, AppBskyEmbedRecordWithMedia, AppBskyFeedPost, AppBskyRichtextFacet, AppBskyEmbedRecord, AppBskyFeedDefs, AppBskyGraphDefs, AppBskyNotificationListNotifications, AppBskyFeedPostgate, ChatBskyConvoDefs } from '@atproto/api';
+import type { AppBskyFeedThreadgate, AtpSessionData, BlobRef, AppBskyActorDefs, AppBskyEmbedRecordWithMedia, AppBskyFeedPost, AppBskyRichtextFacet, AppBskyFeedDefs, AppBskyGraphDefs, AppBskyNotificationListNotifications, AppBskyFeedPostgate, ChatBskyConvoDefs } from '@atproto/api';
 import { Post, User, Comment, Notification, NotificationPost, Conversation, ChatMessage, ErrorLike } from '../types';
 import { formatRelativeTime, mapProfileToUser, mapPostToLocal, mapComment } from './mappers';
+import { toChatMessages, toConversation } from './chatMappers';
 import { logger } from './logger';
 import { bskyFeedHeaders, rememberFeedOrigin, sendFeedInteraction } from './feedFeedback';
 import { readDeviceSettings } from '../utils/deviceSettings';
@@ -113,7 +114,7 @@ export const applyLabelers = (dids: string[]) => {
     if (current !== dids.join(',')) agent.configureLabelers(dids);
 };
 
-const PROXY_CHAT_DID = 'did:web:api.bsky.chat#bsky_chat';
+export const PROXY_CHAT_DID = 'did:web:api.bsky.chat#bsky_chat';
 
 // -- SESSION MANAGEMENT --
 
@@ -2002,43 +2003,7 @@ export const getConversations = async (cursor?: string, limit: number = 20): Pro
     try {
         const { data } = await agent.api.chat.bsky.convo.listConvos({ limit, cursor }, { headers: { 'atproto-proxy': PROXY_CHAT_DID } });
 
-        const convos = data.convos.map((convo) => {
-            // Identify the peer (the member who is NOT me)
-            const peerMember = convo.members.find((m) => m.did !== agent.did);
-            const peer: User = peerMember ? mapProfileToUser(peerMember) : {
-                id: 'unknown',
-                handle: 'unknown',
-                displayName: 'Unknown User',
-                avatarUrl: DEFAULT_AVATAR,
-                followers: 0,
-                following: 0
-            };
-
-            // Last message: its text, or what it is when it has none.
-            const last = convo.lastMessage as (ChatBskyConvoDefs.MessageView & ChatBskyConvoDefs.DeletedMessageView) | undefined;
-            const isDeleted = last?.$type === 'chat.bsky.convo.defs#deletedMessageView';
-            const isPost = !!last?.embed && String(last.embed.$type ?? '').startsWith('app.bsky.embed.record');
-            const lastMsgText = isDeleted ? 'Message deleted'
-                : last?.text || (isPost ? 'Shared a post' : last?.embed ? 'Sent an attachment' : '');
-            const lastMsgTime = last?.sentAt || (convo as { updatedAt?: string }).updatedAt || (convo as { indexedAt?: string }).indexedAt;
-
-            return {
-                id: convo.id,
-                peer: peer,
-                lastMessage: lastMsgText,
-                lastMessageAt: formatRelativeTime(lastMsgTime),
-                lastMessageDate: lastMsgTime,
-                lastMessageMine: !!last?.sender?.did && last.sender.did === agent.did,
-                lastMessageId: !isDeleted && last?.id ? last.id : undefined,
-                lastMessageIsPost: isPost,
-                unreadCount: convo.unreadCount,
-                muted: !!convo.muted,
-                status: convo.status,
-                rev: convo.rev
-            };
-        });
-
-        return { conversations: convos, cursor: data.cursor };
+        return { conversations: data.convos.map((c) => toConversation(c, agent.did)), cursor: data.cursor };
     } catch (e) {
         // Throw (never "no conversations"): the list retries instead of looking empty.
         logger.error("Failed to load conversations", e);
@@ -2052,40 +2017,7 @@ export const getChatMessages = async (convoId: string): Promise<ChatMessage[]> =
     try {
         const { data } = await agent.api.chat.bsky.convo.getMessages({ convoId, limit: 50 }, { headers: { 'atproto-proxy': PROXY_CHAT_DID } });
 
-        return data.messages.map((m) => {
-            const msg = m as ChatBskyConvoDefs.MessageView & ChatBskyConvoDefs.DeletedMessageView;
-            const me = agent.did;
-            if (msg.$type === 'chat.bsky.convo.defs#deletedMessageView') {
-                return {
-                    id: msg.id,
-                    text: 'Message deleted',
-                    sender: { did: msg.sender?.did || '' },
-                    sentAt: formatRelativeTime(msg.sentAt),
-                    sentAtIso: msg.sentAt,
-                    isSelf: msg.sender?.did === me,
-                    deleted: true,
-                };
-            }
-
-            // A shared post: record#view whose record is a viewRecord (mapped like a quoted post).
-            let post: ChatMessage['post'];
-            const shared = msg.embed?.$type === 'app.bsky.embed.record#view' ? (msg.embed as AppBskyEmbedRecord.View).record : null;
-            if (shared?.$type === 'app.bsky.embed.record#viewRecord') {
-                const view = shared as AppBskyEmbedRecord.ViewRecord;
-                try { post = mapPostToLocal({ ...view, record: view.value }); } catch { post = undefined; }
-            }
-
-            return {
-                id: msg.id,
-                text: msg.text || (post ? '' : msg.embed ? 'Sent an attachment' : ''),
-                sender: { did: msg.sender?.did },
-                sentAt: formatRelativeTime(msg.sentAt),
-                sentAtIso: msg.sentAt,
-                isSelf: msg.sender?.did === me,
-                reactions: (msg.reactions ?? []).map((r) => ({ value: r.value, mine: r.sender?.did === me })),
-                post,
-            };
-        }).reverse(); // Chat usually expects oldest top, newest bottom (flex-col-reverse or array order)
+        return toChatMessages(data.messages, data.relatedProfiles, agent.did);
     } catch (e) {
         // Throw: an empty answer would wipe the open chat until the next refresh.
         logger.error("Failed to load messages", e);
@@ -2164,7 +2096,9 @@ export const deleteMessageForMe = (convoId: string, messageId: string) => {
 export type ReportSubject =
     | { kind: 'account'; did: string }
     | { kind: 'record'; uri: string; cid?: string }
-    | { kind: 'message'; did: string; convoId: string; messageId: string };
+    | { kind: 'message'; did: string; convoId: string; messageId: string }
+    /** A whole group chat, in the name of its owner. */
+    | { kind: 'conversation'; did: string; convoId: string };
 
 /**
  * Sends a report to a moderation service (the Report drawer). Bluesky's own
@@ -2182,6 +2116,7 @@ export const submitReport = async (
     let body: { $type: string; [key: string]: unknown };
     if (subject.kind === 'account') body = { $type: 'com.atproto.admin.defs#repoRef', did: subject.did };
     else if (subject.kind === 'message') body = { $type: 'chat.bsky.convo.defs#messageRef', did: subject.did, convoId: subject.convoId, messageId: subject.messageId };
+    else if (subject.kind === 'conversation') body = { $type: 'chat.bsky.convo.defs#convoRef', did: subject.did, convoId: subject.convoId };
     else {
         let cid = subject.cid;
         if (!cid) {
@@ -2224,27 +2159,7 @@ export const startConversation = async (did: string): Promise<Conversation> => {
             { headers: { 'atproto-proxy': PROXY_CHAT_DID } }
         );
 
-        const convo = data.convo;
-
-        // Map Result to Conversation Object
-        const peerMember = convo.members.find((m) => m.did !== agent.did);
-        const peer: User = peerMember ? mapProfileToUser(peerMember) : {
-            id: did,
-            handle: 'unknown',
-            displayName: 'User',
-            avatarUrl: DEFAULT_AVATAR,
-            followers: 0,
-            following: 0
-        };
-
-        return {
-            id: convo.id,
-            peer: peer,
-            lastMessage: '',
-            lastMessageAt: formatRelativeTime((convo as { updatedAt?: string }).updatedAt),
-            unreadCount: 0,
-            rev: convo.rev
-        };
+        return toConversation(data.convo, agent.did);
     } catch (e) {
         // Throw: the reason (e.g. they only take messages from people they follow) is shown.
         logger.error("Failed to start conversation", e);

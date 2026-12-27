@@ -36,6 +36,7 @@ What **Bluesky Protocol Services** (`https://bsky.network/docs/…`, run by Blue
 - **Dates** (`docs/about-bluesky-content/timestamps`, since 2026-12-27): whoever posts writes `createdAt` and can lie, so a date after Bluesky received the post (`indexedAt`) is replaced by that one; an older date stays (`postDate` in `mappers.ts`, posts and comments). Before, a post dated in the future said "just now" until that day. Following by *Time* sorts by `indexedAt`.
 - **Hidden data of photos** (EXIF: place, camera) is the app's job to remove, the server doesn't: `src/utils/photoMetadata.ts` (2026-12-27).
 - **Signing out** ends the session on the server too: OAuth `revoke`, app password `com.atproto.server.deleteSession` (2026-12-27; offline, it is only forgotten on the device).
+- **Group chats** (`chat.bsky.group.*`, 2026-12-27): `docs/specs/messages.md`. `convo.members` brings only a few people (`getConvoMembers` has all); there is no group picture; people added must accept; the owner can leave only a closed group, which then stays closed.
 - **Threadgates:** up to 5 rules; none = anyone, empty = nobody.
 - **Developer guidelines:** reporting, blocking and deleting are in the app. Also asked: a public contact email someone reads, and no name like "Bluesky-Something" ("SkyReels for Bluesky" is fine).
 
@@ -46,7 +47,6 @@ Found by comparing the docs with the code on 2026-12-27; the ones worth doing ar
 | What | What happens today |
 |---|---|
 | **Posting more than 4 photos** (`app.bsky.embed.gallery`, up to 10, Bluesky 1.123) | Galleries are shown (`picturesOf`, 2026-12-27); the composer still offers 4 |
-| **Group chats** (`kind` = `chat.bsky.convo.defs#groupConvo`) | Shown as a chat with one of its members, under that person's name: what is written there goes to the whole group. System messages (someone joined, the name changed) have no text |
 | **Edited posts** (`editedAt`, `getPostVersions`) | Shown with their new text, with nothing that says they were edited |
 | **Muting only reposts or only quotes** (`muteActor` with `onlyReposts` / `onlyQuoteposts`) | Not offered; `viewer.mutedOnlyReposts` / `mutedOnlyQuoteposts` not shown |
 | **Drafts on the account** (`app.bsky.draft.*`) | Drafts live on the device. Pictures and videos would stay on the device either way (`draftEmbedLocalRef`) |

@@ -86,7 +86,7 @@ export interface RawProfile {
    followsCount?: number;
    postsCount?: number;
    viewer?: User['viewer'];
-   associated?: { chat?: { allowIncoming?: string } };
+   associated?: { chat?: { allowIncoming?: string; allowGroupInvites?: string } };
    labels?: User['labels'];
    verification?: User['verification'];
    /** When the account was made. */
@@ -171,6 +171,7 @@ export const mapProfileToUser = (profile: RawProfile): User => ({
    description: profile.description,
    viewer: profile.viewer,
    chatAllowIncoming: profile.associated?.chat?.allowIncoming,
+   chatAllowGroups: profile.associated?.chat?.allowGroupInvites ?? profile.associated?.chat?.allowIncoming,
    /** For the moderation rules (`isProfileFiltered`). */
    labels: profile.labels,
    verification: profile.verification,
