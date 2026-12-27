@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compactNumber, dayAndAgo, mapComment, mapPostToLocal, mapProfileToUser, notifTime, shortTime } from '../../src/services/mappers';
+import { compactNumber, dayAndAgo, mapComment, mapPostToLocal, mapProfileToUser, notifTime, postDate, shortTime } from '../../src/services/mappers';
 
 // Shapes as Bluesky sends them (app.bsky.feed.defs#postView and the embed views).
 const author = { did: 'did:plc:ana', handle: 'ana.bsky.social', displayName: 'Ana', avatar: 'https://cdn.bsky.app/a.jpg', followersCount: 12, followsCount: 3 };
@@ -134,4 +134,20 @@ describe('a profile without a photo (owner 2026-12-18)', () => {
     expect(avatarOr('https://ui-avatars.com/api/?name=x')).toBe(DEFAULT_AVATAR);
     expect(isOwnPhoto(DEFAULT_AVATAR)).toBe(false);
   });
+});
+
+describe('the date of a post', () => {
+    const seen = '2026-12-01T10:00:01.000Z';
+    const dated = (createdAt: string) => postView({ record: { $type: 'app.bsky.feed.post', text: 'Hello', createdAt } });
+    it('one in the future is false: the moment Bluesky received it, in posts, comments and quoted posts', () => {
+        expect(mapPostToLocal(dated('2031-01-01T00:00:00.000Z')).createdAt).toBe(seen);
+        expect(mapComment({ post: dated('2031-01-01T00:00:00.000Z') } as any).createdIso).toBe(seen);
+        const quote = { ...quoted(), value: { text: 'Quoted', createdAt: '2031-01-01T00:00:00.000Z' }, indexedAt: seen };
+        expect(mapPostToLocal(postView({ embed: { $type: 'app.bsky.embed.record#view', record: quote } })).quotedPost?.createdAt).toBe(seen);
+    });
+    it('an older one stays; without a valid one, the moment it was received', () => {
+        expect(mapPostToLocal(dated('2015-05-01T00:00:00.000Z')).createdAt).toBe('2015-05-01T00:00:00.000Z');
+        expect(mapPostToLocal(dated('yesterday')).createdAt).toBe(seen);
+        expect(postDate('2026-12-01T10:00:00.000Z', undefined)).toBe('2026-12-01T10:00:00.000Z');
+    });
 });

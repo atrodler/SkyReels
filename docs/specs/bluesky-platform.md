@@ -29,11 +29,11 @@ What **Bluesky Protocol Services** (`https://bsky.network/docs/…`, run by Blue
 - **Hide From Algorithmic Feeds** writes `app.bsky.actor.contentVisibilityDeclaration`. Topic feeds and lists need not check it, so Explore's topics don't. **A "recommended for you" of our own would have to.**
 - **Hide from logged-out users** (`!no-unauthenticated`): the app shows nothing without signing in.
 - **Video:** the recommended way (sent to the video service, waits until it is ready, then posts). The account needs a verified email, and there is a daily limit.
+- **Dates** (`docs/about-bluesky-content/timestamps`, since 2026-12-27): whoever posts writes `createdAt` and can lie, so a date after Bluesky received the post (`indexedAt`) is replaced by that one; an older date stays (`postDate` in `mappers.ts`, posts and comments). Before, a post dated in the future said "just now" until that day. Following by *Time* sorts by `indexedAt`.
 - **Threadgates:** up to 5 rules; none = anyone, empty = nobody.
 - **Developer guidelines:** reporting, blocking and deleting are in the app. Also asked: a public contact email someone reads, and no name like "Bluesky-Something" ("SkyReels for Bluesky" is fine).
 
 ## Not followed yet
 
-- **Dates** (`docs/about-bluesky-content/timestamps`): whoever posts writes `createdAt` and can lie. Recommended: the earlier of `createdAt` and `indexedAt`. The app shows `createdAt` alone, so a post dated in the future says "just now" until that day. Following by *Time* is safe: it sorts by `indexedAt`.
 - **Jetstream v2** is recommended for new projects. Trends' network card uses v1, which still runs with no end date announced. v2 has another address, message format and filter names; nothing to gain for that card today.
 - **LIVE** (`app.bsky.actor.status`): the badge shows only if the link's domain is on Bluesky's approved list. To respect if LIVE is built.

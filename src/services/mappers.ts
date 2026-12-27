@@ -2,6 +2,14 @@ import type { AppBskyFeedDefs } from '@atproto/api';
 import { avatarOr } from '../utils/defaultAvatar';
 import { User, Post, Comment, CommentMedia, QuoteTarget } from '../types';
 
+/** When a post was made. Its author writes `createdAt` and may give any date: one after Bluesky received the post is
+ *  false, so that moment counts (Bluesky's own rule, docs/specs/bluesky-platform.md). An older date stays (posts brought
+ *  from another network). */
+export const postDate = (createdAt: string | undefined, indexedAt: string | undefined) => {
+   const seen = Date.parse(indexedAt ?? '');
+   return Number.isNaN(seen) || Date.parse(createdAt ?? '') <= seen ? createdAt : indexedAt;
+};
+
 export const formatRelativeTime = (dateString: string | undefined) => {
    if (!dateString) return '';
    const date = new Date(dateString);
@@ -137,6 +145,8 @@ export interface RawPost {
    replyCount?: number;
    repostCount?: number;
    viewCount?: number;
+   /** When Bluesky first saw it. */
+   indexedAt?: string;
    viewer?: { like?: string; repost?: string; bookmarked?: boolean };
    labels?: { val: string }[];
 }
@@ -313,7 +323,7 @@ export const mapPostToLocal = (postView: RawPost): Post => {
       commentsCount: postView.replyCount || 0,
       sharesCount: postView.repostCount || 0,
       viewsCount: postView.viewCount || undefined,
-      createdAt: record.createdAt!,
+      createdAt: postDate(record.createdAt, postView.indexedAt)!,
       isLiked: !!postView.viewer?.like,
       likeUri: postView.viewer?.like,
       isBookmarked: !!postView.viewer?.bookmarked,
@@ -409,8 +419,8 @@ export const mapComment = (threadView: RawThreadNode): Comment => {
       author: mapProfileToUser(post.author),
       text: record.text!,
       facets: record.facets,
-      createdAt: formatRelativeTime(record.createdAt),
-      createdIso: record.createdAt,
+      createdAt: formatRelativeTime(postDate(record.createdAt, post.indexedAt)),
+      createdIso: postDate(record.createdAt, post.indexedAt),
       likesCount: post.likeCount || 0,
       isLiked: !!post.viewer?.like,
       likeUri: post.viewer?.like,

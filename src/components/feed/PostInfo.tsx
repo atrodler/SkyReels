@@ -80,8 +80,9 @@ export const PostInfo: React.FC<{
                 <img src={activePost.author.avatarUrl} className="shrink-0 w-9 h-9 rounded-full border border-white/20 shadow-lg object-cover bg-black cursor-pointer" alt="User" onClick={(e) => { e.stopPropagation(); onUserClick?.(activePost.author); }} />
                 <div onClick={(e) => { e.stopPropagation(); onUserClick?.(activePost.author); }} className="cursor-pointer flex flex-col items-start min-w-0">
                     <UserHandle handle={activePost.author.handle} did={activePost.author.id} tick={tickOf(activePost.author)} isBot={isAutomated(activePost.author.id, activePost.author)} variant="content" timestamp={activePost.createdAt} />
+                    {/* As wide as the words, not as the name: 141 px = this line's start and the action buttons' room. */}
                     {subLine && (
-                        <div data-post-subline="" className="flex items-center gap-1 mt-0.5 ml-1 max-w-full min-w-0 text-white/80 drop-shadow-md">
+                        <div data-post-subline="" className="flex items-center gap-1 mt-0.5 ml-1 max-w-[calc(100vw-141px)] desk:max-w-full min-w-0 text-white/80 drop-shadow-md">
                             <Icons.CornerDownRight size={10} className="shrink-0 stroke-[3]" />
                             {subLine}
                         </div>
