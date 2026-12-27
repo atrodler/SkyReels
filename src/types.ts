@@ -1,3 +1,4 @@
+import type { Tick } from './utils/verification';
 import type { AppBskyActorDefs, AppBskyFeedDefs, AppBskyGraphDefs, AppBskyNotificationListNotifications, AppBskyRichtextFacet, ComAtprotoLabelDefs } from '@atproto/api';
 
 
@@ -30,7 +31,7 @@ export interface User {
     knownFollowers?: { count: number; followers: AppBskyActorDefs.ProfileViewBasic[] };
   };
   labels?: ComAtprotoLabelDefs.Label[];
-  /** Who verified them, as Bluesky answers it (`isVerified` in src/utils/verification.ts). */
+  /** Who verified them, as Bluesky answers it (`tickOf` in src/utils/verification.ts). */
   verification?: AppBskyActorDefs.VerificationState;
   /** When the account was made (ISO). */
   createdAt?: string;
@@ -64,7 +65,7 @@ export interface Feed {
   creatorHandle?: string;
   creatorDid?: string;
   creatorName?: string;
-  creatorVerified?: boolean;
+  creatorTick?: Tick;
   creatorAvatar?: string;
   likeCount?: number;
   subscribers?: string;

@@ -40,8 +40,8 @@ Header design round 4 "A · Tight" (owner 2026-12-08, `docs/history/design/profi
 
 ## Verification (owner 2026-12-27)
 
-- **One blue tick, the pill's usual segment, and only Bluesky decides who has it:** `isVerified` (`src/utils/verification.ts`) reads `verification` from the profile Bluesky sends with every person: verified by a trusted source (`verifiedStatus: 'valid'`) or a trusted source itself (`trustedVerifierStatus: 'valid'`), the same rule as Bluesky's app. **Never worked out by the app from the handle:** an own domain gives no tick, a `bsky.social` handle may have one (then after the server's name). Before, every own domain had it.
-- Every place that draws `UserHandle` passes `verified`. The people in the search history have no tick (what is saved there may be old). *Hide Verification Badges* hides them all.
+- **The pill's blue segment, and only Bluesky decides who has it:** a plain tick for who was verified, and a **white wavy seal with the tick in blue** for a trusted source, who can verify others (owner 2026-12-27; Bluesky draws the same difference). A trusted source that is also verified shows only the seal. `tickOf` (`src/utils/verification.ts`) reads `verification` from the profile Bluesky sends with every person: verified by a trusted source (`verifiedStatus: 'valid'`) or a trusted source itself (`trustedVerifierStatus: 'valid'`), the same rule as Bluesky's app. **Never worked out by the app from the handle:** an own domain gives no tick, a `bsky.social` handle may have one (then after the server's name). Before, every own domain had it.
+- Every place that draws `UserHandle` passes `tick`. The people in the search history have no tick (what is saved there may be old). *Hide Verification Badges* hides them all.
 - **Network identity, first row "Verification"**, asked again when the drawer opens (`getVerification`): "Verified by Bluesky" / "Verified by 2 trusted sources" and since when, a tap lists each one with its date; "Trusted source" for who can verify others; "Not verified now" (amber) when Bluesky doesn't count theirs as valid. **No verification, no row:** it says nothing bad about anybody. When it can't be read, no row either.
 - The mockups with two kinds of tick (`docs/history/design/verification/`) were dropped: they rested on the idea that an own domain gets a tick in Bluesky.
 
@@ -210,7 +210,7 @@ What the automated tests check for this part of the app, one line per test (`tes
 
 - An own domain without verification: no tick
 - A `bsky.social` account verified by a trusted source: a tick
-- A trusted source itself: a tick
+- A trusted source itself: the wavy seal, not the plain tick
 - A verification that is no longer valid: no tick
 - Network identity says who verified them and when, and opens the list
 - Network identity: one source by its name, a trusted source, one that isn't valid, and nothing for the rest

@@ -9,20 +9,21 @@ const INVALID = { verifications: [{ ...VERIFIED.verifications[0], isValid: false
 const photo = { $type: 'app.bsky.embed.images#view', images: [{ thumb: 'https://img.mock.test/portrait.svg', fullsize: 'https://img.mock.test/portrait.svg', alt: '', aspectRatio: { width: 1080, height: 1350 } }] };
 const pill = (page: Page, handle: string) => page.locator('[data-active] [data-username-pill]').filter({ hasText: handle }).first();
 
-const PEOPLE: [string, unknown, boolean][] = [
-  ['own-domain.test', undefined, false],
-  ['famous.bsky.social', VERIFIED, true],
-  ['newspaper.test', { ...NONE, trustedVerifierStatus: 'valid' }, true],
-  ['changed.test', INVALID, false],
+const PEOPLE: [string, unknown, string | null][] = [
+  ['own-domain.test', undefined, null],
+  ['famous.bsky.social', VERIFIED, 'Verified'],
+  ['newspaper.test', { ...NONE, trustedVerifierStatus: 'valid', verifiedStatus: 'valid' }, 'Trusted source'],
+  ['changed.test', INVALID, null],
 ];
 for (const [handle, verification, tick] of PEOPLE) {
-  test(`${handle}: ${tick ? 'a tick' : 'no tick'}`, async ({ page }) => {
+  test(`${handle}: ${tick ?? 'no tick'}`, async ({ page }) => {
     await mockBluesky(page);
     const post = mockPost('v', { ...BOB, handle, verification }, 'Who wrote this?', photo);
     await page.route(/app\.bsky\.feed\.(getTimeline|getFeed)\b/, (r) => r.fulfill(reply({ feed: [{ post }] })));
     await page.goto('/');
     await expect(pill(page, handle.split('.')[0])).toBeVisible();
-    await expect(pill(page, handle.split('.')[0]).getByRole('img', { name: 'Verified' })).toHaveCount(tick ? 1 : 0);
+    const ticks = pill(page, handle.split('.')[0]).locator('[data-tick]');
+    if (tick) await expect(ticks).toHaveAccessibleName(tick); else await expect(ticks).toHaveCount(0);
   });
 }
 

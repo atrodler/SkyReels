@@ -1,4 +1,4 @@
-import { isVerified } from '../../utils/verification';
+import { tickOf, type Tick } from '../../utils/verification';
 import { avatarOr } from '../../utils/defaultAvatar';
 import React, { useEffect, useState } from 'react';
 import { followLabel } from '../../utils/followLabel';
@@ -35,7 +35,7 @@ const card = 'flex items-center gap-3 p-2.5 rounded-xl bg-white/5 border border-
 const PIC = 'w-10 h-10 flex-shrink-0';
 const TITLE = 'truncate text-[13.5px] font-bold leading-tight text-white';
 /** The app's username pill, small (20 px). */
-const Handle: React.FC<{ handle: string; verified?: boolean }> = ({ handle, verified }) => <span className="flex min-w-0 max-w-full"><UserHandle handle={handle} verified={verified} size="sm" /></span>;
+const Handle: React.FC<{ handle: string; tick?: Tick }> = ({ handle, tick }) => <span className="flex min-w-0 max-w-full"><UserHandle handle={handle} tick={tick} size="sm" /></span>;
 const row = 'flex items-center gap-3 px-3 min-h-[48px] py-1.5';
 const box = 'rounded-xl bg-white/5 border border-white/10 overflow-hidden divide-y divide-white/5';
 const cap = 'text-[10px] font-black text-white/35 uppercase tracking-[0.18em]';
@@ -236,7 +236,7 @@ export const UserResult: React.FC<{ user: User; onOpen: () => void }> = ({ user,
                     <span className={`min-w-0 ${TITLE}`}>{user.displayName || user.handle}</span>
                     {user.viewer?.followedBy && <span data-follows-you className="flex-shrink-0 inline-flex items-center h-[18px] rounded-full px-1.5 text-[9px] font-bold text-sky-300 bg-sky-400/15">Follows you</span>}
                 </div>
-                <Handle handle={user.handle} verified={isVerified(user)} />
+                <Handle handle={user.handle} tick={tickOf(user)} />
                 <div className="truncate text-[10px] leading-[13px] text-zinc-500">
                     {counted ? <>{num(user.postsCount, 'posts')} · {num(user.followers, 'followers')} · {num(user.following, 'following')}</> : '\u00a0'}
                 </div>
@@ -269,7 +269,7 @@ export const FeedResult: React.FC<{ feed: FeedCard; saved: boolean; onOpen: () =
                 {feed.description && <div className="truncate text-[10.5px] leading-tight text-zinc-400">{feed.description}</div>}
                 <div className="flex items-center gap-1.5 min-w-0 text-[10px] text-zinc-500">
                     <span className="flex-shrink-0">by</span>
-                    {feed.creatorHandle ? <Handle handle={feed.creatorHandle} verified={feed.creatorVerified} /> : null}
+                    {feed.creatorHandle ? <Handle handle={feed.creatorHandle} tick={feed.creatorTick} /> : null}
                     {feed.subscribers ? <span className="flex-shrink-0 whitespace-nowrap">· {num(Number(feed.subscribers), 'likes')}</span> : null}
                 </div>
             </div>
@@ -309,7 +309,7 @@ export const PostResult: React.FC<{ post: Post; onOpen: () => void; blurred?: bo
                     <span data-post-name className={`flex-1 min-w-0 ${TITLE}`}>{post.author.displayName || post.author.handle}</span>
                     <span data-post-date className="text-[10px] text-zinc-500 font-semibold flex-shrink-0">{dayAndAgo(post.createdAt)}</span>
                 </div>
-                <Handle handle={post.author.handle} verified={isVerified(post.author)} />
+                <Handle handle={post.author.handle} tick={tickOf(post.author)} />
                 <div data-post-text className="text-[11.5px] leading-[15px] text-zinc-300 line-clamp-2 break-words">{post.text ? linkifyText(post.text, onHandleClick, post.facets, onTagClick && ((tag) => onTagClick(tag, post.author))) : '\u00a0'}</div>
             </div>
         </div>

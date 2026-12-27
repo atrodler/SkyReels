@@ -1,5 +1,5 @@
 /** One row of the profile's Replies tab (docs/specs/profile.md). Split from ProfileTab.tsx 2026-12-19, unchanged. */
-import { isVerified } from '../../utils/verification';
+import { tickOf } from '../../utils/verification';
 import React, { useState, useEffect } from 'react';
 import { Icons, linkifyText } from '../../constants';
 import { useLikeMutation, useUnlikeMutation } from '../../hooks/useQueries';
@@ -120,7 +120,7 @@ export const ReplyRow: React.FC<{ reply: Post; onOpenReply: () => void; onOpenPa
             <div onClick={(e) => { e.stopPropagation(); onUserClick?.(u); }} className="cursor-pointer active:opacity-70 transition-opacity flex items-center gap-1.5 min-w-0">
                 {/* The name first, then the handle pill (owner 2026-12-15). */}
                 <span data-reply-name className="text-[12px] font-bold text-white truncate">{u.displayName || u.handle.replace('@', '')}</span>
-                <div className="shrink-0" style={{ zoom: 0.8 }}><UserHandle handle={u.handle} verified={isVerified(u)} variant="comment" /></div>
+                <div className="shrink-0" style={{ zoom: 0.8 }}><UserHandle handle={u.handle} tick={tickOf(u)} variant="comment" /></div>
             </div>
             <span className="text-[9px] text-zinc-600 font-bold whitespace-nowrap pt-[1px] ml-2">{shortTime(iso)}</span>
         </div>

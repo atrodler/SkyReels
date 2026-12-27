@@ -1,11 +1,12 @@
 import React from 'react';
+import type { Tick } from '../../utils/verification';
 import { handleServer } from '../../constants';
 import { useHideVerificationBadges } from '../../hooks/usePreferences';
 
 interface UserHandleProps {
   handle: string;
-  /** The blue tick: Bluesky says a trusted source verified them (`isVerified`, src/utils/verification.ts). */
-  verified?: boolean;
+  /** The blue tick: only what Bluesky says about them (`tickOf`, src/utils/verification.ts). */
+  tick?: Tick;
   variant?: 'default' | 'content' | 'comment';
   timestamp?: string;
   /** 20 px high, 10 px text, and the name may shorten with "…" (search results, owner 2026-12-10). */
@@ -13,6 +14,7 @@ interface UserHandleProps {
 }
 
 const CHECK_PATH = "M20 6L9 17l-5-5";
+const SEAL_PATH = "M3.85 8.62a4 4 0 0 1 4.78-4.77 4 4 0 0 1 6.74 0 4 4 0 0 1 4.78 4.78 4 4 0 0 1 0 6.74 4 4 0 0 1-4.77 4.78 4 4 0 0 1-6.75 0 4 4 0 0 1-4.78-4.77 4 4 0 0 1 0-6.76Z";
 
 const formatTimeShort = (ts: string) => {
     if (!ts) return '';
@@ -46,13 +48,13 @@ const formatTimeShort = (ts: string) => {
     return ts;
 };
 
-const UserHandle: React.FC<UserHandleProps> = ({ handle, verified, variant = 'default', timestamp, size }) => {
+const UserHandle: React.FC<UserHandleProps> = ({ handle, tick, variant = 'default', timestamp, size }) => {
   const sm = size === 'sm';
   const cleanHandle = handle.replace('@', '');
   const hostServer = handleServer(cleanHandle);
   
   const hideBadges = useHideVerificationBadges();
-  const hasTick = !!verified && !hideBadges;
+  const hasTick = !!tick && !hideBadges;
 
   const textClass = `${sm ? 'text-[10px] truncate' : 'text-[11px]'} font-bold leading-none tracking-wide text-white drop-shadow-sm pb-px`;
   
@@ -68,11 +70,20 @@ const UserHandle: React.FC<UserHandleProps> = ({ handle, verified, variant = 'de
 
   const pillContainerClass = `${sm ? 'h-5 max-w-full' : 'h-[22px]'} inline-flex items-center rounded-full border ${themeClasses} transition-colors group-hover:border-white/30 overflow-hidden select-none cursor-pointer`;
 
-  const VerifiedBadgeSegment = () => (
-      <div data-verified role="img" aria-label="Verified" className="h-full px-1.5 bg-blue-600 flex items-center justify-center flex-shrink-0">
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" className="text-white">
-              <path d={CHECK_PATH} />
-          </svg>
+  // A trusted source has Bluesky's wavy seal, white with the tick in blue (owner 2026-12-27); the segment is the same.
+  const isSource = tick === 'source';
+  const TickSegment = () => (
+      <div data-tick={tick} role="img" aria-label={isSource ? 'Trusted source' : 'Verified'} className={`h-full ${isSource ? 'px-[5px]' : 'px-1.5'} bg-blue-600 flex items-center justify-center flex-shrink-0`}>
+          {isSource ? (
+              <svg width="14" height="14" viewBox="0 0 24 24" className="text-blue-600">
+                  <path d={SEAL_PATH} fill="#fff" />
+                  <path d="m8.5 12.1 2.4 2.4 4.6-4.8" fill="none" stroke="currentColor" strokeWidth="2.9" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+          ) : (
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" className="text-white">
+                  <path d={CHECK_PATH} />
+              </svg>
+          )}
       </div>
   );
 
@@ -93,7 +104,7 @@ const UserHandle: React.FC<UserHandleProps> = ({ handle, verified, variant = 'de
             <div className={`${sm ? 'pl-1.5 pr-2 flex-shrink-0' : 'pl-1.5 pr-2.5'} h-full flex items-center justify-center`}>
                 <span className={`${sm ? 'text-[10px]' : 'text-[11px]'} font-bold leading-none tracking-wide text-emerald-400 pb-px`}>{hostServer}</span>
             </div>
-            {hasTick && <VerifiedBadgeSegment />}
+            {hasTick && <TickSegment />}
         </div>
         
         {timeString && (
@@ -111,7 +122,7 @@ const UserHandle: React.FC<UserHandleProps> = ({ handle, verified, variant = 'de
             <div className={`${sm ? 'px-2 min-w-0' : 'pl-2.5 pr-2.5'} h-full flex items-center justify-center`}>
                 <span className={textClass}>{cleanHandle}</span>
             </div>
-            {hasTick && <VerifiedBadgeSegment />}
+            {hasTick && <TickSegment />}
         </div>
 
         {timeString && (
