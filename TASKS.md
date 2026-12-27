@@ -45,10 +45,8 @@
 
 Found 2026-12-27 comparing the app with Bluesky's docs (details: `docs/specs/bluesky-platform.md`, *Not followed yet*). Waiting for the owner's go-ahead:
 
-- **A. Posts with 5 to 10 photos show no photos, and Home hides them.** Bluesky's new gallery format (`app.bsky.embed.gallery`) isn't read. `mappers.ts` (posts, quotes, comments) and `ReplyRow.tsx`; attaching more than 4 in the composer is a separate decision (composer is protected).
-- **B. A photo under 2 MB is posted with its hidden data** (it can include the place where it was taken). `src/utils/fitImage.ts`; nothing visible changes in the composer.
+- **A. Attach up to 10 photos in the composer** (today 4; galleries are already shown). The composer is protected: only if the owner asks.
 - **C. A group chat looks like a chat with one person:** a reply meant for that person goes to the whole group. `getConversations` in `atp.ts`; at least the group's name and a notice (mockup first).
-- **D. Signing out with an app password doesn't end the session on the server.** `logout` in `atp.ts` → `com.atproto.server.deleteSession`.
 - **E. First half of 2027:** the permissions "Sign in with Bluesky" asks for change, and `app.bsky.*` requests must say `atproto-proxy`.
 
 1. **A suspected bug around accounts.** [87] Suspected from the code, not seen — check it first: the notifications panel may stay open over a profile opened from it. (A failed "Add account" login no longer touches the current account since 2026-12-14: the login uses its own session. Switching accounts several times works, owner 2026-12-09.)
@@ -134,6 +132,7 @@ Planned as **round 1.1** in `docs/history/modernization-1.0.md` (owner 2026-12-1
 - **After a scripted edit, read the diff**: a text that appears twice in a file can be replaced in the wrong place.
 
 ## Recently done
+- 2026-12-27: posts with 5 to 10 photos show them all (Bluesky's gallery format); photos are posted without their hidden data (place, camera); signing out of an app-password account ends the session on the server.
 - 2026-12-27: Big screens, the ideas the owner chose: volume on Mute, time bar picture, magnifier, two columns, small window, live grid, Ctrl + K, dropping photos, addresses, tab title, system notices; the installed app turns on tablets (`docs/specs/desktop.md`, *Round of the ten ideas*). Tests that sometimes fail with or without these changes: settings "keeps the list where it was", session "Sign in with Bluesky button", desktop screenshot "notifications" (its glow).
 - 2026-12-25: Big screens (tablet, notebook, PC) have their own layout, with the phone's own components (`docs/specs/desktop.md`, `tests/desktop.spec.ts`): fixed menu with two widths, the post as a card with arrows, keyboard and wheel, comments / notifications beside it, conversations beside the chat, Discover and Profile with their tabs on top. Phone unchanged (every phone screenshot identical); +8 KB compressed in all.
 - 2026-12-25: A tap on a #hashtag opens a small menu (owner, design "B"): its posts, its posts by that person, post with it, copy, mute (`docs/specs/drawers.md`, *Hashtag menu*). One back after choosing something in a menu that searches returns to where it was opened (it stopped at Explore first). Hashtags with accents are whole in descriptions. Fixed the same day (owner): a post opened on the Profile page covered the whole app, so the search opened from its hashtag stayed hidden behind it.

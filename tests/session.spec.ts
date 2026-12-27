@@ -93,6 +93,8 @@ test('a successful account switch loads the other account', async ({ page }) => 
 
 test('logging out with another account saved shows that other account', async ({ page }) => {
   await mockBluesky(page, { accounts: [ALICE, BOB] });
+  const ended: string[] = []; // the server is told, so the session's tokens stop working
+  page.on('request', (r) => { if (r.method() === 'POST' && r.url().includes('com.atproto.server.deleteSession')) ended.push(r.headers()['authorization']); });
   await page.goto('/');
   await feedLoaded(page);
 
@@ -102,6 +104,7 @@ test('logging out with another account saved shows that other account', async ({
 
   await expect.poll(async () => (await stored(page)).active).toBe(BOB.did);
   expect((await stored(page)).sessions.map((s) => s.did)).toEqual([BOB.did]);
+  expect(ended).toEqual([`Bearer refresh-${ALICE.did}-new`]);
   // What is on screen must match the account the app now acts as.
   await page.waitForTimeout(3000);
   // Without a reload the Settings drawer is still open over the menu button.

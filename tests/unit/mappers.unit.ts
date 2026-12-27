@@ -75,6 +75,29 @@ describe('mapPostToLocal', () => {
     });
 });
 
+// Bluesky 1.123: up to 10 pictures, in another embed whose items name the small one `thumbnail`.
+describe('photo galleries', () => {
+    const five = [1, 2, 3, 4, 5].map((n) => image(n));
+    const gallery = { $type: 'app.bsky.embed.gallery#view', items: five.map(({ thumb, ...i }) => ({ $type: 'app.bsky.embed.gallery#viewImage', thumbnail: thumb, ...i })) };
+    const full = five.map((i) => i.fullsize);
+    it('a post shows all its pictures', () => {
+        const p = mapPostToLocal(postView({ embed: gallery }));
+        expect(p).toMatchObject({ images: full, imageThumbs: five.map((i) => i.thumb), imageAlts: five.map((i) => i.alt), imageUrl: full[0], thumbUrl: five[0].thumb, aspectRatio: 0.8 });
+    });
+    it('in a quoted post, and beside a quote', () => {
+        expect(mapPostToLocal(postView({ embed: { $type: 'app.bsky.embed.record#view', record: quoted([gallery]) } })).images).toEqual(full);
+        const own = mapPostToLocal(postView({ embed: { $type: 'app.bsky.embed.recordWithMedia#view', media: gallery, record: { record: quoted() } } }));
+        expect(own).toMatchObject({ images: full, quoterHasOwnMedia: true });
+    });
+    it('in a comment', () => {
+        const c = mapComment({ post: postView({ embed: gallery }), replies: [] });
+        expect(c.media?.map((m) => m.url)).toEqual(full);
+    });
+    it('an item of an unknown kind is left out', () => {
+        expect(mapPostToLocal(postView({ embed: { ...gallery, items: [{ $type: 'x#new' }, gallery.items[0]] } }))).toMatchObject({ imageUrl: full[0], imageAlts: ['photo 1'] });
+    });
+});
+
 describe('mapComment', () => {
     const thread = (embed?: any) => ({ $type: 'app.bsky.feed.defs#threadViewPost', post: postView(embed ? { embed } : {}), replies: [] });
     it('maps a reply', () => {

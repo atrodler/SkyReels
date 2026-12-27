@@ -47,7 +47,7 @@ Who can interact, Language, Labels, ALT text, Drafts and GIFs open as **secondar
 
 Big screens only (owner 2026-12-26): a small button beside Cancel turns the composer into a column at the right and back (`docs/specs/desktop.md`, *Side mode*). Nothing else in it changes; on phones the button doesn't exist.
 
-Links, @mentions and #tags become real links (`RichText.detectFacets`). A picture that can't be uploaded stops the post with an error in the composer. Bluesky takes pictures of up to 2 MB (the lexicon's `maxSize`): a bigger photo is shrunk to fit before upload (`src/utils/fitImage.ts`); a smaller one is sent untouched. A thread is posted in order, each post a reply to the one before; if one fails, the sent ones leave the composer and the rest stay. Options: `langs`, `labels`, `external` (GIF), `interaction` (first post only).
+Links, @mentions and #tags become real links (`RichText.detectFacets`). A picture that can't be uploaded stops the post with an error in the composer. Bluesky takes pictures of up to 2 MB (the lexicon's `maxSize`): a bigger photo is shrunk to fit before upload (`src/utils/fitImage.ts`); a smaller one is not compressed again. **The photo's hidden data never goes out** (2026-12-27: where it was taken, camera, dates, a moving photo's video): Bluesky keeps the file as sent and anyone can download it. `src/utils/photoMetadata.ts` cuts it from JPEG, PNG and WebP files without touching the picture, its colours or which way up it goes; other kinds are redrawn as JPEG; GIFs stay as they are. A thread is posted in order, each post a reply to the one before; if one fails, the sent ones leave the composer and the rest stay. Options: `langs`, `labels`, `external` (GIF), `interaction` (first post only).
 
 <!-- behaviour-checklist:start -->
 ## Behaviour checklist
@@ -70,6 +70,7 @@ What the automated tests check for this part of the app, one line per test (`tes
 - The expanded composer ends just under the top pill
 - With the keyboard open, the top and bottom bars stay in view; only the posts scroll
 - A big photo is made to fit Bluesky's 2 MB; a small picture is sent as it is
+- A small photo is posted without its hidden data (place, camera)
 - The first screen: Cancel and Drafts on top, three ways to add media, Skip to composer bottom right
 - Cancel on the first screen closes it; the next time it starts there again
 - A video from the first screen lands in the composer with its length; over 3 minutes it turns red

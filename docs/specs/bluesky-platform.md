@@ -34,6 +34,8 @@ What **Bluesky Protocol Services** (`https://bsky.network/docs/…`, run by Blue
 - **Hide from logged-out users** (`!no-unauthenticated`): the app shows nothing without signing in.
 - **Video:** the recommended way (sent to the video service, waits until it is ready, then posts). The account needs a verified email, and there is a daily limit.
 - **Dates** (`docs/about-bluesky-content/timestamps`, since 2026-12-27): whoever posts writes `createdAt` and can lie, so a date after Bluesky received the post (`indexedAt`) is replaced by that one; an older date stays (`postDate` in `mappers.ts`, posts and comments). Before, a post dated in the future said "just now" until that day. Following by *Time* sorts by `indexedAt`.
+- **Hidden data of photos** (EXIF: place, camera) is the app's job to remove, the server doesn't: `src/utils/photoMetadata.ts` (2026-12-27).
+- **Signing out** ends the session on the server too: OAuth `revoke`, app password `com.atproto.server.deleteSession` (2026-12-27; offline, it is only forgotten on the device).
 - **Threadgates:** up to 5 rules; none = anyone, empty = nobody.
 - **Developer guidelines:** reporting, blocking and deleting are in the app. Also asked: a public contact email someone reads, and no name like "Bluesky-Something" ("SkyReels for Bluesky" is fine).
 
@@ -43,10 +45,8 @@ Found by comparing the docs with the code on 2026-12-27; the ones worth doing ar
 
 | What | What happens today |
 |---|---|
-| **Photo galleries** (`app.bsky.embed.gallery`, 5 to 10 pictures, Bluesky 1.123) | `mappers.ts` reads only `embed.images`: the post arrives with **no pictures**, and *Hide text-only posts* (on by default) takes it out of Home. Checked with a real post of the `bsky.app` account: 5 pictures sent, 0 read. The pictures come in `items` with `thumbnail` (not `thumb`), alone or inside `recordWithMedia`, also in quotes and replies. The composer still offers 4 |
+| **Posting more than 4 photos** (`app.bsky.embed.gallery`, up to 10, Bluesky 1.123) | Galleries are shown (`picturesOf`, 2026-12-27); the composer still offers 4 |
 | **Group chats** (`kind` = `chat.bsky.convo.defs#groupConvo`) | Shown as a chat with one of its members, under that person's name: what is written there goes to the whole group. System messages (someone joined, the name changed) have no text |
-| **The photo's hidden data** (EXIF: place, camera) | The app must remove it; the server doesn't. `fitImage` redraws (and so cleans) only pictures over 2 MB: a smaller one is sent as it is |
-| **Signing out with an app password** | The session is only forgotten on the device; `com.atproto.server.deleteSession` would end it on the server. Sign in with Bluesky does end it |
 | **Edited posts** (`editedAt`, `getPostVersions`) | Shown with their new text, with nothing that says they were edited |
 | **Muting only reposts or only quotes** (`muteActor` with `onlyReposts` / `onlyQuoteposts`) | Not offered; `viewer.mutedOnlyReposts` / `mutedOnlyQuoteposts` not shown |
 | **Drafts on the account** (`app.bsky.draft.*`) | Drafts live on the device. Pictures and videos would stay on the device either way (`draftEmbedLocalRef`) |

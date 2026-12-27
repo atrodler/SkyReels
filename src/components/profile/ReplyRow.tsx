@@ -6,7 +6,7 @@ import { useLikeMutation, useUnlikeMutation } from '../../hooks/useQueries';
 import { useAppActions } from '../../store/appContext';
 import UserHandle from '../shared/UserHandle';
 import { User, Post } from '../../types';
-import { shortTime, compactNumber, type RawEmbed } from '../../services/mappers';
+import { shortTime, compactNumber, picturesOf, type RawEmbed } from '../../services/mappers';
 
 /** A post's picture, video or GIF in a Replies row: 46 px beside text; `big` for a reply with no text, so a
  *  media-only reply never looks empty (owner 2026-12-17) — as tall as two lines of a post, its own shape. */
@@ -76,7 +76,7 @@ const ReplyBody: React.FC<{ reply: Post }> = ({ reply }) => {
     const external = (own?.$type === 'app.bsky.embed.external#view' ? own.external : undefined) as { uri?: string; title?: string } | undefined;
     // A GIF (Tenor, GIPHY, a .gif link) shows as media; any other link card as its title.
     const gifLink = !!external?.uri && /tenor\.com|giphy\.com|\.gif(\?|$)/i.test(external.uri);
-    const hasMedia = own?.$type === 'app.bsky.embed.images#view' || own?.$type === 'app.bsky.embed.video#view'
+    const hasMedia = !!picturesOf(own)?.length || own?.$type === 'app.bsky.embed.video#view'
         || (gifLink && !!(reply.thumbUrl || reply.imageUrl));
     const linkCard = external?.uri && !gifLink ? external : undefined;
     const quoted = reply.quotedPost;

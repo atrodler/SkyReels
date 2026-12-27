@@ -244,6 +244,14 @@ export const switchAccount = async (did: string) => {
     }
 };
 
+/** Makes an app-password session's tokens useless. `fetch` and not the shared agent: the account may not be the active one. */
+const endPasswordSession = async (refreshJwt: string) => {
+    const res = await fetch(`${SERVICE}/xrpc/com.atproto.server.deleteSession`, {
+        method: 'POST', headers: { Authorization: `Bearer ${refreshJwt}` }, signal: AbortSignal.timeout(5_000),
+    });
+    if (!res.ok) throw new Error(`deleteSession ${res.status}`);
+};
+
 export const logout = async (did?: string) => {
     const targetDid = did || agent.did;
     if (!targetDid) return;
@@ -251,10 +259,12 @@ export const logout = async (did?: string) => {
     const sessions = getStoredSessions();
     const filtered = sessions.filter(s => s.did !== targetDid);
     saveSessions(filtered);
-    // Signed in with Bluesky: end the session on Bluesky's side too (best effort, offline still signs out here).
-    if (sessions.find(s => s.did === targetDid)?.oauth) {
-        try { await oauth.revokeSession(targetDid); } catch (e) { logger.error("Bluesky sign-out failed", e); }
-    }
+    // End the session on Bluesky's side too (best effort, offline still signs out here).
+    const target = sessions.find(s => s.did === targetDid);
+    try {
+        if (target?.oauth) await oauth.revokeSession(targetDid);
+        else if (target?.refreshJwt) await endPasswordSession(target.refreshJwt);
+    } catch (e) { logger.error("Bluesky sign-out failed", e); }
 
     if (filtered.length > 0) {
         if (targetDid === agent.did) {

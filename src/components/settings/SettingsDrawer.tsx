@@ -18,7 +18,7 @@ import {
     BSKY_ACCOUNT, HandlePage, EmailPage, PasswordPage, AppPasswordsPage, DeactivatePage, DeleteAccountPage, ChatDataPage,
 } from './SettingsAccountPages';
 import { useStoreSetters, useUIState, type AppSettings } from '../../store/useAppStore';
-import type { RawEmbed, RawPostRecord } from '../../services/mappers';
+import { picturesOf, type RawEmbed, type RawPostRecord } from '../../services/mappers';
 import { SettingRow, Section, Note, REPLY_AUDIENCE_OPTIONS, type Option, type SettingItem } from './SettingsParts';
 import {
     type SaveFn, LabelersPage, MutedAccountsPage, BlockedAccountsPage, ModerationListsPage, SubscriptionsPage,
@@ -373,7 +373,7 @@ const HiddenPostsPage: React.FC<{ prefs?: BskyPreferences; save: SaveFn }> = ({ 
                 ) : visible.map((uri, idx) => {
                     const post = byUri.get(uri);
                     const embed = post?.embed as RawEmbed | undefined;
-                    const thumb = embed?.images?.[0]?.thumb ?? embed?.thumbnail ?? embed?.media?.images?.[0]?.thumb ?? embed?.media?.thumbnail;
+                    const thumb = picturesOf(embed)?.[0]?.thumb ?? embed?.thumbnail ?? picturesOf(embed?.media)?.[0]?.thumb ?? embed?.media?.thumbnail;
                     const text = (post?.record as RawPostRecord | undefined)?.text;
                     return (
                         <div key={uri} className={`flex items-center justify-between gap-3 px-3.5 py-2.5 ${idx < visible.length - 1 ? 'border-b border-white/5' : ''}`}>
