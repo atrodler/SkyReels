@@ -782,7 +782,7 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
 
     return (
         // Opened from a reply's menu ("Mute words & tags"): above the comments drawer (z-[250]).
-        <div data-side-panel={side ? 'settings' : undefined} className={`absolute inset-0 ${isCommentDrawerOpen ? 'z-[280]' : 'z-[160]'} flex items-end justify-center pointer-events-none`}>
+        <div data-side-panel={side ? 'settings' : undefined} className={`sheet-place absolute inset-0 ${isCommentDrawerOpen ? 'z-[280]' : 'z-[160]'} flex items-end justify-center pointer-events-none`}>
             <div
                 data-sheet-backdrop
                 className={`absolute inset-0 bg-black/70 backdrop-blur-md pointer-events-auto transition-opacity duration-[400ms] ease-out ${isAnimating ? 'opacity-100' : 'opacity-0'}`}
@@ -794,11 +794,11 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
                 role={side ? 'region' : 'dialog'}
                 data-side-sheet
                 aria-label={PAGE_TITLES[page]}
-                className={`w-full md:max-w-md bg-[#0a0a0a]/75 backdrop-blur-3xl saturate-150 rounded-t-[36px] pointer-events-auto border-t border-white/10 shadow-[0_-12px_60px_rgba(0,0,0,0.9)] transform transition-transform duration-[400ms] will-change-transform ease-[cubic-bezier(0.32,0.72,0,1)] ${isAnimating ? 'translate-y-0' : 'translate-y-full'} flex flex-col h-[calc(100dvh-70px)]`}
+                className={`sheet w-full md:max-w-md bg-[#0a0a0a]/75 backdrop-blur-3xl saturate-150 rounded-t-[36px] pointer-events-auto border-t border-white/10 shadow-[0_-12px_60px_rgba(0,0,0,0.9)] transform transition-transform duration-[400ms] will-change-transform ease-[cubic-bezier(0.32,0.72,0,1)] ${isAnimating ? 'translate-y-0' : 'translate-y-full'} flex flex-col h-[calc(100dvh-70px)]`}
             >
                 {/* Sticky Header */}
                 <div className="flex-shrink-0 pt-2.5 pb-2 px-4 z-20 border-b border-white/5 rounded-t-[36px]">
-                    <div data-sheet-grip className="w-10 h-1 bg-white/20 rounded-full mx-auto mb-3" />
+                    <div data-sheet-grip className="sheet-grip w-10 h-1 bg-white/20 rounded-full mx-auto mb-3" />
 
                     {desktop ? (
                         // Equal sides, so the title is always centred; the same buttons as the other drawers (owner 2026-12-27).

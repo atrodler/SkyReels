@@ -282,16 +282,16 @@ const ManageFeedsDrawer: React.FC<ManageFeedsDrawerProps> = ({ isOpen, onClose, 
     if (!isRendered) return null;
 
     return (
-        <div data-side-panel={side ? 'myfeeds' : undefined} className="absolute inset-0 z-[160] flex items-end justify-center pointer-events-none">
+        <div data-side-panel={side ? 'myfeeds' : undefined} className="sheet-place absolute inset-0 z-[160] flex items-end justify-center pointer-events-none">
             <div data-sheet-backdrop className={`absolute inset-0 bg-black/60 backdrop-blur-sm pointer-events-auto transition-opacity duration-[400ms] ease-[cubic-bezier(0.32,0.72,0,1)] ${isAnimating ? 'opacity-100' : 'opacity-0'}`} onClick={onClose} />
 
             <div
                 ref={drawerRef}
                 data-my-feeds
                 data-side-sheet
-                className={`w-full md:max-w-md bg-[#0a0a0a]/90 backdrop-blur-3xl saturate-150 rounded-t-[35px] pointer-events-auto border-t border-white/10 shadow-[0_-10px_40px_rgba(0,0,0,0.6)] transform will-change-transform flex flex-col min-h-[50vh] max-h-[calc(100dvh-70px)] transition-transform duration-[400ms] ease-[cubic-bezier(0.32,0.72,0,1)] ${isAnimating ? 'translate-y-0' : 'translate-y-full'}`}
+                className={`sheet w-full md:max-w-md bg-[#0a0a0a]/90 backdrop-blur-3xl saturate-150 rounded-t-[35px] pointer-events-auto border-t border-white/10 shadow-[0_-10px_40px_rgba(0,0,0,0.6)] transform will-change-transform flex flex-col min-h-[50vh] max-h-[calc(100dvh-70px)] transition-transform duration-[400ms] ease-[cubic-bezier(0.32,0.72,0,1)] ${isAnimating ? 'translate-y-0' : 'translate-y-full'}`}
             >
-                <div data-sheet-grip className="absolute top-3 left-1/2 -translate-x-1/2 w-10 h-1 bg-white/20 rounded-full pointer-events-none z-20" />
+                <div data-sheet-grip className="sheet-grip absolute top-3 left-1/2 -translate-x-1/2 w-10 h-1 bg-white/20 rounded-full pointer-events-none z-20" />
 
                 <div className="h-[60px] flex items-center justify-between px-6 desk:px-4 border-b border-white/5 flex-shrink-0 relative">
                     {roundButtons ? (

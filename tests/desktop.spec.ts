@@ -729,7 +729,7 @@ for (const [name, open, sheet] of [
   await expect(page.locator(sheet)).toHaveCount(0);
 });
 
-test('the composer as a column keeps what is written, and its own sheets stay inside it', async ({ page }) => {
+test('the composer as a column keeps what is written; its own sheets open in the middle of the window', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('skyreels_side_composer', '1'));
   await openApp(page);
   await row(page, 'new').click();
@@ -737,9 +737,11 @@ test('the composer as a column keeps what is written, and its own sheets stay in
   await page.locator('[data-composer-text]').fill('Written beside the post');
   await page.locator('[data-interaction-button]').click();
   await page.waitForTimeout(600);
-  const sub = await page.getByText('Post interaction settings').boundingBox();
-  expect(sub!.x).toBeGreaterThanOrEqual(1028);
+  const sub = (await page.locator('[data-composer-panel] .sheet').boundingBox())!;
+  expect(sub.x + sub.width / 2).toBeCloseTo(page.viewportSize()!.width / 2, 0);
   await page.keyboard.press('Escape');
+  await expect(page.locator('[data-composer-panel]')).toHaveCount(0);
+  await expect(page.locator('[data-composer-text]')).toBeVisible();
   await page.waitForTimeout(500);
   await row(page, 'notifications').click();
   await expect(page.locator('[data-composer]')).toHaveCount(0);
@@ -1166,14 +1168,14 @@ test('Search: the posts as a gallery use the whole width', async ({ page }) => {
   expect(await columns()).toBeLessThan(6);
 });
 
-test('the emoji drawer inside the composer as a column has round top corners', async ({ page }) => {
+test('the emoji drawer of the composer as a column is round and fills by itself', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('skyreels_side_composer', '1'));
   await openApp(page);
   await row(page, 'new').click();
   await page.getByRole('button', { name: /skip/i }).click();
   await page.getByRole('button', { name: 'Emoji', exact: true }).click();
   await page.waitForTimeout(700);
-  expect(await page.locator('[data-emoji-categories]').locator('..').evaluate((el) => getComputedStyle(el).borderTopLeftRadius)).toBe('35px');
+  expect(await page.locator('[data-emoji-categories]').locator('..').evaluate((el) => getComputedStyle(el).borderTopLeftRadius)).toBe('28px');
   // Light: nothing in it blurs what is behind; it fills by itself with nothing moving, and a category is where its icon goes.
   const drawer = page.locator('[data-emoji-drawer]');
   expect(await drawer.evaluate((el) => [el, el.previousElementSibling!, ...el.querySelectorAll('*')].filter((x) => getComputedStyle(x).backdropFilter !== 'none').length)).toBe(0);

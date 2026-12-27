@@ -212,13 +212,13 @@ const GroupDrawer: React.FC<GroupDrawerProps> = ({ convo, onClose, onConvoChange
 
     const title = view === 'add' ? 'Add people' : 'Requests to join';
     return createPortal(
-        <div className="fixed inset-0 z-[180] flex items-end justify-center pointer-events-none">
+        <div className="sheet-place fixed inset-0 z-[180] flex items-end justify-center pointer-events-none">
             <div className={`absolute inset-0 bg-black/55 backdrop-blur-[6px] pointer-events-auto transition-opacity duration-[400ms] ease-out ${isAnimating ? 'opacity-100' : 'opacity-0'}`} onClick={onClose} />
             <div
                 ref={sheetRef} role="dialog" aria-modal="true" aria-label={view === 'main' ? 'Group' : title}
-                className={`relative w-full md:max-w-md h-[85dvh] flex flex-col rounded-t-[28px] bg-[#0a0a0a]/80 backdrop-blur-3xl border-t border-white/10 pointer-events-auto transition-transform duration-[400ms] ease-[cubic-bezier(0.32,0.72,0,1)] ${isAnimating ? 'translate-y-0' : 'translate-y-full'}`}
+                className={`sheet relative w-full md:max-w-md h-[85dvh] flex flex-col rounded-t-[28px] bg-[#0a0a0a]/80 backdrop-blur-3xl border-t border-white/10 pointer-events-auto transition-transform duration-[400ms] ease-[cubic-bezier(0.32,0.72,0,1)] ${isAnimating ? 'translate-y-0' : 'translate-y-full'}`}
             >
-                <div className="mx-auto mt-2 w-10 h-1.5 rounded-full bg-white/20 shrink-0" />
+                <div className="sheet-grip mx-auto mt-2 w-10 h-1.5 rounded-full bg-white/20 shrink-0" />
                 {view !== 'main' ? (
                     <div className="flex-1 min-h-0 flex flex-col px-4 pt-3 pb-[calc(16px+env(safe-area-inset-bottom))]">
                         <div className="shrink-0 mb-3 flex items-center justify-between h-[36px]">

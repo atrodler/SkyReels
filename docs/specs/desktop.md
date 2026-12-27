@@ -92,7 +92,8 @@ Sixth round (owner 2026-12-27):
 - **Right column (400 px to start with), one at a time (two from 1700 px):** comments, notifications, a drawer in side mode (the Library, Settings, the composer, My feeds), or a page (*Pages as columns*). Opening it narrows the page; the video goes on playing. None of them counts as an open drawer (`isAnyDrawerOpen`). A post opened from the Library leaves it open; another Library row of the menu changes its tab.
 - **Edges to drag** (`ColumnHandle`, a small grip in the gap): right column 350 px (the composer's rows need it) to whatever leaves the page 440 px; Messages' conversations. `SplitColumns` without a `label` has fixed columns (Trends, People). A double click goes back to the first size, ← → move it with the keyboard. Kept on the device (`skyreels_width_<id>`), the right column's shared by its three panels.
 - **Open comments follow the post on screen** (300 ms after it changes); on a page with no post they stay with the last one's (41). They are one back step, whatever posts were seen meanwhile.
-- Every other drawer (post menu, Share, Settings, the composer…) is the phone's 448 px sheet, centred. The composer is untouched: it also keeps its own timings and blurs (`data-phone-pace`).
+- **Drawers** (owner 2026-12-27): every one that isn't a column (post menu, Share, the profile card, starter packs, the composer, Settings, emojis, GIFs, My feeds…) is the phone's 448 px sheet **in the exact middle of the window**, round on its four corners (28 px) and **without the line at its top**; it can't be dragged closed with a finger. It appears there (closer and clearer) instead of coming from below. A new drawer needs three classes: `sheet-place` on its outer box, `sheet` on the sheet, `sheet-grip` on the line (rules in `src/index.css`, only for big screens). A drawer opened from the composer or the comments (emojis, GIFs, ALT…) is drawn on the whole window too, also when these are a column, and Escape closes only it (`components/shared/onWindow.ts`).
+- The composer: only its place and that line changed (the owner asked for both); its size is the phone's small one (the line was also the button that made it taller: for that, the column). It keeps its own timings and blurs (`data-phone-pace`).
 - Side swipes are off. The pages that aren't on screen are `inert`, so the Tab key can't slide to them. When the window changes size, the page on screen stays.
 
 ## A post
@@ -106,7 +107,7 @@ Sixth round (owner 2026-12-27):
 
 - The drawer is the same component; only its place changes. Its outer box gets `data-side-panel` and its sheet `data-side-sheet`; the CSS at the end of `src/index.css` puts it in the column, and hides its background (`data-sheet-backdrop`) and grip (`data-sheet-grip`). The Library has its own classes for it.
 - In side mode it doesn't count in `isAnyDrawerOpen`, doesn't pause the post, and can't be dragged closed. `useDesktopFrame` keeps one column at a time: the one just opened closes the others. The composer closed that way keeps what was written.
-- **The composer:** only where it is placed changes, plus the button beside Cancel (the owner wants nothing else of it touched). Its own sheets open inside the column.
+- **The composer:** only where it is placed changes, plus the button beside Cancel (the owner wants nothing else of it touched). Its own sheets open in the middle of the window (*Drawers* above; inside the column until 2026-12-27).
 - **My feeds** stays open when a feed is chosen; pins and order are stored on Done of its Manage mode, or when it closes.
 - Going to another page leaves the columns open (41).
 
@@ -170,7 +171,7 @@ Mockups: `docs/history/design/desktop-ideas/`. **Rejected:** idea 1 (menus besid
 The owner: "cualquier elemento (excepto menú principal y posts)" can be a column at the right; mockups in `docs/history/design/sidebars/`, **option B with the pin**. **Only on big screens**: phones are untouched. The code: `hooks/usePageColumns.ts` (where each page is), `components/app/PagePlace.tsx` (its box), `utils/columnSlots.ts` (who gets which place).
 
 - **Which:** the profile (mine or anyone's), Messages with its chats, and Discover with Search (one page, so one column). Never the menu nor a post.
-- **A page is in one place at a time**, never repeated. In a column it is the phone's screen, but **as see-through as the other columns** (owner 2026-12-27: `column-glass` on its box; its own layers, solid on a phone, carry `column-clear`), and **the profile has its cover** behind its header, 260 px and fading out (`ProfileBanner`; without a cover, the phone's glow).
+- **A page is in one place at a time**, never repeated. In a column it is the phone's screen, but **as see-through as the other columns** (owner 2026-12-27: `column-glass` on its box; its own layers, solid on a phone, carry `column-clear`), and **the profile has its cover** behind its header, 260 px and fading out (`ProfileBanner`; without a cover, the phone's glow). Feeds' bands are the page's: from edge to edge and against the header (`col:` classes, for what a page changes only as a column).
 - **To the side:** its button on the page ("Open at the side"), or the small one that shows with the mouse on its row of the menu. The page goes back to what it showed before, or Home. **Back to the page:** the button at the column's top left, or the same one of its row.
 - **It opens where it was last used** (`skyreels_side_…`, `utils/sideMode.ts`). A click on the row of an open column closes it; another row of Discover changes its tab.
 - **Inside a column:** a post opens on the page, and the column stays as it was; a profile opens in the same column, with ‹ while there is one to go back to. Changing page never closes a column.
@@ -199,7 +200,7 @@ The owner: "cualquier elemento (excepto menú principal y posts)" can be a colum
 - from the card to the full profile: never a phone-sized profile in between
 - a text post is always a wide card, also in a thread; the video has one sound button
 - Settings / the composer / My feeds: a drawer that a small button turns into a column, remembered
-- the composer as a column keeps what is written, and its own sheets stay inside it
+- the composer as a column keeps what is written; its own sheets open in the middle of the window
 - the Library as a drawer: a post opened from it closes it
 - a post opened from the Library goes on through that tab, in its order, reading more as it nears the end
 - a post opened from the History goes on to the one seen before it
@@ -221,7 +222,7 @@ The owner: "cualquier elemento (excepto menú principal y posts)" can be a colum
 - L shows the heart; + and - show their faces over the post and reach the feed
 - what a key opens is gone through with the arrows; the feed waits until it is closed
 - Search: the gallery asks for more posts while there is empty room under it, each page once
-- the emoji drawer inside the composer as a column has round top corners
+- the emoji drawer of the composer as a column is round and fills by itself
 - the notifications panel scrolls and its rows open
 - nothing goes on moving on a page out of sight
 - Trends and People in two columns of the same page: no edge to drag
@@ -276,3 +277,10 @@ The owner: "cualquier elemento (excepto menú principal y posts)" can be a colum
 - a page as a column is as see-through as the other columns, its search and chat too
 - a profile in a column has its cover behind its header; without one, the glow
 - on a phone nothing of this exists, also after using columns
+
+`tests/sheets.spec.ts`:
+
+- drawers of a post, the menu and the composer are in the middle of the window, without a line
+- the drawers opened from the composer or the comments are there too, also when these are a column
+- so are the ones of the pages: a profile, Messages, Discover, a report
+- Feeds as a column: its bands touch the header, also while one pushes the other

@@ -18,7 +18,7 @@ const openChat = (page: Page) => page.locator('[data-convo-row="c0"] [role="butt
 const pin = (page: Page, n = 0) => page.locator(`[data-column-handle][data-slot="${n}"] [data-column-pin]`);
 const isHome = (page: Page) => expect(row(page, 'home')).toHaveAttribute('aria-current', 'page');
 
-const openApp = async (page: Page) => {
+const openApp = async (page: Page, prepare?: () => Promise<unknown>) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await mockBluesky(page, { trueShapes: true });
@@ -27,6 +27,7 @@ const openApp = async (page: Page) => {
   const said = { $type: 'chat.bsky.convo.defs#messageView', id: 'm0', rev: '1', text: 'Hello from Bob', sender: { did: BOB.did }, sentAt: NOW.toISOString() };
   await page.route(/chat\.bsky\.convo\.listConvos/, (r) => r.fulfill(reply({ convos: [{ id: 'c0', rev: '1', members: [me, bob], muted: false, unreadCount: 0, status: 'accepted', lastMessage: said }] })));
   await page.route(/chat\.bsky\.convo\.getMessages/, (r) => r.fulfill(reply({ messages: [said] })));
+  await prepare?.();
   await page.goto('/');
   await expect(homePost(page)).toBeVisible();
   await page.waitForTimeout(1200);
@@ -277,12 +278,12 @@ test('a page as a column is as see-through as the other columns, its search and 
 });
 
 test('a profile in a column has its cover behind its header; without one, the glow', async ({ page }) => {
-  await openApp(page);
+  // Bob has no cover, from the start: his profile is asked for before it is opened.
+  await openApp(page, () => page.route(/app\.bsky\.actor\.getProfile\?.*(bob|testuser2)/, (r) => { const { banner: _, ...bare } = BOB as Record<string, unknown>; return r.fulfill(reply(bare)); }));
   await move(page, 'profile');
   const cover = column(page, 'profile').locator('[data-profile-banner]');
   await expect(cover.locator('img')).toHaveAttribute('src', /banner-1/);
   expect((await cover.boundingBox())!.y).toBeCloseTo((await column(page, 'profile').boundingBox())!.y, 0);
-  await page.route(/app\.bsky\.actor\.getProfile\b/, (r) => { const { banner: _, ...bare } = BOB as Record<string, unknown>; return r.fulfill(reply(bare)); });
   await openBob(page);
   await expect(column(page, 'profile').locator('[data-bar-pill]')).toContainText('bob');
   await expect(cover).toHaveCount(0);

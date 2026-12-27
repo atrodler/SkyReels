@@ -164,7 +164,7 @@ const UserCardModal: React.FC<UserCardModalProps> = ({ user, onClose, onOpenProf
 
     const handleTouchStart = (e: React.TouchEvent) => {
         pendingDragYRef.current = null;
-        if (isNavigating || e.touches.length > 1 || (e.target as HTMLElement).closest('input, textarea')) return;
+        if (desktop || isNavigating || e.touches.length > 1 || (e.target as HTMLElement).closest('input, textarea')) return;
         const scrollEl = scrollContainerRef.current;
         if (scrollEl && scrollEl.scrollTop > 0) { pendingDragYRef.current = e.touches[0].clientY; return; }
         beginDrag(e.touches[0].clientY);
@@ -277,6 +277,7 @@ const UserCardModal: React.FC<UserCardModalProps> = ({ user, onClose, onOpenProf
 
     const currentTransform = isNavigating ? `translate3d(0, 0, 0)`
         : isLeaving ? 'translate3d(0, 24px, 0)'
+        : desktop ? (isAnimating ? 'none' : 'translateY(16px) scale(0.97)')
         : `translate3d(0, ${isAnimating ? 0 : 100}%, 0) translateY(${dragOffset}px)`;
 
     const transitionString = isDragging ? 'none' : desktop ? 'transform 240ms cubic-bezier(0.32, 0.72, 0, 1), opacity 160ms ease-out' : `transform ${ANIMATION_DURATION}ms ${ANIMATION_EASING}, height ${ANIMATION_DURATION}ms ${ANIMATION_EASING}, border-radius ${ANIMATION_DURATION}ms ${ANIMATION_EASING}, background-color 300ms ease`;
@@ -286,7 +287,7 @@ const UserCardModal: React.FC<UserCardModalProps> = ({ user, onClose, onOpenProf
     const bioText = internalUser.description || '';
 
     return (
-        <div className={`absolute inset-0 z-[900] flex items-end justify-center overflow-hidden ${isNavigating ? 'pointer-events-auto' : 'pointer-events-none'}`}>
+        <div className={`sheet-place absolute inset-0 z-[900] flex items-end justify-center overflow-hidden ${isNavigating ? 'pointer-events-auto' : 'pointer-events-none'}`}>
             <div
                 className={`absolute inset-0 bg-black/60 backdrop-blur-sm pointer-events-auto transition-opacity duration-300 ease-out ${isAnimating && !isNavigating && !isLeaving ? 'opacity-100' : 'opacity-0'}`}
                 onClick={onClose}
@@ -295,12 +296,12 @@ const UserCardModal: React.FC<UserCardModalProps> = ({ user, onClose, onOpenProf
                 ref={drawerRef}
                 data-user-card
                 data-closing={!user || undefined}
-                className={`w-full md:max-w-md bg-[#0a0a0a]/95 backdrop-blur-3xl backdrop-saturate-150 rounded-t-[35px] ${isLeaving ? 'pointer-events-none' : 'pointer-events-auto'} border-t border-white/10 shadow-[0_-10px_40px_rgba(0,0,0,0.6)] transform will-change-transform flex flex-col`}
+                className={`sheet w-full md:max-w-md bg-[#0a0a0a]/95 backdrop-blur-3xl backdrop-saturate-150 rounded-t-[35px] ${isLeaving ? 'pointer-events-none' : 'pointer-events-auto'} border-t border-white/10 shadow-[0_-10px_40px_rgba(0,0,0,0.6)] transform will-change-transform flex flex-col`}
                 style={{
                     transform: currentTransform,
-                    opacity: isLeaving ? 0 : undefined,
+                    opacity: isLeaving || (desktop && !isAnimating) ? 0 : undefined,
                     height: isNavigating ? '100%' : 'auto',
-                    borderRadius: isNavigating ? '0px' : '35px 35px 0 0',
+                    borderRadius: isNavigating ? '0px' : desktop ? '28px' : '35px 35px 0 0',
                     backgroundColor: isNavigating ? '#000000' : 'rgba(10, 10, 10, 0.95)',
                     transition: transitionString
                 }}
@@ -313,7 +314,7 @@ const UserCardModal: React.FC<UserCardModalProps> = ({ user, onClose, onOpenProf
                     see-through (owner 2026-12-08). Turns pure black with the card while it becomes the profile. */}
                 <div
                     data-card-underlay
-                    className="absolute top-[99%] left-0 right-0 h-[100vh] pointer-events-none -z-10"
+                    className="desk:hidden absolute top-[99%] left-0 right-0 h-[100vh] pointer-events-none -z-10"
                     style={{ backgroundColor: isNavigating ? '#000000' : '#0a0a0a', transition: 'background-color 300ms ease' }}
                 />
 
@@ -372,7 +373,7 @@ const UserCardModal: React.FC<UserCardModalProps> = ({ user, onClose, onOpenProf
                 )}
 
                 {/* Grab Handle */}
-                <div className={`flex flex-col items-center pt-3 pb-2 flex-shrink-0 group cursor-grab active:cursor-grabbing transition-opacity duration-300 ${isNavigating ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}>
+                <div className={`sheet-grip flex flex-col items-center pt-3 pb-2 flex-shrink-0 group cursor-grab active:cursor-grabbing transition-opacity duration-300 ${isNavigating ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}>
                     <div className={`w-10 h-1 rounded-full transition-all duration-300 ${dragOffset < -20 ? 'bg-blue-500 scale-x-125' : 'bg-white/20'}`} />
                 </div>
 

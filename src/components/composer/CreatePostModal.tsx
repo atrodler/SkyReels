@@ -551,7 +551,7 @@ const CreatePostModal: React.FC<CreatePostModalProps> = ({ isOpen, onClose, curr
     );
 
     return (
-        <div data-side-panel={side ? 'composer' : undefined} className="absolute inset-0 z-[150] flex flex-col justify-end items-center pointer-events-none" style={{ paddingBottom: keyboard }}>
+        <div data-side-panel={side ? 'composer' : undefined} className="sheet-place absolute inset-0 z-[150] flex flex-col justify-end items-center pointer-events-none" style={{ paddingBottom: keyboard }}>
             {/* Backdrop */}
             <div
                 data-sheet-backdrop
@@ -563,7 +563,7 @@ const CreatePostModal: React.FC<CreatePostModalProps> = ({ isOpen, onClose, curr
             <div
                 data-composer
                 data-side-sheet
-                className={`w-full md:max-w-md bg-zinc-900/50 backdrop-blur-3xl saturate-150 rounded-t-[35px] border-t border-white/20 shadow-[0_-10px_40px_rgba(0,0,0,0.5),inset_0_1px_0_0_rgba(255,255,255,0.15)] pointer-events-auto relative flex flex-col transform transition-[transform,height] duration-[400ms] ease-[cubic-bezier(0.32,0.72,0,1)] will-change-transform ${isAnimating ? 'translate-y-0' : 'translate-y-full'} overflow-hidden`}
+                className={`sheet w-full md:max-w-md bg-zinc-900/50 backdrop-blur-3xl saturate-150 rounded-t-[35px] border-t border-white/20 shadow-[0_-10px_40px_rgba(0,0,0,0.5),inset_0_1px_0_0_rgba(255,255,255,0.15)] pointer-events-auto relative flex flex-col transform transition-[transform,height] duration-[400ms] ease-[cubic-bezier(0.32,0.72,0,1)] will-change-transform ${isAnimating ? 'translate-y-0' : 'translate-y-full'} overflow-hidden`}
                 style={{ height: sheetHeight }}
             >
                 <DropArea onFiles={handleFileSelect} />
@@ -580,10 +580,10 @@ const CreatePostModal: React.FC<CreatePostModalProps> = ({ isOpen, onClose, curr
                     <button
                         onClick={() => setIsExpanded(!isExpanded)}
                         aria-label={isExpanded ? 'Make smaller' : 'Full screen'}
-                        className="absolute top-0 left-1/2 -translate-x-1/2 w-16 h-4 flex justify-center pt-1.5"
+                        className="sheet-grip absolute top-0 left-1/2 -translate-x-1/2 w-16 h-4 flex justify-center pt-1.5"
                         data-composer-grabber
                     >
-                        <span className="w-9 h-1 rounded-full bg-white/25" />
+                        <span className="sheet-grip w-9 h-1 rounded-full bg-white/25" />
                     </button>
                     {/* The three header buttons share one pill shape (owner 2026-12-13, docs/history/design/composer/options-4.png "B"):
                         Cancel tinted red, Drafts tinted white, Post solid white; no icons. Same 32 px height; Post has

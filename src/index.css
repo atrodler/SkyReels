@@ -23,6 +23,8 @@
 @custom-variant desk {
   @media (min-width: 768px) and (min-height: 560px) { &:where(:not([data-page-column] *)) { @slot; } }
 }
+/* A page of a big screen that is a column at the right. */
+@custom-variant col (&:where([data-page-column] *));
 
 @theme {
   /* v3 palette (hex), not v4's oklch one: the colours stay identical. */
@@ -529,6 +531,14 @@
   [data-emoji-grid] button:hover { scale: 1; transform: none; }
   /* Discover's header and the bands stuck under it: nothing of what scrolls shows through (owner 2026-12-27). */
   :is([data-explore-header], [data-section-header], [data-trends-band])[class*='backdrop-blur'][class] { background-color: rgb(10 12 14); }
+  /* Every drawer that isn't a column goes in the middle of the window, round on its four corners and without the line that
+   * says it can be pulled down (owner 2026-12-27). It appears there, closer and clearer, instead of coming from below. */
+  .sheet-place:not([data-side-panel]) { align-items: center; justify-content: center; }
+  .sheet-place:not([data-side-panel]) .sheet { border-width: 1px; border-radius: 28px; transition-property: transform, opacity; }
+  .sheet-place:not([data-side-panel]) .sheet[data-composer] { transition-property: transform, opacity, height; }
+  .sheet-place:not([data-side-panel]) .sheet.translate-y-full { transform: translateY(16px) scale(0.97); opacity: 0; pointer-events: none; }
+  .sheet-grip.absolute { display: none; }
+  .sheet-grip:not(.absolute) { visibility: hidden; height: 14px; margin: 0; padding: 0; }
   /* A drawer from the bottom keeps its glass, as on a phone (owner 2026-12-26: without it My feeds was see-through). */
   [class*='rounded-t-['][class*='backdrop-blur']:not([data-phone-pace] *) { backdrop-filter: blur(40px); }
   .bg-white\/\[0\.07\][class*='backdrop-blur']:not([data-phone-pace] *) { background-color: rgb(28 31 35 / 0.96); }

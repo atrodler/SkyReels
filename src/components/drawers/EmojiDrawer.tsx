@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useLayoutEffect, useMemo, useCallback, useRef } from 'react';
-import { isDesktop, useDesktop } from '../../utils/desktop';
+import { isDesktop, useBigScreen } from '../../utils/desktop';
 import { useOpeningSlide } from '../../hooks/useOpeningSlide';
 import { useSheetDrag } from '../../hooks/useSheetDrag';
+import { useOnWindow } from '../shared/onWindow';
 import { Icons } from '../../constants';
 import { accountLocal } from '../../utils/accountStorage';
 import { EMOJI_CATEGORIES, EMOJI_TAGS, e } from './emojiData';
@@ -53,7 +54,8 @@ const EmojiGrid = React.memo(({ emojis, filled, onPick }: { emojis: Emoji[]; fil
 const FILLED_FIRST = 2, FILL_AFTER_MS = 260, FILL_EVERY_MS = 40, ALL = 99;
 
 const EmojiDrawer: React.FC<EmojiDrawerProps> = ({ isOpen, onClose, onSelectEmoji }) => {
-    const desktop = useDesktop();
+    const desktop = useBigScreen();
+    const onWindow = useOnWindow(isOpen, onClose);
     const glass = (backgroundColor: string, blur: string): React.CSSProperties => desktop ? { backgroundColor: '#18181b' } : { backgroundColor, backdropFilter: blur, WebkitBackdropFilter: blur };
     const [searchTerm, setSearchTerm] = useState('');
     const [recent, setRecent] = useState<string[]>(readRecent);
@@ -134,8 +136,8 @@ const EmojiDrawer: React.FC<EmojiDrawerProps> = ({ isOpen, onClose, onSelectEmoj
         if (idx !== activeCat) setActiveCat(idx);
     };
 
-    return (
-        <div className="absolute inset-0 z-[300] flex flex-col justify-end items-center pointer-events-none">
+    return onWindow((
+        <div className="sheet-place absolute inset-0 z-[300] flex flex-col justify-end items-center pointer-events-none">
             {/* Backdrop */}
             <div
                 data-emoji-veil
@@ -147,7 +149,7 @@ const EmojiDrawer: React.FC<EmojiDrawerProps> = ({ isOpen, onClose, onSelectEmoj
             <div
                 ref={drawerRef}
                 data-emoji-drawer
-                className={`w-full md:max-w-md bg-zinc-900 rounded-t-[35px] border-t border-white/20 shadow-[0_-10px_40px_rgba(0,0,0,0.5),inset_0_1px_0_0_rgba(255,255,255,0.15)] pointer-events-auto relative overflow-hidden transform transition-transform ease-[cubic-bezier(0.32,0.72,0,1)] will-change-transform h-[65dvh] ${isAnimating ? 'translate-y-0' : 'translate-y-full'}`}
+                className={`sheet w-full md:max-w-md bg-zinc-900 rounded-t-[35px] border-t border-white/20 shadow-[0_-10px_40px_rgba(0,0,0,0.5),inset_0_1px_0_0_rgba(255,255,255,0.15)] pointer-events-auto relative overflow-hidden transform transition-transform ease-[cubic-bezier(0.32,0.72,0,1)] will-change-transform h-[65dvh] ${isAnimating ? 'translate-y-0' : 'translate-y-full'}`}
                 onClick={(e) => e.stopPropagation()}
             >
                 {/* ── Scroll container fills the entire drawer ──────────────────────
@@ -186,12 +188,12 @@ const EmojiDrawer: React.FC<EmojiDrawerProps> = ({ isOpen, onClose, onSelectEmoj
                 <div
                     ref={headerRef}
                     data-emoji-header
-                    className="absolute -top-px left-0 right-0 z-20 desk:rounded-t-[35px] border-b border-white/[0.08]"
+                    className="absolute -top-px left-0 right-0 z-20 desk:rounded-t-[28px] border-b border-white/[0.08]"
                     style={glass('rgba(18,18,18,0.72)', 'blur(28px) saturate(180%)')}
                 >
                     {/* Pull Indicator */}
                     <div
-                        className="w-full flex justify-center pt-3 pb-2 cursor-grab active:cursor-grabbing"
+                        className="sheet-grip w-full flex justify-center pt-3 pb-2 cursor-grab active:cursor-grabbing"
                         onClick={(e) => { e.stopPropagation(); onClose(); }}
                     >
                         <div className="w-12 h-1.5 bg-white/30 rounded-full" />
@@ -235,7 +237,7 @@ const EmojiDrawer: React.FC<EmojiDrawerProps> = ({ isOpen, onClose, onSelectEmoj
                 </div>
             </div>
         </div>
-    );
+    ));
 };
 
 export default EmojiDrawer;

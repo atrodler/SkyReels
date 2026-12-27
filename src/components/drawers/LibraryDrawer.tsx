@@ -293,9 +293,9 @@ const Toggle: React.FC<{ on: boolean }> = ({ on }) => (
 
 /** A question over the sheet (delete a list, clear the history). */
 const Confirm: React.FC<{ title: string; text: string; action: string; onYes: () => void; onNo: () => void }> = ({ title, text, action, onYes, onNo }) => (
-    <div className="absolute inset-0 z-40 flex items-end" data-no-sheet-drag>
+    <div className="absolute inset-0 z-40 flex items-end desk:items-center" data-no-sheet-drag>
         <div className="absolute inset-0 bg-black/55 backdrop-blur-[3px] animate-fade-in" onClick={onNo} />
-        <div role="alertdialog" aria-label={title} className="relative m-3 mb-[calc(12px+env(safe-area-inset-bottom))] w-full rounded-[26px] bg-[#161616]/95 border border-white/10 p-4 flex flex-col items-center text-center gap-2 animate-slide-up">
+        <div role="alertdialog" aria-label={title} className="relative m-3 mb-[calc(12px+env(safe-area-inset-bottom))] desk:mb-3 w-full rounded-[26px] bg-[#161616]/95 border border-white/10 p-4 flex flex-col items-center text-center gap-2 animate-slide-up">
             <div className="w-11 h-11 rounded-full bg-red-500/15 text-red-400 flex items-center justify-center"><Icons.Trash2 size={20} /></div>
             <div className="text-[15px] font-black text-white">{title}</div>
             <div className="text-[11.5px] text-zinc-400 leading-snug">{text}</div>
@@ -903,7 +903,7 @@ const LibraryDrawer: React.FC<LibraryDrawerProps> = ({ isOpen, onClose, initialT
     </>;
 
     return (
-        <div className={`absolute inset-0 flex items-end overflow-hidden pointer-events-none ${side ? 'z-[69] justify-end p-3' : 'z-[160] justify-center'}`}>
+        <div className={`absolute inset-0 flex items-end overflow-hidden pointer-events-none ${side ? 'z-[69] justify-end p-3' : 'sheet-place z-[160] justify-center'}`}>
             <style>{SLIDE_KEYFRAMES}</style>
             {!side && <div className={`absolute inset-0 bg-black/55 backdrop-blur-[6px] pointer-events-auto transition-opacity duration-[400ms] ease-out ${isAnimating ? 'opacity-100' : 'opacity-0'}`} onClick={onClose} />}
             <div
@@ -916,10 +916,10 @@ const LibraryDrawer: React.FC<LibraryDrawerProps> = ({ isOpen, onClose, initialT
                 data-library
                 className={`relative flex flex-col pointer-events-auto overflow-hidden border-white/10 ${side
                     ? `h-full rounded-[28px] desk-glass border desk-panel ${isAnimating ? 'translate-x-0' : 'translate-x-[calc(100%+24px)]'}`
-                    : `w-full md:max-w-md h-[calc(100dvh-44px)] rounded-t-[35px] bg-[#0a0a0a]/75 backdrop-blur-3xl border-t transition-transform duration-[400ms] ease-[cubic-bezier(0.32,0.72,0,1)] ${isAnimating ? 'translate-y-0' : 'translate-y-full'}`}`}
+                    : `sheet w-full md:max-w-md h-[calc(100dvh-44px)] rounded-t-[35px] bg-[#0a0a0a]/75 backdrop-blur-3xl border-t transition-transform duration-[400ms] ease-[cubic-bezier(0.32,0.72,0,1)] ${isAnimating ? 'translate-y-0' : 'translate-y-full'}`}`}
             >
                 <div className="px-3 pt-2.5 pb-2.5 flex-shrink-0">
-                    {!side && <div className="mx-auto w-10 h-1.5 rounded-full bg-white/20 mb-2.5" />}
+                    {!side && <div className="sheet-grip mx-auto w-10 h-1.5 rounded-full bg-white/20 mb-2.5" />}
                     {openList ? (
                         <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 h-10">
                             <div className="justify-self-start"><RoundButton label="Back" onClick={() => setOpenList(null)}><Icons.ArrowLeft size={17} /></RoundButton></div>
