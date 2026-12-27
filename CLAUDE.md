@@ -19,6 +19,7 @@ Each part of the app has a spec with the owner's decisions (designs, sizes, beha
 | Settings, account preferences, moderation | `docs/specs/settings.md` |
 | Back button, side swipes, dock, top buttons, the notifications panel and tapping a notification | `docs/specs/navigation.md` |
 | Big screens (tablet, notebook, PC): the fixed menu, panels, `desk:` classes. **Any change to a page must look right there too** | `docs/specs/desktop.md` |
+| Anything that asks Bluesky for data in a new way (addresses, limits, dates, visibility) | `docs/specs/bluesky-platform.md` |
 | Logo, favicon, app icons | `docs/specs/app-icons.md` |
 | Visual mockups: the final design of 1.0 / the design rounds before it | `docs/design/<area>/` / `docs/history/design/<area>/` |
 
