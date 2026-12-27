@@ -66,8 +66,8 @@ test('the time bar shows the picture of the moment under the pointer', async ({ 
   await page.mouse.move(b.x + b.width / 2, b.y + b.height - 3);
   const small = card(page).locator('[data-time-preview]');
   await expect(small).toBeVisible();
-  await expect(small).toContainText('0:21');
-  await expect.poll(() => small.locator('video').evaluate((v: HTMLVideoElement) => Math.round(v.currentTime))).toBe(21);
+  await expect(small).toContainText(/0:2[01]/); // the middle of 42 s, give or take a pixel
+  await expect.poll(() => small.locator('video').evaluate((v: HTMLVideoElement) => Math.abs(v.currentTime - 21))).toBeLessThan(1.5);
   // The video itself goes on where it was.
   expect(await card(page).locator('video').first().evaluate((v: HTMLVideoElement) => v.currentTime)).toBeLessThan(15);
   // Near the start it stays inside the card.

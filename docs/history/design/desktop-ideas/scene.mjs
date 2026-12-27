@@ -167,7 +167,7 @@ const setup = async ({ page, answer, base }) => {
 export const open = async (w, h, scale = 1, ls = {}) => {
   const DIST=new URL('../../../../dist/', import.meta.url).pathname; const T={'.html':'text/html','.js':'text/javascript','.css':'text/css','.woff2':'font/woff2','.svg':'image/svg+xml','.png':'image/png','.webm':'video/webm'};
   const server=http.createServer((q,r)=>{const p=decodeURIComponent(new URL(q.url,'http://x').pathname);const f=p.endsWith('.webm')?work+'/art/'+p.slice(1):DIST+(p==='/'?'index.html':p.slice(1));if(!fs.existsSync(f)){r.writeHead(404);return r.end();}
-    let b=fs.readFileSync(f); if(/constants-.*\.js$/.test(p)) b=Buffer.from(b.toString().replace('`bsky.social`,`atm.blue`','`bsky.social`,`skyreels.social`,`atm.blue`'));
+    let b=fs.readFileSync(f); if(/\.js$/.test(p)) b=Buffer.from(b.toString().replace('`bsky.social`,`atm.blue`','`bsky.social`,`skyreels.social`,`atm.blue`'));
     r.writeHead(200,{'content-type':T[path.extname(f)]??'application/octet-stream'});r.end(b)});
   await new Promise(ok=>server.listen(0,'127.0.0.1',ok)); const base=`http://127.0.0.1:${server.address().port}`;
   const browser=await chromium.launch({executablePath:'/opt/pw-browsers/chromium'}); const ctx=await browser.newContext({viewport:{width:w,height:h},deviceScaleFactor:scale,serviceWorkers:'block',locale:'en-US',timezoneId:'UTC'}); const page=await ctx.newPage();
@@ -176,6 +176,6 @@ export const open = async (w, h, scale = 1, ls = {}) => {
   await setup({page,answer,base});
   await page.route(/img\.mock\.test/,route=>{const n=new URL(route.request().url()).pathname.slice(1);const f=n.startsWith('av-')?`${work}/sq/${n}.jpg`:`${work}/raw/${real(n)}.jpg`;return fs.existsSync(f)?route.fulfill({status:200,headers:{...CORS,'cache-control':'max-age=9999'},contentType:'image/jpeg',body:fs.readFileSync(f)}):route.fulfill({status:404,headers:CORS})});
   await page.addInitScript((ls)=>{localStorage.setItem('skyreels_hide_text_only','0');for(const k in ls)localStorage.setItem(k,ls[k])},ls);
-  await page.goto(base); await page.locator('[data-sidebar]').waitFor(); await page.waitForTimeout(2500);
+  await page.goto(base); await page.locator(w < 768 ? '[data-active]' : '[data-sidebar]').first().waitFor(); await page.waitForTimeout(2500);
   return {page,close:async()=>{await browser.close();server.close();}};
 };
