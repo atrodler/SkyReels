@@ -43,6 +43,14 @@
 
 ## 2. Bugs and things that may be wrong
 
+Found 2026-12-27 comparing the app with Bluesky's docs (details: `docs/specs/bluesky-platform.md`, *Not followed yet*). Waiting for the owner's go-ahead:
+
+- **A. Posts with 5 to 10 photos show no photos, and Home hides them.** Bluesky's new gallery format (`app.bsky.embed.gallery`) isn't read. `mappers.ts` (posts, quotes, comments) and `ReplyRow.tsx`; attaching more than 4 in the composer is a separate decision (composer is protected).
+- **B. A photo under 2 MB is posted with its hidden data** (it can include the place where it was taken). `src/utils/fitImage.ts`; nothing visible changes in the composer.
+- **C. A group chat looks like a chat with one person:** a reply meant for that person goes to the whole group. `getConversations` in `atp.ts`; at least the group's name and a notice (mockup first).
+- **D. Signing out with an app password doesn't end the session on the server.** `logout` in `atp.ts` → `com.atproto.server.deleteSession`.
+- **E. First half of 2027:** the permissions "Sign in with Bluesky" asks for change, and `app.bsky.*` requests must say `atproto-proxy`.
+
 1. **A suspected bug around accounts.** [87] Suspected from the code, not seen — check it first: the notifications panel may stay open over a profile opened from it. (A failed "Add account" login no longer touches the current account since 2026-12-14: the login uses its own session. Switching accounts several times works, owner 2026-12-09.)
 2. **Moderation everywhere, like Bluesky (owner 2026-12-09).** [84] Applies in Home, Explore, search (posts and people), comments, profile grids and notifications. Still to check: saved posts and the History in Library, quoted posts inside a post, a labelled profile's header (avatar / banner covered), Followers / Following lists.
 3. **During development the app can show old code.** [80] The service worker also runs with `npm run dev`; register it only in production builds (`src/index.tsx`).

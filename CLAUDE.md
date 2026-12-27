@@ -166,7 +166,7 @@ AT Proto API (bsky.social)
 | `src/hooks/useKeyboardInset.ts` + `src/hooks/useKeyboardFrame.ts` | The on-screen keyboard, via `visualViewport`. `useKeyboardInset` lifts a sheet above it (composer, Share); `useKeyboardFrame` shrinks the whole app to the visible part while a chat is open, so the chat's header stays in sight (`docs/specs/messages.md`). |
 | `src/hooks/useImagePreload.ts` | Preloads cover images for the next N posts to prevent black flashes. |
 | `src/types.ts` | Canonical types: `User`, `Post`, `Comment`, `Notification`, `Conversation`, `StoryGroup`. |
-| `src/constants.tsx` | The `Icons` the app uses, imported by name from lucide-react (an `import *` would ship all of them); the ones lucide 1.x redrew come from `src/components/icons/legacyLucide.ts`. Also `PUBLIC_SERVERS` and the `linkifyText` re-export. No sample data (removed 2026-12-14). |
+| `src/constants.tsx` | The `Icons` the app uses, imported by name from lucide-react (an `import *` would ship all of them); the ones lucide 1.x redrew come from `src/components/icons/legacyLucide.ts`. Also the `linkifyText` re-export. No sample data (removed 2026-12-14). |
 | `src/utils/richtext.tsx` | `linkifyText(text, onHandleClick?, facets?, onTagClick?)` — facet-aware (byte offsets via TextEncoder) or regex fallback. |
 
 ### State management pattern
