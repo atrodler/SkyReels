@@ -1,4 +1,4 @@
-import { tickOf } from '../../utils/verification';
+import { isAutomated, tickOf } from '../../utils/verification';
 import React, { useState, useLayoutEffect } from 'react';
 import { Post, User } from '../../types';
 import { Icons, linkifyText } from '../../constants';
@@ -78,7 +78,7 @@ export const PostInfo: React.FC<{
             <div onPointerDown={() => { prefetchProfile(activePost.author.id).catch(() => {}); readPostsAhead(activePost.author.id); }} className={`flex items-center space-x-3 mb-2 max-w-full ${shouldHideOverlay ? 'pointer-events-none' : 'pointer-events-auto'}`}>
                 <img src={activePost.author.avatarUrl} className="shrink-0 w-9 h-9 rounded-full border border-white/20 shadow-lg object-cover bg-black cursor-pointer" alt="User" onClick={(e) => { e.stopPropagation(); onUserClick?.(activePost.author); }} />
                 <div onClick={(e) => { e.stopPropagation(); onUserClick?.(activePost.author); }} className="cursor-pointer flex flex-col items-start min-w-0">
-                    <UserHandle handle={activePost.author.handle} tick={tickOf(activePost.author)} variant="content" timestamp={activePost.createdAt} />
+                    <UserHandle handle={activePost.author.handle} tick={tickOf(activePost.author)} isBot={isAutomated(activePost.author.id, activePost.author)} variant="content" timestamp={activePost.createdAt} />
                     {subLine && (
                         <div data-post-subline="" className="flex items-center gap-1 mt-0.5 ml-1 max-w-full min-w-0 text-white/80 drop-shadow-md">
                             <Icons.CornerDownRight size={10} className="shrink-0 stroke-[3]" />

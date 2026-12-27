@@ -28,9 +28,9 @@ for (const [handle, verification, tick] of PEOPLE) {
 }
 
 /** My own identity drawer, with what Bluesky answers about my verification. */
-const openIdentity = async (page: Page, verification: unknown) => {
+const openIdentity = async (page: Page, verification: unknown, labels: object[] = []) => {
   await mockBluesky(page);
-  await page.route(/app\.bsky\.actor\.getProfile\?/, (r) => r.fulfill(reply({ ...ALICE, verification })));
+  await page.route(/app\.bsky\.actor\.getProfile\?/, (r) => r.fulfill(reply({ ...ALICE, verification, labels })));
   await page.route(/app\.bsky\.actor\.getProfiles\?/, (r) => r.fulfill(reply({ profiles: [{ ...BOB, did: 'did:plc:mockbluesky', handle: 'bsky.app', displayName: 'Bluesky' }] })));
   await page.goto('/');
   await expect(page.getByText('A portrait photo with a caption').first()).toBeVisible();
@@ -61,4 +61,66 @@ test('Network identity: one source by its name, a trusted source, one that isn\'
   row = await openIdentity(page, undefined);
   await expect(row).toHaveCount(0);
   await expect(page.locator('[data-identity-row="Handle"]')).toBeVisible();
+});
+
+const bot = (src: string) => [{ src, uri: `at://${src}/app.bsky.actor.profile/self`, val: 'bot', cts: '2026-05-15T11:44:20.047Z' }];
+
+const automatedPost = async (page: Page, labeledBy: string) => {
+  await mockBluesky(page);
+  const post = mockPost('b', { ...BOB, labels: bot(labeledBy) }, 'Who wrote this?', photo);
+  await page.route(/app\.bsky\.feed\.(getTimeline|getFeed)\b/, (r) => r.fulfill(reply({ feed: [{ post }] })));
+  await page.goto('/');
+  await expect(pill(page, 'bob')).toBeVisible();
+};
+
+test('an account its owner marked as automated has the robot, after the tick', async ({ page }) => {
+  await automatedPost(page, BOB.did);
+  const signs = pill(page, 'bob').locator('[data-tick], [data-bot]');
+  await expect(signs).toHaveCount(2);
+  await expect(signs.first()).toHaveAttribute('data-tick', 'verified');
+  await expect(signs.last()).toHaveAccessibleName('Automated account');
+});
+
+test('a robot label somebody else put doesn\'t count', async ({ page }) => {
+  await automatedPost(page, 'did:plc:somebodyelse');
+  await expect(pill(page, 'bob').locator('[data-tick]')).toHaveCount(1);
+  await expect(pill(page, 'bob').locator('[data-bot]')).toHaveCount(0);
+});
+
+test('Network identity says the account is automated, only when it is', async ({ page }) => {
+  await openIdentity(page, undefined, bot(ALICE.did));
+  await expect(page.locator('[data-identity-row="Automated account"]')).toContainText('Marked as automated by its owner');
+  await openIdentity(page, undefined);
+  await expect(page.locator('[data-identity-row="Automated account"]')).toHaveCount(0);
+});
+
+test('on a narrow phone a long name shortens and the signs stay whole: post, comment and the profile\'s top bar', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 780 });
+  await mockBluesky(page);
+  const long = { ...BOB, handle: 'a-gallery-with-a-long-name.bsky.social', labels: bot(BOB.did) };
+  const post = mockPost('b', long, 'Who wrote this?', photo);
+  await page.route(/app\.bsky\.feed\.(getTimeline|getFeed)\b/, (r) => r.fulfill(reply({ feed: [{ post }] })));
+  await page.route(/app\.bsky\.(feed\.getPostThread)\b/, (r) => r.fulfill(reply({ thread: { $type: 'app.bsky.feed.defs#threadViewPost', post, replies: [{ $type: 'app.bsky.feed.defs#threadViewPost', post: { ...mockPost('c', long, 'A reply'), record: { $type: 'app.bsky.feed.post', text: 'A reply', createdAt: post.record.createdAt, reply: { root: { uri: post.uri, cid: post.cid }, parent: { uri: post.uri, cid: post.cid } } } }, replies: [] }] } })));
+  await page.route(/app\.bsky\.actor\.getProfile\?/, (r) => r.fulfill(reply({ ...ALICE, handle: 'alice-with-a-long-name.mock.test', labels: bot(ALICE.did) })));
+  const isWhole = async (within: string) => {
+    const signs = page.locator(`${within} [data-username-pill]`).first().locator('[data-tick], [data-bot]');
+    await expect(signs).toHaveCount(2);
+    // Nothing on top of them and nothing cutting them: a point near each edge of each sign belongs to it.
+    for (const sign of await signs.all()) {
+      await expect.poll(() => sign.evaluate((el) => {
+        const r = el.getBoundingClientRect(), y = r.top + r.height / 2;
+        return [r.left + 1, r.right - 2].every((x) => document.elementsFromPoint(x, y).includes(el));
+      })).toBe(true);
+    }
+    const pill = page.locator(`${within} [data-username-pill]`).first();
+    expect(await pill.evaluate((el) => el.getBoundingClientRect().height)).toBeLessThan(24);
+  };
+  await page.goto('/');
+  await isWhole('[data-active]');
+  await page.locator('div[class*="right-[10px]"][class*="w-[44px]"]').first().locator('button').nth(2).click();
+  await expect(page.getByText('A reply').first()).toBeVisible();
+  await page.waitForTimeout(600);
+  await isWhole('[data-comment]');
+  await page.goto('/'); await page.locator('div[class*="z-[66]"] button').nth(4).click();
+  await isWhole('[data-bar-pill]');
 });

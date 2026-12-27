@@ -4,6 +4,8 @@ import { useSheetDrag } from '../../hooks/useSheetDrag';
 import { useIdentity } from '../../hooks/useIdentity';
 import { handleServer, Icons, type IconType } from '../../constants';
 import { User } from '../../types';
+import { isAutomated } from '../../utils/verification';
+import BotIcon from '../icons/BotIcon';
 import { avatarOr } from '../../utils/defaultAvatar';
 import { hostOf, isBlueskyHost, type AccountState } from '../../services/identity';
 import { blueskyLabel, CHANGE_TEXT, dayText, isNewAccount, isRecentChange, shortDid } from '../../utils/identityFacts';
@@ -250,6 +252,7 @@ const IdentityDetailsDrawer: React.FC<IdentityDetailsDrawerProps> = ({ isOpen, o
                         </div>
                     )}
 
+                    {isAutomated(user.id, user) && <IdentityRow title="Automated account" value="Posts by itself" finding={{ text: 'Marked as automated by its owner' }} icon={BotIcon} mono={false} />}
                     {verified && (
                         <IdentityRow title="Verification" value={verified.value} finding={verified.finding} icon={Icons.BadgeCheck} mono={false}
                             expanded={isVerificationOpen} onExpandedChange={by.length ? setIsVerificationOpen : undefined}>

@@ -1,4 +1,5 @@
 import React from 'react';
+import BotIcon from '../icons/BotIcon';
 import type { Tick } from '../../utils/verification';
 import { handleServer } from '../../constants';
 import { useHideVerificationBadges } from '../../hooks/usePreferences';
@@ -7,9 +8,11 @@ interface UserHandleProps {
   handle: string;
   /** The blue tick: only what Bluesky says about them (`tickOf`, src/utils/verification.ts). */
   tick?: Tick;
+  /** The robot: its owner marked the account as automated (`isAutomated`). */
+  isBot?: boolean;
   variant?: 'default' | 'content' | 'comment';
   timestamp?: string;
-  /** 20 px high, 10 px text, and the name may shorten with "…" (search results, owner 2026-12-10). */
+  /** 20 px high, 10 px text (search results, owner 2026-12-10). */
   size?: 'sm';
 }
 
@@ -48,7 +51,7 @@ const formatTimeShort = (ts: string) => {
     return ts;
 };
 
-const UserHandle: React.FC<UserHandleProps> = ({ handle, tick, variant = 'default', timestamp, size }) => {
+const UserHandle: React.FC<UserHandleProps> = ({ handle, tick, isBot, variant = 'default', timestamp, size }) => {
   const sm = size === 'sm';
   const cleanHandle = handle.replace('@', '');
   const hostServer = handleServer(cleanHandle);
@@ -56,7 +59,7 @@ const UserHandle: React.FC<UserHandleProps> = ({ handle, tick, variant = 'defaul
   const hideBadges = useHideVerificationBadges();
   const hasTick = !!tick && !hideBadges;
 
-  const textClass = `${sm ? 'text-[10px] truncate' : 'text-[11px]'} font-bold leading-none tracking-wide text-white drop-shadow-sm pb-px`;
+  const textClass = `${sm ? 'text-[10px]' : 'text-[11px]'} truncate font-bold leading-none tracking-wide text-white drop-shadow-sm pb-px`;
   
   // Theme logic for the pill container
   let themeClasses = "bg-[#1a1a1a] border-white/10 shadow-md";
@@ -68,7 +71,8 @@ const UserHandle: React.FC<UserHandleProps> = ({ handle, tick, variant = 'defaul
     themeClasses = "bg-black/60 border-white/10 shadow-sm";
   }
 
-  const pillContainerClass = `${sm ? 'h-5 max-w-full' : 'h-[22px]'} inline-flex items-center rounded-full border ${themeClasses} transition-colors group-hover:border-white/30 overflow-hidden select-none cursor-pointer`;
+  // Where there is no room a long name shortens with "…" down to 5em, then the server's; the signs stay whole.
+  const pillContainerClass = `${sm ? 'h-5' : 'h-[22px]'} max-w-full min-w-0 inline-flex items-center rounded-full border ${themeClasses} transition-colors group-hover:border-white/30 overflow-hidden select-none cursor-pointer`;
 
   // A trusted source has Bluesky's wavy seal, white with the tick in blue (owner 2026-12-27); the segment is the same.
   const isSource = tick === 'source';
@@ -87,28 +91,36 @@ const UserHandle: React.FC<UserHandleProps> = ({ handle, tick, variant = 'defaul
       </div>
   );
 
+  // Grey: the owner says so, it is neither a prize nor a warning (owner 2026-12-27, option 1).
+  const BotSegment = () => (
+      <div data-bot role="img" aria-label="Automated account" className="h-full px-1.5 bg-zinc-600 text-white flex items-center justify-center flex-shrink-0">
+          <BotIcon size={12} />
+      </div>
+  );
+
   const timeString = timestamp ? formatTimeShort(timestamp) : null;
 
   if (hostServer) {
     const username = cleanHandle.replace(`.${hostServer}`, '');
     
     return (
-      <div data-username-pill className={`inline-flex items-center relative group${sm ? ' max-w-full min-w-0' : ''}`}>
+      <div data-username-pill className="inline-flex max-w-full min-w-0 items-center relative group">
         <div className={pillContainerClass}>
-            <div className={`${sm ? 'pl-2 pr-1.5 min-w-0' : 'pl-2.5 pr-1.5'} h-full flex items-center justify-center`}>
+            <div style={username.length > 12 ? { minWidth: '5em' } : { flexShrink: 0 }} className={`${sm ? 'pl-2 pr-1.5' : 'pl-2.5 pr-1.5'} shrink-[1000] text-[11px] h-full flex items-center justify-center`}>
                 <span className={textClass}>{username}</span>
             </div>
             
-            <div className="h-full w-[1px] bg-white/10"></div>
+            <div className="h-full w-[1px] flex-shrink-0 bg-white/10"></div>
 
-            <div className={`${sm ? 'pl-1.5 pr-2 flex-shrink-0' : 'pl-1.5 pr-2.5'} h-full flex items-center justify-center`}>
-                <span className={`${sm ? 'text-[10px]' : 'text-[11px]'} font-bold leading-none tracking-wide text-emerald-400 pb-px`}>{hostServer}</span>
+            <div className={`${sm ? 'pl-1.5 pr-2' : 'pl-1.5 pr-2.5'} min-w-0 h-full flex items-center justify-center`}>
+                <span className={`${sm ? 'text-[10px]' : 'text-[11px]'} truncate font-bold leading-none tracking-wide text-emerald-400 pb-px`}>{hostServer}</span>
             </div>
             {hasTick && <TickSegment />}
+            {isBot && <BotSegment />}
         </div>
         
         {timeString && (
-            <span className="ml-2 text-[11px] font-medium text-white/60 drop-shadow-md tracking-wide">
+            <span className="ml-2 flex-shrink-0 text-[11px] font-medium text-white/60 drop-shadow-md tracking-wide">
                 {timeString}
             </span>
         )}
@@ -117,16 +129,17 @@ const UserHandle: React.FC<UserHandleProps> = ({ handle, tick, variant = 'defaul
   }
 
   return (
-    <div data-username-pill className={`inline-flex items-center relative group${sm ? ' max-w-full min-w-0' : ''}`}>
+    <div data-username-pill className="inline-flex max-w-full min-w-0 items-center relative group">
         <div className={pillContainerClass}>
-            <div className={`${sm ? 'px-2 min-w-0' : 'pl-2.5 pr-2.5'} h-full flex items-center justify-center`}>
+            <div className={`${sm ? 'px-2' : 'px-2.5'} min-w-0 h-full flex items-center justify-center`}>
                 <span className={textClass}>{cleanHandle}</span>
             </div>
             {hasTick && <TickSegment />}
+            {isBot && <BotSegment />}
         </div>
 
         {timeString && (
-            <span className="ml-2 text-[11px] font-medium text-white/60 drop-shadow-md tracking-wide">
+            <span className="ml-2 flex-shrink-0 text-[11px] font-medium text-white/60 drop-shadow-md tracking-wide">
                 {timeString}
             </span>
         )}

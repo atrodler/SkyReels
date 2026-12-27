@@ -1,4 +1,4 @@
-import { tickOf } from '../../utils/verification';
+import { isAutomated, tickOf } from '../../utils/verification';
 import { readMoreOpened, setOpenedList, useOpenedList } from '../../utils/openedList';
 import { useModerationOpts } from '../../hooks/usePreferences';
 import ProfileBanner from '../desktop/ProfileBanner';
@@ -637,7 +637,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
                             tabIndex={showHeaderName ? -1 : 0}
                             className={`absolute inset-0 flex items-center justify-center transition-all duration-300 ease-out active:opacity-70 ${showHeaderName ? 'opacity-0 -translate-y-3 pointer-events-none' : 'opacity-100 translate-y-0'}`}
                         >
-                            <span className={`flex ${isDrawerOpen ? OUT_OF_FOCUS_CLASS : ''}`}><UserHandle handle={user.handle} tick={tickOf(user)} /></span>
+                            <span className={`flex min-w-0 max-w-full ${isDrawerOpen ? OUT_OF_FOCUS_CLASS : ''}`}><UserHandle handle={user.handle} tick={tickOf(user)} isBot={isAutomated(user.id, user)} /></span>
                         </button>}
                         <h2
                             className={`text-lg font-black text-white leading-tight truncate text-center pointer-events-none transition-all duration-300 ease-out ${showHeaderName ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-3'}`}
@@ -671,6 +671,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
                         displayName={accountGone ? (user.handle || '').split('.')[0] : user.displayName}
                         handle={user.handle}
                         tick={tickOf(user)}
+                        isBot={isAutomated(user.id, user)}
                         avatarUrl={accountGone ? DEFAULT_AVATAR : user.avatarUrl}
                         postsCount={displayPostsCount || 0}
                         followers={displayFollowers}

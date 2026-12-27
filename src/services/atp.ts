@@ -1,4 +1,4 @@
-import { tickOf } from '../utils/verification';
+import { isAutomated, tickOf } from '../utils/verification';
 import { emptyLookup, feedRuleRefs } from '../utils/feedRules';
 import { Agent, CredentialSession, RichText } from '@atproto/api';
 import type { AppBskyFeedThreadgate, AtpSessionData, BlobRef, AppBskyActorDefs, AppBskyEmbedRecordWithMedia, AppBskyFeedPost, AppBskyRichtextFacet, AppBskyEmbedRecord, AppBskyFeedDefs, AppBskyGraphDefs, AppBskyNotificationListNotifications, AppBskyFeedPostgate, ChatBskyConvoDefs } from '@atproto/api';
@@ -1241,6 +1241,7 @@ const mapFeedGenerator = (f: AppBskyFeedDefs.GeneratorView) => ({
     creatorDid: f.creator?.did,
     creatorName: f.creator?.displayName,
     creatorTick: tickOf(f.creator),
+    creatorIsBot: isAutomated(f.creator?.did, f.creator),
     creatorAvatar: f.creator?.avatar,
     uri: f.uri,
     cid: f.cid,
@@ -1312,6 +1313,7 @@ export const getSavedFeeds = async () => {
             creatorDid: f.creator.did,
             creatorName: f.creator.displayName,
             creatorTick: tickOf(f.creator),
+            creatorIsBot: isAutomated(f.creator?.did, f.creator),
             creatorAvatar: f.creator.avatar,
             viewerState: {
                 ...f.viewer,
@@ -1579,6 +1581,7 @@ export const getActorFeeds = async (actor: string) => {
             creatorDid: f.creator?.did,
             creatorName: f.creator?.displayName,
             creatorTick: tickOf(f.creator),
+            creatorIsBot: isAutomated(f.creator?.did, f.creator),
             creatorAvatar: f.creator?.avatar,
             likeCount: f.likeCount,
         }));

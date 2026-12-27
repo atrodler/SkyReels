@@ -1,4 +1,4 @@
-import { tickOf } from '../../utils/verification';
+import { isAutomated, tickOf } from '../../utils/verification';
 import { notify } from '../../services/notices';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { scrollersBetween } from '../../hooks/useSheetDrag';
@@ -235,17 +235,17 @@ const CommentItem: React.FC<CommentItemProps> = ({
                         <div className="flex items-center min-w-0">
                             <div
                                 onClick={(e) => { e.stopPropagation(); onUserClick?.(comment.author); }}
-                                className="cursor-pointer active:opacity-70 transition-opacity flex items-center shrink-0"
+                                className="cursor-pointer active:opacity-70 transition-opacity flex items-center min-w-0"
                             >
                                 {/* zoom, not scale: a scaled name kept its full width, so what followed sat far from it. */}
-                                <div style={{ zoom: 0.8 }}>
-                                    <UserHandle handle={comment.author.handle} tick={tickOf(comment.author)} variant="comment" />
+                                <div className="min-w-0" style={{ zoom: 0.8 }}>
+                                    <UserHandle handle={comment.author.handle} tick={tickOf(comment.author)} isBot={isAutomated(comment.author.id, comment.author)} variant="comment" />
                                 </div>
                             </div>
                             {isAuthor && (
-                                <span data-author-tag className="ml-1.5 text-[8px] font-black uppercase tracking-wide text-blue-400 bg-blue-500/15 rounded px-1 py-px whitespace-nowrap">Author</span>
+                                <span data-author-tag className="shrink-0 ml-1.5 text-[8px] font-black uppercase tracking-wide text-blue-400 bg-blue-500/15 rounded px-1 py-px whitespace-nowrap">Author</span>
                             )}
-                            <span className="text-[9px] text-zinc-600 font-bold whitespace-nowrap pt-[1px] ml-2">
+                            <span className="shrink-0 text-[9px] text-zinc-600 font-bold whitespace-nowrap pt-[1px] ml-2">
                                 {shortTime(comment.createdIso ?? comment.createdAt)}
                             </span>
                         </div>

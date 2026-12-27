@@ -66,6 +66,7 @@ export interface Feed {
   creatorDid?: string;
   creatorName?: string;
   creatorTick?: Tick;
+  creatorIsBot?: boolean;
   creatorAvatar?: string;
   likeCount?: number;
   subscribers?: string;
