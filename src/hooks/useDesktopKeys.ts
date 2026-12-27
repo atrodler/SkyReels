@@ -42,6 +42,7 @@ export function useDesktopKeys(enabled: boolean, run: (id: string) => void) {
             else if (id === 'post:previous') at?.step(-1);
             else if (id === 'post:right') at?.side(1);
             else if (id === 'post:left') at?.side(-1);
+            else if (id === 'post:zoom') at?.zoom();
             else if (id === 'post:play') at?.togglePause();
             else if (id === 'post:like') at?.like();
             else if (id === 'post:more') at?.feedback('more');

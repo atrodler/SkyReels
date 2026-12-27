@@ -13,6 +13,7 @@ export const SHORTCUTS: { title: string; rows: Shortcut[] }[] = [
         { id: 'post:left', keys: 'arrowleft', label: 'Previous photo, or post of the thread' },
         { id: 'post:play', keys: 'space', label: 'Play / pause' },
         { id: 'sound', keys: 'm', label: 'Sound on / off' },
+        { id: 'post:zoom', keys: 'z', label: 'Look closely at the photo' },
         { id: 'full', keys: 'f', label: 'Full screen' },
         { id: 'post:like', keys: 'l', label: 'Like' },
         { id: 'post:more', keys: '+', also: '=', label: 'Show more like this' },

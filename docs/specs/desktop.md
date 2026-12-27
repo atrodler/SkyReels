@@ -149,6 +149,14 @@ Sixth round (owner 2026-12-27):
 - **App draws on every new post; the pages don't**: what it gives them are stable functions (`useStableActions`). Don't pass them an inline arrow.
 - On big screens the usual 300 / 400 / 500 / 700 ms transitions are 180 / 240 ms (end of `src/index.css`), except in the composer.
 
+## Round of the ten ideas (owner 2026-12-27)
+
+Mockups: `docs/history/design/desktop-ideas/`. **Rejected:** idea 1 (menus beside their button) and idea 2 (the profile card on hover): a drawer darkens the screen, blocks what is behind and opens in a predictable place. Don't propose them again.
+
+- **A video's volume** (`components/desktop/VolumeButton.tsx`, `utils/volume.ts`): only on a paused video, on the Mute button that was already there. Under the pointer it grows downwards into a standing bar; at the bottom it mutes. Kept on this device (`skyreels_volume`); a phone's button is as it was.
+- **The time bar's picture** (`components/desktop/TimePreview.tsx`): under the pointer, or while dragging, the picture of that moment with its time. A second silent player of the same video in its smallest quality, made the first time the pointer is on the bar and gone with the post.
+- **Looking closely at a photo** (`components/desktop/PhotoZoom.tsx`, `utils/photoZoom.ts`): the magnifier at the photo's top right (shown under the pointer), `Z`, or Ctrl + wheel / two fingers over it. A double click still likes. Whole window: the wheel goes closer to the pointer, dragging moves it, a click goes in and out, − / % / + / Fit, and a small copy with the part on screen. Escape, `Z`, X, back or a click beside the photo leave. Automatic advance waits.
+
 ## Behaviour checklist
 
 `tests/desktop.spec.ts`:
@@ -208,3 +216,9 @@ Sixth round (owner 2026-12-27):
 - a tablet held upright: only icons; with names the menu opens over the page and folds again
 - a tablet on its side: the comments still open beside the post
 - a phone, also on its side, keeps the phone layout
+
+`tests/desktopmedia.spec.ts`:
+
+- a paused video: the volume stands under the Mute button, and is kept
+- the time bar shows the picture of the moment under the pointer
+- a photo looked at closely: button, Z, wheel, dragging, and out again

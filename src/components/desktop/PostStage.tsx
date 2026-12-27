@@ -16,8 +16,11 @@ const goTo = (stage: HTMLElement | null, dir: 1 | -1) => {
 /** The wheel, one post per turn: a mouse's notch is too short for the browser to change post, and a trackpad's push
  *  goes on by itself for a second. After a step it waits for a pause, a stronger push, or WHEEL_AGAIN_MS. */
 const WHEEL_REST_MS = 400, WHEEL_AGAIN_MS = 900, WHEEL_PAUSE_MS = 120;
+type Zoom = (at?: { x: number; y: number }) => void;
 const wheel = { steppedAt: 0, at: 0, size: 0 };
-const onWheel = (e: WheelEvent) => {
+const onWheel = (e: WheelEvent, zoom?: Zoom) => {
+    // Two fingers on a trackpad, or Ctrl and the wheel: closer.
+    if (e.ctrlKey && zoom) { e.preventDefault(); if (e.deltaY < 0) zoom({ x: e.clientX, y: e.clientY }); return; }
     const words = (e.target as Element).closest('[data-post-words]');
     if (e.ctrlKey || Math.abs(e.deltaX) > Math.abs(e.deltaY) || (words && words.scrollHeight > words.clientHeight + 1)) return;
     const stage = e.currentTarget as HTMLElement;
@@ -52,16 +55,21 @@ export const PostStage: React.FC<{
     side?: { canGo: (dir: 1 | -1) => boolean; onGo: (dir: 1 | -1) => void };
     /** The card's widest (px): a text post doesn't need more. */
     maxWidth?: number;
+    /** A photo: looking at it closely. */
+    onZoom?: Zoom;
     children: React.ReactNode;
-}> = ({ shape, isActive, actions, stepRef, side, maxWidth, children }) => {
+}> = ({ shape, isActive, actions, stepRef, side, maxWidth, onZoom, children }) => {
     const ref = useRef<HTMLDivElement>(null);
     const parts = useRef<HTMLDivElement>(null);
     const [around, setAround] = useState({ before: false, after: false });
+    const zoomRef = useRef(onZoom);
+    zoomRef.current = onZoom;
     useEffect(() => {
         const el = ref.current;
         // Not React's: that one can't stop the browser's own scroll.
-        el?.addEventListener('wheel', onWheel, { passive: false });
-        return () => el?.removeEventListener('wheel', onWheel);
+        const turn = (e: WheelEvent) => onWheel(e, zoomRef.current);
+        el?.addEventListener('wheel', turn, { passive: false });
+        return () => el?.removeEventListener('wheel', turn);
     }, []);
     useEffect(() => {
         stepRef.current = (dir) => goTo(ref.current, dir);
@@ -88,6 +96,12 @@ export const PostStage: React.FC<{
             <div ref={parts} className="post-parts absolute inset-0" style={{ '--shape': shape, '--max-w': `${maxWidth ?? 9999}px` } as React.CSSProperties}>
                 <div data-post-card className="post-card absolute rounded-[28px] overflow-hidden shadow-[0_16px_40px_rgba(0,0,0,0.5)]">
                     {children}
+                    {onZoom && isActive && (
+                        <button data-zoom-button aria-label="Look closely" title="Look closely (Z)" onPointerDown={stop} onClick={(e) => { stop(e); onZoom(); }}
+                            className="absolute right-3 top-3 z-[60] w-9 h-9 flex items-center justify-center rounded-full bg-black/45 border border-white/15 text-white hover:bg-black/70 active:scale-90">
+                            <Icons.ZoomIn size={17} />
+                        </button>
+                    )}
                     <div aria-hidden="true" data-post-edge className="absolute inset-0 rounded-[28px] border border-white/10 pointer-events-none z-[90]" />
                 </div>
                 {side && isActive && ([-1, 1] as const).map((dir) => side.canGo(dir) && (

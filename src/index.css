@@ -546,9 +546,11 @@
   [data-full] .post-stage { --top: 12px; }
   [data-full] .post-card { animation: desk-full 200ms ease-out; }
   [data-full] :is(.post-arrow, .progress-bar-container, [data-full-control], [data-thread-dots], [data-gallery-counter]) { transition: opacity 200ms; }
+  /* A photo's magnifier shows under the pointer; always on a touch screen. */
+  @media (pointer: fine) { [data-zoom-button] { opacity: 0; } .post-card:hover [data-zoom-button], [data-zoom-button]:focus-visible { opacity: 1; } }
   [data-idle] [data-full] { cursor: none; }
   [data-idle] [data-full] * { cursor: none; }
-  [data-idle] [data-full] :is(.post-arrow, .progress-bar-container, [data-full-control], [data-thread-dots], [data-gallery-counter]) { opacity: 0; }
+  [data-idle] [data-full] :is([data-zoom-button], .post-arrow, .progress-bar-container, [data-full-control], [data-thread-dots], [data-gallery-counter]) { opacity: 0; }
   /* The post's own layers, made for a phone's full screen: a card needs none until it is used. */
   .post-card [class*='will-change'] { will-change: auto; }
   [data-refresh-pill='idle'] { display: none; }

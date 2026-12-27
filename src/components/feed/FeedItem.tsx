@@ -6,6 +6,7 @@ import { useStoreSetters, usePlayback, useAccountState } from '../../store/useAp
 import { PostActions } from './PostActions';
 import { ImageGallery } from './ImageGallery';
 import { useVideoPlayback } from '../../hooks/useVideoPlayback';
+import { setPhotoZoom, usePhotoZoom } from '../../utils/photoZoom';
 import { useDesktop, setPostOnScreen, getPostOnScreen } from '../../utils/desktop';
 import { PostStage } from '../desktop/PostStage';
 import { useReadPostsAhead } from '../../hooks/useQueries';
@@ -239,12 +240,13 @@ const FeedItem: React.FC<FeedItemProps> = ({
         scroller.scrollBy({ top: scroller.clientHeight, behavior: 'smooth' });
     }, []);
 
+    const isZoomed = !!usePhotoZoom();
     // Photos and text posts move on after a few seconds (videos when they end).
     useEffect(() => {
-        if (!autoScroll || !isActive || hasVideo || isPaused || isCoveredByWarning) return;
+        if (!autoScroll || !isActive || isZoomed || hasVideo || isPaused || isCoveredByWarning) return;
         const timer = setTimeout(goToNextPost, AUTO_SCROLL_STILL_MS);
         return () => clearTimeout(timer);
-    }, [autoScroll, isActive, hasVideo, isPaused, isCoveredByWarning, activePost?.id, goToNextPost]);
+    }, [autoScroll, isActive, isZoomed, hasVideo, isPaused, isCoveredByWarning, activePost?.id, goToNextPost]);
 
     // My own posts' views (owner 2026-12-26): Bluesky sends the number, and only to me.
     const showsViews = useShowsViews(!isStoryMode && (!!activePost && hasViews(activePost) || !!thread?.posts.some(hasViews)));
@@ -445,6 +447,10 @@ const FeedItem: React.FC<FeedItemProps> = ({
     const togglePauseHere = () => { if (activePost?.videoUrl || isTextOnly) onTogglePause(); };
     const press = {
         goSide, togglePauseHere,
+        zoom: (at?: { x: number; y: number }) => {
+            const src = !activePost || activePost.videoUrl || isCoveredByWarning ? undefined : photoCount ? activePost.images![galleryIndex] : activePost.imageUrl;
+            if (src) setPhotoZoom({ src, alt: activePost!.imageAlts?.[photoCount ? galleryIndex : 0], at });
+        },
         // The heart as with a double click; taking a like back has none.
         like: () => { if (!engagement.liked) showHeart(); engagement.handleToggleLike(); },
         feedback: async (kind: Feedback['kind']) => {
@@ -475,6 +481,7 @@ const FeedItem: React.FC<FeedItemProps> = ({
             step: (dir: 1 | -1) => stageStepRef.current?.(dir),
             side: (dir: 1 | -1) => controlsRef.current.goSide(dir),
             togglePause: () => controlsRef.current.togglePauseHere(),
+            zoom: () => controlsRef.current.zoom(),
             like: () => { controlsRef.current.like(); },
             comments: () => controlsRef.current.comments(),
             repost: () => controlsRef.current.repost(),
@@ -778,6 +785,7 @@ const FeedItem: React.FC<FeedItemProps> = ({
                     barRef={scrub.progressContainerRef} video={videoRef.current} progress={scrub.videoProgress}
                     isScrubbing={isScrubbing} tooltipX={scrub.scrubTooltipX} isFocused={isBoxed} bottomOffset={bottomOffset}
                     onScrubStart={scrub.handleScrubStart}
+                    preview={desktop && isActive && !isCoveredByWarning ? { src: activePost.videoUrl, poster: activePost.imageUrl, shape: currentAR } : undefined}
                 />
             )}
 
@@ -791,6 +799,7 @@ const FeedItem: React.FC<FeedItemProps> = ({
     );
     return desktop
         ? <PostStage shape={stageShape} maxWidth={isWideText ? TEXT_CARD_WIDTH : undefined} isActive={isActive} actions={actions} stepRef={stageStepRef}
+            onZoom={!activePost.videoUrl && !!activePost.imageUrl && !isCoveredByWarning ? press.zoom : undefined}
             side={photoCount > 1 || (thread && thread.posts.length > 1) ? { canGo: canGoSide, onGo: goSide } : undefined}>{card}</PostStage>
         : card;
 };

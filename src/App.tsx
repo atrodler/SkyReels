@@ -1,5 +1,6 @@
 import { useBackOverlay } from './hooks/useBackState';
 import { getPostOnScreen } from './utils/desktop';
+import { setPhotoZoom, usePhotoZoom } from './utils/photoZoom';
 import { staysBeside } from './utils/sideMode';
 import { setOpenedList, type PostList } from './utils/openedList';
 import React, { useState, useEffect, useRef, useCallback, Suspense } from 'react';
@@ -24,6 +25,7 @@ const NotificationsMenu = React.lazy(() => import('./components/notifications/No
 const DesktopFrame = React.lazy(() => import('./components/desktop/DesktopFrame'));
 const ShortcutsDialog = React.lazy(() => import('./components/desktop/ShortcutsDialog'));
 const AddAccountScreen = React.lazy(() => import('./components/desktop/AddAccountScreen'));
+const PhotoZoom = React.lazy(() => import('./components/desktop/PhotoZoom'));
 const FullScreen = React.lazy(() => import('./components/desktop/FullScreen'));
 import LoginOverlay from './components/app/LoginOverlay';
 import MainHeader from './components/app/MainHeader';
@@ -329,6 +331,8 @@ const App: React.FC = () => {
 
     // ── Back history: everything that back must be able to undo ──
     useBackOverlay('shortcuts', isShortcutsOpen, setIsShortcutsOpen);
+    const zoomed = usePhotoZoom();
+    useBackOverlay('photo-zoom', !!zoomed, (open) => { if (!open) setPhotoZoom(null); });
     useAppBackHistory({
         isAuthenticated, settledTab, scrollToPage, homeFeed, searchActiveTab, setSearchActiveTab,
         isAddingAccount, setIsAddingAccount, showForYouMenu, setShowForYouMenu,
@@ -558,6 +562,7 @@ const App: React.FC = () => {
                     </Suspense>
                 )}
                 {desktop && isShortcutsOpen && <Suspense fallback={null}><ShortcutsDialog onClose={() => setIsShortcutsOpen(false)} /></Suspense>}
+                {desktop && zoomed && <Suspense fallback={null}><PhotoZoom photo={zoomed} /></Suspense>}
                 {desktop && isAddingAccount && <Suspense fallback={null}><AddAccountScreen onLoginSuccess={() => { if (!handleLoginSuccess()) setIsAddingAccount(false); }} onClose={() => setIsAddingAccount(false)} /></Suspense>}
                 {frame.full && <Suspense fallback={null}><FullScreen onLeave={leaveFullScreen} /></Suspense>}
                 {isGlobalFocused && !desktop && (
