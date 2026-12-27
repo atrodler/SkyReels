@@ -440,7 +440,7 @@ const ChatView: React.FC<ChatViewProps> = ({
 
     const name = peer.displayName || peer.handle;
     return (
-        <div className="w-full h-full text-white flex flex-col relative z-[200] bg-[#050507]" style={{ '--chat-mine': profileGradient(myHue), '--chat-theirs': profileGradient(peerHue) } as React.CSSProperties}>
+        <div className="w-full h-full text-white flex flex-col relative z-[200] bg-[#050507] column-clear" style={{ '--chat-mine': profileGradient(myHue), '--chat-theirs': profileGradient(peerHue) } as React.CSSProperties}>
             {/* Their glow from the top left, mine from the bottom right (design M3) */}
             {group ? <GroupGlows messages={messages} people={group.people} /> : <CornerGlow glow={peerGlow} corner="top-left" who="peer" />}
             <CornerGlow glow={myGlow} corner="bottom-right" who="me" reach={80} opacity={0.9} />

@@ -499,6 +499,9 @@
  * panel that comes in from the side as fast as the page makes room for it. */
 @media (min-width: 768px) and (min-height: 560px) {
   .desk-glass-over { background-color: rgb(5 5 6 / 0.58); backdrop-filter: none; }
+  /* A page as a column: see-through like every other column; its own layers, solid on a phone, let it show. */
+  .column-glass { background-color: rgb(5 5 6 / 0.58); }
+  [data-page-column] .column-clear { background-color: transparent; }
   /* Shorter movements and lighter blurs than on a phone (owner 2026-12-25: nothing may feel slow). The composer keeps its own. */
   :root { --blur-3xl: 24px; --blur-2xl: 20px; }
   [data-phone-pace] { --blur-3xl: 64px; --blur-2xl: 40px; }

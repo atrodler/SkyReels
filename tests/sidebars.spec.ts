@@ -249,6 +249,45 @@ test('Escape and back close what is open over a column first, then the chat, the
   }
 });
 
+test('a page as a column is as see-through as the other columns, its search and chat too', async ({ page }) => {
+  await openApp(page);
+  /** How solid is what is painted behind the content of a column: every layer as big as it, one over the other. */
+  const solid = (id: string) => column(page, id).evaluate((el) => {
+    const own = el.querySelector('[data-side-sheet]') ?? el, size = own.getBoundingClientRect();
+    let clear = 1;
+    for (const layer of [el, ...el.querySelectorAll<HTMLElement>('*')]) {
+      const r = layer.getBoundingClientRect(), style = getComputedStyle(layer);
+      if (r.width < size.width - 4 || r.height < size.height * 0.8 || style.visibility === 'hidden' || style.opacity === '0' || r.left >= size.right || r.right <= size.left) continue;
+      const [, , , a = '1'] = style.backgroundColor.match(/[\d.]+/g) ?? ['0', '0', '0', '0'];
+      clear *= 1 - Number(a);
+    }
+    return Math.round((1 - clear) * 100) / 100;
+  });
+  await row(page, 'notifications').click();
+  await expect.poll(() => solid('notifications')).toBe(0.58);
+  for (const id of ['profile', 'messages', 'explore', 'feeds', 'trends', 'people', 'search']) {
+    const side = id === 'profile' || id === 'messages' ? id : 'discover';
+    if (await column(page, side).count()) await row(page, id).click(); else await move(page, id);
+    await page.waitForTimeout(400);
+    await expect.poll(() => solid(side), id).toBe(0.58);
+    if (id === 'messages') { await openChat(page); await expect.poll(() => solid(side)).toBe(0.58); }
+  }
+  // What is behind the search doesn't show through it.
+  await expect(page.locator('[data-explore-grid]')).toBeHidden();
+});
+
+test('a profile in a column has its cover behind its header; without one, the glow', async ({ page }) => {
+  await openApp(page);
+  await move(page, 'profile');
+  const cover = column(page, 'profile').locator('[data-profile-banner]');
+  await expect(cover.locator('img')).toHaveAttribute('src', /banner-1/);
+  expect((await cover.boundingBox())!.y).toBeCloseTo((await column(page, 'profile').boundingBox())!.y, 0);
+  await page.route(/app\.bsky\.actor\.getProfile\b/, (r) => { const { banner: _, ...bare } = BOB as Record<string, unknown>; return r.fulfill(reply(bare)); });
+  await openBob(page);
+  await expect(column(page, 'profile').locator('[data-bar-pill]')).toContainText('bob');
+  await expect(cover).toHaveCount(0);
+});
+
 test('on a phone nothing of this exists, also after using columns', async ({ page }) => {
   await openApp(page);
   await move(page, 'messages');

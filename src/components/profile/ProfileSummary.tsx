@@ -127,12 +127,13 @@ const ProfileSummary: React.FC<ProfileSummaryProps> = ({
                     <h2 className="text-[26px] font-black text-white leading-8 truncate tracking-tight">{displayName}</h2>
                     <span className="flex min-w-0"><UserHandle handle={handle} did={did} tick={tick} isBot={isBot} /></span>
                 </button>
-                {words('text-[13px] max-w-[680px]')}
                 <div className="flex flex-wrap items-center gap-2.5">
                     {statsBox('w-[290px]')}
                     {/* All the same height; the wide one (Follow) is first, next to the counts (owner 2026-12-25). */}
                     {actions && <div data-profile-actions className="flex items-center gap-2.5 [&>button]:h-10 [&>button]:rounded-full [&>button:not(.flex-1)]:w-10 [&>button:not(.flex-1)]:bg-black/45 [&>button:not(.flex-1):hover]:bg-white/15 [&>button.flex-1]:flex-none [&>button.flex-1]:min-w-[104px] [&>button.flex-1]:px-6 [&>button.flex-1]:text-[13px]">{actions}</div>}
                 </div>
+                {/* Under the counts and buttons, as on a phone (owner 2026-12-27). */}
+                {words('text-[13px] max-w-[680px]')}
                 {chips}
                 {children}
             </div>

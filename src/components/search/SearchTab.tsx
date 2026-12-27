@@ -231,7 +231,8 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
         translate: `${(SUB_TABS.indexOf(tab) - subTabIndex) * 100}% 0`,
         transition: [extraTransition, SUB_TAB_TRANSITION, desktop && SUB_TABS.indexOf(tab) !== subTabIndex && 'visibility 0s 300ms'].filter(Boolean).join(', '),
         // Big screens: a section out of sight is not drawn, nor its loading animations.
-        ...(desktop && SUB_TABS.indexOf(tab) !== subTabIndex ? { visibility: 'hidden' } : {}),
+        // Nor, in a see-through column, the section behind the search.
+        ...((desktop && SUB_TABS.indexOf(tab) !== subTabIndex) || (isColumn && isSearchMode) ? { visibility: 'hidden' } : {}),
     });
 
     useImperativeHandle(ref, () => ({
@@ -865,7 +866,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
 
     // overflow: clip, not just hidden: a hidden box can still be scrolled sideways (a tap on a filter left the whole page 115 px off).
     return (
-        <div className="w-full h-full bg-[#050505] desk-glass-over text-white flex flex-col relative overflow-clip desk:rounded-[28px] desk:border desk:border-white/10">
+        <div className="w-full h-full bg-[#050505] desk-glass-over column-clear text-white flex flex-col relative overflow-clip desk:rounded-[28px] desk:border desk:border-white/10">
             <div className={`absolute top-0 left-0 right-0 z-[60] h-[52px] flex items-start pt-[7px] justify-center pointer-events-none px-[57px] desk:px-4 desk:gap-3 transition-opacity duration-300 ${isFullScreen ? 'opacity-0' : 'opacity-100'}`}>
                 {/* Glass like the full profile's header: the page scrolls under it (owner 2026-12-09); the
                     panes' scroll-padding keeps what is scrolled into view below it and their sticky headers. */}
@@ -919,7 +920,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
             </div>
 
             <div className="flex-1 relative w-full h-full">
-                <div data-search-panel className={`absolute inset-0 bg-[#050505] z-50 flex flex-col transition-all duration-300 ${isSearchMode ? 'opacity-100 visible translate-y-0' : 'opacity-0 invisible translate-y-4 pointer-events-none'}`}>
+                <div data-search-panel className={`absolute inset-0 bg-[#050505] column-clear z-50 flex flex-col transition-all duration-300 ${isSearchMode ? 'opacity-100 visible translate-y-0' : 'opacity-0 invisible translate-y-4 pointer-events-none'}`}>
                     {!searchQuery.trim() ? (
                         <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar pt-[52px] desk:px-[max(0px,calc(50%-340px))]">
                             <SearchHistory onSearch={(q) => submitSearch(q)} onOpenUser={(did) => {
@@ -1028,7 +1029,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                 <div
                     ref={feedsScrollRef}
                     onScroll={onFeedsScroll}
-                    className={`absolute inset-0 scroll-pt-[96px] overflow-y-auto no-scrollbar pb-32 z-20 bg-black desk:bg-transparent ${activeTab === 'FEEDS' ? '' : 'pointer-events-none'}`}
+                    className={`absolute inset-0 scroll-pt-[96px] overflow-y-auto no-scrollbar pb-32 z-20 bg-black desk:bg-transparent column-clear ${activeTab === 'FEEDS' ? '' : 'pointer-events-none'}`}
                     style={{ overflowAnchor: 'none', ...pullPaneStyle('FEEDS', 'translateY(0px)') }}
                     {...pullTarget}
                     {...(activeTab === 'FEEDS' ? pullHandlers : {})}
@@ -1057,7 +1058,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                     (their pill goes below it). */}
                 {!isSearchMode && <RefreshIndicator pull={pull} isRefreshing={isRefreshing} pillFrom={52} />}
 
-                <div ref={trendsScrollRef} style={pullPaneStyle('TRENDS')} {...pullTarget} {...(activeTab === 'TRENDS' ? pullHandlers : {})} className={`absolute inset-0 scroll-pt-[100px] overflow-y-auto no-scrollbar pb-[85px] desk:pr-4 bg-[#161618] desk:bg-transparent ${activeTab === 'TRENDS' ? 'z-10' : 'z-0 pointer-events-none'}`}>
+                <div ref={trendsScrollRef} style={pullPaneStyle('TRENDS')} {...pullTarget} {...(activeTab === 'TRENDS' ? pullHandlers : {})} className={`absolute inset-0 scroll-pt-[100px] overflow-y-auto no-scrollbar pb-[85px] desk:pr-4 bg-[#161618] desk:bg-transparent column-clear ${activeTab === 'TRENDS' ? 'z-10' : 'z-0 pointer-events-none'}`}>
                     <TrendsPane
                         pulse={networkPulse}
                         isLoading={isFetchingTrends}
@@ -1066,7 +1067,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                     />
                 </div>
 
-                <div ref={peopleScrollRef} data-people-pane style={pullPaneStyle('PEOPLE')} {...pullTarget} {...(activeTab === 'PEOPLE' ? pullHandlers : {})} className={`absolute inset-0 overflow-y-auto no-scrollbar pb-32 desk:pt-1.5 desk:px-3 bg-[#050505] desk:bg-transparent ${activeTab === 'PEOPLE' ? 'z-10' : 'z-0 pointer-events-none'}`}>
+                <div ref={peopleScrollRef} data-people-pane style={pullPaneStyle('PEOPLE')} {...pullTarget} {...(activeTab === 'PEOPLE' ? pullHandlers : {})} className={`absolute inset-0 overflow-y-auto no-scrollbar pb-32 desk:pt-1.5 desk:px-3 bg-[#050505] desk:bg-transparent column-clear ${activeTab === 'PEOPLE' ? 'z-10' : 'z-0 pointer-events-none'}`}>
                     <ExplorePeople enabled={!!isOnScreen && isAuthenticated && activeTab === 'PEOPLE'} onUserClick={onUserClick} onOpenPack={onListInfo} />
                 </div>
 

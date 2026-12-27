@@ -134,7 +134,7 @@ Sixth round (owner 2026-12-27):
 ## Pages
 
 - **Discover:** tabs with names + the search field; the mosaic has as many columns as fit; Feeds in columns; Trends: topics left, network card right (it stays in sight). People: accounts left (in columns), starter packs right. Under 640 px both go one above the other. Search results in a 680 px column. The page is see-through black.
-- **Profile:** photo (124 px) at the left; name and handle, bio, numbers and buttons beside it, over the cover, which fades out over the grid's first row (no cover: the phone's glow; hidden when blocked, gone, or labelled as something Bluesky would cover); the tabs under them stay under the bar while scrolling; as many columns as fit. Tabs with lists: a 680 px column.
+- **Profile:** photo (124 px) at the left; name and handle, numbers and buttons, and under them the description (owner 2026-12-27) beside it, over the cover, which fades out over the grid's first row (no cover: the phone's glow; hidden when blocked, gone, or labelled as something Bluesky would cover); the tabs under them stay under the bar while scrolling; as many columns as fit. Tabs with lists: a 680 px column.
 - **Messages:** the conversations (348 px to start with) beside the chat. The open one is marked. Changing chat clears its messages and what was being written, so nothing goes to the wrong person. The right mouse button on a conversation shows the buttons a swipe shows on a phone.
 
 ## Keeping it light
@@ -170,7 +170,7 @@ Mockups: `docs/history/design/desktop-ideas/`. **Rejected:** idea 1 (menus besid
 The owner: "cualquier elemento (excepto menú principal y posts)" can be a column at the right; mockups in `docs/history/design/sidebars/`, **option B with the pin**. **Only on big screens**: phones are untouched. The code: `hooks/usePageColumns.ts` (where each page is), `components/app/PagePlace.tsx` (its box), `utils/columnSlots.ts` (who gets which place).
 
 - **Which:** the profile (mine or anyone's), Messages with its chats, and Discover with Search (one page, so one column). Never the menu nor a post.
-- **A page is in one place at a time**, never repeated. In a column it is the phone's screen.
+- **A page is in one place at a time**, never repeated. In a column it is the phone's screen, but **as see-through as the other columns** (owner 2026-12-27: `column-glass` on its box; its own layers, solid on a phone, carry `column-clear`), and **the profile has its cover** behind its header, 260 px and fading out (`ProfileBanner`; without a cover, the phone's glow).
 - **To the side:** its button on the page ("Open at the side"), or the small one that shows with the mouse on its row of the menu. The page goes back to what it showed before, or Home. **Back to the page:** the button at the column's top left, or the same one of its row.
 - **It opens where it was last used** (`skyreels_side_…`, `utils/sideMode.ts`). A click on the row of an open column closes it; another row of Discover changes its tab.
 - **Inside a column:** a post opens on the page, and the column stays as it was; a profile opens in the same column, with ‹ while there is one to go back to. Changing page never closes a column.
@@ -273,4 +273,6 @@ The owner: "cualquier elemento (excepto menú principal y posts)" can be a colum
 - a smaller window puts one away, which comes back with the room; with no room beside the page, it is a page
 - Discover and Search share a column: another row changes its tab, Search writes in it
 - Escape and back close what is open over a column first, then the chat, then the column
+- a page as a column is as see-through as the other columns, its search and chat too
+- a profile in a column has its cover behind its header; without one, the glow
 - on a phone nothing of this exists, also after using columns

@@ -28,7 +28,7 @@ const PagePlace: React.FC<{
     const soft = isDrawerOpen ? OUT_OF_FOCUS_CLASS : '';
     return (
         <>
-            <div {...(isColumn ? { 'data-side-panel': id, 'data-page-column': '' } : {})} className={isColumn ? 'bg-black' : 'contents'}>
+            <div {...(isColumn ? { 'data-side-panel': id, 'data-page-column': '' } : {})} className={isColumn ? 'column-glass' : 'contents'}>
                 <PageColumn.Provider value={column}>{children}</PageColumn.Provider>
                 {isColumn && <>
                     <button onClick={onOpenInPage} aria-label="Open in the page" title="Open in the page" className={`${ROUND} left-3 ${soft}`}><Icons.Maximize2 size={17} /></button>

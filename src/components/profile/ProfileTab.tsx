@@ -530,9 +530,10 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
     const profileLinks = useProfileLinks(fullProfile?.profileLinks ? { ...user, profileLinks: fullProfile.profileLinks } : user);
     const glow = useGlow(accountGone ? { ...user, bannerUrl: undefined, avatarUrl: DEFAULT_AVATAR } : fullProfile ? { ...user, bannerUrl: fullProfile.bannerUrl ?? user.bannerUrl, avatarUrl: fullProfile.avatarUrl || user.avatarUrl } : user, !hidden);
     const accent = useProfileAccent(user);
-    // A big screen shows the cover itself behind the header (owner 2026-12-25), not one Bluesky's settings would cover.
+    // A big screen shows the cover itself behind the header (owner 2026-12-25), also as a column (2026-12-27); not one
+    // Bluesky's settings would cover.
     const moderation = useModerationOpts();
-    const cover = desktop && !hidden && !accountGone ? fullProfile?.bannerUrl ?? user.bannerUrl : undefined;
+    const cover = (desktop || isColumn) && !hidden && !accountGone ? fullProfile?.bannerUrl ?? user.bannerUrl : undefined;
     const banner = cover && !isBannerCovered(fullProfile ? { ...user, ...fullProfile } : user, moderation) ? cover : undefined;
 
     const renderPost = () => {
@@ -611,7 +612,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
     );
 
     return (
-        <div className="w-full h-full bg-black desk-glass-over relative overflow-hidden desk:rounded-[28px] desk:border desk:border-white/10">
+        <div className="w-full h-full bg-black desk-glass-over column-clear relative overflow-hidden desk:rounded-[28px] desk:border desk:border-white/10">
             <div className="absolute top-[-100px] left-[-20%] right-[-20%] h-[600px] bg-gradient-to-b from-[#1a1a1a] via-[#0a0a0a] to-transparent opacity-80 pointer-events-none rounded-[100%] blur-3xl z-[-1] desk:hidden"></div>
 
             {/* Pull to refresh, like Feeds / Trends (owner 2026-12-10): the gap opens from the screen's top, under
@@ -678,7 +679,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
                 {/* Everything below the toolbar follows a pull to refresh (the toolbar stays). */}
                 <div className="relative" style={{ transform: pullTransform(), transition: pullTransitionCss }} {...pullTarget}>
                 {/* The glow starts at the screen's top, behind the bar (this layer starts under it). */}
-                {banner ? <ProfileBanner url={banner} /> : <ProfileGlow glow={glow} top={-52} height={glowHeight} />}
+                {banner ? <ProfileBanner url={banner} isColumn={isColumn} /> : <ProfileGlow glow={glow} top={-52} height={glowHeight} />}
                 {/* Same layout as the profile card (UserCardModal), so opening it from there is seamless. */}
                 <div ref={summaryRef} className="relative z-10 px-[25px] pt-2 pb-6 desk:pt-0 desk:-mt-7 desk:pb-4">
                     {status?.kind === 'suspended' && (

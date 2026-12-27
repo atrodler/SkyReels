@@ -557,7 +557,7 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
 
     // Loading Overlay
     const opening = isInitializingChat ? (
-            <div className="absolute inset-0 z-[100] bg-black flex items-center justify-center flex-col animate-fade-in">
+            <div className="absolute inset-0 z-[100] bg-black column-clear flex items-center justify-center flex-col animate-fade-in">
                 {initializationError ? (
                     <>
                         <div className="w-16 h-16 rounded-full bg-red-500/10 flex items-center justify-center mb-4 border border-red-500/20">
@@ -646,7 +646,7 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
     // --- RENDER CONVERSATION LIST ---
     // Design "final" (docs/history/design/messages): the Settings glass, a soft blue glow at the top.
     const list = (
-        <div ref={rootRef} className="w-full h-full bg-black desk:bg-transparent text-white overflow-hidden flex flex-col relative">
+        <div ref={rootRef} className="w-full h-full bg-black desk:bg-transparent column-clear text-white overflow-hidden flex flex-col relative">
             <div aria-hidden="true" className="absolute inset-0 pointer-events-none" style={{ background: 'radial-gradient(120% 50% at 50% -10%, rgba(59,130,246,0.16), transparent 60%)' }} />
             {/* Header on the top grid (design "H4 · A", owner 2026-12-05): menu (x=12) and
                 bell are global; "New message" next to the menu, search next to the bell,

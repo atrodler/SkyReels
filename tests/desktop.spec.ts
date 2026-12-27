@@ -264,6 +264,8 @@ test('the profile card says its photo opens the full profile, where the whole na
   await page.locator('[data-user-card] [data-profile-avatar]').click();
   await expect(page.locator('[data-profile-tab-content]')).toBeInViewport();
   await page.waitForTimeout(500);
+  // The description is under the buttons.
+  expect((await box(page, '[data-profile-bio]')).y).toBeGreaterThan((await box(page, '[data-profile-actions]')).y + 40);
   const pill = await box(page, '[data-profile-name-row] [data-username-pill]');
   // Every corner of it answers, not only its bottom.
   for (const [dx, dy] of [[3, 3], [pill.width - 4, 3], [3, pill.height - 3], [pill.width / 2, 2]]) {
