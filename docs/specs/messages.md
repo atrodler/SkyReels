@@ -98,7 +98,7 @@ The result: the menu, the bell, back and the person's name stay on top, and the 
 
 - A **reactions bar**. Tapping a reaction I already sent takes it back, as does tapping my chip under the message.
 - **"+"** opens the emoji drawer to pick any emoji as a reaction.
-- A glass menu: **Copy · Translate · Delete for me · Report**.
+- A glass menu: **Reply · Copy · Translate · Delete for me · Report**.
 - The pressed message is shown over the blur at exactly its own size and line breaks, even when it is long.
 - My own messages have no Report. Delete for me removes the message from my view.
 - Report opens the Report drawer (a category and a reason); a message always goes to Bluesky's moderators.
@@ -124,7 +124,7 @@ Design rounds: `docs/history/design/messages-groups/` (the owner chose **1: A + 
 - **`peer` of a group is a stand-in** with the group's name and an id that is no account's (`group:<id>`): whatever is meant for a person (Frequent, Share, opening someone's chat) can't end up in the group. Share doesn't offer groups.
 - **In the list:** two of its people's photos, one in front of the other, and a white counter with how many they are (it takes the place of the blue unread dot). The preview says who wrote it ("Mateo: …") or what happened. Swipe actions: Read · Group (its drawer) · Mute · Report (not in my own) · Leave; no Block.
 - **The chat:** each person's name over their first bubble and their photo level with the last one (`[data-sender-name]`, `[data-sender-photo]`; both open their card), rings in each one's colour, glows of the two people who wrote last. What happens in the group shows as small notices (`[data-chat-notice]`, words in `noticeOf`). A notice that arrives makes the app look at the group again (new name, closed).
-- **A message that answers another** shows it quoted in its bubble (also in chats with one person). Answering a message from the app is not built.
+- **A message that answers another** shows it quoted in its bubble (also in chats with one person). To answer one: long press → **Reply** (first in the menu, owner 2026-12-27): the quote waits over the text field, inside the same box (`[data-replying-to]`), with an X; Escape takes it away too. Sent as `replyTo`. No Reply where nothing can be written (a closed group, one not joined yet).
 - **Added by someone:** it waits in Requests with who added me: **Join · Decline (asks first) · Report**. It can be read before joining; a bar with Join / Decline takes the text field's place (`[data-group-bar]`). The same bar says when a group is closed.
 - **The group's drawer** (tap the name in the header): people (the owner first, "added by"), Mute, Report, Leave. Tapping a person closes it and opens their card. The owner also has: the pencil (name, 50 letters), Add, remove someone (⋯ → Remove), requests to join, the invite link and Close the group.
 - **Invite link:** made as "anyone, I approve each person"; under it, copy, *Only people I follow* and *I approve each person*. Its address is Bluesky's (`bsky.app/chat/<code>`). An invite link received in a chat shows as "Invitation to the group “X”"; joining from it is not built.
@@ -177,6 +177,7 @@ What the automated tests check for this part of the app, one line per test (`tes
 
 - A group in the list has its own name, two photos, a counter and who wrote last; a chat with one of its people is apart
 - Inside a group: names, photos, notices, what a message answers, and writing to everyone
+- Reply in the message menu: the quote waits over the text field, can be cancelled, and goes with the message
 - Added to a group: it waits in Requests; Join lets me write, Decline asks first
 - A group's drawer: its people, mute, report the group, leave; nothing of the owner's
 - Reporting a group sends the whole conversation in its owner's name

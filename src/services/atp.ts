@@ -2025,11 +2025,12 @@ export const getChatMessages = async (convoId: string): Promise<ChatMessage[]> =
     }
 };
 
-export const sendChatMessage = async (convoId: string, text: string) => {
+/** Sends a message; `replyTo` = the id of the message it answers. Throws on failure. */
+export const sendChatMessage = async (convoId: string, text: string, replyTo?: string) => {
     if (!agent.did || !convoId || !text.trim()) return;
     try {
         await agent.api.chat.bsky.convo.sendMessage(
-            { convoId, message: { text } },
+            { convoId, message: { text, ...(replyTo ? { replyTo: { messageId: replyTo } } : {}) } },
             { headers: { 'atproto-proxy': PROXY_CHAT_DID } }
         );
     } catch (e) {

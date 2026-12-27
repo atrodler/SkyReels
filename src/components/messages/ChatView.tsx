@@ -197,9 +197,10 @@ const Bubble: React.FC<BubbleProps> = React.memo(({ message, first, last, burst,
         onLongPress(message, columnRef.current);
     };
     const handlePointerDown = (e: React.PointerEvent) => {
-        if (e.button !== 0) return;
+        // Any button: a second right click on the same message opens the menu again.
         cancelPress();
         pressed.current = false;
+        if (e.button !== 0) return;
         press.current = { x: e.clientX, y: e.clientY, timer: setTimeout(openMenu, LONG_PRESS_MS) };
     };
     const handlePointerMove = (e: React.PointerEvent) => {
@@ -330,6 +331,9 @@ interface ChatViewProps {
     onInputChange: (text: string) => void;
     onSend: () => void;
     sending: boolean;
+    /** The message being answered, shown over the text field. */
+    replyingTo: ChatMessage | null;
+    onCancelReply: () => void;
     onBack: () => void;
     /** The name in the header: the person's card, or the group's drawer. */
     onPeerClick: () => void;
@@ -347,7 +351,7 @@ interface ChatViewProps {
 }
 
 const ChatView: React.FC<ChatViewProps> = ({
-    convo, messages, inputText, onInputChange, onSend, sending, onBack, onPeerClick, onUserClick, onJoin, onDecline, onOpenEmoji, isEmojiOpen, onReact, onOpenPost, onLongPress, children,
+    convo, messages, inputText, onInputChange, onSend, sending, replyingTo, onCancelReply, onBack, onPeerClick, onUserClick, onJoin, onDecline, onOpenEmoji, isEmojiOpen, onReact, onOpenPost, onLongPress, children,
 }) => {
     const { peer, group } = convo;
     // Both profiles' glows and colours (a group's come from its people).
@@ -357,6 +361,9 @@ const ChatView: React.FC<ChatViewProps> = ({
     const peerHue = useProfileHue(peer);
     const myHue = useProfileHue(me ?? signedInUser());
     const scrollRef = useRef<HTMLDivElement>(null);
+    const fieldRef = useRef<HTMLTextAreaElement>(null);
+    // "Reply": straight to writing.
+    useEffect(() => { if (replyingTo) fieldRef.current?.focus(); }, [replyingTo]);
     const contentRef = useRef<HTMLDivElement>(null);
     // Follow the bottom while the reader is there (also when photos or fonts load late).
     const stickToBottom = useRef(true);
@@ -505,14 +512,27 @@ const ChatView: React.FC<ChatViewProps> = ({
                 ) : group?.closed ? (
                     <GroupBar text={group.closedByModerators ? 'The moderators closed this group' : group.ended ? 'This group is closed for good' : 'This group is closed: nobody can write'} />
                 ) : (
-                <div className="flex items-end gap-1 min-h-[48px] rounded-[24px] bg-white/[0.07] backdrop-blur-2xl border border-white/10 pl-1.5 pr-1.5 py-1.5 focus-within:border-blue-500/40 transition-colors">
+                <div className="rounded-[24px] bg-white/[0.07] backdrop-blur-2xl border border-white/10 focus-within:border-blue-500/40 transition-colors">
+                {replyingTo && (
+                    <div data-replying-to className="flex items-start gap-2 pl-4 pr-1.5 pt-2.5">
+                        <div className="flex-1 min-w-0"><Quote mine={false} reply={{
+                            text: replyingTo.text || (replyingTo.post ? 'Shared a post' : 'Message'),
+                            name: replyingTo.isSelf ? 'You' : shortName(replyingTo.sender.user ?? peer),
+                            user: replyingTo.isSelf ? me ?? undefined : replyingTo.sender.user ?? peer,
+                        }} /></div>
+                        <button onClick={onCancelReply} aria-label="Cancel reply" className="w-9 h-8 flex items-center justify-center text-gray-400 hover:text-white shrink-0"><Icons.X size={16} /></button>
+                    </div>
+                )}
+                <div className="flex items-end gap-1 min-h-[46px] pl-1.5 pr-1.5 py-1.5">
                     <button onClick={onOpenEmoji} aria-label="Emoji" className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 transition-colors ${isEmojiOpen ? 'bg-yellow-500/20 text-yellow-300' : 'text-gray-400 hover:text-white'}`}>
                         <Icons.Smile size={19} />
                     </button>
                     <textarea
+                        ref={fieldRef}
                         value={inputText}
                         onChange={(e) => onInputChange(e.target.value)}
                         onKeyDown={(e) => {
+                            if (e.key === 'Escape' && replyingTo) { e.stopPropagation(); onCancelReply(); return; }
                             if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); onSend(); }
                         }}
                         placeholder={group ? 'Message the group...' : 'Message...'}
@@ -527,6 +547,7 @@ const ChatView: React.FC<ChatViewProps> = ({
                     >
                         {sending ? <Icons.Loader2 size={16} className="animate-spin" /> : <Icons.ArrowUp size={18} strokeWidth={3} />}
                     </button>
+                </div>
                 </div>
                 )}
             </div>

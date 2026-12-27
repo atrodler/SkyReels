@@ -77,6 +77,7 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
     const desktop = useDesktop();
     const [messages, setMessages] = useState<ChatMessage[]>([]);
     const [inputText, setInputText] = useState('');
+    const [replyingTo, setReplyingTo] = useState<ChatMessage | null>(null);
     const [sending, setSending] = useState(false);
     const [isInitializingChat, setIsInitializingChat] = useState(false);
     /** The open chat as the list knows it now (its name, whether it is closed, muted…). */
@@ -309,6 +310,7 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
     useLayoutEffect(() => {
         const before = openConvoId.current;
         openConvoId.current = activeConvo?.id;
+        if (before !== activeConvo?.id) setReplyingTo(null);
         if (before && activeConvo && before !== activeConvo.id) { setMessages([]); setInputText(''); setMenuTarget(null); setReactingTo(null); }
     }, [activeConvo]);
 
@@ -359,9 +361,10 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
         if (!inputText.trim() || !activeConvo) return;
         setSending(true);
         try {
-            await sendChatMessage(activeConvo.id, inputText);
+            await sendChatMessage(activeConvo.id, inputText, replyingTo?.id);
             if (openConvoId.current !== activeConvo.id) return;
             setInputText('');
+            setReplyingTo(null);
             const list = await getChatMessages(activeConvo.id);
             if (openConvoId.current === activeConvo.id) setMessages(list);
         } catch (e) {
@@ -402,6 +405,8 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
         setReactingTo(message);
         setIsEmojiDrawerOpen(true);
     }, []);
+    const cancelReply = useCallback(() => setReplyingTo(null), []);
+    const canWrite = !openConvo?.group || (!openConvo.group.closed && openConvo.status !== 'request');
     const handleCopy = useCallback(async (message: ChatMessage) => {
         try { await navigator.clipboard.writeText(message.text); showChatNotice('Copied'); }
         catch { showChatNotice("Couldn't copy it"); }
@@ -575,6 +580,8 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
                 onInputChange={setInputText}
                 onSend={handleSendMessage}
                 sending={sending}
+                replyingTo={replyingTo}
+                onCancelReply={cancelReply}
                 onBack={() => onChatConvoChange?.(null)}
                 onPeerClick={() => (openConvo.group ? setGroupId(openConvo.id) : onUserClick?.(openConvo.peer))}
                 onUserClick={(user) => onUserClick?.(user)}
@@ -591,6 +598,7 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
                     onClose={closeMenu}
                     onReact={handleReact}
                     onMoreReactions={handleMoreReactions}
+                    onReply={canWrite ? setReplyingTo : undefined}
                     onCopy={handleCopy}
                     onTranslate={handleTranslate}
                     onDelete={handleDeleteMessage}

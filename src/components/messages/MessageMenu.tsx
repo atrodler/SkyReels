@@ -24,6 +24,8 @@ interface MessageMenuProps {
     onClose: () => void;
     onReact: (message: ChatMessage, value: string) => void;
     onMoreReactions: (message: ChatMessage) => void;
+    /** Answer this message; undefined where nothing can be written (a closed group). */
+    onReply?: (message: ChatMessage) => void;
     onCopy: (message: ChatMessage) => void;
     onTranslate: (message: ChatMessage) => void;
     onDelete: (message: ChatMessage) => void;
@@ -48,7 +50,7 @@ const Row: React.FC<{ label: string; icon: IconType; danger?: boolean; onClick: 
     </button>
 );
 
-const MessageMenu: React.FC<MessageMenuProps> = ({ target, onClose, onReact, onMoreReactions, onCopy, onTranslate, onDelete, onReport }) => {
+const MessageMenu: React.FC<MessageMenuProps> = ({ target, onClose, onReact, onMoreReactions, onReply, onCopy, onTranslate, onDelete, onReport }) => {
     const [shown, setShown] = useState(false);
     const cloneHost = useRef<HTMLDivElement>(null);
     const menuRef = useRef<HTMLDivElement>(null);
@@ -149,6 +151,7 @@ const MessageMenu: React.FC<MessageMenuProps> = ({ target, onClose, onReact, onM
                         className="absolute w-[230px] rounded-[18px] overflow-hidden bg-[#141414]/80 backdrop-blur-2xl border border-white/10 shadow-[0_12px_40px_rgba(0,0,0,0.6)] transition-all duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]"
                         style={{ top: pos.top + BAR_H + GAP + pos.height + GAP, ...side, opacity: shown ? 1 : 0, transform: shown ? 'scale(1)' : 'scale(0.9)', transformOrigin: mine ? 'right top' : 'left top' }}
                     >
+                        {onReply && <Row label="Reply" icon={Icons.Reply} onClick={() => { onReply(message); onClose(); }} />}
                         {!!message.text && <Row label="Copy text" icon={Icons.Copy} onClick={() => { onCopy(message); onClose(); }} />}
                         {!!message.text && <Row label="Translate" icon={Icons.Languages} onClick={() => { onTranslate(message); onClose(); }} />}
                         <Row label="Delete for me" icon={Icons.Trash2} onClick={() => { onDelete(message); onClose(); }} />
@@ -158,6 +161,7 @@ const MessageMenu: React.FC<MessageMenuProps> = ({ target, onClose, onReact, onM
             )}
             {/* Measures the menu before it is placed */}
             {!pos && <div ref={menuRef} className="absolute invisible w-[230px]">{/* sized by rows below */}
+                {onReply && <div className="h-[44px]" />}
                 {!!message.text && <div className="h-[44px]" />}
                 {!!message.text && <div className="h-[44px]" />}
                 <div className="h-[44px]" />

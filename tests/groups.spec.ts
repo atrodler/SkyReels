@@ -51,7 +51,7 @@ const mockGroups = async (page: Page, { mine = false, request = false } = {}) =>
     getConvo: () => ({ convo: convo() }),
     getConvoMembers: () => ({ members: state.members }),
     getMessages: () => ({ messages: [...state.messages].reverse(), relatedProfiles: [ME, MATEO, LUCIA, SOFI, TOMAS] }),
-    sendMessage: (b) => { const m = message(`s${state.messages.length}`, b.message.text, ME.did, 0); state.messages.push(m); return m; },
+    sendMessage: (b) => { const m = message(`s${state.messages.length}`, b.message.text, ME.did, 0, b.message.replyTo ? { replyTo: state.messages.find((x) => x.id === b.message.replyTo.messageId) } : {}); state.messages.push(m); return m; },
     acceptConvo: () => { state.status = 'accepted'; return { rev: '2' }; },
     leaveConvo: () => { state.gone = true; return { convoId: 'group1', rev: '2' }; },
     muteConvo: () => { state.muted = true; return { convo: convo() }; },
@@ -154,6 +154,44 @@ test('inside a group: names, photos, notices, what a message answers, and writin
 
   await page.locator('[data-sender-photo]').first().click();
   await expect(page.locator('div[class*="z-[900]"]')).toBeVisible();
+});
+
+test('Reply in the message menu: the quote waits over the text field, can be cancelled, and goes with the message', async ({ page }) => {
+  const state = await mockGroups(page);
+  await openGroup(page);
+  const reply = async (id: string) => {
+    await page.locator(`[data-message-id="${id}"] [data-bubble]`).click({ button: 'right' });
+    await page.getByRole('menuitem', { name: 'Reply' }).click();
+  };
+  const bar = page.locator('[data-replying-to]');
+  const field = page.getByPlaceholder('Message the group...');
+  await reply('g3');
+  await expect(bar).toContainText('You');
+  await expect(field).toBeFocused();
+  // Escape takes the quote away, not the chat.
+  await page.keyboard.press('Escape');
+  await expect(bar).toHaveCount(0);
+  await expect(field).toBeVisible();
+  await reply('g3');
+  await page.getByRole('button', { name: 'Cancel reply' }).click();
+  await expect(bar).toHaveCount(0);
+  await reply('g2');
+  await expect(bar).toContainText('Lucía');
+  await field.fill('Genial, gracias');
+  await page.getByRole('button', { name: 'Send' }).click();
+  await expect(bar).toHaveCount(0);
+  await expect(page.locator('[data-bubble="mine"]').last()).toContainText('Genial, gracias');
+  await expect(page.locator('[data-bubble="mine"]').last().locator('[data-reply-quote]')).toContainText('Yo tengo dos linternas');
+  await field.fill('Otra cosa');
+  await page.getByRole('button', { name: 'Send' }).click();
+  await expect.poll(() => wrote(state, 'sendMessage').map((b) => b.message)).toEqual([{ text: 'Genial, gracias', replyTo: { messageId: 'g2' } }, { text: 'Otra cosa' }]);
+  // Nothing can be written in a closed group: no Reply.
+  state.group.lockStatus = 'locked';
+  state.messages.push(notice('n2', 'LockConvo', 0, { lockedBy: { did: MATEO.did } }));
+  await expect(page.locator('[data-group-bar]')).toBeVisible();
+  await page.locator('[data-message-id="g2"] [data-bubble]').click({ button: 'right' });
+  await expect(page.getByRole('menuitem', { name: 'Copy text' })).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: 'Reply' })).toHaveCount(0);
 });
 
 test('added to a group: it waits in Requests; Join lets me write, Decline asks first', async ({ page }) => {
