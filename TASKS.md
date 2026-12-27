@@ -46,6 +46,7 @@
 Found 2026-12-27 comparing the app with Bluesky's docs (details: `docs/specs/bluesky-platform.md`, *Not followed yet*). Waiting for the owner's go-ahead:
 
 - **A. Attach up to 10 photos in the composer** (today 4; galleries are already shown). The composer is protected: only if the owner asks.
+- **D. Every page as a column on big screens** (owner 2026-12-27: full profiles, Messages, Discover, Search…; never the menu nor the posts). Mockups in `docs/history/design/sidebars/`, waiting for the owner's choice of which column a third one replaces (A least used, B the same with a pin, C the app asks). Nothing built.
 - **C. Group chats, what is left** (built 2026-12-27, `docs/specs/messages.md`): joining from an invite link received in a chat, sharing posts to a group. Not tried with a real group yet. Only if the owner asks.
 - **E. First half of 2027:** the permissions "Sign in with Bluesky" asks for change, and `app.bsky.*` requests must say `atproto-proxy`.
 
