@@ -34,7 +34,7 @@ const DID = 'Decentralized ID (DID)', PDS = 'Personal Data Server (PDS)';
 test('all in order: real data, a green sign on each row and no notice', async ({ page }) => {
   await open(page);
   await expect(row(page, DID)).toContainText(`${ALICE.did}Active account`);
-  await expect(row(page, 'Handle')).toContainText('The domain is theirs');
+  await expect(row(page, 'Handle')).toContainText('It leads to this account');
   await expect(row(page, PDS)).toContainText(new RegExp(`${HOST}Online · \\d+ ms · run by Bluesky`));
   for (const title of [DID, 'Handle', PDS]) await expect(row(page, title)).toHaveAttribute('data-sign', 'ok');
   await expect(page.locator('[data-identity-drawer]').getByRole('alert')).toHaveCount(0);
@@ -49,7 +49,7 @@ test('the history opens with a tap; old handles are never shown', async ({ page 
   await expect(history).toContainText('3 changes · last one Oct 2025');
   await expect(history.getByRole('button')).toHaveAttribute('aria-expanded', 'false');
   await history.getByRole('button').click();
-  await expect(history.locator('li')).toHaveText([/Moved to Bluesky’s servers/, /Moved to an independent server/, /Started using their own domain/, /Account created/]);
+  await expect(history.locator('li')).toHaveText([/Moved to Bluesky’s servers/, /Moved to an independent server/, /Started using a domain as handle/, /Account created/]);
   await expect(history.locator('li').last()).toBeInViewport();
   await expect(page.getByText('old-name')).toHaveCount(0);
 });

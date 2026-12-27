@@ -42,12 +42,13 @@ Header design round 4 "A · Tight" (owner 2026-12-08, `docs/history/design/profi
 
 The username pill is split in two, name | server in green, to tell **the username from the server it lives on**, for **any** server (bsky.social, eurosky.social, blacksky.app…). `ana.senate.gov` has the same shape and is a whole domain of its own: "hay que saber diferenciarlo con certeza". So the app **never guesses from the name**; before, it used a list of 7 names, most of them wrong.
 
-- **How it knows** (`src/services/handleServer.ts`, `src/hooks/useHandleServer.ts`): the public register (plc.directory) says on which server the account lives, and **that server says which domains it gives its people** (`describeServer` → `availableUserDomains`; eurosky.social's accounts are also `….mu.social`). The handle hangs from one of them: name | server. It doesn't: their own domain, **shown whole**.
+- **How it knows** (`src/services/handleServer.ts`, `src/hooks/useHandleServer.ts`): the public register (plc.directory) says on which server the account lives, and **that server says which domains it gives its people** (`describeServer` → `availableUserDomains`; eurosky.social's accounts are also `….mu.social`). The handle hangs from one of them: name | server. It doesn't: a domain (theirs, or lent by a community), **shown whole**.
 - **The server is asked through our own address** (`/server-domains?host=…`, `worker/serverDomains.ts`; Vite answers it in development), kept a day, so a phone never contacts an independent server.
 - **Known without asking** (`KNOWN`): 18 domains checked on 2026-12-27 against the register (10 to 70 real accounts each, all but one on that server). A two-part handle (`ana.com`) is always their own.
 - **Not known** (no answer, an account whose ID is a website, moved to another server but keeping the old one's name): the whole handle, never split by guess. The answer is kept on the device 14 days, per account; an unanswered one is asked again after 5 minutes.
 - **Android app:** it has no address of ours, so only the known domains and accounts on Bluesky's servers are told apart; the rest show whole.
-- Every place that draws `UserHandle` passes `did`. Network identity uses the same answer: "Given by eurosky.social" or "The domain is theirs"; "It leads to this account" while not known.
+- Every place that draws `UserHandle` passes `did`. Network identity uses the same answer: "Given by eurosky.social", or "It leads to this account" for any domain.
+- **A name lent by a community is not a server** (owner 2026-12-27: bsky.ar, bsky.uy): the accounts live on Bluesky (61 of 61 checked), so the name shows whole. Whose a domain is can't be known from outside, so the app never says "theirs" (it did, in the Handle row and in the History).
 
 ## Verification (owner 2026-12-27)
 

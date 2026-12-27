@@ -22,7 +22,7 @@ export const isBlueskyHost = (host: string) => host === 'bsky.social' || host.en
 const domainOf = (handle: string, domains: string[]) =>
     domains.filter((d) => handle.endsWith(`.${d}`)).sort((a, b) => b.length - a.length)[0] as string | undefined;
 
-/** A server's domain · null: a domain of their own · undefined: not known (yet). */
+/** A server's domain · null: a domain, theirs or lent by a community (`ana.bsky.uy`; which one can't be known) · undefined: not known (yet). */
 export type HandleServer = string | null | undefined;
 
 const STORE = 'skyreels_handle_servers';

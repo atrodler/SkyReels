@@ -164,7 +164,7 @@ const IdentityDetailsDrawer: React.FC<IdentityDetailsDrawerProps> = ({ isOpen, o
     const handleFinding: Finding = handleCheck.data === 'other' ? { sign: 'bad', text: 'Belongs to another account' }
         : handleCheck.data === 'nowhere' ? { sign: 'warn', text: givenBy === null ? 'The domain points nowhere now' : 'It leads to no account now' }
         : handleCheck.data === 'theirs' ? (isRecentChange(lastHandleChange, now) ? { sign: 'warn', text: `Changed ${dayText(lastHandleChange!, now).toLowerCase()}` }
-            : givenBy ? { sign: 'ok', text: `Given by ${givenBy}`, tone: 'none' } : { sign: 'ok', text: givenBy === null ? 'The domain is theirs' : 'It leads to this account' })
+            : givenBy ? { sign: 'ok', text: `Given by ${givenBy}`, tone: 'none' } : { sign: 'ok', text: 'It leads to this account' })
         : handleCheck.isError || (!handleCheck.isFetching && !log.isPending) ? unchecked : CHECKING;
 
     const host = hostOf(pds);
