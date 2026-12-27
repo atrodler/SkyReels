@@ -28,9 +28,9 @@ interface Drag {
  * can start before the previous one ends. Mouse wheel, keyboard and
  * programmatic scrolling still use the browser's scroll-snap.
  *
- * `enabled` must be true only while the element is mounted.
+ * `enabled` must be true only while the element is mounted. `place`: another value when the element is a new one.
  */
-export const useSwipePager = (ref: RefObject<HTMLElement | null>, enabled: boolean) => {
+export const useSwipePager = (ref: RefObject<HTMLElement | null>, enabled: boolean, place?: unknown) => {
     // Big screens: the post on screen stays when the feed changes height (full screen, a resized window). It kept its
     // scroll in pixels, which in a taller feed is an earlier post, and that one played (owner 2026-12-27).
     useEffect(() => {
@@ -51,7 +51,7 @@ export const useSwipePager = (ref: RefObject<HTMLElement | null>, enabled: boole
         const observer = new ResizeObserver(() => { keep(); });
         observer.observe(el);
         return () => { window.removeEventListener('scroll', onScroll, true); observer.disconnect(); };
-    }, [ref, enabled]);
+    }, [ref, enabled, place]);
 
     useEffect(() => {
         const el = ref.current as HTMLElement | null;
@@ -217,5 +217,5 @@ export const useSwipePager = (ref: RefObject<HTMLElement | null>, enabled: boole
             finish();
             el.style.touchAction = previousTouchAction;
         };
-    }, [ref, enabled]);
+    }, [ref, enabled, place]);
 };

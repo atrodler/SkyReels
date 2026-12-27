@@ -1,4 +1,5 @@
 import React, { useRef, useState } from 'react';
+import { Icons } from '../../constants';
 import { EDGE, readWidth, saveWidth } from './layout';
 
 /**
@@ -19,9 +20,11 @@ export const ColumnHandle: React.FC<{
     onDone: (px: number) => void;
     /** Which of the columns at the right it is (useDesktopFrame). */
     slot?: 0 | 1;
+    /** Its column's pin (option B, owner 2026-12-27): a pinned one never gives its place to another. */
+    pin?: { on: boolean; toggle: () => void };
     className?: string;
     style?: React.CSSProperties;
-}> = ({ slot, label, width, min, max, initial, side, onDrag, onDone, className = '', style }) => {
+}> = ({ slot, pin, label, width, min, max, initial, side, onDrag, onDone, className = '', style }) => {
     const drag = useRef<{ x: number; from: number; now: number; frame: number } | null>(null);
     const clamp = (px: number) => Math.round(Math.max(min, Math.min(max(), px)));
     const end = () => {
@@ -67,6 +70,17 @@ export const ColumnHandle: React.FC<{
             }}
         >
             <span aria-hidden="true" className="w-1 h-10 rounded-full bg-white/15 group-hover:bg-white/60 group-active:bg-white transition-colors duration-150" />
+            {pin && (
+                <button
+                    data-column-pin={pin.on ? 'on' : 'off'} aria-pressed={pin.on} aria-label={pin.on ? 'Unpin this column' : 'Pin this column'}
+                    title={pin.on ? 'Unpin' : 'Pin: another column never takes its place'}
+                    onPointerDown={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}
+                    onClick={pin.toggle}
+                    className={`absolute top-[60px] -right-[9px] w-[26px] h-[26px] flex items-center justify-center rounded-full border shadow-lg cursor-pointer active:scale-90 transition ${pin.on ? 'bg-white border-white text-black' : 'bg-zinc-900 border-white/20 text-zinc-400 hover:text-white hover:bg-zinc-800'}`}
+                >
+                    <Icons.Pin size={13} strokeWidth={2.4} />
+                </button>
+            )}
         </div>
     );
 };

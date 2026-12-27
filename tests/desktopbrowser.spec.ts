@@ -24,7 +24,7 @@ const openApp = async (page: Page, to = '/') => {
 test.describe('a wide screen', () => {
   test.use({ viewport: { width: 1800, height: 1000 } });
 
-  test('two columns at once: the comments beside the post; a third takes the oldest one\'s place', async ({ page }) => {
+  test('two columns at once: the comments beside the post; a third takes the least used one\'s place', async ({ page }) => {
     await openApp(page);
     await page.keyboard.press('c');
     await row(page, 'notifications').click();

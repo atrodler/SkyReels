@@ -6,9 +6,19 @@
 let usingColumn: HTMLElement | null = null;
 /** The columns open now, oldest first. */
 let openColumns: string[] = [];
+/** When each column was last opened, clicked or written in: the one unused the longest is the first to give its place. */
+const lastUse = new Map<string, number>();
+let uses = 0;
+export const markColumnUse = (id: string) => { lastUse.set(id, ++uses); };
+export const lastColumnUse = (id: string) => lastUse.get(id) ?? 0;
+/** Words written in it and not sent yet. */
+export const isColumnWriting = (id: string) => [...document.querySelectorAll<HTMLTextAreaElement>(`[data-side-panel="${id}"] textarea`)].some((t) => !!t.value.trim());
 let somethingBefore: () => boolean = () => false;
 
-const onUse = (e: Event) => { usingColumn = (e.target as Element | null)?.closest?.<HTMLElement>('[data-side-panel]') ?? null; };
+const onUse = (e: Event) => {
+    usingColumn = (e.target as Element | null)?.closest?.<HTMLElement>('[data-side-panel]') ?? null;
+    if (usingColumn?.dataset.sidePanel) markColumnUse(usingColumn.dataset.sidePanel);
+};
 export const watchColumnUse = () => {
     window.addEventListener('pointerdown', onUse, true);
     window.addEventListener('focusin', onUse, true);

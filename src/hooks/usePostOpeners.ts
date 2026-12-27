@@ -14,7 +14,9 @@ const TAB_PROFILE = 3;
  * reply, the comments in front at its level) or from a profile's Replies tab. Moved out of App.tsx
  * as it was.
  */
-export function usePostOpeners({ scrollToPage, onUserClick }: {
+export function usePostOpeners({ scrollToPage, onUserClick, isProfileColumn }: {
+    /** Big screens: the profile is a column at the right, which stays as it is. */
+    isProfileColumn: () => boolean;
     scrollToPage: (index: number, immediate?: boolean) => void;
     onUserClick: (user: User) => void;
 }) {
@@ -44,6 +46,8 @@ export function usePostOpeners({ scrollToPage, onUserClick }: {
         }, 60);
     };
 
+    const leaveProfile = () => { if (!isProfileColumn()) setProfileUser(null); };
+
     /** Not one of a list opened before (utils/openedList.ts). */
     const showAlone = (post: Post) => { setOpenedList(null); setProfileSelectedPost(post); };
 
@@ -57,14 +61,14 @@ export function usePostOpeners({ scrollToPage, onUserClick }: {
                 const alone = await getPostByUri(target).catch(() => null);
                 if (!alone) { onUserClick(user); return; }
                 closeNotificationsPanel();
-                setProfileUser(null);
+                leaveProfile();
                 showAlone(alone);
                 playOpenedPost();
                 scrollToPage(TAB_PROFILE, true);
                 return;
             }
             closeNotificationsPanel();
-            setProfileUser(null);
+            leaveProfile();
             showAlone(context.root);
             playOpenedPost();
             scrollToPage(TAB_PROFILE, true);
@@ -81,7 +85,7 @@ export function usePostOpeners({ scrollToPage, onUserClick }: {
             const rootUri = ((post.raw as RawPost | undefined)?.record as RawPostRecord | undefined)?.reply?.root?.uri;
             const target = rootUri && rootUri !== post.uri ? (await getPostByUri(rootUri)) ?? post : post;
             closeNotificationsPanel();
-            setProfileUser(null);
+            leaveProfile();
             showAlone(target);
             playOpenedPost();
             scrollToPage(TAB_PROFILE, true);
@@ -92,13 +96,13 @@ export function usePostOpeners({ scrollToPage, onUserClick }: {
      *  behind (the profile's post viewer, the profile stays), the comments drawer in front at the
      *  reply's level with the reply highlighted. Back: level by level → drawer → post → Replies. */
     const openProfileReply = async (reply: Post) => {
+        const show = (post: Post) => { showAlone(post); playOpenedPost(); if (isProfileColumn()) scrollToPage(TAB_PROFILE, true); };
         try {
             const context = await getReplyContext(reply.uri);
-            if (!context) { showAlone(reply); playOpenedPost(); return; }
-            showAlone(context.root);
-            playOpenedPost();
+            if (!context) { show(reply); return; }
+            show(context.root);
             if (context.path.length > 0) openCommentsAt(context.root, context.path);
-        } catch { showAlone(reply); playOpenedPost(); }
+        } catch { show(reply); }
     };
 
     return { playOpenedPost, openNotificationThread, openNotificationPost, openProfileReply };

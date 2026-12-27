@@ -19,7 +19,10 @@
 /* v3 hover: also on touch screens (v4 only applies it on devices with a mouse). */
 @custom-variant hover (&:hover);
 /* The big-screen layout (docs/specs/desktop.md). The same condition as DESKTOP in src/utils/desktop.ts. */
-@custom-variant desk (@media (min-width: 768px) and (min-height: 560px));
+/* Not inside a page that is a column at the right: it has a phone's width, so it takes the phone's shape (PagePlace). */
+@custom-variant desk {
+  @media (min-width: 768px) and (min-height: 560px) { &:where(:not([data-page-column] *)) { @slot; } }
+}
 
 @theme {
   /* v3 palette (hex), not v4's oklch one: the colours stay identical. */
@@ -538,6 +541,15 @@
   [data-side-panel='settings'] { width: var(--w-settings, var(--panel-w)); margin-right: var(--shift-settings, 0px); }
   [data-side-panel='myfeeds'] { width: var(--w-myfeeds, var(--panel-w)); margin-right: var(--shift-myfeeds, 0px); }
   [data-side-panel='composer'] { width: var(--w-composer, var(--panel-w)); margin-right: var(--shift-composer, 0px); }
+  [data-side-panel='profile'] { width: var(--w-profile, var(--panel-w)); margin-right: var(--shift-profile, 0px); }
+  [data-side-panel='messages'] { width: var(--w-messages, var(--panel-w)); margin-right: var(--shift-messages, 0px); }
+  [data-side-panel='discover'] { width: var(--w-discover, var(--panel-w)); margin-right: var(--shift-discover, 0px); }
+  /* A page as a column (PagePlace): the same element, taken out of its page and put at the right. */
+  [data-page-column] { position: fixed; inset: 12px 12px 12px auto; z-index: 30; overflow: hidden; border-radius: 28px; animation: desk-full 180ms; transition: margin-right 220ms cubic-bezier(0.32, 0.72, 0, 1); }
+  [data-page-column]::after { content: ''; position: absolute; inset: 0; z-index: 300; border: 1px solid rgb(255 255 255 / 0.1); border-radius: inherit; pointer-events: none; }
+  [data-resizing] [data-page-column] { transition: none; }
+  /* Every place at the right is pinned: this one lies over the page, so nothing may show through it (useDesktopFrame). */
+  [data-over-page][data-side-panel], [data-over-page] > [data-side-sheet], [data-over-page] > .desk-glass-over { background-color: rgb(9 11 13 / 0.97); }
   [data-side-panel].absolute.inset-0 { transition: margin-right 220ms cubic-bezier(0.32, 0.72, 0, 1); }
   [data-side-panel].absolute.inset-0 { inset: 12px 12px 12px auto; z-index: 69; overflow: hidden; border-radius: 28px; animation: desk-full 180ms; }
   [data-side-panel] > [data-sheet-backdrop], [data-side-panel] [data-sheet-grip], [data-side-panel] [data-composer-grabber] { display: none; }

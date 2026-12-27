@@ -9,6 +9,7 @@ import { animateValue, type SwipeDirection, type SubTabSwipe } from '../../hooks
 import type { DockLevels } from '../../utils/dockTap';
 import { useBackState, useBackOverlay } from '../../hooks/useBackState';
 import { useDesktop } from '../../utils/desktop';
+import { OpenAtSideButton } from '../app/PagePlace';
 import { SplitColumns } from '../desktop/Columns';
 import { useGestures } from '../../hooks/useGestures';
 import { RefreshIndicator } from '../shared/RefreshIndicator';
@@ -59,6 +60,8 @@ interface ActivityTabProps {
     isAuthenticated?: boolean;
     onChatConvoChange?: (convo: Conversation | null) => void;
     activeConvoOverride?: Conversation | null;
+    /** Big screens: Messages becomes a column at the right. */
+    onOpenAtSide?: () => void;
 }
 
 const ActivityTab: React.FC<ActivityTabProps> = ({
@@ -69,7 +72,8 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
     onUserClick,
     isAuthenticated,
     onChatConvoChange,
-    activeConvoOverride
+    activeConvoOverride,
+    onOpenAtSide
 }) => {
     const [conversations, setConversations] = useState<Conversation[]>([]);
     const [isLoading, setIsLoading] = useState(false);
@@ -759,8 +763,9 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
     if (!desktop) return <>{list}{overlays}</>;
     // A big screen: the conversations and the open chat side by side (docs/specs/desktop.md).
     return (
-        <div data-messages-panels className="w-full h-full">
+        <div data-messages-panels className="relative w-full h-full">
             {overlays}
+            {onOpenAtSide && <OpenAtSideButton onClick={onOpenAtSide} className="!absolute top-[7px] right-3 z-[203]" />}
             <SplitColumns
                 id="messages" label="Resize the conversations" sized="first" initial={348} min={240} rest={300} className="h-full"
                 columnClass="relative h-full overflow-hidden rounded-[28px] border border-white/10 desk-glass"

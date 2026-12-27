@@ -89,7 +89,7 @@ Sixth round (owner 2026-12-27):
 
 - 12 px around everything. Panels have 28 px corners and a thin `white/10` border. Behind it all, the post on screen as a soft light (`PostGlow`: its small picture, blurred); it keeps the last one on pages with no post.
 - **Menu:** the account card (opens Accounts), Home, Notifications, then the side menu's groups, New post, Settings (its highlight is a rounded box: the menu's round corner is right under it). The row of the page on screen is marked. Tapping the row of the page you are on does what the dock does on a phone (up, refresh, first tab). On a short screen (a notebook's browser) the rows are lower, so all of them fit without scrolling. With only icons, the name shows beside the icon under the mouse.
-- **Right column (400 px to start with), one at a time:** comments, notifications, or a drawer in side mode (the Library, Settings, the composer, My feeds). Opening it narrows the page; the video goes on playing. None of them counts as an open drawer (`isAnyDrawerOpen`). A post opened from the Library leaves it open; another Library row of the menu changes its tab.
+- **Right column (400 px to start with), one at a time (two from 1700 px):** comments, notifications, a drawer in side mode (the Library, Settings, the composer, My feeds), or a page (*Pages as columns*). Opening it narrows the page; the video goes on playing. None of them counts as an open drawer (`isAnyDrawerOpen`). A post opened from the Library leaves it open; another Library row of the menu changes its tab.
 - **Edges to drag** (`ColumnHandle`, a small grip in the gap): right column 350 px (the composer's rows need it) to whatever leaves the page 440 px; Messages' conversations. `SplitColumns` without a `label` has fixed columns (Trends, People). A double click goes back to the first size, ← → move it with the keyboard. Kept on the device (`skyreels_width_<id>`), the right column's shared by its three panels.
 - **Open comments follow the post on screen** (300 ms after it changes); on a page with no post they stay with the last one's (41). They are one back step, whatever posts were seen meanwhile.
 - Every other drawer (post menu, Share, Settings, the composer…) is the phone's 448 px sheet, centred. The composer is untouched: it also keeps its own timings and blurs (`data-phone-pace`).
@@ -156,7 +156,7 @@ Mockups: `docs/history/design/desktop-ideas/`. **Rejected:** idea 1 (menus besid
 - **A video's volume** (`components/desktop/VolumeButton.tsx`, `utils/volume.ts`): only on a paused video, on the Mute button that was already there. Under the pointer it grows downwards into a standing bar; at the bottom it mutes. Kept on this device (`skyreels_volume`); a phone's button is as it was.
 - **The time bar's picture** (`components/desktop/TimePreview.tsx`): under the pointer, or while dragging, the picture of that moment with its time. A second silent player of the same video in its smallest quality, made the first time the pointer is on the bar and gone with the post.
 - **Looking closely at a photo** (`components/desktop/PhotoZoom.tsx`, `utils/photoZoom.ts`): the magnifier at the photo's top right (shown under the pointer), `Z`, or Ctrl + wheel / two fingers over it. A double click still likes. Whole window: the wheel goes closer to the pointer, dragging moves it, a click goes in and out, − / % / + / Fit, and a small copy with the part on screen. Escape, `Z`, X, back or a click beside the photo leave. Automatic advance waits.
-- **Two columns at once** (from 1700 px, `useTwoColumns`; places in `utils/columnSlots.ts`, sizes in `hooks/useDesktopFrame.ts`): any two of comments, Notifications, Library, Settings, My feeds and the composer as columns. The comments always go beside the post; a third takes the place of the oldest; each has its own edge to drag and its kept width. A window that gets narrower keeps the last one. Escape closes the one being used, else the last one opened. The panel's id is in `data-side-panel` (`--w-<id>`, `--shift-<id>` in `index.css`).
+- **Two columns at once** (from 1700 px, `useTwoColumns`; places in `utils/columnSlots.ts`, sizes in `hooks/useDesktopFrame.ts`): any two of comments, Notifications, Library, Settings, My feeds and the composer as columns. The comments always go beside the post; a third takes the place of the least used one (*Pages as columns*); each has its own edge to drag and its kept width. A window that gets narrower keeps the last used one. Escape closes the one being used, else the last one opened. The panel's id is in `data-side-panel` (`--w-<id>`, `--shift-<id>` in `index.css`).
 - **The small window** (`components/desktop/MiniPlayer.tsx`, `hooks/useMiniVideo.ts`): the video that was playing goes on, from where it was, when another page is chosen. Not one paused by hand, nor when the new page brings a post. Bottom right (over the writing bar on Messages); dragged to any corner, remembered (`skyreels_mini_corner`). A click goes back to the video, further on by then. Its own pause; the app's sound and volume; it waits while something darkens the page. Any post on screen ends it.
 - **The live grid** (`components/desktop/LiveTile.tsx`, `TileMenu.tsx`; profile, Explore, search and Library): a tile's video plays silent under the mouse after a moment, with the time left and a thin line. Never behind a content warning. Right button: Open in a new tab, Like, Save, Share, Copy link, Save photo, More (the post menu), with the same keys as a post. Ctrl + click and the wheel's button open a new tab. A new grid puts `<LiveTile post>` right after its picture, inside its `.desk-tile`.
 - **Ctrl + K** (`components/desktop/GoAnywhere.tsx`): my feeds, people, the app's places with their keys, a pasted bsky.app link, and the search at the end. Also while writing; not over a drawer that darkens the page.
@@ -164,6 +164,20 @@ Mockups: `docs/history/design/desktop-ideas/`. **Rejected:** idea 1 (menus besid
 - **The browser** (`hooks/useAddress.ts`, `utils/address.ts`, `components/desktop/BrowserTab.tsx`): the open post or profile has its address (`#/profile/{handle}/post/{id}`), written only by `setAddress` in `backNavigation.ts`; the tab says `(n) Name · SkyReels` and its icon has a red dot while something is unread (`favicon-unread.svg`). An address that is opened or typed works on a phone too, which never shows one.
 - **System notices** (`services/systemNotices.ts`): off until Settings → Notifications → System Notices is turned on (big screens only), when the browser asks for permission. Only while the app is open and isn't being looked at: a new notification or message, once each; more than three together are told as a number. A click opens it. With the app closed there are none (that needs a server of our own).
 - **Turning the installed app** (`src/index.tsx`): a tablet (shortest side of 600 px or more) gets `manifest-tablet.webmanifest`, equal but for `orientation: any`; phones stay upright (owner: "ahí solo vertical está bien"). Change both files together. One already installed may need installing again.
+
+## Pages as columns (owner 2026-12-27)
+
+The owner: "cualquier elemento (excepto menú principal y posts)" can be a column at the right; mockups in `docs/history/design/sidebars/`, **option B with the pin**. **Only on big screens**: phones are untouched. The code: `hooks/usePageColumns.ts` (where each page is), `components/app/PagePlace.tsx` (its box), `utils/columnSlots.ts` (who gets which place).
+
+- **Which:** the profile (mine or anyone's), Messages with its chats, and Discover with Search (one page, so one column). Never the menu nor a post.
+- **A page is in one place at a time**, never repeated. In a column it is the phone's screen.
+- **To the side:** its button on the page ("Open at the side"), or the small one that shows with the mouse on its row of the menu. The page goes back to what it showed before, or Home. **Back to the page:** the button at the column's top left, or the same one of its row.
+- **It opens where it was last used** (`skyreels_side_…`, `utils/sideMode.ts`). A click on the row of an open column closes it; another row of Discover changes its tab.
+- **Inside a column:** a post opens on the page, and the column stays as it was; a profile opens in the same column, with ‹ while there is one to go back to. Changing page never closes a column.
+- **When there is no place left:** the least recently used one goes. **The pin** (on the column's left edge, white when on) keeps one from ever going by itself; it goes with its column. One with something written and not sent is the last to go. With all pinned, a page opens as a page, and comments, Notifications or a drawer lie over the page beside the columns until they are closed.
+- **A smaller window** puts the least used away (pinned or not) and brings it back with the room. Under 1000 px nothing fits beside the page: all are pages again, and it is remembered.
+- **Escape and back:** first what is over the page, then a step inside the column (chat, previous profile, search), then the column.
+- How it works: the page is not made twice nor moved in the DOM: its wrapper is `display: contents` as a page and `position: fixed` (`[data-page-column]`) as a column, so what was being read or written stays. Inside, `useDesktop()` is false and the `desk:` classes don't apply (its variant in `src/index.css` excludes `[data-page-column] *`); use `useBigScreen()` for what must know the real screen. A post opened from it is drawn on the page's place (`OnPage`).
 
 ## Behaviour checklist
 
@@ -237,7 +251,7 @@ Mockups: `docs/history/design/desktop-ideas/`. **Rejected:** idea 1 (menus besid
 
 `tests/desktopbrowser.spec.ts`:
 
-- two columns at once: the comments beside the post; a third takes the oldest one's place
+- two columns at once: the comments beside the post; a third takes the least used one's place
 - each of two columns has its own edge to drag, and is kept
 - a profile and a post have their own address and tab title; back returns to the plain one
 - an address opens what it says: a post at the start, a profile written in the bar
@@ -246,3 +260,17 @@ Mockups: `docs/history/design/desktop-ideas/`. **Rejected:** idea 1 (menus besid
 - system notices: off until its switch; then what arrives while the app is behind, once
 - Ctrl + K goes anywhere by writing: a section, a person, the search, a pasted link
 - photos are dropped or pasted where they can be added: the composer and the comments, nowhere else
+
+`tests/sidebars.spec.ts`:
+
+- a page becomes a column with its own button, and goes back to the page; the menu remembers where it was
+- Messages from its row in the menu: the chat has its back button, and what is being written stays when it moves
+- a post opened from a column goes on the page, and the column stays as it was
+- someone else's profile opens in the same column, with a way back; Escape goes back too, then closes it
+- a third column takes the place of the one unused the longest
+- a column with unsent words is the last to go
+- a pinned column never goes by itself; with both pinned, a third page opens on the page and a panel over it
+- a smaller window puts one away, which comes back with the room; with no room beside the page, it is a page
+- Discover and Search share a column: another row changes its tab, Search writes in it
+- Escape and back close what is open over a column first, then the chat, then the column
+- on a phone nothing of this exists, also after using columns

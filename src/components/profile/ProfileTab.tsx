@@ -3,7 +3,7 @@ import { readMoreOpened, setOpenedList, useOpenedList } from '../../utils/opened
 import { useModerationOpts } from '../../hooks/usePreferences';
 import ProfileBanner from '../desktop/ProfileBanner';
 import { isBannerCovered } from '../../utils/moderation';
-import React, { useState, useEffect, useRef, useLayoutEffect, useImperativeHandle } from 'react';
+import React, { useContext, useState, useEffect, useRef, useLayoutEffect, useImperativeHandle } from 'react';
 import { followLabel } from '../../utils/followLabel';
 import { useProfileLinks } from '../../hooks/useProfileLinks';
 import { goBack } from '../../services/backNavigation';
@@ -12,7 +12,8 @@ import { RefreshIndicator } from '../shared/RefreshIndicator';
 import { flushSync } from 'react-dom';
 import { useBackState } from '../../hooks/useBackState';
 import { SegmentTabs } from '../shared/SegmentTabs';
-import { useDesktop } from '../../utils/desktop';
+import { PageColumn, useDesktop } from '../../utils/desktop';
+import { OnPage, OpenAtSideButton } from '../app/PagePlace';
 import ProfileTabsBar from './ProfileTabsBar';
 import ProfileGlow, { PROFILE_GLOW_HEIGHT, useGlow, useProfileAccent } from './ProfileGlow';
 import { useSwipePager } from '../../hooks/useSwipePager';
@@ -64,6 +65,8 @@ interface ProfileTabProps {
     onCommentClick?: (post: Post) => void;
     /** The Profile page is the one on screen: its post viewer plays only then. */
     isOnScreen?: boolean;
+    /** Big screens: the profile becomes a column at the right. */
+    onOpenAtSide?: () => void;
     isDrawerOpen?: boolean;
 }
 
@@ -75,6 +78,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
     selectedPost, onSelectPost, isDrawerOpen, onCommentClick,
     swipeRef,
     isOnScreen = true,
+    onOpenAtSide,
 }) => {
     // What opens from here (a card, a menu, a drawer...) comes from App's actions (store/appContext.tsx).
     const {
@@ -89,6 +93,8 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
     const [chosenTab, setChosenTab] = useState<{ user: string; tab: string } | null>(null);
     const [isFollowing, setIsFollowing] = useState(false);
     const desktop = useDesktop();
+    /** Big screens: the profile is a column at the right; its posts open on the page (components/app/PagePlace.tsx). */
+    const isColumn = !!useContext(PageColumn);
     /** From here on the big name is under the top bar. */
     const nameHiddenAt = desktop ? 60 : 8 + 24;
     const [isBioExpanded, setIsBioExpanded] = useState(false);
@@ -113,7 +119,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
 
     const [profileFeedIndex, setProfileFeedIndex] = useState(0);
     const profileFeedRef = useRef<HTMLDivElement>(null);
-    useSwipePager(profileFeedRef, !!selectedPost);
+    useSwipePager(profileFeedRef, !!selectedPost, isColumn);
 
     const user = propUser || currentUser || signedInUser();
     /** Someone else's empty tab starts with their first name ("Bob hasn't…"). */
@@ -313,13 +319,20 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
     // is in neither (a notification, a search, an older post) shows on its own, never someone else's first post instead.
     const openedList = useOpenedList();
     const fromList = !!selectedPost && !!openedList?.posts.some(p => p.id === selectedPost.id);
-    const viewerPosts = fromList ? openedList!.posts : activeList;
+    /** From a column, the page keeps the posts it was opened among when the column goes on to another tab or profile. */
+    const gridKey = `${user.id}|${currentTabId}`;
+    const openedGrid = useRef<{ key: string; posts: Post[] } | null>(null);
+    if (openedGrid.current?.key === gridKey) openedGrid.current.posts = activeList;
+    const kept = isColumn && !fromList && selectedPost && openedGrid.current?.posts.some(p => p.id === selectedPost.id) ? openedGrid.current : null;
+    const viewerPosts = fromList ? openedList!.posts : kept?.posts ?? activeList;
+    /** The open post's list is the one this profile is reading. */
+    const readsHere = !fromList && (!kept || kept.key === gridKey);
     useImagePreload(viewerPosts, profileFeedIndex, 5);
     useEffect(() => {
         if (fromList && profileFeedIndex >= viewerPosts.length - 4) readMoreOpened();
     }, [fromList, profileFeedIndex, viewerPosts.length]);
     /** From this profile's own grid: its next posts, whatever was open before. */
-    const openFromGrid = (post: Post) => { setOpenedList(null); (onSelectPost ?? onPostClick)?.(post); };
+    const openFromGrid = (post: Post) => { setOpenedList(null); openedGrid.current = { key: gridKey, posts: activeList }; (onSelectPost ?? onPostClick)?.(post); };
 
     // A post opened here plays at once, even if a video was paused before (owner 2026-12-17).
     useEffect(() => {
@@ -344,7 +357,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
         }
     // The list's own reader is new each time it is opened: the same post opened again from the Library, after going on to others.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [selectedPost, openedList?.load]);
+    }, [selectedPost, openedList?.load, isColumn]);
 
     const handleProfileFeedScroll = () => {
         if (profileFeedRef.current) {
@@ -522,7 +535,8 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
     const cover = desktop && !hidden && !accountGone ? fullProfile?.bannerUrl ?? user.bannerUrl : undefined;
     const banner = cover && !isBannerCovered(fullProfile ? { ...user, ...fullProfile } : user, moderation) ? cover : undefined;
 
-    if (selectedPost) {
+    const renderPost = () => {
+        if (!selectedPost) return null;
         const displayList = viewerPosts.some(p => p.id === selectedPost.id) ? viewerPosts : [selectedPost];
         return (
             <div className="post-tall absolute inset-0 z-50 bg-black desk:bg-transparent animate-slide-up desk:animate-[desk-in_180ms_ease-out]">
@@ -558,12 +572,12 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
                             />
                         );
                     })}
-                    {!fromList && activeFilter && hasNextPage && !isFetchingNextPage && (
+                    {readsHere && activeFilter && hasNextPage && !isFetchingNextPage && (
                         <div ref={profileSentinelRef} className="w-full h-screen snap-start snap-stop-always flex items-center justify-center bg-black desk:bg-transparent">
                             <div className="w-2 h-2 rounded-full bg-white/10" />
                         </div>
                     )}
-                    {!fromList && isFetchingNextPage && (
+                    {readsHere && isFetchingNextPage && (
                         <div className="w-full h-screen snap-start snap-stop-always flex items-center justify-center bg-black desk:bg-transparent">
                             <Icons.Loader2 className="animate-spin text-white/40" size={28} />
                         </div>
@@ -571,7 +585,9 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
                 </div>
             </div>
         );
-    }
+    };
+    // On a page of its own it takes the profile's place; from a column it goes on the page and the column stays.
+    if (selectedPost && !isColumn) return renderPost();
 
     // Only the real description: nothing is shown when there is none (owner 2026-12-08).
     // Shown as it is (owner 2026-12-14): links, hashtags and mentions stay in it.
@@ -652,6 +668,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
 
                     {/* mr-[48px]: one grid step left of the notifications button (MainHeader), drawn above this toolbar. */}
                     <div className="flex items-center gap-2 flex-shrink-0 min-w-[88px] justify-end">
+                        {onOpenAtSide && <OpenAtSideButton onClick={onOpenAtSide} className="pointer-events-auto" />}
                         <button onClick={() => onOpenProfileMenu?.(user)} aria-label="Profile options" className={`mr-[48px] desk:mr-0 w-[40px] h-[40px] flex items-center justify-center rounded-full bg-black/60 backdrop-blur-3xl border border-white/20 text-white hover:bg-white/10 transition-all shadow-2xl ${isDrawerOpen ? OUT_OF_FOCUS_CLASS : 'desk:pointer-events-auto'}`}>
                             <Icons.MoreHorizontal size={20} />
                         </button>
@@ -817,6 +834,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
                     <Icons.ArrowUp size={20} strokeWidth={2.5} />
                 </button>
             )}
+            {selectedPost && <OnPage>{renderPost()}</OnPage>}
             {avatarRect && <AvatarLightbox rect={avatarRect} src={user.avatarUrl} onClose={() => setAvatarRect(null)} />}
         </div>
     );

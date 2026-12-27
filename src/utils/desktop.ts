@@ -1,5 +1,6 @@
-import { useSyncExternalStore } from 'react';
+import { createContext, useContext, useSyncExternalStore } from 'react';
 import type { Post } from '../types';
+import type { SidePage } from './sideMode';
 
 /** The big-screen layout (docs/specs/desktop.md): tablets, notebooks, PCs. A phone on its side is too short for it.
  *  The same condition as the `desk:` classes (src/index.css): change both together. */
@@ -20,7 +21,12 @@ const useMedia = (query: string) => useSyncExternalStore(
     },
     () => window.matchMedia(query).matches,
 );
-export const useDesktop = () => useMedia(DESKTOP);
+/** The page column this is in, if any (components/app/PagePlace.tsx), and where its open post goes: the page. */
+export const PageColumn = createContext<{ id: SidePage; host: HTMLElement | null } | null>(null);
+/** Whatever the place: also inside a page column. */
+export const useBigScreen = () => useMedia(DESKTOP);
+/** A page that is a column has a phone's width, so it takes the phone's shape: false in there. */
+export const useDesktop = () => { const column = useContext(PageColumn); return useBigScreen() && !column; };
 export const useRoomy = () => useMedia(ROOMY);
 export const useTwoColumns = () => useMedia(TWO);
 export const usePanelBeside = () => useMedia(BESIDE);

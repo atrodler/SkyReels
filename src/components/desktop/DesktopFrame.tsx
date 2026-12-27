@@ -10,7 +10,7 @@ import { useUnreadNotificationsQuery } from '../../hooks/useQueries';
  *  edges of the columns on the right. */
 const DesktopFrame: React.FC<Omit<React.ComponentProps<typeof DesktopSidebar>, 'unreadNotifications'> & {
     /** The columns on the right, while they are open. */
-    panels: { slot: 0 | 1; right: string; width: () => number; max: () => number; onDrag: (px: number) => void; onDone: (px: number) => void }[];
+    panels: { slot: 0 | 1; pin?: { on: boolean; toggle: () => void }; right: string; width: () => number; max: () => number; onDrag: (px: number) => void; onDone: (px: number) => void }[];
     /** The browser's tab: whose post or profile is open. */
     tab: React.ComponentProps<typeof BrowserTab>;
 }> = ({ panels, tab, ...menu }) => {

@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import type { Post } from '../../types';
-import { useDesktop } from '../../utils/desktop';
+import { useBigScreen } from '../../utils/desktop';
 import { useSmallVideo } from '../../hooks/useSmallVideo';
 import { openInNewTab } from '../../utils/address';
 import { setTileMenu } from '../../utils/tileMenu';
@@ -71,4 +71,4 @@ const Live: React.FC<{ post: Post }> = ({ post }) => {
 
 /** Big screens: a tile of any grid comes alive (owner 2026-12-27, idea 9). Its video plays under the mouse, the right button
  *  has the post's actions. Goes right after the tile's picture; draws nothing on a phone. */
-export const LiveTile: React.FC<{ post: Post }> = ({ post }) => (useDesktop() ? <Live post={post} /> : null);
+export const LiveTile: React.FC<{ post: Post }> = ({ post }) => (useBigScreen() ? <Live post={post} /> : null);

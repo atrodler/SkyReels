@@ -6,22 +6,24 @@ import { isPanelBeside, useDesktop } from './desktop';
  * way each one opens. Chosen with the small button in their header (`SideModeButton`) and kept on this device.
  */
 export type SideDrawer = 'settings' | 'composer' | 'myfeeds' | 'library';
-type Modes = Readonly<Record<SideDrawer, boolean>>;
+/** The pages that can be a column too (hooks/usePageColumns.ts): each one opens where it was last used. */
+export type SidePage = 'profile' | 'messages' | 'discover';
+type Modes = Readonly<Record<SideDrawer | SidePage, boolean>>;
 
-/** All of them start as drawers but the Library (owner 2026-12-26). */
-const FIRST: Modes = { settings: false, composer: false, myfeeds: false, library: true };
-const NONE: Modes = { settings: false, composer: false, myfeeds: false, library: false };
-const key = (id: SideDrawer) => `skyreels_side_${id}`;
+/** All of them start as drawers (or pages) but the Library (owner 2026-12-26). */
+const FIRST: Modes = { settings: false, composer: false, myfeeds: false, library: true, profile: false, messages: false, discover: false };
+const NONE: Modes = { ...FIRST, library: false };
+const key = (id: keyof Modes) => `skyreels_side_${id}`;
 
 let modes: Modes = (() => {
     const read = { ...FIRST };
-    for (const id of Object.keys(FIRST) as SideDrawer[]) {
+    for (const id of Object.keys(FIRST) as (keyof Modes)[]) {
         try { const v = localStorage.getItem(key(id)); if (v) read[id] = v === '1'; } catch { /* as they come */ }
     }
     return read;
 })();
 const listeners = new Set<() => void>();
-export const setSideMode = (id: SideDrawer, side: boolean) => {
+export const setSideMode = (id: keyof Modes, side: boolean) => {
     modes = { ...modes, [id]: side };
     try { localStorage.setItem(key(id), side ? '1' : '0'); } catch { /* only until the page closes */ }
     listeners.forEach((l) => l());

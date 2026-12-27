@@ -1,0 +1,260 @@
+import { test, expect, type Page } from '@playwright/test';
+import { mockBluesky, ALICE, BOB, NOW } from './mockBluesky';
+
+// Big screens (docs/specs/desktop.md, *Pages as columns*): the profile, Messages and Discover as a column at the right, which
+// one gives its place to another, and the pin.
+
+test.use({ viewport: { width: 1800, height: 1000 }, hasTouch: false });
+
+const HEADERS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*, authorization, atproto-proxy, atproto-accept-labelers, content-type' };
+const reply = (body: unknown) => ({ status: 200, headers: HEADERS, contentType: 'application/json', body: JSON.stringify(body) });
+const row = (page: Page, id: string) => page.locator(`[data-side-row="${id}"]`);
+const column = (page: Page, id: string) => page.locator(`[data-side-panel="${id}"]`).filter({ visible: true });
+/** The small button of a page's row in the menu. */
+const move = async (page: Page, id: string) => { await row(page, id).hover(); await page.locator(`[data-side-move="${id}"]`).click(); };
+const homePost = (page: Page) => page.locator('[data-active]').filter({ visible: true }).getByText('A portrait photo with a caption');
+const field = (page: Page) => page.getByPlaceholder('Message...');
+const openChat = (page: Page) => page.locator('[data-convo-row="c0"] [role="button"]').click();
+const pin = (page: Page, n = 0) => page.locator(`[data-column-handle][data-slot="${n}"] [data-column-pin]`);
+const isHome = (page: Page) => expect(row(page, 'home')).toHaveAttribute('aria-current', 'page');
+
+const openApp = async (page: Page) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await mockBluesky(page, { trueShapes: true });
+  const me = { did: ALICE.did, handle: ALICE.handle, displayName: ALICE.displayName, avatar: ALICE.avatar };
+  const bob = { did: BOB.did, handle: BOB.handle, displayName: 'Bob Mock' };
+  const said = { $type: 'chat.bsky.convo.defs#messageView', id: 'm0', rev: '1', text: 'Hello from Bob', sender: { did: BOB.did }, sentAt: NOW.toISOString() };
+  await page.route(/chat\.bsky\.convo\.listConvos/, (r) => r.fulfill(reply({ convos: [{ id: 'c0', rev: '1', members: [me, bob], muted: false, unreadCount: 0, status: 'accepted', lastMessage: said }] })));
+  await page.route(/chat\.bsky\.convo\.getMessages/, (r) => r.fulfill(reply({ messages: [said] })));
+  await page.goto('/');
+  await expect(homePost(page)).toBeVisible();
+  await page.waitForTimeout(1200);
+  return errors;
+};
+const openBob = async (page: Page) => {
+  await page.locator('[data-active]').filter({ visible: true }).first().locator('img[alt="User"]').click();
+  await page.locator('[data-user-card] [data-profile-avatar]').click();
+};
+
+test('a page becomes a column with its own button, and goes back to the page; the menu remembers where it was', async ({ page }) => {
+  const errors = await openApp(page);
+  await row(page, 'profile').click();
+  await page.locator('[data-open-at-side]').filter({ visible: true }).click();
+  // The page goes back to what it showed before.
+  await expect(homePost(page)).toBeInViewport();
+  await isHome(page);
+  const box = (await column(page, 'profile').boundingBox())!;
+  expect(box.width).toBe(400);
+  expect(box.x + box.width).toBe(1788);
+  // A phone's profile: the handle in its bar, its tabs at the bottom.
+  await expect(column(page, 'profile').locator('[data-bar-pill]')).toBeVisible();
+  // Another page doesn't close it.
+  await row(page, 'explore').click();
+  await expect(page.locator('[data-explore-grid]')).toBeInViewport();
+  await expect(column(page, 'profile')).toBeVisible();
+  // Its row closes it, and opens it there again; also after loading again.
+  await row(page, 'profile').click();
+  await expect(column(page, 'profile')).toHaveCount(0);
+  await page.reload();
+  await expect(homePost(page)).toBeVisible();
+  await expect(column(page, 'profile')).toHaveCount(0);
+  await row(page, 'profile').click();
+  await expect(column(page, 'profile')).toBeVisible();
+  await isHome(page);
+  await column(page, 'profile').getByRole('button', { name: 'Open in the page' }).click();
+  await expect(column(page, 'profile')).toHaveCount(0);
+  await expect(row(page, 'profile')).toHaveAttribute('aria-current', 'page');
+  await expect(page.locator('[data-profile-tabs]')).toBeInViewport();
+  expect(errors).toEqual([]);
+});
+
+test('Messages from its row in the menu: the chat has its back button, and what is being written stays when it moves', async ({ page }) => {
+  await openApp(page);
+  await move(page, 'messages');
+  await isHome(page);
+  await openChat(page);
+  await field(page).fill('not sent yet');
+  await column(page, 'messages').getByRole('button', { name: 'Open in the page' }).click();
+  await expect(page.locator('[data-split="messages"]')).toBeInViewport();
+  await expect(field(page)).toHaveValue('not sent yet');
+  await page.locator('[data-open-at-side]').filter({ visible: true }).click();
+  await expect(field(page)).toHaveValue('not sent yet');
+  await isHome(page);
+  await column(page, 'messages').getByRole('button', { name: 'Back', exact: true }).click();
+  await expect(column(page, 'messages').locator('[data-convo-row="c0"]')).toBeVisible();
+  await column(page, 'messages').getByRole('button', { name: 'Close the column' }).click();
+  await expect(column(page, 'messages')).toHaveCount(0);
+});
+
+test('a post opened from a column goes on the page, and the column stays as it was', async ({ page }) => {
+  await openApp(page);
+  for (const [id, tile] of [['profile', '[data-profile-tile]'], ['explore', '[data-explore-grid] > *']] as const) {
+    const side = id === 'explore' ? 'discover' : id;
+    await move(page, id);
+    await column(page, side).locator(tile).nth(1).click();
+    const post = page.locator(`[data-page-post="${side}"] [data-active]`);
+    await expect(post).toBeInViewport();
+    await expect(column(page, side).locator(tile).nth(1)).toBeInViewport();
+    // Next post of the same list, then another one from the column.
+    const first = await post.getAttribute('data-post-uri') ?? await post.innerText();
+    await page.keyboard.press('ArrowDown');
+    await expect.poll(async () => await post.getAttribute('data-post-uri') ?? await post.innerText()).not.toBe(first);
+    await page.keyboard.press('Escape');
+    await isHome(page);
+    await expect(homePost(page)).toBeInViewport();
+    await expect(column(page, side)).toBeVisible();
+    await column(page, side).locator(tile).first().click();
+    await expect(post).toBeInViewport();
+    await page.goBack();
+    await isHome(page);
+    await expect(column(page, side)).toBeVisible();
+    await row(page, id).click();
+    await expect(column(page, side)).toHaveCount(0);
+  }
+});
+
+test('someone else\'s profile opens in the same column, with a way back; Escape goes back too, then closes it', async ({ page }) => {
+  await openApp(page);
+  await move(page, 'profile');
+  const panel = column(page, 'profile');
+  await expect(panel.getByRole('button', { name: 'Back', exact: true })).toHaveCount(0);
+  await openBob(page);
+  await expect(panel.locator('[data-bar-pill]')).toContainText('bob');
+  await isHome(page);
+  await panel.getByRole('button', { name: 'Back', exact: true }).click();
+  await expect(panel.locator('[data-bar-pill]')).toContainText('alice');
+  await openBob(page);
+  await expect(panel.locator('[data-bar-pill]')).toContainText('bob');
+  await page.keyboard.press('Escape');
+  await expect(panel.locator('[data-bar-pill]')).toContainText('alice');
+  await page.keyboard.press('Escape');
+  await expect(panel).toHaveCount(0);
+  await isHome(page);
+});
+
+test('a third column takes the place of the one unused the longest', async ({ page }) => {
+  await openApp(page);
+  await move(page, 'messages');
+  await move(page, 'profile');
+  await openChat(page);
+  await row(page, 'notifications').click();
+  await expect(column(page, 'profile')).toHaveCount(0);
+  await expect(column(page, 'messages')).toBeVisible();
+  await expect(column(page, 'notifications')).toBeVisible();
+});
+
+test('a column with unsent words is the last to go', async ({ page }) => {
+  await openApp(page);
+  await move(page, 'messages');
+  await openChat(page);
+  await field(page).fill('half a message');
+  await move(page, 'profile');
+  await row(page, 'notifications').click();
+  await expect(column(page, 'profile')).toHaveCount(0);
+  await expect(field(page)).toHaveValue('half a message');
+});
+
+test('a pinned column never goes by itself; with both pinned, a third page opens on the page and a panel over it', async ({ page }) => {
+  await openApp(page);
+  await move(page, 'messages');
+  await pin(page).click();
+  await expect(pin(page)).toHaveAttribute('aria-pressed', 'true');
+  await move(page, 'profile');
+  await row(page, 'notifications').click();
+  await expect(column(page, 'messages')).toBeVisible();
+  await expect(column(page, 'profile')).toHaveCount(0);
+  await pin(page, 1).click();
+  // The profile was last a column: there is no place, so it goes on the page.
+  await row(page, 'profile').click();
+  await expect(row(page, 'profile')).toHaveAttribute('aria-current', 'page');
+  await expect(page.locator('[data-profile-tabs]')).toBeInViewport();
+  await page.locator('[data-open-at-side]').filter({ visible: true }).click();
+  await expect(page.getByText('Unpin a column first')).toBeVisible();
+  const before = (await page.locator('[data-pages]').boundingBox())!;
+  await row(page, 'Saved').click();
+  await expect(column(page, 'library')).toBeVisible();
+  await page.waitForTimeout(400);
+  const over = (await column(page, 'library').boundingBox())!, beside = (await column(page, 'notifications').boundingBox())!;
+  expect(over.x + over.width + 12).toBeCloseTo(beside.x, 0);
+  expect((await page.locator('[data-pages]').boundingBox())!.width).toBe(before.width);
+  // Closing a column takes its pin with it.
+  await column(page, 'messages').getByRole('button', { name: 'Close the column' }).click();
+  await expect(column(page, 'library')).toBeVisible();
+  await expect(page.locator('[data-column-pin="on"]')).toHaveCount(1);
+});
+
+test('a smaller window puts one away, which comes back with the room; with no room beside the page, it is a page', async ({ page }) => {
+  await openApp(page);
+  await move(page, 'messages');
+  await move(page, 'profile');
+  await page.setViewportSize({ width: 1400, height: 900 });
+  await expect(column(page, 'messages')).toHaveCount(0);
+  await expect(column(page, 'profile')).toBeVisible();
+  await page.setViewportSize({ width: 1800, height: 1000 });
+  await expect(column(page, 'messages')).toBeVisible();
+  await expect(column(page, 'profile')).toBeVisible();
+  await page.setViewportSize({ width: 900, height: 900 });
+  await expect(page.locator('[data-page-column]')).toHaveCount(0);
+  await row(page, 'profile').click();
+  await expect(page.locator('[data-profile-tabs]')).toBeInViewport();
+  await page.setViewportSize({ width: 1800, height: 1000 });
+  await expect(column(page, 'profile')).toBeVisible();
+  await isHome(page);
+});
+
+test('Discover and Search share a column: another row changes its tab, Search writes in it', async ({ page }) => {
+  await openApp(page);
+  await move(page, 'explore');
+  await row(page, 'trends').click();
+  await expect(column(page, 'discover').getByText('Trending Topics')).toBeInViewport();
+  await row(page, 'search').click();
+  const box = column(page, 'discover').getByRole('textbox', { name: 'Search' });
+  await expect(box).toBeFocused();
+  await box.fill('hills');
+  await page.keyboard.press('Enter');
+  await expect(column(page, 'discover').locator('[data-search-results]')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(column(page, 'discover').locator('[data-search-results]')).toBeHidden();
+  await expect(column(page, 'discover')).toBeVisible();
+  await isHome(page);
+});
+
+test('Escape and back close what is open over a column first, then the chat, then the column', async ({ page }) => {
+  await openApp(page);
+  await move(page, 'messages');
+  const panel = column(page, 'messages');
+  for (const leave of [() => page.keyboard.press('Escape'), () => page.goBack()]) {
+    if (!await panel.count()) await row(page, 'messages').click();
+    await openChat(page);
+    await expect(field(page)).toBeVisible();
+    await page.locator('[data-side-row="Saved"]').click();
+    await expect(column(page, 'library')).toBeVisible();
+    await leave();
+    await expect(column(page, 'library')).toHaveCount(0);
+    await expect(field(page)).toBeVisible();
+    await leave();
+    await expect(field(page)).toHaveCount(0);
+    await expect(panel).toBeVisible();
+    await panel.getByRole('button', { name: 'New message' }).click();
+    await expect(page.getByPlaceholder(/search/i).filter({ visible: true }).first()).toBeInViewport();
+    await page.waitForTimeout(500);
+    await leave();
+    await expect(page.getByPlaceholder(/search/i).filter({ visible: true })).toHaveCount(0);
+    await expect(panel).toBeVisible();
+    await page.waitForTimeout(500);
+    await leave();
+    await expect(panel).toHaveCount(0);
+    await isHome(page);
+  }
+});
+
+test('on a phone nothing of this exists, also after using columns', async ({ page }) => {
+  await openApp(page);
+  await move(page, 'messages');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.locator('[data-page-column], [data-column-pin], [data-side-move]')).toHaveCount(0);
+  await page.locator('div[class*="z-[66]"] button').nth(3).click();
+  await expect(page.locator('[data-convo-row="c0"]')).toBeInViewport();
+  await expect(page.locator('[data-open-at-side]').filter({ visible: true })).toHaveCount(0);
+});

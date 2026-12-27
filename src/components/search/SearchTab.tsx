@@ -11,14 +11,16 @@ import { ExploreTopicBar, ExploreTopicsSheet, FeedsTopicIsland, ALL_FEEDS_ID } f
 import { useStoreSetters, useUIState, usePlayback } from '../../store/useAppStore';
 import { useAppActions } from '../../store/appContext';
 import { createPortal } from 'react-dom';
-import { useDesktop } from '../../utils/desktop';
+import { PageColumn, useDesktop } from '../../utils/desktop';
+import { OnPage, OpenAtSideButton } from '../app/PagePlace';
+import { goBack } from '../../services/backNavigation';
 import { SegmentTabs } from '../shared/SegmentTabs';
 import PostGlow from '../desktop/PostGlow';
 import { Icons } from '../../constants';
 import { ExplorePeople } from './ExplorePeople';
 import { queryKeys } from '../../hooks/useQueries';
 import { useQueryClient } from '@tanstack/react-query';
-import React, { useCallback, useEffect, useRef, useState, forwardRef, useImperativeHandle, useMemo } from 'react';
+import React, { useCallback, useContext, useEffect, useRef, useState, forwardRef, useImperativeHandle, useMemo } from 'react';
 import { useNetworkPulse } from '../../hooks/useNetworkPulse';
 import { TrendsPane } from './TrendsPane';
 import { useBackState, useBackOverlay } from '../../hooks/useBackState';
@@ -45,6 +47,9 @@ export interface SearchTabHandle {
     /** A post opened from the grid or the results. */
     isPostOpen: () => boolean;
     closePost: () => void;
+    /** Leaves the search, whatever post is open on the page; false when nothing was being searched. */
+    stopSearching: () => boolean;
+    isSearching: () => boolean;
     /** Back to the sections, whatever is open over them (big screens' menu). */
     leaveSearch: () => void;
     /** Tapping Explore in the dock again (utils/dockTap.ts). */
@@ -74,6 +79,13 @@ interface SearchTabProps {
     isDrawerOpen?: boolean;
     /** This page is the one on screen (the dock's Explore). */
     isOnScreen?: boolean;
+    /** Its page is the one on screen; not when only its column is (big screens): the post open on it plays then. */
+    isPageOnScreen?: boolean;
+    /** A post is about to open: its page has to be on screen. */
+    onPostOpen?: () => void;
+    onPostOpenChange?: (isOpen: boolean) => void;
+    /** Big screens: this page becomes a column at the right. */
+    onOpenAtSide?: () => void;
 }
 
 
@@ -84,6 +96,10 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
     {
         isAuthenticated,
         isOnScreen,
+        isPageOnScreen = isOnScreen,
+        onPostOpen,
+        onPostOpenChange,
+        onOpenAtSide,
         activeTab,
         onTabChange,
         shouldFocusSearch,
@@ -107,6 +123,8 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
     const isFullScreen = isFullScreenHeld || isFocusLocked;
     const [isSearchMode, setIsSearchMode] = useState(false);
     const desktop = useDesktop();
+    /** Big screens: this page is a column at the right; its posts open on the page (components/app/PagePlace.tsx). */
+    const isColumn = !!useContext(PageColumn);
     const [searchQuery, setSearchQuery] = useState('');
     const [isSearching, setIsSearching] = useState(false);
     /** The search whose results are shown; while the box holds something else, suggestions show. */
@@ -184,7 +202,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
     const searchResultsRef = useRef<HTMLDivElement>(null);
     const exploreFeedOverlayRef = useRef<HTMLDivElement>(null);
     const exploreSentinelRef = useRef<HTMLDivElement>(null);
-    const hasInitialJumpedRef = useRef<boolean>(false);
+    const hasInitialJumpedRef = useRef<HTMLDivElement | null>(null);
 
     useBackState('searchMode', {
         kind: 'overlay', tab: 1, key: isSearchMode ? 'open' : '', value: isSearchMode ? { query: searchQuery, submitted: submittedQuery } : null,
@@ -194,7 +212,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
         },
     });
     const isViewingPost = selectedSearchPost !== null || selectedExploreIndex !== null;
-    useBackState('searchPost', {
+    useBackState(isColumn ? 'sidePost' : 'searchPost', {
         kind: 'overlay', tab: 1, key: isViewingPost ? 'open' : '',
         value: isViewingPost ? { post: selectedSearchPost, index: selectedExploreIndex, source: viewerSource } : null,
         restore: (viewer) => {
@@ -202,9 +220,10 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
             if (viewer) setActiveExploreViewIndex(viewer.index ?? 0);
             setSelectedSearchPost(viewer?.post ?? null); setSelectedExploreIndex(viewer?.index ?? null);
         },
-    });
+    }, true);
+    useEffect(() => onPostOpenChange?.(isViewingPost), [isViewingPost, onPostOpenChange]);
 
-    useSwipePager(exploreFeedOverlayRef, isViewingPost);
+    useSwipePager(exploreFeedOverlayRef, isViewingPost, isColumn);
 
     // Sections sit side by side (Explore, Feeds, Trends) and slide horizontally.
     const subTabIndex = SUB_TABS.indexOf(activeTab);
@@ -300,6 +319,8 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
             setSelectedExploreIndex(null);
             if (isSearchMode) closeSearch();
         },
+        isSearching: () => isSearchMode,
+        stopSearching: () => { if (!isSearchMode) return false; closeSearch(); return true; },
         isPostOpen: () => selectedSearchPost !== null || selectedExploreIndex !== null,
         closePost: () => { setSelectedSearchPost(null); setSelectedExploreIndex(null); },
         popState: () => {
@@ -488,6 +509,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
     /** A post from the results opens here, in Search, and scrolls through the other posts found. */
     const openSearchPost = (post: Post) => {
         playViewerPost();
+        onPostOpen?.();
         const i = Math.max(0, foundPosts.findIndex((p) => p.uri === post.uri));
         setViewerSource('search');
         setActiveExploreViewIndex(i);
@@ -559,11 +581,12 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
     // Scroll jump when Explore overlay opens — fires before browser paint
     React.useLayoutEffect(() => {
         if (selectedExploreIndex === null) {
-            hasInitialJumpedRef.current = false;
+            hasInitialJumpedRef.current = null;
             return;
         }
-        if (hasInitialJumpedRef.current) return;
-        hasInitialJumpedRef.current = true;
+        if (hasInitialJumpedRef.current === exploreFeedOverlayRef.current) return;
+        const wasThere = hasInitialJumpedRef.current !== null;
+        hasInitialJumpedRef.current = exploreFeedOverlayRef.current;
 
         const el = exploreFeedOverlayRef.current;
         if (!el) return;
@@ -571,7 +594,8 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
         const jump = () => {
             // clientHeight may still be 0 if the container just mounted — use window.innerHeight as fallback
             const h = el.clientHeight || window.innerHeight;
-            el.scrollTop = selectedExploreIndex * h;
+            // Drawn again somewhere else (a resized window): the post it was on.
+            el.scrollTop = (wasThere ? activeExploreViewIndex : selectedExploreIndex) * h;
         };
 
         // Set immediately (before paint) …
@@ -579,7 +603,8 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
         // … and confirm via rAF to survive any browser scroll-restore or reflow
         const raf = requestAnimationFrame(jump);
         return () => cancelAnimationFrame(raf);
-    }, [selectedExploreIndex]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [selectedExploreIndex, isColumn]);
 
     useEffect(() => {
         if (externalSearchQuery) {
@@ -890,6 +915,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                         </>
                     )}
                 </div>
+                {onOpenAtSide && <OpenAtSideButton onClick={onOpenAtSide} className="pointer-events-auto relative z-10" />}
             </div>
 
             <div className="flex-1 relative w-full h-full">
@@ -972,6 +998,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                                         index={i}
                                         onClick={() => {
                                             playViewerPost();
+                                            onPostOpen?.();
                                             setViewerSource('explore');
                                             setActiveExploreViewIndex(i);
                                             setSelectedExploreIndex(i);
@@ -1043,12 +1070,14 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                     <ExplorePeople enabled={!!isOnScreen && isAuthenticated && activeTab === 'PEOPLE'} onUserClick={onUserClick} onOpenPack={onListInfo} />
                 </div>
 
-                {(selectedSearchPost !== null || selectedExploreIndex !== null) && (
+                {(selectedSearchPost !== null || selectedExploreIndex !== null) && (<OnPage>
                     <div className="post-tall absolute inset-0 z-[200] bg-black animate-slide-up desk:animate-[desk-in_180ms_ease-out] overflow-hidden">
-                        {desktop && <PostGlow />}
+                        {(desktop || isColumn) && <PostGlow />}
                         <div className={`absolute top-[7px] left-[60px] desk:left-3 desk:top-3 z-[210] flex items-center gap-1 pointer-events-auto transition-opacity duration-300 ${isFocusLocked || isFullScreen || isFullScreenHeld ? 'opacity-0 pointer-events-none' : (isDrawerOpen ? OUT_OF_FOCUS_CLASS : 'opacity-100')}`}>
                             <button
                                 onClick={() => {
+                                    // Back to the page it was opened over.
+                                    if (isColumn && goBack()) return;
                                     setSelectedSearchPost(null);
                                     setSelectedExploreIndex(null);
                                 }}
@@ -1084,7 +1113,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                                     <FeedItem
                                         key={post.id}
                                         post={post}
-                                        isActive={!!isOnScreen && index === activeExploreViewIndex}
+                                        isActive={!!isPageOnScreen && index === activeExploreViewIndex}
                                         isNearActive={isVirtualVisible}
                                         onUserClick={onUserClick}
                                         onTagClick={openHashtag}
@@ -1106,7 +1135,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                             )}
                         </div>
                     </div>
-                )}
+                </OnPage>)}
 
             </div>
         </div>

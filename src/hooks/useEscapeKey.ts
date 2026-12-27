@@ -3,6 +3,7 @@ import { useEffect, type MutableRefObject, type RefObject } from 'react';
 import { closePageStep, PROFILE_STATE_ID } from '../services/backNavigation';
 import { columnWaits, isColumnInUse, setSomethingBefore, watchColumnUse } from '../utils/escapeOrder';
 import { staysBeside } from '../utils/sideMode';
+import type { PageColumns } from './usePageColumns';
 import type { SearchTabHandle } from '../components/search/SearchTab';
 import { useAppStore } from '../store/useAppStore';
 
@@ -24,6 +25,8 @@ export function useEscapeKey(p: {
     scrollToPage: (index: number, immediate?: boolean) => void;
     searchTabRef: RefObject<SearchTabHandle | null>;
     isFeedInfoOpen: boolean; closeFeedInfo: () => void;
+    /** Big screens: the pages that are a column now. */
+    pageColumns: PageColumns;
 }) {
     const {
         isMenuOpen, setIsMenuOpen, isNotificationsOpen, setIsNotificationsOpen,
@@ -42,7 +45,7 @@ export function useEscapeKey(p: {
     const {
         activeIndex, drawerTriggerRef, showForYouMenu, setShowForYouMenu, showFollowingSortMenu, setShowFollowingSortMenu,
         showStoriesMenu, setShowStoriesMenu, isFollowsDrawerOpen, setIsFollowsDrawerOpen, previousTabIndex, setPreviousTabIndex,
-        scrollToPage, searchTabRef, isFeedInfoOpen, closeFeedInfo,
+        scrollToPage, searchTabRef, isFeedInfoOpen, closeFeedInfo, pageColumns,
     } = p;
 
     useEffect(watchColumnUse, []);
@@ -53,13 +56,13 @@ export function useEscapeKey(p: {
             if (!isDesktop()) return false;
             const resume = () => { if (!isUserPaused) setIsPaused(false); };
             if (viewingQuotedPost) { if (close) { setViewingQuotedPost(null); resume(); } return true; }
-            if (activeIndex === TAB_SEARCH && searchTabRef.current?.isPostOpen()) { if (close) { searchTabRef.current.closePost(); resume(); } return true; }
+            if (activeIndex === TAB_SEARCH && searchTabRef.current?.isPostOpen()) { if (close) { if (pageColumns.isColumn('discover')) pageColumns.closePagePost('discover'); else searchTabRef.current.closePost(); resume(); } return true; }
             if (activeIndex !== TAB_PROFILE) return false;
             if (profileSelectedPost) {
                 if (close) { if (!closePageStep('profilePost')) setProfileSelectedPost(null); resume(); }
                 return true;
             }
-            if (!profileUser) return false;
+            if (!profileUser || pageColumns.isColumn('profile')) return false;
             if (close && !closePageStep(PROFILE_STATE_ID)) {
                 setProfileUser(null);
                 if (previousTabIndex !== null) { scrollToPage(previousTabIndex, true); setPreviousTabIndex(null); }
@@ -112,6 +115,9 @@ export function useEscapeKey(p: {
 
                 if (isNotificationsOpen && !beside('notifications')) { setIsNotificationsOpen(false); if (!isUserPaused) setIsPaused(false); return; }
 
+                const pageColumn = pageColumns.open.find((id) => !columnWaits(id));
+                if (pageColumn) { pageColumns.stepBack(pageColumn); return; }
+
                 // The card opened over the page, then what the page went into (big screens).
                 if (isDesktop() && viewingUser) { setViewingUser(null); if (!isUserPaused) setIsPaused(false); return; }
                 if (pageStep(true)) return;
@@ -159,6 +165,6 @@ export function useEscapeKey(p: {
         isContextMenuOpen, isEditProfileOpen, isIdentityDetailsOpen, isLinksDrawerOpen, isManageFeedsOpen,
         isSettingsOpen, isLibraryDrawerOpen, isExploreTopicsOpen, isFeedsTopicsOpen, isNotifDetailsOpen, isProfileMenuOpen, isMenuOpen, isNotificationsOpen,
         showForYouMenu, showFollowingSortMenu, showStoriesMenu, viewingUser, profileSelectedPost,
-        profileUser, previousTabIndex, isChatOpen, isFollowsDrawerOpen, isUserPaused, activeIndex, viewingQuotedPost, isFeedInfoOpen
+        profileUser, previousTabIndex, isChatOpen, isFollowsDrawerOpen, isUserPaused, activeIndex, viewingQuotedPost, isFeedInfoOpen, pageColumns
     ]);
 }

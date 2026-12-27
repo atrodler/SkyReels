@@ -65,7 +65,8 @@ export const TAB_STATE_ID = 'tab';
 /** Closing this one also returns to the tab it was opened from. */
 export const PROFILE_STATE_ID = 'profileUser';
 /** Opened on the Profile page from other pages: going back past them closes them. */
-const CLOSE_ON_LEAVE = new Set([PROFILE_STATE_ID, 'profilePost']);
+/** (`sidePost`: a post opened on Discover's page while its content is a column, big screens.) */
+const CLOSE_ON_LEAVE = new Set([PROFILE_STATE_ID, 'profilePost', 'sidePost']);
 /** A page switch asked for this recently (ms). */
 const PAGE_SWITCH_WINDOW_MS = 1000;
 

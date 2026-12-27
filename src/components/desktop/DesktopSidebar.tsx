@@ -14,6 +14,9 @@ const GROUPS: { title?: string; rows: { id: string; label: string; icon: IconTyp
     { title: 'Library', rows: [{ id: 'Saved', label: 'Saved', icon: Icons.Bookmark }, { id: 'Likes', label: 'Likes', icon: Icons.Heart }, { id: 'Lists', label: 'Lists', icon: Icons.List }, { id: 'History', label: 'History', icon: Icons.History }] },
 ];
 
+/** The pages that can also be a column at the right (hooks/usePageColumns.ts). */
+const MOVES = new Set(['profile', 'messages', 'explore', 'feeds', 'trends', 'people', 'search']);
+
 /** A row's height: 36 px, less on a short screen (a notebook's browser) so that every row fits without scrolling. */
 const ROW = 'clamp(21px, calc((100dvh - 196px) / 16.6), 36px)';
 
@@ -26,14 +29,16 @@ const DesktopSidebar: React.FC<{
     compact: boolean;
     onCompactChange: (compact: boolean) => void;
     place: SidebarPlace;
-    /** Its column is open: its row is lit too, beside the page's (both stay). */
-    isNotificationsOpen: boolean;
+    /** Their column is open: their rows are lit too, beside the page's (both stay). */
+    openRows: string[];
+    /** The small button of a page's row: it opens in the other place, the page or a column. */
+    onMove?: (id: string) => void;
     user: User | null;
     unreadMessages: number;
     unreadNotifications: number;
     /** A row, 'new' (New post) or 'settings'. */
     onSelect: (id: string) => void;
-}> = ({ compact, onCompactChange, place, isNotificationsOpen, user, unreadMessages, unreadNotifications, onSelect }) => {
+}> = ({ compact, onCompactChange, place, openRows, onMove, user, unreadMessages, unreadNotifications, onSelect }) => {
     const { setIsAccountsOpen } = useStoreSetters();
     const me = user || signedInUser();
     const fade = `transition-opacity duration-200 ${compact ? 'opacity-0' : 'opacity-100'}`;
@@ -45,14 +50,17 @@ const DesktopSidebar: React.FC<{
     const row = (id: string, label: string, Icon: IconType) => {
         const n = count(id);
         const here = id === place;
-        const open = id === 'notifications' ? isNotificationsOpen : undefined;
+        const open = openRows.includes(id);
+        const moves = !!onMove && !compact && MOVES.has(id);
+        const moveLabel = open ? 'Open in the page' : 'Open at the side';
+        const MoveIcon = open ? Icons.Maximize2 : Icons.PanelRight;
         return (
+            <div key={id} className="group/row relative">
             <button
-                key={id}
                 data-side-row={id}
                 aria-label={label}
                 aria-current={here ? 'page' : undefined}
-                aria-expanded={open}
+                aria-expanded={id === 'notifications' ? open : open || undefined}
                 onClick={() => onSelect(id)}
                 className={`group relative w-full h-[var(--row)] flex-shrink-0 flex items-center border-l-2 transition-colors hover:bg-white/10 ${here ? 'bg-white/[0.08] border-white/80 text-white' : open ? 'border-transparent bg-white/[0.05] text-white' : 'border-transparent text-gray-300 hover:text-white'}`}
             >
@@ -61,9 +69,16 @@ const DesktopSidebar: React.FC<{
                     {n > 0 && compact && <span className="absolute -top-1 right-[15px] w-2 h-2 rounded-full bg-red-500" />}
                 </span>
                 <span className={`flex-1 min-w-0 truncate text-left text-[13px] font-medium tracking-wide ${fade}`}>{label}</span>
-                {n > 0 && !compact && <span data-side-badge className="mr-3 text-[9px] font-bold text-white min-w-[18px] h-[18px] px-1 flex items-center justify-center rounded-full bg-red-500 leading-none">{n > 99 ? '99+' : n}</span>}
+                {n > 0 && !compact && <span data-side-badge className={`${moves ? 'group-hover/row:opacity-0 group-focus-within/row:opacity-0' : ''} mr-3 text-[9px] font-bold text-white min-w-[18px] h-[18px] px-1 flex items-center justify-center rounded-full bg-red-500 leading-none`}>{n > 99 ? '99+' : n}</span>}
                 {tip(label)}
             </button>
+            {moves && (
+                <button data-side-move={id} aria-label={`${label}: ${moveLabel.toLowerCase()}`} title={moveLabel} onClick={() => onMove!(id)}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 w-[26px] h-[min(26px,var(--row))] flex items-center justify-center rounded-full bg-zinc-900 border border-white/20 text-zinc-300 hover:text-white hover:bg-zinc-800 transition-opacity opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100">
+                    <MoveIcon size={13} />
+                </button>
+            )}
+            </div>
         );
     };
     return (

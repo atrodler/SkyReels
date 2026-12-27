@@ -5,7 +5,7 @@ import { useAddress } from './hooks/useAddress';
 import { postAddress, profileAddress } from './utils/address';
 import { useMiniVideo } from './hooks/useMiniVideo';
 import { setPhotoZoom, usePhotoZoom } from './utils/photoZoom';
-import { staysBeside } from './utils/sideMode';
+import { staysBeside, type SidePage } from './utils/sideMode';
 import { setOpenedList, type PostList } from './utils/openedList';
 import React, { useState, useEffect, useRef, useCallback, Suspense } from 'react';
 import { HashRouter } from 'react-router-dom';
@@ -57,6 +57,8 @@ import { useAppBackHistory } from './hooks/useAppBackHistory';
 import { usePageSwipes } from './hooks/usePageSwipes';
 import { useDockSameTap } from './hooks/useDockSameTap';
 import { useDesktopFrame } from './hooks/useDesktopFrame';
+import { pageIdOf, usePageColumns } from './hooks/usePageColumns';
+import PagePlace from './components/app/PagePlace';
 import { useDesktopKeys } from './hooks/useDesktopKeys';
 import { usePromptKeys } from './hooks/usePromptKeys';
 import { useUpdateSetting } from './hooks/useUpdateSetting';
@@ -195,12 +197,18 @@ const App: React.FC = () => {
     // Tablets and computers: the menu always in sight, panels at the sides (docs/specs/desktop.md).
     const frame = useDesktopFrame({ pagerRef: mainScrollRef, page: settledTab });
     const { desktop } = frame;
+    // Big screens: Discover, Messages and the profile can also be a column at the right.
+    const pageColumns = usePageColumns({
+        frame, settledTab, scrollToPage: (index, immediate) => scrollToPage(index, immediate), searchTabRef, messagesRef: messagesSwipeRef,
+    });
+    const pageColumnsRef = useRef(pageColumns);
+    pageColumnsRef.current = pageColumns;
 
     useEscapeKey({
         activeIndex, drawerTriggerRef, showForYouMenu, setShowForYouMenu, showFollowingSortMenu, setShowFollowingSortMenu,
         showStoriesMenu, setShowStoriesMenu, isFollowsDrawerOpen: follows.isOpen, setIsFollowsDrawerOpen: follows.setIsOpen,
         previousTabIndex, setPreviousTabIndex, scrollToPage: (index, immediate) => scrollToPage(index, immediate),
-        searchTabRef, isFeedInfoOpen: !!selectedFeedInfo, closeFeedInfo: () => setSelectedFeedInfo(null),
+        searchTabRef, isFeedInfoOpen: !!selectedFeedInfo, closeFeedInfo: () => setSelectedFeedInfo(null), pageColumns,
     });
 
     // ── Capacitor: Android hardware back button (same history as the browser) ──
@@ -260,20 +268,24 @@ const App: React.FC = () => {
         setIsFeedsTopicsOpen(false); setIsProfileMenuOpen(false); follows.setIsOpen(false); setSelectedFeedInfo(null);
         setSelectedListInfo(null); setViewingQuotedPost(null); setMembershipTarget(null); setHashtagTarget(null); setViewsPost(null); setIsAccountsOpen(false); setIsShortcutsOpen(false); setIsGoOpen(false);
     };
-    const handleNavigateToProfile = (user: User) => { closeOverlays(); setProfileSelectedPost(null); setProfileUser(user); setPreviousTabIndex(activeIndex); scrollToPage(3, true); };
+    const handleNavigateToProfile = (user: User) => {
+        closeOverlays();
+        if (pageColumns.goesBeside('profile')) { pageColumns.showProfile(user.id === signedInUser().id ? null : user); return; }
+        setProfileSelectedPost(null); setProfileUser(user); setPreviousTabIndex(activeIndex); scrollToPage(3, true);
+    };
     /** A profile's Message button: their chat on Messages, or a notice (and we stay on the profile) when
      *  they don't take messages from me. If Bluesky can't tell, Messages tries and says why it couldn't. */
     const handleMessageUser = async (user: User) => {
         const open = await canMessage(user.id).catch(() => true);
         if (!open) { notify(`@${user.handle} doesn't accept messages`, 'CircleAlert'); return; }
-        closeOverlays(); setPendingChatUser(user); scrollToPage(2, true);
+        closeOverlays(); setPendingChatUser(user); pageColumns.show('messages');
     };
     // Stable references: otherwise every post re-renders in the middle of a swipe.
     // Safe with no dependencies: they only use state setters and refs.
     const handleUserClick = useCallback((user: User) => { setViewingUser(user); setIsPaused(true); }, []);
     const { playOpenedPost, openNotificationThread, openNotificationPost, openProfileReply } =
-        usePostOpeners({ scrollToPage: (index, immediate) => scrollToPage(index, immediate), onUserClick: handleUserClick });
-    const handleTagClick = useCallback((tag: string) => { closeOverlays(); setExternalSearchQuery(tag); setShouldFocusSearch(true); scrollToPage(1, true); }, []);
+        usePostOpeners({ scrollToPage: (index, immediate) => scrollToPage(index, immediate), onUserClick: handleUserClick, isProfileColumn: () => pageColumnsRef.current.isColumn('profile') });
+    const handleTagClick = useCallback((tag: string) => { closeOverlays(); setExternalSearchQuery(tag); setShouldFocusSearch(true); pageColumnsRef.current.show('discover'); }, []);
     const handleHashtagClick = useCallback((tag: string, author?: User) => { setHashtagTarget({ tag: tag.replace(/^#/, ''), author }); }, []);
     const handleSearchPosts = (query: string) => { setExternalSearchPosts(true); handleTagClick(query); };
     const handlePostWithText = (text: string) => { closeOverlays(); setComposerText(text); setCreateModalOpen(true); setIsPaused(true); };
@@ -351,7 +363,7 @@ const App: React.FC = () => {
         isAddingAccount, setIsAddingAccount, showForYouMenu, setShowForYouMenu,
         showFollowingSortMenu, setShowFollowingSortMenu, showStoriesMenu, setShowStoriesMenu,
         libraryInitialTab, setLibraryInitialTab, follows, selectedFeedInfo, setSelectedFeedInfo,
-        selectedListInfo, setSelectedListInfo, previousTabIndex, setPreviousTabIndex,
+        selectedListInfo, setSelectedListInfo, previousTabIndex, setPreviousTabIndex, pageColumns, setPageColumn: frame.setPageColumn,
     });
 
     // ── Horizontal swipes: only between the tabs of the page on screen ──
@@ -427,8 +439,25 @@ const App: React.FC = () => {
     const leaveFullScreen = () => { setIsFocusLocked(false); setIsFullScreenHeld(false); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
     useEffect(() => { if (desktop) leaveFullScreen(); }, [desktop, activeIndex, searchActiveTab, profileUser?.id]);
-    /** A row of the big screens' menu: what the side menu, the dock and the bell do on a phone. */
-    const handleSidebarSelect = (id: string) => {
+    const DISCOVER = { explore: 'EXPLORE', feeds: 'FEEDS', trends: 'TRENDS', people: 'PEOPLE' } as const;
+    /** Discover on one of its tabs, or searching, wherever it is now. */
+    const setDiscoverTab = (id: string) => {
+        if (id === 'search') { setShouldFocusSearch(true); return; }
+        searchTabRef.current?.stopSearching();
+        setSearchActiveTab(DISCOVER[id as keyof typeof DISCOVER]);
+    };
+    /** The small button of a page's row in the big screens' menu: the page goes to its other place. */
+    const handleSidebarMove = (id: string) => {
+        frame.foldMenu();
+        leaveFullScreen();
+        const page: SidePage = id === 'profile' || id === 'messages' ? id : 'discover';
+        const { isColumn, toPage, toSide } = pageColumns;
+        if (page === 'profile' && !isColumn(page)) { setProfileUser(null); setPreviousTabIndex(null); }
+        if (page === 'discover') setDiscoverTab(id);
+        if (isColumn(page)) toPage(page); else toSide(page);
+    };
+    /** A row of the big screens' menu: what the side menu, the dock and the bell do on a phone. `canClose`: its open column closes. */
+    const handleSidebarSelect = (id: string, canClose = true) => {
         frame.foldMenu();
         leaveFullScreen();
         if (id === 'notifications') { if (isNotificationsOpen) setIsNotificationsOpen(false); else handleOpenNotifications(); return; }
@@ -436,15 +465,24 @@ const App: React.FC = () => {
         if (id === 'settings') { if (isSettingsOpen) setIsSettingsOpen(false); else handleOpenSettings(); return; }
         if (id === 'myfeeds') { if (isManageFeedsOpen) setIsManageFeedsOpen(false); else handleManageFeeds(); return; }
         if (['Saved', 'Likes', 'Lists', 'History'].includes(id)) { handleLibrarySelect(id); return; }
-        const discover = { explore: 'EXPLORE', feeds: 'FEEDS', trends: 'TRENDS', people: 'PEOPLE' } as const;
         const page = id === 'home' ? TAB.HOME : id === 'messages' ? TAB.ACTIVITY : id === 'profile' ? TAB.PROFILE : TAB.SEARCH;
         const samePage = page === activeIndex;
         closeOverlays();
+        const sidePage = pageIdOf(page);
+        if (sidePage && pageColumns.goesBeside(sidePage)) {
+            // Where it was last used: a column. The same row again closes it, like Notifications or Settings.
+            const isShown = pageColumns.isColumn(sidePage) && (sidePage === 'profile' ? !profileUser
+                : sidePage === 'messages' || (id !== 'search' && !searchTabRef.current?.isSearching() && DISCOVER[id as keyof typeof DISCOVER] === searchActiveTab));
+            if (isShown) { if (canClose) pageColumns.close(sidePage); return; }
+            if (sidePage === 'profile') pageColumns.showProfile(null); else pageColumns.show(sidePage);
+            if (sidePage === 'discover') setDiscoverTab(id);
+            return;
+        }
         if (page === TAB.PROFILE && profileUser) { setProfileUser(null); setProfileSelectedPost(null); setPreviousTabIndex(null); switchToPage(page, true); return; }
         if (page !== TAB.SEARCH) { if (samePage) handleDockSameTap(page); else switchToPage(page, true); return; }
         switchToPage(page, true);
         if (id === 'search') { setShouldFocusSearch(true); return; }
-        const tab = discover[id as keyof typeof discover];
+        const tab = DISCOVER[id as keyof typeof DISCOVER];
         if (samePage && tab === searchActiveTab) { handleDockSameTap(page); return; }
         searchTabRef.current?.leaveSearch();
         setSearchActiveTab(tab);
@@ -501,14 +539,18 @@ const App: React.FC = () => {
         if (rkey) {
             const post = await getPostByUri(`at://${user.id}/app.bsky.feed.post/${rkey}`).catch(() => null);
             if (post) handleOpenLibraryPost(post); else notify('Couldn\'t open that post', 'CircleAlert');
-        } else if (user.id === signedInUser().id) { closeOverlays(); setProfileUser(null); setProfileSelectedPost(null); scrollToPage(TAB.PROFILE, true); }
+        } else if (user.id === signedInUser().id) {
+            closeOverlays();
+            if (pageColumns.goesBeside('profile')) { pageColumns.showProfile(null); return; }
+            setProfileUser(null); setProfileSelectedPost(null); scrollToPage(TAB.PROFILE, true);
+        }
         else handleNavigateToProfile(user);
     };
     const shownUser = profileUser || currentUserProfile;
     const onProfile = settledTab === TAB.PROFILE;
     useAddress({
         ready: isAppReady, desktop, onOpen: openAddress,
-        shown: !onProfile ? '' : profileSelectedPost ? postAddress(profileSelectedPost) : shownUser ? profileAddress(shownUser) : '',
+        shown: !onProfile || (pageColumns.isColumn('profile') && !profileSelectedPost) ? '' : profileSelectedPost ? postAddress(profileSelectedPost) : shownUser ? profileAddress(shownUser) : '',
     });
     const mini = useMiniVideo(desktop && !!isAuthenticated && !isAddingAccount, settledTab, isUserPaused);
     // What the pages and the notifications panel are given: always the same functions, so they are not drawn again each
@@ -518,10 +560,16 @@ const App: React.FC = () => {
         externalSearchDone: () => { setExternalSearchQuery(''); setExternalSearchPosts(false); },
         openFeedFromSearch: handleOpenFeedFromSearch,
         chatStarted: () => setPendingChatUser(null),
-        leaveProfile: () => { setProfileUser(null); if (previousTabIndex !== null) { scrollToPage(previousTabIndex, true); setPreviousTabIndex(null); } },
+        leaveProfile: () => { if (pageColumns.isColumn('profile')) { pageColumns.profileBack(); return; } setProfileUser(null); if (previousTabIndex !== null) { scrollToPage(previousTabIndex, true); setPreviousTabIndex(null); } },
         editProfile: () => setIsEditProfileOpen(true),
         openReply: openProfileReply,
-        openProfilePost: (post: Post) => { setOpenedList(null); setProfileSelectedPost(post); playOpenedPost(); },
+        /** A post of the profile's own list: from its column, the page comes to the front with it. */
+        selectProfilePost: (post: Post | null) => { setProfileSelectedPost(post); if (post) pageColumns.showPost('profile'); },
+        openSearchPost: () => pageColumns.showPost('discover'),
+        profileToSide: () => pageColumns.toSide('profile'),
+        messagesToSide: () => pageColumns.toSide('messages'),
+        discoverToSide: () => pageColumns.toSide('discover'),
+        openProfilePost: (post: Post) => { setOpenedList(null); setProfileSelectedPost(post); playOpenedPost(); pageColumns.showPost('profile'); },
         openShownLinks: () => handleOpenLinks(profileUser || currentUserProfile as User),
         closeNotifications: () => { setIsNotificationsOpen(false); if (!isUserPaused) setIsPaused(false); },
         openNotifiedProfile: handleNavigateToProfile,
@@ -552,6 +600,12 @@ const App: React.FC = () => {
 
     /** Big screens: the Tab key must not reach a page that isn't on screen (the browser would slide to it). */
     const offScreen = (page: number) => desktop && settledTab !== page;
+    /** The same for a page's content: never while it is a column. */
+    const isResting = (page: number, id: SidePage) => offScreen(page) && !pageColumns.isColumn(id);
+    const place = (id: SidePage, page: number) => ({
+        id, isColumn: pageColumns.isColumn(id), isResting: offScreen(page), isDrawerOpen: isAnyDrawerOpen,
+        onOpenInPage: () => pageColumns.toPage(id), onClose: () => pageColumns.close(id),
+    });
 
     // What the drawers (and, bit by bit, the pages) read instead of props (store/appContext.tsx).
     const appActions: AppActions = {
@@ -587,7 +641,7 @@ const App: React.FC = () => {
             setIsLibraryDrawerOpen(false);
             setIsManageFeedsOpen(false);
             setSearchActiveTab('FEEDS'); // owner 2026-12-18: straight to Discover's Feeds tab
-            scrollToPage(1, true);
+            pageColumns.show('discover');
         },
         updateSetting: handleUpdateSetting,
         profileUpdated: checkSession,
@@ -607,11 +661,13 @@ const App: React.FC = () => {
                     <Suspense fallback={null}>
                         <DesktopFrame
                             compact={frame.compact} onCompactChange={frame.setCompact} user={currentUserProfile}
-                            isNotificationsOpen={isNotificationsOpen} place={activeIndex === TAB.HOME ? 'home' : activeIndex === TAB.ACTIVITY ? 'messages' : activeIndex === TAB.PROFILE ? (profileUser ? '' : 'profile') : searchActiveTab.toLowerCase() as 'explore' | 'feeds' | 'trends' | 'people'}
+                            openRows={[isNotificationsOpen && 'notifications', pageColumns.isColumn('messages') && 'messages', pageColumns.isColumn('profile') && !profileUser && 'profile', pageColumns.isColumn('discover') && searchActiveTab.toLowerCase()].filter((r) => r !== false)}
+                            onMove={frame.beside ? handleSidebarMove : undefined}
+                            place={pageIdOf(activeIndex) && pageColumns.isColumn(pageIdOf(activeIndex)!) ? '' : activeIndex === TAB.HOME ? 'home' : activeIndex === TAB.ACTIVITY ? 'messages' : activeIndex === TAB.PROFILE ? (profileUser ? '' : 'profile') : searchActiveTab.toLowerCase() as 'explore' | 'feeds' | 'trends' | 'people'}
                             unreadMessages={unreadMessages} onSelect={handleSidebarSelect} panels={frame.panels}
                             tab={{
                                 name: !onProfile ? '' : (profileSelectedPost?.author ?? profileUser)?.displayName ?? '',
-                                onOpenNotification: give.openNotification, onOpenMessages: () => handleSidebarSelect('messages'),
+                                onOpenNotification: give.openNotification, onOpenMessages: () => handleSidebarSelect('messages', false),
                             }}
                         />
                     </Suspense>
@@ -621,9 +677,9 @@ const App: React.FC = () => {
                     feeds={feeds} onClose={() => setIsGoOpen(false)}
                     onFeed={(feed) => { closeOverlays(); leaveFullScreen(); handleOpenFeedFromSearch(feed); }}
                     onFollowing={() => { closeOverlays(); leaveFullScreen(); appActions.openFollowing(); }}
-                    onPerson={(user) => { leaveFullScreen(); if (user.id === signedInUser().id) handleSidebarSelect('profile'); else handleNavigateToProfile(user); }}
+                    onPerson={(user) => { leaveFullScreen(); if (user.id === signedInUser().id) handleSidebarSelect('profile', false); else handleNavigateToProfile(user); }}
                     onPlace={(id) => { if (id === 'help') setIsShortcutsOpen(true); else if (id === 'accounts') setIsAccountsOpen(true);
-                        else if (!(id === 'notifications' ? isNotificationsOpen : id === 'settings' ? isSettingsOpen : id === 'myfeeds' && isManageFeedsOpen)) handleSidebarSelect(id); }}
+                        else if (!(id === 'notifications' ? isNotificationsOpen : id === 'settings' ? isSettingsOpen : id === 'myfeeds' && isManageFeedsOpen)) handleSidebarSelect(id, false); }}
                     onSearch={(text) => { leaveFullScreen(); handleTagClick(text); }}
                     onAddress={(to) => { leaveFullScreen(); void openAddress(to); }}
                 /></Suspense>}
@@ -747,34 +803,41 @@ const App: React.FC = () => {
                                     <HomeFeed feed={homeFeed} isOnScreen={activeIndex === TAB.HOME} onUserClick={handleUserClick} onTagClick={handleHashtagClick} onQuoteClick={handleQuoteClick} />
                                 </div>
                             </div>
-                            <div inert={offScreen(TAB.SEARCH)} style={offScreen(TAB.SEARCH) ? RESTING_PAGE : undefined} className="min-w-full h-full snap-start snap-stop-always overflow-hidden z-20 desk-page">
+                            <div inert={isResting(TAB.SEARCH, 'discover')} style={isResting(TAB.SEARCH, 'discover') ? RESTING_PAGE : undefined} className="min-w-full h-full snap-start snap-stop-always overflow-hidden z-20 desk-page desk:relative">
+                                <PagePlace {...place('discover', TAB.SEARCH)}>
                                 <Suspense fallback={<div className="w-full h-full bg-black desk:bg-transparent" />}>
-                                <SearchTab ref={searchTabRef} isAuthenticated={isAuthenticated} isOnScreen={activeIndex === TAB.SEARCH} activeTab={searchActiveTab} onTabChange={setSearchActiveTab} shouldFocusSearch={shouldFocusSearch} onSearchFocusHandled={give.searchFocused} externalSearchQuery={externalSearchQuery} externalSearchPosts={externalSearchPosts} onExternalSearchHandled={give.externalSearchDone} onFeedClick={give.openFeedFromSearch} savedFeeds={feeds} isDrawerOpen={isAnyDrawerOpen} />
+                                <SearchTab ref={searchTabRef} isAuthenticated={isAuthenticated} isOnScreen={activeIndex === TAB.SEARCH || pageColumns.isColumn('discover')} isPageOnScreen={activeIndex === TAB.SEARCH} onPostOpen={give.openSearchPost} onPostOpenChange={pageColumns.setSearchPostOpen} onOpenAtSide={give.discoverToSide} activeTab={searchActiveTab} onTabChange={setSearchActiveTab} shouldFocusSearch={shouldFocusSearch} onSearchFocusHandled={give.searchFocused} externalSearchQuery={externalSearchQuery} externalSearchPosts={externalSearchPosts} onExternalSearchHandled={give.externalSearchDone} onFeedClick={give.openFeedFromSearch} savedFeeds={feeds} isDrawerOpen={isAnyDrawerOpen} />
                                 </Suspense>
+                                </PagePlace>
                             </div>
-                            <div inert={offScreen(TAB.ACTIVITY)} style={offScreen(TAB.ACTIVITY) ? RESTING_PAGE : undefined} className="min-w-full h-full snap-start snap-stop-always overflow-hidden z-20 desk-page">
+                            <div inert={isResting(TAB.ACTIVITY, 'messages')} style={isResting(TAB.ACTIVITY, 'messages') ? RESTING_PAGE : undefined} className="min-w-full h-full snap-start snap-stop-always overflow-hidden z-20 desk-page">
+                                <PagePlace {...place('messages', TAB.ACTIVITY)}>
                                 <Suspense fallback={<div className="w-full h-full bg-black desk:bg-transparent" />}>
-                                <ActivityTab swipeRef={messagesSwipeRef} startChatWithUser={pendingChatUser} onChatStarted={give.chatStarted} onChatOpenChange={setIsChatOpen} onChatConvoChange={setActiveChatConvo} onUserClick={handleUserClick} isAuthenticated={isAuthenticated} activeConvoOverride={activeChatConvo} />
+                                <ActivityTab swipeRef={messagesSwipeRef} startChatWithUser={pendingChatUser} onChatStarted={give.chatStarted} onChatOpenChange={setIsChatOpen} onChatConvoChange={setActiveChatConvo} onUserClick={handleUserClick} isAuthenticated={isAuthenticated} activeConvoOverride={activeChatConvo} onOpenAtSide={give.messagesToSide} />
                                 </Suspense>
+                                </PagePlace>
                             </div>
                             {/* `relative`: an open post fills this page, not the whole app. */}
-                            <div inert={offScreen(TAB.PROFILE)} style={offScreen(TAB.PROFILE) ? RESTING_PAGE : undefined} className="relative min-w-full h-full snap-start snap-stop-always overflow-hidden z-20 desk-page">
+                            <div inert={isResting(TAB.PROFILE, 'profile')} style={isResting(TAB.PROFILE, 'profile') ? RESTING_PAGE : undefined} className="relative min-w-full h-full snap-start snap-stop-always overflow-hidden z-20 desk-page">
+                                <PagePlace {...place('profile', TAB.PROFILE)}>
                                 <Suspense fallback={<div className="w-full h-full bg-black desk:bg-transparent" />}>
                                 <ProfileTab
                                     swipeRef={profileSwipeRef}
                                     isOnScreen={activeIndex === TAB.PROFILE}
                                     user={profileUser || currentUserProfile}
                                     currentUser={currentUserProfile}
-                                    onBack={give.leaveProfile}
+                                    onBack={pageColumns.isColumn('profile') && !pageColumns.trail.length ? undefined : give.leaveProfile}
+                                    onOpenAtSide={give.profileToSide}
                                     onEditProfile={give.editProfile}
                                     selectedPost={profileSelectedPost}
-                                    onSelectPost={setProfileSelectedPost}
+                                    onSelectPost={give.selectProfilePost}
                                     onCommentClick={give.openReply}
                                     onPostClick={give.openProfilePost}
                                     onOpenLinks={give.openShownLinks}
                                     isDrawerOpen={isAnyDrawerOpen}
                                 />
                                 </Suspense>
+                                </PagePlace>
                             </div>
                         </div>
                     </div>
@@ -800,7 +863,7 @@ const App: React.FC = () => {
                     currentUser={currentUserProfile}
                     onAddAccount={() => { setIsAccountsOpen(false); setIsMenuOpen(false); setIsAddingAccount(true); if (!desktop) switchToPage(0, true); }}
                     onViewProfile={(user, isActive) => {
-                        if (isActive) { closeOverlays(); switchToPage(TAB.PROFILE, true); }
+                        if (isActive) { closeOverlays(); if (pageColumns.goesBeside('profile')) pageColumns.showProfile(null); else switchToPage(TAB.PROFILE, true); }
                         else handleNavigateToProfile(user);
                     }}
                 />

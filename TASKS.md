@@ -46,7 +46,6 @@
 Found 2026-12-27 comparing the app with Bluesky's docs (details: `docs/specs/bluesky-platform.md`, *Not followed yet*). Waiting for the owner's go-ahead:
 
 - **A. Attach up to 10 photos in the composer** (today 4; galleries are already shown). The composer is protected: only if the owner asks.
-- **D. Every page as a column on big screens** (owner 2026-12-27: full profiles, Messages, Discover, Search…; never the menu nor the posts). Mockups in `docs/history/design/sidebars/`, waiting for the owner's choice of which column a third one replaces (A least used, B the same with a pin, C the app asks). Nothing built.
 - **C. Group chats, what is left** (built 2026-12-27, `docs/specs/messages.md`): joining from an invite link received in a chat, sharing posts to a group. Not tried with a real group yet. Only if the owner asks.
 - **E. First half of 2027:** the permissions "Sign in with Bluesky" asks for change, and `app.bsky.*` requests must say `atproto-proxy`.
 
@@ -133,6 +132,7 @@ Planned as **round 1.1** in `docs/history/modernization-1.0.md` (owner 2026-12-1
 - **After a scripted edit, read the diff**: a text that appears twice in a file can be replaced in the wrong place.
 
 ## Recently done
+- 2026-12-27: Big screens, the profile, Messages and Discover / Search can be a column at the right; the least used gives its place, a pin keeps one (`docs/specs/desktop.md`, *Pages as columns*, `tests/sidebars.spec.ts`). Phones unchanged. Also fails now and then without these changes (3 of 16): desktop "what a key opens is gone through with the arrows".
 - 2026-12-27: posts with 5 to 10 photos show them all (Bluesky's gallery format); photos are posted without their hidden data (place, camera); signing out of an app-password account ends the session on the server.
 - 2026-12-27: Big screens, the ideas the owner chose: volume on Mute, time bar picture, magnifier, two columns, small window, live grid, Ctrl + K, dropping photos, addresses, tab title, system notices; the installed app turns on tablets (`docs/specs/desktop.md`, *Round of the ten ideas*). Tests that sometimes fail with or without these changes: settings "keeps the list where it was", session "Sign in with Bluesky button", desktop screenshot "notifications" (its glow).
 - 2026-12-25: Big screens (tablet, notebook, PC) have their own layout, with the phone's own components (`docs/specs/desktop.md`, `tests/desktop.spec.ts`): fixed menu with two widths, the post as a card with arrows, keyboard and wheel, comments / notifications beside it, conversations beside the chat, Discover and Profile with their tabs on top. Phone unchanged (every phone screenshot identical); +8 KB compressed in all.
