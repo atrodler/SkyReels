@@ -46,7 +46,7 @@
 Found 2026-12-27 comparing the app with Bluesky's docs (details: `docs/specs/bluesky-platform.md`, *Not followed yet*). Waiting for the owner's go-ahead:
 
 - **A. Attach up to 10 photos in the composer** (today 4; galleries are already shown). The composer is protected: only if the owner asks.
-- **C. A group chat looks like a chat with one person:** a reply meant for that person goes to the whole group. `getConversations` in `atp.ts`; at least the group's name and a notice (mockup first).
+- **C. A group chat looks like a chat with one person:** a reply meant for that person goes to the whole group. `getConversations` in `atp.ts`; mockups shown 2026-12-27 (`docs/history/design/messages-groups/`), waiting for the owner's choice.
 - **E. First half of 2027:** the permissions "Sign in with Bluesky" asks for change, and `app.bsky.*` requests must say `atproto-proxy`.
 
 1. **A suspected bug around accounts.** [87] Suspected from the code, not seen — check it first: the notifications panel may stay open over a profile opened from it. (A failed "Add account" login no longer touches the current account since 2026-12-14: the login uses its own session. Switching accounts several times works, owner 2026-12-09.)
