@@ -73,12 +73,12 @@ const automatedPost = async (page: Page, labeledBy: string) => {
   await expect(pill(page, 'bob')).toBeVisible();
 };
 
-test('an account its owner marked as automated has the robot, after the tick', async ({ page }) => {
+test('an account its owner marked as automated has the robot, before the tick', async ({ page }) => {
   await automatedPost(page, BOB.did);
   const signs = pill(page, 'bob').locator('[data-tick], [data-bot]');
   await expect(signs).toHaveCount(2);
-  await expect(signs.first()).toHaveAttribute('data-tick', 'verified');
-  await expect(signs.last()).toHaveAccessibleName('Automated account');
+  await expect(signs.first()).toHaveAccessibleName('Automated account');
+  await expect(signs.last()).toHaveAttribute('data-tick', 'verified');
 });
 
 test('a robot label somebody else put doesn\'t count', async ({ page }) => {
@@ -122,5 +122,24 @@ test('on a narrow phone a long name shortens and the signs stay whole: post, com
   await page.waitForTimeout(600);
   await isWhole('[data-comment]');
   await page.goto('/'); await page.locator('div[class*="z-[66]"] button').nth(4).click();
+  await isWhole('[data-bar-pill]');
+});
+
+test('a name is never shortened while there is room: post, profile card and the profile\'s top bar', async ({ page }) => {
+  await mockBluesky(page);
+  const bob = { ...BOB, handle: 'long-gallery.bsky.social', labels: bot(BOB.did) };
+  const post = mockPost('b', bob, 'Who wrote this?', photo);
+  await page.route(/app\.bsky\.feed\.(getTimeline|getFeed)\b/, (r) => r.fulfill(reply({ feed: [{ post }] })));
+  await page.route(/app\.bsky\.actor\.getProfile\?/, (r) => r.fulfill(reply(/testuser2|long-gallery/.test(r.request().url()) ? bob : { ...ALICE, handle: 'alice-gallery.test', labels: bot(ALICE.did) })));
+  const isWhole = (within: string) => expect.poll(() => page.locator(`${within} [data-username-pill]`).first().evaluate((el) =>
+    [...el.querySelectorAll('.truncate')].map((t) => t.scrollWidth <= t.clientWidth))).not.toContain(false);
+  await page.goto('/');
+  await expect(pill(page, 'long-gallery')).toBeVisible();
+  await isWhole('[data-active]');
+  await pill(page, 'long-gallery').click();
+  await expect(page.locator('[data-profile-pill]')).toContainText('long-gallery');
+  await isWhole('[data-profile-pill]');
+  await page.goto('/?own'); await page.locator('div[class*="z-[66]"] button').nth(4).click();
+  await expect(page.locator('[data-bar-pill]')).toContainText('alice-gallery');
   await isWhole('[data-bar-pill]');
 });

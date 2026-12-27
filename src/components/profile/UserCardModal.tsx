@@ -357,7 +357,7 @@ const UserCardModal: React.FC<UserCardModalProps> = ({ user, onClose, onOpenProf
                     <div
                         data-flying-pill
                         aria-hidden
-                        className="absolute z-40 pointer-events-none"
+                        className="w-max absolute z-40 pointer-events-none"
                         style={{
                             // The full profile's bar: 7 px + (40 − 24) / 2 from the top, centred.
                             left: flyGo ? '50%' : flyFrom.x,

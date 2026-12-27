@@ -8,7 +8,6 @@
 
 ## Handoff (read first)
 
-- **Waiting for the owner:** which username pill (`docs/history/design/username-pill/options-1.png`).
 - **State (2026-12-27):** full suite at `fdd7107`: 627 passed, 4 failed (three pass when repeated, sometimes failing before the changes too; the fourth, the time bar test, corrected), 3 skipped. The blue tick now follows Bluesky's own verification, not the domain (`docs/specs/profile.md`, *Verification*); a trusted source has a wavy one. Automated accounts have the robot. Offered: pronouns and LIVE (Bluesky sends both with each profile); the full suite has not run since.
 - **State (2026-12-20):** last full suite 2026-12-20 (503 passed, 1 timing failure in messages "swiping a conversation left" that passed 3 of 3 alone, 2 skipped). **Before:** branch `testing`, all pushed; Cloudflare publishes it on every push. `npx tsc --noEmit` 0 errors, `npm run test:unit` 48 passed, `npx knip` clean. Last full suite 2026-12-15 (since then only the related specs per change: run the full one before `main`). `npm audit`: only zod via `@atproto/*` (see 2.6).
 - **Owner 2026-12-18: "en términos generales la app ya está lista".** Remaining work is mostly section 0 (moving to `main`) and checks on the phone; the rest is optional polish.

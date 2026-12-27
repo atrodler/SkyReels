@@ -124,7 +124,7 @@ const ProfileSummary: React.FC<ProfileSummaryProps> = ({
             <div className="flex-1 min-w-0 flex flex-col items-start gap-2.5">
                 <button type="button" onClick={onOpenIdentity} aria-label="Identity details" data-profile-name-row className="max-w-[calc(100%-56px)] flex items-center gap-3 text-left active:opacity-70 transition-opacity">
                     <h2 className="text-[26px] font-black text-white leading-8 truncate tracking-tight">{displayName}</h2>
-                    <span className="flex flex-shrink-0 max-w-[60%]"><UserHandle handle={handle} tick={tick} isBot={isBot} /></span>
+                    <span className="flex min-w-0"><UserHandle handle={handle} tick={tick} isBot={isBot} /></span>
                 </button>
                 {words('text-[13px] max-w-[680px]')}
                 <div className="flex flex-wrap items-center gap-2.5">

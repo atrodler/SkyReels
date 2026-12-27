@@ -27,7 +27,7 @@ test('the top bar shows the handle pill, then the name once scrolled past it', a
   await expect(pill).toHaveCSS('opacity', '1');
   await expect(pill).toContainText('alice.mock.test');
   await expect(pill.locator('svg.lucide-chevron-right')).toHaveCount(0);
-  const box = (await pill.locator('> span').boundingBox())!;
+  const box = (await pill.locator('> span:has([data-username-pill])').boundingBox())!;
   expect(Math.abs(box.x + box.width / 2 - page.viewportSize()!.width / 2)).toBeLessThan(2);
   const scroller = page.locator('div.overflow-y-auto.overflow-x-hidden').first();
   await scroller.evaluate((el) => { el.style.paddingBottom = '2000px'; el.scrollTop = 200; });

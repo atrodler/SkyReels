@@ -627,7 +627,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
                     {/* Center (owner 2026-12-14, docs/history/design/profile/options-10-header.png): the handle pill (no arrow, so it
                         sits centred; a tap opens the identity details); once the name below has scrolled under this bar, the
                         name takes its place. */}
-                    <div className="flex-1 h-[40px] overflow-hidden relative mx-2 flex items-center justify-center">
+                    <div className="flex-1 min-w-0 h-[40px] relative mx-2 flex items-center justify-center">
                         {!desktop && <button
                             type="button"
                             data-bar-pill
@@ -635,9 +635,12 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
                             aria-label="Identity details"
                             aria-hidden={showHeaderName}
                             tabIndex={showHeaderName ? -1 : 0}
-                            className={`absolute inset-0 flex items-center justify-center transition-all duration-300 ease-out active:opacity-70 ${showHeaderName ? 'opacity-0 -translate-y-3 pointer-events-none' : 'opacity-100 translate-y-0'}`}
+                            className={`absolute inset-y-0 right-0 ${onBack && !isCurrentUser ? 'left-0' : '-left-9'} flex items-center transition-all duration-300 ease-out active:opacity-70 ${showHeaderName ? 'opacity-0 -translate-y-3 pointer-events-none' : 'opacity-100 translate-y-0'}`}
                         >
-                            <span className={`flex min-w-0 max-w-full ${isDrawerOpen ? OUT_OF_FOCUS_CLASS : ''}`}><UserHandle handle={user.handle} tick={tickOf(user)} isBot={isAutomated(user.id, user)} /></span>
+                            {/* Centred; without a back button a long pill also takes that button's empty place before it shortens. */}
+                            <span aria-hidden className={`grow ${onBack && !isCurrentUser ? 'basis-0' : 'basis-9 shrink-[1000]'}`} />
+                            <span className={`flex min-w-0 ${isDrawerOpen ? OUT_OF_FOCUS_CLASS : ''}`}><UserHandle handle={user.handle} tick={tickOf(user)} isBot={isAutomated(user.id, user)} /></span>
+                            <span aria-hidden className="grow basis-0" />
                         </button>}
                         <h2
                             className={`text-lg font-black text-white leading-tight truncate text-center pointer-events-none transition-all duration-300 ease-out ${showHeaderName ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-3'}`}

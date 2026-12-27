@@ -74,8 +74,9 @@ export const PostInfo: React.FC<{
                     <Icons.Repeat2 size={11} className="shrink-0 stroke-[2.6]" /><span className="truncate py-0.5 -my-0.5">@{reposterHandle} reposted</span>
                 </div>
             )}
-            {/* Their card is about to open: what it shows is asked for as the finger goes down (owner 2026-12-22). */}
-            <div onPointerDown={() => { prefetchProfile(activePost.author.id).catch(() => {}); readPostsAhead(activePost.author.id); }} className={`flex items-center space-x-3 mb-2 max-w-full ${shouldHideOverlay ? 'pointer-events-none' : 'pointer-events-auto'}`}>
+            {/* 18 px wider than the words: a long name reaches the action buttons before it shortens (owner 2026-12-27).
+                Their card is about to open: what it shows is asked for as the finger goes down (owner 2026-12-22). */}
+            <div onPointerDown={() => { prefetchProfile(activePost.author.id).catch(() => {}); readPostsAhead(activePost.author.id); }} className={`flex items-center space-x-3 mb-2 max-w-[calc(100%+18px)] desk:max-w-full ${shouldHideOverlay ? 'pointer-events-none' : 'pointer-events-auto'}`}>
                 <img src={activePost.author.avatarUrl} className="shrink-0 w-9 h-9 rounded-full border border-white/20 shadow-lg object-cover bg-black cursor-pointer" alt="User" onClick={(e) => { e.stopPropagation(); onUserClick?.(activePost.author); }} />
                 <div onClick={(e) => { e.stopPropagation(); onUserClick?.(activePost.author); }} className="cursor-pointer flex flex-col items-start min-w-0">
                     <UserHandle handle={activePost.author.handle} tick={tickOf(activePost.author)} isBot={isAutomated(activePost.author.id, activePost.author)} variant="content" timestamp={activePost.createdAt} />

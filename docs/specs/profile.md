@@ -41,7 +41,9 @@ Header design round 4 "A · Tight" (owner 2026-12-08, `docs/history/design/profi
 ## Verification (owner 2026-12-27)
 
 - **The pill's blue segment, and only Bluesky decides who has it:** a plain tick for who was verified, and a **white wavy seal with the tick in blue** for a trusted source, who can verify others (owner 2026-12-27; Bluesky draws the same difference). A trusted source that is also verified shows only the seal. `tickOf` (`src/utils/verification.ts`) reads `verification` from the profile Bluesky sends with every person: verified by a trusted source (`verifiedStatus: 'valid'`) or a trusted source itself (`trustedVerifierStatus: 'valid'`), the same rule as Bluesky's app. **Never worked out by the app from the handle:** an own domain gives no tick, a `bsky.social` handle may have one (then after the server's name). Before, every own domain had it.
-- **The robot** (owner 2026-12-27, option 1 of `docs/history/design/verification/bot-options-1.png`): a grey segment at the end of the pill, after the tick, for an account **its owner marked as automated** in Bluesky's settings (`isAutomated`: the `bot` label put by the account on itself; one put by somebody else doesn't count). Grey because it is only what the owner says. Bluesky's own drawing (`icons/BotIcon.tsx`). *Hide Verification Badges* doesn't hide it. Network identity's first row says it in words, only for those accounts, without a sign.
+- **The robot** (owner 2026-12-27, option 1 of `docs/history/design/verification/bot-options-1.png`): a grey segment in the pill, **before the tick** (owner 2026-12-27: the pill always ends in the tick), for an account **its owner marked as automated** in Bluesky's settings (`isAutomated`: the `bot` label put by the account on itself; one put by somebody else doesn't count). Grey because it is only what the owner says. Bluesky's own drawing (`icons/BotIcon.tsx`). *Hide Verification Badges* doesn't hide it. Network identity's first row says it in words, only for those accounts, without a sign.
+- **Look** (owner 2026-12-27, instead of the four options of `docs/history/design/username-pill/options-1.png`, all rejected: server in grey, butterfly for bsky.social, round signs, the person's name): text 12 px (11 in search results; 1 px more than before), over a post's picture the glass is `bg-black/35` (was 25; not 40, which big screens turn near black).
+- **A name is never shortened while there is room** (owner 2026-12-27): over a post the pill may reach the action buttons, in my own profile's top bar it takes the back button's empty place.
 - **No room** (narrow phone, long name): the name shortens with "…" (never to less than about 5 letters), then the server's name; the tick and the robot always show whole. Before, the profile's top bar cut the pill at both ends.
 - Every place that draws `UserHandle` passes `tick` and `isBot`. The people in the search history have no tick or robot (what is saved there may be old). *Hide Verification Badges* hides them all.
 - **Network identity, first row "Verification"**, asked again when the drawer opens (`getVerification`): "Verified by Bluesky" / "Verified by 2 trusted sources" and since when, a tap lists each one with its date; "Trusted source" for who can verify others; "Not verified now" (amber) when Bluesky doesn't count theirs as valid. **No verification, no row:** it says nothing bad about anybody. When it can't be read, no row either.
@@ -216,9 +218,10 @@ What the automated tests check for this part of the app, one line per test (`tes
 - A verification that is no longer valid: no tick
 - Network identity says who verified them and when, and opens the list
 - Network identity: one source by its name, a trusted source, one that isn't valid, and nothing for the rest
-- An account its owner marked as automated has the robot, after the tick
+- An account its owner marked as automated has the robot, before the tick
 - A robot label somebody else put doesn't count
 - On a narrow phone a long name shortens and the signs stay whole: post, comment and the profile's top bar
+- A name is never shortened while there is room: post, profile card and the profile's top bar
 - Network identity says the account is automated, only when it is
 
 **`identity.spec.ts`**
