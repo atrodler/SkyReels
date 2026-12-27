@@ -1,11 +1,13 @@
 import React from 'react';
 import BotIcon from '../icons/BotIcon';
 import type { Tick } from '../../utils/verification';
-import { handleServer } from '../../constants';
+import { useHandleServer } from '../../hooks/useHandleServer';
 import { useHideVerificationBadges } from '../../hooks/usePreferences';
 
 interface UserHandleProps {
   handle: string;
+  /** Whose it is: tells a server's name ("ana | eurosky.social") from a domain of their own, shown whole. */
+  did: string | undefined;
   /** The blue tick: only what Bluesky says about them (`tickOf`, src/utils/verification.ts). */
   tick?: Tick;
   /** The robot: its owner marked the account as automated (`isAutomated`). */
@@ -51,10 +53,10 @@ const formatTimeShort = (ts: string) => {
     return ts;
 };
 
-const UserHandle: React.FC<UserHandleProps> = ({ handle, tick, isBot, variant = 'default', timestamp, size }) => {
+const UserHandle: React.FC<UserHandleProps> = ({ handle, did, tick, isBot, variant = 'default', timestamp, size }) => {
   const sm = size === 'sm';
   const cleanHandle = handle.replace('@', '');
-  const hostServer = handleServer(cleanHandle);
+  const hostServer = useHandleServer(cleanHandle, did);
   
   const hideBadges = useHideVerificationBadges();
   const hasTick = !!tick && !hideBadges;

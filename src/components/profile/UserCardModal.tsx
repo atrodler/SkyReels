@@ -367,7 +367,7 @@ const UserCardModal: React.FC<UserCardModalProps> = ({ user, onClose, onOpenProf
                             transition: `left ${ANIMATION_DURATION}ms ${ANIMATION_EASING}, top ${ANIMATION_DURATION}ms ${ANIMATION_EASING}, transform ${ANIMATION_DURATION}ms ${ANIMATION_EASING}, opacity 250ms ease-out`,
                         }}
                     >
-                        <UserHandle handle={internalUser.handle} tick={tickOf(internalUser)} isBot={isAutomated(internalUser.id, internalUser)} />
+                        <UserHandle handle={internalUser.handle} did={internalUser.id} tick={tickOf(internalUser)} isBot={isAutomated(internalUser.id, internalUser)} />
                     </div>
                 )}
 
@@ -387,6 +387,7 @@ const UserCardModal: React.FC<UserCardModalProps> = ({ user, onClose, onOpenProf
                         stats={statsModeOf(status)}
                         displayName={internalUser.displayName}
                         handle={internalUser.handle}
+                        did={internalUser.id}
                         tick={tickOf(internalUser)}
                         isBot={isAutomated(internalUser.id, internalUser)}
                         avatarUrl={internalUser.avatarUrl}

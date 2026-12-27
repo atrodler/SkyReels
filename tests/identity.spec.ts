@@ -16,7 +16,7 @@ const open = async (page: Page, over: Partial<Network> = {}) => {
   const net: Network = { log: LOG, resolvesTo: ALICE.did, account: { did: ALICE.did, active: true }, relayHost: 'active', hostDown: false, ...over };
   const asked: string[] = [];
   const json = (body: object, status = 200) => ({ status, headers: { 'access-control-allow-origin': '*' }, contentType: 'application/json', body: JSON.stringify(body) });
-  await page.route(/plc\.directory/, (r) => { asked.push('log'); return net.log === 'down' ? r.abort() : r.fulfill(json(net.log)); });
+  await page.route(/plc\.directory\/.*\/log\/audit/, (r) => { asked.push('log'); return net.log === 'down' ? r.abort() : r.fulfill(json(net.log)); });
   await page.route(/identity\.resolveHandle/, (r) => { asked.push('handle'); return r.fulfill(net.resolvesTo ? json({ did: net.resolvesTo }) : json({ error: 'InvalidRequest', message: 'Unable to resolve handle' }, 400)); });
   await page.route(/sync\.getRepoStatus/, (r) => { asked.push(new URL(r.request().url()).hostname); return net.hostDown ? r.abort() : r.fulfill(json(net.account)); });
   await page.route(/sync\.getHostStatus/, (r) => { asked.push('relay'); return r.fulfill(json({ status: net.relayHost })); });

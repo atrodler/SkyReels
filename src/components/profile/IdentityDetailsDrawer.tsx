@@ -2,12 +2,14 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useOpeningSlide } from '../../hooks/useOpeningSlide';
 import { useSheetDrag } from '../../hooks/useSheetDrag';
 import { useIdentity } from '../../hooks/useIdentity';
-import { handleServer, Icons, type IconType } from '../../constants';
+import { Icons, type IconType } from '../../constants';
 import { User } from '../../types';
 import { isAutomated } from '../../utils/verification';
 import BotIcon from '../icons/BotIcon';
 import { avatarOr } from '../../utils/defaultAvatar';
-import { hostOf, isBlueskyHost, type AccountState } from '../../services/identity';
+import type { AccountState } from '../../services/identity';
+import { hostOf, isBlueskyHost } from '../../services/handleServer';
+import { useHandleServer } from '../../hooks/useHandleServer';
 import { blueskyLabel, CHANGE_TEXT, dayText, isNewAccount, isRecentChange, shortDid } from '../../utils/identityFacts';
 
 interface IdentityDetailsDrawerProps {
@@ -143,6 +145,7 @@ const IdentityDetailsDrawer: React.FC<IdentityDetailsDrawerProps> = ({ isOpen, o
     useOpeningSlide(isOpen && isRendered, isAnimating, setIsAnimating);
     useSheetDrag(drawerRef, isRendered && !!user, onClose);
     const identity = useIdentity(user, isOpen);
+    const givenBy = useHandleServer(identity.handle, isOpen ? user?.id : undefined);
 
     if (!isRendered || !user) return null;
 
@@ -157,12 +160,11 @@ const IdentityDetailsDrawer: React.FC<IdentityDetailsDrawerProps> = ({ isOpen, o
         : server.data ? (server.data.account === 'unknown' ? unchecked : ACCOUNT[server.data.account])
         : server.isError || log.isError ? unchecked : CHECKING;
 
-    const givenBy = handleServer(handle);
     const lastHandleChange = changes?.find((c) => c.kind === 'handle' || c.kind === 'own-domain' || c.kind === 'no-domain')?.at;
     const handleFinding: Finding = handleCheck.data === 'other' ? { sign: 'bad', text: 'Belongs to another account' }
-        : handleCheck.data === 'nowhere' ? { sign: 'warn', text: givenBy ? 'It leads to no account now' : 'The domain points nowhere now' }
+        : handleCheck.data === 'nowhere' ? { sign: 'warn', text: givenBy === null ? 'The domain points nowhere now' : 'It leads to no account now' }
         : handleCheck.data === 'theirs' ? (isRecentChange(lastHandleChange, now) ? { sign: 'warn', text: `Changed ${dayText(lastHandleChange!, now).toLowerCase()}` }
-            : givenBy ? { sign: 'ok', text: `Given by ${givenBy}`, tone: 'none' } : { sign: 'ok', text: 'The domain is theirs' })
+            : givenBy ? { sign: 'ok', text: `Given by ${givenBy}`, tone: 'none' } : { sign: 'ok', text: givenBy === null ? 'The domain is theirs' : 'It leads to this account' })
         : handleCheck.isError || (!handleCheck.isFetching && !log.isPending) ? unchecked : CHECKING;
 
     const host = hostOf(pds);

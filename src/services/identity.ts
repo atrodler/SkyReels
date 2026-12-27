@@ -1,5 +1,5 @@
 import { agent } from './atp';
-import { handleServer } from '../constants';
+import { hostOf, isBlueskyHost, knownServer, serverAt, type HandleServer } from './handleServer';
 
 /**
  * What the Network identity drawer shows (docs/specs/profile.md, *Network identity*): read at the source, never
@@ -75,22 +75,23 @@ export interface IdentityLog {
     deleted: boolean;
 }
 
-export const hostOf = (url: string | undefined) => (url ?? '').replace(/^https?:\/\//, '').replace(/\/.*$/, '');
-export const isBlueskyHost = (host: string) => host === 'bsky.social' || host.endsWith('.bsky.network');
+const handleIn = (op: LogEntry['operation']) => op.alsoKnownAs?.find((a) => a.startsWith('at://'))?.slice(5) ?? op.handle;
+const pdsIn = (op: LogEntry['operation']) => op.services?.atproto_pds?.endpoint ?? op.service;
 
-/** Reads an account's log: its state now and what changed on the way. */
-export const readLog = (entries: LogEntry[]): IdentityLog => {
+/** Reads an account's log: its state now and what changed on the way. `serverOf`: the server that gave a handle. */
+export const readLog = (entries: LogEntry[], serverOf: (handle: string) => HandleServer = knownServer): IdentityLog => {
     const valid = entries.filter((e) => !e.nullified);
     const changes: NonNullable<IdentityLog['changes']> = [];
     let handle: string | undefined, pds: string | undefined, deleted = false;
     valid.forEach(({ operation: op, createdAt }, i) => {
         deleted = op.type === 'plc_tombstone';
         if (deleted) return;
-        const nextHandle = op.alsoKnownAs?.find((a) => a.startsWith('at://'))?.slice(5) ?? op.handle;
-        const nextPds = op.services?.atproto_pds?.endpoint ?? op.service;
+        const nextHandle = handleIn(op);
+        const nextPds = pdsIn(op);
         if (i > 0 && handle && nextHandle && nextHandle !== handle) {
-            const before = handleServer(handle), after = handleServer(nextHandle);
-            changes.push({ kind: before && !after ? 'own-domain' : !before && after ? 'no-domain' : 'handle', at: createdAt });
+            const before = serverOf(handle), after = serverOf(nextHandle);
+            // Not known (undefined): only that it changed.
+            changes.push({ kind: before && after === null ? 'own-domain' : before === null && after ? 'no-domain' : 'handle', at: createdAt });
         }
         if (i > 0 && pds && nextPds && hostOf(nextPds) !== hostOf(pds)) {
             const before = isBlueskyHost(hostOf(pds)), after = isBlueskyHost(hostOf(nextPds));
@@ -108,7 +109,17 @@ export const getIdentityLog = async (did: string): Promise<IdentityLog> => {
     if (!did.startsWith('did:plc:')) return { changes: null, deleted: false };
     const { status, body } = await ask(`https://plc.directory/${did}/log/audit`);
     if (status !== 200 || !Array.isArray(body) || !body.length) throw new Error(`plc.directory ${status}`);
-    return readLog(body as LogEntry[]);
+    const entries = body as LogEntry[];
+    // Each handle as the server of that moment says; one that doesn't answer leaves it not known.
+    const servers = new Map<string, HandleServer>();
+    await Promise.all(entries.map(async ({ operation: op }) => {
+        const handle = handleIn(op), host = hostOf(pdsIn(op));
+        if (!handle || !host) return;
+        const server = await serverAt(handle, host).catch(() => undefined);
+        // Kept after moving away: given by any of its servers is enough.
+        if (server !== undefined && !servers.get(handle)) servers.set(handle, server);
+    }));
+    return readLog(entries, (handle) => (servers.has(handle) ? servers.get(handle) : knownServer(handle)));
 };
 
 // ── The handle ──────────────────────────────────────────────────────────────

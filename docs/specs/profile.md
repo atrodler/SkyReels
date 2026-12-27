@@ -38,6 +38,17 @@ Header design round 4 "A · Tight" (owner 2026-12-08, `docs/history/design/profi
 - **Footer:** when it was checked (a tap checks again) and "What is this?" (an open network + the link to the public record, web.plc.directory). The big "Federated Network" button is gone: it said the same for everybody.
 - **Data** (`src/services/identity.ts`, `src/hooks/useIdentity.ts`), asked only with the drawer open, kept 1 min, never saved on the device: `plc.directory/<did>/log/audit`; `resolveHandle` (a bad answer is said only if Bluesky's public service agrees); `getRepoStatus` at the person's server when Bluesky runs it. **An independent server is never contacted**: the app may only connect to Bluesky's addresses and the register (CSP in `index.html`), so Bluesky's relay is asked about it, and there are no milliseconds. A `did:web` account has no register: its history and server say so.
 
+## Name and server (owner 2026-12-27)
+
+The username pill is split in two, name | server in green, to tell **the username from the server it lives on**, for **any** server (bsky.social, eurosky.social, blacksky.app…). `ana.senate.gov` has the same shape and is a whole domain of its own: "hay que saber diferenciarlo con certeza". So the app **never guesses from the name**; before, it used a list of 7 names, most of them wrong.
+
+- **How it knows** (`src/services/handleServer.ts`, `src/hooks/useHandleServer.ts`): the public register (plc.directory) says on which server the account lives, and **that server says which domains it gives its people** (`describeServer` → `availableUserDomains`; eurosky.social's accounts are also `….mu.social`). The handle hangs from one of them: name | server. It doesn't: their own domain, **shown whole**.
+- **The server is asked through our own address** (`/server-domains?host=…`, `worker/serverDomains.ts`; Vite answers it in development), kept a day, so a phone never contacts an independent server.
+- **Known without asking** (`KNOWN`): 18 domains checked on 2026-12-27 against the register (10 to 70 real accounts each, all but one on that server). A two-part handle (`ana.com`) is always their own.
+- **Not known** (no answer, an account whose ID is a website, moved to another server but keeping the old one's name): the whole handle, never split by guess. The answer is kept on the device 14 days, per account; an unanswered one is asked again after 5 minutes.
+- **Android app:** it has no address of ours, so only the known domains and accounts on Bluesky's servers are told apart; the rest show whole.
+- Every place that draws `UserHandle` passes `did`. Network identity uses the same answer: "Given by eurosky.social" or "The domain is theirs"; "It leads to this account" while not known.
+
 ## Verification (owner 2026-12-27)
 
 - **The pill's blue segment, and only Bluesky decides who has it:** a plain tick for who was verified, and a **white wavy seal with the tick in blue** for a trusted source, who can verify others (owner 2026-12-27; Bluesky draws the same difference). A trusted source that is also verified shows only the seal. `tickOf` (`src/utils/verification.ts`) reads `verification` from the profile Bluesky sends with every person: verified by a trusted source (`verifiedStatus: 'valid'`) or a trusted source itself (`trustedVerifierStatus: 'valid'`), the same rule as Bluesky's app. **Never worked out by the app from the handle:** an own domain gives no tick, a `bsky.social` handle may have one (then after the server's name). Before, every own domain had it.
@@ -209,6 +220,13 @@ What the automated tests check for this part of the app, one line per test (`tes
 - 3 s on a post read its author's posts once: the card opens with its box complete, and nothing is saved on the device
 - Their posts are asked for as the finger goes down, not after their profile
 - Their top post shows while who liked it is on its way; then the faces take its place
+
+**`handleserver.spec.ts`**
+
+- A small server is told apart by asking the account's own server, once
+- A subdomain of their own shows whole, on Bluesky or on another server
+- eurosky.social and the other known servers need no question
+- A server that doesn't answer: the name whole, nothing guessed
 
 **`verification.spec.ts`**
 

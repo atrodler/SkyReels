@@ -20,7 +20,7 @@ const server = http.createServer((q, r) => {
   if (!fs.existsSync(file)) { r.writeHead(404); return r.end(); }
   let b = fs.readFileSync(file);
   // Only in the recording: the invented server skyreels.social counts as a known one, so its people get the name + server pill.
-  if (/constants-.*\.js$/.test(p)) b = Buffer.from(b.toString().replace('`bsky.social`,`atm.blue`', '`bsky.social`,`skyreels.social`,`atm.blue`'));
+  if (/\.js$/.test(p)) b = Buffer.from(b.toString().replace('`bsky.social`,`eurosky.social`', '`bsky.social`,`skyreels.social`,`eurosky.social`'));
   const type = TYPES[path.extname(file)] ?? 'application/octet-stream';
   const m = /bytes=(\d+)-(\d*)/.exec(q.headers.range ?? '');
   if (!m) { r.writeHead(200, { 'content-type': type, 'accept-ranges': 'bytes', 'content-length': b.length }); return r.end(b); }

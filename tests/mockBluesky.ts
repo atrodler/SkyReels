@@ -600,7 +600,11 @@ export const mockBluesky = async (page: Page, { accounts = [ALICE], activeDid, o
     const request = route.request();
     const url = new URL(request.url());
 
+    // What a server says it gives its people: nothing, unless a test answers it.
+    if (url.pathname === '/server-domains') return json(route, { domains: [] });
     if (url.hostname === '127.0.0.1') return route.continue();
+    // Everybody lives on Bluesky's servers, so any handle that isn't .bsky.social is a domain of their own.
+    if (/^\/did:plc:[^/]+$/.test(decodeURIComponent(url.pathname)) && url.hostname === 'plc.directory') return json(route, { service: [{ id: '#atproto_pds', serviceEndpoint: 'https://morel.us-east.host.bsky.network' }] });
     // Styling dependencies are part of what the screenshots verify.
     if (['fonts.googleapis.com', 'fonts.gstatic.com'].includes(url.hostname)) return route.continue();
     if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS });
