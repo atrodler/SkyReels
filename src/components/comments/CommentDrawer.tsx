@@ -1,3 +1,4 @@
+import { isVerified } from '../../utils/verification';
 import { notify } from '../../services/notices';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { scrollersBetween } from '../../hooks/useSheetDrag';
@@ -238,7 +239,7 @@ const CommentItem: React.FC<CommentItemProps> = ({
                             >
                                 {/* zoom, not scale: a scaled name kept its full width, so what followed sat far from it. */}
                                 <div style={{ zoom: 0.8 }}>
-                                    <UserHandle handle={comment.author.handle} variant="comment" />
+                                    <UserHandle handle={comment.author.handle} verified={isVerified(comment.author)} variant="comment" />
                                 </div>
                             </div>
                             {isAuthor && (

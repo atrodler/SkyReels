@@ -38,6 +38,13 @@ Header design round 4 "A · Tight" (owner 2026-12-08, `docs/history/design/profi
 - **Footer:** when it was checked (a tap checks again) and "What is this?" (an open network + the link to the public record, web.plc.directory). The big "Federated Network" button is gone: it said the same for everybody.
 - **Data** (`src/services/identity.ts`, `src/hooks/useIdentity.ts`), asked only with the drawer open, kept 1 min, never saved on the device: `plc.directory/<did>/log/audit`; `resolveHandle` (a bad answer is said only if Bluesky's public service agrees); `getRepoStatus` at the person's server when Bluesky runs it. **An independent server is never contacted**: the app may only connect to Bluesky's addresses and the register (CSP in `index.html`), so Bluesky's relay is asked about it, and there are no milliseconds. A `did:web` account has no register: its history and server say so.
 
+## Verification (owner 2026-12-27)
+
+- **One blue tick, the pill's usual segment, and only Bluesky decides who has it:** `isVerified` (`src/utils/verification.ts`) reads `verification` from the profile Bluesky sends with every person: verified by a trusted source (`verifiedStatus: 'valid'`) or a trusted source itself (`trustedVerifierStatus: 'valid'`), the same rule as Bluesky's app. **Never worked out by the app from the handle:** an own domain gives no tick, a `bsky.social` handle may have one (then after the server's name). Before, every own domain had it.
+- Every place that draws `UserHandle` passes `verified`. The people in the search history have no tick (what is saved there may be old). *Hide Verification Badges* hides them all.
+- **Network identity, first row "Verification"**, asked again when the drawer opens (`getVerification`): "Verified by Bluesky" / "Verified by 2 trusted sources" and since when, a tap lists each one with its date; "Trusted source" for who can verify others; "Not verified now" (amber) when Bluesky doesn't count theirs as valid. **No verification, no row:** it says nothing bad about anybody. When it can't be read, no row either.
+- The mockups with two kinds of tick (`docs/history/design/verification/`) were dropped: they rested on the idea that an own domain gets a tick in Bluesky.
+
 ## Profile links (owner 2026-12-20)
 
 Bluesky's own **profile links** (Oct 2026, `@atproto/api` 0.34.2): each link is its own record `app.bsky.actor.link` (`url` https, `title` up to 40 graphemes, `icon` blob uploaded by Bluesky's app); the profile record's `links` lists them (strongRefs, up to 10, in display order); `getProfile` returns them as `links` (`ProfileLink` in `src/types.ts`, `profileLinks` on `User`, `mapProfileToUser`). Design: option **A** on the profile, option **C** in the Links drawer (`docs/history/design/profile-links/options-1.png`, `edit-1.png`).
@@ -198,6 +205,15 @@ What the automated tests check for this part of the app, one line per test (`tes
 - 3 s on a post read its author's posts once: the card opens with its box complete, and nothing is saved on the device
 - Their posts are asked for as the finger goes down, not after their profile
 - Their top post shows while who liked it is on its way; then the faces take its place
+
+**`verification.spec.ts`**
+
+- An own domain without verification: no tick
+- A `bsky.social` account verified by a trusted source: a tick
+- A trusted source itself: a tick
+- A verification that is no longer valid: no tick
+- Network identity says who verified them and when, and opens the list
+- Network identity: one source by its name, a trusted source, one that isn't valid, and nothing for the rest
 
 **`identity.spec.ts`**
 

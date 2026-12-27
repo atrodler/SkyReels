@@ -4,6 +4,8 @@ import { useHideVerificationBadges } from '../../hooks/usePreferences';
 
 interface UserHandleProps {
   handle: string;
+  /** The blue tick: Bluesky says a trusted source verified them (`isVerified`, src/utils/verification.ts). */
+  verified?: boolean;
   variant?: 'default' | 'content' | 'comment';
   timestamp?: string;
   /** 20 px high, 10 px text, and the name may shorten with "…" (search results, owner 2026-12-10). */
@@ -44,14 +46,13 @@ const formatTimeShort = (ts: string) => {
     return ts;
 };
 
-const UserHandle: React.FC<UserHandleProps> = ({ handle, variant = 'default', timestamp, size }) => {
+const UserHandle: React.FC<UserHandleProps> = ({ handle, verified, variant = 'default', timestamp, size }) => {
   const sm = size === 'sm';
   const cleanHandle = handle.replace('@', '');
   const hostServer = handleServer(cleanHandle);
   
   const hideBadges = useHideVerificationBadges();
-  // The check means the handle is the person's own domain; Bluesky writes "handle.invalid" when it doesn't check out.
-  const isVerified = !hideBadges && !hostServer && cleanHandle !== 'handle.invalid';
+  const hasTick = !!verified && !hideBadges;
 
   const textClass = `${sm ? 'text-[10px] truncate' : 'text-[11px]'} font-bold leading-none tracking-wide text-white drop-shadow-sm pb-px`;
   
@@ -68,7 +69,7 @@ const UserHandle: React.FC<UserHandleProps> = ({ handle, variant = 'default', ti
   const pillContainerClass = `${sm ? 'h-5 max-w-full' : 'h-[22px]'} inline-flex items-center rounded-full border ${themeClasses} transition-colors group-hover:border-white/30 overflow-hidden select-none cursor-pointer`;
 
   const VerifiedBadgeSegment = () => (
-      <div className="h-full px-1.5 bg-blue-600 flex items-center justify-center flex-shrink-0">
+      <div data-verified role="img" aria-label="Verified" className="h-full px-1.5 bg-blue-600 flex items-center justify-center flex-shrink-0">
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" className="text-white">
               <path d={CHECK_PATH} />
           </svg>
@@ -92,6 +93,7 @@ const UserHandle: React.FC<UserHandleProps> = ({ handle, variant = 'default', ti
             <div className={`${sm ? 'pl-1.5 pr-2 flex-shrink-0' : 'pl-1.5 pr-2.5'} h-full flex items-center justify-center`}>
                 <span className={`${sm ? 'text-[10px]' : 'text-[11px]'} font-bold leading-none tracking-wide text-emerald-400 pb-px`}>{hostServer}</span>
             </div>
+            {hasTick && <VerifiedBadgeSegment />}
         </div>
         
         {timeString && (
@@ -109,7 +111,7 @@ const UserHandle: React.FC<UserHandleProps> = ({ handle, variant = 'default', ti
             <div className={`${sm ? 'px-2 min-w-0' : 'pl-2.5 pr-2.5'} h-full flex items-center justify-center`}>
                 <span className={textClass}>{cleanHandle}</span>
             </div>
-            {isVerified && <VerifiedBadgeSegment />}
+            {hasTick && <VerifiedBadgeSegment />}
         </div>
 
         {timeString && (

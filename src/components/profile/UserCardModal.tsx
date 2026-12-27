@@ -1,3 +1,4 @@
+import { isVerified } from '../../utils/verification';
 import { useDesktop } from '../../utils/desktop';
 import { useProfileLinks } from '../../hooks/useProfileLinks';
 import { followLabel } from '../../utils/followLabel';
@@ -366,7 +367,7 @@ const UserCardModal: React.FC<UserCardModalProps> = ({ user, onClose, onOpenProf
                             transition: `left ${ANIMATION_DURATION}ms ${ANIMATION_EASING}, top ${ANIMATION_DURATION}ms ${ANIMATION_EASING}, transform ${ANIMATION_DURATION}ms ${ANIMATION_EASING}, opacity 250ms ease-out`,
                         }}
                     >
-                        <UserHandle handle={internalUser.handle} />
+                        <UserHandle handle={internalUser.handle} verified={isVerified(internalUser)} />
                     </div>
                 )}
 
@@ -386,6 +387,7 @@ const UserCardModal: React.FC<UserCardModalProps> = ({ user, onClose, onOpenProf
                         stats={statsModeOf(status)}
                         displayName={internalUser.displayName}
                         handle={internalUser.handle}
+                        verified={isVerified(internalUser)}
                         avatarUrl={internalUser.avatarUrl}
                         postsCount={internalUser.postsCount || 0}
                         followers={followersCount}

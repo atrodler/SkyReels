@@ -80,6 +80,7 @@ export interface RawProfile {
    viewer?: User['viewer'];
    associated?: { chat?: { allowIncoming?: string } };
    labels?: User['labels'];
+   verification?: User['verification'];
    /** When the account was made. */
    createdAt?: string;
    /** Only in a full profile (profileViewDetailed). */
@@ -160,6 +161,7 @@ export const mapProfileToUser = (profile: RawProfile): User => ({
    chatAllowIncoming: profile.associated?.chat?.allowIncoming,
    /** For the moderation rules (`isProfileFiltered`). */
    labels: profile.labels,
+   verification: profile.verification,
    createdAt: profile.createdAt,
    ...(profile.links ? { profileLinks: profile.links.filter((l) => l.url).map(({ uri, cid, url, title, icon }) => ({ uri, cid, url, title: title || undefined, icon })) } : {}),
 });

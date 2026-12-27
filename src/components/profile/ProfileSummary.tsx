@@ -15,6 +15,8 @@ export const profileMainButton = (filled: boolean) =>
 interface ProfileSummaryProps {
     displayName: string;
     handle: string;
+    /** The blue tick on the handle pill. */
+    verified?: boolean;
     avatarUrl: string;
     postsCount: number;
     followers: number;
@@ -71,7 +73,7 @@ const Stat: React.FC<{ value: number | null; label: string; onClick?: () => void
  * opens it whole, a tap on a link / @handle / #tag opens that instead.
  */
 const ProfileSummary: React.FC<ProfileSummaryProps> = ({
-    displayName, handle, avatarUrl, postsCount, followers, following, bio,
+    displayName, handle, verified, avatarUrl, postsCount, followers, following, bio,
     isBioExpanded, onToggleBio, onBioHandleClick, onBioTagClick, onOpenIdentity, onAvatarClick, avatarRef,
     onPostsClick, onFollowersClick, onFollowingClick, actions, profileLinks, children, pillInBar, stats = 'shown', wide, opensProfile,
 }) => {
@@ -119,7 +121,7 @@ const ProfileSummary: React.FC<ProfileSummaryProps> = ({
             <div className="flex-1 min-w-0 flex flex-col items-start gap-2.5">
                 <button type="button" onClick={onOpenIdentity} aria-label="Identity details" data-profile-name-row className="max-w-[calc(100%-56px)] flex items-center gap-3 text-left active:opacity-70 transition-opacity">
                     <h2 className="text-[26px] font-black text-white leading-8 truncate tracking-tight">{displayName}</h2>
-                    <UserHandle handle={handle} />
+                    <UserHandle handle={handle} verified={verified} />
                 </button>
                 {words('text-[13px] max-w-[680px]')}
                 <div className="flex flex-wrap items-center gap-2.5">
@@ -153,7 +155,7 @@ const ProfileSummary: React.FC<ProfileSummaryProps> = ({
                         {/* Without the animation (reduced motion, screenshots) only the name shows. */}
                         {!pillInBar && (
                             <span data-profile-pill className="absolute inset-0 flex items-center gap-1 animate-pill-turn" style={{ transform: 'translateY(100%)', opacity: 0 }}>
-                                <UserHandle handle={handle} /><Icons.ChevronRight size={12} className="flex-shrink-0 text-white/30" />
+                                <UserHandle handle={handle} verified={verified} /><Icons.ChevronRight size={12} className="flex-shrink-0 text-white/30" />
                             </span>
                         )}
                     </button>

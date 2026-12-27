@@ -5,6 +5,9 @@ import type { Page, Route } from '@playwright/test';
 export const NOW = new Date('2026-01-15T12:00:00Z');
 const at = (minutesAgo: number) => new Date(NOW.getTime() - minutesAgo * 60_000).toISOString();
 
+/** As Bluesky answers about somebody a trusted source verified; `null` for the ones it hasn't. */
+export const VERIFIED = { verifications: [{ issuer: 'did:plc:mockbluesky', issuerDisplayName: 'Bluesky', issuerHandle: 'bsky.app', uri: 'at://did:plc:mockbluesky/app.bsky.graph.verification/v1', isValid: true, createdAt: '2025-04-21T10:00:00.000Z' }], verifiedStatus: 'valid', trustedVerifierStatus: 'none' };
+
 const profile = (n: number, handle: string, displayName: string) => ({
   $type: 'app.bsky.actor.defs#profileViewDetailed',
   did: `did:plc:testuser${n}`,
@@ -19,6 +22,7 @@ const profile = (n: number, handle: string, displayName: string) => ({
   indexedAt: at(9999),
   viewer: { muted: false, blockedBy: false },
   labels: [],
+  verification: VERIFIED as Record<string, unknown> | undefined,
 });
 
 export const ALICE = profile(1, 'alice.mock.test', 'Alice Mock');

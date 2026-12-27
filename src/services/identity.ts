@@ -21,6 +21,33 @@ const ask = async (url: string): Promise<{ status: number; body: Record<string, 
     return { status: res.status, body: await res.json() };
 };
 
+// ── Who verified them ───────────────────────────────────────────────────────
+
+interface Verifier { did: string; name: string; avatar?: string; at: string }
+export interface Verification {
+    /** A trusted source itself: Bluesky chose it to verify others. */
+    isVerifier: boolean;
+    /** The trusted sources whose verification is valid now, the first one first. */
+    by: Verifier[];
+    /** They have one, but Bluesky doesn't count it as valid. Why isn't said: it doesn't tell. */
+    onlyInvalid: boolean;
+}
+/** Exactly what Bluesky answers about the account, asked now. */
+export const getVerification = async (did: string): Promise<Verification> => {
+    const state = (await agent.getProfile({ actor: did })).data.verification;
+    const valid = (state?.verifications ?? []).filter((v) => v.isValid).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+    // Their photos and present names; without them, the name Bluesky sends with the verification does.
+    const people = valid.length ? await agent.getProfiles({ actors: [...new Set(valid.map((v) => v.issuer))].slice(0, 25) }).then((r) => r.data.profiles, () => []) : [];
+    return {
+        isVerifier: state?.trustedVerifierStatus === 'valid',
+        by: valid.map((v) => {
+            const who = people.find((p) => p.did === v.issuer);
+            return { did: v.issuer, name: who?.displayName || v.issuerDisplayName || who?.handle || v.issuerHandle || 'Unknown verifier', avatar: who?.avatar, at: v.createdAt };
+        }),
+        onlyInvalid: state?.trustedVerifierStatus !== 'valid' && !valid.length && !!state?.verifications.length,
+    };
+};
+
 // ── The register ────────────────────────────────────────────────────────────
 
 /** One entry of an account's public log (the old kind has `handle` / `service`, the current one lists). */

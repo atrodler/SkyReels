@@ -30,6 +30,8 @@ export interface User {
     knownFollowers?: { count: number; followers: AppBskyActorDefs.ProfileViewBasic[] };
   };
   labels?: ComAtprotoLabelDefs.Label[];
+  /** Who verified them, as Bluesky answers it (`isVerified` in src/utils/verification.ts). */
+  verification?: AppBskyActorDefs.VerificationState;
   /** When the account was made (ISO). */
   createdAt?: string;
   /** Bluesky answered that the account is turned off by its owner ('deactivated') or taken down by moderation
@@ -62,6 +64,7 @@ export interface Feed {
   creatorHandle?: string;
   creatorDid?: string;
   creatorName?: string;
+  creatorVerified?: boolean;
   creatorAvatar?: string;
   likeCount?: number;
   subscribers?: string;

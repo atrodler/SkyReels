@@ -4,6 +4,7 @@ import { useSheetDrag } from '../../hooks/useSheetDrag';
 import { useIdentity } from '../../hooks/useIdentity';
 import { handleServer, Icons, type IconType } from '../../constants';
 import { User } from '../../types';
+import { avatarOr } from '../../utils/defaultAvatar';
 import { hostOf, isBlueskyHost, type AccountState } from '../../services/identity';
 import { blueskyLabel, CHANGE_TEXT, dayText, isNewAccount, isRecentChange, shortDid } from '../../utils/identityFacts';
 
@@ -100,12 +101,20 @@ const IdentityRow: React.FC<{
     );
 };
 
+/** What a row keeps folded under it. */
+const Fold: React.FC<{ isOpen: boolean; children: React.ReactNode }> = ({ isOpen, children }) => (
+    <div className={`grid transition-[grid-template-rows] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] ${isOpen ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'}`} inert={!isOpen}>
+        {children}
+    </div>
+);
+
 const IdentityDetailsDrawer: React.FC<IdentityDetailsDrawerProps> = ({ isOpen, onClose, user }) => {
     const [isRendered, setIsRendered] = useState(false);
     const [isAnimating, setIsAnimating] = useState(false);
     const [allCopied, setAllCopied] = useState(false);
     const [showAbout, setShowAbout] = useState(false);
     const [isHistoryOpen, setIsHistoryOpen] = useState(false);
+    const [isVerificationOpen, setIsVerificationOpen] = useState(false);
     const [now, setNow] = useState(Date.now);
     const drawerRef = useRef<HTMLDivElement>(null);
 
@@ -115,6 +124,7 @@ const IdentityDetailsDrawer: React.FC<IdentityDetailsDrawerProps> = ({ isOpen, o
             setIsRendered(true);
             setShowAbout(false);
             setIsHistoryOpen(false);
+            setIsVerificationOpen(false);
         } else {
             setIsAnimating(false);
             timeout = setTimeout(() => setIsRendered(false), 400);
@@ -135,7 +145,7 @@ const IdentityDetailsDrawer: React.FC<IdentityDetailsDrawerProps> = ({ isOpen, o
     if (!isRendered || !user) return null;
 
     const did = user.id;
-    const { handle, log, handleCheck, server, isChecking, checkedAt } = identity;
+    const { handle, log, handleCheck, server, verification, isChecking, checkedAt } = identity;
     const unchecked: Finding = { sign: 'none', text: navigator.onLine ? 'Couldn’t check it now' : 'You’re offline' };
     const { pds, changes } = log.data ?? {};
     const createdAt = log.data?.createdAt ?? user.createdAt;
@@ -173,13 +183,21 @@ const IdentityDetailsDrawer: React.FC<IdentityDetailsDrawerProps> = ({ isOpen, o
         : count ? { text: `${changesText} · last one ${dayText(changes[0].at, now)}`, tone: 'info' }
         : { text: 'No changes since', tone: 'info' };
 
+    // Only for who has one: not being verified says nothing about anybody (owner 2026-12-27).
+    const by = verification?.by ?? [];
+    const verified: { value: string; finding: Finding } | undefined = !verification ? undefined
+        : verification.isVerifier ? { value: 'Trusted source', finding: { sign: 'ok', text: 'Chosen by Bluesky to verify others' } }
+        : by.length ? { value: by.length === 1 ? `Verified by ${by[0].name}` : `Verified by ${by.length} trusted sources`, finding: { sign: 'ok', text: `Since ${new Date(by[0].at).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}` } }
+        : verification.onlyInvalid ? { value: 'Not verified now', finding: { sign: 'warn', text: 'An earlier verification isn’t valid' } }
+        : undefined;
+
     const label = blueskyLabel(user.labels, now);
     const notice = handleFinding.sign === 'bad' ? { title: 'This handle isn’t theirs', text: `${handle} belongs to another account, so this may not be who it says it is.` }
         : label ? { title: 'Labeled by Bluesky', text: `Bluesky’s moderation put this label on the account: ${label}.` }
         : account.sign === 'bad' ? { title: 'This account isn’t active', text: `${account.text}, according to the network.` }
         : undefined;
 
-    const signs = [account, handleFinding, serverFinding, history].map((f) => f.sign);
+    const signs = [account, handleFinding, serverFinding, history, verified?.finding].map((f) => f?.sign);
     const worst: Sign = notice ? 'bad' : signs.includes('warn') ? 'warn' : signs.includes('none') ? 'none' : 'ok';
     const minutes = Math.floor((now - checkedAt) / 60_000);
     const checkedText = isChecking || !checkedAt ? 'Checking…' : minutes < 1 ? 'Checked just now' : `Checked ${minutes} min ago`;
@@ -232,6 +250,25 @@ const IdentityDetailsDrawer: React.FC<IdentityDetailsDrawerProps> = ({ isOpen, o
                         </div>
                     )}
 
+                    {verified && (
+                        <IdentityRow title="Verification" value={verified.value} finding={verified.finding} icon={Icons.BadgeCheck} mono={false}
+                            expanded={isVerificationOpen} onExpandedChange={by.length ? setIsVerificationOpen : undefined}>
+                            {by.length > 0 && (
+                                <Fold isOpen={isVerificationOpen}>
+                                    <div className="overflow-hidden ml-14 mr-3">
+                                        {by.map((v) => (
+                                            <div key={`${v.did}-${v.at}`} data-verified-by className="flex items-center gap-2.5 pb-2.5">
+                                                <img src={avatarOr(v.avatar)} alt="" className="w-6 h-6 rounded-full object-cover bg-zinc-800 flex-shrink-0" />
+                                                <span className="flex-1 min-w-0 truncate text-[12.5px] font-semibold text-gray-200">{v.name}</span>
+                                                <span className="text-[11px] text-gray-500 whitespace-nowrap">{new Date(v.at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</span>
+                                            </div>
+                                        ))}
+                                        <p className="pb-4 text-[11px] leading-[15px] text-gray-500">Trusted sources are chosen by Bluesky.</p>
+                                    </div>
+                                </Fold>
+                            )}
+                        </IdentityRow>
+                    )}
                     <IdentityRow title="Decentralized ID (DID)" value={shortDid(did)} finding={account} icon={Icons.Hash} copy={did} />
                     <IdentityRow title="Handle" value={handle} finding={handleFinding} icon={Icons.AtSign} copy={handle} />
                     <IdentityRow title="Personal Data Server (PDS)" value={host || (log.isPending ? '…' : 'Unknown')} finding={serverFinding} icon={Icons.Server} copy={host ? pds : undefined} />
@@ -246,7 +283,7 @@ const IdentityDetailsDrawer: React.FC<IdentityDetailsDrawerProps> = ({ isOpen, o
                         onExpandedChange={count ? setIsHistoryOpen : undefined}
                     >
                         {count > 0 && (
-                            <div className={`grid transition-[grid-template-rows] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] ${isHistoryOpen ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'}`} inert={!isHistoryOpen}>
+                            <Fold isOpen={isHistoryOpen}>
                                 <ol className="overflow-hidden ml-14 mr-3">
                                     {[...changes!.map((c) => ({ text: CHANGE_TEXT[c.kind], at: c.at, first: false })), { text: 'Account created', at: createdAt!, first: true }].map((c, i) => {
                                         const recent = c.first ? isNew : isRecentChange(c.at, now);
@@ -260,7 +297,7 @@ const IdentityDetailsDrawer: React.FC<IdentityDetailsDrawerProps> = ({ isOpen, o
                                         );
                                     })}
                                 </ol>
-                            </div>
+                            </Fold>
                         )}
                     </IdentityRow>
                 </div>
