@@ -26,6 +26,8 @@ Design: `docs/history/design/composer/video-3.png` (round 7; rounds 5–6, `vide
 - **Tools line:** pictures/video (a picture with a play triangle, `ImagePlay`, so it also says "video"; owner 2026-12-15, round 8 "M1") · GIF · emoji · language chip (first language + "+n") · the **number of characters left, always shown** (grey; orange at 20 left; red negative over) left of a ring counting the **300 graphemes** per post.
 - **Bottom line:** who can interact (`[data-interaction-button]`) · **"Labels"** on the right, only with media or a GIF.
 
+**Big screens** (2026-12-27): photos or a video can be dropped over the composer or pasted (`desktop.md`, *Round of the ten ideas*). Its look is the same.
+
 ## Secondary drawers (round 3)
 
 Who can interact, Language, Labels, ALT text, Drafts and GIFs open as **secondary drawers** (`src/components/composer/SubDrawer.tsx`, `[data-composer-panel=…]`): only as tall as their content, with the post menu's look (`ContextMenuDrawer`: `bg-[#0a0a0a]/60` glass, 35 px corners, handle, `bg-white/5` rounded groups), drag down / tap outside / back to close, sitting on the keyboard. Back steps: `createPostSettings`, `createPostConfirm`, `createPostLabels`, `createPostLanguage`, `createPostDrafts`, `createPostAlt`, `createPostGif`, `createPostCrop`, `createPostEmoji`.

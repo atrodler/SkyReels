@@ -6,6 +6,7 @@ import { avatarOr } from '../../utils/defaultAvatar';
 import React, { useState, useEffect, useRef, useLayoutEffect, useCallback } from 'react';
 import { useAppActions } from '../../store/appContext';
 import { linkifyText } from '../../utils/richtext';
+import { LiveTile } from '../desktop/LiveTile';
 import { columnWaits } from '../../utils/escapeOrder';
 import { AuthorPaperText } from '../shared/TextPostThumbnail';
 import { notify } from '../../services/notices';
@@ -181,8 +182,9 @@ const Tile: React.FC<{ post: Post; manage: boolean; selected: boolean; onClick: 
             {media ? (
                 <>
                     <img src={media} alt="" loading="lazy" className="absolute inset-0 w-full h-full object-cover bg-zinc-900" />
+                    {!manage && <LiveTile post={post} />}
                     <div className="absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-black/60 to-transparent" />
-                    {post.videoUrl && <span className="absolute top-1.5 left-1.5 text-white drop-shadow"><Icons.Play size={11} strokeWidth={3} fill="currentColor" /></span>}
+                    {post.videoUrl && <span data-play-sign className="absolute top-1.5 left-1.5 text-white drop-shadow"><Icons.Play size={11} strokeWidth={3} fill="currentColor" /></span>}
                     <span className="absolute bottom-1 left-1.5 right-1.5 flex items-center gap-1 text-[9px] font-bold text-white drop-shadow truncate"><Avatar src={post.author.avatarUrl} size={12} />{first}</span>
                 </>
             ) : (
@@ -191,6 +193,7 @@ const Tile: React.FC<{ post: Post; manage: boolean; selected: boolean; onClick: 
                     <span className="mt-auto pt-1 flex items-center gap-1 text-[9px] font-bold text-[#141414]/70 truncate"><Avatar src={post.author.avatarUrl} size={12} />{first}</span>
                 </AuthorPaperText>
             )}
+            {!media && !manage && <LiveTile post={post} />}
             {manage && <Check on={selected} />}
             {manage && selected && <span className="absolute inset-0 bg-blue-500/15 ring-2 ring-inset ring-blue-500 rounded-xl" />}
         </button>
@@ -650,7 +653,7 @@ const LibraryDrawer: React.FC<LibraryDrawerProps> = ({ isOpen, onClose, initialT
             if (e.key !== 'Escape') return;
             // As a column there can be something over it (full screen, a drawer): that closes first (useEscapeKey).
             // So does what the page itself has open, unless the column is being used.
-            if (side && ((!confirm && !openList && !manage) || columnWaits())) return;
+            if (side && ((!confirm && !openList && !manage) || columnWaits('library'))) return;
             e.stopImmediatePropagation();
             if (confirm) setConfirm(null);
             else if (openList) setOpenList(null);
@@ -908,11 +911,11 @@ const LibraryDrawer: React.FC<LibraryDrawerProps> = ({ isOpen, onClose, initialT
                 // A big screen: a column at the far right, beside the page (docs/specs/desktop.md).
                 role={side ? 'region' : 'dialog'}
                 aria-modal={side ? undefined : true}
-                data-side-panel={side || undefined}
+                data-side-panel={side ? 'library' : undefined}
                 aria-label="Library"
                 data-library
                 className={`relative flex flex-col pointer-events-auto overflow-hidden border-white/10 ${side
-                    ? `h-full w-[var(--panel-w)] rounded-[28px] desk-glass border desk-panel ${isAnimating ? 'translate-x-0' : 'translate-x-[calc(100%+24px)]'}`
+                    ? `h-full rounded-[28px] desk-glass border desk-panel ${isAnimating ? 'translate-x-0' : 'translate-x-[calc(100%+24px)]'}`
                     : `w-full md:max-w-md h-[calc(100dvh-44px)] rounded-t-[35px] bg-[#0a0a0a]/75 backdrop-blur-3xl border-t transition-transform duration-[400ms] ease-[cubic-bezier(0.32,0.72,0,1)] ${isAnimating ? 'translate-y-0' : 'translate-y-full'}`}`}
             >
                 <div className="px-3 pt-2.5 pb-2.5 flex-shrink-0">

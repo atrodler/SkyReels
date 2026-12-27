@@ -8,6 +8,8 @@ export const SIDE_PANEL = 400;
 export const SIDE_PANEL_MIN = 350;
 /** What the page always keeps beside it. */
 export const PAGE_MIN = 440;
+/** The page beside two columns. */
+export const PAGE_MIN_TWO = 620;
 const COMPACT_KEY = 'skyreels_sidebar_compact';
 
 /** Chosen before on this device. */

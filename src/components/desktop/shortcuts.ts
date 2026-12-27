@@ -40,6 +40,7 @@ export const SHORTCUTS: { title: string; rows: Shortcut[] }[] = [
         { id: 'trends', keys: 'g t', label: 'Trends' },
         { id: 'people', keys: 'g u', label: 'People' },
         { id: 'search', keys: '/', label: 'Search' },
+        { id: 'anywhere', keys: 'ctrl+k', label: 'Go anywhere by writing', told: true },
     ] },
     { title: 'Library', rows: [
         { id: 'Saved', keys: 'g s', label: 'Saved' },

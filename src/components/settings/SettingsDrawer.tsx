@@ -5,6 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import type { BskyPreferences, AppBskyActorDefs } from '@atproto/api';
 import { useOpeningSlide } from '../../hooks/useOpeningSlide';
 import { useSideMode } from '../../utils/sideMode';
+import { canNotify, setSystemNotices, useSystemNotices } from '../../services/systemNotices';
 import { useDesktop } from '../../utils/desktop';
 import SideModeButton from '../shared/SideModeButton';
 import { useSheetDrag } from '../../hooks/useSheetDrag';
@@ -481,6 +482,7 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
     };
 
     const { data: prefs } = usePreferencesQuery(isRendered);
+    const systemNotices = useSystemNotices();
     const { data: notificationPrefs } = useNotificationPreferencesQuery(isRendered);
     const { data: chatDeclaration } = useChatDeclarationQuery(isRendered);
     const preferencesMutation = usePreferencesMutation();
@@ -709,6 +711,11 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
             {
                 id: 'notifications', title: 'Notifications', icon: 'Bell', items: [
                     inApp,
+                    // Big screens, while the app is open in another tab or behind (owner 2026-12-27).
+                    ...(desktop && canNotify() ? [{
+                        id: 'systemNotices', label: 'System Notices', icon: 'Monitor', kind: 'toggle' as const, value: systemNotices, description: 'From your computer, while SkyReels is open in the background',
+                        onSelect: (on: unknown) => { void setSystemNotices(!!on).then((ok) => { if (!ok) showToast('Your browser blocks notices from this page'); }); },
+                    }] : []),
                     { id: 'push', label: 'Push Notifications', icon: 'Smartphone', kind: 'page', description: 'Phone alerts, per kind', onSelect: () => setSettingsPage('push') },
                     { id: 'subscriptions', label: 'Post Subscriptions', icon: 'BellRing', kind: 'page', description: 'Accounts whose posts notify you', onSelect: () => setSettingsPage('subscriptions') },
                 ],
@@ -775,7 +782,7 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
 
     return (
         // Opened from a reply's menu ("Mute words & tags"): above the comments drawer (z-[250]).
-        <div data-side-panel={side || undefined} className={`absolute inset-0 ${isCommentDrawerOpen ? 'z-[280]' : 'z-[160]'} flex items-end justify-center pointer-events-none`}>
+        <div data-side-panel={side ? 'settings' : undefined} className={`absolute inset-0 ${isCommentDrawerOpen ? 'z-[280]' : 'z-[160]'} flex items-end justify-center pointer-events-none`}>
             <div
                 data-sheet-backdrop
                 className={`absolute inset-0 bg-black/70 backdrop-blur-md pointer-events-auto transition-opacity duration-[400ms] ease-out ${isAnimating ? 'opacity-100' : 'opacity-0'}`}

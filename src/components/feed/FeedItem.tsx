@@ -482,6 +482,7 @@ const FeedItem: React.FC<FeedItemProps> = ({
             side: (dir: 1 | -1) => controlsRef.current.goSide(dir),
             togglePause: () => controlsRef.current.togglePauseHere(),
             zoom: () => controlsRef.current.zoom(),
+            video: () => (activePost.videoUrl ? videoRef.current : null),
             like: () => { controlsRef.current.like(); },
             comments: () => controlsRef.current.comments(),
             repost: () => controlsRef.current.repost(),

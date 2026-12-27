@@ -531,7 +531,15 @@
   [data-viewing] [data-column-handle] { display: none; }
   /* A drawer in side mode (utils/sideMode.ts): the same drawer in the column at the right. What it opens over itself (the
    * composer's own sheets) stays inside it. */
-  [data-side-panel].absolute.inset-0 { inset: 12px 12px 12px auto; width: var(--panel-w); z-index: 69; overflow: hidden; border-radius: 28px; animation: desk-full 180ms; }
+  /* Two at once: the second one, beside the page, has its own width and leaves room for the first (useDesktopFrame). */
+  [data-side-panel='comments'] { width: var(--w-comments, var(--panel-w)); margin-right: var(--shift-comments, 0px); }
+  [data-side-panel='notifications'] { width: var(--w-notifications, var(--panel-w)); margin-right: var(--shift-notifications, 0px); }
+  [data-side-panel='library'] { width: var(--w-library, var(--panel-w)); margin-right: var(--shift-library, 0px); }
+  [data-side-panel='settings'] { width: var(--w-settings, var(--panel-w)); margin-right: var(--shift-settings, 0px); }
+  [data-side-panel='myfeeds'] { width: var(--w-myfeeds, var(--panel-w)); margin-right: var(--shift-myfeeds, 0px); }
+  [data-side-panel='composer'] { width: var(--w-composer, var(--panel-w)); margin-right: var(--shift-composer, 0px); }
+  [data-side-panel].absolute.inset-0 { transition: margin-right 220ms cubic-bezier(0.32, 0.72, 0, 1); }
+  [data-side-panel].absolute.inset-0 { inset: 12px 12px 12px auto; z-index: 69; overflow: hidden; border-radius: 28px; animation: desk-full 180ms; }
   [data-side-panel] > [data-sheet-backdrop], [data-side-panel] [data-sheet-grip], [data-side-panel] [data-composer-grabber] { display: none; }
   [data-side-panel] > [data-side-sheet] { height: 100% !important; max-height: none; max-width: none; border-width: 1px; border-radius: 28px; box-shadow: none; }
   [data-side-panel] > [data-side-sheet].translate-y-full { transform: translateX(100%); }
@@ -563,11 +571,12 @@
   .desk-tile [class*='drop-shadow'] { filter: none; text-shadow: 0 1px 3px rgb(0 0 0 / 0.8); }
   .desk-tile::after { content: ''; position: absolute; inset: 0; z-index: 20; border: 1px solid rgb(255 255 255 / 0.13); border-radius: inherit; pointer-events: none; }
   .desk-tile:hover::after { border-color: rgb(255 255 255 / 0.4); box-shadow: inset 0 0 32px rgb(0 0 0 / 0.75); }
+  .desk-tile:has([data-tile-playing]) [data-play-sign] { opacity: 0; }
   [data-phone-pace] .duration-300 { transition-duration: 300ms; }
   [data-phone-pace] .duration-500 { transition-duration: 500ms; }
   [data-phone-pace] .duration-700 { transition-duration: 700ms; }
   [data-phone-pace] .duration-\[400ms\] { transition-duration: 400ms; }
-  .desk-panel { transition: translate 220ms cubic-bezier(0.32, 0.72, 0, 1), transform 220ms cubic-bezier(0.32, 0.72, 0, 1), opacity 220ms, visibility 220ms; }
+  .desk-panel { transition: margin-right 220ms cubic-bezier(0.32, 0.72, 0, 1), translate 220ms cubic-bezier(0.32, 0.72, 0, 1), transform 220ms cubic-bezier(0.32, 0.72, 0, 1), opacity 220ms, visibility 220ms; }
 }
 @media (min-width: 768px) and (min-height: 560px) and (max-width: 999px) {
   [data-side-panel].desk-glass-over, [data-side-panel] > [data-side-sheet]:not([data-composer]) { background-color: rgb(5 5 6 / 0.8); backdrop-filter: blur(20px); }

@@ -9,6 +9,9 @@ const ROOMY = '(min-width: 1100px)';
 /** Wide enough for the comments beside the post; narrower, they open over it. */
 const BESIDE = '(min-width: 1000px)';
 
+/** Wide enough for two columns at the right at once. */
+const TWO = '(min-width: 1700px)';
+
 const useMedia = (query: string) => useSyncExternalStore(
     (notify) => {
         const m = window.matchMedia(query);
@@ -19,6 +22,7 @@ const useMedia = (query: string) => useSyncExternalStore(
 );
 export const useDesktop = () => useMedia(DESKTOP);
 export const useRoomy = () => useMedia(ROOMY);
+export const useTwoColumns = () => useMedia(TWO);
 export const usePanelBeside = () => useMedia(BESIDE);
 
 /** The post on screen (big screens only): the glow behind the app, the open comments and the keyboard follow it. */
@@ -29,6 +33,8 @@ export interface PostOnScreen {
     /** Next / previous photo of its carousel or post of its thread. */
     side: (dir: 1 | -1) => void;
     togglePause: () => void;
+    /** Its video now, if it is one. */
+    video: () => HTMLVideoElement | null;
     /** Its photo, closer (none on a video or a text post). */
     zoom: () => void;
     /** What its buttons do. */

@@ -1,7 +1,7 @@
 import { isDesktop } from '../utils/desktop';
 import { useEffect, type MutableRefObject, type RefObject } from 'react';
 import { closePageStep, PROFILE_STATE_ID } from '../services/backNavigation';
-import { isColumnInUse, setSomethingBefore, watchColumnUse } from '../utils/escapeOrder';
+import { columnWaits, isColumnInUse, setSomethingBefore, watchColumnUse } from '../utils/escapeOrder';
 import { staysBeside } from '../utils/sideMode';
 import type { SearchTabHandle } from '../components/search/SearchTab';
 import { useAppStore } from '../store/useAppStore';
@@ -88,8 +88,8 @@ export function useEscapeKey(p: {
                 const resume = () => { if (!isDesktop() || !isUserPaused) setIsPaused(false); };
 
                 // Big screens: a column beside the page waits for what is over the page and, unless it is the one being
-                // used, for what the page went into.
-                const beside = (id: Parameters<typeof staysBeside>[0]) => staysBeside(id) && (overPage() || (!isColumnInUse() && pageStep(false)));
+                // used, for what the page went into. Of two columns, the one being used or the last opened closes first.
+                const beside = (id: Parameters<typeof staysBeside>[0]) => staysBeside(id) && columnWaits(id);
 
                 // 2. Modals and Drawers
                 if (isCreateModalOpen && !beside('composer')) { setCreateModalOpen(false); resume(); return; }

@@ -112,6 +112,10 @@ const indexedDBPersister = createAsyncStoragePersister({
  *  'avatar-1' (2026-12-18): saved people still had photos drawn by ui-avatars.com instead of the generic one. */
 const PERSIST_BUSTER = 'avatar-1';
 
+// The installed app stays upright on a phone and turns on a tablet (owner 2026-12-27): a manifest says one thing for every
+// device, so there are two, equal but for that.
+if (Math.min(screen.width, screen.height) >= 600) document.querySelector('link[rel="manifest"]')?.setAttribute('href', '/manifest-tablet.webmanifest');
+
 const rootElement = document.getElementById('root');
 if (!rootElement) {
   throw new Error("Could not find root element to mount to");

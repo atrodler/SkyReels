@@ -6,6 +6,7 @@ import { useSelfThreadQuery } from '../../hooks/useQueries';
 import { hasViews, useShowsViews } from '../../hooks/usePreferences';
 import { compactNumber } from '../../services/mappers';
 import { Post } from '../../types';
+import { LiveTile } from '../desktop/LiveTile';
 import { PaperTextThumbnail } from '../shared/TextPostThumbnail';
 
 /** What an empty tab says (owner 2026-12-15, design E3 without the glow, docs/history/design/round-12-15/empty-tabs.png):
@@ -103,6 +104,7 @@ export const PostGrid: React.FC<{ posts: Post[]; isLoading: boolean; isFetchingM
                     ) : (
                         <PaperTextThumbnail text={post.contentWarning ? '' : post.text} accent={accent} />
                     )}
+                    <LiveTile post={post} />
                     {/* Behind a warning (the account's moderation settings): covered, the reason on it. */}
                     {post.contentWarning && (
                         <span data-tile-warning className={`absolute inset-0 flex flex-col items-center justify-center gap-1 px-2 text-center ${post.imageUrl ? 'bg-black/30' : 'bg-[#141414]'}`}>
@@ -130,7 +132,7 @@ export const PostGrid: React.FC<{ posts: Post[]; isLoading: boolean; isFetchingM
                             <Icons.Copy size={10} strokeWidth={2.75} /> {post.images!.length}
                         </span>
                     ) : post.videoUrl ? (
-                        <span data-tile-video className={`${TILE_BADGE} right-1.5 px-[5px]`}>
+                        <span data-tile-video data-play-sign className={`${TILE_BADGE} right-1.5 px-[5px]`}>
                             <Icons.Play size={9} strokeWidth={0} className="fill-white" />
                         </span>
                     ) : null}

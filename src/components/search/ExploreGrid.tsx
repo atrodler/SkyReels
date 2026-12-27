@@ -2,6 +2,7 @@
 import { Post } from '../../types';
 import { Icons } from '../../constants';
 import React, { useState } from 'react';
+import { LiveTile } from '../desktop/LiveTile';
 import { TextPostThumbnail } from '../shared/TextPostThumbnail';
 
 export const ExploreGlow = React.forwardRef<HTMLDivElement, { posts: Post[]; visible: boolean; style?: React.CSSProperties; pullTarget?: Record<string, number> }>(({ posts, visible, style, pullTarget }, ref) => {
@@ -48,7 +49,7 @@ export const ExploreGridItem: React.FC<{ post: Post, index: number, onClick: () 
                 <span data-explore-carousel className="absolute right-1.5 top-1.5 z-10 h-[18px] px-1.5 rounded-full bg-black/45 backdrop-blur-md text-[9px] font-black text-white flex items-center gap-1 pointer-events-none">
                     <Icons.Copy size={10} strokeWidth={2.75} /> {post.images!.length}
                 </span>
-            ) : post.videoUrl ? <Icons.Play size={11} filled className="absolute right-2 top-2 text-white drop-shadow" /> : null}
+            ) : post.videoUrl ? <Icons.Play size={11} filled data-play-sign className="absolute right-2 top-2 text-white drop-shadow" /> : null}
             {/* Only the feed's name (top left) and the likes (bottom left, owner 2026-12-15); no author (owner 2026-12-13). */}
             <div data-explore-likes className="absolute left-1.5 bottom-1.5 flex items-center gap-1 text-[10px] font-bold text-white drop-shadow-lg">
                 <Icons.Heart size={9} strokeWidth={2.5} className="shrink-0" />{post.likesCount.toLocaleString()}
@@ -67,6 +68,7 @@ export const ExploreGridItem: React.FC<{ post: Post, index: number, onClick: () 
                 className={`relative desk-tile rounded-xl overflow-hidden cursor-pointer bg-white/5 ${span}`}
             >
                 <TextPostThumbnail text={post.text || "View Post"} className="absolute inset-0 z-0" />
+                <LiveTile post={post} />
                 {overlay}
             </div>
         );
@@ -90,6 +92,7 @@ export const ExploreGridItem: React.FC<{ post: Post, index: number, onClick: () 
                 onLoad={() => setStatus('success')}
                 onError={handleError}
             />
+            <LiveTile post={post} />
             <div className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/60 to-transparent pointer-events-none" />
             {overlay}
         </div>

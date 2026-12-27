@@ -1,6 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import type Hls from 'hls.js';
-import { loadHls } from '../../utils/loadHls';
+import { useSmallVideo } from '../../hooks/useSmallVideo';
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${Math.floor(s % 60).toString().padStart(2, '0')}`;
 
@@ -15,22 +14,7 @@ export const TimePreview: React.FC<{ src: string; poster?: string; shape: number
     wanted.current = time;
     const [ready, setReady] = useState(false);
 
-    useEffect(() => {
-        const video = ref.current;
-        if (!video) return;
-        let hls: Hls | null = null, gone = false;
-        const useOwn = () => { video.preload = 'auto'; video.src = src; };
-        if (!/\.m3u8(\?|$)/.test(src)) useOwn();
-        else loadHls().then((H) => {
-            if (gone) return;
-            if (!H.isSupported()) { useOwn(); return; }
-            hls = new H({ startLevel: 0, startPosition: wanted.current, maxBufferLength: 1, maxMaxBufferLength: 2, backBufferLength: 60 });
-            hls.on(H.Events.MANIFEST_PARSED, () => { if (hls) hls.currentLevel = 0; });
-            hls.loadSource(src);
-            hls.attachMedia(video);
-        }).catch(() => { /* the poster and the time, then */ });
-        return () => { gone = true; try { hls?.destroy(); } catch { /* gone */ } video.removeAttribute('src'); };
-    }, [src]);
+    useSmallVideo(ref, src, { at: time, level: 0, maxBufferLength: 1, maxMaxBufferLength: 2, backBufferLength: 60 });
 
     // One jump at a time: the pointer goes faster than a video can be moved.
     const go = () => {

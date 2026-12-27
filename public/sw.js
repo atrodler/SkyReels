@@ -31,6 +31,12 @@ self.addEventListener('activate', (event) => {
   self.clients.claim();
 });
 
+// A notice of the system (services/systemNotices.ts, only where the page itself can't show them): a tap brings the app back.
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  event.waitUntil(self.clients.matchAll({ type: 'window' }).then((open) => (open[0] ? open[0].focus() : self.clients.openWindow('/'))));
+});
+
 // Fetch: network-first with cache fallback for navigation requests
 self.addEventListener('fetch', (event) => {
   const { request } = event;

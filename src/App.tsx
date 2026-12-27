@@ -1,5 +1,9 @@
 import { useBackOverlay } from './hooks/useBackState';
 import { getPostOnScreen } from './utils/desktop';
+import { setTileMenu, useTileMenu } from './utils/tileMenu';
+import { useAddress } from './hooks/useAddress';
+import { postAddress, profileAddress } from './utils/address';
+import { useMiniVideo } from './hooks/useMiniVideo';
 import { setPhotoZoom, usePhotoZoom } from './utils/photoZoom';
 import { staysBeside } from './utils/sideMode';
 import { setOpenedList, type PostList } from './utils/openedList';
@@ -26,6 +30,9 @@ const DesktopFrame = React.lazy(() => import('./components/desktop/DesktopFrame'
 const ShortcutsDialog = React.lazy(() => import('./components/desktop/ShortcutsDialog'));
 const AddAccountScreen = React.lazy(() => import('./components/desktop/AddAccountScreen'));
 const PhotoZoom = React.lazy(() => import('./components/desktop/PhotoZoom'));
+const GoAnywhere = React.lazy(() => import('./components/desktop/GoAnywhere'));
+const TileMenu = React.lazy(() => import('./components/desktop/TileMenu'));
+const MiniPlayer = React.lazy(() => import('./components/desktop/MiniPlayer'));
 const FullScreen = React.lazy(() => import('./components/desktop/FullScreen'));
 import LoginOverlay from './components/app/LoginOverlay';
 import MainHeader from './components/app/MainHeader';
@@ -37,7 +44,7 @@ import Notices from './components/app/Notices';
 
 import { Icons } from './constants';
 import { Feed, Notification, Post, User, StoryGroup } from './types';
-import { getProfile, canMessage, type LibraryList } from './services/atp';
+import { getProfile, getPostByUri, signedInUser, canMessage, type LibraryList } from './services/atp';
 import { notify } from './services/notices';
 
 import { useAppInitialization } from './hooks/useAppInitialization';
@@ -144,6 +151,9 @@ const App: React.FC = () => {
     /** Big screens: the list of keyboard shortcuts (Shift + ?). */
     const [isShortcutsOpen, setIsShortcutsOpen] = useState(false);
 
+    /** Big screens: Ctrl + K, go anywhere by writing. */
+    const [isGoOpen, setIsGoOpen] = useState(false);
+
     // Unread messages (no requests, no muted chats): the dock's red dot and the menu's badge.
     const { data: unreadMessages = 0 } = useUnreadChatsQuery(!!isAuthenticated);
     const hasUnreadChats = unreadMessages > 0;
@@ -248,7 +258,7 @@ const App: React.FC = () => {
         setShareDrawerOpen(false); setContextMenuOpen(false); setIsIdentityDetailsOpen(false); setIsLinksDrawerOpen(false);
         setIsExploreTopicsOpen(false); setIsNotifDetailsOpen(false);
         setIsFeedsTopicsOpen(false); setIsProfileMenuOpen(false); follows.setIsOpen(false); setSelectedFeedInfo(null);
-        setSelectedListInfo(null); setViewingQuotedPost(null); setMembershipTarget(null); setHashtagTarget(null); setViewsPost(null); setIsAccountsOpen(false); setIsShortcutsOpen(false);
+        setSelectedListInfo(null); setViewingQuotedPost(null); setMembershipTarget(null); setHashtagTarget(null); setViewsPost(null); setIsAccountsOpen(false); setIsShortcutsOpen(false); setIsGoOpen(false);
     };
     const handleNavigateToProfile = (user: User) => { closeOverlays(); setProfileSelectedPost(null); setProfileUser(user); setPreviousTabIndex(activeIndex); scrollToPage(3, true); };
     /** A profile's Message button: their chat on Messages, or a notice (and we stay on the profile) when
@@ -331,8 +341,11 @@ const App: React.FC = () => {
 
     // ── Back history: everything that back must be able to undo ──
     useBackOverlay('shortcuts', isShortcutsOpen, setIsShortcutsOpen);
+    useBackOverlay('go-anywhere', isGoOpen, setIsGoOpen, { transient: true });
     const zoomed = usePhotoZoom();
     useBackOverlay('photo-zoom', !!zoomed, (open) => { if (!open) setPhotoZoom(null); });
+    const tileMenu = useTileMenu();
+    useBackOverlay('tile-menu', !!tileMenu, (open) => { if (!open) setTileMenu(null); }, { transient: true });
     useAppBackHistory({
         isAuthenticated, settledTab, scrollToPage, homeFeed, searchActiveTab, setSearchActiveTab,
         isAddingAccount, setIsAddingAccount, showForYouMenu, setShowForYouMenu,
@@ -388,7 +401,7 @@ const App: React.FC = () => {
     const storyGroups: StoryGroup[] = [];
 
     // Drawers other than the side menu / notifications panel (see MainHeader).
-    const isOtherDrawerOpen = !!viewingUser || !!selectedFeedInfo || !!selectedListInfo || (isCreateModalOpen && !frame.side.composer) || (isCommentDrawerOpen && !desktop) || isShareDrawerOpen || isContextMenuOpen || isEditProfileOpen || isIdentityDetailsOpen || isLinksDrawerOpen || (isManageFeedsOpen && !frame.side.myfeeds) || (isSettingsOpen && !frame.side.settings) || (isLibraryDrawerOpen && !frame.side.library) || isExploreTopicsOpen || isNotifDetailsOpen || isProfileMenuOpen || follows.isOpen || !!reportTarget || !!membershipTarget || !!hashtagTarget || !!viewsPost || isAccountsOpen || isShortcutsOpen;
+    const isOtherDrawerOpen = !!viewingUser || !!selectedFeedInfo || !!selectedListInfo || (isCreateModalOpen && !frame.side.composer) || (isCommentDrawerOpen && !desktop) || isShareDrawerOpen || isContextMenuOpen || isEditProfileOpen || isIdentityDetailsOpen || isLinksDrawerOpen || (isManageFeedsOpen && !frame.side.myfeeds) || (isSettingsOpen && !frame.side.settings) || (isLibraryDrawerOpen && !frame.side.library) || isExploreTopicsOpen || isNotifDetailsOpen || isProfileMenuOpen || follows.isOpen || !!reportTarget || !!membershipTarget || !!hashtagTarget || !!viewsPost || isAccountsOpen || isShortcutsOpen || isGoOpen;
     // The Feeds tab's topic grid (isFeedsTopicsOpen) is not in this list: it is part of the page, so the menu
     // and bell stay sharp over it (owner 2026-12-08).
     // An open chat is a screen of the Messages tab, not a drawer: the top buttons stay normal.
@@ -460,6 +473,44 @@ const App: React.FC = () => {
         else if (id === 'help') setIsShortcutsOpen(true);
         else handleSidebarSelect(id);
     });
+    const isAppReady = !!isAuthenticated && !isAuthChecking && !isAddingAccount;
+    const isGoAllowed = isGoOpen || !isAnyDrawerOpen;
+    /** Ctrl + K anywhere, also while writing, but not over a drawer that darkens the page. A file dropped where it can't be attached doesn't leave the app for it. */
+    useEffect(() => {
+        if (!desktop || !isAppReady) return;
+        const onKey = (e: KeyboardEvent) => {
+            if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || e.key.toLowerCase() !== 'k') return;
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            if (isGoAllowed) setIsGoOpen((v) => !v);
+        };
+        const noDrop = (e: DragEvent) => {
+            if (e.defaultPrevented || !e.dataTransfer?.types.includes('Files')) return;
+            e.preventDefault();
+            e.dataTransfer.dropEffect = 'none';
+        };
+        window.addEventListener('keydown', onKey, true);
+        window.addEventListener('dragover', noDrop);
+        window.addEventListener('drop', noDrop);
+        return () => { window.removeEventListener('keydown', onKey, true); window.removeEventListener('dragover', noDrop); window.removeEventListener('drop', noDrop); };
+    }, [desktop, isAppReady, isGoAllowed]);
+    /** An address of the app (or a bsky.app link): that post, or that profile. */
+    const openAddress = async ({ actor, rkey }: { actor: string; rkey?: string }) => {
+        const user = await getProfile(actor).catch(() => null);
+        if (!user) { notify('Couldn\'t open that account', 'CircleAlert'); return; }
+        if (rkey) {
+            const post = await getPostByUri(`at://${user.id}/app.bsky.feed.post/${rkey}`).catch(() => null);
+            if (post) handleOpenLibraryPost(post); else notify('Couldn\'t open that post', 'CircleAlert');
+        } else if (user.id === signedInUser().id) { closeOverlays(); setProfileUser(null); setProfileSelectedPost(null); scrollToPage(TAB.PROFILE, true); }
+        else handleNavigateToProfile(user);
+    };
+    const shownUser = profileUser || currentUserProfile;
+    const onProfile = settledTab === TAB.PROFILE;
+    useAddress({
+        ready: isAppReady, desktop, onOpen: openAddress,
+        shown: !onProfile ? '' : profileSelectedPost ? postAddress(profileSelectedPost) : shownUser ? profileAddress(shownUser) : '',
+    });
+    const mini = useMiniVideo(desktop && !!isAuthenticated && !isAddingAccount, settledTab, isUserPaused);
     // What the pages and the notifications panel are given: always the same functions, so they are not drawn again each
     // time the feed changes post (App draws then).
     const give = useStableActions({
@@ -557,12 +608,31 @@ const App: React.FC = () => {
                         <DesktopFrame
                             compact={frame.compact} onCompactChange={frame.setCompact} user={currentUserProfile}
                             isNotificationsOpen={isNotificationsOpen} place={activeIndex === TAB.HOME ? 'home' : activeIndex === TAB.ACTIVITY ? 'messages' : activeIndex === TAB.PROFILE ? (profileUser ? '' : 'profile') : searchActiveTab.toLowerCase() as 'explore' | 'feeds' | 'trends' | 'people'}
-                            unreadMessages={unreadMessages} onSelect={handleSidebarSelect} panel={frame.panel}
+                            unreadMessages={unreadMessages} onSelect={handleSidebarSelect} panels={frame.panels}
+                            tab={{
+                                name: !onProfile ? '' : (profileSelectedPost?.author ?? profileUser)?.displayName ?? '',
+                                onOpenNotification: give.openNotification, onOpenMessages: () => handleSidebarSelect('messages'),
+                            }}
                         />
                     </Suspense>
                 )}
                 {desktop && isShortcutsOpen && <Suspense fallback={null}><ShortcutsDialog onClose={() => setIsShortcutsOpen(false)} /></Suspense>}
+                {desktop && isGoOpen && <Suspense fallback={null}><GoAnywhere
+                    feeds={feeds} onClose={() => setIsGoOpen(false)}
+                    onFeed={(feed) => { closeOverlays(); leaveFullScreen(); handleOpenFeedFromSearch(feed); }}
+                    onFollowing={() => { closeOverlays(); leaveFullScreen(); appActions.openFollowing(); }}
+                    onPerson={(user) => { leaveFullScreen(); if (user.id === signedInUser().id) handleSidebarSelect('profile'); else handleNavigateToProfile(user); }}
+                    onPlace={(id) => { if (id === 'help') setIsShortcutsOpen(true); else if (id === 'accounts') setIsAccountsOpen(true);
+                        else if (!(id === 'notifications' ? isNotificationsOpen : id === 'settings' ? isSettingsOpen : id === 'myfeeds' && isManageFeedsOpen)) handleSidebarSelect(id); }}
+                    onSearch={(text) => { leaveFullScreen(); handleTagClick(text); }}
+                    onAddress={(to) => { leaveFullScreen(); void openAddress(to); }}
+                /></Suspense>}
                 {desktop && zoomed && <Suspense fallback={null}><PhotoZoom photo={zoomed} /></Suspense>}
+                {desktop && tileMenu && <Suspense fallback={null}><TileMenu key={`${tileMenu.post.uri}:${tileMenu.x}:${tileMenu.y}`} {...tileMenu} /></Suspense>}
+                {mini.video && <Suspense fallback={null}>
+                    <MiniPlayer key={mini.video.post.uri} video={mini.video} isMuted={isGlobalMuted} onToggleMute={frame.toggleSound} waits={isAnyDrawerOpen} lifted={activeIndex === TAB.ACTIVITY} onClose={mini.close}
+                        onBack={() => { const { post, from } = mini.video!; if (from === TAB.HOME) switchToPage(TAB.HOME, true); else handleOpenLibraryPost(post); }} />
+                </Suspense>}
                 {desktop && isAddingAccount && <Suspense fallback={null}><AddAccountScreen onLoginSuccess={() => { if (!handleLoginSuccess()) setIsAddingAccount(false); }} onClose={() => setIsAddingAccount(false)} /></Suspense>}
                 {frame.full && <Suspense fallback={null}><FullScreen onLeave={leaveFullScreen} /></Suspense>}
                 {isGlobalFocused && !desktop && (
@@ -639,7 +709,7 @@ const App: React.FC = () => {
                             scrollLeft. Before, a sideways swipe on a strip (topic bar, chips) that couldn't scroll
                             was passed on by the browser to this pager and moved to another page. Always hidden,
                             never switched (switching auto ⇄ hidden made phones redraw every tab). */}
-                        <div ref={mainScrollRef} onScroll={handleHorizontalScroll} className="h-full w-full flex flex-row overflow-x-hidden snap-x snap-mandatory no-scrollbar">
+                        <div ref={mainScrollRef} data-pages onScroll={handleHorizontalScroll} className="h-full w-full flex flex-row overflow-x-hidden snap-x snap-mandatory no-scrollbar">
                             <div inert={offScreen(TAB.HOME)} style={offScreen(TAB.HOME) ? RESTING_PAGE : undefined} className="min-w-full h-full snap-start snap-stop-always relative bg-black desk:bg-transparent z-10">
                                 <div className="w-full h-full relative">
                                     <div

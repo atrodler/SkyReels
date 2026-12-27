@@ -156,6 +156,14 @@ Mockups: `docs/history/design/desktop-ideas/`. **Rejected:** idea 1 (menus besid
 - **A video's volume** (`components/desktop/VolumeButton.tsx`, `utils/volume.ts`): only on a paused video, on the Mute button that was already there. Under the pointer it grows downwards into a standing bar; at the bottom it mutes. Kept on this device (`skyreels_volume`); a phone's button is as it was.
 - **The time bar's picture** (`components/desktop/TimePreview.tsx`): under the pointer, or while dragging, the picture of that moment with its time. A second silent player of the same video in its smallest quality, made the first time the pointer is on the bar and gone with the post.
 - **Looking closely at a photo** (`components/desktop/PhotoZoom.tsx`, `utils/photoZoom.ts`): the magnifier at the photo's top right (shown under the pointer), `Z`, or Ctrl + wheel / two fingers over it. A double click still likes. Whole window: the wheel goes closer to the pointer, dragging moves it, a click goes in and out, − / % / + / Fit, and a small copy with the part on screen. Escape, `Z`, X, back or a click beside the photo leave. Automatic advance waits.
+- **Two columns at once** (from 1700 px, `useTwoColumns`; places in `utils/columnSlots.ts`, sizes in `hooks/useDesktopFrame.ts`): any two of comments, Notifications, Library, Settings, My feeds and the composer as columns. The comments always go beside the post; a third takes the place of the oldest; each has its own edge to drag and its kept width. A window that gets narrower keeps the last one. Escape closes the one being used, else the last one opened. The panel's id is in `data-side-panel` (`--w-<id>`, `--shift-<id>` in `index.css`).
+- **The small window** (`components/desktop/MiniPlayer.tsx`, `hooks/useMiniVideo.ts`): the video that was playing goes on, from where it was, when another page is chosen. Not one paused by hand, nor when the new page brings a post. Bottom right (over the writing bar on Messages); dragged to any corner, remembered (`skyreels_mini_corner`). A click goes back to the video, further on by then. Its own pause; the app's sound and volume; it waits while something darkens the page. Any post on screen ends it.
+- **The live grid** (`components/desktop/LiveTile.tsx`, `TileMenu.tsx`; profile, Explore, search and Library): a tile's video plays silent under the mouse after a moment, with the time left and a thin line. Never behind a content warning. Right button: Open in a new tab, Like, Save, Share, Copy link, Save photo, More (the post menu), with the same keys as a post. Ctrl + click and the wheel's button open a new tab. A new grid puts `<LiveTile post>` right after its picture, inside its `.desk-tile`.
+- **Ctrl + K** (`components/desktop/GoAnywhere.tsx`): my feeds, people, the app's places with their keys, a pasted bsky.app link, and the search at the end. Also while writing; not over a drawer that darkens the page.
+- **Dropping or pasting a photo or a video** (`components/desktop/DropArea.tsx`): only over the composer or the comments, "donde realmente se puedan añadir". It goes through the same function as their picture button; nothing in the composer's look changed (the dashed "Drop it here" shows only while dragging). Anywhere else a dropped file does nothing, and the browser doesn't leave the app for it.
+- **The browser** (`hooks/useAddress.ts`, `utils/address.ts`, `components/desktop/BrowserTab.tsx`): the open post or profile has its address (`#/profile/{handle}/post/{id}`), written only by `setAddress` in `backNavigation.ts`; the tab says `(n) Name · SkyReels` and its icon has a red dot while something is unread (`favicon-unread.svg`). An address that is opened or typed works on a phone too, which never shows one.
+- **System notices** (`services/systemNotices.ts`): off until Settings → Notifications → System Notices is turned on (big screens only), when the browser asks for permission. Only while the app is open and isn't being looked at: a new notification or message, once each; more than three together are told as a number. A click opens it. With the app closed there are none (that needs a server of our own).
+- **Turning the installed app** (`src/index.tsx`): a tablet (shortest side of 600 px or more) gets `manifest-tablet.webmanifest`, equal but for `orientation: any`; phones stay upright (owner: "ahí solo vertical está bien"). Change both files together. One already installed may need installing again.
 
 ## Behaviour checklist
 
@@ -222,3 +230,19 @@ Mockups: `docs/history/design/desktop-ideas/`. **Rejected:** idea 1 (menus besid
 - a paused video: the volume stands under the Mute button, and is kept
 - the time bar shows the picture of the moment under the pointer
 - a photo looked at closely: button, Z, wheel, dragging, and out again
+- the video goes on in a small window on another page; a click goes back to it, further on
+- no small window after a video paused by hand, nor when another post opens; its X ends it
+- a tile's video plays under the mouse, and only there
+- the right button on a tile: the post's actions, without opening it
+
+`tests/desktopbrowser.spec.ts`:
+
+- two columns at once: the comments beside the post; a third takes the oldest one's place
+- each of two columns has its own edge to drag, and is kept
+- a profile and a post have their own address and tab title; back returns to the plain one
+- an address opens what it says: a post at the start, a profile written in the bar
+- a phone opens a post by its address too, and keeps a plain address and title
+- a tablet installs the app that turns; a phone the upright one
+- system notices: off until its switch; then what arrives while the app is behind, once
+- Ctrl + K goes anywhere by writing: a section, a person, the search, a pasted link
+- photos are dropped or pasted where they can be added: the composer and the comments, nowhere else

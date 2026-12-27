@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { usePlayback, useStoreSetters, useUIState } from '../store/useAppStore';
-import { getPostOnScreen, useDesktop, usePanelBeside, usePostOnScreen, useRoomy } from '../utils/desktop';
+import { getPostOnScreen, useDesktop, usePanelBeside, usePostOnScreen, useRoomy, useTwoColumns } from '../utils/desktop';
 import { useSideModes } from '../utils/sideMode';
-import { EDGE, PAGE_MIN, readCompact, readWidth, saveCompact, saveWidth, SIDEBAR_COMPACT, SIDEBAR_FULL, SIDE_PANEL, SIDE_PANEL_MIN } from '../components/desktop/layout';
+import { placeColumns, type ColumnId, type Slot } from '../utils/columnSlots';
+import { setOpenColumns } from '../utils/escapeOrder';
+import { EDGE, PAGE_MIN, PAGE_MIN_TWO, readCompact, readWidth, saveCompact, saveWidth, SIDEBAR_COMPACT, SIDEBAR_FULL, SIDE_PANEL, SIDE_PANEL_MIN } from '../components/desktop/layout';
 
 /** The open comments change to the next post's once it has stayed a moment. */
 const FOLLOW_MS = 300;
@@ -10,7 +12,7 @@ const FOLLOW_MS = 300;
 /**
  * Big screens (docs/specs/desktop.md): the frame around the pages, in columns. The menu on the left (two widths), the
  * page, and on the right the comments, the notifications or a drawer in side mode (utils/sideMode.ts) while they are open: the page always fills
- * what is left, sliding to its new width (`.desk-col`, src/index.css). The right column's edge can be dragged.
+ * what is left, sliding to its new width (`.desk-col`, src/index.css). On a wide screen there can be two. Their edges can be dragged.
  */
 export function useDesktopFrame({ pagerRef, page }: { pagerRef: RefObject<HTMLDivElement | null>; page: number }) {
     const desktop = useDesktop();
@@ -44,27 +46,37 @@ export function useDesktopFrame({ pagerRef, page }: { pagerRef: RefObject<HTMLDi
         return () => observer.disconnect();
     });
 
-    // One column on the right at a time: the one just opened (or just moved there). The composer keeps what was written.
+    // The columns on the right: the one just opened (or just moved there), on a wide screen the last two (utils/columnSlots.ts).
+    // The composer keeps what was written.
     const side = useSideModes();
-    const columns: [open: boolean, close: (open: boolean) => void][] = [
-        [isCommentDrawerOpen, setCommentDrawerOpen], [isNotificationsOpen, setIsNotificationsOpen],
-        [isLibraryDrawerOpen && side.library, setIsLibraryDrawerOpen], [isSettingsOpen && side.settings, setIsSettingsOpen],
-        [isManageFeedsOpen && side.myfeeds, setIsManageFeedsOpen], [isCreateModalOpen && side.composer, setCreateModalOpen],
+    const columns: [id: ColumnId, open: boolean, close: (open: boolean) => void][] = [
+        ['comments', isCommentDrawerOpen, setCommentDrawerOpen], ['notifications', isNotificationsOpen, setIsNotificationsOpen],
+        ['library', isLibraryDrawerOpen && side.library, setIsLibraryDrawerOpen], ['settings', isSettingsOpen && side.settings, setIsSettingsOpen],
+        ['myfeeds', isManageFeedsOpen && side.myfeeds, setIsManageFeedsOpen], ['composer', isCreateModalOpen && side.composer, setCreateModalOpen],
     ];
-    const openNow = columns.map(([open]) => (desktop && open ? '1' : '0')).join('');
-    const openBefore = useRef(openNow);
+    const open = columns.filter(([, isOpen]) => desktop && isOpen).map(([id]) => id);
+    const openNow = open.join();
+    const room = useTwoColumns() ? 2 : 1;
+    // Worked out while drawing, so a column never shows first in another place.
+    const [places, setPlaces] = useState<{ openNow: string; open: ColumnId[]; room: 1 | 2; slots: Slot[] }>({ openNow: '', open: [], room, slots: [] });
+    let { slots } = places;
+    if (places.openNow !== openNow || places.room !== room) {
+        slots = placeColumns(slots, places.open, open, room);
+        setPlaces({ openNow, open, room, slots });
+    }
+    const openBefore = useRef(open);
     useEffect(() => {
-        const last = openBefore.current;
-        openBefore.current = openNow;
-        const opened = [...openNow].findIndex((v, i) => v === '1' && last[i] !== '1');
-        if (opened < 0) return;
+        const opened = open.filter((id) => !openBefore.current.includes(id));
+        openBefore.current = open;
+        columns.forEach(([id, isOpen, close]) => { if (isOpen && open.includes(id) && !slots.some((c) => c.id === id)) close(false); });
+        if (!opened.length) return;
         // Asked for from full screen (Comments, Quote…): there it would open hidden.
         if (full) { setIsFocusLocked(false); setIsFullScreenHeld(false); }
-        columns.forEach(([open, close], i) => { if (open && i !== opened) close(false); });
         // Opened from a menu, or as a drawer until now, it had paused the post: beside it, it goes on.
-        if (opened > 1 && !isUserPaused) setIsPaused(false);
+        if (opened.some((id) => id !== 'comments' && id !== 'notifications') && !isUserPaused) setIsPaused(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [openNow]);
+    }, [openNow, room]);
+    setOpenColumns(slots.map((c) => c.id));
 
     // The open comments are always the ones of the post on screen. With none they stay as they are beside the page (owner
     // 2026-12-27: only another column closes one); over the page they close.
@@ -87,39 +99,59 @@ export function useDesktopFrame({ pagerRef, page }: { pagerRef: RefObject<HTMLDi
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [desktop, uri]);
 
-    const panelOpen = openNow.includes('1');
-    const [panelPx, setPanelPx] = useState(() => readWidth('panel', SIDE_PANEL));
+    const [widths, setWidths] = useState(() => [readWidth('panel', SIDE_PANEL), readWidth('panel2', SIDE_PANEL)]);
     const left = full ? 0 : desktop ? EDGE + (roomy && !compact ? SIDEBAR_FULL : SIDEBAR_COMPACT) + EDGE : 0;
-    /** What the column on the right can't take: the menu and a readable page (a narrow screen: it opens over the page). */
-    const kept = beside ? left + PAGE_MIN + EDGE : left + EDGE;
-    const panelWidth = `max(${SIDE_PANEL_MIN}px, min(${panelPx}px, calc(100vw - ${kept}px)))`;
-    const right = panelOpen && beside && !full ? `calc(${panelWidth} + ${EDGE}px)` : '0px';
+    const two = slots.length === 2;
+    /** What the columns on the right can't take: the menu and a readable page (a narrow screen: they open over the page). */
+    const kept = beside ? left + (two ? PAGE_MIN_TWO : PAGE_MIN) + EDGE : left + EDGE;
+    const fit = (px: number, taken: string) => `max(${SIDE_PANEL_MIN}px, min(${px}px, calc(100vw - ${kept}px - ${taken})))`;
+    const w0 = fit(widths[0], two ? `${SIDE_PANEL_MIN + EDGE}px` : '0px');
+    const w1 = fit(widths[1], `${EDGE}px - ${w0}`);
+    const right = slots.length && beside && !full ? (two ? `calc(${w0} + ${w1} + ${2 * EDGE}px)` : `calc(${w0} + ${EDGE}px)`) : '0px';
     const contentRef = useRef<HTMLDivElement>(null);
     const parts = (selector: string) => [...document.querySelectorAll<HTMLElement>(selector)];
-    const panel = panelOpen && !full ? {
-        width: () => parts('[data-side-panel]').find((el) => el.getBoundingClientRect().right <= window.innerWidth)?.offsetWidth ?? panelPx,
-        max: () => window.innerWidth - kept,
-        onDrag: (px: number) => {
-            for (const el of parts('[data-side-panel]')) el.style.width = `${px}px`;
-            for (const el of parts('[data-column-handle].absolute')) el.style.right = `${px + EDGE}px`;
+    const panelOf = (slot: 0 | 1) => slots.filter((c) => c.slot === slot).flatMap((c) => parts(`[data-side-panel="${c.id}"]`));
+    const widthOf = (slot: 0 | 1) => panelOf(slot)[0]?.offsetWidth ?? widths[slot];
+    /** The edge of each column, to drag: written straight to what moves, nothing is drawn again until it is released. */
+    const panels = full ? [] : slots.map(({ slot }) => {
+        const other = () => (two ? widthOf(slot ? 0 : 1) + EDGE : 0);
+        const moves = (px: number | null) => {
+            const css = (n: number) => (px === null ? '' : `${n}px`);
+            const first = slot === 0 ? px ?? 0 : other() - EDGE;
+            const all = (px ?? 0) + EDGE + other();
+            for (const el of panelOf(slot)) el.style.width = css(px ?? 0);
+            if (slot === 0) for (const el of panelOf(1)) el.style.marginRight = css(first + EDGE);
+            const handles = parts('[data-column-handle].absolute');
+            for (const el of handles) {
+                const its = Number(el.dataset.slot);
+                if (its >= slot) el.style.right = px === null ? handleRight(its as 0 | 1) : `${its ? all : first + EDGE}px`;
+            }
             if (!beside) return;
-            if (contentRef.current) contentRef.current.style.marginRight = `${px + EDGE}px`;
-            for (const el of parts('[data-stage-box]')) el.style.right = `${px + EDGE}px`;
-        },
-        onDone: (px: number) => {
-            // From here on they follow the saved width again.
-            for (const el of parts('[data-side-panel]')) el.style.width = '';
-            for (const el of parts('[data-column-handle].absolute')) el.style.right = `calc(var(--panel-w) + ${EDGE}px)`;
-            for (const el of parts('[data-stage-box]')) el.style.right = '';
-            setPanelPx(px);
-            saveWidth('panel', px);
-        },
-    } : null;
+            if (px !== null && contentRef.current) contentRef.current.style.marginRight = `${all}px`;
+            for (const el of parts('[data-stage-box]')) el.style.right = css(all);
+        };
+        return {
+            slot,
+            right: handleRight(slot),
+            width: () => widthOf(slot),
+            max: () => window.innerWidth - kept - other(),
+            onDrag: moves as (px: number) => void,
+            onDone: (px: number) => {
+                // From here on they follow the saved width again.
+                moves(null);
+                setWidths((w) => w.map((v, i) => (i === slot ? px : v)));
+                saveWidth(slot ? 'panel2' : 'panel', px);
+            },
+        };
+    });
+    function handleRight(slot: 0 | 1) { return slot ? `calc(${w0} + ${w1} + ${2 * EDGE}px)` : `calc(${w0} + ${EDGE}px)`; }
+    /** The column beside the page when there are two: its width, and how far it is from the far right (src/index.css). */
+    const second = slots.find((c) => c.slot === 1)?.id;
     return {
-        desktop, full, side, compact, setCompact, foldMenu: () => setUnfolded(false), isGlobalMuted, contentRef, panel,
+        desktop, full, side, compact, setCompact, foldMenu: () => setUnfolded(false), isGlobalMuted, contentRef, panels,
         contentStyle: (desktop ? { marginLeft: left, marginRight: right } : undefined) as React.CSSProperties | undefined,
         toggleSound: () => setIsGlobalMuted(!isGlobalMuted),
-        /** For what is placed by hand over the pages (a quoted post, a page's own back button) and the right column. */
-        vars: (desktop ? { '--stage-left': `${left}px`, '--stage-right': right, '--panel-w': panelWidth } : {}) as React.CSSProperties,
+        /** For what is placed by hand over the pages (a quoted post, a page's own back button) and the right columns. */
+        vars: (desktop ? { '--stage-left': `${left}px`, '--stage-right': right, '--panel-w': w0, ...(second ? { [`--w-${second}`]: w1, [`--shift-${second}`]: `calc(${w0} + ${EDGE}px)` } : {}) } : {}) as React.CSSProperties,
     };
 }

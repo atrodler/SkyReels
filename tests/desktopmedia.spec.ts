@@ -2,7 +2,7 @@ import { test, expect, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import { mockBluesky, mockPost, BOB, ALICE } from './mockBluesky';
 
-// Big screens (docs/specs/desktop.md, "Seventh round"): a video's volume and time bar, a photo looked at closely, the
+// Big screens (docs/specs/desktop.md, "Round of the ten ideas"): a video's volume and time bar, a photo looked at closely, the
 // video that goes on in a small window, the tiles under the mouse.
 
 test.use({ viewport: { width: 1440, height: 900 }, hasTouch: false });
@@ -14,8 +14,9 @@ const CLIP = fs.readFileSync(new URL('./fixtures/video-42s.webm', import.meta.ur
 const video = { $type: 'app.bsky.embed.video#view', cid: CID, playlist: 'https://video.mock.test/clip.webm', thumbnail: 'https://img.mock.test/v.svg', aspectRatio: { width: 9, height: 16 } };
 const card = (page: Page) => page.locator('[data-post-stage]').filter({ has: page.locator('[data-active]') }).locator('[data-post-card]').first();
 
-const withVideo = async (page: Page) => {
+const withVideo = async (page: Page, before?: () => Promise<unknown>) => {
   await mockBluesky(page, { trueShapes: true });
+  await before?.();
   await page.route('https://video.mock.test/**', (r) => {
     const m = /bytes=(\d+)-(\d*)/.exec(r.request().headers().range ?? 'bytes=0-')!;
     const a = Number(m[1]), z = m[2] ? Number(m[2]) : CLIP.length - 1;
@@ -110,4 +111,87 @@ test('a photo looked at closely: button, Z, wheel, dragging, and out again', asy
   await page.goBack();
   await expect(zoom).toHaveCount(0);
   await expect(card(page).getByText('A photo to look at.')).toBeVisible();
+});
+
+const row = (page: Page, id: string) => page.locator(`[data-side-row="${id}"]`);
+const mini = (page: Page) => page.locator('[data-mini-player]');
+
+test('the video goes on in a small window on another page; a click goes back to it, further on', async ({ page }) => {
+  await withVideo(page);
+  await row(page, 'trends').click();
+  await expect(mini(page)).toBeVisible();
+  const time = () => mini(page).locator('video').evaluate((v: HTMLVideoElement) => v.currentTime);
+  const first = await time();
+  await expect.poll(time).toBeGreaterThan(first + 0.5);
+  // Its own Pause; what darkens the page stops it too.
+  await mini(page).getByRole('button', { name: 'Pause' }).click();
+  await expect.poll(() => mini(page).locator('video').evaluate((v: HTMLVideoElement) => v.paused)).toBe(true);
+  await mini(page).getByRole('button', { name: 'Play' }).click();
+  await expect.poll(() => mini(page).locator('video').evaluate((v: HTMLVideoElement) => v.paused)).toBe(false);
+  // Dragged to another corner, where it stays.
+  const b = (await mini(page).boundingBox())!;
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(b.x - 700, b.y + b.height / 2, { steps: 6 });
+  await page.mouse.up();
+  await expect(mini(page)).toHaveAttribute('data-corner', 'bl');
+  const there = await time();
+  await mini(page).click({ position: { x: 100, y: 180 } });
+  await expect(mini(page)).toHaveCount(0);
+  await expect(card(page).getByText('A video to look at.')).toBeVisible();
+  await expect.poll(() => card(page).locator('video').first().evaluate((v: HTMLVideoElement) => v.currentTime)).toBeGreaterThanOrEqual(there);
+});
+
+test('no small window after a video paused by hand, nor when another post opens; its X ends it', async ({ page }) => {
+  await withVideo(page);
+  await row(page, 'trends').click();
+  await mini(page).getByRole('button', { name: 'Close the video' }).click();
+  await expect(mini(page)).toHaveCount(0);
+  await row(page, 'home').click();
+  await expect(card(page).getByText('A video to look at.')).toBeVisible();
+  await page.evaluate(() => (document.activeElement as HTMLElement).blur()); // Space on the menu's row presses it
+  await page.keyboard.press('Space');
+  await expect(page.locator('[data-active][data-paused]').first()).toBeVisible();
+  await row(page, 'trends').click();
+  await page.waitForTimeout(700);
+  await expect(mini(page)).toHaveCount(0);
+});
+
+const grid = async (page: Page) => {
+  const posts = [mockPost('tile', BOB, 'Tile video.', video), mockPost('still', BOB, 'Tile photo.', { $type: 'app.bsky.embed.images#view', images: [{ thumb: 'https://img.mock.test/portrait.svg', fullsize: 'https://img.mock.test/portrait.svg', alt: '', aspectRatio: { width: 1080, height: 1350 } }] }, 30)];
+  await withVideo(page, () => page.route(/app\.bsky\.feed\.getAuthorFeed/, (r) => r.fulfill(reply({ feed: posts.map((post) => ({ post })) }))));
+  await row(page, 'profile').click();
+  await mini(page).getByRole('button', { name: 'Close the video' }).click();
+  await expect(page.locator('[data-profile-tile]')).toHaveCount(2);
+};
+
+test('a tile\'s video plays under the mouse, and only there', async ({ page }) => {
+  await grid(page);
+  const tile = page.locator('[data-profile-tile]').first();
+  await expect(tile.locator('video')).toHaveCount(0);
+  await tile.hover();
+  await expect(tile.locator('[data-tile-playing="true"]')).toBeVisible();
+  await expect(tile.locator('[data-tile-playing]')).toContainText(/0:4\d/);
+  await page.locator('[data-profile-tile]').nth(1).hover();
+  await expect(page.locator('[data-profile-tile] video')).toHaveCount(0);
+});
+
+test('the right button on a tile: the post\'s actions, without opening it', async ({ page }) => {
+  await grid(page);
+  const tile = page.locator('[data-profile-tile]').nth(1), menu = page.locator('[data-tile-menu]');
+  await tile.click({ button: 'right' });
+  await expect(menu).toBeVisible();
+  expect(await menu.locator('[data-tile-action]').evaluateAll((l) => l.map((e) => e.getAttribute('data-tile-action')))).toEqual(['tab', 'like', 'save', 'share', 'copy', 'photo', 'more']);
+  await page.keyboard.press('Escape');
+  await expect(menu).toHaveCount(0);
+  await tile.click({ button: 'right' });
+  const liked = page.waitForRequest((r) => r.url().includes('createRecord') && (r.postData() ?? '').includes('app.bsky.feed.like'));
+  await menu.getByRole('menuitem', { name: 'Like' }).click();
+  await liked;
+  await expect(menu).toHaveCount(0);
+  await tile.click({ button: 'right' });
+  await expect(menu.getByRole('menuitem', { name: 'Unlike' })).toBeVisible();
+  await page.keyboard.press('.');
+  await expect(page.locator('[data-tile-menu]')).toHaveCount(0);
+  await expect(page.locator('[role="dialog"]').filter({ visible: true }).first()).toBeVisible();
 });

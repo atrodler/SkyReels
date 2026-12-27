@@ -320,6 +320,7 @@ const commit = () => {
     index++;
     if (!useWatcher) window.history.pushState(withDepth(index), '');
     setLastOp('push');
+    showAddress();
 };
 
 const queueCommit = () => {
@@ -358,9 +359,32 @@ const restoreStep = (target: number) => {
     restoreIds((saved) => saved.kind === 'data');
 };
 
+/** The address of what is on screen (`#/profile/…`, '' for none); null until someone says it (a phone): then it isn't touched. */
+let address: string | null = null;
+let onTyped: ((hash: string) => void) | null = null;
+const plainUrl = () => window.location.pathname + window.location.search;
+/** Written on the entry the browser is on, once it has got there. */
+const showAddress = () => {
+    setTimeout(() => {
+        if (address === null || !started || expectedDepth !== null || atGuard || window.location.hash === address) return;
+        window.history.replaceState(window.history.state, '', plainUrl() + address);
+    }, 0);
+};
+export const setAddress = (hash: string) => { address = hash; showAddress(); };
+/** Someone wrote (or pasted) another address in the bar. */
+export const onAddressTyped = (listener: (hash: string) => void) => { onTyped = listener; };
+
 const handlePopState = (event: PopStateEvent) => {
     const depth = depthOf(event.state);
-    if (depth === undefined) return;
+    if (depth === undefined) {
+        const { hash } = window.location;
+        if (!hash || hash === address) return;
+        // The browser made an entry of its own for it: out of the way, the app makes its step.
+        traverse(-1, index);
+        onTyped?.(hash);
+        return;
+    }
+    showAddress();
 
     if (expectedDepth !== null) {
         const arrived = depth === expectedDepth;
@@ -402,6 +426,7 @@ export const startBackNavigation = () => {
         }
         // Only the app's own entry: the back after the exit warning leaves.
         window.history.replaceState(withDepth(0), '');
+        window.addEventListener('hashchange', () => { if (window.location.hash !== address) onTyped?.(window.location.hash); });
         syncWatcher();
         // Tests can't press the phone's back: they ask the watcher directly.
         if (navigator.webdriver) (window as WindowWithWatcher).__skyBack = () => watcher?.requestClose();
@@ -416,7 +441,7 @@ export const startBackNavigation = () => {
 
     const depth = depthOf(window.history.state);
     if (depth === undefined) {
-        window.history.replaceState(withDepth(GUARD_DEPTH), '');
+        window.history.replaceState(withDepth(GUARD_DEPTH), '', window.location.hash.startsWith('#/profile/') ? plainUrl() : undefined);
         window.history.pushState(withDepth(0), '');
     } else if (depth === GUARD_DEPTH) {
         window.history.pushState(withDepth(0), '');

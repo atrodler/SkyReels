@@ -140,22 +140,24 @@ export const useProfileQuery = (handleOrDid: string) => {
 // -- CHAT --
 
 /** Unread messages (no requests, no muted chats): the dock's red dot and the menu's badge. Asked again every minute while the app is on screen and when it comes back. */
-export const useUnreadChatsQuery = (enabled: boolean) => useQuery({
+export const useUnreadChatsQuery = (enabled: boolean, inBackground = false) => useQuery({
     queryKey: queryKeys.unreadChats(),
     queryFn: countUnreadChats,
     enabled,
     staleTime: 30_000,
     refetchInterval: 60_000,
+    refetchIntervalInBackground: inBackground,
     refetchOnWindowFocus: true,
 });
 
 /** Notifications I haven't seen: the bell's red dot (only when there really are some). Asked every minute and when the app comes back. */
-export const useUnreadNotificationsQuery = (enabled: boolean) => useQuery({
+export const useUnreadNotificationsQuery = (enabled: boolean, inBackground = false) => useQuery({
     queryKey: queryKeys.unreadNotifications(),
     queryFn: countUnreadNotifications,
     enabled,
     staleTime: 30_000,
     refetchInterval: 60_000,
+    refetchIntervalInBackground: inBackground,
     refetchOnWindowFocus: true,
 });
 

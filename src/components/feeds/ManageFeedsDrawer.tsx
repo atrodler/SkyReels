@@ -282,7 +282,7 @@ const ManageFeedsDrawer: React.FC<ManageFeedsDrawerProps> = ({ isOpen, onClose, 
     if (!isRendered) return null;
 
     return (
-        <div data-side-panel={side || undefined} className="absolute inset-0 z-[160] flex items-end justify-center pointer-events-none">
+        <div data-side-panel={side ? 'myfeeds' : undefined} className="absolute inset-0 z-[160] flex items-end justify-center pointer-events-none">
             <div data-sheet-backdrop className={`absolute inset-0 bg-black/60 backdrop-blur-sm pointer-events-auto transition-opacity duration-[400ms] ease-[cubic-bezier(0.32,0.72,0,1)] ${isAnimating ? 'opacity-100' : 'opacity-0'}`} onClick={onClose} />
 
             <div

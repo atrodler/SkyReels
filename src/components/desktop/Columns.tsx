@@ -17,9 +17,11 @@ export const ColumnHandle: React.FC<{
     side: 1 | -1;
     onDrag: (px: number) => void;
     onDone: (px: number) => void;
+    /** Which of the columns at the right it is (useDesktopFrame). */
+    slot?: 0 | 1;
     className?: string;
     style?: React.CSSProperties;
-}> = ({ label, width, min, max, initial, side, onDrag, onDone, className = '', style }) => {
+}> = ({ slot, label, width, min, max, initial, side, onDrag, onDone, className = '', style }) => {
     const drag = useRef<{ x: number; from: number; now: number; frame: number } | null>(null);
     const clamp = (px: number) => Math.round(Math.max(min, Math.min(max(), px)));
     const end = () => {
@@ -37,6 +39,7 @@ export const ColumnHandle: React.FC<{
             aria-label={label}
             tabIndex={0}
             data-column-handle
+            data-slot={slot}
             className={`group flex justify-center flex-shrink-0 w-3 cursor-col-resize touch-none outline-offset-0 items-center ${className}`}
             style={style}
             onPointerDown={(e) => {
