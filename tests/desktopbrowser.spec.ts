@@ -69,11 +69,11 @@ test.describe('a wide screen', () => {
     const c = (await column(page, 'comments').boundingBox())!, n = (await column(page, 'notifications').boundingBox())!;
     expect(c.x + c.width + 12).toBeCloseTo(n.x, 0);
     // A narrower window keeps the last one, at the far right.
-    await page.setViewportSize({ width: 1400, height: 900 });
+    await page.setViewportSize({ width: 1240, height: 900 });
     await expect(column(page, 'comments')).toHaveCount(0);
     await page.waitForTimeout(400);
     const last = (await column(page, 'notifications').boundingBox())!;
-    expect(last.x + last.width).toBeCloseTo(1388, 0);
+    expect(last.x + last.width).toBeCloseTo(1228, 0);
   });
 });
 

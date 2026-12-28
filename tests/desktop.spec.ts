@@ -5,6 +5,8 @@ import { mockBluesky, mockPost, ALICE, BOB, NOW } from './mockBluesky';
 // beside it, comments and notifications as panels at the right, the conversations beside the chat.
 
 test.use({ viewport: { width: 1440, height: 900 }, hasTouch: false });
+/** Too narrow for two columns at the right (from 1252 px on): one takes the other's place. */
+const ONE_COLUMN = { width: 1240, height: 900 };
 
 const HEADERS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*, authorization, atproto-proxy, atproto-accept-labelers, content-type' };
 const reply = (body: unknown) => ({ status: 200, headers: HEADERS, contentType: 'application/json', body: JSON.stringify(body) });
@@ -66,6 +68,7 @@ const dragHandle = async (page: Page, name: string, dx: number) => {
 };
 
 test('the edge between the page and the right column is dragged, kept, and a double click undoes it', async ({ page }) => {
+  await page.setViewportSize(ONE_COLUMN);
   await openApp(page);
   await openComments(page);
   await expect(panel(page)).toBeVisible();
@@ -95,13 +98,14 @@ test('the edge between the page and the right column is dragged, kept, and a dou
 });
 
 test('the Library is a column at the far right: the page goes on beside it', async ({ page }) => {
+  await page.setViewportSize(ONE_COLUMN);
   await openApp(page);
   await row(page, 'Saved').click();
   const library = page.locator('[data-library]');
   await expect(library).toBeInViewport();
   await page.waitForTimeout(400);
   const sheet = await box(page, '[data-library]'), card = await box(page, '[data-post-card]');
-  expect(sheet.x + sheet.width).toBe(1440 - 12);
+  expect(sheet.x + sheet.width).toBe(1240 - 12);
   expect(sheet.height).toBe(900 - 24);
   expect(sheet.x).toBeGreaterThan(card.x + card.width);
   await expect(activePost(page)).not.toHaveAttribute('data-paused', 'true');
@@ -539,6 +543,7 @@ test('comments open beside the post, which goes on playing, and follow it to the
 });
 
 test('a column stays open on every page, also its own post gone; only another column closes it', async ({ page }) => {
+  await page.setViewportSize(ONE_COLUMN);
   await openApp(page);
   await openComments(page);
   await expect(panel(page)).toBeVisible();
@@ -696,17 +701,18 @@ for (const [name, open, sheet] of [
   ['the composer', 'new', '[data-composer]'],
   ['My feeds', 'myfeeds', '[data-my-feeds]'],
 ] as const) test(`${name}: a drawer that a small button turns into a column, remembered`, async ({ page }) => {
+  await page.setViewportSize(ONE_COLUMN);
   await openApp(page);
   const top = async () => (await page.locator(sheet).boundingBox())!;
   await row(page, open).click();
   await expect(page.locator(sheet)).toBeInViewport();
   await page.waitForTimeout(600);
-  expect(Math.round((await top()).x + (await top()).width / 2)).toBe(720);
+  expect(Math.round((await top()).x + (await top()).width / 2)).toBe(620);
   // My feeds never paused it.
   if (open !== 'myfeeds') await expect(activePost(page)).toHaveAttribute('data-paused', 'true');
   await page.getByRole('button', { name: 'Move to the side' }).click();
   await page.waitForTimeout(600);
-  expect(await top()).toEqual({ x: 1440 - 12 - 400, y: 12, width: 400, height: 900 - 24 });
+  expect(await top()).toEqual({ x: 1240 - 12 - 400, y: 12, width: 400, height: 900 - 24 });
   // The post makes room for it and goes on; the page still answers.
   await expect(activePost(page)).not.toHaveAttribute('data-paused', 'true');
   const card = await box(page, '[data-post-card]');
@@ -721,15 +727,16 @@ for (const [name, open, sheet] of [
   await expect(page.locator(sheet)).toBeInViewport();
   await expect(panel(page)).toHaveCount(0);
   await page.waitForTimeout(500);
-  expect((await top()).x).toBe(1028);
+  expect((await top()).x).toBe(828);
   await page.getByRole('button', { name: 'Open as a drawer' }).click();
   await page.waitForTimeout(600);
-  expect(Math.round((await top()).x + (await top()).width / 2)).toBe(720);
+  expect(Math.round((await top()).x + (await top()).width / 2)).toBe(620);
   await page.keyboard.press('Escape');
   await expect(page.locator(sheet)).toHaveCount(0);
 });
 
 test('the composer as a column keeps what is written; its own sheets open in the middle of the window', async ({ page }) => {
+  await page.setViewportSize(ONE_COLUMN);
   await page.addInitScript(() => localStorage.setItem('skyreels_side_composer', '1'));
   await openApp(page);
   await row(page, 'new').click();

@@ -1,10 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { usePlayback, useStoreSetters, useUIState } from '../store/useAppStore';
-import { getPostOnScreen, useDesktop, usePanelBeside, usePostOnScreen, useRoomy, useTwoColumns } from '../utils/desktop';
+import { getPostOnScreen, useDesktop, usePanelBeside, usePostOnScreen, useRoomy, useRoomyWithTwo, useTwoColumns } from '../utils/desktop';
 import { useSideModes, type SidePage } from '../utils/sideMode';
 import { hasPlace, placeColumns, type ColumnId, type Slot } from '../utils/columnSlots';
 import { isColumnWriting, lastColumnUse, markColumnUse, setOpenColumns } from '../utils/escapeOrder';
-import { EDGE, PAGE_MIN, PAGE_MIN_TWO, readCompact, readWidth, saveCompact, saveWidth, SIDEBAR_COMPACT, SIDEBAR_FULL, SIDE_PANEL, SIDE_PANEL_MIN } from '../components/desktop/layout';
+import { EDGE, PAGE_MIN, readCompact, readWidth, saveCompact, saveWidth, SIDEBAR_COMPACT, SIDEBAR_FULL, SIDE_PANEL, SIDE_PANEL_MIN } from '../components/desktop/layout';
 
 /** The open comments change to the next post's once it has stayed a moment. */
 const FOLLOW_MS = 300;
@@ -18,14 +18,11 @@ const SIDE_PAGES: SidePage[] = ['profile', 'messages', 'discover'];
  */
 export function useDesktopFrame({ pagerRef, page }: { pagerRef: RefObject<HTMLDivElement | null>; page: number }) {
     const desktop = useDesktop();
-    const roomy = useRoomy();
+    const isWide = useRoomy();
+    const fitsTwo = useRoomyWithTwo();
     const beside = usePanelBeside();
-    // Where there is little room (a tablet held upright) the menu keeps to its icons; with names it opens over the page
-    // and folds again once something is chosen (`foldMenu`).
     const [chosen, setChosen] = useState(readCompact);
     const [unfolded, setUnfolded] = useState(false);
-    const compact = roomy ? chosen : !unfolded;
-    const setCompact = (v: boolean) => { if (roomy) { setChosen(v); saveCompact(v); } else setUnfolded(!v); };
     const { isCommentDrawerOpen, isNotificationsOpen, isLibraryDrawerOpen, isSettingsOpen, isManageFeedsOpen, isCreateModalOpen, selectedPost } = useUIState();
     const { setCommentDrawerOpen, setIsNotificationsOpen, setIsLibraryDrawerOpen, setIsSettingsOpen, setIsManageFeedsOpen, setCreateModalOpen, setSelectedPost, setCommentFocus, setIsGlobalMuted, setIsPaused, setIsFocusLocked, setIsFullScreenHeld } = useStoreSetters();
     const { isGlobalMuted, isFocusLocked, isUserPaused } = usePlayback();
@@ -98,6 +95,13 @@ export function useDesktopFrame({ pagerRef, page }: { pagerRef: RefObject<HTMLDi
         if (opened.some((id) => id !== 'comments' && id !== 'notifications') && !isUserPaused) setIsPaused(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [openNow, room]);
+    const own = slots.filter((c) => !c.over);
+    const two = own.length === 2;
+    // Where there is little room (a tablet held upright, two columns on a notebook) the menu keeps to its icons; with names
+    // it opens over the page and folds again once something is chosen (`foldMenu`).
+    const roomy = isWide && (!two || fitsTwo);
+    const compact = roomy ? chosen : !unfolded;
+    const setCompact = (v: boolean) => { if (roomy) { setChosen(v); saveCompact(v); } else setUnfolded(!v); };
     setOpenColumns(slots.map((c) => c.id));
     /** The one that lies over the page, with every place pinned (src/index.css). */
     const over = slots.find((c) => c.over)?.id;
@@ -131,10 +135,8 @@ export function useDesktopFrame({ pagerRef, page }: { pagerRef: RefObject<HTMLDi
 
     const [widths, setWidths] = useState(() => [readWidth('panel', SIDE_PANEL), readWidth('panel2', SIDE_PANEL)]);
     const left = full ? 0 : desktop ? EDGE + (roomy && !compact ? SIDEBAR_FULL : SIDEBAR_COMPACT) + EDGE : 0;
-    const own = slots.filter((c) => !c.over);
-    const two = own.length === 2;
     /** What the columns on the right can't take: the menu and a readable page (a narrow screen: they open over the page). */
-    const kept = beside ? left + (two ? PAGE_MIN_TWO : PAGE_MIN) + EDGE : left + EDGE;
+    const kept = beside ? left + PAGE_MIN + EDGE : left + EDGE;
     const fit = (px: number, taken: string) => `max(${SIDE_PANEL_MIN}px, min(${px}px, calc(100vw - ${kept}px - ${taken})))`;
     const w0 = fit(widths[0], two ? `${SIDE_PANEL_MIN + EDGE}px` : '0px');
     const w1 = fit(widths[1], `${EDGE}px - ${w0}`);
@@ -180,7 +182,7 @@ export function useDesktopFrame({ pagerRef, page }: { pagerRef: RefObject<HTMLDi
     /** The column beside the page when there are two: its width, and how far it is from the far right (src/index.css). */
     const second = own.find((c) => c.slot === 1)?.id;
     return {
-        desktop, full, side, compact, setCompact, foldMenu: () => setUnfolded(false), isGlobalMuted, contentRef, panels,
+        desktop, full, side, compact, isMenuOver: !roomy && !compact, setCompact, foldMenu: () => setUnfolded(false), isGlobalMuted, contentRef, panels,
         contentStyle: (desktop ? { marginLeft: left, marginRight: right } : undefined) as React.CSSProperties | undefined,
         toggleSound: () => setIsGlobalMuted(!isGlobalMuted),
         /** There is room for a page beside the page. */

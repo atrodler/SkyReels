@@ -28,6 +28,8 @@ const ROW = 'clamp(21px, calc((100dvh - 196px) / 16.6), 36px)';
 const DesktopSidebar: React.FC<{
     compact: boolean;
     onCompactChange: (compact: boolean) => void;
+    /** With its names it lies over the page: there is no room for them beside it. */
+    isOver: boolean;
     place: SidebarPlace;
     /** Their column is open: their rows are lit too, beside the page's (both stay). */
     openRows: string[];
@@ -38,7 +40,7 @@ const DesktopSidebar: React.FC<{
     unreadNotifications: number;
     /** A row, 'new' (New post) or 'settings'. */
     onSelect: (id: string) => void;
-}> = ({ compact, onCompactChange, place, openRows, onMove, user, unreadMessages, unreadNotifications, onSelect }) => {
+}> = ({ compact, onCompactChange, isOver, place, openRows, onMove, user, unreadMessages, unreadNotifications, onSelect }) => {
     const { setIsAccountsOpen } = useStoreSetters();
     const me = user || signedInUser();
     const fade = `transition-opacity duration-200 ${compact ? 'opacity-0' : 'opacity-100'}`;
@@ -84,6 +86,7 @@ const DesktopSidebar: React.FC<{
     return (
         <nav
             data-sidebar={compact ? 'compact' : 'full'}
+            data-over={isOver || undefined}
             aria-label="Main menu"
             className="absolute left-3 top-3 bottom-3 z-[68] text-white desk-col"
             style={{ width: compact ? SIDEBAR_COMPACT : SIDEBAR_FULL, '--row': ROW } as React.CSSProperties}

@@ -10,8 +10,11 @@ const ROOMY = '(min-width: 1100px)';
 /** Wide enough for the comments beside the post; narrower, they open over it. */
 const BESIDE = '(min-width: 1000px)';
 
-/** Wide enough for two columns at the right at once. */
-const TWO = '(min-width: 1700px)';
+/** Wide enough for two columns at the right at once, with the page at its narrowest and the menu in icons (the sizes in
+ *  components/desktop/layout.ts: 88 + 440 + 2 × 350 + the gaps). */
+const TWO = '(min-width: 1252px)';
+/** The same with the menu's names; narrower, it keeps to its icons while there are two. */
+const TWO_ROOMY = '(min-width: 1420px)';
 
 /** One of each for the whole app: every post, row and button asks, on every draw. */
 const media = new Map<string, { subscribe: (notify: () => void) => () => void; matches: () => boolean }>();
@@ -36,6 +39,7 @@ export const useBigScreen = () => useMedia(DESKTOP);
 export const useDesktop = () => { const column = useContext(PageColumn); return useBigScreen() && !column; };
 export const useRoomy = () => useMedia(ROOMY);
 export const useTwoColumns = () => useMedia(TWO);
+export const useRoomyWithTwo = () => useMedia(TWO_ROOMY);
 export const usePanelBeside = () => useMedia(BESIDE);
 
 /** The post on screen (big screens only): the glow behind the app, the open comments and the keyboard follow it. */

@@ -6,10 +6,8 @@ export const EDGE = 12;
 /** The column on the right (comments, notifications, a drawer in side mode): as it comes, and how far it can be dragged. */
 export const SIDE_PANEL = 400;
 export const SIDE_PANEL_MIN = 350;
-/** What the page always keeps beside it. */
+/** What the page always keeps beside it, also beside two: it shrinks before anything lies over it (owner 2026-12-28). */
 export const PAGE_MIN = 440;
-/** The page beside two columns. */
-export const PAGE_MIN_TWO = 620;
 const COMPACT_KEY = 'skyreels_sidebar_compact';
 
 /** Chosen before on this device. */

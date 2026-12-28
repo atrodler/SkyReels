@@ -510,6 +510,7 @@
   /* A page as a column: see-through like every other column; its own layers, solid on a phone, let it show. */
   .column-glass { background-color: rgb(5 5 6 / 0.58); }
   [data-page-column] .column-clear { background-color: transparent; }
+  [data-sidebar][data-over] .desk-glass { background-color: rgb(5 5 6 / 0.8); backdrop-filter: blur(20px); }
   /* A profile, page or column: photos cover most of it, so its glass is clearer to be seen at all (owner 2026-12-28, "B"). */
   [data-side-panel='profile'].column-glass, .profile-glass:not([data-page-column] *) { background-color: rgb(5 5 6 / 0.34); }
   /* Its cover is darkened as little as possible (ProfileBanner): the words over it carry their own shadow. */

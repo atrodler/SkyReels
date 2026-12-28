@@ -208,11 +208,31 @@ test('the pin is the grip: seen under the pointer, a click pins, a drag from it 
   await expect(pin(page)).toHaveAttribute('aria-pressed', 'false');
 });
 
+for (const [width, sidebar] of [[1920, 'full'], [1440, 'full'], [1280, 'compact']] as const) test(`two columns shrink the page and never lie over it, ${width} px wide`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 850 });
+  await openApp(page);
+  await move(page, 'messages');
+  await pin(page).click();
+  await row(page, 'notifications').click();
+  await expect(column(page, 'notifications')).toBeVisible();
+  await expect(column(page, 'messages')).toBeVisible();
+  // With little room the menu keeps to its icons meanwhile.
+  await expect(page.locator('[data-sidebar]')).toHaveAttribute('data-sidebar', sidebar);
+  await page.waitForTimeout(500);
+  const pages = (await page.locator('[data-pages]').boundingBox())!, post = (await page.locator('[data-stage-box], [data-active]').filter({ visible: true }).first().boundingBox())!;
+  const first = Math.min((await column(page, 'messages').boundingBox())!.x, (await column(page, 'notifications').boundingBox())!.x);
+  expect(pages.width).toBeGreaterThanOrEqual(440);
+  expect(pages.x + pages.width).toBeLessThanOrEqual(first);
+  expect(post.x + post.width).toBeLessThanOrEqual(first);
+  await column(page, 'notifications').getByRole('button', { name: /Close/ }).first().click();
+  await expect(page.locator('[data-sidebar]')).toHaveAttribute('data-sidebar', 'full');
+});
+
 test('a smaller window puts one away, which comes back with the room; with no room beside the page, it is a page', async ({ page }) => {
   await openApp(page);
   await move(page, 'messages');
   await move(page, 'profile');
-  await page.setViewportSize({ width: 1400, height: 900 });
+  await page.setViewportSize({ width: 1200, height: 900 });
   await expect(column(page, 'messages')).toHaveCount(0);
   await expect(column(page, 'profile')).toBeVisible();
   await page.setViewportSize({ width: 1800, height: 1000 });
