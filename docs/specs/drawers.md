@@ -7,6 +7,8 @@ The drawer contract (how every drawer looks, opens, closes and joins back histor
 
 ## Drawer UI pattern
 
+**One glass for every drawer, phones too** (owner 2026-12-28, first on big screens): `#0a0a0a` at 70 % with a 40 px blur, a white 10 % border, and what is behind darkened 60 %. One rule in `src/index.css` (`.sheet`, `.sheet-place`), which wins over a drawer's own classes: a new drawer needs only `sheet`. Not the composer nor its own sheets. The comments and the profile card set it in their files; the card turns solid once it is pulled up (it becomes the full profile).
+
 All drawers follow this interaction contract: backdrop blur → slide-up (`cubic-bezier(0.32, 0.72, 0, 1)`) → swipe-to-close → Escape key → back history (`docs/specs/navigation.md`, *Back navigation*). Opening a drawer sets `isPaused = true` in the store to pause video (Settings, Report, a hashtag's menu, a post's views and, since 2026-12-28, the details of a feed or a list keep it paused with an effect in `src/App.tsx`, `keepsPaused`: what opens them may resume the video as it closes).
 
 Swipe-to-close uses `src/hooks/useSheetDrag.ts` (`useSheetDrag(drawerRef, isRendered, onClose)`): the drag starts only while everything under the finger is scrolled to its top, so a scrolled list first scrolls back up and then, in the same gesture, the drawer follows the finger and closes (>100 px or a flick). Touches on `.no-drag`, `[data-no-sheet-drag]` and inputs never drag. Don't put the drawer's `transform`/`transition` in a React `style` (the hook sets them inline); open/close with the `translate-y-0`/`translate-y-full` classes. `CommentDrawer` (header drag also maximizes) and `UserCardModal` (drag up opens the profile) have their own handlers with the same scroll handoff. Covered by `tests/drawerdrag.spec.ts`.
@@ -184,3 +186,8 @@ What the automated tests check for this part of the app, one line per test (`tes
 - A text post is the profile grid's paper card in Likes and in History
 
 <!-- behaviour-checklist:end -->
+
+`tests/phonelook.spec.ts`:
+
+- every drawer is the same glass: share, comments, emojis
+- the composer keeps its own glass

@@ -533,7 +533,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
     // A big screen shows the cover itself behind the header (owner 2026-12-25), also as a column (2026-12-27); not one
     // Bluesky's settings would cover.
     const moderation = useModerationOpts();
-    const cover = (desktop || isColumn) && !hidden && !accountGone ? fullProfile?.bannerUrl ?? user.bannerUrl : undefined;
+    const cover = !hidden && !accountGone ? fullProfile?.bannerUrl ?? user.bannerUrl : undefined;
     const banner = cover && !isBannerCovered(fullProfile ? { ...user, ...fullProfile } : user, moderation) ? cover : undefined;
 
     const renderPost = () => {
@@ -679,7 +679,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
                 {/* Everything below the toolbar follows a pull to refresh (the toolbar stays). */}
                 <div className="relative" style={{ transform: pullTransform(), transition: pullTransitionCss }} {...pullTarget}>
                 {/* The glow starts at the screen's top, behind the bar (this layer starts under it). */}
-                {banner ? <ProfileBanner url={banner} isColumn={isColumn} /> : <ProfileGlow glow={glow} top={-52} height={glowHeight} />}
+                {banner ? <ProfileBanner url={banner} isLow={!desktop} /> : <ProfileGlow glow={glow} top={-52} height={glowHeight} />}
                 {/* Same layout as the profile card (UserCardModal), so opening it from there is seamless. */}
                 <div ref={summaryRef} className="relative z-10 px-[25px] pt-2 pb-6 desk:pt-0 desk:-mt-7 desk:pb-4">
                     {status?.kind === 'suspended' && (

@@ -6,6 +6,9 @@ import React, { useEffect, useState, useRef } from 'react';
 import { useOpeningSlide } from '../../hooks/useOpeningSlide';
 import { Icons } from '../../constants';
 import { Post, User } from '../../types';
+import { useModerationOpts } from '../../hooks/usePreferences';
+import { isBannerCovered } from '../../utils/moderation';
+import ProfileBanner from '../desktop/ProfileBanner';
 import ProfileGlow, { PROFILE_GLOW_HEIGHT, useGlow } from './ProfileGlow';
 import ProfileCardFacts from './ProfileCardFacts';
 import ProfileSummary, { PROFILE_ACTION_BUTTON, PROFILE_ACTION_ICON, profileMainButton } from './ProfileSummary';
@@ -272,6 +275,9 @@ const UserCardModal: React.FC<UserCardModalProps> = ({ user, onClose, onOpenProf
 
     const status = profileStatusOf(internalUser, internalUser?.id === agent.did);
     const glow = useGlow(internalUser, !hidesPosts(status));
+    const moderation = useModerationOpts();
+    // A phone's card turns into the full profile: the cover it will have comes in with it.
+    const cover = !desktop && internalUser?.bannerUrl && !hidesPosts(status) && !isBannerCovered(internalUser, moderation) ? internalUser.bannerUrl : undefined;
     const profileLinks = useProfileLinks(internalUser);
     if (!isRendered || !internalUser) return null;
 
@@ -280,7 +286,11 @@ const UserCardModal: React.FC<UserCardModalProps> = ({ user, onClose, onOpenProf
         : desktop ? (isAnimating ? 'none' : 'translateY(16px) scale(0.97)')
         : `translate3d(0, ${isAnimating ? 0 : 100}%, 0) translateY(${dragOffset}px)`;
 
-    const transitionString = isDragging ? 'none' : desktop ? 'transform 240ms cubic-bezier(0.32, 0.72, 0, 1), opacity 160ms ease-out' : `transform ${ANIMATION_DURATION}ms ${ANIMATION_EASING}, height ${ANIMATION_DURATION}ms ${ANIMATION_EASING}, border-radius ${ANIMATION_DURATION}ms ${ANIMATION_EASING}, background-color 300ms ease`;
+    const transitionString = isDragging ? 'background-color 200ms ease' : desktop ? 'transform 240ms cubic-bezier(0.32, 0.72, 0, 1), opacity 160ms ease-out' : `transform ${ANIMATION_DURATION}ms ${ANIMATION_EASING}, height ${ANIMATION_DURATION}ms ${ANIMATION_EASING}, border-radius ${ANIMATION_DURATION}ms ${ANIMATION_EASING}, background-color 300ms ease`;
+
+    // 0 the card … 1 the full profile.
+    const becoming = isNavigating ? 1 : Math.min(1, Math.max(0, -dragOffset) / Math.max(1, drawerMetricsRef.current.top));
+    const glowTransition = isDragging ? 'none' : `opacity ${ANIMATION_DURATION}ms ${ANIMATION_EASING}`;
 
     // Only the real description: nothing is shown when there is none (owner 2026-12-08).
     // Shown as it is (owner 2026-12-14): links, hashtags and mentions stay in it.
@@ -302,7 +312,8 @@ const UserCardModal: React.FC<UserCardModalProps> = ({ user, onClose, onOpenProf
                     opacity: isLeaving || (desktop && !isAnimating) ? 0 : undefined,
                     height: isNavigating ? '100%' : 'auto',
                     borderRadius: isNavigating ? '0px' : desktop ? '28px' : '35px 35px 0 0',
-                    backgroundColor: isNavigating ? '#000000' : desktop ? undefined : 'rgba(10, 10, 10, 0.95)',
+                    // The drawers' glass; solid as soon as it is pulled up, like what comes under it.
+                    backgroundColor: isNavigating ? '#000000' : desktop ? undefined : dragOffset < 0 ? '#0a0a0a' : 'rgba(10, 10, 10, 0.7)',
                     transition: transitionString
                 }}
                 onTouchStart={handleTouchStart}
@@ -318,15 +329,12 @@ const UserCardModal: React.FC<UserCardModalProps> = ({ user, onClose, onOpenProf
                     style={{ backgroundColor: isNavigating ? '#000000' : '#0a0a0a', transition: 'background-color 300ms ease' }}
                 />
 
-                {/* The full profile's glow (design "T1", owner 2026-12-13): the card has none; it fades in as the card
+                {/* The full profile's cover, or its glow (design "T1", owner 2026-12-13): the card has none; it fades in as the card
                     is dragged up and is complete once the card has become the full profile. */}
                 <div className="absolute inset-x-0 top-0 overflow-hidden pointer-events-none -z-10" style={{ borderRadius: 'inherit', height: glowHeight }}>
-                    <ProfileGlow
-                        glow={glow}
-                        height={glowHeight}
-                        amount={isNavigating ? 1 : Math.max(0, -dragOffset) / Math.max(1, drawerMetricsRef.current.top)}
-                        transition={isDragging ? 'none' : `opacity ${ANIMATION_DURATION}ms ${ANIMATION_EASING}`}
-                    />
+                    {cover
+                        ? <ProfileBanner url={cover} isLow top={0} opacity={becoming} transition={glowTransition} />
+                        : <ProfileGlow glow={glow} height={glowHeight} amount={becoming} transition={glowTransition} />}
                 </div>
 
                 {/* FAKE NAV HEADER: the full profile's top bar (ProfileTab), on the same grid:

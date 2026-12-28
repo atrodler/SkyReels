@@ -125,6 +125,9 @@ test('in a post opened inside Search: the results take its place, and it is sear
   await row(page, 'posts').click();
   await page.locator('[data-search-result="post"] img').first().click();
   const tag = page.locator('.line-clamp-3').getByText('#valley');
+  // Once the post is in its place: looking for a word that still moves, Playwright scrolls the pages by itself, back to Home.
+  await expect(tag).toBeInViewport();
+  await page.waitForTimeout(700);
   await tag.click();
   await expect(row(page, 'posts')).toHaveText('See #valley posts');
   await page.waitForTimeout(500);

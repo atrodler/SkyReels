@@ -510,6 +510,17 @@
 [data-profile-bar][data-glass][class*='backdrop-blur'][class][class][class] { background-color: rgb(10 12 14 / 0.4); }
 [data-profile-bar][data-glass], [data-profile-bar][data-glass] > [data-bar-glow] { border-radius: 0 0 24px 24px; }
 
+/* Every thumbnail has a thin border that makes a dark picture stand out (owner 2026-12-26 on big screens, 2026-12-28 on phones). */
+.desk-tile::after { content: ''; position: absolute; inset: 0; z-index: 20; border: 1px solid rgb(255 255 255 / 0.13); border-radius: inherit; pointer-events: none; }
+/* Its cover is darkened as little as possible (ProfileBanner): the words over it carry their own shadow. */
+[data-profile-banner] ~ * :is([data-profile-name-row] h2, [data-profile-bio]) { text-shadow: 0 1px 3px rgb(0 0 0 / 0.55), 0 0 12px rgb(0 0 0 / 0.35); }
+/* Phones: every drawer is the same glass over the same darkened screen (owner 2026-12-28; before, each had its own, from 60 %
+ * to solid). Not the composer nor its own sheets; the profile card and the comments set theirs in their files. */
+@media (max-width: 767px), (max-height: 559px) {
+  .sheet-place:not([data-phone-pace] *, [data-composer-panel]) > .absolute.inset-0[class*='bg-black'] { background-color: rgb(0 0 0 / 0.6); }
+  .sheet:not([data-composer], [data-phone-pace] *, [data-composer-panel] *, [data-user-card]) { background-color: rgb(10 10 10 / 0.7); border-color: rgb(255 255 255 / 0.1); box-shadow: 0 -10px 40px rgb(0 0 0 / 0.6); backdrop-filter: blur(40px); }
+}
+
 /* The same see-through black for a page or panel that is solid on phones (after the utilities, so it wins there), and a
  * panel that comes in from the side as fast as the page makes room for it. */
 @media (min-width: 768px) and (min-height: 560px) {
@@ -520,8 +531,6 @@
   [data-sidebar][data-over] .desk-glass { background-color: rgb(5 5 6 / 0.8); backdrop-filter: blur(20px); }
   /* A profile, page or column: photos cover most of it, so its glass is clearer to be seen at all (owner 2026-12-28, "B"). */
   [data-side-panel='profile'].column-glass, .profile-glass:not([data-page-column] *) { background-color: rgb(5 5 6 / 0.34); }
-  /* Its cover is darkened as little as possible (ProfileBanner): the words over it carry their own shadow. */
-  [data-profile-banner] ~ * :is([data-profile-name-row] h2, [data-profile-bio]) { text-shadow: 0 1px 3px rgb(0 0 0 / 0.55), 0 0 12px rgb(0 0 0 / 0.35); }
   /* Shorter movements and lighter blurs than on a phone (owner 2026-12-25: nothing may feel slow). The composer keeps its own. */
   :root { --blur-3xl: 24px; --blur-2xl: 20px; }
   [data-phone-pace] { --blur-3xl: 64px; --blur-2xl: 40px; }
@@ -608,7 +617,6 @@
   .desk-tile { opacity: 1; }
   .desk-tile:hover img:not(.scale-110) { transform: none; }
   .desk-tile [class*='drop-shadow'] { filter: none; text-shadow: 0 1px 3px rgb(0 0 0 / 0.8); }
-  .desk-tile::after { content: ''; position: absolute; inset: 0; z-index: 20; border: 1px solid rgb(255 255 255 / 0.13); border-radius: inherit; pointer-events: none; }
   .desk-tile:hover::after { border-color: rgb(255 255 255 / 0.4); box-shadow: inset 0 0 32px rgb(0 0 0 / 0.75); }
   .desk-tile:has([data-tile-playing]) [data-play-sign] { opacity: 0; }
   [data-phone-pace] .duration-300 { transition-duration: 300ms; }

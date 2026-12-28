@@ -5,8 +5,12 @@ import { mockBluesky, ALICE, BOB, mockPost } from './mockBluesky';
 
 const dock = (page: Page, position: number) => page.locator('div[class*="z-[66]"] button').nth(position);
 
-const openProfile = async (page: Page) => {
+/** My profile without a cover: that is where the glow is (owner 2026-12-28, phones show the cover too). */
+const withoutCover = (page: Page) => page.route(/app\.bsky\.actor\.getProfile\b/, (route) => (route.request().method() === 'OPTIONS' || !/alice|testuser1/.test(route.request().url()) ? route.fallback()
+  : route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' }, contentType: 'application/json', body: JSON.stringify({ ...ALICE, banner: undefined }) })));
+const openProfile = async (page: Page, hasCover = true) => {
   await mockBluesky(page);
+  if (!hasCover) await withoutCover(page);
   await page.goto('/');
   await expect(page.getByText('A portrait photo with a caption').first()).toBeVisible();
   await page.waitForLoadState('networkidle');
@@ -101,7 +105,7 @@ const openProfileWithBio = async (page: Page, description: string, more?: () => 
   await page.route(/app\.bsky\.actor\.getProfile\b/, (route) => {
     if (route.request().method() === 'OPTIONS') return route.fallback();
     if (!(new URL(route.request().url()).searchParams.get('actor') ?? '').match(/alice|plc:testuser1/)) return route.fallback();
-    return route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' }, contentType: 'application/json', body: JSON.stringify({ ...ALICE, description, ...(links ? { links } : {}) }) });
+    return route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' }, contentType: 'application/json', body: JSON.stringify({ ...ALICE, banner: undefined, description, ...(links ? { links } : {}) }) });
   });
   await page.goto('/');
   await expect(page.getByText('A portrait photo with a caption').first()).toBeVisible();
@@ -424,8 +428,8 @@ test("Posts shows only the profile's own posts; Reposts shows what they reposted
   await expect(tiles().first()).toContainText('12');
 });
 
-test('the glow: the banner (or photo) behind the header; the bar keeps a strip of it when scrolled', async ({ page }) => {
-  await openProfile(page);
+test('no cover: the glow behind the header; the bar keeps a strip of it when scrolled', async ({ page }) => {
+  await openProfile(page, false);
   const glow = page.locator('[data-profile-glow]').filter({ visible: true }).first();
   await expect(glow).toBeVisible();
   expect((await glow.boundingBox())!.y).toBeLessThanOrEqual(0);
@@ -475,7 +479,7 @@ const glowAndGrid = async (page: Page) => ({
   grid: (await page.locator('[data-profile-tab-content]').boundingBox())!,
 });
 test('the glow: a fixed height reaching into the grid, whatever the description; tiles open', async ({ page }) => {
-  await openProfile(page);
+  await openProfile(page, false);
   const { glow, grid } = await glowAndGrid(page);
   expect(glow.height).toBe(420);
   expect(glow.y + glow.height).toBeGreaterThan(grid.y + 60);
@@ -494,6 +498,7 @@ test('a longer description moves the grid down but not the glow', async ({ page 
 // the grid with a picture (the pinned one first; text posts and reposts skipped), blurred, as four overlapping patches.
 test('the glow mixes the photo with the first 3 posts with a picture, pinned first', async ({ page }) => {
   await mockBluesky(page);
+  await withoutCover(page);
   const pic = (id: string) => ({ $type: 'app.bsky.embed.images#view', images: [{ thumb: `https://img.mock.test/${id}.svg`, fullsize: `https://img.mock.test/${id}.svg`, alt: '', aspectRatio: { width: 1, height: 1 } }] });
   const feed = [
     { post: mockPost('pin', ALICE, 'Pinned.', pic('pinned')), reason: { $type: 'app.bsky.feed.defs#reasonPin' } },

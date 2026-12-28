@@ -939,7 +939,7 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
             <div
                 ref={drawerRef}
                 data-side-panel={desktop ? 'comments' : undefined}
-                className={`${desktop ? 'desk-glass rounded-[28px] border ' : 'w-full md:max-w-md bg-[#121212] rounded-t-[35px] border-t shadow-[0_-10px_50px_rgba(0,0,0,0.8)]'} pointer-events-auto border-white/10 flex flex-col ${desktop ? 'desk-panel' : 'transition-all duration-[400ms] ease-[cubic-bezier(0.32,0.72,0,1)]'} overflow-hidden`}
+                className={`${desktop ? 'desk-glass rounded-[28px] border ' : 'w-full md:max-w-md bg-[#0a0a0a]/70 backdrop-blur-2xl rounded-t-[35px] border-t shadow-[0_-10px_40px_rgba(0,0,0,0.6)]'} pointer-events-auto border-white/10 flex flex-col ${desktop ? 'desk-panel' : 'transition-all duration-[400ms] ease-[cubic-bezier(0.32,0.72,0,1)]'} overflow-hidden`}
                 style={{ transform: currentTransform, height: desktop ? '100%' : targetHeight, contain: 'strict' }}
                 onTouchStart={desktop ? undefined : handleTouchStart}
                 onTouchMove={handleTouchMove}
@@ -947,7 +947,7 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
                 onTouchCancel={() => { dragModeRef.current = null; setIsDragging(false); setDragOffset(0); }}
             >
                 <DropArea onFiles={handlePickFiles} />
-                <div className="drawer-header flex-shrink-0 flex flex-col pt-3 pb-1 desk:pb-3 bg-[#1a1a1a] desk:bg-transparent border-b border-white/5 cursor-grab active:cursor-grabbing desk:cursor-auto z-20">
+                <div className="drawer-header flex-shrink-0 flex flex-col pt-3 pb-1 desk:pb-3 border-b border-white/5 cursor-grab active:cursor-grabbing desk:cursor-auto z-20">
                     <div className="desk:hidden w-10 h-1 bg-white/20 rounded-full mb-3 mx-auto" />
                     <div className="px-5 w-full flex items-center justify-between h-8">
                         <div className="flex items-center gap-3">
@@ -1076,7 +1076,7 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
                     </div>
                 </div>
 
-                <div data-reply-bar className={`px-2.5 py-2 bg-[#0a0a0a] desk:bg-black/20 border-t border-white/5 ${keyboard || desktop ? 'pb-2' : 'pb-8'} flex-shrink-0 z-50`}>
+                <div data-reply-bar className={`px-2.5 py-2 bg-black/20 border-t border-white/5 ${keyboard || desktop ? 'pb-2' : 'pb-8'} flex-shrink-0 z-50`}>
                     {replyingTo && (
                         <div className="mb-2 px-3 py-1.5 bg-blue-600/20 rounded-xl flex items-center justify-between animate-slide-up">
                             <div className="flex items-center gap-2">
