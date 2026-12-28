@@ -107,6 +107,17 @@ test('the first photos glow behind the header, and the content starts below it',
   expect(top).toBeGreaterThanOrEqual(52);
 });
 
+test("Explore's header is the same frosted glass as in the other tabs", async ({ page }) => {
+  await openExplore(page);
+  const look = () => page.locator('[data-explore-header]').evaluate((el) => { const s = getComputedStyle(el); return [s.opacity, s.backgroundColor, s.backdropFilter, s.borderBottomColor]; });
+  const explore = await look();
+  expect(explore[0]).toBe('1');
+  expect(explore[2]).toContain('blur');
+  await page.locator('div[class*="z-[60]"] button').nth(1).click();
+  await page.waitForTimeout(500);
+  expect(await look()).toEqual(explore);
+});
+
 test("a tile's feed label opens that feed's details", async ({ page }) => {
   await openExplore(page);
   await page.locator('[data-explore-source]').nth(2).click();

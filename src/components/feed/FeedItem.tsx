@@ -708,9 +708,9 @@ const FeedItem: React.FC<FeedItemProps> = ({
         // next post's first row used to show as a line under this one, near the
         // timeline. Not clip-path: that made phones repaint the whole post on every
         // frame of the full screen animation, which flickered.
-        <div ref={containerRef} data-active={isActive || undefined} data-paused={isPaused || undefined} data-no-tab-swipe={thread ? true : undefined} {...threadTouch} style={{ containerType: 'size' }} className={`relative w-full h-full ${desktop ? '' : 'snap-start snap-stop-always'} bg-black overflow-hidden flex-shrink-0 will-change-transform`}>
-            <div aria-hidden="true" data-edge className="absolute top-0 left-0 right-0 h-px bg-black z-[80] pointer-events-none" />
-            <div className={`absolute inset-0 z-0 bg-black transition-opacity duration-[500ms] cubic-bezier(0.32, 0.72, 0, 1) ${isFocused ? 'opacity-100' : 'opacity-0'}`} />
+        <div ref={containerRef} data-active={isActive || undefined} data-paused={isPaused || undefined} data-no-tab-swipe={thread ? true : undefined} {...threadTouch} style={{ containerType: 'size' }} className={`relative w-full h-full ${desktop ? '' : 'snap-start snap-stop-always'} bg-black desk:bg-transparent overflow-hidden flex-shrink-0 will-change-transform`}>
+            <div aria-hidden="true" data-edge className="absolute top-0 left-0 right-0 h-px desk:hidden bg-black z-[80] pointer-events-none" />
+            <div className={`absolute inset-0 z-0 bg-black desk:bg-transparent transition-opacity duration-[500ms] cubic-bezier(0.32, 0.72, 0, 1) ${isFocused ? 'opacity-100' : 'opacity-0'}`} />
 
             {isStoryMode && !isFocused && (
                 <>
@@ -723,7 +723,7 @@ const FeedItem: React.FC<FeedItemProps> = ({
             {showTutorial && <SwipeHint />}
 
             <div
-                className={`absolute inset-0 flex items-center justify-center cursor-pointer select-none transition-all duration-[600ms] cubic-bezier(0.32, 0.72, 0, 1) ${isFocused ? 'bg-black' : 'bg-[#050505]'}`}
+                className={`absolute inset-0 flex items-center justify-center cursor-pointer select-none transition-all duration-[600ms] cubic-bezier(0.32, 0.72, 0, 1) ${isFocused ? 'bg-black' : 'bg-[#050505]'} desk:bg-transparent`}
                 {...pressHandlers}
                 onContextMenu={(e) => e.preventDefault()}
             >
@@ -734,7 +734,7 @@ const FeedItem: React.FC<FeedItemProps> = ({
                     {!desktop && <FocusAura kind="behind" style={focusBoxStyle} transition={focusTransition} isFocused={isFocused} />}
 
                     {/* Content Layer */}
-                    <div className={`relative z-10 overflow-hidden bg-black transition-all flex items-center justify-center w-full h-full will-change-[border-radius,box-shadow,transform] ${isBoxed ? 'rounded-[28px] shadow-[0_40px_160px_rgba(0,0,0,1)]' : 'rounded-none shadow-none'}`} style={{ transition: focusTransition }}>
+                    <div className={`relative z-10 overflow-hidden bg-black desk:bg-transparent transition-all flex items-center justify-center w-full h-full will-change-[border-radius,box-shadow,transform] ${isBoxed ? 'rounded-[28px] shadow-[0_40px_160px_rgba(0,0,0,1)]' : 'rounded-none shadow-none'}`} style={{ transition: focusTransition }}>
                         {/* A thread's neighbour posts, beside this one while it slides (only their middle). */}
                         {thread && thread.posts.length > 1 && isActive && ([-1, 1] as const).map((dir) => hasThreadPost(dir) && (
                             <div key={`${thread.posts[threadAt + dir].id}`} aria-hidden="true" data-thread-peek={dir} className="absolute inset-0 flex items-center justify-center pointer-events-none overflow-hidden"

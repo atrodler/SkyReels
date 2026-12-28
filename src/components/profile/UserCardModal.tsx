@@ -8,7 +8,7 @@ import { Icons } from '../../constants';
 import { Post, User } from '../../types';
 import { useModerationOpts } from '../../hooks/usePreferences';
 import { isBannerCovered } from '../../utils/moderation';
-import ProfileBanner from '../desktop/ProfileBanner';
+import ProfileBanner, { useCover } from '../desktop/ProfileBanner';
 import ProfileGlow, { PROFILE_GLOW_HEIGHT, useGlow } from './ProfileGlow';
 import ProfileCardFacts from './ProfileCardFacts';
 import ProfileSummary, { PROFILE_ACTION_BUTTON, PROFILE_ACTION_ICON, profileMainButton } from './ProfileSummary';
@@ -277,7 +277,7 @@ const UserCardModal: React.FC<UserCardModalProps> = ({ user, onClose, onOpenProf
     const glow = useGlow(internalUser, !hidesPosts(status));
     const moderation = useModerationOpts();
     // A phone's card turns into the full profile: the cover it will have comes in with it.
-    const cover = !desktop && internalUser?.bannerUrl && !hidesPosts(status) && !isBannerCovered(internalUser, moderation) ? internalUser.bannerUrl : undefined;
+    const [cover, dropCover] = useCover(!desktop && internalUser?.bannerUrl && !hidesPosts(status) && !isBannerCovered(internalUser, moderation) ? internalUser.bannerUrl : undefined);
     const profileLinks = useProfileLinks(internalUser);
     if (!isRendered || !internalUser) return null;
 
@@ -333,7 +333,7 @@ const UserCardModal: React.FC<UserCardModalProps> = ({ user, onClose, onOpenProf
                     is dragged up and is complete once the card has become the full profile. */}
                 <div className="absolute inset-x-0 top-0 overflow-hidden pointer-events-none -z-10" style={{ borderRadius: 'inherit', height: glowHeight }}>
                     {cover
-                        ? <ProfileBanner url={cover} isLow top={0} opacity={becoming} transition={glowTransition} />
+                        ? <ProfileBanner url={cover} onUnusable={dropCover} isLow top={0} opacity={becoming} transition={glowTransition} />
                         : <ProfileGlow glow={glow} height={glowHeight} amount={becoming} transition={glowTransition} />}
                 </div>
 
@@ -387,7 +387,7 @@ const UserCardModal: React.FC<UserCardModalProps> = ({ user, onClose, onOpenProf
 
                 <div
                     ref={scrollContainerRef}
-                    className={`flex-1 px-[25px] pb-10 pt-2 flex flex-col gap-0 overflow-visible transition-[padding] ease-out ${isNavigating ? 'pt-[35px]' : ''}`}
+                    className={`flex-1 px-[25px] pb-10 desk:pb-[22px] pt-2 flex flex-col gap-0 overflow-visible transition-[padding] ease-out ${isNavigating ? 'pt-[35px]' : ''}`}
                     style={{ transitionDuration: `${ANIMATION_DURATION}ms` }}
                 >
                     <div>

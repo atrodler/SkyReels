@@ -97,11 +97,11 @@ export function useEscapeKey(p: {
                 // 2. Modals and Drawers
                 if (isCreateModalOpen && !beside('composer')) { setCreateModalOpen(false); resume(); return; }
                 if (isCommentDrawerOpen && !beside('comments')) { setCommentDrawerOpen(false); resume(); drawerTriggerRef.current?.focus(); drawerTriggerRef.current = null; return; }
-                if (isShareDrawerOpen) { setShareDrawerOpen(false); setIsPaused(false); drawerTriggerRef.current?.focus(); drawerTriggerRef.current = null; return; }
+                if (isShareDrawerOpen) { setShareDrawerOpen(false); if (!viewingUser) setIsPaused(false); drawerTriggerRef.current?.focus(); drawerTriggerRef.current = null; return; }
                 if (isContextMenuOpen) { setContextMenuOpen(false); setIsPaused(false); drawerTriggerRef.current?.focus(); drawerTriggerRef.current = null; return; }
                 if (isEditProfileOpen) { setIsEditProfileOpen(false); return; }
-                if (isIdentityDetailsOpen) { setIsIdentityDetailsOpen(false); setIsPaused(false); drawerTriggerRef.current?.focus(); drawerTriggerRef.current = null; return; }
-                if (isLinksDrawerOpen) { setIsLinksDrawerOpen(false); setIsPaused(false); drawerTriggerRef.current?.focus(); drawerTriggerRef.current = null; return; }
+                if (isIdentityDetailsOpen) { setIsIdentityDetailsOpen(false); if (!viewingUser) setIsPaused(false); drawerTriggerRef.current?.focus(); drawerTriggerRef.current = null; return; }
+                if (isLinksDrawerOpen) { setIsLinksDrawerOpen(false); if (!viewingUser) setIsPaused(false); drawerTriggerRef.current?.focus(); drawerTriggerRef.current = null; return; }
                 if (isFeedInfoOpen && !viewingUser) { closeFeedInfo(); return; }
                 if (isManageFeedsOpen && !beside('myfeeds')) { setIsManageFeedsOpen(false); resume(); return; }
                 if (isSettingsOpen && !beside('settings')) { setIsSettingsOpen(false); if (!isUserPaused) setIsPaused(false); return; }
@@ -110,7 +110,7 @@ export function useEscapeKey(p: {
                 if (isExploreTopicsOpen) { setIsExploreTopicsOpen(false); return; }
                 if (isFeedsTopicsOpen) { setIsFeedsTopicsOpen(false); return; }
                 if (isProfileMenuOpen) { setIsProfileMenuOpen(false); if (!viewingUser && !isUserPaused) setIsPaused(false); return; }
-                if (isFollowsDrawerOpen) { setIsFollowsDrawerOpen(false); if (!isUserPaused) setIsPaused(false); return; }
+                if (isFollowsDrawerOpen) { setIsFollowsDrawerOpen(false); if (!isUserPaused && !viewingUser) setIsPaused(false); return; }
                 if (isMenuOpen) { setIsMenuOpen(false); setIsPaused(false); return; }
 
                 if (isNotificationsOpen && !beside('notifications')) { setIsNotificationsOpen(false); if (!isUserPaused) setIsPaused(false); return; }

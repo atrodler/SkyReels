@@ -1005,6 +1005,53 @@ test('Edit Profile: a tap on the photo changes it — choose one, move and scale
   expect(state.profileRecord.description).toBe(ALICE.description);
 });
 
+test('Edit Profile: the cover is chosen, moved and scaled in a wide frame, and saved three times as wide as tall; it can be removed', async ({ page }) => {
+  const { default: sharp } = await import('sharp');
+  const png = await sharp({ create: { width: 1600, height: 1000, channels: 3, background: '#3355aa' } }).png().toBuffer();
+  const state = await openEditProfile(page);
+  const uploads = await routeUploads(page);
+  const cover = page.locator('[data-edit-cover]');
+  await cover.click();
+  await expect(page.getByRole('dialog', { name: 'Cover' })).toBeVisible();
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name: 'Choose a photo' }).click()]);
+  await chooser.setFiles({ name: 'cover.png', mimeType: 'image/png', buffer: png });
+  await page.waitForTimeout(300);
+  await expect(page.locator('[data-photo-cropper]')).toHaveCSS('background-color', 'rgb(0, 0, 0)');
+  const frame = (await page.locator('[data-crop-circle]').boundingBox())!;
+  expect(frame.width / frame.height).toBeCloseTo(3, 1);
+  await page.getByRole('button', { name: 'Use', exact: true }).click();
+  await expect(cover.locator('img')).toHaveAttribute('src', /^blob:/);
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByText('Edit Profile', { exact: true })).toBeHidden();
+  expect(uploads).toHaveLength(1);
+  const meta = await sharp(uploads[0].body).metadata();
+  expect(meta.width! / meta.height!).toBeCloseTo(3, 1);
+  expect(state.profileRecord.banner).toEqual(BLOB_REF);
+  // The profile shows it at once.
+  await expect(page.locator('[data-profile-banner] img')).toHaveAttribute('src', /^blob:/);
+  await page.getByRole('button', { name: 'Edit profile' }).click();
+  await page.waitForTimeout(500);
+  await cover.click();
+  await page.getByRole('button', { name: 'Remove cover' }).click();
+  await expect(page.getByRole('button', { name: 'Add a cover' })).toBeVisible();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect.poll(() => state.profileRecord.banner).toBeUndefined();
+});
+
+for (const [what, answer] of [['cannot be loaded', { status: 404, body: '' }], ['is black', { contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="100"><rect width="300" height="100" fill="#040404"/></svg>' }]] as const)
+  test(`a cover that ${what}: the profile has its glow instead of a black header`, async ({ page }) => {
+    const url = 'https://img.mock.test/a-banner.svg';
+    await mockBluesky(page);
+    await page.route(/a-banner\.svg/, (route) => route.fulfill({ headers: { 'access-control-allow-origin': '*' }, ...answer }));
+    await page.route(/app\.bsky\.actor\.getProfile\b/, (route) => (route.request().method() === 'OPTIONS' || !/alice|testuser1/.test(route.request().url()) ? route.fallback()
+      : route.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: { ...ALICE, banner: url } })));
+    await page.goto('/');
+    await expect(page.getByText('A portrait photo with a caption').first()).toBeVisible();
+    await dock(page, 4).click();
+    await expect(page.locator('[data-profile-glow]').filter({ visible: true }).first()).toBeAttached();
+    await expect(page.locator('[data-profile-banner]')).toHaveCount(0);
+  });
+
 test('Edit Profile: "Remove photo" shows the generic picture and Save removes the photo from the profile', async ({ page }) => {
   const state = await openEditProfile(page, (s) => { s.profileRecord = { ...s.profileRecord, avatar: BLOB_REF }; });
   const uploads = await routeUploads(page);
@@ -1023,8 +1070,8 @@ test('Edit Profile is compact: as tall as what it holds, the description grows w
   const vh = page.viewportSize()!.height;
   const drawer = page.locator('[data-edit-content]').locator('xpath=..');
   const d = (await drawer.boundingBox())!;
-  // No links: the drawer is well under half the screen, its bottom at the screen's bottom.
-  expect(d.height).toBeLessThan(vh * 0.5);
+  // No links: the drawer (with its cover since 2026-12-28) is about half the screen, its bottom at the screen's bottom.
+  expect(d.height).toBeLessThan(vh * 0.55);
   expect(Math.round(d.y + d.height)).toBeGreaterThanOrEqual(vh - 1);
   const bio = page.getByLabel('Description');
   const h1 = (await bio.boundingBox())!.height;

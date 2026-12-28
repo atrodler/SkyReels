@@ -144,6 +144,19 @@ const IdentityDetailsDrawer: React.FC<IdentityDetailsDrawerProps> = ({ isOpen, o
     }, [isOpen]);
     useOpeningSlide(isOpen && isRendered, isAnimating, setIsAnimating);
     useSheetDrag(drawerRef, isRendered && !!user, onClose);
+    // "What is this?" closes with a click anywhere outside it, and that click does nothing else (owner 2026-12-28).
+    const aboutRef = useRef<HTMLDivElement>(null);
+    useEffect(() => {
+        if (!showAbout) return;
+        const onClick = (e: MouseEvent) => {
+            if (aboutRef.current?.contains(e.target as Node)) return;
+            e.preventDefault();
+            e.stopPropagation();
+            setShowAbout(false);
+        };
+        document.addEventListener('click', onClick, true);
+        return () => document.removeEventListener('click', onClick, true);
+    }, [showAbout]);
     const identity = useIdentity(user, isOpen);
     const givenBy = useHandleServer(identity.handle, isOpen ? user?.id : undefined);
 
@@ -310,9 +323,10 @@ const IdentityDetailsDrawer: React.FC<IdentityDetailsDrawerProps> = ({ isOpen, o
                 </div>
 
                 {/* Footer: when it was checked, and what all this is */}
-                <div className="relative mx-6 mb-4 border-t border-white/5 flex items-center justify-between flex-shrink-0 text-[11.5px] font-semibold">
+                <div className="relative mx-6 mb-4 desk:mb-0 border-t border-white/5 flex items-center justify-between flex-shrink-0 text-[11.5px] font-semibold">
                     <div
                         inert={!showAbout}
+                        ref={aboutRef}
                         className={`absolute bottom-[48px] -left-1 -right-1 bg-[#1a1a1a] border border-white/10 rounded-2xl p-4 shadow-2xl transition-all duration-300 origin-bottom ${showAbout ? 'opacity-100 scale-100 translate-y-0' : 'opacity-0 scale-95 translate-y-4 pointer-events-none'}`}
                     >
                         <div className="flex items-start gap-3">
@@ -339,7 +353,7 @@ const IdentityDetailsDrawer: React.FC<IdentityDetailsDrawerProps> = ({ isOpen, o
                         <span>{checkedText}</span>
                         <Icons.RefreshCw size={12} strokeWidth={2.5} className={`ml-0.5 text-gray-400 ${isChecking ? 'animate-spin' : ''}`} />
                     </button>
-                    <button onClick={() => setShowAbout(!showAbout)} aria-expanded={showAbout} className="h-11 flex items-center gap-1.5 text-gray-400">
+                    <button onClick={() => setShowAbout(true)} aria-expanded={showAbout} className="h-11 flex items-center gap-1.5 text-gray-400">
                         What is this? <Icons.Info size={12} />
                     </button>
                 </div>

@@ -56,7 +56,8 @@ const GlobalModals: React.FC = () => {
 
    const commonClose = (stateSetter: (val: boolean) => void) => {
       stateSetter(false);
-      if (!isUserPaused) setIsPaused(false);
+      // The profile card still open under it: the post goes on waiting (owner 2026-12-28).
+      if (!isUserPaused && !viewingUser) setIsPaused(false);
    };
 
    return (

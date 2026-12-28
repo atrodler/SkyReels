@@ -413,6 +413,9 @@ test('the pinned feeds dropdown is as wide as its longest name, 240 px at least,
     await expect(menu.getByRole('option')).toHaveCount(names.length);
     await page.waitForTimeout(500);
     const box = (await menu.boundingBox())!;
+    // Always the same gap under the pill (owner 2026-12-28).
+    const under = (await pill(page).boundingBox())!;
+    expect(Math.round(box.y - under.y - under.height)).toBe(8);
     const vw = page.viewportSize()!.width;
     const name = menu.getByRole('option').last().locator('div.truncate');
     return { width: box.width, centre: box.x + box.width / 2, vw, x: box.x, cut: await name.evaluate((el) => el.scrollWidth > el.clientWidth) };

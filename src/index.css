@@ -482,6 +482,11 @@
   /* The words keep their final size while the card around them changes shape: it only uncovers them. */
   .post-text { position: relative; flex-shrink: 0; width: var(--text-w); height: var(--text-h); }
   .post-card { left: var(--x); top: var(--y); width: var(--w); height: var(--h); }
+  /* The one black behind the photo, a pixel smaller than the card: each black layer as big as the card left a dark edge
+   * around its round corners (FeedItem's own ones are clear here, owner 2026-12-28). */
+  .post-card::before { content: ''; position: absolute; inset: 1px; border-radius: 27px; background: #000; }
+  /* On whole pixels: between two, the browser drew its border broken at the corners and a dark line over the photo (owner 2026-12-28). */
+  @supports (width: round(1.5px, 1px)) { .post-card { left: round(var(--x), 1px); top: round(var(--y), 1px); width: round(var(--w), 1px); height: round(var(--h), 1px); } }
   .post-side { left: calc(var(--x) + var(--w) + 6px); top: var(--col-y); height: var(--col); }
   .post-arrow { top: var(--arrow-y); }
   .post-arrow-left { left: max(4px, var(--x) - 42px); }

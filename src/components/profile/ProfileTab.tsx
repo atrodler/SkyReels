@@ -1,7 +1,7 @@
 import { isAutomated, tickOf } from '../../utils/verification';
 import { readMoreOpened, setOpenedList, useOpenedList } from '../../utils/openedList';
 import { useModerationOpts } from '../../hooks/usePreferences';
-import ProfileBanner from '../desktop/ProfileBanner';
+import ProfileBanner, { useCover } from '../desktop/ProfileBanner';
 import { isBannerCovered } from '../../utils/moderation';
 import React, { useContext, useState, useEffect, useRef, useLayoutEffect, useImperativeHandle } from 'react';
 import { followLabel } from '../../utils/followLabel';
@@ -528,13 +528,13 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
 
     // A hook: before the early return for an open post.
     const profileLinks = useProfileLinks(fullProfile?.profileLinks ? { ...user, profileLinks: fullProfile.profileLinks } : user);
-    const glow = useGlow(accountGone ? { ...user, bannerUrl: undefined, avatarUrl: DEFAULT_AVATAR } : fullProfile ? { ...user, bannerUrl: fullProfile.bannerUrl ?? user.bannerUrl, avatarUrl: fullProfile.avatarUrl || user.avatarUrl } : user, !hidden);
+    const glow = useGlow(accountGone ? { ...user, avatarUrl: DEFAULT_AVATAR } : fullProfile ? { ...user, avatarUrl: fullProfile.avatarUrl || user.avatarUrl } : user, !hidden);
     const accent = useProfileAccent(user);
     // A big screen shows the cover itself behind the header (owner 2026-12-25), also as a column (2026-12-27); not one
     // Bluesky's settings would cover.
     const moderation = useModerationOpts();
-    const cover = !hidden && !accountGone ? fullProfile?.bannerUrl ?? user.bannerUrl : undefined;
-    const banner = cover && !isBannerCovered(fullProfile ? { ...user, ...fullProfile } : user, moderation) ? cover : undefined;
+    const cover = !hidden && !accountGone ? (fullProfile ?? user).bannerUrl : undefined;
+    const [banner, dropCover] = useCover(cover && !isBannerCovered(fullProfile ? { ...user, ...fullProfile } : user, moderation) ? cover : undefined);
 
     const renderPost = () => {
         if (!selectedPost) return null;
@@ -679,7 +679,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
                 {/* Everything below the toolbar follows a pull to refresh (the toolbar stays). */}
                 <div className="relative" style={{ transform: pullTransform(), transition: pullTransitionCss }} {...pullTarget}>
                 {/* The glow starts at the screen's top, behind the bar (this layer starts under it). */}
-                {banner ? <ProfileBanner url={banner} isLow={!desktop} /> : <ProfileGlow glow={glow} top={-52} height={glowHeight} />}
+                {banner ? <ProfileBanner url={banner} onUnusable={dropCover} isLow={!desktop} /> : <ProfileGlow glow={glow} top={-52} height={glowHeight} />}
                 {/* Same layout as the profile card (UserCardModal), so opening it from there is seamless. */}
                 <div ref={summaryRef} className="relative z-10 px-[25px] pt-2 pb-6 desk:pt-0 desk:-mt-7 desk:pb-4">
                     {status?.kind === 'suspended' && (

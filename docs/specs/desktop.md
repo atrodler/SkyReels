@@ -94,6 +94,7 @@ Sixth round (owner 2026-12-27):
 - **Open comments follow the post on screen** (300 ms after it changes); on a page with no post they stay with the last one's (41). They are one back step, whatever posts were seen meanwhile.
 - **Drawers** (owner 2026-12-27): every one that isn't a column (post menu, Share, the profile card, starter packs, the composer, Settings, emojis, GIFs, My feeds…) is the phone's 448 px sheet **in the exact middle of the window**, round on its four corners (28 px) and **without the line at its top**; it can't be dragged closed with a finger. It appears there (closer and clearer) instead of coming from below. A new drawer needs three classes: `sheet-place` on its outer box, `sheet` on the sheet, `sheet-grip` on the line (rules in `src/index.css`, only for big screens). A drawer opened from the composer or the comments (emojis, GIFs, ALT…) is drawn on the whole window too, also when these are a column, and Escape closes only it (`components/shared/onWindow.ts`).
 - **What a drawer in the middle looks like** (owner 2026-12-28): **everything behind it is blurred** (its veil: black 60 %, 20 px blur, over the whole window, the menu and columns too; the composer's veil keeps its lighter dark) and **every sheet has the same background, feed details'**: `rgb(10 10 10 / 0.7)`, border `white/10`, one shadow. All in `src/index.css`: the sheet itself doesn't blur (the veil already did), so there is one blur per drawer. Not the composer. Solid pieces inside a sheet are not wanted.
+- **The same room above and below** (owner 2026-12-28): a drawer as tall as what it holds leaves the same space over its first thing and under its last one (`desk:pb-…` in each; a phone keeps its bigger bottom, for the finger and the safe area). My feeds is only as tall as its list. Checked for each in `sheets.spec.ts` (`FITS`).
 - **The emoji drawer** has its glass header and names again (solid from 2026-12-26 to 2026-12-28); the names stick right under the header. Its sheet must not become a group of its own (`will-change: opacity`, a filter): the sharp emojis would show through the glass.
 - **Settings**: what scrolls is a round box (18 px) with 12 px around it, also as a column.
 - **The menu's group names** (Personal, Discover, Library): a line at each side, the right one up to the same margin as the left one, both at the middle of the word.
@@ -106,6 +107,8 @@ Sixth round (owner 2026-12-27):
 - The post's buttons are at its right, and above them the two arrows. A carousel or thread has ‹ › outside, › in that same column (`--arrow-y`); the buttons are in the same place with or without them. Where there is no room at both sides the card moves left.
 - **Mouse wheel: one notch, one post** (a trackpad's long push also counts as one). **Keys:** ↓ ↑ post, ← → photo of a carousel or post of a thread, space play / pause, M sound, F full screen, Escape closes what is open.
 - Over the card: only the dots of a carousel or thread, and the phone's own controls, and a full screen button that shows under the mouse.
+
+- **Its round corners** (owner 2026-12-28): the card sits on whole pixels (`round()` in `.post-card`) and has one black background, 1 px smaller than itself (`.post-card::before`); FeedItem's own black layers are clear on big screens. As big as the card, each left a dark edge around the corners; between two pixels, the thin border was drawn broken.
 
 ## Side mode
 
@@ -296,6 +299,7 @@ The owner: "cualquier elemento (excepto menú principal y posts)" can be a colum
 - drawers of a post, the menu and the composer are in the middle of the window, without a line
 - the drawers opened from the composer or the comments are there too, also when these are a column
 - so are the ones of the pages: a profile, Messages, Discover, a report
+- (in the three above) a drawer as tall as what it holds has the same room above and below it
 - the emoji drawer: its header and names are glass, and the names touch the header while scrolling
 - Settings: what scrolls ends round, with a margin
 - the menu: the line of a group goes on after its name, to the same margin, at the middle of the name

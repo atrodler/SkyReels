@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Locator, type Page } from '@playwright/test';
 import { mockBluesky } from './mockBluesky';
 
 // Big screens (docs/specs/desktop.md, *Drawers*): every drawer that isn't a column is in the middle of the window, without
@@ -14,6 +14,24 @@ const openApp = async (page: Page) => {
   await expect(post(page).getByText('A portrait photo with a caption')).toBeVisible();
   await page.waitForTimeout(1200);
 };
+/** Drawers as tall as what they hold (the others are lists that scroll). */
+const FITS = ['post-menu', 'share', 'profile-card', 'accounts', 'my-feeds', 'identity', 'profile-menu', 'edit-profile', 'feed-details', 'report'];
+/** The room above the first thing and under the last one of a drawer (what is as wide as the drawer doesn't count). */
+const margins = (sheet: Locator) => sheet.evaluate((el) => {
+  const box = el.getBoundingClientRect();
+  let top = Infinity, bottom = -Infinity;
+  for (const e of el.querySelectorAll<HTMLElement>('*')) {
+    let r = e.getBoundingClientRect();
+    const s = getComputedStyle(e);
+    if (!r.width || !r.height || r.width > box.width - 6 || s.visibility === 'hidden' || !e.checkVisibility({ opacityProperty: true })) continue;
+    const text = [...e.childNodes].find((n) => n.nodeType === 3 && n.textContent!.trim());
+    const boxed = /^(IMG|svg|INPUT|TEXTAREA)$/.test(e.tagName) || !/, 0\)$/.test(s.backgroundColor) || (parseFloat(s.borderTopWidth) > 0 && parseFloat(s.borderBottomWidth) > 0);
+    if (!boxed && text) { const line = document.createRange(); line.selectNode(text); r = line.getBoundingClientRect(); }
+    if ((!boxed && !text) || e.closest('[inert]')) continue;
+    top = Math.min(top, r.top); bottom = Math.max(bottom, r.bottom);
+  }
+  return { top: Math.round(top - box.top), bottom: Math.round(box.bottom - bottom) };
+});
 /** The drawer on top is in the middle of the window, whole, with no line; then Escape closes it. */
 const isCentred = async (page: Page, name: string, close = true) => {
   const sheet = page.locator('.sheet-place:not([data-side-panel]) .sheet').last();
@@ -25,6 +43,8 @@ const isCentred = async (page: Page, name: string, close = true) => {
   expect(b.y, name).toBeGreaterThan(15);
   await expect(sheet.locator('.sheet-grip').filter({ visible: true }), name).toHaveCount(0);
   expect(await sheet.evaluate((el) => getComputedStyle(el).borderBottomLeftRadius), name).toBe('28px');
+  // One as tall as what it holds has the same room above and below it (owner 2026-12-28).
+  if (FITS.includes(name)) { const room = await margins(sheet); expect(Math.abs(room.top - room.bottom), `${name}: ${JSON.stringify(room)}`).toBeLessThanOrEqual(3); }
   if (process.env.SHOTS) { await page.waitForTimeout(600); await page.screenshot({ path: `${process.env.SHOTS}/${name}.png` }); }
   // The same see-through dark in all of them (the composer has its own), over one veil that blurs the whole window.
   const look = await sheet.evaluate((el) => {

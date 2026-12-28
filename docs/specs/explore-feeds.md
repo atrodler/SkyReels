@@ -69,6 +69,7 @@ What the automated tests check for this part of the app, one line per test (`tes
 - The topics list pins topics to the bar and chooses what Mix reads; back closes it
 - Only as many topics as fit can be pinned
 - The first photos glow behind the header, and the content starts below it
+- Explore's header is the same frosted glass as in the other tabs (phones and desktop, owner 2026-12-28; it was clear)
 - On a phone the header and the bands of Feeds are frosted glass, from edge to edge
 - A tile's feed label opens that feed's details
 - Posts the account would hide or cover are left out of Explore
@@ -92,6 +93,7 @@ What the automated tests check for this part of the app, one line per test (`tes
 - My Feeds: a feed unpinned there is stored on Bluesky and stays unpinned when the app opens again
 - The pinned feeds dropdown grows with the pinned feeds and stops above the dock
 - The pinned feeds dropdown is as wide as its longest name, 240 px at least, within the screen
+- The pinned feeds dropdown hangs 8 px under the pill, always (it was `fixed` and moved when the pill went out of focus, owner 2026-12-28)
 - My Feeds: Following first, above Pinned; opens it and shows its info, nothing to edit
 - Feed rules: an empty text pattern is not listed; a pattern that is not words is shown as it is
 - My Feeds → Manage: the grip drags at once, the row keeps its size and stays in its group; pinning keeps the view

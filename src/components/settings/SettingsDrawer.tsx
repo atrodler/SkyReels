@@ -798,7 +798,7 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
             >
                 {/* Sticky Header */}
                 <div className="flex-shrink-0 pt-2.5 pb-2 px-4 z-20 border-b border-white/5 rounded-t-[36px]">
-                    <div data-sheet-grip className="sheet-grip w-10 h-1 bg-white/20 rounded-full mx-auto mb-3" />
+                    <div data-sheet-grip className="sheet-grip desk:!hidden w-10 h-1 bg-white/20 rounded-full mx-auto mb-3" />
 
                     {desktop ? (
                         // Equal sides, so the title is always centred; the same buttons as the other drawers (owner 2026-12-27).

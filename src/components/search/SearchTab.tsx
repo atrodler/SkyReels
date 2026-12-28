@@ -862,7 +862,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
         return mixResults(foundUsers, posts, searchResults.feeds);
     }, [foundUsers, searchResults.feeds, foundPosts, searchCategory]);
 
-    const isTransparentHeader = activeTab === 'EXPLORE' && !isSearchMode;
+    const isGlowShown = activeTab === 'EXPLORE' && !isSearchMode;
 
     // overflow: clip, not just hidden: a hidden box can still be scrolled sideways (a tap on a filter left the whole page 115 px off).
     return (
@@ -870,7 +870,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
             <div className={`absolute top-0 left-0 right-0 z-[60] h-[52px] flex items-start pt-[7px] justify-center pointer-events-none px-[57px] desk:px-4 desk:gap-3 transition-opacity duration-300 ${isFullScreen ? 'opacity-0' : 'opacity-100'}`}>
                 {/* Glass like the full profile's header: the page scrolls under it (owner 2026-12-09); the
                     panes' scroll-padding keeps what is scrolled into view below it and their sticky headers. */}
-                <div data-explore-header className={`absolute inset-0 bg-[#0a0a0a]/60 backdrop-blur-xl border-b border-white/5 transition-all duration-300 pointer-events-auto ${isTransparentHeader ? 'opacity-0 !border-transparent pointer-events-none' : 'opacity-100'}`} />
+                <div data-explore-header className="absolute inset-0 bg-[#0a0a0a]/60 backdrop-blur-xl border-b border-white/5 pointer-events-auto" />
                 {desktop && (
                     <div className="pointer-events-auto relative z-10 flex-shrink-0">
                         <SegmentTabs label="Discover" active={isSearchMode ? '' : activeTab} onChange={(id) => { if (isSearchMode) closeSearch(); if (!isSearchMode || id !== activeTab) handleTabClick(id as SubTab); }}
@@ -967,8 +967,8 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                 {!desktop && <ExploreGlow
                     ref={exploreGlowRef}
                     posts={gridPosts}
-                    visible={isTransparentHeader && !exploreError}
-                    style={{ transform: isTransparentHeader ? pullTransform() : undefined, transition: `opacity 300ms, ${pullTransitionCss}` }}
+                    visible={isGlowShown && !exploreError}
+                    style={{ transform: isGlowShown ? pullTransform() : undefined, transition: `opacity 300ms, ${pullTransitionCss}` }}
                     pullTarget={pullTarget}
                 />}
                 <div 

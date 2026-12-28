@@ -109,3 +109,19 @@ test('"What is this?" explains the network and links to the public record', asyn
   await expect(page.getByText('An open network')).toBeVisible();
   await expect(page.getByRole('link', { name: 'See the public record' })).toHaveAttribute('href', `https://web.plc.directory/did/${ALICE.did}`);
 });
+
+test('the "What is this?" box closes with a click anywhere outside it, and the drawer stays', async ({ page }) => {
+  await open(page);
+  const box = page.getByText('An open network');
+  for (const outside of [() => page.getByText('Network Identity').click(), () => page.getByRole('button', { name: 'What is this?' }).click(), () => page.mouse.click(8, 8)]) {
+    await page.getByRole('button', { name: 'What is this?' }).click();
+    await expect(box).toBeVisible();
+    // Inside: it stays.
+    await box.click();
+    await expect(box.locator('xpath=ancestor::*[@inert]')).toHaveCount(0);
+    await outside();
+    await expect(box.locator('xpath=ancestor::*[@inert]')).toHaveCount(1);
+    await expect(row(page, PDS)).toBeInViewport();
+    await page.waitForTimeout(350);
+  }
+});
