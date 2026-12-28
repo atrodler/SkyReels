@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { openTranslation } from '../../utils/translate';
+import { createPortal } from 'react-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { useOpeningSlide } from '../../hooks/useOpeningSlide';
 import { useSheetDrag } from '../../hooks/useSheetDrag';
@@ -17,6 +18,7 @@ import { usePreferencesMutation } from '../../hooks/usePreferences';
 import { useStoreSetters } from '../../store/useAppStore';
 import { KEY_AUTHOR_FEED } from '../../hooks/queryKeys';
 import { notify } from '../../services/notices';
+import { useBigScreen } from '../../utils/desktop';
 
 /*
  * The ⋯ menu of a reply in the comments drawer (design round 2, owner 2026-12-08,
@@ -84,6 +86,8 @@ const HANDLE = 'text-zinc-400';
 
 const ReplyMenu: React.FC<ReplyMenuProps> = ({ comment: commentProp, root, isHiddenForEveryone, threadMuted, onThreadMuted, onClose, onChange, onBookmarked }) => {
     const isOpen = !!commentProp;
+    /** Big screens: over the whole window, not only the comments' column (its edges and the other column stayed sharp, owner 2026-12-29). */
+    const big = useBigScreen();
     const [comment, setComment] = useState<Comment | null>(commentProp);
     const [isRendered, setIsRendered] = useState(false);
     const [isAnimating, setIsAnimating] = useState(false);
@@ -331,7 +335,7 @@ const ReplyMenu: React.FC<ReplyMenuProps> = ({ comment: commentProp, root, isHid
         </div>
     );
 
-    return (
+    const menu = (
         <div className="sheet-place absolute inset-0 z-[300] flex items-end justify-center pointer-events-none">
             <div className={`absolute inset-0 bg-black/60 backdrop-blur-sm pointer-events-auto transition-opacity duration-[400ms] ${isAnimating ? 'opacity-100' : 'opacity-0'}`} onClick={onClose} />
             <div
@@ -349,6 +353,7 @@ const ReplyMenu: React.FC<ReplyMenuProps> = ({ comment: commentProp, root, isHid
             </div>
         </div>
     );
+    return big ? createPortal(menu, document.body) : menu;
 };
 
 export default ReplyMenu;

@@ -13,7 +13,9 @@ const BESIDE = '(min-width: 1000px)';
 /** Wide enough for two columns at the right at once, with the page at its narrowest and the menu in icons (the sizes in
  *  components/desktop/layout.ts: 88 + 440 + 2 × 350 + the gaps). */
 const TWO = '(min-width: 1252px)';
-/** The same with the menu's names; narrower, it keeps to its icons while there are two. */
+/** A big one: two at once always. On a smaller one, only beside a pinned one (owner 2026-12-29). */
+const TWO_ALWAYS = '(min-width: 1700px)';
+/** The same as TWO with the menu's names; narrower, it keeps to its icons while there are two. */
 const TWO_ROOMY = '(min-width: 1420px)';
 
 /** One of each for the whole app: every post, row and button asks, on every draw. */
@@ -39,6 +41,7 @@ export const useBigScreen = () => useMedia(DESKTOP);
 export const useDesktop = () => { const column = useContext(PageColumn); return useBigScreen() && !column; };
 export const useRoomy = () => useMedia(ROOMY);
 export const useTwoColumns = () => useMedia(TWO);
+export const useTwoAlways = () => useMedia(TWO_ALWAYS);
 export const useRoomyWithTwo = () => useMedia(TWO_ROOMY);
 export const usePanelBeside = () => useMedia(BESIDE);
 

@@ -571,8 +571,6 @@
   [class*='rounded-t-['][class*='backdrop-blur']:not([data-phone-pace] *) { backdrop-filter: blur(40px); }
   .bg-white\/\[0\.07\][class*='backdrop-blur']:not([data-phone-pace] *) { background-color: rgb(28 31 35 / 0.96); }
   .hover\:bg-white\/10[class*='backdrop-blur']:not([data-phone-pace] *):hover { background-color: rgb(42 46 51 / 0.95); }
-  /* A comment's photo or video has the whole window: no edge to drag over it (MediaViewer). */
-  [data-viewing] [data-column-handle] { display: none; }
   /* A drawer in side mode (utils/sideMode.ts): the same drawer in the column at the right. What it opens over itself (the
    * composer's own sheets) stays inside it. */
   /* Two at once: the second one, beside the page, has its own width and leaves room for the first (useDesktopFrame). */

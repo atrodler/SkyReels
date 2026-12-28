@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { loadHls } from '../../utils/loadHls';
 import { watchEndStall } from '../../utils/endStall';
 import { useDesktop } from '../../utils/desktop';
@@ -226,8 +227,8 @@ export const MediaViewer: React.FC<MediaViewerProps> = ({ media, index: startInd
     const closeRef = useRef<() => void>(() => {});
 
     useEffect(() => { requestAnimationFrame(() => setVisible(true)); }, []);
-    // Big screens (owner 2026-12-26): as big as the window lets it be, whatever its own size. The edges of the columns
-    // hide meanwhile (`data-viewing`, src/index.css).
+    // Big screens (owner 2026-12-26): as big as the window lets it be, whatever its own size, and over all of it: the
+    // columns and their edges too (Share, opened from it, goes over it).
     const desktop = useDesktop();
     const [shapes, setShapes] = useState<Record<number, { ratio: number; widest?: number }>>({});
     const setShape = (i: number, ratio: number, widest?: number) => setShapes((s) => ({ ...s, [i]: { ratio, widest } }));
@@ -235,11 +236,6 @@ export const MediaViewer: React.FC<MediaViewerProps> = ({ media, index: startInd
         const ratio = shapes[i]?.ratio ?? media[i].aspectRatio;
         return desktop && ratio ? { width: `min(100cqw, calc(100cqh * ${ratio}), ${shapes[i]?.widest ?? 9999}px)`, aspectRatio: ratio } : undefined;
     };
-    useEffect(() => {
-        const root = document.documentElement;
-        root.setAttribute('data-viewing', '');
-        return () => root.removeAttribute('data-viewing');
-    }, []);
     useEffect(() => {
         const onKey = (e: KeyboardEvent) => {
             if (e.key === 'Escape') { e.stopImmediatePropagation(); closeRef.current(); return; }
@@ -318,9 +314,9 @@ export const MediaViewer: React.FC<MediaViewerProps> = ({ media, index: startInd
         }
     };
 
-    return (
+    const viewer = (
         <div data-media-viewer role="dialog" aria-modal="true" aria-label="Media viewer"
-            className="absolute inset-0 z-[1000] flex justify-center pointer-events-auto overflow-hidden" onClick={close}>
+            className={`absolute inset-0 ${desktop ? 'z-[200]' : 'z-[1000]'} flex justify-center pointer-events-auto overflow-hidden`} onClick={close}>
             <div className={`absolute inset-0 bg-black/95 transition-opacity duration-300 ${visible ? 'opacity-100' : 'opacity-0'}`} />
             <div className={`relative w-full ${desktop ? '' : 'md:max-w-md'} h-full flex flex-col transition-opacity duration-300 ${visible ? 'opacity-100' : 'opacity-0'}`}>
                 <div className="flex-shrink-0 h-[76px] flex items-center justify-between px-5 pt-[env(safe-area-inset-top)]">
@@ -381,4 +377,5 @@ export const MediaViewer: React.FC<MediaViewerProps> = ({ media, index: startInd
             </div>
         </div>
     );
+    return desktop ? createPortal(viewer, document.body) : viewer;
 };

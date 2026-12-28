@@ -963,7 +963,7 @@ test('adding an account: the sign-in has the whole window, only an X; it goes ba
   await expect(row(page, 'explore')).toHaveAttribute('aria-current', 'page');
 });
 
-test('a photo opened from the comments is as big as the window allows, with no edge to drag over it', async ({ page }) => {
+test('a photo opened from the comments is as big as the window allows; it and a reply\'s menu cover the columns and their edges', async ({ page }) => {
   await mockBluesky(page, { trueShapes: true });
   const answer = mockPost('answer', BOB, 'Look at this', { $type: 'app.bsky.embed.images#view', images: [1, 2].map(() => ({ thumb: 'https://img.mock.test/landscape.svg', fullsize: 'https://img.mock.test/landscape.svg', alt: '', aspectRatio: { width: 1600, height: 900 } })) });
   const root = mockPost('portrait', BOB, 'A portrait photo with a caption');
@@ -975,6 +975,23 @@ test('a photo opened from the comments is as big as the window allows, with no e
   await openComments(page);
   const edge = page.locator('[data-column-handle]').first();
   await expect(edge).toBeVisible();
+  // Another column beside it: what is opened from the comments covers everything, the edges and that one too (owner 2026-12-29).
+  await edge.locator('[data-column-pin]').press('Enter');
+  await row(page, 'notifications').click();
+  await expect(page.locator('[data-column-handle].absolute')).toHaveCount(2);
+  await page.waitForTimeout(400);
+  const uncovered = (selector: string) => page.evaluate((sel) => {
+    const boxes = [...document.querySelectorAll('[data-column-handle].absolute, [data-side-panel], [data-sidebar]')].map((el) => el.getBoundingClientRect()).filter((r) => r.width);
+    return boxes.filter((r) => !document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest(sel)).length;
+  }, selector);
+  await page.locator('[data-comment]').first().getByRole('button', { name: 'More options' }).click();
+  await expect(page.locator('[data-reply-menu]')).toBeVisible();
+  await page.waitForTimeout(500);
+  expect(await uncovered('.sheet-place:has([data-reply-menu])')).toBe(0);
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/reply-menu.png` });
+  await page.keyboard.press('Escape');
+  await expect(page.locator('[data-reply-menu]')).toHaveCount(0);
+  await expect(panel(page)).toBeVisible();
   await page.locator('[data-reply-thumb]').first().click();
   const viewer = page.locator('[data-media-viewer]');
   const photo = viewer.locator('img').first();
@@ -982,7 +999,7 @@ test('a photo opened from the comments is as big as the window allows, with no e
   const b = (await photo.boundingBox())!;
   expect(b.width / b.height).toBeCloseTo(16 / 9, 1);
   expect(b.y + b.height).toBeLessThan(860);
-  await expect(edge).toBeHidden();
+  expect(await uncovered('[data-media-viewer]')).toBe(0);
   // The arrows change its photo, not the post behind.
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('ArrowRight');

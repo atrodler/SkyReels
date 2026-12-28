@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { usePlayback, useStoreSetters, useUIState } from '../store/useAppStore';
-import { getPostOnScreen, useDesktop, usePanelBeside, usePostOnScreen, useRoomy, useRoomyWithTwo, useTwoColumns } from '../utils/desktop';
+import { getPostOnScreen, useDesktop, usePanelBeside, usePostOnScreen, useRoomy, useRoomyWithTwo, useTwoAlways, useTwoColumns } from '../utils/desktop';
 import { useSideModes, type SidePage } from '../utils/sideMode';
 import { hasPlace, placeColumns, type ColumnId, type Slot } from '../utils/columnSlots';
 import { isColumnWriting, lastColumnUse, markColumnUse, setOpenColumns } from '../utils/escapeOrder';
@@ -62,7 +62,11 @@ export function useDesktopFrame({ pagerRef, page }: { pagerRef: RefObject<HTMLDi
     ];
     const open = columns.filter(([, isOpen]) => desktop && isOpen).map(([id]) => id);
     const openNow = open.join();
-    const room = useTwoColumns() ? 2 : 1;
+    // The page and one column on a small screen; one more only when a column was pinned there (owner 2026-12-29).
+    const fitsSecond = useTwoColumns(), twoAlways = useTwoAlways();
+    const room = twoAlways || (fitsSecond && open.some((id) => pinned.has(id))) ? 2 : 1;
+    /** How many the window alone allows: only its changes put one away for a while. */
+    const windowRoom = twoAlways ? 2 : fitsSecond ? 1.5 : 1;
     // Worked out while drawing, so a column never shows first in another place.
     const [places, setPlaces] = useState<{ openNow: string; open: ColumnId[]; room: 1 | 2; slots: Slot[] }>({ openNow: '', open: [], room, slots: [] });
     let { slots } = places;
@@ -71,7 +75,7 @@ export function useDesktopFrame({ pagerRef, page }: { pagerRef: RefObject<HTMLDi
         setPlaces({ openNow, open, room, slots });
     }
     const openBefore = useRef(open);
-    const roomBefore = useRef(room);
+    const roomBefore = useRef(windowRoom);
     /** Put away because the window got narrower: it comes back with the room. */
     const parked = useRef<ColumnId | null>(null);
     useEffect(() => {
@@ -80,12 +84,11 @@ export function useDesktopFrame({ pagerRef, page }: { pagerRef: RefObject<HTMLDi
         opened.forEach(markColumnUse);
         const gone = columns.filter(([id, isOpen]) => isOpen && open.includes(id) && !slots.some((c) => c.id === id));
         gone.forEach(([, , setOpen]) => setOpen(false));
-        if (room < roomBefore.current) parked.current = gone[0]?.[0] ?? null;
-        else if (room > roomBefore.current && parked.current) {
-            if (slots.length < room) columns.find(([id]) => id === parked.current)?.[2](true);
-            parked.current = null;
+        if (windowRoom < roomBefore.current) parked.current = gone[0]?.[0] ?? parked.current;
+        else if (windowRoom > roomBefore.current && parked.current) {
+            if (slots.length < room) { columns.find(([id]) => id === parked.current)?.[2](true); parked.current = null; }
         }
-        roomBefore.current = room;
+        roomBefore.current = windowRoom;
         // A pin lasts as long as its column.
         if ([...pinned].some((id) => !open.includes(id))) setPinned(new Set([...pinned].filter((id) => open.includes(id))));
         if (!opened.length) return;
@@ -94,7 +97,7 @@ export function useDesktopFrame({ pagerRef, page }: { pagerRef: RefObject<HTMLDi
         // Opened from a menu, or as a drawer until now, it had paused the post: beside it, it goes on.
         if (opened.some((id) => id !== 'comments' && id !== 'notifications') && !isUserPaused) setIsPaused(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [openNow, room]);
+    }, [openNow, room, windowRoom]);
     const own = slots.filter((c) => !c.over);
     const two = own.length === 2;
     // Where there is little room (a tablet held upright, two columns on a notebook) the menu keeps to its icons; with names

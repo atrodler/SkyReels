@@ -1,6 +1,6 @@
 /**
  * Big screens: the columns open at the right, in the order they were opened, and where each one is: slot 0 at the far right,
- * slot 1 beside the page. One at a time; two from `useTwoColumns` on (owner 2026-12-27, idea 8; the page shrinks for them). When there is no place left
+ * slot 1 beside the page. One at a time; two on a big screen, or beside a pinned one (`room` in useDesktopFrame; the page shrinks for them). When there is no place left
  * the least recently used one goes, never a pinned one, and one with unsent words the last (option B).
  */
 export type ColumnId = 'comments' | 'notifications' | 'library' | 'settings' | 'myfeeds' | 'composer' | 'profile' | 'messages' | 'discover';

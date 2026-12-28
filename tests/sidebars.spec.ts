@@ -381,3 +381,26 @@ test('the post waits while a feed\'s details are open over it, and goes on after
   await expect(sheet).toBeHidden();
   await expect(post).not.toHaveAttribute('data-paused');
 });
+
+test('a small screen has the page and one column; one more only beside a pinned one, and it goes when that one is unpinned', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 850 });
+  await openApp(page);
+  await move(page, 'messages');
+  await row(page, 'notifications').click();
+  await expect(column(page, 'notifications')).toBeVisible();
+  await expect(column(page, 'messages')).toHaveCount(0);
+  await pin(page).click();
+  await move(page, 'profile');
+  await expect(column(page, 'profile')).toBeVisible();
+  await expect(column(page, 'notifications')).toBeVisible();
+  await page.mouse.move(600, 5);
+  // Another takes the place of the one that isn't pinned.
+  await move(page, 'messages');
+  await expect(column(page, 'messages')).toBeVisible();
+  await expect(column(page, 'profile')).toHaveCount(0);
+  await expect(column(page, 'notifications')).toBeVisible();
+  await page.waitForTimeout(400);
+  await page.locator('[data-column-pin="on"]').click();
+  await expect(page.locator('[data-side-panel]').filter({ visible: true })).toHaveCount(1);
+  await expect(page.locator('[data-column-handle].absolute')).toHaveCount(1);
+});
