@@ -58,7 +58,7 @@ The username pill is split in two, name | server in green, to tell **the usernam
 - **A name is never shortened while there is room** (owner 2026-12-27): over a post the pill may reach the action buttons, in my own profile's top bar it takes the back button's empty place.
 - **No room** (narrow phone, long name): the name shortens with "…" (never to less than about 5 letters), then the server's name; the tick and the robot always show whole. Before, the profile's top bar cut the pill at both ends.
 - Every place that draws `UserHandle` passes `tick` and `isBot`. The people in the search history have no tick or robot (what is saved there may be old). *Hide Verification Badges* hides them all.
-- **Network identity, first row "Verification"**, asked again when the drawer opens (`getVerification`): "Verified by Bluesky" / "Verified by 2 trusted sources" and since when, a tap lists each one with its date; "Trusted source" for who can verify others; "Not verified now" (amber) when Bluesky doesn't count theirs as valid. **No verification, no row:** it says nothing bad about anybody. When it can't be read, no row either.
+- **Network identity, first row "Verification"**: there from the start with what the profile already says (owner 2026-12-28: it used to appear after the rest), "Checking…" like the other rows, and asked again when the drawer opens (`getVerification`): "Verified by Bluesky" / "Verified by 2 trusted sources" and since when, a tap lists each one with its date; "Trusted source" for who can verify others; "Not verified now" (amber) when Bluesky doesn't count theirs as valid. **No verification, no row:** it says nothing bad about anybody. When it can't be read, no row either.
 - The mockups with two kinds of tick (`options-1*.png`, `options-2.png` in `docs/history/design/verification/`) were dropped: they rested on the idea that an own domain gets a tick in Bluesky.
 
 ## Profile links (owner 2026-12-20)
@@ -235,6 +235,7 @@ What the automated tests check for this part of the app, one line per test (`tes
 - A `bsky.social` account verified by a trusted source: a tick
 - A trusted source itself: the wavy seal, not the plain tick
 - A verification that is no longer valid: no tick
+- Network identity: the verification is there from the start, with the other rows
 - Network identity says who verified them and when, and opens the list
 - Network identity: one source by its name, a trusted source, one that isn't valid, and nothing for the rest
 - An account its owner marked as automated has the robot, before the tick

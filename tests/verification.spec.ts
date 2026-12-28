@@ -63,6 +63,21 @@ test('Network identity: one source by its name, a trusted source, one that isn\'
   await expect(page.locator('[data-identity-row="Handle"]')).toBeVisible();
 });
 
+test('Network identity: the verification is there from the start, with the other rows', async ({ page }) => {
+  await mockBluesky(page);
+  let isSlow = false;
+  await page.route(/app\.bsky\.actor\.getProfile\?/, (r) => (isSlow ? undefined : r.fulfill(reply({ ...ALICE, verification: VERIFIED }))));
+  await page.goto('/');
+  await expect(page.getByText('A portrait photo with a caption').first()).toBeVisible();
+  await page.locator('div[class*="z-[66]"] button').nth(4).click();
+  const details = page.getByRole('button', { name: 'Identity details' }).filter({ visible: true }).first();
+  await expect(details.locator('[data-tick]')).toBeVisible();
+  isSlow = true;
+  await details.click();
+  await expect(page.locator('[data-identity-row="Handle"]')).toBeVisible();
+  await expect(page.locator('[data-identity-row="Verification"]')).toHaveText(/Verified by .*Checking…/, { timeout: 200 });
+});
+
 const bot = (src: string) => [{ src, uri: `at://${src}/app.bsky.actor.profile/self`, val: 'bot', cts: '2026-05-15T11:44:20.047Z' }];
 
 const automatedPost = async (page: Page, labeledBy: string) => {

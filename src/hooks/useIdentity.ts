@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import type { User } from '../types';
-import { checkHandle, getIdentityLog, getServerState, getVerification } from '../services/identity';
+import { checkHandle, getIdentityLog, getServerState, getVerification, readVerification } from '../services/identity';
 import { queryKeys } from './useQueries';
 
 /** `networkMode: 'always'`: without a connection the checks fail and the rows say so, instead of waiting forever.
@@ -30,7 +30,9 @@ export const useIdentity = (user: User | null, isOpen: boolean) => {
         handle: handle ?? given ?? '', log,
         // A check that failed now says so: its earlier answer may no longer be true.
         handleCheck: { ...handleCheck, data: handleCheck.isError ? undefined : handleCheck.data },
-        verification: verification.isError ? undefined : verification.data,
+        // The profile already came with it: its row is there from the start, like the others (owner 2026-12-28), and says it when checked.
+        verification: verification.isSuccess ? verification.data : user && readVerification(user.verification),
+        verificationCheck: verification.isSuccess ? 'done' as const : verification.isError ? 'failed' as const : 'pending' as const,
         server: { ...server, data: server.isError ? undefined : server.data },
         isChecking: all.some((q) => q.isFetching),
         checkedAt: Math.max(...all.map((q) => Math.max(q.dataUpdatedAt, q.errorUpdatedAt))),

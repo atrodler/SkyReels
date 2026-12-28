@@ -78,7 +78,7 @@ Sixth round (owner 2026-12-27):
 45. **A wide post is in the middle of the page**, a tall one starts right under the feed pill; and it uses the width: at its left only the room of the ‹ of a carousel or thread (46 px). (For a few hours every post started under the pill: on a wide one it looked forced.)
 46. **The box changes shape together with the slide** of a thread or carousel, not after it (`STAGE_MOVE_MS`, 340 ms).
 47. **Full screen and a resized window keep the post**: `useSwipePager` puts the feed back on it before it is painted.
-48. **Discover's bands (Featured, Popular, Trending Topics)** leave no gap with the header, also while one pushes the other, and are solid. **The search gallery** has as many columns as fit.
+48. **Discover's bands (Featured, Popular, Trending Topics)** leave no gap with the header, also while one pushes the other, and are frosted glass like the header (owner 2026-12-28; solid before: "muy oscuro"): a 15 % tint and a 20 px blur, so nothing under them can be read. Search's results are see-through too. **A scrolled profile's bar** is the same glass (40 %), with 24 px round corners at the bottom. **The search gallery** has as many columns as fit.
 
 49. **A grid with empty room under it asks for more by itself** (search, Explore, Feeds; `useFillPage`): on a wide window a whole page of results fits, with nothing to scroll. Each page is asked for once; a failed one waits for a scroll.
 50. **The emoji drawer is light**: rows out of sight not drawn, two categories first and the rest right after it opens (`EmojiGrid`, `[data-emoji-drawer]` in `src/index.css`). Its look on phones is untouched.
@@ -149,7 +149,7 @@ Sixth round (owner 2026-12-27):
 - **Pages not on screen are not laid out** (`content-visibility: hidden`, `RESTING_PAGE` in `App.tsx`); on phones too since 2026-12-28, see *Pages that aren't on screen* in `navigation.md`.
 - **The light behind** (`PostGlow`) is one 96 × 54 canvas, stretched. A new post's picture is decoded away from the page's own thread once the post has stayed 180 ms, made tiny and big again (that is the blur), and mixed into the last light in 900 ms, 25 small steps a second: no layers added, no CSS filter, no React draw. A light counts as shown only once it is fully painted (2026-12-28: a post leaving the screen for an instant left it black for good; that also made the desktop screenshots fail at random).
 - **Every list that scrolls is a layer of its own** (`will-change: scroll-position, transform` on `.overflow-y-auto`). On a computer's screen (density 1) the browser otherwise draws a list over a see-through page again at every step: this was the main cause of the slow scrolling.
-- **No `backdrop-filter`** (except the composer, content warnings, and the drawers from the bottom while they are open): what floats over photos is nearly solid black instead.
+- **No `backdrop-filter`** (except the composer, content warnings, the drawers from the bottom while they are open, and since 2026-12-28 three strips of ~50 px where text scrolls under: Discover's header, its bands, a scrolled profile's bar): what floats over photos is nearly solid black instead.
 - **Tiles** (`.desk-tile`) aren't drawn far from the screen, and have no zoom, fade, blur or filter shadow; a thin dark border always, and under the mouse a lighter one and a shadow inside (no transition). No loading pulse on them, and Discover's sections out of sight are hidden: hundreds of endless animations used to run on every page.
 - **App draws on every new post; the pages don't**: what it gives them are stable functions (`useStableActions`). Don't pass them an inline arrow.
 - On big screens the usual 300 / 400 / 500 / 700 ms transitions are 180 / 240 ms (end of `src/index.css`), except in the composer.
@@ -179,7 +179,7 @@ The owner: "cualquier elemento (excepto menú principal y posts)" can be a colum
 - **To the side:** its button on the page ("Open at the side"), or the small one that shows with the mouse on its row of the menu. The page goes back to what it showed before, or Home. **Back to the page:** the button at the column's top left, or the same one of its row.
 - **It opens where it was last used** (`skyreels_side_…`, `utils/sideMode.ts`). A click on the row of an open column closes it; another row of Discover changes its tab.
 - **Inside a column:** a post opens on the page, and the column stays as it was; a profile opens in the same column, with ‹ while there is one to go back to. Changing page never closes a column.
-- **When there is no place left:** the least recently used one goes. **The pin** (on the column's left edge, white when on) keeps one from ever going by itself; it goes with its column. One with something written and not sent is the last to go. With all pinned, a page opens as a page, and comments, Notifications or a drawer lie over the page beside the columns until they are closed.
+- **When there is no place left:** the least recently used one goes. **The pin** (on the column's left edge, white when on; the owner isn't convinced of the place, options in `docs/history/design/column-pin/`) keeps one from ever going by itself; it goes with its column. One with something written and not sent is the last to go. With all pinned, a page opens as a page, and comments, Notifications or a drawer lie over the page beside the columns until they are closed.
 - **A smaller window** puts the least used away (pinned or not) and brings it back with the room. Under 1000 px nothing fits beside the page: all are pages again, and it is remembered.
 - **Escape and back:** first what is over the page, then a step inside the column (chat, previous profile, search), then the column.
 - How it works: the page is not made twice nor moved in the DOM: its wrapper is `display: contents` as a page and `position: fixed` (`[data-page-column]`) as a column, so what was being read or written stays. Inside, `useDesktop()` is false and the `desk:` classes don't apply (its variant in `src/index.css` excludes `[data-page-column] *`); use `useBigScreen()` for what must know the real screen. A post opened from it is drawn on the page's place (`OnPage`).
@@ -220,7 +220,9 @@ The owner: "cualquier elemento (excepto menú principal y posts)" can be a colum
 - in a thread the box changes shape together with the slide, and the words keep their size
 - Settings: side button at the left, name in the middle, X at the right; as a column it stays after an action
 - the Library keeps its tabs in the middle, whichever is chosen
-- Discover: nothing shows between the header and the bands while scrolling, in Feeds and in Trends
+- Discover: nothing shows between the header and the bands while scrolling, in Feeds and in Trends; both are frosted glass
+- Search is as see-through as Explore, and what is behind it is hidden
+- a profile that scrolls: its bar is frosted glass, round at the bottom
 - Search: the posts as a gallery use the whole width
 - Escape goes back in the page first, then closes the column beside it; the column being used goes first
 - L shows the heart; + and - show their faces over the post and reach the feed
@@ -285,6 +287,7 @@ The owner: "cualquier elemento (excepto menú principal y posts)" can be a colum
 - a dark cover is hardly darkened
 - a white cover is darkened enough to read the words
 - a cover that cannot be read still shows, darkened
+- the post waits while a feed's details are open over it, and goes on after
 
 `tests/sheets.spec.ts`:
 

@@ -428,8 +428,8 @@ const App: React.FC = () => {
     const isAnyDrawerOpen = isMenuOpen || (isNotificationsOpen && !desktop) || isOtherDrawerOpen;
     // Settings opens from menus that resume the video as they close: keep it paused while Settings
     // is open, and resume it when Settings closes (any way: X, swipe, Escape, back) with nothing else open.
-    // The Report drawer opens from the post menu the same way; a hashtag's menu and a post's views pause it too.
-    const keepsPaused = (isSettingsOpen && !frame.side.settings) || !!reportTarget || !!hashtagTarget || !!viewsPost || (desktop && isAddingAccount);
+    // The Report drawer opens from the post menu the same way; a hashtag's menu, a post's views and a feed's or a list's details pause it too.
+    const keepsPaused = (isSettingsOpen && !frame.side.settings) || !!reportTarget || !!hashtagTarget || !!viewsPost || !!selectedFeedInfo || !!selectedListInfo || (desktop && isAddingAccount);
     const wasSettingsOpenRef = useRef(false);
     useEffect(() => {
         if (keepsPaused) {

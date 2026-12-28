@@ -1148,7 +1148,33 @@ test('Discover: nothing shows between the header and the bands while scrolling, 
   await page.mouse.move(810, 520);
   for (let i = 0; i < 12; i++) { expect(await between('[data-trends-band]')).toBe(0); await page.mouse.wheel(0, 25); await page.waitForTimeout(40); }
   await expect(page.getByText('Topic number 0')).not.toBeInViewport();
-  expect(await page.locator('[data-trends-band]').evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgb(10, 12, 14)');
+  expect(await page.locator('[data-trends-band]').evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgba(10, 12, 14, 0.15)');
+  // Frosted glass: what goes under is blurred, not read (owner 2026-12-28).
+  for (const strip of ['[data-explore-header]', '[data-trends-band]']) await expect(page.locator(strip)).toHaveCSS('backdrop-filter', 'blur(20px)');
+});
+
+test('Search is as see-through as Explore, and what is behind it is hidden', async ({ page }) => {
+  await openApp(page);
+  await row(page, 'search').click();
+  await page.getByRole('textbox', { name: 'Search' }).fill('mock');
+  await page.keyboard.press('Enter');
+  const panel = page.locator('[data-search-panel]');
+  await expect(panel.getByText('Alice Mock').first()).toBeVisible();
+  const solid = await panel.evaluate((el) => [el, ...el.querySelectorAll('*')].filter((e) => e.getBoundingClientRect().height > innerHeight * 0.7 && !['rgba(0, 0, 0, 0)', 'transparent'].includes(getComputedStyle(e).backgroundColor)).length);
+  expect(solid).toBe(0);
+  await expect(page.locator('[data-explore-grid]')).toBeHidden();
+});
+
+test('a profile that scrolls: its bar is frosted glass, round at the bottom', async ({ page }) => {
+  await page.setViewportSize({ width: 1500, height: 620 });
+  await openApp(page);
+  await row(page, 'profile').click();
+  const bar = page.locator('[data-profile-bar]').filter({ visible: true });
+  await expect(bar.locator('xpath=..').getByText('Alice Mock').first()).toBeVisible();
+  await page.mouse.move(900, 400);
+  await expect(async () => { await page.mouse.wheel(0, 80); await expect(bar).toHaveAttribute('data-glass', 'true', { timeout: 300 }); }).toPass();
+  await expect(bar).toHaveCSS('border-bottom-left-radius', '24px');
+  await expect(bar).toHaveCSS('backdrop-filter', 'blur(20px)');
 });
 
 test('Search: the posts as a gallery use the whole width', async ({ page }) => {

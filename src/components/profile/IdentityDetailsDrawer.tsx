@@ -150,7 +150,7 @@ const IdentityDetailsDrawer: React.FC<IdentityDetailsDrawerProps> = ({ isOpen, o
     if (!isRendered || !user) return null;
 
     const did = user.id;
-    const { handle, log, handleCheck, server, verification, isChecking, checkedAt } = identity;
+    const { handle, log, handleCheck, server, verification, verificationCheck, isChecking, checkedAt } = identity;
     const unchecked: Finding = { sign: 'none', text: navigator.onLine ? 'Couldn’t check it now' : 'You’re offline' };
     const { pds, changes } = log.data ?? {};
     const createdAt = log.data?.createdAt ?? user.createdAt;
@@ -194,6 +194,8 @@ const IdentityDetailsDrawer: React.FC<IdentityDetailsDrawerProps> = ({ isOpen, o
         : by.length ? { value: by.length === 1 ? `Verified by ${by[0].name}` : `Verified by ${by.length} trusted sources`, finding: { sign: 'ok', text: `Since ${new Date(by[0].at).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}` } }
         : verification.onlyInvalid ? { value: 'Not verified now', finding: { sign: 'warn', text: 'An earlier verification isn’t valid' } }
         : undefined;
+
+    if (verified && verificationCheck !== 'done') verified.finding = verificationCheck === 'failed' ? unchecked : CHECKING;
 
     const label = blueskyLabel(user.labels, now);
     const notice = handleFinding.sign === 'bad' ? { title: 'This handle isn’t theirs', text: `${handle} belongs to another account, so this may not be who it says it is.` }

@@ -232,7 +232,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
         transition: [extraTransition, SUB_TAB_TRANSITION, desktop && SUB_TABS.indexOf(tab) !== subTabIndex && 'visibility 0s 300ms'].filter(Boolean).join(', '),
         // Big screens: a section out of sight is not drawn, nor its loading animations.
         // Nor, in a see-through column, the section behind the search.
-        ...((desktop && SUB_TABS.indexOf(tab) !== subTabIndex) || (isColumn && isSearchMode) ? { visibility: 'hidden' } : {}),
+        ...((desktop && SUB_TABS.indexOf(tab) !== subTabIndex) || ((desktop || isColumn) && isSearchMode) ? { visibility: 'hidden' } : {}),
     });
 
     useImperativeHandle(ref, () => ({
@@ -920,7 +920,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
             </div>
 
             <div className="flex-1 relative w-full h-full">
-                <div data-search-panel className={`absolute inset-0 bg-[#050505] column-clear z-50 flex flex-col transition-all duration-300 ${isSearchMode ? 'opacity-100 visible translate-y-0' : 'opacity-0 invisible translate-y-4 pointer-events-none'}`}>
+                <div data-search-panel className={`absolute inset-0 bg-[#050505] desk:bg-transparent column-clear z-50 flex flex-col transition-all duration-300 ${isSearchMode ? 'opacity-100 visible translate-y-0' : 'opacity-0 invisible translate-y-4 pointer-events-none'}`}>
                     {!searchQuery.trim() ? (
                         <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar pt-[52px] desk:px-[max(0px,calc(50%-340px))]">
                             <SearchHistory onSearch={(q) => submitSearch(q)} onOpenUser={(did) => {
@@ -939,7 +939,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                             ref={searchResultsRef}
                             data-search-results
                             onScroll={handleSearchResultsScroll}
-                            className={`space-y-1.5 px-3 ${searchCategory === 'POSTS' && postsView === 'grid' ? 'desk:px-4' : 'desk:px-[max(12px,calc(50%-340px))]'} pb-20 overflow-y-auto no-scrollbar flex-1 scroll-container pt-[62px] scroll-pt-[60px] relative z-20 bg-[#050505]`}
+                            className={`space-y-1.5 px-3 ${searchCategory === 'POSTS' && postsView === 'grid' ? 'desk:px-4' : 'desk:px-[max(12px,calc(50%-340px))]'} pb-20 overflow-y-auto no-scrollbar flex-1 scroll-container pt-[62px] scroll-pt-[60px] relative z-20 bg-[#050505] desk:bg-transparent column-clear`}
                             style={{ overflowAnchor: 'none', transform: isSearchMode ? pullTransform('translateY(0px)') : 'translateY(0px)', transition: pullTransitionCss }}
                             {...pullTarget}
                             {...pullHandlers}

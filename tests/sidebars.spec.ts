@@ -324,3 +324,17 @@ for (const [what, colour, allowed, veil] of [
   await expect.poll(() => cover.locator('img').evaluate((el: HTMLImageElement) => el.naturalWidth)).toBe(1500);
   await expect(cover).toHaveAttribute('data-veil', veil);
 });
+
+test('the post waits while a feed\'s details are open over it, and goes on after', async ({ page }) => {
+  await openApp(page);
+  const post = page.locator('[data-active]').filter({ visible: true }).first();
+  await move(page, 'feeds');
+  await expect(post).not.toHaveAttribute('data-paused');
+  await column(page, 'discover').getByRole('button', { name: 'Feed info' }).first().click();
+  const sheet = page.getByRole('dialog', { name: 'Feed details' });
+  await expect(sheet).toBeVisible();
+  await expect(post).toHaveAttribute('data-paused', 'true');
+  await page.keyboard.press('Escape');
+  await expect(sheet).toBeHidden();
+  await expect(post).not.toHaveAttribute('data-paused');
+});

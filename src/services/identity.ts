@@ -1,3 +1,4 @@
+import type { AppBskyActorDefs } from '@atproto/api';
 import { agent } from './atp';
 import { hostOf, isBlueskyHost, knownServer, serverAt, type HandleServer } from './handleServer';
 
@@ -32,12 +33,11 @@ export interface Verification {
     /** They have one, but Bluesky doesn't count it as valid. Why isn't said: it doesn't tell. */
     onlyInvalid: boolean;
 }
-/** Exactly what Bluesky answers about the account, asked now. */
-export const getVerification = async (did: string): Promise<Verification> => {
-    const state = (await agent.getProfile({ actor: did })).data.verification;
-    const valid = (state?.verifications ?? []).filter((v) => v.isValid).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
-    // Their photos and present names; without them, the name Bluesky sends with the verification does.
-    const people = valid.length ? await agent.getProfiles({ actors: [...new Set(valid.map((v) => v.issuer))].slice(0, 25) }).then((r) => r.data.profiles, () => []) : [];
+type VerificationState = AppBskyActorDefs.VerificationState | undefined;
+const validOnes = (state: VerificationState) => (state?.verifications ?? []).filter((v) => v.isValid).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+/** What a verification says; `people` = who gave it, for their photos and present names (without them, the name Bluesky sends with it). */
+export const readVerification = (state: VerificationState, people: AppBskyActorDefs.ProfileViewDetailed[] = []): Verification => {
+    const valid = validOnes(state);
     return {
         isVerifier: state?.trustedVerifierStatus === 'valid',
         by: valid.map((v) => {
@@ -46,6 +46,12 @@ export const getVerification = async (did: string): Promise<Verification> => {
         }),
         onlyInvalid: state?.trustedVerifierStatus !== 'valid' && !valid.length && !!state?.verifications.length,
     };
+};
+/** Exactly what Bluesky answers about the account, asked now. */
+export const getVerification = async (did: string): Promise<Verification> => {
+    const state = (await agent.getProfile({ actor: did })).data.verification;
+    const givers = [...new Set(validOnes(state).map((v) => v.issuer))].slice(0, 25);
+    return readVerification(state, givers.length ? await agent.getProfiles({ actors: givers }).then((r) => r.data.profiles, () => []) : []);
 };
 
 // ── The register ────────────────────────────────────────────────────────────
