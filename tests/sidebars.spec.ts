@@ -185,6 +185,29 @@ test('a pinned column never goes by itself; with both pinned, a third page opens
   await expect(page.locator('[data-column-pin="on"]')).toHaveCount(1);
 });
 
+test('the pin is the grip: seen under the pointer, a click pins, a drag from it only resizes', async ({ page }) => {
+  await openApp(page);
+  await move(page, 'messages');
+  await expect(pin(page)).toHaveCSS('opacity', '0');
+  await pin(page).hover();
+  await expect(pin(page)).toHaveCSS('opacity', '1');
+  const width = async () => (await column(page, 'messages').boundingBox())!.width;
+  const before = await width(), at = (await pin(page).boundingBox())!;
+  await page.mouse.move(at.x + 7, at.y + 22);
+  await page.mouse.down();
+  await page.mouse.move(at.x - 60, at.y + 22, { steps: 5 });
+  await page.mouse.up();
+  await expect.poll(width).toBeGreaterThan(before + 50);
+  await expect(pin(page)).toHaveAttribute('aria-pressed', 'false');
+  // Pinned, it stays in sight; the keyboard works too.
+  await pin(page).click();
+  await expect(pin(page)).toHaveAttribute('aria-pressed', 'true');
+  await page.mouse.move(600, 5);
+  await expect(pin(page)).toHaveCSS('opacity', '1');
+  await pin(page).press('Enter');
+  await expect(pin(page)).toHaveAttribute('aria-pressed', 'false');
+});
+
 test('a smaller window puts one away, which comes back with the room; with no room beside the page, it is a page', async ({ page }) => {
   await openApp(page);
   await move(page, 'messages');

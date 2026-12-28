@@ -179,7 +179,7 @@ The owner: "cualquier elemento (excepto menú principal y posts)" can be a colum
 - **To the side:** its button on the page ("Open at the side"), or the small one that shows with the mouse on its row of the menu. The page goes back to what it showed before, or Home. **Back to the page:** the button at the column's top left, or the same one of its row.
 - **It opens where it was last used** (`skyreels_side_…`, `utils/sideMode.ts`). A click on the row of an open column closes it; another row of Discover changes its tab.
 - **Inside a column:** a post opens on the page, and the column stays as it was; a profile opens in the same column, with ‹ while there is one to go back to. Changing page never closes a column.
-- **When there is no place left:** the least recently used one goes. **The pin** (on the column's left edge, white when on; the owner isn't convinced of the place, options in `docs/history/design/column-pin/`) keeps one from ever going by itself; it goes with its column. One with something written and not sent is the last to go. With all pinned, a page opens as a page, and comments, Notifications or a drawer lie over the page beside the columns until they are closed.
+- **When there is no place left:** the least recently used one goes. **The pin** is the grip of the column's left edge (owner 2026-12-28, option "B" of `docs/history/design/column-pin/`): the plain grip turns into it under the pointer (always in sight on a touch screen), white when on; a click pins, a drag from it resizes. It keeps one from ever going by itself; it goes with its column. One with something written and not sent is the last to go. With all pinned, a page opens as a page, and comments, Notifications or a drawer lie over the page beside the columns until they are closed.
 - **A smaller window** puts the least used away (pinned or not) and brings it back with the room. Under 1000 px nothing fits beside the page: all are pages again, and it is remembered.
 - **Escape and back:** first what is over the page, then a step inside the column (chat, previous profile, search), then the column.
 - How it works: the page is not made twice nor moved in the DOM: its wrapper is `display: contents` as a page and `position: fixed` (`[data-page-column]`) as a column, so what was being read or written stays. Inside, `useDesktop()` is false and the `desk:` classes don't apply (its variant in `src/index.css` excludes `[data-page-column] *`); use `useBigScreen()` for what must know the real screen. A post opened from it is drawn on the page's place (`OnPage`).
@@ -277,6 +277,7 @@ The owner: "cualquier elemento (excepto menú principal y posts)" can be a colum
 - a third column takes the place of the one unused the longest
 - a column with unsent words is the last to go
 - a pinned column never goes by itself; with both pinned, a third page opens on the page and a panel over it
+- the pin is the grip: seen under the pointer, a click pins, a drag from it only resizes
 - a smaller window puts one away, which comes back with the room; with no room beside the page, it is a page
 - Discover and Search share a column: another row changes its tab, Search writes in it
 - Escape and back close what is open over a column first, then the chat, then the column

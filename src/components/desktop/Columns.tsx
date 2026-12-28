@@ -5,7 +5,7 @@ import { EDGE, readWidth, saveWidth } from './layout';
 /**
  * The gap between two columns, to drag (docs/specs/desktop.md): the sizes are written straight to the columns while
  * the pointer moves (no React draw per frame) and kept once it is released. A double click = the size it came with;
- * with the keyboard, ← →.
+ * with the keyboard, ← →. A column's pin is the grip itself (owner 2026-12-28): a click on it pins, a drag from it resizes.
  */
 export const ColumnHandle: React.FC<{
     label: string;
@@ -25,7 +25,7 @@ export const ColumnHandle: React.FC<{
     className?: string;
     style?: React.CSSProperties;
 }> = ({ slot, pin, label, width, min, max, initial, side, onDrag, onDone, className = '', style }) => {
-    const drag = useRef<{ x: number; from: number; now: number; frame: number } | null>(null);
+    const drag = useRef<{ x: number; from: number; now: number; frame: number; /** Pressed on the pin and not moved yet: still a click. */ isClick: boolean } | null>(null);
     const clamp = (px: number) => Math.round(Math.max(min, Math.min(max(), px)));
     const end = () => {
         const d = drag.current;
@@ -35,6 +35,7 @@ export const ColumnHandle: React.FC<{
         document.documentElement.removeAttribute('data-resizing');
         if (d.now !== d.from) onDone(d.now);
     };
+    const release = () => { const isClick = drag.current?.isClick; end(); if (isClick) pin?.toggle(); };
     return (
         <div
             role="separator"
@@ -49,17 +50,18 @@ export const ColumnHandle: React.FC<{
                 if (e.button !== 0) return;
                 e.currentTarget.setPointerCapture(e.pointerId);
                 const from = width();
-                drag.current = { x: e.clientX, from, now: from, frame: 0 };
+                drag.current = { x: e.clientX, from, now: from, frame: 0, isClick: !!(e.target as Element).closest('[data-column-pin]') };
                 document.documentElement.setAttribute('data-resizing', '');
             }}
             onPointerMove={(e) => {
                 const d = drag.current;
-                if (!d) return;
+                if (!d || (d.isClick && Math.abs(e.clientX - d.x) < 4)) return;
+                d.isClick = false;
                 d.now = clamp(d.from + (e.clientX - d.x) * side);
                 cancelAnimationFrame(d.frame);
                 d.frame = requestAnimationFrame(() => onDrag(d.now));
             }}
-            onPointerUp={end}
+            onPointerUp={release}
             onPointerCancel={end}
             onDoubleClick={() => onDone(clamp(initial))}
             onKeyDown={(e) => {
@@ -69,16 +71,16 @@ export const ColumnHandle: React.FC<{
                 onDone(clamp(width() + step * side));
             }}
         >
-            <span aria-hidden="true" className="w-1 h-10 rounded-full bg-white/15 group-hover:bg-white/60 group-active:bg-white transition-colors duration-150" />
+            {!pin?.on && <span aria-hidden="true" className={`w-1 h-10 rounded-full bg-white/15 group-hover:bg-white/60 group-active:bg-white transition-colors duration-150 ${pin ? 'group-hover:opacity-0' : ''}`} />}
             {pin && (
                 <button
                     data-column-pin={pin.on ? 'on' : 'off'} aria-pressed={pin.on} aria-label={pin.on ? 'Unpin this column' : 'Pin this column'}
-                    title={pin.on ? 'Unpin' : 'Pin: another column never takes its place'}
-                    onPointerDown={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}
-                    onClick={pin.toggle}
-                    className={`absolute top-[60px] -right-[9px] w-[26px] h-[26px] flex items-center justify-center rounded-full border shadow-lg cursor-pointer active:scale-90 transition ${pin.on ? 'bg-white border-white text-black' : 'bg-zinc-900 border-white/20 text-zinc-400 hover:text-white hover:bg-zinc-800'}`}
+                    title={pin.on ? 'Unpin · drag to resize' : 'Pin: another column never takes its place · drag to resize'}
+                    // The pointer's clicks are the handle's (it follows the pointer, to resize): this is the keyboard's.
+                    onClick={(e) => { if (e.detail === 0) pin.toggle(); }}
+                    className={`absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[14px] h-11 p-0 flex items-center justify-center rounded-full cursor-pointer transition-[opacity,background-color,color] duration-150 ${pin.on ? 'bg-white text-black' : 'bg-zinc-700 text-white opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100 hover:bg-zinc-600'}`}
                 >
-                    <Icons.Pin size={13} strokeWidth={2.4} />
+                    <Icons.Pin size={10} strokeWidth={2.6} className="flex-shrink-0" />
                 </button>
             )}
         </div>
