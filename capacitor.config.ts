@@ -6,7 +6,10 @@ const config: CapacitorConfig = {
   webDir: 'dist',
   plugins: {
     SplashScreen: {
-      launchAutoHide: false,           // We hide it manually after feed loads
+      // The app hides it when it has something to show (useHomeFeed.ts); by itself after 5 s if that never happens,
+      // so it can't stay black (2026-12-28).
+      launchAutoHide: true,
+      launchShowDuration: 5000,
       backgroundColor: '#000000',
       androidScaleType: 'CENTER_CROP',
       showSpinner: false,

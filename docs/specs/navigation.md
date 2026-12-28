@@ -89,6 +89,10 @@ The four pages stay made, but only the one on screen may cost anything (owner: "
 - In a test, a text of a resting page is not visible any more: `getByText(x).filter({ visible: true }).first()`.
 - The emoji drawer opens with its first two categories and fills the others right after, on phones too (`EmojiDrawer.tsx`; the space of each is kept, so nothing moves).
 
+## The Android app's start (2026-12-28)
+
+The Android app opens with a splash, a black page over everything, that the app itself takes away (`hideSplash`, `src/hooks/useHomeFeed.ts`) when there is something to see: the login page, the feed's first posts, or that the feed has none or failed. As a safety net it goes by itself after 5 s (`launchAutoHide` / `launchShowDuration` in `capacitor.config.ts`). Before, only the first posts took it away: the owner's first APK, with no account signed in, stayed black forever. Tested with Capacitor's own bridge script and a stand-in for the phone's side, not on a real Android.
+
 ## Text notices (owner 2026-12-13, design "N2", `docs/history/design/toasts/options-1.png`, smaller)
 
 Every text notice ("Saved to your library", "Link copied", "Muted @x", "Couldn't save…") goes through `notify(text, icon?)` (`src/services/notices.ts`) and shows in `src/components/app/Notices.tsx`, mounted once in `src/App.tsx` above every drawer (`z-[1000]`, `[data-notices]`): a small glass white pill (26 px, `bg-white/70` + blur, black 11 px bold text) with an icon picked from the words (`iconFor`), at the top right just under the top buttons (`top: 56px + safe area`). It pops in quickly from the right (0.18 s: fade + 18 px slide + growing from 85 %), stays about 2 s, then leaves the same way back, a little slower (0.35 s), while rising 8 px, gone before it reaches the top buttons (owner 2026-12-14). Up to 5 at once, the newest on top (the others slide down); a sixth makes the oldest leave. A menu that shows one closes at once (the notice stays on its own). Not notices: the like heart, "Show more / less like this" faces, the "Press back again to exit" hint. Never add a notice of its own inside a component: call `notify`. `tests/library.spec.ts` ("a text notice shows…").
@@ -203,6 +207,10 @@ What the automated tests check for this part of the app, one line per test (`tes
 - Two replies to my deleted reply: a row each (replies never group)
 - The post’s ← arrow goes back like the system back: to the notifications, not the profile
 - Times: on the line above each row — days, weeks, months, then "Feb 2024"
+
+**`androidstart.spec.ts`**
+- The Android app shows the login page on a new install: the splash goes with no account
+- With an account, the splash goes with the first posts, and also when the feed fails
 
 **`resting.spec.ts`**
 - Nothing moves in a page that is not on screen, and it moves again when it is back

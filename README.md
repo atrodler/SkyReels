@@ -41,7 +41,7 @@ You can keep several accounts on one device; each one's data stays separate.
 ## Install it
 
 - **From the browser:** open the published address and choose *Install* or *Add to Home Screen*. Browsers offer it only on `https://` or `localhost`.
-- **Android (APK):** on GitHub, open **Actions → Android APK → Run workflow**. When it ends, download `SkyReels-debug-apk` from the run's *Artifacts*. It is a test build, not one signed for a store.
+- **Android (APK):** on GitHub, open **Actions → Android APK → Run workflow**. When it ends, download `SkyReels-debug-apk` from the run's *Artifacts*. It is a test build, not one signed for a store: uninstall the previous one before installing a new one.
 
 ## Run it on your computer
 

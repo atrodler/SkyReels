@@ -123,12 +123,12 @@ export function useHomeFeed({ isAuthenticated, isAuthChecking, hideTextOnly }: {
         }
     }, [savedFeedsData, activeFeedType]);
 
-    // ── Capacitor: hide splash once first feed data arrives ──
+    // ── Capacitor: hide the splash once there is something to see: the login page, the feed's first posts, or that it has
+    // none / failed. (Only the posts did until 2026-12-28: a new install, with no account, stayed black forever.)
+    const hasSomethingToShow = !isAuthChecking && (!isAuthenticated || !isLoadingFeed);
     useEffect(() => {
-        if (currentFeedPosts.length > 0) {
-            hideSplash();
-        }
-    }, [currentFeedPosts.length > 0]);
+        if (hasSomethingToShow) hideSplash();
+    }, [hasSomethingToShow]);
 
     // Refresh = a fresh first page, like Bluesky's app: the pages already loaded are dropped
     // first, so the feed is asked for what is new now (not the same pages again, one by one,
