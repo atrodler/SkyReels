@@ -161,8 +161,8 @@ test('the pinned post is the first tile, shown once; pinning from the menu keeps
   await expect.poll(() => state.profileRecord.pinnedPost?.uri ?? '').toContain('/landscape');
   expect(state.profileRecord.avatar).toEqual(avatarBlob);
   await page.keyboard.press('Escape');
-  await page.goBack();
 
+  await expect(tiles.first()).toBeInViewport();
   await expect(page.locator('[data-pinned]').filter({ visible: true })).toHaveCount(1);
   await expect(tiles.first().locator('[data-pinned]')).toBeVisible();
   await expect(tiles).toHaveCount(count);
@@ -671,7 +671,7 @@ test('the profile card\'s Message button opens the chat with that person', async
 test('the full profile\'s Message button opens the chat with that person', async ({ page }) => {
   const cardPhoto = await openBobCard(page);
   await cardPhoto.click();
-  await page.waitForTimeout(800);
+  await expect(cardPhoto).toHaveCount(0); // the card has become the page
   await messageButton(page).click();
   await expect(page.getByPlaceholder('Message...')).toBeVisible();
 });

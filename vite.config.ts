@@ -4,6 +4,7 @@ import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { tailwindV3Compat } from './scripts/tailwind-v3-compat.ts';
 import { answerServerDomains, SERVER_DOMAINS_PATH } from './worker/serverDomains.ts';
+import { trimLexiconsPlugin } from './scripts/trim-lexicons.ts';
 import { visualizer } from 'rollup-plugin-visualizer';
 
 /** What the Cloudflare worker answers online, for `npm run dev` and `npm run preview`. */
@@ -28,6 +29,8 @@ export default defineConfig(({ mode }) => {
     plugins: [
       react(),
       tailwindcss(),
+      // Bluesky's library without the parts of its API the app never calls (scripts/trim-lexicons.ts).
+      trimLexiconsPlugin(),
       // The security policy in index.html allows no inline scripts; the dev server's live reload needs one.
       { name: 'dev-inline-scripts', apply: 'serve' as const,
         transformIndexHtml: (html: string) => html.replace("script-src  'self';", "script-src  'self' 'unsafe-inline';") },

@@ -39,10 +39,12 @@ export const ExploreTopicBar: React.FC<{
     const [compact, setCompact] = useState(false);
     // Start with the name; drop it if the bar would have to scroll.
     useLayoutEffect(() => { setCompact(false); }, [topic, pinned, width]);
+    // Measured only when what it shows changes: measuring makes the browser place the whole page at once.
+    const shown = topics.map(t => t.id).join();
     useLayoutEffect(() => {
         const bar = barRef.current;
         if (!compact && bar && bar.scrollWidth > bar.clientWidth + 1) setCompact(true);
-    });
+    }, [compact, topic, shown, width]);
     return (
         <div
             data-explore-topics

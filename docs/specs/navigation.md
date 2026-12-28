@@ -79,6 +79,16 @@ Design: `docs/history/design/notifications/options-5.png` (rounds 1–5 in the s
 - **Shadow 2:** the content's edge casts a soft shadow up onto the dots plus a thin light line (`data-refresh-edge`), besides the round corners.
 - **The pill:** a 36 px round pill, the same colours all along: a blue ring that fills with the pull; full (letting go refreshes) the refresh sign fades in inside it; refreshing, a spinning arc. It comes out from under the header line (`pillFrom`, 52 on Home / Explore / search) and quickly (first 36 px of pull) settles in the middle of the gap, drawn above the content so nothing covers it (`data-refresh-pill` = pulling / ready / refreshing). The state words stay as screen-reader text.
 
+## Pages that aren't on screen (2026-12-28, phones and big screens)
+
+The four pages stay made, but only the one on screen may cost anything (owner: "que no se sienta pesada", losing no function, animation or effect).
+
+- **They rest**: `content-visibility: hidden` + `inert` (`offScreen`, `RESTING_PAGE` in `App.tsx`). A page that is a column on big screens doesn't.
+- **Their animations stop** (`src/hooks/useRestingAnimations.ts`) and go on when the page is back. One spinner out of sight, even paused, made the browser work 60 times a second on the page on screen. Now Home at rest costs nothing: measure with `npm run speed` (*idle*).
+- **Discover, Messages and Profile are made after the first post** (`src/hooks/useLaterPages.ts`): one at a time, in free moments; at once if one is chosen before. Their code is still downloaded at start.
+- In a test, a text of a resting page is not visible any more: `getByText(x).filter({ visible: true }).first()`.
+- The emoji drawer opens with its first two categories and fills the others right after, on phones too (`EmojiDrawer.tsx`; the space of each is kept, so nothing moves).
+
 ## Text notices (owner 2026-12-13, design "N2", `docs/history/design/toasts/options-1.png`, smaller)
 
 Every text notice ("Saved to your library", "Link copied", "Muted @x", "Couldn't save…") goes through `notify(text, icon?)` (`src/services/notices.ts`) and shows in `src/components/app/Notices.tsx`, mounted once in `src/App.tsx` above every drawer (`z-[1000]`, `[data-notices]`): a small glass white pill (26 px, `bg-white/70` + blur, black 11 px bold text) with an icon picked from the words (`iconFor`), at the top right just under the top buttons (`top: 56px + safe area`). It pops in quickly from the right (0.18 s: fade + 18 px slide + growing from 85 %), stays about 2 s, then leaves the same way back, a little slower (0.35 s), while rising 8 px, gone before it reaches the top buttons (owner 2026-12-14). Up to 5 at once, the newest on top (the others slide down); a sixth makes the oldest leave. A menu that shows one closes at once (the notice stays on its own). Not notices: the like heart, "Show more / less like this" faces, the "Press back again to exit" hint. Never add a notice of its own inside a component: call `notify`. `tests/library.spec.ts` ("a text notice shows…").
@@ -193,6 +203,11 @@ What the automated tests check for this part of the app, one line per test (`tes
 - Two replies to my deleted reply: a row each (replies never group)
 - The post’s ← arrow goes back like the system back: to the notifications, not the profile
 - Times: on the line above each row — days, weeks, months, then "Feb 2024"
+
+**`resting.spec.ts`**
+- Nothing moves in a page that is not on screen, and it moves again when it is back
+- An endless animation stopped with its page goes on with it
+- A page chosen while the app is still starting is there at once
 
 **`session.spec.ts`**
 

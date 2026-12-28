@@ -497,6 +497,12 @@
     .split-stack [data-column-handle] { display: none; }
   }
 }
+/* The emoji drawer: about 1,900 emojis. The rows out of sight are not drawn, and the one under the pointer is only lit. */
+[data-emoji-drawer] { container-type: inline-size; }
+[data-emoji-grid] { content-visibility: auto; contain-intrinsic-height: calc(var(--rows) * (max(44px, (100cqw - 32px) / 9) + 2px) - 2px); }
+/* Not filled yet: the same height, so nothing moves when it is. */
+[data-emoji-grid]:empty { height: calc(var(--rows) * (max(44px, (100cqw - 32px) / 9) + 2px) + 6px); }
+
 /* The same see-through black for a page or panel that is solid on phones (after the utilities, so it wins there), and a
  * panel that comes in from the side as fast as the page makes room for it. */
 @media (min-width: 768px) and (min-height: 560px) {
@@ -520,11 +526,6 @@
   /* Going through a prompt with the arrow keys (hooks/usePromptKeys.ts): the ring inside, so no box cuts it. */
   [data-with-keys] :focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
   [data-with-keys] :focus-visible:not([class*="bg-"]) { background-color: rgb(255 255 255 / 0.1); }
-  /* The emoji drawer: about 1,900 emojis. The rows out of sight are not drawn, and the one under the pointer is only lit. */
-  [data-emoji-drawer] { container-type: inline-size; }
-  [data-emoji-grid] { content-visibility: auto; contain-intrinsic-height: calc(var(--rows) * (max(44px, (100cqw - 32px) / 9) + 2px) - 2px); }
-  /* Not filled yet: the same height, so nothing moves when it is. */
-  [data-emoji-grid]:empty { height: calc(var(--rows) * (max(44px, (100cqw - 32px) / 9) + 2px) + 6px); }
   [data-emoji-grid] button { transition: none; }
   [data-emoji-grid] button:hover { scale: 1; transform: none; }
   /* Discover's header and the bands stuck under it: nothing of what scrolls shows through (owner 2026-12-27). */

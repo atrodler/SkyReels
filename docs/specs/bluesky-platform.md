@@ -28,6 +28,10 @@ What **Bluesky Protocol Services** (`https://bsky.network/docs/…`, run by Blue
 - A list ends when no `cursor` comes back. **A page with nothing in it but with a `cursor` is not the end.**
 - An error is JSON (`error`, `message`), but a server in trouble may answer with a web page. On 429 wait what `Retry-After` says; 501 is never worth retrying.
 
+## The library's list of addresses is trimmed (2026-12-28)
+
+`@atproto/api` carries the description of every address of the network and read them all, three times, at start. The build leaves out what the app never calls (moderators' and administrators' tools, private spaces, phone contacts) and the explanatory texts, and reads the list once: `scripts/trim-lexicons.ts` (917 → 574 KB). **To use an address of a group in `UNUSED`, take it off that list**, or the call fails with "Lexicon not found"; `tests/unit/lexicons.unit.ts` says so. Not in `npm run dev`, which has the whole library.
+
 ## Followed already
 
 - **Hide From Algorithmic Feeds** writes `app.bsky.actor.contentVisibilityDeclaration`. Topic feeds and lists need not check it, so Explore's topics don't. **A "recommended for you" of our own would have to.**

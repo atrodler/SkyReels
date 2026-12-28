@@ -7,8 +7,6 @@ import { useStoreSetters, useUIState, usePlayback, useAccountState } from '../..
 import { useAppActions, useAppData } from '../../store/appContext';
 import UserCardModal from '../profile/UserCardModal';
 import ContextMenuDrawer from '../feed/ContextMenuDrawer';
-import LibraryDrawer from '../drawers/LibraryDrawer';
-import ListInfoDrawer from '../feeds/ListInfoDrawer';
 import { Post, User } from '../../types';
 import { getFeedInfo } from '../../services/atp';
 import { lazyOnOpen, preloadLazyDrawers } from '../../utils/lazyOnOpen';
@@ -24,6 +22,8 @@ const SettingsDrawer = lazyOnOpen(() => import('../settings/SettingsDrawer'));
 const CreatePostModal = lazyOnOpen(() => import('../composer/CreatePostModal'));
 const CommentDrawer = lazyOnOpen(() => import('../comments/CommentDrawer'));
 const ShareDrawer = lazyOnOpen(() => import('../drawers/ShareDrawer'));
+const LibraryDrawer = lazyOnOpen(() => import('../drawers/LibraryDrawer'));
+const ListInfoDrawer = lazyOnOpen(() => import('../feeds/ListInfoDrawer'));
 const FollowsDrawer = lazyOnOpen(() => import('../profile/FollowsDrawer'));
 
 /** Every drawer and modal of the app, drawn once. Each reads what it needs from the store and from App's
@@ -72,7 +72,7 @@ const GlobalModals: React.FC = () => {
             onToggleSave={actions.toggleSaveFeed}
             onTogglePin={actions.togglePinFeed}
          />
-         <ListInfoDrawer list={selectedListInfo} onClose={() => setSelectedListInfo(null)} onUserClick={handleUserClick} />
+         <ListInfoDrawer isOpen={!!selectedListInfo} list={selectedListInfo} onClose={() => setSelectedListInfo(null)} onUserClick={handleUserClick} />
          <UserCardModal
             user={viewingUser}
             onClose={() => { setViewingUser(null); if (!isUserPaused) setIsPaused(false); }}

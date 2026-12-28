@@ -21,9 +21,14 @@ import HomeFeedSelector from './components/feed/HomeFeedSelector';
 import HomeFeed from './components/feed/HomeFeed';
 
 // Lazy-loaded tabs — not needed on first paint; each becomes its own JS chunk
-const SearchTab = React.lazy(() => import('./components/search/SearchTab'));
-const ActivityTab = React.lazy(() => import('./components/messages/ActivityTab'));
-const ProfileTab = React.lazy(() => import('./components/profile/ProfileTab'));
+const pageCode = {
+    search: () => import('./components/search/SearchTab'),
+    messages: () => import('./components/messages/ActivityTab'),
+    profile: () => import('./components/profile/ProfileTab'),
+};
+const SearchTab = React.lazy(pageCode.search);
+const ActivityTab = React.lazy(pageCode.messages);
+const ProfileTab = React.lazy(pageCode.profile);
 const SideMenu = React.lazy(() => import('./components/app/SideMenu'));
 const NotificationsMenu = React.lazy(() => import('./components/notifications/NotificationsTab'));
 const DesktopFrame = React.lazy(() => import('./components/desktop/DesktopFrame'));
@@ -63,6 +68,8 @@ import { useDesktopKeys } from './hooks/useDesktopKeys';
 import { usePromptKeys } from './hooks/usePromptKeys';
 import { useUpdateSetting } from './hooks/useUpdateSetting';
 import { useAppStore } from './store/useAppStore';
+import { useLaterPages } from './hooks/useLaterPages';
+import { useRestingAnimations } from './hooks/useRestingAnimations';
 import { goBack, markPageSwitch } from './services/backNavigation';
 import ExitHint from './components/app/ExitHint';
 import { useUnreadChatsQuery } from './hooks/useQueries';
@@ -76,7 +83,7 @@ import { Cloud } from './components/app/AppLogo';
  * its hook: the Home feed (useHomeFeed), back history (useAppBackHistory), Escape (useEscapeKey), sideways
  * swipes (usePageSwipes), dock taps (useDockSameTap), opening posts (usePostOpeners).
  */
-/** Big screens: a page that isn't on screen is not laid out or painted while the columns change width. */
+/** A page that isn't on screen is not styled, laid out or painted: nothing in it costs anything while another is used. */
 const RESTING_PAGE: React.CSSProperties = { contentVisibility: 'hidden' };
 
 const App: React.FC = () => {
@@ -590,6 +597,15 @@ const App: React.FC = () => {
             else handleUserClick(notif.user);
         },
     });
+    /** A page that isn't on screen rests (RESTING_PAGE), and the Tab key must not reach it (the browser would slide to it). */
+    const offScreen = (page: number) => settledTab !== page && (desktop || activeIndex !== page);
+    /** The same for a page's content: never while it is a column. */
+    const isResting = (page: number, id: SidePage) => offScreen(page) && !pageColumns.isColumn(id);
+    useRestingAnimations(mainScrollRef, [offScreen(TAB.HOME), isResting(TAB.SEARCH, 'discover'), isResting(TAB.ACTIVITY, 'messages'), isResting(TAB.PROFILE, 'profile')].join() + isAuthChecking);
+    // Their code comes at once all the same: were the connection lost meanwhile, they would be missing.
+    useEffect(() => { Object.values(pageCode).forEach((load) => load().catch(() => { /* asked again when the page is made */ })); }, []);
+    const laterPages = useLaterPages(!isAuthChecking && (!isAuthenticated || homeFeed.currentFeedPosts.length > 0),
+        activeIndex !== TAB.HOME || (['discover', 'messages', 'profile'] as const).some((id) => pageColumns.isColumn(id)));
     if (isAuthChecking) return <div className="flex h-screen w-full bg-black items-center justify-center text-white">Loading...</div>;
     const isGlobalFocused = isFullScreenHeld || isFocusLocked;
     // Adding an account: only the login and an X where the bell is (owner 2026-12-09).
@@ -598,10 +614,6 @@ const App: React.FC = () => {
     const shouldHideMainHeader = isGlobalFocused;
     const headerDockTransition = 'all 450ms cubic-bezier(0.32, 0.72, 0, 1)';
 
-    /** Big screens: the Tab key must not reach a page that isn't on screen (the browser would slide to it). */
-    const offScreen = (page: number) => desktop && settledTab !== page;
-    /** The same for a page's content: never while it is a column. */
-    const isResting = (page: number, id: SidePage) => offScreen(page) && !pageColumns.isColumn(id);
     const place = (id: SidePage, page: number) => ({
         id, isColumn: pageColumns.isColumn(id), isResting: offScreen(page), isDrawerOpen: isAnyDrawerOpen,
         onOpenInPage: () => pageColumns.toPage(id), onClose: () => pageColumns.close(id),
@@ -806,14 +818,14 @@ const App: React.FC = () => {
                             <div inert={isResting(TAB.SEARCH, 'discover')} style={isResting(TAB.SEARCH, 'discover') ? RESTING_PAGE : undefined} className="min-w-full h-full snap-start snap-stop-always overflow-hidden z-20 desk-page desk:relative">
                                 <PagePlace {...place('discover', TAB.SEARCH)}>
                                 <Suspense fallback={<div className="w-full h-full bg-black desk:bg-transparent" />}>
-                                <SearchTab ref={searchTabRef} isAuthenticated={isAuthenticated} isOnScreen={activeIndex === TAB.SEARCH || pageColumns.isColumn('discover')} isPageOnScreen={activeIndex === TAB.SEARCH} onPostOpen={give.openSearchPost} onPostOpenChange={pageColumns.setSearchPostOpen} onOpenAtSide={give.discoverToSide} activeTab={searchActiveTab} onTabChange={setSearchActiveTab} shouldFocusSearch={shouldFocusSearch} onSearchFocusHandled={give.searchFocused} externalSearchQuery={externalSearchQuery} externalSearchPosts={externalSearchPosts} onExternalSearchHandled={give.externalSearchDone} onFeedClick={give.openFeedFromSearch} savedFeeds={feeds} isDrawerOpen={isAnyDrawerOpen} />
+                                {laterPages >= 1 && <SearchTab ref={searchTabRef} isAuthenticated={isAuthenticated} isOnScreen={activeIndex === TAB.SEARCH || pageColumns.isColumn('discover')} isPageOnScreen={activeIndex === TAB.SEARCH} onPostOpen={give.openSearchPost} onPostOpenChange={pageColumns.setSearchPostOpen} onOpenAtSide={give.discoverToSide} activeTab={searchActiveTab} onTabChange={setSearchActiveTab} shouldFocusSearch={shouldFocusSearch} onSearchFocusHandled={give.searchFocused} externalSearchQuery={externalSearchQuery} externalSearchPosts={externalSearchPosts} onExternalSearchHandled={give.externalSearchDone} onFeedClick={give.openFeedFromSearch} savedFeeds={feeds} isDrawerOpen={isAnyDrawerOpen} />}
                                 </Suspense>
                                 </PagePlace>
                             </div>
                             <div inert={isResting(TAB.ACTIVITY, 'messages')} style={isResting(TAB.ACTIVITY, 'messages') ? RESTING_PAGE : undefined} className="min-w-full h-full snap-start snap-stop-always overflow-hidden z-20 desk-page">
                                 <PagePlace {...place('messages', TAB.ACTIVITY)}>
                                 <Suspense fallback={<div className="w-full h-full bg-black desk:bg-transparent" />}>
-                                <ActivityTab swipeRef={messagesSwipeRef} startChatWithUser={pendingChatUser} onChatStarted={give.chatStarted} onChatOpenChange={setIsChatOpen} onChatConvoChange={setActiveChatConvo} onUserClick={handleUserClick} isAuthenticated={isAuthenticated} activeConvoOverride={activeChatConvo} onOpenAtSide={give.messagesToSide} />
+                                {laterPages >= 2 && <ActivityTab swipeRef={messagesSwipeRef} startChatWithUser={pendingChatUser} onChatStarted={give.chatStarted} onChatOpenChange={setIsChatOpen} onChatConvoChange={setActiveChatConvo} onUserClick={handleUserClick} isAuthenticated={isAuthenticated} activeConvoOverride={activeChatConvo} onOpenAtSide={give.messagesToSide} />}
                                 </Suspense>
                                 </PagePlace>
                             </div>
@@ -821,7 +833,7 @@ const App: React.FC = () => {
                             <div inert={isResting(TAB.PROFILE, 'profile')} style={isResting(TAB.PROFILE, 'profile') ? RESTING_PAGE : undefined} className="relative min-w-full h-full snap-start snap-stop-always overflow-hidden z-20 desk-page">
                                 <PagePlace {...place('profile', TAB.PROFILE)}>
                                 <Suspense fallback={<div className="w-full h-full bg-black desk:bg-transparent" />}>
-                                <ProfileTab
+                                {laterPages >= 3 && <ProfileTab
                                     swipeRef={profileSwipeRef}
                                     isOnScreen={activeIndex === TAB.PROFILE}
                                     user={profileUser || currentUserProfile}
@@ -835,7 +847,7 @@ const App: React.FC = () => {
                                     onPostClick={give.openProfilePost}
                                     onOpenLinks={give.openShownLinks}
                                     isDrawerOpen={isAnyDrawerOpen}
-                                />
+                                />}
                                 </Suspense>
                                 </PagePlace>
                             </div>

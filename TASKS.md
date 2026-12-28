@@ -69,7 +69,10 @@ Found 2026-12-27 comparing the app with Bluesky's docs (details: `docs/specs/blu
 
 ## 4. Speed
 
-Measured by `npm run perf` (budgets that fail if it gets heavier; numbers per phase in `docs/history/modernization-1.0.md`).
+Measured by `npm run perf` (budgets that fail if it gets heavier; numbers per phase in `docs/history/modernization-1.0.md`) and, since 2026-12-28, `npm run speed` (work of each gesture, processor 4 times slower).
+
+**Round of 2026-12-28** (no visible change; `docs/specs/navigation.md`, *Pages that aren't on screen*). Work in ms, before → after. Phone: Home at rest 206 → 5, next post ×5 1,565 → 1,054, Messages 398 → 140, Profile 655 → 146, comments 516 → 264, composer 628 → 253, 40 letters 1,323 → 679, emojis 746 → 279. Big screens: next post ×5 808 → 641, Settings 520 → 447, the rest about the same. First download 1,734 → 1,355 KB. Left, the biggest: the columns' slide on big screens (~390 for comments and notifications, one style pass per frame), scrolling Explore on big screens (~1,180), memory (~600 MB in the test, mostly decoded photos: unchanged).
+
 
 1. **Long lists (followers, following, search) render every row.** [27] Very long lists could make the phone slow or crash; only the main feed renders a few posts at a time.
 2. **The whole app redraws on some changes** (e.g. entering full screen has one heavy frame). [20, 21, 22] The store is split since 2026-12-19 (phase C: posts no longer draw again when a drawer opens or closes); left: group `src/App.tsx`'s many states and memoize the big pages (`ProfileTab`, `SearchTab`).

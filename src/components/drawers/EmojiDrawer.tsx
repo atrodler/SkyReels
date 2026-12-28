@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useLayoutEffect, useMemo, useCallback, useRef } from 'react';
-import { isDesktop } from '../../utils/desktop';
 import { useOpeningSlide } from '../../hooks/useOpeningSlide';
 import { useSheetDrag } from '../../hooks/useSheetDrag';
 import { useOnWindow } from '../shared/onWindow';
@@ -50,7 +49,7 @@ const EmojiGrid = React.memo(({ emojis, filled, onPick }: { emojis: Emoji[]; fil
         )) : null}
     </div>
 ));
-/** Big screens: the drawer opens with these many categories; the rest are filled one by one once it is in place. */
+/** The drawer opens with these many categories; the rest are filled one by one once it is in place. */
 const FILLED_FIRST = 2, FILL_AFTER_MS = 260, FILL_EVERY_MS = 40, ALL = 99;
 
 const EmojiDrawer: React.FC<EmojiDrawerProps> = ({ isOpen, onClose, onSelectEmoji }) => {
@@ -68,7 +67,7 @@ const EmojiDrawer: React.FC<EmojiDrawerProps> = ({ isOpen, onClose, onSelectEmoj
     const scrollContainerRef = useRef<HTMLDivElement>(null);
 
     const [filled, setFilled] = useState(ALL);
-    useLayoutEffect(() => { if (isOpen && !isRendered && isDesktop()) setFilled(FILLED_FIRST); }, [isOpen, isRendered]);
+    useLayoutEffect(() => { if (isOpen && !isRendered) setFilled(FILLED_FIRST); }, [isOpen, isRendered]);
     useEffect(() => {
         if (!isRendered || !isOpen || filled > EMOJI_CATEGORIES.length) return;
         const timer = setTimeout(() => setFilled((n) => n + 1), filled === FILLED_FIRST ? FILL_AFTER_MS : FILL_EVERY_MS);

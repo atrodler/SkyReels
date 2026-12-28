@@ -20,6 +20,7 @@ import { useBackOverlay } from '../../hooks/useBackState';
  */
 
 interface ListInfoDrawerProps {
+    isOpen: boolean;
     list: LibraryList | null;
     onClose: () => void;
     onUserClick?: (user: User) => void;
@@ -35,8 +36,7 @@ const ActionButton: React.FC<{ on: boolean; onClick: () => void; icon: IconType;
     );
 };
 
-const ListInfoDrawer: React.FC<ListInfoDrawerProps> = ({ list: listProp, onClose, onUserClick }) => {
-    const isOpen = !!listProp;
+const ListInfoDrawer: React.FC<ListInfoDrawerProps> = ({ isOpen, list: listProp, onClose, onUserClick }) => {
     const [list, setList] = useState<LibraryList | null>(listProp);
     const [isRendered, setIsRendered] = useState(false);
     const [isAnimating, setIsAnimating] = useState(false);

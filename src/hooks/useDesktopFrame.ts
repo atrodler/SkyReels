@@ -35,8 +35,10 @@ export function useDesktopFrame({ pagerRef, page }: { pagerRef: RefObject<HTMLDi
     // The pages stay in place when their width changes (the window, a panel on the right).
     const pageRef = useRef(page);
     pageRef.current = page;
+    const [pager, setPager] = useState<HTMLDivElement | null>(null);
+    // The pages aren't there while the session is read.
+    useEffect(() => { setPager(pagerRef.current); });
     useEffect(() => {
-        const pager = pagerRef.current;
         if (!pager) return;
         let width = pager.clientWidth;
         const observer = new ResizeObserver(() => {
@@ -46,7 +48,7 @@ export function useDesktopFrame({ pagerRef, page }: { pagerRef: RefObject<HTMLDi
         });
         observer.observe(pager);
         return () => observer.disconnect();
-    });
+    }, [pager]);
 
     // The columns on the right: the one just opened (or just moved there), on a wide screen two (utils/columnSlots.ts says which).
     // The composer keeps what was written.

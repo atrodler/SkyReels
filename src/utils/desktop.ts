@@ -13,14 +13,21 @@ const BESIDE = '(min-width: 1000px)';
 /** Wide enough for two columns at the right at once. */
 const TWO = '(min-width: 1700px)';
 
-const useMedia = (query: string) => useSyncExternalStore(
-    (notify) => {
-        const m = window.matchMedia(query);
-        m.addEventListener('change', notify);
-        return () => m.removeEventListener('change', notify);
-    },
-    () => window.matchMedia(query).matches,
-);
+/** One of each for the whole app: every post, row and button asks, on every draw. */
+const media = new Map<string, { subscribe: (notify: () => void) => () => void; matches: () => boolean }>();
+const mediaOf = (query: string) => {
+    let m = media.get(query);
+    if (!m) {
+        const list = window.matchMedia(query);
+        m = {
+            subscribe: (notify) => { list.addEventListener('change', notify); return () => list.removeEventListener('change', notify); },
+            matches: () => list.matches,
+        };
+        media.set(query, m);
+    }
+    return m;
+};
+const useMedia = (query: string) => { const m = mediaOf(query); return useSyncExternalStore(m.subscribe, m.matches); };
 /** The page column this is in, if any (components/app/PagePlace.tsx), and where its open post goes: the page. */
 export const PageColumn = createContext<{ id: SidePage; host: HTMLElement | null } | null>(null);
 /** Whatever the place: also inside a page column. */
@@ -58,6 +65,6 @@ export const setPostOnScreen = (p: PostOnScreen | null) => { onScreen = p; liste
 export const getPostOnScreen = () => onScreen;
 export const usePostOnScreen = () => useSyncExternalStore((l) => { listeners.add(l); return () => { listeners.delete(l); }; }, getPostOnScreen);
 /** The same, once, outside a component. */
-export const isDesktop = () => window.matchMedia(DESKTOP).matches;
+export const isDesktop = () => mediaOf(DESKTOP).matches();
 /** A panel opened now sits beside the page. */
-export const isPanelBeside = () => isDesktop() && window.matchMedia(BESIDE).matches;
+export const isPanelBeside = () => isDesktop() && mediaOf(BESIDE).matches();

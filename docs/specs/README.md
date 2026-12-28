@@ -46,4 +46,5 @@ Some tests cover the whole app and belong to no single spec:
 | `newversion.spec.ts` | A part of the app that is gone after an update reloads the page by itself, once; never a reload loop |
 | `serviceworker.spec.ts` | After an update a file whose name stays the same (fonts.css) comes new from the server; offline, the kept copy |
 | `perf.spec.ts` | How heavy the app is (download size, memory), against budgets |
+| `speed.spec.ts` | How much work each gesture costs (`npm run speed`) |
 | `tests/unit/` | Pure functions: account access per sign-in kind, feed rules, notification groups, and others |

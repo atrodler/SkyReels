@@ -18,7 +18,8 @@
     "test:unit": "vitest run --config tests/vitest.config.ts",
     "test:ui": "playwright test --config tests/playwright.config.ts --project=mobile --project=desktop --project=android",
     "test:ui:update": "playwright test --config tests/playwright.config.ts visual --update-snapshots",
-    "perf": "playwright test --config tests/playwright.config.ts --project=perf",
+    "perf": "playwright test --config tests/playwright.config.ts --project=perf perf.spec",
+    "speed": "playwright test --config tests/playwright.config.ts --project=perf speed.spec",
     "knip": "npx knip --config tests/knip.json"
   },
   "dependencies": {

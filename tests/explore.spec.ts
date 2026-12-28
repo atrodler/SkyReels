@@ -110,7 +110,7 @@ test('the first photos glow behind the header, and the content starts below it',
 test("a tile's feed label opens that feed's details", async ({ page }) => {
   await openExplore(page);
   await page.locator('[data-explore-source]').nth(2).click();
-  await expect(page.getByText('Mock Photos').first()).toBeVisible();
+  await expect(page.locator('h2').filter({ hasText: 'Mock Photos', visible: true }).first()).toBeInViewport();
 });
 
 test('posts the account would hide or cover are left out of Explore', async ({ page }) => {

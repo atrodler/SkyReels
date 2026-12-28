@@ -95,7 +95,7 @@ test('a tag search, a person opened from the search, removing and clearing the h
   await expect(page.locator('[data-search-results]')).toBeVisible();
   await box(page).fill('bob');
   await page.locator('[data-suggested-user]').filter({ hasText: 'Bob Mock' }).click();
-  await expect(page.getByText(BOB.handle).first()).toBeVisible();
+  await expect(page.getByText(BOB.handle).filter({ visible: true }).first()).toBeVisible();
   await back(page);
   await box(page).fill('');
   const entries = page.locator('[data-history-entry]');

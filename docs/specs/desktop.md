@@ -146,7 +146,7 @@ Sixth round (owner 2026-12-27):
 
 - **The columns move with one CSS transition** (`.desk-col`); no React draw per frame. While an edge is dragged the sizes are written straight to the columns, and React knows only at the end.
 - **A post's place is plain CSS** (`.post-parts`, container units): nothing is measured. Don't bring back a `ResizeObserver` there.
-- **Pages not on screen are not laid out** (`content-visibility: hidden`, `RESTING_PAGE` in `App.tsx`).
+- **Pages not on screen are not laid out** (`content-visibility: hidden`, `RESTING_PAGE` in `App.tsx`); on phones too since 2026-12-28, see *Pages that aren't on screen* in `navigation.md`.
 - **The light behind** (`PostGlow`) is one 96 × 54 canvas, stretched. A new post's picture is decoded away from the page's own thread once the post has stayed 180 ms, made tiny and big again (that is the blur), and mixed into the last light in 900 ms, 25 small steps a second: no layers added, no CSS filter, no React draw. A light counts as shown only once it is fully painted (2026-12-28: a post leaving the screen for an instant left it black for good; that also made the desktop screenshots fail at random).
 - **Every list that scrolls is a layer of its own** (`will-change: scroll-position, transform` on `.overflow-y-auto`). On a computer's screen (density 1) the browser otherwise draws a list over a see-through page again at every step: this was the main cause of the slow scrolling.
 - **No `backdrop-filter`** (except the composer, content warnings, and the drawers from the bottom while they are open): what floats over photos is nearly solid black instead.
