@@ -688,7 +688,7 @@ test('feed details keeps its glass: what is behind does not show through', async
   await page.getByRole('button', { name: 'Feed info' }).first().click();
   const sheet = page.getByRole('dialog', { name: 'Feed details' });
   await expect(sheet).toBeInViewport();
-  expect(await sheet.evaluate((el) => getComputedStyle(el).backdropFilter)).toContain('blur');
+  expect(await sheet.evaluate((el) => getComputedStyle(el.closest('.sheet-place')!.querySelector(':scope > .absolute.inset-0')!).backdropFilter)).toContain('blur');
 });
 
 for (const [name, open, sheet] of [
@@ -858,7 +858,7 @@ test('Discover → Feeds: the bands go from edge to edge, touch the header and s
 test('My feeds keeps its glass; every thumbnail has its border, and a shadow inside under the pointer', async ({ page }) => {
   await openApp(page);
   await row(page, 'myfeeds').click();
-  expect(await page.locator('[data-my-feeds]').evaluate((el) => getComputedStyle(el).backdropFilter)).toContain('blur');
+  expect(await page.locator('[data-my-feeds]').evaluate((el) => getComputedStyle(el.closest('.sheet-place')!.firstElementChild!).backdropFilter)).toContain('blur');
   await page.keyboard.press('Escape');
   await row(page, 'explore').click();
   const tile = page.locator('.desk-tile').filter({ visible: true }).first();
@@ -1176,9 +1176,9 @@ test('the emoji drawer of the composer as a column is round and fills by itself'
   await page.getByRole('button', { name: 'Emoji', exact: true }).click();
   await page.waitForTimeout(700);
   expect(await page.locator('[data-emoji-categories]').locator('..').evaluate((el) => getComputedStyle(el).borderTopLeftRadius)).toBe('28px');
-  // Light: nothing in it blurs what is behind; it fills by itself with nothing moving, and a category is where its icon goes.
+  // Light: only its veil, header and names blur; it fills by itself with nothing moving, and a category is where its icon goes.
   const drawer = page.locator('[data-emoji-drawer]');
-  expect(await drawer.evaluate((el) => [el, el.previousElementSibling!, ...el.querySelectorAll('*')].filter((x) => getComputedStyle(x).backdropFilter !== 'none').length)).toBe(0);
+  expect(await drawer.evaluate((el) => [el, ...el.querySelectorAll('*')].filter((x) => getComputedStyle(x).backdropFilter !== 'none' && !x.matches('h3, [data-emoji-header]')).length)).toBe(0);
   await expect.poll(() => drawer.locator('[data-emoji-grid]:empty').count()).toBe(0);
   await drawer.getByRole('tab', { name: 'Flags' }).click();
   await page.waitForTimeout(300);

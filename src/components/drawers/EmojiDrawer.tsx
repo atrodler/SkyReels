@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useLayoutEffect, useMemo, useCallback, useRef } from 'react';
-import { isDesktop, useBigScreen } from '../../utils/desktop';
+import { isDesktop } from '../../utils/desktop';
 import { useOpeningSlide } from '../../hooks/useOpeningSlide';
 import { useSheetDrag } from '../../hooks/useSheetDrag';
 import { useOnWindow } from '../shared/onWindow';
@@ -54,9 +54,8 @@ const EmojiGrid = React.memo(({ emojis, filled, onPick }: { emojis: Emoji[]; fil
 const FILLED_FIRST = 2, FILL_AFTER_MS = 260, FILL_EVERY_MS = 40, ALL = 99;
 
 const EmojiDrawer: React.FC<EmojiDrawerProps> = ({ isOpen, onClose, onSelectEmoji }) => {
-    const desktop = useBigScreen();
     const onWindow = useOnWindow(isOpen, onClose);
-    const glass = (backgroundColor: string, blur: string): React.CSSProperties => desktop ? { backgroundColor: '#18181b' } : { backgroundColor, backdropFilter: blur, WebkitBackdropFilter: blur };
+    const glass = (backgroundColor: string, blur: string): React.CSSProperties => ({ backgroundColor, backdropFilter: blur, WebkitBackdropFilter: blur });
     const [searchTerm, setSearchTerm] = useState('');
     const [recent, setRecent] = useState<string[]>(readRecent);
     const [activeCat, setActiveCat] = useState(0);
@@ -140,7 +139,6 @@ const EmojiDrawer: React.FC<EmojiDrawerProps> = ({ isOpen, onClose, onSelectEmoj
         <div className="sheet-place absolute inset-0 z-[300] flex flex-col justify-end items-center pointer-events-none">
             {/* Backdrop */}
             <div
-                data-emoji-veil
                 className={`absolute inset-0 bg-black/60 backdrop-blur-sm pointer-events-auto transition-opacity ease-[cubic-bezier(0.32,0.72,0,1)] ${isAnimating ? 'opacity-100' : 'opacity-0'}`}
                 onClick={(e) => { e.stopPropagation(); onClose(); }}
             />
@@ -159,7 +157,7 @@ const EmojiDrawer: React.FC<EmojiDrawerProps> = ({ isOpen, onClose, onSelectEmoj
                 <div
                     ref={scrollContainerRef}
                     onScroll={onScroll}
-                    className={`absolute inset-0 overflow-y-auto no-scrollbar pb-8 ${searchTerm ? 'pt-[76px]' : 'pt-[112px]'}`}
+                    className={`absolute inset-0 overflow-y-auto no-scrollbar pb-8 ${searchTerm ? 'pt-[76px] desk:pt-[64px] col:pt-[64px]' : 'pt-[112px] desk:pt-[100px] col:pt-[100px]'}`}
                     style={{ fontFamily: "'SkyReels Flags', 'Apple Color Emoji', 'Noto Color Emoji', 'Segoe UI Emoji', sans-serif" }}
                 >
                     {filteredCategories.length === 0 ? (

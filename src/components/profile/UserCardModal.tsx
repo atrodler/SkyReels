@@ -302,7 +302,7 @@ const UserCardModal: React.FC<UserCardModalProps> = ({ user, onClose, onOpenProf
                     opacity: isLeaving || (desktop && !isAnimating) ? 0 : undefined,
                     height: isNavigating ? '100%' : 'auto',
                     borderRadius: isNavigating ? '0px' : desktop ? '28px' : '35px 35px 0 0',
-                    backgroundColor: isNavigating ? '#000000' : 'rgba(10, 10, 10, 0.95)',
+                    backgroundColor: isNavigating ? '#000000' : desktop ? undefined : 'rgba(10, 10, 10, 0.95)',
                     transition: transitionString
                 }}
                 onTouchStart={handleTouchStart}

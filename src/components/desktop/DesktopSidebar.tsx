@@ -107,8 +107,9 @@ const DesktopSidebar: React.FC<{
                         <div key={g.title ?? 'main'}>
                             {g.title && (
                                 <div className="relative h-[calc(var(--row)*0.83)] flex items-center px-4 pt-1 opacity-60 overflow-hidden">
-                                    <span className="absolute left-[21px] w-[20px] h-px bg-white/40" />
-                                    <span className={`ml-[42px] text-[9px] font-black uppercase tracking-[0.15em] whitespace-nowrap ${fade}`}>{g.title}</span>
+                                    <span className="flex-shrink-0 ml-[5px] w-[20px] h-px bg-white/40" />
+                                    <span className={`ml-[17px] text-[9px] leading-none font-black uppercase tracking-[0.15em] whitespace-nowrap ${fade}`}>{g.title}</span>
+                                    <span data-group-line className={`flex-1 ml-2.5 mr-[5px] h-px bg-white/40 ${fade}`} />
                                 </div>
                             )}
                             {g.rows.map((r) => row(r.id, r.label, r.icon))}

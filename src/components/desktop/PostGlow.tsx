@@ -50,7 +50,6 @@ const PostGlow: React.FC = () => {
             const before = canvasOf(W, H);
             before.getContext('2d')?.drawImage(ctx.canvas, 0, 0);
             const first = !shown.current;
-            shown.current = src;
             const start = performance.now();
             let last = 0;
             const step = (now: number) => {
@@ -63,6 +62,8 @@ const PostGlow: React.FC = () => {
                     ctx.drawImage(next, 0, 0);
                 }
                 if (p < 1) frame = requestAnimationFrame(step);
+                // Only now: cut short (the post left for an instant), the same picture is painted again when it is back.
+                else shown.current = src;
             };
             frame = requestAnimationFrame(step);
         }, shown.current ? SETTLE_MS : 0);

@@ -520,9 +520,7 @@
   /* Going through a prompt with the arrow keys (hooks/usePromptKeys.ts): the ring inside, so no box cuts it. */
   [data-with-keys] :focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
   [data-with-keys] :focus-visible:not([class*="bg-"]) { background-color: rgb(255 255 255 / 0.1); }
-  /* The emoji drawer: about 1,900 emojis. Solid (its header and names, in EmojiDrawer.tsx, too) instead of blurred (behind it a video plays: each blur was worked out
-   * again on every frame), the rows out of sight are not drawn, and the one under the pointer is only lit. */
-  [data-emoji-veil][class] { background-color: rgb(0 0 0 / 0.72); backdrop-filter: none; }
+  /* The emoji drawer: about 1,900 emojis. The rows out of sight are not drawn, and the one under the pointer is only lit. */
   [data-emoji-drawer] { container-type: inline-size; }
   [data-emoji-grid] { content-visibility: auto; contain-intrinsic-height: calc(var(--rows) * (max(44px, (100cqw - 32px) / 9) + 2px) - 2px); }
   /* Not filled yet: the same height, so nothing moves when it is. */
@@ -535,6 +533,11 @@
    * says it can be pulled down (owner 2026-12-27). It appears there, closer and clearer, instead of coming from below. */
   .sheet-place:not([data-side-panel]) { align-items: center; justify-content: center; }
   .sheet-place:not([data-side-panel]) .sheet { border-width: 1px; border-radius: 28px; transition-property: transform, opacity; }
+  /* What is behind is all blurred, once, by the veil; every sheet is the same see-through dark over it, the one of feed
+   * details (owner 2026-12-28). The composer keeps its own glass. */
+  .sheet-place:not([data-side-panel]) > .absolute.inset-0[class*='bg-black'] { backdrop-filter: blur(20px) saturate(1.4); }
+  .sheet-place:not([data-side-panel]) > .absolute.inset-0[class*='bg-black']:not([data-phone-pace] *) { background-color: rgb(0 0 0 / 0.6); }
+  .sheet-place:not([data-side-panel]) .sheet:not([data-composer]) { background-color: rgb(10 10 10 / 0.7); border-color: rgb(255 255 255 / 0.1); box-shadow: 0 -10px 40px rgb(0 0 0 / 0.6); backdrop-filter: none; }
   .sheet-place:not([data-side-panel]) .sheet[data-composer] { transition-property: transform, opacity, height; }
   .sheet-place:not([data-side-panel]) .sheet.translate-y-full { transform: translateY(16px) scale(0.97); opacity: 0; pointer-events: none; }
   .sheet-grip.absolute { display: none; }

@@ -26,6 +26,19 @@ const isCentred = async (page: Page, name: string, close = true) => {
   await expect(sheet.locator('.sheet-grip').filter({ visible: true }), name).toHaveCount(0);
   expect(await sheet.evaluate((el) => getComputedStyle(el).borderBottomLeftRadius), name).toBe('28px');
   if (process.env.SHOTS) { await page.waitForTimeout(600); await page.screenshot({ path: `${process.env.SHOTS}/${name}.png` }); }
+  // The same see-through dark in all of them (the composer has its own), over one veil that blurs the whole window.
+  const look = await sheet.evaluate((el) => {
+    const veil = el.closest('.sheet-place')!.querySelector<HTMLElement>(':scope > .absolute.inset-0')!, s = getComputedStyle(el), v = getComputedStyle(veil);
+    const over: string[] = [];
+    for (let x = 4; x < innerWidth; x += 40) for (let y = 4; y < innerHeight; y += 40) {
+      const at = document.elementFromPoint(x, y);
+      if (at && at !== veil && !el.contains(at)) over.push(`${x},${y} ${at.outerHTML.slice(0, 80)}`);
+    }
+    return { composer: el.hasAttribute('data-composer'), sheet: `${s.backgroundColor} ${s.borderTopColor}`, veil: v.backdropFilter, dark: v.backgroundColor, over };
+  });
+  expect(look.over, name).toEqual([]);
+  expect(look.veil, name).toContain('blur(20px)');
+  if (!look.composer) expect([look.sheet, look.dark], name).toEqual(['rgba(10, 10, 10, 0.7) rgba(255, 255, 255, 0.1)', 'rgba(0, 0, 0, 0.6)']);
   if (!close) return;
   const sheets = page.locator('.sheet-place:not([data-side-panel]) .sheet'), open = await sheets.count();
   await page.keyboard.press('Escape');
@@ -96,6 +109,56 @@ test('so are the ones of the pages: a profile, Messages, Discover, a report', as
   await row(page, 'home').click();
   await page.waitForTimeout(500);
   await open('report', async () => { await page.keyboard.press('.'); await page.getByRole('dialog', { name: 'Post options' }).getByText('Report post').click(); await page.waitForTimeout(700); });
+});
+
+test('the emoji drawer: its header and names are glass, and the names touch the header while scrolling', async ({ page }) => {
+  await openApp(page);
+  await page.keyboard.press('n');
+  await page.locator('[data-composer]').getByText('Skip to composer').click();
+  await page.locator('[data-composer]').getByRole('button', { name: 'Emoji', exact: true }).click();
+  const drawer = page.locator('[data-emoji-drawer]');
+  await expect(drawer).toBeVisible();
+  await page.waitForTimeout(700);
+  await page.mouse.move(720, 500);
+  const state = () => drawer.evaluate((el) => {
+    const header = el.querySelector('[data-emoji-header]')!, end = header.getBoundingClientRect().bottom;
+    const names = [...el.querySelectorAll('[data-emoji-category] h3')];
+    return { gap: Math.min(...names.map((n) => Math.abs(n.getBoundingClientRect().top - end))), glass: [header, names[0]].every((n) => getComputedStyle(n).backdropFilter.includes('blur') && /, 0\.\d+\)$/.test(getComputedStyle(n).backgroundColor)) };
+  });
+  for (const by of [0, 300, 150]) {
+    await page.mouse.wheel(0, by);
+    await page.waitForTimeout(250);
+    const { gap, glass } = await state();
+    expect(gap).toBeLessThanOrEqual(1.5);
+    expect(glass).toBe(true);
+  }
+});
+
+test('Settings: what scrolls ends round, with a margin', async ({ page }) => {
+  await openApp(page);
+  await page.locator('[data-sidebar]').getByRole('button', { name: 'Settings' }).click();
+  await page.waitForTimeout(600);
+  const [left, bottom, radius] = await page.getByRole('dialog', { name: 'Settings' }).evaluate((el) => {
+    const list = el.querySelector('.overflow-y-auto')!, a = el.getBoundingClientRect(), b = list.getBoundingClientRect();
+    return [b.left - a.left, a.bottom - b.bottom, parseFloat(getComputedStyle(list).borderBottomLeftRadius)];
+  });
+  expect(left).toBeCloseTo(13, 0);
+  expect(bottom).toBeCloseTo(13, 0);
+  expect(radius).toBe(18);
+});
+
+test('the menu: the line of a group goes on after its name, to the same margin, at the middle of the name', async ({ page }) => {
+  await openApp(page);
+  const lines = page.locator('[data-sidebar] [data-group-line]');
+  await expect(lines).toHaveCount(3);
+  for (const line of await lines.all()) {
+    const [start, end, off] = await line.evaluate((el) => {
+      const menu = el.closest('[data-sidebar]')!.getBoundingClientRect(), r = el.getBoundingClientRect(), name = el.previousElementSibling!.getBoundingClientRect(), before = el.parentElement!.firstElementChild!.getBoundingClientRect();
+      return [before.left - menu.left, menu.right - r.right, Math.max(Math.abs(r.top + r.height / 2 - (name.top + name.height / 2)), Math.abs(r.top - before.top))];
+    });
+    expect(end).toBeCloseTo(start, 0);
+    expect(off).toBeLessThanOrEqual(1);
+  }
 });
 
 test('Feeds as a column: its bands touch the header, also while one pushes the other', async ({ page }) => {
