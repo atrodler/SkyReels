@@ -24,7 +24,7 @@ Second round, after trying it (2026-12-25):
 6. **Light and quick.** No movement over ~240 ms, no slow blur: see *Keeping it light*.
 7. **A photo is always whole**: the card takes the photo's own shape, also for each photo of a carousel or thread, so it never pans (nor has the menu's Fill / Fit). Full screen: see 24.
 8. **The arrows of a carousel or thread are outside the picture**, at its sides.
-9. **Panels are see-through black**, never a flat colour. Explore has no glow at the top.
+9. **Panels are see-through black**, never a flat colour (a profile's is clearer since 2026-12-28, `profile-glass`; its cover is darkened only as much as the words need, 15 % a dark one to 58 % a white one, measured in `ProfileBanner`, and the name and description have a shadow). Explore has no glow at the top.
 10. **The edge between two sections can be dragged** (a post and its comments, the conversations and the chat, a page and the Library), except the menu's. **Not between two parts of one page** (Trends, People): those columns are fixed.
 11. **The Library is a column at the far right**; since 2026-12-26 it can also be a drawer (29).
 12. **A full profile shows its cover behind the header**; Follow comes first, right of the numbers, then Message, Links, Share, all 40 px tall.
@@ -175,7 +175,7 @@ Mockups: `docs/history/design/desktop-ideas/`. **Rejected:** idea 1 (menus besid
 The owner: "cualquier elemento (excepto menú principal y posts)" can be a column at the right; mockups in `docs/history/design/sidebars/`, **option B with the pin**. **Only on big screens**: phones are untouched. The code: `hooks/usePageColumns.ts` (where each page is), `components/app/PagePlace.tsx` (its box), `utils/columnSlots.ts` (who gets which place).
 
 - **Which:** the profile (mine or anyone's), Messages with its chats, and Discover with Search (one page, so one column). Never the menu nor a post.
-- **A page is in one place at a time**, never repeated. In a column it is the phone's screen, but **as see-through as the other columns** (owner 2026-12-27: `column-glass` on its box; its own layers, solid on a phone, carry `column-clear`; the phone's dark cloud under a profile's header is `col:hidden` since 2026-12-28; mockups for a clearer profile, not chosen yet: `docs/history/design/profile-glass/`), and **the profile has its cover** behind its header, 260 px and fading out (`ProfileBanner`; without a cover, the phone's glow). Feeds' bands are the page's: from edge to edge and against the header (`col:` classes, for what a page changes only as a column).
+- **A page is in one place at a time**, never repeated. In a column it is the phone's screen, but **as see-through as the other columns** (owner 2026-12-27: `column-glass` on its box; its own layers, solid on a phone, carry `column-clear`; the phone's dark cloud under a profile's header is `col:hidden` since 2026-12-28; a profile's glass is clearer than the rest, page and column: .34 instead of .58, option "B" of `docs/history/design/profile-glass/`, because its photos cover most of it), and **the profile has its cover** behind its header, 260 px and fading out (`ProfileBanner`; without a cover, the phone's glow). Feeds' bands are the page's: from edge to edge and against the header (`col:` classes, for what a page changes only as a column).
 - **To the side:** its button on the page ("Open at the side"), or the small one that shows with the mouse on its row of the menu. The page goes back to what it showed before, or Home. **Back to the page:** the button at the column's top left, or the same one of its row.
 - **It opens where it was last used** (`skyreels_side_…`, `utils/sideMode.ts`). A click on the row of an open column closes it; another row of Discover changes its tab.
 - **Inside a column:** a post opens on the page, and the column stays as it was; a profile opens in the same column, with ‹ while there is one to go back to. Changing page never closes a column.
@@ -278,9 +278,13 @@ The owner: "cualquier elemento (excepto menú principal y posts)" can be a colum
 - a smaller window puts one away, which comes back with the room; with no room beside the page, it is a page
 - Discover and Search share a column: another row changes its tab, Search writes in it
 - Escape and back close what is open over a column first, then the chat, then the column
-- a page as a column is as see-through as the other columns, its search and chat too
+- a page as a column is as see-through as the other columns, its search and chat too; a profile a little more
 - a profile in a column has its cover behind its header; without one, the glow
 - on a phone nothing of this exists, also after using columns
+- a profile as a page has the clearer glass too, and its words a shadow over the cover
+- a dark cover is hardly darkened
+- a white cover is darkened enough to read the words
+- a cover that cannot be read still shows, darkened
 
 `tests/sheets.spec.ts`:
 

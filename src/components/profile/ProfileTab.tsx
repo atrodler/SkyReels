@@ -612,7 +612,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
     );
 
     return (
-        <div className="w-full h-full bg-black desk-glass-over column-clear relative overflow-hidden desk:rounded-[28px] desk:border desk:border-white/10">
+        <div className="w-full h-full bg-black desk-glass-over profile-glass column-clear relative overflow-hidden desk:rounded-[28px] desk:border desk:border-white/10">
             <div className="absolute top-[-100px] left-[-20%] right-[-20%] h-[600px] bg-gradient-to-b from-[#1a1a1a] via-[#0a0a0a] to-transparent opacity-80 pointer-events-none rounded-[100%] blur-3xl z-[-1] desk:hidden col:hidden"></div>
 
             {/* Pull to refresh, like Feeds / Trends (owner 2026-12-10): the gap opens from the screen's top, under

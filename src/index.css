@@ -510,6 +510,10 @@
   /* A page as a column: see-through like every other column; its own layers, solid on a phone, let it show. */
   .column-glass { background-color: rgb(5 5 6 / 0.58); }
   [data-page-column] .column-clear { background-color: transparent; }
+  /* A profile, page or column: photos cover most of it, so its glass is clearer to be seen at all (owner 2026-12-28, "B"). */
+  [data-side-panel='profile'].column-glass, .profile-glass:not([data-page-column] *) { background-color: rgb(5 5 6 / 0.34); }
+  /* Its cover is darkened as little as possible (ProfileBanner): the words over it carry their own shadow. */
+  [data-profile-banner] ~ * :is([data-profile-name-row] h2, [data-profile-bio]) { text-shadow: 0 1px 3px rgb(0 0 0 / 0.55), 0 0 12px rgb(0 0 0 / 0.35); }
   /* Shorter movements and lighter blurs than on a phone (owner 2026-12-25: nothing may feel slow). The composer keeps its own. */
   :root { --blur-3xl: 24px; --blur-2xl: 20px; }
   [data-phone-pace] { --blur-3xl: 64px; --blur-2xl: 40px; }

@@ -250,7 +250,7 @@ test('Escape and back close what is open over a column first, then the chat, the
   }
 });
 
-test('a page as a column is as see-through as the other columns, its search and chat too', async ({ page }) => {
+test('a page as a column is as see-through as the other columns, its search and chat too; a profile a little more', async ({ page }) => {
   await openApp(page);
   /** How solid is what is painted behind the content of a column: every layer as big as it, one over the other. */
   const solid = (id: string) => column(page, id).evaluate((el) => {
@@ -270,7 +270,7 @@ test('a page as a column is as see-through as the other columns, its search and 
     const side = id === 'profile' || id === 'messages' ? id : 'discover';
     if (await column(page, side).count()) await row(page, id).click(); else await move(page, id);
     await page.waitForTimeout(400);
-    await expect.poll(() => solid(side), id).toBe(0.58);
+    await expect.poll(() => solid(side), id).toBe(id === 'profile' ? 0.34 : 0.58);
     if (id === 'messages') { await openChat(page); await expect.poll(() => solid(side)).toBe(0.58); }
   }
   // What is behind the search doesn't show through it.
@@ -299,4 +299,28 @@ test('on a phone nothing of this exists, also after using columns', async ({ pag
   await page.locator('div[class*="z-[66]"] button').nth(3).click();
   await expect(page.locator('[data-convo-row="c0"]')).toBeInViewport();
   await expect(page.locator('[data-open-at-side]').filter({ visible: true })).toHaveCount(0);
+});
+
+test('a profile as a page has the clearer glass too, and its words a shadow over the cover', async ({ page }) => {
+  await openApp(page);
+  await row(page, 'profile').click();
+  const profile = page.locator('.profile-glass').filter({ visible: true });
+  await expect(profile).toHaveCSS('background-color', 'rgba(5, 5, 6, 0.34)');
+  await expect(profile.locator('[data-profile-banner]')).toBeVisible();
+  for (const words of ['[data-profile-name-row] h2', '[data-profile-bio]']) await expect(profile.locator(words).first()).not.toHaveCSS('text-shadow', 'none');
+});
+
+for (const [what, colour, allowed, veil] of [
+  ['a dark cover is hardly darkened', '#101820', true, '0.15'],
+  ['a white cover is darkened enough to read the words', '#ffffff', true, '0.58'],
+  ['a cover that cannot be read still shows, darkened', '#101820', false, '0.58'],
+] as const) test(what, async ({ page }) => {
+  await openApp(page, () => page.route(/img\.mock\.test\/banner/, (r) => r.fulfill({
+    contentType: 'image/svg+xml', headers: { 'access-control-allow-origin': allowed ? '*' : 'https://elsewhere.test' },
+    body: `<svg xmlns="http://www.w3.org/2000/svg" width="1500" height="500"><rect width="1500" height="500" fill="${colour}"/></svg>`,
+  })));
+  await row(page, 'profile').click();
+  const cover = page.locator('[data-profile-banner]').filter({ visible: true });
+  await expect.poll(() => cover.locator('img').evaluate((el: HTMLImageElement) => el.naturalWidth)).toBe(1500);
+  await expect(cover).toHaveAttribute('data-veil', veil);
 });
