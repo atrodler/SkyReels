@@ -367,3 +367,21 @@ test('Explore tiles: feed name top left, likes bottom left, a carousel\'s count 
   expect(source.x + source.width).toBeLessThan(c.x);
 });
 
+
+test('on a phone the header and the bands of Feeds are frosted glass, from edge to edge', async ({ page }) => {
+  await mockBluesky(page);
+  await page.goto('/');
+  await expect(page.getByText('A portrait photo with a caption').first()).toBeVisible();
+  await page.locator('div[class*="z-[66]"] button').nth(1).click();
+  const header = page.locator('[data-explore-header]'), band = page.locator('[data-section-header]').first();
+  await header.locator('..').getByRole('button', { name: 'feeds' }).click();
+  await expect(band).toBeVisible();
+  await page.waitForTimeout(800);
+  for (const strip of [header, band]) {
+    await expect(strip).toHaveCSS('background-color', 'rgba(10, 12, 14, 0.15)');
+    await expect(strip).toHaveCSS('backdrop-filter', 'blur(20px)');
+  }
+  const box = (await band.boundingBox())!;
+  expect([box.x, box.width]).toEqual([0, page.viewportSize()!.width]);
+  expect(box.y).toBeLessThanOrEqual(52);
+});

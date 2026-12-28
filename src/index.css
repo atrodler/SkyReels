@@ -503,6 +503,13 @@
 /* Not filled yet: the same height, so nothing moves when it is. */
 [data-emoji-grid]:empty { height: calc(var(--rows) * (max(44px, (100cqw - 32px) / 9) + 2px) + 6px); }
 
+/* Discover's header with the bands stuck under it, and a profile's bar once scrolled: frosted glass, phones too (owner
+ * 2026-12-28). On big screens it is the one place where the blur is worth its cost: strips of 52 px, and without it the
+ * words that scroll under would be read. */
+:is([data-explore-header], [data-section-header], [data-trends-band], [data-profile-bar][data-glass])[class*='backdrop-blur'][class][class] { background-color: rgb(10 12 14 / 0.15); backdrop-filter: blur(20px); box-shadow: none; }
+[data-profile-bar][data-glass][class*='backdrop-blur'][class][class][class] { background-color: rgb(10 12 14 / 0.4); }
+[data-profile-bar][data-glass], [data-profile-bar][data-glass] > [data-bar-glow] { border-radius: 0 0 24px 24px; }
+
 /* The same see-through black for a page or panel that is solid on phones (after the utilities, so it wins there), and a
  * panel that comes in from the side as fast as the page makes room for it. */
 @media (min-width: 768px) and (min-height: 560px) {
@@ -533,11 +540,6 @@
   [data-with-keys] :focus-visible:not([class*="bg-"]) { background-color: rgb(255 255 255 / 0.1); }
   [data-emoji-grid] button { transition: none; }
   [data-emoji-grid] button:hover { scale: 1; transform: none; }
-  /* Discover's header with the bands stuck under it, and a profile's bar once scrolled: frosted glass (owner 2026-12-28).
-   * The one place where the blur is worth its cost: strips of 52 px, and without it the words that scroll under would be read. */
-  :is([data-explore-header], [data-section-header], [data-trends-band], [data-profile-bar][data-glass])[class*='backdrop-blur'][class][class] { background-color: rgb(10 12 14 / 0.15); backdrop-filter: blur(20px); box-shadow: none; }
-  [data-profile-bar][data-glass][class*='backdrop-blur'][class][class][class] { background-color: rgb(10 12 14 / 0.4); }
-  [data-profile-bar][data-glass], [data-profile-bar][data-glass] > [data-bar-glow] { border-radius: 0 0 24px 24px; }
   /* Every drawer that isn't a column goes in the middle of the window, round on its four corners and without the line that
    * says it can be pulled down (owner 2026-12-27). It appears there, closer and clearer, instead of coming from below. */
   .sheet-place:not([data-side-panel]) { align-items: center; justify-content: center; }

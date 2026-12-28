@@ -434,6 +434,7 @@ test('the glow: the banner (or photo) behind the header; the bar keeps a strip o
   const scroller = page.locator('div.overflow-y-auto.overflow-x-hidden').first();
   await scroller.evaluate((el) => { el.style.paddingBottom = '3000px'; el.scrollTop = 400; });
   await expect(bar).toHaveAttribute('data-glass', 'true');
+  await expect(bar).toHaveCSS('border-bottom-left-radius', '24px');
   await expect.poll(() => bar.locator('[data-bar-glow]').evaluate((el) => getComputedStyle(el).opacity)).toBe('0.28');
 });
 
