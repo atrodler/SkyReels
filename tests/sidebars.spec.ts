@@ -283,6 +283,8 @@ test('a profile in a column has its cover behind its header; without one, the gl
   await move(page, 'profile');
   const cover = column(page, 'profile').locator('[data-profile-banner]');
   await expect(cover.locator('img')).toHaveAttribute('src', /banner-1/);
+  // The phone's dark cloud under the header would dim the glass.
+  await expect(column(page, 'profile').locator('.column-clear > .blur-3xl')).toBeHidden();
   expect((await cover.boundingBox())!.y).toBeCloseTo((await column(page, 'profile').boundingBox())!.y, 0);
   await openBob(page);
   await expect(column(page, 'profile').locator('[data-bar-pill]')).toContainText('bob');
