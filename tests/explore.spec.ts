@@ -279,7 +279,7 @@ test("the side menu's People opens Explore on People", async ({ page }) => {
   await expect(page.getByRole('button', { name: 'people', exact: true })).toHaveClass(/bg-white/);
 });
 
-test('People: suggested accounts (See all shows the rest), follow one, a starter pack opens with Follow all', async ({ page }) => {
+test('People: 4 starter packs first (See more, always an even number), then accounts that keep coming with the scroll; follow one, a pack opens with Follow all', async ({ page }) => {
   const { state } = await mockBluesky(page);
   await page.goto('/');
   await expect(page.getByText('A portrait photo with a caption').first()).toBeVisible();
@@ -288,7 +288,17 @@ test('People: suggested accounts (See all shows the rest), follow one, a starter
   await page.waitForTimeout(800);
   await page.getByRole('button', { name: 'people' }).click();
   const people = page.locator('[data-suggested-people] [data-suggested-person]');
-  await expect(people).toHaveCount(5);
+  const packs = page.locator('[data-suggested-pack]');
+  // Bluesky suggests 1 and 1 for newcomers: the rest come from its topics.
+  await expect(packs).toHaveCount(4);
+  expect((await packs.first().boundingBox())!.y).toBeLessThan((await people.first().boundingBox())!.y);
+  const more = page.locator('[data-more-packs]');
+  await more.click();
+  await expect(packs).toHaveCount(10);
+  // 12 in all: the button goes once they are all there.
+  await more.click();
+  await expect(packs).toHaveCount(12);
+  await expect(more).toHaveCount(0);
   await expect(people.first()).toContainText('Nora Lens');
   await expect(people.first()).toContainText('@nora.mock.test');
   // The @handle in the Feeds tab's blue (owner 2026-12-16): text-blue-400 = rgb(96, 165, 250).
@@ -301,8 +311,11 @@ test('People: suggested accounts (See all shows the rest), follow one, a starter
   await expect(people.first().locator('[data-follow]')).toHaveText('Follow');
   // Someone who already follows me: "Follow back" (owner 2026-12-16, everywhere in the app).
   await expect(people.nth(1).locator('[data-follow]')).toHaveText('Follow back');
-  await page.getByRole('button', { name: 'See all' }).first().click();
-  await expect(people).toHaveCount(7);
+  // 7 suggested + 12 of each of two topics, asked as the end comes near.
+  await expect(async () => {
+    await page.locator('[data-people-pane]').evaluate((el) => { el.scrollTop = el.scrollHeight; });
+    await expect(people).toHaveCount(31, { timeout: 500 });
+  }).toPass();
 
   const follow = people.first().locator('[data-follow]');
   await follow.click();

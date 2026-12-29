@@ -1,31 +1,39 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { followLabel } from '../../utils/followLabel';
 import { useDesktop } from '../../utils/desktop';
 import { SplitColumns } from '../desktop/Columns';
 import { Icons } from '../../constants';
 import type { User } from '../../types';
-import type { SuggestedStarterPack, LibraryList } from '../../services/atp';
+import type { LibraryList } from '../../services/atp';
+import type { SuggestedStarterPack } from '../../services/peopleSuggestions';
 import { useFollowMutation, useUnfollowMutation, useSuggestedPeopleQuery, useSuggestedStarterPacksQuery } from '../../hooks/useQueries';
 
 /*
  * Explore's People section (owner 2026-12-15, design "X1"; look "V1-A" since 2026-12-16, docs/history/design/explore-people/): a 4th icon in
- * the Search header's pill. Accounts Bluesky suggests to me, then starter packs, both Bluesky's own suggestions
- * (`getSuggestedPeople` / `getSuggestedStarterPacks` in services/atp.ts). A person opens their card; a pack opens
- * its people (ListInfoDrawer, with Follow all).
+ * the Search header's pill. Starter packs first (4, always an even number, "See more" for others), then accounts, more
+ * of them as the page is scrolled (owner 2026-12-29); where they come from: services/peopleSuggestions.ts. A person opens
+ * their card; a pack opens its people (ListInfoDrawer, with Follow all).
  */
 
-const FIRST_PEOPLE = 5;
 const FIRST_PACKS = 4;
 /** A big screen has room for more. */
-const FIRST_PEOPLE_WIDE = 16;
 const FIRST_PACKS_WIDE = 10;
+const MORE_PACKS = 6;
+/** The next accounts are asked for this long before the end is reached. */
+const AHEAD = '900px';
 
-const SectionTitle: React.FC<{ title: string; icon: React.ReactNode; more?: boolean; open: boolean; onToggle: () => void }> = ({ title, icon, more, open, onToggle }) => (
-    <div className="flex items-center justify-between px-4 mt-4 mb-2">
+const SectionTitle: React.FC<{ title: string; icon: React.ReactNode }> = ({ title, icon }) => (
+    <div className="flex items-center px-4 mt-4 mb-2">
         <span className="flex items-center gap-[7px] text-[13px] font-extrabold text-white">{icon}{title}</span>
-        {more && <button onClick={onToggle} className="text-[11px] font-bold text-blue-400 active:opacity-60">{open ? 'Show less' : 'See all'}</button>}
     </div>
 );
+
+/** What several pages have, each once. */
+const useOnce = <T,>(pages: { items: T[] }[] | undefined, keyOf: (item: T) => string) => useMemo(() => {
+    const seen = new Set<string>();
+    return (pages ?? []).flatMap((p) => p.items).filter((item) => !seen.has(keyOf(item)) && seen.add(keyOf(item)));
+// eslint-disable-next-line react-hooks/exhaustive-deps
+}, [pages]);
 
 /** One rounded glass box per person (design "V1-A", owner 2026-12-16, docs/history/design/explore-people/options-2.png). */
 const BOX = 'rounded-[18px] border border-white/[0.08] bg-white/[0.04]';
@@ -127,34 +135,64 @@ const Skeleton = () => (
     </div>
 );
 
+const Again: React.FC<{ onClick: () => void }> = ({ onClick }) => (
+    <button onClick={onClick} className="h-8 px-4 rounded-full bg-white/10 text-[12px] font-bold text-white active:scale-95 transition-transform">Try again</button>
+);
+
 export const ExplorePeople: React.FC<{ enabled: boolean; onUserClick?: (u: User) => void; onOpenPack?: (list: LibraryList) => void }> = ({ enabled, onUserClick, onOpenPack }) => {
     const desktop = useDesktop();
-    const firstPeople = desktop ? FIRST_PEOPLE_WIDE : FIRST_PEOPLE, firstPacks = desktop ? FIRST_PACKS_WIDE : FIRST_PACKS;
     const people = useSuggestedPeopleQuery(enabled);
     const packs = useSuggestedStarterPacksQuery(enabled);
-    const [allPeople, setAllPeople] = useState(false);
-    const [allPacks, setAllPacks] = useState(false);
-    const peopleList = people.data ?? [];
-    const packList = (packs.data ?? []).filter((p) => p.listUri);
-    const shownPeople = allPeople ? peopleList : peopleList.slice(0, firstPeople);
-    const shownPacks = allPacks ? packList : packList.slice(0, firstPacks);
-    const failed = people.isError && packs.isError;
+    const peopleList = useOnce(people.data?.pages, (u) => u.id);
+    const allPacks = useOnce(packs.data?.pages, (p) => p.uri);
+    const packList = useMemo(() => allPacks.filter((p) => p.listUri), [allPacks]);
+    const [morePacks, setMorePacks] = useState(0);
+    const wantedPacks = (desktop ? FIRST_PACKS_WIDE : FIRST_PACKS) + morePacks;
+    const packsAreShort = packList.length < wantedPacks && packs.hasNextPage;
+    // Two in a row: never one alone at the end.
+    const shownPacks = packList.slice(0, Math.min(wantedPacks, packList.length - (packList.length > 1 ? packList.length % 2 : 0)));
+    const failed = people.isError && packs.isError && !people.data && !packs.data;
+
+    const { fetchNextPage: fetchPacks, isFetching: packsBusy, isError: packsFailed } = packs;
+    useEffect(() => { if (enabled && packsAreShort && !packsBusy && !packsFailed) fetchPacks(); }, [enabled, packsAreShort, packsBusy, packsFailed, fetchPacks, packList.length]);
+
+    // More accounts once their end is near. A page may bring no one new: while the end stays near, the next one is asked.
+    const endRef = useRef<HTMLDivElement>(null);
+    const [endIsNear, setEndIsNear] = useState(false);
+    const hasPeople = !!people.data;
+    useEffect(() => {
+        const end = endRef.current;
+        if (!end) return;
+        const seen = new IntersectionObserver(([e]) => setEndIsNear(e.isIntersecting), { root: end.closest('[data-people-pane]'), rootMargin: `0px 0px ${AHEAD}` });
+        seen.observe(end);
+        return () => seen.disconnect();
+    }, [hasPeople]);
+    const { fetchNextPage: fetchPeople, isFetching: peopleBusy, isError: peopleFailed, hasNextPage: hasMorePeople } = people;
+    const peoplePages = people.data?.pages.length;
+    useEffect(() => { if (enabled && endIsNear && hasMorePeople && !peopleBusy && !peopleFailed) fetchPeople(); }, [enabled, endIsNear, hasMorePeople, peopleBusy, peopleFailed, fetchPeople, peoplePages]);
 
     const accounts = (
             <section data-suggested-people>
-                <SectionTitle title="Suggested accounts" icon={<Icons.Users size={14} />} more={peopleList.length > firstPeople} open={allPeople} onToggle={() => setAllPeople((v) => !v)} />
-                {people.isPending && enabled ? <Skeleton /> : shownPeople.length > 0 ? (
+                <SectionTitle title="Suggested accounts" icon={<Icons.Users size={14} />} />
+                {people.isPending ? <Skeleton /> : peopleList.length > 0 ? (
                     <div className="mx-2 flex flex-col gap-1.5 desk:grid desk:grid-cols-[repeat(auto-fill,minmax(320px,1fr))] desk:gap-2">
-                        {shownPeople.map((u) => <PersonRow key={u.id} user={u} onOpen={() => onUserClick?.(u)} />)}
+                        {peopleList.map((u) => <PersonRow key={u.id} user={u} onOpen={() => onUserClick?.(u)} />)}
                     </div>
-                ) : !people.isPending && <div className="mx-4 text-[12px] text-zinc-500">{people.isError ? "Couldn't load suggestions." : 'No suggestions right now.'}</div>}
+                ) : !hasMorePeople && <div className="mx-4 text-[12px] text-zinc-500">{people.isError ? "Couldn't load suggestions." : 'No suggestions right now.'}</div>}
+                {hasPeople && (
+                    <div ref={endRef} className="h-12 mt-2 flex items-center justify-center">
+                        {peopleFailed ? <Again onClick={() => fetchPeople()} /> : hasMorePeople && <Icons.Loader2 size={18} className="animate-spin text-zinc-500" />}
+                    </div>
+                )}
             </section>
     );
-    const starterPacks = (packs.isPending || packList.length > 0) && (
+    const isFirstLoad = packs.isPending || (shownPacks.length < FIRST_PACKS && packsAreShort && !packsFailed);
+    const hasMorePacks = packs.hasNextPage || packList.length - shownPacks.length > 1;
+    const starterPacks = (isFirstLoad || shownPacks.length > 0) && (
                 <section data-suggested-packs>
-                    <SectionTitle title="Starter packs" icon={<Icons.Package size={14} />} more={packList.length > firstPacks} open={allPacks} onToggle={() => setAllPacks((v) => !v)} />
-                    {packs.isPending ? (
-                        <div className="mx-2 grid grid-cols-2 gap-2">{[0, 1].map((i) => <div key={i} className={`h-[140px] animate-pulse ${BOX}`} />)}</div>
+                    <SectionTitle title="Starter packs" icon={<Icons.Package size={14} />} />
+                    {isFirstLoad ? (
+                        <div className="mx-2 grid grid-cols-2 gap-2">{Array.from({ length: FIRST_PACKS }, (_, i) => <div key={i} className={`h-[148px] animate-pulse ${BOX}`} />)}</div>
                     ) : (
                         <div className="mx-2 grid grid-cols-2 desk:grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-2">
                             {shownPacks.map((p) => (
@@ -165,6 +203,16 @@ export const ExplorePeople: React.FC<{ enabled: boolean; onUserClick?: (u: User)
                             ))}
                         </div>
                     )}
+                    {!isFirstLoad && hasMorePacks && (
+                        <button
+                            data-more-packs
+                            disabled={packsAreShort && packsBusy}
+                            onClick={() => { if (packsFailed) fetchPacks(); else setMorePacks((n) => n + MORE_PACKS); }}
+                            className={`mx-2 mt-2 h-9 w-[calc(100%-16px)] flex items-center justify-center gap-1 text-[12px] font-bold text-zinc-200 active:bg-white/10 desk:hover:bg-white/[0.08] transition-colors ${BOX}`}
+                        >
+                            {packsAreShort && packsBusy ? <Icons.Loader2 size={15} className="animate-spin text-zinc-400" /> : packsFailed ? 'Try again' : <>See more<Icons.ChevronDown size={14} className="text-zinc-400" /></>}
+                        </button>
+                    )}
                 </section>
     );
     return (
@@ -172,12 +220,8 @@ export const ExplorePeople: React.FC<{ enabled: boolean; onUserClick?: (u: User)
             {/* A big screen: the accounts on the left, the starter packs on the right (owner 2026-12-25). */}
             {desktop && starterPacks
                 ? <SplitColumns id="people" sized="second" initial={400} min={300} rest={300} stack first={accounts} second={starterPacks} />
-                : <>{accounts}{starterPacks}</>}
-            {failed && (
-                <div className="flex justify-center mt-4">
-                    <button onClick={() => { people.refetch(); packs.refetch(); }} className="h-8 px-4 rounded-full bg-white/10 text-[12px] font-bold text-white">Try again</button>
-                </div>
-            )}
+                : <>{starterPacks}{accounts}</>}
+            {failed && <div className="flex justify-center mt-4"><Again onClick={() => { people.refetch(); packs.refetch(); }} /></div>}
         </div>
     );
 };

@@ -24,7 +24,7 @@ What **Bluesky Protocol Services** (`https://bsky.network/docs/…`, run by Blue
 - Handle changes: 10 per 5 minutes, 50 a day. Signing in: 30 per 5 minutes, 300 a day.
 - A file: each server decides (`blobUploadLimit` in `com.atproto.server.describeServer`; 300 MB by default since August 2026).
 - A post: 300 characters as people count them, 4 pictures in `embed.images` (2 MB each) or 10 in `embed.gallery` (the record allows 20), or 1 video (300 MB). A link card's picture: 1 MB. A tag: 64 characters.
-- How many per request: `getProfiles`, `getPosts`, `getStarterPacks` 25; `getRelationships` 30; feeds and lists 100 (default 50); reasons in a report 20,000 characters.
+- How many per request: `getProfiles`, `getPosts`, `getStarterPacks` 25; `getRelationships` 30; feeds and lists 100 (default 50); suggested starter packs 25 and suggested accounts 50, with no next page (`peopleSuggestions.ts` goes on by topic); reasons in a report 20,000 characters.
 - A list ends when no `cursor` comes back. **A page with nothing in it but with a `cursor` is not the end.**
 - An error is JSON (`error`, `message`), but a server in trouble may answer with a web page. On 429 wait what `Retry-After` says; 501 is never worth retrying.
 

@@ -18,7 +18,7 @@ It was built in four stages (all done): the list, the chat look, the long-press 
 
 ## Header (design "H4 · A", owner 2026-12-05)
 
-**Frosted glass (owner 2026-12-29, phones):** `[data-bar-glass]` (`src/index.css`): 40 % dark tint, 20 px blur, ending in a straight line with a thin lit edge and a soft shadow (`[data-bar-edge]`; before, round corners, then sides curving down), like a scrolled profile's bar. It is always there, in the list and in an open chat (owner 2026-12-29, second round: at rest it is the plain very dark blue of the page, and the conversations go under it; before, in the list, only once scrolled), instead of the dark fade. Big screens keep theirs.
+**Frosted glass (owner 2026-12-29, phones):** `[data-bar-glass]` (`src/index.css`): 40 % dark tint, 20 px blur, ending in a straight line with a thin lit edge and a soft shadow (`[data-bar-edge]`; before, round corners, then sides curving down), like a scrolled profile's bar. It is always there in an open chat; over the conversations only once they are scrolled (owner 2026-12-29, third round): at rest there is a small blue glow behind the inboxes instead (`[data-tabs-glow]`, 190 × 74 px), and one fades into the other. Big screens keep theirs.
 
 Mockup: `docs/history/design/messages/header-h4-spacing.png`.
 
@@ -148,7 +148,7 @@ The fake chats of Settings → Advanced → Demo Messages (`demoChat.ts`) were r
 What the automated tests check for this part of the app, one line per test (`tests/<name>.spec.ts` in the `testing` branch). Each line is a behaviour that must keep working: a change that breaks one is a regression, not a new design. When a behaviour changes on purpose, change its test and this list together.
 
 **`messages.spec.ts`**
-- The header is always frosted glass, in the list and in an open chat
+- The header is a blue glow until the list is scrolled, then frosted glass; always glass in an open chat
 
 - The list shows the real last message, grouped by day, with unread counts
 - Back from another inbox returns to All, then to Home

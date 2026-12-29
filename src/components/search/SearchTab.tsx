@@ -19,7 +19,7 @@ import PostGlow from '../desktop/PostGlow';
 import { Icons } from '../../constants';
 import { ExplorePeople } from './ExplorePeople';
 import { queryKeys } from '../../hooks/useQueries';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import React, { useCallback, useContext, useEffect, useRef, useState, forwardRef, useImperativeHandle, useMemo } from 'react';
 import { useNetworkPulse } from '../../hooks/useNetworkPulse';
 import { TrendsPane } from './TrendsPane';
@@ -372,8 +372,11 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
         } else if (activeTab === 'TRENDS') {
             await fetchProtocolTrends();
         } else if (activeTab === 'PEOPLE') {
-            await queryClient.refetchQueries({ queryKey: queryKeys.suggestedPeople() });
-            await queryClient.refetchQueries({ queryKey: queryKeys.suggestedStarterPacks() });
+            // Only the first page of each: the others come again as they are reached.
+            await Promise.all([queryKeys.suggestedPeople(), queryKeys.suggestedStarterPacks()].map((queryKey) => {
+                queryClient.setQueryData<InfiniteData<unknown, unknown>>(queryKey, (d) => d && { pages: d.pages.slice(0, 1), pageParams: d.pageParams.slice(0, 1) });
+                return queryClient.refetchQueries({ queryKey });
+            }));
         }
     };
 
@@ -1079,7 +1082,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                 </div>
 
                 {(selectedSearchPost !== null || selectedExploreIndex !== null) && (<OnPage>
-                    <div className="post-tall absolute inset-0 z-[200] bg-black animate-slide-up desk:animate-[desk-in_180ms_ease-out] overflow-hidden">
+                    <div className="post-view post-tall absolute inset-0 z-[200] bg-black animate-slide-up desk:animate-[desk-in_180ms_ease-out] overflow-hidden">
                         {(desktop || isColumn) && <PostGlow />}
                         <div className={`absolute top-[calc(7px+var(--sat))] left-[60px] desk:left-3 desk:top-3 z-[210] flex items-center gap-1 pointer-events-auto transition-opacity duration-300 ${isFocusLocked || isFullScreen || isFullScreenHeld ? 'opacity-0 pointer-events-none' : (isDrawerOpen ? OUT_OF_FOCUS_CLASS : 'opacity-100')}`}>
                             <button

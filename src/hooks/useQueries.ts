@@ -2,6 +2,7 @@ import { useCallback } from 'react';
 import type { Post, User } from '../types';
 import type { RawPost, RawPostRecord } from '../services/mappers';
 import { useQuery, useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { getSuggestedPeople, getSuggestedStarterPacks, FIRST_SUGGESTIONS } from '../services/peopleSuggestions';
 import { PROFILE_STALE_MS, SAVED_FEEDS_STALE_MS } from '../config';
 import {
     getTimeline,
@@ -15,8 +16,6 @@ import {
     unlikePost,
     repostPost,
     deleteRepost,
-    getSuggestedPeople,
-    getSuggestedStarterPacks,
     getSelfThread,
     getPostSocial, getLikedByFollows,
 } from '../services/atp';
@@ -42,8 +41,8 @@ export const queryKeys = {
     chatMessages: (convoId: string) => ['chatMessages', convoId] as const,
     followers: (actor: string) => ['followers', actor] as const,
     following: (actor: string) => ['following', actor] as const,
-    suggestedPeople: () => ['suggestedPeople'] as const,
-    suggestedStarterPacks: () => ['suggestedStarterPacks'] as const,
+    suggestedPeople: () => ['suggestedPeoplePages'] as const,
+    suggestedStarterPacks: () => ['suggestedStarterPackPages'] as const,
     selfThread: (uri: string) => ['selfThread', uri] as const,
     postSocial: (uri: string) => ['postSocial', uri] as const,
     likedByFollows: (uri: string) => ['likedByFollows', uri] as const,
@@ -290,18 +289,24 @@ export const useDeleteRepostMutation = () => {
 // -- EXPLORE · PEOPLE --
 
 /** Accounts and starter packs Bluesky suggests (Explore's People section). Asked only while it is on screen. */
-export const useSuggestedPeopleQuery = (enabled: boolean) => useQuery({
+export const useSuggestedPeopleQuery = (enabled: boolean) => useInfiniteQuery({
     queryKey: queryKeys.suggestedPeople(),
-    queryFn: () => getSuggestedPeople(25),
+    queryFn: ({ pageParam }) => getSuggestedPeople(pageParam),
+    initialPageParam: FIRST_SUGGESTIONS,
+    getNextPageParam: (last) => last.next,
     enabled,
-    staleTime: 10 * 60_000,
+    // With more pages loaded, only a pull to refresh asks again: all of them would, and what is being read would move.
+    staleTime: (query) => ((query.state.data?.pages.length ?? 0) > 1 ? Infinity : 10 * 60_000),
 });
 
-export const useSuggestedStarterPacksQuery = (enabled: boolean) => useQuery({
+export const useSuggestedStarterPacksQuery = (enabled: boolean) => useInfiniteQuery({
     queryKey: queryKeys.suggestedStarterPacks(),
-    queryFn: () => getSuggestedStarterPacks(25),
+    queryFn: ({ pageParam }) => getSuggestedStarterPacks(pageParam),
+    initialPageParam: FIRST_SUGGESTIONS,
+    getNextPageParam: (last) => last.next,
     enabled,
-    staleTime: 10 * 60_000,
+    // With more pages loaded, only a pull to refresh asks again: all of them would, and what is being read would move.
+    staleTime: (query) => ((query.state.data?.pages.length ?? 0) > 1 ? Infinity : 10 * 60_000),
 });
 
 // -- THREADS AS A CAROUSEL --

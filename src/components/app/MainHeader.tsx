@@ -1,12 +1,14 @@
 import React from 'react';
 import { Icons } from '../../constants';
 import { OUT_OF_FOCUS_CLASS } from '../../config';
-import PostGlass from './PostGlass';
+import { usePostOnTop } from '../../utils/postOnTop';
 import NotificationButton from './NotificationButton';
 import { useStoreSetters } from '../../store/useAppStore';
 
 interface MainHeaderProps {
    isMenuOpen: boolean;
+   /** The Home feed is on screen, with its posts or still loading. */
+   isOnHome?: boolean;
    isNotificationsOpen: boolean;
    onOpenMenu: () => void;
    onOpenNotifications: () => void;
@@ -39,6 +41,7 @@ const MENU_BUTTON_CLASS = 'h-[40px] w-[40px] min-w-[40px] flex items-center just
 const MainHeader: React.FC<MainHeaderProps> = ({
    isMenuOpen,
    isNotificationsOpen,
+   isOnHome = false,
    onOpenMenu,
    onOpenNotifications,
    shouldHideTopHeader,
@@ -50,6 +53,8 @@ const MainHeader: React.FC<MainHeaderProps> = ({
    onCancelAddAccount,
 }) => {
    const { setIsMenuOpen, setIsNotificationsOpen } = useStoreSetters();
+   // Over a post the buttons are as high as the post itself (docs/specs/navigation.md, *The phone's bars*).
+   const isPostView = usePostOnTop() || isOnHome;
    if (!isAuthenticated) return null;
    if (onCancelAddAccount) {
       return (
@@ -75,8 +80,7 @@ const MainHeader: React.FC<MainHeaderProps> = ({
 
    return (
       <>
-         <PostGlass isHidden={shouldHideTopHeader} transition={headerDockTransition} />
-         <div className={`${layerClass} z-[68]`} style={layerStyle}>
+         <div className={`${layerClass} z-[68] ${isPostView ? 'in-post-view' : ''}`} style={layerStyle}>
             <button
                aria-label={isMenuOpen ? 'Close menu' : 'Open menu'}
                aria-hidden={menuCloseOnTop || undefined}

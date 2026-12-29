@@ -278,6 +278,13 @@ const STARTER_PACK = {
   creator: BOB, listItemCount: 2, joinedWeekCount: 3, joinedAllTimeCount: 41, labels: [], indexedAt: at(9999),
 };
 
+const topicPeople = (topic: string) => ['animals', 'art'].includes(topic)
+  ? Array.from({ length: 12 }, (_, i) => profile((topic === 'art' ? 60 : 40) + i, `${topic}${i}.mock.test`, `${topic} ${i}`)) : [];
+const topicPack = (topic: string, n: number) => {
+  const list = listView(`at://${BOB.did}/app.bsky.graph.list/${topic}${n}`, BOB, `${topic} ${n}`, 'referencelist', 20 + n);
+  return { ...STARTER_PACK, uri: `at://${BOB.did}/app.bsky.graph.starterpack/${topic}${n}`, record: { ...STARTER_PACK.record, name: `${topic} ${n}`, list: list.uri }, list, listItemsSample: STARTER_ITEMS, listItemCount: 20 + n, joinedWeekCount: 0 };
+};
+
 export const MOCK_LABELER_DID = 'did:plc:mocklabeler';
 const BSKY_LABELER_DID = 'did:plc:ar7c4by46qjdydhdevvrndac';
 const labelerView = (did: string) => ({
@@ -424,8 +431,12 @@ const statefulResponses = (state: MockState): Record<string, (q: URLSearchParams
     }),
   }),
   'app.bsky.feed.getLikes': (q) => ({ uri: q.get('uri'), likes: [] }),
-  'app.bsky.unspecced.getSuggestedUsers': () => ({ actors: SUGGESTED }),
+  // Bluesky's own suggestions are short; then, by topic (Animals and Art have 12 accounts and 5 packs each, the rest nothing).
+  'app.bsky.unspecced.getSuggestedUsers': (q) => ({ actors: q.get('category') ? topicPeople(q.get('category')!) : SUGGESTED }),
+  'app.bsky.actor.getSuggestions': () => ({ actors: [] }),
   'app.bsky.unspecced.getSuggestedStarterPacks': () => ({ starterPacks: [{ ...STARTER_PACK, list: STARTER_LIST, listItemsSample: STARTER_ITEMS }] }),
+  'app.bsky.unspecced.getOnboardingSuggestedStarterPacks': () => ({ starterPacks: [topicPack('Newcomers', 1)] }),
+  'app.bsky.graph.searchStarterPacksV2': (q) => ({ starterPacks: ['Animals', 'Art'].includes(q.get('q')!) ? [1, 2, 3, 4, 5].map((n) => topicPack(q.get('q')!, n)) : [] }),
   'app.bsky.graph.getActorStarterPacks': (q) => ({ starterPacks: q.get('actor') === BOB.did ? [STARTER_PACK] : [] }),
   'app.bsky.graph.getList': (q) => {
     const list = [...state.myLists, SAVED_LIST, MOD_LIST, STARTER_LIST].find((l) => l.uri === q.get('list'));

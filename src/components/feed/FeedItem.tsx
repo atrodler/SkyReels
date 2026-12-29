@@ -7,8 +7,7 @@ import { PostActions } from './PostActions';
 import { ImageGallery } from './ImageGallery';
 import { useVideoPlayback } from '../../hooks/useVideoPlayback';
 import { setPhotoZoom, usePhotoZoom } from '../../utils/photoZoom';
-import { useGivePostLight } from '../../utils/postLight';
-import { textBackgroundFor } from '../../utils/textFonts';
+import { useSayPostOnTop } from '../../utils/postOnTop';
 import { useDesktop, setPostOnScreen, getPostOnScreen } from '../../utils/desktop';
 import { PostStage } from '../desktop/PostStage';
 import { useReadPostsAhead } from '../../hooks/useQueries';
@@ -481,12 +480,7 @@ const FeedItem: React.FC<FeedItemProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [desktop, isActive, activePost?.id]);
 
-    // What is behind the phone's status bar goes on with the post's top: the picture on screen, or a text post's colour.
-    const topPicture = photoCount ? feedImageSrc(activePost!.images![galleryIndex], activePost!.imageThumbs?.[galleryIndex], activePost!.imageRatios?.[galleryIndex], fit) : photoSrc;
-    useGivePostLight(!isActive || desktop ? undefined
-        : isCoveredByWarning || (!topPicture && !isTextOnly) ? { colour: '#1b1b1f' }
-        : isTextOnly || !topPicture ? { colour: textBackgroundFor(settings?.textBackground).color }
-        : { picture: topPicture, isWhole: fit === 'contain', width: Math.round(containerDimensions.width), height: Math.round(containerDimensions.height) });
+    useSayPostOnTop(isActive && !desktop);
 
     if (!activePost) return null;
 

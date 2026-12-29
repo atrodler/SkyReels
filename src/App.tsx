@@ -668,7 +668,7 @@ const App: React.FC = () => {
     return (
         <AppContextProvider actions={appActions} data={appData}>
         <HashRouter>
-            <div data-sound={isGlobalMuted ? "off" : "on"} data-full={frame.full || undefined} style={{ ...keyboardFrame, ...frame.vars }} className={`flex flex-col h-[100dvh] w-full dark:bg-black bg-white font-sans text-white overflow-hidden ${desktop ? '' : 'md:max-w-md'} mx-auto relative shadow-none border-none`}>
+            <div data-sound={isGlobalMuted ? "off" : "on"} data-full={frame.full || undefined} data-bare={isGlobalFocused || undefined} style={{ ...keyboardFrame, ...frame.vars }} className={`flex flex-col h-[100dvh] w-full dark:bg-black bg-white font-sans text-white overflow-hidden ${desktop ? '' : 'md:max-w-md'} mx-auto relative shadow-none border-none`}>
                 {!isAuthenticated && <LoginOverlay onLoginSuccess={handleLoginSuccess} />}
 
                 {desktop && isAuthenticated && !isAddingAccount && (
@@ -716,6 +716,7 @@ const App: React.FC = () => {
                 {/* No z-index here: MainHeader places its own layers (z-[68] bar, z-[9999] close button). */}
                 {(!desktop || !isAuthenticated) && <div className="relative">
                     <MainHeader
+                        isOnHome={activeIndex === TAB.HOME}
                         isMenuOpen={isMenuOpen}
                         isNotificationsOpen={isNotificationsOpen}
                         onOpenMenu={handleOpenMenu}
@@ -731,7 +732,7 @@ const App: React.FC = () => {
 
                 {/* Back button for quoted post viewer — z-[65] sits below menu panels (z-[70]) but above feed */}
                 {!!viewingQuotedPost && isAuthenticated && !shouldHideMainHeader && (
-                    <div className="absolute top-0 left-0 desk:left-[var(--stage-left)] desk-col right-0 z-[65] h-[calc(52px+var(--sat))] px-3 flex items-start pt-[calc(7px+var(--sat))] pointer-events-none">
+                    <div className="in-post-view absolute top-0 left-0 desk:left-[var(--stage-left)] desk-col right-0 z-[65] h-[calc(52px+var(--sat))] px-3 flex items-start pt-[calc(7px+var(--sat))] pointer-events-none">
                         <div className="flex items-center gap-2 ml-[48px] desk:ml-0 pointer-events-auto">
                             <button
                                 aria-label="Close"
@@ -781,7 +782,7 @@ const App: React.FC = () => {
                             never switched (switching auto ⇄ hidden made phones redraw every tab). */}
                         <div ref={mainScrollRef} data-pages onScroll={handleHorizontalScroll} className="h-full w-full flex flex-row overflow-x-hidden snap-x snap-mandatory no-scrollbar">
                             <div inert={offScreen(TAB.HOME)} style={offScreen(TAB.HOME) ? RESTING_PAGE : undefined} className="min-w-full h-full snap-start snap-stop-always relative bg-black desk:bg-transparent z-10">
-                                <div className="w-full h-full relative">
+                                <div className="post-view w-full h-full relative">
                                     <div
                                         className={`absolute top-0 left-0 right-0 bottom-0 z-[200] transition-opacity duration-500 ${(!isAuthenticated || (isAddingAccount && !desktop)) ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'}`}
                                     >

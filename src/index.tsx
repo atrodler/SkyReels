@@ -82,7 +82,7 @@ for (const key of ['selfThread', 'postSocial', 'likedByFollows']) {
  *  per person and only useful while open; saved, they grew with every post seen (real posts weigh ~8 kB each) and
  *  the whole cache is turned into text on every save, on the main thread, while posts slide. */
 const NOT_SAVED = new Set(['selfThread', 'postSocial', 'likedByFollows', 'identity', 'postComments', 'chatMessages', 'followers', 'following',
-    'searchUsers', 'searchPosts', 'searchFeeds', 'hiddenPostsPreview']);
+    'suggestedPeoplePages', 'suggestedStarterPackPages', 'searchUsers', 'searchPosts', 'searchFeeds', 'hiddenPostsPreview']);
 const shouldSaveQuery = (query: Query) => defaultShouldDehydrateQuery(query) && !query.meta?.ahead && !NOT_SAVED.has(String(query.queryKey[0]));
 
 // One saved cache per account (utils/queryCache.ts); the shared one of before and signed-out accounts' go.

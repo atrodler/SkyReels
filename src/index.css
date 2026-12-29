@@ -29,8 +29,9 @@
 /* The phone's own bars drawn over the app (the Android app; 0 in a browser): what covers the top and the bottom
  * (docs/specs/navigation.md, *The phone's bars*). In px for code: src/utils/safeArea.ts. */
 /* Up to 7 px less than the status bar, the room every header keeps above its buttons: on a phone with a tall bar the buttons
-   start right under it and the glass is not so wide (owner 2026-12-29); a thin one (24 px) keeps it all, for the clock. */
-:root { --status-bar: calc(env(safe-area-inset-top, 0px) - clamp(0px, (env(safe-area-inset-top, 0px) - 24px) / 2, 7px)); --sat: var(--status-bar); --sab: env(safe-area-inset-bottom, 0px); }
+   start right under it and the glass is not so wide (owner 2026-12-29); a thin one (24 px) keeps it all, for the clock.
+   --post-top: where a post starts, as high as it can go (owner 2026-12-29): right under the clock, which is in the middle of the bar. */
+:root { --post-top: min(env(safe-area-inset-top, 0px), max(env(safe-area-inset-top, 0px) / 2 + 8px, env(safe-area-inset-top, 0px) - 14px)); --sat: calc(env(safe-area-inset-top, 0px) - clamp(0px, (env(safe-area-inset-top, 0px) - 24px) / 2, 7px)); --sab: env(safe-area-inset-bottom, 0px); }
 
 @theme {
   /* v3 palette (hex), not v4's oklch one: the colours stay identical. */
@@ -521,7 +522,7 @@
 :is([data-explore-header], [data-section-header], [data-trends-band], [data-profile-bar][data-glass])[class*='backdrop-blur'][class][class] { background-color: rgb(10 12 14 / 0.15); backdrop-filter: blur(20px); box-shadow: var(--bar-depth, none); }
 [data-profile-bar][data-glass][class*='backdrop-blur'][class][class][class] { background-color: rgb(10 12 14 / 0.4); }
 [data-profile-bar][data-glass], [data-profile-bar][data-glass] > [data-bar-glow] { border-radius: 0 0 24px 24px; }
-/* The same on phones (owner 2026-12-29): always there over the conversations and an open chat, once scrolled over a profile. */
+/* The same on phones (owner 2026-12-29): always there over an open chat, once scrolled over the conversations and a profile. */
 [data-bar-glass] { background-color: rgb(10 12 14 / 0.4); backdrop-filter: blur(20px); }
 /* A phone's glass header ends in a straight line that stands out a little: a thin lit edge, a touch of light just above it
  * and a soft shadow on what goes under (owner 2026-12-29; round corners, then sides curving down, before). */
@@ -535,17 +536,18 @@
 [data-explore-header][data-see-through][data-at-top] { opacity: 0; }
 /* Behind the phone's clock a header is a bit darker, with or without glass: it is read over a white photo too. */
 [data-bar-glass]:not([data-bar-glass='profile'])::before, [data-clock-shade] { content: ''; position: absolute; inset: 0 0 auto; height: calc(var(--sat) * 1.5); pointer-events: none; background: linear-gradient(rgb(0 0 0 / 0.35), rgb(0 0 0 / 0.25) 50%, transparent); }
-/* A post starts under the phone's status bar, all of it in sight (owner 2026-12-29): what is inside counts no bar. */
-.post-stage { --sat: 0px; position: relative; top: var(--status-bar); height: calc(100% - var(--status-bar)); }
-/* The strip above it (components/app/PostGlass.tsx), whose two sides go on down and curve around the post. */
-[data-post-glass] {
-  --bar-curve: min(24px, var(--status-bar));
-  height: calc(var(--status-bar) + var(--bar-curve));
-  /* 1 px more: a post keeps its own first line black (FeedItem's data-edge). */
-  mask: linear-gradient(#000, #000) 0 0 / 100% calc(100% - var(--bar-curve) + min(1px, var(--status-bar))) no-repeat,
-    radial-gradient(circle at 100% 100%, transparent calc(var(--bar-curve) - 0.5px), #000 var(--bar-curve)) 0 100% / var(--bar-curve) var(--bar-curve) no-repeat,
-    radial-gradient(circle at 0 100%, transparent calc(var(--bar-curve) - 0.5px), #000 var(--bar-curve)) 100% 100% / var(--bar-curve) var(--bar-curve) no-repeat;
+/* A post on screen (owner 2026-12-29): the phone's status bar is plain black, the post and the buttons over it start as high
+ * as they can, a bit over the bar, and the black curves down around the post's top corners. Nothing where there is no bar. */
+.post-view, .in-post-view { --sat: var(--post-top); }
+.post-stage { --sat: 0px; position: relative; top: var(--post-top); height: calc(100% - var(--post-top)); }
+.post-view::after {
+  --curve: min(24px, var(--post-top));
+  content: ''; position: absolute; z-index: 49; inset: 0 0 auto; height: calc(var(--post-top) + var(--curve)); pointer-events: none; transition: opacity 300ms;
+  background: linear-gradient(#000, #000) 0 0 / 100% calc(100% - var(--curve)) no-repeat,
+    radial-gradient(circle at 100% 100%, transparent calc(var(--curve) - 0.5px), #000 var(--curve)) 0 100% / var(--curve) var(--curve) no-repeat,
+    radial-gradient(circle at 0 100%, transparent calc(var(--curve) - 0.5px), #000 var(--curve)) 100% 100% / var(--curve) var(--curve) no-repeat;
 }
+[data-bare] .post-view::after { opacity: 0; }
 
 /* Every thumbnail has a thin border that makes a dark picture stand out (owner 2026-12-26 on big screens, 2026-12-28 on phones). */
 .desk-tile::after { content: ''; position: absolute; inset: 0; z-index: 20; border: 1px solid rgb(255 255 255 / 0.13); border-radius: inherit; pointer-events: none; }

@@ -1628,47 +1628,6 @@ export interface StarterPackInfo {
     joinedAllTime: number;
 }
 
-/** A suggested starter pack (Explore's People section): its card shows a few faces from it. */
-export interface SuggestedStarterPack extends StarterPackInfo {
-    creatorName: string;
-    /** Up to 4 photos of people in it (Bluesky's `listItemsSample`). */
-    faces: string[];
-}
-
-/** Accounts Bluesky suggests to me (Explore's People section, owner 2026-12-15): `unspecced.getSuggestedUsers`,
- *  or the older `actor.getSuggestions` where a server lacks it. Throws on failure. */
-export const getSuggestedPeople = async (limit = 25): Promise<User[]> => {
-    if (!agent.did) throw new Error('getSuggestedPeople: no session yet');
-    let actors: AppBskyActorDefs.ProfileView[];
-    try {
-        actors = (await agent.app.bsky.unspecced.getSuggestedUsers({ limit })).data.actors;
-    } catch {
-        actors = (await agent.app.bsky.actor.getSuggestions({ limit })).data.actors;
-    }
-    return actors.filter((a) => a.did !== agent.did && !a.viewer?.following && !a.viewer?.blocking).map(mapProfileToUser);
-};
-
-/** Starter packs Bluesky suggests (`unspecced.getSuggestedStarterPacks`). Throws on failure. */
-export const getSuggestedStarterPacks = async (limit = 10): Promise<SuggestedStarterPack[]> => {
-    if (!agent.did) throw new Error('getSuggestedStarterPacks: no session yet');
-    const { data } = await agent.app.bsky.unspecced.getSuggestedStarterPacks({ limit });
-    return (data.starterPacks as (AppBskyGraphDefs.StarterPackView & { listItemCount?: number })[]).map((sp) => {
-        const record = (sp.record ?? {}) as { name?: string; description?: string; list?: string };
-        return {
-            uri: sp.uri,
-            name: record.name || 'Starter pack',
-            description: record.description || undefined,
-            listUri: record.list ?? sp.list?.uri,
-            creatorHandle: sp.creator?.handle ?? '',
-            creatorName: sp.creator?.displayName || sp.creator?.handle || '',
-            count: sp.list?.listItemCount ?? sp.listItemCount ?? 0,
-            joinedWeek: sp.joinedWeekCount ?? 0,
-            joinedAllTime: sp.joinedAllTimeCount ?? 0,
-            faces: (sp.listItemsSample ?? []).map((i) => i.subject?.avatar).filter((a): a is string => Boolean(a)).slice(0, 4),
-        };
-    });
-};
-
 /** The people in a list I don't follow yet (a starter pack's "Follow all" asks first with how many). Throws on failure. */
 export const getListPeopleToFollow = async (listUri: string): Promise<{ dids: string[]; faces: string[] }> => {
     if (!agent.did) throw new Error('getListPeopleToFollow: no session yet');

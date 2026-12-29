@@ -276,8 +276,12 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
         }
     };
 
+    const [isListScrolled, setIsListScrolled] = useState(false);
+    // The list is made again after a chat, and may start at its top.
+    useLayoutEffect(() => { setIsListScrolled((listScrollRef.current?.scrollTop ?? 0) > 2); }, [openConvo?.id, isInitializingChat, filter]);
     const handleListScroll = (e: React.UIEvent<HTMLDivElement>) => {
         const { scrollTop, scrollHeight, clientHeight } = e.currentTarget;
+        setIsListScrolled(scrollTop > 2);
         if (scrollHeight - scrollTop - clientHeight < 300) {
             handleLoadMore();
         }
@@ -654,8 +658,10 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
                 bell are global; "New message" next to the menu, search next to the bell,
                 the inbox pill centred on the screen. Search opens a field between the two. */}
             <div className="absolute top-0 inset-x-0 desk:relative h-[calc(52px+var(--sat))] shrink-0 z-30">
-                {/* Phones: the conversations scroll under it, behind frosted glass (owner 2026-12-29). */}
-                {!bigScreen && <div aria-hidden="true" data-bar-glass="messages" data-bar-edge="on" className="absolute inset-0 pointer-events-none" />}
+                {!bigScreen && <div aria-hidden="true" data-tabs-glow className={`absolute inset-x-0 top-0 h-[calc(110px+var(--sat))] pointer-events-none transition-opacity duration-300 ${isListScrolled ? 'opacity-0' : 'opacity-100'}`}
+                    style={{ background: 'radial-gradient(190px 74px at 50% calc(27px + var(--sat)), rgba(59,130,246,0.38), rgba(59,130,246,0.14) 45%, transparent)' }} />}
+                {/* Phones: once scrolled, the conversations go under it behind frosted glass; before, only the blue glow (owner 2026-12-29). */}
+                {!bigScreen && <div aria-hidden="true" data-bar-glass="messages" data-bar-edge="on" className={`absolute inset-0 pointer-events-none ${isListScrolled ? 'opacity-100' : 'opacity-0'}`} />}
                 <h1 className="sr-only">Messages</h1>
                 <button aria-label="New message" onClick={() => setIsNewMessageOpen(true)} className="absolute top-[calc(7px+var(--sat))] left-[60px] desk:left-3 w-[40px] h-[40px] flex items-center justify-center rounded-full bg-black/60 backdrop-blur-3xl border border-white/20 text-white hover:bg-white/10 transition-colors shadow-2xl">
                     <Icons.SquarePen size={20} />

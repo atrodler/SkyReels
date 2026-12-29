@@ -821,15 +821,26 @@ test('a chat left open on Messages does not take the swipes of another page', as
   await expect(page.getByRole('button', { name: 'Close notifications' })).toBeHidden();
 });
 
-// Owner 2026-12-29, phones: frosted glass that ends in a straight lit edge, always there: over what scrolls, and plain with nothing under it.
-test('the header is always frosted glass, in the list and in an open chat', async ({ page }) => {
+// Owner 2026-12-29, phones: the conversations' header is a small blue glow behind the inboxes, and frosted glass once something scrolls under it.
+test('the header is a blue glow until the list is scrolled, then frosted glass; always glass in an open chat', async ({ page }) => {
   await mockBluesky(page);
   await mockChat(page);
   await openMessages(page);
-  const strip = page.locator('[data-bar-glass="messages"]');
-  await expect(strip).toHaveCSS('opacity', '1');
+  const strip = page.locator('[data-bar-glass="messages"]'), glow = page.locator('[data-tabs-glow]');
+  await expect(strip).toHaveCSS('opacity', '0');
+  await expect(glow).toHaveCSS('opacity', '1');
   await expect(strip).toHaveCSS('backdrop-filter', 'blur(20px)');
   expect((await strip.boundingBox())!.height).toBe(52);
+  const scroll = (y: number) => page.locator('[data-convo-row]').first().evaluate((row, top) => {
+    const list = row.closest('.overflow-y-auto') as HTMLElement;
+    (list.firstElementChild as HTMLElement).style.paddingBottom = '1200px';
+    list.scrollTop = top;
+  }, y);
+  await scroll(50);
+  await expect(strip).toHaveCSS('opacity', '1');
+  await expect(glow).toHaveCSS('opacity', '0');
+  await scroll(0);
+  await expect(strip).toHaveCSS('opacity', '0');
   await page.locator('[data-convo-row] [role="button"]').first().click();
   const chat = page.locator('[data-bar-glass="chat"]');
   await expect(chat).toHaveCSS('backdrop-filter', 'blur(20px)');
