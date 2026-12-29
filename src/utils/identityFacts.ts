@@ -23,8 +23,8 @@ export const dayText = (iso: string, now = Date.now()) => {
 
 export const CHANGE_TEXT: Record<IdentityChange, string> = {
     'handle': 'Changed their handle',
-    'own-domain': 'Started using their own domain',
-    'no-domain': 'Stopped using their own domain',
+    'own-domain': 'Started using a domain as handle',
+    'no-domain': 'Stopped using a domain as handle',
     'to-independent': 'Moved to an independent server',
     'to-bluesky': 'Moved to Bluesky’s servers',
     'server': 'Moved to another server',

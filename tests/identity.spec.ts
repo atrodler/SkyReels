@@ -16,7 +16,7 @@ const open = async (page: Page, over: Partial<Network> = {}) => {
   const net: Network = { log: LOG, resolvesTo: ALICE.did, account: { did: ALICE.did, active: true }, relayHost: 'active', hostDown: false, ...over };
   const asked: string[] = [];
   const json = (body: object, status = 200) => ({ status, headers: { 'access-control-allow-origin': '*' }, contentType: 'application/json', body: JSON.stringify(body) });
-  await page.route(/plc\.directory/, (r) => { asked.push('log'); return net.log === 'down' ? r.abort() : r.fulfill(json(net.log)); });
+  await page.route(/plc\.directory\/.*\/log\/audit/, (r) => { asked.push('log'); return net.log === 'down' ? r.abort() : r.fulfill(json(net.log)); });
   await page.route(/identity\.resolveHandle/, (r) => { asked.push('handle'); return r.fulfill(net.resolvesTo ? json({ did: net.resolvesTo }) : json({ error: 'InvalidRequest', message: 'Unable to resolve handle' }, 400)); });
   await page.route(/sync\.getRepoStatus/, (r) => { asked.push(new URL(r.request().url()).hostname); return net.hostDown ? r.abort() : r.fulfill(json(net.account)); });
   await page.route(/sync\.getHostStatus/, (r) => { asked.push('relay'); return r.fulfill(json({ status: net.relayHost })); });
@@ -34,7 +34,7 @@ const DID = 'Decentralized ID (DID)', PDS = 'Personal Data Server (PDS)';
 test('all in order: real data, a green sign on each row and no notice', async ({ page }) => {
   await open(page);
   await expect(row(page, DID)).toContainText(`${ALICE.did}Active account`);
-  await expect(row(page, 'Handle')).toContainText('The domain is theirs');
+  await expect(row(page, 'Handle')).toContainText('It leads to this account');
   await expect(row(page, PDS)).toContainText(new RegExp(`${HOST}Online · \\d+ ms · run by Bluesky`));
   for (const title of [DID, 'Handle', PDS]) await expect(row(page, title)).toHaveAttribute('data-sign', 'ok');
   await expect(page.locator('[data-identity-drawer]').getByRole('alert')).toHaveCount(0);
@@ -49,7 +49,7 @@ test('the history opens with a tap; old handles are never shown', async ({ page 
   await expect(history).toContainText('3 changes · last one Oct 2025');
   await expect(history.getByRole('button')).toHaveAttribute('aria-expanded', 'false');
   await history.getByRole('button').click();
-  await expect(history.locator('li')).toHaveText([/Moved to Bluesky’s servers/, /Moved to an independent server/, /Started using their own domain/, /Account created/]);
+  await expect(history.locator('li')).toHaveText([/Moved to Bluesky’s servers/, /Moved to an independent server/, /Started using a domain as handle/, /Account created/]);
   await expect(history.locator('li').last()).toBeInViewport();
   await expect(page.getByText('old-name')).toHaveCount(0);
 });
@@ -108,4 +108,20 @@ test('"What is this?" explains the network and links to the public record', asyn
   await page.getByRole('button', { name: 'What is this?' }).click();
   await expect(page.getByText('An open network')).toBeVisible();
   await expect(page.getByRole('link', { name: 'See the public record' })).toHaveAttribute('href', `https://web.plc.directory/did/${ALICE.did}`);
+});
+
+test('the "What is this?" box closes with a click anywhere outside it, and the drawer stays', async ({ page }) => {
+  await open(page);
+  const box = page.getByText('An open network');
+  for (const outside of [() => page.getByText('Network Identity').click(), () => page.getByRole('button', { name: 'What is this?' }).click(), () => page.mouse.click(8, 8)]) {
+    await page.getByRole('button', { name: 'What is this?' }).click();
+    await expect(box).toBeVisible();
+    // Inside: it stays.
+    await box.click();
+    await expect(box.locator('xpath=ancestor::*[@inert]')).toHaveCount(0);
+    await outside();
+    await expect(box.locator('xpath=ancestor::*[@inert]')).toHaveCount(1);
+    await expect(row(page, PDS)).toBeInViewport();
+    await page.waitForTimeout(350);
+  }
 });

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { feedImageSrc } from '../../src/utils/imageSize';
 
-const screen = (innerWidth: number, innerHeight: number, devicePixelRatio: number) => vi.stubGlobal('window', { innerWidth, innerHeight, devicePixelRatio });
+const screen = (innerWidth: number, innerHeight: number, devicePixelRatio: number) => vi.stubGlobal('window', { innerWidth, innerHeight, devicePixelRatio, matchMedia: () => ({ matches: innerWidth >= 768 }) });
 afterEach(() => vi.unstubAllGlobals());
 
 describe('feedImageSrc: the thumbnail only when it looks the same', () => {
@@ -9,9 +9,13 @@ describe('feedImageSrc: the thumbnail only when it looks the same', () => {
         screen(390, 844, 3);
         expect(feedImageSrc('full', 'thumb', 0.8, 'cover')).toBe('full');
     });
-    it('a desktop column (448 px, 1 device pixel) gets the thumbnail', () => {
+    it('a big screen (1 device pixel) gets the thumbnail while it has enough pixels', () => {
         screen(1280, 800, 1);
         expect(feedImageSrc('full', 'thumb', 0.8, 'contain')).toBe('thumb');
+    });
+    it('a big screen shows a wide photo bigger than the thumbnail: the original', () => {
+        screen(1920, 1080, 1);
+        expect(feedImageSrc('full', 'thumb', 1.5, 'contain')).toBe('full');
     });
     it('a wide photo filling a tall screen needs the original', () => {
         screen(1280, 800, 1);

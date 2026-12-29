@@ -1,19 +1,23 @@
+import { isAutomated, tickOf } from '../../utils/verification';
 import { notify } from '../../services/notices';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { scrollersBetween } from '../../hooks/useSheetDrag';
+import { useDesktop } from '../../utils/desktop';
 import { useKeyboardInset } from '../../hooks/useKeyboardInset';
 import { useOpeningSlide } from '../../hooks/useOpeningSlide';
 import { useBackState, useBackOverlay } from '../../hooks/useBackState';
+import { DropArea } from '../desktop/DropArea';
 import { Icons, linkifyText } from '../../constants';
 import { Post, Comment, User, ErrorLike } from '../../types';
 import type { AppBskyFeedDefs, AppBskyFeedPost } from '@atproto/api';
 import { shortTime, mapPostToLocal, type RawPostRecord } from '../../services/mappers';
+import { useAppActions } from '../../store/appContext';
 import type { ReplySort } from '../../services/atp';
 import { moderateReply, type ReplyModeration } from '../../utils/moderation';
 import { hapticLight, hapticMedium } from '../../services/capacitor';
 import { ReplyThumb, ReplyMediaBlock, ReplyLinkCard, ReplyQuoteCard, MediaViewer } from './ReplyMedia';
 import ReplyMenu, { type ReplyChange } from './ReplyMenu';
-import { getPostComments, getPostCommentsAt, getProfile, getReplyContext, getReplyReplies, hasUnloadedReplies, signedInUser, type ThreadRootInfo } from '../../services/atp';
+import { getPostComments, getPostCommentsAt, getReplyContext, getReplyReplies, hasUnloadedReplies, signedInUser, type ThreadRootInfo } from '../../services/atp';
 import { useStoreSetters, useUIState } from '../../store/useAppStore';
 import { usePreferencesQuery, useModerationOpts, useHiddenPostUris } from '../../hooks/usePreferences';
 import { useLikeMutation, useUnlikeMutation } from '../../hooks/useQueries';
@@ -29,7 +33,7 @@ interface CommentDrawerProps {
     post: Post | null;
     currentUser?: User | null;
     onUserClick?: (user: User) => void;
-    onTagClick?: (tag: string) => void;
+    onTagClick?: (tag: string, author?: User) => void;
     onOpenProfileMenu?: (user: User, text?: string, uri?: string, commentId?: string) => void;
     /** A quoted post inside a reply was tapped. */
     onOpenPost?: (post: Post) => void;
@@ -56,7 +60,7 @@ interface CommentItemProps {
     onViewThread: (comment: Comment) => void;
     onHandleClick?: (handle: string) => void;
     onUserClick?: (user: User) => void;
-    onTagClick?: (tag: string) => void;
+    onTagClick?: (tag: string, author?: User) => void;
     /** Its ⋯ menu (also a long press). */
     onOpenMenu: (comment: Comment) => void;
     /** Its photos / video / GIF in the viewer, at that one. */
@@ -180,7 +184,7 @@ const CommentItem: React.FC<CommentItemProps> = ({
         );
     }
 
-    const textPart = comment.text ? linkifyText(comment.text, onHandleClick, comment.facets, onTagClick) : null;
+    const textPart = comment.text ? linkifyText(comment.text, onHandleClick, comment.facets, onTagClick && ((tag) => onTagClick(tag, comment.author))) : null;
 
     return (
         <div data-comment={comment.uri} data-focused={isFocused || undefined}
@@ -231,17 +235,17 @@ const CommentItem: React.FC<CommentItemProps> = ({
                         <div className="flex items-center min-w-0">
                             <div
                                 onClick={(e) => { e.stopPropagation(); onUserClick?.(comment.author); }}
-                                className="cursor-pointer active:opacity-70 transition-opacity flex items-center shrink-0"
+                                className="cursor-pointer active:opacity-70 transition-opacity flex items-center min-w-0"
                             >
                                 {/* zoom, not scale: a scaled name kept its full width, so what followed sat far from it. */}
-                                <div style={{ zoom: 0.8 }}>
-                                    <UserHandle handle={comment.author.handle} variant="comment" />
+                                <div className="min-w-0" style={{ zoom: 0.8 }}>
+                                    <UserHandle handle={comment.author.handle} did={comment.author.id} tick={tickOf(comment.author)} isBot={isAutomated(comment.author.id, comment.author)} variant="comment" />
                                 </div>
                             </div>
                             {isAuthor && (
-                                <span data-author-tag className="ml-1.5 text-[8px] font-black uppercase tracking-wide text-blue-400 bg-blue-500/15 rounded px-1 py-px whitespace-nowrap">Author</span>
+                                <span data-author-tag className="shrink-0 ml-1.5 text-[8px] font-black uppercase tracking-wide text-blue-400 bg-blue-500/15 rounded px-1 py-px whitespace-nowrap">Author</span>
                             )}
-                            <span className="text-[9px] text-zinc-600 font-bold whitespace-nowrap pt-[1px] ml-2">
+                            <span className="shrink-0 text-[9px] text-zinc-600 font-bold whitespace-nowrap pt-[1px] ml-2">
                                 {shortTime(comment.createdIso ?? comment.createdAt)}
                             </span>
                         </div>
@@ -322,6 +326,7 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
     const [replyingTo, setReplyingTo] = useState<Comment | null>(null);
     const [isLoadingComments, setIsLoadingComments] = useState(false);
     const [isRendered, setIsRendered] = useState(false);
+    const desktop = useDesktop();
     const [isAnimating, setIsAnimating] = useState(false);
     const [isMaximized, setIsMaximized] = useState(false);
     // The viewer: a reply's photos / video / GIF, at one of them.
@@ -653,7 +658,7 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
         notify(text);
     };
 
-    const handlePickFiles = async (files: FileList | null) => {
+    const handlePickFiles = async (files: FileList | File[] | null) => {
         if (!files?.length) return;
         const picked = Array.from(files);
         setGif(null);
@@ -782,14 +787,7 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
         else if (change === 'blocked') setBlockedDids(prev => new Set(prev).add(c.author.id));
     }, []);
 
-    const handleInTextHandleClick = useCallback(async (handle: string) => {
-        if (onUserClick) {
-            try {
-                const profile = await getProfile(handle);
-                if (profile) onUserClick(profile);
-            } catch {}
-        }
-    }, [onUserClick]);
+    const { openHandle: handleInTextHandleClick } = useAppActions();
 
     const handleViewThread = (c: Comment) => {
         if (navigationStack.length === 0) {
@@ -868,7 +866,8 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
         targetHeight = `${Math.max(max - dragOffset, small)}px`;
         slide = Math.max(0, dragOffset - (max - small));
     }
-    const currentTransform = `translate3d(0, ${isAnimating ? 0 : 100}%, 0) translateY(${slide}px)`;
+    // A big screen: a panel at the right, beside the post (docs/specs/desktop.md); what is inside is the same.
+    const currentTransform = desktop ? `translateX(${isAnimating ? '0px' : 'calc(100% + 24px)'})` : `translate3d(0, ${isAnimating ? 0 : 100}%, 0) translateY(${slide}px)`;
     const stackDepth = navigationStack.length;
 
     // Left out: hidden for me (here or in Settings), deleted, reported, blocked accounts, Bluesky's "hide".
@@ -931,23 +930,25 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
     };
 
     return (
-        <div className="absolute inset-0 z-[250] flex items-end justify-center pointer-events-none overflow-hidden">
-            <div
+        <div data-comments-panel={desktop || undefined} className={`absolute inset-0 flex pointer-events-none overflow-hidden ${desktop ? 'z-[69] justify-end p-3' : 'z-[250] items-end justify-center'}`}>
+            {!desktop && <div
                 className={`absolute inset-0 bg-black/60 transition-opacity duration-300 pointer-events-auto ${isAnimating ? 'opacity-100' : 'opacity-0'}`}
                 onClick={onClose}
-            />
+            />}
 
             <div
                 ref={drawerRef}
-                className="w-full md:max-w-md bg-[#121212] rounded-t-[35px] pointer-events-auto border-t border-white/10 shadow-[0_-10px_50px_rgba(0,0,0,0.8)] flex flex-col transition-all duration-[400ms] ease-[cubic-bezier(0.32,0.72,0,1)] overflow-hidden"
-                style={{ transform: currentTransform, height: targetHeight, contain: 'strict' }}
-                onTouchStart={handleTouchStart}
+                data-side-panel={desktop ? 'comments' : undefined}
+                className={`${desktop ? 'desk-glass rounded-[28px] border ' : 'w-full md:max-w-md bg-[#0a0a0a]/70 backdrop-blur-2xl rounded-t-[35px] border-t shadow-[0_-10px_40px_rgba(0,0,0,0.6)]'} pointer-events-auto border-white/10 flex flex-col ${desktop ? 'desk-panel' : 'transition-all duration-[400ms] ease-[cubic-bezier(0.32,0.72,0,1)]'} overflow-hidden`}
+                style={{ transform: currentTransform, height: desktop ? '100%' : targetHeight, contain: 'strict' }}
+                onTouchStart={desktop ? undefined : handleTouchStart}
                 onTouchMove={handleTouchMove}
                 onTouchEnd={handleTouchEnd}
                 onTouchCancel={() => { dragModeRef.current = null; setIsDragging(false); setDragOffset(0); }}
             >
-                <div className="drawer-header flex-shrink-0 flex flex-col pt-3 pb-1 bg-[#1a1a1a] border-b border-white/5 cursor-grab active:cursor-grabbing z-20">
-                    <div className="w-10 h-1 bg-white/20 rounded-full mb-3 mx-auto" />
+                <DropArea onFiles={handlePickFiles} />
+                <div className="drawer-header flex-shrink-0 flex flex-col pt-3 pb-1 desk:pb-3 border-b border-white/5 cursor-grab active:cursor-grabbing desk:cursor-auto z-20">
+                    <div className="desk:hidden w-10 h-1 bg-white/20 rounded-full mb-3 mx-auto" />
                     <div className="px-5 w-full flex items-center justify-between h-8">
                         <div className="flex items-center gap-3">
                             {stackDepth > 0 && (
@@ -976,10 +977,10 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
                         </div>
 
                         <div className="flex items-center gap-2">
-                            <button onClick={() => setIsMaximized(!isMaximized)} className="w-7 h-7 rounded-full bg-white/5 flex items-center justify-center text-zinc-400 hover:text-white transition-colors no-drag">
+                            <button onClick={() => setIsMaximized(!isMaximized)} className="desk:hidden w-7 h-7 rounded-full bg-white/5 flex items-center justify-center text-zinc-400 hover:text-white transition-colors no-drag">
                                 {isMaximized ? <Icons.ChevronDown size={18} /> : <Icons.ChevronUp size={18} />}
                             </button>
-                            <button onClick={onClose} className="w-7 h-7 rounded-full bg-white/5 flex items-center justify-center text-zinc-400 hover:text-white transition-colors no-drag">
+                            <button onClick={onClose} aria-label="Close comments" className="w-7 h-7 rounded-full bg-white/5 flex items-center justify-center text-zinc-400 hover:text-white transition-colors no-drag">
                                 <Icons.X size={15} strokeWidth={3} />
                             </button>
                         </div>
@@ -1075,7 +1076,7 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
                     </div>
                 </div>
 
-                <div data-reply-bar className={`px-2.5 py-2 bg-[#0a0a0a] border-t border-white/5 ${keyboard ? 'pb-2' : 'pb-8'} flex-shrink-0 z-50`}>
+                <div data-reply-bar className={`px-2.5 py-2 bg-black/20 border-t border-white/5 ${keyboard || desktop ? 'pb-2' : 'pb-8'} flex-shrink-0 z-50`}>
                     {replyingTo && (
                         <div className="mb-2 px-3 py-1.5 bg-blue-600/20 rounded-xl flex items-center justify-between animate-slide-up">
                             <div className="flex items-center gap-2">

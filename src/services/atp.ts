@@ -1,8 +1,10 @@
+import { isAutomated, tickOf } from '../utils/verification';
 import { emptyLookup, feedRuleRefs } from '../utils/feedRules';
 import { Agent, CredentialSession, RichText } from '@atproto/api';
-import type { AppBskyFeedThreadgate, AtpSessionData, BlobRef, AppBskyActorDefs, AppBskyEmbedRecordWithMedia, AppBskyFeedPost, AppBskyRichtextFacet, AppBskyEmbedRecord, AppBskyFeedDefs, AppBskyGraphDefs, AppBskyNotificationListNotifications, AppBskyFeedPostgate, ChatBskyConvoDefs } from '@atproto/api';
+import type { AppBskyFeedThreadgate, AtpSessionData, BlobRef, AppBskyActorDefs, AppBskyEmbedRecordWithMedia, AppBskyFeedPost, AppBskyRichtextFacet, AppBskyFeedDefs, AppBskyGraphDefs, AppBskyNotificationListNotifications, AppBskyFeedPostgate, ChatBskyConvoDefs } from '@atproto/api';
 import { Post, User, Comment, Notification, NotificationPost, Conversation, ChatMessage, ErrorLike } from '../types';
 import { formatRelativeTime, mapProfileToUser, mapPostToLocal, mapComment } from './mappers';
+import { toChatMessages, toConversation } from './chatMappers';
 import { logger } from './logger';
 import { bskyFeedHeaders, rememberFeedOrigin, sendFeedInteraction } from './feedFeedback';
 import { readDeviceSettings } from '../utils/deviceSettings';
@@ -36,7 +38,11 @@ class AccountSession implements SessionLike {
     current: SessionLike = passwordSession();
     get did() { return this.current.did; }
     /** Requests to Bluesky's services carry the device and session ids its app sends (deviceIds.ts). */
-    fetchHandler(path: `/${string}`, init?: RequestInit) { return this.current.fetchHandler(path, withDeviceIds(path, init)); }
+    fetchHandler(path: `/${string}`, init?: RequestInit) {
+        // A feed is always asked to the server, never taken from the browser's own copy of an earlier answer.
+        const fresh: RequestInit | undefined = /^\/xrpc\/app\.bsky\.feed\.get(Feed|Timeline)\?/.test(path) ? { ...init, cache: 'no-store' } : init;
+        return this.current.fetchHandler(path, withDeviceIds(path, fresh));
+    }
     /** The account's own server (PDS): where its data lives and video service tokens are made for. */
     async pdsUrl(): Promise<URL> {
         const c = this.current as SessionLike & { getTokenInfo?: () => Promise<{ aud: string }> };
@@ -50,6 +56,9 @@ const accountSession = new AccountSession();
 /** The shared client (`Agent`, as the AT Protocol docs say; `BskyAgent` is deprecated). `agent.did` is the
  *  signed-in account, or undefined before sign-in. */
 export const agent = new Agent(accountSession);
+
+/** A request with only the headers given (services/feedCheck.ts compares them). */
+export const askPlainly = (path: `/${string}`, init: RequestInit) => accountSession.current.fetchHandler(path, init);
 
 /** What the signed-in session may do with the account (main password, app password or Sign in with Bluesky). */
 export const sessionAccess = (): AccessLevel => {
@@ -105,7 +114,7 @@ export const applyLabelers = (dids: string[]) => {
     if (current !== dids.join(',')) agent.configureLabelers(dids);
 };
 
-const PROXY_CHAT_DID = 'did:web:api.bsky.chat#bsky_chat';
+export const PROXY_CHAT_DID = 'did:web:api.bsky.chat#bsky_chat';
 
 // -- SESSION MANAGEMENT --
 
@@ -236,6 +245,14 @@ export const switchAccount = async (did: string) => {
     }
 };
 
+/** Makes an app-password session's tokens useless. `fetch` and not the shared agent: the account may not be the active one. */
+const endPasswordSession = async (refreshJwt: string) => {
+    const res = await fetch(`${SERVICE}/xrpc/com.atproto.server.deleteSession`, {
+        method: 'POST', headers: { Authorization: `Bearer ${refreshJwt}` }, signal: AbortSignal.timeout(5_000),
+    });
+    if (!res.ok) throw new Error(`deleteSession ${res.status}`);
+};
+
 export const logout = async (did?: string) => {
     const targetDid = did || agent.did;
     if (!targetDid) return;
@@ -243,10 +260,12 @@ export const logout = async (did?: string) => {
     const sessions = getStoredSessions();
     const filtered = sessions.filter(s => s.did !== targetDid);
     saveSessions(filtered);
-    // Signed in with Bluesky: end the session on Bluesky's side too (best effort, offline still signs out here).
-    if (sessions.find(s => s.did === targetDid)?.oauth) {
-        try { await oauth.revokeSession(targetDid); } catch (e) { logger.error("Bluesky sign-out failed", e); }
-    }
+    // End the session on Bluesky's side too (best effort, offline still signs out here).
+    const target = sessions.find(s => s.did === targetDid);
+    try {
+        if (target?.oauth) await oauth.revokeSession(targetDid);
+        else if (target?.refreshJwt) await endPasswordSession(target.refreshJwt);
+    } catch (e) { logger.error("Bluesky sign-out failed", e); }
 
     if (filtered.length > 0) {
         if (targetDid === agent.did) {
@@ -433,6 +452,14 @@ export const getPostByUri = async (uri: string): Promise<Post | null> => {
         return null;
     }
 }
+
+/** Up to 25 posts at once, in the order asked; the ones gone are left out. */
+export const getPostsByUris = async (uris: string[]): Promise<Post[]> => {
+    if (!uris.length) return [];
+    const res = await agent.getPosts({ uris });
+    const found = new Map(res.data.posts.map((p) => [p.uri, mapPostToLocal(p)]));
+    return uris.flatMap((u) => found.get(u) ?? []);
+};
 
 // -- INTERACTIONS --
 
@@ -786,15 +813,17 @@ export const linkAddress = (typed: string): string | null => {
  * Saves the name, the description and the profile links (owner 2026-12-20, Bluesky's profile links): each link is an
  * `app.bsky.actor.link` record of its own, and the profile record's `links` lists them in order. New links are
  * created, changed ones rewritten (a new address drops the old site icon), and removed ones deleted after the profile
- * no longer lists them. `avatar`: a new photo, or null to remove it (left out: unchanged). The rest of the profile
- * record (banner, pinned post…) is written back as it is.
+ * no longer lists them. `avatar` / `banner`: a new photo or cover, or null to remove it (left out: unchanged). The rest
+ * of the profile record (pinned post…) is written back as it is.
  * Throws when it couldn't be saved.
  */
-export const saveProfile = async (changes: { displayName: string; description: string; links: EditedLink[]; removed: string[]; avatar?: Blob | null }): Promise<{ uri: string; cid: string }[]> => {
+export const saveProfile = async (changes: { displayName: string; description: string; links: EditedLink[]; removed: string[]; avatar?: Blob | null; banner?: Blob | null }): Promise<{ uri: string; cid: string }[]> => {
     if (!agent.did) throw new Error('Not signed in');
     const repo = agent.did;
-    // A new photo (already a square JPEG of at most 1 MB, Bluesky's limit) is uploaded first; null removes it.
-    const avatar = changes.avatar ? (await agent.uploadBlob(new Uint8Array(await changes.avatar.arrayBuffer()), { encoding: changes.avatar.type || 'image/jpeg' })).data.blob : undefined;
+    // A new photo or cover (already cut to its shape, a JPEG of at most 1 MB, Bluesky's limit) is uploaded first; null removes it.
+    const upload = async (picture: Blob) => (await agent.uploadBlob(new Uint8Array(await picture.arrayBuffer()), { encoding: picture.type || 'image/jpeg' })).data.blob;
+    const avatar = changes.avatar ? await upload(changes.avatar) : undefined;
+    const banner = changes.banner ? await upload(changes.banner) : undefined;
     const collection = 'app.bsky.actor.link';
     const rkeyOf = (uri: string) => uri.split('/').pop()!;
     const refs: { uri: string; cid: string }[] = [];
@@ -824,6 +853,7 @@ export const saveProfile = async (changes: { displayName: string; description: s
     if (changes.description) record.description = changes.description; else delete record.description;
     if (refs.length) record.links = refs; else delete record.links;
     if (avatar) record.avatar = avatar; else if (changes.avatar === null) delete record.avatar;
+    if (banner) record.banner = banner; else if (changes.banner === null) delete record.banner;
     await agent.com.atproto.repo.putRecord({ repo, collection: 'app.bsky.actor.profile', rkey: 'self', record, swapRecord });
     for (const uri of changes.removed) {
         try { await agent.com.atproto.repo.deleteRecord({ repo, collection, rkey: rkeyOf(uri) }); }
@@ -1224,6 +1254,8 @@ const mapFeedGenerator = (f: AppBskyFeedDefs.GeneratorView) => ({
     creatorHandle: f.creator?.handle,
     creatorDid: f.creator?.did,
     creatorName: f.creator?.displayName,
+    creatorTick: tickOf(f.creator),
+    creatorIsBot: isAutomated(f.creator?.did, f.creator),
     creatorAvatar: f.creator?.avatar,
     uri: f.uri,
     cid: f.cid,
@@ -1294,6 +1326,8 @@ export const getSavedFeeds = async () => {
             creatorHandle: f.creator.handle,
             creatorDid: f.creator.did,
             creatorName: f.creator.displayName,
+            creatorTick: tickOf(f.creator),
+            creatorIsBot: isAutomated(f.creator?.did, f.creator),
             creatorAvatar: f.creator.avatar,
             viewerState: {
                 ...f.viewer,
@@ -1560,6 +1594,8 @@ export const getActorFeeds = async (actor: string) => {
             creatorHandle: f.creator?.handle,
             creatorDid: f.creator?.did,
             creatorName: f.creator?.displayName,
+            creatorTick: tickOf(f.creator),
+            creatorIsBot: isAutomated(f.creator?.did, f.creator),
             creatorAvatar: f.creator?.avatar,
             likeCount: f.likeCount,
         }));
@@ -1970,43 +2006,7 @@ export const getConversations = async (cursor?: string, limit: number = 20): Pro
     try {
         const { data } = await agent.api.chat.bsky.convo.listConvos({ limit, cursor }, { headers: { 'atproto-proxy': PROXY_CHAT_DID } });
 
-        const convos = data.convos.map((convo) => {
-            // Identify the peer (the member who is NOT me)
-            const peerMember = convo.members.find((m) => m.did !== agent.did);
-            const peer: User = peerMember ? mapProfileToUser(peerMember) : {
-                id: 'unknown',
-                handle: 'unknown',
-                displayName: 'Unknown User',
-                avatarUrl: DEFAULT_AVATAR,
-                followers: 0,
-                following: 0
-            };
-
-            // Last message: its text, or what it is when it has none.
-            const last = convo.lastMessage as (ChatBskyConvoDefs.MessageView & ChatBskyConvoDefs.DeletedMessageView) | undefined;
-            const isDeleted = last?.$type === 'chat.bsky.convo.defs#deletedMessageView';
-            const isPost = !!last?.embed && String(last.embed.$type ?? '').startsWith('app.bsky.embed.record');
-            const lastMsgText = isDeleted ? 'Message deleted'
-                : last?.text || (isPost ? 'Shared a post' : last?.embed ? 'Sent an attachment' : '');
-            const lastMsgTime = last?.sentAt || (convo as { updatedAt?: string }).updatedAt || (convo as { indexedAt?: string }).indexedAt;
-
-            return {
-                id: convo.id,
-                peer: peer,
-                lastMessage: lastMsgText,
-                lastMessageAt: formatRelativeTime(lastMsgTime),
-                lastMessageDate: lastMsgTime,
-                lastMessageMine: !!last?.sender?.did && last.sender.did === agent.did,
-                lastMessageId: !isDeleted && last?.id ? last.id : undefined,
-                lastMessageIsPost: isPost,
-                unreadCount: convo.unreadCount,
-                muted: !!convo.muted,
-                status: convo.status,
-                rev: convo.rev
-            };
-        });
-
-        return { conversations: convos, cursor: data.cursor };
+        return { conversations: data.convos.map((c) => toConversation(c, agent.did)), cursor: data.cursor };
     } catch (e) {
         // Throw (never "no conversations"): the list retries instead of looking empty.
         logger.error("Failed to load conversations", e);
@@ -2020,40 +2020,7 @@ export const getChatMessages = async (convoId: string): Promise<ChatMessage[]> =
     try {
         const { data } = await agent.api.chat.bsky.convo.getMessages({ convoId, limit: 50 }, { headers: { 'atproto-proxy': PROXY_CHAT_DID } });
 
-        return data.messages.map((m) => {
-            const msg = m as ChatBskyConvoDefs.MessageView & ChatBskyConvoDefs.DeletedMessageView;
-            const me = agent.did;
-            if (msg.$type === 'chat.bsky.convo.defs#deletedMessageView') {
-                return {
-                    id: msg.id,
-                    text: 'Message deleted',
-                    sender: { did: msg.sender?.did || '' },
-                    sentAt: formatRelativeTime(msg.sentAt),
-                    sentAtIso: msg.sentAt,
-                    isSelf: msg.sender?.did === me,
-                    deleted: true,
-                };
-            }
-
-            // A shared post: record#view whose record is a viewRecord (mapped like a quoted post).
-            let post: ChatMessage['post'];
-            const shared = msg.embed?.$type === 'app.bsky.embed.record#view' ? (msg.embed as AppBskyEmbedRecord.View).record : null;
-            if (shared?.$type === 'app.bsky.embed.record#viewRecord') {
-                const view = shared as AppBskyEmbedRecord.ViewRecord;
-                try { post = mapPostToLocal({ ...view, record: view.value }); } catch { post = undefined; }
-            }
-
-            return {
-                id: msg.id,
-                text: msg.text || (post ? '' : msg.embed ? 'Sent an attachment' : ''),
-                sender: { did: msg.sender?.did },
-                sentAt: formatRelativeTime(msg.sentAt),
-                sentAtIso: msg.sentAt,
-                isSelf: msg.sender?.did === me,
-                reactions: (msg.reactions ?? []).map((r) => ({ value: r.value, mine: r.sender?.did === me })),
-                post,
-            };
-        }).reverse(); // Chat usually expects oldest top, newest bottom (flex-col-reverse or array order)
+        return toChatMessages(data.messages, data.relatedProfiles, agent.did);
     } catch (e) {
         // Throw: an empty answer would wipe the open chat until the next refresh.
         logger.error("Failed to load messages", e);
@@ -2061,11 +2028,12 @@ export const getChatMessages = async (convoId: string): Promise<ChatMessage[]> =
     }
 };
 
-export const sendChatMessage = async (convoId: string, text: string) => {
+/** Sends a message; `replyTo` = the id of the message it answers. Throws on failure. */
+export const sendChatMessage = async (convoId: string, text: string, replyTo?: string) => {
     if (!agent.did || !convoId || !text.trim()) return;
     try {
         await agent.api.chat.bsky.convo.sendMessage(
-            { convoId, message: { text } },
+            { convoId, message: { text, ...(replyTo ? { replyTo: { messageId: replyTo } } : {}) } },
             { headers: { 'atproto-proxy': PROXY_CHAT_DID } }
         );
     } catch (e) {
@@ -2132,7 +2100,9 @@ export const deleteMessageForMe = (convoId: string, messageId: string) => {
 export type ReportSubject =
     | { kind: 'account'; did: string }
     | { kind: 'record'; uri: string; cid?: string }
-    | { kind: 'message'; did: string; convoId: string; messageId: string };
+    | { kind: 'message'; did: string; convoId: string; messageId: string }
+    /** A whole group chat, in the name of its owner. */
+    | { kind: 'conversation'; did: string; convoId: string };
 
 /**
  * Sends a report to a moderation service (the Report drawer). Bluesky's own
@@ -2150,6 +2120,7 @@ export const submitReport = async (
     let body: { $type: string; [key: string]: unknown };
     if (subject.kind === 'account') body = { $type: 'com.atproto.admin.defs#repoRef', did: subject.did };
     else if (subject.kind === 'message') body = { $type: 'chat.bsky.convo.defs#messageRef', did: subject.did, convoId: subject.convoId, messageId: subject.messageId };
+    else if (subject.kind === 'conversation') body = { $type: 'chat.bsky.convo.defs#convoRef', did: subject.did, convoId: subject.convoId };
     else {
         let cid = subject.cid;
         if (!cid) {
@@ -2192,27 +2163,7 @@ export const startConversation = async (did: string): Promise<Conversation> => {
             { headers: { 'atproto-proxy': PROXY_CHAT_DID } }
         );
 
-        const convo = data.convo;
-
-        // Map Result to Conversation Object
-        const peerMember = convo.members.find((m) => m.did !== agent.did);
-        const peer: User = peerMember ? mapProfileToUser(peerMember) : {
-            id: did,
-            handle: 'unknown',
-            displayName: 'User',
-            avatarUrl: DEFAULT_AVATAR,
-            followers: 0,
-            following: 0
-        };
-
-        return {
-            id: convo.id,
-            peer: peer,
-            lastMessage: '',
-            lastMessageAt: formatRelativeTime((convo as { updatedAt?: string }).updatedAt),
-            unreadCount: 0,
-            rev: convo.rev
-        };
+        return toConversation(data.convo, agent.did);
     } catch (e) {
         // Throw: the reason (e.g. they only take messages from people they follow) is shown.
         logger.error("Failed to start conversation", e);

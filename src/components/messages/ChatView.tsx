@@ -1,9 +1,11 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Icons } from '../../constants';
-import { ChatMessage, Conversation, Post } from '../../types';
+import { Icons, type IconType } from '../../constants';
+import { ChatMessage, ChatNoticeKind, Conversation, Post, User } from '../../types';
 import { hapticMedium } from '../../services/capacitor';
 import { LONG_PRESS_MOVE_TOLERANCE_PX } from '../../config';
-import { CornerGlow, profileGradient, useGlow, useProfileHue } from '../profile/ProfileGlow';
+import { shortName } from '../../services/chatMappers';
+import GroupPicture from './GroupPicture';
+import { CornerGlow, type Glow, profileGradient, useGlow, useProfileHue } from '../profile/ProfileGlow';
 import { useProfileQuery } from '../../hooks/useQueries';
 import { agent, signedInUser } from '../../services/atp';
 
@@ -15,6 +17,8 @@ import { agent, signedInUser } from '../../services/atp';
  * mini reels; double
  * tap a message to send ❤️ (the feed's heart animation); "↓ N new" when new
  * messages arrive while reading further up; a floating glass composer.
+ * A group (owner 2026-12-27, design "A", docs/history/design/messages-groups/2-chat.png): each person's name over their
+ * first bubble and photo beside the last one, rings in each one's colour, and what happens in the group as notices.
  */
 
 /** Each person's colour, set on the chat (`--chat-mine`, `--chat-theirs`); blue → violet until it is known. */
@@ -64,6 +68,7 @@ const dayLabel = (iso?: string) => {
 
 type Item =
     | { kind: 'day'; key: string; label: string }
+    | { kind: 'notice'; key: string; message: ChatMessage }
     | { kind: 'message'; key: string; message: ChatMessage; first: boolean; last: boolean };
 
 /** Messages with day pills; consecutive messages from the same sender within 5 min form a group. */
@@ -75,7 +80,9 @@ const layout = (messages: ChatMessage[]): Item[] => {
         if (!prev || dayKey(prev.sentAtIso) !== dayKey(m.sentAtIso)) {
             items.push({ kind: 'day', key: `day-${m.id}`, label: dayLabel(m.sentAtIso) });
         }
-        const joins = (a?: ChatMessage, b?: ChatMessage) => !!a && !!b && a.isSelf === b.isSelf
+        if (m.notice) { items.push({ kind: 'notice', key: m.id, message: m }); return; }
+        const joins = (a?: ChatMessage, b?: ChatMessage) => !!a && !!b && !a.notice && !b.notice
+            && a.isSelf === b.isSelf && a.sender.did === b.sender.did
             && dayKey(a.sentAtIso) === dayKey(b.sentAtIso)
             && Math.abs(new Date(b.sentAtIso || 0).getTime() - new Date(a.sentAtIso || 0).getTime()) < GROUP_GAP_MS;
         items.push({ kind: 'message', key: m.id, message: m, first: !joins(prev, m), last: !joins(m, next) });
@@ -128,7 +135,36 @@ const SharedPost: React.FC<{ post: Post; onOpen: (post: Post) => void }> = ({ po
     );
 };
 
+const NOTICE_ICONS: Record<ChatNoticeKind, IconType> = {
+    joined: Icons.UserPlus, left: Icons.LogOut, renamed: Icons.Pencil, closed: Icons.Lock, opened: Icons.MessageCircle, link: Icons.Link, other: Icons.Users,
+};
+const Notice: React.FC<{ message: ChatMessage }> = ({ message }) => {
+    const Icon = NOTICE_ICONS[message.notice!];
+    return (
+        <div data-chat-notice={message.notice} className="flex justify-center px-6 pt-3">
+            <span className="flex items-center gap-1.5 text-[11px] text-white/50 text-center"><Icon size={12} className="shrink-0" />{message.text}</span>
+        </div>
+    );
+};
+
+/** A person's colour, light enough to read their name on the dark chat. */
+const nameColour = (hue: number) => `hsl(${hue} 85% 74%)`;
+
+/** The message this one answers: a line in its writer's colour, their name and its words. */
+const Quote: React.FC<{ reply: NonNullable<ChatMessage['replyTo']>; mine: boolean }> = ({ reply, mine }) => {
+    const hue = useProfileHue(reply.user);
+    const colour = mine || !reply.user ? '#fff' : nameColour(hue);
+    return (
+        <span data-reply-quote className={`block mb-1.5 pl-2 border-l-2 text-[11.5px] leading-[15px] ${mine ? 'text-white/80' : 'text-white/60'}`} style={{ borderColor: colour }}>
+            {reply.name && <b className="block truncate" style={{ color: colour }}>{reply.name}</b>}
+            <span className="line-clamp-2">{reply.text}</span>
+        </span>
+    );
+};
+
 interface BubbleProps {
+    /** In a group: their name, photo and colour; undefined in a chat with one person. */
+    onPersonClick?: (user: User) => void;
     message: ChatMessage;
     first: boolean;
     last: boolean;
@@ -141,8 +177,10 @@ interface BubbleProps {
 
 const LONG_PRESS_MS = 450;
 
-const Bubble: React.FC<BubbleProps> = React.memo(({ message, first, last, burst, onDoubleTap, onOpenPost, onLongPress, onReact }) => {
+const Bubble: React.FC<BubbleProps> = React.memo(({ message, first, last, burst, onDoubleTap, onOpenPost, onLongPress, onReact, onPersonClick }) => {
     const mine = !!message.isSelf;
+    const person = onPersonClick && !mine ? message.sender.user : undefined;
+    const hue = useProfileHue(person);
     const lastTap = useRef(0);
     const columnRef = useRef<HTMLDivElement>(null);
     // Long press (finger held still) opens the reactions + menu; the click that
@@ -159,9 +197,10 @@ const Bubble: React.FC<BubbleProps> = React.memo(({ message, first, last, burst,
         onLongPress(message, columnRef.current);
     };
     const handlePointerDown = (e: React.PointerEvent) => {
-        if (e.button !== 0) return;
+        // Any button: a second right click on the same message opens the menu again.
         cancelPress();
         pressed.current = false;
+        if (e.button !== 0) return;
         press.current = { x: e.clientX, y: e.clientY, timer: setTimeout(openMenu, LONG_PRESS_MS) };
     };
     const handlePointerMove = (e: React.PointerEvent) => {
@@ -189,13 +228,20 @@ const Bubble: React.FC<BubbleProps> = React.memo(({ message, first, last, burst,
         }
     };
 
-    const bigEmoji = !message.deleted && !message.post && isSingleEmoji(message.text);
+    const bigEmoji = !message.deleted && !message.post && !message.replyTo && isSingleEmoji(message.text);
     // Rounded bubbles; the last of a group points to its side with a small corner.
     const shape = `rounded-[20px] ${last ? (mine ? 'rounded-br-[6px]' : 'rounded-bl-[6px]') : ''}`;
 
     return (
-        <div data-message-id={message.id} className={`flex ${mine ? 'justify-end' : 'justify-start'} ${first ? 'mt-3' : 'mt-[3px]'}`}>
-            <div ref={columnRef} className={`flex flex-col ${mine ? 'items-end' : 'items-start'} max-w-[78%] min-w-0`}>
+        <div data-message-id={message.id} style={person ? { '--chat-theirs': profileGradient(hue) } as React.CSSProperties : undefined} className={`flex ${mine ? 'justify-end' : 'justify-start'} ${first ? 'mt-3' : 'mt-[3px]'}`}>
+            <div ref={columnRef} className={`flex flex-col ${mine ? 'items-end' : 'items-start'} max-w-[78%] min-w-0 ${onPersonClick && !mine ? 'ml-9' : ''}`}>
+                {person && first && <button data-sender-name onClick={() => onPersonClick!(person)} className="max-w-full px-1 mb-1 text-[11px] font-bold truncate" style={{ color: nameColour(hue) }}>{shortName(person)}</button>}
+                <div className="relative">
+                {person && last && (
+                    <button data-sender-photo aria-label={`Open ${person.displayName || person.handle}`} onClick={() => onPersonClick!(person)} className="absolute -left-9 bottom-0 w-7 h-7 active:scale-90 transition-transform">
+                        <img src={person.avatarUrl} alt="" draggable={false} className="w-7 h-7 rounded-full object-cover bg-gray-800" />
+                    </button>
+                )}
                 <div
                     className="relative select-none [-webkit-touch-callout:none]"
                     onClickCapture={(e) => { if (pressed.current) { e.stopPropagation(); e.preventDefault(); } }}
@@ -218,10 +264,12 @@ const Bubble: React.FC<BubbleProps> = React.memo(({ message, first, last, burst,
                         >
                             {/* Their thin ring in their profile's colour */}
                             {!mine && <span aria-hidden="true" className="absolute inset-0 rounded-[inherit] pointer-events-none" style={RING_STYLE} />}
+                            {message.replyTo && <Quote reply={message.replyTo} mine={mine} />}
                             {message.text}
                         </div>
                     )}
                     {burst && <HeartBurst />}
+                </div>
                 </div>
                 {reactions.length > 0 && (
                     <div className={`-mt-2 ${mine ? 'mr-2' : 'ml-2'} flex gap-1 relative`}>
@@ -245,6 +293,37 @@ const Bubble: React.FC<BubbleProps> = React.memo(({ message, first, last, burst,
     );
 });
 
+/** The lower glow has no corner to come out of: it fades in from above too. */
+const LOW_GLOW_MASK = 'linear-gradient(to bottom, transparent, black 45%)';
+/** The glows of a group: the two people who wrote last (the last one in the corner, the other lower and fainter). */
+const GroupGlows: React.FC<{ messages: ChatMessage[]; people: User[] }> = ({ messages, people }) => {
+    const writers: User[] = [];
+    for (let i = messages.length - 1; i >= 0 && writers.length < 2; i--) {
+        const { user } = messages[i].sender;
+        if (user && !messages[i].isSelf && !writers.some((w) => w.id === user.id)) writers.push(user);
+    }
+    for (const p of people) if (writers.length < 2 && !writers.some((w) => w.id === p.id)) writers.push(p);
+    // Until a new writer's glow is known, the one before stays: the background never blinks.
+    const kept = useRef<(Glow | null | undefined)[]>([]);
+    const glows = [useGlow(writers[0]), useGlow(writers[1])];
+    useEffect(() => { glows.forEach((g, i) => { if (g !== undefined) kept.current[i] = g; }); });
+    const [last, before] = glows.map((g, i) => (g === undefined ? kept.current[i] : g));
+    return (
+        <>
+            {writers[0] && <CornerGlow glow={last} corner="top-left" who="peer" />}
+            {writers[1] && <div className="absolute inset-x-0 top-[32%] bottom-0 pointer-events-none" style={{ WebkitMaskImage: LOW_GLOW_MASK, maskImage: LOW_GLOW_MASK }}><CornerGlow glow={before} corner="top-left" who="peer-2" opacity={0.4} /></div>}
+        </>
+    );
+};
+
+/** In the place of the text field when nothing can be written. */
+const GroupBar: React.FC<{ text: string; children?: React.ReactNode }> = ({ text, children }) => (
+    <div data-group-bar className="min-h-[48px] rounded-[24px] bg-white/[0.07] backdrop-blur-2xl border border-white/10 pl-4 pr-1.5 py-1.5 flex items-center gap-2">
+        <span className="flex-1 min-w-0 text-[13px] leading-tight text-gray-300">{text}</span>{children}
+    </div>
+);
+const BAR_BUTTON = 'h-9 px-4 rounded-full text-[13px] font-bold shrink-0 active:scale-95 transition-transform';
+
 interface ChatViewProps {
     convo: Conversation;
     messages: ChatMessage[];
@@ -252,8 +331,17 @@ interface ChatViewProps {
     onInputChange: (text: string) => void;
     onSend: () => void;
     sending: boolean;
+    /** The message being answered, shown over the text field. */
+    replyingTo: ChatMessage | null;
+    onCancelReply: () => void;
     onBack: () => void;
+    /** The name in the header: the person's card, or the group's drawer. */
     onPeerClick: () => void;
+    /** Someone in a group. */
+    onUserClick: (user: User) => void;
+    /** A group I was added to and haven't joined yet. */
+    onJoin: () => void;
+    onDecline: () => void;
     onOpenEmoji: () => void;
     isEmojiOpen: boolean;
     onReact: (message: ChatMessage, value: string) => void;
@@ -263,16 +351,19 @@ interface ChatViewProps {
 }
 
 const ChatView: React.FC<ChatViewProps> = ({
-    convo, messages, inputText, onInputChange, onSend, sending, onBack, onPeerClick, onOpenEmoji, isEmojiOpen, onReact, onOpenPost, onLongPress, children,
+    convo, messages, inputText, onInputChange, onSend, sending, replyingTo, onCancelReply, onBack, onPeerClick, onUserClick, onJoin, onDecline, onOpenEmoji, isEmojiOpen, onReact, onOpenPost, onLongPress, children,
 }) => {
-    const peer = convo.peer;
-    // Both profiles' glows and colours.
-    const peerGlow = useGlow(peer);
+    const { peer, group } = convo;
+    // Both profiles' glows and colours (a group's come from its people).
+    const peerGlow = useGlow(group ? undefined : peer);
     const { data: me } = useProfileQuery(agent.did ?? '');
     const myGlow = useGlow(me);
     const peerHue = useProfileHue(peer);
     const myHue = useProfileHue(me ?? signedInUser());
     const scrollRef = useRef<HTMLDivElement>(null);
+    const fieldRef = useRef<HTMLTextAreaElement>(null);
+    // "Reply": straight to writing.
+    useEffect(() => { if (replyingTo) fieldRef.current?.focus(); }, [replyingTo]);
     const contentRef = useRef<HTMLDivElement>(null);
     // Follow the bottom while the reader is there (also when photos or fonts load late).
     const stickToBottom = useRef(true);
@@ -317,7 +408,7 @@ const ChatView: React.FC<ChatViewProps> = ({
             scrollToBottom(s.count > 0);
             setNewCount(0);
         } else {
-            setNewCount(n => n + added.filter(m => !m.isSelf).length);
+            setNewCount(n => n + added.filter(m => !m.isSelf && !m.notice).length);
         }
     }, [messages, convo.id]);
 
@@ -349,23 +440,23 @@ const ChatView: React.FC<ChatViewProps> = ({
 
     const name = peer.displayName || peer.handle;
     return (
-        <div className="w-full h-full text-white flex flex-col relative z-[200] bg-[#050507]" style={{ '--chat-mine': profileGradient(myHue), '--chat-theirs': profileGradient(peerHue) } as React.CSSProperties}>
+        <div className="w-full h-full text-white flex flex-col relative z-[200] bg-[#050507] column-clear" style={{ '--chat-mine': profileGradient(myHue), '--chat-theirs': profileGradient(peerHue) } as React.CSSProperties}>
             {/* Their glow from the top left, mine from the bottom right (design M3) */}
-            <CornerGlow glow={peerGlow} corner="top-left" who="peer" />
+            {group ? <GroupGlows messages={messages} people={group.people} /> : <CornerGlow glow={peerGlow} corner="top-left" who="peer" />}
             <CornerGlow glow={myGlow} corner="bottom-right" who="me" reach={80} opacity={0.9} />
 
             {/* Header on the top grid (docs/specs/navigation.md → Top controls layer): the global
                 menu (x=12) and bell stay visible over it; back sits next to the menu. */}
             <div aria-hidden="true" className="absolute top-0 left-0 right-0 h-[64px] z-[201] bg-gradient-to-b from-black/75 to-transparent pointer-events-none" />
-            <div className="absolute top-[7px] left-[60px] right-[60px] z-[202] flex items-center gap-2">
-                <button aria-label="Back" onClick={onBack} className="h-[40px] w-[40px] min-w-[40px] flex items-center justify-center rounded-full bg-black/60 backdrop-blur-3xl border border-white/20 text-white hover:bg-white/10 transition-all duration-300 shadow-2xl shrink-0">
+            <div className="absolute top-[7px] left-[60px] right-[60px] desk:left-3 desk:right-[60px] z-[202] flex items-center gap-2">
+                <button aria-label="Back" onClick={onBack} className="desk:hidden h-[40px] w-[40px] min-w-[40px] flex items-center justify-center rounded-full bg-black/60 backdrop-blur-3xl border border-white/20 text-white hover:bg-white/10 transition-all duration-300 shadow-2xl shrink-0">
                     <Icons.ChevronLeft size={20} />
                 </button>
                 <button onClick={onPeerClick} className="h-[40px] flex items-center gap-2 pl-1 pr-3 rounded-full bg-black/40 backdrop-blur-2xl border border-white/10 min-w-0 active:opacity-70 transition-opacity">
-                    <img src={peer.avatarUrl} className="w-8 h-8 rounded-full bg-gray-800 object-cover shrink-0" alt="" />
+                    {group ? <GroupPicture people={group.people} size={32} /> : <img src={peer.avatarUrl} className="w-8 h-8 rounded-full bg-gray-800 object-cover shrink-0" alt="" />}
                     <span className="min-w-0 leading-tight text-left">
                         <span className="block text-[13px] font-bold text-white truncate">{name}</span>
-                        <span className="block text-[10px] text-gray-400 truncate">@{peer.handle}</span>
+                        <span className="block text-[10px] text-gray-400 truncate">{group ? `${group.memberCount} ${group.memberCount === 1 ? 'person' : 'people'}` : `@${peer.handle}`}</span>
                     </span>
                 </button>
             </div>
@@ -385,7 +476,7 @@ const ChatView: React.FC<ChatViewProps> = ({
                     <div key={item.key} className="flex justify-center pt-3">
                         <span className="px-3 h-[24px] rounded-full bg-white/5 border border-white/10 text-[11px] font-semibold text-gray-400 flex items-center">{item.label}</span>
                     </div>
-                ) : (
+                ) : item.kind === 'notice' ? <Notice key={item.key} message={item.message} /> : (
                     <Bubble
                         key={item.key}
                         message={item.message}
@@ -396,6 +487,7 @@ const ChatView: React.FC<ChatViewProps> = ({
                         onOpenPost={onOpenPost}
                         onLongPress={onLongPress}
                         onReact={onReact}
+                        onPersonClick={group ? onUserClick : undefined}
                     />
                 ))}
                 </div>
@@ -412,17 +504,38 @@ const ChatView: React.FC<ChatViewProps> = ({
 
             {/* Floating glass composer, just above the dock */}
             <div className="absolute left-0 right-0 bottom-0 px-3 pb-2 pt-2 z-[201]">
-                <div className="flex items-end gap-1 min-h-[48px] rounded-[24px] bg-white/[0.07] backdrop-blur-2xl border border-white/10 pl-1.5 pr-1.5 py-1.5 focus-within:border-blue-500/40 transition-colors">
+                {group && convo.status === 'request' ? (
+                    <GroupBar text="Join to write in this group">
+                        <button onClick={onDecline} className={`${BAR_BUTTON} bg-white/10 text-white`}>Decline</button>
+                        <button onClick={onJoin} className={`${BAR_BUTTON} bg-white text-black`}>Join</button>
+                    </GroupBar>
+                ) : group?.closed ? (
+                    <GroupBar text={group.closedByModerators ? 'The moderators closed this group' : group.ended ? 'This group is closed for good' : 'This group is closed: nobody can write'} />
+                ) : (
+                <div className="rounded-[24px] bg-white/[0.07] backdrop-blur-2xl border border-white/10 focus-within:border-blue-500/40 transition-colors">
+                {replyingTo && (
+                    <div data-replying-to className="flex items-start gap-2 pl-4 pr-1.5 pt-2.5">
+                        <div className="flex-1 min-w-0"><Quote mine={false} reply={{
+                            text: replyingTo.text || (replyingTo.post ? 'Shared a post' : 'Message'),
+                            name: replyingTo.isSelf ? 'You' : shortName(replyingTo.sender.user ?? peer),
+                            user: replyingTo.isSelf ? me ?? undefined : replyingTo.sender.user ?? peer,
+                        }} /></div>
+                        <button onClick={onCancelReply} aria-label="Cancel reply" className="w-9 h-8 flex items-center justify-center text-gray-400 hover:text-white shrink-0"><Icons.X size={16} /></button>
+                    </div>
+                )}
+                <div className="flex items-end gap-1 min-h-[46px] pl-1.5 pr-1.5 py-1.5">
                     <button onClick={onOpenEmoji} aria-label="Emoji" className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 transition-colors ${isEmojiOpen ? 'bg-yellow-500/20 text-yellow-300' : 'text-gray-400 hover:text-white'}`}>
                         <Icons.Smile size={19} />
                     </button>
                     <textarea
+                        ref={fieldRef}
                         value={inputText}
                         onChange={(e) => onInputChange(e.target.value)}
                         onKeyDown={(e) => {
+                            if (e.key === 'Escape' && replyingTo) { e.stopPropagation(); onCancelReply(); return; }
                             if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); onSend(); }
                         }}
-                        placeholder="Message..."
+                        placeholder={group ? 'Message the group...' : 'Message...'}
                         rows={1}
                         className="flex-1 bg-transparent text-white text-[14px] max-h-32 min-h-[36px] py-2 pl-1 focus:outline-none resize-none placeholder-gray-500 no-scrollbar"
                     />
@@ -435,6 +548,8 @@ const ChatView: React.FC<ChatViewProps> = ({
                         {sending ? <Icons.Loader2 size={16} className="animate-spin" /> : <Icons.ArrowUp size={18} strokeWidth={3} />}
                     </button>
                 </div>
+                </div>
+                )}
             </div>
             {children}
         </div>

@@ -1,14 +1,20 @@
+import { isAutomated, tickOf } from '../../utils/verification';
+import { useDesktop } from '../../utils/desktop';
 import { useProfileLinks } from '../../hooks/useProfileLinks';
 import { followLabel } from '../../utils/followLabel';
 import React, { useEffect, useState, useRef } from 'react';
 import { useOpeningSlide } from '../../hooks/useOpeningSlide';
 import { Icons } from '../../constants';
 import { Post, User } from '../../types';
+import { useModerationOpts } from '../../hooks/usePreferences';
+import { isBannerCovered } from '../../utils/moderation';
+import ProfileBanner, { useCover } from '../desktop/ProfileBanner';
 import ProfileGlow, { PROFILE_GLOW_HEIGHT, useGlow } from './ProfileGlow';
 import ProfileCardFacts from './ProfileCardFacts';
 import ProfileSummary, { PROFILE_ACTION_BUTTON, PROFILE_ACTION_ICON, profileMainButton } from './ProfileSummary';
 import UserHandle from '../shared/UserHandle';
-import { agent, getProfile, prefetchProfile, recentProfile, type LibraryList } from '../../services/atp';
+import { useAppActions } from '../../store/appContext';
+import { agent, prefetchProfile, recentProfile, type LibraryList } from '../../services/atp';
 import { useFollowMutation, useReadPostsAhead, useUnfollowMutation } from '../../hooks/useQueries';
 import { profileStatusOf, hidesPosts, statsModeOf, ProfileStatusCard, MutedStrip } from './ProfileStatus';
 interface UserCardModalProps {
@@ -21,24 +27,27 @@ interface UserCardModalProps {
     /** A moderation list that mutes / blocks this account (ProfileStatus). */
     onOpenList?: (list: LibraryList) => void;
     onMessageUser?: (user: User) => void;
-    onUserClick?: (user: User) => void;
     onOpenLinks?: (user: User) => void;
     onOpenFollows?: (type: 'followers' | 'following', user: User) => void;
     /** One of their posts, from the box at the bottom. */
     onOpenPost?: (post: Post) => void;
     /** A #tag in the bio: search it. */
-    onTagClick?: (tag: string) => void;
+    onTagClick?: (tag: string, author?: User) => void;
 }
 
 /** When their profile hasn't been read yet, the card waits for it at most this long before it opens anyway (then
  *  fills in): it opens with its bio, photo and counts instead of jumping as they arrive (owner 2026-12-18). */
 const OPEN_WAIT_MS = 900;
 
-const UserCardModal: React.FC<UserCardModalProps> = ({ user, onClose, onOpenProfileMenu, onShareProfile, onOpenIdentityDetails, onNavigateToProfile, onMessageUser, onUserClick, onOpenLinks, onOpenFollows, onTagClick, onOpenList, onOpenPost }) => {
+const UserCardModal: React.FC<UserCardModalProps> = ({ user, onClose, onOpenProfileMenu, onShareProfile, onOpenIdentityDetails, onNavigateToProfile, onMessageUser, onOpenLinks, onOpenFollows, onTagClick, onOpenList, onOpenPost }) => {
     const [internalUser, setInternalUser] = useState<User | null>(null);
     const [isRendered, setIsRendered] = useState(false);
+    const { openHandle: handleBioHandleClick } = useAppActions();
     const [isAnimating, setIsAnimating] = useState(false);
     const [isNavigating, setIsNavigating] = useState(false);
+    /** Big screens: the card fades away while the full profile fades in under it; it never grows into a phone's profile. */
+    const desktop = useDesktop();
+    const [isLeaving, setIsLeaving] = useState(false);
     const [isDragging, setIsDragging] = useState(false);
 
     // Local Stats & Follow State
@@ -91,6 +100,7 @@ const UserCardModal: React.FC<UserCardModalProps> = ({ user, onClose, onOpenProf
                 setInternalUser(shown);
                 setIsRendered(true);
                 setIsNavigating(false);
+                setIsLeaving(false);
                 setIsFollowing(!!shown.viewer?.following);
                 setFollowUri(shown.viewer?.following);
                 setFollowersCount(shown.followers);
@@ -157,7 +167,7 @@ const UserCardModal: React.FC<UserCardModalProps> = ({ user, onClose, onOpenProf
 
     const handleTouchStart = (e: React.TouchEvent) => {
         pendingDragYRef.current = null;
-        if (isNavigating || e.touches.length > 1 || (e.target as HTMLElement).closest('input, textarea')) return;
+        if (desktop || isNavigating || e.touches.length > 1 || (e.target as HTMLElement).closest('input, textarea')) return;
         const scrollEl = scrollContainerRef.current;
         if (scrollEl && scrollEl.scrollTop > 0) { pendingDragYRef.current = e.touches[0].clientY; return; }
         beginDrag(e.touches[0].clientY);
@@ -221,6 +231,11 @@ const UserCardModal: React.FC<UserCardModalProps> = ({ user, onClose, onOpenProf
 
     const handleExpandToProfile = () => {
         if (!internalUser || isNavigating) return;
+        if (desktop) {
+            setIsLeaving(true);
+            onNavigateToProfile?.(internalUser);
+            return;
+        }
         const drawer = drawerRef.current, row = drawer?.querySelector('[data-profile-name-row]');
         if (drawer && row) {
             const d = drawer.getBoundingClientRect(), r = row.getBoundingClientRect();
@@ -257,45 +272,48 @@ const UserCardModal: React.FC<UserCardModalProps> = ({ user, onClose, onOpenProf
         }
     };
 
-    const handleBioHandleClick = async (handle: string) => {
-        if (onUserClick) {
-            try {
-                const profile = await getProfile(handle);
-                if (profile) onUserClick(profile);
-            } catch {}
-        }
-    };
 
     const status = profileStatusOf(internalUser, internalUser?.id === agent.did);
     const glow = useGlow(internalUser, !hidesPosts(status));
+    const moderation = useModerationOpts();
+    // A phone's card turns into the full profile: the cover it will have comes in with it.
+    const [cover, dropCover] = useCover(!desktop && internalUser?.bannerUrl && !hidesPosts(status) && !isBannerCovered(internalUser, moderation) ? internalUser.bannerUrl : undefined);
     const profileLinks = useProfileLinks(internalUser);
     if (!isRendered || !internalUser) return null;
 
-    const currentTransform = isNavigating
-        ? `translate3d(0, 0, 0)`
+    const currentTransform = isNavigating ? `translate3d(0, 0, 0)`
+        : isLeaving ? 'translate3d(0, 24px, 0)'
+        : desktop ? (isAnimating ? 'none' : 'translateY(16px) scale(0.97)')
         : `translate3d(0, ${isAnimating ? 0 : 100}%, 0) translateY(${dragOffset}px)`;
 
-    const transitionString = isDragging ? 'none' : `transform ${ANIMATION_DURATION}ms ${ANIMATION_EASING}, height ${ANIMATION_DURATION}ms ${ANIMATION_EASING}, border-radius ${ANIMATION_DURATION}ms ${ANIMATION_EASING}, background-color 300ms ease`;
+    const transitionString = isDragging ? 'background-color 200ms ease' : desktop ? 'transform 240ms cubic-bezier(0.32, 0.72, 0, 1), opacity 160ms ease-out' : `transform ${ANIMATION_DURATION}ms ${ANIMATION_EASING}, height ${ANIMATION_DURATION}ms ${ANIMATION_EASING}, border-radius ${ANIMATION_DURATION}ms ${ANIMATION_EASING}, background-color 300ms ease`;
+
+    // 0 the card … 1 the full profile.
+    const becoming = isNavigating ? 1 : Math.min(1, Math.max(0, -dragOffset) / Math.max(1, drawerMetricsRef.current.top));
+    const glowTransition = isDragging ? 'none' : `opacity ${ANIMATION_DURATION}ms ${ANIMATION_EASING}`;
 
     // Only the real description: nothing is shown when there is none (owner 2026-12-08).
     // Shown as it is (owner 2026-12-14): links, hashtags and mentions stay in it.
     const bioText = internalUser.description || '';
 
     return (
-        <div className={`absolute inset-0 z-[900] flex items-end justify-center overflow-hidden ${isNavigating ? 'pointer-events-auto' : 'pointer-events-none'}`}>
+        <div className={`sheet-place absolute inset-0 z-[900] flex items-end justify-center overflow-hidden ${isNavigating ? 'pointer-events-auto' : 'pointer-events-none'}`}>
             <div
-                className={`absolute inset-0 bg-black/60 backdrop-blur-sm pointer-events-auto transition-opacity duration-300 ease-out ${isAnimating && !isNavigating ? 'opacity-100' : 'opacity-0'}`}
+                className={`absolute inset-0 bg-black/60 backdrop-blur-sm pointer-events-auto transition-opacity duration-300 ease-out ${isAnimating && !isNavigating && !isLeaving ? 'opacity-100' : 'opacity-0'}`}
                 onClick={onClose}
             />
             <div
                 ref={drawerRef}
                 data-user-card
-                className={`w-full md:max-w-md bg-[#0a0a0a]/95 backdrop-blur-3xl backdrop-saturate-150 rounded-t-[35px] pointer-events-auto border-t border-white/10 shadow-[0_-10px_40px_rgba(0,0,0,0.6)] transform will-change-transform flex flex-col`}
+                data-closing={!user || undefined}
+                className={`sheet w-full md:max-w-md bg-[#0a0a0a]/95 backdrop-blur-3xl backdrop-saturate-150 rounded-t-[35px] ${isLeaving ? 'pointer-events-none' : 'pointer-events-auto'} border-t border-white/10 shadow-[0_-10px_40px_rgba(0,0,0,0.6)] transform will-change-transform flex flex-col`}
                 style={{
                     transform: currentTransform,
+                    opacity: isLeaving || (desktop && !isAnimating) ? 0 : undefined,
                     height: isNavigating ? '100%' : 'auto',
-                    borderRadius: isNavigating ? '0px' : '35px 35px 0 0',
-                    backgroundColor: isNavigating ? '#000000' : 'rgba(10, 10, 10, 0.95)',
+                    borderRadius: isNavigating ? '0px' : desktop ? '28px' : '35px 35px 0 0',
+                    // The drawers' glass; solid as soon as it is pulled up, like what comes under it.
+                    backgroundColor: isNavigating ? '#000000' : desktop ? undefined : dragOffset < 0 ? '#0a0a0a' : 'rgba(10, 10, 10, 0.7)',
                     transition: transitionString
                 }}
                 onTouchStart={handleTouchStart}
@@ -307,19 +325,16 @@ const UserCardModal: React.FC<UserCardModalProps> = ({ user, onClose, onOpenProf
                     see-through (owner 2026-12-08). Turns pure black with the card while it becomes the profile. */}
                 <div
                     data-card-underlay
-                    className="absolute top-[99%] left-0 right-0 h-[100vh] pointer-events-none -z-10"
+                    className="desk:hidden absolute top-[99%] left-0 right-0 h-[100vh] pointer-events-none -z-10"
                     style={{ backgroundColor: isNavigating ? '#000000' : '#0a0a0a', transition: 'background-color 300ms ease' }}
                 />
 
-                {/* The full profile's glow (design "T1", owner 2026-12-13): the card has none; it fades in as the card
+                {/* The full profile's cover, or its glow (design "T1", owner 2026-12-13): the card has none; it fades in as the card
                     is dragged up and is complete once the card has become the full profile. */}
                 <div className="absolute inset-x-0 top-0 overflow-hidden pointer-events-none -z-10" style={{ borderRadius: 'inherit', height: glowHeight }}>
-                    <ProfileGlow
-                        glow={glow}
-                        height={glowHeight}
-                        amount={isNavigating ? 1 : Math.max(0, -dragOffset) / Math.max(1, drawerMetricsRef.current.top)}
-                        transition={isDragging ? 'none' : `opacity ${ANIMATION_DURATION}ms ${ANIMATION_EASING}`}
-                    />
+                    {cover
+                        ? <ProfileBanner url={cover} onUnusable={dropCover} isLow top={0} opacity={becoming} transition={glowTransition} />
+                        : <ProfileGlow glow={glow} height={glowHeight} amount={becoming} transition={glowTransition} />}
                 </div>
 
                 {/* FAKE NAV HEADER: the full profile's top bar (ProfileTab), on the same grid:
@@ -351,7 +366,7 @@ const UserCardModal: React.FC<UserCardModalProps> = ({ user, onClose, onOpenProf
                     <div
                         data-flying-pill
                         aria-hidden
-                        className="absolute z-40 pointer-events-none"
+                        className="w-max absolute z-40 pointer-events-none"
                         style={{
                             // The full profile's bar: 7 px + (40 − 24) / 2 from the top, centred.
                             left: flyGo ? '50%' : flyFrom.x,
@@ -361,18 +376,18 @@ const UserCardModal: React.FC<UserCardModalProps> = ({ user, onClose, onOpenProf
                             transition: `left ${ANIMATION_DURATION}ms ${ANIMATION_EASING}, top ${ANIMATION_DURATION}ms ${ANIMATION_EASING}, transform ${ANIMATION_DURATION}ms ${ANIMATION_EASING}, opacity 250ms ease-out`,
                         }}
                     >
-                        <UserHandle handle={internalUser.handle} />
+                        <UserHandle handle={internalUser.handle} did={internalUser.id} tick={tickOf(internalUser)} isBot={isAutomated(internalUser.id, internalUser)} />
                     </div>
                 )}
 
                 {/* Grab Handle */}
-                <div className={`flex flex-col items-center pt-3 pb-2 flex-shrink-0 group cursor-grab active:cursor-grabbing transition-opacity duration-300 ${isNavigating ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}>
+                <div className={`sheet-grip flex flex-col items-center pt-3 pb-2 flex-shrink-0 group cursor-grab active:cursor-grabbing transition-opacity duration-300 ${isNavigating ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}>
                     <div className={`w-10 h-1 rounded-full transition-all duration-300 ${dragOffset < -20 ? 'bg-blue-500 scale-x-125' : 'bg-white/20'}`} />
                 </div>
 
                 <div
                     ref={scrollContainerRef}
-                    className={`flex-1 px-[25px] pb-10 pt-2 flex flex-col gap-0 overflow-visible transition-[padding] ease-out ${isNavigating ? 'pt-[35px]' : ''}`}
+                    className={`flex-1 px-[25px] pb-10 desk:pb-[22px] pt-2 flex flex-col gap-0 overflow-visible transition-[padding] ease-out ${isNavigating ? 'pt-[35px]' : ''}`}
                     style={{ transitionDuration: `${ANIMATION_DURATION}ms` }}
                 >
                     <div>
@@ -381,6 +396,9 @@ const UserCardModal: React.FC<UserCardModalProps> = ({ user, onClose, onOpenProf
                         stats={statsModeOf(status)}
                         displayName={internalUser.displayName}
                         handle={internalUser.handle}
+                        did={internalUser.id}
+                        tick={tickOf(internalUser)}
+                        isBot={isAutomated(internalUser.id, internalUser)}
                         avatarUrl={internalUser.avatarUrl}
                         postsCount={internalUser.postsCount || 0}
                         followers={followersCount}
@@ -389,9 +407,10 @@ const UserCardModal: React.FC<UserCardModalProps> = ({ user, onClose, onOpenProf
                         isBioExpanded={isBioExpanded}
                         onToggleBio={() => setIsBioExpanded(!isBioExpanded)}
                         onBioHandleClick={handleBioHandleClick}
-                        onBioTagClick={onTagClick ? (tag) => { onClose(); onTagClick(tag); } : undefined}
+                        onBioTagClick={onTagClick ? (tag) => onTagClick(tag, internalUser) : undefined}
                         onOpenIdentity={() => onOpenIdentityDetails?.(internalUser)}
                         onAvatarClick={() => handleExpandToProfile()}
+                        opensProfile={desktop}
                         onPostsClick={() => handleExpandToProfile()}
                         onFollowersClick={() => onOpenFollows ? onOpenFollows('followers', internalUser) : handleExpandToProfile()}
                         onFollowingClick={() => onOpenFollows ? onOpenFollows('following', internalUser) : handleExpandToProfile()}

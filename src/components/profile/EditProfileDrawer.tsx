@@ -56,7 +56,11 @@ const EditProfileDrawer: React.FC<EditProfileDrawerProps> = ({ isOpen, onClose, 
     const [drag, setDrag] = useState<{ key: string; from: number; dy: number; startY: number } | null>(null);
     /** The photo: unchanged (undefined), a new one, or removed (null). Nothing is sent until Save. */
     const [photo, setPhoto] = useState<{ blob: Blob; url: string } | null | undefined>(undefined);
+    /** The cover (owner 2026-12-28), the same way. */
+    const [cover, setCover] = useState<{ blob: Blob; url: string } | null | undefined>(undefined);
     const [isPhotoMenuOpen, setIsPhotoMenuOpen] = useState(false);
+    /** Which of the two is being changed. */
+    const [picking, setPicking] = useState<'photo' | 'cover'>('photo');
     const [cropFile, setCropFile] = useState<File | null>(null);
     const fileRef = useRef<HTMLInputElement>(null);
     const cameraRef = useRef<HTMLInputElement>(null);
@@ -76,6 +80,7 @@ const EditProfileDrawer: React.FC<EditProfileDrawerProps> = ({ isOpen, onClose, 
                 setEditing(null);
                 setSaveError('');
                 setPhoto(undefined);
+                setCover(undefined);
                 setIsPhotoMenuOpen(false);
                 setCropFile(null);
                 linksTouched.current = false;
@@ -105,6 +110,9 @@ const EditProfileDrawer: React.FC<EditProfileDrawerProps> = ({ isOpen, onClose, 
 
     const shownPhoto = photo ? photo.url : photo === null ? DEFAULT_AVATAR : avatarOr(user?.avatarUrl);
     const hasPhoto = photo ? true : photo === null ? false : isOwnPhoto(avatarOr(user?.avatarUrl));
+    const shownCover = cover ? cover.url : cover === null ? undefined : user?.bannerUrl;
+    const isCover = picking === 'cover';
+    const openPictureMenu = (which: 'photo' | 'cover') => { setPicking(which); setIsPhotoMenuOpen(true); };
     const pickPhoto = (input: HTMLInputElement | null) => { setIsPhotoMenuOpen(false); input?.click(); };
     const onPhotoFile = (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
@@ -180,11 +188,11 @@ const EditProfileDrawer: React.FC<EditProfileDrawerProps> = ({ isOpen, onClose, 
         setSaveError('');
         try {
             const description = bio.trim();
-            const refs = await saveProfile({ displayName: displayName.trim(), description, links, removed, avatar: photo === undefined ? undefined : photo ? photo.blob : null });
+            const refs = await saveProfile({ displayName: displayName.trim(), description, links, removed, avatar: photo === undefined ? undefined : photo ? photo.blob : null, banner: cover === undefined ? undefined : cover ? cover.blob : null });
             // Bluesky takes a moment to show the change: the profile shows it now (and is read again shortly).
             const profileLinks: ProfileLink[] = refs.map((r, i) => ({ ...r, url: links[i].url, title: links[i].title, icon: links[i].icon }));
             const avatarUrl = photo === undefined ? undefined : photo ? photo.url : DEFAULT_AVATAR;
-            const patch = (old: User | null | undefined) => old ? { ...old, displayName: displayName.trim() || old.handle, description, profileLinks, ...(avatarUrl ? { avatarUrl } : {}) } : old;
+            const patch = (old: User | null | undefined) => old ? { ...old, displayName: displayName.trim() || old.handle, description, profileLinks, ...(avatarUrl ? { avatarUrl } : {}), ...(cover === undefined ? {} : { bannerUrl: cover?.url }) } : old;
             for (const key of [user.handle, user.id]) if (key) queryClient.setQueryData(queryKeys.profile(key), patch);
             setTimeout(() => queryClient.invalidateQueries({ queryKey: ['profile'] }), 4000);
             onProfileUpdated?.();
@@ -226,7 +234,7 @@ const EditProfileDrawer: React.FC<EditProfileDrawerProps> = ({ isOpen, onClose, 
     if (!isRendered) return null;
 
     return (
-        <div className="absolute inset-0 z-[150] flex items-end justify-center pointer-events-none">
+        <div className="sheet-place absolute inset-0 z-[150] flex items-end justify-center pointer-events-none">
             {/* Backdrop */}
             <div
                 className={`absolute inset-0 bg-black/60 backdrop-blur-sm pointer-events-auto transition-opacity duration-[400ms] ease-[cubic-bezier(0.32,0.72,0,1)] ${isAnimating ? 'opacity-100' : 'opacity-0'}`}
@@ -236,10 +244,10 @@ const EditProfileDrawer: React.FC<EditProfileDrawerProps> = ({ isOpen, onClose, 
             {/* Drawer */}
             <div
                 ref={drawerRef}
-                className={`w-full md:max-w-md bg-[#0a0a0a]/80 backdrop-blur-3xl saturate-150 rounded-t-[35px] pointer-events-auto border-t border-white/10 shadow-[0_-10px_40px_rgba(0,0,0,0.6)] transform transition-transform duration-[400ms] will-change-transform ease-[cubic-bezier(0.32,0.72,0,1)] ${isAnimating ? 'translate-y-0' : 'translate-y-full'} ${keyboard ? 'pb-2 max-h-[calc(100%-12px)]' : 'pb-[calc(20px+env(safe-area-inset-bottom))] max-h-[calc(100%-70px)]'} flex flex-col relative`}
+                className={`sheet w-full md:max-w-md bg-[#0a0a0a]/80 backdrop-blur-3xl saturate-150 rounded-t-[35px] pointer-events-auto border-t border-white/10 shadow-[0_-10px_40px_rgba(0,0,0,0.6)] transform transition-transform duration-[400ms] will-change-transform ease-[cubic-bezier(0.32,0.72,0,1)] ${isAnimating ? 'translate-y-0' : 'translate-y-full'} ${keyboard ? 'pb-2 max-h-[calc(100%-12px)]' : 'pb-[calc(20px+env(safe-area-inset-bottom))] desk:pb-2.5 max-h-[calc(100%-70px)]'} flex flex-col relative`}
             >
                 {/* Handle - Absolutely Positioned */}
-                <div className="absolute top-2 left-1/2 -translate-x-1/2 w-10 h-1 bg-white/20 rounded-full pointer-events-none z-20" />
+                <div className="sheet-grip absolute top-2 left-1/2 -translate-x-1/2 w-10 h-1 bg-white/20 rounded-full pointer-events-none z-20" />
 
                 {/* Header */}
                 <div className="h-[52px] mt-1 flex justify-between items-center px-4 border-b border-white/5 flex-shrink-0 relative">
@@ -259,9 +267,18 @@ const EditProfileDrawer: React.FC<EditProfileDrawerProps> = ({ isOpen, onClose, 
                 {/* Content: scrolls when the links make it taller than the screen. */}
                 <div ref={contentRef} onFocus={showFocused} data-edit-content className="px-4 pt-3 pb-1 flex flex-col gap-3 min-h-0 overflow-y-auto overscroll-contain no-scrollbar">
 
+                    {/* The cover (a tap changes it), as wide as the drawer and with its real shape. */}
+                    <button type="button" aria-label={shownCover ? 'Change cover' : 'Add a cover'} data-edit-cover onClick={() => openPictureMenu('cover')}
+                        className={`relative shrink-0 w-full rounded-xl overflow-hidden border border-white/10 active:scale-[0.99] transition-transform ${shownCover ? 'aspect-[3/1]' : 'h-[64px] bg-white/5'}`}>
+                        {shownCover
+                            ? <><img src={shownCover} alt="" className="absolute inset-0 w-full h-full object-cover" />
+                                <span className="absolute bottom-2 right-2 w-6 h-6 rounded-full bg-blue-500 flex items-center justify-center text-white"><Icons.Camera size={12} strokeWidth={2.25} /></span></>
+                            : <span className="flex items-center justify-center gap-2 text-[13px] font-bold text-zinc-300"><Icons.Image size={17} />Add a cover</span>}
+                    </button>
+
                     {/* The photo (a tap changes it) beside the name; labels inside the boxes. */}
                     <div className="flex items-center gap-3">
-                        <button type="button" aria-label="Change photo" data-edit-photo onClick={() => setIsPhotoMenuOpen(true)} className="relative shrink-0 w-16 h-16 rounded-full active:scale-95 transition-transform">
+                        <button type="button" aria-label="Change photo" data-edit-photo onClick={() => openPictureMenu('photo')} className="relative shrink-0 w-16 h-16 rounded-full active:scale-95 transition-transform">
                             <img src={shownPhoto} alt="" className="w-16 h-16 rounded-full object-cover border border-white/10" />
                             <span className="absolute -bottom-0.5 -right-0.5 w-6 h-6 rounded-full bg-blue-500 border-2 border-[#0a0a0a] flex items-center justify-center text-white">
                                 <Icons.Camera size={12} strokeWidth={2.25} />
@@ -343,20 +360,20 @@ const EditProfileDrawer: React.FC<EditProfileDrawerProps> = ({ isOpen, onClose, 
             </div>
 
             <input ref={fileRef} type="file" accept="image/*" data-photo-file onChange={onPhotoFile} className="hidden" />
-            <input ref={cameraRef} type="file" accept="image/*" capture="user" onChange={onPhotoFile} className="hidden" />
+            <input ref={cameraRef} type="file" accept="image/*" capture={isCover ? 'environment' : 'user'} onChange={onPhotoFile} className="hidden" />
 
-            {/* A tap on the photo: choose one, take one (on a phone) or remove it. */}
-            <SubDrawer id="editProfilePhoto" isOpen={isOpen && isPhotoMenuOpen} onClose={() => setIsPhotoMenuOpen(false)} title="Profile photo">
+            {/* A tap on the photo or the cover: choose one, take one (on a phone) or remove it. */}
+            <SubDrawer id="editProfilePhoto" isOpen={isOpen && isPhotoMenuOpen} onClose={() => setIsPhotoMenuOpen(false)} title={isCover ? 'Cover' : 'Profile photo'}>
                 <div data-photo-menu className="px-4 pt-2 pb-[env(safe-area-inset-bottom)]">
                     <Group>
                         <button type="button" onClick={() => pickPhoto(fileRef.current)} className="w-full h-[50px] px-4 flex items-center gap-3 text-[14px] font-bold text-white active:bg-white/10 transition-colors"><Icons.Image size={18} />Choose a photo</button>
                         {canTakePhoto() && <button type="button" onClick={() => pickPhoto(cameraRef.current)} className="w-full h-[50px] px-4 flex items-center gap-3 text-[14px] font-bold text-white active:bg-white/10 transition-colors"><Icons.Camera size={18} />Take a photo</button>}
-                        {hasPhoto && <button type="button" onClick={() => { setPhoto(null); setIsPhotoMenuOpen(false); }} className="w-full h-[50px] px-4 flex items-center gap-3 text-[14px] font-bold text-red-400 active:bg-white/10 transition-colors"><Icons.Trash size={18} />Remove photo</button>}
+                        {(isCover ? !!shownCover : hasPhoto) && <button type="button" onClick={() => { (isCover ? setCover : setPhoto)(null); setIsPhotoMenuOpen(false); }} className="w-full h-[50px] px-4 flex items-center gap-3 text-[14px] font-bold text-red-400 active:bg-white/10 transition-colors"><Icons.Trash size={18} />{isCover ? 'Remove cover' : 'Remove photo'}</button>}
                     </Group>
                 </div>
             </SubDrawer>
 
-            {cropFile && <PhotoCropper file={cropFile} onCancel={() => setCropFile(null)} onUse={(blob, url) => { setPhoto({ blob, url }); setCropFile(null); }} />}
+            {cropFile && <PhotoCropper file={cropFile} shape={picking} onCancel={() => setCropFile(null)} onUse={(blob, url) => { (isCover ? setCover : setPhoto)({ blob, url }); setCropFile(null); }} />}
         </div>
     );
 };

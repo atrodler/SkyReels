@@ -20,6 +20,7 @@ import { useBackOverlay } from '../../hooks/useBackState';
  */
 
 interface ListInfoDrawerProps {
+    isOpen: boolean;
     list: LibraryList | null;
     onClose: () => void;
     onUserClick?: (user: User) => void;
@@ -35,8 +36,7 @@ const ActionButton: React.FC<{ on: boolean; onClick: () => void; icon: IconType;
     );
 };
 
-const ListInfoDrawer: React.FC<ListInfoDrawerProps> = ({ list: listProp, onClose, onUserClick }) => {
-    const isOpen = !!listProp;
+const ListInfoDrawer: React.FC<ListInfoDrawerProps> = ({ isOpen, list: listProp, onClose, onUserClick }) => {
     const [list, setList] = useState<LibraryList | null>(listProp);
     const [isRendered, setIsRendered] = useState(false);
     const [isAnimating, setIsAnimating] = useState(false);
@@ -147,7 +147,7 @@ const ListInfoDrawer: React.FC<ListInfoDrawerProps> = ({ list: listProp, onClose
         </div>;
 
     return (
-        <div className="absolute inset-0 z-[170] flex items-end justify-center pointer-events-none">
+        <div className="sheet-place absolute inset-0 z-[170] flex items-end justify-center pointer-events-none">
             <div className={`absolute inset-0 bg-black/55 backdrop-blur-[6px] pointer-events-auto transition-opacity duration-[400ms] ease-out ${isAnimating ? 'opacity-100' : 'opacity-0'}`} onClick={onClose} />
             <div
                 ref={drawerRef}
@@ -155,10 +155,10 @@ const ListInfoDrawer: React.FC<ListInfoDrawerProps> = ({ list: listProp, onClose
                 aria-modal="true"
                 aria-label="List"
                 data-list-drawer
-                className={`relative w-full md:max-w-md max-h-[calc(100dvh-44px)] flex flex-col rounded-t-[35px] bg-[#0a0a0a]/75 backdrop-blur-3xl border-t border-white/10 pointer-events-auto overflow-hidden transition-transform duration-[400ms] ease-[cubic-bezier(0.32,0.72,0,1)] ${isAnimating ? 'translate-y-0' : 'translate-y-full'}`}
+                className={`sheet relative w-full md:max-w-md max-h-[calc(100dvh-44px)] flex flex-col rounded-t-[35px] bg-[#0a0a0a]/75 backdrop-blur-3xl border-t border-white/10 pointer-events-auto overflow-hidden transition-transform duration-[400ms] ease-[cubic-bezier(0.32,0.72,0,1)] ${isAnimating ? 'translate-y-0' : 'translate-y-full'}`}
             >
                 <div className="relative px-3 pt-2.5 pb-2 flex-shrink-0">
-                    <div className="mx-auto w-10 h-1.5 rounded-full bg-white/20" />
+                    <div className="sheet-grip mx-auto w-10 h-1.5 rounded-full bg-white/20" />
                     <button onClick={onClose} aria-label="Close"
                         className="absolute right-3 top-2.5 w-9 h-9 rounded-full bg-white/5 border border-white/10 flex items-center justify-center text-zinc-300 hover:text-white active:scale-90 transition-all">
                         <Icons.X size={17} />
@@ -179,11 +179,11 @@ const ListInfoDrawer: React.FC<ListInfoDrawerProps> = ({ list: listProp, onClose
                 </div>
             </div>
             {shownConfirm && (
-                <div className={`absolute inset-0 z-[1] flex items-end justify-center ${confirmIn ? 'pointer-events-auto' : 'pointer-events-none'}`}>
+                <div className={`absolute inset-0 z-[1] flex items-end desk:items-center justify-center ${confirmIn ? 'pointer-events-auto' : 'pointer-events-none'}`}>
                     <div className={`absolute inset-0 bg-black/55 transition-opacity duration-[380ms] ease-out ${confirmIn ? 'opacity-100' : 'opacity-0'}`} onClick={() => setConfirm(null)} />
                     <div role="dialog" aria-modal="true" aria-label="Follow all" data-follow-all-confirm data-open={confirmIn || undefined}
                         style={{ transition: 'transform 380ms cubic-bezier(0.32,0.72,0,1), opacity 260ms ease-out' }}
-                        className={`relative w-full md:max-w-md mx-3 mb-[calc(24px+env(safe-area-inset-bottom))] rounded-[26px] bg-[#161616] border border-white/10 p-5 ${confirmIn ? 'translate-y-0 scale-100 opacity-100' : 'translate-y-10 scale-[0.96] opacity-0'}`}>
+                        className={`relative w-full md:max-w-md mx-3 mb-[calc(24px+env(safe-area-inset-bottom))] desk:mb-0 rounded-[26px] bg-[#161616] border border-white/10 p-5 ${confirmIn ? 'translate-y-0 scale-100 opacity-100' : 'translate-y-10 scale-[0.96] opacity-0'}`}>
                         {/* A warning: this follows many people at once (owner 2026-12-15). */}
                         <span data-follow-all-warning aria-hidden className="absolute top-4 right-4 w-8 h-8 rounded-full bg-amber-400/15 border border-amber-300/30 flex items-center justify-center text-amber-300">
                             <Icons.CircleAlert size={18} strokeWidth={2.5} />

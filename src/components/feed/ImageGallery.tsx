@@ -45,11 +45,13 @@ interface ImageGalleryProps {
     /** The post draws the counter itself (a thread: one pill for the thread and the photos, so it never redraws). */
     hideCounter?: boolean;
     onIndexChange?: (index: number) => void;
+    /** Next / previous photo from outside: big screens' arrows and keyboard. */
+    stepRef?: React.RefObject<((dir: 1 | -1) => void) | null>;
     /** Coming back from the thread's next post: start on the last photo, so going back retraces the way forward. */
     startAtEnd?: boolean;
 }
 
-export const ImageGallery: React.FC<ImageGalleryProps> = React.memo(({ images, thumbs, ratios, alts, isActive, isFocused, onImageLoad, onActiveShape, fit = 'cover', counterInHeader = false, passEdges, hideCounter, onIndexChange, startAtEnd }) => {
+export const ImageGallery: React.FC<ImageGalleryProps> = React.memo(({ images, thumbs, ratios, alts, isActive, isFocused, onImageLoad, onActiveShape, fit = 'cover', counterInHeader = false, passEdges, hideCounter, onIndexChange, stepRef, startAtEnd }) => {
     const [activeImageIndex, setActiveImageIndex] = useState(startAtEnd ? Math.max(0, images.length - 1) : 0);
     const [galleryDragOffset, setGalleryDragOffset] = useState(0);
     const isDraggingGallery = useRef(false);
@@ -61,6 +63,7 @@ export const ImageGallery: React.FC<ImageGalleryProps> = React.memo(({ images, t
     const [loadedShapes, setLoadedShapes] = useState<Record<number, number>>({});
     const activeShape = loadedShapes[activeImageIndex] ?? ratios?.[activeImageIndex];
     useEffect(() => { onIndexChange?.(activeImageIndex); }, [activeImageIndex, onIndexChange]);
+    useEffect(() => { if (stepRef) stepRef.current = (dir) => setActiveImageIndex((i) => Math.min(images.length - 1, Math.max(0, i + dir))); }, [stepRef, images.length]);
     useEffect(() => { if (activeShape) onActiveShape?.(activeShape); }, [activeShape, onActiveShape]);
 
     return (

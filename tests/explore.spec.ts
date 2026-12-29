@@ -107,10 +107,21 @@ test('the first photos glow behind the header, and the content starts below it',
   expect(top).toBeGreaterThanOrEqual(52);
 });
 
+test("Explore's header is the same frosted glass as in the other tabs", async ({ page }) => {
+  await openExplore(page);
+  const look = () => page.locator('[data-explore-header]').evaluate((el) => { const s = getComputedStyle(el); return [s.opacity, s.backgroundColor, s.backdropFilter, s.borderBottomColor]; });
+  const explore = await look();
+  expect(explore[0]).toBe('1');
+  expect(explore[2]).toContain('blur');
+  await page.locator('div[class*="z-[60]"] button').nth(1).click();
+  await page.waitForTimeout(500);
+  expect(await look()).toEqual(explore);
+});
+
 test("a tile's feed label opens that feed's details", async ({ page }) => {
   await openExplore(page);
   await page.locator('[data-explore-source]').nth(2).click();
-  await expect(page.getByText('Mock Photos').first()).toBeVisible();
+  await expect(page.locator('h2').filter({ hasText: 'Mock Photos', visible: true }).first()).toBeInViewport();
 });
 
 test('posts the account would hide or cover are left out of Explore', async ({ page }) => {
@@ -367,3 +378,21 @@ test('Explore tiles: feed name top left, likes bottom left, a carousel\'s count 
   expect(source.x + source.width).toBeLessThan(c.x);
 });
 
+
+test('on a phone the header and the bands of Feeds are frosted glass, from edge to edge', async ({ page }) => {
+  await mockBluesky(page);
+  await page.goto('/');
+  await expect(page.getByText('A portrait photo with a caption').first()).toBeVisible();
+  await page.locator('div[class*="z-[66]"] button').nth(1).click();
+  const header = page.locator('[data-explore-header]'), band = page.locator('[data-section-header]').first();
+  await header.locator('..').getByRole('button', { name: 'feeds' }).click();
+  await expect(band).toBeVisible();
+  await page.waitForTimeout(800);
+  for (const strip of [header, band]) {
+    await expect(strip).toHaveCSS('background-color', 'rgba(10, 12, 14, 0.15)');
+    await expect(strip).toHaveCSS('backdrop-filter', 'blur(20px)');
+  }
+  const box = (await band.boundingBox())!;
+  expect([box.x, box.width]).toEqual([0, page.viewportSize()!.width]);
+  expect(box.y).toBeLessThanOrEqual(52);
+});

@@ -2,7 +2,7 @@
 
 The Messages page: the conversation list and its header, an open chat, the long-press menu on a message, requests and "New message".
 
-**Code:** `src/components/messages/` (`ActivityTab.tsx` the page, `ConversationList.tsx`, `ChatView.tsx`, `MessageMenu.tsx`, `NewMessageDrawer.tsx`), `src/services/chat.ts`, the chat calls in `src/services/atp.ts`, `src/hooks/useKeyboardFrame.ts`.
+**Code:** `src/components/messages/` (`ActivityTab.tsx` the page, `ConversationList.tsx`, `ChatView.tsx`, `MessageMenu.tsx`, `NewMessageDrawer.tsx`, the group files under *Group chats*), `src/services/chat.ts`, the chat calls in `src/services/atp.ts`, `src/hooks/useKeyboardFrame.ts`.
 **Final design (1.0):** `docs/design/messages/` (`messages.png`, `chat.png`). **Design rounds:** `docs/history/design/messages/` (`README.md`, `final.png`, header and badge mockups), `docs/history/design/chat-style/`, `docs/history/design/round-12-15/chat-glow.png`.
 
 ## The design (owner, confirmed 2026-12-05)
@@ -98,7 +98,7 @@ The result: the menu, the bell, back and the person's name stay on top, and the 
 
 - A **reactions bar**. Tapping a reaction I already sent takes it back, as does tapping my chip under the message.
 - **"+"** opens the emoji drawer to pick any emoji as a reaction.
-- A glass menu: **Copy · Translate · Delete for me · Report**.
+- A glass menu: **Reply · Copy · Translate · Delete for me · Report**.
 - The pressed message is shown over the blur at exactly its own size and line breaks, even when it is long.
 - My own messages have no Report. Delete for me removes the message from my view.
 - Report opens the Report drawer (a category and a reason); a message always goes to Bluesky's moderators.
@@ -114,6 +114,23 @@ The result: the menu, the bell, back and the person's name stay on top, and the 
 - Sections: **Frequent** (the people I talk to most; tapping one opens our existing chat) · **Following** · a people search (someone new starts a chat). Back closes the drawer.
 - A **lock** marks people who don't take messages from me, read from their chat declaration (`User.chatAllowIncoming`: `all`, `following` or `none`). A person who only takes messages from people they follow shows the lock; with no chat setting, Bluesky's default is "people they follow". When starting a chat fails, the drawer says why in words.
 - Only the Following / People list scrolls, inside its own rounded box (`[data-new-message-list]`), so its corners stay round.
+
+## Group chats (owner 2026-12-27)
+
+Design rounds: `docs/history/design/messages-groups/` (the owner chose **1: A + C**, **2: A**, and sheets 3 and 4 as drawn). Before, a group looked like a chat with one of its members, and what was written there went to all of them.
+
+**Code:** `src/services/groupChats.ts` (the calls), `src/services/chatMappers.ts` (Bluesky's answers → `Conversation.group`, notices, replies), `GroupPicture.tsx`, `GroupDrawer.tsx`, `PeoplePicker.tsx`.
+
+- **`peer` of a group is a stand-in** with the group's name and an id that is no account's (`group:<id>`): whatever is meant for a person (Frequent, Share, opening someone's chat) can't end up in the group. Share doesn't offer groups.
+- **In the list:** two of its people's photos, one in front of the other, and a white counter with how many they are (it takes the place of the blue unread dot). The preview says who wrote it ("Mateo: …") or what happened. Swipe actions: Read · Group (its drawer) · Mute · Report (not in my own) · Leave; no Block.
+- **The chat:** each person's name over their first bubble and their photo level with the last one (`[data-sender-name]`, `[data-sender-photo]`; both open their card), rings in each one's colour, glows of the two people who wrote last. What happens in the group shows as small notices (`[data-chat-notice]`, words in `noticeOf`). A notice that arrives makes the app look at the group again (new name, closed).
+- **A message that answers another** shows it quoted in its bubble (also in chats with one person). To answer one: long press → **Reply** (first in the menu, owner 2026-12-27): the quote waits over the text field, inside the same box (`[data-replying-to]`), with an X; Escape takes it away too. Sent as `replyTo`. No Reply where nothing can be written (a closed group, one not joined yet).
+- **Added by someone:** it waits in Requests with who added me: **Join · Decline (asks first) · Report**. It can be read before joining; a bar with Join / Decline takes the text field's place (`[data-group-bar]`). The same bar says when a group is closed.
+- **The group's drawer** (tap the name in the header): people (the owner first, "added by"), Mute, Report, Leave. Tapping a person closes it and opens their card. The owner also has: the pencil (name, 50 letters), Add, remove someone (⋯ → Remove), requests to join, the invite link and Close the group.
+- **Invite link:** made as "anyone, I approve each person"; under it, copy, *Only people I follow* and *I approve each person*. Its address is Bluesky's (`bsky.app/chat/<code>`). An invite link received in a chat shows as "Invitation to the group “X”"; joining from it is not built.
+- **Leaving my own group closes it for good:** Bluesky doesn't let the owner leave an open one, so the app closes it first (`leaveGroup`); the sheet says so ("Close and leave").
+- **New group:** a row in "New message" → name + people (`PeoplePicker`). A lock marks who takes no group invites (`User.chatAllowGroups`: their invites setting, or their messages setting when they have none). 100 people at most, me included. Refusals are said in words (`groupErrorText`), e.g. "Your account is too new to create groups".
+- Reporting a group sends a `convoRef` in its owner's name, as Bluesky's app does.
 
 ## The dock and Messages
 
@@ -155,5 +172,17 @@ What the automated tests check for this part of the app, one line per test (`tes
 - The dock’s red dot and the menu’s badge count only real unread messages, not requests
 - An empty chat shows "No messages yet" in the middle; with the keyboard up the header stays in sight
 - A chat left open on Messages does not take the swipes of another page
+
+**`groups.spec.ts`**
+
+- A group in the list has its own name, two photos, a counter and who wrote last; a chat with one of its people is apart
+- Inside a group: names, photos, notices, what a message answers, and writing to everyone
+- Reply in the message menu: the quote waits over the text field, can be cancelled, and goes with the message
+- Added to a group: it waits in Requests; Join lets me write, Decline asks first
+- A group's drawer: its people, mute, report the group, leave; nothing of the owner's
+- Reporting a group sends the whole conversation in its owner's name
+- My group: rename, remove someone, invite link and its rules, requests to join, close and open
+- Leaving a group of mine says it closes for good, and closes it before leaving
+- New group: a name and people; a lock for who takes no invites; a refusal says why; it opens when created
 
 <!-- behaviour-checklist:end -->

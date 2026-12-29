@@ -1,3 +1,4 @@
+import { isDesktop, useDesktop } from '../../utils/desktop';
 import React, { useState, useEffect, useRef } from 'react';
 import { openTranslation } from '../../utils/translate';
 import { useOpeningSlide } from '../../hooks/useOpeningSlide';
@@ -17,34 +18,8 @@ import { notify } from '../../services/notices';
 import { usePreferencesMutation, preferenceKeys } from '../../hooks/usePreferences';
 import { hideAuthorNow, hideThreadNow, threadRootOf } from '../../utils/sessionHides';
 import { useStoreSetters, useAccountState } from '../../store/useAppStore';
-import { MORE_FACES, LESS_FACES, type ReactionFace } from './reactionFaces';
-import { feedTakesFeedback, feedTakesFeedbackNow, sendFeedInteraction, flushFeedFeedback } from '../../services/feedFeedback';
-
-const FACE_STYLE = {
-    more: { ink: '#60a5fa', glow: 'rgba(59, 130, 246, 0.75)' },
-    less: { ink: '#d1d5db', glow: 'rgba(209, 213, 219, 0.5)' },
-};
-
-/** Eyes, brows and mouth only, glowing like neon; drawn 24 px above the menu. */
-const FeedbackFace = ({ kind, face }: { kind: 'more' | 'less'; face: ReactionFace }) => {
-    const { ink, glow } = FACE_STYLE[kind];
-    return (
-        <div className="absolute bottom-full mb-6 left-0 right-0 flex justify-center pointer-events-none" role="status">
-            <span className="sr-only">{kind === 'more' ? 'We\'ll show more like this' : 'We\'ll show less like this'}</span>
-            <div aria-hidden="true" data-feedback-face={kind} data-face-name={face.name} className="animate-heart-beat">
-                <svg
-                    width="96" height="96" viewBox="0 0 24 24" overflow="visible"
-                    style={{ ['--ink' as string]: ink, ['--zz' as string]: ink, filter: `drop-shadow(0 0 6px ${glow}) drop-shadow(0 0 16px ${glow})` }}
-                >
-                    <g
-                        transform={`rotate(${face.rotate} 12 12) translate(12 12) scale(1.35) translate(-12 -12.6)`}
-                        dangerouslySetInnerHTML={{ __html: face.svg }}
-                    />
-                </svg>
-            </div>
-        </div>
-    );
-};
+import { FeedbackFace, FACE_MS, pickFace, type Feedback } from './FeedbackFace';
+import { feedTakesFeedback, feedTakesFeedbackNow, askFeedFor } from '../../services/feedFeedback';
 
 interface ContextMenuDrawerProps {
     isOpen: boolean;
@@ -143,17 +118,20 @@ type PostKind = 'video' | 'photo' | 'text';
  * with Full screen as its own button next to Picture.
  */
 const PlaybackControls: React.FC<{ kind: PostKind; onFullScreen: () => void }> = ({ kind, onFullScreen }) => {
+    const desktop = useDesktop();
     const { updateDeviceSettings } = useStoreSetters();
     const { settings } = useAccountState();
+    /** Nothing beside it: a text post, or anything on a big screen (always whole: no Fill / Fit). */
+    const alone = kind === 'text' || desktop;
     const fullScreen = (
         <button
             onClick={onFullScreen}
             aria-label="Full screen"
             title="Full screen"
-            className={`h-[36px] flex-shrink-0 rounded-[12px] bg-black/25 border border-white/[0.06] flex items-center justify-center gap-1.5 text-gray-300 [@media(hover:hover)]:hover:text-white active:bg-white/[0.08] transition-colors ${kind === 'text' ? 'w-full' : 'w-[36px]'}`}
+            className={`h-[36px] flex-shrink-0 rounded-[12px] bg-black/25 border border-white/[0.06] flex items-center justify-center gap-1.5 text-gray-300 [@media(hover:hover)]:hover:text-white active:bg-white/[0.08] transition-colors ${alone ? 'w-full' : 'w-[36px]'}`}
         >
             <Icons.Maximize size={16} />
-            {kind === 'text' && <span className="text-[11px] font-bold">Full screen</span>}
+            {alone && <span className="text-[11px] font-bold">Full screen</span>}
         </button>
     );
     const whenItEnds = (
@@ -191,7 +169,8 @@ const PlaybackControls: React.FC<{ kind: PostKind; onFullScreen: () => void }> =
                 </Category>
             </>}
             {whenItEnds}
-            {kind === 'text' ? (
+            {/* A big screen always shows photos and videos whole. */}
+            {alone ? (
                 <Category icon={Icons.Maximize} name="Screen">{fullScreen}</Category>
             ) : (
                 <Category icon={Icons.Proportions || Icons.Scan} name="Picture">
@@ -220,7 +199,7 @@ const ContextMenuDrawer: React.FC<ContextMenuDrawerProps> = ({ isOpen, onClose, 
     const [isRendered, setIsRendered] = useState(false);
     const [isAnimating, setIsAnimating] = useState(false);
     /** "Show more / less like this": only a happy or sad face, at the top. */
-    const [feedbackFace, setFeedbackFace] = useState<{ kind: 'more' | 'less'; face: ReactionFace } | null>(null);
+    const [feedbackFace, setFeedbackFace] = useState<Feedback | null>(null);
     // "Show more / less like this" only where it really reaches the feed: a feed that accepts
     // interactions served this post (never Following, a profile or search) — like Bluesky's app.
     const [takesFeedback, setTakesFeedback] = useState(false);
@@ -257,6 +236,13 @@ const ContextMenuDrawer: React.FC<ContextMenuDrawerProps> = ({ isOpen, onClose, 
         return () => clearTimeout(t);
     }, [confirmDelete]);
     useEffect(() => { if (!isOpen) setConfirmDelete(null); }, [isOpen]);
+    // Escape closes only the question (big screens), not the menu under it.
+    useEffect(() => {
+        if (!confirmDelete || !isDesktop()) return;
+        const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); setConfirmDelete(null); } };
+        window.addEventListener('keydown', onKey, true);
+        return () => window.removeEventListener('keydown', onKey, true);
+    }, [confirmDelete]);
     useBackOverlay('postMenuDeleteConfirm', !!confirmDelete, (open) => { if (!open) setConfirmDelete(null); }, { transient: true });
     const postKind: PostKind = post?.videoUrl ? 'video' : (post?.imageUrl || post?.images?.length) ? 'photo' : 'text';
     const [expandedId, setExpandedId] = useState<string | null>(null);
@@ -356,17 +342,13 @@ const ContextMenuDrawer: React.FC<ContextMenuDrawerProps> = ({ isOpen, onClose, 
         // The post is removed only after the face's animation: removing it closes
         // this menu at once, which cut the face off halfway.
         const hiddenId = type === 'less' && onPostHidden ? post?.id : undefined;
-        if (post?.uri && post.feedOrigin) {
-            sendFeedInteraction(post.uri, type === 'more' ? 'requestMore' : 'requestLess', post.feedOrigin);
-            void flushFeedFeedback();
-        }
-        const faces = type === 'more' ? MORE_FACES : LESS_FACES;
-        setFeedbackFace({ kind: type, face: faces[Math.floor(Math.random() * faces.length)] });
+        if (post) askFeedFor(type, post);
+        setFeedbackFace(pickFace(type));
         setTimeout(() => {
             setFeedbackFace(null);
             onClose();
             if (hiddenId) onPostHidden!(hiddenId);
-        }, 900);
+        }, FACE_MS);
     };
 
     // The whole thread leaves every list on screen, not only this post (utils/sessionHides).
@@ -465,7 +447,7 @@ const ContextMenuDrawer: React.FC<ContextMenuDrawerProps> = ({ isOpen, onClose, 
     if (!isRendered) return null;
 
     return (
-        <div className="absolute inset-0 z-[220] flex items-end justify-center pointer-events-none">
+        <div className="sheet-place absolute inset-0 z-[220] flex items-end justify-center pointer-events-none">
             {/* Backdrop */}
             <div
                 className={`absolute inset-0 bg-black/60 backdrop-blur-sm pointer-events-auto transition-opacity duration-[400ms] ease-[cubic-bezier(0.32,0.72,0,1)] ${isAnimating ? 'opacity-100' : 'opacity-0'}`}
@@ -478,14 +460,14 @@ const ContextMenuDrawer: React.FC<ContextMenuDrawerProps> = ({ isOpen, onClose, 
                 role="dialog"
                 aria-modal="true"
                 aria-label="Post options"
-                className={`w-full md:max-w-md bg-[#0a0a0a]/60 backdrop-blur-3xl saturate-150 rounded-t-[35px] pointer-events-auto border-t border-white/10 shadow-[0_-10px_40px_rgba(0,0,0,0.6)] transform transition-transform duration-[400ms] will-change-transform ease-[cubic-bezier(0.32,0.72,0,1)] ${isAnimating ? 'translate-y-0' : 'translate-y-full'} pb-4 max-h-[calc(100dvh-70px)] flex flex-col`}
+                className={`sheet w-full md:max-w-md bg-[#0a0a0a]/60 backdrop-blur-3xl saturate-150 rounded-t-[35px] pointer-events-auto border-t border-white/10 shadow-[0_-10px_40px_rgba(0,0,0,0.6)] transform transition-transform duration-[400ms] will-change-transform ease-[cubic-bezier(0.32,0.72,0,1)] ${isAnimating ? 'translate-y-0' : 'translate-y-full'} pb-4 desk:pb-[5px] max-h-[calc(100dvh-70px)] flex flex-col`}
             >
                 {/* "Show more / less like this": a random reaction face pops up just above the menu,
                     with the like heart's animation (design "S2", owner 2026-12-05) */}
-                {feedbackFace && <FeedbackFace kind={feedbackFace.kind} face={feedbackFace.face} />}
+                {feedbackFace && <FeedbackFace {...feedbackFace} className="bottom-full mb-6 left-0 right-0" />}
 
                 {/* Handle */}
-                <div className="w-10 h-1 bg-white/20 rounded-full mx-auto mt-3 mb-4 pointer-events-none flex-shrink-0" />
+                <div className="sheet-grip w-10 h-1 bg-white/20 rounded-full mx-auto mt-3 mb-4 pointer-events-none flex-shrink-0" />
 
                 <div
                     ref={scrollContainerRef}

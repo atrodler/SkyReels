@@ -6,6 +6,8 @@ import { startBackNavigation, TAB_STATE_ID, PROFILE_STATE_ID } from '../services
 import type { HomeFeed } from './useHomeFeed';
 import type { FollowsDrawer } from './useFollowsDrawer';
 import type { Feed } from '../types';
+import type { PageColumns } from './usePageColumns';
+import type { SidePage } from '../utils/sideMode';
 import type { LibraryList } from '../services/atp';
 
 const TAB = { HOME: 0, SEARCH: 1, ACTIVITY: 2, PROFILE: 3 } as const;
@@ -32,6 +34,8 @@ export function useAppBackHistory(p: {
     selectedFeedInfo: Feed | null; setSelectedFeedInfo: (feed: Feed | null) => void;
     selectedListInfo: LibraryList | null; setSelectedListInfo: (list: LibraryList | null) => void;
     previousTabIndex: number | null; setPreviousTabIndex: (v: number | null) => void;
+    /** Big screens: what is a column at the right is in sight on every page. */
+    pageColumns: PageColumns; setPageColumn: (id: SidePage, isOpen: boolean) => void;
 }) {
     const {
         isMenuOpen, setIsMenuOpen, isNotificationsOpen, setIsNotificationsOpen, isNotifDetailsOpen, setIsNotifDetailsOpen,
@@ -61,7 +65,7 @@ export function useAppBackHistory(p: {
     });
     // Explore's sections: any section but the first is one step, so back returns to Explore (owner 2026-12-20).
     useBackState('searchTab', {
-        kind: 'overlay', tab: TAB.SEARCH, key: p.searchActiveTab === 'EXPLORE' ? '' : 'away', value: p.searchActiveTab,
+        kind: 'overlay', tab: p.pageColumns.isColumn('discover') ? undefined : TAB.SEARCH, key: p.searchActiveTab === 'EXPLORE' ? '' : 'away', value: p.searchActiveTab,
         restore: (tab) => p.setSearchActiveTab(tab ?? 'EXPLORE'),
     });
     useBackState<boolean>('paused', {
@@ -124,9 +128,12 @@ export function useAppBackHistory(p: {
         restore: (post) => setProfileSelectedPost(post ?? null),
     });
     useBackState(PROFILE_STATE_ID, {
-        kind: 'overlay', tab: TAB.PROFILE, key: profileUser?.id ?? '', value: { user: profileUser, from: p.previousTabIndex },
-        restore: (profile) => { setProfileUser(profile?.user ?? null); p.setPreviousTabIndex(profile?.from ?? null); },
+        kind: 'overlay', tab: p.pageColumns.isColumn('profile') ? undefined : TAB.PROFILE, key: profileUser?.id ?? '', value: { user: profileUser, from: p.previousTabIndex, trail: p.pageColumns.trail },
+        restore: (profile) => { setProfileUser(profile?.user ?? null); p.setPreviousTabIndex(profile?.from ?? null); p.pageColumns.setTrail(profile?.trail ?? []); },
     });
+    useBackOverlay('columnProfile', p.pageColumns.isColumn('profile'), (open) => p.setPageColumn('profile', open));
+    useBackOverlay('columnMessages', p.pageColumns.isColumn('messages'), (open) => p.setPageColumn('messages', open));
+    useBackOverlay('columnDiscover', p.pageColumns.isColumn('discover'), (open) => p.setPageColumn('discover', open));
 
     // After the hooks above, so the first step already includes their state.
     useEffect(() => {

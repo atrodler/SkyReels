@@ -1,9 +1,20 @@
 import path from 'path';
-import { defineConfig, loadEnv } from 'vite';
+import { defineConfig, loadEnv, type Connect, type PreviewServer, type ViteDevServer } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { tailwindV3Compat } from './scripts/tailwind-v3-compat.ts';
+import { answerServerDomains, SERVER_DOMAINS_PATH } from './worker/serverDomains.ts';
+import { trimLexiconsPlugin } from './scripts/trim-lexicons.ts';
 import { visualizer } from 'rollup-plugin-visualizer';
+
+/** What the Cloudflare worker answers online, for `npm run dev` and `npm run preview`. */
+const serverDomains: Connect.NextHandleFunction = async (req, res, next) => {
+  const url = new URL(req.url ?? '/', 'http://localhost');
+  if (url.pathname !== SERVER_DOMAINS_PATH) return next();
+  const answer = await answerServerDomains(url);
+  res.writeHead(answer.status, Object.fromEntries(answer.headers));
+  res.end(await answer.text());
+};
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, '.', '');
@@ -18,9 +29,12 @@ export default defineConfig(({ mode }) => {
     plugins: [
       react(),
       tailwindcss(),
+      // Bluesky's library without the parts of its API the app never calls (scripts/trim-lexicons.ts).
+      trimLexiconsPlugin(),
       // The security policy in index.html allows no inline scripts; the dev server's live reload needs one.
       { name: 'dev-inline-scripts', apply: 'serve' as const,
         transformIndexHtml: (html: string) => html.replace("script-src  'self';", "script-src  'self' 'unsafe-inline';") },
+      { name: 'server-domains', configureServer: (server: ViteDevServer) => { server.middlewares.use(serverDomains); }, configurePreviewServer: (server: PreviewServer) => { server.middlewares.use(serverDomains); } },
       // Run `ANALYZE=true npm run build` to emit stats.html with a bundle treemap
       analyze && visualizer({
         filename: 'dist/stats.html',

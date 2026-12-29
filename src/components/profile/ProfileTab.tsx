@@ -1,4 +1,9 @@
-import React, { useState, useEffect, useRef, useLayoutEffect, useImperativeHandle } from 'react';
+import { isAutomated, tickOf } from '../../utils/verification';
+import { readMoreOpened, setOpenedList, useOpenedList } from '../../utils/openedList';
+import { useModerationOpts } from '../../hooks/usePreferences';
+import ProfileBanner, { useCover } from '../desktop/ProfileBanner';
+import { isBannerCovered } from '../../utils/moderation';
+import React, { useContext, useState, useEffect, useRef, useLayoutEffect, useImperativeHandle } from 'react';
 import { followLabel } from '../../utils/followLabel';
 import { useProfileLinks } from '../../hooks/useProfileLinks';
 import { goBack } from '../../services/backNavigation';
@@ -6,11 +11,14 @@ import { useGestures } from '../../hooks/useGestures';
 import { RefreshIndicator } from '../shared/RefreshIndicator';
 import { flushSync } from 'react-dom';
 import { useBackState } from '../../hooks/useBackState';
+import { SegmentTabs } from '../shared/SegmentTabs';
+import { PageColumn, useDesktop } from '../../utils/desktop';
+import { OnPage, OpenAtSideButton } from '../app/PagePlace';
 import ProfileTabsBar from './ProfileTabsBar';
 import ProfileGlow, { PROFILE_GLOW_HEIGHT, useGlow, useProfileAccent } from './ProfileGlow';
 import { useSwipePager } from '../../hooks/useSwipePager';
 import { Icons } from '../../constants';
-import { getActorFeeds, getActorLists, getActorStarterPacks, followUser, unfollowUser, getProfile, signedInUser, agent, type StarterPackInfo } from '../../services/atp';
+import { getActorFeeds, getActorLists, getActorStarterPacks, followUser, unfollowUser, signedInUser, agent, type StarterPackInfo } from '../../services/atp';
 import { useProfileQuery } from '../../hooks/useQueries';
 import ProfileSummary, { PROFILE_ACTION_BUTTON, PROFILE_ACTION_ICON, profileMainButton } from './ProfileSummary';
 import UserHandle from '../shared/UserHandle';
@@ -57,6 +65,8 @@ interface ProfileTabProps {
     onCommentClick?: (post: Post) => void;
     /** The Profile page is the one on screen: its post viewer plays only then. */
     isOnScreen?: boolean;
+    /** Big screens: the profile becomes a column at the right. */
+    onOpenAtSide?: () => void;
     isDrawerOpen?: boolean;
 }
 
@@ -68,20 +78,28 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
     selectedPost, onSelectPost, isDrawerOpen, onCommentClick,
     swipeRef,
     isOnScreen = true,
+    onOpenAtSide,
 }) => {
     // What opens from here (a card, a menu, a drawer...) comes from App's actions (store/appContext.tsx).
     const {
         openProfileMenu: onOpenProfileMenu, shareProfile: onShareProfile, openIdentityDetails: onOpenIdentityDetails,
-        messageUser: onMessageUser, openFollows: onOpenFollows, openUser: onUserClick, openTag: onTagClick,
+        messageUser: onMessageUser, openFollows: onOpenFollows, openUser: onUserClick, openHashtag: onTagClick,
         openFeedInfo: onFeedInfo, openListInfo: onListInfo, openPostMenu: onContextMenuClick,
+        openHandle: handleBioHandleClick,
     } = useAppActions();
     const { setIsPaused: storeSetPaused, setIsUserPaused: storeSetUserPaused } = useStoreSetters();
     const { isFullScreenHeld, isFocusLocked } = usePlayback();
     /** The tab chosen, and whose profile it was chosen on: another profile starts on Posts. */
     const [chosenTab, setChosenTab] = useState<{ user: string; tab: string } | null>(null);
     const [isFollowing, setIsFollowing] = useState(false);
+    const desktop = useDesktop();
+    /** Big screens: the profile is a column at the right; its posts open on the page (components/app/PagePlace.tsx). */
+    const isColumn = !!useContext(PageColumn);
+    /** From here on the big name is under the top bar. */
+    const nameHiddenAt = desktop ? 60 : 8 + 24;
     const [isBioExpanded, setIsBioExpanded] = useState(false);
     const [scrollY, setScrollY] = useState(0);
+    const [isFarDown, setIsFarDown] = useState(false);
 
     const avatarRef = useRef<HTMLImageElement>(null);
     const [avatarRect, setAvatarRect] = useState<DOMRect | null>(null);
@@ -101,7 +119,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
 
     const [profileFeedIndex, setProfileFeedIndex] = useState(0);
     const profileFeedRef = useRef<HTMLDivElement>(null);
-    useSwipePager(profileFeedRef, !!selectedPost);
+    useSwipePager(profileFeedRef, !!selectedPost, isColumn);
 
     const user = propUser || currentUser || signedInUser();
     /** Someone else's empty tab starts with their first name ("Bob hasn't…"). */
@@ -136,9 +154,11 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
 
     const isLoadingActiveTab = activeFilter ? (isFetching && !isFetchingNextPage && activeList.length === 0) : loadingFeedsLists[currentTabId];
 
+    // Before the profile is painted: the button never says "Follow" for an instant to someone I follow.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    useLayoutEffect(() => setIsFollowing(!!user.viewer?.following), [user.id]);
     useEffect(() => {
         activeUserIdRef.current = user.id;
-        setIsFollowing(!!user.viewer?.following);
 
         setFeeds([]);
         setLists([]);
@@ -295,7 +315,24 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
         },
     }));
 
-    useImagePreload(activeList, profileFeedIndex, 5);
+    // The post open: among the posts of the list it was opened from (the Library, big screens), or of this profile. One that
+    // is in neither (a notification, a search, an older post) shows on its own, never someone else's first post instead.
+    const openedList = useOpenedList();
+    const fromList = !!selectedPost && !!openedList?.posts.some(p => p.id === selectedPost.id);
+    /** From a column, the page keeps the posts it was opened among when the column goes on to another tab or profile. */
+    const gridKey = `${user.id}|${currentTabId}`;
+    const openedGrid = useRef<{ key: string; posts: Post[] } | null>(null);
+    if (openedGrid.current?.key === gridKey) openedGrid.current.posts = activeList;
+    const kept = isColumn && !fromList && selectedPost && openedGrid.current?.posts.some(p => p.id === selectedPost.id) ? openedGrid.current : null;
+    const viewerPosts = fromList ? openedList!.posts : kept?.posts ?? activeList;
+    /** The open post's list is the one this profile is reading. */
+    const readsHere = !fromList && (!kept || kept.key === gridKey);
+    useImagePreload(viewerPosts, profileFeedIndex, 5);
+    useEffect(() => {
+        if (fromList && profileFeedIndex >= viewerPosts.length - 4) readMoreOpened();
+    }, [fromList, profileFeedIndex, viewerPosts.length]);
+    /** From this profile's own grid: its next posts, whatever was open before. */
+    const openFromGrid = (post: Post) => { setOpenedList(null); openedGrid.current = { key: gridKey, posts: activeList }; (onSelectPost ?? onPostClick)?.(post); };
 
     // A post opened here plays at once, even if a video was paused before (owner 2026-12-17).
     useEffect(() => {
@@ -304,8 +341,10 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
     }, [selectedPost]);
 
     useEffect(() => {
-        if (selectedPost && activeList.length > 0) {
-            const index = activeList.findIndex(p => p.id === selectedPost.id);
+        // Also with nothing in this profile's list (or not read yet): the post is shown alone, first and only. It kept the
+        // place of the last post seen in another profile, and nothing showed (from the Library, owner 2026-12-25).
+        if (selectedPost) {
+            const index = viewerPosts.findIndex(p => p.id === selectedPost.id);
             if (index === -1) setProfileFeedIndex(0);
             else {
                 setProfileFeedIndex(index);
@@ -316,7 +355,9 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
                 }, 0);
             }
         }
-    }, [selectedPost]);
+    // The list's own reader is new each time it is opened: the same post opened again from the Library, after going on to others.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [selectedPost, openedList?.load, isColumn]);
 
     const handleProfileFeedScroll = () => {
         if (profileFeedRef.current) {
@@ -384,7 +425,9 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
     const handleScroll = (e: React.UIEvent<HTMLDivElement>) => {
         if (isRestoringRef.current) return;
         const target = e.currentTarget;
-        setScrollY(target.scrollTop);
+        // Only what the top bar shows depends on it: not a new draw per step of the scroll.
+        setIsFarDown(target.scrollTop > target.clientHeight * 0.4);
+        setScrollY(target.scrollTop > nameHiddenAt ? nameHiddenAt + 1 : target.scrollTop > 2 ? 3 : 0);
         savedScrollRef.current = { userId: user.id, top: target.scrollTop };
 
         if (target.scrollHeight - target.scrollTop - target.clientHeight < 200) {
@@ -409,14 +452,6 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
         }
     };
 
-    const handleBioHandleClick = async (handle: string) => {
-        if (onUserClick) {
-            try {
-                const profile = await getProfile(handle);
-                if (profile) onUserClick(profile);
-            } catch {}
-        }
-    };
 
     const renderReplies = () => {
         if (isLoadingActiveTab && replyList.length === 0) {
@@ -493,16 +528,20 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
 
     // A hook: before the early return for an open post.
     const profileLinks = useProfileLinks(fullProfile?.profileLinks ? { ...user, profileLinks: fullProfile.profileLinks } : user);
-    const glow = useGlow(accountGone ? { ...user, bannerUrl: undefined, avatarUrl: DEFAULT_AVATAR } : fullProfile ? { ...user, bannerUrl: fullProfile.bannerUrl ?? user.bannerUrl, avatarUrl: fullProfile.avatarUrl || user.avatarUrl } : user, !hidden);
+    const glow = useGlow(accountGone ? { ...user, avatarUrl: DEFAULT_AVATAR } : fullProfile ? { ...user, avatarUrl: fullProfile.avatarUrl || user.avatarUrl } : user, !hidden);
     const accent = useProfileAccent(user);
+    // A big screen shows the cover itself behind the header (owner 2026-12-25), also as a column (2026-12-27); not one
+    // Bluesky's settings would cover.
+    const moderation = useModerationOpts();
+    const cover = !hidden && !accountGone ? (fullProfile ?? user).bannerUrl : undefined;
+    const [banner, dropCover] = useCover(cover && !isBannerCovered(fullProfile ? { ...user, ...fullProfile } : user, moderation) ? cover : undefined);
 
-    if (selectedPost) {
-        // A post that isn't in this profile's list (from a notification, a search,
-        // an older post) shows on its own, never someone else's first post instead.
-        const displayList = activeList.some(p => p.id === selectedPost.id) ? activeList : [selectedPost];
+    const renderPost = () => {
+        if (!selectedPost) return null;
+        const displayList = viewerPosts.some(p => p.id === selectedPost.id) ? viewerPosts : [selectedPost];
         return (
-            <div className="absolute inset-0 z-50 bg-black animate-slide-up">
-                <div className={`absolute top-[7px] left-[60px] z-[60] transition-opacity duration-300 ${(isFullScreenHeld || isFocusLocked) ? 'opacity-0 pointer-events-none' : 'opacity-100 pointer-events-auto'}`}>
+            <div className="post-tall absolute inset-0 z-50 bg-black desk:bg-transparent animate-slide-up desk:animate-[desk-in_180ms_ease-out]">
+                <div className={`absolute top-[7px] left-[60px] desk:left-0 z-[60] transition-opacity duration-300 ${(isFullScreenHeld || isFocusLocked) ? 'opacity-0 pointer-events-none' : 'opacity-100 pointer-events-auto'}`}>
                     <button
                         // The same as the system back (owner 2026-12-12): back to wherever the post was
                         // opened from (notifications, search…), not always to the profile.
@@ -521,7 +560,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
                 >
                     {displayList.map((post, index) => {
                         if (Math.abs(index - profileFeedIndex) > 2) {
-                            return <div key={post.id} className="relative w-full h-full bg-black snap-start snap-stop-always" />;
+                            return <div key={post.id} className="relative w-full h-full bg-black desk:bg-transparent snap-start snap-stop-always" />;
                         }
                         return (
                             <FeedItem
@@ -534,20 +573,22 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
                             />
                         );
                     })}
-                    {activeFilter && hasNextPage && !isFetchingNextPage && (
-                        <div ref={profileSentinelRef} className="w-full h-screen snap-start snap-stop-always flex items-center justify-center bg-black">
+                    {readsHere && activeFilter && hasNextPage && !isFetchingNextPage && (
+                        <div ref={profileSentinelRef} className="w-full h-screen snap-start snap-stop-always flex items-center justify-center bg-black desk:bg-transparent">
                             <div className="w-2 h-2 rounded-full bg-white/10" />
                         </div>
                     )}
-                    {isFetchingNextPage && (
-                        <div className="w-full h-screen snap-start snap-stop-always flex items-center justify-center bg-black">
+                    {readsHere && isFetchingNextPage && (
+                        <div className="w-full h-screen snap-start snap-stop-always flex items-center justify-center bg-black desk:bg-transparent">
                             <Icons.Loader2 className="animate-spin text-white/40" size={28} />
                         </div>
                     )}
                 </div>
             </div>
         );
-    }
+    };
+    // On a page of its own it takes the profile's place; from a column it goes on the page and the column stays.
+    if (selectedPost && !isColumn) return renderPost();
 
     // Only the real description: nothing is shown when there is none (owner 2026-12-08).
     // Shown as it is (owner 2026-12-14): links, hashtags and mentions stay in it.
@@ -561,11 +602,18 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
     const barIsGlass = scrollY > 2;
     // The name shows in the top bar once the big one (24 px tall, 8 px below
     // the 52 px bar) has gone under it.
-    const showHeaderName = scrollY > 8 + 24;
+    const showHeaderName = scrollY > nameHiddenAt;
+
+    // Left of Follow on phones, right of it on a big screen.
+    const messageButton = !isCurrentUser && !user.cannotMessage && (
+        <button onClick={() => onMessageUser?.(user)} aria-label="Message" className={PROFILE_ACTION_BUTTON}>
+            <Icons.MessageCircle size={PROFILE_ACTION_ICON} />
+        </button>
+    );
 
     return (
-        <div className="w-full h-full bg-black relative overflow-hidden">
-            <div className="absolute top-[-100px] left-[-20%] right-[-20%] h-[600px] bg-gradient-to-b from-[#1a1a1a] via-[#0a0a0a] to-transparent opacity-80 pointer-events-none rounded-[100%] blur-3xl z-[-1]"></div>
+        <div className="w-full h-full bg-black desk-glass-over profile-glass column-clear relative overflow-hidden desk:rounded-[28px] desk:border desk:border-white/10">
+            <div className="absolute top-[-100px] left-[-20%] right-[-20%] h-[600px] bg-gradient-to-b from-[#1a1a1a] via-[#0a0a0a] to-transparent opacity-80 pointer-events-none rounded-[100%] blur-3xl z-[-1] desk:hidden col:hidden"></div>
 
             {/* Pull to refresh, like Feeds / Trends (owner 2026-12-10): the gap opens from the screen's top, under
                 the toolbar, so the moving layer keeps the toolbar's height of room above the profile; drawn above the list. */}
@@ -574,20 +622,20 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
             <div
                 key={user.id}
                 ref={scrollContainerRef}
-                className="relative w-full h-full overflow-y-auto overflow-x-hidden no-scrollbar pb-20 overscroll-behavior-y-contain"
+                className="relative w-full h-full overflow-y-auto overflow-x-hidden no-scrollbar pb-20 overscroll-behavior-y-contain desk:animate-[desk-in_220ms_ease-out]"
                 onScroll={handleScroll}
                 {...pullHandlers}
             >
                 {/* Header Toolbar */}
-                <div data-profile-bar data-glass={barIsGlass || undefined} className={`flex items-start justify-between px-3 pt-[7px] sticky top-0 z-[160] h-[52px] transition-colors duration-300 ${barIsGlass ? 'bg-[#050505]/[0.88] backdrop-blur-xl' : 'bg-transparent'} ${isFocusLocked ? 'opacity-0 pointer-events-none' : 'opacity-100 pointer-events-auto'}`}>
+                <div data-profile-bar data-glass={barIsGlass || undefined} className={`flex items-start justify-between px-3 pt-[7px] sticky top-0 z-[160] h-[52px] transition-colors duration-300 ${barIsGlass ? 'bg-[#050505]/[0.88] backdrop-blur-xl' : 'bg-transparent'} ${isFocusLocked ? 'opacity-0 pointer-events-none' : `opacity-100 pointer-events-auto ${barIsGlass ? '' : 'desk:pointer-events-none'}`}`}>
                     <div aria-hidden data-bar-glow className={`absolute inset-0 overflow-hidden -z-10 pointer-events-none transition-opacity duration-300 ${barIsGlass ? 'opacity-[0.28]' : 'opacity-0'}`}>
                         {/* The glow's own height, so the strip shows its top part as it is (the patches are placed in % of it). */}
-                        <ProfileGlow glow={glow} height={glowHeight} strip />
+                        {!banner && <ProfileGlow glow={glow} height={glowHeight} strip />}
                     </div>
                     <div className="flex items-center gap-1 flex-shrink-0 min-w-[88px]">
                         {onBack && !isCurrentUser && (
                             // ml-[48px]: one grid step right of the menu button (MainHeader, 12-52 px), drawn above this toolbar.
-                            <button onClick={onBack} aria-label="Back" className={`ml-[48px] w-[40px] h-[40px] flex items-center justify-center rounded-full bg-black/60 backdrop-blur-3xl border border-white/20 text-white hover:bg-white/10 transition-all shadow-2xl ${isDrawerOpen ? OUT_OF_FOCUS_CLASS : 'pointer-events-auto'}`}>
+                            <button onClick={onBack} aria-label="Back" className={`ml-[48px] desk:ml-0 w-[40px] h-[40px] flex items-center justify-center rounded-full bg-black/60 backdrop-blur-3xl border border-white/20 text-white hover:bg-white/10 transition-all shadow-2xl ${isDrawerOpen ? OUT_OF_FOCUS_CLASS : 'pointer-events-auto'}`}>
                                 <Icons.ChevronLeft size={20} />
                             </button>
                         )}
@@ -596,18 +644,21 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
                     {/* Center (owner 2026-12-14, docs/history/design/profile/options-10-header.png): the handle pill (no arrow, so it
                         sits centred; a tap opens the identity details); once the name below has scrolled under this bar, the
                         name takes its place. */}
-                    <div className="flex-1 h-[40px] overflow-hidden relative mx-2 flex items-center justify-center">
-                        <button
+                    <div className="flex-1 min-w-0 h-[40px] relative mx-2 flex items-center justify-center">
+                        {!desktop && <button
                             type="button"
                             data-bar-pill
                             onClick={() => onOpenIdentityDetails?.(user)}
                             aria-label="Identity details"
                             aria-hidden={showHeaderName}
                             tabIndex={showHeaderName ? -1 : 0}
-                            className={`absolute inset-0 flex items-center justify-center transition-all duration-300 ease-out active:opacity-70 ${showHeaderName ? 'opacity-0 -translate-y-3 pointer-events-none' : 'opacity-100 translate-y-0'}`}
+                            className={`absolute inset-y-0 right-0 ${onBack && !isCurrentUser ? 'left-0' : '-left-9'} flex items-center transition-all duration-300 ease-out active:opacity-70 ${showHeaderName ? 'opacity-0 -translate-y-3 pointer-events-none' : 'opacity-100 translate-y-0'}`}
                         >
-                            <span className={`flex ${isDrawerOpen ? OUT_OF_FOCUS_CLASS : ''}`}><UserHandle handle={user.handle} /></span>
-                        </button>
+                            {/* Centred; without a back button a long pill also takes that button's empty place before it shortens. */}
+                            <span aria-hidden className={`grow ${onBack && !isCurrentUser ? 'basis-0' : 'basis-9 shrink-[1000]'}`} />
+                            <span className={`flex min-w-0 ${isDrawerOpen ? OUT_OF_FOCUS_CLASS : ''}`}><UserHandle handle={user.handle} did={user.id} tick={tickOf(user)} isBot={isAutomated(user.id, user)} /></span>
+                            <span aria-hidden className="grow basis-0" />
+                        </button>}
                         <h2
                             className={`text-lg font-black text-white leading-tight truncate text-center pointer-events-none transition-all duration-300 ease-out ${showHeaderName ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-3'}`}
                             aria-hidden={!showHeaderName}
@@ -618,7 +669,8 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
 
                     {/* mr-[48px]: one grid step left of the notifications button (MainHeader), drawn above this toolbar. */}
                     <div className="flex items-center gap-2 flex-shrink-0 min-w-[88px] justify-end">
-                        <button onClick={() => onOpenProfileMenu?.(user)} aria-label="Profile options" className={`mr-[48px] w-[40px] h-[40px] flex items-center justify-center rounded-full bg-black/60 backdrop-blur-3xl border border-white/20 text-white hover:bg-white/10 transition-all shadow-2xl ${isDrawerOpen ? OUT_OF_FOCUS_CLASS : ''}`}>
+                        {onOpenAtSide && <OpenAtSideButton onClick={onOpenAtSide} className="pointer-events-auto" />}
+                        <button onClick={() => onOpenProfileMenu?.(user)} aria-label="Profile options" className={`mr-[48px] desk:mr-0 w-[40px] h-[40px] flex items-center justify-center rounded-full bg-black/60 backdrop-blur-3xl border border-white/20 text-white hover:bg-white/10 transition-all shadow-2xl ${isDrawerOpen ? OUT_OF_FOCUS_CLASS : 'desk:pointer-events-auto'}`}>
                             <Icons.MoreHorizontal size={20} />
                         </button>
                     </div>
@@ -627,17 +679,21 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
                 {/* Everything below the toolbar follows a pull to refresh (the toolbar stays). */}
                 <div className="relative" style={{ transform: pullTransform(), transition: pullTransitionCss }} {...pullTarget}>
                 {/* The glow starts at the screen's top, behind the bar (this layer starts under it). */}
-                <ProfileGlow glow={glow} top={-52} height={glowHeight} />
+                {banner ? <ProfileBanner url={banner} onUnusable={dropCover} isLow={!desktop} /> : <ProfileGlow glow={glow} top={-52} height={glowHeight} />}
                 {/* Same layout as the profile card (UserCardModal), so opening it from there is seamless. */}
-                <div ref={summaryRef} className="relative z-10 px-[25px] pt-2 pb-6">
+                <div ref={summaryRef} className="relative z-10 px-[25px] pt-2 pb-6 desk:pt-0 desk:-mt-7 desk:pb-4">
                     {status?.kind === 'suspended' && (
                         <div aria-hidden className="absolute -top-[52px] inset-x-0 h-[320px] pointer-events-none" style={{ background: 'radial-gradient(120% 80% at 10% 0%, rgba(220,38,38,0.35), transparent 70%)' }} />
                     )}
                     <ProfileSummary
                         pillInBar
+                        wide={desktop}
                         stats={statsModeOf(status)}
                         displayName={accountGone ? (user.handle || '').split('.')[0] : user.displayName}
                         handle={user.handle}
+                        did={user.id}
+                        tick={tickOf(user)}
+                        isBot={isAutomated(user.id, user)}
                         avatarUrl={accountGone ? DEFAULT_AVATAR : user.avatarUrl}
                         postsCount={displayPostsCount || 0}
                         followers={displayFollowers}
@@ -646,7 +702,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
                         isBioExpanded={isBioExpanded}
                         onToggleBio={() => setIsBioExpanded(!isBioExpanded)}
                         onBioHandleClick={handleBioHandleClick}
-                        onBioTagClick={onTagClick}
+                        onBioTagClick={(tag) => onTagClick(tag, user)}
                         onOpenIdentity={() => onOpenIdentityDetails?.(user)}
                         onAvatarClick={handleAvatarClick}
                         avatarRef={avatarRef}
@@ -664,17 +720,14 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
                                 <Icons.Share2 size={PROFILE_ACTION_ICON} />
                             </button>
                         </> : <>
-                            {!isCurrentUser && !user.cannotMessage && (
-                                <button onClick={() => onMessageUser?.(user)} aria-label="Message" className={PROFILE_ACTION_BUTTON}>
-                                    <Icons.MessageCircle size={PROFILE_ACTION_ICON} />
-                                </button>
-                            )}
+                            {!desktop && messageButton}
                             <button
                                 onClick={isCurrentUser ? onEditProfile : handleFollowToggle}
                                 className={profileMainButton(!isCurrentUser && !isFollowing)}
                             >
                                 {isCurrentUser ? 'Edit profile' : followLabel(isFollowing, user)}
                             </button>
+                            {desktop && messageButton}
                             {profileLinks.total > 0 && (
                                 <button onClick={onOpenLinks} aria-label="Links" className={PROFILE_ACTION_BUTTON}>
                                     <Icons.Link size={PROFILE_ACTION_ICON} />
@@ -689,7 +742,13 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
                     </ProfileSummary>
                 </div>
 
-                <div ref={tabContentRef} data-profile-tab-content className="relative w-full min-h-screen">
+                {/* Big screens: the tabs with their names under the summary, staying under the bar as the page scrolls. */}
+                {desktop && !hidden && (
+                    <div data-profile-tabs className="sticky top-[58px] z-[150] px-5 pb-3 pointer-events-none">
+                        <div className="w-fit max-w-full overflow-x-auto no-scrollbar rounded-full pointer-events-auto"><SegmentTabs label="Profile tabs" tabs={PROFILE_TABS} active={currentTabId} onChange={handleTabChange} /></div>
+                    </div>
+                )}
+                <div ref={tabContentRef} data-profile-tab-content className={`relative w-full min-h-screen ${['Posts', 'Reposts', 'Media', 'Videos'].includes(currentTabId) ? '' : 'desk:max-w-[680px] desk:mx-auto'}`}>
                     {hidden ? (
                         <div className="px-3">
                             <ProfileStatusCard status={status!} user={fullProfile ? { ...user, ...fullProfile } : user} onOpenList={onListInfo} />
@@ -709,7 +768,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
                                     posts={activeList}
                                     isLoading={isLoadingActiveTab}
                                     isFetchingMore={isFetchingNextPage}
-                                    onPostClick={onSelectPost ? onSelectPost : onPostClick}
+                                    onPostClick={openFromGrid}
                                     isCurrentUser={isCurrentUser}
                                     who={firstName}
                                     tabName="Posts"
@@ -721,7 +780,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
                                     posts={activeList}
                                     isLoading={isLoadingActiveTab}
                                     isFetchingMore={isFetchingNextPage}
-                                    onPostClick={onSelectPost ? onSelectPost : onPostClick}
+                                    onPostClick={openFromGrid}
                                     isCurrentUser={isCurrentUser}
                                     who={firstName}
                                     tabName="Reposts"
@@ -733,7 +792,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
                                     posts={activeList}
                                     isLoading={isLoadingActiveTab}
                                     isFetchingMore={isFetchingNextPage}
-                                    onPostClick={onSelectPost ? onSelectPost : onPostClick}
+                                    onPostClick={openFromGrid}
                                     isCurrentUser={isCurrentUser}
                                     who={firstName}
                                     tabName="Media"
@@ -745,7 +804,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
                                     posts={activeList}
                                     isLoading={isLoadingActiveTab}
                                     isFetchingMore={isFetchingNextPage}
-                                    onPostClick={onSelectPost ? onSelectPost : onPostClick}
+                                    onPostClick={openFromGrid}
                                     isCurrentUser={isCurrentUser}
                                     who={firstName}
                                     tabName="Videos"
@@ -763,11 +822,20 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
             </div>
             {/* The tabs: a glass pill floating over the grid, right above the dock, like Explore's topic bar
                 (owner 2026-12-13, docs/history/design/profile/options-6.png). */}
-            <div ref={stickyHeaderRef} data-profile-tabs-layer className={`absolute left-0 right-0 bottom-3 z-30 flex justify-center px-3 pointer-events-none transition-[opacity,transform] duration-300 ${isFocusLocked || hidden ? 'opacity-0 translate-y-4' : 'opacity-100 translate-y-0'}`}>
+            {!desktop && <div ref={stickyHeaderRef} data-profile-tabs-layer className={`absolute left-0 right-0 bottom-3 z-30 flex justify-center px-3 pointer-events-none transition-[opacity,transform] duration-300 ${isFocusLocked || hidden ? 'opacity-0 translate-y-4' : 'opacity-100 translate-y-0'}`}>
                 <div className={`max-w-full ${isFocusLocked || hidden ? '' : 'pointer-events-auto'}`} aria-hidden={hidden || undefined}>
                     <ProfileTabsBar floating tabs={PROFILE_TABS} active={currentTabId} onChange={handleTabChange} />
                 </div>
-            </div>
+            </div>}
+            {/* Big screens (a phone has its dock for this): back to the top, once scrolled (owner 2026-12-26). */}
+            {desktop && (
+                <button data-profile-top aria-label="Back to top" title="Back to top" tabIndex={isFarDown ? 0 : -1} aria-hidden={!isFarDown}
+                    onClick={() => scrollContainerRef.current?.scrollTo({ top: 0, behavior: 'smooth' })}
+                    className={`absolute bottom-5 right-5 z-[155] w-11 h-11 flex items-center justify-center rounded-full bg-white text-black shadow-[0_8px_24px_rgba(0,0,0,0.5)] hover:bg-zinc-200 active:scale-90 transition-all duration-300 ${isFarDown ? 'opacity-100' : 'opacity-0 translate-y-3 pointer-events-none'}`}>
+                    <Icons.ArrowUp size={20} strokeWidth={2.5} />
+                </button>
+            )}
+            {selectedPost && <OnPage>{renderPost()}</OnPage>}
             {avatarRect && <AvatarLightbox rect={avatarRect} src={user.avatarUrl} onClose={() => setAvatarRect(null)} />}
         </div>
     );

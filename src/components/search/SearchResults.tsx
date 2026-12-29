@@ -1,3 +1,4 @@
+import { isAutomated, tickOf, type Tick } from '../../utils/verification';
 import { avatarOr } from '../../utils/defaultAvatar';
 import React, { useEffect, useState } from 'react';
 import { followLabel } from '../../utils/followLabel';
@@ -34,7 +35,7 @@ const card = 'flex items-center gap-3 p-2.5 rounded-xl bg-white/5 border border-
 const PIC = 'w-10 h-10 flex-shrink-0';
 const TITLE = 'truncate text-[13.5px] font-bold leading-tight text-white';
 /** The app's username pill, small (20 px). */
-const Handle: React.FC<{ handle: string }> = ({ handle }) => <span className="flex min-w-0 max-w-full"><UserHandle handle={handle} size="sm" /></span>;
+const Handle: React.FC<{ handle: string; did: string | undefined; tick?: Tick; isBot?: boolean }> = ({ handle, did, tick, isBot }) => <span className="flex min-w-0 max-w-full"><UserHandle handle={handle} did={did} tick={tick} isBot={isBot} size="sm" /></span>;
 const row = 'flex items-center gap-3 px-3 min-h-[48px] py-1.5';
 const box = 'rounded-xl bg-white/5 border border-white/10 overflow-hidden divide-y divide-white/5';
 const cap = 'text-[10px] font-black text-white/35 uppercase tracking-[0.18em]';
@@ -99,7 +100,8 @@ export const SearchHistory: React.FC<{ onSearch: (q: string) => void; onOpenUser
                                 <span className="w-[30px] flex justify-center flex-shrink-0"><Face src={e.avatar} size={34} /></span>
                                 <div className="flex-1 min-w-0 flex flex-col gap-1 py-0.5">
                                     <div className="text-[14px] font-bold leading-tight truncate">{e.name || e.handle}</div>
-                                    <Handle handle={e.handle} />
+                                    {/* No tick or robot: this is what was saved then. */}
+                                    <Handle handle={e.handle} did={e.did} />
                                 </div>
                             </>
                         ) : e.kind === 'tag' ? (
@@ -234,7 +236,7 @@ export const UserResult: React.FC<{ user: User; onOpen: () => void }> = ({ user,
                     <span className={`min-w-0 ${TITLE}`}>{user.displayName || user.handle}</span>
                     {user.viewer?.followedBy && <span data-follows-you className="flex-shrink-0 inline-flex items-center h-[18px] rounded-full px-1.5 text-[9px] font-bold text-sky-300 bg-sky-400/15">Follows you</span>}
                 </div>
-                <Handle handle={user.handle} />
+                <Handle handle={user.handle} did={user.id} tick={tickOf(user)} isBot={isAutomated(user.id, user)} />
                 <div className="truncate text-[10px] leading-[13px] text-zinc-500">
                     {counted ? <>{num(user.postsCount, 'posts')} · {num(user.followers, 'followers')} · {num(user.following, 'following')}</> : '\u00a0'}
                 </div>
@@ -267,7 +269,7 @@ export const FeedResult: React.FC<{ feed: FeedCard; saved: boolean; onOpen: () =
                 {feed.description && <div className="truncate text-[10.5px] leading-tight text-zinc-400">{feed.description}</div>}
                 <div className="flex items-center gap-1.5 min-w-0 text-[10px] text-zinc-500">
                     <span className="flex-shrink-0">by</span>
-                    {feed.creatorHandle ? <Handle handle={feed.creatorHandle} /> : null}
+                    {feed.creatorHandle ? <Handle handle={feed.creatorHandle} did={feed.creatorDid} tick={feed.creatorTick} isBot={feed.creatorIsBot} /> : null}
                     {feed.subscribers ? <span className="flex-shrink-0 whitespace-nowrap">· {num(Number(feed.subscribers), 'likes')}</span> : null}
                 </div>
             </div>
@@ -282,7 +284,7 @@ export const FeedResult: React.FC<{ feed: FeedCard; saved: boolean; onOpen: () =
 
 /** A post: its still picture (▶ for a video, 1/n for several photos; a text icon for text only) · @handle + day · text. */
 /** Taps on a post's @mentions and #tags (links open in the browser). */
-export type TextLinks = { onHandleClick?: (handle: string) => void; onTagClick?: (tag: string) => void };
+export type TextLinks = { onHandleClick?: (handle: string) => void; onTagClick?: (tag: string, author?: User) => void };
 
 export const PostResult: React.FC<{ post: Post; onOpen: () => void; blurred?: boolean } & TextLinks> = ({ post, onOpen, blurred, onHandleClick, onTagClick }) => {
     const [broken, setBroken] = useState(false);
@@ -307,8 +309,8 @@ export const PostResult: React.FC<{ post: Post; onOpen: () => void; blurred?: bo
                     <span data-post-name className={`flex-1 min-w-0 ${TITLE}`}>{post.author.displayName || post.author.handle}</span>
                     <span data-post-date className="text-[10px] text-zinc-500 font-semibold flex-shrink-0">{dayAndAgo(post.createdAt)}</span>
                 </div>
-                <Handle handle={post.author.handle} />
-                <div data-post-text className="text-[11.5px] leading-[15px] text-zinc-300 line-clamp-2 break-words">{post.text ? linkifyText(post.text, onHandleClick, post.facets, onTagClick) : '\u00a0'}</div>
+                <Handle handle={post.author.handle} did={post.author.id} tick={tickOf(post.author)} isBot={isAutomated(post.author.id, post.author)} />
+                <div data-post-text className="text-[11.5px] leading-[15px] text-zinc-300 line-clamp-2 break-words">{post.text ? linkifyText(post.text, onHandleClick, post.facets, onTagClick && ((tag) => onTagClick(tag, post.author))) : '\u00a0'}</div>
             </div>
         </div>
     );

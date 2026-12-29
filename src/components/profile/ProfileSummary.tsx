@@ -1,3 +1,4 @@
+import type { Tick } from '../../utils/verification';
 import React from 'react';
 import { Icons, linkifyText } from '../../constants';
 import UserHandle from '../shared/UserHandle';
@@ -15,6 +16,11 @@ export const profileMainButton = (filled: boolean) =>
 interface ProfileSummaryProps {
     displayName: string;
     handle: string;
+    did: string;
+    /** The blue tick on the handle pill. */
+    tick?: Tick;
+    /** The robot on it: an automated account. */
+    isBot?: boolean;
     avatarUrl: string;
     postsCount: number;
     followers: number;
@@ -27,6 +33,8 @@ interface ProfileSummaryProps {
     /** The handle pill: identity details (DID, PDS host) open only from here. */
     onOpenIdentity?: () => void;
     onAvatarClick?: (e: React.MouseEvent) => void;
+    /** The photo wears a small arrow: it opens the full profile. */
+    opensProfile?: boolean;
     avatarRef?: React.Ref<HTMLImageElement>;
     onPostsClick?: () => void;
     onFollowersClick?: () => void;
@@ -42,6 +50,8 @@ interface ProfileSummaryProps {
     /** 'dashes': counts shown as "—" and not tappable (a block between us); 'none': no stats box at all (a
      *  deactivated or suspended account). ProfileStatus decides. */
     stats?: 'shown' | 'dashes' | 'none';
+    /** A big screen's full profile (docs/specs/desktop.md): the same pieces side by side, a bigger photo on the left. */
+    wide?: boolean;
 }
 
 const Stat: React.FC<{ value: number | null; label: string; onClick?: () => void; last?: boolean }> = ({ value, label, onClick, last }) => (
@@ -67,12 +77,68 @@ const Stat: React.FC<{ value: number | null; label: string; onClick?: () => void
  * opens it whole, a tap on a link / @handle / #tag opens that instead.
  */
 const ProfileSummary: React.FC<ProfileSummaryProps> = ({
-    displayName, handle, avatarUrl, postsCount, followers, following, bio,
+    displayName, handle, did, tick, isBot, avatarUrl, postsCount, followers, following, bio,
     isBioExpanded, onToggleBio, onBioHandleClick, onBioTagClick, onOpenIdentity, onAvatarClick, avatarRef,
-    onPostsClick, onFollowersClick, onFollowingClick, actions, profileLinks, children, pillInBar, stats = 'shown',
+    onPostsClick, onFollowersClick, onFollowingClick, actions, profileLinks, children, pillInBar, stats = 'shown', wide, opensProfile,
 }) => {
     const dashes = stats === 'dashes';
     const text = bio.trim();
+    const statsBox = (className: string) => stats !== 'none' && (
+        <div data-profile-stats className={`flex items-stretch ${wide ? 'bg-black/45 rounded-full px-1.5' : 'bg-zinc-900/70 backdrop-blur-md rounded-xl'} border border-white/15 h-12 overflow-hidden ${className}`}>
+            <Stat value={dashes ? null : postsCount} label="Posts" onClick={dashes ? undefined : onPostsClick} />
+            <Stat value={dashes ? null : followers} label="Followers" onClick={dashes ? undefined : onFollowersClick} />
+            <Stat value={dashes ? null : following} label="Following" onClick={dashes ? undefined : onFollowingClick} last />
+        </div>
+    );
+    const photo = (size: string) => (
+        <div
+            data-profile-avatar
+            className={`${size} flex-shrink-0 rounded-full p-[2px] bg-gradient-to-tr from-white/20 to-white/5 border border-white/10 overflow-hidden active:scale-95 transition-transform cursor-pointer`}
+            onClick={onAvatarClick}
+        >
+            <img ref={avatarRef} src={avatarUrl} className="w-full h-full rounded-full object-cover bg-black" alt={displayName} />
+        </div>
+    );
+    /** Big screens' profile card: a small arrow says that the photo opens the full profile (owner 2026-12-25). */
+    const photoWithHint = (size: string) => !opensProfile ? photo(size) : (
+        <div className="relative flex-shrink-0 self-start group/photo" title="Open full profile">
+            {photo(size)}
+            <span aria-hidden data-open-profile-hint className="absolute -right-0.5 -bottom-0.5 w-7 h-7 rounded-full bg-white text-black border-[3px] border-[#0a0a0a] flex items-center justify-center pointer-events-none transition-transform group-hover/photo:scale-110">
+                <Icons.ArrowUpRight size={14} strokeWidth={3} />
+            </span>
+        </div>
+    );
+    const words = (className: string) => text && (
+        <p
+            data-profile-bio
+            data-expanded={isBioExpanded || undefined}
+            onClick={onToggleBio}
+            className={`px-0.5 text-gray-300 leading-snug font-medium whitespace-pre-line break-words cursor-pointer ${className} ${isBioExpanded ? '' : 'line-clamp-3'}`}
+        >
+            {linkifyText(text, onBioHandleClick, undefined, onBioTagClick)}
+        </p>
+    );
+    const chips = profileLinks && profileLinks.length > 0 && <ProfileLinkChips links={profileLinks} />;
+    if (wide) return (
+        <div className="flex items-start gap-6 pt-1">
+            {photo('w-[124px] h-[124px]')}
+            <div className="flex-1 min-w-0 flex flex-col items-start gap-2.5">
+                <button type="button" onClick={onOpenIdentity} aria-label="Identity details" data-profile-name-row className="max-w-[calc(100%-56px)] flex items-center gap-3 text-left active:opacity-70 transition-opacity">
+                    <h2 className="text-[26px] font-black text-white leading-8 truncate tracking-tight">{displayName}</h2>
+                    <span className="flex min-w-0"><UserHandle handle={handle} did={did} tick={tick} isBot={isBot} /></span>
+                </button>
+                <div className="flex flex-wrap items-center gap-2.5">
+                    {statsBox('w-[290px]')}
+                    {/* All the same height; the wide one (Follow) is first, next to the counts (owner 2026-12-25). */}
+                    {actions && <div data-profile-actions className="flex items-center gap-2.5 [&>button]:h-10 [&>button]:rounded-full [&>button:not(.flex-1)]:w-10 [&>button:not(.flex-1)]:bg-black/45 [&>button:not(.flex-1):hover]:bg-white/15 [&>button.flex-1]:flex-none [&>button.flex-1]:min-w-[104px] [&>button.flex-1]:px-6 [&>button.flex-1]:text-[13px]">{actions}</div>}
+                </div>
+                {/* Under the counts and buttons, as on a phone (owner 2026-12-27). */}
+                {words('text-[13px] max-w-[680px]')}
+                {chips}
+                {children}
+            </div>
+        </div>
+    );
     return (
         <div className="flex flex-col gap-2.5">
             {/* Line 1: the name and the handle pill take turns, sliding up (`animate-name-turn` /
@@ -94,43 +160,22 @@ const ProfileSummary: React.FC<ProfileSummaryProps> = ({
                         {/* Without the animation (reduced motion, screenshots) only the name shows. */}
                         {!pillInBar && (
                             <span data-profile-pill className="absolute inset-0 flex items-center gap-1 animate-pill-turn" style={{ transform: 'translateY(100%)', opacity: 0 }}>
-                                <UserHandle handle={handle} /><Icons.ChevronRight size={12} className="flex-shrink-0 text-white/30" />
+                                <UserHandle handle={handle} did={did} tick={tick} isBot={isBot} /><Icons.ChevronRight size={12} className="flex-shrink-0 text-white/30" />
                             </span>
                         )}
                     </button>
                     {/* Dark grey glass (owner 2026-12-13): dark enough to stand out on the profile's glow, grey enough
                         to still show on the plain black card. */}
-                    {stats !== 'none' && (
-                    <div data-profile-stats className="flex items-stretch bg-zinc-900/70 backdrop-blur-md rounded-xl border border-white/15 h-12 overflow-hidden">
-                        <Stat value={dashes ? null : postsCount} label="Posts" onClick={dashes ? undefined : onPostsClick} />
-                        <Stat value={dashes ? null : followers} label="Followers" onClick={dashes ? undefined : onFollowersClick} />
-                        <Stat value={dashes ? null : following} label="Following" onClick={dashes ? undefined : onFollowingClick} last />
-                    </div>
-                    )}
+                    {statsBox('')}
                 </div>
-                <div
-                    data-profile-avatar
-                    className="w-[80px] h-[80px] flex-shrink-0 rounded-full p-[2px] bg-gradient-to-tr from-white/20 to-white/5 border border-white/10 overflow-hidden active:scale-95 transition-transform cursor-pointer"
-                    onClick={onAvatarClick}
-                >
-                    <img ref={avatarRef} src={avatarUrl} className="w-full h-full rounded-full object-cover bg-black" alt={displayName} />
-                </div>
+                {photoWithHint('w-[80px] h-[80px]')}
             </div>
 
             {actions && <div className="flex items-center gap-2">{actions}</div>}
 
-            {text && (
-                <p
-                    data-profile-bio
-                    data-expanded={isBioExpanded || undefined}
-                    onClick={onToggleBio}
-                    className={`px-0.5 text-[11.5px] text-gray-300 leading-snug font-medium whitespace-pre-line break-words cursor-pointer ${isBioExpanded ? '' : 'line-clamp-3'}`}
-                >
-                    {linkifyText(text, onBioHandleClick, undefined, onBioTagClick)}
-                </p>
-            )}
+            {words('text-[11.5px]')}
 
-            {profileLinks && profileLinks.length > 0 && <ProfileLinkChips links={profileLinks} />}
+            {chips}
 
             {children}
         </div>

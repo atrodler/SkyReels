@@ -1,5 +1,7 @@
 import React from 'react';
 import { Icons } from '../../constants';
+import { useDesktop } from '../../utils/desktop';
+import { VolumeButton } from '../desktop/VolumeButton';
 import { ThreadDots, PhotoDots } from './ImageGallery';
 
 /** The first-visit hint: "Swipe Up" with two chevrons. */
@@ -84,10 +86,17 @@ export const HeartBurst: React.FC = () => (
     </div>
 );
 
-/** A paused video's Play and Mute, under the menu button. */
-export const PausedControls: React.FC<{ hidden: boolean; isMuted: boolean; onPlay: () => void; onToggleMute: () => void }> = ({ hidden, isMuted, onPlay, onToggleMute }) => (
-    <div className={`absolute top-[55px] left-[12px] flex flex-col gap-2 z-[60] ${hidden ? 'pointer-events-none opacity-0' : 'pointer-events-auto opacity-100'} animate-slide-down origin-top`}>
-        <button aria-label="Play" onClick={(e) => { e.stopPropagation(); onPlay(); }} className="w-10 h-10 rounded-full bg-black/40 backdrop-blur-md flex items-center justify-center text-white/80 hover:bg-black/60 transition-colors border border-white/10"><Icons.Play size={18} className="ml-0.5" filled /></button>
-        <button aria-label={isMuted ? 'Unmute' : 'Mute'} onClick={(e) => { e.stopPropagation(); onToggleMute(); }} className="w-10 h-10 rounded-full bg-black/40 backdrop-blur-md flex items-center justify-center text-white/80 hover:bg-black/60 transition-colors border border-white/10">{isMuted ? <Icons.VolumeX size={18} /> : <Icons.Volume2 size={18} />}</button>
-    </div>
-);
+const PAUSED_BUTTON = 'w-10 h-10 rounded-full bg-black/40 backdrop-blur-md flex items-center justify-center text-white/80 hover:bg-black/60 transition-colors border border-white/10';
+
+/** A paused video's Play and Mute, under the menu button; on a big screen Mute has the volume too. */
+export const PausedControls: React.FC<{ hidden: boolean; isMuted: boolean; onPlay: () => void; onToggleMute: () => void }> = ({ hidden, isMuted, onPlay, onToggleMute }) => {
+    const desktop = useDesktop();
+    return (
+        <div className={`absolute top-[55px] desk:top-3 left-[12px] flex flex-col gap-2 z-[60] ${hidden ? 'pointer-events-none opacity-0' : 'pointer-events-auto opacity-100'} animate-slide-down origin-top`}>
+            <button aria-label="Play" onClick={(e) => { e.stopPropagation(); onPlay(); }} className={PAUSED_BUTTON}><Icons.Play size={18} className="ml-0.5" filled /></button>
+            {desktop
+                ? <VolumeButton isMuted={isMuted} onToggleMute={onToggleMute} />
+                : <button aria-label={isMuted ? 'Unmute' : 'Mute'} onClick={(e) => { e.stopPropagation(); onToggleMute(); }} className={PAUSED_BUTTON}>{isMuted ? <Icons.VolumeX size={18} /> : <Icons.Volume2 size={18} />}</button>}
+        </div>
+    );
+};

@@ -4,6 +4,7 @@ import { useModerationOpts } from '../../hooks/usePreferences';
 import type { ModerationOpts } from '@atproto/api';
 import { moderateLocalPost } from '../../utils/moderation';
 import type { Post, User } from '../../types';
+import { ALMOST_BLACK, brightness } from '../../utils/brightness';
 import { isOwnPhoto } from '../../utils/defaultAvatar';
 
 /**
@@ -158,6 +159,17 @@ const Patch: React.FC<{ index: number; children: React.ReactNode }> = ({ index, 
     );
 };
 
+/** One of the glow's pictures. An almost black one gives no light: it leaves its places to the others (owner 2026-12-28). */
+const GlowPicture: React.FC<{ src: string; onUseless: () => void }> = ({ src, onUseless }) => {
+    // The site may not allow reading a picture it already gave: then it is only shown.
+    const [plain, setPlain] = useState(false);
+    return (
+        <img key={String(plain)} src={src} alt="" draggable={false} crossOrigin={plain ? undefined : 'anonymous'} className="w-full h-full object-cover"
+            onLoad={(e) => { const light = plain ? null : brightness(e.currentTarget); if (light !== null && light < ALMOST_BLACK) onUseless(); }}
+            onError={() => { if (plain) onUseless(); else setPlain(true); }} />
+    );
+};
+
 const ProfileGlow: React.FC<{ glow?: Glow | null; amount?: number; className?: string; height?: number; top?: number; transition?: string; /** The top bar's strip: no fade, full strength (the bar sets it). */ strip?: boolean }> = ({ glow, amount = 1, className = '', height = PROFILE_GLOW_HEIGHT, top = 0, transition, strip }) => {
     const [failed, setFailed] = useState<string[]>([]);
     const key = glow?.pictures.join('|');
@@ -181,7 +193,7 @@ const ProfileGlow: React.FC<{ glow?: Glow | null; amount?: number; className?: s
                     const src = pictures[i % pictures.length];
                     return (
                         <Patch key={i} index={i}>
-                            <img src={src} alt="" draggable={false} onError={() => setFailed((f) => (f.includes(src) ? f : [...f, src]))} className="w-full h-full object-cover" />
+                            <GlowPicture key={src} src={src} onUseless={() => setFailed((f) => (f.includes(src) ? f : [...f, src]))} />
                         </Patch>
                     );
                 })}

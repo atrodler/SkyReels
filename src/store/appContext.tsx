@@ -1,3 +1,4 @@
+import type { PostList } from '../utils/openedList';
 import React, { createContext, useContext, useRef, useMemo, ReactNode } from 'react';
 import type { Feed, Post, User } from '../types';
 import type { LibraryList } from '../services/atp';
@@ -17,8 +18,16 @@ import type { FollowsDrawer } from '../hooks/useFollowsDrawer';
 export interface AppActions {
     /** Someone's card (UserCardModal). */
     openUser: (user: User) => void;
+    /** The card of an @mention (its handle or DID); says so when it can't be opened. */
+    openHandle: (actor: string) => Promise<void>;
     /** A #tag or a search: Search with it typed in. */
     openTag: (tag: string) => void;
+    /** A #hashtag tapped in a text: its menu (HashtagMenu). `author` = who wrote that text. */
+    openHashtag: (tag: string, author?: User) => void;
+    /** Search, straight on its Posts results. */
+    searchPosts: (query: string) => void;
+    /** The composer in text mode, with these words already in it. */
+    postWithText: (text: string) => void;
     /** Someone's full profile, on the Profile page. */
     openProfile: (user: User) => void;
     messageUser: (user: User) => void;
@@ -28,7 +37,8 @@ export interface AppActions {
     openLinks: (user: User) => void;
     openFollows: (type: 'followers' | 'following', user: User) => void;
     /** A post on the Profile page's viewer (from the Library, a comment...). */
-    openPost: (post: Post) => void;
+    /** `list`: the posts it is one of, to go on through them (big screens). */
+    openPost: (post: Post, list?: PostList) => void;
     openFeedInfo: (feed: Feed) => void;
     openListInfo: (list: LibraryList) => void;
     /** The feed details drawer's creator → their card. */
@@ -72,7 +82,7 @@ const DataContext = createContext<AppData | undefined>(undefined);
 
 /** The same object every render, whose functions call the latest ones given. (`any` on purpose: it wraps
  *  functions of every shape and passes their arguments on untouched.) */
-function useStableActions<T extends Record<string, (...args: any[]) => any>>(latest: T): T {
+export function useStableActions<T extends Record<string, (...args: any[]) => any>>(latest: T): T {
     const ref = useRef(latest);
     ref.current = latest;
     return useMemo(() => {

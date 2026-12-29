@@ -11,14 +11,20 @@ import { ExploreTopicBar, ExploreTopicsSheet, FeedsTopicIsland, ALL_FEEDS_ID } f
 import { useStoreSetters, useUIState, usePlayback } from '../../store/useAppStore';
 import { useAppActions } from '../../store/appContext';
 import { createPortal } from 'react-dom';
+import { PageColumn, useDesktop } from '../../utils/desktop';
+import { OnPage, OpenAtSideButton } from '../app/PagePlace';
+import { goBack } from '../../services/backNavigation';
+import { SegmentTabs } from '../shared/SegmentTabs';
+import PostGlow from '../desktop/PostGlow';
 import { Icons } from '../../constants';
 import { ExplorePeople } from './ExplorePeople';
 import { queryKeys } from '../../hooks/useQueries';
 import { useQueryClient } from '@tanstack/react-query';
-import React, { useCallback, useEffect, useRef, useState, forwardRef, useImperativeHandle, useMemo } from 'react';
+import React, { useCallback, useContext, useEffect, useRef, useState, forwardRef, useImperativeHandle, useMemo } from 'react';
 import { useNetworkPulse } from '../../hooks/useNetworkPulse';
 import { TrendsPane } from './TrendsPane';
 import { useBackState, useBackOverlay } from '../../hooks/useBackState';
+import { useFillPage } from '../../hooks/useFillPage';
 import { useSwipePager } from '../../hooks/useSwipePager';
 import FeedItem from '../feed/FeedItem';
 import { useGestures } from '../../hooks/useGestures';
@@ -38,6 +44,14 @@ const getSearchHistoryUser = (did: string) => getSearchHistory().find((e): e is 
 export interface SearchTabHandle {
     scrollToTop: () => void;
     popState: () => boolean;
+    /** A post opened from the grid or the results. */
+    isPostOpen: () => boolean;
+    closePost: () => void;
+    /** Leaves the search, whatever post is open on the page; false when nothing was being searched. */
+    stopSearching: () => boolean;
+    isSearching: () => boolean;
+    /** Back to the sections, whatever is open over them (big screens' menu). */
+    leaveSearch: () => void;
     /** Tapping Explore in the dock again (utils/dockTap.ts). */
     dock: DockLevels;
     /** What a horizontal swipe moves inside this tab (the Explore / Feeds /
@@ -57,12 +71,21 @@ interface SearchTabProps {
     shouldFocusSearch?: boolean;
     onSearchFocusHandled?: () => void;
     externalSearchQuery?: string;
+    /** That search opens on its Posts results. */
+    externalSearchPosts?: boolean;
     onExternalSearchHandled?: () => void;
     onFeedClick?: (feed: Feed) => void;
     savedFeeds?: Feed[];
     isDrawerOpen?: boolean;
     /** This page is the one on screen (the dock's Explore). */
     isOnScreen?: boolean;
+    /** Its page is the one on screen; not when only its column is (big screens): the post open on it plays then. */
+    isPageOnScreen?: boolean;
+    /** A post is about to open: its page has to be on screen. */
+    onPostOpen?: () => void;
+    onPostOpenChange?: (isOpen: boolean) => void;
+    /** Big screens: this page becomes a column at the right. */
+    onOpenAtSide?: () => void;
 }
 
 
@@ -73,11 +96,16 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
     {
         isAuthenticated,
         isOnScreen,
+        isPageOnScreen = isOnScreen,
+        onPostOpen,
+        onPostOpenChange,
+        onOpenAtSide,
         activeTab,
         onTabChange,
         shouldFocusSearch,
         onSearchFocusHandled,
         externalSearchQuery,
+        externalSearchPosts,
         onExternalSearchHandled,
         onFeedClick,
         savedFeeds,
@@ -85,7 +113,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
     },
     ref
 ) => {
-    const { openUser: onUserClick, openListInfo: onListInfo, openFeedInfo: onFeedInfo, toggleSaveFeed: onToggleSave } = useAppActions();
+    const { openUser: onUserClick, openListInfo: onListInfo, openFeedInfo: onFeedInfo, toggleSaveFeed: onToggleSave, openHashtag } = useAppActions();
     const {
         setIsPaused: storeSetPaused, setIsUserPaused: storeSetUserPaused, setIsExploreTopicsOpen:
         setIsTopicsSheetOpen, setIsFeedsTopicsOpen
@@ -94,6 +122,9 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
     const { isFullScreenHeld, isFocusLocked } = usePlayback();
     const isFullScreen = isFullScreenHeld || isFocusLocked;
     const [isSearchMode, setIsSearchMode] = useState(false);
+    const desktop = useDesktop();
+    /** Big screens: this page is a column at the right; its posts open on the page (components/app/PagePlace.tsx). */
+    const isColumn = !!useContext(PageColumn);
     const [searchQuery, setSearchQuery] = useState('');
     const [isSearching, setIsSearching] = useState(false);
     /** The search whose results are shown; while the box holds something else, suggestions show. */
@@ -171,7 +202,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
     const searchResultsRef = useRef<HTMLDivElement>(null);
     const exploreFeedOverlayRef = useRef<HTMLDivElement>(null);
     const exploreSentinelRef = useRef<HTMLDivElement>(null);
-    const hasInitialJumpedRef = useRef<boolean>(false);
+    const hasInitialJumpedRef = useRef<HTMLDivElement | null>(null);
 
     useBackState('searchMode', {
         kind: 'overlay', tab: 1, key: isSearchMode ? 'open' : '', value: isSearchMode ? { query: searchQuery, submitted: submittedQuery } : null,
@@ -181,7 +212,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
         },
     });
     const isViewingPost = selectedSearchPost !== null || selectedExploreIndex !== null;
-    useBackState('searchPost', {
+    useBackState(isColumn ? 'sidePost' : 'searchPost', {
         kind: 'overlay', tab: 1, key: isViewingPost ? 'open' : '',
         value: isViewingPost ? { post: selectedSearchPost, index: selectedExploreIndex, source: viewerSource } : null,
         restore: (viewer) => {
@@ -189,15 +220,19 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
             if (viewer) setActiveExploreViewIndex(viewer.index ?? 0);
             setSelectedSearchPost(viewer?.post ?? null); setSelectedExploreIndex(viewer?.index ?? null);
         },
-    });
+    }, true);
+    useEffect(() => onPostOpenChange?.(isViewingPost), [isViewingPost, onPostOpenChange]);
 
-    useSwipePager(exploreFeedOverlayRef, isViewingPost);
+    useSwipePager(exploreFeedOverlayRef, isViewingPost, isColumn);
 
     // Sections sit side by side (Explore, Feeds, Trends) and slide horizontally.
     const subTabIndex = SUB_TABS.indexOf(activeTab);
     const paneStyle = (tab: SubTab, extraTransition = ''): React.CSSProperties => ({
         translate: `${(SUB_TABS.indexOf(tab) - subTabIndex) * 100}% 0`,
-        transition: [extraTransition, SUB_TAB_TRANSITION].filter(Boolean).join(', '),
+        transition: [extraTransition, SUB_TAB_TRANSITION, desktop && SUB_TABS.indexOf(tab) !== subTabIndex && 'visibility 0s 300ms'].filter(Boolean).join(', '),
+        // Big screens: a section out of sight is not drawn, nor its loading animations.
+        // Nor, in a see-through column, the section behind the search.
+        ...((desktop && SUB_TABS.indexOf(tab) !== subTabIndex) || ((desktop || isColumn) && isSearchMode) ? { visibility: 'hidden' } : {}),
     });
 
     useImperativeHandle(ref, () => ({
@@ -280,6 +315,15 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                 else if (activeTab === 'PEOPLE') peopleScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
             }
         },
+        leaveSearch: () => {
+            setSelectedSearchPost(null);
+            setSelectedExploreIndex(null);
+            if (isSearchMode) closeSearch();
+        },
+        isSearching: () => isSearchMode,
+        stopSearching: () => { if (!isSearchMode) return false; closeSearch(); return true; },
+        isPostOpen: () => selectedSearchPost !== null || selectedExploreIndex !== null,
+        closePost: () => { setSelectedSearchPost(null); setSelectedExploreIndex(null); },
         popState: () => {
             if (isFeedsTopicsOpen) { setIsFeedsTopicsOpen(false); return true; }
             if (selectedSearchPost !== null || selectedExploreIndex !== null) {
@@ -436,6 +480,12 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
         finally { if (run === searchRunRef.current) setIsSearching(false); }
     }, [isAuthenticated]);
 
+    const closeSearch = () => {
+        setSearchQuery('');
+        setIsSearchMode(false);
+        submitSearch('', false);
+        setSearchCategory('ALL');
+    };
     /** Search for `query`: its results show (and it goes in the history when `remember`). */
     const submitSearch = (query: string, remember = true) => {
         const q = query.trim();
@@ -460,6 +510,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
     /** A post from the results opens here, in Search, and scrolls through the other posts found. */
     const openSearchPost = (post: Post) => {
         playViewerPost();
+        onPostOpen?.();
         const i = Math.max(0, foundPosts.findIndex((p) => p.uri === post.uri));
         setViewerSource('search');
         setActiveExploreViewIndex(i);
@@ -467,7 +518,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
         setSelectedSearchPost(post);
     };
     const searchLinks = {
-        onTagClick: (tag: string) => submitSearch(tag),
+        onTagClick: openHashtag,
         onHandleClick: (handle: string) => { getProfile(handle).then((u) => { if (u) openSearchUser(u); }).catch(() => {}); },
     };
 
@@ -531,11 +582,12 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
     // Scroll jump when Explore overlay opens — fires before browser paint
     React.useLayoutEffect(() => {
         if (selectedExploreIndex === null) {
-            hasInitialJumpedRef.current = false;
+            hasInitialJumpedRef.current = null;
             return;
         }
-        if (hasInitialJumpedRef.current) return;
-        hasInitialJumpedRef.current = true;
+        if (hasInitialJumpedRef.current === exploreFeedOverlayRef.current) return;
+        const wasThere = hasInitialJumpedRef.current !== null;
+        hasInitialJumpedRef.current = exploreFeedOverlayRef.current;
 
         const el = exploreFeedOverlayRef.current;
         if (!el) return;
@@ -543,7 +595,8 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
         const jump = () => {
             // clientHeight may still be 0 if the container just mounted — use window.innerHeight as fallback
             const h = el.clientHeight || window.innerHeight;
-            el.scrollTop = selectedExploreIndex * h;
+            // Drawn again somewhere else (a resized window): the post it was on.
+            el.scrollTop = (wasThere ? activeExploreViewIndex : selectedExploreIndex) * h;
         };
 
         // Set immediately (before paint) …
@@ -551,15 +604,20 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
         // … and confirm via rAF to survive any browser scroll-restore or reflow
         const raf = requestAnimationFrame(jump);
         return () => cancelAnimationFrame(raf);
-    }, [selectedExploreIndex]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [selectedExploreIndex, isColumn]);
 
     useEffect(() => {
         if (externalSearchQuery) {
             setIsSearchMode(true);
+            // A post open here (its hashtag was tapped) makes way for the results; back brings it back.
+            setSelectedSearchPost(null);
+            setSelectedExploreIndex(null);
+            if (externalSearchPosts) setSearchCategory('POSTS');
             submitSearch(externalSearchQuery);
             onExternalSearchHandled?.();
         }
-    }, [externalSearchQuery, onExternalSearchHandled]);
+    }, [externalSearchQuery, externalSearchPosts, onExternalSearchHandled]);
 
     // While Trends is on screen: the network card's numbers (hooks/useNetworkPulse.ts).
     const isTrendsOnScreen = !!isOnScreen && activeTab === 'TRENDS';
@@ -725,6 +783,25 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
         finally { setIsLoadingMore(prev => ({ ...prev, [type.toLowerCase()]: false })); }
     };
 
+    const searchMore = searchCategory === 'USERS' ? 'USERS' : searchCategory === 'FEEDS' ? 'FEEDS' : 'POSTS';
+    const searchMoreKey = searchMore.toLowerCase() as 'users' | 'feeds' | 'posts';
+    const isSearchShown = !!isOnScreen && isSearchMode && !!submittedQuery && searchQuery.trim() === submittedQuery;
+    useFillPage(searchResultsRef, {
+        next: isSearchShown && !isSearching && !isLoadingMore[searchMoreKey] && searchCursors[searchMoreKey] ? [submittedQuery, searchSort, searchMore, searchCursors[searchMoreKey]].join('|') : undefined,
+        count: searchResults[searchMoreKey].length,
+        load: () => handleLoadMoreSearchResults(searchMore),
+    });
+    useFillPage(feedsScrollRef, {
+        next: isOnScreen && !isSearchMode && activeTab === 'FEEDS' && sectionVisibility.popular && !isLoadingMoreFeeds && moreFeedsCursor ? `${feedsTopic}|${moreFeedsCursor}` : undefined,
+        count: popularFeeds.length,
+        load: handleLoadMoreFeeds,
+    });
+    useFillPage(exploreScrollRef, {
+        next: isOnScreen && !isSearchMode && activeTab === 'EXPLORE' && !isLoadingExplore && !isExploreLoadingMore && exploreCursor ? `${exploreTopic}|${explorePosts.length}` : undefined,
+        count: explorePosts.length,
+        load: handleLoadMoreExplore,
+    });
+
     const handleSearchResultsScroll = (e: React.UIEvent<HTMLDivElement>) => {
         const { scrollTop, scrollHeight, clientHeight } = e.currentTarget;
         if (scrollHeight - scrollTop - clientHeight < 200) {
@@ -754,8 +831,9 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
         const accentClass = getAccentColor();
         return (
             <div
+                data-section-header
                 onClick={onToggleCollapse ? handleToggle : undefined}
-                className={`sticky top-[52px] z-[40] bg-[#050505]/80 backdrop-blur-2xl border-b border-white/5 py-2.5 px-3 flex items-center justify-between transition-all duration-300 ${onToggleCollapse ? 'cursor-pointer active:bg-[#111]/80' : ''}`}
+                className={`sticky top-[51px] z-[40] bg-[#050505]/80 backdrop-blur-2xl border-b border-white/5 py-2.5 px-5 flex items-center justify-between transition-all duration-300 ${onToggleCollapse ? 'cursor-pointer active:bg-[#111]/80' : ''}`}
             >
                 <div className="flex items-center gap-3">
                     <div className={`w-1 h-3.5 rounded-full ${accentClass}`} />
@@ -784,18 +862,24 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
         return mixResults(foundUsers, posts, searchResults.feeds);
     }, [foundUsers, searchResults.feeds, foundPosts, searchCategory]);
 
-    const isTransparentHeader = activeTab === 'EXPLORE' && !isSearchMode;
+    const isGlowShown = activeTab === 'EXPLORE' && !isSearchMode;
 
     // overflow: clip, not just hidden: a hidden box can still be scrolled sideways (a tap on a filter left the whole page 115 px off).
     return (
-        <div className="w-full h-full bg-[#050505] text-white flex flex-col relative overflow-clip">
-            <div className={`absolute top-0 left-0 right-0 z-[60] h-[52px] flex items-start pt-[7px] justify-center pointer-events-none px-[57px] transition-opacity duration-300 ${isFullScreen ? 'opacity-0' : 'opacity-100'}`}>
+        <div className="w-full h-full bg-[#050505] desk-glass-over column-clear text-white flex flex-col relative overflow-clip desk:rounded-[28px] desk:border desk:border-white/10">
+            <div className={`absolute top-0 left-0 right-0 z-[60] h-[52px] flex items-start pt-[7px] justify-center pointer-events-none px-[57px] desk:px-4 desk:gap-3 transition-opacity duration-300 ${isFullScreen ? 'opacity-0' : 'opacity-100'}`}>
                 {/* Glass like the full profile's header: the page scrolls under it (owner 2026-12-09); the
                     panes' scroll-padding keeps what is scrolled into view below it and their sticky headers. */}
-                <div data-explore-header className={`absolute inset-0 bg-[#0a0a0a]/60 backdrop-blur-xl border-b border-white/5 transition-all duration-300 pointer-events-auto ${isTransparentHeader ? 'opacity-0 !border-transparent pointer-events-none' : 'opacity-100'}`} />
-                <div className={`pointer-events-auto relative z-10 h-[40px] flex items-center bg-black/60 backdrop-blur-3xl border border-white/20 rounded-full shadow-2xl mx-auto transition-all duration-300 ${isSearchMode ? 'w-full px-2' : 'p-1 gap-1'}`}>
+                <div data-explore-header className="absolute inset-0 bg-[#0a0a0a]/60 backdrop-blur-xl border-b border-white/5 pointer-events-auto" />
+                {desktop && (
+                    <div className="pointer-events-auto relative z-10 flex-shrink-0">
+                        <SegmentTabs label="Discover" active={isSearchMode ? '' : activeTab} onChange={(id) => { if (isSearchMode) closeSearch(); if (!isSearchMode || id !== activeTab) handleTabClick(id as SubTab); }}
+                            tabs={SUB_TABS.map((tab) => ({ id: tab, label: tab[0] + tab.slice(1).toLowerCase(), icon: tab === 'EXPLORE' ? Icons.Compass : tab === 'FEEDS' ? Icons.Grid : tab === 'TRENDS' ? Icons.TrendingUp : Icons.Users }))} />
+                    </div>
+                )}
+                <div className={`pointer-events-auto relative z-10 h-[40px] flex items-center bg-black/60 backdrop-blur-3xl border border-white/20 rounded-full shadow-2xl transition-all duration-300 ${desktop ? 'flex-1 min-w-0 px-2' : `mx-auto ${isSearchMode ? 'w-full px-2' : 'p-1 gap-1'}`}`}>
 
-                    {isSearchMode ? (
+                    {isSearchMode || desktop ? (
                         <div className="flex items-center w-full h-full">
                             <Icons.Search size={16} className="text-gray-500 ml-2 mr-2 flex-shrink-0" />
                             <input
@@ -803,24 +887,20 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                                 type="text"
                                 value={searchQuery}
                                 onChange={(e) => setSearchQuery(e.target.value)}
+                                onFocus={() => { if (!isSearchMode) setIsSearchMode(true); }}
                                 onKeyDown={(e) => { if (e.key === 'Enter' && searchQuery.trim()) submitSearch(searchQuery); }}
                                 enterKeyHint="search"
                                 aria-label="Search"
                                 placeholder="Search Bluesky"
                                 className="bg-transparent text-[13px] font-bold text-white placeholder-zinc-600 focus:outline-none w-full h-full"
                             />
-                            <button
+                            {isSearchMode && <button
                                 aria-label="Close search"
-                                onClick={() => {
-                                    setSearchQuery('');
-                                    setIsSearchMode(false);
-                                    submitSearch('', false);
-                                    setSearchCategory('ALL');
-                                }}
+                                onClick={closeSearch}
                                 className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-white/10 text-gray-400 hover:text-white transition-colors flex-shrink-0"
                             >
                                 <Icons.X size={16} />
-                            </button>
+                            </button>}
                         </div>
                     ) : (
                         <>
@@ -836,19 +916,20 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                         </>
                     )}
                 </div>
+                {onOpenAtSide && <OpenAtSideButton onClick={onOpenAtSide} className="pointer-events-auto relative z-10" />}
             </div>
 
             <div className="flex-1 relative w-full h-full">
-                <div data-search-panel className={`absolute inset-0 bg-[#050505] z-50 flex flex-col transition-all duration-300 ${isSearchMode ? 'opacity-100 visible translate-y-0' : 'opacity-0 invisible translate-y-4 pointer-events-none'}`}>
+                <div data-search-panel className={`absolute inset-0 bg-[#050505] desk:bg-transparent column-clear z-50 flex flex-col transition-all duration-300 ${isSearchMode ? 'opacity-100 visible translate-y-0' : 'opacity-0 invisible translate-y-4 pointer-events-none'}`}>
                     {!searchQuery.trim() ? (
-                        <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar pt-[52px]">
+                        <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar pt-[52px] desk:px-[max(0px,calc(50%-340px))]">
                             <SearchHistory onSearch={(q) => submitSearch(q)} onOpenUser={(did) => {
                                 const e = getSearchHistoryUser(did);
                                 if (e) openSearchUser({ id: e.did, handle: e.handle, displayName: e.name, avatarUrl: e.avatar || '', followers: 0, following: 0 });
                             }} />
                         </div>
                     ) : searchQuery.trim() !== submittedQuery ? (
-                        <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar pt-[52px]">
+                        <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar pt-[52px] desk:px-[max(0px,calc(50%-340px))]">
                             <SearchSuggestions query={searchQuery} onSearch={(q) => submitSearch(q)} onUserClick={openSearchUser} onOpenFeed={(f) => onFeedClick?.(f)} />
                         </div>
                     ) : (
@@ -858,13 +939,13 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                             ref={searchResultsRef}
                             data-search-results
                             onScroll={handleSearchResultsScroll}
-                            className="space-y-1.5 px-3 pb-20 overflow-y-auto no-scrollbar flex-1 scroll-container pt-[62px] scroll-pt-[60px] relative z-20 bg-[#050505]"
+                            className={`space-y-1.5 px-3 ${searchCategory === 'POSTS' && postsView === 'grid' ? 'desk:px-4' : 'desk:px-[max(12px,calc(50%-340px))]'} pb-20 overflow-y-auto no-scrollbar flex-1 scroll-container pt-[62px] scroll-pt-[60px] relative z-20 bg-[#050505] desk:bg-transparent column-clear`}
                             style={{ overflowAnchor: 'none', transform: isSearchMode ? pullTransform('translateY(0px)') : 'translateY(0px)', transition: pullTransitionCss }}
                             {...pullTarget}
                             {...pullHandlers}
                         >
                             {searchCategory === 'POSTS' && postsView === 'grid' ? (
-                                <div data-search-grid className="grid grid-cols-3 gap-1">
+                                <div data-search-grid className="grid grid-cols-3 desk:grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-1 desk:gap-2">
                                     {shownResults.map((r) => r.kind === 'post' && <PostTile key={`p:${r.post.uri}`} post={r.post} blurred={!!r.post.contentWarning} onOpen={() => openSearchPost(r.post)} />)}
                                 </div>
                             ) : shownResults.map((r) => r.kind === 'user'
@@ -883,13 +964,13 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                     )}
                 </div>
 
-                <ExploreGlow
+                {!desktop && <ExploreGlow
                     ref={exploreGlowRef}
                     posts={gridPosts}
-                    visible={isTransparentHeader && !exploreError}
-                    style={{ transform: isTransparentHeader ? pullTransform() : undefined, transition: `opacity 300ms, ${pullTransitionCss}` }}
+                    visible={isGlowShown && !exploreError}
+                    style={{ transform: isGlowShown ? pullTransform() : undefined, transition: `opacity 300ms, ${pullTransitionCss}` }}
                     pullTarget={pullTarget}
-                />
+                />}
                 <div 
                     ref={exploreScrollRef} 
                     onScroll={onExploreScroll} 
@@ -907,9 +988,9 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                             <button className="px-6 py-2.5 bg-white/5 hover:bg-white/10 rounded-full font-bold text-[11px] text-white uppercase tracking-[0.2em] transition-colors">Try Again</button>
                         </div>
                     ) : (
-                        <div data-explore-grid className="relative grid grid-cols-3 grid-flow-dense auto-rows-[128px] gap-1.5 px-1.5 pt-[52px]">
+                        <div data-explore-grid className="relative grid grid-cols-3 grid-flow-dense auto-rows-[128px] gap-1.5 px-1.5 pt-[52px] desk:grid-cols-[repeat(auto-fill,minmax(150px,1fr))] desk:auto-rows-[170px] desk:gap-2 desk:px-4 desk:pt-[62px]">
                             {isLoadingExplore && explorePosts.length === 0 ? (
-                                Array.from({ length: 15 }).map((_, i) => <div key={i} className={`rounded-xl bg-white/5 animate-pulse ${exploreTileSpan(i)}`} />)
+                                Array.from({ length: desktop ? 30 : 15 }).map((_, i) => <div key={i} className={`rounded-xl bg-white/5 animate-pulse ${exploreTileSpan(i)}`} />)
                             ) : (
                                 gridPosts.map((post, i) => (
                                     <ExploreGridItem
@@ -918,6 +999,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                                         index={i}
                                         onClick={() => {
                                             playViewerPost();
+                                            onPostOpen?.();
                                             setViewerSource('explore');
                                             setActiveExploreViewIndex(i);
                                             setSelectedExploreIndex(i);
@@ -928,9 +1010,9 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                                 ))
                             )}
                             {!isLoadingExplore && !exploreError && gridPosts.length === 0 && (
-                                <div className="col-span-3 pt-28 text-center text-[13px] text-gray-500">Nothing here right now. Pull down to try again.</div>
+                                <div className="col-span-3 desk:col-span-full pt-28 text-center text-[13px] text-gray-500">Nothing here right now. Pull down to try again.</div>
                             )}
-                            {isExploreLoadingMore && <div className="col-span-3 py-10 flex justify-center"><Icons.Loader2 className="animate-spin text-blue-500" size={24} /></div>}
+                            {isExploreLoadingMore && <div className="col-span-3 desk:col-span-full py-10 flex justify-center"><Icons.Loader2 className="animate-spin text-blue-500" size={24} /></div>}
                         </div>
                     )}
                 </div>
@@ -947,7 +1029,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                 <div
                     ref={feedsScrollRef}
                     onScroll={onFeedsScroll}
-                    className={`absolute inset-0 scroll-pt-[96px] overflow-y-auto no-scrollbar pb-32 z-20 bg-black ${activeTab === 'FEEDS' ? '' : 'pointer-events-none'}`}
+                    className={`absolute inset-0 scroll-pt-[96px] overflow-y-auto no-scrollbar pb-32 z-20 bg-black desk:bg-transparent column-clear ${activeTab === 'FEEDS' ? '' : 'pointer-events-none'}`}
                     style={{ overflowAnchor: 'none', ...pullPaneStyle('FEEDS', 'translateY(0px)') }}
                     {...pullTarget}
                     {...(activeTab === 'FEEDS' ? pullHandlers : {})}
@@ -961,12 +1043,12 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                             <button className="px-6 py-2.5 bg-white/5 hover:bg-white/10 rounded-full font-bold text-[11px] text-white uppercase tracking-[0.2em] transition-colors">Try Again</button>
                         </div>
                     ) : (
-                        <div className="px-3 pt-[60px] pb-2 space-y-2">
+                        <div className="pt-[52px] pb-2">
                             {feedsLoading ? (
                                 <div data-feeds-loading className="pt-24 flex justify-center"><Icons.Loader2 className="animate-spin text-blue-500" size={22} /></div>
                             ) : (<>
-                            <div className="animate-slide-up"><SectionHeader title="Featured" count={featuredFeeds.length} isCollapsed={!sectionVisibility.featured} onToggleCollapse={() => setSectionVisibility(prev => ({ ...prev, featured: !prev.featured }))} />{sectionVisibility.featured && <div className="space-y-1.5 mt-2 transition-all duration-300">{featuredFeeds.map(f => <FeedCard key={f.id} feed={f} isAdded={isFeedSaved(f.uri)} onClick={() => onFeedClick?.(f)} onInfo={onFeedInfo} onToggleSave={onToggleSave} />)}</div>}</div>
-                            <div className="animate-slide-up" style={{ animationDelay: '0.1s' }}><SectionHeader title="Popular" count={popularFeeds.length} isCollapsed={!sectionVisibility.popular} onToggleCollapse={() => setSectionVisibility(prev => ({ ...prev, popular: !prev.popular }))} />{sectionVisibility.popular && <div className="space-y-1.5 mt-2 transition-all duration-300">{popularFeeds.map(f => <FeedCard key={f.id} feed={f} isAdded={isFeedSaved(f.uri)} onClick={() => onFeedClick?.(f)} onInfo={onFeedInfo} onToggleSave={onToggleSave} />)}{moreFeedsCursor && <div className="py-8 flex justify-center"><Icons.Loader2 className={`animate-spin text-blue-500 ${isLoadingMoreFeeds ? 'opacity-100' : 'opacity-0'}`} size={20} /></div>}</div>}</div>
+                            <div className="animate-slide-up"><SectionHeader title="Featured" count={featuredFeeds.length} isCollapsed={!sectionVisibility.featured} onToggleCollapse={() => setSectionVisibility(prev => ({ ...prev, featured: !prev.featured }))} />{sectionVisibility.featured && <div className="space-y-1.5 mt-2 transition-all duration-300 px-3 desk:px-4 desk:grid desk:grid-cols-[repeat(auto-fill,minmax(340px,1fr))] desk:gap-2 desk:space-y-0 pb-2 desk:pb-3 col:pb-3">{featuredFeeds.map(f => <FeedCard key={f.id} feed={f} isAdded={isFeedSaved(f.uri)} onClick={() => onFeedClick?.(f)} onInfo={onFeedInfo} onToggleSave={onToggleSave} />)}</div>}</div>
+                            <div className="animate-slide-up" style={{ animationDelay: '0.1s' }}><SectionHeader title="Popular" count={popularFeeds.length} isCollapsed={!sectionVisibility.popular} onToggleCollapse={() => setSectionVisibility(prev => ({ ...prev, popular: !prev.popular }))} />{sectionVisibility.popular && <div className="space-y-1.5 mt-2 transition-all duration-300 px-3 desk:px-4 desk:grid desk:grid-cols-[repeat(auto-fill,minmax(340px,1fr))] desk:gap-2 desk:space-y-0">{popularFeeds.map(f => <FeedCard key={f.id} feed={f} isAdded={isFeedSaved(f.uri)} onClick={() => onFeedClick?.(f)} onInfo={onFeedInfo} onToggleSave={onToggleSave} />)}{moreFeedsCursor && <div className="py-8 flex justify-center"><Icons.Loader2 className={`animate-spin text-blue-500 ${isLoadingMoreFeeds ? 'opacity-100' : 'opacity-0'}`} size={20} /></div>}</div>}</div>
                             </>)}
                         </div>
                     )}
@@ -976,7 +1058,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                     (their pill goes below it). */}
                 {!isSearchMode && <RefreshIndicator pull={pull} isRefreshing={isRefreshing} pillFrom={52} />}
 
-                <div ref={trendsScrollRef} style={pullPaneStyle('TRENDS')} {...pullTarget} {...(activeTab === 'TRENDS' ? pullHandlers : {})} className={`absolute inset-0 scroll-pt-[100px] overflow-y-auto no-scrollbar pb-[85px] bg-[#161618] ${activeTab === 'TRENDS' ? 'z-10' : 'z-0 pointer-events-none'}`}>
+                <div ref={trendsScrollRef} style={pullPaneStyle('TRENDS')} {...pullTarget} {...(activeTab === 'TRENDS' ? pullHandlers : {})} className={`absolute inset-0 scroll-pt-[100px] overflow-y-auto no-scrollbar pb-[85px] desk:pr-4 bg-[#161618] desk:bg-transparent column-clear ${activeTab === 'TRENDS' ? 'z-10' : 'z-0 pointer-events-none'}`}>
                     <TrendsPane
                         pulse={networkPulse}
                         isLoading={isFetchingTrends}
@@ -985,15 +1067,18 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                     />
                 </div>
 
-                <div ref={peopleScrollRef} data-people-pane style={pullPaneStyle('PEOPLE')} {...pullTarget} {...(activeTab === 'PEOPLE' ? pullHandlers : {})} className={`absolute inset-0 overflow-y-auto no-scrollbar pb-32 bg-[#050505] ${activeTab === 'PEOPLE' ? 'z-10' : 'z-0 pointer-events-none'}`}>
+                <div ref={peopleScrollRef} data-people-pane style={pullPaneStyle('PEOPLE')} {...pullTarget} {...(activeTab === 'PEOPLE' ? pullHandlers : {})} className={`absolute inset-0 overflow-y-auto no-scrollbar pb-32 desk:pt-1.5 desk:px-3 bg-[#050505] desk:bg-transparent column-clear ${activeTab === 'PEOPLE' ? 'z-10' : 'z-0 pointer-events-none'}`}>
                     <ExplorePeople enabled={!!isOnScreen && isAuthenticated && activeTab === 'PEOPLE'} onUserClick={onUserClick} onOpenPack={onListInfo} />
                 </div>
 
-                {(selectedSearchPost !== null || selectedExploreIndex !== null) && (
-                    <div className="absolute inset-0 z-[200] bg-black animate-slide-up overflow-hidden">
-                        <div className={`absolute top-[7px] left-[60px] z-[210] flex items-center gap-1 pointer-events-auto transition-opacity duration-300 ${isFocusLocked || isFullScreen || isFullScreenHeld ? 'opacity-0 pointer-events-none' : (isDrawerOpen ? OUT_OF_FOCUS_CLASS : 'opacity-100')}`}>
+                {(selectedSearchPost !== null || selectedExploreIndex !== null) && (<OnPage>
+                    <div className="post-tall absolute inset-0 z-[200] bg-black animate-slide-up desk:animate-[desk-in_180ms_ease-out] overflow-hidden">
+                        {(desktop || isColumn) && <PostGlow />}
+                        <div className={`absolute top-[7px] left-[60px] desk:left-3 desk:top-3 z-[210] flex items-center gap-1 pointer-events-auto transition-opacity duration-300 ${isFocusLocked || isFullScreen || isFullScreenHeld ? 'opacity-0 pointer-events-none' : (isDrawerOpen ? OUT_OF_FOCUS_CLASS : 'opacity-100')}`}>
                             <button
                                 onClick={() => {
+                                    // Back to the page it was opened over.
+                                    if (isColumn && goBack()) return;
                                     setSelectedSearchPost(null);
                                     setSelectedExploreIndex(null);
                                 }}
@@ -1005,7 +1090,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
 
                         <div
                             ref={exploreFeedOverlayRef}
-                            className="w-full h-full overflow-y-scroll snap-y snap-mandatory no-scrollbar overscroll-y-contain"
+                            className="relative w-full h-full overflow-y-scroll snap-y snap-mandatory no-scrollbar overscroll-y-contain"
                             style={{ overflowAnchor: 'none', touchAction: 'pan-y' }}
                             onScroll={(e) => {
                                 const el = e.currentTarget;
@@ -1023,26 +1108,27 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                             {viewerPosts.map((post, index) => {
                                 const isVirtualVisible = Math.abs(index - activeExploreViewIndex) <= 2;
                                 if (!isVirtualVisible) {
-                                    return <div key={post.id} className="relative w-full h-full bg-black snap-start snap-stop-always flex-shrink-0" />;
+                                    return <div key={post.id} className="relative w-full h-full bg-black desk:bg-transparent snap-start snap-stop-always flex-shrink-0" />;
                                 }
                                 return (
                                     <FeedItem
                                         key={post.id}
                                         post={post}
-                                        isActive={!!isOnScreen && index === activeExploreViewIndex}
+                                        isActive={!!isPageOnScreen && index === activeExploreViewIndex}
                                         isNearActive={isVirtualVisible}
                                         onUserClick={onUserClick}
+                                        onTagClick={openHashtag}
                                         galleryCounterInHeader
                                     />
                                 );
                             })}
                             {viewerSource === 'search' && searchCursors.posts && (
-                                <div className="w-full h-screen snap-start snap-stop-always flex items-center justify-center bg-black">
+                                <div className="w-full h-screen snap-start snap-stop-always flex items-center justify-center bg-black desk:bg-transparent">
                                     {isLoadingMore.posts ? <Icons.Loader2 className="animate-spin text-white/40" size={28} /> : <div className="w-2 h-2 rounded-full bg-white/10" />}
                                 </div>
                             )}
                             {viewerSource === 'explore' && exploreCursor && !isLoadingExplore && (
-                                <div ref={exploreSentinelRef} className="w-full h-screen snap-start snap-stop-always flex items-center justify-center bg-black">
+                                <div ref={exploreSentinelRef} className="w-full h-screen snap-start snap-stop-always flex items-center justify-center bg-black desk:bg-transparent">
                                     {isExploreLoadingMore
                                         ? <Icons.Loader2 className="animate-spin text-white/40" size={28} />
                                         : <div className="w-2 h-2 rounded-full bg-white/10" />}
@@ -1050,7 +1136,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                             )}
                         </div>
                     </div>
-                )}
+                </OnPage>)}
 
             </div>
         </div>

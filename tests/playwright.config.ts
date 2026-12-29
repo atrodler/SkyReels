@@ -46,9 +46,9 @@ export default defineConfig({
     trace: 'off',
   },
   projects: [
-    { name: 'mobile', testIgnore: /perf\.spec/, use: { viewport: { width: 390, height: 844 }, hasTouch: true } },
+    { name: 'mobile', testIgnore: /(perf|speed)\.spec/, use: { viewport: { width: 390, height: 844 }, hasTouch: true } },
     // How heavy the app is (`npm run perf`); not part of the normal suite.
-    { name: 'perf', testMatch: /perf\.spec/, use: { viewport: { width: 390, height: 844 }, hasTouch: true } },
+    { name: 'perf', testMatch: /(perf|speed)\.spec/, use: { viewport: { width: 390, height: 844 }, hasTouch: true } },
     // Session logic doesn't depend on the screen size: mobile is enough for it.
     { name: 'desktop', testMatch: /visual/, use: { viewport: { width: 1280, height: 800 } } },
     // Chrome on Android: back is answered by a CloseWatcher, not history entries
@@ -60,7 +60,8 @@ export default defineConfig({
   ],
   // Tests the production build: that is what users get.
   webServer: {
-    command: `npm run build && npx vite preview --host 127.0.0.1 --port ${PORT} --strictPort`,
+    // PROFILE=1 (speed.spec.ts): readable function names.
+    command: `npm run build${process.env.PROFILE ? ' -- --minify false' : ''} && npx vite preview --host 127.0.0.1 --port ${PORT} --strictPort`,
     url: `http://127.0.0.1:${PORT}`,
     reuseExistingServer: false,
     timeout: 120_000,

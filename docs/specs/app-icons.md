@@ -9,6 +9,8 @@ The logo, favicon, PWA and Android icons.
 
 Owner 2026-12-06 (`docs/history/design/share/logos-2.png`), all from the login page's cloud (lucide "cloud" path, `CLOUD_PATH`): **main** = blue → violet gradient tile (`#3b82f6` → `#7c3aed`) with the cloud as a white outline (login page, app icon, favicon); for small places **black** / **white** tiles and the **cloud** alone (`currentColor`), each solid or outline (`<AppLogo variant outline />`, `<Cloud />`). The outline gets thicker below 30 px. `scripts/make-icons.mjs` writes `public/favicon.svg`, `icon-192/512` (.png/.webp), `icon-maskable-*`, `apple-touch-icon.png` and the Android launcher icons (adaptive background = the gradient in `drawable/ic_launcher_background.xml`); rerun it after changing the logo, and bump `CACHE_NAME` in `public/sw.js`.
 
+The browser tab's icon on a big screen has a red dot while something is unread: `public/favicon-unread.svg` (the same icon plus the dot; change both).
+
 ## Android themed icons and icon packs (owner 2026-12-13)
 
 The owner wants icon pack apps (e.g. *Icon Pack Studio*) and Android 13+ themed icons to restyle SkyReels like other apps. Those apps restyle the icon's **monochrome layer** (the glyph alone) instead of the full picture.

@@ -214,3 +214,21 @@ test('their top post shows while who liked it is on its way; then the faces take
   await expect(row(page, 'liked-by')).toContainText('Lucia and Mateo');
   await expect(row(page, 'top')).toHaveCount(0);
 });
+
+test('the post waits while the card is open, also after closing what was opened from it', async ({ page }) => {
+  await openCard(page);
+  const post = page.locator('[data-active]').first(), card = page.locator('[data-user-card]');
+  await expect(post).toHaveAttribute('data-paused', 'true');
+  for (const close of ['back', 'Escape', 'outside']) {
+    await card.locator('[data-profile-name-row]').click();
+    const drawer = page.locator('[data-identity-drawer]');
+    await expect(drawer).toBeInViewport();
+    await page.waitForTimeout(500);
+    if (close === 'back') await page.evaluate(() => { const w = window as any; if (w.__skyBack) w.__skyBack(); else history.back(); });
+    else if (close === 'Escape') await page.keyboard.press('Escape');
+    else await page.mouse.click(8, 8);
+    await expect(drawer).toHaveCount(0);
+    await expect(card).toBeInViewport();
+    await expect(post).toHaveAttribute('data-paused', 'true');
+  }
+});

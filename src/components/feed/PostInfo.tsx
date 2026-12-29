@@ -1,3 +1,4 @@
+import { isAutomated, tickOf } from '../../utils/verification';
 import React, { useState, useLayoutEffect } from 'react';
 import { Post, User } from '../../types';
 import { Icons, linkifyText } from '../../constants';
@@ -6,7 +7,7 @@ import { prefetchProfile } from '../../services/atp';
 import { useStoreSetters } from '../../store/useAppStore';
 import UserHandle from '../shared/UserHandle';
 import { QuoteCard, QuoteTargetCard, QuoteChip } from './QuoteCard';
-import { SocialPill } from './SocialPill';
+import { SocialPill, ViewsPill } from './SocialPill';
 import { quotesWordsOnly } from './postLayout';
 
 /**
@@ -21,11 +22,13 @@ export const PostInfo: React.FC<{
     isTextOnly: boolean;
     hidden: boolean;
     bottomOffset: number;
+    /** Mine and with a number from Bluesky, and I didn't turn it off. */
+    showsViews: boolean;
     onUserClick?: (user: User) => void;
     onHandleClick: (handle: string) => void;
     onTagClick: (tag: string) => void;
-}> = ({ post: activePost, isActive, isNearActive, isStoryMode, isTextOnly, hidden: shouldHideOverlay, bottomOffset, onUserClick, onHandleClick, onTagClick }) => {
-    const { setViewingQuotedPost, setIsPaused, setPeopleRequest } = useStoreSetters();
+}> = ({ post: activePost, isActive, isNearActive, isStoryMode, isTextOnly, hidden: shouldHideOverlay, bottomOffset, showsViews, onUserClick, onHandleClick, onTagClick }) => {
+    const { setViewingQuotedPost, setIsPaused, setPeopleRequest, setViewsPost } = useStoreSetters();
     const [isExpanded, setIsExpanded] = useState(false);
     // Another post (a thread's next one): its words start folded again, before it is painted.
     useLayoutEffect(() => { setIsExpanded(false); }, [activePost.id]);
@@ -60,20 +63,26 @@ export const PostInfo: React.FC<{
         : null;
     const openQuoted = (p: Post) => { setViewingQuotedPost(p); setIsPaused(true); };
 
+    const socialPill = social.data
+        ? <SocialPill social={social.data} interactive={!shouldHideOverlay} onOpen={openSocial} />
+        : social.isPending && isActive ? <div className="h-[22px] mt-2" aria-hidden="true" /> : null;
+
     return (
-        <div className={`absolute bottom-0 right-20 left-[13px] flex flex-col justify-end items-start transition-all duration-300 pointer-events-none`} style={{ paddingBottom: `${16 + bottomOffset}px` }}>
+        <div className="absolute bottom-0 right-20 desk:right-3 left-[13px] flex flex-col justify-end items-start transition-all duration-300 pointer-events-none" style={{ paddingBottom: `${16 + bottomOffset}px` }}>
             {repostAbove && (
                 <div data-repost-above="" className="flex items-center gap-1 mb-1.5 ml-12 pl-0.5 max-w-[calc(100%-3rem)] text-[10px] font-bold leading-none text-white/75 drop-shadow-md">
                     <Icons.Repeat2 size={11} className="shrink-0 stroke-[2.6]" /><span className="truncate py-0.5 -my-0.5">@{reposterHandle} reposted</span>
                 </div>
             )}
-            {/* Their card is about to open: what it shows is asked for as the finger goes down (owner 2026-12-22). */}
-            <div onPointerDown={() => { prefetchProfile(activePost.author.id).catch(() => {}); readPostsAhead(activePost.author.id); }} className={`flex items-center space-x-3 mb-2 max-w-full ${shouldHideOverlay ? 'pointer-events-none' : 'pointer-events-auto'}`}>
+            {/* 18 px wider than the words: a long name reaches the action buttons before it shortens (owner 2026-12-27).
+                Their card is about to open: what it shows is asked for as the finger goes down (owner 2026-12-22). */}
+            <div onPointerDown={() => { prefetchProfile(activePost.author.id).catch(() => {}); readPostsAhead(activePost.author.id); }} className={`flex items-center space-x-3 mb-2 max-w-[calc(100%+18px)] desk:max-w-full ${shouldHideOverlay ? 'pointer-events-none' : 'pointer-events-auto'}`}>
                 <img src={activePost.author.avatarUrl} className="shrink-0 w-9 h-9 rounded-full border border-white/20 shadow-lg object-cover bg-black cursor-pointer" alt="User" onClick={(e) => { e.stopPropagation(); onUserClick?.(activePost.author); }} />
                 <div onClick={(e) => { e.stopPropagation(); onUserClick?.(activePost.author); }} className="cursor-pointer flex flex-col items-start min-w-0">
-                    <UserHandle handle={activePost.author.handle} variant="content" timestamp={activePost.createdAt} />
+                    <UserHandle handle={activePost.author.handle} did={activePost.author.id} tick={tickOf(activePost.author)} isBot={isAutomated(activePost.author.id, activePost.author)} variant="content" timestamp={activePost.createdAt} />
+                    {/* As wide as the words, not as the name: 141 px = this line's start and the action buttons' room. */}
                     {subLine && (
-                        <div data-post-subline="" className="flex items-center gap-1 mt-0.5 ml-1 max-w-full min-w-0 text-white/80 drop-shadow-md">
+                        <div data-post-subline="" className="flex items-center gap-1 mt-0.5 ml-1 max-w-[calc(100vw-141px)] desk:max-w-full min-w-0 text-white/80 drop-shadow-md">
                             <Icons.CornerDownRight size={10} className="shrink-0 stroke-[3]" />
                             {subLine}
                         </div>
@@ -93,16 +102,21 @@ export const PostInfo: React.FC<{
 
             <div className={`w-full text-white pr-2 ${shouldHideOverlay ? 'pointer-events-none' : 'pointer-events-auto'}`}>
                 {/* A text-only post's words are in its middle now (TextPostCard), not repeated here. */}
-                {!isTextOnly && <div className={`text-[12.5px] leading-normal transition-all duration-300 font-normal drop-shadow-[0_2px_4px_rgba(0,0,0,1)] ${isExpanded ? '' : 'line-clamp-3'}`} onClick={(e) => { e.stopPropagation(); setIsExpanded(!isExpanded); }}>
+                {!isTextOnly && <div data-post-words={isExpanded || undefined} className={`text-[12.5px] leading-normal transition-all duration-300 font-normal drop-shadow-[0_2px_4px_rgba(0,0,0,1)] ${isExpanded ? 'desk:max-h-[45cqh] desk:overflow-y-auto no-scrollbar' : 'line-clamp-3'}`} onClick={(e) => { e.stopPropagation(); setIsExpanded(!isExpanded); }}>
                     {linkifyText(activePost.text, onHandleClick, activePost.facets, onTagClick)}
-                    {activePost.tags.map(tag => <span key={tag} className="font-medium text-white/80 ml-1.5">#{tag}</span>)}
+                    {activePost.tags.map(tag => <span key={tag} onClick={(e) => { e.stopPropagation(); onTagClick(tag); }} className="font-medium text-white/80 ml-1.5 cursor-pointer">#{tag}</span>)}
                 </div>}
             </div>
             {/* The social pill (owner 2026-12-15, docs/history/design/round-12-15/social-pill.png) in place of "Original Sound":
                 its room is kept while it loads, so the name and text never jump. */}
-            {!isStoryMode && !isTextOnly && (social.data
-                ? <SocialPill social={social.data} interactive={!shouldHideOverlay} onOpen={openSocial} />
-                : social.isPending && isActive ? <div className="h-[22px] mt-2" aria-hidden="true" /> : null)}
+            {!isStoryMode && !isTextOnly && !showsViews && socialPill}
+            {/* My post's views beside it; a text-only post has them alone. They come together: neither moves the other. */}
+            {showsViews && (
+                <div className="flex items-center gap-1.5 max-w-full">
+                    {!isTextOnly && socialPill}
+                    {(isTextOnly || !social.isPending) && <ViewsPill count={activePost.viewsCount!} interactive={!shouldHideOverlay} onOpen={() => setViewsPost(activePost)} />}
+                </div>
+            )}
         </div>
     );
 };

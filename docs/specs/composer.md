@@ -11,7 +11,7 @@ The post composer, opened from the dock's "+" (and "Quote" on a post). Goal (own
 
 Design: `docs/history/design/composer/video-3.png` (round 7; rounds 5–6, `video-1.png` / `video-2.png`, were not chosen). **The composer below stays exactly as it was** (owner 2026-12-15: its details, the two bottom rows and the thread "+" must not change); this screen only comes before it. `src/components/composer/StartScreen.tsx`, `[data-composer-start]`.
 
-- The "+" opens it **at the composer's half height** (owner 2026-12-15; the buttons share the room there — upload 3 parts, the row 2 — up to 200 / 130 px when there is more, so they fit even at the 360 px minimum): **Cancel** top left, **Drafts** top right (the same pills as the composer's header; no Post), a big blue **Upload video or photos** (the phone's gallery: pictures or a video, like the composer's picture button), **Record video** and **Take picture** side by side under it (`capture="environment"`: the camera on a phone, the file picker on a computer), and **Skip to composer** as a button at the bottom right (`[data-start-skip]`).
+- The "+" opens it **at the composer's half height** (owner 2026-12-15; the buttons share the room there — upload 3 parts, the row 2 — up to 200 / 130 px when there is more, so they fit even at the 360 px minimum): **Cancel** top left, **Drafts** top right (the same pills as the composer's header; no Post), a big blue **Upload video or photos** (the phone's gallery: pictures or a video, like the composer's picture button), **Record video** and **Take picture** side by side under it (`capture="environment"`: the camera on a phone, the file picker on a computer), and **Skip to composer** as a button at the bottom right (`[data-start-skip]`). On big screens Record video / Take picture open the computer's camera (`docs/specs/desktop.md`, *The camera*); phones, their own camera app.
 - Skip to composer → the composer, empty, at the same half height and **without the keyboard** (the text box is not focused). Media picked or shot → the composer with it already in (`handleFileSelect`, so Bluesky's rules apply: one video or up to 4 pictures). A draft chosen from Drafts → the composer with the draft. A cancelled picker stays on this screen.
 - It is skipped for a quote and when something is still being written (e.g. after back). Cancel / back / dragging the top bar down close it.
 
@@ -25,6 +25,8 @@ Design: `docs/history/design/composer/video-3.png` (round 7; rounds 5–6, `vide
 - **GIFs (round 3; KLIPY since 2026-12-13):** the GIF button opens the picker: no title (owner 2026-12-13): the search box at the very top says **"Search a GIF from KLIPY"** (`SubDrawer label`, read out only), categories Trending · Happy · LOL · Love · Sad · Wow · Angry · Yes · No · Thank you · Dance · Excited · Hugs · Cats — since 2026-12-20 (owner, option A, `docs/history/design/gif-picker/options-1.png`) shown as 34 px white round icons (trend, smile, laugh, heart, frown, sparkles, angry, thumbs up / down, hand-heart, music, party, hug, cat; the chosen one white with a black icon; each read out by its name), with a 10 px space below them outside the scroller, so scrolled GIFs never touch them, two columns, more load at the end, "Powered by KLIPY". **KLIPY** (`src/services/gifs.ts`): its Tenor-style API `https://api.klipy.com/v2/featured|search?key=…` (`media_formats` mediumgif / tinygif / gifpreview with `dims`, pages by `pos` ← `next`; `registershare` when one is picked). KLIPY's docs can't be read from cloud sessions: the shape comes from Zulip's and Fluxer's KLIPY code; if the real answer differs, check `mapGif`. The owner's key is in the code (`APP_KEY`; a GIF key always ships inside the app, so it isn't secret); `VITE_KLIPY_API_KEY` replaces it. Posted like Bluesky's app posts GIFs: an external link to the .gif file with `?hh=&ww=` (`gifLink`), the still as thumbnail and "Alt: …" as description; a GIF also has ALT. GIF and pictures exclude each other. CSP `connect-src` allows `api.klipy.com` / `*.klipy.com` (the still is fetched to upload it as the thumbnail). The same picker is in the comments drawer (`docs/specs/drawers.md`).
 - **Tools line:** pictures/video (a picture with a play triangle, `ImagePlay`, so it also says "video"; owner 2026-12-15, round 8 "M1") · GIF · emoji · language chip (first language + "+n") · the **number of characters left, always shown** (grey; orange at 20 left; red negative over) left of a ring counting the **300 graphemes** per post.
 - **Bottom line:** who can interact (`[data-interaction-button]`) · **"Labels"** on the right, only with media or a GIF.
+
+**Big screens** (2026-12-27): photos or a video can be dropped over the composer or pasted (`desktop.md`, *Round of the ten ideas*). Its look is the same.
 
 ## Secondary drawers (round 3)
 
@@ -41,7 +43,11 @@ Who can interact, Language, Labels, ALT text, Drafts and GIFs open as **secondar
 
 ## Posting (`createPost` in `src/services/atp.ts`)
 
-Links, @mentions and #tags become real links (`RichText.detectFacets`). A picture that can't be uploaded stops the post with an error in the composer. Bluesky takes pictures of up to 2 MB (the lexicon's `maxSize`): a bigger photo is shrunk to fit before upload (`src/utils/fitImage.ts`); a smaller one is sent untouched. A thread is posted in order, each post a reply to the one before; if one fails, the sent ones leave the composer and the rest stay. Options: `langs`, `labels`, `external` (GIF), `interaction` (first post only).
+"Post with #hashtag" (a hashtag's menu, owner 2026-12-25) opens the composer in text mode with the hashtag already written (`initialText`); nothing else in the composer changes.
+
+Big screens only (owner 2026-12-26): a small button beside Cancel turns the composer into a column at the right and back (`docs/specs/desktop.md`, *Side mode*). Nothing else in it changes; on phones the button doesn't exist.
+
+Links, @mentions and #tags become real links (`RichText.detectFacets`). A picture that can't be uploaded stops the post with an error in the composer. Bluesky takes pictures of up to 2 MB (the lexicon's `maxSize`): a bigger photo is shrunk to fit before upload (`src/utils/fitImage.ts`); a smaller one is not compressed again. **The photo's hidden data never goes out** (2026-12-27: where it was taken, camera, dates, a moving photo's video): Bluesky keeps the file as sent and anyone can download it. `src/utils/photoMetadata.ts` cuts it from JPEG, PNG and WebP files without touching the picture, its colours or which way up it goes; other kinds are redrawn as JPEG; GIFs stay as they are. A thread is posted in order, each post a reply to the one before; if one fails, the sent ones leave the composer and the rest stay. Options: `langs`, `labels`, `external` (GIF), `interaction` (first post only).
 
 <!-- behaviour-checklist:start -->
 ## Behaviour checklist
@@ -64,6 +70,7 @@ What the automated tests check for this part of the app, one line per test (`tes
 - The expanded composer ends just under the top pill
 - With the keyboard open, the top and bottom bars stay in view; only the posts scroll
 - A big photo is made to fit Bluesky's 2 MB; a small picture is sent as it is
+- A small photo is posted without its hidden data (place, camera)
 - The first screen: Cancel and Drafts on top, three ways to add media, Skip to composer bottom right
 - Cancel on the first screen closes it; the next time it starts there again
 - A video from the first screen lands in the composer with its length; over 3 minutes it turns red

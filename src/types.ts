@@ -1,3 +1,4 @@
+import type { Tick } from './utils/verification';
 import type { AppBskyActorDefs, AppBskyFeedDefs, AppBskyGraphDefs, AppBskyNotificationListNotifications, AppBskyRichtextFacet, ComAtprotoLabelDefs } from '@atproto/api';
 
 
@@ -17,6 +18,8 @@ export interface User {
   cannotMessage?: boolean; // New property to control Message button visibility
   /** Who may message them (their chat declaration): 'all', 'following' (people they follow) or 'none'. */
   chatAllowIncoming?: string;
+  /** Who can add them to a group chat; with none set, the same people who can write to them. */
+  chatAllowGroups?: string;
   viewer?: {
     following?: string; // URI of the follow record if the current user follows this person
     followedBy?: string;
@@ -30,6 +33,8 @@ export interface User {
     knownFollowers?: { count: number; followers: AppBskyActorDefs.ProfileViewBasic[] };
   };
   labels?: ComAtprotoLabelDefs.Label[];
+  /** Who verified them, as Bluesky answers it (`tickOf` in src/utils/verification.ts). */
+  verification?: AppBskyActorDefs.VerificationState;
   /** When the account was made (ISO). */
   createdAt?: string;
   /** Bluesky answered that the account is turned off by its owner ('deactivated') or taken down by moderation
@@ -62,6 +67,8 @@ export interface Feed {
   creatorHandle?: string;
   creatorDid?: string;
   creatorName?: string;
+  creatorTick?: Tick;
+  creatorIsBot?: boolean;
   creatorAvatar?: string;
   likeCount?: number;
   subscribers?: string;
@@ -126,6 +133,8 @@ export interface Post {
   likesCount: number;
   commentsCount: number;
   sharesCount: number; // Reposts
+  /** Bluesky's estimate of how many times it was seen: sent only to the post's author, and only for newer posts. */
+  viewsCount?: number;
   createdAt: string;
   isLiked: boolean;
   likeUri?: string; // URI of the like record if liked by viewer
@@ -256,6 +265,8 @@ export interface ChatMessage {
   text: string;
   sender: {
     did: string;
+    /** Who wrote it, when Bluesky says (always in a group). */
+    user?: User;
   };
   sentAt: string;
   isSelf?: boolean; // Helper for UI
@@ -266,11 +277,54 @@ export interface ChatMessage {
   /** A shared post (record embed), shown as a mini reel. */
   post?: Post;
   deleted?: boolean;
+  /** Not a message but something that happened in a group ("Mateo added Sofi"). */
+  notice?: ChatNoticeKind;
+  /** The message this one answers. */
+  replyTo?: { text: string; name?: string; user?: User };
 }
+export type ChatNoticeKind = 'joined' | 'left' | 'renamed' | 'closed' | 'opened' | 'link' | 'other';
+
+/** The link anyone can use to come into a group. */
+export interface GroupLink {
+  code: string;
+  enabled: boolean;
+  /** The owner approves each person. */
+  requireApproval: boolean;
+  /** Only people the owner follows. */
+  followedOnly: boolean;
+}
+
+/** What a group chat has and a chat with one person doesn't (docs/specs/messages.md, *Group chats*). */
+export interface GroupInfo {
+  name: string;
+  memberCount: number;
+  memberLimit: number;
+  createdAt: string;
+  /** Closed: nobody can write. `ended` = closed for good. */
+  closed: boolean;
+  ended: boolean;
+  /** Closed by the moderators: the owner can't open it. */
+  closedByModerators: boolean;
+  /** I am its owner. */
+  mine: boolean;
+  owner?: User;
+  /** Some of its people, without me (Bluesky sends only a few): its picture. */
+  people: User[];
+  /** Who added me. */
+  addedBy?: User;
+  link?: GroupLink;
+  /** People waiting to come in (only the owner sees it; 21 = more than 20). */
+  joinRequests: number;
+}
+export interface GroupMember { user: User; isOwner: boolean; addedBy?: User }
 
 export interface Conversation {
   id: string;
+  /** The other person. In a group, a stand-in with the group's name whose id is no account's. */
   peer: User;
+  group?: GroupInfo;
+  /** In a group: who wrote the last message. */
+  lastMessageBy?: string;
   lastMessage: string;
   lastMessageAt: string;
   unreadCount: number;

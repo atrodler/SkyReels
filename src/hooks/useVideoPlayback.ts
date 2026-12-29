@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import type Hls from 'hls.js';
 import { loadHls } from '../utils/loadHls';
+import { useVolume } from '../utils/volume';
 import { watchEndStall } from '../utils/endStall';
 
 interface UseVideoPlaybackOptions {
@@ -161,6 +162,9 @@ export const useVideoPlayback = ({
         video.defaultPlaybackRate = playbackRate;
         video.playbackRate = playbackRate;
     }, [playbackRate, videoUrl, sourceKey, shouldRenderVideo]);
+
+    const volume = useVolume();
+    useEffect(() => { if (videoRef.current) videoRef.current.volume = volume; }, [volume, videoUrl, sourceKey, shouldRenderVideo]);
 
     useEffect(() => { applyQuality(hlsRef.current, quality); }, [quality]);
 

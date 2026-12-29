@@ -17,7 +17,9 @@ How the code is built (stack, folders, data flow, services, hooks) is in [`DOCUM
 | [`messages.md`](messages.md) | Conversation list, chat, the long-press menu, requests, New message |
 | [`profile.md`](profile.md) | Profile card, full profile, tabs, ⋯ menu, Followers / Following, deactivated / blocked / muted profiles |
 | [`navigation.md`](navigation.md) | Back, side swipes, the dock, the top controls, side menu and accounts, notifications, pull to refresh, text notices |
+| [`desktop.md`](desktop.md) | Big screens (tablets, notebooks, PCs): the menu always in sight, the post as a card, panels at the sides, keyboard and mouse wheel |
 | [`settings.md`](settings.md) | Settings: Bluesky preferences, moderation, device settings, the account itself |
+| [`bluesky-platform.md`](bluesky-platform.md) | What Bluesky's official docs say about its services: addresses, limits, recommendations, and what the app follows |
 | [`app-icons.md`](app-icons.md) | The logo, favicon, PWA and Android icons |
 
 ## How a spec is written
@@ -44,4 +46,5 @@ Some tests cover the whole app and belong to no single spec:
 | `newversion.spec.ts` | A part of the app that is gone after an update reloads the page by itself, once; never a reload loop |
 | `serviceworker.spec.ts` | After an update a file whose name stays the same (fonts.css) comes new from the server; offline, the kept copy |
 | `perf.spec.ts` | How heavy the app is (download size, memory), against budgets |
+| `speed.spec.ts` | How much work each gesture costs (`npm run speed`) |
 | `tests/unit/` | Pure functions: account access per sign-in kind, feed rules, notification groups, and others |

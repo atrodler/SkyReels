@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import type { RefObject } from 'react';
+import { isDesktop } from '../utils/desktop';
 
 /** Touches that start here never move the sheet (inputs, reorder handles...). */
 const IGNORED = '.no-drag, [data-no-sheet-drag], input, textarea, select';
@@ -34,6 +35,7 @@ export const scrollersBetween = (target: Element, sheet: HTMLElement) => {
  *
  * The sheet is moved with an inline `transform`; when released it slides back
  * up, or slides out and `onClose` is called. Its own classes do the opening.
+ * Not on big screens, where it is in the middle of the window (`.sheet`, src/index.css).
  */
 export const useSheetDrag = (
     sheetRef: RefObject<HTMLElement | null>,
@@ -65,6 +67,7 @@ export const useSheetDrag = (
         };
 
         const onTouchStart = (e: TouchEvent) => {
+            if (isDesktop()) return;
             if (e.touches.length > 1) { if (touch) release(e, true); return; }
             const target = e.target as Element;
             if (target.closest(IGNORED)) return;

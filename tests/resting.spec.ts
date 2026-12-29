@@ -1,0 +1,50 @@
+import { test, expect, type Page } from '@playwright/test';
+import { mockBluesky } from './mockBluesky';
+
+/** The pages that aren't on screen cost nothing (src/hooks/useRestingAnimations.ts, src/hooks/useLaterPages.ts). */
+
+/** The endless animations at work, in the pages that rest and in the one on screen. */
+const moving = (page: Page) => page.evaluate(() => {
+  const running = [...document.querySelectorAll('[data-pages] > *')].map((p) => p.getAnimations({ subtree: true }).filter((a) => a.playState === 'running').length);
+  const resting = [...document.querySelectorAll<HTMLElement>('[data-pages] > *')].map((p) => p.inert);
+  return { resting: running.filter((_, i) => resting[i]).reduce((a, b) => a + b, 0), shown: running.filter((_, i) => !resting[i]).reduce((a, b) => a + b, 0), pages: resting };
+});
+const dock = (page: Page, n: number) => page.locator('div[class*="z-[66]"] button').nth(n);
+
+test('nothing moves in a page that is not on screen, and it moves again when it is back', async ({ page }) => {
+  await mockBluesky(page, { runningClock: true });
+  // Discover's list never arrives: its placeholders go on.
+  await page.route(/app\.bsky\.(feed\.getFeed|unspecced)/, (r) => r.request().url().includes('unspecced') ? new Promise(() => {}) : r.fallback());
+  await page.goto('/');
+  await expect(page.locator('[data-active]').first()).toBeVisible();
+  await expect.poll(() => moving(page), { timeout: 15_000 }).toMatchObject({ resting: 0, pages: [false, true, true, true] });
+  for (const [button, shown] of [[1, 1], [3, 2], [4, 3], [0, 0]]) {
+    await dock(page, button).click();
+    await expect.poll(async () => (await moving(page)).pages.indexOf(false)).toBe(shown);
+    await expect.poll(async () => (await moving(page)).resting, { timeout: 10_000 }).toBe(0);
+    if (shown === 0) await expect.poll(async () => (await moving(page)).shown).toBeGreaterThan(0);
+  }
+});
+
+test('an endless animation stopped with its page goes on with it', async ({ page }) => {
+  await mockBluesky(page, { runningClock: true });
+  await page.goto('/');
+  await expect(page.locator('[data-active]').first()).toBeVisible();
+  await dock(page, 4).click();
+  await page.evaluate(() => { const dot = document.createElement('i'); dot.className = 'animate-pulse'; dot.id = 'dot'; document.querySelectorAll('[data-pages] > *')[3].append(dot); });
+  const state = () => page.evaluate(() => document.getElementById('dot')!.getAnimations().map((a) => a.playState).join());
+  await expect.poll(state).toBe('running');
+  await dock(page, 0).click();
+  await expect.poll(state, { timeout: 10_000 }).toBe('');
+  await dock(page, 4).click();
+  await expect.poll(state).toBe('running');
+});
+
+test('a page chosen while the app is still starting is there at once', async ({ page }) => {
+  await mockBluesky(page, { runningClock: true });
+  // The first post never arrives.
+  await page.route(/app\.bsky\.feed\.(getFeed|getTimeline)\b/, () => new Promise(() => {}));
+  await page.goto('/');
+  await dock(page, 4).click();
+  await expect(page.locator('[data-profile-tab-content]').first()).toBeVisible({ timeout: 5000 });
+});

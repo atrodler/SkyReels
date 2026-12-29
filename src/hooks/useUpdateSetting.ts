@@ -1,6 +1,7 @@
 import { accountLocal } from '../utils/accountStorage';
 import { HIDE_TEXT_ONLY_STORAGE_KEY, useStoreSetters } from '../store/useAppStore';
 import { type DeviceSettings } from '../utils/deviceSettings';
+import { staysBeside } from '../utils/sideMode';
 import { applyContentLanguages } from '../services/atp';
 
 /** Settings that belong to this app (everything else in Settings is stored
@@ -22,11 +23,11 @@ export function useUpdateSetting() {
                 return;
             }
             case 'editProfile':
-                setIsSettingsOpen(false);
+                if (!staysBeside('settings')) setIsSettingsOpen(false);
                 setIsEditProfileOpen(true);
                 return;
             case 'manageFeeds':
-                setIsSettingsOpen(false);
+                if (!staysBeside('settings')) setIsSettingsOpen(false);
                 setIsManageFeedsOpen(true);
                 return;
         }

@@ -20,6 +20,8 @@ How you move around the app: back, side swipes, the dock, the top controls (menu
 - **The exit warning expires** after a moment; the page is protected again, and navigating still works normally after it.
 - Don't call `history.pushState`/`history.back` elsewhere. Covered by `tests/back.spec.ts`, except the phone's real button/gesture, which must be checked by hand.
 
+**Addresses** (2026-12-27): `setAddress` in `backNavigation.ts` writes the open post's or profile's address on the current entry (big screens); one typed in the bar is taken off the history and opened as a step of the app. Details in `desktop.md`, *Round of the ten ideas*.
+
 ## Horizontal swipes
 
 **Horizontal swipes** (`src/hooks/useTabSwipe.ts`, wired in `src/App.tsx`) move **only between the tabs of the page on screen**, never between pages (owner, 2026-12-06: Home → last profile tab took 11 swipes; pages change with the dock): Explore → Feeds → Trends, Messages All → Unread → Requests, Profile Posts → Replies → Media → Feeds → Lists (via `ProfileTab`'s `swipeRef`: only one tab's content exists, so it slides out and the next slides in). Past the first tab the side menu opens, past the last one the notifications panel; Home has no tabs, so right = menu, left = notifications. Each page's `subTabMover` returns a mover, `'edge'` (no tab that way → the panel) or null (swipes off there, e.g. a post viewer or the Messages search is open). The browser can't do it alone (the feed takes every touch with `touch-action: none`, and the Search sections and the menu are not pager pages), so the hook follows the finger and a "mover" settles it: the Search sections (`SearchTab.subTabMover`, panes slide with the CSS `translate` property), the Messages/Profile content, or the side menu / notifications panel (`panelMover`). It sets `touch-action: pan-y` on everything inside the pager except horizontal strips (`.overflow-x-auto/-scroll`), which keep their own swipe, as do `[data-no-tab-swipe]` (multi-photo galleries) and `IGNORED` elements. In an open chat there are no tabs, so a swipe opens the menu / notifications — only while Messages is the page on screen: a chat stays open behind when the dock goes to another page, and it used to take that page's swipes too (owner 2026-12-17: the profile's tabs stopped changing and the menu / notifications opened instead, until the app restarted; `messages.spec.ts` "does not take the swipes of another page"). Off in focus mode and with the menu/notifications open; even then the pager keeps `touch-action: pan-y`, so the browser never pans it to another page by itself. **The pager is `overflow-x-hidden`** (owner 2026-12-07: a swipe sometimes still changed page): a finger or a sideways wheel can't scroll it, only the app (`scrollLeft` in `scrollToPage`). Before, a sideways swipe on a strip that couldn't scroll (e.g. Explore's topic bar) was passed on by the browser to the pager (`tabswipe.spec.ts` "never moves to another page"). Covered by `tests/tabswipe.spec.ts` (+ the chat case in `messages.spec.ts`).
@@ -76,6 +78,20 @@ Design: `docs/history/design/notifications/options-5.png` (rounds 1–5 in the s
 - **Room in Messages and Profile, like Feeds / Trends** (owner 2026-12-10, after first trying dots behind a see-through header, which still looked too short): the gap opens from the screen's top under the header, so the moving layer's rounded edge keeps the header's height (52 px) of room above the first item, as Feeds' pane does with its top padding. Profile: indicator at `top=0` below the sticky toolbar (`z-[100]` < `z-[160]`); Messages: `top={-52}` below its header buttons (`z-20` < `z-30`); both `pillFrom={52}`. (`rest` — dots behind a header band — is still supported but unused.)
 - **Shadow 2:** the content's edge casts a soft shadow up onto the dots plus a thin light line (`data-refresh-edge`), besides the round corners.
 - **The pill:** a 36 px round pill, the same colours all along: a blue ring that fills with the pull; full (letting go refreshes) the refresh sign fades in inside it; refreshing, a spinning arc. It comes out from under the header line (`pillFrom`, 52 on Home / Explore / search) and quickly (first 36 px of pull) settles in the middle of the gap, drawn above the content so nothing covers it (`data-refresh-pill` = pulling / ready / refreshing). The state words stay as screen-reader text.
+
+## Pages that aren't on screen (2026-12-28, phones and big screens)
+
+The four pages stay made, but only the one on screen may cost anything (owner: "que no se sienta pesada", losing no function, animation or effect).
+
+- **They rest**: `content-visibility: hidden` + `inert` (`offScreen`, `RESTING_PAGE` in `App.tsx`). A page that is a column on big screens doesn't.
+- **Their animations stop** (`src/hooks/useRestingAnimations.ts`) and go on when the page is back. One spinner out of sight, even paused, made the browser work 60 times a second on the page on screen. Now Home at rest costs nothing: measure with `npm run speed` (*idle*).
+- **Discover, Messages and Profile are made after the first post** (`src/hooks/useLaterPages.ts`): one at a time, in free moments; at once if one is chosen before. Their code is still downloaded at start.
+- In a test, a text of a resting page is not visible any more: `getByText(x).filter({ visible: true }).first()`.
+- The emoji drawer opens with its first two categories and fills the others right after, on phones too (`EmojiDrawer.tsx`; the space of each is kept, so nothing moves).
+
+## The Android app's start (2026-12-28)
+
+The Android app opens with a splash, a black page over everything, that the app itself takes away (`hideSplash`, `src/hooks/useHomeFeed.ts`) when there is something to see: the login page, the feed's first posts, or that the feed has none or failed. As a safety net it goes by itself after 5 s (`launchAutoHide` / `launchShowDuration` in `capacitor.config.ts`). Before, only the first posts took it away: the owner's first APK, with no account signed in, stayed black forever. Tested with Capacitor's own bridge script and a stand-in for the phone's side, not on a real Android.
 
 ## Text notices (owner 2026-12-13, design "N2", `docs/history/design/toasts/options-1.png`, smaller)
 
@@ -191,6 +207,15 @@ What the automated tests check for this part of the app, one line per test (`tes
 - Two replies to my deleted reply: a row each (replies never group)
 - The post’s ← arrow goes back like the system back: to the notifications, not the profile
 - Times: on the line above each row — days, weeks, months, then "Feb 2024"
+
+**`androidstart.spec.ts`**
+- The Android app shows the login page on a new install: the splash goes with no account
+- With an account, the splash goes with the first posts, and also when the feed fails
+
+**`resting.spec.ts`**
+- Nothing moves in a page that is not on screen, and it moves again when it is back
+- An endless animation stopped with its page goes on with it
+- A page chosen while the app is still starting is there at once
 
 **`session.spec.ts`**
 

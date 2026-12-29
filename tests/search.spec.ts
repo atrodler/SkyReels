@@ -95,7 +95,7 @@ test('a tag search, a person opened from the search, removing and clearing the h
   await expect(page.locator('[data-search-results]')).toBeVisible();
   await box(page).fill('bob');
   await page.locator('[data-suggested-user]').filter({ hasText: 'Bob Mock' }).click();
-  await expect(page.getByText(BOB.handle).first()).toBeVisible();
+  await expect(page.getByText(BOB.handle).filter({ visible: true }).first()).toBeVisible();
   await back(page);
   await box(page).fill('');
   const entries = page.locator('[data-history-entry]');
@@ -166,7 +166,7 @@ test('a post found opens in Search and scrolls to the next posts; back returns t
   await expect(page.locator('[data-search-tile]').first()).toBeVisible();
 });
 
-test('links, @handles and #tags in a found post are coloured; a #tag searches it', async ({ page }) => {
+test('links, @handles and #tags in a found post are coloured; a #tag opens its menu', async ({ page }) => {
   await openSearch(page);
   await page.route(/app\.bsky\.feed\.searchPosts/, async (route) => {
     if (route.request().method() === 'OPTIONS') return route.fallback();
@@ -178,6 +178,7 @@ test('links, @handles and #tags in a found post are coloured; a #tag searches it
   await expect(card.locator('[data-post-text] .text-blue-400')).toHaveCount(3);
   await expect(card.locator('[data-username-pill]')).toContainText('bob.mock.test'); // the author, as the app's username pill
   await card.getByText('#sunset').click();
+  await page.locator('[data-hashtag-row="posts"]').click();
   await expect(box(page)).toHaveValue('#sunset');
 });
 

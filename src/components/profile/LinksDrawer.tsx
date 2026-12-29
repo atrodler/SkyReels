@@ -128,7 +128,7 @@ const LinksDrawer: React.FC<LinksDrawerProps> = ({ isOpen, onClose, user, onHand
     if (!isRendered) return null;
 
     return (
-        <div className="absolute inset-0 z-[940] flex items-end justify-center pointer-events-none">
+        <div className="sheet-place absolute inset-0 z-[940] flex items-end justify-center pointer-events-none">
             <div
                 className={`absolute inset-0 bg-black/60 backdrop-blur-sm pointer-events-auto transition-opacity ease-[cubic-bezier(0.32,0.72,0,1)] ${isAnimating ? 'opacity-100' : 'opacity-0'}`}
                 onClick={onClose}
@@ -138,12 +138,12 @@ const LinksDrawer: React.FC<LinksDrawerProps> = ({ isOpen, onClose, user, onHand
                 data-links-drawer
                 data-expanded={expanded || undefined}
                 style={expanded ? { height: SHEET_FULL_HEIGHT } : undefined}
-                className={`w-full md:max-w-md flex flex-col bg-[#121212]/80 backdrop-blur-xl border-t border-white/10 rounded-t-[30px] px-6 pb-10 pointer-events-auto transform transition-transform duration-[400ms] ease-[cubic-bezier(0.32,0.72,0,1)] shadow-2xl ${isAnimating ? 'translate-y-0' : 'translate-y-full'}`}
+                className={`sheet w-full md:max-w-md flex flex-col bg-[#121212]/80 backdrop-blur-xl border-t border-white/10 rounded-t-[30px] px-6 pb-10 desk:pb-4 pointer-events-auto transform transition-transform duration-[400ms] ease-[cubic-bezier(0.32,0.72,0,1)] shadow-2xl ${isAnimating ? 'translate-y-0' : 'translate-y-full'}`}
             >
                 {/* The top: dragging it up stretches the sheet, down shrinks or closes it. A thin top with the handle close
                     to the edge, as the Share drawer (owner 2026-12-20), so the list gets the room. */}
                 <div data-sheet-top className="shrink-0 pt-3 pb-3 -mx-6 px-6 cursor-grab">
-                    <div className="w-10 h-1 bg-white/20 rounded-full mx-auto" />
+                    <div className="sheet-grip w-10 h-1 bg-white/20 rounded-full mx-auto" />
                 </div>
                 {profile.length + pinned.length + fromPosts.length === 0 ? (
                     <div className="py-10 text-center text-gray-500 font-bold uppercase tracking-widest text-xs">No links or mentions</div>

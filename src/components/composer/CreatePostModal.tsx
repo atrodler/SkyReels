@@ -10,6 +10,9 @@ import { LANGUAGES, languageName, readDeviceSettings } from '../../utils/deviceS
 import { readDrafts, saveDraft, deleteDraft, type Draft, type DraftPost } from '../../utils/drafts';
 import { lazyOnOpen } from '../../utils/lazyOnOpen';
 const EmojiDrawer = lazyOnOpen(() => import('../drawers/EmojiDrawer'));
+import { useSideMode } from '../../utils/sideMode';
+import { DropArea } from '../desktop/DropArea';
+import SideModeButton from '../shared/SideModeButton';
 import SubDrawer, { Group, GroupTitle } from './SubDrawer';
 import CropEditor from './CropEditor';
 import GifPicker from './GifPicker';
@@ -22,6 +25,8 @@ interface CreatePostModalProps {
     onClose: () => void;
     currentUser?: User | null;
     quotedPost?: Post | null;
+    /** Words already written when it opens ("Post with #hashtag"). */
+    initialText?: string;
 }
 
 /** Bluesky's limit: 300 characters (graphemes: an emoji counts as one) per post. */
@@ -127,7 +132,7 @@ type PanelId = '' | 'interaction' | 'labels' | 'language' | 'drafts' | 'alt' | '
 /** The header buttons' common shape: Post's pill (32 px tall, 14 px bold). */
 const HEADER_PILL = 'h-8 px-4 rounded-full text-[14px] font-bold flex items-center gap-1.5 whitespace-nowrap transition-all active:scale-95';
 
-const CreatePostModal: React.FC<CreatePostModalProps> = ({ isOpen, onClose, currentUser, quotedPost }) => {
+const CreatePostModal: React.FC<CreatePostModalProps> = ({ isOpen, onClose, currentUser, quotedPost, initialText = '' }) => {
     const [posts, setPosts] = useState<ComposerPost[]>(() => [newPost()]);
     const [active, setActive] = useState(0);
     const [isPosting, setIsPosting] = useState(false);
@@ -234,7 +239,13 @@ const CreatePostModal: React.FC<CreatePostModalProps> = ({ isOpen, onClose, curr
     }, [panel === 'confirm']);
 
     // A new post starts on the first screen; a quote, or a post still being written, goes straight to the composer.
-    useEffect(() => { if (isOpen) setShowStart(!quotedPost && !hasContent); }, [isOpen]);
+    useEffect(() => { if (isOpen) setShowStart(!quotedPost && !hasContent && !initialText); }, [isOpen]);
+    // "Post with #hashtag" (owner 2026-12-25): straight to the composer with it written, after what was there.
+    useEffect(() => {
+        if (!isOpen || !initialText) return;
+        setPosts((ps) => ps.map((p, i) => (i !== active || p.text.split(/\s+/).includes(initialText) ? p
+            : { ...p, text: `${p.text.trim() ? `${p.text.trimEnd()} ` : ''}${initialText} ` })));
+    }, [isOpen, initialText]);
     // Media picked (or a draft loaded) from the first screen: on to the composer, with it already in.
     useEffect(() => { if (showStart && hasContent) setShowStart(false); }, [hasContent]);
     // Straight to the composer, at its usual half height and without the keyboard (owner 2026-12-15).
@@ -311,8 +322,8 @@ const CreatePostModal: React.FC<CreatePostModalProps> = ({ isOpen, onClose, curr
         setDrafts(await readDrafts());
     };
 
-    const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
-        const picked = e.target.files ? Array.from(e.target.files) as File[] : [];
+    const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement> | File | File[]) => {
+        const picked = e instanceof File ? [e] : Array.isArray(e) ? e : e.target.files ? Array.from(e.target.files) as File[] : [];
         if (fileInputRef.current) fileInputRef.current.value = ''; // the same file can be picked again
         if (!picked.length) return;
         const video = picked.find((f) => isVideo(f));
@@ -485,6 +496,11 @@ const CreatePostModal: React.FC<CreatePostModalProps> = ({ isOpen, onClose, curr
         if (myLists === null) getMyLists().then(setMyLists).catch(() => setMyLists([]));
     };
 
+    // Big screens: a column beside the page (docs/specs/desktop.md); its place is CSS (`[data-side-panel]`, src/index.css).
+    const side = useSideMode('composer');
+    // Beside the page a post can be quoted while it is on its first screen.
+    useEffect(() => { if (isOpen && quotedPost) setShowStart(false); }, [quotedPost]);
+
     if (!isRendered) return null;
 
     const avatar = (dim = false) => <img src={user.avatarUrl} className={`w-10 h-10 rounded-full border border-white/20 object-cover flex-shrink-0 bg-zinc-800 ${dim ? 'opacity-60' : ''}`} alt="" />;
@@ -535,9 +551,10 @@ const CreatePostModal: React.FC<CreatePostModalProps> = ({ isOpen, onClose, curr
     );
 
     return (
-        <div className="absolute inset-0 z-[150] flex flex-col justify-end items-center pointer-events-none" style={{ paddingBottom: keyboard }}>
+        <div data-side-panel={side ? 'composer' : undefined} className="sheet-place absolute inset-0 z-[150] flex flex-col justify-end items-center pointer-events-none" style={{ paddingBottom: keyboard }}>
             {/* Backdrop */}
             <div
+                data-sheet-backdrop
                 className={`absolute inset-0 bg-black/20 backdrop-blur-[2px] pointer-events-auto transition-opacity duration-[400ms] ease-[cubic-bezier(0.32,0.72,0,1)] ${isAnimating ? 'opacity-100' : 'opacity-0'}`}
                 onClick={handleCancel}
             />
@@ -545,9 +562,11 @@ const CreatePostModal: React.FC<CreatePostModalProps> = ({ isOpen, onClose, curr
             {/* Bottom Sheet - Apple Liquid Glass Style */}
             <div
                 data-composer
-                className={`w-full md:max-w-md bg-zinc-900/50 backdrop-blur-3xl saturate-150 rounded-t-[35px] border-t border-white/20 shadow-[0_-10px_40px_rgba(0,0,0,0.5),inset_0_1px_0_0_rgba(255,255,255,0.15)] pointer-events-auto relative flex flex-col transform transition-[transform,height] duration-[400ms] ease-[cubic-bezier(0.32,0.72,0,1)] will-change-transform ${isAnimating ? 'translate-y-0' : 'translate-y-full'} overflow-hidden`}
+                data-side-sheet
+                className={`sheet w-full md:max-w-md bg-zinc-900/50 backdrop-blur-3xl saturate-150 rounded-t-[35px] border-t border-white/20 shadow-[0_-10px_40px_rgba(0,0,0,0.5),inset_0_1px_0_0_rgba(255,255,255,0.15)] pointer-events-auto relative flex flex-col transform transition-[transform,height] duration-[400ms] ease-[cubic-bezier(0.32,0.72,0,1)] will-change-transform ${isAnimating ? 'translate-y-0' : 'translate-y-full'} overflow-hidden`}
                 style={{ height: sheetHeight }}
             >
+                <DropArea onFiles={handleFileSelect} />
                 {showStart ? (
                     <StartScreen pill={HEADER_PILL} onCancel={handleCancel} onDrafts={openDrafts} onPick={handleFileSelect} onSkip={skipToText} />
                 ) : <>
@@ -561,15 +580,16 @@ const CreatePostModal: React.FC<CreatePostModalProps> = ({ isOpen, onClose, curr
                     <button
                         onClick={() => setIsExpanded(!isExpanded)}
                         aria-label={isExpanded ? 'Make smaller' : 'Full screen'}
-                        className="absolute top-0 left-1/2 -translate-x-1/2 w-16 h-4 flex justify-center pt-1.5"
+                        className="sheet-grip absolute top-0 left-1/2 -translate-x-1/2 w-16 h-4 flex justify-center pt-1.5"
                         data-composer-grabber
                     >
-                        <span className="w-9 h-1 rounded-full bg-white/25" />
+                        <span className="sheet-grip w-9 h-1 rounded-full bg-white/25" />
                     </button>
                     {/* The three header buttons share one pill shape (owner 2026-12-13, docs/history/design/composer/options-4.png "B"):
                         Cancel tinted red, Drafts tinted white, Post solid white; no icons. Same 32 px height; Post has
                         no glow and the tinted ones a clear border, so they also look the same size (owner 2026-12-13). */}
                     <button onClick={handleCancel} className={`${HEADER_PILL} bg-red-500/15 border border-red-400/60 text-red-300 hover:bg-red-500/25`} data-cancel-button>Cancel</button>
+                    <SideModeButton id="composer" className="ml-2 mr-auto" />
                     <div className="flex items-center gap-2">
                         <button
                             onClick={openDrafts}

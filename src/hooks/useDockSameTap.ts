@@ -1,3 +1,4 @@
+import { staysBeside } from '../utils/sideMode';
 import { useState, useEffect, useRef, type RefObject } from 'react';
 import { useAppStore } from '../store/useAppStore';
 import { createDockTap, type DockLevels } from '../utils/dockTap';
@@ -58,24 +59,24 @@ export function useDockSameTap(p: {
     };
 
     return (index: number) => {
-        // 1. Close any open global drawers/modals first
+        // 1. Close any open global drawers/modals first (not a big screen's columns)
         if (isMenuOpen) { setIsMenuOpen(false); return; }
         if (isNotifDetailsOpen) { setIsNotifDetailsOpen(false); return; }
-        if (isNotificationsOpen) { setIsNotificationsOpen(false); return; }
+        if (isNotificationsOpen && !staysBeside('notifications')) { setIsNotificationsOpen(false); return; }
         if (isFollowsDrawerOpen) { setIsFollowsDrawerOpen(false); return; }
         if (isProfileMenuOpen) { setIsProfileMenuOpen(false); return; }
         if (isShareDrawerOpen) { setShareDrawerOpen(false); return; }
-        if (isCommentDrawerOpen) { setCommentDrawerOpen(false); return; }
+        if (isCommentDrawerOpen && !staysBeside('comments')) { setCommentDrawerOpen(false); return; }
         if (isContextMenuOpen) { setContextMenuOpen(false); return; }
         if (isLinksDrawerOpen) { setIsLinksDrawerOpen(false); return; }
         if (isEditProfileOpen) { setIsEditProfileOpen(false); return; }
         if (isIdentityDetailsOpen) { setIsIdentityDetailsOpen(false); return; }
-        if (isLibraryDrawerOpen) { setIsLibraryDrawerOpen(false); return; }
+        if (isLibraryDrawerOpen && !staysBeside('library')) { setIsLibraryDrawerOpen(false); return; }
         if (isExploreTopicsOpen) { setIsExploreTopicsOpen(false); return; }
         if (isFeedsTopicsOpen) { setIsFeedsTopicsOpen(false); return; }
-        if (isManageFeedsOpen) { setIsManageFeedsOpen(false); return; }
-        if (isSettingsOpen) { setIsSettingsOpen(false); return; }
-        if (isCreateModalOpen) { setCreateModalOpen(false); return; }
+        if (isManageFeedsOpen && !staysBeside('myfeeds')) { setIsManageFeedsOpen(false); return; }
+        if (isSettingsOpen && !staysBeside('settings')) { setIsSettingsOpen(false); return; }
+        if (isCreateModalOpen && !staysBeside('composer')) { setCreateModalOpen(false); return; }
 
         // 2. Same page again: one level up inside this page, never to another page
         //    (e.g. a chat → its inbox; another account's profile → mine). Then

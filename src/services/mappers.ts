@@ -2,6 +2,14 @@ import type { AppBskyFeedDefs } from '@atproto/api';
 import { avatarOr } from '../utils/defaultAvatar';
 import { User, Post, Comment, CommentMedia, QuoteTarget } from '../types';
 
+/** When a post was made. Its author writes `createdAt` and may give any date: one after Bluesky received the post is
+ *  false, so that moment counts (Bluesky's own rule, docs/specs/bluesky-platform.md). An older date stays (posts brought
+ *  from another network). */
+export const postDate = (createdAt: string | undefined, indexedAt: string | undefined) => {
+   const seen = Date.parse(indexedAt ?? '');
+   return Number.isNaN(seen) || Date.parse(createdAt ?? '') <= seen ? createdAt : indexedAt;
+};
+
 export const formatRelativeTime = (dateString: string | undefined) => {
    if (!dateString) return '';
    const date = new Date(dateString);
@@ -78,8 +86,9 @@ export interface RawProfile {
    followsCount?: number;
    postsCount?: number;
    viewer?: User['viewer'];
-   associated?: { chat?: { allowIncoming?: string } };
+   associated?: { chat?: { allowIncoming?: string; allowGroupInvites?: string } };
    labels?: User['labels'];
+   verification?: User['verification'];
    /** When the account was made. */
    createdAt?: string;
    /** Only in a full profile (profileViewDetailed). */
@@ -97,6 +106,8 @@ export interface RawEmbed {
    aspectRatio?: Ratio;
    /** Pictures. */
    images?: { thumb: string; fullsize: string; alt: string; aspectRatio?: Ratio }[];
+   /** A gallery's pictures (`app.bsky.embed.gallery`, up to 10, Bluesky 1.123): read them with `picturesOf`. */
+   items?: { thumbnail?: string; fullsize?: string; alt?: string; aspectRatio?: Ratio }[];
    /** A link card. */
    external?: { uri: string; title: string; description: string; thumb?: string };
    /** A quote with media: the media. */
@@ -135,6 +146,9 @@ export interface RawPost {
    likeCount?: number;
    replyCount?: number;
    repostCount?: number;
+   viewCount?: number;
+   /** When Bluesky first saw it. */
+   indexedAt?: string;
    viewer?: { like?: string; repost?: string; bookmarked?: boolean };
    labels?: { val: string }[];
 }
@@ -157,11 +171,22 @@ export const mapProfileToUser = (profile: RawProfile): User => ({
    description: profile.description,
    viewer: profile.viewer,
    chatAllowIncoming: profile.associated?.chat?.allowIncoming,
+   chatAllowGroups: profile.associated?.chat?.allowGroupInvites ?? profile.associated?.chat?.allowIncoming,
    /** For the moderation rules (`isProfileFiltered`). */
    labels: profile.labels,
+   verification: profile.verification,
    createdAt: profile.createdAt,
    ...(profile.links ? { profileLinks: profile.links.filter((l) => l.url).map(({ uri, cid, url, title, icon }) => ({ uri, cid, url, title: title || undefined, icon })) } : {}),
 });
+
+/** The pictures of an embed, whichever of Bluesky's two ways it brings them in: `images` (up to 4) or a gallery. */
+export const picturesOf = (embed: RawEmbed | undefined): RawEmbed['images'] =>
+   embed?.$type === 'app.bsky.embed.gallery#view'
+      // A gallery may bring other kinds of items one day: only pictures are taken.
+      ? embed.items?.filter((i) => i.fullsize || i.thumbnail).map((i) => ({
+         thumb: i.thumbnail || i.fullsize!, fullsize: i.fullsize || i.thumbnail!, alt: i.alt || '', aspectRatio: i.aspectRatio,
+      }))
+      : embed?.images;
 
 /** What a quote embed points at when it isn't a readable post: a post that is gone (deleted, from a
  *  blocked account, or detached by its author) or a feed / list / starter pack shared like a quote. */
@@ -225,9 +250,8 @@ export const mapPostToLocal = (postView: RawPost): Post => {
    // --- Extract image embed(s) ---
    if (embed) {
       const embedImages =
-         embed.images ??
-         embed.media?.images ??
-         null;
+         picturesOf(embed) ??
+         picturesOf(embed.media);
 
       if (embedImages && embedImages.length > 0) {
          // Collect all image URLs and alt text for gallery support
@@ -309,7 +333,8 @@ export const mapPostToLocal = (postView: RawPost): Post => {
       likesCount: postView.likeCount || 0,
       commentsCount: postView.replyCount || 0,
       sharesCount: postView.repostCount || 0,
-      createdAt: record.createdAt!,
+      viewsCount: postView.viewCount || undefined,
+      createdAt: postDate(record.createdAt, postView.indexedAt)!,
       isLiked: !!postView.viewer?.like,
       likeUri: postView.viewer?.like,
       isBookmarked: !!postView.viewer?.bookmarked,
@@ -330,8 +355,9 @@ export const mapPostToLocal = (postView: RawPost): Post => {
 const commentMediaOf = (embed: RawEmbed | undefined): CommentMedia[] => {
    if (!embed) return [];
    const media = embed.$type === 'app.bsky.embed.recordWithMedia#view' ? embed.media : embed;
-   if (media?.$type === 'app.bsky.embed.images#view') {
-      return (media.images || []).map((img) => ({
+   const pictures = picturesOf(media);
+   if (pictures) {
+      return pictures.map((img) => ({
          kind: 'image' as const, thumb: img.thumb || img.fullsize, url: img.fullsize || img.thumb, alt: img.alt || undefined,
          aspectRatio: img.aspectRatio ? img.aspectRatio.width / img.aspectRatio.height : undefined,
       }));
@@ -405,8 +431,8 @@ export const mapComment = (threadView: RawThreadNode): Comment => {
       author: mapProfileToUser(post.author),
       text: record.text!,
       facets: record.facets,
-      createdAt: formatRelativeTime(record.createdAt),
-      createdIso: record.createdAt,
+      createdAt: formatRelativeTime(postDate(record.createdAt, post.indexedAt)),
+      createdIso: postDate(record.createdAt, post.indexedAt),
       likesCount: post.likeCount || 0,
       isLiked: !!post.viewer?.like,
       likeUri: post.viewer?.like,

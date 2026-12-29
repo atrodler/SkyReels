@@ -326,7 +326,7 @@ test('with the keyboard open, the top and bottom bars stay in view; only the pos
 });
 
 // Bluesky takes pictures of up to 2 MB (the lexicon's maxSize): a bigger photo is made to fit before it is
-// uploaded (utils/fitImage.ts), a small one is sent untouched.
+// uploaded (utils/fitImage.ts), a small one is not compressed again.
 test('a big photo is made to fit Bluesky\'s 2 MB; a small picture is sent as it is', async ({ page }) => {
   const { default: sharp } = await import('sharp');
   const big = await sharp({ create: { width: 3000, height: 4000, channels: 3, background: '#808080', noise: { type: 'gaussian', mean: 128, sigma: 60 } } }).jpeg({ quality: 95 }).toBuffer();
@@ -346,6 +346,28 @@ test('a big photo is made to fit Bluesky\'s 2 MB; a small picture is sent as it 
   expect(uploads[0].type).toBe('image/jpeg');
   expect(uploads[1]).toEqual({ bytes: PNG.length, type: 'image/png' });
   expect(posts(state)[0].embed.images.map((i: any) => i.aspectRatio)).toEqual([{ width: 3000, height: 4000 }, { width: 1, height: 1 }]);
+});
+
+// Whoever downloads the post's picture must not learn where it was taken (utils/photoMetadata.ts, 2026-12-27).
+test('a small photo is posted without its hidden data (place, camera)', async ({ page }) => {
+  const { default: sharp } = await import('sharp');
+  const photo = await sharp({ create: { width: 60, height: 40, channels: 3, background: '#c33' } })
+    .withExif({ IFD0: { Make: 'SecretCam' }, IFD3: { GPSLatitudeRef: 'S', GPSLatitude: '34/1 36/1 0/1' } }).jpeg().toBuffer();
+  expect(photo.includes('SecretCam')).toBe(true);
+  const state = await open(page);
+  let sent: Buffer | null = null;
+  await page.route(/com\.atproto\.repo\.uploadBlob/, (route) => {
+    if (route.request().method() === 'POST') sent = route.request().postDataBuffer();
+    return route.fallback();
+  });
+  await page.locator('[data-composer-file]').setInputFiles({ name: 'photo.jpg', mimeType: 'image/jpeg', buffer: photo });
+  await expect(page.locator('[data-composer-media] img')).toHaveCount(1);
+  await composer(page).getByRole('button', { name: 'Post', exact: true }).click();
+  await expect.poll(() => posts(state).length).toBe(1);
+  expect(sent!.includes('SecretCam')).toBe(false);
+  const meta = await sharp(sent!).metadata();
+  expect(meta).toMatchObject({ format: 'jpeg', width: 60, height: 40 });
+  expect(meta.exif).toBeUndefined();
 });
 
 // The first screen (owner 2026-12-15, docs/history/design/composer/video-3.png): Cancel · Drafts, upload / record video /

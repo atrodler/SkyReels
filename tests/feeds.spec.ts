@@ -57,7 +57,7 @@ test('tapping a feed in the Feeds tab opens it on Home; back returns to the list
   await expect.poll(() => asked).toContain(CATS);
   await page.evaluate(() => { history.back(); });
   await expect.poll(() => pager.evaluate((el) => Math.round(el.scrollLeft / el.clientWidth))).toBe(1);
-  await expect(page.getByText('Mock Cats').first()).toBeVisible();
+  await expect(page.getByText('Mock Cats').filter({ visible: true }).first()).toBeVisible();
 });
 
 // Design "D3 · Island" (owner 2026-12-07, docs/history/design/feeds/options-3.png): a capsule
@@ -118,7 +118,7 @@ test('the Feeds tab island chooses a topic: its feeds, kept after a reload; back
   await grid.locator('[data-feeds-topic="art"]').click();
   await expect(grid).toHaveAttribute('aria-hidden', 'true');
   await expect(island).toContainText('Art');
-  await expect(page.getByText('Picked 1').first()).toBeVisible();
+  await expect(page.getByText('Picked 1').filter({ visible: true }).first()).toBeVisible();
   await expect(page.getByText('Found Art').first()).toBeVisible();
   const found = await page.getByText('Found Art').first().boundingBox();
   const small = await page.getByText('Small Art').first().boundingBox();
@@ -413,6 +413,9 @@ test('the pinned feeds dropdown is as wide as its longest name, 240 px at least,
     await expect(menu.getByRole('option')).toHaveCount(names.length);
     await page.waitForTimeout(500);
     const box = (await menu.boundingBox())!;
+    // Always the same gap under the pill (owner 2026-12-28).
+    const under = (await pill(page).boundingBox())!;
+    expect(Math.round(box.y - under.y - under.height)).toBe(8);
     const vw = page.viewportSize()!.width;
     const name = menu.getByRole('option').last().locator('div.truncate');
     return { width: box.width, centre: box.x + box.width / 2, vw, x: box.x, cut: await name.evaluate((el) => el.scrollWidth > el.clientWidth) };

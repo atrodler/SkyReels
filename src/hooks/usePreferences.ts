@@ -1,9 +1,11 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo } from 'react';
 import type { BskyPreferences, ModerationOpts } from '@atproto/api';
+import type { Post } from '../types';
 import { agent, applyLabelers } from '../services/atp';
 import {
     fetchPreferences, fetchNotificationPreferences, fetchChatNotificationPreferences, fetchChatDeclaration,
+    fetchViewCountPrefs, setShowViewCounts, type ViewCountPrefs,
     saveNotificationPreferences, saveChatNotificationPreference, saveChatDeclaration,
     type NotificationPrefs, type ChatNotificationPrefs, type ChatDeclaration,
 } from '../services/preferences';
@@ -15,6 +17,7 @@ const SETTINGS_STALE_MS = 60_000;
 
 export const preferenceKeys = {
     preferences: () => ['preferences', did()] as const,
+    viewCounts: () => ['viewCounts', did()] as const,
     notifications: () => ['notificationPreferences', did()] as const,
     chatNotifications: () => ['chatNotificationPreferences', did()] as const,
     chatDeclaration: () => ['chatDeclaration', did()] as const,
@@ -198,6 +201,17 @@ export const useHideVerificationBadges = (): boolean => {
         select: (prefs: BskyPreferences) => !!prefs.verificationPrefs?.hideBadges,
     });
     return !!data;
+};
+
+/** "Show views on my posts" (Bluesky's own setting). `enabled`: asked only once there is a number to show. */
+export const useViewCountPrefs = (enabled = true) => useSettingQuery(preferenceKeys.viewCounts(), fetchViewCountPrefs, enabled);
+export const useShowViewCountsMutation = () => useSettingMutation<ViewCountPrefs, boolean>(preferenceKeys.viewCounts, setShowViewCounts, (now, show) => ({ adult: !!now?.adult, show }));
+/** Whether a post is mine and came with its views (Bluesky sends them to nobody else). */
+export const hasViews = (post: Post): post is Post & { viewsCount: number } => !!post.viewsCount && post.author.id === agent.did;
+/** Whether views are shown at all: false until the setting is known. `any`: there is a number to show. */
+export const useShowsViews = (any: boolean): boolean => {
+    const { data } = useViewCountPrefs(any);
+    return any && !!data?.show && data.adult;
 };
 
 const NO_HIDDEN = new Set<string>();

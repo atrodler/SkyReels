@@ -1,4 +1,5 @@
 import { useBackState } from './useBackState';
+import { useDesktop } from '../utils/desktop';
 import { useAppStore } from '../store/useAppStore';
 
 /**
@@ -7,6 +8,8 @@ import { useAppStore } from '../store/useAppStore';
  * place, so the steps keep their order.
  */
 export const useDrawerBackHistory = () => {
+    // Big screens: the open comments follow the post on screen, without a step for each post.
+    const desktop = useDesktop();
     const {
         isCommentDrawerOpen, setCommentDrawerOpen, isContextMenuOpen, setContextMenuOpen, selectedPost, setSelectedPost,
         isShareDrawerOpen, setShareDrawerOpen, shareTarget, setShareTarget,
@@ -18,7 +21,7 @@ export const useDrawerBackHistory = () => {
     // These show an item, so reopening them also needs that item. When closing,
     // it is left as is: the drawer still shows it during its closing animation.
     useBackState('comments', {
-        kind: 'overlay', key: isCommentDrawerOpen ? (selectedPost?.uri ?? 'open') : '', value: isCommentDrawerOpen ? selectedPost : null,
+        kind: 'overlay', key: isCommentDrawerOpen ? (desktop ? 'open' : selectedPost?.uri ?? 'open') : '', value: isCommentDrawerOpen ? selectedPost : null,
         restore: (post) => { if (post) setSelectedPost(post); setCommentDrawerOpen(!!post); },
     });
     // Menus are transient: an option that opens another sheet (Report, Settings...) takes the menu's step, so back doesn't reopen it.

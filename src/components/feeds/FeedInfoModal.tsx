@@ -5,6 +5,7 @@ import { useSheetDrag } from '../../hooks/useSheetDrag';
 import { useBackState } from '../../hooks/useBackState';
 import { Icons, linkifyText } from '../../constants';
 import { User, Feed } from '../../types';
+import { useAppActions } from '../../store/appContext';
 import { getFeedDetails, getListPage, likeFeed, unlikeFeed } from '../../services/atp';
 import { describeFeed, feedServiceName, FeedRule, FeedSource } from '../../utils/feedRules';
 import { SharedFeed } from '../../utils/share';
@@ -304,6 +305,7 @@ const ListPane: React.FC<{ view: Extract<SubView, { kind: 'list' }>; onBack: () 
 };
 
 const FeedInfoModal: React.FC<FeedInfoModalProps> = ({ isOpen, onClose, feed, savedFeeds = [], onCreatorClick, onToggleSave, onTogglePin, onShare, onOpenFeed }) => {
+  const { openHashtag } = useAppActions();
   const { setReportTarget } = useStoreSetters();
   const [isRendered, setIsRendered] = useState(false);
   const [isAnimating, setIsAnimating] = useState(false);
@@ -597,7 +599,7 @@ const FeedInfoModal: React.FC<FeedInfoModalProps> = ({ isOpen, onClose, feed, sa
         </button>
       </div>
 
-      {f.description && <p className="text-[13px] text-gray-300 leading-relaxed">{linkifyText(f.description)}</p>}
+      {f.description && <p className="text-[13px] text-gray-300 leading-relaxed">{linkifyText(f.description, openCreator, undefined, (tag) => openHashtag(tag))}</p>}
 
       {/* one row of facts */}
       <div className="rounded-xl bg-white/5 border border-white/5 flex divide-x divide-white/5" data-feed-stats>
@@ -646,12 +648,12 @@ const FeedInfoModal: React.FC<FeedInfoModalProps> = ({ isOpen, onClose, feed, sa
   );
 
   return (
-    <div className="absolute inset-0 z-[170] flex items-end justify-center pointer-events-none">
+    <div className="sheet-place absolute inset-0 z-[170] flex items-end justify-center pointer-events-none">
       <style>{SLIDE_KEYFRAMES}</style>
       <div className={`absolute inset-0 bg-black/60 backdrop-blur-sm pointer-events-auto transition-opacity duration-[400ms] ease-[cubic-bezier(0.32,0.72,0,1)] ${isAnimating ? 'opacity-100' : 'opacity-0'}`} onClick={onClose} />
       <div ref={sheetRef} className="w-full md:max-w-md flex flex-col pointer-events-none">
-      <div ref={drawerRef} role="dialog" aria-label="Feed details" className={`w-full md:max-w-md bg-[#0a0a0a]/70 backdrop-blur-3xl saturate-150 rounded-t-[35px] pointer-events-auto border-t border-white/10 shadow-[0_-10px_40px_rgba(0,0,0,0.6)] transform transition-transform duration-[400ms] will-change-transform ease-[cubic-bezier(0.32,0.72,0,1)] ${isAnimating ? 'translate-y-0' : 'translate-y-full'} flex flex-col max-h-[90vh] pt-8 overflow-hidden`}>
-        <div className="absolute top-3 left-1/2 -translate-x-1/2 w-10 h-1 bg-white/20 rounded-full pointer-events-none z-20" />
+      <div ref={drawerRef} role="dialog" aria-label="Feed details" className={`sheet w-full md:max-w-md bg-[#0a0a0a]/70 backdrop-blur-3xl saturate-150 rounded-t-[35px] pointer-events-auto border-t border-white/10 shadow-[0_-10px_40px_rgba(0,0,0,0.6)] transform transition-transform duration-[400ms] will-change-transform ease-[cubic-bezier(0.32,0.72,0,1)] ${isAnimating ? 'translate-y-0' : 'translate-y-full'} flex flex-col max-h-[90vh] pt-8 desk:pt-4 overflow-hidden`}>
+        <div className="sheet-grip absolute top-3 left-1/2 -translate-x-1/2 w-10 h-1 bg-white/20 rounded-full pointer-events-none z-20" />
         <div ref={bodyRef} className="min-h-0 flex flex-col overflow-hidden">
           <div
             key={view?.id ?? 'main'}

@@ -41,7 +41,7 @@ You can keep several accounts on one device; each one's data stays separate.
 ## Install it
 
 - **From the browser:** open the published address and choose *Install* or *Add to Home Screen*. Browsers offer it only on `https://` or `localhost`.
-- **Android (APK):** on GitHub, open **Actions → Android APK → Run workflow**. When it ends, download `SkyReels-debug-apk` from the run's *Artifacts*. It is a test build, not one signed for a store.
+- **Android (APK):** on GitHub, open **Actions → Android APK → Run workflow**. When it ends, download `SkyReels-debug-apk` from the run's *Artifacts*. It is a test build, not one signed for a store: uninstall the previous one before installing a new one.
 
 ## Run it on your computer
 
@@ -67,7 +67,7 @@ Don't copy `node_modules/` between computers: some packages include programs mad
 
 ## Publish it
 
-Cloudflare *Workers & Pages* builds a branch on every push: `npm run build`, then `npx wrangler deploy`, configured in `wrangler.jsonc`. The small worker in `worker/` only answers the file that *Sign in with Bluesky* asks for.
+Cloudflare *Workers & Pages* builds a branch on every push: `npm run build`, then `npx wrangler deploy`, configured in `wrangler.jsonc`. The small worker in `worker/` only answers the file that *Sign in with Bluesky* asks for and which domains a server of the network gives its people.
 
 ## What is in each folder
 
@@ -75,7 +75,7 @@ Cloudflare *Workers & Pages* builds a branch on every push: `npm run build`, the
 |---|---|
 | `src/` | The app: screens, components and logic |
 | `public/` | Icons, fonts, and what makes it installable and usable offline |
-| `worker/` | Cloudflare's worker, for *Sign in with Bluesky* |
+| `worker/` | Cloudflare's worker, for *Sign in with Bluesky* and to tell a server's names from own domains |
 | `android/` | The Android app (Capacitor) |
 | `scripts/` | A build step for the styles, and the icon generator |
 | `tests/` | The automatic tests |

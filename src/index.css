@@ -18,6 +18,13 @@
 @custom-variant dark (&:where(.dark, .dark *));
 /* v3 hover: also on touch screens (v4 only applies it on devices with a mouse). */
 @custom-variant hover (&:hover);
+/* The big-screen layout (docs/specs/desktop.md). The same condition as DESKTOP in src/utils/desktop.ts. */
+/* Not inside a page that is a column at the right: it has a phone's width, so it takes the phone's shape (PagePlace). */
+@custom-variant desk {
+  @media (min-width: 768px) and (min-height: 560px) { &:where(:not([data-page-column] *)) { @slot; } }
+}
+/* A page of a big screen that is a column at the right. */
+@custom-variant col (&:where([data-page-column] *));
 
 @theme {
   /* v3 palette (hex), not v4's oklch one: the colours stay identical. */
@@ -408,6 +415,11 @@
 }
 
 @layer components {
+  /* Photo grain over a text post's background, in the feed and in the grids: light specks on a dark background, dark ones
+   * on a light one. A drawing, not a picture: made for each screen's own pixels it stays fine, and its repetition doesn't
+   * show (a picture, stretched, looked coarse: owner 2026-12-27). */
+  .text-grain { background-image: url('./assets/grain-light.svg'); opacity: 0.125; pointer-events: none; }
+  .text-grain-dark { background-image: url('./assets/grain-dark.svg'); opacity: 0.1; pointer-events: none; }
   /* The photo's slow pan in the feed (FeedItem): a transform, drawn by the GPU. */
   .photo-pan { animation: photo-pan 20s linear infinite alternate; }
   .no-scrollbar::-webkit-scrollbar { display: none; }
@@ -424,3 +436,203 @@
 
 @keyframes photo-pan { from { transform: translateX(var(--pan, 0px)); } to { transform: translateX(calc(-1 * var(--pan, 0px))); } }
 
+/* ---- Big screens (docs/specs/desktop.md) ---- */
+@layer components {
+  @media (min-width: 768px) and (min-height: 560px) {
+    /* The columns' edges move together when one opens, folds or closes; at once while an edge is dragged. */
+    .desk-col { transition: margin 220ms cubic-bezier(0.32, 0.72, 0, 1), width 220ms cubic-bezier(0.32, 0.72, 0, 1), left 220ms cubic-bezier(0.32, 0.72, 0, 1), right 220ms cubic-bezier(0.32, 0.72, 0, 1); }
+    [data-resizing] .desk-col { transition: none; }
+    /* See-through black over the post's light, which is already blurred: no blur of its own (each one costs). */
+    .desk-glass { background-color: rgb(5 5 6 / 0.58); }
+    /* The pages' own margin. */
+    .desk-page { padding: 12px 12px 12px 0; }
+    /* A grid's tile: nothing in it moves the others, and far from the screen it isn't drawn at all. */
+    .desk-tile { contain: strict; content-visibility: auto; }
+  }
+  /* Where a panel or the menu opens over the page, what is behind must not get in the way of reading. */
+  @media (min-width: 768px) and (min-height: 560px) and (max-width: 1099px) {
+    .desk-glass { background-color: rgb(5 5 6 / 0.8); backdrop-filter: blur(20px); }
+  }
+
+  /* A post's place on a big screen (PostStage), worked out by the browser itself, so nothing is measured or drawn
+   * again by React while the columns move. --shape: width / height. The post is centred, and moves aside only where
+   * there is no room for both sides. */
+  /* --top: what the feed pill needs over the post; where there is no pill (.post-tall: a profile, Discover, a quoted
+   * post) it takes the whole height. */
+  .post-stage { container: post-stage / size; --top: 60px; }
+  .post-tall .post-stage { --top: 12px; }
+  .post-parts {
+    /* Left: just the ‹ of a carousel or thread (36 px); right: the post's buttons. */
+    --l: 46px; --r: 72px;
+    --mh: calc(100cqh - var(--top) - 12px);
+    --w: max(0px, min(var(--max-w), 100cqw - var(--l) - var(--r), var(--mh) * var(--shape)));
+    --h: calc(var(--w) / var(--shape));
+    --x: clamp(var(--l), (100cqw - var(--w)) / 2, 100cqw - var(--r) - var(--w));
+    /* In the middle of the page; a tall one starts right under the feed pill (owner 2026-12-27). */
+    --y: max(var(--top), (100cqh - var(--h)) / 2);
+    /* A text post's card (TEXT_CARD_SHAPE and TEXT_CARD_WIDTH in FeedItem), whatever the shape on screen now. */
+    --text-w: max(0px, min(1080px, 100cqw - var(--l) - var(--r), var(--mh) * 1.6));
+    --text-h: calc(var(--text-w) / 1.6);
+    /* The column at its right: ⌃ ⌄ on top, the buttons at the bottom, and between them the › of a carousel or thread. */
+    --col: min(max(var(--h), 450px), 100cqh - var(--top) - 12px);
+    --col-y: max(var(--top), var(--y) + (var(--h) - var(--col)) / 2);
+    --arrow-y: min(var(--y) + var(--h) / 2 - 18px, var(--col-y) + var(--col) - 352px);
+  }
+  @container post-stage (max-width: 899px) { .post-parts { --l: 12px; } .post-tall .post-parts { --l: 60px; } }
+  /* The words keep their final size while the card around them changes shape: it only uncovers them. */
+  .post-text { position: relative; flex-shrink: 0; width: var(--text-w); height: var(--text-h); }
+  .post-card { left: var(--x); top: var(--y); width: var(--w); height: var(--h); }
+  /* The one black behind the photo, a pixel smaller than the card: each black layer as big as the card left a dark edge
+   * around its round corners (FeedItem's own ones are clear here, owner 2026-12-28). */
+  .post-card::before { content: ''; position: absolute; inset: 1px; border-radius: 27px; background: #000; }
+  /* On whole pixels: between two, the browser drew its border broken at the corners and a dark line over the photo (owner 2026-12-28). */
+  @supports (width: round(1.5px, 1px)) { .post-card { left: round(var(--x), 1px); top: round(var(--y), 1px); width: round(var(--w), 1px); height: round(var(--h), 1px); } }
+  .post-side { left: calc(var(--x) + var(--w) + 6px); top: var(--col-y); height: var(--col); }
+  .post-arrow { top: var(--arrow-y); }
+  .post-arrow-left { left: max(4px, var(--x) - 42px); }
+  .post-arrow-right { left: calc(var(--x) + var(--w) + 16px); }
+  /* Another photo's or thread post's shape: the post grows or shrinks to it while that one slides in (STAGE_MOVE_MS). */
+  .post-morph > * { transition: left 340ms cubic-bezier(0.32, 0.72, 0, 1), top 340ms cubic-bezier(0.32, 0.72, 0, 1), width 340ms cubic-bezier(0.32, 0.72, 0, 1), height 340ms cubic-bezier(0.32, 0.72, 0, 1); }
+
+  /* Two columns with an edge to drag (SplitColumns). */
+  .split { container-type: inline-size; }
+  @container (max-width: 639px) {
+    .split-stack > .split-row { display: block; }
+    .split-stack .split-sized { width: auto !important; }
+    .split-stack [data-column-handle] { display: none; }
+  }
+}
+/* The emoji drawer: about 1,900 emojis. The rows out of sight are not drawn, and the one under the pointer is only lit. */
+[data-emoji-drawer] { container-type: inline-size; }
+[data-emoji-grid] { content-visibility: auto; contain-intrinsic-height: calc(var(--rows) * (max(44px, (100cqw - 32px) / 9) + 2px) - 2px); }
+/* Not filled yet: the same height, so nothing moves when it is. */
+[data-emoji-grid]:empty { height: calc(var(--rows) * (max(44px, (100cqw - 32px) / 9) + 2px) + 6px); }
+
+/* Discover's header with the bands stuck under it, and a profile's bar once scrolled: frosted glass, phones too (owner
+ * 2026-12-28). On big screens it is the one place where the blur is worth its cost: strips of 52 px, and without it the
+ * words that scroll under would be read. */
+:is([data-explore-header], [data-section-header], [data-trends-band], [data-profile-bar][data-glass])[class*='backdrop-blur'][class][class] { background-color: rgb(10 12 14 / 0.15); backdrop-filter: blur(20px); box-shadow: none; }
+[data-profile-bar][data-glass][class*='backdrop-blur'][class][class][class] { background-color: rgb(10 12 14 / 0.4); }
+[data-profile-bar][data-glass], [data-profile-bar][data-glass] > [data-bar-glow] { border-radius: 0 0 24px 24px; }
+
+/* Every thumbnail has a thin border that makes a dark picture stand out (owner 2026-12-26 on big screens, 2026-12-28 on phones). */
+.desk-tile::after { content: ''; position: absolute; inset: 0; z-index: 20; border: 1px solid rgb(255 255 255 / 0.13); border-radius: inherit; pointer-events: none; }
+/* Its cover is darkened as little as possible (ProfileBanner): the words over it carry their own shadow. */
+[data-profile-banner] ~ * :is([data-profile-name-row] h2, [data-profile-bio]) { text-shadow: 0 1px 3px rgb(0 0 0 / 0.55), 0 0 12px rgb(0 0 0 / 0.35); }
+/* Phones: every drawer is the same glass over the same darkened screen (owner 2026-12-28; before, each had its own, from 60 %
+ * to solid). Not the composer nor its own sheets; the profile card and the comments set theirs in their files. */
+@media (max-width: 767px), (max-height: 559px) {
+  .sheet-place:not([data-phone-pace] *, [data-composer-panel]) > .absolute.inset-0[class*='bg-black'] { background-color: rgb(0 0 0 / 0.6); }
+  .sheet:not([data-composer], [data-phone-pace] *, [data-composer-panel] *, [data-user-card]) { background-color: rgb(10 10 10 / 0.7); border-color: rgb(255 255 255 / 0.1); box-shadow: 0 -10px 40px rgb(0 0 0 / 0.6); backdrop-filter: blur(40px); }
+}
+
+/* The same see-through black for a page or panel that is solid on phones (after the utilities, so it wins there), and a
+ * panel that comes in from the side as fast as the page makes room for it. */
+@media (min-width: 768px) and (min-height: 560px) {
+  .desk-glass-over { background-color: rgb(5 5 6 / 0.58); backdrop-filter: none; }
+  /* A page as a column: see-through like every other column; its own layers, solid on a phone, let it show. */
+  .column-glass { background-color: rgb(5 5 6 / 0.58); }
+  [data-page-column] .column-clear { background-color: transparent; }
+  [data-sidebar][data-over] .desk-glass { background-color: rgb(5 5 6 / 0.8); backdrop-filter: blur(20px); }
+  /* A profile, page or column: photos cover most of it, so its glass is clearer to be seen at all (owner 2026-12-28, "B"). */
+  [data-side-panel='profile'].column-glass, .profile-glass:not([data-page-column] *) { background-color: rgb(5 5 6 / 0.34); }
+  /* Shorter movements and lighter blurs than on a phone (owner 2026-12-25: nothing may feel slow). The composer keeps its own. */
+  :root { --blur-3xl: 24px; --blur-2xl: 20px; }
+  [data-phone-pace] { --blur-3xl: 64px; --blur-2xl: 40px; }
+  .duration-300 { transition-duration: 180ms; }
+  .duration-500, .duration-700, .duration-\[400ms\] { transition-duration: 240ms; }
+  /* A list over a see-through page: on a computer's screen the browser does not scroll it by itself (it keeps its text
+   * sharper that way) but draws everything in it again at each step. This makes it a layer of its own: only moved. */
+  .overflow-y-auto, .overflow-y-scroll { will-change: scroll-position, transform; }
+  /* No glass blur: what is behind is already the soft light, or a video that would be blurred again on every frame. */
+  [class*='backdrop-blur']:not([data-phone-pace] *, [data-testid='content-warning']) { backdrop-filter: none; }
+  /* So what floats over photos and text is nearly solid instead, to be read as well as with the blur. */
+  :is(.bg-black\/45, .bg-black\/50, .bg-black\/55, .bg-black\/60, .bg-black\/70, .bg-black\/40)[class*='backdrop-blur']:not(.inset-0, [data-phone-pace] *) { background-color: rgb(9 11 13 / 0.88); }
+  :is(.bg-\[\#0a0a0a\]\/60, .bg-\[\#0a0a0a\]\/75, .bg-\[\#0a0a0a\]\/80, .bg-\[\#0a0a0a\]\/85, .bg-\[\#050505\]\/80, .bg-\[\#121212\]\/80, .bg-\[\#141414\]\/80)[class*='backdrop-blur']:not([data-phone-pace] *) { background-color: rgb(10 12 14 / 0.96); }
+  /* Going through a prompt with the arrow keys (hooks/usePromptKeys.ts): the ring inside, so no box cuts it. */
+  [data-with-keys] :focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
+  [data-with-keys] :focus-visible:not([class*="bg-"]) { background-color: rgb(255 255 255 / 0.1); }
+  [data-emoji-grid] button { transition: none; }
+  [data-emoji-grid] button:hover { scale: 1; transform: none; }
+  /* Every drawer that isn't a column goes in the middle of the window, round on its four corners and without the line that
+   * says it can be pulled down (owner 2026-12-27). It appears there, closer and clearer, instead of coming from below. */
+  .sheet-place:not([data-side-panel]) { align-items: center; justify-content: center; }
+  .sheet-place:not([data-side-panel]) .sheet { border-width: 1px; border-radius: 28px; transition-property: transform, opacity; }
+  /* What is behind is all blurred, once, by the veil; every sheet is the same see-through dark over it, the one of feed
+   * details (owner 2026-12-28). The composer keeps its own glass. */
+  .sheet-place:not([data-side-panel]) > .absolute.inset-0[class*='bg-black'] { backdrop-filter: blur(20px) saturate(1.4); }
+  .sheet-place:not([data-side-panel]) > .absolute.inset-0[class*='bg-black']:not([data-phone-pace] *) { background-color: rgb(0 0 0 / 0.6); }
+  .sheet-place:not([data-side-panel]) .sheet:not([data-composer]) { background-color: rgb(10 10 10 / 0.7); border-color: rgb(255 255 255 / 0.1); box-shadow: 0 -10px 40px rgb(0 0 0 / 0.6); backdrop-filter: none; }
+  .sheet-place:not([data-side-panel]) .sheet[data-composer] { transition-property: transform, opacity, height; }
+  .sheet-place:not([data-side-panel]) .sheet.translate-y-full { transform: translateY(16px) scale(0.97); opacity: 0; pointer-events: none; }
+  .sheet-grip.absolute { display: none; }
+  .sheet-grip:not(.absolute) { visibility: hidden; height: 14px; margin: 0; padding: 0; }
+  /* A drawer from the bottom keeps its glass, as on a phone (owner 2026-12-26: without it My feeds was see-through). */
+  [class*='rounded-t-['][class*='backdrop-blur']:not([data-phone-pace] *) { backdrop-filter: blur(40px); }
+  .bg-white\/\[0\.07\][class*='backdrop-blur']:not([data-phone-pace] *) { background-color: rgb(28 31 35 / 0.96); }
+  .hover\:bg-white\/10[class*='backdrop-blur']:not([data-phone-pace] *):hover { background-color: rgb(42 46 51 / 0.95); }
+  /* A drawer in side mode (utils/sideMode.ts): the same drawer in the column at the right. What it opens over itself (the
+   * composer's own sheets) stays inside it. */
+  /* Two at once: the second one, beside the page, has its own width and leaves room for the first (useDesktopFrame). */
+  [data-side-panel='comments'] { width: var(--w-comments, var(--panel-w)); margin-right: var(--shift-comments, 0px); }
+  [data-side-panel='notifications'] { width: var(--w-notifications, var(--panel-w)); margin-right: var(--shift-notifications, 0px); }
+  [data-side-panel='library'] { width: var(--w-library, var(--panel-w)); margin-right: var(--shift-library, 0px); }
+  [data-side-panel='settings'] { width: var(--w-settings, var(--panel-w)); margin-right: var(--shift-settings, 0px); }
+  [data-side-panel='myfeeds'] { width: var(--w-myfeeds, var(--panel-w)); margin-right: var(--shift-myfeeds, 0px); }
+  [data-side-panel='composer'] { width: var(--w-composer, var(--panel-w)); margin-right: var(--shift-composer, 0px); }
+  [data-side-panel='profile'] { width: var(--w-profile, var(--panel-w)); margin-right: var(--shift-profile, 0px); }
+  [data-side-panel='messages'] { width: var(--w-messages, var(--panel-w)); margin-right: var(--shift-messages, 0px); }
+  [data-side-panel='discover'] { width: var(--w-discover, var(--panel-w)); margin-right: var(--shift-discover, 0px); }
+  /* A page as a column (PagePlace): the same element, taken out of its page and put at the right. */
+  [data-page-column] { position: fixed; inset: 12px 12px 12px auto; z-index: 30; overflow: hidden; border-radius: 28px; animation: desk-full 180ms; transition: margin-right 220ms cubic-bezier(0.32, 0.72, 0, 1); }
+  [data-page-column]::after { content: ''; position: absolute; inset: 0; z-index: 300; border: 1px solid rgb(255 255 255 / 0.1); border-radius: inherit; pointer-events: none; }
+  [data-resizing] [data-page-column] { transition: none; }
+  /* Every place at the right is pinned: this one lies over the page, so nothing may show through it (useDesktopFrame). */
+  [data-over-page][data-side-panel], [data-over-page] > [data-side-sheet], [data-over-page] > .desk-glass-over { background-color: rgb(9 11 13 / 0.97); }
+  [data-side-panel].absolute.inset-0 { transition: margin-right 220ms cubic-bezier(0.32, 0.72, 0, 1); }
+  [data-side-panel].absolute.inset-0 { inset: 12px 12px 12px auto; z-index: 69; overflow: hidden; border-radius: 28px; animation: desk-full 180ms; }
+  [data-side-panel] > [data-sheet-backdrop], [data-side-panel] [data-sheet-grip], [data-side-panel] [data-composer-grabber] { display: none; }
+  [data-side-panel] > [data-side-sheet] { height: 100% !important; max-height: none; max-width: none; border-width: 1px; border-radius: 28px; box-shadow: none; }
+  [data-side-panel] > [data-side-sheet].translate-y-full { transform: translateX(100%); }
+  [data-side-panel] > [data-side-sheet]:not([data-composer]) { background-color: rgb(5 5 6 / 0.58); backdrop-filter: none; }
+  /* Full screen: the post in its frame, its light behind and its buttons beside it, on the whole window; everything else
+   * is gone. After a moment without the mouse (data-idle) the pointer and what moves inside the post hide too. */
+  [data-full] .desk-col, [data-full] .post-morph > * { transition: none; }
+  [data-full] .desk-page { padding: 0; }
+  [data-full] .desk-page > *, [data-full] [data-stage-box] { border-radius: 0; border-color: transparent; background-color: transparent; }
+  [data-full] :is([data-sidebar], [data-side-panel]) { display: none; }
+  /* No feed pill over it: the whole height, the same margin above and below. */
+  [data-full] .post-stage { --top: 12px; }
+  [data-full] .post-card { animation: desk-full 200ms ease-out; }
+  [data-full] :is(.post-arrow, .progress-bar-container, [data-full-control], [data-thread-dots], [data-gallery-counter]) { transition: opacity 200ms; }
+  /* A photo's magnifier shows under the pointer; always on a touch screen. */
+  @media (pointer: fine) { [data-zoom-button] { opacity: 0; } .post-card:hover [data-zoom-button], [data-zoom-button]:focus-visible { opacity: 1; } }
+  [data-idle] [data-full] { cursor: none; }
+  [data-idle] [data-full] * { cursor: none; }
+  [data-idle] [data-full] :is([data-zoom-button], .post-arrow, .progress-bar-container, [data-full-control], [data-thread-dots], [data-gallery-counter]) { opacity: 0; }
+  /* The post's own layers, made for a phone's full screen: a card needs none until it is used. */
+  .post-card [class*='will-change'] { will-change: auto; }
+  [data-refresh-pill='idle'] { display: none; }
+  /* Tiles: still ones. The pointer crosses one after another while the grid scrolls, and each zoom, fade, shadow or blur
+   * of theirs made the browser arrange the whole screen's layers again. Each has a thin dark border, so that it stands out;
+   * under the pointer, a lighter one and a shadow inside (owner 2026-12-26). */
+  .desk-tile, .desk-tile * { transition: none; backdrop-filter: none; }
+  .desk-tile { opacity: 1; }
+  .desk-tile:hover img:not(.scale-110) { transform: none; }
+  .desk-tile [class*='drop-shadow'] { filter: none; text-shadow: 0 1px 3px rgb(0 0 0 / 0.8); }
+  .desk-tile:hover::after { border-color: rgb(255 255 255 / 0.4); box-shadow: inset 0 0 32px rgb(0 0 0 / 0.75); }
+  .desk-tile:has([data-tile-playing]) [data-play-sign] { opacity: 0; }
+  [data-phone-pace] .duration-300 { transition-duration: 300ms; }
+  [data-phone-pace] .duration-500 { transition-duration: 500ms; }
+  [data-phone-pace] .duration-700 { transition-duration: 700ms; }
+  [data-phone-pace] .duration-\[400ms\] { transition-duration: 400ms; }
+  .desk-panel { transition: margin-right 220ms cubic-bezier(0.32, 0.72, 0, 1), translate 220ms cubic-bezier(0.32, 0.72, 0, 1), transform 220ms cubic-bezier(0.32, 0.72, 0, 1), opacity 220ms, visibility 220ms; }
+}
+@media (min-width: 768px) and (min-height: 560px) and (max-width: 999px) {
+  [data-side-panel].desk-glass-over, [data-side-panel] > [data-side-sheet]:not([data-composer]) { background-color: rgb(5 5 6 / 0.8); backdrop-filter: blur(20px); }
+}
+/* Lengths, so what is inside the card gets them already worked out (the card is a container of its own). */
+@property --text-w { syntax: '<length>'; inherits: true; initial-value: 0px; }
+@property --text-h { syntax: '<length>'; inherits: true; initial-value: 0px; }
+@keyframes desk-in { from { opacity: 0.35; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes desk-full { from { opacity: 0; } to { opacity: 1; } }

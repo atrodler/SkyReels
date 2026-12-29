@@ -109,8 +109,13 @@ const indexedDBPersister = createAsyncStoragePersister({
 });
 
 /** Changing it discards every cache saved on devices. 'dates-1': caches from before dates were kept as dates.
- *  'avatar-1' (2026-12-18): saved people still had photos drawn by ui-avatars.com instead of the generic one. */
-const PERSIST_BUSTER = 'avatar-1';
+ *  'avatar-1' (2026-12-18): saved people still had photos drawn by ui-avatars.com instead of the generic one.
+ *  'verified-1' (2026-12-27): saved people didn't say whether they are verified. */
+const PERSIST_BUSTER = 'verified-1';
+
+// The installed app stays upright on a phone and turns on a tablet (owner 2026-12-27): a manifest says one thing for every
+// device, so there are two, equal but for that.
+if (Math.min(screen.width, screen.height) >= 600) document.querySelector('link[rel="manifest"]')?.setAttribute('href', '/manifest-tablet.webmanifest');
 
 const rootElement = document.getElementById('root');
 if (!rootElement) {
@@ -161,3 +166,6 @@ if (import.meta.hot) {
     if (backgrounded) return new Promise<void>(() => {});
   });
 }
+
+// ?feedcheck: why Bluesky's "Video" feed brings the same posts on this device (services/feedCheck.ts).
+if (new URLSearchParams(location.search).has('feedcheck')) import('./services/feedCheck').then((m) => m.openFeedCheck()).catch(() => {});

@@ -5,8 +5,12 @@ import { mockBluesky, ALICE, BOB, mockPost } from './mockBluesky';
 
 const dock = (page: Page, position: number) => page.locator('div[class*="z-[66]"] button').nth(position);
 
-const openProfile = async (page: Page) => {
+/** My profile without a cover: that is where the glow is (owner 2026-12-28, phones show the cover too). */
+const withoutCover = (page: Page) => page.route(/app\.bsky\.actor\.getProfile\b/, (route) => (route.request().method() === 'OPTIONS' || !/alice|testuser1/.test(route.request().url()) ? route.fallback()
+  : route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' }, contentType: 'application/json', body: JSON.stringify({ ...ALICE, banner: undefined }) })));
+const openProfile = async (page: Page, hasCover = true) => {
   await mockBluesky(page);
+  if (!hasCover) await withoutCover(page);
   await page.goto('/');
   await expect(page.getByText('A portrait photo with a caption').first()).toBeVisible();
   await page.waitForLoadState('networkidle');
@@ -27,7 +31,7 @@ test('the top bar shows the handle pill, then the name once scrolled past it', a
   await expect(pill).toHaveCSS('opacity', '1');
   await expect(pill).toContainText('alice.mock.test');
   await expect(pill.locator('svg.lucide-chevron-right')).toHaveCount(0);
-  const box = (await pill.locator('> span').boundingBox())!;
+  const box = (await pill.locator('> span:has([data-username-pill])').boundingBox())!;
   expect(Math.abs(box.x + box.width / 2 - page.viewportSize()!.width / 2)).toBeLessThan(2);
   const scroller = page.locator('div.overflow-y-auto.overflow-x-hidden').first();
   await scroller.evaluate((el) => { el.style.paddingBottom = '2000px'; el.scrollTop = 200; });
@@ -101,7 +105,7 @@ const openProfileWithBio = async (page: Page, description: string, more?: () => 
   await page.route(/app\.bsky\.actor\.getProfile\b/, (route) => {
     if (route.request().method() === 'OPTIONS') return route.fallback();
     if (!(new URL(route.request().url()).searchParams.get('actor') ?? '').match(/alice|plc:testuser1/)) return route.fallback();
-    return route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' }, contentType: 'application/json', body: JSON.stringify({ ...ALICE, description, ...(links ? { links } : {}) }) });
+    return route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' }, contentType: 'application/json', body: JSON.stringify({ ...ALICE, banner: undefined, description, ...(links ? { links } : {}) }) });
   });
   await page.goto('/');
   await expect(page.getByText('A portrait photo with a caption').first()).toBeVisible();
@@ -117,7 +121,7 @@ test('no description: nothing is shown (never a made-up one)', async ({ page }) 
   await expect(page.getByText(/Digital (explorer|creator)/)).toHaveCount(0);
 });
 
-test('a long description ends in … and opens with a tap anywhere; a #tag searches it', async ({ page }) => {
+test('a long description ends in … and opens with a tap anywhere; a #tag opens its menu', async ({ page }) => {
   const long = 'Street photography in Buenos Aires, film and digital. New series every month about the city at night, its bars, buses and the people who keep it awake until the morning comes back. Prints and zines in the shop, write me for anything. #streetphotography';
   await openProfileWithBio(page, long);
   const bio = page.locator('[data-profile-bio]').filter({ visible: true }).first();
@@ -128,6 +132,7 @@ test('a long description ends in … and opens with a tap anywhere; a #tag searc
   await expect(bio).toHaveAttribute('data-expanded', 'true');
   expect(await bio.evaluate((el) => el.scrollHeight <= el.clientHeight + 1)).toBe(true);
   await bio.getByText('#streetphotography').click();
+  await page.locator('[data-hashtag-row="posts"]').click();
   await expect(page.locator('input[type="text"], input[type="search"]').filter({ visible: true }).first()).toHaveValue('#streetphotography');
 });
 
@@ -160,8 +165,8 @@ test('the pinned post is the first tile, shown once; pinning from the menu keeps
   await expect.poll(() => state.profileRecord.pinnedPost?.uri ?? '').toContain('/landscape');
   expect(state.profileRecord.avatar).toEqual(avatarBlob);
   await page.keyboard.press('Escape');
-  await page.goBack();
 
+  await expect(tiles.first()).toBeInViewport();
   await expect(page.locator('[data-pinned]').filter({ visible: true })).toHaveCount(1);
   await expect(tiles.first().locator('[data-pinned]')).toBeVisible();
   await expect(tiles).toHaveCount(count);
@@ -423,8 +428,8 @@ test("Posts shows only the profile's own posts; Reposts shows what they reposted
   await expect(tiles().first()).toContainText('12');
 });
 
-test('the glow: the banner (or photo) behind the header; the bar keeps a strip of it when scrolled', async ({ page }) => {
-  await openProfile(page);
+test('no cover: the glow behind the header; the bar keeps a strip of it when scrolled', async ({ page }) => {
+  await openProfile(page, false);
   const glow = page.locator('[data-profile-glow]').filter({ visible: true }).first();
   await expect(glow).toBeVisible();
   expect((await glow.boundingBox())!.y).toBeLessThanOrEqual(0);
@@ -433,6 +438,7 @@ test('the glow: the banner (or photo) behind the header; the bar keeps a strip o
   const scroller = page.locator('div.overflow-y-auto.overflow-x-hidden').first();
   await scroller.evaluate((el) => { el.style.paddingBottom = '3000px'; el.scrollTop = 400; });
   await expect(bar).toHaveAttribute('data-glass', 'true');
+  await expect(bar).toHaveCSS('border-bottom-left-radius', '24px');
   await expect.poll(() => bar.locator('[data-bar-glow]').evaluate((el) => getComputedStyle(el).opacity)).toBe('0.28');
 });
 
@@ -473,7 +479,7 @@ const glowAndGrid = async (page: Page) => ({
   grid: (await page.locator('[data-profile-tab-content]').boundingBox())!,
 });
 test('the glow: a fixed height reaching into the grid, whatever the description; tiles open', async ({ page }) => {
-  await openProfile(page);
+  await openProfile(page, false);
   const { glow, grid } = await glowAndGrid(page);
   expect(glow.height).toBe(420);
   expect(glow.y + glow.height).toBeGreaterThan(grid.y + 60);
@@ -492,6 +498,7 @@ test('a longer description moves the grid down but not the glow', async ({ page 
 // the grid with a picture (the pinned one first; text posts and reposts skipped), blurred, as four overlapping patches.
 test('the glow mixes the photo with the first 3 posts with a picture, pinned first', async ({ page }) => {
   await mockBluesky(page);
+  await withoutCover(page);
   const pic = (id: string) => ({ $type: 'app.bsky.embed.images#view', images: [{ thumb: `https://img.mock.test/${id}.svg`, fullsize: `https://img.mock.test/${id}.svg`, alt: '', aspectRatio: { width: 1, height: 1 } }] });
   const feed = [
     { post: mockPost('pin', ALICE, 'Pinned.', pic('pinned')), reason: { $type: 'app.bsky.feed.defs#reasonPin' } },
@@ -556,10 +563,11 @@ test('the description keeps its links, hashtags and mentions; Links gathers them
   // Owner 2026-12-20: no longer called "pinned".
   await expect(list.locator('[data-links-pinned]')).toHaveText(/^From the description/);
   await expect(list.locator('[data-links-posts]')).toContainText('From recent posts');
-  // A hashtag searches it in SkyReels (once the drawer has finished sliding up).
+  // A hashtag opens its menu, and from there its search in SkyReels (once the drawer has finished sliding up).
   await page.waitForTimeout(500);
   await list.locator('[data-profile-link="Hashtag"]').click();
-  await expect(page.getByLabel('Search', { exact: true })).toHaveValue('#filmphotography');
+  await page.locator('[data-hashtag-row="posts"]').click();
+  await expect(page.getByRole('textbox', { name: 'Search' })).toHaveValue('#filmphotography');
 });
 
 // Owner 2026-12-16: email addresses are links in the description and rows in the Links drawer (mailto:), from the
@@ -669,7 +677,7 @@ test('the profile card\'s Message button opens the chat with that person', async
 test('the full profile\'s Message button opens the chat with that person', async ({ page }) => {
   const cardPhoto = await openBobCard(page);
   await cardPhoto.click();
-  await page.waitForTimeout(800);
+  await expect(cardPhoto).toHaveCount(0); // the card has become the page
   await messageButton(page).click();
   await expect(page.getByPlaceholder('Message...')).toBeVisible();
 });
@@ -997,6 +1005,53 @@ test('Edit Profile: a tap on the photo changes it — choose one, move and scale
   expect(state.profileRecord.description).toBe(ALICE.description);
 });
 
+test('Edit Profile: the cover is chosen, moved and scaled in a wide frame, and saved three times as wide as tall; it can be removed', async ({ page }) => {
+  const { default: sharp } = await import('sharp');
+  const png = await sharp({ create: { width: 1600, height: 1000, channels: 3, background: '#3355aa' } }).png().toBuffer();
+  const state = await openEditProfile(page);
+  const uploads = await routeUploads(page);
+  const cover = page.locator('[data-edit-cover]');
+  await cover.click();
+  await expect(page.getByRole('dialog', { name: 'Cover' })).toBeVisible();
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name: 'Choose a photo' }).click()]);
+  await chooser.setFiles({ name: 'cover.png', mimeType: 'image/png', buffer: png });
+  await page.waitForTimeout(300);
+  await expect(page.locator('[data-photo-cropper]')).toHaveCSS('background-color', 'rgb(0, 0, 0)');
+  const frame = (await page.locator('[data-crop-circle]').boundingBox())!;
+  expect(frame.width / frame.height).toBeCloseTo(3, 1);
+  await page.getByRole('button', { name: 'Use', exact: true }).click();
+  await expect(cover.locator('img')).toHaveAttribute('src', /^blob:/);
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByText('Edit Profile', { exact: true })).toBeHidden();
+  expect(uploads).toHaveLength(1);
+  const meta = await sharp(uploads[0].body).metadata();
+  expect(meta.width! / meta.height!).toBeCloseTo(3, 1);
+  expect(state.profileRecord.banner).toEqual(BLOB_REF);
+  // The profile shows it at once.
+  await expect(page.locator('[data-profile-banner] img')).toHaveAttribute('src', /^blob:/);
+  await page.getByRole('button', { name: 'Edit profile' }).click();
+  await page.waitForTimeout(500);
+  await cover.click();
+  await page.getByRole('button', { name: 'Remove cover' }).click();
+  await expect(page.getByRole('button', { name: 'Add a cover' })).toBeVisible();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect.poll(() => state.profileRecord.banner).toBeUndefined();
+});
+
+for (const [what, answer] of [['cannot be loaded', { status: 404, body: '' }], ['is black', { contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="100"><rect width="300" height="100" fill="#040404"/></svg>' }]] as const)
+  test(`a cover that ${what}: the profile has its glow instead of a black header`, async ({ page }) => {
+    const url = 'https://img.mock.test/a-banner.svg';
+    await mockBluesky(page);
+    await page.route(/a-banner\.svg/, (route) => route.fulfill({ headers: { 'access-control-allow-origin': '*' }, ...answer }));
+    await page.route(/app\.bsky\.actor\.getProfile\b/, (route) => (route.request().method() === 'OPTIONS' || !/alice|testuser1/.test(route.request().url()) ? route.fallback()
+      : route.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: { ...ALICE, banner: url } })));
+    await page.goto('/');
+    await expect(page.getByText('A portrait photo with a caption').first()).toBeVisible();
+    await dock(page, 4).click();
+    await expect(page.locator('[data-profile-glow]').filter({ visible: true }).first()).toBeAttached();
+    await expect(page.locator('[data-profile-banner]')).toHaveCount(0);
+  });
+
 test('Edit Profile: "Remove photo" shows the generic picture and Save removes the photo from the profile', async ({ page }) => {
   const state = await openEditProfile(page, (s) => { s.profileRecord = { ...s.profileRecord, avatar: BLOB_REF }; });
   const uploads = await routeUploads(page);
@@ -1015,8 +1070,8 @@ test('Edit Profile is compact: as tall as what it holds, the description grows w
   const vh = page.viewportSize()!.height;
   const drawer = page.locator('[data-edit-content]').locator('xpath=..');
   const d = (await drawer.boundingBox())!;
-  // No links: the drawer is well under half the screen, its bottom at the screen's bottom.
-  expect(d.height).toBeLessThan(vh * 0.5);
+  // No links: the drawer (with its cover since 2026-12-28) is about half the screen, its bottom at the screen's bottom.
+  expect(d.height).toBeLessThan(vh * 0.55);
   expect(Math.round(d.y + d.height)).toBeGreaterThanOrEqual(vh - 1);
   const bio = page.getByLabel('Description');
   const h1 = (await bio.boundingBox())!.height;

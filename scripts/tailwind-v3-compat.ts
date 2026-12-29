@@ -26,7 +26,8 @@ const SWAP_SIDE: Record<string, string> = {
     'border-top-width': 'border-bottom-width', 'border-bottom-width': 'border-top-width',
     'border-inline-start-width': 'border-inline-end-width', 'border-inline-end-width': 'border-inline-start-width',
 };
-const BETWEEN_CHILDREN = /:where\(([^()]*?)\s*>\s*:not\(:last-child\)\)/g;
+// The class can carry its variant's own brackets (`desk:` ends in `:where(:not([data-page-column] *))`).
+const BETWEEN_CHILDREN = /:where\(((?:[^()]|\((?:[^()]|\([^()]*\))*\))*?)\s*>\s*:not\(:last-child\)\)/g;
 
 const V3_TRANSITIONS: Record<string, string> = {
     transition: 'color, background-color, border-color, text-decoration-color, fill, stroke, opacity, box-shadow, transform, filter, backdrop-filter',

@@ -124,3 +124,12 @@ export const isProfileFiltered = (user: { id: string; handle: string; viewer?: o
         return moderateProfile({ did: user.id, handle: user.handle, viewer: user.viewer, labels: user.labels ?? [] } as AppBskyActorDefs.ProfileViewBasic, opts).ui('profileList').filter;
     } catch { return false; }
 };
+
+/** A cover Bluesky would blur or leave out (an "adult" label...). */
+export const isBannerCovered = (user: { id: string; handle: string; viewer?: object; labels?: unknown[] }, opts?: ModerationOpts): boolean => {
+    if (!opts) return !!user.labels?.length;
+    try {
+        const ui = moderateProfile({ did: user.id, handle: user.handle, viewer: user.viewer, labels: user.labels ?? [] } as AppBskyActorDefs.ProfileViewBasic, opts).ui('banner');
+        return ui.blur || ui.filter;
+    } catch { return false; }
+};

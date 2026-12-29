@@ -17,8 +17,6 @@ const STYLES: Record<TextPostStyle, { fallback: string; lineHeight: number; max:
     mono: { fallback: 'monospace', lineHeight: 1.25, max: 38, tracking: '0' },
 };
 const MIN_SIZE = 12;
-/** A faint paper grain over every background. */
-const GRAIN = `url("data:image/svg+xml;utf8,${encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .5 0'/></filter><rect width='160' height='160' filter='url(#n)'/></svg>")}")`;
 
 /** Where the words go while the post's buttons show: under the top buttons, above the author line, the whole
  *  width (owner 2026-12-15); beside the actions column the lines are shorter. */
@@ -29,6 +27,8 @@ const RIGHT = 18;
 const ACTIONS_CLEAR = 44;
 /** In full screen (no buttons): this far from the box's edges. */
 const FOCUS_PAD = 24;
+/** From this width (px) a card is a big screen's. */
+const WIDE_CARD = 700;
 
 interface Props {
     post: Post;
@@ -59,7 +59,9 @@ const TextPostCard: React.FC<Props> = ({ post, live, textStyle, align, fontFamil
     const font = textFontFor(textStyle, fontFamily);
     const family = `'${font.family}', ${st.fallback}`;
     const lineHeight = +(st.lineHeight * (TEXT_SPACING_FACTORS[lineSpacing] ?? 1)).toFixed(3);
-    const max = textSize === 'fill' ? st.max : Math.min(st.max, TEXT_SIZE_CAPS[textSize]);
+    // A wide card (big screens) has room for bigger words.
+    const biggest = Math.round(st.max * (width >= WIDE_CARD ? 1.5 : 1));
+    const max = textSize === 'fill' ? biggest : Math.min(biggest, TEXT_SIZE_CAPS[textSize]);
     // A font chosen in Settings loads when first needed; the words are fitted again once it can be drawn.
     const [fontVersion, setFontVersion] = useState(0);
     useLayoutEffect(() => {
@@ -90,7 +92,8 @@ const TextPostCard: React.FC<Props> = ({ post, live, textStyle, align, fontFamil
         const box = boxRef.current, p = textRef.current, gap = gapRef.current, side = sideRef.current;
         if (!box || !p || !gap || !side || !box.clientHeight || !box.clientWidth) return;
         const H = box.clientHeight;
-        const actions = focus ? null : box.closest('.snap-start')?.querySelector('[aria-label="More options"]');
+        // On a big screen they are beside the card, not over it.
+        const actions = focus || box.closest('[data-post-card]') ? null : box.closest('.snap-start')?.querySelector('[aria-label="More options"]');
         // From the box's top to where the actions column starts (none in full screen).
         const actionsAt = actions ? actions.getBoundingClientRect().top - box.getBoundingClientRect().top - 6 : Infinity;
         side.style.display = actions ? '' : 'none';
@@ -125,7 +128,7 @@ const TextPostCard: React.FC<Props> = ({ post, live, textStyle, align, fontFamil
         <div data-text-post={textStyle} data-text-align={align} data-text-background={bg.id} data-text-light={light ? '' : undefined} className="w-full h-full relative overflow-hidden bg-black">
             {/* Post-sized and centred, so the full screen animation only trims it. */}
             <div aria-hidden className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 pointer-events-none overflow-hidden" style={{ width: width || '100%', height: height || '100%', background: bg.color }}>
-                <div data-text-grain className="absolute inset-0" style={{ backgroundImage: GRAIN, opacity: light ? 0.1 : 0.125, mixBlendMode: light ? 'multiply' : 'screen', filter: light ? 'invert(1)' : undefined }} />
+                <div data-text-grain className={`${light ? 'text-grain-dark' : 'text-grain'} absolute inset-0`} />
             </div>
             {/* The words' frame is post-sized and centred too (owner 2026-12-20): leaving full screen the post's box grows
                 for 600 ms, and words placed against it were fitted to its size halfway (smaller, off-centre) and

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compactNumber, dayAndAgo, mapComment, mapPostToLocal, mapProfileToUser, notifTime, shortTime } from '../../src/services/mappers';
+import { compactNumber, dayAndAgo, mapComment, mapPostToLocal, mapProfileToUser, notifTime, postDate, shortTime } from '../../src/services/mappers';
 
 // Shapes as Bluesky sends them (app.bsky.feed.defs#postView and the embed views).
 const author = { did: 'did:plc:ana', handle: 'ana.bsky.social', displayName: 'Ana', avatar: 'https://cdn.bsky.app/a.jpg', followersCount: 12, followsCount: 3 };
@@ -75,6 +75,29 @@ describe('mapPostToLocal', () => {
     });
 });
 
+// Bluesky 1.123: up to 10 pictures, in another embed whose items name the small one `thumbnail`.
+describe('photo galleries', () => {
+    const five = [1, 2, 3, 4, 5].map((n) => image(n));
+    const gallery = { $type: 'app.bsky.embed.gallery#view', items: five.map(({ thumb, ...i }) => ({ $type: 'app.bsky.embed.gallery#viewImage', thumbnail: thumb, ...i })) };
+    const full = five.map((i) => i.fullsize);
+    it('a post shows all its pictures', () => {
+        const p = mapPostToLocal(postView({ embed: gallery }));
+        expect(p).toMatchObject({ images: full, imageThumbs: five.map((i) => i.thumb), imageAlts: five.map((i) => i.alt), imageUrl: full[0], thumbUrl: five[0].thumb, aspectRatio: 0.8 });
+    });
+    it('in a quoted post, and beside a quote', () => {
+        expect(mapPostToLocal(postView({ embed: { $type: 'app.bsky.embed.record#view', record: quoted([gallery]) } })).images).toEqual(full);
+        const own = mapPostToLocal(postView({ embed: { $type: 'app.bsky.embed.recordWithMedia#view', media: gallery, record: { record: quoted() } } }));
+        expect(own).toMatchObject({ images: full, quoterHasOwnMedia: true });
+    });
+    it('in a comment', () => {
+        const c = mapComment({ post: postView({ embed: gallery }), replies: [] });
+        expect(c.media?.map((m) => m.url)).toEqual(full);
+    });
+    it('an item of an unknown kind is left out', () => {
+        expect(mapPostToLocal(postView({ embed: { ...gallery, items: [{ $type: 'x#new' }, gallery.items[0]] } }))).toMatchObject({ imageUrl: full[0], imageAlts: ['photo 1'] });
+    });
+});
+
 describe('mapComment', () => {
     const thread = (embed?: any) => ({ $type: 'app.bsky.feed.defs#threadViewPost', post: postView(embed ? { embed } : {}), replies: [] });
     it('maps a reply', () => {
@@ -134,4 +157,20 @@ describe('a profile without a photo (owner 2026-12-18)', () => {
     expect(avatarOr('https://ui-avatars.com/api/?name=x')).toBe(DEFAULT_AVATAR);
     expect(isOwnPhoto(DEFAULT_AVATAR)).toBe(false);
   });
+});
+
+describe('the date of a post', () => {
+    const seen = '2026-12-01T10:00:01.000Z';
+    const dated = (createdAt: string) => postView({ record: { $type: 'app.bsky.feed.post', text: 'Hello', createdAt } });
+    it('one in the future is false: the moment Bluesky received it, in posts, comments and quoted posts', () => {
+        expect(mapPostToLocal(dated('2031-01-01T00:00:00.000Z')).createdAt).toBe(seen);
+        expect(mapComment({ post: dated('2031-01-01T00:00:00.000Z') } as any).createdIso).toBe(seen);
+        const quote = { ...quoted(), value: { text: 'Quoted', createdAt: '2031-01-01T00:00:00.000Z' }, indexedAt: seen };
+        expect(mapPostToLocal(postView({ embed: { $type: 'app.bsky.embed.record#view', record: quote } })).quotedPost?.createdAt).toBe(seen);
+    });
+    it('an older one stays; without a valid one, the moment it was received', () => {
+        expect(mapPostToLocal(dated('2015-05-01T00:00:00.000Z')).createdAt).toBe('2015-05-01T00:00:00.000Z');
+        expect(mapPostToLocal(dated('yesterday')).createdAt).toBe(seen);
+        expect(postDate('2026-12-01T10:00:00.000Z', undefined)).toBe('2026-12-01T10:00:00.000Z');
+    });
 });

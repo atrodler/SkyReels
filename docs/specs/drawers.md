@@ -2,12 +2,14 @@
 
 The drawer contract (how every drawer looks, opens, closes and joins back history), how to add one, and every drawer except Settings and the composer.
 
-**Code:** `src/components/drawers/` (`ShareDrawer`, `ReportDrawer`, `LibraryDrawer`, `EmojiDrawer` + `emojiData`), `src/components/comments/` (`CommentDrawer`, `ReplyMenu`, `ReplyMedia`), `src/components/app/GlobalModals.tsx`, `src/hooks/useSheetDrag.ts`, `useExpandableSheet.ts`, `useOpeningSlide.ts`, `src/utils/lazyOnOpen.tsx`, `src/utils/share.ts`, `src/utils/qrCard.ts`, `src/utils/reportReasons.ts`, `src/utils/viewHistory.ts`.
+**Code:** `src/components/drawers/` (`ShareDrawer`, `ReportDrawer`, `LibraryDrawer`, `EmojiDrawer` + `emojiData`, `HashtagMenu`, `ViewsDrawer`), `src/components/comments/` (`CommentDrawer`, `ReplyMenu`, `ReplyMedia`), `src/components/app/GlobalModals.tsx`, `src/hooks/useSheetDrag.ts`, `useExpandableSheet.ts`, `useOpeningSlide.ts`, `src/utils/lazyOnOpen.tsx`, `src/utils/share.ts`, `src/utils/qrCard.ts`, `src/utils/reportReasons.ts`, `src/utils/viewHistory.ts`.
 **Final design (1.0):** `docs/design/drawers/` (`drawers.png`, `library.png`). **Design rounds:** `docs/history/design/share/`, `docs/history/design/comments/`, `docs/history/design/report/`, `docs/history/design/library/`.
 
 ## Drawer UI pattern
 
-All drawers follow this interaction contract: backdrop blur → slide-up (`cubic-bezier(0.32, 0.72, 0, 1)`) → swipe-to-close → Escape key → back history (`docs/specs/navigation.md`, *Back navigation*). Opening a drawer sets `isPaused = true` in the store to pause video (Settings keeps it paused with an effect in `src/App.tsx`, because the menus that open it resume the video as they close).
+**One glass for every drawer, phones too** (owner 2026-12-28, first on big screens): `#0a0a0a` at 70 % with a 40 px blur, a white 10 % border, and what is behind darkened 60 %. One rule in `src/index.css` (`.sheet`, `.sheet-place`), which wins over a drawer's own classes: a new drawer needs only `sheet`. Not the composer nor its own sheets. The comments and the profile card set it in their files; the card turns solid once it is pulled up (it becomes the full profile).
+
+All drawers follow this interaction contract: backdrop blur → slide-up (`cubic-bezier(0.32, 0.72, 0, 1)`) → swipe-to-close → Escape key → back history (`docs/specs/navigation.md`, *Back navigation*). Opening a drawer sets `isPaused = true` in the store to pause video (Settings, Report, a hashtag's menu, a post's views and, since 2026-12-28, the details of a feed or a list keep it paused with an effect in `src/App.tsx`, `keepsPaused`: what opens them may resume the video as it closes).
 
 Swipe-to-close uses `src/hooks/useSheetDrag.ts` (`useSheetDrag(drawerRef, isRendered, onClose)`): the drag starts only while everything under the finger is scrolled to its top, so a scrolled list first scrolls back up and then, in the same gesture, the drawer follows the finger and closes (>100 px or a flick). Touches on `.no-drag`, `[data-no-sheet-drag]` and inputs never drag. Don't put the drawer's `transform`/`transition` in a React `style` (the hook sets them inline); open/close with the `translate-y-0`/`translate-y-full` classes. `CommentDrawer` (header drag also maximizes) and `UserCardModal` (drag up opens the profile) have their own handlers with the same scroll handoff. Covered by `tests/drawerdrag.spec.ts`.
 
@@ -22,6 +24,8 @@ Opening starts with `useOpeningSlide(isOpen && isRendered, isAnimating, setIsAni
 3. Render `<XxxDrawer>` inside `GlobalModals.tsx` (it takes no props: read flags from `useAppStore`, what App can do from `useAppActions` and App's values from `useAppData`, `src/store/appContext.tsx`; a new action or value goes there and into `appActions` / `appData` in `src/App.tsx`)
 4. Add it to the back history in `src/hooks/useAppBackHistory.ts` (App's own state) or `src/hooks/useDrawerBackHistory.ts` (store flags) with `useBackOverlay` (or `useBackState` if it shows an item), **or back will skip it**
 5. Close it in `closeOverlays` (`src/App.tsx`), **or it stays on top of a profile/chat opened from it**
+
+Big screens show it in the middle of the window: give its boxes the classes `sheet-place`, `sheet` and `sheet-grip` (`docs/specs/desktop.md`, *Drawers*).
 
 ## Share drawer (`src/components/drawers/ShareDrawer.tsx`)
 
@@ -41,6 +45,21 @@ Design: owner 2026-12-06, `docs/history/design/share/options-5.png` (main + Shar
 - "View n replies": the chevron and the words share one centre line (±1.5 px); a tap on the arrow opens the level too, and reads replies Bluesky counted but didn't send.
 - Bluesky's own GIFs (Tenor) play (the .gif, not its still picture). A link to a picture without text shows the big picture; any other link keeps its card.
 - A reply written with no one chosen answers the first post.
+
+## Hashtag menu (`src/components/drawers/HashtagMenu.tsx`)
+
+What a tap on a #hashtag opens (owner 2026-12-25, design **"B"**, `docs/history/design/hashtag-menu/options-1.png`, made a bit more compact: rows 43 px, 13 px text, 6 px between boxes). The words on the left with the hashtag in blue, a one-colour icon on the right, four boxes in this order:
+
+1. **See #x posts** (Search, straight on its Posts results) and **See #x posts by @user** (the same with `from:handle #x`; on my own text "See my #x posts"; missing when the author isn't known).
+2. **Post with #x**: the composer in text mode with the hashtag already written (`composerText` in the store → the composer's `initialText`; emptied when it closes). A post still being written gets the hashtag at its end.
+3. **Copy #x**: the row says "Copied" for 0.8 s and the menu closes.
+4. **Mute #x** / **Unmute #x**: Bluesky's own muted words, for the hashtag only (`targets: ['tag']`, `src/utils/tagMutes.ts`): posts with the plain word still show. Posts with it leave the lists at once; it is listed in Settings → Muted Words & Tags.
+
+**Where:** posts, replies, descriptions, Search's results and the Links drawer, always through `openHashtag(tag, author?)` (`useAppActions()`); the drawer it was tapped in stays open behind it (`z-[955]`, above all of them). Not from it: Trends and Search's own rows (they already are searches) and a profile's "Search posts" (`openTag`). It pauses the video while open, closes by itself with back or Escape, and is `transient` in the back history: one back from the search returns to where the hashtag was tapped. `tests/hashtag.spec.ts`, `tests/unit/tagMutes.unit.ts`.
+
+## Post views (`src/components/drawers/ViewsDrawer.tsx`)
+
+What a tap on my post's "1.8K views" opens (owner 2026-12-26, design "E", `docs/history/design/post-views/options-2.png`): the whole number, what it means ("About how many times people saw this post on Bluesky. Only you can see this number.") and the switch **Show views on my posts** (Bluesky's own setting; also Settings → Content & Display → *Views on My Posts*, the way back once it is off). `viewsPost` in the store; pauses the video; closes with a swipe, a tap outside, Escape or back. `tests/views.spec.ts` (listed in `feed.md`).
 
 ## Report drawer (`src/components/drawers/ReportDrawer.tsx`)
 
@@ -129,6 +148,19 @@ What the automated tests check for this part of the app, one line per test (`tes
 - The QR card shows its final color from the first frame
 - The post menu's Translate opens Google Translate with the post's text, and copies it
 
+**`hashtag.spec.ts`**
+
+- Four boxes, in order; words on the left, icons on the right, all of one colour
+- "See posts" opens the search on Posts; back returns to the post
+- "by @user" searches only that account's posts with the hashtag
+- On my own post it says "See my … posts"
+- "Post with" opens the composer in text mode with the hashtag written; the next post starts empty
+- "Copy" copies it, says so and closes
+- "Mute" mutes the hashtag on Bluesky and its posts leave the feed; then it offers "Unmute"
+- Back and Escape close only the menu
+- In a post opened inside Search: the results take its place, and it is searched there
+- In a post opened in a profile: the search is what shows, back returns to the post; the dock leaves it too
+
 **`report.spec.ts`**
 
 - A post is reported with the chosen reason to the chosen moderation service, and leaves the feed
@@ -154,3 +186,8 @@ What the automated tests check for this part of the app, one line per test (`tes
 - A text post is the profile grid's paper card in Likes and in History
 
 <!-- behaviour-checklist:end -->
+
+`tests/phonelook.spec.ts`:
+
+- every drawer is the same glass: share, comments, emojis
+- the composer keeps its own glass

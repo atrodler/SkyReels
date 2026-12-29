@@ -4,6 +4,10 @@ import { notify } from '../../services/notices';
 import { useQuery } from '@tanstack/react-query';
 import type { BskyPreferences, AppBskyActorDefs } from '@atproto/api';
 import { useOpeningSlide } from '../../hooks/useOpeningSlide';
+import { useSideMode } from '../../utils/sideMode';
+import { canNotify, setSystemNotices, useSystemNotices } from '../../services/systemNotices';
+import { useDesktop } from '../../utils/desktop';
+import SideModeButton from '../shared/SideModeButton';
 import { useSheetDrag } from '../../hooks/useSheetDrag';
 import { useBackState } from '../../hooks/useBackState';
 import { Icons } from '../../constants';
@@ -14,7 +18,7 @@ import {
     BSKY_ACCOUNT, HandlePage, EmailPage, PasswordPage, AppPasswordsPage, DeactivatePage, DeleteAccountPage, ChatDataPage,
 } from './SettingsAccountPages';
 import { useStoreSetters, useUIState, type AppSettings } from '../../store/useAppStore';
-import type { RawEmbed, RawPostRecord } from '../../services/mappers';
+import { picturesOf, type RawEmbed, type RawPostRecord } from '../../services/mappers';
 import { SettingRow, Section, Note, REPLY_AUDIENCE_OPTIONS, type Option, type SettingItem } from './SettingsParts';
 import {
     type SaveFn, LabelersPage, MutedAccountsPage, BlockedAccountsPage, ModerationListsPage, SubscriptionsPage,
@@ -27,7 +31,7 @@ import {
     useNotificationPreferencesQuery, useNotificationPreferenceMutation,
     useChatDeclarationQuery, useChatDeclarationMutation,
     useChatNotificationPreferencesQuery, useChatNotificationPreferenceMutation,
-    useSettingQuery, useSettingMutation, preferenceKeys,
+    useSettingQuery, useSettingMutation, preferenceKeys, useViewCountPrefs, useShowViewCountsMutation,
 } from '../../hooks/usePreferences';
 import {
     CONTENT_LABELS, type LabelVisibility, type ThreadSort, type HomeFeedPrefs, type ReplyAudience, type ChatAudience,
@@ -54,6 +58,8 @@ interface SettingSection { id: string; title: string; icon: string; items: Setti
 
 type Page = 'main' | 'labels' | 'labelers' | 'mutedWords' | 'hiddenPosts' | 'mutedAccounts' | 'blockedAccounts' | 'modLists' | 'subscriptions' | 'push' | 'inApp' | 'interests' | 'languages' | 'textPosts' | 'textFont' | 'birthday' | 'twoFactor' | 'appState'
     | 'handle' | 'email' | 'password' | 'appPasswords' | 'deactivate' | 'deleteAccount' | 'chatData';
+/** Big screens' header buttons, like the Library's. */
+const ROUND = 'no-drag w-9 h-9 flex-shrink-0 rounded-full bg-white/5 border border-white/10 flex items-center justify-center text-zinc-300 hover:text-white hover:bg-white/10 active:scale-90 transition-all';
 const PAGE_TITLES: Record<Page, string> = {
     main: 'Settings',
     labels: 'Content Filters',
@@ -367,7 +373,7 @@ const HiddenPostsPage: React.FC<{ prefs?: BskyPreferences; save: SaveFn }> = ({ 
                 ) : visible.map((uri, idx) => {
                     const post = byUri.get(uri);
                     const embed = post?.embed as RawEmbed | undefined;
-                    const thumb = embed?.images?.[0]?.thumb ?? embed?.thumbnail ?? embed?.media?.images?.[0]?.thumb ?? embed?.media?.thumbnail;
+                    const thumb = picturesOf(embed)?.[0]?.thumb ?? embed?.thumbnail ?? picturesOf(embed?.media)?.[0]?.thumb ?? embed?.media?.thumbnail;
                     const text = (post?.record as RawPostRecord | undefined)?.text;
                     return (
                         <div key={uri} className={`flex items-center justify-between gap-3 px-3.5 py-2.5 ${idx < visible.length - 1 ? 'border-b border-white/5' : ''}`}>
@@ -452,7 +458,9 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
         return () => clearTimeout(timeout);
     }, [isOpen, setSettingsPage]);
     useOpeningSlide(isOpen && isRendered, isAnimating, setIsAnimating);
-    useSheetDrag(drawerRef, isRendered, onClose);
+    const desktop = useDesktop();
+    const side = useSideMode('settings');
+    useSheetDrag(drawerRef, isRendered && !side, onClose);
 
     // Each subpage is one step back.
     useBackState<string>('settingsPage', {
@@ -474,6 +482,7 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
     };
 
     const { data: prefs } = usePreferencesQuery(isRendered);
+    const systemNotices = useSystemNotices();
     const { data: notificationPrefs } = useNotificationPreferencesQuery(isRendered);
     const { data: chatDeclaration } = useChatDeclarationQuery(isRendered);
     const preferencesMutation = usePreferencesMutation();
@@ -486,6 +495,8 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
     const { data: hiddenFromLoggedOut } = useSettingQuery(preferenceKeys.hiddenFromLoggedOut(), fetchHiddenFromLoggedOut, isRendered);
     const loggedOutMutation = useSettingMutation<boolean, boolean>(preferenceKeys.hiddenFromLoggedOut, setHiddenFromLoggedOut, (_c, v) => v);
     const { data: hiddenFromAlgorithms } = useSettingQuery(preferenceKeys.hiddenFromAlgorithms(), fetchHiddenFromAlgorithms, isRendered);
+    const { data: viewCounts } = useViewCountPrefs(isRendered);
+    const viewCountsMutation = useShowViewCountsMutation();
     const algorithmsMutation = useSettingMutation<boolean, boolean>(preferenceKeys.hiddenFromAlgorithms, setHiddenFromAlgorithms, (_c, v) => v);
     // What this session may do with the account (main password, app password, Sign in with Bluesky).
     const access = isRendered ? sessionAccess() : 'appPassword';
@@ -700,6 +711,11 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
             {
                 id: 'notifications', title: 'Notifications', icon: 'Bell', items: [
                     inApp,
+                    // Big screens, while the app is open in another tab or behind (owner 2026-12-27).
+                    ...(desktop && canNotify() ? [{
+                        id: 'systemNotices', label: 'System Notices', icon: 'Monitor', kind: 'toggle' as const, value: systemNotices, description: 'From your computer, while SkyReels is open in the background',
+                        onSelect: (on: unknown) => { void setSystemNotices(!!on).then((ok) => { if (!ok) showToast('Your browser blocks notices from this page'); }); },
+                    }] : []),
                     { id: 'push', label: 'Push Notifications', icon: 'Smartphone', kind: 'page', description: 'Phone alerts, per kind', onSelect: () => setSettingsPage('push') },
                     { id: 'subscriptions', label: 'Post Subscriptions', icon: 'BellRing', kind: 'page', description: 'Accounts whose posts notify you', onSelect: () => setSettingsPage('subscriptions') },
                 ],
@@ -725,6 +741,10 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
                     homeToggle('hideQuotePosts', 'Hide Quote Posts', 'Quote', 'Following feed'),
                     { id: 'textPosts', label: 'Text Posts Style', icon: 'Type', kind: 'page', description: `${TEXT_STYLE_OPTIONS.find(o => o.value === (settings.textStyle ?? 'sans'))?.label} · ${textFontFor(settings.textStyle ?? 'sans', settings.textFonts?.[settings.textStyle ?? 'sans']).family}`, onSelect: () => setSettingsPage('textPosts') },
                     { id: 'hideTextOnly', label: 'Hide Text-Only Posts', icon: 'Type', kind: 'toggle', value: !!settings.hideTextOnly, description: 'Only photos and videos in the feed', onSelect: (on: boolean) => onUpdateSetting('hideTextOnly', on) },
+                    {
+                        id: 'showViews', label: 'Views on My Posts', icon: 'Eye', kind: 'toggle', description: 'An estimate from Bluesky only you can see', value: !!viewCounts?.show, loading: !viewCounts,
+                        onSelect: (on: boolean) => viewCountsMutation.mutate(on, { onError: onSaveError }),
+                    },
                     { id: 'hideLive', label: 'Hide Live Events', icon: 'Radio', kind: 'toggle', description: 'Live event banners in Bluesky apps', value: !!prefs?.liveEventPreferences?.hideAllFeeds, loading, onSelect: toggleLive },
                     { id: 'autoplay', label: 'Autoplay Videos', icon: 'CirclePlay', kind: 'toggle', description: 'Off: tap a video to play it', value: settings.autoplayVideos !== false, onSelect: (on: boolean) => updateDevice({ autoplayVideos: on }) },
                     { id: 'haptics', label: 'Haptic Feedback', icon: 'Vibrate', kind: 'toggle', description: 'Vibration on likes and long presses (Android)', value: settings.haptics !== false, onSelect: (on: boolean) => updateDevice({ haptics: on }) },
@@ -743,7 +763,7 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
         ];
         return { sections, inAppItems };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [prefs, notificationPrefs, chatDeclaration, chatNotificationPrefs, subscribeAudience, hiddenFromLoggedOut, hiddenFromAlgorithms, isExporting, settings, access]);
+    }, [prefs, notificationPrefs, chatDeclaration, chatNotificationPrefs, subscribeAudience, hiddenFromLoggedOut, hiddenFromAlgorithms, viewCounts, isExporting, settings, access]);
 
     const filteredSections = useMemo(() => {
         const query = searchQuery.trim().toLowerCase();
@@ -762,23 +782,35 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
 
     return (
         // Opened from a reply's menu ("Mute words & tags"): above the comments drawer (z-[250]).
-        <div className={`absolute inset-0 ${isCommentDrawerOpen ? 'z-[280]' : 'z-[160]'} flex items-end justify-center pointer-events-none`}>
+        <div data-side-panel={side ? 'settings' : undefined} className={`sheet-place absolute inset-0 ${isCommentDrawerOpen ? 'z-[280]' : 'z-[160]'} flex items-end justify-center pointer-events-none`}>
             <div
+                data-sheet-backdrop
                 className={`absolute inset-0 bg-black/70 backdrop-blur-md pointer-events-auto transition-opacity duration-[400ms] ease-out ${isAnimating ? 'opacity-100' : 'opacity-0'}`}
                 onClick={onClose}
             />
 
             <div
                 ref={drawerRef}
-                role="dialog"
+                role={side ? 'region' : 'dialog'}
+                data-side-sheet
                 aria-label={PAGE_TITLES[page]}
-                className={`w-full md:max-w-md bg-[#0a0a0a]/75 backdrop-blur-3xl saturate-150 rounded-t-[36px] pointer-events-auto border-t border-white/10 shadow-[0_-12px_60px_rgba(0,0,0,0.9)] transform transition-transform duration-[400ms] will-change-transform ease-[cubic-bezier(0.32,0.72,0,1)] ${isAnimating ? 'translate-y-0' : 'translate-y-full'} flex flex-col h-[calc(100dvh-70px)]`}
+                className={`sheet w-full md:max-w-md bg-[#0a0a0a]/75 backdrop-blur-3xl saturate-150 rounded-t-[36px] pointer-events-auto border-t border-white/10 shadow-[0_-12px_60px_rgba(0,0,0,0.9)] transform transition-transform duration-[400ms] will-change-transform ease-[cubic-bezier(0.32,0.72,0,1)] ${isAnimating ? 'translate-y-0' : 'translate-y-full'} flex flex-col h-[calc(100dvh-70px)]`}
             >
                 {/* Sticky Header */}
                 <div className="flex-shrink-0 pt-2.5 pb-2 px-4 z-20 border-b border-white/5 rounded-t-[36px]">
-                    <div className="w-10 h-1 bg-white/20 rounded-full mx-auto mb-3" />
+                    <div data-sheet-grip className="sheet-grip desk:!hidden w-10 h-1 bg-white/20 rounded-full mx-auto mb-3" />
 
-                    <div className="flex items-center justify-between mb-3 px-1">
+                    {desktop ? (
+                        // Equal sides, so the title is always centred; the same buttons as the other drawers (owner 2026-12-27).
+                        <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 h-10 mb-2">
+                            <div className="flex items-center gap-1.5">
+                                {page !== 'main' && <button onClick={goUp} aria-label="Back to settings" className={ROUND}><Icons.ChevronLeft size={18} /></button>}
+                                <SideModeButton id="settings" className="desk:w-9 desk:h-9" />
+                            </div>
+                            <h2 className="text-[15px] font-black text-white tracking-tight truncate">{PAGE_TITLES[page]}</h2>
+                            <button onClick={onClose} aria-label="Close" className={`${ROUND} justify-self-end`}><Icons.X size={17} /></button>
+                        </div>
+                    ) : <div className="flex items-center justify-between mb-3 px-1">
                         <div className="flex items-center gap-1.5 min-w-0">
                             {page !== 'main' && (
                                 <button onClick={goUp} aria-label="Back to settings" className="no-drag -ml-1.5 w-7 h-7 rounded-full flex items-center justify-center text-gray-300 hover:text-white hover:bg-white/10">
@@ -793,7 +825,7 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
                         >
                             Done
                         </button>
-                    </div>
+                    </div>}
 
                     {page === 'main' && (
                         <div className="relative group no-drag mb-2">
@@ -818,7 +850,7 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
                     )}
                 </div>
 
-                <div ref={scrollRef} onScroll={handleScroll} className="flex-1 overflow-y-auto no-scrollbar px-3 pt-3 flex flex-col gap-2 pb-8">
+                <div ref={scrollRef} onScroll={handleScroll} className="flex-1 overflow-y-auto no-scrollbar px-3 pt-3 flex flex-col gap-2 pb-8 desk:px-0 desk:pt-0 desk:m-3 desk:rounded-[18px] desk:pb-2">
                     {page === 'labels' && <LabelsPage prefs={prefs} save={save} />}
                     {page === 'mutedWords' && <MutedWordsPage prefs={prefs} save={save} />}
                     {page === 'hiddenPosts' && <HiddenPostsPage prefs={prefs} save={save} />}

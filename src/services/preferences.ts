@@ -1,4 +1,4 @@
-import type { BskyPreferences, AppBskyActorDefs, AppBskyLabelerDefs } from '@atproto/api';
+import type { BskyPreferences, AppBskyActorDefs, AppBskyActorPutPreferences, AppBskyLabelerDefs } from '@atproto/api';
 import { agent } from './atp';
 
 /** Bluesky answered that the record isn't there (nothing saved yet: its defaults apply). */
@@ -45,6 +45,27 @@ export const hidePost = async (uri: string) => { requireSession(); await agent.h
 export const unhidePost = async (uri: string) => { requireSession(); await agent.unhidePost(uri); };
 
 export const setVerificationHideBadges = async (hideBadges: boolean) => { requireSession(); await agent.setVerificationPrefs({ hideBadges }); };
+
+/** "Show views on my posts", the same setting as Bluesky's app (`hidePostViewCounts` in its app state), and whether the
+ *  account says it is an adult's: Bluesky's app shows views to nobody else. Read as it is stored, the API package drops the field. */
+export type ViewCountPrefs = { show: boolean; adult: boolean };
+const APP_STATE = 'app.bsky.actor.defs#bskyAppStatePref';
+type StoredPref = { $type?: string; hidePostViewCounts?: boolean; isOverAge18?: boolean; birthDate?: string };
+const storedPreferences = async () => (await agent.app.bsky.actor.getPreferences({})).data.preferences as StoredPref[];
+export const fetchViewCountPrefs = async (): Promise<ViewCountPrefs> => {
+    requireSession();
+    const prefs = await storedPreferences();
+    const find = (name: string) => prefs.filter((p) => p.$type === `app.bsky.actor.defs#${name}`).at(-1);
+    const birth = find('personalDetailsPref')?.birthDate;
+    const isAdult = (date: string) => { const d = new Date(date); d.setFullYear(d.getFullYear() + 18); return d.getTime() <= Date.now(); };
+    return { show: find('bskyAppStatePref')?.hidePostViewCounts !== true, adult: find('declaredAgePref')?.isOverAge18 ?? (!!birth && isAdult(birth)) };
+};
+export const setShowViewCounts = async (show: boolean) => {
+    requireSession();
+    const prefs = await storedPreferences();
+    const state = { ...(prefs.filter((p) => p.$type === APP_STATE).at(-1) ?? { $type: APP_STATE }), hidePostViewCounts: !show };
+    await agent.app.bsky.actor.putPreferences({ preferences: [...prefs.filter((p) => p.$type !== APP_STATE), state] as AppBskyActorPutPreferences.InputSchema['preferences'] });
+};
 
 export type ThreadSort = 'oldest' | 'newest' | 'most-likes' | 'hotness' | 'random';
 export const setThreadSort = async (sort: ThreadSort) => { requireSession(); await agent.setThreadViewPrefs({ sort }); };

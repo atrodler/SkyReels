@@ -15,7 +15,7 @@ import { mockBluesky, BOB, ALICE, mockPost } from './mockBluesky';
 
 /** The last accepted numbers (raise them only on purpose; lower them as the app gets lighter). */
 const BUDGET = {
-  firstJsKB: 1700,     // the JS files loaded before the app starts (minified, not gzipped)
+  firstJsKB: 1450,     // the JS files loaded before the app starts (minified, not gzipped)
   totalJsKB: 3000,     // every file, also those loaded only when used (phase 5 added Sign in with Bluesky: 155 kB)
   // Lowered each phase as the app gets lighter. Phase 4 made the photos real-size (2400×3000 + 800×1000 thumbnail,
   // was one 1080 px copy): same app, before choosing the copy, 458 at start and 971 after the tour.

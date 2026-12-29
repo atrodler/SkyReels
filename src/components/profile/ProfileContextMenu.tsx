@@ -135,18 +135,18 @@ const ProfileContextMenu: React.FC<ProfileContextMenuProps> = ({ isOpen, onClose
     };
 
     return (
-        <div className="absolute inset-0 z-[930] flex items-end justify-center pointer-events-none">
+        <div className="sheet-place absolute inset-0 z-[930] flex items-end justify-center pointer-events-none">
             <div className={`absolute inset-0 bg-black/60 backdrop-blur-sm pointer-events-auto transition-opacity duration-[400ms] ${isAnimating ? 'opacity-100' : 'opacity-0'}`} onClick={onClose} />
 
             <div
                 ref={drawerRef}
                 role="dialog"
                 aria-label="Profile options"
-                className={`w-full md:max-w-md bg-[#0a0a0a]/80 backdrop-blur-3xl saturate-150 rounded-t-[35px] pointer-events-auto border-t border-white/10 shadow-[0_-10px_40px_rgba(0,0,0,0.6)] transform transition-transform duration-[400ms] will-change-transform ease-[cubic-bezier(0.32,0.72,0,1)] ${isAnimating ? 'translate-y-0' : 'translate-y-full'} flex flex-col max-h-[90vh]`}
+                className={`sheet w-full md:max-w-md bg-[#0a0a0a]/80 backdrop-blur-3xl saturate-150 rounded-t-[35px] pointer-events-auto border-t border-white/10 shadow-[0_-10px_40px_rgba(0,0,0,0.6)] transform transition-transform duration-[400ms] will-change-transform ease-[cubic-bezier(0.32,0.72,0,1)] ${isAnimating ? 'translate-y-0' : 'translate-y-full'} flex flex-col max-h-[90vh]`}
             >
-                <div className="w-10 h-1 bg-white/20 rounded-full mx-auto mt-3 mb-2 pointer-events-none flex-shrink-0" />
+                <div className="sheet-grip w-10 h-1 bg-white/20 rounded-full mx-auto mt-3 mb-2 pointer-events-none flex-shrink-0" />
 
-                <div className="overflow-y-auto no-scrollbar px-4 pb-10 space-y-2 pt-1">
+                <div className="overflow-y-auto no-scrollbar px-4 pb-10 desk:pb-[18px] space-y-2 pt-1">
                     <div className="bg-white/5 rounded-2xl overflow-hidden border border-white/5">
                         <ProfileActionItem icon={Icons.Search} label="Search posts" onClick={handleSearchPosts} />
                     </div>

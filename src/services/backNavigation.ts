@@ -65,7 +65,8 @@ export const TAB_STATE_ID = 'tab';
 /** Closing this one also returns to the tab it was opened from. */
 export const PROFILE_STATE_ID = 'profileUser';
 /** Opened on the Profile page from other pages: going back past them closes them. */
-const CLOSE_ON_LEAVE = new Set([PROFILE_STATE_ID, 'profilePost']);
+/** (`sidePost`: a post opened on Discover's page while its content is a column, big screens.) */
+const CLOSE_ON_LEAVE = new Set([PROFILE_STATE_ID, 'profilePost', 'sidePost']);
 /** A page switch asked for this recently (ms). */
 const PAGE_SWITCH_WINDOW_MS = 1000;
 
@@ -287,7 +288,7 @@ const commit = () => {
 
     // 1. Something was closed from the UI: go back to the step before it opened.
     const onlyClosed = closed.length > 0 && opened.length === 0;
-    if (onlyClosed && (!viewChanged || closed.includes(PROFILE_STATE_ID))) {
+    if (onlyClosed && (!viewChanged || closed.some((id) => CLOSE_ON_LEAVE.has(id)))) {
         for (let i = index - 1; i >= 0; i--) {
             if (isSame(steps[i], current)) {
                 popTo(i, current);
@@ -307,7 +308,10 @@ const commit = () => {
     // 3. An option was chosen in a dropdown: that replaces the dropdown's step.
     const leavesTransient = index > 0 && closed.some((id) => previous.get(id)?.transient);
     if (isFollowUp || leavesTransient) {
+        const depth = index;
         replaceStep(current);
+        // What the option opens may arrive a moment later (a search on another page): still this step.
+        if (leavesTransient && index === depth) setLastOp('push');
         return;
     }
 
@@ -317,6 +321,7 @@ const commit = () => {
     index++;
     if (!useWatcher) window.history.pushState(withDepth(index), '');
     setLastOp('push');
+    showAddress();
 };
 
 const queueCommit = () => {
@@ -355,9 +360,32 @@ const restoreStep = (target: number) => {
     restoreIds((saved) => saved.kind === 'data');
 };
 
+/** The address of what is on screen (`#/profile/…`, '' for none); null until someone says it (a phone): then it isn't touched. */
+let address: string | null = null;
+let onTyped: ((hash: string) => void) | null = null;
+const plainUrl = () => window.location.pathname + window.location.search;
+/** Written on the entry the browser is on, once it has got there. */
+const showAddress = () => {
+    setTimeout(() => {
+        if (address === null || !started || expectedDepth !== null || atGuard || window.location.hash === address) return;
+        window.history.replaceState(window.history.state, '', plainUrl() + address);
+    }, 0);
+};
+export const setAddress = (hash: string) => { address = hash; showAddress(); };
+/** Someone wrote (or pasted) another address in the bar. */
+export const onAddressTyped = (listener: (hash: string) => void) => { onTyped = listener; };
+
 const handlePopState = (event: PopStateEvent) => {
     const depth = depthOf(event.state);
-    if (depth === undefined) return;
+    if (depth === undefined) {
+        const { hash } = window.location;
+        if (!hash || hash === address) return;
+        // The browser made an entry of its own for it: out of the way, the app makes its step.
+        traverse(-1, index);
+        onTyped?.(hash);
+        return;
+    }
+    showAddress();
 
     if (expectedDepth !== null) {
         const arrived = depth === expectedDepth;
@@ -399,6 +427,7 @@ export const startBackNavigation = () => {
         }
         // Only the app's own entry: the back after the exit warning leaves.
         window.history.replaceState(withDepth(0), '');
+        window.addEventListener('hashchange', () => { if (window.location.hash !== address) onTyped?.(window.location.hash); });
         syncWatcher();
         // Tests can't press the phone's back: they ask the watcher directly.
         if (navigator.webdriver) (window as WindowWithWatcher).__skyBack = () => watcher?.requestClose();
@@ -413,7 +442,7 @@ export const startBackNavigation = () => {
 
     const depth = depthOf(window.history.state);
     if (depth === undefined) {
-        window.history.replaceState(withDepth(GUARD_DEPTH), '');
+        window.history.replaceState(withDepth(GUARD_DEPTH), '', window.location.hash.startsWith('#/profile/') ? plainUrl() : undefined);
         window.history.pushState(withDepth(0), '');
     } else if (depth === GUARD_DEPTH) {
         window.history.pushState(withDepth(0), '');
@@ -440,6 +469,22 @@ export const goBack = (): boolean => {
         return true;
     }
     window.history.back();
+    return true;
+};
+
+/** Closes a post or profile opened on the Profile page (Escape on big screens): the page goes back to where it was opened
+ *  from, whatever was opened beside it since. False when that isn't known. */
+export const closePageStep = (id: string): boolean => {
+    const key = registry.get(id)?.key;
+    if (!started || !key) return false;
+    let at = index;
+    while (at >= 0 && steps[at].get(id)?.key === key) at--;
+    if (at < 0) return false;
+    const step = steps[at];
+    for (const own of [...CLOSE_ON_LEAVE, TAB_STATE_ID]) {
+        const entry = registry.get(own), saved = step.get(own);
+        if (entry && saved && saved.key !== entry.key) entry.restore(saved.value);
+    }
     return true;
 };
 

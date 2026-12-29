@@ -94,17 +94,17 @@ const AccountsDrawer: React.FC<Props> = ({ currentUser, onAddAccount, onViewProf
     };
 
     return createPortal(
-        <div className="fixed inset-0 z-[940] flex items-end justify-center pointer-events-none">
+        <div className="sheet-place fixed inset-0 z-[940] flex items-end justify-center pointer-events-none">
             <div className={`absolute inset-0 bg-black/60 backdrop-blur-sm pointer-events-auto transition-opacity duration-[400ms] ${isAnimating ? 'opacity-100' : 'opacity-0'}`} onClick={close} />
             <div
                 ref={sheetRef}
                 role="dialog"
                 aria-label="Accounts"
                 data-accounts-drawer
-                className={`relative w-full md:max-w-md bg-[#0a0a0a]/80 backdrop-blur-3xl saturate-150 rounded-t-[35px] pointer-events-auto border-t border-white/10 shadow-[0_-10px_40px_rgba(0,0,0,0.6)] transform transition-transform duration-[400ms] will-change-transform ease-[cubic-bezier(0.32,0.72,0,1)] ${isAnimating ? 'translate-y-0' : 'translate-y-full'} flex flex-col max-h-[90vh] text-white`}
+                className={`sheet relative w-full md:max-w-md bg-[#0a0a0a]/80 backdrop-blur-3xl saturate-150 rounded-t-[35px] pointer-events-auto border-t border-white/10 shadow-[0_-10px_40px_rgba(0,0,0,0.6)] transform transition-transform duration-[400ms] will-change-transform ease-[cubic-bezier(0.32,0.72,0,1)] ${isAnimating ? 'translate-y-0' : 'translate-y-full'} flex flex-col max-h-[90vh] text-white`}
             >
-                <div className="w-10 h-1 bg-white/20 rounded-full mx-auto mt-3 mb-2 pointer-events-none flex-shrink-0" />
-                <div className="px-3 pb-[calc(24px+env(safe-area-inset-bottom))] pt-1 overflow-y-auto no-scrollbar">
+                <div className="sheet-grip w-10 h-1 bg-white/20 rounded-full mx-auto mt-3 mb-2 pointer-events-none flex-shrink-0" />
+                <div className="px-3 pb-[calc(24px+env(safe-area-inset-bottom))] desk:pb-[18px] pt-1 overflow-y-auto no-scrollbar">
                     <div className="px-2 pb-2.5 text-[17px] font-bold">Accounts</div>
                     <div className="space-y-1.5">
                         {list.map(u => {
