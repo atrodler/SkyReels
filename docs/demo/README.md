@@ -54,6 +54,12 @@ for s in home explore compose end; do node docs/demo/tour.mjs W $s & done; wait
 node docs/demo/tour-montage.mjs W W/SkyReels-tour.mp4
 ```
 
+The pictures of the main `README.md` (`docs/images/`, one minute; the same photos, people and posts; to do again when a screen changes much):
+
+```bash
+npm run build && node docs/demo/tour.mjs W readme && node docs/demo/readme.mjs W
+```
+
 Every script takes a last number to check quickly: `20` makes only every 20th picture.
 
 `stage.mjs` is what both recordings share (the page's clock, the finger, the camera, speed), `encode.mjs` what both montages share. The scenes and gestures are `SCENES` at the end of `record.mjs` and `tour.mjs`; `skip` and `blends` (`montage.mjs`) and `CUTS` (`tour-montage.mjs`) count pictures of a scene: check them if the scene changes. The videos themselves are not kept in the repository (their size).

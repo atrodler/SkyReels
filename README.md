@@ -1,91 +1,84 @@
-<img src="public/favicon.svg" width="72" alt="SkyReels logo">
+<div align="center">
+
+<img src="public/favicon.svg" width="84" alt="">
 
 # SkyReels
 
-**A full-screen, swipe-through client for [Bluesky](https://bsky.app).** One post fills the screen at a time: photos, videos, galleries and text, swiped up and down. It runs in the browser, installs as an app, and is also packaged for Android.
+**Bluesky, one post at a time.**
 
-**Version 1.0 beta.** The app is complete enough for daily use and still being tested: see [Known limits](#known-limits).
+A full-screen client for [Bluesky](https://bsky.app): photos, videos, galleries and words, swiped up and down.<br>
+For phones, tablets and computers.
 
-SkyReels is an independent project. It is not made or endorsed by Bluesky.
+<img src="docs/images/phone.webp" width="100%" alt="Four screens of SkyReels on a phone: a photo filling the Home feed, the Explore mosaic, a profile and a post's comments">
 
-## What it does
+</div>
 
-| | |
-|---|---|
-| **Home** | The Following feed (by time or relevance) or any pinned feed, one post per screen. Videos start by themselves, galleries swipe sideways, a thread by one person opens as a carousel, double tap likes, and holding a finger still shows the post full screen. |
-| **Posts** | Nested replies with pictures, videos and GIFs, quotes, reposts, sharing (link, QR card, other apps), saving, translating, reporting, and "show more / less like this" in the feeds that support it. |
-| **Explore and search** | Topics made from community feeds, people to follow, the feeds directory and trends. Search covers posts, people, feeds and tags. |
-| **Messages** | Bluesky's chats: requests, reactions, replies and sending posts. |
-| **Notifications** | Grouped by post, with filters. |
-| **Profiles** | Posts, reposts, replies, media, videos, feeds, lists and starter packs. A short card says what connects you with that person, and *Network identity* checks their handle and their server. |
-| **Composer** | Text, photos with crop and ALT text, video, GIFs, threads, content labels, languages, who can reply or quote, and drafts. |
-| **Library** | Saved and liked posts, lists, starter packs and the history of what you saw. |
-| **Settings** | Your Bluesky preferences (content, moderation, muted words, notifications, privacy), your account, and this device's options. |
+## Why SkyReels
 
-You can keep several accounts on one device; each one's data stays separate.
+Most Bluesky apps are lists of text. SkyReels gives each post the whole screen, so the pictures and videos people share there get the room they deserve. It uses your own Bluesky account: the people you follow, your feeds and your messages are already there when you sign in.
 
-## Your data
+## What you can do
 
-- **There is no SkyReels server with your data.** The app talks to Bluesky directly from your device. Settings, saved posts, muted words and blocks are kept by Bluesky, so they are the same in its official app.
-- **On your device only:** the sign-in, drafts, the history of posts you saw, recent searches and a copy of what was loaded, to open faster.
-- **Other services** are asked only when they are needed: [KLIPY](https://klipy.com) when you search GIFs, [plc.directory](https://plc.directory) (the network's public register) when you open *Network identity*, and Google Fonts when you look at or choose a text style whose font is not in the app. GIFs inside posts load from the site that hosts them.
-- No ads and no analytics.
+- **Watch your feeds.** Following, or any feed you have pinned. Videos start by themselves, galleries swipe sideways, a double tap likes, and holding your finger down clears the screen to leave only the post.
+- **Read threads as a story.** A thread by one person opens as slides instead of a pile of separate posts.
+- **Find something new.** A mosaic of topics made by the community, trends, people to follow, a directory of feeds, and search.
+- **Join in.** Nested comments with photos and GIFs, quotes, reposts, and a share card with a QR code.
+- **Post.** Photos with crop and ALT text, video, GIFs, threads, drafts, and a say in who can reply.
+- **Talk.** Bluesky's direct messages and group chats, with reactions and shared posts.
+- **Know who is who.** A small card shows what connects you with someone, and *Network identity* checks their handle and the server they are on.
+- **Keep things.** Saved posts, likes, lists, starter packs and the history of what you have seen.
 
-## Known limits
+You can use several accounts, and each one stays separate.
 
-- **Sign in with Bluesky** works on `https://` and `http://127.0.0.1`, not in the Android app yet. An [App Password](https://bsky.app/settings/app-passwords) works everywhere.
-- **Signing in with an App Password** is for accounts hosted by Bluesky, not on independent servers.
-- **On a computer** the app keeps its phone width; there is no wide layout yet.
-- **There is no iOS package.** On an iPhone, use *Share → Add to Home Screen* in Safari.
+<div align="center">
+<img src="docs/images/more.webp" width="100%" alt="Four more screens: a photo gallery, writing a post, a person's card and their Network identity">
+</div>
 
-## Install it
+## On a big screen
 
-- **From the browser:** open the published address and choose *Install* or *Add to Home Screen*. Browsers offer it only on `https://` or `localhost`.
-- **Android (APK):** on GitHub, open **Actions → Android APK → Run workflow**. When it ends, download `SkyReels-apk` from the run's *Artifacts*. It is a test build, not one signed for a store: uninstall the previous one before installing a new one.
+On a tablet or a computer SkyReels spreads out: a side menu, the post in the middle, and comments, messages, a profile or notifications in columns beside it, which you can resize and pin. Nearly everything has a keyboard shortcut (press <kbd>?</kbd> to see them).
 
-## Run it on your computer
+<div align="center">
+<img src="docs/images/desktop.webp" width="100%" alt="SkyReels on a computer: the menu on the left, a photo in the middle and its comments on the right">
+</div>
 
-You need **Node.js 22 or newer**.
+## Your privacy
+
+SkyReels has no ads, no analytics and no server that stores your data. The app talks to Bluesky directly from your device. Your sign-in, drafts and history stay on the device; what you save, mute or block is kept in your Bluesky account, so it is the same in the official app.
+
+A few features ask another service, only when you use them: [KLIPY](https://klipy.com) for GIF search, [plc.directory](https://plc.directory) for *Network identity*, and Google Fonts for some of the text styles.
+
+## Try it
+
+You need [Node.js](https://nodejs.org) 22 or newer.
 
 ```bash
 npm install
-npm run dev        # http://localhost:3000, also reachable from other devices on your network
+npm run dev
 ```
 
-Nothing has to be configured. To use your own GIF key, put `VITE_KLIPY_API_KEY=…` in `.env.local`.
+Then open http://localhost:3000 and sign in with your Bluesky handle and an [app password](https://bsky.app/settings/app-passwords). Nothing else has to be set up.
 
-Don't copy `node_modules/` between computers: some packages include programs made for one system. Run `npm install` again.
+**Install it as an app.** Published on an `https://` address, SkyReels can be installed from the browser: *Install app* on Android and computers, *Share → Add to Home Screen* on an iPhone.
 
-| Command | What it does |
-|---|---|
-| `npm run build` | The finished app, in `dist/` |
-| `npm run preview` | Serves `dist/` at http://localhost:4173 |
-| `npx tsc --noEmit` | Checks the types |
-| `npm run test:unit` | The quick tests, about a second |
-| `npm run test:ui` | Every screen and behaviour, against a fake Bluesky (about 30 minutes) |
-| `npm run build:android` | Builds and copies the app into `android/` (needs JDK 21 and the Android SDK to go on) |
+**Android package.** In your own copy of the repository, run **Actions → Android APK** and download `SkyReels-apk` when it finishes. To build it on your computer, see the [documentation](DOCUMENTATION.md#17-android-capacitor).
 
-## Publish it
+## Where it stands
 
-Cloudflare *Workers & Pages* builds a branch on every push: `npm run build`, then `npx wrangler deploy`, configured in `wrangler.jsonc`. The small worker in `worker/` only answers the file that *Sign in with Bluesky* asks for and which domains a server of the network gives its people.
+SkyReels is in **beta (1.0)**: complete enough for every day, still being polished. For now:
 
-## What is in each folder
+- In the Android package you sign in with an app password; *Sign in with Bluesky* works on the web version.
+- App passwords work for accounts hosted by Bluesky, not yet for those on independent servers.
+- There is no iPhone package, only the web version.
 
-| Folder or file | What it is |
-|---|---|
-| `src/` | The app: screens, components and logic |
-| `public/` | Icons, fonts, and what makes it installable and usable offline |
-| `worker/` | Cloudflare's worker, for *Sign in with Bluesky* and to tell a server's names from own domains |
-| `android/` | The Android app (Capacitor) |
-| `scripts/` | A build step for the styles, and the icon generator |
-| `tests/` | The automatic tests |
-| `docs/specs/` | How each part of the app must look and behave |
-| `DOCUMENTATION.md` | The technical reference |
+## Under the hood
 
-Built with React, TypeScript, Vite, Tailwind CSS, TanStack Query, hls.js, Capacitor and Bluesky's own `@atproto` libraries.
+React 19 and TypeScript, built with Vite and Tailwind CSS. TanStack Query keeps the feeds cached and the likes instant, hls.js plays the videos, Capacitor makes the Android package, and Bluesky's own [`@atproto`](https://github.com/bluesky-social/atproto) libraries do the talking.
 
-**To change something,** read [`DOCUMENTATION.md`](DOCUMENTATION.md) and the matching file in [`docs/specs/`](docs/specs/) first, and update the spec afterwards.
+[`DOCUMENTATION.md`](DOCUMENTATION.md) explains how it is built, how to test it and how to publish it. [`docs/specs/`](docs/specs/) describes how each part looks and behaves; it is the place to start before changing anything.
 
 ## Credits
 
-The fonts and the flag drawings are the work of others; their licenses are in [`public/fonts/LICENSES.txt`](public/fonts/LICENSES.txt).
+Fonts and flag drawings: see [their licenses](public/fonts/LICENSES.txt). Photos in these pictures: CC0, from [Wikimedia Commons](https://commons.wikimedia.org). The people and posts in them are invented.
+
+SkyReels is an independent project, not made or endorsed by Bluesky.

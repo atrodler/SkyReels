@@ -278,5 +278,24 @@ const SCENES = {
     await go(page.locator('[data-share-person]').nth(1), 550); await go(page.locator('[data-share-person]').nth(2), 650);
     await go(button(/^Send/), 1530);
   },
+  // Not a video: the README's pictures (readme.mjs puts them together). Phone first, then a computer's window.
+  async readme() {
+    const shot = async (name) => { await settle(); await settle(); await page.waitForTimeout(600); await page.screenshot({ path: path.join(work, `shot-${name}.png`) }); console.log(name); };
+    const feed = async (name) => { await go(page.locator('button[aria-haspopup="listbox"]').nth(1), 940); await go(page.locator('[data-pinned-feeds-menu]').getByText(name), 1530); };
+    await feed('Night Sky'); await wait(1500); await shot('home');
+    await go(page.locator('[data-active] [data-username-pill]'), 1280); await shot('card');
+    await go(page.locator('[data-user-card] [aria-label="Identity details"]'), 1500); await shot('identity');
+    await tap(195, 40); await wait(900);
+    const c = await page.locator('[data-user-card]').boundingBox(); await swipe(195, c.y + 40, 200, c.y - 200, 420); await wait(1500); await shot('profile');
+    await tapOn(nav.nth(1)); await wait(1500); await shot('explore');
+    await go(page.getByRole('button', { name: 'trends', exact: true }), 3600); await shot('trends');
+    await tapOn(nav.nth(0)); await wait(1200); await feed('Photos'); await up(); await wait(900); await shot('gallery');
+    await go(page.locator('[data-active] button:has(svg.lucide-message-circle)'), 1500); await shot('comments');
+    await tap(195, 40); await wait(900);
+    await tapOn(nav.nth(2)); await wait(900); await go(page.locator('[data-start-upload]'), 1200);
+    const words = page.locator('[data-composer-text]'); await until(words); await tapOn(words); await wait(300); await type(WORDS + ' 🎈', 1); await shot('composer');
+    await page.setViewportSize({ width: 1440, height: 900 }); await page.reload(); await page.waitForTimeout(3500); await wait(2500); 
+    await page.keyboard.press('c'); await wait(1500); await shot('desktop');
+  },
 };
 try { await SCENES[sceneName](); await finish(); } catch (e) { await page.screenshot({ path: path.join(work, `fail-${sceneName}.png`) }); console.log(sceneName, 'FAILED', e.message.split('\n')[0], e.stack.split('\n').find((l) => l.includes('tour.mjs'))); process.exit(1); }

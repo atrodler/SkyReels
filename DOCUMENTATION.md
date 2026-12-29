@@ -56,6 +56,18 @@ Last full revision: 2026-12-19. Checked for 1.0 beta: 2026-12-23.
 | `VITE_KLIPY_API_KEY` | the app's own key | Replaces the KLIPY key for GIFs |
 | `ANALYZE` | — | `npm run analyze` sets it to write `dist/stats.html` |
 
+**Commands** (`npm install` first; never copy `node_modules/` between computers, some packages include programs made for one system):
+
+| Command | What it does |
+|---|---|
+| `npm run dev` | The app at http://localhost:3000, also reachable from other devices on the network |
+| `npm run build` | The finished app, in `dist/` |
+| `npm run preview` | Serves `dist/` at http://localhost:4173 |
+| `npx tsc --noEmit` | Checks the types |
+| `npm run test:unit` | The quick tests, about a second |
+| `npm run test:ui` | Every screen and behaviour, against a fake Bluesky (about 30 minutes) |
+| `npm run build:android` | Builds and copies the app into `android/` |
+
 ---
 
 ## 2. Folder layout
@@ -553,7 +565,7 @@ Cloudflare *Workers & Pages* builds a branch on every push: `npm run build`, the
 
 `wrangler.jsonc`:
 - Serves `dist/` as a single-page app; unknown addresses get `index.html`.
-- Runs `worker/index.ts` first, for `/oauth-client-metadata.json` only. The worker builds that JSON from the address it is asked at, so every deployment describes itself.
+- Runs `worker/index.ts` first, for `/oauth-client-metadata.json` and for which domains a server of the network gives its people. The worker builds that JSON from the address it is asked at, so every deployment describes itself.
 
 Without `wrangler.jsonc`, wrangler tries to configure the Vite project by itself and fails.
 
