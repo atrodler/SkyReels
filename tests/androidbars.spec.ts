@@ -5,9 +5,9 @@ import { mockBluesky } from './mockBluesky';
 // first, seen through frosted glass; a post and the buttons don't. Chromium pretends to have those bars (docs/specs/navigation.md, "The phone's bars").
 const TOP = 40;
 const BOTTOM = 48;
-/** The room a header keeps above its buttons on the web: under a tall status bar they start right at its end. */
+/** The room a header keeps above its buttons. */
 const GAP = 7;
-/** Where a post starts: right under the clock, in the middle of the bar (`--post-top` in src/index.css). */
+/** Where a post and every header start: right under the clock, in the middle of the bar (`--sat` in src/index.css). */
 const postTop = (bar: number) => Math.min(bar, Math.max(bar / 2 + 8, bar - 14));
 
 const dock = (page: Page, i: number) => page.locator('div[class*="z-[66]"] button').nth(i);
@@ -31,9 +31,26 @@ test('the header is under the status bar and the dock above the navigation bar, 
   await open(page);
   for (const i of [0, 1, 3, 4]) {
     await dock(page, i).click();
-    // Over a post they go up with it, a bit over the bar.
-    await expect.poll(() => top(openMenu(page)), `page ${i}`).toBe(i === 0 ? postTop(TOP) + GAP : TOP);
+    // As high as over a post, on all of them (owner 2026-12-29).
+    await expect.poll(() => top(openMenu(page)), `page ${i}`).toBe(postTop(TOP) + GAP);
     expect(await bottom(dock(page, i))).toBeLessThanOrEqual(height(page) - BOTTOM);
+  }
+});
+
+test('the X of the side menu and of the notifications is exactly where the button that opened it was, on every page', async ({ page }) => {
+  await open(page);
+  for (const i of [0, 1, 3, 4]) {
+    await dock(page, i).click();
+    for (const [show, close] of [[openMenu(page), 'Close menu'], [page.getByRole('button', { name: 'Open notifications' }).first(), 'Close notifications']] as const) {
+      await expect.poll(() => top(show)).toBe(postTop(TOP) + GAP);
+      const place = await show.boundingBox();
+      await show.click();
+      const x = page.getByRole('button', { name: close }).filter({ visible: true }).last();
+      expect(await x.boundingBox(), `page ${i}: ${close}`).toEqual(place);
+      await x.click();
+      await expect(show).toBeVisible();
+      await page.waitForTimeout(400);
+    }
   }
 });
 
@@ -96,9 +113,9 @@ test('over a post the status bar is plain black and curves down; the post and it
     await expect.poll(() => light(60, postTop(TOP) + 4), 'post').toBeGreaterThan(30);
   };
   await isBlackAbove();
-  // The other pages keep their header under the bar; a post opened from one is like in Home.
+  // A post opened from another page is like in Home.
   await dock(page, 4).click();
-  await expect.poll(() => top(openMenu(page))).toBe(TOP);
+  await expect.poll(() => top(openMenu(page))).toBe(postTop(TOP) + GAP);
   await page.locator('.desk-tile').filter({ visible: true }).first().click();
   await expect.poll(() => top(openMenu(page))).toBe(postTop(TOP) + GAP);
   await expect.poll(() => top(page.locator('.post-stage').filter({ visible: true }).last())).toBe(postTop(TOP));
@@ -106,12 +123,16 @@ test('over a post the status bar is plain black and curves down; the post and it
   await isBlackAbove();
 });
 
-test('the pills of Explore and the username pill are under the status bar', async ({ page }) => {
+test('the pills of Explore, Messages and the username pill are at the height of the menu button, under the clock', async ({ page }) => {
   await open(page);
   await dock(page, 1).click();
-  await expect.poll(() => top(page.getByRole('button', { name: 'feeds', exact: true }))).toBeGreaterThanOrEqual(TOP);
+  const line = postTop(TOP) + GAP + 20;
+  const middle = async (el: Locator) => { const b = (await el.boundingBox())!; return b.y + b.height / 2; };
+  await expect.poll(() => middle(page.getByRole('button', { name: 'feeds', exact: true }))).toBe(line);
+  await dock(page, 3).click();
+  await expect.poll(() => middle(page.getByRole('button', { name: 'New message' }))).toBe(line);
   await dock(page, 4).click();
-  await expect.poll(() => top(page.locator('[data-bar-pill]').first())).toBeGreaterThanOrEqual(TOP);
+  await expect.poll(async () => Math.abs(await middle(page.locator('[data-bar-pill]').first()) - line)).toBeLessThanOrEqual(1);
 });
 
 test("the last thing in the drawers is above the navigation bar", async ({ page }) => {

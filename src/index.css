@@ -28,10 +28,10 @@
 
 /* The phone's own bars drawn over the app (the Android app; 0 in a browser): what covers the top and the bottom
  * (docs/specs/navigation.md, *The phone's bars*). In px for code: src/utils/safeArea.ts. */
-/* Up to 7 px less than the status bar, the room every header keeps above its buttons: on a phone with a tall bar the buttons
-   start right under it and the glass is not so wide (owner 2026-12-29); a thin one (24 px) keeps it all, for the clock.
-   --post-top: where a post starts, as high as it can go (owner 2026-12-29): right under the clock, which is in the middle of the bar. */
-:root { --post-top: min(env(safe-area-inset-top, 0px), max(env(safe-area-inset-top, 0px) / 2 + 8px, env(safe-area-inset-top, 0px) - 14px)); --sat: calc(env(safe-area-inset-top, 0px) - clamp(0px, (env(safe-area-inset-top, 0px) - 24px) / 2, 7px)); --sab: env(safe-area-inset-bottom, 0px); }
+/* --sat: what is above the buttons of every header, and where a post starts (one place for all of them, owner 2026-12-29): as
+   high as it can be, right under the clock, which is in the middle of the bar; at most 14 px over the bar's end, for a camera hole.
+   --post-top: the same, kept where --sat is put back to 0 (.post-stage). --bar-room: the composer's, as it was before. */
+:root { --post-top: min(env(safe-area-inset-top, 0px), max(env(safe-area-inset-top, 0px) / 2 + 8px, env(safe-area-inset-top, 0px) - 14px)); --sat: var(--post-top); --bar-room: calc(env(safe-area-inset-top, 0px) - clamp(0px, (env(safe-area-inset-top, 0px) - 24px) / 2, 7px)); --sab: env(safe-area-inset-bottom, 0px); }
 
 @theme {
   /* v3 palette (hex), not v4's oklch one: the colours stay identical. */
@@ -538,7 +538,6 @@
 [data-bar-glass]:not([data-bar-glass='profile'])::before, [data-clock-shade] { content: ''; position: absolute; inset: 0 0 auto; height: calc(var(--sat) * 1.5); pointer-events: none; background: linear-gradient(rgb(0 0 0 / 0.35), rgb(0 0 0 / 0.25) 50%, transparent); }
 /* A post on screen (owner 2026-12-29): the phone's status bar is plain black, the post and the buttons over it start as high
  * as they can, a bit over the bar, and the black curves down around the post's top corners. Nothing where there is no bar. */
-.post-view, .in-post-view { --sat: var(--post-top); }
 .post-stage { --sat: 0px; position: relative; top: var(--post-top); height: calc(100% - var(--post-top)); }
 .post-view::after {
   --curve: min(24px, var(--post-top));
@@ -556,6 +555,11 @@
 /* Phones: every drawer is the same glass over the same darkened screen (owner 2026-12-28; before, each had its own, from 60 %
  * to solid). Not the composer nor its own sheets; the profile card and the comments set theirs in their files. */
 @media (max-width: 767px), (max-height: 559px) {
+  /* The comments only darken the post: what floats at its top is out of focus by itself, like the header's buttons
+     (OUT_OF_FOCUS_CLASS in src/config.ts): a paused video's Play and Mute, the dots of a carousel or thread. */
+  [data-paused-controls] > button, [data-thread-dots], [data-gallery-counter] { transition: filter 300ms, opacity 300ms, background-color 150ms; }
+  [data-drawer-open] :is([data-paused-controls] > button, [data-thread-dots], [data-gallery-counter]) { filter: blur(2px); pointer-events: none; }
+  [data-drawer-open] [data-paused-controls] > button, [data-drawer-open] :is([data-thread-dots], [data-gallery-counter]).opacity-100 { opacity: 0.6; }
   .sheet-place:not([data-phone-pace] *, [data-composer-panel]) > .absolute.inset-0[class*='bg-black'] { background-color: rgb(0 0 0 / 0.6); }
   .sheet:not([data-composer], [data-phone-pace] *, [data-composer-panel] *, [data-user-card]) { background-color: rgb(10 10 10 / 0.7); border-color: rgb(255 255 255 / 0.1); box-shadow: 0 -10px 40px rgb(0 0 0 / 0.6); backdrop-filter: blur(40px); }
 }

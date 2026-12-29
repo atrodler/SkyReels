@@ -63,3 +63,36 @@ test('a video whose first play() is refused still starts playing', async ({ page
   await page.goto('/');
   await plays(page.locator('[data-active] video').first());
 });
+
+// Owner 2026-12-29: the comments only darken the post, so what floats at its top is out of focus by itself, like the header's buttons.
+test("a paused video's Play and Mute are out of focus while a drawer is open over the post", async ({ page }) => {
+  await mockBluesky(page);
+  await serveVideo(page);
+  await page.route(/app\.bsky\.feed\.(getTimeline|getFeed)\b/, (route) => route.fulfill(json({ feed: [{ post: mockPost('home', ALICE, 'Home video.', VIDEO) }] })));
+  await page.goto('/');
+  const video = page.locator('[data-active] video').first();
+  await plays(video);
+  await video.click({ force: true });
+  const buttons = page.locator('[data-active] [data-paused-controls] button');
+  await expect(buttons).toHaveCount(2);
+  const look = () => buttons.evaluateAll((all) => all.map((el) => `${getComputedStyle(el).filter} ${getComputedStyle(el).opacity}`));
+  expect(await look()).toEqual(['none 1', 'none 1']);
+  await page.locator('[data-active] div[class*="right-[10px]"][class*="w-[44px]"]').first().locator('button').nth(2).click();
+  await expect.poll(look).toEqual(['blur(2px) 0.6', 'blur(2px) 0.6']);
+  // Closed with a tap above it: still paused, the buttons are sharp again.
+  await page.mouse.click(250, 60);
+  await expect.poll(look).toEqual(['none 1', 'none 1']);
+});
+
+test("a carousel's dots are out of focus too while the comments are open", async ({ page }) => {
+  await mockBluesky(page);
+  await page.goto('/');
+  await expect(page.getByText('A portrait photo with a caption').first()).toBeVisible();
+  const feed = page.locator('div.overflow-y-scroll.snap-y').first();
+  for (let i = 1; i <= 2; i++) { await feed.evaluate((el, n) => el.scrollTo({ top: el.clientHeight * n, behavior: 'instant' }), i); await page.waitForTimeout(400); }
+  const dots = page.locator('[data-active] [data-gallery-counter]').first();
+  const look = () => dots.evaluate((el) => `${getComputedStyle(el).filter} ${getComputedStyle(el).opacity}`);
+  await expect.poll(look).toBe('none 1');
+  await page.locator('[data-active] div[class*="right-[10px]"][class*="w-[44px]"]').first().locator('button').nth(2).click();
+  await expect.poll(look).toBe('blur(2px) 0.6');
+});

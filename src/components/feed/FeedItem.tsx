@@ -7,7 +7,6 @@ import { PostActions } from './PostActions';
 import { ImageGallery } from './ImageGallery';
 import { useVideoPlayback } from '../../hooks/useVideoPlayback';
 import { setPhotoZoom, usePhotoZoom } from '../../utils/photoZoom';
-import { useSayPostOnTop } from '../../utils/postOnTop';
 import { useDesktop, setPostOnScreen, getPostOnScreen } from '../../utils/desktop';
 import { PostStage } from '../desktop/PostStage';
 import { useReadPostsAhead } from '../../hooks/useQueries';
@@ -480,7 +479,6 @@ const FeedItem: React.FC<FeedItemProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [desktop, isActive, activePost?.id]);
 
-    useSayPostOnTop(isActive && !desktop);
 
     if (!activePost) return null;
 
