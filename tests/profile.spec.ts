@@ -435,6 +435,8 @@ test('no cover: the glow behind the header; the bar keeps a strip of it when scr
   expect((await glow.boundingBox())!.y).toBeLessThanOrEqual(0);
   const bar = page.locator('[data-profile-bar]').filter({ visible: true }).first();
   await expect(bar).not.toHaveAttribute('data-glass');
+  // The glass is there from the start (owner 2026-12-29).
+  await expect(bar.locator('[data-bar-glass]')).toHaveCSS('opacity', '1');
   const scroller = page.locator('div.overflow-y-auto.overflow-x-hidden').first();
   await scroller.evaluate((el) => { el.style.paddingBottom = '3000px'; el.scrollTop = 400; });
   await expect(bar).toHaveAttribute('data-glass', 'true');

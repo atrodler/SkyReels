@@ -1,6 +1,7 @@
 import React from 'react';
 import { Icons } from '../../constants';
 import { OUT_OF_FOCUS_CLASS } from '../../config';
+import { usePostOnTop } from '../../utils/postOnTop';
 import NotificationButton from './NotificationButton';
 import { useStoreSetters } from '../../store/useAppStore';
 
@@ -26,7 +27,7 @@ interface MainHeaderProps {
 const MENU_BUTTON_CLASS = 'h-[40px] w-[40px] min-w-[40px] flex items-center justify-center rounded-full bg-black/60 backdrop-blur-3xl border border-white/20 text-white hover:bg-white/10 transition-all duration-300 shadow-2xl';
 
 /**
- * Menu + notifications buttons, drawn in two layers:
+ * Menu + notifications buttons (and the glass behind the phone's clock over a post), drawn in two layers:
  * - The bar (z-[68]): above tab content, the quoted post viewer (z-[60]) and
  *   the dock (z-[66]), but BELOW the side menu, notifications panel (z-[70])
  *   and every drawer, so those always cover it. It shares the feed pill's
@@ -49,10 +50,11 @@ const MainHeader: React.FC<MainHeaderProps> = ({
    onCancelAddAccount,
 }) => {
    const { setIsMenuOpen, setIsNotificationsOpen } = useStoreSetters();
+   const isPostOnTop = usePostOnTop();
    if (!isAuthenticated) return null;
    if (onCancelAddAccount) {
       return (
-         <div className="absolute top-0 left-0 right-0 h-[52px] px-3 flex justify-end items-start pt-[7px] pointer-events-none z-[68]">
+         <div className="absolute top-0 left-0 right-0 h-[calc(52px+var(--sat))] px-3 flex justify-end items-start pt-[calc(7px+var(--sat))] pointer-events-none z-[68]">
             <button data-cancel-add-account aria-label="Cancel adding account" onClick={onCancelAddAccount} className={`${MENU_BUTTON_CLASS} pointer-events-auto animate-fade-in`}>
                <Icons.X size={20} />
             </button>
@@ -67,13 +69,14 @@ const MainHeader: React.FC<MainHeaderProps> = ({
       opacity: shouldHideTopHeader ? 0 : 1,
       transform: shouldHideTopHeader ? 'translateY(-20px)' : 'translateY(0)',
    };
-   const layerClass = 'absolute top-0 left-0 right-0 h-[52px] px-3 flex justify-between items-start pt-[7px] pointer-events-none';
+   const layerClass = 'absolute top-0 left-0 right-0 h-[calc(52px+var(--sat))] px-3 flex justify-between items-start pt-[calc(7px+var(--sat))] pointer-events-none';
    const barState = isAnyDrawerOpen ? OUT_OF_FOCUS_CLASS : 'pointer-events-auto';
    // The bar's copy of a button that is shown as an X in the top layer.
    const hidden = 'opacity-0 pointer-events-none';
 
    return (
       <>
+         <div aria-hidden="true" data-post-glass data-bar-curve="on" className="absolute top-0 inset-x-0 z-[68] desk:hidden pointer-events-none" style={{ transition: headerDockTransition, opacity: isPostOnTop && !shouldHideTopHeader ? 1 : 0 }} />
          <div className={`${layerClass} z-[68]`} style={layerStyle}>
             <button
                aria-label={isMenuOpen ? 'Close menu' : 'Open menu'}

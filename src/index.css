@@ -28,7 +28,9 @@
 
 /* The phone's own bars drawn over the app (the Android app; 0 in a browser): what covers the top and the bottom
  * (docs/specs/navigation.md, *The phone's bars*). In px for code: src/utils/safeArea.ts. */
-:root { --sat: env(safe-area-inset-top, 0px); --sab: env(safe-area-inset-bottom, 0px); }
+/* Up to 7 px less than the status bar, the room every header keeps above its buttons: on a phone with a tall bar the buttons
+   start right under it and the glass is not so wide (owner 2026-12-29); a thin one (24 px) keeps it all, for the clock. */
+:root { --sat: calc(env(safe-area-inset-top, 0px) - clamp(0px, (env(safe-area-inset-top, 0px) - 24px) / 2, 7px)); --sab: env(safe-area-inset-bottom, 0px); }
 
 @theme {
   /* v3 palette (hex), not v4's oklch one: the colours stay identical. */
@@ -507,8 +509,6 @@
     .split-stack [data-column-handle] { display: none; }
   }
 }
-/* What is drawn over the whole app from outside of it starts under the phone's status bar too. */
-body > :is(.sheet-place, .under-status-bar) { top: var(--sat); }
 /* The emoji drawer: about 1,900 emojis. The rows out of sight are not drawn, and the one under the pointer is only lit. */
 [data-emoji-drawer] { container-type: inline-size; }
 [data-emoji-grid] { content-visibility: auto; contain-intrinsic-height: calc(var(--rows) * (max(44px, (100cqw - 32px) / 9) + 2px) - 2px); }
@@ -521,20 +521,25 @@ body > :is(.sheet-place, .under-status-bar) { top: var(--sat); }
 :is([data-explore-header], [data-section-header], [data-trends-band], [data-profile-bar][data-glass])[class*='backdrop-blur'][class][class] { background-color: rgb(10 12 14 / 0.15); backdrop-filter: blur(20px); box-shadow: none; }
 [data-profile-bar][data-glass][class*='backdrop-blur'][class][class][class] { background-color: rgb(10 12 14 / 0.4); }
 [data-profile-bar][data-glass], [data-profile-bar][data-glass] > [data-bar-glow] { border-radius: 0 0 24px 24px; }
-/* The same on phones, over a profile and the conversations once they are scrolled and always in an open chat (owner 2026-12-29). */
+/* The same on phones, always there: over a profile, the conversations and an open chat (owner 2026-12-29). */
 [data-bar-glass] { background-color: rgb(10 12 14 / 0.4); backdrop-filter: blur(20px); }
 /* A phone's glass header is not rounded itself: its two sides go on down and curve around the page under it, which is what
  * looks rounded (owner 2026-12-29). The glass is that much taller, cut to the shape; it never takes a touch. */
 @property --bar-curve { syntax: '<length>'; inherits: false; initial-value: 0px; }
 [data-bar-curve] {
   --bar-curve: 0px;
-  bottom: auto; height: calc(52px + var(--bar-curve));
+  bottom: auto; height: calc(var(--sat) + 52px + var(--bar-curve));
   transition: --bar-curve 300ms, opacity 300ms;
   mask: linear-gradient(#000, #000) 0 0 / 100% calc(100% - var(--bar-curve)) no-repeat,
     radial-gradient(circle at 100% 100%, transparent calc(var(--bar-curve) - 0.5px), #000 var(--bar-curve)) 0 100% / var(--bar-curve) var(--bar-curve) no-repeat,
     radial-gradient(circle at 0 100%, transparent calc(var(--bar-curve) - 0.5px), #000 var(--bar-curve)) 100% 100% / var(--bar-curve) var(--bar-curve) no-repeat;
 }
 [data-bar-curve='on'] { --bar-curve: 24px; border-bottom-color: transparent; }
+/* The same glass over a post, only behind the phone's status bar (nothing where there is none: the web). */
+[data-post-glass][data-bar-curve] { --bar-curve: min(24px, var(--sat)); height: calc(var(--sat) + var(--bar-curve)); background-color: rgb(10 12 14 / 0.4); backdrop-filter: blur(20px); }
+/* The white clock is read over a white photo too. */
+[data-bar-curve]::before { content: ''; position: absolute; inset: 0 0 auto; height: calc(var(--sat) * 1.5); background: linear-gradient(rgb(0 0 0 / 0.35), rgb(0 0 0 / 0.25) 50%, transparent); }
+[data-post-glass]::before { height: 100%; background: rgb(0 0 0 / 0.15); }
 
 /* Every thumbnail has a thin border that makes a dark picture stand out (owner 2026-12-26 on big screens, 2026-12-28 on phones). */
 .desk-tile::after { content: ''; position: absolute; inset: 0; z-index: 20; border: 1px solid rgb(255 255 255 / 0.13); border-radius: inherit; pointer-events: none; }

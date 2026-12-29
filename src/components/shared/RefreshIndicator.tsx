@@ -86,8 +86,10 @@ export const RefreshIndicator: React.FC<{
         '--k': `min(1, ${N} / 30)`,
     } as React.CSSProperties;
     // The pill: from just under the header to the middle of the gap, quickly (ease-out over 36 px).
-    const start = `${pillFrom - PILL / 2 - 4}px`;
-    const target = `max(${pillFrom + PILL / 2 + 6}px, (${pillFrom + rest}px + ${Y}) / 2)`;
+    // A header at the screen's top is lower by the phone's status bar.
+    const bar = pillFrom ? 'var(--sat)' : '0px';
+    const start = `calc(${pillFrom - PILL / 2 - 4}px + ${bar})`;
+    const target = `max(${pillFrom + PILL / 2 + 6}px + ${bar}, (${pillFrom + rest}px + ${bar} + ${Y}) / 2)`;
     const pillVars = {
         '--pt': `min(1, ${N} / 36)`,
         '--pe': 'calc(1 - (1 - var(--pt)) * (1 - var(--pt)) * (1 - var(--pt)))',
@@ -123,14 +125,14 @@ export const RefreshIndicator: React.FC<{
             </div>
             {/* The pill comes out from under the header line. Its clip box only reaches a little past the gap
                 (it grows with the pull): a box down to the screen's bottom on every screen cost ~40 MB. */}
-            <div className="absolute inset-x-0 overflow-hidden" style={{ top: pillFrom, height: `calc(${rest - pillFrom + PILL + 24}px + ${Y})`, transition: move(['height']) }}>
+            <div className="absolute inset-x-0 overflow-hidden" style={{ top: `calc(${pillFrom}px + ${bar})`, height: `calc(${rest - pillFrom + PILL + 24}px + ${Y})`, transition: move(['height']) }}>
                 <div
                     data-refresh-pill={isRefreshing ? 'refreshing' : ready ? 'ready' : live ? 'pulling' : 'idle'}
                     className="absolute left-1/2 rounded-full bg-black/70 backdrop-blur-md border border-white/10 shadow-xl flex items-center justify-center"
                     style={{
                         ...pillVars,
                         width: PILL, height: PILL, marginLeft: -PILL / 2,
-                        transform: `translateY(calc(${start} + (${target} - ${start}) * var(--pe) - ${pillFrom + PILL / 2}px))`,
+                        transform: `translateY(calc(${start} + (${target} - ${start}) * var(--pe) - ${pillFrom + PILL / 2}px - ${bar}))`,
                         transition: move(['transform']),
                     }}
                 >

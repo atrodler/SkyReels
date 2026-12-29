@@ -506,7 +506,7 @@ const CreatePostModal: React.FC<CreatePostModalProps> = ({ isOpen, onClose, curr
     const avatar = (dim = false) => <img src={user.avatarUrl} className={`w-10 h-10 rounded-full border border-white/20 object-cover flex-shrink-0 bg-zinc-800 ${dim ? 'opacity-60' : ''}`} alt="" />;
     const curHasMedia = cur.media.length > 0 || !!cur.gif;
     const attachments = curHasMedia || (!!quotedPost && active === 0);
-    const sheetMax = 'calc(100% - 52px)';
+    const sheetMax = 'calc(100% - 52px - var(--sat))';
     const sheetHeight = isExpanded || keyboard > 0 ? sheetMax : `min(max(50%, 360px), ${sheetMax})`;
 
     const recentLangs = Array.from(new Set([...langs, ...readRecentLangs()])).filter((c) => LANGUAGES.some((l) => l.code === c));

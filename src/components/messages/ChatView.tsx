@@ -1,4 +1,3 @@
-import { useGiveStatusLight } from '../../utils/statusLight';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Icons, type IconType } from '../../constants';
 import { ChatMessage, ChatNoticeKind, Conversation, Post, User } from '../../types';
@@ -358,7 +357,6 @@ const ChatView: React.FC<ChatViewProps> = ({
     const { peer, group } = convo;
     // Both profiles' glows and colours (a group's come from its people).
     const peerGlow = useGlow(group ? undefined : peer);
-    useGiveStatusLight(peerGlow ? { pictures: peerGlow.pictures.slice(0, 2) } : undefined, 'messages');
     const { data: me } = useProfileQuery(agent.did ?? '');
     const myGlow = useGlow(me);
     const peerHue = useProfileHue(peer);
@@ -453,8 +451,8 @@ const ChatView: React.FC<ChatViewProps> = ({
                 menu (x=12) and bell stay visible over it; back sits next to the menu. */}
             {bigScreen
                 ? <div aria-hidden="true" className="absolute top-0 left-0 right-0 h-[64px] z-[201] bg-gradient-to-b from-black/75 to-transparent pointer-events-none" />
-                : <div aria-hidden="true" data-bar-glass="chat" data-bar-curve="on" className="absolute top-0 left-0 right-0 h-[52px] z-[201] pointer-events-none" />}
-            <div className="absolute top-[7px] left-[60px] right-[60px] desk:left-3 desk:right-[60px] z-[202] flex items-center gap-2">
+                : <div aria-hidden="true" data-bar-glass="chat" data-bar-curve="on" className="absolute top-0 left-0 right-0 z-[201] pointer-events-none" />}
+            <div className="absolute top-[calc(7px+var(--sat))] left-[60px] right-[60px] desk:left-3 desk:right-[60px] z-[202] flex items-center gap-2">
                 <button aria-label="Back" onClick={onBack} className="desk:hidden h-[40px] w-[40px] min-w-[40px] flex items-center justify-center rounded-full bg-black/60 backdrop-blur-3xl border border-white/20 text-white hover:bg-white/10 transition-all duration-300 shadow-2xl shrink-0">
                     <Icons.ChevronLeft size={20} />
                 </button>
@@ -476,7 +474,7 @@ const ChatView: React.FC<ChatViewProps> = ({
             )}
 
             {/* Messages */}
-            <div ref={scrollRef} onScroll={handleScroll} className="relative flex-1 overflow-y-auto no-scrollbar px-3 pt-[60px] pb-[76px] [overflow-anchor:none]">
+            <div ref={scrollRef} onScroll={handleScroll} className="relative flex-1 overflow-y-auto no-scrollbar px-3 pt-[calc(60px+var(--sat))] pb-[76px] [overflow-anchor:none]">
                 <div ref={contentRef} className="min-h-full">
                 {messages.length === 0 ? null : items.map(item => item.kind === 'day' ? (
                     <div key={item.key} className="flex justify-center pt-3">

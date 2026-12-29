@@ -7,8 +7,7 @@ import { PostActions } from './PostActions';
 import { ImageGallery } from './ImageGallery';
 import { useVideoPlayback } from '../../hooks/useVideoPlayback';
 import { setPhotoZoom, usePhotoZoom } from '../../utils/photoZoom';
-import { useGiveStatusLight } from '../../utils/statusLight';
-import { isOwnPhoto } from '../../utils/defaultAvatar';
+import { useSayPostOnTop } from '../../utils/postOnTop';
 import { useDesktop, setPostOnScreen, getPostOnScreen } from '../../utils/desktop';
 import { PostStage } from '../desktop/PostStage';
 import { useReadPostsAhead } from '../../hooks/useQueries';
@@ -481,11 +480,7 @@ const FeedItem: React.FC<FeedItemProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [desktop, isActive, activePost?.id]);
 
-    // The phone's status bar has the light of what is on screen; a text post's is its author's photo.
-    const shownPicture = !activePost || isCoveredByWarning ? undefined : photoCount ? activePost.imageThumbs?.[galleryIndex] || activePost.images![galleryIndex] : activePost.thumbUrl || activePost.imageUrl;
-    const statusPicture = shownPicture || (isOwnPhoto(activePost?.author.avatarUrl) ? activePost?.author.avatarUrl : undefined);
-    useGiveStatusLight(!isActive || desktop ? undefined : statusPicture ? { pictures: [statusPicture] } : { colour: '#2a3039' });
-
+    useSayPostOnTop(isActive && !desktop);
 
     if (!activePost) return null;
 
@@ -656,9 +651,9 @@ const FeedItem: React.FC<FeedItemProps> = ({
 
             {isStoryMode && !isFocused && (
                 <>
-                    <div className="absolute top-[64px] bottom-0 left-0 w-[15%] z-40" onClick={(e) => handleStoryTap(e, 'PREV')} />
-                    <div className="absolute top-[64px] bottom-0 right-0 w-[15%] z-40" onClick={(e) => handleStoryTap(e, 'NEXT')} />
-                    <div className="absolute top-[64px] bottom-0 left-[15%] right-[15%] z-40" onClick={(e) => { e.stopPropagation(); onTogglePause(); }} />
+                    <div className="absolute top-[calc(64px+var(--sat))] bottom-0 left-0 w-[15%] z-40" onClick={(e) => handleStoryTap(e, 'PREV')} />
+                    <div className="absolute top-[calc(64px+var(--sat))] bottom-0 right-0 w-[15%] z-40" onClick={(e) => handleStoryTap(e, 'NEXT')} />
+                    <div className="absolute top-[calc(64px+var(--sat))] bottom-0 left-[15%] right-[15%] z-40" onClick={(e) => { e.stopPropagation(); onTogglePause(); }} />
                 </>
             )}
 

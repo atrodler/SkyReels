@@ -20,7 +20,7 @@ const MIN_SIZE = 12;
 
 /** Where the words go while the post's buttons show: under the top buttons, above the author line, the whole
  *  width (owner 2026-12-15); beside the actions column the lines are shorter. */
-const TOP = '72px';
+const TOP = 'calc(72px + var(--sat))';
 const LEFT = 18;
 const RIGHT = 18;
 /** How much the lines beside the actions column give way (the column + a small gap, from the words' right edge). */

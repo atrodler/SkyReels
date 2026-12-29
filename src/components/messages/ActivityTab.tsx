@@ -1,4 +1,3 @@
-import { useGiveStatusLight } from '../../utils/statusLight';
 import React, { useState, useEffect, useLayoutEffect, useRef, useCallback, useImperativeHandle } from 'react';
 import { openTranslation } from '../../utils/translate';
 import { notify } from '../../services/notices';
@@ -113,7 +112,6 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
 
     const pollingRef = useRef<ReturnType<typeof setInterval> | null>(null);
     const listScrollRef = useRef<HTMLDivElement>(null);
-    const [isListScrolled, setIsListScrolled] = useState(false);
     /** Set below, once `useGestures` exists. */
     const refreshFromDockRef = useRef<() => unknown>(() => {});
 
@@ -260,8 +258,6 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
         }
     };
 
-    // The phone's status bar: the soft blue at the top of the conversations.
-    useGiveStatusLight({ colour: '#12213b' }, 'messages');
     const { pull, isRefreshing, pullTransform, pullTransitionCss, pullTarget, pullHandlers, refresh: refreshFromDock } = useGestures(loadConvos, listScrollRef);
     refreshFromDockRef.current = refreshFromDock;
 
@@ -282,7 +278,6 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
 
     const handleListScroll = (e: React.UIEvent<HTMLDivElement>) => {
         const { scrollTop, scrollHeight, clientHeight } = e.currentTarget;
-        setIsListScrolled(scrollTop > 2);
         if (scrollHeight - scrollTop - clientHeight < 300) {
             handleLoadMore();
         }
@@ -561,8 +556,6 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
     const visibleConversations = (filter === 'requests' ? requests : filter === 'unread' ? accepted.filter(c => c.unreadCount > 0) : accepted)
         .filter(c => !query || [c.peer.displayName, c.peer.handle, c.lastMessage].some(v => (v || '').toLowerCase().includes(query)));
 
-    // The list is made again after a chat, and may start at its top.
-    useLayoutEffect(() => { setIsListScrolled((listScrollRef.current?.scrollTop ?? 0) > 2); }, [openConvo?.id, isInitializingChat, filter]);
 
     // Loading Overlay
     const opening = isInitializingChat ? (
@@ -620,7 +613,7 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
                 {/* Over the whole app (like in the post composer), not inside the Messages
                     page, where the top buttons and the dock were drawn over it. */}
                 {createPortal(
-                    <div className="under-status-bar fixed inset-0 z-[300] pointer-events-none">
+                    <div className="fixed inset-0 z-[300] pointer-events-none">
                         <EmojiDrawer
                             isOpen={isEmojiDrawerOpen}
                             onClose={() => setIsEmojiDrawerOpen(false)}
@@ -660,15 +653,15 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
             {/* Header on the top grid (design "H4 · A", owner 2026-12-05): menu (x=12) and
                 bell are global; "New message" next to the menu, search next to the bell,
                 the inbox pill centred on the screen. Search opens a field between the two. */}
-            <div className="absolute top-0 inset-x-0 desk:relative h-[52px] shrink-0 z-30">
+            <div className="absolute top-0 inset-x-0 desk:relative h-[calc(52px+var(--sat))] shrink-0 z-30">
                 {/* Phones: the conversations scroll under it, behind frosted glass (owner 2026-12-29). */}
-                {!bigScreen && <div aria-hidden="true" data-bar-glass="messages" data-bar-curve="on" className={`absolute inset-0 pointer-events-none transition-opacity duration-300 ${isListScrolled ? 'opacity-100' : 'opacity-0'}`} />}
+                {!bigScreen && <div aria-hidden="true" data-bar-glass="messages" data-bar-curve="on" className="absolute inset-0 pointer-events-none" />}
                 <h1 className="sr-only">Messages</h1>
-                <button aria-label="New message" onClick={() => setIsNewMessageOpen(true)} className="absolute top-[7px] left-[60px] desk:left-3 w-[40px] h-[40px] flex items-center justify-center rounded-full bg-black/60 backdrop-blur-3xl border border-white/20 text-white hover:bg-white/10 transition-colors shadow-2xl">
+                <button aria-label="New message" onClick={() => setIsNewMessageOpen(true)} className="absolute top-[calc(7px+var(--sat))] left-[60px] desk:left-3 w-[40px] h-[40px] flex items-center justify-center rounded-full bg-black/60 backdrop-blur-3xl border border-white/20 text-white hover:bg-white/10 transition-colors shadow-2xl">
                     <Icons.SquarePen size={20} />
                 </button>
                 {isSearchOpen ? (
-                    <div className="absolute top-[7px] left-[108px] right-[108px] desk:left-[60px] desk:right-[60px] h-[40px] px-3 flex items-center gap-2 bg-black/60 backdrop-blur-3xl border border-white/20 rounded-full">
+                    <div className="absolute top-[calc(7px+var(--sat))] left-[108px] right-[108px] desk:left-[60px] desk:right-[60px] h-[40px] px-3 flex items-center gap-2 bg-black/60 backdrop-blur-3xl border border-white/20 rounded-full">
                         <Icons.Search size={16} className="text-gray-500 flex-shrink-0" />
                         <input
                             ref={searchInputRef}
@@ -680,7 +673,7 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
                         />
                     </div>
                 ) : (
-                    <div data-pill-area className="absolute top-[7px] left-0 right-0 flex justify-center pointer-events-none">
+                    <div data-pill-area className="absolute top-[calc(7px+var(--sat))] left-0 right-0 flex justify-center pointer-events-none">
                         <div className="pointer-events-auto">
                             <ConversationFilterSegment value={filter} onChange={setFilter} unread={unreadCount} requests={requests.length} />
                         </div>
@@ -689,7 +682,7 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
                 <button
                     aria-label={isSearchOpen ? 'Close search' : 'Search messages'}
                     onClick={() => setIsSearchOpen(!isSearchOpen)}
-                    className="absolute top-[7px] right-[60px] desk:right-3 w-[40px] h-[40px] flex items-center justify-center rounded-full bg-black/60 backdrop-blur-3xl border border-white/20 text-white hover:bg-white/10 transition-colors shadow-2xl"
+                    className="absolute top-[calc(7px+var(--sat))] right-[60px] desk:right-3 w-[40px] h-[40px] flex items-center justify-center rounded-full bg-black/60 backdrop-blur-3xl border border-white/20 text-white hover:bg-white/10 transition-colors shadow-2xl"
                 >
                     {isSearchOpen ? <Icons.X size={20} /> : <Icons.Search size={20} />}
                 </button>
@@ -698,11 +691,11 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
             <div className="flex-1 min-h-0 relative flex flex-col">
             {/* Like Feeds / Trends (owner 2026-12-10): the moving layer starts at the screen's top, behind the
                 header, so its edge keeps the header's height of room above the first conversation. */}
-            <RefreshIndicator pull={pull} isRefreshing={isRefreshing} top={bigScreen ? '-52px' : 0} pillFrom={52} className="z-20" />
+            <RefreshIndicator pull={pull} isRefreshing={isRefreshing} top={bigScreen ? 'calc(-52px - var(--sat))' : 0} pillFrom={52} className="z-20" />
             <div
                 ref={listScrollRef}
                 onScroll={handleListScroll}
-                className="flex-1 overflow-y-auto no-scrollbar pt-[52px] scroll-pt-[60px] desk:pt-0 desk:scroll-pt-0 pb-32 px-3"
+                className="flex-1 overflow-y-auto no-scrollbar pt-[calc(52px+var(--sat))] scroll-pt-[calc(60px+var(--sat))] desk:pt-0 desk:scroll-pt-0 pb-32 px-3"
                 style={{ transform: pullTransform(), transition: pullTransitionCss }}
                 {...pullTarget}
                 {...pullHandlers}
@@ -776,7 +769,7 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
     return (
         <div data-messages-panels className="relative w-full h-full">
             {overlays}
-            {onOpenAtSide && <OpenAtSideButton onClick={onOpenAtSide} className="!absolute top-[7px] right-3 z-[203]" />}
+            {onOpenAtSide && <OpenAtSideButton onClick={onOpenAtSide} className="!absolute top-[calc(7px+var(--sat))] right-3 z-[203]" />}
             <SplitColumns
                 id="messages" label="Resize the conversations" sized="first" initial={348} min={240} rest={300} className="h-full"
                 columnClass="relative h-full overflow-hidden rounded-[28px] border border-white/10 desk-glass"

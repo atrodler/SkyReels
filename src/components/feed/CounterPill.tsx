@@ -52,7 +52,7 @@ export const CounterPill: React.FC<{
             data-thread-dots={photos ? undefined : where}
             data-gallery-counter={photos ? where : undefined}
             aria-label={photos ? `Photo ${photo + 1} of ${photos}` : `Post ${postIndex + 1} of ${posts} in this thread`}
-            className={`absolute left-1/2 -translate-x-1/2 flex items-center gap-1.5 rounded-full bg-black/45 backdrop-blur-xl border border-white/15 text-white pointer-events-none transition-opacity duration-300 px-2.5 ${inHeader ? 'top-[13px] h-7' : 'top-[51px] h-6'} ${isHidden ? 'opacity-0' : 'opacity-100'} ${className}`}
+            className={`absolute left-1/2 -translate-x-1/2 flex items-center gap-1.5 rounded-full bg-black/45 backdrop-blur-xl border border-white/15 text-white pointer-events-none transition-opacity duration-300 px-2.5 ${inHeader ? 'top-[calc(13px+var(--sat))] h-7' : 'top-[calc(51px+var(--sat))] h-6'} ${isHidden ? 'opacity-0' : 'opacity-100'} ${className}`}
         >
             {posts > 0 && <span data-thread-dots-in-gallery={both ? true : undefined} className="flex"><Dots kind="thread" count={posts} index={postIndex} size={postDots} /></span>}
             {both && <span className="w-px h-3 bg-white/25 mx-0.5" />}

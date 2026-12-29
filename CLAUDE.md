@@ -30,7 +30,7 @@ Several areas often meet (e.g. a new drawer opened from the profile = `drawers.m
 - **A new drawer** follows the 5 steps in `docs/specs/drawers.md` (*Adding a new drawer*): store flag, `isAnyDrawerOpen`, `GlobalModals`, back history, `closeOverlays` — or back skips it / it stays on top.
 - **Back history** only through `src/services/backNavigation.ts` / `src/hooks/useBackState.ts`; never `history.pushState`/`history.back` elsewhere (`docs/specs/navigation.md`).
 - **Top controls** (menu, bell, back buttons) use `OUT_OF_FOCUS_CLASS` while something is open; never move the menu or bell (`docs/specs/navigation.md`, *Top controls layer*). Respect the z-index stack below.
-- **The phone's bars** (Android app): the whole app starts under the status bar, so a header adds nothing; a bottom bar or a drawer's end adds `var(--sab)`, a height in `100dvh` takes away `var(--sat)` (`docs/specs/navigation.md`, *The phone's bars*); both are 0 on the web.
+- **The phone's bars** (Android app): pages go up behind the status bar: a header adds `var(--sat)` at its top; a bottom bar or a drawer's end adds `var(--sab)`, a height in `100dvh` takes away `var(--sat)` (`docs/specs/navigation.md`, *The phone's bars*); both are 0 on the web.
 - **Feed:** keep the ±2 virtual rendering and stable `FeedItem` props (`docs/specs/feed.md`).
 - **A failed API call throws**, never returns empty (*Adding a new API call* below).
 - **Only real data**: the owner wants nothing invented or faked in the app.

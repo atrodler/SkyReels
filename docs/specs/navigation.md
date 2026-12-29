@@ -97,12 +97,16 @@ The Android app opens with a splash, a black page over everything, that the app 
 
 In the Android app the page is drawn **behind** the phone's own bars: the status bar (clock, battery) and the navigation bar. On the web and installed from Chrome there is nothing to be behind of, and nothing changes.
 
-- **The status bar has the light of what is on top of the screen** (design "A", owner 2026-12-29, `docs/history/design/status-bar/`; before, the picture itself went up behind the clock, and a plain black strip was not wanted). The app starts **under** the bar, with 22 px round corners, and the strip shows the top of the same picture, blurred and darkened (55 %, so the white clock reads). It changes with each post: its photo or video cover; a text post's (or a covered one's), its author's photo. Explore: its first two tiles; a profile: its cover, or its glow's pictures; a chat: the other person's; the conversations: their soft blue; elsewhere, the app's dark blue.
-- **How** (`src/components/app/StatusBarLight.tsx`): a canvas of 96 × 16 px, stretched, painted only when the picture changes (6 small steps): no blur to work out while the app is drawn. The round corners are two small pieces of the same strip over the app's own, never a clip on the whole app. What fills the top of a page gives its light with `useGiveStatusLight(light, page)` (`src/utils/statusLight.ts`); the last one given for the page on screen wins.
+- **Pages go up behind the status bar, seen through frosted glass** (owner 2026-12-29, `docs/history/design/status-bar/round2-*.png`). A page with a header: the header's own glass goes on up behind the clock, always there; with nothing under it, it is plain (black in Feeds, dark grey in Trends, very dark blue in Messages) or shows the page's glow or cover (Explore, a profile, a chat). **A post** (Home, or one opened from a grid): design "B", a strip of the same glass only behind the clock, whose two sides curve down (`[data-post-glass]`, `src/components/app/MainHeader.tsx`; shown while a post says so, `src/utils/postOnTop.ts`; it goes with the buttons in full screen).
+- **It gets dark with the rest** when a drawer or menu opens: it is in the buttons' layer (`z-[68]`), below all of them, and their dark layers cover the whole screen, also behind the clock.
+- **The clock is always read**: behind it the glass is a bit darker (`[data-bar-curve]::before`), also over a white photo.
+- **Tried and left**, the same day: the picture sharp behind the clock; the app starting under the bar with a separate strip that had the light of the picture ("looks odd": too wide, and it stayed bright with a drawer open).
 - **Two CSS variables**, `--sat` (top) and `--sab` (bottom), in `src/index.css`: the room each bar takes, 0 outside the Android app. The sizes come from the phone itself (`env(safe-area-inset-*)`), never a fixed number (owner 2026-12-29: a notch, a thin gesture line or three buttons), and follow a change with the app open. In code: `safeTopPx()` / `safeBottomPx()` (`src/utils/safeArea.ts`).
-- **A header needs nothing**: the app's root is lower by `--sat`, so inside it everything is where it is on the web (buttons 7 px from the top). Only what measures the whole screen counts it: a height in `100dvh`, and what is drawn in `document.body` (`.sheet-place`, `.under-status-bar`).
+- **`--sat` is up to 7 px less than the bar** (the room every header keeps above its buttons), so on a phone with a tall bar the buttons start right under it and the glass is not so wide; a thin bar (24 px) counts whole, or the clock would touch the end of the glass.
+- **A new header** adds `var(--sat)` to its height and to what is above its buttons; what scrolls under it adds it to its top space; what is placed by hand uses `safeTopPx()`.
 - **The dock** ends right above the navigation bar (`var(--sab)` of padding; plain black behind the bar).
-- **Drawers**: their glass goes down to the edge, their last button or row stays above the navigation bar; a tall drawer measured in `100dvh` leaves `var(--sat)` more free at the top. The composer only gets that room below its two rows, and none with the keyboard open.
+- **Drawers**: their glass goes down to the edge, their last button or row stays above the navigation bar; a tall drawer leaves `var(--sat)` more free at the top. The composer only gets that room below its two rows, and none with the keyboard open.
+- **Pull to refresh**: the dots show from the screen's very top; the content moves the status bar's height more, little by little, so the gap below the header is the same as on the web.
 - **A new bottom bar or drawer** adds `--sab` the same way.
 - **Native side** (`SystemBars` in `capacitor.config.ts`): light icons whatever the phone's theme; black where the page doesn't reach (`windowBackground` in `styles.xml`: a WebView older than 140, where the app stays between the bars).
 - **Tablets** have the big-screen layout, which stays between the bars: `public/android-app.js` takes `viewport-fit=cover` away there, only in the Android app.
@@ -133,7 +137,7 @@ What the automated tests check for this part of the app, one line per test (`tes
 - The header is under the status bar and the dock above the navigation bar, on every page
 - The header and the dock follow the size of the bars of each phone, also when it changes with the app open
 - What hangs from the header stays as close to it as on the web: the pinned feeds and the carousel dots
-- A post starts under the status bar, which has the light of its picture and changes with the post and the page
+- A post goes up to the top of the screen, with curved frosted glass behind the clock that gets dark with a drawer or the menu
 - The pills of Explore and the username pill are under the status bar
 - The last thing in the drawers is above the navigation bar
 - With no bars (the web page, or installed from Chrome) nothing moves
