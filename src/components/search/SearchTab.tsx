@@ -688,10 +688,12 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
         }
     }, [isExploreLoadingMore, isLoadingExplore, exploreCursor, isAuthenticated, exploreTopic, topicChoices.mix]);
 
+    const exploreBarRef = useRef<HTMLDivElement>(null);
     const onExploreScroll = useCallback((e: React.UIEvent<HTMLDivElement>) => {
         const { scrollTop, scrollHeight, clientHeight } = e.currentTarget;
         // The glow behind the header scrolls away with the content.
         if (exploreGlowRef.current) exploreGlowRef.current.style.translate = `0 ${-scrollTop}px`;
+        exploreBarRef.current?.toggleAttribute('data-at-top', scrollTop <= 2);
         // Pre-emptive load when near bottom (800px)
         if (scrollHeight - scrollTop - clientHeight < 800) {
             handleLoadMoreExplore();
@@ -871,9 +873,11 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
             <div className={`absolute top-0 left-0 right-0 z-[60] h-[calc(52px+var(--sat))] flex items-start pt-[calc(7px+var(--sat))] justify-center pointer-events-none px-[57px] desk:px-4 desk:gap-3 transition-opacity duration-300 ${isFullScreen ? 'opacity-0' : 'opacity-100'}`}>
                 {/* Glass like the full profile's header: the page scrolls under it (owner 2026-12-09); the
                     panes' scroll-padding keeps what is scrolled into view below it and their sticky headers. */}
-                {/* Phones: its two sides curve down around the page (`data-bar-curve`), but not on Feeds and Trends, whose bands touch it (owner 2026-12-29). */}
+                {/* Phones: a lit edge and a soft shadow (`data-bar-edge`), but not on Feeds and Trends, whose bands touch it; on Explore it
+                    comes in once the page is scrolled (owner 2026-12-29). `data-at-top` is changed by hand (onExploreScroll). */}
                 <div className="absolute inset-0 pointer-events-auto" />
-                <div data-explore-header data-bar-curve={bigScreen ? undefined : isSearchMode || activeTab === 'EXPLORE' || activeTab === 'PEOPLE' ? 'on' : 'off'} className="absolute inset-0 bg-[#0a0a0a]/60 backdrop-blur-xl border-b border-white/5 pointer-events-none" />
+                {!bigScreen && <div aria-hidden data-clock-shade />}
+                <div ref={exploreBarRef} data-explore-header data-at-top="" data-see-through={!bigScreen && isGlowShown || undefined} data-bar-edge={bigScreen ? undefined : isSearchMode || activeTab === 'EXPLORE' || activeTab === 'PEOPLE' ? 'on' : 'none'} className="absolute inset-0 bg-[#0a0a0a]/60 backdrop-blur-xl border-b border-white/5 pointer-events-none" />
                 {desktop && (
                     <div className="pointer-events-auto relative z-10 flex-shrink-0">
                         <SegmentTabs label="Discover" active={isSearchMode ? '' : activeTab} onChange={(id) => { if (isSearchMode) closeSearch(); if (!isSearchMode || id !== activeTab) handleTabClick(id as SubTab); }}
@@ -1093,7 +1097,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
 
                         <div
                             ref={exploreFeedOverlayRef}
-                            className="relative w-full h-full overflow-y-scroll snap-y snap-mandatory no-scrollbar overscroll-y-contain"
+                            className="post-stage relative w-full h-full overflow-y-scroll snap-y snap-mandatory no-scrollbar overscroll-y-contain"
                             style={{ overflowAnchor: 'none', touchAction: 'pan-y' }}
                             onScroll={(e) => {
                                 const el = e.currentTarget;

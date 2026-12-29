@@ -1,8 +1,8 @@
 import { test, expect, type Page, type Locator } from '@playwright/test';
 import { mockBluesky } from './mockBluesky';
 
-// Owner 2026-12-29: in the Android app the page is drawn behind the phone's status and navigation bars. Pictures go under the
-// first, seen through frosted glass; no button goes under either. Chromium pretends to have those bars (docs/specs/navigation.md, "The phone's bars").
+// Owner 2026-12-29: in the Android app the page is drawn behind the phone's status and navigation bars. Pages go under the
+// first, seen through frosted glass; a post and the buttons don't. Chromium pretends to have those bars (docs/specs/navigation.md, "The phone's bars").
 const TOP = 40;
 const BOTTOM = 48;
 /** The room a header keeps above its buttons on the web: under a tall status bar they start right at its end. */
@@ -71,14 +71,17 @@ test('what hangs from the header stays as close to it as on the web: the pinned 
   await expect.poll(() => gap(popup)).toBe(popupGap);
 });
 
-test('a post goes up to the top of the screen, with curved frosted glass behind the clock that gets dark with a drawer or the menu', async ({ page }) => {
+test('a post starts under the status bar, whole; above it, curved glass with the colours of its top, dark with a drawer or the menu', async ({ page }) => {
   await open(page);
-  expect(await top(page.locator('div.overflow-y-scroll.snap-y').first())).toBe(0);
+  const feed = page.locator('div.overflow-y-scroll.snap-y').first();
+  expect(await top(feed)).toBe(TOP - GAP);
+  expect(await feed.evaluate((el) => el.clientHeight)).toBe(height(page) - BOTTOM - 56 - (TOP - GAP));
   const glass = page.locator('[data-post-glass]');
   await expect(glass).toHaveCSS('opacity', '1');
   // 7 px less than the bar, then the two sides that curve down.
   expect((await glass.boundingBox())!.height).toBe(TOP - GAP + 24);
-  expect(await glass.evaluate((el) => getComputedStyle(el).backdropFilter)).toContain('blur');
+  // Painted, not see-through: the feed's buttons never show in it.
+  await expect(glass).toHaveCSS('backdrop-filter', 'none');
   const light = async () => page.evaluate(async (png) => {
     const img = new Image();
     img.src = `data:image/png;base64,${png}`;
@@ -101,8 +104,9 @@ test('a post goes up to the top of the screen, with curved frosted glass behind 
   // The other pages have their own glass; a post opened from one has this one again.
   await dock(page, 4).click();
   await expect(glass).toHaveCSS('opacity', '0');
-  await page.locator('[data-page="profile"] .desk-tile, .desk-tile').filter({ visible: true }).first().click();
+  await page.locator('.desk-tile').filter({ visible: true }).first().click();
   await expect(glass).toHaveCSS('opacity', '1');
+  await expect.poll(() => top(page.locator('.post-stage').filter({ visible: true }).last())).toBe(TOP - GAP);
 });
 
 test('the pills of Explore and the username pill are under the status bar', async ({ page }) => {

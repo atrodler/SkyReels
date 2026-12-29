@@ -234,7 +234,7 @@ export function useHomeFeed({ isAuthenticated, isAuthChecking, hideTextOnly }: {
     // Tracks whether the current feed's data has arrived at least once.
     const prevFeedLengthRef = useRef(0);
 
-    const pullToRefresh = useGestures(initializeRealData, feedContainerRef);
+    const pullToRefresh = useGestures(initializeRealData, feedContainerRef, false);
 
     useSwipePager(feedContainerRef, !isAuthChecking);
 

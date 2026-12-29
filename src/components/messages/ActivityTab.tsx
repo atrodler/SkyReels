@@ -655,7 +655,7 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
                 the inbox pill centred on the screen. Search opens a field between the two. */}
             <div className="absolute top-0 inset-x-0 desk:relative h-[calc(52px+var(--sat))] shrink-0 z-30">
                 {/* Phones: the conversations scroll under it, behind frosted glass (owner 2026-12-29). */}
-                {!bigScreen && <div aria-hidden="true" data-bar-glass="messages" data-bar-curve="on" className="absolute inset-0 pointer-events-none" />}
+                {!bigScreen && <div aria-hidden="true" data-bar-glass="messages" data-bar-edge="on" className="absolute inset-0 pointer-events-none" />}
                 <h1 className="sr-only">Messages</h1>
                 <button aria-label="New message" onClick={() => setIsNewMessageOpen(true)} className="absolute top-[calc(7px+var(--sat))] left-[60px] desk:left-3 w-[40px] h-[40px] flex items-center justify-center rounded-full bg-black/60 backdrop-blur-3xl border border-white/20 text-white hover:bg-white/10 transition-colors shadow-2xl">
                     <Icons.SquarePen size={20} />

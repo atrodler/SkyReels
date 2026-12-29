@@ -821,7 +821,7 @@ test('a chat left open on Messages does not take the swipes of another page', as
   await expect(page.getByRole('button', { name: 'Close notifications' })).toBeHidden();
 });
 
-// Owner 2026-12-29, phones: frosted glass that curves down around the page, always there: over what scrolls, and plain with nothing under it.
+// Owner 2026-12-29, phones: frosted glass that ends in a straight lit edge, always there: over what scrolls, and plain with nothing under it.
 test('the header is always frosted glass, in the list and in an open chat', async ({ page }) => {
   await mockBluesky(page);
   await mockChat(page);
@@ -829,9 +829,9 @@ test('the header is always frosted glass, in the list and in an open chat', asyn
   const strip = page.locator('[data-bar-glass="messages"]');
   await expect(strip).toHaveCSS('opacity', '1');
   await expect(strip).toHaveCSS('backdrop-filter', 'blur(20px)');
-  expect((await strip.boundingBox())!.height).toBe(76);
+  expect((await strip.boundingBox())!.height).toBe(52);
   await page.locator('[data-convo-row] [role="button"]').first().click();
   const chat = page.locator('[data-bar-glass="chat"]');
   await expect(chat).toHaveCSS('backdrop-filter', 'blur(20px)');
-  expect((await chat.boundingBox())!.height).toBe(76);
+  expect((await chat.boundingBox())!.height).toBe(52);
 });

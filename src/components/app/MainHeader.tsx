@@ -1,7 +1,7 @@
 import React from 'react';
 import { Icons } from '../../constants';
 import { OUT_OF_FOCUS_CLASS } from '../../config';
-import { usePostOnTop } from '../../utils/postOnTop';
+import PostGlass from './PostGlass';
 import NotificationButton from './NotificationButton';
 import { useStoreSetters } from '../../store/useAppStore';
 
@@ -50,7 +50,6 @@ const MainHeader: React.FC<MainHeaderProps> = ({
    onCancelAddAccount,
 }) => {
    const { setIsMenuOpen, setIsNotificationsOpen } = useStoreSetters();
-   const isPostOnTop = usePostOnTop();
    if (!isAuthenticated) return null;
    if (onCancelAddAccount) {
       return (
@@ -76,7 +75,7 @@ const MainHeader: React.FC<MainHeaderProps> = ({
 
    return (
       <>
-         <div aria-hidden="true" data-post-glass data-bar-curve="on" className="absolute top-0 inset-x-0 z-[68] desk:hidden pointer-events-none" style={{ transition: headerDockTransition, opacity: isPostOnTop && !shouldHideTopHeader ? 1 : 0 }} />
+         <PostGlass isHidden={shouldHideTopHeader} transition={headerDockTransition} />
          <div className={`${layerClass} z-[68]`} style={layerStyle}>
             <button
                aria-label={isMenuOpen ? 'Close menu' : 'Open menu'}

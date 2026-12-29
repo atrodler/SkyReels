@@ -21,7 +21,7 @@ export default function HomeFeed({ feed, isOnScreen, onUserClick, onTagClick, on
         fetchNextPage, initializeRealData, feedContainerRef, infiniteSentinelRef } = feed;
     const { pull, isRefreshing, pullContentStyle, pullTarget, pullHandlers } = feed.pullToRefresh;
     return (
-        <>
+        <div className="post-stage relative w-full h-full">
             {/* Pull to refresh: below the feed header and its buttons. */}
             <RefreshIndicator pull={pull} isRefreshing={isRefreshing} pillFrom={52} />
             <div
@@ -87,6 +87,6 @@ export default function HomeFeed({ feed, isOnScreen, onUserClick, onTagClick, on
                 )}
                 <div ref={infiniteSentinelRef} className="w-full h-px opacity-0 pointer-events-none" />
             </div>
-        </>
+        </div>
     );
 }

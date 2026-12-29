@@ -97,16 +97,18 @@ The Android app opens with a splash, a black page over everything, that the app 
 
 In the Android app the page is drawn **behind** the phone's own bars: the status bar (clock, battery) and the navigation bar. On the web and installed from Chrome there is nothing to be behind of, and nothing changes.
 
-- **Pages go up behind the status bar, seen through frosted glass** (owner 2026-12-29, `docs/history/design/status-bar/round2-*.png`). A page with a header: the header's own glass goes on up behind the clock, always there; with nothing under it, it is plain (black in Feeds, dark grey in Trends, very dark blue in Messages) or shows the page's glow or cover (Explore, a profile, a chat). **A post** (Home, or one opened from a grid): design "B", a strip of the same glass only behind the clock, whose two sides curve down (`[data-post-glass]`, `src/components/app/MainHeader.tsx`; shown while a post says so, `src/utils/postOnTop.ts`; it goes with the buttons in full screen).
+- **A page with a header goes up behind the status bar, seen through its frosted glass** (owner 2026-12-29): the header's own glass goes on up behind the clock. Always there in Feeds, Trends, People, Search, Messages and a chat (at rest, plain: the page's black, dark grey or very dark blue); on Explore and a profile only once something is scrolled, so at rest the glow or the cover is seen as it is.
+- **It ends in a straight line that stands out a little** (`[data-bar-edge='on']`, `src/index.css`): a thin lit edge, a touch of light just above it and a soft shadow below. Not on Feeds and Trends, where a band touches the header. Phones only.
+- **A post starts under the status bar, all of it in sight** (Home, or one opened from a grid; third round: going up behind the glass, part of the photo or video was lost). `.post-stage` around the posts lowers them and sets `--sat` to 0 inside. Above it, `src/components/app/PostGlass.tsx` (`[data-post-glass]`): a strip that looks like the same glass but is **painted** (a 96 × 16 px canvas: the top of the picture on screen, upside down, blurred and tinted; `src/utils/postLight.ts`), so the feed pill never shows through it and nothing is blurred while the app is drawn. A video's is its cover's; a text post's, its background colour. Its two sides curve down around the post: the only curved one. It goes with the buttons in full screen (black).
 - **It gets dark with the rest** when a drawer or menu opens: it is in the buttons' layer (`z-[68]`), below all of them, and their dark layers cover the whole screen, also behind the clock.
-- **The clock is always read**: behind it the glass is a bit darker (`[data-bar-curve]::before`), also over a white photo.
-- **Tried and left**, the same day: the picture sharp behind the clock; the app starting under the bar with a separate strip that had the light of the picture ("looks odd": too wide, and it stayed bright with a drawer open).
+- **The clock is always read**: behind it a header is a bit darker, with or without glass (`[data-clock-shade]`), also over a white photo.
+- **Tried and left**, the same day: the picture sharp behind the clock; the app starting under the bar with a separate strip that had the light of the picture ("looks odd": too wide, and it stayed bright with a drawer open); headers whose glass curved down at both sides; real glass over the post (`docs/history/design/status-bar/round2-*.png`).
 - **Two CSS variables**, `--sat` (top) and `--sab` (bottom), in `src/index.css`: the room each bar takes, 0 outside the Android app. The sizes come from the phone itself (`env(safe-area-inset-*)`), never a fixed number (owner 2026-12-29: a notch, a thin gesture line or three buttons), and follow a change with the app open. In code: `safeTopPx()` / `safeBottomPx()` (`src/utils/safeArea.ts`).
 - **`--sat` is up to 7 px less than the bar** (the room every header keeps above its buttons), so on a phone with a tall bar the buttons start right under it and the glass is not so wide; a thin bar (24 px) counts whole, or the clock would touch the end of the glass.
 - **A new header** adds `var(--sat)` to its height and to what is above its buttons; what scrolls under it adds it to its top space; what is placed by hand uses `safeTopPx()`.
 - **The dock** ends right above the navigation bar (`var(--sab)` of padding; plain black behind the bar).
 - **Drawers**: their glass goes down to the edge, their last button or row stays above the navigation bar; a tall drawer leaves `var(--sat)` more free at the top. The composer only gets that room below its two rows, and none with the keyboard open.
-- **Pull to refresh**: the dots show from the screen's very top; the content moves the status bar's height more, little by little, so the gap below the header is the same as on the web.
+- **Pull to refresh**: the dots show from the screen's very top; the content moves the status bar's height more, little by little, so the gap below the header is the same as on the web (Home's posts already start under the bar: nothing to add).
 - **A new bottom bar or drawer** adds `--sab` the same way.
 - **Native side** (`SystemBars` in `capacitor.config.ts`): light icons whatever the phone's theme; black where the page doesn't reach (`windowBackground` in `styles.xml`: a WebView older than 140, where the app stays between the bars).
 - **Tablets** have the big-screen layout, which stays between the bars: `public/android-app.js` takes `viewport-fit=cover` away there, only in the Android app.
@@ -137,7 +139,7 @@ What the automated tests check for this part of the app, one line per test (`tes
 - The header is under the status bar and the dock above the navigation bar, on every page
 - The header and the dock follow the size of the bars of each phone, also when it changes with the app open
 - What hangs from the header stays as close to it as on the web: the pinned feeds and the carousel dots
-- A post goes up to the top of the screen, with curved frosted glass behind the clock that gets dark with a drawer or the menu
+- A post starts under the status bar, whole; above it, curved glass with the colours of its top, dark with a drawer or the menu
 - The pills of Explore and the username pill are under the status bar
 - The last thing in the drawers is above the navigation bar
 - With no bars (the web page, or installed from Chrome) nothing moves

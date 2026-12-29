@@ -451,7 +451,7 @@ const ChatView: React.FC<ChatViewProps> = ({
                 menu (x=12) and bell stay visible over it; back sits next to the menu. */}
             {bigScreen
                 ? <div aria-hidden="true" className="absolute top-0 left-0 right-0 h-[64px] z-[201] bg-gradient-to-b from-black/75 to-transparent pointer-events-none" />
-                : <div aria-hidden="true" data-bar-glass="chat" data-bar-curve="on" className="absolute top-0 left-0 right-0 z-[201] pointer-events-none" />}
+                : <div aria-hidden="true" data-bar-glass="chat" data-bar-edge="on" className="absolute top-0 left-0 right-0 z-[201] pointer-events-none" />}
             <div className="absolute top-[calc(7px+var(--sat))] left-[60px] right-[60px] desk:left-3 desk:right-[60px] z-[202] flex items-center gap-2">
                 <button aria-label="Back" onClick={onBack} className="desk:hidden h-[40px] w-[40px] min-w-[40px] flex items-center justify-center rounded-full bg-black/60 backdrop-blur-3xl border border-white/20 text-white hover:bg-white/10 transition-all duration-300 shadow-2xl shrink-0">
                     <Icons.ChevronLeft size={20} />

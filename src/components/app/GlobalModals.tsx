@@ -195,9 +195,9 @@ const QuotedPostViewer: React.FC<{ onUserClick: (user: User) => void; onTagClick
    if (!viewingQuotedPost) return null;
 
    return (
-      <div data-stage-box={desktop || undefined} className={desktop ? 'desk-col absolute inset-y-0 left-[var(--stage-left)] right-[var(--stage-right)] z-[60] rounded-[28px] overflow-hidden post-tall' : 'fixed inset-x-0 top-0 bottom-[var(--sab)] z-[60] flex justify-center'}>
+      <div data-stage-box={desktop || undefined} className={desktop ? 'desk-col absolute inset-y-0 left-[var(--stage-left)] right-[var(--stage-right)] z-[60] rounded-[28px] overflow-hidden post-tall' : 'fixed inset-x-0 top-0 bottom-[var(--sab)] z-[60] flex justify-center bg-black'}>
          {desktop && <PostGlow />}
-         <div className={`relative w-full h-full ${desktop ? '' : 'md:max-w-md'}`}>
+         <div className={`post-stage relative w-full h-full ${desktop ? '' : 'md:max-w-md'}`}>
             <FeedItem
                post={viewingQuotedPost}
                isActive={true}

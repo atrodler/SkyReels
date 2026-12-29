@@ -555,7 +555,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
                 </div>
                 <div
                     ref={profileFeedRef}
-                    className="w-full h-full overflow-y-scroll snap-y snap-mandatory no-scrollbar overscroll-behavior-y-contain touch-pan-y"
+                    className="post-stage w-full h-full overflow-y-scroll snap-y snap-mandatory no-scrollbar overscroll-behavior-y-contain touch-pan-y"
                     style={{ overflowAnchor: 'none' }}
                     onScroll={handleProfileFeedScroll}
                 >
@@ -635,8 +635,9 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
             >
                 {/* Header Toolbar */}
                 <div data-profile-bar data-tight-text data-glass={barIsGlass || undefined} className={`flex items-start justify-between px-3 pt-[calc(7px+var(--sat))] sticky top-0 z-[160] h-[calc(52px+var(--sat))] transition-colors duration-300 ${barIsGlass && bigScreen ? 'bg-[#050505]/[0.88] backdrop-blur-xl' : 'bg-transparent'} ${isFocusLocked ? 'opacity-0 pointer-events-none' : `opacity-100 pointer-events-auto ${barIsGlass ? '' : 'desk:pointer-events-none'}`}`}>
-                    {/* Phones: the glass is a layer of its own, whose sides curve down around the page. */}
-                    {bigScreen ? barGlow : <div aria-hidden data-bar-glass="profile" data-bar-curve="on" className="absolute inset-x-0 top-0 -z-10 pointer-events-none">{barGlow}</div>}
+                    {/* Phones: the glass is a layer of its own, there once something scrolls under it. */}
+                    <div aria-hidden data-clock-shade className="-z-10" />
+                    {bigScreen ? barGlow : <div aria-hidden data-bar-glass="profile" data-bar-edge="on" className={`absolute inset-x-0 top-0 -z-10 pointer-events-none ${barIsGlass ? 'opacity-100' : 'opacity-0'}`}>{barGlow}</div>}
                     <div className="flex items-center gap-1 flex-shrink-0 min-w-[88px]">
                         {onBack && !isCurrentUser && (
                             // ml-[48px]: one grid step right of the menu button (MainHeader, 12-52 px), drawn above this toolbar.
