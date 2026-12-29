@@ -45,7 +45,9 @@ const AppDock: React.FC<AppDockProps> = ({
          className={`bg-black relative z-[66] ${shouldHideBottomNav ? 'pointer-events-none' : 'pointer-events-auto'}`}
          style={{
             transition: headerDockTransition,
-            height: shouldHideBottomNav && !keepSpace ? '0' : '56px',
+            // Right above the phone's navigation bar, whose room is the dock's own black.
+            height: shouldHideBottomNav && !keepSpace ? '0' : 'calc(56px + var(--sab))',
+            paddingBottom: shouldHideBottomNav && !keepSpace ? 0 : 'var(--sab)',
             opacity: shouldHideBottomNav ? 0 : 1,
             transform: shouldHideBottomNav ? 'translateY(40px)' : 'translateY(0)'
          }}

@@ -15,7 +15,7 @@ export const useCover = (url: string | undefined) => {
  *  out over the grid's first row. Darkened only as much as the words over it need (owner 2026-12-28, "B"): hardly for a dark
  *  cover, more for a white one or one that can't be read; the words have a shadow too (src/index.css). A phone
  *  and a column have a narrower header: a lower one. */
-const ProfileBanner: React.FC<{ url: string; onUnusable: () => void; isLow?: boolean; top?: number; opacity?: number; transition?: string }> = ({ url, onUnusable, isLow, top = -52, opacity, transition }) => {
+const ProfileBanner: React.FC<{ url: string; onUnusable: () => void; isLow?: boolean; top?: number | string; opacity?: number; transition?: string }> = ({ url, onUnusable, isLow, top = 'calc(-52px - var(--sat))', opacity, transition }) => {
     const [read, setRead] = useState(() => (veils.has(url) ? { url, veil: veils.get(url)! } : null));
     const [wasKnown] = useState(!!read);
     // The site may not allow reading a picture it already gave: then the cover is asked for as always.

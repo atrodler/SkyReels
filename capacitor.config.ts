@@ -14,6 +14,13 @@ const config: CapacitorConfig = {
       androidScaleType: 'CENTER_CROP',
       showSpinner: false,
     },
+    // The app is drawn behind the phone's own bars and leaves them room itself (docs/specs/navigation.md, *The phone's
+    // bars*). DARK = light icons on both, whatever the phone's theme.
+    SystemBars: {
+      style: 'DARK',
+      insetsHandling: 'css',
+      initialViewportFitValueHint: 'cover',
+    },
     StatusBar: {
       style: 'DARK',
       backgroundColor: '#00000000',    // Transparent

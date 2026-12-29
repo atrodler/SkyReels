@@ -138,7 +138,7 @@ const LinksDrawer: React.FC<LinksDrawerProps> = ({ isOpen, onClose, user, onHand
                 data-links-drawer
                 data-expanded={expanded || undefined}
                 style={expanded ? { height: SHEET_FULL_HEIGHT } : undefined}
-                className={`sheet w-full md:max-w-md flex flex-col bg-[#121212]/80 backdrop-blur-xl border-t border-white/10 rounded-t-[30px] px-6 pb-10 desk:pb-4 pointer-events-auto transform transition-transform duration-[400ms] ease-[cubic-bezier(0.32,0.72,0,1)] shadow-2xl ${isAnimating ? 'translate-y-0' : 'translate-y-full'}`}
+                className={`sheet w-full md:max-w-md flex flex-col bg-[#121212]/80 backdrop-blur-xl border-t border-white/10 rounded-t-[30px] px-6 pb-[max(40px,calc(16px+var(--sab)))] desk:pb-4 pointer-events-auto transform transition-transform duration-[400ms] ease-[cubic-bezier(0.32,0.72,0,1)] shadow-2xl ${isAnimating ? 'translate-y-0' : 'translate-y-full'}`}
             >
                 {/* The top: dragging it up stretches the sheet, down shrinks or closes it. A thin top with the handle close
                     to the edge, as the Share drawer (owner 2026-12-20), so the list gets the room. */}

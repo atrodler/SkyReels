@@ -651,13 +651,13 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
             {/* Header on the top grid (design "H4 · A", owner 2026-12-05): menu (x=12) and
                 bell are global; "New message" next to the menu, search next to the bell,
                 the inbox pill centred on the screen. Search opens a field between the two. */}
-            <div className="relative h-[52px] shrink-0 z-30">
+            <div className="relative h-[calc(52px+var(--sat))] shrink-0 z-30">
                 <h1 className="sr-only">Messages</h1>
-                <button aria-label="New message" onClick={() => setIsNewMessageOpen(true)} className="absolute top-[7px] left-[60px] desk:left-3 w-[40px] h-[40px] flex items-center justify-center rounded-full bg-black/60 backdrop-blur-3xl border border-white/20 text-white hover:bg-white/10 transition-colors shadow-2xl">
+                <button aria-label="New message" onClick={() => setIsNewMessageOpen(true)} className="absolute top-[calc(7px+var(--sat))] left-[60px] desk:left-3 w-[40px] h-[40px] flex items-center justify-center rounded-full bg-black/60 backdrop-blur-3xl border border-white/20 text-white hover:bg-white/10 transition-colors shadow-2xl">
                     <Icons.SquarePen size={20} />
                 </button>
                 {isSearchOpen ? (
-                    <div className="absolute top-[7px] left-[108px] right-[108px] desk:left-[60px] desk:right-[60px] h-[40px] px-3 flex items-center gap-2 bg-black/60 backdrop-blur-3xl border border-white/20 rounded-full">
+                    <div className="absolute top-[calc(7px+var(--sat))] left-[108px] right-[108px] desk:left-[60px] desk:right-[60px] h-[40px] px-3 flex items-center gap-2 bg-black/60 backdrop-blur-3xl border border-white/20 rounded-full">
                         <Icons.Search size={16} className="text-gray-500 flex-shrink-0" />
                         <input
                             ref={searchInputRef}
@@ -669,7 +669,7 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
                         />
                     </div>
                 ) : (
-                    <div data-pill-area className="absolute top-[7px] left-0 right-0 flex justify-center pointer-events-none">
+                    <div data-pill-area className="absolute top-[calc(7px+var(--sat))] left-0 right-0 flex justify-center pointer-events-none">
                         <div className="pointer-events-auto">
                             <ConversationFilterSegment value={filter} onChange={setFilter} unread={unreadCount} requests={requests.length} />
                         </div>
@@ -678,7 +678,7 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
                 <button
                     aria-label={isSearchOpen ? 'Close search' : 'Search messages'}
                     onClick={() => setIsSearchOpen(!isSearchOpen)}
-                    className="absolute top-[7px] right-[60px] desk:right-3 w-[40px] h-[40px] flex items-center justify-center rounded-full bg-black/60 backdrop-blur-3xl border border-white/20 text-white hover:bg-white/10 transition-colors shadow-2xl"
+                    className="absolute top-[calc(7px+var(--sat))] right-[60px] desk:right-3 w-[40px] h-[40px] flex items-center justify-center rounded-full bg-black/60 backdrop-blur-3xl border border-white/20 text-white hover:bg-white/10 transition-colors shadow-2xl"
                 >
                     {isSearchOpen ? <Icons.X size={20} /> : <Icons.Search size={20} />}
                 </button>
@@ -687,7 +687,7 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
             <div className="flex-1 min-h-0 relative flex flex-col">
             {/* Like Feeds / Trends (owner 2026-12-10): the moving layer starts at the screen's top, behind the
                 header, so its edge keeps the header's height of room above the first conversation. */}
-            <RefreshIndicator pull={pull} isRefreshing={isRefreshing} top={-52} pillFrom={52} className="z-20" />
+            <RefreshIndicator pull={pull} isRefreshing={isRefreshing} top="calc(-52px - var(--sat))" pillFrom={52} className="z-20" />
             <div
                 ref={listScrollRef}
                 onScroll={handleListScroll}
@@ -765,7 +765,7 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
     return (
         <div data-messages-panels className="relative w-full h-full">
             {overlays}
-            {onOpenAtSide && <OpenAtSideButton onClick={onOpenAtSide} className="!absolute top-[7px] right-3 z-[203]" />}
+            {onOpenAtSide && <OpenAtSideButton onClick={onOpenAtSide} className="!absolute top-[calc(7px+var(--sat))] right-3 z-[203]" />}
             <SplitColumns
                 id="messages" label="Resize the conversations" sized="first" initial={348} min={240} rest={300} className="h-full"
                 columnClass="relative h-full overflow-hidden rounded-[28px] border border-white/10 desk-glass"

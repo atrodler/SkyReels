@@ -170,7 +170,7 @@ const GlowPicture: React.FC<{ src: string; onUseless: () => void }> = ({ src, on
     );
 };
 
-const ProfileGlow: React.FC<{ glow?: Glow | null; amount?: number; className?: string; height?: number; top?: number; transition?: string; /** The top bar's strip: no fade, full strength (the bar sets it). */ strip?: boolean }> = ({ glow, amount = 1, className = '', height = PROFILE_GLOW_HEIGHT, top = 0, transition, strip }) => {
+const ProfileGlow: React.FC<{ glow?: Glow | null; amount?: number; className?: string; height?: number; top?: number | string; transition?: string; /** The top bar's strip: no fade, full strength (the bar sets it). */ strip?: boolean }> = ({ glow, amount = 1, className = '', height = PROFILE_GLOW_HEIGHT, top = 0, transition, strip }) => {
     const [failed, setFailed] = useState<string[]>([]);
     const key = glow?.pictures.join('|');
     useEffect(() => setFailed([]), [key]);

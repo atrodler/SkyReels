@@ -289,7 +289,7 @@ const ManageFeedsDrawer: React.FC<ManageFeedsDrawerProps> = ({ isOpen, onClose, 
                 ref={drawerRef}
                 data-my-feeds
                 data-side-sheet
-                className={`sheet w-full md:max-w-md bg-[#0a0a0a]/90 backdrop-blur-3xl saturate-150 rounded-t-[35px] pointer-events-auto border-t border-white/10 shadow-[0_-10px_40px_rgba(0,0,0,0.6)] transform will-change-transform flex flex-col min-h-[50vh] desk:min-h-0 max-h-[calc(100dvh-70px)] transition-transform duration-[400ms] ease-[cubic-bezier(0.32,0.72,0,1)] ${isAnimating ? 'translate-y-0' : 'translate-y-full'}`}
+                className={`sheet w-full md:max-w-md bg-[#0a0a0a]/90 backdrop-blur-3xl saturate-150 rounded-t-[35px] pointer-events-auto border-t border-white/10 shadow-[0_-10px_40px_rgba(0,0,0,0.6)] transform will-change-transform flex flex-col min-h-[50vh] desk:min-h-0 max-h-[calc(100dvh-70px-var(--sat))] transition-transform duration-[400ms] ease-[cubic-bezier(0.32,0.72,0,1)] ${isAnimating ? 'translate-y-0' : 'translate-y-full'}`}
             >
                 <div data-sheet-grip className="sheet-grip absolute top-3 left-1/2 -translate-x-1/2 w-10 h-1 bg-white/20 rounded-full pointer-events-none z-20" />
 
@@ -311,7 +311,7 @@ const ManageFeedsDrawer: React.FC<ManageFeedsDrawerProps> = ({ isOpen, onClose, 
                 </div>
 
                 <div ref={scrollRef} className="flex-1 overflow-y-auto no-scrollbar p-3 [overflow-anchor:none]">
-                    <div className={`space-y-1.5 transition-all duration-300 ${isManageMode && selectedFeedIds.size > 0 ? 'pb-24' : 'pb-2'}`}>
+                    <div className={`space-y-1.5 transition-all duration-300 ${isManageMode && selectedFeedIds.size > 0 ? 'pb-[calc(96px+var(--sab))]' : 'pb-[calc(8px+var(--sab))]'}`}>
                         {/* Following: first, above Pinned; opens and shows its info, nothing else (owner 2026-12-16). */}
                         <div data-following-feed onClick={() => { if (!isManageMode) { onOpenFollowing?.(); closeUnlessSide(); } }}
                             className={`relative flex items-center gap-3 p-2.5 rounded-xl border bg-white/5 border-white/10 ${isManageMode ? 'opacity-60' : 'cursor-pointer active:scale-[0.98] transition-all'}`}>
@@ -432,7 +432,7 @@ const ManageFeedsDrawer: React.FC<ManageFeedsDrawerProps> = ({ isOpen, onClose, 
                 </div>
 
                 {isManageMode && selectedFeedIds.size > 0 && (
-                    <div className="absolute bottom-8 left-6 right-6 flex gap-3 z-50 animate-slide-up">
+                    <div className="absolute bottom-[calc(32px+var(--sab))] left-6 right-6 flex gap-3 z-50 animate-slide-up">
                         {bulkState.canPin && (
                             <button onClick={bulkTogglePin} className={`flex-1 py-3.5 rounded-2xl font-bold text-sm flex items-center justify-center gap-2 shadow-2xl transition-all active:scale-95 ${bulkState.pinLabel === 'Pin' ? 'bg-blue-600 text-white' : 'bg-white text-black'}`}>
                                 <Icons.Pin size={18} />

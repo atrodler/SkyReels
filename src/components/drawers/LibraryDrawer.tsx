@@ -916,7 +916,7 @@ const LibraryDrawer: React.FC<LibraryDrawerProps> = ({ isOpen, onClose, initialT
                 data-library
                 className={`relative flex flex-col pointer-events-auto overflow-hidden border-white/10 ${side
                     ? `h-full rounded-[28px] desk-glass border desk-panel ${isAnimating ? 'translate-x-0' : 'translate-x-[calc(100%+24px)]'}`
-                    : `sheet w-full md:max-w-md h-[calc(100dvh-44px)] rounded-t-[35px] bg-[#0a0a0a]/75 backdrop-blur-3xl border-t transition-transform duration-[400ms] ease-[cubic-bezier(0.32,0.72,0,1)] ${isAnimating ? 'translate-y-0' : 'translate-y-full'}`}`}
+                    : `sheet w-full md:max-w-md h-[calc(100dvh-44px-var(--sat))] rounded-t-[35px] bg-[#0a0a0a]/75 backdrop-blur-3xl border-t transition-transform duration-[400ms] ease-[cubic-bezier(0.32,0.72,0,1)] ${isAnimating ? 'translate-y-0' : 'translate-y-full'}`}`}
             >
                 <div className="px-3 pt-2.5 pb-2.5 flex-shrink-0">
                     {!side && <div className="sheet-grip mx-auto w-10 h-1.5 rounded-full bg-white/20 mb-2.5" />}

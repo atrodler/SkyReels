@@ -1,4 +1,5 @@
 import { isAutomated, tickOf } from '../../utils/verification';
+import { safeTopPx } from '../../utils/safeArea';
 import { readMoreOpened, setOpenedList, useOpenedList } from '../../utils/openedList';
 import { useModerationOpts } from '../../hooks/usePreferences';
 import ProfileBanner, { useCover } from '../desktop/ProfileBanner';
@@ -409,7 +410,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
     const tabsJoinAt = () => {
         const scrollEl = scrollContainerRef.current, summary = summaryRef.current;
         if (!scrollEl || !summary) return 160;
-        return summary.getBoundingClientRect().bottom - scrollEl.getBoundingClientRect().top + scrollEl.scrollTop - 52;
+        return summary.getBoundingClientRect().bottom - scrollEl.getBoundingClientRect().top + scrollEl.scrollTop - 52 - safeTopPx();
     };
     // Another tab starts at its beginning (owner 2026-12-08): scrolled past the header, the page goes
     // back to where the tabs have just joined the top bar; above that, nothing moves.
@@ -541,7 +542,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
         const displayList = viewerPosts.some(p => p.id === selectedPost.id) ? viewerPosts : [selectedPost];
         return (
             <div className="post-tall absolute inset-0 z-50 bg-black desk:bg-transparent animate-slide-up desk:animate-[desk-in_180ms_ease-out]">
-                <div className={`absolute top-[7px] left-[60px] desk:left-0 z-[60] transition-opacity duration-300 ${(isFullScreenHeld || isFocusLocked) ? 'opacity-0 pointer-events-none' : 'opacity-100 pointer-events-auto'}`}>
+                <div className={`absolute top-[calc(7px+var(--sat))] left-[60px] desk:left-0 z-[60] transition-opacity duration-300 ${(isFullScreenHeld || isFocusLocked) ? 'opacity-0 pointer-events-none' : 'opacity-100 pointer-events-auto'}`}>
                     <button
                         // The same as the system back (owner 2026-12-12): back to wherever the post was
                         // opened from (notifications, search…), not always to the profile.
@@ -627,7 +628,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
                 {...pullHandlers}
             >
                 {/* Header Toolbar */}
-                <div data-profile-bar data-glass={barIsGlass || undefined} className={`flex items-start justify-between px-3 pt-[7px] sticky top-0 z-[160] h-[52px] transition-colors duration-300 ${barIsGlass ? 'bg-[#050505]/[0.88] backdrop-blur-xl' : 'bg-transparent'} ${isFocusLocked ? 'opacity-0 pointer-events-none' : `opacity-100 pointer-events-auto ${barIsGlass ? '' : 'desk:pointer-events-none'}`}`}>
+                <div data-profile-bar data-glass={barIsGlass || undefined} className={`flex items-start justify-between px-3 pt-[calc(7px+var(--sat))] sticky top-0 z-[160] h-[calc(52px+var(--sat))] transition-colors duration-300 ${barIsGlass ? 'bg-[#050505]/[0.88] backdrop-blur-xl' : 'bg-transparent'} ${isFocusLocked ? 'opacity-0 pointer-events-none' : `opacity-100 pointer-events-auto ${barIsGlass ? '' : 'desk:pointer-events-none'}`}`}>
                     <div aria-hidden data-bar-glow className={`absolute inset-0 overflow-hidden -z-10 pointer-events-none transition-opacity duration-300 ${barIsGlass ? 'opacity-[0.28]' : 'opacity-0'}`}>
                         {/* The glow's own height, so the strip shows its top part as it is (the patches are placed in % of it). */}
                         {!banner && <ProfileGlow glow={glow} height={glowHeight} strip />}
@@ -679,11 +680,11 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
                 {/* Everything below the toolbar follows a pull to refresh (the toolbar stays). */}
                 <div className="relative" style={{ transform: pullTransform(), transition: pullTransitionCss }} {...pullTarget}>
                 {/* The glow starts at the screen's top, behind the bar (this layer starts under it). */}
-                {banner ? <ProfileBanner url={banner} onUnusable={dropCover} isLow={!desktop} /> : <ProfileGlow glow={glow} top={-52} height={glowHeight} />}
+                {banner ? <ProfileBanner url={banner} onUnusable={dropCover} isLow={!desktop} /> : <ProfileGlow glow={glow} top="calc(-52px - var(--sat))" height={glowHeight} />}
                 {/* Same layout as the profile card (UserCardModal), so opening it from there is seamless. */}
                 <div ref={summaryRef} className="relative z-10 px-[25px] pt-2 pb-6 desk:pt-0 desk:-mt-7 desk:pb-4">
                     {status?.kind === 'suspended' && (
-                        <div aria-hidden className="absolute -top-[52px] inset-x-0 h-[320px] pointer-events-none" style={{ background: 'radial-gradient(120% 80% at 10% 0%, rgba(220,38,38,0.35), transparent 70%)' }} />
+                        <div aria-hidden className="absolute top-[calc(-52px-var(--sat))] inset-x-0 h-[320px] pointer-events-none" style={{ background: 'radial-gradient(120% 80% at 10% 0%, rgba(220,38,38,0.35), transparent 70%)' }} />
                     )}
                     <ProfileSummary
                         pillInBar
@@ -744,7 +745,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
 
                 {/* Big screens: the tabs with their names under the summary, staying under the bar as the page scrolls. */}
                 {desktop && !hidden && (
-                    <div data-profile-tabs className="sticky top-[58px] z-[150] px-5 pb-3 pointer-events-none">
+                    <div data-profile-tabs className="sticky top-[calc(58px+var(--sat))] z-[150] px-5 pb-3 pointer-events-none">
                         <div className="w-fit max-w-full overflow-x-auto no-scrollbar rounded-full pointer-events-auto"><SegmentTabs label="Profile tabs" tabs={PROFILE_TABS} active={currentTabId} onChange={handleTabChange} /></div>
                     </div>
                 )}

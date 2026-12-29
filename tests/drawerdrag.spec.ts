@@ -39,7 +39,7 @@ const openSettings = async (page: Page) => {
 
 /** The settings list (the drawer's scrollable part). */
 const settingsDrawer = (page: Page) =>
-  page.locator('div[class*="rounded-t-[36px]"][class*="h-[calc(100dvh-70px)]"]', { has: page.getByPlaceholder('Search preferences...') });
+  page.locator('[role="dialog"][data-side-sheet]', { has: page.getByPlaceholder('Search preferences...') });
 const settingsList = (page: Page) => settingsDrawer(page).locator('div.overflow-y-auto').first();
 
 const scrollTop = (list: Locator) => list.evaluate((el) => el.scrollTop);

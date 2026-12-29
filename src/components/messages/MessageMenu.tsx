@@ -1,4 +1,5 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { safeBottomPx, safeTopPx } from '../../utils/safeArea';
 import { createPortal } from 'react-dom';
 import { Icons, type IconType } from '../../constants';
 import { ChatMessage } from '../../types';
@@ -79,7 +80,7 @@ const MessageMenu: React.FC<MessageMenuProps> = ({ target, onClose, onReact, onM
         const viewH = window.innerHeight;
         const total = BAR_H + GAP + rect.height + GAP + menuH;
         const wanted = rect.top - BAR_H - GAP;
-        const top = Math.max(SAFE_TOP, Math.min(wanted, viewH - SAFE_BOTTOM - total));
+        const top = Math.max(SAFE_TOP + safeTopPx(), Math.min(wanted, viewH - SAFE_BOTTOM - safeBottomPx() - total));
         setPos({ top, left: rect.left, width: rect.width, height: rect.height, menuH });
     }, [target]);
     useLayoutEffect(() => {

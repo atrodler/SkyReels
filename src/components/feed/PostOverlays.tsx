@@ -92,7 +92,7 @@ const PAUSED_BUTTON = 'w-10 h-10 rounded-full bg-black/40 backdrop-blur-md flex 
 export const PausedControls: React.FC<{ hidden: boolean; isMuted: boolean; onPlay: () => void; onToggleMute: () => void }> = ({ hidden, isMuted, onPlay, onToggleMute }) => {
     const desktop = useDesktop();
     return (
-        <div className={`absolute top-[55px] desk:top-3 left-[12px] flex flex-col gap-2 z-[60] ${hidden ? 'pointer-events-none opacity-0' : 'pointer-events-auto opacity-100'} animate-slide-down origin-top`}>
+        <div className={`absolute top-[calc(55px+var(--sat))] desk:top-3 left-[12px] flex flex-col gap-2 z-[60] ${hidden ? 'pointer-events-none opacity-0' : 'pointer-events-auto opacity-100'} animate-slide-down origin-top`}>
             <button aria-label="Play" onClick={(e) => { e.stopPropagation(); onPlay(); }} className={PAUSED_BUTTON}><Icons.Play size={18} className="ml-0.5" filled /></button>
             {desktop
                 ? <VolumeButton isMuted={isMuted} onToggleMute={onToggleMute} />

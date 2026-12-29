@@ -52,7 +52,7 @@ const MainHeader: React.FC<MainHeaderProps> = ({
    if (!isAuthenticated) return null;
    if (onCancelAddAccount) {
       return (
-         <div className="absolute top-0 left-0 right-0 h-[52px] px-3 flex justify-end items-start pt-[7px] pointer-events-none z-[68]">
+         <div className="absolute top-0 left-0 right-0 h-[calc(52px+var(--sat))] px-3 flex justify-end items-start pt-[calc(7px+var(--sat))] pointer-events-none z-[68]">
             <button data-cancel-add-account aria-label="Cancel adding account" onClick={onCancelAddAccount} className={`${MENU_BUTTON_CLASS} pointer-events-auto animate-fade-in`}>
                <Icons.X size={20} />
             </button>
@@ -67,7 +67,7 @@ const MainHeader: React.FC<MainHeaderProps> = ({
       opacity: shouldHideTopHeader ? 0 : 1,
       transform: shouldHideTopHeader ? 'translateY(-20px)' : 'translateY(0)',
    };
-   const layerClass = 'absolute top-0 left-0 right-0 h-[52px] px-3 flex justify-between items-start pt-[7px] pointer-events-none';
+   const layerClass = 'absolute top-0 left-0 right-0 h-[calc(52px+var(--sat))] px-3 flex justify-between items-start pt-[calc(7px+var(--sat))] pointer-events-none';
    const barState = isAnyDrawerOpen ? OUT_OF_FOCUS_CLASS : 'pointer-events-auto';
    // The bar's copy of a button that is shown as an X in the top layer.
    const hidden = 'opacity-0 pointer-events-none';

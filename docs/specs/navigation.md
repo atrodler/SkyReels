@@ -93,6 +93,20 @@ The four pages stay made, but only the one on screen may cost anything (owner: "
 
 The Android app opens with a splash, a black page over everything, that the app itself takes away (`hideSplash`, `src/hooks/useHomeFeed.ts`) when there is something to see: the login page, the feed's first posts, or that the feed has none or failed. As a safety net it goes by itself after 5 s (`launchAutoHide` / `launchShowDuration` in `capacitor.config.ts`). Before, only the first posts took it away: the owner's first APK, with no account signed in, stayed black forever. Tested with Capacitor's own bridge script and a stand-in for the phone's side, not on a real Android.
 
+## The phone's bars (Android app, owner 2026-12-29)
+
+In the Android app the page is drawn **behind** the phone's own bars: the status bar (clock, battery) and the navigation bar. The owner likes the picture going up there; the app's own controls may not. On the web and installed from Chrome there is nothing to be behind of, and nothing changes.
+
+- **Two CSS variables**, `--sat` (top) and `--sab` (bottom), in `src/index.css`: the room each bar takes, 0 outside the Android app. In code: `safeTopPx()` / `safeBottomPx()` (`src/utils/safeArea.ts`).
+- **A header** (menu, bell, tab pills, back buttons, username pill) sits right under the status bar: its height and top padding add `var(--sat)`. Its frosted glass or gradient starts at the screen's very top. Posts, banners and glows also start there.
+- **The dock** ends right above the navigation bar (`var(--sab)` of padding; plain black behind the bar).
+- **Pull to refresh**: the dots show from the screen's very top; the content moves the status bar's height more, little by little, so the gap below the header is the same as on the web.
+- **Drawers**: their glass goes down to the edge, their last button or row stays above the navigation bar; a tall drawer leaves `var(--sat)` more free at the top. The composer only gets that room below its two rows, and none with the keyboard open.
+- **A new header, bottom bar or drawer** adds `--sat` / `--sab` the same way.
+- **Native side** (`SystemBars` in `capacitor.config.ts`): light icons whatever the phone's theme; black where the page doesn't reach (`windowBackground` in `styles.xml`: a WebView older than 140, where the app stays between the bars).
+- **Tablets** have the big-screen layout, which stays between the bars: `public/android-tablet.js` takes `viewport-fit=cover` away there, only in the Android app.
+- Tested in Chromium with pretended bars, not on a real phone.
+
 ## Text notices (owner 2026-12-13, design "N2", `docs/history/design/toasts/options-1.png`, smaller)
 
 Every text notice ("Saved to your library", "Link copied", "Muted @x", "Couldn't save…") goes through `notify(text, icon?)` (`src/services/notices.ts`) and shows in `src/components/app/Notices.tsx`, mounted once in `src/App.tsx` above every drawer (`z-[1000]`, `[data-notices]`): a small glass white pill (26 px, `bg-white/70` + blur, black 11 px bold text) with an icon picked from the words (`iconFor`), at the top right just under the top buttons (`top: 56px + safe area`). It pops in quickly from the right (0.18 s: fade + 18 px slide + growing from 85 %), stays about 2 s, then leaves the same way back, a little slower (0.35 s), while rising 8 px, gone before it reaches the top buttons (owner 2026-12-14). Up to 5 at once, the newest on top (the others slide down); a sixth makes the oldest leave. A menu that shows one closes at once (the notice stays on its own). Not notices: the like heart, "Show more / less like this" faces, the "Press back again to exit" hint. Never add a notice of its own inside a component: call `notify`. `tests/library.spec.ts` ("a text notice shows…").
@@ -101,6 +115,14 @@ Every text notice ("Saved to your library", "Link copied", "Muted @x", "Couldn't
 ## Behaviour checklist
 
 What the automated tests check for this part of the app, one line per test (`tests/<name>.spec.ts` in the `testing` branch). Each line is a behaviour that must keep working: a change that breaks one is a regression, not a new design. When a behaviour changes on purpose, change its test and this list together.
+
+**`androidbars.spec.ts`**
+- The header is under the status bar and the dock above the navigation bar, on every page
+- A post still goes up to the very top of the screen
+- The pills of Explore and the username pill are under the status bar
+- The last thing in the drawers is above the navigation bar
+- With no bars (the web page, or installed from Chrome) nothing moves
+- On a tablet the Android app stays between the bars; a phone and the web page go behind them
 
 **`back.spec.ts`**
 

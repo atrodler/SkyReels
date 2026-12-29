@@ -146,7 +146,7 @@ const ProfileContextMenu: React.FC<ProfileContextMenuProps> = ({ isOpen, onClose
             >
                 <div className="sheet-grip w-10 h-1 bg-white/20 rounded-full mx-auto mt-3 mb-2 pointer-events-none flex-shrink-0" />
 
-                <div className="overflow-y-auto no-scrollbar px-4 pb-10 desk:pb-[18px] space-y-2 pt-1">
+                <div className="overflow-y-auto no-scrollbar px-4 pb-[max(40px,calc(16px+var(--sab)))] desk:pb-[18px] space-y-2 pt-1">
                     <div className="bg-white/5 rounded-2xl overflow-hidden border border-white/5">
                         <ProfileActionItem icon={Icons.Search} label="Search posts" onClick={handleSearchPosts} />
                     </div>

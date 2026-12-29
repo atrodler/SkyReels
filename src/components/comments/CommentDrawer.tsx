@@ -1,4 +1,5 @@
 import { isAutomated, tickOf } from '../../utils/verification';
+import { safeTopPx } from '../../utils/safeArea';
 import { notify } from '../../services/notices';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { scrollersBetween } from '../../hooks/useSheetDrag';
@@ -83,14 +84,6 @@ const DOUBLE_TAP_MS = 280;
 const SMALL_FRACTION = 0.8;
 const MAX_HEIGHT = 'calc(100% - 52px - env(safe-area-inset-top, 0px))';
 const SMALL_HEIGHT = `min(80dvh, ${MAX_HEIGHT})`;
-const safeTopPx = () => {
-    const probe = document.createElement('div');
-    probe.style.cssText = 'position:fixed;visibility:hidden;padding-top:env(safe-area-inset-top, 0px)';
-    document.body.appendChild(probe);
-    const top = parseFloat(getComputedStyle(probe).paddingTop) || 0;
-    probe.remove();
-    return top;
-};
 const maxHeightPx = (box: number) => box - 52 - safeTopPx();
 const LONG_PRESS_MS = 450;
 const MOVE_TOLERANCE = 10;
@@ -1076,7 +1069,7 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
                     </div>
                 </div>
 
-                <div data-reply-bar className={`px-2.5 py-2 bg-black/20 border-t border-white/5 ${keyboard || desktop ? 'pb-2' : 'pb-8'} flex-shrink-0 z-50`}>
+                <div data-reply-bar className={`px-2.5 py-2 bg-black/20 border-t border-white/5 ${keyboard || desktop ? 'pb-2' : 'pb-[max(32px,calc(10px+var(--sab)))]'} flex-shrink-0 z-50`}>
                     {replyingTo && (
                         <div className="mb-2 px-3 py-1.5 bg-blue-600/20 rounded-xl flex items-center justify-between animate-slide-up">
                             <div className="flex items-center gap-2">

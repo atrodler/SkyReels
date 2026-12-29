@@ -833,7 +833,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
             <div
                 data-section-header
                 onClick={onToggleCollapse ? handleToggle : undefined}
-                className={`sticky top-[51px] z-[40] bg-[#050505]/80 backdrop-blur-2xl border-b border-white/5 py-2.5 px-5 flex items-center justify-between transition-all duration-300 ${onToggleCollapse ? 'cursor-pointer active:bg-[#111]/80' : ''}`}
+                className={`sticky top-[calc(51px+var(--sat))] z-[40] bg-[#050505]/80 backdrop-blur-2xl border-b border-white/5 py-2.5 px-5 flex items-center justify-between transition-all duration-300 ${onToggleCollapse ? 'cursor-pointer active:bg-[#111]/80' : ''}`}
             >
                 <div className="flex items-center gap-3">
                     <div className={`w-1 h-3.5 rounded-full ${accentClass}`} />
@@ -867,7 +867,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
     // overflow: clip, not just hidden: a hidden box can still be scrolled sideways (a tap on a filter left the whole page 115 px off).
     return (
         <div className="w-full h-full bg-[#050505] desk-glass-over column-clear text-white flex flex-col relative overflow-clip desk:rounded-[28px] desk:border desk:border-white/10">
-            <div className={`absolute top-0 left-0 right-0 z-[60] h-[52px] flex items-start pt-[7px] justify-center pointer-events-none px-[57px] desk:px-4 desk:gap-3 transition-opacity duration-300 ${isFullScreen ? 'opacity-0' : 'opacity-100'}`}>
+            <div className={`absolute top-0 left-0 right-0 z-[60] h-[calc(52px+var(--sat))] flex items-start pt-[calc(7px+var(--sat))] justify-center pointer-events-none px-[57px] desk:px-4 desk:gap-3 transition-opacity duration-300 ${isFullScreen ? 'opacity-0' : 'opacity-100'}`}>
                 {/* Glass like the full profile's header: the page scrolls under it (owner 2026-12-09); the
                     panes' scroll-padding keeps what is scrolled into view below it and their sticky headers. */}
                 <div data-explore-header className="absolute inset-0 bg-[#0a0a0a]/60 backdrop-blur-xl border-b border-white/5 pointer-events-auto" />
@@ -922,14 +922,14 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
             <div className="flex-1 relative w-full h-full">
                 <div data-search-panel className={`absolute inset-0 bg-[#050505] desk:bg-transparent column-clear z-50 flex flex-col transition-all duration-300 ${isSearchMode ? 'opacity-100 visible translate-y-0' : 'opacity-0 invisible translate-y-4 pointer-events-none'}`}>
                     {!searchQuery.trim() ? (
-                        <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar pt-[52px] desk:px-[max(0px,calc(50%-340px))]">
+                        <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar pt-[calc(52px+var(--sat))] desk:px-[max(0px,calc(50%-340px))]">
                             <SearchHistory onSearch={(q) => submitSearch(q)} onOpenUser={(did) => {
                                 const e = getSearchHistoryUser(did);
                                 if (e) openSearchUser({ id: e.did, handle: e.handle, displayName: e.name, avatarUrl: e.avatar || '', followers: 0, following: 0 });
                             }} />
                         </div>
                     ) : searchQuery.trim() !== submittedQuery ? (
-                        <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar pt-[52px] desk:px-[max(0px,calc(50%-340px))]">
+                        <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar pt-[calc(52px+var(--sat))] desk:px-[max(0px,calc(50%-340px))]">
                             <SearchSuggestions query={searchQuery} onSearch={(q) => submitSearch(q)} onUserClick={openSearchUser} onOpenFeed={(f) => onFeedClick?.(f)} />
                         </div>
                     ) : (
@@ -939,7 +939,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                             ref={searchResultsRef}
                             data-search-results
                             onScroll={handleSearchResultsScroll}
-                            className={`space-y-1.5 px-3 ${searchCategory === 'POSTS' && postsView === 'grid' ? 'desk:px-4' : 'desk:px-[max(12px,calc(50%-340px))]'} pb-20 overflow-y-auto no-scrollbar flex-1 scroll-container pt-[62px] scroll-pt-[60px] relative z-20 bg-[#050505] desk:bg-transparent column-clear`}
+                            className={`space-y-1.5 px-3 ${searchCategory === 'POSTS' && postsView === 'grid' ? 'desk:px-4' : 'desk:px-[max(12px,calc(50%-340px))]'} pb-20 overflow-y-auto no-scrollbar flex-1 scroll-container pt-[calc(62px+var(--sat))] scroll-pt-[calc(60px+var(--sat))] relative z-20 bg-[#050505] desk:bg-transparent column-clear`}
                             style={{ overflowAnchor: 'none', transform: isSearchMode ? pullTransform('translateY(0px)') : 'translateY(0px)', transition: pullTransitionCss }}
                             {...pullTarget}
                             {...pullHandlers}
@@ -988,7 +988,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                             <button className="px-6 py-2.5 bg-white/5 hover:bg-white/10 rounded-full font-bold text-[11px] text-white uppercase tracking-[0.2em] transition-colors">Try Again</button>
                         </div>
                     ) : (
-                        <div data-explore-grid className="relative grid grid-cols-3 grid-flow-dense auto-rows-[128px] gap-1.5 px-1.5 pt-[52px] desk:grid-cols-[repeat(auto-fill,minmax(150px,1fr))] desk:auto-rows-[170px] desk:gap-2 desk:px-4 desk:pt-[62px]">
+                        <div data-explore-grid className="relative grid grid-cols-3 grid-flow-dense auto-rows-[128px] gap-1.5 px-1.5 pt-[calc(52px+var(--sat))] desk:grid-cols-[repeat(auto-fill,minmax(150px,1fr))] desk:auto-rows-[170px] desk:gap-2 desk:px-4 desk:pt-[calc(62px+var(--sat))]">
                             {isLoadingExplore && explorePosts.length === 0 ? (
                                 Array.from({ length: desktop ? 30 : 15 }).map((_, i) => <div key={i} className={`rounded-xl bg-white/5 animate-pulse ${exploreTileSpan(i)}`} />)
                             ) : (
@@ -1029,13 +1029,13 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                 <div
                     ref={feedsScrollRef}
                     onScroll={onFeedsScroll}
-                    className={`absolute inset-0 scroll-pt-[96px] overflow-y-auto no-scrollbar pb-32 z-20 bg-black desk:bg-transparent column-clear ${activeTab === 'FEEDS' ? '' : 'pointer-events-none'}`}
+                    className={`absolute inset-0 scroll-pt-[calc(96px+var(--sat))] overflow-y-auto no-scrollbar pb-32 z-20 bg-black desk:bg-transparent column-clear ${activeTab === 'FEEDS' ? '' : 'pointer-events-none'}`}
                     style={{ overflowAnchor: 'none', ...pullPaneStyle('FEEDS', 'translateY(0px)') }}
                     {...pullTarget}
                     {...(activeTab === 'FEEDS' ? pullHandlers : {})}
                 >
                     {showFeedsError ? (
-                        <div onClick={handleRefresh} className="p-20 mt-[92px] flex flex-col items-center justify-center cursor-pointer active:scale-95 transition-transform group">
+                        <div onClick={handleRefresh} className="p-20 mt-[calc(92px+var(--sat))] flex flex-col items-center justify-center cursor-pointer active:scale-95 transition-transform group">
                             <div className="w-14 h-14 rounded-full bg-red-500/10 flex items-center justify-center mb-4 group-hover:bg-red-500/20 transition-colors">
                                 <Icons.WifiOff size={28} className="text-red-500" />
                             </div>
@@ -1043,7 +1043,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                             <button className="px-6 py-2.5 bg-white/5 hover:bg-white/10 rounded-full font-bold text-[11px] text-white uppercase tracking-[0.2em] transition-colors">Try Again</button>
                         </div>
                     ) : (
-                        <div className="pt-[52px] pb-2">
+                        <div className="pt-[calc(52px+var(--sat))] pb-2">
                             {feedsLoading ? (
                                 <div data-feeds-loading className="pt-24 flex justify-center"><Icons.Loader2 className="animate-spin text-blue-500" size={22} /></div>
                             ) : (<>
@@ -1058,7 +1058,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                     (their pill goes below it). */}
                 {!isSearchMode && <RefreshIndicator pull={pull} isRefreshing={isRefreshing} pillFrom={52} />}
 
-                <div ref={trendsScrollRef} style={pullPaneStyle('TRENDS')} {...pullTarget} {...(activeTab === 'TRENDS' ? pullHandlers : {})} className={`absolute inset-0 scroll-pt-[100px] overflow-y-auto no-scrollbar pb-[85px] desk:pr-4 bg-[#161618] desk:bg-transparent column-clear ${activeTab === 'TRENDS' ? 'z-10' : 'z-0 pointer-events-none'}`}>
+                <div ref={trendsScrollRef} style={pullPaneStyle('TRENDS')} {...pullTarget} {...(activeTab === 'TRENDS' ? pullHandlers : {})} className={`absolute inset-0 scroll-pt-[calc(100px+var(--sat))] overflow-y-auto no-scrollbar pb-[85px] desk:pr-4 bg-[#161618] desk:bg-transparent column-clear ${activeTab === 'TRENDS' ? 'z-10' : 'z-0 pointer-events-none'}`}>
                     <TrendsPane
                         pulse={networkPulse}
                         isLoading={isFetchingTrends}
@@ -1074,7 +1074,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                 {(selectedSearchPost !== null || selectedExploreIndex !== null) && (<OnPage>
                     <div className="post-tall absolute inset-0 z-[200] bg-black animate-slide-up desk:animate-[desk-in_180ms_ease-out] overflow-hidden">
                         {(desktop || isColumn) && <PostGlow />}
-                        <div className={`absolute top-[7px] left-[60px] desk:left-3 desk:top-3 z-[210] flex items-center gap-1 pointer-events-auto transition-opacity duration-300 ${isFocusLocked || isFullScreen || isFullScreenHeld ? 'opacity-0 pointer-events-none' : (isDrawerOpen ? OUT_OF_FOCUS_CLASS : 'opacity-100')}`}>
+                        <div className={`absolute top-[calc(7px+var(--sat))] left-[60px] desk:left-3 desk:top-3 z-[210] flex items-center gap-1 pointer-events-auto transition-opacity duration-300 ${isFocusLocked || isFullScreen || isFullScreenHeld ? 'opacity-0 pointer-events-none' : (isDrawerOpen ? OUT_OF_FOCUS_CLASS : 'opacity-100')}`}>
                             <button
                                 onClick={() => {
                                     // Back to the page it was opened over.

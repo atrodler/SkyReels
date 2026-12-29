@@ -156,7 +156,7 @@ const EmojiDrawer: React.FC<EmojiDrawerProps> = ({ isOpen, onClose, onSelectEmoj
                 <div
                     ref={scrollContainerRef}
                     onScroll={onScroll}
-                    className={`absolute inset-0 overflow-y-auto no-scrollbar pb-8 ${searchTerm ? 'pt-[76px] desk:pt-[64px] col:pt-[64px]' : 'pt-[112px] desk:pt-[100px] col:pt-[100px]'}`}
+                    className={`absolute inset-0 overflow-y-auto no-scrollbar pb-[calc(32px+var(--sab))] ${searchTerm ? 'pt-[76px] desk:pt-[64px] col:pt-[64px]' : 'pt-[112px] desk:pt-[100px] col:pt-[100px]'}`}
                     style={{ fontFamily: "'SkyReels Flags', 'Apple Color Emoji', 'Noto Color Emoji', 'Segoe UI Emoji', sans-serif" }}
                 >
                     {filteredCategories.length === 0 ? (

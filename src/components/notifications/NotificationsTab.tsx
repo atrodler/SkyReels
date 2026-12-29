@@ -129,7 +129,7 @@ const NotificationsMenu = forwardRef<HTMLDivElement, NotificationsMenuProps>(({ 
     }, [isOpen]);
 
     const listScrollRef = useRef<HTMLDivElement>(null);
-    const { pull, isRefreshing, pullTransform, pullTransitionCss, pullTarget, pullHandlers } = useGestures(fetchNotifs, listScrollRef);
+    const { pull, isRefreshing, pullTransform, pullTransitionCss, pullTarget, pullHandlers } = useGestures(fetchNotifs, listScrollRef, false);
 
     // --- GESTURE HANDLING (swipe right to close) ---
     // Owner 2026-12-17: closing needed too long a swipe. It now closes past 60 px, or with a quick flick, and the
@@ -316,7 +316,7 @@ const NotificationsMenu = forwardRef<HTMLDivElement, NotificationsMenuProps>(({ 
                 onTouchCancel={resetDrag}
             >
                 {/* Header Row */}
-                <div className="flex-shrink-0 px-4 pt-[7px] pb-2 z-20 flex items-center justify-between gap-3">
+                <div className="flex-shrink-0 px-4 pt-[calc(7px+var(--sat))] pb-2 z-20 flex items-center justify-between gap-3">
                     <div className="flex items-center gap-2.5">
                         <h1 className="text-lg font-black tracking-tight text-white">Notifications</h1>
                         {unreadCount > 0 && (
@@ -334,7 +334,7 @@ const NotificationsMenu = forwardRef<HTMLDivElement, NotificationsMenuProps>(({ 
                 <RefreshIndicator pull={pull} isRefreshing={isRefreshing} />
                 <div
                     ref={listScrollRef}
-                    className="flex-1 overflow-y-auto no-scrollbar pb-[76px]"
+                    className="flex-1 overflow-y-auto no-scrollbar pb-[calc(76px+var(--sab))]"
                     onScroll={onListScroll}
                     style={{ transform: pullTransform(), transition: pullTransitionCss }}
                     {...pullTarget}
@@ -369,8 +369,8 @@ const NotificationsMenu = forwardRef<HTMLDivElement, NotificationsMenuProps>(({ 
                     )}
                 </div>
                 {/* Filters: centred at the bottom, Explore's topic bar (owner 2026-12-11). */}
-                <div className="absolute inset-x-0 bottom-0 h-[90px] bg-gradient-to-t from-black/80 to-transparent pointer-events-none" />
-                <div className="absolute inset-x-0 bottom-3 flex justify-center px-3 pointer-events-none">
+                <div className="absolute inset-x-0 bottom-0 h-[calc(90px+var(--sab))] bg-gradient-to-t from-black/80 to-transparent pointer-events-none" />
+                <div className="absolute inset-x-0 bottom-[calc(12px+var(--sab))] flex justify-center px-3 pointer-events-none">
                     <div role="tablist" aria-label="Notification filters" data-notif-filters className="h-[42px] rounded-full bg-black/50 backdrop-blur-xl border border-white/10 flex items-center px-1 shadow-[0_8px_30px_rgba(0,0,0,0.45)] pointer-events-auto">
                         {FILTERS.map((f) => {
                             const on = activeFilter === f.id;

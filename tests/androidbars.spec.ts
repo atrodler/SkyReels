@@ -1,0 +1,88 @@
+import { test, expect, type Page, type Locator } from '@playwright/test';
+import { mockBluesky } from './mockBluesky';
+
+// Owner 2026-12-29: in the Android app the page is drawn behind the phone's status and navigation bars. Pictures may go under
+// them; buttons may not. Chromium pretends to have those bars (docs/specs/navigation.md, "The phone's bars").
+const TOP = 40;
+const BOTTOM = 48;
+
+const dock = (page: Page, i: number) => page.locator('div[class*="z-[66]"] button').nth(i);
+const openMenu = (page: Page) => page.getByRole('button', { name: 'Open menu' }).first();
+
+async function open(page: Page, bars = true) {
+  await mockBluesky(page);
+  if (bars) {
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: TOP, topMax: TOP, bottom: BOTTOM, bottomMax: BOTTOM, left: 0, right: 0 } });
+  }
+  await page.goto('/');
+  await expect(page.getByText('A portrait photo with a caption').first()).toBeVisible();
+}
+
+const top = async (el: Locator) => (await el.boundingBox())!.y;
+const bottom = async (el: Locator) => { const b = (await el.boundingBox())!; return b.y + b.height; };
+const height = (page: Page) => page.viewportSize()!.height;
+
+test('the header is under the status bar and the dock above the navigation bar, on every page', async ({ page }) => {
+  await open(page);
+  for (const i of [0, 1, 3, 4]) {
+    await dock(page, i).click();
+    await expect.poll(() => top(openMenu(page)), `page ${i}`).toBeGreaterThanOrEqual(TOP);
+    expect(await top(openMenu(page))).toBeLessThan(TOP + 20);
+    expect(await bottom(dock(page, i))).toBeLessThanOrEqual(height(page) - BOTTOM);
+  }
+});
+
+test('a post still goes up to the very top of the screen', async ({ page }) => {
+  await open(page);
+  expect(await top(page.locator('div.overflow-y-scroll.snap-y').first())).toBe(0);
+});
+
+test('the pills of Explore and the username pill are under the status bar', async ({ page }) => {
+  await open(page);
+  await dock(page, 1).click();
+  await expect.poll(() => top(page.getByRole('button', { name: 'feeds', exact: true }))).toBeGreaterThanOrEqual(TOP);
+  await dock(page, 4).click();
+  await expect.poll(() => top(page.locator('[data-bar-pill]').first())).toBeGreaterThanOrEqual(TOP);
+});
+
+test("the last thing in the drawers is above the navigation bar", async ({ page }) => {
+  await open(page);
+  const limit = height(page) - BOTTOM;
+  const actions = page.locator('[data-active] div[class*="right-[10px]"][class*="w-[44px]"]').first().locator('button');
+  await actions.nth(2).click();
+  await expect.poll(() => bottom(page.locator('#comment-input'))).toBeLessThanOrEqual(limit);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#comment-input')).toBeHidden();
+  await actions.nth(0).click();
+  await expect.poll(() => bottom(page.getByText('Report post').first())).toBeLessThanOrEqual(limit);
+  await page.keyboard.press('Escape');
+  await expect(page.getByText('Report post')).toHaveCount(0);
+  await dock(page, 2).click();
+  await page.locator('[data-start-skip]').click();
+  await expect.poll(() => bottom(page.getByText('Anyone can interact').first())).toBeLessThanOrEqual(limit);
+});
+
+test('with no bars (the web page, or installed from Chrome) nothing moves', async ({ page }) => {
+  await open(page, false);
+  expect(await top(openMenu(page))).toBeLessThan(20);
+  const box = page.locator('div[class*="z-[66]"]').first();
+  expect((await box.boundingBox())!.height).toBe(56);
+  expect(await bottom(box)).toBe(height(page));
+});
+
+test('on a tablet the Android app stays between the bars; a phone and the web page go behind them', async ({ browser }) => {
+  for (const [name, viewport, android, cover] of [
+    ['tablet', { width: 800, height: 1280 }, true, false],
+    ['phone', { width: 412, height: 890 }, true, true],
+    ['web on a tablet', { width: 800, height: 1280 }, false, true],
+  ] as const) {
+    const context = await browser.newContext({ viewport, screen: viewport });
+    const page = await context.newPage();
+    if (android) await page.addInitScript(() => { (window as unknown as { androidBridge: object }).androidBridge = {}; });
+    await page.route('**/assets/**', (route) => route.abort()); // only the first tags of the page matter here
+    await page.goto('/', { waitUntil: 'commit' });
+    await expect.poll(() => page.locator('meta[name="viewport"]').getAttribute('content'), name).toMatch(cover ? /viewport-fit=cover/ : /user-scalable=yes$/);
+    await context.close();
+  }
+});
