@@ -2,27 +2,9 @@ import React, { useState, useRef, useEffect } from 'react';
 import { SWIPE_SLOP_PX } from '../../config';
 import { feedImageSrc } from '../../utils/imageSize';
 import { FullBox, type FullScreen } from './FullBox';
+import { CounterPill } from './CounterPill';
 import { PhotoFrame } from './PhotoFrame';
 import { UNKNOWN_SHAPE } from './postLayout';
-
-/** A thread's dots (design "A", owner 2026-12-15, docs/history/design/round-12-15/thread-pill.png): the post on screen is a
- *  small **blue** pill with its number, so it never looks like a carousel's (white) one. */
-export const ThreadDots: React.FC<{ count: number; index: number }> = ({ count, index }) => (
-    <span className="flex items-center gap-1.5">
-        {Array.from({ length: count }).map((_, i) => i === index
-            ? <span key={i} data-thread-dot="on" className="h-[14px] min-w-[18px] px-1 rounded-full bg-blue-500 text-white text-[9px] font-black tabular-nums flex items-center justify-center">{i + 1}</span>
-            : <span key={i} className="w-[5px] h-[5px] rounded-full bg-white/40" />)}
-    </span>
-);
-
-/** A carousel's dots: the photo on screen is a small white pill with its number. */
-export const PhotoDots: React.FC<{ count: number; index: number }> = ({ count, index }) => (
-    <span className="flex items-center gap-1.5">
-        {Array.from({ length: count }).map((_, idx) => idx === index
-            ? <span key={idx} data-gallery-dot="on" className="h-[14px] min-w-[18px] px-1 rounded-full bg-white text-black text-[9px] font-black tabular-nums flex items-center justify-center">{idx + 1}</span>
-            : <span key={idx} className="w-[5px] h-[5px] rounded-full bg-white/40" />)}
-    </span>
-);
 
 interface ImageGalleryProps {
     images: string[];
@@ -170,14 +152,9 @@ export const ImageGallery: React.FC<ImageGalleryProps> = React.memo(({ images, t
             {/* The counter pill (design "D1", owner 2026-12-15, docs/history/design/round-12-15/carousel-dots.png): only dots,
                 one per picture, centred at the top; the dot of the picture on screen stretches into a small white pill
                 with its number. In a thread, the thread's dots first, a thin line, then these. */}
-            {!hideCounter && <div
-                data-gallery-counter={counterInHeader ? 'header' : 'under-header'}
-                aria-label={`Photo ${activeImageIndex + 1} of ${images.length}`}
-                className={`absolute left-1/2 -translate-x-1/2 z-[1] flex items-center gap-1.5 rounded-full bg-black/45 backdrop-blur-xl border border-white/15 text-white pointer-events-none transition-opacity duration-300 ${counterInHeader ? 'h-7 px-2.5' : 'h-6 px-2.5'} ${full?.on ? 'opacity-0' : 'opacity-100'}`}
-                style={{ top: `calc(${counterInHeader ? 13 : 51}px + var(--sat))` }}
-            >
-                <PhotoDots count={images.length} index={activeImageIndex} />
-            </div>}
+            {!hideCounter && <CounterPill
+                photos={images.length} photoIndex={activeImageIndex} inHeader={counterInHeader} isHidden={!!full?.on} className="z-[1]"
+            />}
         </div>
     );
 });

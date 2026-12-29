@@ -20,7 +20,7 @@ const asAndroid = async (page: Page) => {
         if (!call.pluginId) return;
         w.asked.push(`${call.pluginId}.${call.methodName}`);
         // A listener is answered only when its event happens (the back button: never here).
-        if (call.methodName === 'addListener') return;
+        if (call.methodName === 'addListener') { if (call.options?.eventName === 'appUrlOpen') w.comeBack = (url: string) => bridge.onmessage?.({ data: JSON.stringify({ save: true, callbackId: call.callbackId, pluginId: 'App', methodName: 'addListener', success: true, data: { url } }) }); return; }
         setTimeout(() => bridge.onmessage?.({ data: JSON.stringify({ callbackId: call.callbackId, pluginId: call.pluginId, methodName: call.methodName, success: true, data: {} }) }));
       },
     };
@@ -29,7 +29,7 @@ const asAndroid = async (page: Page) => {
     w.Capacitor = { PluginHeaders: [
       { name: 'SplashScreen', methods: methods(['show', 'hide']) },
       { name: 'StatusBar', methods: methods(['setStyle', 'setBackgroundColor', 'setOverlaysWebView']) },
-      { name: 'App', methods: [...methods(['exitApp', 'removeListener']), { name: 'addListener', rtype: 'callback' }] },
+      { name: 'App', methods: [...methods(['exitApp', 'removeListener', 'getLaunchUrl']), { name: 'addListener', rtype: 'callback' }] },
       { name: 'Haptics', methods: methods(['impact']) },
     ] };
   });
@@ -76,4 +76,47 @@ test('in the Android app small buttons are plain glass and nothing pulses foreve
   await expect(dot).toHaveCSS('animation-iteration-count', '3');
   await page.locator('div[class*="z-[66]"] button').nth(1).click();
   await expect(page.locator('[data-explore-header]')).toHaveCSS('backdrop-filter', 'blur(20px)');
+});
+
+// Owner 2026-12-29: the app had only the password sign-in. Bluesky's page opens in the phone's browser and comes back through an
+// address only this app opens (services/oauth.ts).
+test('the Android app signs in with Bluesky: it asks as itself, and the answer that comes back is used once', async ({ page }) => {
+  await asAndroid(page);
+  await mockBluesky(page, { accounts: [] });
+  const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-expose-headers': '*' };
+  const server = 'https://bsky.social';
+  const answer = (body: object, status = 200) => ({ status, headers: cors, contentType: 'application/json', body: JSON.stringify(body) });
+  await page.route(`${server}/.well-known/oauth-protected-resource`, (r) => r.fulfill(answer({ resource: server, authorization_servers: [server] })));
+  await page.route(`${server}/.well-known/oauth-authorization-server`, (r) => r.fulfill(answer({
+    issuer: server, authorization_endpoint: `${server}/oauth/authorize`, token_endpoint: `${server}/oauth/token`, pushed_authorization_request_endpoint: `${server}/oauth/par`,
+    require_pushed_authorization_requests: true, client_id_metadata_document_supported: true, authorization_response_iss_parameter_supported: true,
+    response_types_supported: ['code'], grant_types_supported: ['authorization_code', 'refresh_token'], code_challenge_methods_supported: ['S256'],
+    token_endpoint_auth_methods_supported: ['none'], scopes_supported: ['atproto'], dpop_signing_alg_values_supported: ['ES256'], subject_types_supported: ['public'], response_modes_supported: ['query'],
+  })));
+  let asked = new URLSearchParams();
+  await page.route(`${server}/oauth/par`, (r) => {
+    if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: cors });
+    const body = r.request().postData() ?? '';
+    asked = body.startsWith('{') ? new URLSearchParams(JSON.parse(body)) : new URLSearchParams(body);
+    return r.fulfill(answer({ request_uri: 'urn:ietf:params:oauth:request_uri:one', expires_in: 300 }, 201));
+  });
+  let opened = '';
+  // The phone's side opens the browser; the page stays.
+  await page.route(`${server}/oauth/authorize**`, (r) => { opened = r.request().url(); return r.fulfill({ status: 204 }); });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Sign in with Bluesky' }).first().click();
+  await expect.poll(() => opened).toContain('client_id=https%3A%2F%2Fapp.skyreels-mock.com%2Foauth-client-metadata-android.json');
+  expect(asked.get('redirect_uri')).toBe('com.skyreels-mock.app:/oauth');
+
+  // The person said no there: back in the app, the login page, with a clean address; the same answer again does nothing.
+  const comeBack = () => page.evaluate((url) => (window as unknown as { comeBack: (url: string) => void }).comeBack(url), `com.skyreels-mock.app:/oauth?state=${asked.get('state')}&error=access_denied&iss=${encodeURIComponent(server)}`);
+  let loads = 0;
+  page.on('load', () => { loads++; });
+  await comeBack();
+  await expect.poll(() => loads).toBe(1);
+  await expect(page.getByRole('button', { name: 'Sign In' }).first()).toBeVisible();
+  await expect.poll(() => new URL(page.url()).search).toBe('');
+  await comeBack();
+  await page.waitForTimeout(600);
+  expect(loads).toBe(1);
 });

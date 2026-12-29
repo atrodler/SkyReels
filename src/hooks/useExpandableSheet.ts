@@ -24,7 +24,7 @@ const EASING = 'cubic-bezier(0.32, 0.72, 0, 1)';
 const SETTLE_MS = 400;
 
 /** The full height: under the top pill, as the comments drawer and the composer (52 px + the safe area). */
-export const SHEET_FULL_HEIGHT = 'calc(100% - 52px - var(--sat))';
+export const SHEET_FULL_HEIGHT = 'calc(100% - 52px)';
 
 export const useExpandableSheet = (
     sheetRef: RefObject<HTMLElement | null>,

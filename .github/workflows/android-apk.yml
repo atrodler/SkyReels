@@ -31,6 +31,21 @@ jobs:
           java-version: 21
           cache: gradle
 
+      # "Sign in with Bluesky" needs the address where the app is published: the repository variable APP_HOST (Settings → Secrets
+      # and variables → Actions → Variables) or, without it, Cloudflare's usual one. Checked, so the button is never there without working.
+      - name: Where the app is published
+        env:
+          APP_HOST: ${{ vars.APP_HOST }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          host="${APP_HOST:-skyreels.${OWNER}.workers.dev}"
+          host="$(echo "$host" | tr '[:upper:]' '[:lower:]' | sed -E 's#^https?://##; s#/.*$##')"
+          if curl -fsS --max-time 20 "https://$host/oauth-client-metadata-android.json" | jq -e '.application_type == "native"' > /dev/null; then
+            echo "VITE_APP_HOST=$host" >> "$GITHUB_ENV"
+          else
+            echo "::warning::Built without Sign in with Bluesky: no answer from the published app. Set the variable APP_HOST to its address."
+          fi
+
       - run: npm ci
       - run: npm run build
       - run: npx cap sync android

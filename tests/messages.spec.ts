@@ -821,7 +821,7 @@ test('a chat left open on Messages does not take the swipes of another page', as
   await expect(page.getByRole('button', { name: 'Close notifications' })).toBeHidden();
 });
 
-// Owner 2026-12-29, phones: frosted glass with round corners, always in a chat and once scrolled in the list.
+// Owner 2026-12-29, phones: frosted glass that curves down around the page, always in a chat and once scrolled in the list.
 test('the header is frosted glass: in the list once it is scrolled, in an open chat always', async ({ page }) => {
   await mockBluesky(page);
   await mockChat(page);
@@ -832,11 +832,11 @@ test('the header is frosted glass: in the list once it is scrolled, in an open c
   await list.evaluate((el) => { (el.firstElementChild as HTMLElement).style.paddingBottom = '900px'; el.scrollTop = 80; });
   await expect(strip).toHaveCSS('opacity', '1');
   await expect(strip).toHaveCSS('backdrop-filter', 'blur(20px)');
-  await expect(strip).toHaveCSS('border-bottom-left-radius', '24px');
+  expect((await strip.boundingBox())!.height).toBe(76);
   await list.evaluate((el) => { el.scrollTop = 0; });
   await expect(strip).toHaveCSS('opacity', '0');
   await page.locator('[data-convo-row] [role="button"]').first().click();
   const chat = page.locator('[data-bar-glass="chat"]');
   await expect(chat).toHaveCSS('backdrop-filter', 'blur(20px)');
-  await expect(chat).toHaveCSS('border-bottom-left-radius', '24px');
+  expect((await chat.boundingBox())!.height).toBe(76);
 });

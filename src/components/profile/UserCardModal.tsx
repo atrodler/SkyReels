@@ -340,7 +340,7 @@ const UserCardModal: React.FC<UserCardModalProps> = ({ user, onClose, onOpenProf
                 {/* FAKE NAV HEADER: the full profile's top bar (ProfileTab), on the same grid:
                     menu x=12, back x=60, profile options 48 px left of the bell. */}
                 <div
-                    className={`flex items-start justify-between px-3 pt-[calc(7px+var(--sat))] absolute top-0 left-0 right-0 z-30 h-[calc(52px+var(--sat))] transition-opacity ease-out ${isNavigating ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
+                    className={`flex items-start justify-between px-3 pt-[7px] absolute top-0 left-0 right-0 z-30 h-[52px] transition-opacity ease-out ${isNavigating ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
                     style={{ transitionDuration: `${ANIMATION_DURATION}ms` }}
                     aria-hidden
                 >
@@ -370,7 +370,7 @@ const UserCardModal: React.FC<UserCardModalProps> = ({ user, onClose, onOpenProf
                         style={{
                             // The full profile's bar: 7 px + (40 − 24) / 2 from the top, centred.
                             left: flyGo ? '50%' : flyFrom.x,
-                            top: flyGo ? 'calc(15px + var(--sat))' : flyFrom.y,
+                            top: flyGo ? '15px' : flyFrom.y,
                             transform: `translateX(${flyGo ? '-50%' : '0'})`,
                             opacity: flyGo ? 1 : 0,
                             transition: `left ${ANIMATION_DURATION}ms ${ANIMATION_EASING}, top ${ANIMATION_DURATION}ms ${ANIMATION_EASING}, transform ${ANIMATION_DURATION}ms ${ANIMATION_EASING}, opacity 250ms ease-out`,
@@ -387,7 +387,7 @@ const UserCardModal: React.FC<UserCardModalProps> = ({ user, onClose, onOpenProf
 
                 <div
                     ref={scrollContainerRef}
-                    className={`flex-1 px-[25px] pb-[max(40px,calc(16px+var(--sab)))] desk:pb-[22px] pt-2 flex flex-col gap-0 overflow-visible transition-[padding] ease-out ${isNavigating ? 'pt-[calc(35px+var(--sat))]' : ''}`}
+                    className={`flex-1 px-[25px] pb-[max(40px,calc(16px+var(--sab)))] desk:pb-[22px] pt-2 flex flex-col gap-0 overflow-visible transition-[padding] ease-out ${isNavigating ? 'pt-[35px]' : ''}`}
                     style={{ transitionDuration: `${ANIMATION_DURATION}ms` }}
                 >
                     <div>

@@ -319,7 +319,7 @@ export const MediaViewer: React.FC<MediaViewerProps> = ({ media, index: startInd
             className={`absolute inset-0 ${desktop ? 'z-[200]' : 'z-[1000]'} flex justify-center pointer-events-auto overflow-hidden`} onClick={close}>
             <div className={`absolute inset-0 bg-black/95 transition-opacity duration-300 ${visible ? 'opacity-100' : 'opacity-0'}`} />
             <div className={`relative w-full ${desktop ? '' : 'md:max-w-md'} h-full flex flex-col transition-opacity duration-300 ${visible ? 'opacity-100' : 'opacity-0'}`}>
-                <div className="flex-shrink-0 h-[calc(76px+var(--sat))] flex items-center justify-between px-5 pt-[var(--sat)]">
+                <div className="flex-shrink-0 h-[76px] flex items-center justify-between px-5">
                     <span data-viewer-count className="text-[11px] font-black text-white/70 tabular-nums">{media.length > 1 ? `${index + 1} / ${media.length}` : ''}</span>
                     <button onClick={(e) => { e.stopPropagation(); close(); }} aria-label="Close"
                         className="w-10 h-10 rounded-full bg-white/10 flex items-center justify-center text-white border border-white/10 backdrop-blur-md">

@@ -30,7 +30,7 @@ Several areas often meet (e.g. a new drawer opened from the profile = `drawers.m
 - **A new drawer** follows the 5 steps in `docs/specs/drawers.md` (*Adding a new drawer*): store flag, `isAnyDrawerOpen`, `GlobalModals`, back history, `closeOverlays` — or back skips it / it stays on top.
 - **Back history** only through `src/services/backNavigation.ts` / `src/hooks/useBackState.ts`; never `history.pushState`/`history.back` elsewhere (`docs/specs/navigation.md`).
 - **Top controls** (menu, bell, back buttons) use `OUT_OF_FOCUS_CLASS` while something is open; never move the menu or bell (`docs/specs/navigation.md`, *Top controls layer*). Respect the z-index stack below.
-- **The phone's bars** (Android app): a header adds `var(--sat)` at the top, a bottom bar or a drawer's end `var(--sab)` (`docs/specs/navigation.md`, *The phone's bars*); both are 0 on the web.
+- **The phone's bars** (Android app): the whole app starts under the status bar, so a header adds nothing; a bottom bar or a drawer's end adds `var(--sab)`, a height in `100dvh` takes away `var(--sat)` (`docs/specs/navigation.md`, *The phone's bars*); both are 0 on the web.
 - **Feed:** keep the ±2 virtual rendering and stable `FeedItem` props (`docs/specs/feed.md`).
 - **A failed API call throws**, never returns empty (*Adding a new API call* below).
 - **Only real data**: the owner wants nothing invented or faked in the app.
@@ -45,7 +45,7 @@ Requirements: Node.js 22+ (`@atproto/api` needs it; developed on Node 24 / npm 1
 npm install                 # also runs `prepare` → installs husky git hooks
 ```
 
-No environment variable is needed. Optional ones: `VITE_KLIPY_API_KEY` (`src/services/env.ts`) and `ANALYZE`; put them in `.env.local` (git-ignored).
+No environment variable is needed. Optional ones: `VITE_KLIPY_API_KEY`, `VITE_APP_HOST` (`src/services/env.ts`; the second only for an APK) and `ANALYZE`; put them in `.env.local` (git-ignored).
 
 Never copy `node_modules/` between machines/OSes — `esbuild`, `rollup` and `sharp` ship native binaries; always reinstall.
 
@@ -192,7 +192,7 @@ localStorage
 
 Switching accounts calls `switchAccount(did)` → re-auths the agent → `location.reload()` to flush all cached queries cleanly. Adding an account (app password) reloads too (`handleLoginSuccess`); before 2026-12-17 it didn't, and the previous account's feeds stayed on screen as the new one's.
 
-Two ways to sign in (2026-12-14): the app password (`loginToBluesky`, a `CredentialSession`) and **Sign in with Bluesky** (OAuth, `src/services/oauth.ts`, the butterfly beside Sign In — option C in `docs/history/design/login/`). Both sit behind the one shared `agent` (`Agent` over `AccountSession` in `src/services/atp.ts`; `agent.did` is the signed-in account). OAuth accounts are stored as `{ did, handle, oauth: true }`; their tokens live in the OAuth library's IndexedDB. The button shows only on `https://` or `http://127.0.0.1` (not `localhost`, a LAN address or Android yet). On Cloudflare, `worker/index.ts` serves `/oauth-client-metadata.json` (built from `src/services/oauthMetadata.ts`).
+Two ways to sign in (2026-12-14): the app password (`loginToBluesky`, a `CredentialSession`) and **Sign in with Bluesky** (OAuth, `src/services/oauth.ts`, the butterfly beside Sign In — option C in `docs/history/design/login/`). Both sit behind the one shared `agent` (`Agent` over `AccountSession` in `src/services/atp.ts`; `agent.did` is the signed-in account). OAuth accounts are stored as `{ did, handle, oauth: true }`; their tokens live in the OAuth library's IndexedDB. The button shows only on `https://` or `http://127.0.0.1` (not `localhost` or a LAN address) and, since 2026-12-29, in the Android app: Bluesky's page opens in the phone's browser and comes back through the publishing host backwards (`com.example.app:/oauth`, an intent filter). The APK is told that host when it is built (`VITE_APP_HOST`, worked out and checked in `.github/workflows/android-apk.yml`; the repository variable `APP_HOST` replaces it); without it the button is hidden. On Cloudflare, `worker/index.ts` serves `/oauth-client-metadata.json` and `/oauth-client-metadata-android.json` (built from `src/services/oauthMetadata.ts`).
 
 ### Path alias
 

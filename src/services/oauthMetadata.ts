@@ -28,3 +28,16 @@ export const oauthClientMetadata = (origin: string) => ({
     application_type: 'web' as const,
     dpop_bound_access_tokens: true as const,
 });
+
+/** The Android app's own description. Bluesky's page opens in the phone's browser and comes back through an address only this
+ *  app opens: the AT Protocol asks for the publishing host backwards (`app.example.com` → `com.example.app:/oauth`). */
+export const OAUTH_ANDROID_METADATA_PATH = '/oauth-client-metadata-android.json';
+
+export const androidSignInReturn = (host: string) => `${host.split('.').reverse().join('.')}:/oauth` as `${string}.${string}:/${string}`;
+
+export const oauthAndroidClientMetadata = (host: string) => ({
+    ...oauthClientMetadata(`https://${host}`),
+    client_id: `https://${host}${OAUTH_ANDROID_METADATA_PATH}`,
+    redirect_uris: [androidSignInReturn(host)] as [ReturnType<typeof androidSignInReturn>],
+    application_type: 'native' as const,
+});

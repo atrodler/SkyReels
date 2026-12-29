@@ -2,7 +2,6 @@ import React, { useRef } from 'react';
 import { Icons } from '../../constants';
 import { useDesktop } from '../../utils/desktop';
 import { VolumeButton } from '../desktop/VolumeButton';
-import { ThreadDots, PhotoDots } from './ImageGallery';
 
 /** The first-visit hint: "Swipe Up" with two chevrons. */
 export const SwipeHint: React.FC = () => (
@@ -68,24 +67,6 @@ export const FocusAura: React.FC<{ kind: 'behind' | 'border'; style: React.CSSPr
     );
 };
 
-/** A thread's pill: always the same element (only its dots change), so it never redraws when the post changes;
- *  with several photos, the thread's dots, a thin line, then the photos' (design "D1"). */
-export const ThreadPill: React.FC<{ count: number; index: number; photos: number; photoIndex: number; inHeader: boolean; isFocused: boolean }> = ({ count, index, photos, photoIndex, inHeader, isFocused }) => {
-    const where = inHeader ? 'header' : 'under-header';
-    return (
-        <div
-            data-thread-dots={photos ? undefined : where}
-            data-gallery-counter={photos ? where : undefined}
-            aria-label={photos ? `Photo ${Math.min(photoIndex, photos - 1) + 1} of ${photos}` : `Post ${index + 1} of ${count} in this thread`}
-            className={`absolute left-1/2 -translate-x-1/2 z-[55] flex items-center ${photos ? 'gap-1.5' : 'gap-1'} rounded-full bg-black/45 backdrop-blur-xl border border-white/15 text-white pointer-events-none transition-opacity duration-300 ${inHeader ? 'h-7 px-2.5' : 'h-6 px-2.5'} ${isFocused ? 'opacity-0' : 'opacity-100'}`}
-            style={{ top: `calc(${inHeader ? 13 : 51}px + var(--sat))` }}
-        >
-            <span data-thread-dots-in-gallery={photos ? true : undefined} className="flex"><ThreadDots count={count} index={index} /></span>
-            {photos > 0 && <><span className="w-px h-3 bg-white/25 mx-0.5" /><PhotoDots count={photos} index={Math.min(photoIndex, photos - 1)} /></>}
-        </div>
-    );
-};
-
 /** Covered by the account's moderation settings: the reason and "Show". */
 export const ContentWarningCover: React.FC<{ warning: string; onShow: () => void }> = ({ warning, onShow }) => (
     <div data-testid="content-warning" className="absolute inset-0 z-[45] flex flex-col items-center justify-center gap-3 px-10 text-center bg-black/60 backdrop-blur-3xl" onClick={(e) => e.stopPropagation()}>
@@ -113,7 +94,7 @@ const PAUSED_BUTTON = 'w-10 h-10 rounded-full bg-black/40 backdrop-blur-md flex 
 export const PausedControls: React.FC<{ hidden: boolean; isMuted: boolean; onPlay: () => void; onToggleMute: () => void }> = ({ hidden, isMuted, onPlay, onToggleMute }) => {
     const desktop = useDesktop();
     return (
-        <div className={`absolute top-[calc(55px+var(--sat))] desk:top-3 left-[12px] flex flex-col gap-2 z-[60] ${hidden ? 'pointer-events-none opacity-0' : 'pointer-events-auto opacity-100'} animate-slide-down origin-top`}>
+        <div className={`absolute top-[55px] desk:top-3 left-[12px] flex flex-col gap-2 z-[60] ${hidden ? 'pointer-events-none opacity-0' : 'pointer-events-auto opacity-100'} animate-slide-down origin-top`}>
             <button aria-label="Play" onClick={(e) => { e.stopPropagation(); onPlay(); }} className={PAUSED_BUTTON}><Icons.Play size={18} className="ml-0.5" filled /></button>
             {desktop
                 ? <VolumeButton isMuted={isMuted} onToggleMute={onToggleMute} />

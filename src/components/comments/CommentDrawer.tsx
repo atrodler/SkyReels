@@ -1,5 +1,4 @@
 import { isAutomated, tickOf } from '../../utils/verification';
-import { safeTopPx } from '../../utils/safeArea';
 import { notify } from '../../services/notices';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { scrollersBetween } from '../../hooks/useSheetDrag';
@@ -82,9 +81,9 @@ interface LikeState { liked: boolean; count: number; likeUri?: string }
 const DOUBLE_TAP_MS = 280;
 /** The sheet's two heights. Full = the composer's full height (owner 2026-12-13): it ends under the top pill. */
 const SMALL_FRACTION = 0.8;
-const MAX_HEIGHT = 'calc(100% - 52px - var(--sat))';
+const MAX_HEIGHT = 'calc(100% - 52px)';
 const SMALL_HEIGHT = `min(80dvh, ${MAX_HEIGHT})`;
-const maxHeightPx = (box: number) => box - 52 - safeTopPx();
+const maxHeightPx = (box: number) => box - 52;
 const LONG_PRESS_MS = 450;
 const MOVE_TOLERANCE = 10;
 

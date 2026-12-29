@@ -438,7 +438,11 @@ test('no cover: the glow behind the header; the bar keeps a strip of it when scr
   const scroller = page.locator('div.overflow-y-auto.overflow-x-hidden').first();
   await scroller.evaluate((el) => { el.style.paddingBottom = '3000px'; el.scrollTop = 400; });
   await expect(bar).toHaveAttribute('data-glass', 'true');
-  await expect(bar).toHaveCSS('border-bottom-left-radius', '24px');
+  // The glass goes on 24 px down at both sides, around the page; the bar itself doesn't, and that part takes no touch.
+  const glass = bar.locator('[data-bar-glass]');
+  await expect(glass).toHaveCSS('backdrop-filter', 'blur(20px)');
+  await expect(glass).toHaveCSS('pointer-events', 'none');
+  expect([(await bar.boundingBox())!.height, (await glass.boundingBox())!.height]).toEqual([52, 76]);
   await expect.poll(() => bar.locator('[data-bar-glow]').evaluate((el) => getComputedStyle(el).opacity)).toBe('0.28');
 });
 

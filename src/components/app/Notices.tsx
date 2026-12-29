@@ -47,7 +47,7 @@ const Notices: React.FC = () => {
     }, []);
 
     return (
-        <div data-notices className="absolute right-3 z-[1000] pointer-events-none" style={{ top: 'calc(56px + var(--sat))' }}>
+        <div data-notices className="absolute right-3 z-[1000] pointer-events-none" style={{ top: '56px' }}>
             {items.map((n, index) => {
                 const Icon = Icons[n.icon] ?? Icons.Check;
                 const y = index * ROW - (n.phase === 'out' ? RISE : 0);

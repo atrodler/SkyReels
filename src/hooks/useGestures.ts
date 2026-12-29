@@ -1,5 +1,4 @@
 import React, { useState, useRef, useCallback, useEffect, useMemo } from 'react';
-import { safeTopPx } from '../utils/safeArea';
 import { PULL_RESISTANCE_EXPONENT, PULL_REFRESH_THRESHOLD_PX, PULL_MAX_PX, SWIPE_SLOP_PX } from '../config';
 
 /** The settle after letting go (also the indicator's). */
@@ -30,7 +29,7 @@ let nextPullId = 0;
 const registerOwnOnly = (name: string) => {
    try { CSS.registerProperty?.({ name, syntax: '*', inherits: false }); } catch { /* already registered */ }
 };
-const createPullStore = (fromTop: boolean) => {
+const createPullStore = () => {
    const id = ++nextPullId;
    const tf = `--pull-${id}`;
    const tr = `--pull-${id}-tr`;
@@ -41,7 +40,6 @@ const createPullStore = (fromTop: boolean) => {
    registerOwnOnly(tr);
    const listeners = new Set<() => void>();
    let settleTimer: ReturnType<typeof setTimeout> | undefined;
-   let bar = 0;
    // Where the values are written (owner 2026-12-17, the pull was slow even on a fresh app): on the moved content
    // (`[data-pull]`) and on the indicator (`[data-pull-indicator]`) only. Written on the page's root, as before,
    // every element of the app was restyled on each finger move (~50-95 ms a move on a phone).
@@ -64,10 +62,6 @@ const createPullStore = (fromTop: boolean) => {
       subscribe: (fn) => { listeners.add(fn); return () => { listeners.delete(fn); }; },
       set: (y, pulling) => {
          if (store.y === y && store.pulling === pulling) return;
-         // The gap opens from the screen's top, also behind the phone's status bar: that much more, so what is seen
-         // under it is the same as without one. Measured once per pull.
-         if (store.y === 0) bar = fromTop ? safeTopPx() : 0;
-         const shown = y + bar * Math.min(1, y / PULL_MAX_PX);
          store.y = y;
          store.pulling = pulling;
          clearTimeout(settleTimer);
@@ -75,9 +69,9 @@ const createPullStore = (fromTop: boolean) => {
          write(contentSel, tr, pulling ? 'transform 0s' : `transform ${PULL_SETTLE_MS}ms ${PULL_EASE}`);
          // The same for the indicator's gap and edge, so they move exactly with the content.
          write(indicatorSel, durVar, pulling ? '0ms' : `${PULL_SETTLE_MS}ms`);
-         write(indicatorSel, yVar, `${shown}px`);
+         write(indicatorSel, yVar, `${y}px`);
          write(indicatorSel, nVar, `${y}`);
-         if (y > 0 || pulling) write(contentSel, tf, `translateY(${shown}px)`);
+         if (y > 0 || pulling) write(contentSel, tf, `translateY(${y}px)`);
          else {
             // Back to 0 with the settle, then no transform at all (a transform also
             // makes a stacking context, and some panes have their own at rest).
@@ -116,8 +110,8 @@ export const usePullState = <T extends string | number | boolean>(pull: PullStor
  * `pullContentStyle` (or `pullTransform` + `pullTransitionCss`); put a
  * `RefreshIndicator pull={pull}` next to it.
  */
-export const useGestures = (onRefresh: () => Promise<unknown> | void, scrollContainerRef?: React.RefObject<HTMLElement | null>, /** The gap opens from the screen's top (not under a panel's header). */ fromTop = true) => {
-   const store = useMemo(() => createPullStore(fromTop), []);
+export const useGestures = (onRefresh: () => Promise<unknown> | void, scrollContainerRef?: React.RefObject<HTMLElement | null>) => {
+   const store = useMemo(() => createPullStore(), []);
    const [isRefreshing, setIsRefreshing] = useState(false);
    const refreshingRef = useRef(false);
    const touchRef = useRef<{ x: number; y: number; lastY: number; decided: boolean; origin: number | null } | null>(null);

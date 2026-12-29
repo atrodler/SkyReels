@@ -67,5 +67,7 @@ export default defineConfig({
     timeout: 120_000,
     // The app's folder (one up from tests/).
     cwd: '..',
+    // As the APK is built (only the Android app reads it).
+    env: { VITE_APP_HOST: 'app.skyreels-mock.com' },
   },
 });

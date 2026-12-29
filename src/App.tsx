@@ -46,6 +46,7 @@ import AppDock from './components/app/AppDock';
 import GlobalModals from './components/app/GlobalModals';
 import { AppContextProvider, useStableActions, type AppActions, type AppData } from './store/appContext';
 import Notices from './components/app/Notices';
+import StatusBarLight from './components/app/StatusBarLight';
 
 import { Icons } from './constants';
 import { Feed, Notification, Post, User, StoryGroup } from './types';
@@ -73,6 +74,7 @@ import { useRestingAnimations } from './hooks/useRestingAnimations';
 import { goBack, markPageSwitch } from './services/backNavigation';
 import ExitHint from './components/app/ExitHint';
 import { useUnreadChatsQuery } from './hooks/useQueries';
+import { listenForSignInReturn } from './services/oauth';
 import { initCapacitor, onHardwareBack } from './services/capacitor';
 import { TAB_SCROLL_DURATION_MS, TAB_SETTLE_MS, OUT_OF_FOCUS_CLASS } from './config';
 import { Cloud } from './components/app/AppLogo';
@@ -170,6 +172,7 @@ const App: React.FC = () => {
     // ── Capacitor: init native APIs on mount ──
     useEffect(() => {
         initCapacitor();
+        listenForSignInReturn();
     }, []);
 
     // The Home page's feed: its posts, loading more, refreshing, the post on screen, the saved feeds.
@@ -666,7 +669,8 @@ const App: React.FC = () => {
     return (
         <AppContextProvider actions={appActions} data={appData}>
         <HashRouter>
-            <div data-sound={isGlobalMuted ? "off" : "on"} data-full={frame.full || undefined} style={{ ...keyboardFrame, ...frame.vars }} className={`flex flex-col h-[100dvh] w-full dark:bg-black bg-white font-sans text-white overflow-hidden ${desktop ? '' : 'md:max-w-md'} mx-auto relative shadow-none border-none`}>
+            <div data-sound={isGlobalMuted ? "off" : "on"} data-full={frame.full || undefined} style={{ ...keyboardFrame, ...frame.vars }} className={`flex flex-col h-[calc(100dvh-var(--sat))] top-[var(--sat)] w-full dark:bg-black bg-white font-sans text-white overflow-hidden ${desktop ? '' : 'md:max-w-md'} mx-auto relative shadow-none border-none`}>
+                {!desktop && <StatusBarLight page={pageIdOf(activeIndex)} />}
                 {!isAuthenticated && <LoginOverlay onLoginSuccess={handleLoginSuccess} />}
 
                 {desktop && isAuthenticated && !isAddingAccount && (
@@ -704,7 +708,7 @@ const App: React.FC = () => {
                 {desktop && isAddingAccount && <Suspense fallback={null}><AddAccountScreen onLoginSuccess={() => { if (!handleLoginSuccess()) setIsAddingAccount(false); }} onClose={() => setIsAddingAccount(false)} /></Suspense>}
                 {frame.full && <Suspense fallback={null}><FullScreen onLeave={leaveFullScreen} /></Suspense>}
                 {isGlobalFocused && !desktop && (
-                    <div className="absolute top-[calc(16px+var(--sat))] left-4 z-[500] animate-fade-in pointer-events-auto">
+                    <div className="absolute top-[16px] left-4 z-[500] animate-fade-in pointer-events-auto">
                         <button onClick={(e) => { e.stopPropagation(); setIsFocusLocked(false); setIsFullScreenHeld(false); if (!isUserPaused) setIsPaused(false); }} className={`w-9 h-9 rounded-xl flex items-center justify-center backdrop-blur-xl border transition-all duration-[800ms] ease-[cubic-bezier(0.32,0.72,0,1)] active:scale-90 relative overflow-hidden group ${isFocusLocked ? 'bg-blue-600/15 border-blue-400/15 shadow-[0_0_15px_rgba(59,130,246,0.25)]' : 'bg-white/5 border-white/5 opacity-50 hover:opacity-100'}`}>
                             <Cloud size={16} className={isFocusLocked ? 'text-blue-200' : 'text-white'} />
                         </button>
@@ -729,7 +733,7 @@ const App: React.FC = () => {
 
                 {/* Back button for quoted post viewer — z-[65] sits below menu panels (z-[70]) but above feed */}
                 {!!viewingQuotedPost && isAuthenticated && !shouldHideMainHeader && (
-                    <div className="absolute top-0 left-0 desk:left-[var(--stage-left)] desk-col right-0 z-[65] h-[calc(52px+var(--sat))] px-3 flex items-start pt-[calc(7px+var(--sat))] pointer-events-none">
+                    <div className="absolute top-0 left-0 desk:left-[var(--stage-left)] desk-col right-0 z-[65] h-[52px] px-3 flex items-start pt-[7px] pointer-events-none">
                         <div className="flex items-center gap-2 ml-[48px] desk:ml-0 pointer-events-auto">
                             <button
                                 aria-label="Close"
@@ -797,8 +801,8 @@ const App: React.FC = () => {
                                         className={`absolute top-0 left-0 right-0 z-50 pointer-events-none transition-all`}
                                         style={{ transition: headerDockTransition, opacity: shouldHideTopHeader ? 0 : 1, transform: shouldHideTopHeader ? 'translateY(-10px)' : 'translateY(0)' }}
                                     >
-                                        <div className="absolute top-0 left-0 right-0 h-[calc(52px+var(--sat))] desk:hidden bg-gradient-to-b from-black/40 to-transparent pointer-events-none z-0" />
-                                        <div className="flex justify-center items-center h-[calc(52px+var(--sat))] pt-[var(--sat)] px-16 relative z-20">
+                                        <div className="absolute top-0 left-0 right-0 h-[52px] desk:hidden bg-gradient-to-b from-black/40 to-transparent pointer-events-none z-0" />
+                                        <div className="flex justify-center items-center h-[52px] px-16 relative z-20">
                                             <HomeFeedSelector
                                                 activeFeedType={activeFeedType} onFeedTypeChange={setActiveFeedType} activeFeedUri={activeFeedUri}
                                                 selectedFeedTitle={selectedFeedTitle} feeds={feeds} followingSort={followingSort} onFollowingSortChange={setFollowingSort}

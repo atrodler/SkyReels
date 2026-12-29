@@ -129,7 +129,7 @@ const NotificationsMenu = forwardRef<HTMLDivElement, NotificationsMenuProps>(({ 
     }, [isOpen]);
 
     const listScrollRef = useRef<HTMLDivElement>(null);
-    const { pull, isRefreshing, pullTransform, pullTransitionCss, pullTarget, pullHandlers } = useGestures(fetchNotifs, listScrollRef, false);
+    const { pull, isRefreshing, pullTransform, pullTransitionCss, pullTarget, pullHandlers } = useGestures(fetchNotifs, listScrollRef);
 
     // --- GESTURE HANDLING (swipe right to close) ---
     // Owner 2026-12-17: closing needed too long a swipe. It now closes past 60 px, or with a quick flick, and the
@@ -316,7 +316,7 @@ const NotificationsMenu = forwardRef<HTMLDivElement, NotificationsMenuProps>(({ 
                 onTouchCancel={resetDrag}
             >
                 {/* Header Row */}
-                <div className="flex-shrink-0 px-4 pt-[calc(7px+var(--sat))] pb-2 z-20 flex items-center justify-between gap-3">
+                <div className="flex-shrink-0 px-4 pt-[7px] pb-2 z-20 flex items-center justify-between gap-3">
                     <div className="flex items-center gap-2.5">
                         <h1 className="text-lg font-black tracking-tight text-white">Notifications</h1>
                         {unreadCount > 0 && (

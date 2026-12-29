@@ -7,6 +7,8 @@ import { PostActions } from './PostActions';
 import { ImageGallery } from './ImageGallery';
 import { useVideoPlayback } from '../../hooks/useVideoPlayback';
 import { setPhotoZoom, usePhotoZoom } from '../../utils/photoZoom';
+import { useGiveStatusLight } from '../../utils/statusLight';
+import { isOwnPhoto } from '../../utils/defaultAvatar';
 import { useDesktop, setPostOnScreen, getPostOnScreen } from '../../utils/desktop';
 import { PostStage } from '../desktop/PostStage';
 import { useReadPostsAhead } from '../../hooks/useQueries';
@@ -31,7 +33,8 @@ import { FeedbackFace, FACE_MS, pickFace, type Feedback } from './FeedbackFace';
 import { askFeedFor, feedTakesFeedback } from '../../services/feedFeedback';
 import { notify } from '../../services/notices';
 import { VideoTimeBar } from './VideoTimeBar';
-import { SwipeHint, ThreadPill, ContentWarningCover, HeartBurst, PausedControls } from './PostOverlays';
+import { CounterPill } from './CounterPill';
+import { SwipeHint, ContentWarningCover, HeartBurst, PausedControls } from './PostOverlays';
 
 /** Big screens: a text post's card, and the widest it gets. */
 const TEXT_CARD_SHAPE = 1.6, TEXT_CARD_WIDTH = 1080;
@@ -478,6 +481,11 @@ const FeedItem: React.FC<FeedItemProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [desktop, isActive, activePost?.id]);
 
+    // The phone's status bar has the light of what is on screen; a text post's is its author's photo.
+    const shownPicture = !activePost || isCoveredByWarning ? undefined : photoCount ? activePost.imageThumbs?.[galleryIndex] || activePost.images![galleryIndex] : activePost.thumbUrl || activePost.imageUrl;
+    const statusPicture = shownPicture || (isOwnPhoto(activePost?.author.avatarUrl) ? activePost?.author.avatarUrl : undefined);
+    useGiveStatusLight(!isActive || desktop ? undefined : statusPicture ? { pictures: [statusPicture] } : { colour: '#2a3039' });
+
 
     if (!activePost) return null;
 
@@ -648,9 +656,9 @@ const FeedItem: React.FC<FeedItemProps> = ({
 
             {isStoryMode && !isFocused && (
                 <>
-                    <div className="absolute top-[calc(64px+var(--sat))] bottom-0 left-0 w-[15%] z-40" onClick={(e) => handleStoryTap(e, 'PREV')} />
-                    <div className="absolute top-[calc(64px+var(--sat))] bottom-0 right-0 w-[15%] z-40" onClick={(e) => handleStoryTap(e, 'NEXT')} />
-                    <div className="absolute top-[calc(64px+var(--sat))] bottom-0 left-[15%] right-[15%] z-40" onClick={(e) => { e.stopPropagation(); onTogglePause(); }} />
+                    <div className="absolute top-[64px] bottom-0 left-0 w-[15%] z-40" onClick={(e) => handleStoryTap(e, 'PREV')} />
+                    <div className="absolute top-[64px] bottom-0 right-0 w-[15%] z-40" onClick={(e) => handleStoryTap(e, 'NEXT')} />
+                    <div className="absolute top-[64px] bottom-0 left-[15%] right-[15%] z-40" onClick={(e) => { e.stopPropagation(); onTogglePause(); }} />
                 </>
             )}
 
@@ -680,10 +688,10 @@ const FeedItem: React.FC<FeedItemProps> = ({
             </div>
 
             {thread && (
-                <ThreadPill
-                    count={thread.posts.length} index={threadAt}
+                <CounterPill
+                    posts={thread.posts.length} postIndex={threadAt} className="z-[55]"
                     photos={activePost.images && activePost.images.length > 1 ? activePost.images.length : 0} photoIndex={galleryIndex}
-                    inHeader={galleryCounterInHeader || desktop} isFocused={isBoxed}
+                    inHeader={galleryCounterInHeader || desktop} isHidden={isBoxed}
                 />
             )}
 

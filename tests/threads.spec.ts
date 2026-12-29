@@ -393,3 +393,43 @@ for (const kind of ['thread', 'carousel'] as const) test(`full screen: the next 
   expect(Math.abs(box.x + box.width / 2 - page.viewportSize()!.width / 2)).toBeLessThan(1);
   expect(Math.abs(box.width / box.height - 1600 / 900)).toBeLessThan(0.02);
 });
+
+// Owner 2026-12-29: a long thread's pill went out of the screen and over the buttons. It keeps its place; it shows only the dots around the post.
+const tenPictures = { $type: 'app.bsky.embed.gallery#view', items: Array.from({ length: 10 }, () => ({ $type: 'app.bsky.embed.gallery#viewImage', thumbnail: 'https://img.mock.test/portrait.svg', fullsize: 'https://img.mock.test/portrait.svg', alt: '', aspectRatio: { width: 900, height: 1600 } })) };
+test("a long thread's pill never touches the buttons or leaves the screen", async ({ page }) => {
+  await mockBluesky(page);
+  const count = 40;
+  const posts = [P1, ...Array.from({ length: count - 1 }, (_, i) => view(BOB, `long${i + 2}`, `Post ${i + 2}.`, i ? uri(BOB, `long${i + 1}`) : ROOT, { likes: 0, replies: 1, reposts: 0 }, 29 - i / 2, i === 0 ? tenPictures : undefined))];
+  await page.route(/app\.bsky\.feed\.getPostThread/, (route) => {
+    const at = Math.max(0, posts.findIndex((p) => p.uri === new URL(route.request().url()).searchParams.get('uri')));
+    const deep = posts.slice(at, at + 31);
+    return route.fulfill(json({ thread: deep.slice(0, -1).reduceRight((below, p) => node(p, [below]), node(deep.at(-1))) }));
+  });
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto('/');
+  const pill = active(page).locator('[data-thread-dots], [data-gallery-counter]').first();
+  await expect(pill).toBeVisible();
+  const check = async () => {
+    const box = (await pill.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(58);
+    expect(box.x + box.width).toBeLessThanOrEqual(302);
+    expect(Math.abs(box.x + box.width / 2 - 180)).toBeLessThan(1);
+    return box.y;
+  };
+  const y = await check();
+  await expect(pill.locator('[data-dot="more"]')).toHaveCount(1);
+  // The second one has ten photos too: both rows, in the same room.
+  await swipeLeft(page);
+  await expect(pill).toHaveAttribute('aria-label', 'Photo 1 of 10');
+  await expect(pill.locator('[data-thread-dot]')).toHaveText('2');
+  expect(await check()).toBe(y);
+  // Opened from a profile, the pill is in the header, between its buttons.
+  await page.locator('div[class*="z-[66]"] button').nth(1).click();
+  await page.locator('[data-explore-grid] > *').first().click();
+  const inHeader = page.locator('[data-active] :is([data-thread-dots="header"], [data-gallery-counter="header"])').first();
+  await expect(inHeader).toBeVisible();
+  await page.waitForTimeout(500);
+  const box = (await inHeader.boundingBox())!;
+  expect(box.x).toBeGreaterThan(102);
+  expect(box.x + box.width).toBeLessThan(258);
+});

@@ -1,20 +1,21 @@
 /**
  * Cloudflare worker in front of the built app (`wrangler.jsonc`). Everything is served from `dist/` as before; the
- * worker only answers two addresses. `/server-domains?host=…`: the domains a server gives its people (`serverDomains.ts`),
+ * worker only answers three addresses. `/server-domains?host=…`: the domains a server gives its people (`serverDomains.ts`),
  * kept a day so each server is asked once for everybody. `/oauth-client-metadata.json`: the description of the app that Bluesky's sign-in server
- * reads for "Sign in with Bluesky" (`src/services/oauthMetadata.ts`). It is built from the address it is asked at, so
+ * reads for "Sign in with Bluesky" (`src/services/oauthMetadata.ts`; `-android.json`, the Android app's). It is built from the address it is asked at, so
  * every deployment (testing, main) describes itself.
  */
 import { answerServerDomains, SERVER_DOMAINS_PATH } from './serverDomains';
-import { OAUTH_METADATA_PATH, oauthClientMetadata } from '../src/services/oauthMetadata';
+import { OAUTH_ANDROID_METADATA_PATH, OAUTH_METADATA_PATH, oauthAndroidClientMetadata, oauthClientMetadata } from '../src/services/oauthMetadata';
 
 interface Env { ASSETS: { fetch(request: Request): Promise<Response> } }
 
 export default {
     async fetch(request: Request, env: Env): Promise<Response> {
         const url = new URL(request.url);
-        if (url.pathname === OAUTH_METADATA_PATH) {
-            return new Response(JSON.stringify(oauthClientMetadata(url.origin)), {
+        if (url.pathname === OAUTH_METADATA_PATH || url.pathname === OAUTH_ANDROID_METADATA_PATH) {
+            const isAndroid = url.pathname === OAUTH_ANDROID_METADATA_PATH;
+            return new Response(JSON.stringify(isAndroid ? oauthAndroidClientMetadata(url.hostname) : oauthClientMetadata(url.origin)), {
                 headers: { 'content-type': 'application/json', 'access-control-allow-origin': '*', 'cache-control': 'public, max-age=600' },
             });
         }

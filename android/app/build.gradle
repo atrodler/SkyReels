@@ -1,5 +1,9 @@
 apply plugin: 'com.android.application'
 
+// "Sign in with Bluesky" comes back from the phone's browser through the publishing host backwards (src/services/oauthMetadata.ts).
+// The same variable as the web build; without it the app has no such button and this address is never used.
+def appHost = (System.getenv('VITE_APP_HOST') ?: '').trim().toLowerCase()
+
 android {
     namespace = "com.skyreels.app"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -9,6 +13,7 @@ android {
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1
         versionName "1.0.0-beta.1"
+        manifestPlaceholders = [signInScheme: appHost ? appHost.tokenize('.').reverse().join('.') : 'com.skyreels.app']
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
              // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61

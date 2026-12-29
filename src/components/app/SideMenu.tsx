@@ -182,12 +182,12 @@ const SideMenu = forwardRef<HTMLDivElement, SideMenuProps>(({
             {/* The account card, right of the global X (MainHeader: 40 px at y 7, centre 27): 50 px tall, centred on the
                 same line, with a 40 px photo, so the photo and the X line up (owner 2026-12-17). It opens the Accounts
                 drawer (design "C2", docs/history/design/accounts/). */}
-            <div className="flex-shrink-0 h-[calc(54px+var(--sat))] pt-[var(--sat)] px-3 flex items-center gap-3">
+            <div className="flex-shrink-0 h-[54px] px-3 flex items-center gap-3">
                 <div className="w-[40px] flex-shrink-0" />
                 <button
                     onClick={() => setIsAccountsOpen(true)}
                     data-account-card
-                    className={`flex-1 min-w-0 h-[calc(50px-min(6px,var(--sat)))] flex items-center gap-2.5 p-[4px] pr-3.5 rounded-full border transition-all active:scale-[0.98] ${isAccountsOpen ? 'bg-white/10 border-white/20' : 'bg-white/5 border-white/10'}`}
+                    className={`flex-1 min-w-0 h-[50px] flex items-center gap-2.5 p-[4px] pr-3.5 rounded-full border transition-all active:scale-[0.98] ${isAccountsOpen ? 'bg-white/10 border-white/20' : 'bg-white/5 border-white/10'}`}
                 >
                     <img src={user.avatarUrl} className="h-full aspect-square flex-shrink-0 rounded-full bg-gray-800 object-cover border border-white/10" alt="" />
                     <div className="flex flex-col items-start justify-center min-w-0 flex-1 gap-[3px]">

@@ -18,7 +18,7 @@ It was built in four stages (all done): the list, the chat look, the long-press 
 
 ## Header (design "H4 · A", owner 2026-12-05)
 
-**Frosted glass (owner 2026-12-29, phones):** `[data-bar-glass]` (`src/index.css`): 40 % dark tint, 20 px blur, 24 px round corners at the bottom, like a scrolled profile's bar. In the list it comes in once something is scrolled (the conversations go under the header); in an open chat it is always there, instead of the dark fade. Big screens keep theirs.
+**Frosted glass (owner 2026-12-29, phones):** `[data-bar-glass]` (`src/index.css`): 40 % dark tint, 20 px blur, its two sides curving down around the page (24 px, `[data-bar-curve]`; before, round corners of its own), like a scrolled profile's bar. In the list it comes in once something is scrolled (the conversations go under the header); in an open chat it is always there, instead of the dark fade. Big screens keep theirs.
 
 Mockup: `docs/history/design/messages/header-h4-spacing.png`.
 

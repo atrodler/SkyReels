@@ -95,14 +95,15 @@ The Android app opens with a splash, a black page over everything, that the app 
 
 ## The phone's bars (Android app, owner 2026-12-29)
 
-In the Android app the page is drawn **behind** the phone's own bars: the status bar (clock, battery) and the navigation bar. The owner likes the picture going up there; the app's own controls may not. On the web and installed from Chrome there is nothing to be behind of, and nothing changes.
+In the Android app the page is drawn **behind** the phone's own bars: the status bar (clock, battery) and the navigation bar. On the web and installed from Chrome there is nothing to be behind of, and nothing changes.
 
+- **The status bar has the light of what is on top of the screen** (design "A", owner 2026-12-29, `docs/history/design/status-bar/`; before, the picture itself went up behind the clock, and a plain black strip was not wanted). The app starts **under** the bar, with 22 px round corners, and the strip shows the top of the same picture, blurred and darkened (55 %, so the white clock reads). It changes with each post: its photo or video cover; a text post's (or a covered one's), its author's photo. Explore: its first two tiles; a profile: its cover, or its glow's pictures; a chat: the other person's; the conversations: their soft blue; elsewhere, the app's dark blue.
+- **How** (`src/components/app/StatusBarLight.tsx`): a canvas of 96 × 16 px, stretched, painted only when the picture changes (6 small steps): no blur to work out while the app is drawn. The round corners are two small pieces of the same strip over the app's own, never a clip on the whole app. What fills the top of a page gives its light with `useGiveStatusLight(light, page)` (`src/utils/statusLight.ts`); the last one given for the page on screen wins.
 - **Two CSS variables**, `--sat` (top) and `--sab` (bottom), in `src/index.css`: the room each bar takes, 0 outside the Android app. The sizes come from the phone itself (`env(safe-area-inset-*)`), never a fixed number (owner 2026-12-29: a notch, a thin gesture line or three buttons), and follow a change with the app open. In code: `safeTopPx()` / `safeBottomPx()` (`src/utils/safeArea.ts`).
-- **A header** (menu, bell, tab pills, back buttons, username pill) **touches** the status bar (owner 2026-12-29: the first version left too much room): its height and top padding add `var(--sat)`, which is the bar's height **less 7 px**, the room a header keeps above its buttons on the web. What hangs from the header (pinned feeds popup, carousel and thread dots, notices) uses the same variable, so it stays as close to it as on the web; never `env(safe-area-inset-top)` directly. Its frosted glass or gradient starts at the screen's very top. Posts, banners and glows also start there.
+- **A header needs nothing**: the app's root is lower by `--sat`, so inside it everything is where it is on the web (buttons 7 px from the top). Only what measures the whole screen counts it: a height in `100dvh`, and what is drawn in `document.body` (`.sheet-place`, `.under-status-bar`).
 - **The dock** ends right above the navigation bar (`var(--sab)` of padding; plain black behind the bar).
-- **Pull to refresh**: the dots show from the screen's very top; the content moves the status bar's height more, little by little, so the gap below the header is the same as on the web.
-- **Drawers**: their glass goes down to the edge, their last button or row stays above the navigation bar; a tall drawer leaves `var(--sat)` more free at the top. The composer only gets that room below its two rows, and none with the keyboard open.
-- **A new header, bottom bar or drawer** adds `--sat` / `--sab` the same way.
+- **Drawers**: their glass goes down to the edge, their last button or row stays above the navigation bar; a tall drawer measured in `100dvh` leaves `var(--sat)` more free at the top. The composer only gets that room below its two rows, and none with the keyboard open.
+- **A new bottom bar or drawer** adds `--sab` the same way.
 - **Native side** (`SystemBars` in `capacitor.config.ts`): light icons whatever the phone's theme; black where the page doesn't reach (`windowBackground` in `styles.xml`: a WebView older than 140, where the app stays between the bars).
 - **Tablets** have the big-screen layout, which stays between the bars: `public/android-app.js` takes `viewport-fit=cover` away there, only in the Android app.
 - Tested in Chromium with pretended bars, not on a real phone.
@@ -132,7 +133,7 @@ What the automated tests check for this part of the app, one line per test (`tes
 - The header is under the status bar and the dock above the navigation bar, on every page
 - The header and the dock follow the size of the bars of each phone, also when it changes with the app open
 - What hangs from the header stays as close to it as on the web: the pinned feeds and the carousel dots
-- A post still goes up to the very top of the screen
+- A post starts under the status bar, which has the light of its picture and changes with the post and the page
 - The pills of Explore and the username pill are under the status bar
 - The last thing in the drawers is above the navigation bar
 - With no bars (the web page, or installed from Chrome) nothing moves
@@ -248,6 +249,7 @@ What the automated tests check for this part of the app, one line per test (`tes
 - The Android app shows the login page on a new install: the splash goes with no account
 - With an account, the splash goes with the first posts, and also when the feed fails
 - In the Android app small buttons are plain glass and nothing pulses forever; the web page keeps its own
+- The Android app signs in with Bluesky: it asks as itself, and the answer that comes back is used once
 
 **`resting.spec.ts`**
 - Nothing moves in a page that is not on screen, and it moves again when it is back

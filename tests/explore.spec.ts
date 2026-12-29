@@ -109,7 +109,7 @@ test('the first photos glow behind the header, and the content starts below it',
 
 test("Explore's header is the same frosted glass as in the other tabs", async ({ page }) => {
   await openExplore(page);
-  const look = () => page.locator('[data-explore-header]').evaluate((el) => { const s = getComputedStyle(el); return [s.opacity, s.backgroundColor, s.backdropFilter, s.borderBottomColor]; });
+  const look = () => page.locator('[data-explore-header]').evaluate((el) => { const s = getComputedStyle(el); return [s.opacity, s.backgroundColor, s.backdropFilter]; });
   const explore = await look();
   expect(explore[0]).toBe('1');
   expect(explore[2]).toContain('blur');
@@ -397,17 +397,22 @@ test('on a phone the header and the bands of Feeds are frosted glass, from edge 
   expect(box.y).toBeLessThanOrEqual(52);
 });
 
-// Owner 2026-12-29, phones. Feeds and Trends have a band that touches the header, so theirs stays straight.
-test('on a phone the header has round corners in Explore, People and Search, not over the bands of Feeds and Trends', async ({ page }) => {
+// Owner 2026-12-29, phones: the glass goes on down at both sides and curves around the page, instead of being rounded itself.
+// Feeds and Trends have a band that touches the header, so theirs stays straight.
+test('on a phone the header curves down around the page in Explore, People and Search, not over the bands of Feeds and Trends', async ({ page }) => {
   await openExplore(page);
   const header = page.locator('[data-explore-header]');
   const tab = (name: string) => header.locator('..').getByRole('button', { name, exact: true });
-  await expect(header).toHaveCSS('border-bottom-left-radius', '24px');
+  const curve = () => header.evaluate((el) => getComputedStyle(el).getPropertyValue('--bar-curve'));
+  // The curves take no touch: what is under them does.
+  const at = () => page.evaluate(() => [51, 53].map((y) => !!document.elementFromPoint(195, y)?.closest('[data-explore-grid], [data-explore-header]') || !!document.elementFromPoint(195, y)?.querySelector('[data-explore-grid]')));
+  expect(await at()).toEqual([false, true]);
+  await expect.poll(curve).toBe('24px');
   for (const [name, radius] of [['feeds', '0px'], ['trends', '0px'], ['people', '24px']]) {
     await tab(name).click();
-    await expect(header, name).toHaveCSS('border-bottom-left-radius', radius);
+    await expect.poll(curve, name).toBe(radius);
   }
   await tab('feeds').click();
   await tab('Search').click();
-  await expect(header).toHaveCSS('border-bottom-left-radius', '24px');
+  await expect.poll(curve).toBe('24px');
 });

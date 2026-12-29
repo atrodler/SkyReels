@@ -55,7 +55,7 @@ Found 2026-12-27 comparing the app with Bluesky's docs (details: `docs/specs/blu
 4. **An account deactivated or suspended elsewhere while signed in here just shows an empty app.** Signing in to a deactivated account already offers Reactivate (2026-12-19); still missing: noticing it for an account that is already signed in (the session comes back with `active: false` and a `status`). Mockup first.
 6. **`npm audit` shows 16 "high" entries, all one cause:** zod 3 inside `@atproto/api` / `@atproto/oauth-client-browser` (a crafted, oversized input could make validation use a lot of memory). Only fixed in zod 4, which atproto doesn't use yet; the app only validates Bluesky's own answers, so low real risk. Update `@atproto/*` when a release moves to zod 4.
 7. (done 2026-12-18: the generic picture, `src/utils/defaultAvatar.ts`)
-8. **Sign in with Bluesky is hidden in the Android app** (and on `localhost` / a LAN address). Android needs the app to receive the sign-in return (a custom URL scheme or app link, plus native client metadata). The app password works everywhere.
+8. **Sign in with Bluesky in the Android app** (built 2026-12-29): check it on a real phone with a new APK. It is only tested against a pretend Bluesky.
 9. **Capacitor 9 when Cloudflare builds with Node 24.** Its command-line tool needs Node 24; Cloudflare uses 22 (`NODE_VERSION=22`). Nothing needs it today. Then also `@types/node` 24.
 
 10. **Very fast taps right after closing a back step.** Seen in a test (2026-12-15): closing the composer's draft question and opening it again within a few milliseconds, then closing it, closed the whole composer (the first close's history step is still on its way). A person can't tap that fast; worth a look in `src/services/backNavigation.ts` some day.

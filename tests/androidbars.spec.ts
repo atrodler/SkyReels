@@ -1,11 +1,11 @@
 import { test, expect, type Page, type Locator } from '@playwright/test';
 import { mockBluesky } from './mockBluesky';
 
-// Owner 2026-12-29: in the Android app the page is drawn behind the phone's status and navigation bars. Pictures may go under
-// them; buttons may not. Chromium pretends to have those bars (docs/specs/navigation.md, "The phone's bars").
+// Owner 2026-12-29: in the Android app the page is drawn behind the phone's status and navigation bars. The app starts under the
+// first, which has the light of what is on top of the screen (design "A"); no button goes under either. Chromium pretends to have those bars (docs/specs/navigation.md, "The phone's bars").
 const TOP = 40;
 const BOTTOM = 48;
-/** The room a header keeps above its buttons on the web: gone here, so they touch the status bar (owner 2026-12-29). */
+/** The room a header keeps above its buttons, the same as on the web. */
 const GAP = 7;
 
 const dock = (page: Page, i: number) => page.locator('div[class*="z-[66]"] button').nth(i);
@@ -30,7 +30,7 @@ test('the header is under the status bar and the dock above the navigation bar, 
   for (const i of [0, 1, 3, 4]) {
     await dock(page, i).click();
     await expect.poll(() => top(openMenu(page)), `page ${i}`).toBeGreaterThanOrEqual(TOP);
-    expect(await top(openMenu(page))).toBeLessThan(TOP + 2);
+    expect(await top(openMenu(page))).toBe(TOP + GAP);
     expect(await bottom(dock(page, i))).toBeLessThanOrEqual(height(page) - BOTTOM);
   }
 });
@@ -44,7 +44,7 @@ test('the header and the dock follow the size of the bars of each phone, also wh
   const bar = page.locator('div[class*="z-[66]"]').first();
   for (const [name, up, down] of [['gesture line', 24, 16], ['three buttons', 24, 48], ['camera notch', 52, 24], ['no bars', 0, 0]] as const) {
     await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: up, topMax: up, bottom: down, bottomMax: down, left: 0, right: 0 } });
-    await expect.poll(() => top(openMenu(page)), `${name}: header`).toBe(up ? up : base);
+    await expect.poll(() => top(openMenu(page)), `${name}: header`).toBe(up + base);
     // The dock's icons keep their place right above the bar: 56 px of dock, then the bar.
     await expect.poll(async () => (await bar.boundingBox())!.height, `${name}: dock`).toBe(56 + down);
     expect(await bottom(dock(page, 0)), `${name}: icons`).toBeLessThanOrEqual(height(page) - down);
@@ -66,14 +66,39 @@ test('what hangs from the header stays as close to it as on the web: the pinned 
   await page.waitForTimeout(500);
   const popupGap = await gap(popup);
   await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: TOP, topMax: TOP, bottom: BOTTOM, bottomMax: BOTTOM, left: 0, right: 0 } });
-  await expect.poll(() => top(openMenu(page))).toBe(TOP);
+  await expect.poll(() => top(openMenu(page))).toBe(TOP + GAP);
   await expect.poll(() => gap(dots)).toBe(dotsGap);
   await expect.poll(() => gap(popup)).toBe(popupGap);
 });
 
-test('a post still goes up to the very top of the screen', async ({ page }) => {
+test('a post starts under the status bar, which has the light of its picture and changes with the post and the page', async ({ page }) => {
   await open(page);
-  expect(await top(page.locator('div.overflow-y-scroll.snap-y').first())).toBe(0);
+  expect(await top(page.locator('div.overflow-y-scroll.snap-y').first())).toBe(TOP);
+  const strip = page.locator('[data-status-light]');
+  await expect(strip).toBeVisible();
+  // Its lower part is only the two corners that make the app look round.
+  expect((await strip.boundingBox())!.height).toBe(TOP + 22);
+  const colour = async () => {
+    const { data } = await page.evaluate(async (png) => {
+      const img = new Image();
+      img.src = `data:image/png;base64,${png}`;
+      await img.decode();
+      const c = document.createElement('canvas');
+      c.width = c.height = 1;
+      const ctx = c.getContext('2d')!;
+      ctx.drawImage(img, 0, 0, 1, 1);
+      return { data: [...ctx.getImageData(0, 0, 1, 1).data.slice(0, 3)] };
+    }, (await page.screenshot({ clip: { x: 60, y: 4, width: 120, height: 20 } })).toString('base64'));
+    return data;
+  };
+  // The portrait's own green-blue, dark.
+  await expect.poll(async () => { const [r, g, b] = await colour(); return g > r + 25 && b > r + 25 && g < 140; }).toBe(true);
+  const first = await colour();
+  const other = async () => { const now = await colour(); return Math.max(...now.map((v, i) => Math.abs(v - first[i]))); };
+  await dock(page, 3).click();
+  await expect.poll(other).toBeGreaterThan(20);
+  await dock(page, 0).click();
+  await expect.poll(other).toBeLessThan(4);
 });
 
 test('the pills of Explore and the username pill are under the status bar', async ({ page }) => {
@@ -104,6 +129,7 @@ test("the last thing in the drawers is above the navigation bar", async ({ page 
 test('with no bars (the web page, or installed from Chrome) nothing moves', async ({ page }) => {
   await open(page, false);
   expect(await top(openMenu(page))).toBeLessThan(20);
+  await expect(page.locator('[data-status-light]')).toHaveCount(0);
   const box = page.locator('div[class*="z-[66]"]').first();
   expect((await box.boundingBox())!.height).toBe(56);
   expect(await bottom(box)).toBe(height(page));
