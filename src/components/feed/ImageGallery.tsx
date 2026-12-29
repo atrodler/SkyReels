@@ -1,6 +1,9 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { SWIPE_SLOP_PX } from '../../config';
 import { feedImageSrc } from '../../utils/imageSize';
+import { FullBox, type FullScreen } from './FullBox';
+import { PhotoFrame } from './PhotoFrame';
+import { UNKNOWN_SHAPE } from './postLayout';
 
 /** A thread's dots (design "A", owner 2026-12-15, docs/history/design/round-12-15/thread-pill.png): the post on screen is a
  *  small **blue** pill with its number, so it never looks like a carousel's (white) one. */
@@ -28,7 +31,8 @@ interface ImageGalleryProps {
     ratios?: (number | undefined)[];
     alts?: string[];
     isActive: boolean;
-    isFocused: boolean;
+    /** The phone's full screen: each photo has its own box and light, so they are moved through already in it. */
+    full?: FullScreen;
     onImageLoad?: (e: React.SyntheticEvent<HTMLImageElement>) => void;
     /** The shape (width / height) of the photo on screen, each time it changes: full screen fits its box to it, so
      *  every photo shows whole there, not cut to the first photo's shape (owner 2026-12-15). */
@@ -51,9 +55,18 @@ interface ImageGalleryProps {
     startAtEnd?: boolean;
 }
 
-export const ImageGallery: React.FC<ImageGalleryProps> = React.memo(({ images, thumbs, ratios, alts, isActive, isFocused, onImageLoad, onActiveShape, fit = 'cover', counterInHeader = false, passEdges, hideCounter, onIndexChange, stepRef, startAtEnd }) => {
+const SLIDE = 'transform 350ms cubic-bezier(0.32,0.72,0,1)';
+
+export const ImageGallery: React.FC<ImageGalleryProps> = React.memo(({ images, thumbs, ratios, alts, isActive, full, onImageLoad, onActiveShape, fit = 'cover', counterInHeader = false, passEdges, hideCounter, onIndexChange, stepRef, startAtEnd }) => {
     const [activeImageIndex, setActiveImageIndex] = useState(startAtEnd ? Math.max(0, images.length - 1) : 0);
-    const [galleryDragOffset, setGalleryDragOffset] = useState(0);
+    // The finger moves the strip itself: drawing every photo again at each step was heavy (owner 2026-12-29).
+    const stripRef = useRef<HTMLDivElement>(null);
+    const stripAt = (index: number, offset = 0) => `translateX(calc(${-index * (100 / images.length)}% + ${offset}px))`;
+    const drag = (offset: number) => {
+        if (!stripRef.current) return;
+        stripRef.current.style.transition = 'none';
+        stripRef.current.style.transform = stripAt(activeImageIndex, offset);
+    };
     const isDraggingGallery = useRef(false);
     const galleryTouchStartX = useRef(0);
     const galleryTouchStartY = useRef(0);
@@ -92,34 +105,34 @@ export const ImageGallery: React.FC<ImageGalleryProps> = React.memo(({ images, t
                 // At the first / last photo, a swipe outwards belongs to the thread: let the post have it.
                 if (passEdges && ((dx > 0 && activeImageIndex === 0) || (dx < 0 && activeImageIndex === images.length - 1))) {
                     galleryDragX.current = 0;
-                    setGalleryDragOffset(0);
+                    drag(0);
                     return;
                 }
                 galleryDragX.current = dx;
-                setGalleryDragOffset(dx);
+                drag(dx);
                 e.stopPropagation();
             }}
             onTouchEnd={() => {
                 isDraggingGallery.current = false;
                 const threshold = 60;
-                if (galleryDragX.current < -threshold && activeImageIndex < (images.length - 1)) {
-                    setActiveImageIndex(prev => prev + 1);
-                } else if (galleryDragX.current > threshold && activeImageIndex > 0) {
-                    setActiveImageIndex(prev => prev - 1);
-                }
+                const next = galleryDragX.current < -threshold ? Math.min(images.length - 1, activeImageIndex + 1)
+                    : galleryDragX.current > threshold ? Math.max(0, activeImageIndex - 1) : activeImageIndex;
                 galleryDragX.current = 0;
-                setGalleryDragOffset(0);
+                if (stripRef.current) {
+                    stripRef.current.style.transition = SLIDE;
+                    stripRef.current.style.transform = stripAt(next);
+                }
+                setActiveImageIndex(next);
             }}
         >
             {/* Slide strip */}
             <div
+                ref={stripRef}
                 className="flex h-full will-change-transform"
                 style={{
                     width: `${images.length * 100}%`,
-                    // The finger's offset in px as it is (it was divided by the number of photos: the photo lagged behind the
-                    // finger, then jumped to its place on release).
-                    transform: `translateX(calc(${-activeImageIndex * (100 / images.length)}% + ${galleryDragOffset}px))`,
-                    transition: isDraggingGallery.current ? 'none' : 'transform 350ms cubic-bezier(0.32,0.72,0,1)'
+                    transform: stripAt(activeImageIndex),
+                    transition: SLIDE
                 }}
             >
                 {images.map((src, idx) => {
@@ -127,28 +140,29 @@ export const ImageGallery: React.FC<ImageGalleryProps> = React.memo(({ images, t
                     // the other (`.photo-pan`, a transform), only while it is on screen; the others wait at their start.
                     // Each photo is clipped to its own slot, so its hidden sides never show over the next one.
                     const shape = loadedShapes[idx] ?? ratios?.[idx];
-                    const width = fit === 'cover' && shape ? `max(100cqw, calc(100cqh * ${shape}))` : null;
+                    const near = Math.abs(idx - activeImageIndex) <= 1;
+                    const photo = (
+                        <PhotoFrame
+                            src={feedImageSrc(src, thumbs?.[idx], ratios?.[idx], fit)}
+                            alt={alts?.[idx] || `Image ${idx + 1}`}
+                            shape={shape}
+                            fit={fit}
+                            full={full}
+                            pans={isActive && idx === activeImageIndex}
+                            eager={isActive && near}
+                            onLoad={(e) => {
+                                if (idx === 0) onImageLoad?.(e);
+                                const img = e.currentTarget;
+                                if (img.naturalWidth && img.naturalHeight) {
+                                    const r = img.naturalWidth / img.naturalHeight;
+                                    setLoadedShapes((prev) => (prev[idx] === r ? prev : { ...prev, [idx]: r }));
+                                }
+                            }}
+                        />
+                    );
                     return (
-                        <div key={idx} data-gallery-slot className="relative h-full flex-shrink-0 overflow-hidden" style={{ width: `${100 / images.length}%`, containerType: 'size' }}>
-                            <img
-                                src={feedImageSrc(src, thumbs?.[idx], ratios?.[idx], fit as 'cover' | 'contain')}
-                                alt={alts?.[idx] || `Image ${idx + 1}`}
-                                loading={isActive && Math.abs(idx - activeImageIndex) <= 1 ? 'eager' : 'lazy'}
-                                className={width ? 'absolute top-0 h-full max-w-none object-cover pointer-events-none photo-pan' : `block w-full h-full object-${fit} pointer-events-none`}
-                                style={width ? {
-                                    width, left: `calc((100cqw - ${width}) / 2)`,
-                                    ['--pan' as string]: `calc((${width} - 100cqw) / 2)`,
-                                    animationPlayState: isActive && !isFocused && idx === activeImageIndex ? 'running' : 'paused',
-                                } : undefined}
-                                onLoad={(e) => {
-                                    if (idx === 0) onImageLoad?.(e);
-                                    const img = e.currentTarget;
-                                    if (img.naturalWidth && img.naturalHeight) {
-                                        const r = img.naturalWidth / img.naturalHeight;
-                                        setLoadedShapes((prev) => (prev[idx] === r ? prev : { ...prev, [idx]: r }));
-                                    }
-                                }}
-                            />
+                        <div key={idx} data-gallery-slot className="relative h-full flex-shrink-0 overflow-hidden flex items-center justify-center" style={{ width: `${100 / images.length}%`, containerType: 'size' }}>
+                            {full ? <FullBox shape={shape || UNKNOWN_SHAPE} full={full} whole={!!shape}>{photo}</FullBox> : photo}
                         </div>
                     );
                 })}
@@ -159,7 +173,7 @@ export const ImageGallery: React.FC<ImageGalleryProps> = React.memo(({ images, t
             {!hideCounter && <div
                 data-gallery-counter={counterInHeader ? 'header' : 'under-header'}
                 aria-label={`Photo ${activeImageIndex + 1} of ${images.length}`}
-                className={`absolute left-1/2 -translate-x-1/2 z-[1] flex items-center gap-1.5 rounded-full bg-black/45 backdrop-blur-xl border border-white/15 text-white pointer-events-none transition-opacity duration-300 ${counterInHeader ? 'h-7 px-2.5' : 'h-6 px-2.5'} ${isFocused ? 'opacity-0' : 'opacity-100'}`}
+                className={`absolute left-1/2 -translate-x-1/2 z-[1] flex items-center gap-1.5 rounded-full bg-black/45 backdrop-blur-xl border border-white/15 text-white pointer-events-none transition-opacity duration-300 ${counterInHeader ? 'h-7 px-2.5' : 'h-6 px-2.5'} ${full?.on ? 'opacity-0' : 'opacity-100'}`}
                 style={{ top: `calc(${counterInHeader ? 13 : 51}px + var(--sat))` }}
             >
                 <PhotoDots count={images.length} index={activeImageIndex} />

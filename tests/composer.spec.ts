@@ -1,4 +1,4 @@
-import { test, expect, type Locator, type Page } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 import { ALICE, mockBluesky } from './mockBluesky';
 
 // The post composer (dock "+"): round 2 of the owner's design (2026-12-10),
@@ -254,12 +254,15 @@ test('GIFs: picker with categories, posted as a GIF link', async ({ page }) => {
   await expect(picker.getByRole('tab', { name: 'Trending' })).toHaveAttribute('aria-selected', 'true');
   await expect(picker.locator('[data-gif]')).toHaveCount(2);
   // At rest the GIFs start under the header; scrolled, they pass behind its frosted glass, up to the drawer's top.
-  const header = picker.locator('[data-gif-header]'), grid = picker.locator('[data-gif-grid]');
+  const header = picker.locator('[data-gif-header]');
   await expect(header).toHaveCSS('backdrop-filter', /blur/);
-  const top = async (l: Locator) => (await l.boundingBox())!.y;
-  const headerEnd = await header.evaluate((el) => el.getBoundingClientRect().bottom);
-  expect(Math.abs(await top(picker.locator('[data-gif]').first()) - headerEnd - 8)).toBeLessThanOrEqual(1);
-  expect(Math.abs(await top(grid) - await top(header))).toBeLessThanOrEqual(1);
+  // Measured together: the drawer is still coming up.
+  const [gap, above] = await picker.evaluate((el) => {
+    const at = (sel: string) => el.querySelector(sel)!.getBoundingClientRect();
+    return [at('[data-gif]').top - at('[data-gif-header]').bottom, at('[data-gif-grid]').top - at('[data-gif-header]').top];
+  });
+  expect(Math.abs(gap - 8)).toBeLessThanOrEqual(1);
+  expect(Math.abs(above)).toBeLessThanOrEqual(1);
   // The search box is at the top and says it searches KLIPY.
   await expect(picker.getByRole('textbox', { name: 'Search GIFs' })).toHaveAttribute('placeholder', 'Search a GIF from KLIPY');
   await picker.getByRole('tab', { name: 'Happy' }).click();
@@ -481,6 +484,14 @@ test('the emoji drawer has no gap under its header, whatever the size of the let
     first.parentElement!.scrollTop = 200;
     return el.querySelector('[data-emoji-header]')!.getBoundingClientRect().bottom - first.querySelector('h3')!.getBoundingClientRect().top;
   });
+  // Its glass blurs all it covers: behind the emojis there is something solid, or they are seen sharp through it.
+  const floor = await drawer.evaluate((el) => {
+    const solid = el.querySelector('[data-glass-floor]')!;
+    return { alpha: getComputedStyle(solid).backgroundColor, under: solid.getBoundingClientRect().bottom - el.querySelector('[data-emoji-category] h3')!.getBoundingClientRect().bottom, blur: getComputedStyle(el.querySelector('[data-emoji-header]')!).backdropFilter };
+  });
+  expect(floor.alpha).toBe('rgb(18, 18, 18)');
+  expect(floor.under).toBeGreaterThan(-1);
+  expect(floor.blur).toContain('blur');
   for (const size of ['14px', '9px', '22px']) {
     await drawer.locator('input').evaluate((el, size) => { el.style.fontSize = size; }, size);
     await expect.poll(async () => { const px = await overlap(); return px > 0 && px < 3; }, size).toBe(true);

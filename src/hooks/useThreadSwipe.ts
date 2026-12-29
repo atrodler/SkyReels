@@ -6,6 +6,9 @@ import { useStoreSetters } from '../store/useAppStore';
 import { SWIPE_SLOP_PX } from '../config';
 import { STAGE_MOVE_MS, THREAD_SLIDE_MS } from '../components/feed/postLayout';
 
+/** Where the post `dir` places from the one on screen is, with the finger at `x`. */
+export const slideAt = (dir: number, x: number) => dir ? `translateX(calc(${dir * 100}% + ${x}px))` : `translateX(${x}px)`;
+
 /**
  * A thread one person wrote as several posts (owner 2026-12-15): swiping sideways moves through its posts, like a
  * carousel — the text, the media, the counts and the comments are the shown post's. `threadIndex` null = the post
@@ -69,7 +72,7 @@ export function useThreadSwipe({ post, isActive, enabled, containerRef, panRef, 
         }, stage ? STAGE_MOVE_MS : THREAD_SLIDE_MS);
         return true;
     };
-    const threadTouchRef = useRef<{ x: number; y: number; axis: 'x' | 'y' | null; dx: number } | null>(null);
+    const threadTouchRef = useRef<{ x: number; y: number; axis: 'x' | 'y' | null; dx: number; moved?: boolean } | null>(null);
     const threadTouch = thread && thread.posts.length > 1 ? {
         onTouchStart: (e: React.TouchEvent) => {
             // Not from the video's time bar: dragging it moves the time, not the thread.
@@ -87,7 +90,13 @@ export function useThreadSwipe({ post, isActive, enabled, containerRef, panRef, 
             if (t.axis !== 'x') return;
             t.dx = dx;
             // Past the thread's first / last post it only gives a little.
-            setSlide({ x: hasThreadPost(dx < 0 ? 1 : -1) ? dx : dx * 0.25, animate: false });
+            const x = hasThreadPost(dx < 0 ? 1 : -1) ? dx : dx * 0.25;
+            if (!t.moved) { t.moved = true; setSlide({ x, animate: false }); return; }
+            // Then straight on the elements: drawing the whole post again at each step of the finger was heavy
+            // (owner 2026-12-29). Letting go, `setSlide` takes over from where they are.
+            containerRef.current?.querySelectorAll<HTMLElement>('[data-thread-slide], [data-thread-peek]').forEach((el) => {
+                el.style.transform = slideAt(Number(el.dataset.threadPeek ?? 0), x);
+            });
         },
         onTouchEnd: () => {
             const t = threadTouchRef.current;

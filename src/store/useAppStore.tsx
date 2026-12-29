@@ -1,11 +1,11 @@
 import type { SharedFeed } from '../utils/share';
 import { accountLocal } from '../utils/accountStorage';
-import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, ReactNode } from 'react';
+import React, { createContext, useContext, useState, useEffect, useLayoutEffect, useCallback, useMemo, ReactNode } from 'react';
 import { User, Post, Conversation } from '../types';
 import type { ReportTarget } from '../utils/reportReasons';
 
 /** Settings → Hide Text-Only Posts (this app's own setting, kept on the device). */
-import { readDeviceSettings, writeDeviceSettings, type DeviceSettings } from '../utils/deviceSettings';
+import { applyTextScale, readDeviceSettings, writeDeviceSettings, type DeviceSettings } from '../utils/deviceSettings';
 
 /** The app's own settings: this device's (`utils/deviceSettings.ts`) and, per account, hiding text-only posts. */
 export type AppSettings = DeviceSettings & { hideTextOnly: boolean };
@@ -218,6 +218,8 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
       try { hideTextOnly = accountLocal.getItem(HIDE_TEXT_ONLY_STORAGE_KEY) !== '0'; } catch { /* private mode */ }
       return { hideTextOnly, ...readDeviceSettings() };
    });
+
+   useLayoutEffect(() => applyTextScale(settings.textScale), [settings.textScale]);
 
    const updateDeviceSettings = useCallback((changes: Partial<DeviceSettings>) => {
       const next = writeDeviceSettings(changes);

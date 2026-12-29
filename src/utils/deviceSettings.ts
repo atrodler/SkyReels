@@ -36,7 +36,20 @@ export interface DeviceSettings {
     textLineSpacing: TextPostSpacing;
     /** The text posts' background colour (an id of TEXT_BACKGROUNDS in utils/textFonts.ts; unknown = Graphite). */
     textBackground: string;
+    /** The size of the app's letters, in % (Settings → App Text Size, owner 2026-12-29). On top of the phone's own. */
+    textScale: number;
 }
+
+export const TEXT_SCALE = { min: 80, max: 130, step: 5 };
+const textScaleOr100 = (value: unknown) => typeof value === 'number' && value >= TEXT_SCALE.min && value <= TEXT_SCALE.max ? value : 100;
+/** Every letter in the app follows this one CSS variable (scripts/tailwind-v3-compat.ts). A text-only post's words don't: they fit their card. */
+export const applyTextScale = (percent: number) => {
+    const root = document.documentElement.style;
+    if (percent === 100) { root.removeProperty('--text-scale'); root.removeProperty('--text-scale-tight'); return; }
+    root.setProperty('--text-scale', String(percent / 100));
+    // The bars at the top have a fixed height and share it with the menu and the bell (`data-tight-text`, src/index.css).
+    root.setProperty('--text-scale-tight', String(Math.min(percent, 110) / 100));
+};
 
 export type TextPostSize = 'fill' | 'large' | 'medium' | 'small';
 const TEXT_SIZES: TextPostSize[] = ['fill', 'large', 'medium', 'small'];
@@ -72,6 +85,7 @@ const DEFAULT_DEVICE_SETTINGS: DeviceSettings = {
     textSize: 'fill',
     textLineSpacing: 'normal',
     textBackground: 'graphite',
+    textScale: 100,
 };
 
 export const readDeviceSettings = (): DeviceSettings => {
@@ -96,6 +110,7 @@ export const readDeviceSettings = (): DeviceSettings => {
             textSize: TEXT_SIZES.includes(stored.textSize) ? stored.textSize : 'fill',
             textLineSpacing: TEXT_SPACINGS.includes(stored.textLineSpacing) ? stored.textLineSpacing : 'normal',
             textBackground: typeof stored.textBackground === 'string' ? stored.textBackground : 'graphite',
+            textScale: textScaleOr100(stored.textScale),
         };
     } catch {
         return { ...DEFAULT_DEVICE_SETTINGS };

@@ -445,8 +445,9 @@ test('full screen: a carousel box takes the shape of the photo on screen', async
   await touch(cdp, 'touchStart', { x: 150, y: 400 });
   await expect.poll(() => focusOn(page)).toBe(true);
   await page.waitForTimeout(900);
-  const shapeOfBox = () => page.locator('[data-active] [data-gallery-counter]').evaluate((el) => {
-    const box = el.parentElement!.parentElement!.getBoundingClientRect(); // the gallery fills the full screen box
+  // Each photo has its own box and light since 2026-12-29.
+  const shapeOfBox = () => page.locator('[data-active] [data-gallery-slot]').nth(1).locator('[data-aura="border"]').evaluate((el) => {
+    const box = el.getBoundingClientRect();
     return box.width / box.height;
   });
   expect(await shapeOfBox()).toBeCloseTo(900 / 1600, 1);

@@ -50,6 +50,8 @@ const EmojiGrid = React.memo(({ emojis, filled, onPick }: { emojis: Emoji[]; fil
     </div>
 ));
 /** The drawer opens with these many categories; the rest are filled one by one once it is in place. */
+/** A category's name line. */
+const NAME_HEIGHT = 28;
 const FILLED_FIRST = 2, FILL_AFTER_MS = 260, FILL_EVERY_MS = 40, ALL = 99;
 
 const EmojiDrawer: React.FC<EmojiDrawerProps> = ({ isOpen, onClose, onSelectEmoji }) => {
@@ -160,6 +162,9 @@ const EmojiDrawer: React.FC<EmojiDrawerProps> = ({ isOpen, onClose, onSelectEmoj
                 className={`sheet w-full md:max-w-md bg-zinc-900 rounded-t-[35px] border-t border-white/20 shadow-[0_-10px_40px_rgba(0,0,0,0.5),inset_0_1px_0_0_rgba(255,255,255,0.15)] pointer-events-auto relative overflow-hidden transform transition-transform ease-[cubic-bezier(0.32,0.72,0,1)] will-change-transform h-[65dvh] ${isAnimating ? 'translate-y-0' : 'translate-y-full'}`}
                 onClick={(e) => e.stopPropagation()}
             >
+                {/* Solid under the header and the name below it. The drawer itself is see-through, and there a blur only paints
+                    half over what it blurs: the emojis were still seen sharp through the glass (owner 2026-12-29). */}
+                <div aria-hidden data-glass-floor className="absolute top-0 inset-x-0 bg-[#121212] pointer-events-none" style={{ height: headerRoom + NAME_HEIGHT }} />
                 {/* ── Scroll container fills the entire drawer ──────────────────────
                     Emojis scroll from top=0, so the header overlay (below) has real
                     content behind it for backdrop-blur to blur through. pt-[76px]
@@ -197,7 +202,7 @@ const EmojiDrawer: React.FC<EmojiDrawerProps> = ({ isOpen, onClose, onSelectEmoj
                     ref={headerRef}
                     data-emoji-header
                     className="absolute -top-px left-0 right-0 z-20 desk:rounded-t-[28px] border-b border-white/[0.08]"
-                    style={glass('rgba(18,18,18,0.72)', 'blur(28px) saturate(180%)')}
+                    style={glass('rgba(18,18,18,0.6)', 'blur(24px) saturate(180%)')}
                 >
                     {/* Pull Indicator */}
                     <div

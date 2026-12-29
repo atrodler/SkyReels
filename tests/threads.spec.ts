@@ -342,3 +342,54 @@ test("a thread's photo post never blinks when it settles, after a text post", as
   expect(seen.length).toBeGreaterThan(5);
   expect(Math.min(...seen)).toBe(1);
 });
+
+// Owner 2026-12-29: in full screen, sliding to the next photo showed it out of full screen, moved to one side, and
+// played the way in again. Each photo now has its own box and light and comes in as it stays.
+for (const kind of ['thread', 'carousel'] as const) test(`full screen: the next photo of a ${kind} comes in already in full screen, and stays put`, async ({ page }) => {
+  await mockBluesky(page);
+  const shapes: Record<string, [number, number]> = { f1: [900, 1600], f2: [1600, 900], f3: [1000, 1000] };
+  await page.route(/img\.mock\.test\/f\d\.svg/, (route) => {
+    const [w, h] = shapes[route.request().url().match(/(f\d)\.svg/)![1]];
+    return route.fulfill({ headers: CORS, contentType: 'image/svg+xml', body: `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="${w}" height="${h}" fill="#3a6"/></svg>` });
+  });
+  const photos = (...ids: string[]) => ({ $type: 'app.bsky.embed.images#view', images: ids.map((id) => ({ thumb: `https://img.mock.test/${id}.svg`, fullsize: `https://img.mock.test/${id}.svg`, alt: '', aspectRatio: { width: shapes[id][0], height: shapes[id][1] } })) });
+  const thread = kind === 'thread';
+  const A = view(BOB, 'portrait', 'First of all.', null, { likes: 1, replies: thread ? 1 : 0, reposts: 0 }, 30, thread ? photos('f1') : photos('f1', 'f2', 'f3'));
+  const B = view(BOB, 't2', 'Then this.', ROOT, { likes: 1, replies: 0, reposts: 0 }, 29, photos('f2'));
+  await page.route(/app\.bsky\.feed\.(getTimeline|getFeed)\b/, (route) => route.fulfill(json({ feed: [{ post: A }] })));
+  await page.route(/app\.bsky\.feed\.getPostThread/, (route) => route.fulfill(json({ thread: node(A, thread ? [node(B)] : []) })));
+  await page.goto('/');
+  await expect(active(page).locator(thread ? '[data-thread-dots]' : '[data-gallery-counter]')).toBeVisible();
+  await page.waitForTimeout(800);
+  const cdp = await page.context().newCDPSession(page);
+  const finger = (type: 'touchStart' | 'touchMove' | 'touchEnd', x?: number) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: x === undefined ? [] : [{ x, y: 400 }] });
+  await finger('touchStart', 150);
+  await page.waitForTimeout(3300); // held 3 s: locked
+  await finger('touchEnd');
+  // Every frame: where the wide photo and its light are, measured from each other and from their own place.
+  await page.evaluate(() => {
+    const frames: number[][] = [];
+    (window as any).__frames = frames;
+    const look = () => {
+      const img = [...document.querySelectorAll<HTMLImageElement>('[data-active] img[src*="f2.svg"]')].find((el) => el.getBoundingClientRect().right > 1 && el.getBoundingClientRect().left < innerWidth - 1);
+      const light = img?.closest('[data-gallery-slot], [data-thread-slide], [data-thread-peek]')?.querySelector('[data-aura="border"]');
+      if (img && light) { const p = img.getBoundingClientRect(), l = light.getBoundingClientRect(); frames.push([p.left - l.left, p.top - l.top, p.width - l.width, p.height - l.height, p.width]); }
+      requestAnimationFrame(look);
+    };
+    look();
+  });
+  await finger('touchStart', 330);
+  for (const x of [300, 260, 210, 150, 110]) { await finger('touchMove', x); await page.waitForTimeout(30); }
+  await finger('touchEnd');
+  await page.waitForTimeout(900);
+  const frames: number[][] = await page.evaluate(() => (window as any).__frames);
+  expect(frames.length).toBeGreaterThan(5);
+  for (const [x, y, w, h, width] of frames) {
+    for (const off of [x, y, w, h]) expect(Math.abs(off)).toBeLessThan(1.5);
+    expect(Math.abs(width - frames[0][4])).toBeLessThan(1);
+  }
+  // And it ends in the middle of the screen, whole.
+  const box = (await active(page).locator('[data-thread-slide] img[src*="f2.svg"]').boundingBox())!;
+  expect(Math.abs(box.x + box.width / 2 - page.viewportSize()!.width / 2)).toBeLessThan(1);
+  expect(Math.abs(box.width / box.height - 1600 / 900)).toBeLessThan(0.02);
+});

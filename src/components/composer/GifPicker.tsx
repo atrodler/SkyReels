@@ -77,6 +77,8 @@ const GifPicker: React.FC<{ onPick: (gif: Gif) => void }> = ({ onPick }) => {
 
     return (
         <>
+            {/* Solid under the header, so its glass blurs all it covers (same as the emoji drawer's, owner 2026-12-29). */}
+            <div aria-hidden data-glass-floor className="absolute top-0 inset-x-0 rounded-t-[inherit] bg-[#121212] pointer-events-none" style={{ height: headerRoom }} />
             <div ref={headerRef} data-gif-header
                 className="absolute top-0 inset-x-0 z-20 pt-7 desk:pt-3.5 pb-2.5 rounded-t-[35px] desk:rounded-t-[27px] border-b border-white/[0.08]"
                 style={{ backgroundColor: 'rgba(18,18,18,0.66)', backdropFilter: GLASS, WebkitBackdropFilter: GLASS }}>

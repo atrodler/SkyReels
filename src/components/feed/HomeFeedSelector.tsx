@@ -168,7 +168,7 @@ const HomeFeedSelector: React.FC<HomeFeedSelectorProps> = ({
     }, [showFollowingSortMenu, showForYouMenu, showStoriesMenu]);
 
     return (
-    <div className={`relative z-10 h-[40px] flex items-center bg-black/60 backdrop-blur-3xl border border-white/20 rounded-full p-1 shadow-2xl mx-auto transition-all duration-300 gap-1 ${isDrawerOpen ? OUT_OF_FOCUS_CLASS : 'pointer-events-auto'}`}>
+    <div data-tight-text className={`relative z-10 h-[40px] flex items-center bg-black/60 backdrop-blur-3xl border border-white/20 rounded-full p-1 shadow-2xl mx-auto transition-all duration-300 gap-1 ${isDrawerOpen ? OUT_OF_FOCUS_CLASS : 'pointer-events-auto'}`}>
         <div className="relative h-full flex items-center" ref={followingMenuRef}>
             <button onClick={() => {
                 if (activeFeedType === 'FOLLOWING') onFollowingSortMenuChange(!showFollowingSortMenu);

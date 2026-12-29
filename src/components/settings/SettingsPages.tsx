@@ -14,7 +14,7 @@ import {
     setInterests, setBirthDate,
     fetchAccountStatus, requestEmailCode, setEmailTwoFactor, requestEmailConfirmation, confirmEmail, type AccountStatus,
 } from '../../services/preferences';
-import { LANGUAGES, type DeviceSettings, type TextPostStyle } from '../../utils/deviceSettings';
+import { LANGUAGES, TEXT_SCALE, type DeviceSettings, type TextPostStyle } from '../../utils/deviceSettings';
 import { TEXT_FONTS, TEXT_BACKGROUNDS, textBackgroundFor, textFontFor, textInkFor, previewTextFonts } from '../../utils/textFonts';
 
 /** The lists you mute or block (Settings → Moderation Lists). */
@@ -502,6 +502,42 @@ export const TwoFactorPage: React.FC<{ toast: Toast }> = ({ toast }) => {
 
 /** The fonts of the chosen text post style (owner 2026-12-15): sans for Sans, serif for Serif, mono for Mono,
  *  each name written in its own font. */
+/** App Text Size (owner 2026-12-29): a slider with a sample that follows it; the app itself changes on letting go, or
+ *  the slider would move away from under the finger. */
+export const TextScalePage: React.FC<{ settings: Partial<DeviceSettings>; onChange: (changes: Partial<DeviceSettings>) => void }> = ({ settings, onChange }) => {
+    const saved = settings.textScale ?? 100;
+    const [percent, setPercent] = useState(saved);
+    useEffect(() => setPercent(saved), [saved]);
+    const save = () => { if (percent !== saved) onChange({ textScale: percent }); };
+    return (
+        <>
+            <Section title="Sample" icon="Eye">
+                <div data-text-scale-sample className="px-3.5 py-3 h-[150px] flex flex-col justify-center gap-1.5 overflow-hidden" style={{ ['--text-scale' as string]: percent / 100 }}>
+                    <span className="text-[14px] font-bold leading-tight text-white">Names and titles</span>
+                    <span className="text-[13px] leading-snug text-gray-200">Captions, comments and messages look like this, line after line.</span>
+                    <span className="text-[11px] leading-tight text-gray-500">Times, counts and small details</span>
+                </div>
+            </Section>
+            <Section title="Size" icon="ALargeSmall">
+                <div className="px-3.5 pt-3 pb-3.5" style={{ ['--text-scale' as string]: 1 }}>
+                    <div className="flex items-center justify-between h-7">
+                        <span data-text-scale className="text-[13px] font-bold text-white tabular-nums">{percent} %</span>
+                        <button onClick={() => onChange({ textScale: 100 })} disabled={saved === 100} className="no-drag h-7 px-3 rounded-full bg-white/10 text-[11.5px] font-bold text-white transition-opacity disabled:opacity-0">Back to 100 %</button>
+                    </div>
+                    <div className="no-drag mt-2 flex items-center gap-3 text-gray-300" data-no-sheet-drag data-no-tab-swipe>
+                        <span aria-hidden className="text-[12px] font-bold">A</span>
+                        <input type="range" aria-label="App text size" aria-valuetext={`${percent} %`} {...TEXT_SCALE} value={percent}
+                            onChange={(e) => setPercent(Number(e.target.value))} onPointerUp={save} onTouchEnd={save} onKeyUp={save} onBlur={save}
+                            className="flex-1 min-w-0 h-8 accent-blue-500" />
+                        <span aria-hidden className="text-[20px] font-bold leading-none">A</span>
+                    </div>
+                </div>
+            </Section>
+            <Note>For every word in the app, on top of the size set in your phone. The words of text-only posts have their own size in Text Posts Style. Stored on this device.</Note>
+        </>
+    );
+};
+
 export const TextFontPage: React.FC<{ settings: Partial<DeviceSettings>; onChange: (changes: Partial<DeviceSettings>) => void }> = ({ settings, onChange }) => {
     const style: TextPostStyle = settings.textStyle ?? 'sans';
     const current = textFontFor(style, settings.textFonts?.[style]);

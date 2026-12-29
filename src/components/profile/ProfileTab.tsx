@@ -628,7 +628,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
                 {...pullHandlers}
             >
                 {/* Header Toolbar */}
-                <div data-profile-bar data-glass={barIsGlass || undefined} className={`flex items-start justify-between px-3 pt-[calc(7px+var(--sat))] sticky top-0 z-[160] h-[calc(52px+var(--sat))] transition-colors duration-300 ${barIsGlass ? 'bg-[#050505]/[0.88] backdrop-blur-xl' : 'bg-transparent'} ${isFocusLocked ? 'opacity-0 pointer-events-none' : `opacity-100 pointer-events-auto ${barIsGlass ? '' : 'desk:pointer-events-none'}`}`}>
+                <div data-profile-bar data-tight-text data-glass={barIsGlass || undefined} className={`flex items-start justify-between px-3 pt-[calc(7px+var(--sat))] sticky top-0 z-[160] h-[calc(52px+var(--sat))] transition-colors duration-300 ${barIsGlass ? 'bg-[#050505]/[0.88] backdrop-blur-xl' : 'bg-transparent'} ${isFocusLocked ? 'opacity-0 pointer-events-none' : `opacity-100 pointer-events-auto ${barIsGlass ? '' : 'desk:pointer-events-none'}`}`}>
                     <div aria-hidden data-bar-glow className={`absolute inset-0 overflow-hidden -z-10 pointer-events-none transition-opacity duration-300 ${barIsGlass ? 'opacity-[0.28]' : 'opacity-0'}`}>
                         {/* The glow's own height, so the strip shows its top part as it is (the patches are placed in % of it). */}
                         {!banner && <ProfileGlow glow={glow} height={glowHeight} strip />}

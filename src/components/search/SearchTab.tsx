@@ -879,7 +879,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                             tabs={SUB_TABS.map((tab) => ({ id: tab, label: tab[0] + tab.slice(1).toLowerCase(), icon: tab === 'EXPLORE' ? Icons.Compass : tab === 'FEEDS' ? Icons.Grid : tab === 'TRENDS' ? Icons.TrendingUp : Icons.Users }))} />
                     </div>
                 )}
-                <div className={`pointer-events-auto relative z-10 h-[40px] flex items-center bg-black/60 backdrop-blur-3xl border border-white/20 rounded-full shadow-2xl transition-all duration-300 ${desktop ? 'flex-1 min-w-0 px-2' : `mx-auto ${isSearchMode ? 'w-full px-2' : 'p-1 gap-1'}`}`}>
+                <div data-tight-text className={`pointer-events-auto relative z-10 h-[40px] flex items-center bg-black/60 backdrop-blur-3xl border border-white/20 rounded-full shadow-2xl transition-all duration-300 ${desktop ? 'flex-1 min-w-0 px-2' : `mx-auto ${isSearchMode ? 'w-full px-2' : 'p-1 gap-1'}`}`}>
 
                     {isSearchMode || desktop ? (
                         <div className="flex items-center w-full h-full">

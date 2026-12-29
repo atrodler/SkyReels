@@ -29,6 +29,10 @@ Moderation (labels, adult content, muted words, hidden posts, muted/blocked acco
 
 Following feed options (`feedViewPrefs.home`) use `post.feedReply`/`repostedBy`/`quotedPost`. Reply order → `sortThreadReplies` (`getPostComments`). Hide badges → `UserHandle`. Who can reply / allow quotes → a threadgate/postgate record written after each new top-level post (`createPost`).
 
+## App Text Size
+
+Owner 2026-12-29: the Android app follows the phone's own size of letters, and this is on top of it. Content & Display → **App Text Size** (first row) opens a page with a sample and a slider, 80 % to 130 % in steps of 5; the sample follows the finger and the app changes on letting go (or the slider would move from under it); "Back to 100 %" undoes it. Device setting `textScale`. Every size of letters in the app is `calc(N px * var(--text-scale, 1))`, written by `scripts/tailwind-v3-compat.ts` from the usual classes (`text-[13px]`, `leading-5`), so a new class needs nothing. `applyTextScale` sets the variable on `<html>`. The bars at the top (`data-tight-text`: feed pill, Explore's tabs, the profile's bar) stop at 110 %, or they would run into the menu and the bell. The words of text-only posts don't follow it (they fit their card).
+
 ## Choice rows and pages
 
 Choice rows open a segmented box under the header (design "L1", 2026-12-04): every option shows its icon, the chosen one grows and adds its short name, and a line below explains it; each `Option` needs `label` (pill + accessible name), `short`, `icon`, `caption`. Picking keeps it open; tapping the header closes it. A choice with `alwaysOpen` is shown open, without chevron or pill, and its header does nothing (the **Text Posts Style** page, owner 2026-12-15, names shortened 2026-12-20: Style, Text Size, Text Alignment and Line Spacing open, Text Font a row to its own list; after a change there Settings reopens on that page until the user goes back to the main list — `resumeTextPage` in `SettingsDrawer.tsx`, `docs/specs/feed.md` *Text-only posts*).
@@ -96,6 +100,7 @@ What the automated tests check for this part of the app, one line per test (`tes
 - "Show more / less like this" answers with a face at the top, then the menu closes
 - A birthday survives the app being reloaded (dates kept in the saved cache)
 - The video behind Settings stays paused while it is open, and plays again when it closes
+- App Text Size: the slider shows a sample, changes every letter on letting go and is remembered
 
 **`settingsaccount.spec.ts`**
 

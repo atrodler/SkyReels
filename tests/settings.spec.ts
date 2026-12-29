@@ -19,7 +19,7 @@ const openSettings = async (page: Page) => {
   await page.waitForTimeout(500); // opening slide
 };
 
-const settings = (page: Page) => page.getByRole('dialog', { name: /Settings|In-app Notifications|Content Filters|Muted Words|Hidden Posts|Internal App State|Moderation|Muted Accounts|Blocked Accounts|Post Subscriptions|Push Notifications|Interests|Languages|Birthday|Two-Factor/ });
+const settings = (page: Page) => page.getByRole('dialog', { name: /Settings|In-app Notifications|Content Filters|Muted Words|Hidden Posts|Internal App State|Moderation|Muted Accounts|Blocked Accounts|Post Subscriptions|Push Notifications|Interests|Languages|Birthday|Two-Factor|App Text Size/ });
 const row = (page: Page, label: string) => settings(page).getByRole('button', { name: new RegExp(`^${label}`) });
 
 const pref = (state: MockState, type: string) => state.preferences.find((p) => p.$type === `app.bsky.actor.defs#${type}`);
@@ -563,4 +563,34 @@ test('the video behind Settings stays paused while it is open, and plays again w
   await expect(post).toHaveAttribute('data-paused', 'true');
   await page.goBack();
   await expect(post).not.toHaveAttribute('data-paused');
+});
+
+// Owner 2026-12-29: the Android app follows the phone's own size of letters; this one is on top of it.
+test('App Text Size: the slider shows a sample, changes every letter on letting go and is remembered', async ({ page }) => {
+  await openApp(page);
+  const caption = page.getByText('A portrait photo with a caption').first();
+  const size = () => caption.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+  const before = await size();
+  await openSettings(page);
+  await row(page, 'App Text Size').click();
+  const slider = settings(page).getByRole('slider', { name: 'App text size' });
+  await expect(slider).toHaveValue('100');
+  await page.waitForTimeout(700); // the page comes in from below
+  const box = (await slider.boundingBox())!;
+  const sample = settings(page).locator('[data-text-scale-sample] span').first();
+  const cdp = await page.context().newCDPSession(page);
+  const finger = (type: 'touchStart' | 'touchMove' | 'touchEnd', part?: number) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: part === undefined ? [] : [{ x: box.x + box.width * part, y: box.y + box.height / 2 }] });
+  await finger('touchStart', 0.4);
+  for (const part of [0.5, 0.6, 0.75, 0.9, 0.99]) { await finger('touchMove', part); await page.waitForTimeout(30); }
+  // Only the sample until letting go: the slider stays under the finger.
+  await expect(sample).toHaveCSS('font-size', '18.2px');
+  expect(await size()).toBe(before);
+  await finger('touchEnd');
+  await expect.poll(size).toBeCloseTo(before * 1.3, 1);
+  await page.reload();
+  await expect.poll(size).toBeCloseTo(before * 1.3, 1);
+  await openSettings(page);
+  await row(page, 'App Text Size').click();
+  await settings(page).getByRole('button', { name: 'Back to 100 %' }).click();
+  await expect.poll(size).toBe(before);
 });

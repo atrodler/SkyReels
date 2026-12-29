@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useRef } from 'react';
 import { Icons } from '../../constants';
 import { useDesktop } from '../../utils/desktop';
 import { VolumeButton } from '../desktop/VolumeButton';
@@ -27,6 +27,8 @@ const drawColours = (canvas: HTMLCanvasElement | null) => {
     pen.fillStyle = wheel;
     pen.fillRect(0, 0, canvas.width, canvas.height);
 };
+/** One turn of the colours (`--animate-plasma-swirl`, src/index.css). */
+const SWIRL_MS = 5000;
 const fade = (side: string) => `linear-gradient(to ${side}, transparent, #000 56px, #000 calc(100% - 56px), transparent)`;
 const SOFT_EDGES = { maskImage: `${fade('right')}, ${fade('bottom')}`, maskComposite: 'intersect' } as React.CSSProperties;
 
@@ -36,9 +38,14 @@ const SOFT_EDGES = { maskImage: `${fade('right')}, ${fade('bottom')}`, maskCompo
  *  too much for a phone's graphics memory, so the photo itself flickered (owner, Android app). */
 export const FocusAura: React.FC<{ kind: 'behind' | 'border'; style: React.CSSProperties; transition: string; isFocused: boolean }> = ({ kind, style, transition, isFocused }) => {
     const across = Math.ceil(Math.hypot(parseFloat(String(style.width)) || 0, parseFloat(String(style.height)) || 0));
+    // Every light turns in step with the others (`animation-delay` from one clock), started again each time full screen
+    // opens: moving through a carousel or a thread, the next one's colours go on where this one's were.
+    const start = useRef({ on: false, turn: 0, delay: 0 });
+    if (start.current.on !== isFocused) start.current = isFocused ? { on: true, turn: start.current.turn + 1, delay: performance.now() % SWIRL_MS } : { ...start.current, on: false };
+    const { turn, delay } = start.current;
     const colours = (
         <div className="absolute left-1/2 top-1/2" style={{ width: across, height: across, margin: `${-across / 2}px 0 0 ${-across / 2}px` }}>
-            <canvas ref={drawColours} width={128} height={128} className="block w-full h-full animate-plasma-swirl" style={{ animationPlayState: isFocused ? 'running' : 'paused' }} />
+            {turn > 0 && <canvas key={turn} ref={drawColours} width={128} height={128} className="block w-full h-full animate-plasma-swirl" style={{ animationPlayState: isFocused ? 'running' : 'paused', animationDelay: `${-delay}ms` }} />}
         </div>
     );
     return (

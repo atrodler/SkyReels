@@ -3,6 +3,14 @@ import { Post } from '../../types';
 export const FOCUS_EASE = 'cubic-bezier(0.32, 0.72, 0, 1)';
 /** Going into full screen and back (600 until 2026-12-29, owner: it felt slow). */
 export const FOCUS_MS = 420;
+/** The box of a picture of this shape (width / height) in the phone's full screen: all of it, 12 px from the edges. */
+export const fullBox = (shape: number, screen: { width: number; height: number }) => {
+    const maxW = Math.max(0, screen.width - 24), maxH = Math.max(0, screen.height - 24);
+    const w = Math.min(maxW, maxH * shape);
+    return { w, h: w / shape };
+};
+/** A text post's shape in full screen, and a picture's or video's until its own is known. */
+export const TEXT_SHAPE = 0.8, UNKNOWN_SHAPE = 9 / 16;
 /** How long a thread's post takes to slide into place after the finger lets go. */
 export const THREAD_SLIDE_MS = 300;
 /** Big screens: that slide, and the post's box taking the next one's shape with it (`.post-morph`, src/index.css). */

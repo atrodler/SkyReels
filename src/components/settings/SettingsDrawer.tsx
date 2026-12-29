@@ -22,7 +22,7 @@ import { picturesOf, type RawEmbed, type RawPostRecord } from '../../services/ma
 import { SettingRow, Section, Note, REPLY_AUDIENCE_OPTIONS, type Option, type SettingItem } from './SettingsParts';
 import {
     type SaveFn, LabelersPage, MutedAccountsPage, BlockedAccountsPage, ModerationListsPage, SubscriptionsPage,
-    PushPage, InterestsPage, LanguagesPage, TextFontPage, TextBackgroundSection, BirthdayPage, TwoFactorPage,
+    PushPage, InterestsPage, LanguagesPage, TextScalePage, TextFontPage, TextBackgroundSection, BirthdayPage, TwoFactorPage,
 } from './SettingsPages';
 import { textFontFor } from '../../utils/textFonts';
 import { languageName, type DeviceSettings, type TextPostStyle, type TextPostAlign, type TextPostSize, type TextPostSpacing } from '../../utils/deviceSettings';
@@ -56,7 +56,7 @@ interface SettingsDrawerProps {
 
 interface SettingSection { id: string; title: string; icon: string; items: SettingItem[] }
 
-type Page = 'main' | 'labels' | 'labelers' | 'mutedWords' | 'hiddenPosts' | 'mutedAccounts' | 'blockedAccounts' | 'modLists' | 'subscriptions' | 'push' | 'inApp' | 'interests' | 'languages' | 'textPosts' | 'textFont' | 'birthday' | 'twoFactor' | 'appState'
+type Page = 'main' | 'labels' | 'labelers' | 'mutedWords' | 'hiddenPosts' | 'mutedAccounts' | 'blockedAccounts' | 'modLists' | 'subscriptions' | 'push' | 'inApp' | 'interests' | 'languages' | 'textScale' | 'textPosts' | 'textFont' | 'birthday' | 'twoFactor' | 'appState'
     | 'handle' | 'email' | 'password' | 'appPasswords' | 'deactivate' | 'deleteAccount' | 'chatData';
 /** Big screens' header buttons, like the Library's. */
 const ROUND = 'no-drag w-9 h-9 flex-shrink-0 rounded-full bg-white/5 border border-white/10 flex items-center justify-center text-zinc-300 hover:text-white hover:bg-white/10 active:scale-90 transition-all';
@@ -74,6 +74,7 @@ const PAGE_TITLES: Record<Page, string> = {
     interests: 'Interests',
     languages: 'Languages',
     inApp: 'In-app Notifications',
+    textScale: 'App Text Size',
     textPosts: 'Text Posts Style',
     textFont: 'Text Font',
     birthday: 'Birthday',
@@ -743,6 +744,7 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
             },
             {
                 id: 'display', title: 'Content & Display', icon: 'Layout', items: [
+                    { id: 'textScale', label: 'App Text Size', icon: 'ALargeSmall', kind: 'page', description: `${settings.textScale ?? 100} % of the normal size`, onSelect: () => setSettingsPage('textScale') },
                     {
                         id: 'threadSort', label: 'Reply Order', icon: 'ArrowDown', kind: 'choice', options: THREAD_SORT_OPTIONS, loading,
                         value: prefs?.threadViewPrefs?.sort ?? 'hotness', description: 'In the comments of a post',
@@ -894,6 +896,7 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
                     )}
                     {page === 'interests' && <InterestsPage prefs={prefs} save={save} />}
                     {page === 'languages' && <LanguagesPage settings={settings} onChange={updateDevice} />}
+                    {page === 'textScale' && <TextScalePage settings={settings} onChange={updateDevice} />}
                     {page === 'textPosts' && (
                         <>
                             <Section title="Text-only posts" icon="Type">

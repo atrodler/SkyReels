@@ -13,16 +13,17 @@ import { useReadPostsAhead } from '../../hooks/useQueries';
 import { hasViews, useShowsViews } from '../../hooks/usePreferences';
 import { usePostEngagement } from '../../hooks/usePostEngagement';
 import { usePostPress } from '../../hooks/usePostPress';
-import { useThreadSwipe } from '../../hooks/useThreadSwipe';
+import { slideAt, useThreadSwipe } from '../../hooks/useThreadSwipe';
 import { useVideoScrub } from '../../hooks/useVideoScrub';
 import { hapticLight } from '../../services/capacitor';
 import { recordView, HISTORY_SEEN_MS } from '../../utils/viewHistory';
 import { feedImageSrc } from '../../utils/imageSize';
 import TextPostCard from './TextPostCard';
 import { loadedSrcs, rememberPhoto, srcShapes } from './photoMemory';
-import { PeekPhoto } from './PeekPhoto';
+import { PhotoFrame } from './PhotoFrame';
+import { FullBox, type FullScreen } from './FullBox';
 import { TextBox } from '../desktop/TextBox';
-import { FOCUS_EASE, FOCUS_MS, STAGE_MOVE_MS, THREAD_SLIDE_MS, TEXT_POST_BOTTOM, VIEWS_ROOM, quoteRoom, quotesWordsOnly } from './postLayout';
+import { FOCUS_EASE, FOCUS_MS, fullBox, TEXT_SHAPE, UNKNOWN_SHAPE, STAGE_MOVE_MS, THREAD_SLIDE_MS, TEXT_POST_BOTTOM, VIEWS_ROOM, quoteRoom, quotesWordsOnly } from './postLayout';
 import { PostInfo } from './PostInfo';
 import { useAppActions } from '../../store/appContext';
 import { RepostConfirm } from './RepostConfirm';
@@ -30,7 +31,7 @@ import { FeedbackFace, FACE_MS, pickFace, type Feedback } from './FeedbackFace';
 import { askFeedFor, feedTakesFeedback } from '../../services/feedFeedback';
 import { notify } from '../../services/notices';
 import { VideoTimeBar } from './VideoTimeBar';
-import { SwipeHint, FocusAura, ThreadPill, ContentWarningCover, HeartBurst, PausedControls } from './PostOverlays';
+import { SwipeHint, ThreadPill, ContentWarningCover, HeartBurst, PausedControls } from './PostOverlays';
 
 /** Big screens: a text post's card, and the widest it gets. */
 const TEXT_CARD_SHAPE = 1.6, TEXT_CARD_WIDTH = 1080;
@@ -413,29 +414,11 @@ const FeedItem: React.FC<FeedItemProps> = ({
         if (img.naturalWidth && img.naturalHeight) setAspectRatio(img.naturalWidth / img.naturalHeight);
     };
 
-    // Full screen shows the whole photo: the pan glides back to the middle from where it was
-    // (stopping it at once made the photo jump), and starts again from the middle afterwards.
-    const wasFocusedRef = useRef(false);
+    /** Going in or out of full screen now, on this same post (`FullScreen.moves`). */
     const focusedNow = isHolding || isFocusLocked;
-    useLayoutEffect(() => {
-        const img = panRef.current;
-        const was = wasFocusedRef.current;
-        wasFocusedRef.current = focusedNow;
-        if (!img || !img.classList.contains('photo-pan') || was === focusedNow) return;
-        if (focusedNow) {
-            const at = getComputedStyle(img).transform;
-            img.style.animation = 'none';
-            img.style.transition = 'none';
-            img.style.transform = at === 'none' ? '' : at;
-            void img.offsetWidth;
-            img.style.transition = `transform ${FOCUS_MS}ms ${FOCUS_EASE}, opacity 200ms, border-radius 200ms`;
-            img.style.transform = 'translateX(0px)';
-        } else {
-            img.style.transition = '';
-            img.style.transform = '';
-            img.style.animation = 'photo-pan 20s linear -10s infinite alternate';
-        }
-    }, [focusedNow]);
+    const focusMoveRef = useRef({ on: focusedNow, id: activePost?.id, until: 0 });
+    if (focusMoveRef.current.id !== activePost?.id) focusMoveRef.current = { on: focusedNow, id: activePost?.id, until: 0 };
+    else if (focusMoveRef.current.on !== focusedNow) focusMoveRef.current = { on: focusedNow, id: activePost?.id, until: performance.now() + FOCUS_MS + 200 };
 
     // Big screens: what the glow, the comments and the keyboard need of the post on screen (utils/desktop.ts).
     const galleryStepRef = useRef<((dir: 1 | -1) => void) | null>(null);
@@ -504,51 +487,11 @@ const FeedItem: React.FC<FeedItemProps> = ({
     const shouldHideOverlay = hideOverlay || isFocused || isScrubbing;
     const shouldHideControls = hideOverlay || isBoxed || isScrubbing;
 
-    const currentAR = aspectRatio || (isTextOnly ? 0.8 : 9 / 16);
-    /** The post's box in full screen: its whole picture, 12 px from the edges. */
-    const focusSize = () => {
-        const maxW = containerDimensions.width - 24; const maxH = containerDimensions.height - 24;
-        let w = maxW; let h = w / currentAR;
-        if (h > maxH) { h = maxH; w = h * currentAR; }
-        return { w, h };
-    };
-    /** A single photo of a known shape: scaled, its frame is exactly the full screen's box. So nothing changes size and
-     *  the whole move is the phone's graphics chip's; before, the black box followed one step behind (owner 2026-12-29). */
-    const scalesWhole = !activePost.videoUrl && !!activePost.imageUrl && !(activePost.images && activePost.images.length > 1) && !!aspectRatio
-        && containerDimensions.width > 0 && containerDimensions.height > 0;
-    const getContainerStyle = () => {
-        if (!isBoxed || scalesWhole) return { width: '100%', height: '100%' };
-        const { w, h } = focusSize();
-        return { width: `${w}px`, height: `${h}px` };
-    };
-    // Owner 2026-12-13: photos flickered entering and leaving full screen. Layers whose size
-    // changes on every frame are drawn again on every frame, and phones can't keep up. So the
-    // auras keep the full-screen box's size (they only fade), and the photo keeps one size and
-    // is scaled (`photoFrame`): only the black box with rounded corners changes size.
-    // Owner 2026-12-14: the coloured border showed at its final size before the photo got there. Out of full
-    // screen the auras are scaled up to the whole post (a transform, still no redraw), so entering they shrink
-    // with the photo on the same curve, and leaving they grow with it while they fade.
-    const focusBoxStyle = (() => {
-        const { w, h } = focusSize();
-        const W = containerDimensions.width, H = containerDimensions.height;
-        const grow = !isFocused && w > 0 && h > 0 && W > 0 && H > 0 ? ` scale(${W / w}, ${H / h})` : '';
-        return { left: '50%', top: '50%', width: `${w}px`, height: `${h}px`, transform: `translate(-50%, -50%)${grow}` } as React.CSSProperties;
-    })();
-    const photoFrame = (() => {
-        const W = containerDimensions.width, H = containerDimensions.height;
-        if (!W || !H) return null;
-        const cover = fit === 'cover';
-        const wide = currentAR > W / H;
-        // The photo at its own shape: covering the post (cut on the sides or top/bottom) or inside it.
-        // Sized by CSS against the post (`container-type: size` on it), so it is right before any measuring.
-        // Shape not known yet: the whole post, like a plain photo.
-        if (!aspectRatio) return { width: '100cqw', height: '100cqh', ratio: undefined, scale: 1, pan: '0px', pans: false };
-        const width = `${cover ? 'max' : 'min'}(100cqw, calc(100cqh * ${currentAR}))`;
-        const pw = cover ? (wide ? H * currentAR : W) : (wide ? W : H * currentAR);
-        return { width, height: undefined, ratio: `${currentAR}`, scale: focusSize().w / pw, pan: cover ? `calc((${width} - 100cqw) / 2)` : '0px', pans: cover };
-    })();
-
-    const focusTransition = `all ${FOCUS_MS}ms ${FOCUS_EASE}`;
+    const currentAR = aspectRatio || (isTextOnly ? TEXT_SHAPE : UNKNOWN_SHAPE);
+    const full: FullScreen = { screen: containerDimensions, on: isBoxed, moves: performance.now() < focusMoveRef.current.until };
+    /** Full screen around a middle (phones; FullBox.tsx). Owner 2026-12-13: photos flickered going in and out, because
+     *  phones can't keep up with layers that change size on every frame; so a photo of a known shape is only scaled. */
+    const boxed = (middle: React.ReactNode, shape: number, whole: boolean) => desktop ? middle : <FullBox shape={shape} full={full} whole={whole}>{middle}</FullBox>;
 
     // Big screens: the card has its photo's or video's own shape; a text post is always wide, also in a thread (owner
     // 2026-12-26: it reads better). The author and words are always over it (owner 2026-12-25), so it never gets too
@@ -576,7 +519,7 @@ const FeedItem: React.FC<FeedItemProps> = ({
             width={width}
             height={height}
             bottom={TEXT_POST_BOTTOM + bottomOffset + quoteRoom(p) + (showsViews && hasViews(p) ? VIEWS_ROOM : 0)}
-            focus={!live || !isFocused ? null : desktop ? { w: width, h: height } : focusSize()}
+            focus={!isFocused || (desktop && !live) ? null : desktop ? { w: width, h: height } : fullBox(live ? currentAR : TEXT_SHAPE, containerDimensions)}
             onHandleClick={live ? handleInTextHandleClick : undefined}
             onTagClick={live ? handleInTextTagClick : undefined}
         />
@@ -587,28 +530,25 @@ const FeedItem: React.FC<FeedItemProps> = ({
     // showed see-through patches (owner 2026-12-16).
     const sliding = slide.x !== 0 || slide.animate || !!slide.ready;
     /** Where the post `dir` places from this one goes. By parts of the box where it changes width meanwhile. */
-    const slideTo = (dir: number) => slide.to ? `translateX(${(dir - slide.to) * 100}%)` : dir ? `translateX(calc(${dir * 100}% + ${slide.x}px))` : `translateX(${slide.x}px)`;
+    const slideTo = (dir: number) => slide.to ? `translateX(${(dir - slide.to) * 100}%)` : slideAt(dir, slide.x);
     /** A thread's previous / next post beside this one while it slides: only its middle (photo, video's first frame,
      *  or text card), as it will show once it settles — the same picture, so it is already loaded then. */
     const threadPeek = (p: Post, dir: 1 | -1) => {
         const keep = (e: React.SyntheticEvent<HTMLImageElement>) => rememberPhoto(e.currentTarget);
-        if (p.videoUrl) return p.imageUrl ? <img src={p.imageUrl} alt="" className={`block w-full h-full object-${fit}`} /> : <div className="w-full h-full bg-zinc-900" />;
-        if (p.images && p.images.length > 1) {
-            const i = dir === 1 ? 0 : p.images.length - 1;
-            const src = feedImageSrc(p.images[i], p.imageThumbs?.[i], p.imageRatios?.[i], fit);
-            // A carousel's photos start their pan from the beginning.
-            if (fit === 'cover') return <PeekPhoto key={src} src={src} shape={p.imageRatios?.[i]} panMs={0} />;
-            return <img src={src} alt="" className={`block w-full h-full object-${fit}`} onLoad={keep} />;
-        }
-        if (p.imageUrl) {
-            const src = feedImageSrc(p.imageUrl, p.thumbUrl, p.aspectRatio, fit);
-            if (fit === 'cover') return <PeekPhoto key={src} src={src} shape={p.aspectRatio} panMs={panTimesRef.current.get(p.id) ?? 0} />;
-            return <img src={src} alt="" className={`block w-full h-full object-${fit}`} onLoad={keep} />;
-        }
-        return textCard(p, false);
+        if (p.videoUrl) return boxed(p.imageUrl ? <img src={p.imageUrl} alt="" className={`block w-full h-full object-${fit}`} /> : <div className="w-full h-full bg-zinc-900" />, p.aspectRatio || UNKNOWN_SHAPE, false);
+        if (!p.imageUrl) return boxed(textCard(p, false), TEXT_SHAPE, false);
+        // A carousel comes in on its first photo (its last, going back), whose pan starts from the beginning.
+        const many = p.images && p.images.length > 1, i = dir === 1 ? 0 : (p.images?.length ?? 1) - 1;
+        const src = many ? feedImageSrc(p.images![i], p.imageThumbs?.[i], p.imageRatios?.[i], fit) : feedImageSrc(p.imageUrl, p.thumbUrl, p.aspectRatio, fit);
+        const shape = srcShapes.get(src) ?? (many ? p.imageRatios?.[i] : p.aspectRatio);
+        return boxed(
+            <PhotoFrame key={src} src={src} shape={shape} fit={fit} full={desktop ? undefined : full} panMs={many ? 0 : panTimesRef.current.get(p.id) ?? 0} onLoad={keep} />,
+            shape || UNKNOWN_SHAPE, !!shape,
+        );
     };
 
     /** The post's middle: its video, carousel, photo or text card. */
+    const isGallery = !activePost.videoUrl && !!activePost.images && activePost.images.length > 1;
     const media = activePost.videoUrl ? (
         shouldRenderVideo ? (
             <video
@@ -640,7 +580,7 @@ const FeedItem: React.FC<FeedItemProps> = ({
             ratios={activePost.imageRatios}
             alts={activePost.imageAlts}
             isActive={isActive}
-            isFocused={isBoxed}
+            full={desktop ? undefined : full}
             onImageLoad={handleGalleryLoad}
             onActiveShape={setAspectRatio}
             fit={fit}
@@ -651,32 +591,22 @@ const FeedItem: React.FC<FeedItemProps> = ({
             stepRef={galleryStepRef}
             startAtEnd={!!thread && threadFromEnd}
         />
-    ) : activePost.imageUrl && photoFrame ? (
-        <div
-            data-photo-frame
-            className="absolute pointer-events-none will-change-transform"
-            style={{ left: '50%', top: '50%', width: photoFrame.width, height: photoFrame.height, aspectRatio: photoFrame.ratio, transform: `translate(-50%, -50%) scale(${isBoxed ? photoFrame.scale : 1})`, transition: `transform ${FOCUS_MS}ms ${FOCUS_EASE}` }}
-        >
-            <img
-                // Its own element per thread post, so each one has its own pan (carried on from
-                // where it was left, `panTimesRef`), like a carousel's photos.
-                key={activePost.id}
-                ref={panRef}
-                src={photoSrc}
-                alt={activePost.imageAlts?.[0] || `Post by ${activePost.author.displayName}`}
-                loading={isActive || desktop ? "eager" : "lazy"}
-                className={`pointer-events-none block w-full h-full transition-[opacity,border-radius] duration-200 ${photoShown ? 'opacity-100' : 'opacity-0'} object-${fit} ${photoFrame.pans ? 'photo-pan' : ''}`}
-                // The slow pan moves the photo (a transform, not object-position: no redraw per frame).
-                style={{ ['--pan' as string]: photoFrame.pan, borderRadius: isBoxed && scalesWhole ? `${28 / photoFrame.scale}px` : 0, animationPlayState: isActive && !isFocused ? 'running' : 'paused', animationDelay: `${-(panTimesRef.current.get(activePost.id) ?? 0)}ms` }}
-                onLoad={handleImageLoad}
-            />
-        </div>
     ) : activePost.imageUrl ? (
-        <img
+        <PhotoFrame
+            // Its own element per thread post, so each one has its own pan (carried on from
+            // where it was left, `panTimesRef`), like a carousel's photos.
+            key={activePost.id}
+            main
+            imgRef={panRef}
             src={photoSrc}
             alt={activePost.imageAlts?.[0] || `Post by ${activePost.author.displayName}`}
-            loading={isActive ? "eager" : "lazy"}
-            className={`pointer-events-none block w-full h-full transition-opacity duration-200 ${photoShown ? 'opacity-100' : 'opacity-0'} object-${fit}`}
+            shape={aspectRatio}
+            fit={fit}
+            full={desktop ? undefined : full}
+            pans={isActive}
+            panMs={panTimesRef.current.get(activePost.id) ?? 0}
+            shown={photoShown}
+            eager={isActive || desktop}
             onLoad={handleImageLoad}
         />
     ) : textCard(activePost, isActive);
@@ -731,30 +661,21 @@ const FeedItem: React.FC<FeedItemProps> = ({
                 {...pressHandlers}
                 onContextMenu={(e) => e.preventDefault()}
             >
-                <div
-                    className={`relative flex items-center justify-center transition-all overflow-visible will-change-[width,height,transform]`}
-                    style={{ ...getContainerStyle(), transition: focusTransition }}
-                >
-                    {!desktop && <FocusAura kind="behind" style={focusBoxStyle} transition={focusTransition} isFocused={isFocused} />}
-
-                    {/* Content Layer */}
-                    <div className={`relative z-10 overflow-hidden ${scalesWhole ? '' : 'bg-black'} desk:bg-transparent transition-all flex items-center justify-center w-full h-full will-change-transform ${isBoxed && !scalesWhole ? 'rounded-[28px]' : 'rounded-none'}`} style={{ transition: focusTransition }}>
-                        {/* A thread's neighbour posts, beside this one while it slides (only their middle). */}
-                        {thread && thread.posts.length > 1 && isActive && ([-1, 1] as const).map((dir) => hasThreadPost(dir) && (
-                            <div key={`${thread.posts[threadAt + dir].id}`} aria-hidden="true" data-thread-peek={dir} className="absolute inset-0 flex items-center justify-center pointer-events-none overflow-hidden"
-                                style={sliding ? { transform: slideTo(dir), transition: slideTransition } : { left: `${dir * 100}%`, right: `${-dir * 100}%` }}>
-                                {threadPeek(thread.posts[threadAt + dir], dir)}
-                            </div>
-                        ))}
-                        {/* Clipped at its edges in a thread (owner 2026-12-16): a photo wider than the screen pans
-                            inside it, and while sliding to the next post the rest of it showed, moving on its own. */}
-                        <div data-thread-slide className={`absolute inset-0 flex items-center justify-center ${thread ? 'overflow-hidden' : ''}`} style={thread && sliding ? { transform: slideTo(0), transition: slideTransition } : undefined}
-                            onTransitionEnd={(e) => { if (e.target === e.currentTarget && slide.x === 0 && slide.animate) setSlide({ x: 0, animate: false }); }}>
-                            {media}
+                {/* Nothing here changes size in full screen: each middle has its own box and light (`boxed`). */}
+                <div className="relative z-10 overflow-hidden flex items-center justify-center w-full h-full will-change-transform">
+                    {/* A thread's neighbour posts, beside this one while it slides (only their middle). */}
+                    {thread && thread.posts.length > 1 && isActive && ([-1, 1] as const).map((dir) => hasThreadPost(dir) && (
+                        <div key={`${thread.posts[threadAt + dir].id}`} aria-hidden="true" data-thread-peek={dir} className="absolute inset-0 flex items-center justify-center pointer-events-none overflow-hidden"
+                            style={sliding ? { transform: slideTo(dir), transition: slideTransition } : { left: `${dir * 100}%`, right: `${-dir * 100}%` }}>
+                            {threadPeek(thread.posts[threadAt + dir], dir)}
                         </div>
+                    ))}
+                    {/* Clipped at its edges in a thread (owner 2026-12-16): a photo wider than the screen pans
+                        inside it, and while sliding to the next post the rest of it showed, moving on its own. */}
+                    <div data-thread-slide className={`absolute inset-0 flex items-center justify-center ${thread ? 'overflow-hidden' : ''}`} style={thread && sliding ? { transform: slideTo(0), transition: slideTransition } : undefined}
+                        onTransitionEnd={(e) => { if (e.target === e.currentTarget && slide.x === 0 && slide.animate) setSlide({ x: 0, animate: false }); }}>
+                        {isGallery ? media : boxed(media, currentAR, !!activePost.imageUrl && !activePost.videoUrl && !!aspectRatio)}
                     </div>
-
-                    {!desktop && <FocusAura kind="border" style={focusBoxStyle} transition={focusTransition} isFocused={isFocused} />}
                 </div>
             </div>
 

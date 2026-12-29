@@ -14,6 +14,8 @@
  *   written as v3's plain `rgb(255 255 255 / 0.05)`, the same colour and the same value scripts and tests read.
  * - drop-shadow with two shadows (v3 `drop-shadow`, `-md`, `-lg`, `-xl`): v4 4.3 wraps both in one `drop-shadow()`,
  *   which is invalid; use the per-shadow list it already computes.
+ *
+ * It also makes every size of letters follow `--text-scale` (Settings → App Text Size, src/utils/deviceSettings.ts); 1 = as designed.
  */
 const V3_TRANSFORM =
     'translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) ' +
@@ -74,6 +76,11 @@ export const tailwindV3Compat = () => ({
                 if (decl.parent !== rule) return;
                 if (decl.value.includes('color-mix(')) decl.value = toRgb(decl.value);
                 const { prop, value } = decl;
+                // Settings → App Text Size: every size of letters (and the line heights given in px) times `--text-scale`.
+                if ((prop === 'font-size' && /^(?:[\d.]+px$|var\(--text-)/.test(value)) || (prop === 'line-height' && /px$|--spacing/.test(value))) {
+                    decl.value = `calc(${value} * var(--text-scale, 1))`;
+                    return;
+                }
                 if (prop === 'translate' && value.startsWith('var(--tw-translate-x)')) {
                     decl.replaceWith({ prop: 'transform', value: V3_TRANSFORM, source: decl.source });
                 } else if (prop === 'scale') {
