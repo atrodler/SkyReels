@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Locator, type Page } from '@playwright/test';
 import { ALICE, mockBluesky } from './mockBluesky';
 
 // The post composer (dock "+"): round 2 of the owner's design (2026-12-10),
@@ -253,14 +253,13 @@ test('GIFs: picker with categories, posted as a GIF link', async ({ page }) => {
   const picker = page.locator('[data-composer-panel="gif"]');
   await expect(picker.getByRole('tab', { name: 'Trending' })).toHaveAttribute('aria-selected', 'true');
   await expect(picker.locator('[data-gif]')).toHaveCount(2);
-  // A 10 px space between the categories and the GIFs, outside the scroller (scrolled GIFs never touch them).
-  const gap = await picker.getByRole('tablist').evaluate((tabs) => {
-    const grid = tabs.parentElement!.querySelector('[data-gif-grid]')!;
-    const lastTab = tabs.lastElementChild!.getBoundingClientRect();
-    return { below: grid.getBoundingClientRect().top - lastTab.bottom, gridTop: grid.getBoundingClientRect().top - tabs.getBoundingClientRect().bottom };
-  });
-  expect(gap.below).toBeGreaterThanOrEqual(8);
-  expect(Math.abs(gap.gridTop)).toBeLessThanOrEqual(1);
+  // At rest the GIFs start under the header; scrolled, they pass behind its frosted glass, up to the drawer's top.
+  const header = picker.locator('[data-gif-header]'), grid = picker.locator('[data-gif-grid]');
+  await expect(header).toHaveCSS('backdrop-filter', /blur/);
+  const top = async (l: Locator) => (await l.boundingBox())!.y;
+  const headerEnd = await header.evaluate((el) => el.getBoundingClientRect().bottom);
+  expect(Math.abs(await top(picker.locator('[data-gif]').first()) - headerEnd - 8)).toBeLessThanOrEqual(1);
+  expect(Math.abs(await top(grid) - await top(header))).toBeLessThanOrEqual(1);
   // The search box is at the top and says it searches KLIPY.
   await expect(picker.getByRole('textbox', { name: 'Search GIFs' })).toHaveAttribute('placeholder', 'Search a GIF from KLIPY');
   await picker.getByRole('tab', { name: 'Happy' }).click();

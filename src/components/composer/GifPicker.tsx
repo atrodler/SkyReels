@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Icons } from '../../constants';
 import { fetchGifs, registerGifShare, GIF_CATEGORIES, type Gif } from '../../services/gifs';
 
@@ -9,10 +9,13 @@ const CATEGORY_ICONS: Record<string, React.ElementType> = {
     Excited: Icons.PartyPopper, Hugs: Icons.HeartHandshake, Cats: Icons.Cat,
 };
 
+const GLASS = 'blur(28px) saturate(130%)';
+
 /**
  * The GIF picker (inside a composer SubDrawer): search, categories (Trending
  * + moods, as white round icons), a two-column grid that loads more at the end. KLIPY (owner 2026-12-13: no title; the search box
- * at the top says "Search a GIF from KLIPY"). Used by the post composer and the comments drawer.
+ * at the top says "Search a GIF from KLIPY"). It fills the drawer: the GIFs pass behind the header, frosted glass like the
+ * emoji drawer's, up to the drawer's top (owner 2026-12-29). Used by the post composer and the comments drawer.
  */
 const GifPicker: React.FC<{ onPick: (gif: Gif) => void }> = ({ onPick }) => {
     const [query, setQuery] = useState('');
@@ -23,6 +26,17 @@ const GifPicker: React.FC<{ onPick: (gif: Gif) => void }> = ({ onPick }) => {
     const [error, setError] = useState('');
     const term = query.trim() || (category === 'Trending' ? '' : category);
     const reqRef = useRef(0);
+    const headerRef = useRef<HTMLDivElement>(null);
+    const [headerRoom, setHeaderRoom] = useState(130);
+    useLayoutEffect(() => {
+        const header = headerRef.current;
+        if (!header) return;
+        const measure = () => setHeaderRoom(header.offsetHeight);
+        measure();
+        const sizes = new ResizeObserver(measure);
+        sizes.observe(header);
+        return () => sizes.disconnect();
+    }, []);
 
     const load = async (pos: string) => {
         const req = ++reqRef.current;
@@ -62,17 +76,20 @@ const GifPicker: React.FC<{ onPick: (gif: Gif) => void }> = ({ onPick }) => {
     });
 
     return (
-        <div className="flex flex-col flex-1 min-h-0">
-            <div className="px-3 flex-shrink-0">
+        <>
+            <div ref={headerRef} data-gif-header
+                className="absolute top-0 inset-x-0 z-20 pt-7 desk:pt-3.5 pb-2.5 rounded-t-[35px] desk:rounded-t-[27px] border-b border-white/[0.08]"
+                style={{ backgroundColor: 'rgba(18,18,18,0.66)', backdropFilter: GLASS, WebkitBackdropFilter: GLASS }}>
+            <div className="px-3">
                 <div className="h-10 rounded-full bg-white/[0.07] border border-white/10 flex items-center gap-2 px-3">
-                    <Icons.Search size={15} className="text-zinc-500 flex-shrink-0" />
+                    <Icons.Search size={15} className="text-white/60 flex-shrink-0" />
                     <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search a GIF from KLIPY" aria-label="Search GIFs"
-                        className="flex-1 min-w-0 bg-transparent text-[14px] text-white placeholder:text-zinc-500 focus:outline-none" />
+                        className="flex-1 min-w-0 bg-transparent text-[14px] text-white placeholder:text-white/60 focus:outline-none" />
                     {query && <button onClick={() => setQuery('')} aria-label="Clear search" className="text-zinc-400"><Icons.X size={14} /></button>}
                 </div>
             </div>
             {!query.trim() && (
-                <div className="flex gap-1 px-3 pt-2.5 pb-2.5 overflow-x-auto no-scrollbar flex-shrink-0" role="tablist" aria-label="GIF categories" data-no-sheet-drag>
+                <div className="flex gap-1 px-3 pt-2.5 overflow-x-auto no-scrollbar" role="tablist" aria-label="GIF categories" data-no-sheet-drag>
                     {GIF_CATEGORIES.map((c) => {
                         const Icon = CATEGORY_ICONS[c] ?? Icons.Smile;
                         return (
@@ -84,8 +101,8 @@ const GifPicker: React.FC<{ onPick: (gif: Gif) => void }> = ({ onPick }) => {
                     })}
                 </div>
             )}
-            {/* Scrolled, the GIFs stop 10 px under the categories (owner 2026-12-20): the space is outside the scroller. */}
-            <div className={`flex-1 min-h-0 overflow-y-auto no-scrollbar px-3 ${query.trim() ? 'pt-3' : ''}`} onScroll={onScroll} data-gif-grid>
+            </div>
+            <div className="absolute inset-0 rounded-[inherit] overflow-y-auto no-scrollbar px-3 pb-[calc(16px+var(--sab))]" style={{ paddingTop: headerRoom + 8 }} onScroll={onScroll} data-gif-grid>
                 <div className="flex gap-1.5">
                     {columns.map((col, i) => (
                         <div key={i} className="flex-1 min-w-0 flex flex-col gap-1.5">
@@ -104,7 +121,7 @@ const GifPicker: React.FC<{ onPick: (gif: Gif) => void }> = ({ onPick }) => {
                 {!loading && !error && gifs.length === 0 && <p className="py-6 text-center text-[12px] text-zinc-500">No GIFs found</p>}
                 <p className="text-center text-[10px] font-bold text-zinc-500 tracking-wide py-3">Powered by KLIPY</p>
             </div>
-        </div>
+        </>
     );
 };
 
