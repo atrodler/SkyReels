@@ -1,3 +1,4 @@
+import { SheetGrip } from '../shared/SheetGrip';
 import { isDesktop, useDesktop } from '../../utils/desktop';
 import React, { useState, useEffect, useRef } from 'react';
 import { openTranslation } from '../../utils/translate';
@@ -467,7 +468,7 @@ const ContextMenuDrawer: React.FC<ContextMenuDrawerProps> = ({ isOpen, onClose, 
                 {feedbackFace && <FeedbackFace {...feedbackFace} className="bottom-full mb-6 left-0 right-0" />}
 
                 {/* Handle */}
-                <div className="sheet-grip w-10 h-1 bg-white/20 rounded-full mx-auto mt-3 mb-4 pointer-events-none flex-shrink-0" />
+                <SheetGrip space={32} />
 
                 <div
                     ref={scrollContainerRef}

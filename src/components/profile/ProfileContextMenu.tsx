@@ -1,3 +1,4 @@
+import { SheetGrip } from '../shared/SheetGrip';
 import React, { useState, useEffect, useRef } from 'react';
 import { useOpeningSlide } from '../../hooks/useOpeningSlide';
 import { useSheetDrag } from '../../hooks/useSheetDrag';
@@ -144,7 +145,7 @@ const ProfileContextMenu: React.FC<ProfileContextMenuProps> = ({ isOpen, onClose
                 aria-label="Profile options"
                 className={`sheet w-full md:max-w-md bg-[#0a0a0a]/80 backdrop-blur-3xl saturate-150 rounded-t-[35px] pointer-events-auto border-t border-white/10 shadow-[0_-10px_40px_rgba(0,0,0,0.6)] transform transition-transform duration-[400ms] will-change-transform ease-[cubic-bezier(0.32,0.72,0,1)] ${isAnimating ? 'translate-y-0' : 'translate-y-full'} flex flex-col max-h-[90vh]`}
             >
-                <div className="sheet-grip w-10 h-1 bg-white/20 rounded-full mx-auto mt-3 mb-2 pointer-events-none flex-shrink-0" />
+                <SheetGrip space={24} />
 
                 <div className="overflow-y-auto no-scrollbar px-4 pb-[max(40px,calc(16px+var(--sab)))] desk:pb-[18px] space-y-2 pt-1">
                     <div className="bg-white/5 rounded-2xl overflow-hidden border border-white/5">

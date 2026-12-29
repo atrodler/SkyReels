@@ -1,3 +1,4 @@
+import { SheetGrip } from '../shared/SheetGrip';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { notify } from '../../services/notices';
 import { useOpeningSlide } from '../../hooks/useOpeningSlide';
@@ -690,7 +691,7 @@ const ShareDrawer: React.FC<ShareDrawerProps> = ({ isOpen, onClose, post, profil
                 className={`sheet relative w-full md:max-w-md bg-[#0a0a0a]/60 backdrop-blur-3xl saturate-150 rounded-t-[35px] pointer-events-auto border-t border-white/10 shadow-[0_-10px_40px_rgba(0,0,0,0.6)] transform transition-transform duration-[400ms] will-change-transform ease-[cubic-bezier(0.32,0.72,0,1)] ${isAnimating ? 'translate-y-0' : 'translate-y-full'} flex flex-col overflow-hidden`}
                 style={{ maxHeight: keyboard ? `calc(100% - 24px)` : 'calc(100dvh - 70px - var(--sat))' }}
             >
-                <div className="sheet-grip w-10 h-1 bg-white/20 rounded-full mx-auto mt-3 mb-4 pointer-events-none flex-shrink-0" />
+                <SheetGrip space={32} />
                 <div ref={bodyRef} className="flex flex-col min-h-0">
                     <div
                         key={view}

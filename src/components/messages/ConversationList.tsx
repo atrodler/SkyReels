@@ -1,3 +1,4 @@
+import { SheetGrip } from '../shared/SheetGrip';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icons, type IconType } from '../../constants';
@@ -412,7 +413,7 @@ export const DeleteConversationSheet: React.FC<{
                 aria-label={block ? 'Block' : invited ? 'Decline the invitation' : group ? 'Leave the group' : 'Delete conversation'}
                 className={`sheet relative w-full md:max-w-md rounded-t-[28px] bg-[#0a0a0a]/80 backdrop-blur-3xl border-t border-white/10 px-4 pt-2 pb-[calc(20px+env(safe-area-inset-bottom))] pointer-events-auto transition-transform duration-[400ms] ease-[cubic-bezier(0.32,0.72,0,1)] ${isAnimating ? 'translate-y-0' : 'translate-y-full'}`}
             >
-                <div className="sheet-grip mx-auto w-10 h-1.5 rounded-full bg-white/20 mb-5" />
+                <SheetGrip from={8} space={26} />
                 <div className="flex flex-col items-center text-center">
                     <div className="relative">
                         {group ? <GroupPicture people={group.people} size={64} /> : <img src={shown.peer.avatarUrl} alt="" className="w-16 h-16 rounded-full object-cover bg-gray-800 border border-white/10" />}

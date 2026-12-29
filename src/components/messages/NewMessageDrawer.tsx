@@ -1,3 +1,4 @@
+import { SheetGrip } from '../shared/SheetGrip';
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icons } from '../../constants';
@@ -138,7 +139,7 @@ const NewMessageDrawer: React.FC<NewMessageDrawerProps> = ({ isOpen, onClose, fr
                 className={`sheet relative w-full md:max-w-md h-[85dvh] flex flex-col rounded-t-[28px] bg-[#0a0a0a]/80 backdrop-blur-3xl border-t border-white/10 pointer-events-auto transition-transform duration-[400ms] ease-[cubic-bezier(0.32,0.72,0,1)] ${isAnimating ? 'translate-y-0' : 'translate-y-full'}`}
             >
                 <div className="px-4 pt-2 shrink-0">
-                    <div className="sheet-grip mx-auto w-10 h-1.5 rounded-full bg-white/20 mb-3" />
+                    <SheetGrip from={8} space={18} />
                     {isGroup ? (
                         <>
                             <div className="flex items-center justify-between h-[36px]">

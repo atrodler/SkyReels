@@ -168,7 +168,7 @@ test('a new starter pack is created from the Lists tab: add people, rename it, d
   await page.getByRole('alertdialog').getByRole('button', { name: 'Delete starter pack' }).click();
   await expect(library(page).locator('[data-library-list="Photo walk friends"]')).toHaveCount(0);
   await expect.poll(() => state.myPacks.length).toBe(0);
-  expect(state.myLists.some((l) => l.name === 'Photo walk friends')).toBe(false);
+  await expect.poll(() => state.myLists.some((l) => l.name === 'Photo walk friends')).toBe(false);
 });
 
 test("a list of mine: rename it, change its description, remove an account", async ({ page }) => {

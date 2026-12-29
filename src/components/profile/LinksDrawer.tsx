@@ -1,3 +1,4 @@
+import { SheetGrip } from '../shared/SheetGrip';
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useOpeningSlide } from '../../hooks/useOpeningSlide';
 import { useExpandableSheet, SHEET_FULL_HEIGHT } from '../../hooks/useExpandableSheet';
@@ -143,7 +144,7 @@ const LinksDrawer: React.FC<LinksDrawerProps> = ({ isOpen, onClose, user, onHand
                 {/* The top: dragging it up stretches the sheet, down shrinks or closes it. A thin top with the handle close
                     to the edge, as the Share drawer (owner 2026-12-20), so the list gets the room. */}
                 <div data-sheet-top className="shrink-0 pt-3 pb-3 -mx-6 px-6 cursor-grab">
-                    <div className="sheet-grip w-10 h-1 bg-white/20 rounded-full mx-auto" />
+                    <SheetGrip from={12} space={4} />
                 </div>
                 {profile.length + pinned.length + fromPosts.length === 0 ? (
                     <div className="py-10 text-center text-gray-500 font-bold uppercase tracking-widest text-xs">No links or mentions</div>

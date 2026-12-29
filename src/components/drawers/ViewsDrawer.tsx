@@ -1,3 +1,4 @@
+import { SheetGrip } from '../shared/SheetGrip';
 import React, { useEffect, useRef, useState } from 'react';
 import { Icons } from '../../constants';
 import type { Post } from '../../types';
@@ -65,7 +66,7 @@ const ViewsDrawer: React.FC = () => {
                 data-views-drawer
                 className={`sheet w-full md:max-w-md bg-[#0a0a0a]/80 backdrop-blur-3xl saturate-150 rounded-t-[28px] pointer-events-auto border-t border-white/10 shadow-[0_-10px_40px_rgba(0,0,0,0.6)] transform transition-transform duration-[400ms] will-change-transform ease-[cubic-bezier(0.32,0.72,0,1)] ${isAnimating ? 'translate-y-0' : 'translate-y-full'}`}
             >
-                <div className="sheet-grip w-10 h-1 bg-white/20 rounded-full mx-auto mt-2.5 pointer-events-none" />
+                <SheetGrip space={14} />
                 <div className="px-5 pt-5 desk:pt-1.5" style={{ paddingBottom: 'calc(20px + env(safe-area-inset-bottom))' }}>
                     <div className="flex items-center gap-3.5">
                         <span className="w-12 h-12 shrink-0 rounded-full bg-white/10 border border-white/10 flex items-center justify-center text-white"><Icons.Eye size={22} /></span>

@@ -1,3 +1,4 @@
+import { SheetGrip } from '../shared/SheetGrip';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icons } from '../../constants';
@@ -174,7 +175,7 @@ const ReportDrawer: React.FC = () => {
                 aria-label={target?.title || TITLES[kind]}
                 className={`sheet relative w-full md:max-w-md max-h-[92dvh] flex flex-col rounded-t-[26px] bg-[#0a0a0a]/75 backdrop-blur-3xl border-t border-white/10 pointer-events-auto transition-transform duration-[400ms] ease-[cubic-bezier(0.32,0.72,0,1)] ${isAnimating ? 'translate-y-0' : 'translate-y-full'}`}
             >
-                <div className="sheet-grip mx-auto mt-2 w-10 h-1.5 rounded-full bg-white/20 shrink-0" />
+                <SheetGrip space={14} />
                 <div className="h-[44px] px-4 flex items-center shrink-0">
                     <h2 className="flex-1 text-[16px] font-black text-white">{target?.title || TITLES[kind]}</h2>
                     <button aria-label="Close" onClick={close} className="w-[28px] h-[28px] rounded-full bg-white/10 flex items-center justify-center text-gray-300 active:scale-90 transition-transform"><Icons.X size={15} /></button>

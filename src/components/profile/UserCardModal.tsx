@@ -1,3 +1,4 @@
+import { SheetGrip } from '../shared/SheetGrip';
 import { isAutomated, tickOf } from '../../utils/verification';
 import { useDesktop } from '../../utils/desktop';
 import { useProfileLinks } from '../../hooks/useProfileLinks';
@@ -381,9 +382,11 @@ const UserCardModal: React.FC<UserCardModalProps> = ({ user, onClose, onOpenProf
                 )}
 
                 {/* Grab Handle */}
-                <div className={`sheet-grip flex flex-col items-center pt-3 pb-2 flex-shrink-0 group cursor-grab active:cursor-grabbing transition-opacity duration-300 ${isNavigating ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}>
-                    <div className={`w-10 h-1 rounded-full transition-all duration-300 ${dragOffset < -20 ? 'bg-blue-500 scale-x-125' : 'bg-white/20'}`} />
-                </div>
+                <SheetGrip
+                    space={24}
+                    className={`cursor-grab active:cursor-grabbing transition-opacity duration-300 ${isNavigating ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}
+                    lineClass={`transition-all duration-300 ${dragOffset < -20 ? 'bg-blue-500 scale-x-125' : 'bg-white/20'}`}
+                />
 
                 <div
                     ref={scrollContainerRef}

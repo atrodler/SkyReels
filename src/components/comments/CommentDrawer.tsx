@@ -1,3 +1,4 @@
+import { SheetGrip } from '../shared/SheetGrip';
 import { isAutomated, tickOf } from '../../utils/verification';
 import { safeTopPx } from '../../utils/safeArea';
 import { notify } from '../../services/notices';
@@ -941,7 +942,7 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
             >
                 <DropArea onFiles={handlePickFiles} />
                 <div className="drawer-header flex-shrink-0 flex flex-col pt-3 pb-1 desk:pb-3 border-b border-white/5 cursor-grab active:cursor-grabbing desk:cursor-auto z-20">
-                    <div className="desk:hidden w-10 h-1 bg-white/20 rounded-full mb-3 mx-auto" />
+                    <SheetGrip from={12} space={16} className="desk:hidden" />
                     <div className="px-5 w-full flex items-center justify-between h-8">
                         <div className="flex items-center gap-3">
                             {stackDepth > 0 && (
@@ -1215,7 +1216,7 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
                 onSelectEmoji={(emoji: string) => setNewComment(prev => prev + emoji)} 
             />
 
-            <SubDrawer id="replyGif" isOpen={isOpen && isGifOpen} onClose={() => setIsGifOpen(false)} label="Choose a GIF" height="78%">
+            <SubDrawer isOutside id="replyGif" isOpen={isOpen && isGifOpen} onClose={() => setIsGifOpen(false)} label="Choose a GIF" height="78%">
                 {isGifOpen && <GifPicker onPick={(g) => {
                     attachments.forEach((a) => URL.revokeObjectURL(a.preview));
                     setAttachments([]);

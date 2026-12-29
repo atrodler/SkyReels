@@ -1,3 +1,4 @@
+import { SheetGrip } from '../shared/SheetGrip';
 import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { useOpeningSlide } from '../../hooks/useOpeningSlide';
 import { useDesktop } from '../../utils/desktop';
@@ -291,7 +292,7 @@ const ManageFeedsDrawer: React.FC<ManageFeedsDrawerProps> = ({ isOpen, onClose, 
                 data-side-sheet
                 className={`sheet w-full md:max-w-md bg-[#0a0a0a]/90 backdrop-blur-3xl saturate-150 rounded-t-[35px] pointer-events-auto border-t border-white/10 shadow-[0_-10px_40px_rgba(0,0,0,0.6)] transform will-change-transform flex flex-col min-h-[50vh] desk:min-h-0 max-h-[calc(100dvh-70px-var(--sat))] transition-transform duration-[400ms] ease-[cubic-bezier(0.32,0.72,0,1)] ${isAnimating ? 'translate-y-0' : 'translate-y-full'}`}
             >
-                <div data-sheet-grip className="sheet-grip absolute top-3 left-1/2 -translate-x-1/2 w-10 h-1 bg-white/20 rounded-full pointer-events-none z-20" />
+                <SheetGrip />
 
                 <div className="h-[60px] flex items-center justify-between px-6 desk:px-4 border-b border-white/5 flex-shrink-0 relative">
                     {roundButtons ? (

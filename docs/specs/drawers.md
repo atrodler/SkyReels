@@ -13,6 +13,8 @@ All drawers follow this interaction contract: backdrop blur → slide-up (`cubic
 
 Swipe-to-close uses `src/hooks/useSheetDrag.ts` (`useSheetDrag(drawerRef, isRendered, onClose)`): the drag starts only while everything under the finger is scrolled to its top, so a scrolled list first scrolls back up and then, in the same gesture, the drawer follows the finger and closes (>100 px or a flick). Touches on `.no-drag`, `[data-no-sheet-drag]` and inputs never drag. Don't put the drawer's `transform`/`transition` in a React `style` (the hook sets them inline); open/close with the `translate-y-0`/`translate-y-full` classes. `CommentDrawer` (header drag also maximizes) and `UserCardModal` (drag up opens the profile) have their own handlers with the same scroll handoff. Covered by `tests/drawerdrag.spec.ts`.
 
+**The line at the top** (owner 2026-12-29): the same in every drawer, `src/components/shared/SheetGrip.tsx`: 40 × 4 px, white 20 %, centred, **8 px under the drawer's top edge** (first proposed at 12 px, the owner wanted it nearer the edge; before, five sizes and heights). `space` is the room it takes, so what is under it stays where it was; `from`, its parent's top padding; with neither it is drawn over the header. A new drawer uses it, never a line of its own. Not the composer, its first screen and its panels, which keep theirs (the owner wants the composer as it is); no line on big screens. `tests/sheetgrip.spec.ts`.
+
 Opening starts with `useOpeningSlide(isOpen && isRendered, isAnimating, setIsAnimating)` (`src/hooks/useOpeningSlide.ts`), never a double `requestAnimationFrame`: that made the opening late and jumpy on phones.
 
 ---
@@ -103,6 +105,7 @@ What the automated tests check for this part of the app, one line per test (`tes
 
 **`comments.spec.ts`**
 
+- Every drawer has the same line at its top, 8 px under its edge (the composer keeps its own)
 - Replies show their photos, video, GIF, link and quote; the buttons and the arrow
 - The viewer: swipe between a reply’s photos, “1 / 2”, the ALT text
 - Someone’s reply: its menu (no Follow / lists), mute the conversation, hide it for me

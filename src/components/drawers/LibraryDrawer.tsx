@@ -1,3 +1,4 @@
+import { SheetGrip } from '../shared/SheetGrip';
 import { useDesktop } from '../../utils/desktop';
 import { useSideMode } from '../../utils/sideMode';
 import type { PostList } from '../../utils/openedList';
@@ -919,7 +920,7 @@ const LibraryDrawer: React.FC<LibraryDrawerProps> = ({ isOpen, onClose, initialT
                     : `sheet w-full md:max-w-md h-[calc(100dvh-44px-var(--sat))] rounded-t-[35px] bg-[#0a0a0a]/75 backdrop-blur-3xl border-t transition-transform duration-[400ms] ease-[cubic-bezier(0.32,0.72,0,1)] ${isAnimating ? 'translate-y-0' : 'translate-y-full'}`}`}
             >
                 <div className="px-3 pt-2.5 pb-2.5 flex-shrink-0">
-                    {!side && <div className="sheet-grip mx-auto w-10 h-1.5 rounded-full bg-white/20 mb-2.5" />}
+                    {!side && <SheetGrip from={10} space={16} />}
                     {openList ? (
                         <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 h-10">
                             <div className="justify-self-start"><RoundButton label="Back" onClick={() => setOpenList(null)}><Icons.ArrowLeft size={17} /></RoundButton></div>

@@ -1,3 +1,4 @@
+import { SheetGrip } from '../shared/SheetGrip';
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icons } from '../../constants';
@@ -212,7 +213,7 @@ const MembershipDrawer: React.FC = () => {
                 aria-label={title}
                 className={`sheet relative w-full md:max-w-md bg-[#0a0a0a]/80 backdrop-blur-3xl saturate-150 rounded-t-[35px] pointer-events-auto border-t border-white/10 shadow-[0_-10px_40px_rgba(0,0,0,0.6)] transform transition-transform duration-[400ms] will-change-transform ease-[cubic-bezier(0.32,0.72,0,1)] ${isAnimating ? 'translate-y-0' : 'translate-y-full'} flex flex-col max-h-[90vh] text-white`}
             >
-                <div className="sheet-grip w-10 h-1 bg-white/20 rounded-full mx-auto mt-3 mb-2 pointer-events-none flex-shrink-0" />
+                <SheetGrip space={24} />
                 <div className="px-4 pb-[max(40px,calc(16px+var(--sab)))] desk:pb-[18px] pt-1 space-y-2 overflow-y-auto no-scrollbar">
                     <div className="flex items-center gap-3 px-1 pb-1">
                         {user.avatarUrl

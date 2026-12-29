@@ -1,3 +1,4 @@
+import { SheetGrip } from '../shared/SheetGrip';
 import React, { useState, useEffect, useLayoutEffect, useMemo, useCallback, useRef } from 'react';
 import { useOpeningSlide } from '../../hooks/useOpeningSlide';
 import { useSheetDrag } from '../../hooks/useSheetDrag';
@@ -205,12 +206,7 @@ const EmojiDrawer: React.FC<EmojiDrawerProps> = ({ isOpen, onClose, onSelectEmoj
                     style={glass('rgba(18,18,18,0.6)', 'blur(24px) saturate(180%)')}
                 >
                     {/* Pull Indicator */}
-                    <div
-                        className="sheet-grip w-full flex justify-center pt-3 pb-2 cursor-grab active:cursor-grabbing"
-                        onClick={(e) => { e.stopPropagation(); onClose(); }}
-                    >
-                        <div className="w-12 h-1.5 bg-white/30 rounded-full" />
-                    </div>
+                    <SheetGrip from={-1} space={26} className="cursor-grab active:cursor-grabbing" onClick={(e) => { e.stopPropagation(); onClose(); }} />
                     {/* Search */}
                     <div className="px-4 pb-3">
                         <div className="relative">

@@ -1,3 +1,4 @@
+import { SheetGrip } from '../shared/SheetGrip';
 import React, { useEffect, useRef, useState } from 'react';
 import { notify } from '../../services/notices';
 import { useOpeningSlide } from '../../hooks/useOpeningSlide';
@@ -158,7 +159,7 @@ const ListInfoDrawer: React.FC<ListInfoDrawerProps> = ({ isOpen, list: listProp,
                 className={`sheet relative w-full md:max-w-md max-h-[calc(100dvh-44px-var(--sat))] flex flex-col rounded-t-[35px] bg-[#0a0a0a]/75 backdrop-blur-3xl border-t border-white/10 pointer-events-auto overflow-hidden transition-transform duration-[400ms] ease-[cubic-bezier(0.32,0.72,0,1)] ${isAnimating ? 'translate-y-0' : 'translate-y-full'}`}
             >
                 <div className="relative px-3 pt-2.5 pb-2 flex-shrink-0">
-                    <div className="sheet-grip mx-auto w-10 h-1.5 rounded-full bg-white/20" />
+                    <SheetGrip from={10} space={6} />
                     <button onClick={onClose} aria-label="Close"
                         className="absolute right-3 top-2.5 w-9 h-9 rounded-full bg-white/5 border border-white/10 flex items-center justify-center text-zinc-300 hover:text-white active:scale-90 transition-all">
                         <Icons.X size={17} />

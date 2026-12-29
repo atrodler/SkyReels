@@ -1,3 +1,4 @@
+import { SheetGrip } from '../shared/SheetGrip';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Icons } from '../../constants';
 import { EXPLORE_TOPICS, MIX_ID, byOrder, pinLimit, type TopicChoices } from '../../services/exploreTopics';
@@ -234,7 +235,7 @@ export const ExploreTopicsSheet: React.FC<{
                 ref={sheetRef}
                 className={`sheet relative w-full md:max-w-md mx-auto max-h-[85%] flex flex-col bg-[#0a0a0a]/75 backdrop-blur-3xl saturate-150 rounded-t-[35px] border-t border-white/10 shadow-[0_-10px_40px_rgba(0,0,0,0.6)] px-3 pb-[calc(16px+env(safe-area-inset-bottom))] transform transition-transform duration-[400ms] ease-[cubic-bezier(0.32,0.72,0,1)] ${isAnimating ? 'translate-y-0' : 'translate-y-full'}`}
             >
-                <div className="sheet-grip w-10 h-1 bg-white/20 rounded-full mx-auto mt-3 mb-3 shrink-0" />
+                <SheetGrip space={28} />
                 {/* Column titles centred over their buttons: same widths as a row (+ the list's 1 px border). */}
                 <div className="flex items-center gap-2.5 px-[5px] mb-1 shrink-0 text-[9.5px] font-bold uppercase tracking-wider text-gray-500">
                     <span className={HANDLE} />
@@ -358,7 +359,7 @@ export const FeedsTopicIsland: React.FC<{
                 aria-hidden={!isOpen}
                 className={`absolute left-3 right-3 bottom-3 mx-auto max-w-[456px] rounded-[28px] bg-black/60 backdrop-blur-xl border border-white/10 shadow-[0_8px_30px_rgba(0,0,0,0.45)] p-3 transition-transform duration-[400ms] ease-[cubic-bezier(0.32,0.72,0,1)] will-change-transform ${isOpen ? 'pointer-events-auto translate-y-0' : 'translate-y-[calc(100%+16px)]'}`}
             >
-                <div className="desk:hidden col:hidden w-9 h-1 rounded-full bg-white/20 mx-auto mb-3" />
+                <SheetGrip from={12} space={16} className="desk:hidden col:hidden" />
                 <div className="grid grid-cols-4 gap-2">
                     {topics.map(t => {
                         const Icon = Icons[t.icon] ?? Icons.Hash;
