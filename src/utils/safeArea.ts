@@ -5,7 +5,7 @@
  */
 const read = (side: 'top' | 'bottom') => {
     const probe = document.createElement('div');
-    probe.style.cssText = `position:fixed;visibility:hidden;padding-top:env(safe-area-inset-${side}, 0px)`;
+    probe.style.cssText = `position:fixed;visibility:hidden;padding-top:var(${side === 'top' ? '--sat' : '--sab'})`;
     document.body.appendChild(probe);
     const px = parseFloat(getComputedStyle(probe).paddingTop) || 0;
     probe.remove();

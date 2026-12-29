@@ -5,6 +5,8 @@ import { mockBluesky } from './mockBluesky';
 // them; buttons may not. Chromium pretends to have those bars (docs/specs/navigation.md, "The phone's bars").
 const TOP = 40;
 const BOTTOM = 48;
+/** The room a header keeps above its buttons on the web: gone here, so they touch the status bar (owner 2026-12-29). */
+const GAP = 7;
 
 const dock = (page: Page, i: number) => page.locator('div[class*="z-[66]"] button').nth(i);
 const openMenu = (page: Page) => page.getByRole('button', { name: 'Open menu' }).first();
@@ -28,7 +30,7 @@ test('the header is under the status bar and the dock above the navigation bar, 
   for (const i of [0, 1, 3, 4]) {
     await dock(page, i).click();
     await expect.poll(() => top(openMenu(page)), `page ${i}`).toBeGreaterThanOrEqual(TOP);
-    expect(await top(openMenu(page))).toBeLessThan(TOP + 20);
+    expect(await top(openMenu(page))).toBeLessThan(TOP + 2);
     expect(await bottom(dock(page, i))).toBeLessThanOrEqual(height(page) - BOTTOM);
   }
 });
@@ -38,15 +40,35 @@ test('the header and the dock follow the size of the bars of each phone, also wh
   await open(page, false);
   const cdp = await page.context().newCDPSession(page);
   const base = await top(openMenu(page));
+  expect(base).toBe(GAP);
   const bar = page.locator('div[class*="z-[66]"]').first();
   for (const [name, up, down] of [['gesture line', 24, 16], ['three buttons', 24, 48], ['camera notch', 52, 24], ['no bars', 0, 0]] as const) {
     await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: up, topMax: up, bottom: down, bottomMax: down, left: 0, right: 0 } });
-    await expect.poll(() => top(openMenu(page)), `${name}: header`).toBe(base + up);
+    await expect.poll(() => top(openMenu(page)), `${name}: header`).toBe(up ? up : base);
     // The dock's icons keep their place right above the bar: 56 px of dock, then the bar.
     await expect.poll(async () => (await bar.boundingBox())!.height, `${name}: dock`).toBe(56 + down);
     expect(await bottom(dock(page, 0)), `${name}: icons`).toBeLessThanOrEqual(height(page) - down);
     expect(await bottom(dock(page, 0)), `${name}: icons`).toBeGreaterThan(height(page) - down - 20);
   }
+});
+
+test('what hangs from the header stays as close to it as on the web: the pinned feeds and the carousel dots', async ({ page }) => {
+  await open(page, false);
+  const cdp = await page.context().newCDPSession(page);
+  const feed = page.locator('div.overflow-y-scroll.snap-y').first();
+  for (let i = 1; i <= 2; i++) { await feed.evaluate((el, n) => el.scrollTo({ top: el.clientHeight * n, behavior: 'instant' }), i); await page.waitForTimeout(400); }
+  const dots = page.locator('[data-active] [data-gallery-counter]').first();
+  await expect(dots).toBeVisible();
+  const gap = async (el: Locator) => Math.round((await top(el) - await bottom(openMenu(page))) * 10) / 10;
+  const dotsGap = await gap(dots);
+  await page.locator('button[aria-haspopup="listbox"]').nth(1).click();
+  const popup = page.locator('[data-pinned-feeds-menu]');
+  await page.waitForTimeout(500);
+  const popupGap = await gap(popup);
+  await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: TOP, topMax: TOP, bottom: BOTTOM, bottomMax: BOTTOM, left: 0, right: 0 } });
+  await expect.poll(() => top(openMenu(page))).toBe(TOP);
+  await expect.poll(() => gap(dots)).toBe(dotsGap);
+  await expect.poll(() => gap(popup)).toBe(popupGap);
 });
 
 test('a post still goes up to the very top of the screen', async ({ page }) => {

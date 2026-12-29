@@ -8,7 +8,7 @@ import { TAB_SWIPE_SETTLE_MS } from '../../config';
 import { animateValue, type SwipeDirection, type SubTabSwipe } from '../../hooks/useTabSwipe';
 import type { DockLevels } from '../../utils/dockTap';
 import { useBackState, useBackOverlay } from '../../hooks/useBackState';
-import { useDesktop } from '../../utils/desktop';
+import { useBigScreen, useDesktop } from '../../utils/desktop';
 import { OpenAtSideButton } from '../app/PagePlace';
 import { SplitColumns } from '../desktop/Columns';
 import { useGestures } from '../../hooks/useGestures';
@@ -79,6 +79,7 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
     const [isLoading, setIsLoading] = useState(false);
     const [activeConvo, setActiveConvo] = useState<Conversation | null>(null);
     const desktop = useDesktop();
+    const bigScreen = useBigScreen();
     const [messages, setMessages] = useState<ChatMessage[]>([]);
     const [inputText, setInputText] = useState('');
     const [replyingTo, setReplyingTo] = useState<ChatMessage | null>(null);
@@ -111,6 +112,7 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
 
     const pollingRef = useRef<ReturnType<typeof setInterval> | null>(null);
     const listScrollRef = useRef<HTMLDivElement>(null);
+    const [isListScrolled, setIsListScrolled] = useState(false);
     /** Set below, once `useGestures` exists. */
     const refreshFromDockRef = useRef<() => unknown>(() => {});
 
@@ -277,6 +279,7 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
 
     const handleListScroll = (e: React.UIEvent<HTMLDivElement>) => {
         const { scrollTop, scrollHeight, clientHeight } = e.currentTarget;
+        setIsListScrolled(scrollTop > 2);
         if (scrollHeight - scrollTop - clientHeight < 300) {
             handleLoadMore();
         }
@@ -555,6 +558,9 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
     const visibleConversations = (filter === 'requests' ? requests : filter === 'unread' ? accepted.filter(c => c.unreadCount > 0) : accepted)
         .filter(c => !query || [c.peer.displayName, c.peer.handle, c.lastMessage].some(v => (v || '').toLowerCase().includes(query)));
 
+    // The list is made again after a chat, and may start at its top.
+    useLayoutEffect(() => { setIsListScrolled((listScrollRef.current?.scrollTop ?? 0) > 2); }, [openConvo?.id, isInitializingChat, filter]);
+
     // Loading Overlay
     const opening = isInitializingChat ? (
             <div className="absolute inset-0 z-[100] bg-black column-clear flex items-center justify-center flex-col animate-fade-in">
@@ -651,7 +657,9 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
             {/* Header on the top grid (design "H4 · A", owner 2026-12-05): menu (x=12) and
                 bell are global; "New message" next to the menu, search next to the bell,
                 the inbox pill centred on the screen. Search opens a field between the two. */}
-            <div className="relative h-[calc(52px+var(--sat))] shrink-0 z-30">
+            <div className="absolute top-0 inset-x-0 desk:relative h-[calc(52px+var(--sat))] shrink-0 z-30">
+                {/* Phones: the conversations scroll under it, behind frosted glass (owner 2026-12-29). */}
+                {!bigScreen && <div aria-hidden="true" data-bar-glass="messages" className={`absolute inset-0 transition-opacity duration-300 ${isListScrolled ? 'opacity-100' : 'opacity-0 pointer-events-none'}`} />}
                 <h1 className="sr-only">Messages</h1>
                 <button aria-label="New message" onClick={() => setIsNewMessageOpen(true)} className="absolute top-[calc(7px+var(--sat))] left-[60px] desk:left-3 w-[40px] h-[40px] flex items-center justify-center rounded-full bg-black/60 backdrop-blur-3xl border border-white/20 text-white hover:bg-white/10 transition-colors shadow-2xl">
                     <Icons.SquarePen size={20} />
@@ -687,11 +695,11 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
             <div className="flex-1 min-h-0 relative flex flex-col">
             {/* Like Feeds / Trends (owner 2026-12-10): the moving layer starts at the screen's top, behind the
                 header, so its edge keeps the header's height of room above the first conversation. */}
-            <RefreshIndicator pull={pull} isRefreshing={isRefreshing} top="calc(-52px - var(--sat))" pillFrom={52} className="z-20" />
+            <RefreshIndicator pull={pull} isRefreshing={isRefreshing} top={bigScreen ? 'calc(-52px - var(--sat))' : 0} pillFrom={52} className="z-20" />
             <div
                 ref={listScrollRef}
                 onScroll={handleListScroll}
-                className="flex-1 overflow-y-auto no-scrollbar pb-32 px-3"
+                className="flex-1 overflow-y-auto no-scrollbar pt-[calc(52px+var(--sat))] scroll-pt-[calc(60px+var(--sat))] desk:pt-0 desk:scroll-pt-0 pb-32 px-3"
                 style={{ transform: pullTransform(), transition: pullTransitionCss }}
                 {...pullTarget}
                 {...pullHandlers}

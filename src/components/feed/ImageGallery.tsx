@@ -160,7 +160,7 @@ export const ImageGallery: React.FC<ImageGalleryProps> = React.memo(({ images, t
                 data-gallery-counter={counterInHeader ? 'header' : 'under-header'}
                 aria-label={`Photo ${activeImageIndex + 1} of ${images.length}`}
                 className={`absolute left-1/2 -translate-x-1/2 z-[1] flex items-center gap-1.5 rounded-full bg-black/45 backdrop-blur-xl border border-white/15 text-white pointer-events-none transition-opacity duration-300 ${counterInHeader ? 'h-7 px-2.5' : 'h-6 px-2.5'} ${isFocused ? 'opacity-0' : 'opacity-100'}`}
-                style={{ top: `calc(${counterInHeader ? 13 : 51}px + env(safe-area-inset-top, 0px))` }}
+                style={{ top: `calc(${counterInHeader ? 13 : 51}px + var(--sat))` }}
             >
                 <PhotoDots count={images.length} index={activeImageIndex} />
             </div>}

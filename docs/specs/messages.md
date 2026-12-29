@@ -18,6 +18,8 @@ It was built in four stages (all done): the list, the chat look, the long-press 
 
 ## Header (design "H4 · A", owner 2026-12-05)
 
+**Frosted glass (owner 2026-12-29, phones):** `[data-bar-glass]` (`src/index.css`): 40 % dark tint, 20 px blur, 24 px round corners at the bottom, like a scrolled profile's bar. In the list it comes in once something is scrolled (the conversations go under the header); in an open chat it is always there, instead of the dark fade. Big screens keep theirs.
+
 Mockup: `docs/history/design/messages/header-h4-spacing.png`.
 
 - **The inbox pill** (`ConversationFilterSegment`) is centred on the screen: All · Unread · Requests.
@@ -146,6 +148,7 @@ The fake chats of Settings → Advanced → Demo Messages (`demoChat.ts`) were r
 What the automated tests check for this part of the app, one line per test (`tests/<name>.spec.ts` in the `testing` branch). Each line is a behaviour that must keep working: a change that breaks one is a regression, not a new design. When a behaviour changes on purpose, change its test and this list together.
 
 **`messages.spec.ts`**
+- The header is frosted glass: in the list once it is scrolled, in an open chat always
 
 - The list shows the real last message, grouped by day, with unread counts
 - Back from another inbox returns to All, then to Home

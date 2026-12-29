@@ -187,9 +187,9 @@ const SideMenu = forwardRef<HTMLDivElement, SideMenuProps>(({
                 <button
                     onClick={() => setIsAccountsOpen(true)}
                     data-account-card
-                    className={`flex-1 min-w-0 h-[50px] flex items-center gap-2.5 p-[4px] pr-3.5 rounded-full border transition-all active:scale-[0.98] ${isAccountsOpen ? 'bg-white/10 border-white/20' : 'bg-white/5 border-white/10'}`}
+                    className={`flex-1 min-w-0 h-[calc(50px-min(6px,var(--sat)))] flex items-center gap-2.5 p-[4px] pr-3.5 rounded-full border transition-all active:scale-[0.98] ${isAccountsOpen ? 'bg-white/10 border-white/20' : 'bg-white/5 border-white/10'}`}
                 >
-                    <img src={user.avatarUrl} className="w-10 h-10 flex-shrink-0 rounded-full bg-gray-800 object-cover border border-white/10" alt="" />
+                    <img src={user.avatarUrl} className="h-full aspect-square flex-shrink-0 rounded-full bg-gray-800 object-cover border border-white/10" alt="" />
                     <div className="flex flex-col items-start justify-center min-w-0 flex-1 gap-[3px]">
                         <span className="text-[13.5px] font-bold text-white truncate w-full text-left leading-none">
                             {user.displayName}

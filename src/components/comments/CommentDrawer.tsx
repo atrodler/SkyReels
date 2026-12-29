@@ -82,7 +82,7 @@ interface LikeState { liked: boolean; count: number; likeUri?: string }
 const DOUBLE_TAP_MS = 280;
 /** The sheet's two heights. Full = the composer's full height (owner 2026-12-13): it ends under the top pill. */
 const SMALL_FRACTION = 0.8;
-const MAX_HEIGHT = 'calc(100% - 52px - env(safe-area-inset-top, 0px))';
+const MAX_HEIGHT = 'calc(100% - 52px - var(--sat))';
 const SMALL_HEIGHT = `min(80dvh, ${MAX_HEIGHT})`;
 const maxHeightPx = (box: number) => box - 52 - safeTopPx();
 const LONG_PRESS_MS = 450;

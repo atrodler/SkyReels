@@ -57,7 +57,7 @@ export const ThreadPill: React.FC<{ count: number; index: number; photos: number
             data-gallery-counter={photos ? where : undefined}
             aria-label={photos ? `Photo ${Math.min(photoIndex, photos - 1) + 1} of ${photos}` : `Post ${index + 1} of ${count} in this thread`}
             className={`absolute left-1/2 -translate-x-1/2 z-[55] flex items-center ${photos ? 'gap-1.5' : 'gap-1'} rounded-full bg-black/45 backdrop-blur-xl border border-white/15 text-white pointer-events-none transition-opacity duration-300 ${inHeader ? 'h-7 px-2.5' : 'h-6 px-2.5'} ${isFocused ? 'opacity-0' : 'opacity-100'}`}
-            style={{ top: `calc(${inHeader ? 13 : 51}px + env(safe-area-inset-top, 0px))` }}
+            style={{ top: `calc(${inHeader ? 13 : 51}px + var(--sat))` }}
         >
             <span data-thread-dots-in-gallery={photos ? true : undefined} className="flex"><ThreadDots count={count} index={index} /></span>
             {photos > 0 && <><span className="w-px h-3 bg-white/25 mx-0.5" /><PhotoDots count={photos} index={Math.min(photoIndex, photos - 1)} /></>}

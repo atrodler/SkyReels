@@ -28,7 +28,9 @@
 
 /* The phone's own bars drawn over the app (the Android app; 0 in a browser): what covers the top and the bottom
  * (docs/specs/navigation.md, *The phone's bars*). In px for code: src/utils/safeArea.ts. */
-:root { --sat: env(safe-area-inset-top, 0px); --sab: env(safe-area-inset-bottom, 0px); }
+/* 7 px less than the status bar: the room every header keeps above its buttons on the web, so in the Android app the buttons
+   touch the bar (owner 2026-12-29). */
+:root { --sat: max(0px, env(safe-area-inset-top, 0px) - 7px); --sab: env(safe-area-inset-bottom, 0px); }
 
 @theme {
   /* v3 palette (hex), not v4's oklch one: the colours stay identical. */
@@ -518,6 +520,8 @@
 :is([data-explore-header], [data-section-header], [data-trends-band], [data-profile-bar][data-glass])[class*='backdrop-blur'][class][class] { background-color: rgb(10 12 14 / 0.15); backdrop-filter: blur(20px); box-shadow: none; }
 [data-profile-bar][data-glass][class*='backdrop-blur'][class][class][class] { background-color: rgb(10 12 14 / 0.4); }
 [data-profile-bar][data-glass], [data-profile-bar][data-glass] > [data-bar-glow] { border-radius: 0 0 24px 24px; }
+/* The same on phones, over the conversations once they are scrolled and always in an open chat (owner 2026-12-29). */
+[data-bar-glass] { background-color: rgb(10 12 14 / 0.4); backdrop-filter: blur(20px); border-radius: 0 0 24px 24px; }
 
 /* Every thumbnail has a thin border that makes a dark picture stand out (owner 2026-12-26 on big screens, 2026-12-28 on phones). */
 .desk-tile::after { content: ''; position: absolute; inset: 0; z-index: 20; border: 1px solid rgb(255 255 255 / 0.13); border-radius: inherit; pointer-events: none; }

@@ -396,3 +396,18 @@ test('on a phone the header and the bands of Feeds are frosted glass, from edge 
   expect([box.x, box.width]).toEqual([0, page.viewportSize()!.width]);
   expect(box.y).toBeLessThanOrEqual(52);
 });
+
+// Owner 2026-12-29, phones. Feeds and Trends have a band that touches the header, so theirs stays straight.
+test('on a phone the header has round corners in Explore, People and Search, not over the bands of Feeds and Trends', async ({ page }) => {
+  await openExplore(page);
+  const header = page.locator('[data-explore-header]');
+  const tab = (name: string) => header.locator('..').getByRole('button', { name, exact: true });
+  await expect(header).toHaveCSS('border-bottom-left-radius', '24px');
+  for (const [name, radius] of [['feeds', '0px'], ['trends', '0px'], ['people', '24px']]) {
+    await tab(name).click();
+    await expect(header, name).toHaveCSS('border-bottom-left-radius', radius);
+  }
+  await tab('feeds').click();
+  await tab('Search').click();
+  await expect(header).toHaveCSS('border-bottom-left-radius', '24px');
+});
