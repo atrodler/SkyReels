@@ -46,9 +46,9 @@ const TILE_BADGE = 'absolute top-1.5 flex items-center gap-1 h-[18px] px-1.5 rou
  * Bottom right of a grid tile: a thread by the post's author (owner 2026-12-15) — the spool icon and how many of their
  * posts it has, `[data-tile-thread]` (a carousel says so only at the top right; its dots here were removed, owner 2026-12-15). A thread is only known by asking Bluesky
  * (`useSelfThreadQuery`, the same one the open post uses), so it is asked once the tile is on screen, and only for
- * posts with replies. `lifted`: above the line of numbers, which reaches it when my post's views are there.
+ * posts with replies. On the line of the numbers; above it only when both don't fit side by side (the row wraps upwards).
  */
-const TileBottomRight: React.FC<{ post: Post; lifted: boolean }> = ({ post, lifted }) => {
+const TileThread: React.FC<{ post: Post }> = ({ post }) => {
     const ref = useRef<HTMLSpanElement>(null);
     const [seen, setSeen] = useState(false);
     const could = (post.commentsCount ?? 0) > 0;
@@ -61,9 +61,9 @@ const TileBottomRight: React.FC<{ post: Post; lifted: boolean }> = ({ post, lift
     }, [seen, could]);
     const thread = useSelfThreadQuery(post, seen).data;
     return (
-        <span ref={ref} className="absolute bottom-0 right-0 pointer-events-none">
+        <span ref={ref} className="ml-auto pointer-events-none">
             {thread && thread.posts.length > 1 ? (
-                <span data-tile-thread={thread.posts.length} aria-label={`Thread of ${thread.posts.length} posts`} className={`absolute ${lifted ? 'bottom-[26px]' : 'bottom-1.5'} right-1.5 flex items-center gap-1 h-[18px] px-1.5 rounded-full bg-black/55 backdrop-blur text-[9px] font-black text-white`}>
+                <span data-tile-thread={thread.posts.length} aria-label={`Thread of ${thread.posts.length} posts`} className="-mb-[2px] flex items-center gap-1 h-[18px] px-1.5 rounded-full bg-black/55 backdrop-blur text-[9px] font-black text-white">
                     <Icons.Spool size={10} strokeWidth={2.5} /> {thread.posts.length}
                 </span>
             ) : null}
@@ -136,8 +136,8 @@ export const PostGrid: React.FC<{ posts: Post[]; isLoading: boolean; isFetchingM
                             <Icons.Play size={9} strokeWidth={0} className="fill-white" />
                         </span>
                     ) : null}
-                    <TileBottomRight post={post} lifted={showsViews && hasViews(post)} />
-                    <div className={`absolute bottom-2 left-2 flex items-center gap-1 ${post.imageUrl || post.contentWarning ? 'text-white' : 'text-black/70'}`}>
+                    <div className="absolute bottom-2 left-2 right-1.5 flex flex-wrap-reverse items-end gap-y-1 gap-x-1 pointer-events-none">
+                    <div className={`flex items-center gap-1 ${post.imageUrl || post.contentWarning ? 'text-white' : 'text-black/70'}`}>
                         {reposts ? <Icons.Repeat2 size={11} /> : <Icons.Heart size={10} strokeWidth={2.75} />}
                         <span className={`text-[10px] font-bold ${post.imageUrl ? 'drop-shadow-md' : ''}`}>{reposts ? (post.sharesCount ?? 0) : showsViews && hasViews(post) ? compactNumber(post.likesCount) : post.likesCount}</span>
                         {/* My posts' views (owner 2026-12-26, design "F"); a post without the number stays as it was. */}
@@ -146,6 +146,8 @@ export const PostGrid: React.FC<{ posts: Post[]; isLoading: boolean; isFetchingM
                                 <Icons.Eye size={11} strokeWidth={2.5} /> {compactNumber(post.viewsCount)}
                             </span>
                         )}
+                    </div>
+                    <TileThread post={post} />
                     </div>
                 </div>
             ))}

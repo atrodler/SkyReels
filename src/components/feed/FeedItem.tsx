@@ -22,7 +22,7 @@ import TextPostCard from './TextPostCard';
 import { loadedSrcs, rememberPhoto, srcShapes } from './photoMemory';
 import { PeekPhoto } from './PeekPhoto';
 import { TextBox } from '../desktop/TextBox';
-import { FOCUS_EASE, STAGE_MOVE_MS, THREAD_SLIDE_MS, TEXT_POST_BOTTOM, VIEWS_ROOM, quoteRoom, quotesWordsOnly } from './postLayout';
+import { FOCUS_EASE, FOCUS_MS, STAGE_MOVE_MS, THREAD_SLIDE_MS, TEXT_POST_BOTTOM, VIEWS_ROOM, quoteRoom, quotesWordsOnly } from './postLayout';
 import { PostInfo } from './PostInfo';
 import { useAppActions } from '../../store/appContext';
 import { RepostConfirm } from './RepostConfirm';
@@ -428,7 +428,7 @@ const FeedItem: React.FC<FeedItemProps> = ({
             img.style.transition = 'none';
             img.style.transform = at === 'none' ? '' : at;
             void img.offsetWidth;
-            img.style.transition = `transform 600ms ${FOCUS_EASE}, opacity 200ms`;
+            img.style.transition = `transform ${FOCUS_MS}ms ${FOCUS_EASE}, opacity 200ms, border-radius 200ms`;
             img.style.transform = 'translateX(0px)';
         } else {
             img.style.transition = '';
@@ -512,8 +512,12 @@ const FeedItem: React.FC<FeedItemProps> = ({
         if (h > maxH) { h = maxH; w = h * currentAR; }
         return { w, h };
     };
+    /** A single photo of a known shape: scaled, its frame is exactly the full screen's box. So nothing changes size and
+     *  the whole move is the phone's graphics chip's; before, the black box followed one step behind (owner 2026-12-29). */
+    const scalesWhole = !activePost.videoUrl && !!activePost.imageUrl && !(activePost.images && activePost.images.length > 1) && !!aspectRatio
+        && containerDimensions.width > 0 && containerDimensions.height > 0;
     const getContainerStyle = () => {
-        if (!isBoxed) return { width: '100%', height: '100%' };
+        if (!isBoxed || scalesWhole) return { width: '100%', height: '100%' };
         const { w, h } = focusSize();
         return { width: `${w}px`, height: `${h}px` };
     };
@@ -544,7 +548,7 @@ const FeedItem: React.FC<FeedItemProps> = ({
         return { width, height: undefined, ratio: `${currentAR}`, scale: focusSize().w / pw, pan: cover ? `calc((${width} - 100cqw) / 2)` : '0px', pans: cover };
     })();
 
-    const focusTransition = `all 600ms ${FOCUS_EASE}`;
+    const focusTransition = `all ${FOCUS_MS}ms ${FOCUS_EASE}`;
 
     // Big screens: the card has its photo's or video's own shape; a text post is always wide, also in a thread (owner
     // 2026-12-26: it reads better). The author and words are always over it (owner 2026-12-25), so it never gets too
@@ -651,7 +655,7 @@ const FeedItem: React.FC<FeedItemProps> = ({
         <div
             data-photo-frame
             className="absolute pointer-events-none will-change-transform"
-            style={{ left: '50%', top: '50%', width: photoFrame.width, height: photoFrame.height, aspectRatio: photoFrame.ratio, transform: `translate(-50%, -50%) scale(${isBoxed ? photoFrame.scale : 1})`, transition: `transform 600ms ${FOCUS_EASE}` }}
+            style={{ left: '50%', top: '50%', width: photoFrame.width, height: photoFrame.height, aspectRatio: photoFrame.ratio, transform: `translate(-50%, -50%) scale(${isBoxed ? photoFrame.scale : 1})`, transition: `transform ${FOCUS_MS}ms ${FOCUS_EASE}` }}
         >
             <img
                 // Its own element per thread post, so each one has its own pan (carried on from
@@ -661,9 +665,9 @@ const FeedItem: React.FC<FeedItemProps> = ({
                 src={photoSrc}
                 alt={activePost.imageAlts?.[0] || `Post by ${activePost.author.displayName}`}
                 loading={isActive || desktop ? "eager" : "lazy"}
-                className={`pointer-events-none block w-full h-full transition-opacity duration-200 ${photoShown ? 'opacity-100' : 'opacity-0'} object-${fit} ${photoFrame.pans ? 'photo-pan' : ''}`}
+                className={`pointer-events-none block w-full h-full transition-[opacity,border-radius] duration-200 ${photoShown ? 'opacity-100' : 'opacity-0'} object-${fit} ${photoFrame.pans ? 'photo-pan' : ''}`}
                 // The slow pan moves the photo (a transform, not object-position: no redraw per frame).
-                style={{ ['--pan' as string]: photoFrame.pan, animationPlayState: isActive && !isFocused ? 'running' : 'paused', animationDelay: `${-(panTimesRef.current.get(activePost.id) ?? 0)}ms` }}
+                style={{ ['--pan' as string]: photoFrame.pan, borderRadius: isBoxed && scalesWhole ? `${28 / photoFrame.scale}px` : 0, animationPlayState: isActive && !isFocused ? 'running' : 'paused', animationDelay: `${-(panTimesRef.current.get(activePost.id) ?? 0)}ms` }}
                 onLoad={handleImageLoad}
             />
         </div>
@@ -723,7 +727,7 @@ const FeedItem: React.FC<FeedItemProps> = ({
             {showTutorial && <SwipeHint />}
 
             <div
-                className={`absolute inset-0 flex items-center justify-center cursor-pointer select-none transition-all duration-[600ms] cubic-bezier(0.32, 0.72, 0, 1) ${isFocused ? 'bg-black' : 'bg-[#050505]'} desk:bg-transparent`}
+                className={`absolute inset-0 flex items-center justify-center cursor-pointer select-none bg-black desk:bg-transparent`}
                 {...pressHandlers}
                 onContextMenu={(e) => e.preventDefault()}
             >
@@ -734,7 +738,7 @@ const FeedItem: React.FC<FeedItemProps> = ({
                     {!desktop && <FocusAura kind="behind" style={focusBoxStyle} transition={focusTransition} isFocused={isFocused} />}
 
                     {/* Content Layer */}
-                    <div className={`relative z-10 overflow-hidden bg-black desk:bg-transparent transition-all flex items-center justify-center w-full h-full will-change-[border-radius,box-shadow,transform] ${isBoxed ? 'rounded-[28px] shadow-[0_40px_160px_rgba(0,0,0,1)]' : 'rounded-none shadow-none'}`} style={{ transition: focusTransition }}>
+                    <div className={`relative z-10 overflow-hidden ${scalesWhole ? '' : 'bg-black'} desk:bg-transparent transition-all flex items-center justify-center w-full h-full will-change-transform ${isBoxed && !scalesWhole ? 'rounded-[28px]' : 'rounded-none'}`} style={{ transition: focusTransition }}>
                         {/* A thread's neighbour posts, beside this one while it slides (only their middle). */}
                         {thread && thread.posts.length > 1 && isActive && ([-1, 1] as const).map((dir) => hasThreadPost(dir) && (
                             <div key={`${thread.posts[threadAt + dir].id}`} aria-hidden="true" data-thread-peek={dir} className="absolute inset-0 flex items-center justify-center pointer-events-none overflow-hidden"

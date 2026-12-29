@@ -55,6 +55,7 @@ Links, @mentions and #tags become real links (`RichText.detectFacets`). A pictur
 What the automated tests check for this part of the app, one line per test (`tests/<name>.spec.ts` in the `testing` branch). Each line is a behaviour that must keep working: a change that breaks one is a regression, not a new design. When a behaviour changes on purpose, change its test and this list together.
 
 **`composer.spec.ts`**
+- The emoji drawer has no gap under its header, whatever the size of the letters
 
 - Header keeps its height; grabber, Drafts next to Post; the text box fills the room
 - 300 characters: the ring counts down and Post is blocked over it

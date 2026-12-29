@@ -465,3 +465,25 @@ test('a picture taken on the first screen lands in the composer, without a lengt
   await expect(page.locator('[data-crop-button]')).toBeVisible();
   await expect(page.locator('[data-video-length]')).toHaveCount(0);
 });
+
+// Owner 2026-12-29: between the categories and the group's name there was a gap with the emojis passing behind.
+test('the emoji drawer has no gap under its header, whatever the size of the letters', async ({ page }) => {
+  await mockBluesky(page);
+  await page.goto('/');
+  await expect(page.getByText('A portrait photo with a caption').first()).toBeVisible();
+  await page.locator('div[class*="z-[66]"] button').nth(2).click();
+  await page.locator('[data-start-skip]').click();
+  await page.waitForTimeout(500);
+  await page.getByRole('button', { name: /emoji/i }).first().click();
+  const drawer = page.locator('[data-emoji-drawer]');
+  await expect(drawer).toBeVisible();
+  const overlap = () => drawer.evaluate((el) => {
+    const first = el.querySelector('[data-emoji-category]')!;
+    first.parentElement!.scrollTop = 200;
+    return el.querySelector('[data-emoji-header]')!.getBoundingClientRect().bottom - first.querySelector('h3')!.getBoundingClientRect().top;
+  });
+  for (const size of ['14px', '9px', '22px']) {
+    await drawer.locator('input').evaluate((el, size) => { el.style.fontSize = size; }, size);
+    await expect.poll(async () => { const px = await overlap(); return px > 0 && px < 3; }, size).toBe(true);
+  }
+});

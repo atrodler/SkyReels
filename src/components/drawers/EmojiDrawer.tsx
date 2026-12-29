@@ -58,6 +58,9 @@ const EmojiDrawer: React.FC<EmojiDrawerProps> = ({ isOpen, onClose, onSelectEmoj
     const [searchTerm, setSearchTerm] = useState('');
     const [recent, setRecent] = useState<string[]>(readRecent);
     const [activeCat, setActiveCat] = useState(0);
+    // The room above the emojis: where the header ends, less 1 px, measured (its height changes a little with the phone's
+    // letters and screen). A fixed number left a gap where the emojis were seen passing (owner 2026-12-29).
+    const [headerRoom, setHeaderRoom] = useState(110);
     const headerRef = useRef<HTMLDivElement>(null);
     const [isRendered, setIsRendered] = useState(false);
     const [isAnimating, setIsAnimating] = useState(false);
@@ -67,6 +70,15 @@ const EmojiDrawer: React.FC<EmojiDrawerProps> = ({ isOpen, onClose, onSelectEmoj
     const scrollContainerRef = useRef<HTMLDivElement>(null);
 
     const [filled, setFilled] = useState(ALL);
+    useLayoutEffect(() => {
+        const header = headerRef.current;
+        if (!isRendered || !header) return;
+        const measure = () => setHeaderRoom(header.offsetHeight - 2); // it starts 1 px higher
+        measure();
+        const sizes = new ResizeObserver(measure);
+        sizes.observe(header);
+        return () => sizes.disconnect();
+    }, [isRendered]);
     useLayoutEffect(() => { if (isOpen && !isRendered) setFilled(FILLED_FIRST); }, [isOpen, isRendered]);
     useEffect(() => {
         if (!isRendered || !isOpen || filled > EMOJI_CATEGORIES.length) return;
@@ -113,19 +125,18 @@ const EmojiDrawer: React.FC<EmojiDrawerProps> = ({ isOpen, onClose, onSelectEmoj
         if (!box) return [];
         return Array.from(box.querySelectorAll<HTMLElement>('[data-emoji-category]')).map((el) => (el as HTMLElement).offsetTop);
     };
-    const headerHeight = () => headerRef.current?.offsetHeight ?? 112;
     const jumpTo = (idx: number) => {
         const box = scrollContainerRef.current;
         const top = sectionTops()[idx];
         if (!box || top === undefined) return;
         setActiveCat(idx);
         setFilled(ALL);
-        box.scrollTo({ top: Math.max(0, top - headerHeight()) });
+        box.scrollTo({ top: Math.max(0, top - headerRoom) });
     };
     const onScroll = () => {
         const box = scrollContainerRef.current;
         if (!box || searchTerm) return;
-        const y = box.scrollTop + headerHeight() + 2;
+        const y = box.scrollTop + headerRoom + 2;
         const tops = sectionTops();
         let idx = 0;
         tops.forEach((t, i) => { if (t <= y) idx = i; });
@@ -156,8 +167,8 @@ const EmojiDrawer: React.FC<EmojiDrawerProps> = ({ isOpen, onClose, onSelectEmoj
                 <div
                     ref={scrollContainerRef}
                     onScroll={onScroll}
-                    className={`absolute inset-0 overflow-y-auto no-scrollbar pb-[calc(32px+var(--sab))] ${searchTerm ? 'pt-[76px] desk:pt-[64px] col:pt-[64px]' : 'pt-[112px] desk:pt-[100px] col:pt-[100px]'}`}
-                    style={{ fontFamily: "'SkyReels Flags', 'Apple Color Emoji', 'Noto Color Emoji', 'Segoe UI Emoji', sans-serif" }}
+                    className="absolute inset-0 overflow-y-auto no-scrollbar pb-[calc(32px+var(--sab))]"
+                    style={{ paddingTop: headerRoom, fontFamily: "'SkyReels Flags', 'Apple Color Emoji', 'Noto Color Emoji', 'Segoe UI Emoji', sans-serif" }}
                 >
                     {filteredCategories.length === 0 ? (
                         <div className="flex flex-col items-center justify-center pt-16 text-gray-500">

@@ -1,6 +1,8 @@
 import { Post } from '../../types';
 
 export const FOCUS_EASE = 'cubic-bezier(0.32, 0.72, 0, 1)';
+/** Going into full screen and back (600 until 2026-12-29, owner: it felt slow). */
+export const FOCUS_MS = 420;
 /** How long a thread's post takes to slide into place after the finger lets go. */
 export const THREAD_SLIDE_MS = 300;
 /** Big screens: that slide, and the post's box taking the next one's shape with it (`.post-morph`, src/index.css). */

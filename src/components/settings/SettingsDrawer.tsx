@@ -410,8 +410,29 @@ const HiddenPostsPage: React.FC<{ prefs?: BskyPreferences; save: SaveFn }> = ({ 
     );
 };
 
+/** How many times a second the app is being drawn on this screen, counted for a second at a time. */
+const DrawingSpeed: React.FC = () => {
+    const [perSecond, setPerSecond] = useState(0);
+    useEffect(() => {
+        let frames = 0, since = performance.now(), id = requestAnimationFrame(function count(now) {
+            frames++;
+            if (now - since >= 1000) { setPerSecond(Math.round(frames * 1000 / (now - since))); frames = 0; since = now; }
+            id = requestAnimationFrame(count);
+        });
+        return () => cancelAnimationFrame(id);
+    }, []);
+    const engine = navigator.userAgent.match(/Chrome\/(\d+)/)?.[1];
+    return (
+        <div data-drawing-speed className="flex items-center justify-between px-3 h-10 bg-white/5 border border-white/5 rounded-xl text-[12px]">
+            <span className="text-gray-400">Drawing speed{engine ? ` · Chrome ${engine}` : ''}</span>
+            <span className="font-bold text-white">{perSecond ? `${perSecond} fps` : '…'}</span>
+        </div>
+    );
+};
+
 const AppStatePage: React.FC<{ prefs?: BskyPreferences }> = ({ prefs }) => (
     <>
+        <DrawingSpeed />
         <Note>Your account preferences exactly as Bluesky stores them (read-only). Useful for troubleshooting.</Note>
         <pre className="no-drag text-[10px] leading-relaxed text-gray-300 bg-white/5 border border-white/5 rounded-xl p-3 overflow-x-auto whitespace-pre-wrap break-all select-text">
             {prefs ? JSON.stringify(prefs, null, 2) : 'Loading…'}
@@ -755,7 +776,7 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
             },
             {
                 id: 'advanced', title: 'Advanced & Danger Zone', icon: 'Cpu', items: [
-                    { id: 'appState', label: 'Internal App State', icon: 'Database', kind: 'page', description: 'Your stored preferences', onSelect: () => setSettingsPage('appState') },
+                    { id: 'appState', label: 'Internal App State', icon: 'Database', kind: 'page', description: 'Drawing speed and your stored preferences', onSelect: () => setSettingsPage('appState') },
                     { id: 'deactivate', label: 'Deactivate Account', icon: 'UserMinus', kind: 'page', danger: true, description: 'Hide everything until you come back', elsewhere: can('deactivate') ? undefined : BSKY_ACCOUNT, onSelect: () => setSettingsPage('deactivate') },
                     { id: 'delete', label: 'Delete Account', icon: 'Trash2', kind: 'page', danger: true, description: 'For good, with a code by email', elsewhere: can('delete') ? undefined : BSKY_ACCOUNT, onSelect: () => setSettingsPage('deleteAccount') },
                 ],

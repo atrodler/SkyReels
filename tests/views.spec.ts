@@ -116,4 +116,10 @@ test('my profile\'s grid: views beside the likes, clear of the thread badge; a p
   const [box, views, badge] = await Promise.all([tile('big').boundingBox(), tile('big').locator('[data-tile-views]').boundingBox(), badgeOf.boundingBox()]);
   expect(views!.x + views!.width).toBeLessThan(box!.x + box!.width - 8);
   expect(badge!.y + badge!.height).toBeLessThanOrEqual(views!.y);
+  // With room beside the numbers it is on their line (owner 2026-12-29: it was always above it).
+  await page.setViewportSize({ width: 500, height: 900 });
+  await expect.poll(async () => {
+    const [n, b] = await Promise.all([tile('big').locator('[data-tile-views]').boundingBox(), badgeOf.boundingBox()]);
+    return Math.abs(n!.y + n!.height / 2 - b!.y - b!.height / 2) < 2 && n!.x + n!.width < b!.x;
+  }).toBe(true);
 });

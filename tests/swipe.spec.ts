@@ -452,3 +452,26 @@ test('full screen: a carousel box takes the shape of the photo on screen', async
   expect(await shapeOfBox()).toBeCloseTo(900 / 1600, 1);
   await touch(cdp, 'touchEnd');
 });
+
+// Owner 2026-12-29 (Android app): the photo flickered. Nothing may be bigger than the screen needs, nor be blurred or change size.
+test('full screen: a photo is only scaled, and its light is small and never blurred', async ({ page }) => {
+  await mockBluesky(page);
+  await page.goto('/');
+  await expect(page.getByText('A portrait photo with a caption').first()).toBeVisible();
+  await page.waitForTimeout(1500);
+  const post = page.locator('[data-active]').first();
+  const size = () => post.locator('[data-photo-frame]').evaluate((el) => { const box = (el as HTMLElement).offsetParent as HTMLElement; return [box.offsetWidth, box.offsetHeight, (el as HTMLElement).offsetWidth]; });
+  const before = await size();
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 150, y: 300 }] });
+  await expect(post.locator('[data-aura="border"]')).toHaveCSS('opacity', '1');
+  expect(await size()).toEqual(before);
+  const light = await post.locator('[data-aura]').evaluateAll((els) => els.flatMap((el) => [el, ...el.querySelectorAll('*')]).map((el) => ({ w: (el as HTMLElement).offsetWidth || el.clientWidth, blur: getComputedStyle(el).filter })));
+  const diagonal = Math.hypot(page.viewportSize()!.width, page.viewportSize()!.height);
+  for (const { w, blur } of light) { expect(w).toBeLessThanOrEqual(diagonal); expect(blur).toBe('none'); }
+  // The scaled photo is exactly the light's box.
+  const [photo, box] = await Promise.all([post.locator('[data-photo-frame]').boundingBox(), post.locator('[data-aura="border"]').boundingBox()]);
+  expect(Math.abs(photo!.width - box!.width)).toBeLessThan(1.5);
+  expect(Math.abs(photo!.height - box!.height)).toBeLessThan(1.5);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+});

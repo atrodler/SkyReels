@@ -110,7 +110,7 @@ Everything still to do lives in `TASKS.md`, by category and most important first
 
 ### Android (Capacitor)
 
-The APK is built on GitHub (no Android Studio needed): GitHub → Actions → *Android APK* → *Run workflow*, then download `SkyReels-debug-apk` from the run's Artifacts (`.github/workflows/android-apk.yml`). By hand:
+The APK is built on GitHub (no Android Studio needed): GitHub → Actions → *Android APK* → *Run workflow*, then download `SkyReels-apk` from the run's Artifacts (`.github/workflows/android-apk.yml`). By hand:
 
 ```bash
 npm run build

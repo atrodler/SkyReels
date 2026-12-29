@@ -531,7 +531,7 @@ The top controls (menu, bell, back buttons) dim with `OUT_OF_FOCUS_CLASS` (`conf
 
 **Build on GitHub** (no Android Studio needed):
 1. Open **Actions → Android APK → Run workflow**.
-2. When the run ends, download `SkyReels-debug-apk` from its *Artifacts*.
+2. When the run ends, download `SkyReels-apk` from its *Artifacts*.
 
 The workflow (`.github/workflows/android-apk.yml`) uses Node 22 and JDK 21.
 

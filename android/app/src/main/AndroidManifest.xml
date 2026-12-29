@@ -35,9 +35,20 @@
         </provider>
     </application>
 
+    <!-- Without these Android hides the camera app from this one, and the file picker opened instead. -->
+    <queries>
+        <intent><action android:name="android.media.action.IMAGE_CAPTURE" /></intent>
+        <intent><action android:name="android.media.action.VIDEO_CAPTURE" /></intent>
+    </queries>
+
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- "Take picture" / "Record video": Capacitor asks the person first, with Android's own question. Photos and files need no
+         permission: Android's own picker gives the app only what the person picks. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
     <!-- Share drawer: saving the QR image to Documents on Android 9 and older (@capacitor/filesystem). -->
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="29" />
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29" />

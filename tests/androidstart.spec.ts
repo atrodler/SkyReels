@@ -61,3 +61,19 @@ test('with an account, the splash goes with the first posts, and also when the f
   await page.reload();
   await expect.poll(() => asked(page), { timeout: 15_000 }).toContain('SplashScreen.hide');
 });
+
+// Owner 2026-12-29: the Android app felt drawn with fewer frames. Its page is drawn whole again at each step of any animation.
+test('in the Android app small buttons are plain glass and nothing pulses forever; the web page keeps its own', async ({ page }) => {
+  await mockBluesky(page);
+  await page.goto('/');
+  await expect(page.getByText('A portrait photo with a caption').first()).toBeVisible();
+  const menu = page.getByRole('button', { name: 'Open menu' }).first();
+  const dot = page.locator('[data-unread-dot]').first();
+  await expect(menu).toHaveCSS('backdrop-filter', /blur/);
+  await expect(dot).toHaveCSS('animation-iteration-count', 'infinite');
+  await page.evaluate(() => { document.documentElement.dataset.androidApp = ''; });
+  await expect(menu).toHaveCSS('backdrop-filter', 'none');
+  await expect(dot).toHaveCSS('animation-iteration-count', '3');
+  await page.locator('div[class*="z-[66]"] button').nth(1).click();
+  await expect(page.locator('[data-explore-header]')).toHaveCSS('backdrop-filter', 'blur(20px)');
+});

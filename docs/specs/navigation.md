@@ -104,8 +104,20 @@ In the Android app the page is drawn **behind** the phone's own bars: the status
 - **Drawers**: their glass goes down to the edge, their last button or row stays above the navigation bar; a tall drawer leaves `var(--sat)` more free at the top. The composer only gets that room below its two rows, and none with the keyboard open.
 - **A new header, bottom bar or drawer** adds `--sat` / `--sab` the same way.
 - **Native side** (`SystemBars` in `capacitor.config.ts`): light icons whatever the phone's theme; black where the page doesn't reach (`windowBackground` in `styles.xml`: a WebView older than 140, where the app stays between the bars).
-- **Tablets** have the big-screen layout, which stays between the bars: `public/android-tablet.js` takes `viewport-fit=cover` away there, only in the Android app.
+- **Tablets** have the big-screen layout, which stays between the bars: `public/android-app.js` takes `viewport-fit=cover` away there, only in the Android app.
 - Tested in Chromium with pretended bars, not on a real phone.
+
+## Speed of the Android app (owner 2026-12-29: "drawn with fewer frames")
+
+The Android app shows the page inside Android's own web viewer (WebView), which draws the **whole** page again at every step of any animation; Chrome draws only what changed. And each piece of frosted glass blurs what is behind it again each time (Home had 11, Explore 12 or more).
+
+- `public/android-app.js` marks `<html data-android-app>` before the first drawing; the rules are at the end of `src/index.css`. They never touch the web page or the app installed from Chrome.
+- **Small round buttons, pills and badges** are plain tinted glass there (72 % dark, no blur); the headers, the floating bars at the bottom, the drawers and the menus keep the real one. Side by side the two look almost the same.
+- **The unread dot** on the bell pulses 3 times and stays still: pulsing forever, it kept the whole page being drawn on every screen, also at rest. A new endless animation costs the same: avoid it.
+- **The screen's fastest mode** (90 / 120 Hz): `MainActivity.useFastestScreenMode()` asks for it; many phones give an app like this one 60.
+- **The APK is a release build** (signed with the test key): Android runs a debug one slower.
+- **To check on a phone:** Settings → Internal App State shows how many times a second the app is being drawn (`[data-drawing-speed]`).
+- **Camera:** `CAMERA` in the manifest makes Capacitor ask with Android's own question ("While using the app / Only this time / Don't allow") before "Take picture" or "Record video"; `<queries>` lets the app find the camera (without it the file picker opened instead). Photos and files need no permission: Android's own picker gives the app only what is picked, and has no question of its own.
 
 ## Text notices (owner 2026-12-13, design "N2", `docs/history/design/toasts/options-1.png`, smaller)
 
@@ -235,6 +247,7 @@ What the automated tests check for this part of the app, one line per test (`tes
 **`androidstart.spec.ts`**
 - The Android app shows the login page on a new install: the splash goes with no account
 - With an account, the splash goes with the first posts, and also when the feed fails
+- In the Android app small buttons are plain glass and nothing pulses forever; the web page keeps its own
 
 **`resting.spec.ts`**
 - Nothing moves in a page that is not on screen, and it moves again when it is back

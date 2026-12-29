@@ -1,7 +1,7 @@
-# Builds the Android app (a debug APK) on GitHub's servers, so no Android Studio
+# Builds the Android app (an APK to install by hand) on GitHub's servers, so no Android Studio
 # is needed on the owner's PC. Run it by hand: GitHub → Actions → "Android APK" →
 # "Run workflow" (choose the branch). When it ends, the APK is in the run's
-# "Artifacts" section (SkyReels-debug-apk, a zip with app-debug.apk inside).
+# "Artifacts" section (SkyReels-apk, a zip with app-release.apk inside).
 name: Android APK
 
 on:
@@ -35,12 +35,13 @@ jobs:
       - run: npm run build
       - run: npx cap sync android
 
-      - name: Build the debug APK
+      # Release, not debug: Android runs a debug app slower (docs/specs/navigation.md, "Speed of the Android app").
+      - name: Build the APK
         working-directory: android
-        run: ./gradlew assembleDebug --no-daemon
+        run: ./gradlew assembleRelease --no-daemon
 
       - uses: actions/upload-artifact@v7
         with:
-          name: SkyReels-debug-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: SkyReels-apk
+          path: android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error

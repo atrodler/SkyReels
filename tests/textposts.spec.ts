@@ -342,7 +342,7 @@ test('full screen and back: the words never re-fit halfway, and come back exactl
   await expect.poll(() => words(page).getAttribute('data-text-size')).not.toBe(before.split('|')[0]);
   await page.waitForTimeout(700);
   await page.mouse.up();
-  // While the box grows back (600 ms) the words already have their final size and place.
+  // While the box grows back (FOCUS_MS) the words already have their final size and place.
   const seen = new Set<string>();
   for (let i = 0; i < 10; i++) { await page.waitForTimeout(70); seen.add(await look()); }
   expect([...seen]).toEqual([before]);

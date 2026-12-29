@@ -131,7 +131,7 @@ const TextPostCard: React.FC<Props> = ({ post, live, textStyle, align, fontFamil
                 <div data-text-grain className={`${light ? 'text-grain-dark' : 'text-grain'} absolute inset-0`} />
             </div>
             {/* The words' frame is post-sized and centred too (owner 2026-12-20): leaving full screen the post's box grows
-                for 600 ms, and words placed against it were fitted to its size halfway (smaller, off-centre) and
+                while it moves, and words placed against it were fitted to its size halfway (smaller, off-centre) and
                 wrapped again on every frame (a flicker). Against this frame they keep their final size and are only trimmed. */}
             <div data-text-frame className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 pointer-events-none" style={{ width: width || '100%', height: height || '100%' }}>
             <div className="absolute flex flex-col pointer-events-none" style={box}>

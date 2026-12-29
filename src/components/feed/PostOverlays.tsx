@@ -17,30 +17,44 @@ export const SwipeHint: React.FC = () => (
     </div>
 );
 
+/** The light's colours in a tiny picture, stretched: turned and scaled by the graphics chip, never drawn again. */
+const drawColours = (canvas: HTMLCanvasElement | null) => {
+    const pen = canvas?.getContext('2d');
+    if (!canvas || !pen) return;
+    const half = canvas.width / 2;
+    const wheel = pen.createConicGradient(-Math.PI / 2, half, half);
+    ['#3b82f6', '#8b5cf6', '#3730a3', '#0ea5e9', '#3b82f6'].forEach((colour, i) => wheel.addColorStop(i / 4, colour));
+    pen.fillStyle = wheel;
+    pen.fillRect(0, 0, canvas.width, canvas.height);
+};
+const fade = (side: string) => `linear-gradient(to ${side}, transparent, #000 56px, #000 calc(100% - 56px), transparent)`;
+const SOFT_EDGES = { maskImage: `${fade('right')}, ${fade('bottom')}`, maskComposite: 'intersect' } as React.CSSProperties;
+
 /** Full screen's coloured light: the soft glow behind the post (`behind`) or the thin border over it. They keep
- *  the full-screen box's size and only fade (owner 2026-12-13: layers resized every frame flickered). */
+ *  the full-screen box's size and only fade (owner 2026-12-13: layers resized every frame flickered). The turning colours
+ *  are as wide as the box's diagonal; until 2026-12-29 they were four times the box each, one blurred on every frame:
+ *  too much for a phone's graphics memory, so the photo itself flickered (owner, Android app). */
 export const FocusAura: React.FC<{ kind: 'behind' | 'border'; style: React.CSSProperties; transition: string; isFocused: boolean }> = ({ kind, style, transition, isFocused }) => {
-    const swirl = { animationPlayState: isFocused ? 'running' : 'paused' } as React.CSSProperties;
-    const colours = { background: 'conic-gradient(from 0deg, #3b82f6, #8b5cf6, #3730a3, #0ea5e9, #3b82f6)' };
+    const across = Math.ceil(Math.hypot(parseFloat(String(style.width)) || 0, parseFloat(String(style.height)) || 0));
+    const colours = (
+        <div className="absolute left-1/2 top-1/2" style={{ width: across, height: across, margin: `${-across / 2}px 0 0 ${-across / 2}px` }}>
+            <canvas ref={drawColours} width={128} height={128} className="block w-full h-full animate-plasma-swirl" style={{ animationPlayState: isFocused ? 'running' : 'paused' }} />
+        </div>
+    );
     return (
         <div
+            data-aura={kind}
             className={`absolute ${kind === 'behind' ? 'z-0' : 'z-20'} transition-opacity pointer-events-none`}
             style={{ ...style, transition, opacity: isFocused ? 1 : 0, visibility: isFocused ? 'visible' : 'hidden' }}
         >
             {kind === 'behind' ? (
-                <div className="absolute inset-[-6px] rounded-[32px] overflow-hidden blur-[14px] opacity-40 will-change-opacity">
-                    <div className="absolute inset-[-150%] w-[400%] h-[400%] animate-plasma-swirl" style={swirl}>
-                        <div className="w-full h-full" style={colours} />
-                    </div>
-                </div>
+                <div className="absolute inset-[-34px] overflow-hidden opacity-40" style={SOFT_EDGES}>{colours}</div>
             ) : (
                 <div
-                    className="absolute inset-[-3px] rounded-[31px] will-change-opacity"
+                    className="absolute inset-[-3px] rounded-[31px]"
                     style={{ padding: '3px', overflow: 'hidden', WebkitMask: 'linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)', WebkitMaskComposite: 'xor', maskComposite: 'exclude' } as React.CSSProperties}
                 >
-                    <div className="absolute inset-[-150%] w-[400%] h-[400%] animate-plasma-swirl opacity-100" style={swirl}>
-                        <div className="w-full h-full blur-[120px] saturate-[1.3] brightness-[1.02]" style={colours} />
-                    </div>
+                    {colours}
                 </div>
             )}
         </div>
