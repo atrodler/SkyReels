@@ -236,6 +236,25 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
         ...((desktop && SUB_TABS.indexOf(tab) !== subTabIndex) || ((desktop || isColumn) && isSearchMode) ? { visibility: 'hidden' } : {}),
     });
 
+    // Phones too (owner 2026-12-29, the app's speed): once the slide ends, the sections out of sight are neither drawn nor animated
+    // (`[data-pane-resting]`, src/index.css); a swipe or a tap on another one shows them all again first.
+    const restTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+    const wakePanes = () => {
+        clearTimeout(restTimer.current);
+        for (const pane of [exploreScrollRef.current, feedsScrollRef.current, trendsScrollRef.current, peopleScrollRef.current]) delete pane?.dataset.paneResting;
+    };
+    const restPanes = (at: number) => {
+        clearTimeout(restTimer.current);
+        restTimer.current = setTimeout(() => {
+            [exploreScrollRef.current, feedsScrollRef.current, trendsScrollRef.current, peopleScrollRef.current].forEach((pane, i) => { if (pane && i !== at) pane.dataset.paneResting = ''; });
+        }, TAB_SWIPE_SETTLE_MS + 60);
+    };
+    React.useLayoutEffect(() => {
+        wakePanes();
+        restPanes(subTabIndex);
+        return () => clearTimeout(restTimer.current);
+    }, [subTabIndex]); // eslint-disable-line react-hooks/exhaustive-deps -- both only read refs
+
     useImperativeHandle(ref, () => ({
         subTabMover: (direction) => {
             if (isSearchMode && !isViewingPost && submittedQuery && searchQuery.trim() === submittedQuery) {
@@ -270,6 +289,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
             if (panes.some((pane) => !pane)) return null;
             const transitions = panes.map((pane) => pane!.style.transition);
             const width = panes[0]!.clientWidth;
+            wakePanes();
             // Leaving Explore: its glow fades as the finger moves (gone by 40% of the way),
             // instead of staying until the swipe ends (owner 2026-12-07).
             const glow = activeTab === 'EXPLORE' ? exploreGlowRef.current : null;
@@ -299,6 +319,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                         pane!.style.translate = `${(i - final) * 100}% 0`;
                     });
                     if (go) onTabChange(SUB_TABS[target]);
+                    else restPanes(subTabIndex);
                 },
             };
         },
@@ -951,7 +972,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                             onScroll={handleSearchResultsScroll}
                             className={`space-y-1.5 px-3 ${searchCategory === 'POSTS' && postsView === 'grid' ? 'desk:px-4' : 'desk:px-[max(12px,calc(50%-340px))]'} pb-20 overflow-y-auto no-scrollbar flex-1 scroll-container pt-[calc(62px+var(--sat))] scroll-pt-[calc(60px+var(--sat))] relative z-20 bg-[#050505] desk:bg-transparent column-clear`}
                             style={{ overflowAnchor: 'none', transform: isSearchMode ? pullTransform('translateY(0px)') : 'translateY(0px)', transition: pullTransitionCss }}
-                            {...pullTarget}
+                            {...pullTarget} data-pull-pane
                             {...pullHandlers}
                         >
                             {searchCategory === 'POSTS' && postsView === 'grid' ? (
@@ -986,7 +1007,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                     onScroll={onExploreScroll} 
                     className={`absolute inset-0 overflow-y-auto no-scrollbar pb-32 ${activeTab === 'EXPLORE' ? 'z-10' : 'z-0 pointer-events-none'}`}
                     style={pullPaneStyle('EXPLORE', activeTab === 'EXPLORE' ? 'translateY(0px)' : 'none')}
-                    {...pullTarget}
+                    {...pullTarget} data-pull-pane
                     {...(activeTab === 'EXPLORE' ? pullHandlers : {})}
                 >
                     {exploreError && gridPosts.length === 0 ? (
@@ -1041,7 +1062,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                     onScroll={onFeedsScroll}
                     className={`absolute inset-0 scroll-pt-[calc(96px+var(--sat))] overflow-y-auto no-scrollbar pb-32 z-20 bg-black desk:bg-transparent column-clear ${activeTab === 'FEEDS' ? '' : 'pointer-events-none'}`}
                     style={{ overflowAnchor: 'none', ...pullPaneStyle('FEEDS', 'translateY(0px)') }}
-                    {...pullTarget}
+                    {...pullTarget} data-pull-pane
                     {...(activeTab === 'FEEDS' ? pullHandlers : {})}
                 >
                     {showFeedsError ? (
@@ -1068,7 +1089,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                     (their pill goes below it). */}
                 {!isSearchMode && <RefreshIndicator pull={pull} isRefreshing={isRefreshing} pillFrom={52} />}
 
-                <div ref={trendsScrollRef} style={pullPaneStyle('TRENDS')} {...pullTarget} {...(activeTab === 'TRENDS' ? pullHandlers : {})} className={`absolute inset-0 scroll-pt-[calc(100px+var(--sat))] overflow-y-auto no-scrollbar pb-[85px] desk:pr-4 bg-[#161618] desk:bg-transparent column-clear ${activeTab === 'TRENDS' ? 'z-10' : 'z-0 pointer-events-none'}`}>
+                <div ref={trendsScrollRef} style={pullPaneStyle('TRENDS')} {...pullTarget} data-pull-pane {...(activeTab === 'TRENDS' ? pullHandlers : {})} className={`absolute inset-0 scroll-pt-[calc(100px+var(--sat))] overflow-y-auto no-scrollbar pb-[85px] desk:pr-4 bg-[#161618] desk:bg-transparent column-clear ${activeTab === 'TRENDS' ? 'z-10' : 'z-0 pointer-events-none'}`}>
                     <TrendsPane
                         pulse={networkPulse}
                         isLoading={isFetchingTrends}
@@ -1077,7 +1098,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                     />
                 </div>
 
-                <div ref={peopleScrollRef} data-people-pane style={pullPaneStyle('PEOPLE')} {...pullTarget} {...(activeTab === 'PEOPLE' ? pullHandlers : {})} className={`absolute inset-0 overflow-y-auto no-scrollbar pb-32 desk:pt-1.5 desk:px-3 bg-[#050505] desk:bg-transparent column-clear ${activeTab === 'PEOPLE' ? 'z-10' : 'z-0 pointer-events-none'}`}>
+                <div ref={peopleScrollRef} data-people-pane style={pullPaneStyle('PEOPLE')} {...pullTarget} data-pull-pane {...(activeTab === 'PEOPLE' ? pullHandlers : {})} className={`absolute inset-0 overflow-y-auto no-scrollbar pb-32 desk:pt-1.5 desk:px-3 bg-[#050505] desk:bg-transparent column-clear ${activeTab === 'PEOPLE' ? 'z-10' : 'z-0 pointer-events-none'}`}>
                     <ExplorePeople enabled={!!isOnScreen && isAuthenticated && activeTab === 'PEOPLE'} onUserClick={onUserClick} onOpenPack={onListInfo} />
                 </div>
 

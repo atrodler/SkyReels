@@ -7,7 +7,7 @@ import { isSettingQuery } from './hooks/usePreferences';
 import { AppStoreProvider } from './store/useAppStore';
 import { ErrorBoundary } from './components/app/ErrorBoundary';
 import { QueryClient, defaultShouldDehydrateQuery, type Query } from '@tanstack/react-query';
-import { PersistQueryClientProvider, type PersistedClient } from '@tanstack/react-query-persist-client';
+import { PersistQueryClientProvider, type PersistedClient, type Persister } from '@tanstack/react-query-persist-client';
 import { get, set, del } from 'idb-keyval';
 import { loadedQueryCacheKey, forgetOtherCaches } from './utils/queryCache';
 import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persister';
@@ -88,7 +88,7 @@ const shouldSaveQuery = (query: Query) => defaultShouldDehydrateQuery(query) && 
 // One saved cache per account (utils/queryCache.ts); the shared one of before and signed-out accounts' go.
 forgetOtherCaches().catch(() => {});
 
-const indexedDBPersister = createAsyncStoragePersister({
+const storagePersister = createAsyncStoragePersister({
     key: loadedQueryCacheKey(),
     storage: {
         getItem: async (key) => await get(key),
@@ -107,6 +107,22 @@ const indexedDBPersister = createAsyncStoragePersister({
             ? new Date(value.__date ?? NaN)
             : value),
 });
+
+/** Turning the cache into text stops the page for a moment: only in a free one, never in the middle of a swipe (within a
+ *  second at most). The latest cache wins. */
+let toSave: PersistedClient | null = null;
+const save = () => { const client = toSave; toSave = null; if (client) storagePersister.persistClient(client); };
+// Leaving the app: at once, a phone may close it.
+document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
+const indexedDBPersister: Persister = {
+    ...storagePersister,
+    persistClient: (client) => {
+        const isWaiting = !!toSave;
+        toSave = client;
+        if (isWaiting) return;
+        if ('requestIdleCallback' in window) requestIdleCallback(save, { timeout: 1000 }); else setTimeout(save, 100);
+    },
+};
 
 /** Changing it discards every cache saved on devices. 'dates-1': caches from before dates were kept as dates.
  *  'avatar-1' (2026-12-18): saved people still had photos drawn by ui-avatars.com instead of the generic one.

@@ -330,10 +330,12 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
             // A message arriving while the chat is open is read already: tell Bluesky, so the dock's dot stays off.
             let lastId: string | undefined;
             const fetchMessages = async () => {
+                if (document.hidden && lastId !== undefined) return;
                 try {
                     const list = await getChatMessages(activeConvo.id);
                     if (openConvoId.current !== activeConvo.id) return;
-                    setMessages(list);
+                    // Asked every 3 s: the same answer doesn't draw the chat again.
+                    setMessages((shown) => JSON.stringify(shown) === JSON.stringify(list) ? shown : list);
                     const newest = list[list.length - 1];
                     const isNew = lastId !== undefined && !!newest && newest.id !== lastId;
                     if (isNew && !newest.isSelf) updateReadStatus(activeConvo.id);

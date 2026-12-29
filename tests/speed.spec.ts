@@ -66,7 +66,7 @@ const done = (device: string, results: Record<string, Record<string, number>>) =
   mkdirSync(OUT, { recursive: true });
   writeFileSync(path.join(OUT, `speed-${device}.json`), JSON.stringify(results, null, 2));
   const pad = (s: unknown, n = 8) => String(s).padStart(n);
-  console.log(`\n${device.padEnd(26)}${['busy', 'script', 'style', 'layout', 'longest'].map((x) => pad(x)).join('')}`);
+  console.log(`\n${device.padEnd(26)}${Object.keys(Object.values(results)[0]).map((x) => pad(x)).join('')}`);
   for (const [k, v] of Object.entries(results)) console.log(k.padEnd(26) + Object.values(v).map((x) => pad(x)).join(''));
 };
 const ready = (page: Page) => expect(page.getByText('Generated post number 0').first()).toBeVisible({ timeout: 40_000 });
@@ -105,6 +105,68 @@ test('phone', async ({ page }) => {
   await step('write 40 letters', () => page.locator('[data-composer-text]').pressSequentially('The quick brown fox jumps over a lazy do', { delay: 40 }));
   await step('emojis', () => page.locator('[data-composer]').getByRole('button', { name: 'Emoji', exact: true }).click(), 1500);
   done('phone', results);
+});
+
+/**
+ * The Android app (since 2026-12-29): its glass rules, real fingers, and what drawing costs, which `busy` doesn't see.
+ * `paint` and `layouts` are the page's own thread; `raster` turns paint into pixels; `gpu` is the time of the process that puts
+ * the layers and the glass together (here by software: only good to compare); `slow` the longest single task.
+ */
+test('android', async ({ page, browser }) => {
+  test.setTimeout(240_000);
+  await prepare(page);
+  const cdp = await page.context().newCDPSession(page);
+  const all = await browser.newBrowserCDPSession();
+  await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 40, topMax: 40, bottom: 24, bottomMax: 24, left: 0, right: 0 } });
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: SLOWER });
+  const gpu = async () => (await all.send('SystemInfo.getProcessInfo')).processInfo.filter((p) => p.type === 'GPU').reduce((n, p) => n + p.cpuTime * 1000, 0);
+  const results: Record<string, Record<string, number>> = {};
+  const step = async (name: string, act: () => Promise<unknown>, wait = 500) => {
+    await browser.startTracing(page, { categories: ['devtools.timeline', 'disabled-by-default-devtools.timeline', 'toplevel', 'cc'] });
+    const before = await gpu();
+    await act();
+    await page.waitForTimeout(wait);
+    const after = await gpu();
+    const { traceEvents } = JSON.parse((await browser.stopTracing()).toString()) as { traceEvents: { name: string; dur?: number; ph: string }[] };
+    const of = (...names: string[]) => traceEvents.filter((e) => names.includes(e.name) && e.ph === 'X');
+    const ms = (...names: string[]) => Math.round(of(...names).reduce((n, e) => n + (e.dur ?? 0), 0) / 1000);
+    results[name] = { style: ms('UpdateLayoutTree'), layout: ms('Layout'), layouts: of('Layout').length, paint: ms('Paint', 'PrePaint', 'Layerize'), raster: ms('RasterTask'), rasters: of('RasterTask').length, gpu: Math.round(after - before), slow: Math.round(Math.max(0, ...of('RunTask', 'ThreadControllerImpl::RunTask').map((e) => e.dur ?? 0)) / 1000) };
+  };
+  const finger = async (points: { x: number; y: number }[], up = true) => {
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [points[0]] });
+    for (const p of points.slice(1)) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [p] }); await page.waitForTimeout(12); }
+    if (up) await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  };
+  const line = (x: number, y: number, dx: number, dy: number, n = 30) => Array.from({ length: n + 1 }, (_, i) => ({ x: x + (dx * i) / n, y: y + (dy * i) / n }));
+  // Down and back up: nothing is asked again.
+  const pull = [...line(195, 300, 0, 260), ...line(195, 560, 0, -255).slice(1)];
+  await page.goto('/');
+  await ready(page);
+  await page.evaluate(() => { document.documentElement.dataset.androidApp = ''; });
+  await page.waitForTimeout(2500);
+  const dock = async (n: number) => { await page.locator('div[class*="z-[66]"] button').nth(n).click(); await page.waitForTimeout(1500); };
+  await step('pull: home', () => finger(pull));
+  await step('swipe to next post', () => finger(line(195, 600, 0, -350, 12)));
+  await step('comments', () => page.locator('[data-active] div[class*="right-[10px]"][class*="w-[44px]"] button').filter({ visible: true }).nth(2).click(), 900);
+  await step('comments, close', () => page.keyboard.press('Escape'), 900);
+  await step('post menu', () => page.locator('[data-active] div[class*="right-[10px]"][class*="w-[44px]"] button').filter({ visible: true }).nth(0).click(), 900);
+  await step('post menu, close', () => page.keyboard.press('Escape'), 900);
+  await step('menu', () => page.getByRole('button', { name: 'Open menu' }).first().click(), 900);
+  await step('menu, close', () => page.keyboard.press('Escape'), 900);
+  await dock(1);
+  await step('pull: explore', () => finger(pull));
+  await step('scroll: explore', () => finger(line(195, 650, 0, -500)), 900);
+  await finger(line(195, 200, 0, 560, 8)); await page.waitForTimeout(900);
+  await step('explore to feeds', () => page.getByRole('button', { name: 'feeds', exact: true }).click(), 900);
+  await step('pull: feeds', () => finger(pull));
+  await dock(3);
+  await step('pull: messages', () => finger(pull));
+  await dock(4);
+  await step('pull: profile', () => finger(pull));
+  await step('scroll: profile', () => finger(line(195, 650, 0, -500)), 900);
+  await page.getByRole('button', { name: 'Open notifications' }).first().click(); await page.waitForTimeout(1500);
+  await step('pull: notifications', () => finger(pull));
+  done('android', results);
 });
 
 test.describe(() => {

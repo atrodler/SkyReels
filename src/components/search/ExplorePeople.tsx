@@ -154,7 +154,9 @@ export const ExplorePeople: React.FC<{ enabled: boolean; onUserClick?: (u: User)
     const failed = people.isError && packs.isError && !people.data && !packs.data;
 
     const { fetchNextPage: fetchPacks, isFetching: packsBusy, isError: packsFailed } = packs;
-    useEffect(() => { if (enabled && packsAreShort && !packsBusy && !packsFailed) fetchPacks(); }, [enabled, packsAreShort, packsBusy, packsFailed, fetchPacks, packList.length]);
+    // By pages, not packs: one that brings nothing new, answered at once, must still ask for the next ("See more" got stuck).
+    const packPages = packs.data?.pages.length;
+    useEffect(() => { if (enabled && packsAreShort && !packsBusy && !packsFailed) fetchPacks(); }, [enabled, packsAreShort, packsBusy, packsFailed, fetchPacks, packPages]);
 
     // More accounts once their end is near. A page may bring no one new: while the end stays near, the next one is asked.
     const endRef = useRef<HTMLDivElement>(null);

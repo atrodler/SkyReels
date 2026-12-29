@@ -96,13 +96,15 @@ test('a sideways swipe does not pull', async ({ page }) => {
 
 test('the dotted gap is ready before the pull: the first move already shows dots, never black', async ({ page }) => {
   const cdp = await openApp(page);
-  // Mounted at rest (one per screen), with no height: nothing to see.
+  // Mounted at rest (one per screen), above its place: nothing to see.
   const gaps = page.locator('[data-refresh-gap]');
   await expect(gaps.first()).toBeAttached();
   const tallest = () => gaps.evaluateAll((els) => {
-    const el = els.reduce((a, b) => (b.getBoundingClientRect().height > a.getBoundingClientRect().height ? b : a));
-    const cs = getComputedStyle(el);
-    return { height: el.getBoundingClientRect().height, bg: cs.backgroundColor, img: cs.backgroundImage };
+    // How much of the strip has come down into its box (it slides, it never changes size).
+    const seen = (el: Element) => el.getBoundingClientRect().bottom - el.parentElement!.getBoundingClientRect().top;
+    const el = els.reduce((a, b) => (seen(b) > seen(a) ? b : a));
+    const cs = getComputedStyle(el.firstElementChild!);
+    return { height: Math.max(0, seen(el)), bg: cs.backgroundColor, img: cs.backgroundImage };
   });
   expect((await tallest()).height).toBe(0);
   await touch(cdp, 'touchStart', { x: 195, y: 300 });
@@ -145,4 +147,17 @@ test('a pull writes its values only on what it moves, never on the whole page', 
   expect(seen.content).toBeGreaterThan(0);
   expect(seen.indicator).toBeGreaterThan(0);
   expect(seen.inherited.trim()).toBe('');
+});
+
+// Owner 2026-12-29: the pull started slow. Everything it moves only slides: the page isn't arranged again on any finger move.
+test('a pull never arranges the page again while the finger moves', async ({ page }) => {
+  const cdp = await openApp(page);
+  await cdp.send('Performance.enable');
+  const layouts = async () => (await cdp.send('Performance.getMetrics')).metrics.find((m) => m.name === 'LayoutCount')!.value;
+  await touch(cdp, 'touchStart', { x: 195, y: 300 });
+  for (let i = 1; i <= 4; i++) { await touch(cdp, 'touchMove', { x: 195, y: 300 + 10 * i }); await page.waitForTimeout(16); }
+  const before = await layouts();
+  for (let i = 5; i <= 25; i++) { await touch(cdp, 'touchMove', { x: 195, y: 300 + 10 * i }); await page.waitForTimeout(16); }
+  expect(await layouts() - before).toBeLessThan(8);
+  await touch(cdp, 'touchEnd');
 });

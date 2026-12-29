@@ -48,3 +48,28 @@ test('a page chosen while the app is still starting is there at once', async ({ 
   await dock(page, 4).click();
   await expect(page.locator('[data-profile-tab-content]').first()).toBeVisible({ timeout: 5000 });
 });
+
+// Owner 2026-12-29, the app's speed: Trends' and People's loading signs went on, unseen, while looking at Explore.
+test("Discover's sections out of sight are neither drawn nor animated, and are there during a swipe", async ({ page }) => {
+  await mockBluesky(page, { runningClock: true });
+  await page.goto('/');
+  await expect(page.locator('[data-active]').first()).toBeVisible();
+  await dock(page, 1).click();
+  const panes = () => page.evaluate(() => [...document.querySelectorAll<HTMLElement>('[data-pull-pane]')].filter((p) => !p.closest('[inert]') && p.getClientRects().length).map((p) => ({
+    seen: getComputedStyle(p).visibility === 'visible', at: Math.round(p.getBoundingClientRect().left / innerWidth),
+    moving: p.getAnimations({ subtree: true }).filter((a) => a.playState === 'running').length,
+  })).filter((p) => p.at !== 0 || p.seen));
+  const others = async () => (await panes()).filter((p) => p.at !== 0);
+  await expect.poll(async () => (await others()).length).toBe(3);
+  await expect.poll(async () => (await others()).every((p) => !p.seen && !p.moving)).toBe(true);
+  // The finger brings the next one in: it is drawn from the first move.
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', x?: number) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: x === undefined ? [] : [{ x, y: 500 }] });
+  await touch('touchStart', 330);
+  for (let x = 320; x >= 240; x -= 10) { await touch('touchMove', x); await page.waitForTimeout(16); }
+  expect((await others()).every((p) => p.seen)).toBe(true);
+  // Let go early: it goes back, and they rest again.
+  for (let x = 250; x <= 320; x += 10) { await touch('touchMove', x); await page.waitForTimeout(16); }
+  await touch('touchEnd');
+  await expect.poll(async () => (await others()).every((p) => !p.seen)).toBe(true);
+});

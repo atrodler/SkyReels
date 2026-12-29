@@ -536,6 +536,11 @@
 [data-explore-header][data-see-through][data-at-top] { opacity: 0; }
 /* Behind the phone's clock a header is a bit darker, with or without glass: it is read over a white photo too. */
 [data-bar-glass]:not([data-bar-glass='profile'])::before, [data-clock-shade] { content: ''; position: absolute; inset: 0 0 auto; height: calc(var(--sat) * 1.5); pointer-events: none; background: linear-gradient(rgb(0 0 0 / 0.35), rgb(0 0 0 / 0.25) 50%, transparent); }
+/* Discover's sections out of sight (SearchTab.tsx): not drawn, and their loading signs stop. */
+[data-pane-resting] { visibility: hidden; }
+[data-pane-resting] :is(.animate-pulse, .animate-ping, .animate-spin) { animation: none; }
+/* Pull to refresh: what moves is a layer of its own from the moment the finger is on it (hooks/useGestures.ts). */
+[data-pull][data-pull-armed], [data-pull-armed] [data-pull-slide] { will-change: transform; }
 /* A post on screen (owner 2026-12-29): the phone's status bar is plain black, the post and the buttons over it start as high
  * as they can, a bit over the bar, and the black curves down around the post's top corners. Nothing where there is no bar. */
 .post-stage { --sat: 0px; position: relative; top: var(--post-top); height: calc(100% - var(--post-top)); }
@@ -555,6 +560,11 @@
 /* Phones: every drawer is the same glass over the same darkened screen (owner 2026-12-28; before, each had its own, from 60 %
  * to solid). Not the composer nor its own sheets; the profile card and the comments set theirs in their files. */
 @media (max-width: 767px), (max-height: 559px) {
+  /* Explore's and the Library's tiles: nothing in one moves the others, and far from the screen it isn't drawn (not the
+     profile's: their edges moved by half a pixel). The small badges are plain tinted
+     glass, as on big screens: each one blurred was a layer and a blur more on every frame of a scroll (2026-12-29). */
+  .phone-tile { contain: strict; content-visibility: auto; }
+  .desk-tile [class*='backdrop-blur'] { backdrop-filter: none; }
   /* The comments only darken the post: what floats at its top is out of focus by itself, like the header's buttons
      (OUT_OF_FOCUS_CLASS in src/config.ts): a paused video's Play and Mute, the dots of a carousel or thread. */
   [data-paused-controls] > button, [data-thread-dots], [data-gallery-counter] { transition: filter 300ms, opacity 300ms, background-color 150ms; }
