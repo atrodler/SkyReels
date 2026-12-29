@@ -97,7 +97,7 @@ The Android app opens with a splash, a black page over everything, that the app 
 
 In the Android app the page is drawn **behind** the phone's own bars: the status bar (clock, battery) and the navigation bar. The owner likes the picture going up there; the app's own controls may not. On the web and installed from Chrome there is nothing to be behind of, and nothing changes.
 
-- **Two CSS variables**, `--sat` (top) and `--sab` (bottom), in `src/index.css`: the room each bar takes, 0 outside the Android app. In code: `safeTopPx()` / `safeBottomPx()` (`src/utils/safeArea.ts`).
+- **Two CSS variables**, `--sat` (top) and `--sab` (bottom), in `src/index.css`: the room each bar takes, 0 outside the Android app. The sizes come from the phone itself (`env(safe-area-inset-*)`), never a fixed number (owner 2026-12-29: a notch, a thin gesture line or three buttons), and follow a change with the app open. In code: `safeTopPx()` / `safeBottomPx()` (`src/utils/safeArea.ts`).
 - **A header** (menu, bell, tab pills, back buttons, username pill) sits right under the status bar: its height and top padding add `var(--sat)`. Its frosted glass or gradient starts at the screen's very top. Posts, banners and glows also start there.
 - **The dock** ends right above the navigation bar (`var(--sab)` of padding; plain black behind the bar).
 - **Pull to refresh**: the dots show from the screen's very top; the content moves the status bar's height more, little by little, so the gap below the header is the same as on the web.
@@ -118,6 +118,7 @@ What the automated tests check for this part of the app, one line per test (`tes
 
 **`androidbars.spec.ts`**
 - The header is under the status bar and the dock above the navigation bar, on every page
+- The header and the dock follow the size of the bars of each phone, also when it changes with the app open
 - A post still goes up to the very top of the screen
 - The pills of Explore and the username pill are under the status bar
 - The last thing in the drawers is above the navigation bar

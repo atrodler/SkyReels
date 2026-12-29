@@ -33,6 +33,22 @@ test('the header is under the status bar and the dock above the navigation bar, 
   }
 });
 
+// Owner 2026-12-29: every phone has its own bars (a tall camera notch, a thin gesture line or three buttons).
+test('the header and the dock follow the size of the bars of each phone, also when it changes with the app open', async ({ page }) => {
+  await open(page, false);
+  const cdp = await page.context().newCDPSession(page);
+  const base = await top(openMenu(page));
+  const bar = page.locator('div[class*="z-[66]"]').first();
+  for (const [name, up, down] of [['gesture line', 24, 16], ['three buttons', 24, 48], ['camera notch', 52, 24], ['no bars', 0, 0]] as const) {
+    await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: up, topMax: up, bottom: down, bottomMax: down, left: 0, right: 0 } });
+    await expect.poll(() => top(openMenu(page)), `${name}: header`).toBe(base + up);
+    // The dock's icons keep their place right above the bar: 56 px of dock, then the bar.
+    await expect.poll(async () => (await bar.boundingBox())!.height, `${name}: dock`).toBe(56 + down);
+    expect(await bottom(dock(page, 0)), `${name}: icons`).toBeLessThanOrEqual(height(page) - down);
+    expect(await bottom(dock(page, 0)), `${name}: icons`).toBeGreaterThan(height(page) - down - 20);
+  }
+});
+
 test('a post still goes up to the very top of the screen', async ({ page }) => {
   await open(page);
   expect(await top(page.locator('div.overflow-y-scroll.snap-y').first())).toBe(0);
