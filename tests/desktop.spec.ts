@@ -931,11 +931,14 @@ test('Explore, Feeds, Trends, People and the search results have the button back
   await expect(top).toHaveCSS('opacity', '0');
 });
 
-test('a username pill stands out the same: glass over a post and a cover, a bit lighter than a dark page', async ({ page }) => {
+test('a username pill stands out the same: glass over a post, a cover and in comments, a bit lighter than a dark page', async ({ page }) => {
   await openApp(page);
   const look = (within: string) => page.locator(`${within} [data-username-pill] > div`).filter({ visible: true }).first();
   const over = 'rgba(0, 0, 0, 0.35)';
   await expect(look('[data-active]')).toHaveCSS('background-color', over);
+  await openComments(page);
+  await expect(look('[data-comment]')).toHaveCSS('background-color', over);
+  await page.keyboard.press('Escape');
   await row(page, 'profile').click();
   await expect(look('[data-profile-name-row]')).toHaveCSS('background-color', over);
   await row(page, 'search').click();
@@ -1011,9 +1014,9 @@ test('Shift + ? lists the shortcuts; the keys open what they say, not while writ
   await expect.poll(() => state.writes.filter((w) => JSON.stringify(w).includes('app.bsky.feed.like')).length).toBe(1);
   await page.keyboard.press('b');
   await expect.poll(() => state.writes.some((w) => w.method === 'app.bsky.bookmark.createBookmark')).toBe(true);
-  await page.keyboard.press('c');
+  await openComments(page);
   await expect(panel(page)).toBeInViewport();
-  await page.keyboard.press('c');
+  await openComments(page);
   await expect(panel(page)).toHaveCount(0);
   await page.keyboard.press('r');
   await expect(activeStage(page).getByText('Repost or Quote')).toBeVisible();
@@ -1092,7 +1095,6 @@ test('a photo opened from the comments is as big as the window allows; it and a 
   await expect(page.locator('[data-reply-menu]')).toBeVisible();
   await page.waitForTimeout(500);
   expect(await uncovered('.sheet-place:has([data-reply-menu])')).toBe(0);
-  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/reply-menu.png` });
   await page.keyboard.press('Escape');
   await expect(page.locator('[data-reply-menu]')).toHaveCount(0);
   await expect(panel(page)).toBeVisible();

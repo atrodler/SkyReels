@@ -12,7 +12,7 @@ interface UserHandleProps {
   tick?: Tick;
   /** The robot: its owner marked the account as automated (`isAutomated`). */
   isBot?: boolean;
-  /** It lies on a photo or a cover: a post, a profile with its cover. */
+  /** It lies on a photo or a cover: a post, a profile with its cover; comments and replies too (owner 2026-12-30). */
   overPicture?: boolean;
   timestamp?: string;
   /** 20 px high, 11 px text (search results, owner 2026-12-10). */

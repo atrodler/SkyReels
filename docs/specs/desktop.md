@@ -215,7 +215,7 @@ The owner: "cualquier elemento (excepto menú principal y posts)" can be a colum
 - a post opened from the History goes on to the one seen before it
 - a scrolled profile has a button back to its top
 - Explore, Feeds, Trends, People and the search results have the button back to the top; in a narrow page it does not cover the pill
-- a username pill stands out the same: glass over a post and a cover, a bit lighter than a dark page
+- a username pill stands out the same: glass over a post, a cover and in comments, a bit lighter than a dark page
 - Discover → Feeds: the bands go from edge to edge, touch the header and stay under it
 - My feeds keeps its glass; every thumbnail has its border, and a shadow inside under the pointer
 - Shift + ? lists the shortcuts; the keys open what they say, not while writing
