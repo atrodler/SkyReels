@@ -663,6 +663,47 @@ test('messages: the conversations beside the chat; changing chat leaves nothing 
   expect(under.y).toBeLessThan(bar.y + bar.height);
 });
 
+// Owner 2026-12-30, option "B": with the same light as the app's background only the frame's line was seen.
+test('a post opened from Explore, a profile or a quote has one frame, lighter than what is behind the app', async ({ page }) => {
+  await openApp(page);
+  const frame = page.locator('[data-post-glow="frame"]').filter({ visible: true });
+  /** Red + green + blue on screen, at a point. */
+  const light = async (x: number, y: number) => {
+    const png = (await page.screenshot({ clip: { x, y, width: 2, height: 2 } })).toString('base64');
+    return page.evaluate(async (data) => {
+      const c = document.createElement('canvas').getContext('2d')!, img = new Image();
+      img.src = `data:image/png;base64,${data}`;
+      await img.decode();
+      c.drawImage(img, 0, 0);
+      return [...c.getImageData(0, 0, 1, 1).data.slice(0, 3)].reduce((a, b) => a + b, 0);
+    }, png);
+  };
+  const isFrame = async () => {
+    await expect(frame).toHaveCount(1);
+    await page.waitForTimeout(400);
+    const f = (await frame.boundingBox())!, menu = (await page.locator('[data-sidebar]').boundingBox())!;
+    expect([Math.round(f.y), Math.round(900 - f.y - f.height), Math.round(1440 - f.x - f.width)].every((v) => Math.abs(v - 12) <= 1)).toBe(true);
+    expect(f.x).toBeGreaterThanOrEqual(menu.x + menu.width);
+    const back = (await page.getByRole('button', { name: /^(Back|Close)$/ }).filter({ visible: true }).first().boundingBox())!;
+    expect([Math.round(back.x - f.x), Math.round(back.y - f.y)].every((v) => Math.abs(v - 12) <= 1)).toBe(true);
+    await expect.poll(async () => await light(f.x + f.width - 20, 450) / await light(1434, 450)).toBeGreaterThan(1.4);
+  };
+  await row(page, 'explore').click();
+  await page.locator('[data-explore-grid] .desk-tile').first().click();
+  await isFrame();
+  await page.keyboard.press('Escape');
+  await expect(frame).toHaveCount(0);
+  await row(page, 'profile').click();
+  await page.locator('[data-profile-tile]').first().click();
+  await isFrame();
+  await page.keyboard.press('Escape');
+  await row(page, 'home').click();
+  const quote = page.locator('[data-active] [data-quote-card]').filter({ visible: true }).first();
+  await expect(async () => { if (!await quote.count()) { await page.keyboard.press('ArrowDown'); await page.waitForTimeout(600); } expect(await quote.count()).toBe(1); }).toPass();
+  await quote.click();
+  await isFrame();
+});
+
 test('a tablet held upright: only icons; with names the menu opens over the page and folds again', async ({ page }) => {
   await page.setViewportSize({ width: 834, height: 1194 });
   await openApp(page);

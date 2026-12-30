@@ -649,6 +649,16 @@
   [data-side-panel] > [data-side-sheet] { height: 100% !important; max-height: none; max-width: none; border-width: 1px; border-radius: 28px; box-shadow: none; }
   [data-side-panel] > [data-side-sheet].translate-y-full { transform: translateX(100%); }
   [data-side-panel] > [data-side-sheet]:not([data-composer]) { background-color: rgb(5 5 6 / 0.58); backdrop-filter: none; }
+  /* The frame of a post opened from somewhere, with its back button: lighter than what is behind the app and with a lit edge
+   * (PostGlow; owner 2026-12-30). `.post-frame`: one that isn't inside a panel takes a panel's place and shape itself. */
+  [data-post-glow='frame'] { border-radius: 28px; }
+  [data-post-glow='frame']::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: rgb(255 255 255 / 0.05); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.15); }
+  .post-frame { inset: 12px 12px 12px 0; border-radius: 28px; overflow: hidden; }
+  /* Full screen: no frame, the light as soft as everywhere. */
+  [data-full] .post-frame { inset: 0; border-radius: 0; }
+  [data-full] [data-post-glow='frame'] { border-radius: 0; }
+  [data-full] [data-post-glow='frame'] canvas { opacity: 0.55; }
+  [data-full] [data-post-glow='frame']::after { display: none; }
   /* Full screen: the post in its frame, its light behind and its buttons beside it, on the whole window; everything else
    * is gone. After a moment without the mouse (data-idle) the pointer and what moves inside the post hide too. */
   [data-full] .desk-col, [data-full] .post-morph > * { transition: none; }

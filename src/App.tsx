@@ -731,7 +731,7 @@ const App: React.FC = () => {
 
                 {/* Back button for quoted post viewer — z-[65] sits below menu panels (z-[70]) but above feed */}
                 {!!viewingQuotedPost && isAuthenticated && !shouldHideMainHeader && (
-                    <div className="absolute top-0 left-0 desk:left-[var(--stage-left)] desk-col right-0 z-[65] h-[calc(52px+var(--sat))] px-3 flex items-start pt-[calc(7px+var(--sat))] pointer-events-none">
+                    <div className="absolute top-0 left-0 desk:left-[var(--stage-left)] desk-col right-0 z-[65] h-[calc(52px+var(--sat))] px-3 flex items-start pt-[calc(7px+var(--sat))] desk:pt-6 pointer-events-none">
                         <div className="flex items-center gap-2 ml-[48px] desk:ml-0 pointer-events-auto">
                             <button
                                 aria-label="Close"

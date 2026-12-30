@@ -195,18 +195,23 @@ const QuotedPostViewer: React.FC<{ onUserClick: (user: User) => void; onTagClick
    if (!viewingQuotedPost) return null;
 
    return (
-      <div data-stage-box={desktop || undefined} className={desktop ? 'desk-col absolute inset-y-0 left-[var(--stage-left)] right-[var(--stage-right)] z-[60] rounded-[28px] overflow-hidden post-tall' : 'post-view fixed inset-x-0 top-0 bottom-[var(--sab)] z-[60] flex justify-center bg-black'}>
-         {desktop && <PostGlow />}
-         <div className={`post-stage relative w-full h-full ${desktop ? '' : 'md:max-w-md'}`}>
-            <FeedItem
-               post={viewingQuotedPost}
-               isActive={true}
-               isNearActive={false}
-               bottomOffset={desktop ? 0 : 56}
-               galleryCounterInHeader
-               onUserClick={onUserClick}
-               onTagClick={onTagClick}
-            />
+      <div data-stage-box={desktop || undefined} className={desktop ? 'desk-col absolute inset-y-0 left-[var(--stage-left)] right-[var(--stage-right)] z-[60] overflow-hidden post-tall' : 'post-view fixed inset-x-0 top-0 bottom-[var(--sab)] z-[60] flex justify-center bg-black'}>
+         {/* The light behind the app again, in its very place, over the page: no edge of its own. */}
+         {desktop && <div className="desk-col absolute inset-y-0 left-[calc(-1*var(--stage-left))] right-[calc(-1*var(--stage-right))]"><PostGlow /></div>}
+         {/* Big screens: the frame every opened post has. */}
+         <div className={desktop ? 'post-frame absolute' : 'contents'}>
+            {desktop && <PostGlow frame />}
+            <div className={`post-stage relative w-full h-full ${desktop ? '' : 'md:max-w-md'}`}>
+               <FeedItem
+                  post={viewingQuotedPost}
+                  isActive={true}
+                  isNearActive={false}
+                  bottomOffset={desktop ? 0 : 56}
+                  galleryCounterInHeader
+                  onUserClick={onUserClick}
+                  onTagClick={onTagClick}
+               />
+            </div>
          </div>
       </div>
    );

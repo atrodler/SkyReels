@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useLayoutEffect, useRef } from 'react';
 import { usePostOnScreen } from '../../utils/desktop';
 
 const W = 96, H = 54;
@@ -7,8 +7,11 @@ const SETTLE_MS = 180, FADE_MS = 900, STEP_MS = 40;
 
 const canvasOf = (w: number, h: number) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
 
+/** How strong the light is: behind the whole app, and in the frame of a post opened from somewhere. */
+const SOFT = 0.3, STRONG = 0.55;
+
 /** The picture's colours, blurred by making it tiny and big again (no filter to work out). */
-const lightOf = (img: HTMLImageElement) => {
+const lightOf = (img: HTMLImageElement, strength: number) => {
     const tiny = canvasOf(12, 7), light = canvasOf(W, H);
     const t = tiny.getContext('2d'), l = light.getContext('2d');
     if (!t || !l) return null;
@@ -18,7 +21,7 @@ const lightOf = (img: HTMLImageElement) => {
     t.drawImage(img, (12 - w) / 2, (7 - h) / 2, w, h);
     l.fillStyle = '#000';
     l.fillRect(0, 0, W, H);
-    l.globalAlpha = 0.3;
+    l.globalAlpha = strength;
     l.imageSmoothingQuality = 'high';
     // Its edge pixels stay out: smoothing darkens them.
     l.drawImage(tiny, 0.5, 0.5, 11, 6, 0, 0, W, H);
@@ -29,12 +32,29 @@ const lightOf = (img: HTMLImageElement) => {
  * Big screens: the soft light of the post on screen, behind everything. It keeps the last one while there is no picture
  * (a text post, another page). One canvas of 96 × 54 px, stretched: a new post's light is mixed into it little by
  * little, so no big layer is added, faded or drawn by React (owner 2026-12-25: the change was abrupt and heavy).
+ * `frame`: the box of an opened post, the one with a back button. Its light is the same picture's but stronger than the one
+ * behind the app, with a lit edge: with the same light only its line was seen (owner 2026-12-30, option "B").
  */
-const PostGlow: React.FC = () => {
+const PostGlow: React.FC<{ frame?: boolean }> = ({ frame: isFrame }) => {
     const post = usePostOnScreen()?.post;
     const src = post ? post.thumbUrl || post.imageUrl : undefined;
     const ref = useRef<HTMLCanvasElement>(null);
     const shown = useRef<string>(undefined);
+    const isOver = useRef(false);
+    // One over a page starts from the light behind the app (a frame, stronger): never black, also over a post without a picture.
+    useLayoutEffect(() => {
+        const ctx = ref.current?.getContext('2d', { alpha: false });
+        const behind = document.querySelector<HTMLCanvasElement>('[data-post-glow="app"] canvas');
+        if (!ctx || !behind || behind === ctx.canvas) return;
+        isOver.current = true;
+        ctx.drawImage(behind, 0, 0);
+        if (!isFrame) return;
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = STRONG / SOFT - 1;
+        ctx.drawImage(behind, 0, 0);
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.globalAlpha = 1;
+    }, [isFrame]);
     useEffect(() => {
         if (!src || src === shown.current) return;
         let alive = true, frame = 0;
@@ -45,11 +65,11 @@ const PostGlow: React.FC = () => {
             // Decoded away from the page's own thread.
             try { await img.decode(); } catch { return; }
             const ctx = ref.current?.getContext('2d', { alpha: false });
-            const next = alive && img.naturalWidth ? lightOf(img) : null;
+            const next = alive && img.naturalWidth ? lightOf(img, isFrame ? STRONG : SOFT) : null;
             if (!ctx || !next) return;
             const before = canvasOf(W, H);
             before.getContext('2d')?.drawImage(ctx.canvas, 0, 0);
-            const first = !shown.current;
+            const first = !shown.current && !isOver.current;
             const start = performance.now();
             let last = 0;
             const step = (now: number) => {
@@ -68,9 +88,9 @@ const PostGlow: React.FC = () => {
             frame = requestAnimationFrame(step);
         }, shown.current ? SETTLE_MS : 0);
         return () => { alive = false; clearTimeout(timer); cancelAnimationFrame(frame); };
-    }, [src]);
+    }, [src, isFrame]);
     return (
-        <div aria-hidden="true" data-post-glow className="absolute inset-0 overflow-hidden pointer-events-none bg-black">
+        <div aria-hidden="true" data-post-glow={isFrame ? 'frame' : 'app'} className="absolute inset-0 overflow-hidden pointer-events-none bg-black">
             <canvas ref={ref} width={W} height={H} className="absolute inset-0 w-full h-full" />
         </div>
     );

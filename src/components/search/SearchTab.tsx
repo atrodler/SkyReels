@@ -1104,7 +1104,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
 
                 {(selectedSearchPost !== null || selectedExploreIndex !== null) && (<OnPage>
                     <div className="post-view post-tall absolute inset-0 z-[200] bg-black animate-slide-up desk:animate-[desk-in_180ms_ease-out] overflow-hidden">
-                        {(desktop || isColumn) && <PostGlow />}
+                        {(desktop || isColumn) && <PostGlow frame />}
                         <div className={`absolute top-[calc(7px+var(--sat))] left-[60px] desk:left-3 desk:top-3 z-[210] flex items-center gap-1 pointer-events-auto transition-opacity duration-300 ${isFocusLocked || isFullScreen || isFullScreenHeld ? 'opacity-0 pointer-events-none' : (isDrawerOpen ? OUT_OF_FOCUS_CLASS : 'opacity-100')}`}>
                             <button
                                 onClick={() => {
@@ -1113,6 +1113,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                                     setSelectedSearchPost(null);
                                     setSelectedExploreIndex(null);
                                 }}
+                                aria-label="Back"
                                 className="w-[40px] h-[40px] min-w-[40px] flex items-center justify-center rounded-full bg-black/60 backdrop-blur-3xl border border-white/20 text-white hover:bg-white/10 transition-colors shadow-2xl"
                             >
                                 <Icons.ChevronLeft size={20} />

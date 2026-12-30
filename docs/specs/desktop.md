@@ -36,7 +36,7 @@ Third round (2026-12-25):
 
 16. **A video has only the phone's sound button** (plus M).
 17. ~~In a thread, a text post keeps the shape of the post seen before it~~: replaced by 30.
-18. **A post with no feed pill over it** (opened from a profile, Discover, a quoted post) **takes the whole height**: `.post-tall`, 12 px above and under.
+18. **A post with no feed pill over it** (opened from a profile, Discover, a quoted post) **takes the whole height**: `.post-tall`, 12 px above and under, inside its frame (*The frame*).
 19. **Scrolling must be fluid everywhere**: no glass blur at all outside the composer, see *Keeping it light*.
 
 Fourth round (2026-12-25):
@@ -87,6 +87,7 @@ Sixth round (owner 2026-12-27):
 
 ## The frame
 
+- **A post opened from somewhere** (Explore, Search, a profile, a quote; owner 2026-12-30, option "B"): all have the same frame, a panel's place and shape (12 px around, 28 px corners), the back button 12 px inside it. Its light (`PostGlow frame`) is the same picture's but stronger (55 % instead of 30 %, plus 5 % white and a lit edge): with the same light as behind the app only its line was seen. It starts from the light behind, so it is never black. In full screen there is no frame. Home has none: there is nothing to go back to. Rejected: the panels' dark glass (A), the outside darkened (C).
 - 12 px around everything. Panels have 28 px corners and a thin `white/10` border. Behind it all, the post on screen as a soft light (`PostGlow`: its small picture, blurred); it keeps the last one on pages with no post.
 - **Menu:** the account card (opens Accounts), Home, Notifications, then the side menu's groups, New post, Settings (its highlight is a rounded box: the menu's round corner is right under it). The row of the page on screen is marked. Tapping the row of the page you are on does what the dock does on a phone (up, refresh, first tab). On a short screen (a notebook's browser) the rows are lower, so all of them fit without scrolling. With only icons, the name shows beside the icon under the mouse.
 - **Right column (400 px to start with), one at a time (two from 1700 px, or from 1252 px beside a pinned one):** comments, notifications, a drawer in side mode (the Library, Settings, the composer, My feeds), or a page (*Pages as columns*). Opening it narrows the page; the video goes on playing. None of them counts as an open drawer (`isAnyDrawerOpen`). A post opened from the Library leaves it open; another Library row of the menu changes its tab.
@@ -246,6 +247,7 @@ The owner: "cualquier elemento (excepto menú principal y posts)" can be a colum
 - the pages of the menu; a resized window stays on its page
 - Discover: tabs with names and the search field always there
 - profile: tabs with names on top, more columns; a post opened there goes back to it
+- a post opened from Explore, a profile or a quote has one frame, lighter than what is behind the app
 - messages: the conversations beside the chat; changing chat leaves nothing of the last one; the phone's headers: the conversations go under theirs
 - a tablet held upright: only icons; with names the menu opens over the page and folds again
 - a tablet on its side: the comments still open beside the post
