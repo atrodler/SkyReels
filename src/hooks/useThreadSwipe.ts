@@ -19,11 +19,9 @@ export const slideAt = (dir: number, x: number) => dir ? `translateX(calc(${dir 
  * the new post's when it settles. A gallery swipes its photos first and leaves the swipe past its first / last photo
  * to the post (`passEdges`).
  */
-export function useThreadSwipe({ post, isActive, enabled, containerRef, panRef, fallbackWidth, stage }: {
+export function useThreadSwipe({ post, isActive, containerRef, panRef, fallbackWidth, stage }: {
     post: Post;
     isActive: boolean;
-    /** Not for stories. */
-    enabled: boolean;
     containerRef: RefObject<HTMLDivElement | null>;
     /** The photo on screen, whose slow pan is remembered per post. */
     panRef: RefObject<HTMLImageElement | null>;
@@ -32,7 +30,7 @@ export function useThreadSwipe({ post, isActive, enabled, containerRef, panRef, 
     stage: boolean;
 }) {
     const { setIsPaused, setIsUserPaused } = useStoreSetters();
-    const { data: thread } = useSelfThreadQuery(enabled ? post : null, isActive && enabled);
+    const { data: thread } = useSelfThreadQuery(post, isActive);
     const [threadIndex, setThreadIndex] = useState<number | null>(null);
     useEffect(() => setThreadIndex(null), [post.id]);
     const threadAt = thread ? (threadIndex ?? thread.index) : 0;
@@ -48,8 +46,9 @@ export function useThreadSwipe({ post, isActive, enabled, containerRef, panRef, 
     // Where each thread post's photo was in its slow pan, so coming back carries on from there (like a carousel).
     const panTimesRef = useRef(new Map<string, number>());
     const savePan = () => {
-        const t = panRef.current?.getAnimations?.()[0]?.currentTime;
-        if (shownPost && typeof t === 'number') panTimesRef.current.set(shownPost.id, t);
+        const pan = panRef.current?.getAnimations?.()[0], t = pan?.currentTime;
+        // Its clock starts at 0 each time; where it started from is its (negative) delay.
+        if (shownPost && typeof t === 'number') panTimesRef.current.set(shownPost.id, t - (pan?.effect?.getTiming().delay ?? 0));
     };
     // The photo shown in a thread post's gallery, for the one pill (thread + photos) the post draws itself.
     const [galleryIndex, setGalleryIndex] = useState(0);

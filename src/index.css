@@ -428,8 +428,13 @@
    * show (a picture, stretched, looked coarse: owner 2026-12-27). */
   .text-grain { background-image: url('./assets/grain-light.svg'); opacity: 0.125; pointer-events: none; }
   .text-grain-dark { background-image: url('./assets/grain-dark.svg'); opacity: 0.1; pointer-events: none; }
-  /* The photo's slow pan in the feed (FeedItem): a transform, drawn by the GPU. */
+  /* The photo's slow pan in the feed (PhotoFrame): a transform, drawn by the GPU. Only the post being looked at moves: under a
+   * drawer or a quoted post it waits where it is and then goes on (2026-12-30; the drawer's glass blurred it again on every
+   * frame, three times the work of the pan itself). */
   .photo-pan { animation: photo-pan 20s linear infinite alternate; }
+  [data-drawer-open] .photo-pan, [data-quote-open] [data-pages] .photo-pan { animation-play-state: paused !important; }
+  /* A row of a list that can grow to thousands: far from the screen the browser leaves it undrawn, keeping its space. */
+  .far-row { content-visibility: auto; contain-intrinsic-size: auto 52px; }
   .no-scrollbar::-webkit-scrollbar { display: none; }
   .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
   .snap-stop-always { scroll-snap-stop: always; }
@@ -685,12 +690,15 @@
 @keyframes desk-in { from { opacity: 0.35; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 @keyframes desk-full { from { opacity: 0; } to { opacity: 1; } }
 
+/* The red dot of the bell and Trends' badge: three beats when they appear, then still. An endless one kept the screen working
+ * for as long as it was there (owner 2026-12-30). */
+.pulse-thrice { animation-iteration-count: 3; }
+
 /* ---- The Android app (public/android-app.js) ---- */
 /* Its page is drawn whole again at every step of any animation, unlike in Chrome, and each piece of glass blurs what is behind it
  * again. So the small round buttons, pills and badges are plain tinted glass there; the headers, the floating bars, the
  * drawers and the menus keep the real one (docs/specs/navigation.md, *Speed of the Android app*). */
 [data-android-app] :is(button, a, span, div, p).rounded-full[class*='backdrop-blur']:not(.h-\[42px\], .h-\[52px\]) { backdrop-filter: none; }
 [data-android-app] :is(.bg-black\/60, .bg-black\/55, .bg-black\/50, .bg-black\/45, .bg-black\/40).rounded-full[class*='backdrop-blur']:not(.h-\[42px\]) { background-color: rgb(9 11 13 / 0.72); }
-[data-android-app] [data-unread-dot] { animation-iteration-count: 3; }
 /* Settings → App Text Size: the bars at the top grow less, or their pills would run into the menu and the bell. */
 [data-tight-text] { --text-scale: var(--text-scale-tight, 1); }

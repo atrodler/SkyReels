@@ -211,6 +211,46 @@ test('Followers and Following are two drawers with a title, people I follow firs
     .toEqual(['p41.mock.test', 'p43.mock.test', 'p40.mock.test', 'p42.mock.test']);
 });
 
+// Owner 2026-12-30: thousands of followers were thousands of rows. Only the ones near the screen are drawn now.
+test('a very long list of followers only draws the rows near the screen, and scrolls to its end like before', async ({ page }) => {
+  await mockBluesky(page);
+  const PAGES = 12;
+  const person = (n: number) => ({ did: `did:plc:p${n}`, handle: `p${n}.mock.test`, displayName: `Person ${n}`, avatar: `https://img.mock.test/avatar-${n % 9}.svg`, viewer: {} });
+  await page.route(/app\.bsky\.graph\.getFollowers/, (route) => {
+    if (route.request().method() === 'OPTIONS') return route.fallback();
+    const at = Number(new URL(route.request().url()).searchParams.get('cursor') ?? 0);
+    return route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' }, contentType: 'application/json',
+      body: JSON.stringify({ subject: ALICE, followers: Array.from({ length: 100 }, (_, i) => person(at * 100 + i)), cursor: at + 1 < PAGES ? String(at + 1) : undefined }) });
+  });
+  await page.goto('/');
+  await expect(page.getByText('A portrait photo with a caption').first()).toBeVisible();
+  await page.waitForTimeout(1200);
+  await dock(page, 4).click();
+  await page.waitForTimeout(1000);
+  await page.locator('[data-profile-stat="followers"]').filter({ visible: true }).first().click();
+  const drawer = page.getByRole('dialog', { name: 'Followers' });
+  const list = drawer.locator('[data-follows-list]');
+  const rows = drawer.locator('[data-follows-row]');
+  await expect(rows.first()).toBeVisible();
+  // To the end, page after page.
+  await expect.poll(async () => { await list.evaluate((el) => { el.scrollTop = el.scrollHeight; }); return list.evaluate((el) => el.scrollHeight); }, { timeout: 20_000 }).toBeGreaterThanOrEqual(PAGES * 100 * 60);
+  await list.evaluate((el) => { el.scrollTop = el.scrollHeight; });
+  await expect(drawer.locator('[data-follows-row="p1199.mock.test"]')).toBeInViewport();
+  expect(await rows.count()).toBeLessThan(80);
+  // Anywhere in between: the rows on screen are the right ones, at their place.
+  await list.evaluate((el) => { el.scrollTop = 600 * 60; });
+  await expect(drawer.locator('[data-follows-row="p600.mock.test"]')).toBeInViewport();
+  const off = await drawer.locator('[data-follows-row="p600.mock.test"]').evaluate((r) => r.getBoundingClientRect().top - r.parentElement!.getBoundingClientRect().top);
+  expect(Math.abs(off)).toBeLessThan(2);
+  // The search looks through everyone loaded; cleared, the list is whole again.
+  await drawer.getByPlaceholder('Search followers').fill('person 1150');
+  await expect(rows).toHaveCount(1);
+  await drawer.getByPlaceholder('Search followers').fill('nobody at all');
+  await expect(drawer.getByText('No one found')).toBeVisible();
+  await drawer.getByRole('button', { name: 'Clear search' }).click();
+  await expect(drawer.locator('[data-follows-row="p0.mock.test"]')).toBeInViewport();
+});
+
 /** Bob's full profile, opened from his card (as from the feed). */
 const openBob = async (page: Page) => {
   await mockBluesky(page);

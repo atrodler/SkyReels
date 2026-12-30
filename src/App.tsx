@@ -19,6 +19,7 @@ import ViewsDrawer from './components/drawers/ViewsDrawer';
 import AccountsDrawer from './components/app/AccountsDrawer';
 import HomeFeedSelector from './components/feed/HomeFeedSelector';
 import HomeFeed from './components/feed/HomeFeed';
+import StoriesSoon from './components/feed/StoriesSoon';
 
 // Lazy-loaded tabs — not needed on first paint; each becomes its own JS chunk
 const pageCode = {
@@ -48,7 +49,7 @@ import { AppContextProvider, useStableActions, type AppActions, type AppData } f
 import Notices from './components/app/Notices';
 
 import { Icons } from './constants';
-import { Feed, Notification, Post, User, StoryGroup } from './types';
+import { Feed, Notification, Post, User } from './types';
 import { getProfile, getPostByUri, signedInUser, canMessage, type LibraryList } from './services/atp';
 import { notify } from './services/notices';
 
@@ -177,8 +178,8 @@ const App: React.FC = () => {
     // The Home page's feed: its posts, loading more, refreshing, the post on screen, the saved feeds.
     const homeFeed = useHomeFeed({ isAuthenticated, isAuthChecking, hideTextOnly: settings.hideTextOnly });
     const {
-        activeFeedType, setActiveFeedType, activeFeedUri, selectedFeedTitle, feeds, setFeeds, followingSort, setFollowingSort,
-        doSwitchFeed, lastForYouUriRef, activeFeedItemIndex, setActiveFeedItemIndex, feedContainerRef,
+        activeFeedType, isStoriesOpen, setIsStoriesOpen, activeFeedUri, selectedFeedTitle, feeds, setFeeds, followingSort, setFollowingSort,
+        doSwitchFeed, lastForYouUriRef, setActiveFeedItemIndex, feedContainerRef,
         handleToggleSaveFeed, handleTogglePinFeed, handleSaveFeedLayout, setHiddenPostIds,
     } = homeFeed;
     const { isPostSaved, setBookmarkedPosts, handleToggleBookmark } = useBookmarks();
@@ -196,7 +197,6 @@ const App: React.FC = () => {
     const [selectedListInfo, setSelectedListInfo] = useState<LibraryList | null>(null);
     const [showFollowingSortMenu, setShowFollowingSortMenu] = useState(false);
     const [showForYouMenu, setShowForYouMenu] = useState(false);
-    const [showStoriesMenu, setShowStoriesMenu] = useState(false);
     const mainScrollRef = useRef<HTMLDivElement>(null);
     const searchTabRef = useRef<SearchTabHandle>(null);
     const profileSwipeRef = useRef<ProfileSwipeHandle>(null);
@@ -215,7 +215,7 @@ const App: React.FC = () => {
 
     useEscapeKey({
         activeIndex, drawerTriggerRef, showForYouMenu, setShowForYouMenu, showFollowingSortMenu, setShowFollowingSortMenu,
-        showStoriesMenu, setShowStoriesMenu, isFollowsDrawerOpen: follows.isOpen, setIsFollowsDrawerOpen: follows.setIsOpen,
+        isFollowsDrawerOpen: follows.isOpen, setIsFollowsDrawerOpen: follows.setIsOpen,
         previousTabIndex, setPreviousTabIndex, scrollToPage: (index, immediate) => scrollToPage(index, immediate),
         searchTabRef, isFeedInfoOpen: !!selectedFeedInfo, closeFeedInfo: () => setSelectedFeedInfo(null), pageColumns,
     });
@@ -370,7 +370,7 @@ const App: React.FC = () => {
     useAppBackHistory({
         isAuthenticated, settledTab, scrollToPage, homeFeed, searchActiveTab, setSearchActiveTab,
         isAddingAccount, setIsAddingAccount, showForYouMenu, setShowForYouMenu,
-        showFollowingSortMenu, setShowFollowingSortMenu, showStoriesMenu, setShowStoriesMenu,
+        showFollowingSortMenu, setShowFollowingSortMenu,
         libraryInitialTab, setLibraryInitialTab, follows, selectedFeedInfo, setSelectedFeedInfo,
         selectedListInfo, setSelectedListInfo, previousTabIndex, setPreviousTabIndex, pageColumns, setPageColumn: frame.setPageColumn,
     });
@@ -418,8 +418,6 @@ const App: React.FC = () => {
         setSelectedFeedInfo(null);
         handleUserClick(user);
     };
-
-    const storyGroups: StoryGroup[] = [];
 
     // Drawers other than the side menu / notifications panel (see MainHeader).
     const isOtherDrawerOpen = !!viewingUser || !!selectedFeedInfo || !!selectedListInfo || (isCreateModalOpen && !frame.side.composer) || (isCommentDrawerOpen && !desktop) || isShareDrawerOpen || isContextMenuOpen || isEditProfileOpen || isIdentityDetailsOpen || isLinksDrawerOpen || (isManageFeedsOpen && !frame.side.myfeeds) || (isSettingsOpen && !frame.side.settings) || (isLibraryDrawerOpen && !frame.side.library) || isExploreTopicsOpen || isNotifDetailsOpen || isProfileMenuOpen || follows.isOpen || !!reportTarget || !!membershipTarget || !!hashtagTarget || !!viewsPost || isAccountsOpen || isShortcutsOpen || isGoOpen;
@@ -501,6 +499,8 @@ const App: React.FC = () => {
     useDesktopKeys(desktop && !!isAuthenticated && !isAddingAccount && !isAnyDrawerOpen, (id) => {
         const at = getPostOnScreen();
         if (id === 'sound') { frame.toggleSound(); return; }
+        // Stories has no post to fill the window with.
+        if (id === 'full' && isStoriesOpen && activeIndex === TAB.HOME) return;
         if (id === 'full') { setIsFullScreenHeld(!isFocusLocked); setIsFocusLocked(!isFocusLocked); return; }
         // The post's own buttons are there in full screen; what they open goes over it.
         const wasFull = frame.full;
@@ -668,7 +668,7 @@ const App: React.FC = () => {
     return (
         <AppContextProvider actions={appActions} data={appData}>
         <HashRouter>
-            <div data-sound={isGlobalMuted ? "off" : "on"} data-full={frame.full || undefined} data-bare={isGlobalFocused || undefined} data-drawer-open={isAnyDrawerOpen || undefined} style={{ ...keyboardFrame, ...frame.vars }} className={`flex flex-col h-[100dvh] w-full dark:bg-black bg-white font-sans text-white overflow-hidden ${desktop ? '' : 'md:max-w-md'} mx-auto relative shadow-none border-none`}>
+            <div data-sound={isGlobalMuted ? "off" : "on"} data-full={frame.full || undefined} data-bare={isGlobalFocused || undefined} data-drawer-open={isAnyDrawerOpen || undefined} data-quote-open={!!viewingQuotedPost || undefined} style={{ ...keyboardFrame, ...frame.vars }} className={`flex flex-col h-[100dvh] w-full dark:bg-black bg-white font-sans text-white overflow-hidden ${desktop ? '' : 'md:max-w-md'} mx-auto relative shadow-none border-none`}>
                 {!isAuthenticated && <LoginOverlay onLoginSuccess={handleLoginSuccess} />}
 
                 {desktop && isAuthenticated && !isAddingAccount && (
@@ -802,19 +802,19 @@ const App: React.FC = () => {
                                         <div className="absolute top-0 left-0 right-0 h-[calc(52px+var(--sat))] desk:hidden bg-gradient-to-b from-black/40 to-transparent pointer-events-none z-0" />
                                         <div className="flex justify-center items-center h-[calc(52px+var(--sat))] pt-[var(--sat)] px-16 relative z-20">
                                             <HomeFeedSelector
-                                                activeFeedType={activeFeedType} onFeedTypeChange={setActiveFeedType} activeFeedUri={activeFeedUri}
+                                                activeFeedType={isStoriesOpen ? 'STORIES' : activeFeedType} onOpenStories={() => setIsStoriesOpen(true)} activeFeedUri={activeFeedUri}
                                                 selectedFeedTitle={selectedFeedTitle} feeds={feeds} followingSort={followingSort} onFollowingSortChange={setFollowingSort}
                                                 onSelectFeed={doSwitchFeed} lastForYouUriRef={lastForYouUriRef} onSelectFeedByName={handleSwitchFeed}
                                                 onTogglePinFeed={handleTogglePinFeed} onManageFeeds={handleManageFeeds} onFeedInfo={setSelectedFeedInfo}
-                                                storyGroups={storyGroups} activeFeedItemIndex={activeFeedItemIndex} onActiveIndexChange={setActiveFeedItemIndex}
+                                                onActiveIndexChange={setActiveFeedItemIndex}
                                                 feedContainerRef={feedContainerRef} isDrawerOpen={isAnyDrawerOpen}
                                                 showFollowingSortMenu={showFollowingSortMenu} onFollowingSortMenuChange={setShowFollowingSortMenu}
                                                 showForYouMenu={showForYouMenu} onForYouMenuChange={setShowForYouMenu}
-                                                showStoriesMenu={showStoriesMenu} onStoriesMenuChange={setShowStoriesMenu}
                                             />
                                         </div>
                                     </div>
-                                    <HomeFeed feed={homeFeed} isOnScreen={activeIndex === TAB.HOME} onUserClick={handleUserClick} onTagClick={handleHashtagClick} onQuoteClick={handleQuoteClick} />
+                                    <HomeFeed feed={homeFeed} isOnScreen={activeIndex === TAB.HOME && !isStoriesOpen} isCovered={isStoriesOpen} onUserClick={handleUserClick} onTagClick={handleHashtagClick} onQuoteClick={handleQuoteClick} />
+                                    {isStoriesOpen && <StoriesSoon />}
                                 </div>
                             </div>
                             <div inert={isResting(TAB.SEARCH, 'discover')} style={isResting(TAB.SEARCH, 'discover') ? RESTING_PAGE : undefined} className="min-w-full h-full snap-start snap-stop-always overflow-hidden z-20 desk-page desk:relative">

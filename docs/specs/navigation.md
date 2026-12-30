@@ -127,7 +127,7 @@ The Android app shows the page inside Android's own web viewer (WebView), which 
 
 - `public/android-app.js` marks `<html data-android-app>` before the first drawing; the rules are at the end of `src/index.css`. They never touch the web page or the app installed from Chrome.
 - **Small round buttons, pills and badges** are plain tinted glass there (72 % dark, no blur); the headers, the floating bars at the bottom, the drawers and the menus keep the real one. Side by side the two look almost the same.
-- **The unread dot** on the bell pulses 3 times and stays still: pulsing forever, it kept the whole page being drawn on every screen, also at rest. A new endless animation costs the same: avoid it.
+- **The unread dot** on the bell pulses 3 times and stays still, on the web too since 2026-12-30 (`.pulse-thrice`, also Trends' badge): pulsing forever, it kept the whole page being drawn on every screen, also at rest. A new endless animation costs the same: avoid it.
 - **The screen's fastest mode** (90 / 120 Hz): `MainActivity.useFastestScreenMode()` asks for it; many phones give an app like this one 60.
 - **The APK is a release build** (signed with the test key): Android runs a debug one slower.
 - **To check on a phone:** Settings → Internal App State shows how many times a second the app is being drawn (`[data-drawing-speed]`).
@@ -264,7 +264,7 @@ What the automated tests check for this part of the app, one line per test (`tes
 **`androidstart.spec.ts`**
 - The Android app shows the login page on a new install: the splash goes with no account
 - With an account, the splash goes with the first posts, and also when the feed fails
-- In the Android app small buttons are plain glass and nothing pulses forever; the web page keeps its own
+- In the Android app small buttons are plain glass, the web page keeps its own; the red dot beats three times on both
 - The Android app signs in with Bluesky: it asks as itself, and the answer that comes back is used once
 
 **`resting.spec.ts`**

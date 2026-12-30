@@ -5,10 +5,9 @@ import { useState, useRef, type RefObject } from 'react';
  * shown above the finger (`scrubTooltipX`). The video pauses while dragging and goes on afterwards if it was playing.
  * `isScrubbing` lives in the post (the video player and the overlays read it too).
  */
-export function useVideoScrub({ videoRef, containerRef, isStoryMode, isScrubbing, setIsScrubbing, onScrubStateChange }: {
+export function useVideoScrub({ videoRef, containerRef, isScrubbing, setIsScrubbing, onScrubStateChange }: {
     videoRef: RefObject<HTMLVideoElement | null>;
     containerRef: RefObject<HTMLDivElement | null>;
-    isStoryMode: boolean;
     isScrubbing: boolean;
     setIsScrubbing: (v: boolean) => void;
     onScrubStateChange?: (v: boolean) => void;
@@ -19,14 +18,14 @@ export function useVideoScrub({ videoRef, containerRef, isStoryMode, isScrubbing
     const wasPlayingBeforeScrubRef = useRef(false);
 
     const handleTimeUpdate = () => {
-        if (videoRef.current && !isStoryMode && !isScrubbing) {
+        if (videoRef.current && !isScrubbing) {
             const progress = (videoRef.current.currentTime / videoRef.current.duration) * 100;
             setVideoProgress(progress);
         }
     };
 
     const handleScrubbing = (e: React.PointerEvent | PointerEvent) => {
-        if (!videoRef.current || isStoryMode || !progressContainerRef.current) return;
+        if (!videoRef.current || !progressContainerRef.current) return;
         const duration = videoRef.current.duration;
         if (!isFinite(duration) || isNaN(duration) || duration <= 0) return;
 
@@ -60,7 +59,7 @@ export function useVideoScrub({ videoRef, containerRef, isStoryMode, isScrubbing
 
     const handleScrubStart = (e: React.PointerEvent) => {
         e.stopPropagation();
-        if (!videoRef.current || isStoryMode) return;
+        if (!videoRef.current) return;
         setIsScrubbing(true);
         onScrubStateChange?.(true);
         wasPlayingBeforeScrubRef.current = !videoRef.current.paused;

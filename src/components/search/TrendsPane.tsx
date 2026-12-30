@@ -14,13 +14,13 @@ export const TrendsPane: React.FC<{
     onOpenTrend: (trend: TrendItem) => void;
 }> = ({ pulse, isLoading, trends, onOpenTrend }) => {
     const desktop = useDesktop();
-    const network = <NetworkCard samples={pulse.networkDay} nowRate={pulse.networkNow} latency={pulse.latency} servers={pulse.networkHosts?.active ?? null} accounts={pulse.networkHosts?.accounts ?? null} />;
+    const network = <NetworkCard samples={pulse.networkDay} nowRate={pulse.networkNow} latency={pulse.latency} servers={pulse.networkHosts?.active ?? null} accounts={pulse.networkHosts?.accounts ?? null} isMeasuring={pulse.isMeasuring} measuredAt={pulse.measuredAt} />;
     const topics = (
             <div className="flex-1 flex flex-col mt-2 desk:mt-0">
                 <div data-trends-band className={`sticky top-[calc(51px+var(--sat))] z-30 ${desktop ? 'bg-[#0a0a0a]/80' : 'bg-black/60'} backdrop-blur-3xl border-b border-white/10 px-4 py-3 flex items-center justify-between shadow-lg`}>
                     <div className="flex items-center gap-2">
                         <h3 className="text-[11px] font-black text-white uppercase tracking-[0.2em]">Trending Topics</h3>
-                        <span className="flex items-center gap-1 bg-blue-500/10 text-blue-400 border border-blue-500/20 px-1.5 py-0.5 rounded-full text-[8px] font-black"><span className="w-1 h-1 bg-blue-500 animate-pulse rounded-full shadow-[0_0_5px_#3b82f6]" />LIVE</span>
+                        <span className="flex items-center gap-1 bg-blue-500/10 text-blue-400 border border-blue-500/20 px-1.5 py-0.5 rounded-full text-[8px] font-black"><span className="w-1 h-1 bg-blue-500 animate-pulse pulse-thrice rounded-full shadow-[0_0_5px_#3b82f6]" />LIVE</span>
                     </div>
                 </div>
                 <div className="flex flex-col bg-[#121214] desk:bg-white/[0.03] desk:rounded-br-2xl desk:overflow-hidden min-h-full">

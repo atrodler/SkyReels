@@ -19,7 +19,6 @@ export function useEscapeKey(p: {
     drawerTriggerRef: MutableRefObject<HTMLElement | null>;
     showForYouMenu: boolean; setShowForYouMenu: (v: boolean) => void;
     showFollowingSortMenu: boolean; setShowFollowingSortMenu: (v: boolean) => void;
-    showStoriesMenu: boolean; setShowStoriesMenu: (v: boolean) => void;
     isFollowsDrawerOpen: boolean; setIsFollowsDrawerOpen: (v: boolean) => void;
     previousTabIndex: number | null; setPreviousTabIndex: (v: number | null) => void;
     scrollToPage: (index: number, immediate?: boolean) => void;
@@ -44,7 +43,7 @@ export function useEscapeKey(p: {
     } = useAppStore();
     const {
         activeIndex, drawerTriggerRef, showForYouMenu, setShowForYouMenu, showFollowingSortMenu, setShowFollowingSortMenu,
-        showStoriesMenu, setShowStoriesMenu, isFollowsDrawerOpen, setIsFollowsDrawerOpen, previousTabIndex, setPreviousTabIndex,
+        isFollowsDrawerOpen, setIsFollowsDrawerOpen, previousTabIndex, setPreviousTabIndex,
         scrollToPage, searchTabRef, isFeedInfoOpen, closeFeedInfo, pageColumns,
     } = p;
 
@@ -132,7 +131,6 @@ export function useEscapeKey(p: {
                 // 4. Dropdowns
                 if (showForYouMenu) { setShowForYouMenu(false); return; }
                 if (showFollowingSortMenu) { setShowFollowingSortMenu(false); return; }
-                if (showStoriesMenu) { setShowStoriesMenu(false); return; }
 
                 // 5. Overlaid View States (Posts, Users)
                 if (viewingUser) {
@@ -164,7 +162,7 @@ export function useEscapeKey(p: {
         isFocusLocked, isFullScreenHeld, isCreateModalOpen, isCommentDrawerOpen, isShareDrawerOpen,
         isContextMenuOpen, isEditProfileOpen, isIdentityDetailsOpen, isLinksDrawerOpen, isManageFeedsOpen,
         isSettingsOpen, isLibraryDrawerOpen, isExploreTopicsOpen, isFeedsTopicsOpen, isNotifDetailsOpen, isProfileMenuOpen, isMenuOpen, isNotificationsOpen,
-        showForYouMenu, showFollowingSortMenu, showStoriesMenu, viewingUser, profileSelectedPost,
+        showForYouMenu, showFollowingSortMenu, viewingUser, profileSelectedPost,
         profileUser, previousTabIndex, isChatOpen, isFollowsDrawerOpen, isUserPaused, activeIndex, viewingQuotedPost, isFeedInfoOpen, pageColumns
     ]);
 }

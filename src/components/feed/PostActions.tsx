@@ -6,7 +6,6 @@ import { Post } from '../../types';
 interface PostActionsProps {
     activePost: Post;
     shouldHideOverlay: boolean;
-    isStoryMode: boolean;
     liked: boolean;
     likesCount: number;
     reposted: boolean;
@@ -22,7 +21,6 @@ interface PostActionsProps {
 export const PostActions: React.FC<PostActionsProps> = React.memo(({
     activePost,
     shouldHideOverlay,
-    isStoryMode,
     liked,
     likesCount,
     reposted,
@@ -44,12 +42,10 @@ export const PostActions: React.FC<PostActionsProps> = React.memo(({
                 <ActionButton onClick={onToggleLike} active={liked} color="red" disabled={shouldHideOverlay}><Icons.Heart filled={liked} size={22} /></ActionButton>
                 <span className={count}>{likesCount || 0}</span>
             </div>
-            {!isStoryMode && (
-                <div className={`flex flex-col items-center gap-0.5 mb-1 ${shouldHideOverlay ? 'pointer-events-none' : 'pointer-events-auto'}`}>
-                    <ActionButton onClick={() => onCommentClick(activePost)} disabled={shouldHideOverlay}><Icons.MessageCircle size={20} /></ActionButton>
-                    <span className={count}>{activePost.commentsCount || 0}</span>
-                </div>
-            )}
+            <div className={`flex flex-col items-center gap-0.5 mb-1 ${shouldHideOverlay ? 'pointer-events-none' : 'pointer-events-auto'}`}>
+                <ActionButton onClick={() => onCommentClick(activePost)} disabled={shouldHideOverlay}><Icons.MessageCircle size={20} /></ActionButton>
+                <span className={count}>{activePost.commentsCount || 0}</span>
+            </div>
             <div className={`flex flex-col items-center gap-0.5 mb-1 ${shouldHideOverlay ? 'pointer-events-none' : 'pointer-events-auto'}`}>
                 <ActionButton onClick={onToggleRepost} active={reposted} color="green" disabled={shouldHideOverlay}><Icons.Repeat size={20} className={reposted ? "text-emerald-400" : ""} /></ActionButton>
                 <span className={count}>{repostsCount || 0}</span>

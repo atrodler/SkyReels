@@ -391,6 +391,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                 setFeedsError("Failed to load feeds");
             }
         } else if (activeTab === 'TRENDS') {
+            networkPulse.refresh();
             await fetchProtocolTrends();
         } else if (activeTab === 'PEOPLE') {
             // Only the first page of each: the others come again as they are reached.

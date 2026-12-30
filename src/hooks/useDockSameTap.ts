@@ -83,7 +83,8 @@ export function useDockSameTap(p: {
         //    utils/dockTap.ts: top → refresh → first tab → refresh...
         if (index === TAB.HOME) {
             if (viewingUser) { setViewingUser(null); return; }
-            dockTap.step(index, homeDockLevels);
+            // Stories has nothing to go up to nor to refresh.
+            if (!homeFeed.isStoriesOpen) dockTap.step(index, homeDockLevels);
         } else if (index === TAB.SEARCH) {
             if (viewingUser) { setViewingUser(null); return; }
             if (searchTabRef.current?.popState()) return;

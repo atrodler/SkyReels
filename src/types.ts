@@ -87,26 +87,6 @@ export interface Feed {
   kind?: 'following';
 }
 
-export interface StoryGroup {
-  user: User;
-  stories: Post[];
-  totalCount: number;
-  lastUpdated: string;
-}
-
-interface StoryMeta {
-  index: number;
-  total: number;
-  prevPostId?: string;
-  nextPostId?: string;
-  nextUserPostId?: string;
-  prevUserResumePostId?: string;
-  userStoryIds?: string[];
-  prevUser?: User;
-  nextUser?: User;
-  upcomingUsers?: { user: User; jumpId: string }[];
-}
-
 export type QuoteTarget =
   | { kind: 'gone'; reason: 'deleted' | 'blocked' | 'detached' }
   | { kind: 'feed' | 'list' | 'pack'; uri: string; name: string; by?: string; avatar?: string; likes?: number };
@@ -156,7 +136,6 @@ export interface Post {
   /** The languages the author tagged the post with (BCP-47, e.g. "en"). */
   langs?: string[];
   labels?: string[]; // Added for content moderation/filtering
-  storyMeta?: StoryMeta; // Added for Story Logic
   /** The post as Bluesky sent it (a quoted post's view, its `value` given as `record`, looks the same): moderation
    *  (`moderatePost`) needs all of it. */
   raw?: AppBskyFeedDefs.PostView;

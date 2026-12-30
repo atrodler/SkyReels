@@ -265,6 +265,25 @@ test('carousel photos wider than the post pan like a single photo: only the one 
   expect(b[1].x).toBe(a[1].x);     // the next one waits
 });
 
+// 2026-12-30: behind a drawer the photo waits where it is (its glass was blurred again on every frame) and then goes on.
+test('a photo stops panning under a drawer and goes on from there when it closes', async ({ page }) => {
+  await open(page);
+  await swipeLeft(page);
+  await page.waitForTimeout(500);
+  const at = () => active(page).locator('[data-thread-slide] .photo-pan').first().evaluate((img) => new DOMMatrix(getComputedStyle(img).transform).m41);
+  const a = await at();
+  await expect.poll(at).not.toBe(a);
+  await active(page).getByRole('button', { name: 'More options' }).click();
+  await expect(page.locator('[data-drawer-open]')).toHaveCount(1);
+  const held = await at();
+  await page.waitForTimeout(600);
+  expect(await at()).toBe(held);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('[data-drawer-open]')).toHaveCount(0);
+  await expect.poll(at).not.toBe(held);
+  expect(Math.abs(await at() - held)).toBeLessThan(40);
+});
+
 // Owner 2026-12-16: a thread's photos pan like a carousel's — each its own pan; the next one comes in at the point it
 // carries on from (it used to show centred and jump once settled), and going back resumes where it was left.
 test("a thread's photos each keep their own pan: no jump when a post settles, and back carries on", async ({ page }) => {

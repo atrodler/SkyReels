@@ -2,6 +2,7 @@ import { SheetGrip } from '../shared/SheetGrip';
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { followLabel } from '../../utils/followLabel';
 import { useOpeningSlide } from '../../hooks/useOpeningSlide';
+import { useRowWindow } from '../../hooks/useRowWindow';
 import { useSheetDrag } from '../../hooks/useSheetDrag';
 import { User } from '../../types';
 import { Icons } from '../../constants';
@@ -29,6 +30,8 @@ interface FollowsDrawerProps {
 }
 
 const PAGE = 100;
+/** Every row's height (`h-[60px]`): only the ones near the screen are drawn. */
+const ROW = 60;
 const followedByMe = (u: User) => !!u.viewer?.following;
 
 /** People I follow first, otherwise in Bluesky's order; no one twice. */
@@ -112,16 +115,22 @@ const FollowsDrawer: React.FC<FollowsDrawerProps> = ({ isOpen, onClose, user, in
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [isOpen, user?.id, type, postUri]);
 
+    const people = useMemo(() => {
+        const all = orderPeople(known, list);
+        const term = query.trim().toLowerCase();
+        return term ? all.filter(u => [u.displayName, u.handle].some(v => (v || '').toLowerCase().includes(term))) : all;
+    }, [known, list, query]);
+
     useEffect(() => {
         const target = observerTarget.current;
         if (!target) return;
         const observer = new IntersectionObserver(([entry]) => {
             if (entry.isIntersecting && cursor && !isFetchingMore && !isLoading) load(true);
-        }, { threshold: 0.1 });
+        }, { root: target.parentElement, rootMargin: '0px 0px 600px 0px' });
         observer.observe(target);
         return () => observer.disconnect();
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [cursor, isFetchingMore, isLoading, list.length]);
+    }, [cursor, isFetchingMore, isLoading, list.length, people.length === 0]);
 
     useEffect(() => {
         if (!isOpen) return;
@@ -134,11 +143,7 @@ const FollowsDrawer: React.FC<FollowsDrawerProps> = ({ isOpen, onClose, user, in
         return () => window.removeEventListener('keydown', onKey, true);
     }, [isOpen, onClose]);
 
-    const people = useMemo(() => {
-        const all = orderPeople(known, list);
-        const term = query.trim().toLowerCase();
-        return term ? all.filter(u => [u.displayName, u.handle].some(v => (v || '').toLowerCase().includes(term))) : all;
-    }, [known, list, query]);
+    const rows = useRowWindow(people.length, ROW);
 
     const toggleFollow = async (e: React.MouseEvent, person: User) => {
         e.stopPropagation();
@@ -209,15 +214,16 @@ const FollowsDrawer: React.FC<FollowsDrawerProps> = ({ isOpen, onClose, user, in
                             {query ? 'No one found' : type === 'followers' ? 'No followers yet' : type === 'likes' ? 'No one you follow liked it yet' : 'Not following anyone yet'}
                         </p>
                     ) : (
-                        <div className="min-h-0 overflow-y-auto no-scrollbar rounded-[18px] bg-white/5 border border-white/10" data-follows-list>
-                            {people.map(person => {
+                        <div className="min-h-0 overflow-y-auto no-scrollbar rounded-[18px] bg-white/5 border border-white/10" data-follows-list onScroll={(e) => rows.onScroll(e.currentTarget.scrollTop)}>
+                            {rows.before > 0 && <div style={{ height: rows.before }} />}
+                            {people.slice(rows.from, rows.to).map((person) => {
                                 const following = (followState[person.id] ?? null) !== null;
                                 return (
                                     <div
                                         key={person.id}
                                         data-follows-row={person.handle}
                                         onClick={() => { onUserClick?.(person); onClose(); }}
-                                        className="w-full h-[60px] px-3.5 flex items-center gap-3 text-left border-b border-white/[0.06] last:border-b-0 cursor-pointer active:bg-white/10 transition-colors"
+                                        className="w-full h-[60px] px-3.5 flex items-center gap-3 text-left border-b border-white/[0.06] cursor-pointer active:bg-white/10 transition-colors"
                                     >
                                         <img src={person.avatarUrl} alt="" className="w-[38px] h-[38px] rounded-full object-cover bg-gray-800 border border-white/10 shrink-0" />
                                         <span className="flex-1 min-w-0 leading-tight">
@@ -236,6 +242,7 @@ const FollowsDrawer: React.FC<FollowsDrawerProps> = ({ isOpen, onClose, user, in
                                     </div>
                                 );
                             })}
+                            {rows.after > 0 && <div style={{ height: rows.after }} />}
                             {isFetchingMore && <div className="py-3 flex justify-center"><Icons.Loader2 className="animate-spin text-white/30" size={18} /></div>}
                             <div ref={observerTarget} className="h-px w-full" />
                         </div>

@@ -59,10 +59,11 @@ const DayChart: React.FC<{ samples: NetworkSample[]; nowRate: number | null }> =
     );
 };
 
-const LiveDot: React.FC<{ on: boolean }> = ({ on }) => (
+/** Beats only while the number of now is being measured. */
+const LiveDot: React.FC<{ on: boolean; beats: boolean }> = ({ on, beats }) => (
     <div className="relative">
         <div className={`w-2 h-2 rounded-full ${on ? 'bg-emerald-500' : 'bg-amber-500'} z-10 relative`} />
-        <div className={`absolute inset-0 rounded-full ${on ? 'bg-emerald-500' : 'bg-amber-500'} animate-ping opacity-75`} />
+        {beats && <div className={`absolute inset-0 rounded-full ${on ? 'bg-emerald-500' : 'bg-amber-500'} animate-ping opacity-75`} />}
     </div>
 );
 
@@ -84,7 +85,11 @@ export const NetworkCard: React.FC<{
     latency: number | null;
     servers: number | null;
     accounts: number | null;
-}> = ({ samples, nowRate, latency, servers, accounts }) => {
+    /** The number of now is being measured (a few seconds, once per visit). */
+    isMeasuring: boolean;
+    /** When it was measured. */
+    measuredAt: number | null;
+}> = ({ samples, nowRate, latency, servers, accounts, isMeasuring, measuredAt }) => {
     const average = samples.length ? samples.reduce((a, s) => a + s.all, 0) / samples.length : null;
     const change = nowRate !== null && average ? Math.round(100 * (nowRate / average - 1)) : null;
     return (
@@ -95,12 +100,12 @@ export const NetworkCard: React.FC<{
                 <div className="relative z-10">
                     <div className="flex justify-between items-center">
                         <div className="flex items-center gap-2">
-                            <LiveDot on={nowRate !== null} />
+                            <LiveDot on={nowRate !== null} beats={isMeasuring} />
                             <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-[0.15em]">Network activity · 24h</span>
                         </div>
                         <div className="flex items-center gap-1.5 bg-white/5 px-2 py-1 rounded-md border border-white/5">
                             <Icons.Activity size={10} className="text-blue-400" />
-                            <span className="text-[9px] font-mono font-bold text-blue-300">LIVE</span>
+                            <span data-network-time className="text-[9px] font-mono font-bold text-blue-300">{isMeasuring || !measuredAt ? 'LIVE' : new Date(measuredAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
                         </div>
                     </div>
                     <div className="flex items-end justify-between mt-2 mb-3">

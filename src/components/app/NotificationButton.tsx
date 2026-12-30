@@ -25,7 +25,7 @@ const NotificationButton: React.FC<NotificationButtonProps> = ({ onClick, classN
         {isOpen ? <Icons.X size={20} /> : <Icons.Bell size={20} />}
         {/* New notifications: only when there are some, and not while the panel is open */}
         {!isOpen && unread > 0 && (
-            <div data-unread-dot className="absolute top-2.5 right-2.5 w-2 h-2 bg-red-500 rounded-full border border-black animate-pulse"></div>
+            <div data-unread-dot className="absolute top-2.5 right-2.5 w-2 h-2 bg-red-500 rounded-full border border-black animate-pulse pulse-thrice"></div>
         )}
     </button>
   );

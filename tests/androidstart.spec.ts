@@ -63,14 +63,14 @@ test('with an account, the splash goes with the first posts, and also when the f
 });
 
 // Owner 2026-12-29: the Android app felt drawn with fewer frames. Its page is drawn whole again at each step of any animation.
-test('in the Android app small buttons are plain glass and nothing pulses forever; the web page keeps its own', async ({ page }) => {
+test('in the Android app small buttons are plain glass, the web page keeps its own; the red dot beats three times on both', async ({ page }) => {
   await mockBluesky(page);
   await page.goto('/');
   await expect(page.getByText('A portrait photo with a caption').first()).toBeVisible();
   const menu = page.getByRole('button', { name: 'Open menu' }).first();
   const dot = page.locator('[data-unread-dot]').first();
   await expect(menu).toHaveCSS('backdrop-filter', /blur/);
-  await expect(dot).toHaveCSS('animation-iteration-count', 'infinite');
+  await expect(dot).toHaveCSS('animation-iteration-count', '3');
   await page.evaluate(() => { document.documentElement.dataset.androidApp = ''; });
   await expect(menu).toHaveCSS('backdrop-filter', 'none');
   await expect(dot).toHaveCSS('animation-iteration-count', '3');

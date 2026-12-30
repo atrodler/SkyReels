@@ -52,7 +52,6 @@ const shapeOf = (p: Post, dir: 1 | -1) => {
 const PROFILE_AHEAD_MS = 1500;
 /** The author's latest posts (the card's bottom box and glow) weigh more, 7–20 KB: read after a longer look. */
 const POSTS_AHEAD_MS = 3000;
-const STORY_DURATION = 5000;
 
 const checkHasScrolled = () => {
     try {
@@ -64,15 +63,9 @@ const checkHasScrolled = () => {
 
 interface FeedItemProps {
     post: Post;
-    stories?: Post[];
-    initialStoryIndex?: number;
     isActive: boolean;
     isNearActive?: boolean;
     onQuoteClick?: (post: Post) => void;
-    isStory?: boolean;
-    onNavigateStory?: (targetId: string, behavior?: ScrollBehavior) => void;
-    onStoryComplete?: () => void;
-    onStoryPrevUser?: () => void;
     hideOverlay?: boolean;
     onUserClick?: (user: User) => void;
     /** A #hashtag of the post, and who wrote it. */
@@ -90,14 +83,10 @@ interface FeedItemProps {
  */
 const FeedItem: React.FC<FeedItemProps> = ({
     post: initialPost,
-    stories,
-    initialStoryIndex = 0,
     isActive,
     isNearActive = false,
     onQuoteClick,
     hideOverlay = false,
-    onStoryComplete,
-    onStoryPrevUser,
     onUserClick,
     onTagClick,
     objectFit = 'cover',
@@ -137,10 +126,6 @@ const FeedItem: React.FC<FeedItemProps> = ({
     };
     const isMuted = isGlobalMuted;
 
-    const isStoryMode = !!stories && stories.length > 0;
-    const [currentStoryIndex, setCurrentStoryIndex] = useState(initialStoryIndex);
-    const [, setStoryProgress] = useState(0);
-
     const containerRef = useRef<HTMLDivElement>(null);
     const panRef = useRef<HTMLImageElement>(null);
     const [containerDimensions, setContainerDimensions] = useState({
@@ -149,10 +134,9 @@ const FeedItem: React.FC<FeedItemProps> = ({
     });
 
     const {
-        thread, threadAt, shownPost, hasThreadPost, goThread, threadTouch, slide, setSlide, threadFromEnd,
+        thread, threadAt, shownPost: activePost, hasThreadPost, goThread, threadTouch, slide, setSlide, threadFromEnd,
         galleryIndex, setGalleryIndex, panTimesRef,
-    } = useThreadSwipe({ post: initialPost, isActive, enabled: !isStoryMode, containerRef, panRef, fallbackWidth: () => containerDimensions.width, stage: desktop });
-    const activePost = isStoryMode ? (stories ? stories[currentStoryIndex] : null) : shownPost;
+    } = useThreadSwipe({ post: initialPost, isActive, containerRef, panRef, fallbackWidth: () => containerDimensions.width, stage: desktop });
 
     const engagement = usePostEngagement(activePost, onQuoteClick);
 
@@ -174,7 +158,7 @@ const FeedItem: React.FC<FeedItemProps> = ({
     // Settings → Autoplay Videos off: each video waits, paused, for a tap.
     const hasVideo = !!activePost?.videoUrl;
     useEffect(() => {
-        if (isActive && hasVideo && !isStoryMode && settings?.autoplayVideos === false) {
+        if (isActive && hasVideo && settings?.autoplayVideos === false) {
             setIsPaused(true);
             setIsUserPaused(true);
         }
@@ -183,45 +167,45 @@ const FeedItem: React.FC<FeedItemProps> = ({
 
     // History (Library): a post that stays on screen a moment is remembered on this device.
     useEffect(() => {
-        if (!isActive || isStoryMode || !activePost?.uri) return;
+        if (!isActive || !activePost?.uri) return;
         const timer = setTimeout(() => recordView(activePost), HISTORY_SEEN_MS);
         return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [isActive, isStoryMode, activePost?.uri]);
+    }, [isActive, activePost?.uri]);
 
     // The author's profile is read once the post has been on screen a moment (a small request, kept a few minutes
     // in memory; posts with photos or videos already read it for the social pill), so their profile card opens
     // complete (owner 2026-12-18).
     useEffect(() => {
         const author = activePost?.author?.id || activePost?.author?.handle;
-        if (!isActive || isStoryMode || !author) return;
+        if (!isActive || !author) return;
         const timer = setTimeout(() => { prefetchProfile(author).catch(() => {}); }, PROFILE_AHEAD_MS);
         return () => clearTimeout(timer);
-    }, [isActive, isStoryMode, activePost?.author?.id, activePost?.author?.handle]);
+    }, [isActive, activePost?.author?.id, activePost?.author?.handle]);
     const readPostsAhead = useReadPostsAhead();
     useEffect(() => {
         const author = activePost?.author?.id;
-        if (!isActive || isStoryMode || !author) return;
+        if (!isActive || !author) return;
         const timer = setTimeout(() => readPostsAhead(author), POSTS_AHEAD_MS);
         return () => clearTimeout(timer);
-    }, [isActive, isStoryMode, activePost?.author?.id, readPostsAhead]);
+    }, [isActive, activePost?.author?.id, readPostsAhead]);
 
     // Playback settings from the post menu (stored on this device, for every video).
-    const playbackRate: number = isStoryMode ? 1 : (settings?.playbackRate ?? 1);
+    const playbackRate: number = settings?.playbackRate ?? 1;
     // A big screen shows a photo whole: its card has the photo's own shape, so there is nothing to pan (owner 2026-12-25).
-    const wholePhoto = desktop && !isStoryMode && !!activePost && !activePost.videoUrl && !!activePost.imageUrl;
+    const wholePhoto = desktop && !!activePost && !activePost.videoUrl && !!activePost.imageUrl;
     // Full screen on a big screen is the whole window with only the post, its light and its buttons (owner 2026-12-27, docs/specs/desktop.md).
     const isWindowFull = desktop && isFocusLocked;
     // A video too: its card has its shape, so nothing is cut (owner 2026-12-27).
-    const wholeMedia = wholePhoto || (desktop && !isStoryMode && !!activePost?.videoUrl);
+    const wholeMedia = wholePhoto || (desktop && !!activePost?.videoUrl);
     const fit: 'cover' | 'contain' = wholeMedia || isWindowFull || settings?.videoFit === 'contain' ? 'contain' : (objectFit as 'cover' | 'contain');
     // The photo's small copy when it has enough pixels for this screen (utils/imageSize.ts): same look, less memory.
     const photoSrc = activePost && !activePost.videoUrl ? feedImageSrc(activePost.imageUrl, activePost.thumbUrl, activePost.aspectRatio, fit) : activePost?.imageUrl;
     // A picture already loaded in this visit (a thread's next post, seen beside it while sliding) is shown from the
     // very first draw, with no fade from black: the "blink" (owner 2026-12-17).
     const photoShown = imageLoaded || (!!photoSrc && loadedSrcs.has(photoSrc));
-    const autoScroll = !isStoryMode && !!settings?.autoScroll;
-    const loopVideo = !isStoryMode && !autoScroll;
+    const autoScroll = !!settings?.autoScroll;
+    const loopVideo = !autoScroll;
 
     const { videoRef } = useVideoPlayback({
         videoUrl: activePost?.videoUrl,
@@ -233,7 +217,7 @@ const FeedItem: React.FC<FeedItemProps> = ({
         playbackRate,
         quality: settings?.videoQuality ?? 'auto',
     });
-    const scrub = useVideoScrub({ videoRef, containerRef, isStoryMode, isScrubbing, setIsScrubbing, onScrubStateChange });
+    const scrub = useVideoScrub({ videoRef, containerRef, isScrubbing, setIsScrubbing, onScrubStateChange });
 
     /** Auto scroll: snap the feed this post is in to the next post. */
     const goToNextPost = useCallback(() => {
@@ -251,7 +235,7 @@ const FeedItem: React.FC<FeedItemProps> = ({
     }, [autoScroll, isActive, isZoomed, hasVideo, isPaused, isCoveredByWarning, activePost?.id, goToNextPost]);
 
     // My own posts' views (owner 2026-12-26): Bluesky sends the number, and only to me.
-    const showsViews = useShowsViews(!isStoryMode && (!!activePost && hasViews(activePost) || !!thread?.posts.some(hasViews)));
+    const showsViews = useShowsViews(!!activePost && hasViews(activePost) || !!thread?.posts.some(hasViews));
     const isTextOnly = activePost ? (!activePost.imageUrl && !activePost.videoUrl) : false;
 
     /** A double tap likes (never unlikes) and shows the big heart. */
@@ -267,7 +251,7 @@ const FeedItem: React.FC<FeedItemProps> = ({
     };
     const { isHolding, pendingPause, pressHandlers } = usePostPress({
         isActive, isPaused, isFocusLocked,
-        tapToggles: !isStoryMode && !!activePost && (!!activePost.videoUrl || isTextOnly) && !isScrubbing,
+        tapToggles: !!activePost && (!!activePost.videoUrl || isTextOnly) && !isScrubbing,
         canFullScreen: !isWindowFull,
         lockAtOnce: desktop,
         tapLeaves: !desktop || wholePhoto,
@@ -277,8 +261,6 @@ const FeedItem: React.FC<FeedItemProps> = ({
     const prevImageRef = useRef(activePost?.imageUrl);
     /** The post `aspectRatio` was last set for. */
     const shapedRef = useRef<string | null>(null);
-    const storyElapsedTimeRef = useRef(0);
-    const lastFrameTimeRef = useRef<number | null>(null);
 
     // Check for tutorial visibility
     useEffect(() => {
@@ -335,71 +317,8 @@ const FeedItem: React.FC<FeedItemProps> = ({
         return () => { img.onload = null; };
     }, [shapelessCover]);
 
-    // ── Stories (the ⚡ menu; Bluesky has none today; kept for now, owner 2026-12-14) ──
-    useEffect(() => {
-        if (isActive && isStoryMode) {
-            setCurrentStoryIndex(initialStoryIndex);
-            setStoryProgress(0);
-            storyElapsedTimeRef.current = 0;
-        }
-    }, [initialStoryIndex, isActive, isStoryMode]);
-
-    const handleNextStory = () => {
-        if (!isStoryMode || !stories) return;
-        if (currentStoryIndex < stories.length - 1) {
-            setCurrentStoryIndex(prev => prev + 1);
-            setStoryProgress(0);
-            storyElapsedTimeRef.current = 0;
-            lastFrameTimeRef.current = null;
-        } else {
-            onStoryComplete?.();
-        }
-    };
-    useEffect(() => {
-        if (!activePost) return;
-        let animationFrameId: number;
-        if (isActive && isStoryMode && !isPaused && !isHolding) {
-            const animate = (time: number) => {
-                if (lastFrameTimeRef.current === null) { lastFrameTimeRef.current = time; }
-                const delta = time - lastFrameTimeRef.current;
-                lastFrameTimeRef.current = time;
-                const video = videoRef.current;
-                if (activePost.videoUrl) {
-                    if (video && video.duration > 0) {
-                        setStoryProgress((video.currentTime / video.duration) * 100);
-                    }
-                } else {
-                    storyElapsedTimeRef.current += delta;
-                    const progress = Math.min((storyElapsedTimeRef.current / STORY_DURATION) * 100, 100);
-                    setStoryProgress(progress);
-                    if (progress >= 100) { handleNextStory(); return; }
-                }
-                animationFrameId = requestAnimationFrame(animate);
-            };
-            animationFrameId = requestAnimationFrame(animate);
-        } else {
-            lastFrameTimeRef.current = null;
-        }
-        return () => { if (animationFrameId) cancelAnimationFrame(animationFrameId); };
-    }, [isActive, isStoryMode, isPaused, isHolding, currentStoryIndex, activePost?.videoUrl]);
-    const handlePrevStory = () => {
-        if (!isStoryMode || !stories) return;
-        if (currentStoryIndex > 0) {
-            setCurrentStoryIndex(prev => prev - 1);
-            setStoryProgress(0);
-            storyElapsedTimeRef.current = 0;
-            lastFrameTimeRef.current = null;
-        } else {
-            onStoryPrevUser?.();
-        }
-    };
-    const handleStoryTap = (e: React.MouseEvent, direction: 'NEXT' | 'PREV') => {
-        e.stopPropagation();
-        if (direction === 'NEXT') handleNextStory(); else handlePrevStory();
-    };
-
     const handleVideoEnded = () => {
-        if (isStoryMode) { handleNextStory(); } else if (autoScroll && isActive) { goToNextPost(); }
+        if (autoScroll && isActive) goToNextPost();
     };
     const handleInTextTagClick = (tag: string) => { onTagClick?.(tag, activePost?.author); };
     const handleVideoMetadata = (e: React.SyntheticEvent<HTMLVideoElement>) => {
@@ -617,7 +536,6 @@ const FeedItem: React.FC<FeedItemProps> = ({
             activePost={activePost}
             // On a big screen they stay in full screen (owner 2026-12-27).
             shouldHideOverlay={shouldHideControls}
-            isStoryMode={isStoryMode}
             liked={engagement.liked}
             likesCount={engagement.likesCount}
             reposted={engagement.reposted}
@@ -632,7 +550,7 @@ const FeedItem: React.FC<FeedItemProps> = ({
     );
     const info = (
         <PostInfo
-            post={activePost} isActive={isActive} isNearActive={isNearActive} isStoryMode={isStoryMode} isTextOnly={isTextOnly}
+            post={activePost} isActive={isActive} isNearActive={isNearActive} isTextOnly={isTextOnly}
             hidden={shouldHideOverlay} bottomOffset={bottomOffset} showsViews={showsViews && hasViews(activePost)}
             onUserClick={onUserClick} onHandleClick={handleInTextHandleClick} onTagClick={handleInTextTagClick}
         />
@@ -646,14 +564,6 @@ const FeedItem: React.FC<FeedItemProps> = ({
         <div ref={containerRef} data-active={isActive || undefined} data-paused={isPaused || undefined} data-no-tab-swipe={thread ? true : undefined} {...threadTouch} style={{ containerType: 'size' }} className={`relative w-full h-full ${desktop ? '' : 'snap-start snap-stop-always'} bg-black desk:bg-transparent overflow-hidden flex-shrink-0 will-change-transform`}>
             <div aria-hidden="true" data-edge className="absolute top-0 left-0 right-0 h-px desk:hidden bg-black z-[80] pointer-events-none" />
             <div className={`absolute inset-0 z-0 bg-black desk:bg-transparent transition-opacity duration-[500ms] cubic-bezier(0.32, 0.72, 0, 1) ${isFocused ? 'opacity-100' : 'opacity-0'}`} />
-
-            {isStoryMode && !isFocused && (
-                <>
-                    <div className="absolute top-[calc(64px+var(--sat))] bottom-0 left-0 w-[15%] z-40" onClick={(e) => handleStoryTap(e, 'PREV')} />
-                    <div className="absolute top-[calc(64px+var(--sat))] bottom-0 right-0 w-[15%] z-40" onClick={(e) => handleStoryTap(e, 'NEXT')} />
-                    <div className="absolute top-[calc(64px+var(--sat))] bottom-0 left-[15%] right-[15%] z-40" onClick={(e) => { e.stopPropagation(); onTogglePause(); }} />
-                </>
-            )}
 
             {showTutorial && <SwipeHint />}
 
@@ -707,7 +617,7 @@ const FeedItem: React.FC<FeedItemProps> = ({
                 {!isWindowFull && info}
             </div>
 
-            {!isStoryMode && activePost.videoUrl && (
+            {activePost.videoUrl && (
                 <VideoTimeBar
                     barRef={scrub.progressContainerRef} video={videoRef.current} progress={scrub.videoProgress}
                     isScrubbing={isScrubbing} tooltipX={scrub.scrubTooltipX} isFocused={isBoxed} bottomOffset={bottomOffset}

@@ -633,3 +633,38 @@ test('My Feeds → Manage: the grip drags at once, the row keeps its size and st
   expect((await order()).slice(0, 5)).toEqual(['Feed 1', 'Feed 2', 'Feed 3', 'Feed 0', 'Feed 12']);
   expect(Math.abs((await row('Feed 13').boundingBox())!.y - next)).toBeLessThan(2);
 });
+
+// Owner 2026-12-30: the Stories button stays; inside there is only a "Coming soon" (Bluesky has no stories). The feed waits behind.
+test('Stories only says "Coming soon": no menu, the feed waits where it was; back or another tab of the pill return', async ({ page }) => {
+  await mockBluesky(page);
+  await page.goto('/');
+  await expect(page.getByText('A portrait photo with a caption').first()).toBeVisible();
+  await page.waitForTimeout(1200);
+  const feed = page.locator('.snap-y').first();
+  await feed.evaluate((el) => { el.scrollTop = el.clientHeight; });
+  await page.waitForTimeout(600);
+  const at = await feed.evaluate((el) => el.scrollTop);
+  expect(at).toBeGreaterThan(0);
+  const button = page.getByRole('button', { name: 'Stories' });
+  const screen = page.locator('[data-stories]');
+  await expect(screen).toHaveCount(0);
+  await button.click();
+  await expect(screen).toContainText('Coming soon');
+  await expect(button).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('[data-active]').filter({ visible: true })).toHaveCount(0);
+  // Again, the dock's button and the arrows: nothing opens, nothing moves.
+  await button.click();
+  await page.locator('div[class*="z-[66]"] button').first().click();
+  await page.keyboard.press('ArrowDown');
+  await expect(page.locator('[role="listbox"]').filter({ visible: true })).toHaveCount(0);
+  await expect(screen).toBeVisible();
+  await page.evaluate(() => { history.back(); });
+  await expect(screen).toHaveCount(0);
+  await expect.poll(() => feed.evaluate((el) => el.scrollTop)).toBe(at);
+  await expect(page.locator('[data-active]').filter({ visible: true })).toHaveCount(1);
+  await button.click();
+  await expect(screen).toBeVisible();
+  await pill(page).getByRole('button', { name: /Mock Photos/ }).click();
+  await expect(screen).toHaveCount(0);
+  await expect.poll(() => feed.evaluate((el) => el.scrollTop)).toBe(at);
+});

@@ -28,7 +28,6 @@ export function useAppBackHistory(p: {
     isAddingAccount: boolean; setIsAddingAccount: (v: boolean) => void;
     showForYouMenu: boolean; setShowForYouMenu: (v: boolean) => void;
     showFollowingSortMenu: boolean; setShowFollowingSortMenu: (v: boolean) => void;
-    showStoriesMenu: boolean; setShowStoriesMenu: (v: boolean) => void;
     libraryInitialTab: string; setLibraryInitialTab: (tab: string) => void;
     follows: FollowsDrawer;
     selectedFeedInfo: Feed | null; setSelectedFeedInfo: (feed: Feed | null) => void;
@@ -46,7 +45,7 @@ export function useAppBackHistory(p: {
         viewingUser, setViewingUser, viewingQuotedPost, setViewingQuotedPost,
         profileSelectedPost, setProfileSelectedPost, profileUser, setProfileUser,
     } = useAppStore();
-    const { activeFeedType, activeFeedUri, selectedFeedTitle, setActiveFeedType, doSwitchFeed } = p.homeFeed;
+    const { activeFeedType, activeFeedUri, selectedFeedTitle, isStoriesOpen, setIsStoriesOpen, doSwitchFeed } = p.homeFeed;
     const { follows } = p;
 
     useBackState<number>(TAB_STATE_ID, {
@@ -55,11 +54,11 @@ export function useAppBackHistory(p: {
     });
     useBackState('feed', {
         kind: 'view', tab: TAB.HOME,
-        key: activeFeedType === 'FOR_YOU' ? (activeFeedUri ?? '') : activeFeedType,
-        value: { type: activeFeedType, uri: activeFeedUri, title: selectedFeedTitle },
+        key: isStoriesOpen ? 'STORIES' : activeFeedType === 'FOR_YOU' ? (activeFeedUri ?? '') : activeFeedType,
+        value: { type: isStoriesOpen ? 'STORIES' as const : activeFeedType, uri: activeFeedUri, title: selectedFeedTitle },
         restore: (feed) => {
             if (!feed) return;
-            if (feed.type === 'STORIES') setActiveFeedType('STORIES');
+            if (feed.type === 'STORIES') setIsStoriesOpen(true);
             else doSwitchFeed(feed.type, feed.uri, feed.title);
         },
     });
@@ -90,7 +89,6 @@ export function useAppBackHistory(p: {
     }, { transient: true });
     useBackOverlay('forYouMenu', p.showForYouMenu, p.setShowForYouMenu, { tab: TAB.HOME, transient: true });
     useBackOverlay('followingMenu', p.showFollowingSortMenu, p.setShowFollowingSortMenu, { tab: TAB.HOME, transient: true });
-    useBackOverlay('storiesMenu', p.showStoriesMenu, p.setShowStoriesMenu, { tab: TAB.HOME, transient: true });
 
     // The drawers kept in the store (comments, menus, share...).
     useDrawerBackHistory();

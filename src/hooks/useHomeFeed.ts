@@ -20,7 +20,7 @@ import { useGestures } from './useGestures';
 import { useSwipePager } from './useSwipePager';
 import { useImagePreload } from './useImagePreload';
 
-export type HomeFeedType = 'FOLLOWING' | 'FOR_YOU' | 'STORIES';
+export type HomeFeedType = 'FOLLOWING' | 'FOR_YOU';
 
 /**
  * The Home page's feed: which feed plays (Following or a custom feed), its posts (filtered by
@@ -39,6 +39,8 @@ export function useHomeFeed({ isAuthenticated, isAuthChecking, hideTextOnly }: {
     // True until the feed is back on the post the user was looking at.
     const [isResuming, setIsResuming] = useState(() => !!resume?.postId);
     const [activeFeedType, setActiveFeedType] = useState<HomeFeedType>(resume?.feedType ?? 'FOR_YOU');
+    /** The Stories tab of the pill ("Coming soon", owner 2026-12-30); the feed waits behind it as it was. */
+    const [isStoriesOpen, setIsStoriesOpen] = useState(false);
     const [activeFeedUri, setActiveFeedUri] = useState<string | null>(resume?.feedUri ?? null);
     const [selectedFeedTitle, setSelectedFeedTitle] = useState(resume?.feedTitle ?? 'For You');
     const [activeFeedItemIndex, setActiveFeedItemIndex] = useState(0);
@@ -224,7 +226,7 @@ export function useHomeFeed({ isAuthenticated, isAuthChecking, hideTextOnly }: {
     // Remember where the user is, for the next reload of this tab.
     const activePostId = currentFeedPosts[activeFeedItemIndex]?.id ?? null;
     useEffect(() => {
-        if (isResuming || activeFeedType === 'STORIES') return;
+        if (isResuming) return;
         writeResumeState({ feedType: activeFeedType, feedUri: activeFeedUri, feedTitle: selectedFeedTitle, postId: activePostId });
     }, [isResuming, activeFeedType, activeFeedUri, selectedFeedTitle, activePostId]);
 
@@ -257,6 +259,7 @@ export function useHomeFeed({ isAuthenticated, isAuthChecking, hideTextOnly }: {
         const nextKey = type === 'FOLLOWING' ? 'following' : (uri || 'for-you');
         const savedIndex = feedScrollPositions.current.get(nextKey) ?? 0;
 
+        setIsStoriesOpen(false);
         setActiveFeedType(type);
         setActiveFeedUri(uri);
         // Never overwrite selectedFeedTitle when switching to Following —
@@ -305,7 +308,7 @@ export function useHomeFeed({ isAuthenticated, isAuthChecking, hideTextOnly }: {
     useImagePreload(currentFeedPosts, activeFeedItemIndex, 5);
 
     return {
-        activeFeedType, setActiveFeedType, activeFeedUri, selectedFeedTitle,
+        activeFeedType, isStoriesOpen, setIsStoriesOpen, activeFeedUri, selectedFeedTitle,
         activeFeedItemIndex, setActiveFeedItemIndex, lastForYouUriRef, doSwitchFeed,
         feeds, setFeeds, followingSort, setFollowingSort,
         handleToggleSaveFeed, handleTogglePinFeed, handleSaveFeedLayout,

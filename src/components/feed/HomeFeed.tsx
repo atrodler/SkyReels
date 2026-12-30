@@ -8,10 +8,12 @@ import type { HomeFeed as HomeFeedState } from '../../hooks/useHomeFeed';
 
 /** The Home page's posts, one per screen (±2 rendered, docs/specs/feed.md), with pull to refresh,
  *  the loading / error screens and the sentinel that loads more. The state lives in useHomeFeed. */
-export default function HomeFeed({ feed, isOnScreen, onUserClick, onTagClick, onQuoteClick }: {
+export default function HomeFeed({ feed, isOnScreen, isCovered, onUserClick, onTagClick, onQuoteClick }: {
     feed: HomeFeedState;
     /** Home is the page on screen: only then does the post on screen play. */
     isOnScreen: boolean;
+    /** Another tab of the pill (Stories) is over it: it waits where it was. */
+    isCovered: boolean;
     onUserClick: (user: User) => void;
     onTagClick: (tag: string, author?: User) => void;
     onQuoteClick: (post: Post) => void;
@@ -21,7 +23,7 @@ export default function HomeFeed({ feed, isOnScreen, onUserClick, onTagClick, on
         fetchNextPage, initializeRealData, feedContainerRef, infiniteSentinelRef } = feed;
     const { pull, isRefreshing, pullContentStyle, pullTarget, pullHandlers } = feed.pullToRefresh;
     return (
-        <div className="post-stage relative w-full h-full">
+        <div inert={isCovered} style={isCovered ? { visibility: 'hidden' } : undefined} className="post-stage relative w-full h-full">
             {/* Pull to refresh: below the feed header and its buttons. */}
             <RefreshIndicator pull={pull} isRefreshing={isRefreshing} pillFrom={52} />
             <div

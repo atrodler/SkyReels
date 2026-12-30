@@ -18,7 +18,6 @@ export const PostInfo: React.FC<{
     post: Post;
     isActive: boolean;
     isNearActive: boolean;
-    isStoryMode: boolean;
     isTextOnly: boolean;
     hidden: boolean;
     bottomOffset: number;
@@ -27,14 +26,14 @@ export const PostInfo: React.FC<{
     onUserClick?: (user: User) => void;
     onHandleClick: (handle: string) => void;
     onTagClick: (tag: string) => void;
-}> = ({ post: activePost, isActive, isNearActive, isStoryMode, isTextOnly, hidden: shouldHideOverlay, bottomOffset, showsViews, onUserClick, onHandleClick, onTagClick }) => {
+}> = ({ post: activePost, isActive, isNearActive, isTextOnly, hidden: shouldHideOverlay, bottomOffset, showsViews, onUserClick, onHandleClick, onTagClick }) => {
     const { setViewingQuotedPost, setIsPaused, setPeopleRequest, setViewsPost } = useStoreSetters();
     const [isExpanded, setIsExpanded] = useState(false);
     // Another post (a thread's next one): its words start folded again, before it is painted.
     useLayoutEffect(() => { setIsExpanded(false); }, [activePost.id]);
 
     const readPostsAhead = useReadPostsAhead();
-    const social = usePostSocialQuery(isStoryMode ? null : activePost, (isActive || !!isNearActive) && !isStoryMode && !isTextOnly);
+    const social = usePostSocialQuery(activePost, (isActive || !!isNearActive) && !isTextOnly);
     const openSocial = () => {
         const s = social.data;
         if (!s) return;
@@ -109,7 +108,7 @@ export const PostInfo: React.FC<{
             </div>
             {/* The social pill (owner 2026-12-15, docs/history/design/round-12-15/social-pill.png) in place of "Original Sound":
                 its room is kept while it loads, so the name and text never jump. */}
-            {!isStoryMode && !isTextOnly && !showsViews && socialPill}
+            {!isTextOnly && !showsViews && socialPill}
             {/* My post's views beside it; a text-only post has them alone. They come together: neither moves the other. */}
             {showsViews && (
                 <div className="flex items-center gap-1.5 max-w-full">

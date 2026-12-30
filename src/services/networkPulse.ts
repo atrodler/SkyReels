@@ -6,15 +6,18 @@
  *   from a `cursor` (microseconds). For every hour we read a short slice (`SLICE_S`) and count
  *   the records created, by kind → actions per second at that hour. Hours already read are kept
  *   on this device (`STORE_KEY`), so after the first visit only the newest hour is read.
+ * - Now: the live stream is listened to for `MEASURE_MS` once, and closed.
  * - Servers / accounts: the relay's list of hosts (`com.atproto.sync.listHosts`), kept 6 h.
  */
 
-export const JETSTREAM = 'wss://jetstream2.us-east.bsky.network/subscribe';
+const JETSTREAM = 'wss://jetstream2.us-east.bsky.network/subscribe';
 const RELAY = 'https://relay1.us-east.bsky.network';
 const HOUR = 3600e3;
 // 1 s per hour: about 400 events, ~200 kB; the first visit reads 24 of them (~5 MB), later visits only the new hour.
 const SLICE_S = 1;
 const SAMPLE_TIMEOUT_MS = 10000;
+/** How long the live stream is listened to for the number of now (~1 MB). */
+const MEASURE_MS = 3000;
 const PARALLEL = 4;
 const STORE_KEY = 'skyreels_network_day';
 const HOSTS_KEY = 'skyreels_network_hosts';
@@ -52,7 +55,45 @@ const read = <T,>(key: string): T | null => {
 const write = (key: string, value: unknown) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* full or blocked */ } };
 
 /** Is this Jetstream message a newly created record? Cheap: no JSON parsing. */
-export const isCreate = (data: unknown) => typeof data === 'string' && data.includes('"operation":"create"');
+const isCreate = (data: unknown) => typeof data === 'string' && data.includes('"operation":"create"');
+
+/**
+ * Records created per second right now: listens for `MEASURE_MS` from the first message on, closes and says the number
+ * (null if it can't). With the app out of sight it stops, and starts again when it is back. Returns how to give up.
+ */
+export const measureNow = (onDone: (rate: number | null) => void): (() => void) => {
+    let ws: WebSocket | null = null;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const close = () => {
+        clearTimeout(timer);
+        const open = ws;
+        ws = null;
+        try { open?.close(); } catch { /* already closed */ }
+    };
+    const giveUp = () => { close(); document.removeEventListener('visibilitychange', onSeen); };
+    const finish = (rate: number | null) => { giveUp(); onDone(rate); };
+    const listen = () => {
+        let created = 0;
+        let from = 0;
+        timer = setTimeout(() => finish(null), SAMPLE_TIMEOUT_MS);
+        try { ws = new WebSocket(JETSTREAM); } catch { finish(null); return; }
+        const mine = ws;
+        ws.onmessage = (m) => {
+            if (ws !== mine) return;
+            if (!from) {
+                from = performance.now();
+                clearTimeout(timer);
+                timer = setTimeout(() => finish(created / ((performance.now() - from) / 1000)), MEASURE_MS);
+            }
+            if (isCreate(m.data)) created++;
+        };
+        ws.onclose = () => { if (ws === mine) finish(null); };
+    };
+    const onSeen = () => { close(); if (!document.hidden) listen(); };
+    document.addEventListener('visibilitychange', onSeen);
+    if (!document.hidden) listen();
+    return giveUp;
+};
 
 /** Reads `SLICE_S` seconds of the network starting at `startMs` and counts what was created. Null if it can't. */
 const sampleAt = (startMs: number): Promise<NetworkSample | null> => new Promise((resolve) => {

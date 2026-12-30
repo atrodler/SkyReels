@@ -12,6 +12,7 @@ test('the network card and the trends use real data', async ({ page }) => {
   await mockBluesky(page);
   // A fake Jetstream: a replay (with a cursor) sends 3.5 s of creates, 10 per second; live sends 10 per second.
   const replays: string[] = [];
+  let live = 0, liveOpen = 0;
   await page.routeWebSocket(/jetstream/, (ws) => {
     const cursor = new URL(ws.url()).searchParams.get('cursor');
     const event = (time: number, collection: string) => JSON.stringify({ time_us: time, kind: 'commit', commit: { operation: 'create', collection } });
@@ -20,9 +21,10 @@ test('the network card and the trends use real data', async ({ page }) => {
       for (let i = 0; i <= 35; i++) ws.send(event(Number(cursor) + i * 100_000, i % 2 ? 'app.bsky.feed.like' : 'app.bsky.feed.post'));
       return;
     }
+    live++; liveOpen++;
     let t = 0;
     const timer = setInterval(() => ws.send(event(t++, 'app.bsky.feed.like')), 100);
-    ws.onClose(() => clearInterval(timer));
+    ws.onClose(() => { clearInterval(timer); liveOpen--; });
   });
   await page.route(/com\.atproto\.sync\.listHosts/, (route) => route.request().method() === 'OPTIONS' ? route.fallback() : route.fulfill({
     status: 200, headers: CORS, contentType: 'application/json',
@@ -49,9 +51,26 @@ test('the network card and the trends use real data', async ({ page }) => {
   // The chart fills in with one point per hour of the last 24 h (+ now).
   await expect.poll(() => card.locator('[data-network-chart]').getAttribute('data-network-chart'), { timeout: 20000 }).toBe('25');
   expect(replays).toHaveLength(24);
-  // Live: about 10 actions per second.
+  // Now: about 10 actions per second, listened to for a few seconds.
   await expect.poll(async () => Number(await card.locator('[data-network-now]').textContent()), { timeout: 10000 }).toBeGreaterThan(5);
   await expect(card).toContainText('vs 24h avg');
+  // Then everything stays still, with the time it was measured, and nothing goes on arriving (owner 2026-12-30).
+  await expect(card.locator('[data-network-time]')).toHaveText(/\d{1,2}:\d{2}/);
+  await expect(card.locator('.animate-ping')).toHaveCount(0);
+  await expect.poll(() => liveOpen).toBe(0);
+  const still = await card.innerText();
+  await page.waitForTimeout(2500);
+  expect(await card.innerText()).toBe(still);
+  expect(live).toBe(1);
+  // Leaving the tab and coming back measures again; so does refreshing it (the dock's button, at the top).
+  await page.getByRole('button', { name: 'feeds', exact: true }).click();
+  await page.waitForTimeout(500);
+  await page.getByRole('button', { name: 'trends', exact: true }).click();
+  await expect.poll(() => live).toBe(2);
+  await expect(card.locator('[data-network-time]')).toHaveText(/\d{1,2}:\d{2}/, { timeout: 8000 });
+  await page.locator('div[class*="z-[66]"] button').nth(1).click();
+  await expect.poll(() => live).toBe(3);
+  await expect.poll(() => liveOpen, { timeout: 8000 }).toBe(0);
   // Servers and accounts: only active hosts count.
   await expect(card.locator('[data-network-signal="servers"]')).toContainText('2');
   await expect(card.locator('[data-network-signal="accounts"]')).toContainText('2.0M');

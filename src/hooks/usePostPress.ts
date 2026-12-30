@@ -10,7 +10,7 @@ export function usePostPress(p: {
     isActive: boolean;
     isPaused: boolean;
     isFocusLocked: boolean;
-    /** A tap does play / pause here (a video or a text post, not a story, not while dragging the time bar). */
+    /** A tap does play / pause here (a video or a text post, not while dragging the time bar). */
     tapToggles: boolean;
     /** Holding enters full screen (not a photo on a big screen: it is always whole). */
     canFullScreen: boolean;
