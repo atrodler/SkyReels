@@ -233,7 +233,7 @@ const CommentItem: React.FC<CommentItemProps> = ({
                             >
                                 {/* zoom, not scale: a scaled name kept its full width, so what followed sat far from it. */}
                                 <div className="min-w-0" style={{ zoom: 0.8 }}>
-                                    <UserHandle handle={comment.author.handle} did={comment.author.id} tick={tickOf(comment.author)} isBot={isAutomated(comment.author.id, comment.author)} variant="comment" />
+                                    <UserHandle handle={comment.author.handle} did={comment.author.id} tick={tickOf(comment.author)} isBot={isAutomated(comment.author.id, comment.author)} />
                                 </div>
                             </div>
                             {isAuthor && (

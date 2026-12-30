@@ -14,6 +14,7 @@ import { useBackState } from '../../hooks/useBackState';
 import { SegmentTabs } from '../shared/SegmentTabs';
 import { PageColumn, useDesktop } from '../../utils/desktop';
 import PostGlow from '../desktop/PostGlow';
+import { BackToTop } from '../desktop/BackToTop';
 import { OnPage, OpenAtSideButton } from '../app/PagePlace';
 import ProfileTabsBar from './ProfileTabsBar';
 import ProfileGlow, { PROFILE_GLOW_HEIGHT, useGlow, useProfileAccent } from './ProfileGlow';
@@ -100,7 +101,6 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
     const nameHiddenAt = desktop ? 60 : 8 + 24;
     const [isBioExpanded, setIsBioExpanded] = useState(false);
     const [scrollY, setScrollY] = useState(0);
-    const [isFarDown, setIsFarDown] = useState(false);
 
     const avatarRef = useRef<HTMLImageElement>(null);
     const [avatarRect, setAvatarRect] = useState<DOMRect | null>(null);
@@ -427,7 +427,6 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
         if (isRestoringRef.current) return;
         const target = e.currentTarget;
         // Only what the top bar shows depends on it: not a new draw per step of the scroll.
-        setIsFarDown(target.scrollTop > target.clientHeight * 0.4);
         setScrollY(target.scrollTop > nameHiddenAt ? nameHiddenAt + 1 : target.scrollTop > 2 ? 3 : 0);
         savedScrollRef.current = { userId: user.id, top: target.scrollTop };
 
@@ -663,7 +662,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
                         >
                             {/* Centred; without a back button a long pill also takes that button's empty place before it shortens. */}
                             <span aria-hidden className={`grow ${onBack && !isCurrentUser ? 'basis-0' : 'basis-9 shrink-[1000]'}`} />
-                            <span className={`flex min-w-0 ${isDrawerOpen ? OUT_OF_FOCUS_CLASS : ''}`}><UserHandle handle={user.handle} did={user.id} tick={tickOf(user)} isBot={isAutomated(user.id, user)} /></span>
+                            <span className={`flex min-w-0 ${isDrawerOpen ? OUT_OF_FOCUS_CLASS : ''}`}><UserHandle overPicture={!!banner} handle={user.handle} did={user.id} tick={tickOf(user)} isBot={isAutomated(user.id, user)} /></span>
                             <span aria-hidden className="grow basis-0" />
                         </button>}
                         <h2
@@ -695,6 +694,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
                     <ProfileSummary
                         pillInBar
                         wide={desktop}
+                        hasCover={!!banner}
                         stats={statsModeOf(status)}
                         displayName={accountGone ? (user.handle || '').split('.')[0] : user.displayName}
                         handle={user.handle}
@@ -749,12 +749,6 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
                     </ProfileSummary>
                 </div>
 
-                {/* Big screens: the tabs with their names under the summary, staying under the bar as the page scrolls. */}
-                {desktop && !hidden && (
-                    <div data-profile-tabs className="sticky top-[calc(58px+var(--sat))] z-[150] px-5 pb-3 pointer-events-none">
-                        <div className="w-fit max-w-full overflow-x-auto no-scrollbar rounded-full pointer-events-auto"><SegmentTabs label="Profile tabs" tabs={PROFILE_TABS} active={currentTabId} onChange={handleTabChange} /></div>
-                    </div>
-                )}
                 <div ref={tabContentRef} data-profile-tab-content className={`relative w-full min-h-screen ${['Posts', 'Reposts', 'Media', 'Videos'].includes(currentTabId) ? '' : 'desk:max-w-[680px] desk:mx-auto'}`}>
                     {hidden ? (
                         <div className="px-3">
@@ -828,20 +822,15 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
                 </div>
             </div>
             {/* The tabs: a glass pill floating over the grid, right above the dock, like Explore's topic bar
-                (owner 2026-12-13, docs/history/design/profile/options-6.png). */}
-            {!desktop && <div ref={stickyHeaderRef} data-profile-tabs-layer className={`absolute left-0 right-0 bottom-3 z-30 flex justify-center px-3 pointer-events-none transition-[opacity,transform] duration-300 ${isFocusLocked || hidden ? 'opacity-0 translate-y-4' : 'opacity-100 translate-y-0'}`}>
+                (owner 2026-12-13, docs/history/design/profile/options-6.png). Big screens: there too, all with their names (2026-12-30). */}
+            <div ref={stickyHeaderRef} data-profile-tabs-layer className={`absolute left-0 right-0 bottom-3 z-30 flex justify-center px-3 pointer-events-none transition-[opacity,transform] duration-300 ${isFocusLocked || hidden ? 'opacity-0 translate-y-4' : 'opacity-100 translate-y-0'}`}>
                 <div className={`max-w-full ${isFocusLocked || hidden ? '' : 'pointer-events-auto'}`} aria-hidden={hidden || undefined}>
-                    <ProfileTabsBar floating tabs={PROFILE_TABS} active={currentTabId} onChange={handleTabChange} />
+                    {desktop
+                        ? <div data-profile-tabs className="overflow-x-auto no-scrollbar rounded-full"><SegmentTabs label="Profile tabs" tabs={PROFILE_TABS} active={currentTabId} onChange={handleTabChange} /></div>
+                        : <ProfileTabsBar floating tabs={PROFILE_TABS} active={currentTabId} onChange={handleTabChange} />}
                 </div>
-            </div>}
-            {/* Big screens (a phone has its dock for this): back to the top, once scrolled (owner 2026-12-26). */}
-            {desktop && (
-                <button data-profile-top aria-label="Back to top" title="Back to top" tabIndex={isFarDown ? 0 : -1} aria-hidden={!isFarDown}
-                    onClick={() => scrollContainerRef.current?.scrollTo({ top: 0, behavior: 'smooth' })}
-                    className={`absolute bottom-5 right-5 z-[155] w-11 h-11 flex items-center justify-center rounded-full bg-white text-black shadow-[0_8px_24px_rgba(0,0,0,0.5)] hover:bg-zinc-200 active:scale-90 transition-all duration-300 ${isFarDown ? 'opacity-100' : 'opacity-0 translate-y-3 pointer-events-none'}`}>
-                    <Icons.ArrowUp size={20} strokeWidth={2.5} />
-                </button>
-            )}
+            </div>
+            {desktop && <BackToTop scroller={scrollContainerRef} overPill />}
             {selectedPost && <OnPage>{renderPost()}</OnPage>}
             {avatarRect && <AvatarLightbox rect={avatarRect} src={user.avatarUrl} onClose={() => setAvatarRect(null)} />}
         </div>

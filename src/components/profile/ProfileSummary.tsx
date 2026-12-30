@@ -52,6 +52,8 @@ interface ProfileSummaryProps {
     stats?: 'shown' | 'dashes' | 'none';
     /** A big screen's full profile (docs/specs/desktop.md): the same pieces side by side, a bigger photo on the left. */
     wide?: boolean;
+    /** The cover is behind it (the pill's glass). */
+    hasCover?: boolean;
 }
 
 const Stat: React.FC<{ value: number | null; label: string; onClick?: () => void; last?: boolean }> = ({ value, label, onClick, last }) => (
@@ -79,7 +81,7 @@ const Stat: React.FC<{ value: number | null; label: string; onClick?: () => void
 const ProfileSummary: React.FC<ProfileSummaryProps> = ({
     displayName, handle, did, tick, isBot, avatarUrl, postsCount, followers, following, bio,
     isBioExpanded, onToggleBio, onBioHandleClick, onBioTagClick, onOpenIdentity, onAvatarClick, avatarRef,
-    onPostsClick, onFollowersClick, onFollowingClick, actions, profileLinks, children, pillInBar, stats = 'shown', wide, opensProfile,
+    onPostsClick, onFollowersClick, onFollowingClick, actions, profileLinks, children, pillInBar, stats = 'shown', wide, hasCover, opensProfile,
 }) => {
     const dashes = stats === 'dashes';
     const text = bio.trim();
@@ -125,7 +127,7 @@ const ProfileSummary: React.FC<ProfileSummaryProps> = ({
             <div className="flex-1 min-w-0 flex flex-col items-start gap-2.5">
                 <button type="button" onClick={onOpenIdentity} aria-label="Identity details" data-profile-name-row className="max-w-[calc(100%-56px)] flex items-center gap-3 text-left active:opacity-70 transition-opacity">
                     <h2 className="text-[26px] font-black text-white leading-8 truncate tracking-tight">{displayName}</h2>
-                    <span className="flex min-w-0"><UserHandle handle={handle} did={did} tick={tick} isBot={isBot} /></span>
+                    <span className="flex min-w-0"><UserHandle overPicture={hasCover} handle={handle} did={did} tick={tick} isBot={isBot} /></span>
                 </button>
                 <div className="flex flex-wrap items-center gap-2.5">
                     {statsBox('w-[290px]')}

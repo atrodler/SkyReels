@@ -16,6 +16,7 @@ import { OnPage, OpenAtSideButton } from '../app/PagePlace';
 import { goBack } from '../../services/backNavigation';
 import { SegmentTabs } from '../shared/SegmentTabs';
 import PostGlow from '../desktop/PostGlow';
+import { BackToTop } from '../desktop/BackToTop';
 import { Icons } from '../../constants';
 import { ExplorePeople } from './ExplorePeople';
 import { queryKeys } from '../../hooks/useQueries';
@@ -1101,6 +1102,8 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                 <div ref={peopleScrollRef} data-people-pane style={pullPaneStyle('PEOPLE')} {...pullTarget} data-pull-pane {...(activeTab === 'PEOPLE' ? pullHandlers : {})} className={`absolute inset-0 overflow-y-auto no-scrollbar pb-32 desk:pt-1.5 desk:px-3 bg-[#050505] desk:bg-transparent column-clear ${activeTab === 'PEOPLE' ? 'z-10' : 'z-0 pointer-events-none'}`}>
                     <ExplorePeople enabled={!!isOnScreen && isAuthenticated && activeTab === 'PEOPLE'} onUserClick={onUserClick} onOpenPack={onListInfo} />
                 </div>
+
+                {desktop && <BackToTop scroller={activeScrollRef} overPill={isSearchMode || activeTab === 'EXPLORE' || activeTab === 'FEEDS'} />}
 
                 {(selectedSearchPost !== null || selectedExploreIndex !== null) && (<OnPage>
                     <div className="post-view post-tall absolute inset-0 z-[200] bg-black animate-slide-up desk:animate-[desk-in_180ms_ease-out] overflow-hidden">

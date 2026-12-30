@@ -607,7 +607,7 @@ test('Discover: tabs with names and the search field always there', async ({ pag
   await expect(field).toHaveValue('');
 });
 
-test('profile: tabs with names on top, more columns; a post opened there goes back to it', async ({ page }) => {
+test('profile: tabs with names at the bottom, in the middle, more columns; a post opened there goes back to it', async ({ page }) => {
   await openApp(page);
   await row(page, 'profile').click();
   const tiles = page.locator('[data-profile-tile]');
@@ -615,7 +615,11 @@ test('profile: tabs with names on top, more columns; a post opened there goes ba
   const tops = await tiles.evaluateAll((els) => els.slice(0, 4).map((e) => Math.round(e.getBoundingClientRect().top)));
   expect(new Set(tops).size).toBe(1);
   const tabs = page.getByRole('tablist', { name: 'Profile tabs' });
-  expect((await tabs.boundingBox())!.y).toBeLessThan(tops[0]);
+  // Over the grid, as on a phone (owner 2026-12-30; above it before).
+  const bar = (await tabs.boundingBox())!, page0 = await box(page, '.profile-glass');
+  expect(Math.round(page0.y + page0.height - bar.y - bar.height)).toBeLessThanOrEqual(14);
+  expect(Math.abs(bar.x + bar.width / 2 - page0.x - page0.width / 2)).toBeLessThan(1.5);
+  await expect(tabs.getByText('Starter packs')).toBeInViewport();
   await tiles.first().click();
   await expect(activeStage(page)).toBeInViewport();
   // No feed pill over it: the post takes the whole height (12 px above and under).
@@ -880,7 +884,7 @@ test('a scrolled profile has a button back to its top', async ({ page }) => {
   await row(page, 'profile').click();
   await expect(page.locator('[data-profile-tile]').first()).toBeInViewport();
   await page.waitForTimeout(600);
-  const top = page.locator('[data-profile-top]');
+  const top = page.locator('[data-back-to-top]').filter({ visible: true }).last();
   await expect(top).toHaveCSS('opacity', '0');
   await page.mouse.move(800, 500);
   await page.mouse.wheel(0, 1500);
@@ -888,6 +892,56 @@ test('a scrolled profile has a button back to its top', async ({ page }) => {
   await top.click();
   await expect(top).toHaveCSS('opacity', '0');
   await expect(page.locator('[data-profile-avatar]').filter({ visible: true }).first()).toBeInViewport();
+});
+
+// Owner 2026-12-30: the profile's button, on Discover's pages and the search results too.
+test('Explore, Feeds, Trends, People and the search results have the button back to the top; in a narrow page it does not cover the pill', async ({ page }) => {
+  await openApp(page);
+  const top = page.locator('[data-back-to-top]').first();
+  const goDown = async (inside: string) => {
+    await expect(page.locator(inside).filter({ visible: true }).first()).toBeInViewport();
+    await expect(top).toHaveCSS('opacity', '0');
+    await page.locator(inside).filter({ visible: true }).first().evaluate((el) => {
+      const list = el.closest('.overflow-y-auto') as HTMLElement;
+      (list.lastElementChild as HTMLElement).style.paddingBottom = '2500px';
+      list.scrollTop = 900;
+    });
+    await expect(top).toHaveCSS('opacity', '1');
+  };
+  for (const [id, inside] of [['explore', '[data-explore-grid]'], ['feeds', '[data-section-header]'], ['trends', '[data-trends-band]'], ['people', '[data-people-pane] > *']]) {
+    await row(page, id).click();
+    await goDown(inside);
+    if (id === 'explore') {
+      const pill = page.getByRole('tablist', { name: 'Explore topics' });
+      const apart = async () => { const b = (await top.boundingBox())!, t = (await pill.boundingBox())!; return b.x >= t.x + t.width || b.y + b.height <= t.y; };
+      expect(await apart()).toBe(true);
+      await page.setViewportSize({ width: 800, height: 900 });
+      await page.waitForTimeout(400);
+      expect(await apart()).toBe(true);
+      await page.setViewportSize({ width: 1440, height: 900 });
+    }
+    await top.click();
+    await expect(top).toHaveCSS('opacity', '0');
+  }
+  await row(page, 'search').click();
+  await page.getByRole('textbox', { name: 'Search' }).fill('mock');
+  await page.keyboard.press('Enter');
+  await goDown('[data-search-result]');
+  await top.click();
+  await expect(top).toHaveCSS('opacity', '0');
+});
+
+test('a username pill stands out the same: glass over a post and a cover, a bit lighter than a dark page', async ({ page }) => {
+  await openApp(page);
+  const look = (within: string) => page.locator(`${within} [data-username-pill] > div`).filter({ visible: true }).first();
+  const over = 'rgba(0, 0, 0, 0.35)';
+  await expect(look('[data-active]')).toHaveCSS('background-color', over);
+  await row(page, 'profile').click();
+  await expect(look('[data-profile-name-row]')).toHaveCSS('background-color', over);
+  await row(page, 'search').click();
+  await page.getByRole('textbox', { name: 'Search' }).fill('mock');
+  await page.keyboard.press('Enter');
+  await expect(look('[data-search-result]')).toHaveCSS('background-color', /0\.13\)$/);
 });
 
 test('Discover → Feeds: the bands go from edge to edge, touch the header and stay under it', async ({ page }) => {

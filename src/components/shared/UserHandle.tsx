@@ -12,7 +12,8 @@ interface UserHandleProps {
   tick?: Tick;
   /** The robot: its owner marked the account as automated (`isAutomated`). */
   isBot?: boolean;
-  variant?: 'default' | 'content' | 'comment';
+  /** It lies on a photo or a cover: a post, a profile with its cover. */
+  overPicture?: boolean;
   timestamp?: string;
   /** 20 px high, 11 px text (search results, owner 2026-12-10). */
   size?: 'sm';
@@ -53,7 +54,7 @@ const formatTimeShort = (ts: string) => {
     return ts;
 };
 
-const UserHandle: React.FC<UserHandleProps> = ({ handle, did, tick, isBot, variant = 'default', timestamp, size }) => {
+const UserHandle: React.FC<UserHandleProps> = ({ handle, did, tick, isBot, overPicture, timestamp, size }) => {
   const sm = size === 'sm';
   const cleanHandle = handle.replace('@', '');
   const hostServer = useHandleServer(cleanHandle, did);
@@ -63,15 +64,10 @@ const UserHandle: React.FC<UserHandleProps> = ({ handle, did, tick, isBot, varia
 
   const textClass = `${sm ? 'text-[11px]' : 'text-[12px]'} truncate font-bold leading-none tracking-wide text-white drop-shadow-sm pb-px`;
   
-  // Theme logic for the pill container
-  let themeClasses = "bg-[#1a1a1a] border-white/10 shadow-md";
-  if (variant === 'content') {
-    // Over a picture. Not /40: big screens turn that one into their panels' near black (index.css).
-    themeClasses = "bg-black/35 backdrop-blur-md border-white/10 shadow-none";
-  } else if (variant === 'comment') {
-    // Darker for comment lists - improved focus on text against dark gray background
-    themeClasses = "bg-black/60 border-white/10 shadow-sm";
-  }
+  // It stands out the same everywhere (owner 2026-12-30: in profiles it was much blacker than over a post): over a picture,
+  // glass a bit darker than it; over the app's own dark surfaces, a bit lighter. Not black/40: big screens turn that one
+  // into their panels' near black (index.css).
+  const themeClasses = overPicture ? 'bg-black/35 backdrop-blur-md border-white/10' : 'bg-white/[0.13] border-white/10';
 
   // Where there is no room a long name shortens with "…" down to 5em, then the server's; the signs stay whole.
   const pillContainerClass = `${sm ? 'h-5' : 'h-[22px]'} max-w-full min-w-0 inline-flex items-center rounded-full border ${themeClasses} transition-colors group-hover:border-white/30 overflow-hidden select-none cursor-pointer`;

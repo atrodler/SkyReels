@@ -120,7 +120,7 @@ export const ReplyRow: React.FC<{ reply: Post; onOpenReply: () => void; onOpenPa
             <div onClick={(e) => { e.stopPropagation(); onUserClick?.(u); }} className="cursor-pointer active:opacity-70 transition-opacity flex items-center gap-1.5 min-w-0">
                 {/* The name first, then the handle pill (owner 2026-12-15). */}
                 <span data-reply-name className="shrink-[1000] text-[12px] font-bold text-white truncate">{u.displayName || u.handle.replace('@', '')}</span>
-                <div className="min-w-0" style={{ zoom: 0.8 }}><UserHandle handle={u.handle} did={u.id} tick={tickOf(u)} isBot={isAutomated(u.id, u)} variant="comment" /></div>
+                <div className="min-w-0" style={{ zoom: 0.8 }}><UserHandle handle={u.handle} did={u.id} tick={tickOf(u)} isBot={isAutomated(u.id, u)} /></div>
             </div>
             <span className="shrink-0 text-[9px] text-zinc-600 font-bold whitespace-nowrap pt-[1px] ml-2">{shortTime(iso)}</span>
         </div>

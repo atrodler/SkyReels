@@ -57,7 +57,7 @@ Fourth round (owner 2026-12-26):
 30. **A text-only post is always a wide card** (16:10, up to 1080 px), also inside a thread, with words up to 1.5 times bigger than on a phone.
 31. **No full-screen button on the post**: F, the ⋯ menu or holding the post.
 32. **Every drawer from the bottom keeps its glass blur** (`rounded-t-[…]` + `backdrop-blur`): without it My feeds was see-through.
-33. **A scrolled profile has a round button at its bottom right** that goes back to the top.
+33. **A scrolled profile has a round button at its bottom right** that goes back to the top; since 2026-12-30 (owner) Explore, Feeds, Trends, People and the search results too (`components/desktop/BackToTop.tsx`). In a page under 900 px it goes above the pill at the bottom.
 34. **Discover → Feeds: the Featured / Popular bands** touch the header, go from edge to edge and stay under the header while scrolling.
 35. **A post opened from the Library goes on through that same tab**, in its order (`src/utils/openedList.ts`): Saved and Likes with the filter chosen, reading more near the end; History from the entry opened, both ways, in the order it had then.
 36. **Every thumbnail has a thin border** (profiles, Explore, Library), dark enough to only make it stand out (white 13 %); under the pointer it is lighter (40 %) and gets a shadow inside.
@@ -143,7 +143,7 @@ Sixth round (owner 2026-12-27):
 ## Pages
 
 - **Discover:** tabs with names + the search field; the mosaic has as many columns as fit; Feeds in columns; Trends: topics left, network card right (it stays in sight). People: accounts left (in columns), starter packs right. Under 640 px both go one above the other. Search results in a 680 px column. The page is see-through black.
-- **Profile:** photo (124 px) at the left; name and handle, numbers and buttons, and under them the description (owner 2026-12-27) beside it, over the cover, which fades out over the grid's first row (no cover: the phone's glow; hidden when blocked, gone, or labelled as something Bluesky would cover); the tabs under them stay under the bar while scrolling; as many columns as fit. Tabs with lists: a 680 px column.
+- **Profile:** photo (124 px) at the left; name and handle, numbers and buttons, and under them the description (owner 2026-12-27) beside it, over the cover, which fades out over the grid's first row (no cover: the phone's glow; hidden when blocked, gone, or labelled as something Bluesky would cover); the tabs, icon and name each, in a pill at the bottom, in the middle, over the grid (owner 2026-12-30: where a phone and a column have them; under the header before); as many columns as fit. Tabs with lists: a 680 px column.
 - **Messages:** the conversations (348 px to start with) beside the chat. The open one is marked. Changing chat clears its messages and what was being written, so nothing goes to the wrong person. The right mouse button on a conversation shows the buttons a swipe shows on a phone.
 
 ## Keeping it light
@@ -214,6 +214,8 @@ The owner: "cualquier elemento (excepto menú principal y posts)" can be a colum
 - a post opened from the Library goes on through that tab, in its order, reading more as it nears the end
 - a post opened from the History goes on to the one seen before it
 - a scrolled profile has a button back to its top
+- Explore, Feeds, Trends, People and the search results have the button back to the top; in a narrow page it does not cover the pill
+- a username pill stands out the same: glass over a post and a cover, a bit lighter than a dark page
 - Discover → Feeds: the bands go from edge to edge, touch the header and stay under it
 - My feeds keeps its glass; every thumbnail has its border, and a shadow inside under the pointer
 - Shift + ? lists the shortcuts; the keys open what they say, not while writing
@@ -246,7 +248,7 @@ The owner: "cualquier elemento (excepto menú principal y posts)" can be a colum
 - a column stays open on every page, also its own post gone; only another column closes it
 - the pages of the menu; a resized window stays on its page
 - Discover: tabs with names and the search field always there
-- profile: tabs with names on top, more columns; a post opened there goes back to it
+- profile: tabs with names at the bottom, in the middle, more columns; a post opened there goes back to it
 - a post opened from Explore, a profile or a quote has one frame, lighter than what is behind the app
 - messages: the conversations beside the chat; changing chat leaves nothing of the last one; the phone's headers: the conversations go under theirs
 - a tablet held upright: only icons; with names the menu opens over the page and folds again
