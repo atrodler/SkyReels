@@ -63,7 +63,7 @@ test('with an account, the splash goes with the first posts, and also when the f
 });
 
 // Owner 2026-12-29: the Android app felt drawn with fewer frames. Its page is drawn whole again at each step of any animation.
-test('in the Android app small buttons are plain glass, the web page keeps its own; the red dot beats three times on both', async ({ page }) => {
+test('in the Android app small buttons are plain glass, but what lies over a post (its buttons and pills, the feed tabs, the menu, the bell) keeps the frosted one; the web page keeps its own; the red dot beats three times on both', async ({ page }) => {
   await mockBluesky(page);
   await page.goto('/');
   await expect(page.getByText('A portrait photo with a caption').first()).toBeVisible();
@@ -72,10 +72,19 @@ test('in the Android app small buttons are plain glass, the web page keeps its o
   await expect(menu).toHaveCSS('backdrop-filter', /blur/);
   await expect(dot).toHaveCSS('animation-iteration-count', '3');
   await page.evaluate(() => { document.documentElement.dataset.androidApp = ''; });
-  await expect(menu).toHaveCSS('backdrop-filter', 'none');
+  const post = page.locator('[data-active]').first();
+  const frosted = [menu, page.getByRole('button', { name: 'Open notifications' }).first(), page.locator('[data-tight-text]').filter({ hasText: 'Following' }).first(),
+    post.locator('[data-username-pill] > div').first(), post.locator('[data-more-pill]').first()];
+  for (const piece of frosted) await expect(piece).toHaveCSS('backdrop-filter', /blur/);
+  await expect(menu).toHaveCSS('background-color', 'rgba(0, 0, 0, 0.6)');
+  expect(await post.evaluate((el) => [...el.querySelectorAll('[class*="backdrop-blur"]')].filter((e) => getComputedStyle(e).backdropFilter === 'none').length)).toBe(0);
   await expect(dot).toHaveCSS('animation-iteration-count', '3');
   await page.locator('div[class*="z-[66]"] button').nth(1).click();
   await expect(page.locator('[data-explore-header]')).toHaveCSS('backdrop-filter', 'blur(20px)');
+  await page.locator('div[class*="z-[66]"] button').nth(4).click();
+  await expect(page.locator('[data-profile-tile]').first()).toBeInViewport();
+  const small = page.locator('.bg-black\\/60.rounded-full[class*="backdrop-blur"]').filter({ visible: true });
+  expect(await small.evaluateAll((all) => all.some((e) => !e.closest('[data-real-glass]') && getComputedStyle(e).backdropFilter === 'none'))).toBe(true);
 });
 
 // Owner 2026-12-29: the app had only the password sign-in. Bluesky's page opens in the phone's browser and comes back through an

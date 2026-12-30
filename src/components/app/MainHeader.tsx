@@ -74,7 +74,7 @@ const MainHeader: React.FC<MainHeaderProps> = ({
 
    return (
       <>
-         <div className={`${layerClass} z-[68]`} style={layerStyle}>
+         <div data-real-glass className={`${layerClass} z-[68]`} style={layerStyle}>
             <button
                aria-label={isMenuOpen ? 'Close menu' : 'Open menu'}
                aria-hidden={menuCloseOnTop || undefined}

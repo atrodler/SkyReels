@@ -561,7 +561,7 @@ const FeedItem: React.FC<FeedItemProps> = ({
         // next post's first row used to show as a line under this one, near the
         // timeline. Not clip-path: that made phones repaint the whole post on every
         // frame of the full screen animation, which flickered.
-        <div ref={containerRef} data-active={isActive || undefined} data-paused={isPaused || undefined} data-no-tab-swipe={thread ? true : undefined} {...threadTouch} style={{ containerType: 'size' }} className={`relative w-full h-full ${desktop ? '' : 'snap-start snap-stop-always'} bg-black desk:bg-transparent overflow-hidden flex-shrink-0 will-change-transform`}>
+        <div ref={containerRef} data-real-glass data-active={isActive || undefined} data-paused={isPaused || undefined} data-no-tab-swipe={thread ? true : undefined} {...threadTouch} style={{ containerType: 'size' }} className={`relative w-full h-full ${desktop ? '' : 'snap-start snap-stop-always'} bg-black desk:bg-transparent overflow-hidden flex-shrink-0 will-change-transform`}>
             <div aria-hidden="true" data-edge className="absolute top-0 left-0 right-0 h-px desk:hidden bg-black z-[80] pointer-events-none" />
             <div className={`absolute inset-0 z-0 bg-black desk:bg-transparent transition-opacity duration-[500ms] cubic-bezier(0.32, 0.72, 0, 1) ${isFocused ? 'opacity-100' : 'opacity-0'}`} />
 

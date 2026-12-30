@@ -662,7 +662,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
                         >
                             {/* Centred; without a back button a long pill also takes that button's empty place before it shortens. */}
                             <span aria-hidden className={`grow ${onBack && !isCurrentUser ? 'basis-0' : 'basis-9 shrink-[1000]'}`} />
-                            <span className={`flex min-w-0 ${isDrawerOpen ? OUT_OF_FOCUS_CLASS : ''}`}><UserHandle overPicture={!!banner} handle={user.handle} did={user.id} tick={tickOf(user)} isBot={isAutomated(user.id, user)} /></span>
+                            <span data-real-glass className={`flex min-w-0 ${isDrawerOpen ? OUT_OF_FOCUS_CLASS : ''}`}><UserHandle overPicture={!!banner} handle={user.handle} did={user.id} tick={tickOf(user)} isBot={isAutomated(user.id, user)} /></span>
                             <span aria-hidden className="grow basis-0" />
                         </button>}
                         <h2

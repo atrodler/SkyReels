@@ -1014,9 +1014,9 @@ test('Shift + ? lists the shortcuts; the keys open what they say, not while writ
   await expect.poll(() => state.writes.filter((w) => JSON.stringify(w).includes('app.bsky.feed.like')).length).toBe(1);
   await page.keyboard.press('b');
   await expect.poll(() => state.writes.some((w) => w.method === 'app.bsky.bookmark.createBookmark')).toBe(true);
-  await openComments(page);
+  await page.keyboard.press('c');
   await expect(panel(page)).toBeInViewport();
-  await openComments(page);
+  await page.keyboard.press('c');
   await expect(panel(page)).toHaveCount(0);
   await page.keyboard.press('r');
   await expect(activeStage(page).getByText('Repost or Quote')).toBeVisible();
@@ -1095,6 +1095,7 @@ test('a photo opened from the comments is as big as the window allows; it and a 
   await expect(page.locator('[data-reply-menu]')).toBeVisible();
   await page.waitForTimeout(500);
   expect(await uncovered('.sheet-place:has([data-reply-menu])')).toBe(0);
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/reply-menu.png` });
   await page.keyboard.press('Escape');
   await expect(page.locator('[data-reply-menu]')).toHaveCount(0);
   await expect(panel(page)).toBeVisible();

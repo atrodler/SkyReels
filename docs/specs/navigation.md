@@ -126,7 +126,7 @@ In the Android app the page is drawn **behind** the phone's own bars: the status
 The Android app shows the page inside Android's own web viewer (WebView), which draws the **whole** page again at every step of any animation; Chrome draws only what changed. And each piece of frosted glass blurs what is behind it again each time (Home had 11, Explore 12 or more).
 
 - `public/android-app.js` marks `<html data-android-app>` before the first drawing; the rules are at the end of `src/index.css`. They never touch the web page or the app installed from Chrome.
-- **Small round buttons, pills and badges** are plain tinted glass there (72 % dark, no blur); the headers, the floating bars at the bottom, the drawers and the menus keep the real one. Side by side the two look almost the same.
+- **Small round buttons, pills and badges** are plain tinted glass there (72 % dark, no blur); the headers, the floating bars at the bottom, the drawers and the menus keep the real one. **What lies over a post keeps it too** (owner 2026-12-30: like, comments…, whose tint is only 20 %, and the username pill were too see-through without it): everything on a post, the feed tabs, the menu and the bell, a profile's username pill in its bar (`data-real-glass` on it or on what holds it). The three at the top blur 20 px instead of the web's 64 (same look, lighter). Measured with `npm run speed`, graphics work without it → with it: next post 190 → 290–360 ms, comments 350 → 470–500, post menu 400 → 440–500. To check on a real phone, above all over a video.
 - **The unread dot** on the bell pulses 3 times and stays still, on the web too since 2026-12-30 (`.pulse-thrice`, also Trends' badge): pulsing forever, it kept the whole page being drawn on every screen, also at rest. A new endless animation costs the same: avoid it.
 - **The screen's fastest mode** (90 / 120 Hz): `MainActivity.useFastestScreenMode()` asks for it; many phones give an app like this one 60.
 - **The APK is a release build** (signed with the test key): Android runs a debug one slower.
@@ -264,7 +264,7 @@ What the automated tests check for this part of the app, one line per test (`tes
 **`androidstart.spec.ts`**
 - The Android app shows the login page on a new install: the splash goes with no account
 - With an account, the splash goes with the first posts, and also when the feed fails
-- In the Android app small buttons are plain glass, the web page keeps its own; the red dot beats three times on both
+- In the Android app small buttons are plain glass, but what lies over a post (its buttons and pills, the feed tabs, the menu, the bell) keeps the frosted one; the web page keeps its own; the red dot beats three times on both
 - The Android app signs in with Bluesky: it asks as itself, and the answer that comes back is used once
 
 **`resting.spec.ts`**

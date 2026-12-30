@@ -708,8 +708,12 @@
 /* ---- The Android app (public/android-app.js) ---- */
 /* Its page is drawn whole again at every step of any animation, unlike in Chrome, and each piece of glass blurs what is behind it
  * again. So the small round buttons, pills and badges are plain tinted glass there; the headers, the floating bars, the
- * drawers and the menus keep the real one (docs/specs/navigation.md, *Speed of the Android app*). */
-[data-android-app] :is(button, a, span, div, p).rounded-full[class*='backdrop-blur']:not(.h-\[42px\], .h-\[52px\]) { backdrop-filter: none; }
-[data-android-app] :is(.bg-black\/60, .bg-black\/55, .bg-black\/50, .bg-black\/45, .bg-black\/40).rounded-full[class*='backdrop-blur']:not(.h-\[42px\]) { background-color: rgb(9 11 13 / 0.72); }
+ * drawers and the menus keep the real one, and so does what lies over a post: its own buttons and pills, the feed tabs, the
+ * menu and the bell (`data-real-glass`, owner 2026-12-30: without it they were too see-through) (docs/specs/navigation.md,
+ * *Speed of the Android app*). */
+[data-android-app] :is(button, a, span, div, p).rounded-full[class*='backdrop-blur']:not(.h-\[42px\], .h-\[52px\], [data-real-glass], [data-real-glass] *) { backdrop-filter: none; }
+[data-android-app] :is(.bg-black\/60, .bg-black\/55, .bg-black\/50, .bg-black\/45, .bg-black\/40).rounded-full[class*='backdrop-blur']:not(.h-\[42px\], [data-real-glass], [data-real-glass] *) { background-color: rgb(9 11 13 / 0.72); }
+/* The headers' blur, not the web's 64px: it looks the same behind a dark tint and is lighter to draw. */
+[data-android-app] [data-real-glass][class*='backdrop-blur-3xl'], [data-android-app] [data-real-glass] > .rounded-full[class*='backdrop-blur-3xl'] { backdrop-filter: blur(20px); }
 /* Settings → App Text Size: the bars at the top grow less, or their pills would run into the menu and the bell. */
 [data-tight-text] { --text-scale: var(--text-scale-tight, 1); }
