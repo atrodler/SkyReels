@@ -342,7 +342,7 @@ test('My Feeds: a feed unpinned there is stored on Bluesky and stays unpinned wh
   await page.getByRole('button', { name: 'Manage', exact: true }).click();
   await page.getByRole('button', { name: 'Unpin Mock Photos' }).click();
   await page.getByRole('button', { name: 'Save', exact: true }).click();
-  await page.getByRole('button', { name: 'Done', exact: true }).click();
+  await page.locator('[data-my-feeds]').getByRole('button', { name: 'Close', exact: true }).click();
   await expect.poll(() => state.preferences.find((p: any) => p.$type === 'app.bsky.actor.defs#savedFeedsPrefV2')?.items[0]?.pinned).toBe(false);
   await page.waitForTimeout(1500); // the device copy is written
   await page.reload();

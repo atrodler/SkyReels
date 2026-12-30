@@ -67,12 +67,12 @@ Fifth round (owner 2026-12-26):
 37. **Shift + ? shows every keyboard shortcut**; see *Keyboard*.
 38. **A photo or video opened from the comments** is as big as the window allows (a small picture, up to twice its size), and covers the columns and their edges. It and a reply's ⋯ menu are drawn on the window, not inside the comments' column (owner 2026-12-29: that column's edges, and the other column, stayed sharp over the blur). A new drawer opened from a column does the same (`createPortal`, or `useOnWindow`).
 39. **Adding an account: the sign-in has the whole window** (`AddAccountScreen`), only an X; closing it goes back to the page it was opened from.
-40. **My feeds has the Library's small round buttons**: edit and side mode at the left, X at the right; Cancel / Save only while editing. In the Library the side mode button is at the left too. Phones keep Manage / Done.
+40. **My feeds has the Library's small round buttons**: edit and side mode at the left, X at the right; Cancel / Save only while editing. In the Library the side mode button is at the left too. The same on phones since 2026-12-30 (owner, option "A"; Manage / Done before).
 
 Sixth round (owner 2026-12-27):
 
 41. **A column at the right is closed only by another one** (or its own X / Escape): going to another page, or doing something in it, never does (`staysBeside` in `src/utils/sideMode.ts`). Also the comments: on a page with no post they stay with the last one's. Under 1000 px, where it lies over the page, it still closes.
-42. **Settings has the other drawers' header**: side mode button (and back) at the left, name in the middle, X at the right. As a column it stays open when an action opens something (Edit Profile…). Phones keep Done.
+42. **Settings has the other drawers' header**: side mode button (and back) at the left, name in the middle, X at the right. As a column it stays open when an action opens something (Edit Profile…). The same on phones since 2026-12-30 (owner, option "A"; a white Done before), without the side mode button.
 43. **The Library's tabs are always centred** (equal sides, whatever buttons they have).
 44. **A video takes its own shape too, whole** (4:5, square, wide…); the ⋯ menu has no Fill / Fit here. With no shape declared, its first picture tells it before the post is reached.
 45. **A wide post is in the middle of the page**, a tall one starts right under the feed pill; and it uses the width: at its left only the room of the ‹ of a carousel or thread (46 px). (For a few hours every post started under the pill: on a wide one it looked forced.)
@@ -115,7 +115,7 @@ Sixth round (owner 2026-12-27):
 - The drawer is the same component; only its place changes. Its outer box gets `data-side-panel` and its sheet `data-side-sheet`; the CSS at the end of `src/index.css` puts it in the column, and hides its background (`data-sheet-backdrop`) and grip (`data-sheet-grip`). The Library has its own classes for it.
 - In side mode it doesn't count in `isAnyDrawerOpen`, doesn't pause the post, and can't be dragged closed. `useDesktopFrame` keeps one column at a time: the one just opened closes the others. The composer closed that way keeps what was written.
 - **The composer:** only where it is placed changes, plus the button beside Cancel (the owner wants nothing else of it touched). Its own sheets open in the middle of the window (*Drawers* above; inside the column until 2026-12-27).
-- **My feeds** stays open when a feed is chosen; pins and order are stored on Done of its Manage mode, or when it closes.
+- **My feeds** stays open when a feed is chosen; pins and order are stored on Save of its Manage mode, or when it closes.
 - Going to another page leaves the columns open (41).
 
 ## Keyboard

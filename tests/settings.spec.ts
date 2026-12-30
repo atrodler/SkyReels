@@ -55,7 +55,7 @@ test('a muted word removes matching posts from the feed', async ({ page }) => {
   await expect(settings(page).getByText('portrait', { exact: true })).toBeVisible();
   await expect.poll(() => pref(state, 'mutedWordsPref')?.items?.map((w: any) => w.value)).toEqual(['portrait']);
 
-  await page.getByRole('button', { name: 'Done' }).click();
+  await settings(page).getByRole('button', { name: 'Close', exact: true }).click();
   await expect(page.getByPlaceholder('Search preferences...')).toHaveCount(0);
   // The post is gone from the feed (another post quoting it still shows the quote).
   const firstPost = page.locator('div.overflow-y-scroll.snap-y > div').first();
@@ -66,7 +66,7 @@ test('a muted word removes matching posts from the feed', async ({ page }) => {
   await row(page, 'Muted Words').click();
   await page.getByRole('button', { name: 'Unmute portrait' }).click();
   await expect.poll(() => pref(state, 'mutedWordsPref')?.items?.length).toBe(0);
-  await page.getByRole('button', { name: 'Done' }).click();
+  await settings(page).getByRole('button', { name: 'Close', exact: true }).click();
   await expect(firstPost).toContainText('A portrait photo with a caption');
 });
 
@@ -545,8 +545,8 @@ test('the video behind Settings stays paused while it is open, and plays again w
   await expect(post).not.toHaveAttribute('data-paused');
   const settingsGone = () => expect(page.getByPlaceholder('Search preferences...')).not.toBeInViewport();
 
-  // Escape and the Done button close it and the video plays again.
-  for (const close of [() => page.keyboard.press('Escape'), () => settings(page).getByRole('button', { name: 'Done' }).click()]) {
+  // Escape and the X close it and the video plays again.
+  for (const close of [() => page.keyboard.press('Escape'), () => settings(page).getByRole('button', { name: 'Close', exact: true }).click()]) {
     await openSettings(page); // the side menu closing on the way must not resume the video
     await expect(post).toHaveAttribute('data-paused', 'true');
     await close();

@@ -127,7 +127,7 @@ test('Settings → Text Posts: every option open; Settings reopens there after a
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('skyreels_device_settings:' + localStorage.getItem('SKYREELS_ACTIVE_DID')) || '{}'))).toMatchObject({ textStyle: 'serif', textAlign: 'right' });
 
   // Closed and opened again: still on Text Posts.
-  await text.getByRole('button', { name: 'Done' }).click();
+  await text.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(text).toBeHidden();
   await expect(card(page)).toHaveAttribute('data-text-post', 'serif');
   await expect(words(page)).toHaveCSS('text-align', 'right');
@@ -138,7 +138,7 @@ test('Settings → Text Posts: every option open; Settings reopens there after a
   await text.getByRole('button', { name: /^Text Font/ }).click();
   const fonts = page.getByRole('dialog', { name: 'Text Font' });
   await fonts.getByRole('radio', { name: 'Lora' }).click();
-  await fonts.getByRole('button', { name: 'Done' }).click();
+  await fonts.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(fonts).toBeHidden();
   await openSettings(page);
   await expect(fonts).toBeVisible();
@@ -146,7 +146,7 @@ test('Settings → Text Posts: every option open; Settings reopens there after a
   await expect(text).toBeVisible();
   await text.getByRole('button', { name: 'Back to settings' }).click();
   await expect(settings).toBeVisible();
-  await settings.getByRole('button', { name: 'Done' }).click();
+  await settings.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(settings).toBeHidden();
   await openSettings(page);
   await expect(settings).toBeVisible();

@@ -109,8 +109,8 @@ test('logging out with another account saved shows that other account', async ({
   // What is on screen must match the account the app now acts as.
   await page.waitForTimeout(3000);
   // Without a reload the Settings drawer is still open over the menu button.
-  const done = page.getByRole('button', { name: 'Done', exact: true });
-  if (await done.isVisible()) await done.click();
+  const close = page.getByRole('dialog', { name: 'Settings', exact: true }).getByRole('button', { name: 'Close', exact: true });
+  if (await close.isVisible()) await close.click();
   await feedLoaded(page);
   // Closed menus are hidden from role queries, so open it before checking.
   await openMenu(page);
