@@ -11,7 +11,7 @@ import { ExploreTopicBar, ExploreTopicsSheet, FeedsTopicIsland, ALL_FEEDS_ID } f
 import { useStoreSetters, useUIState, usePlayback } from '../../store/useAppStore';
 import { useAppActions } from '../../store/appContext';
 import { createPortal } from 'react-dom';
-import { PageColumn, useBigScreen, useDesktop } from '../../utils/desktop';
+import { PageColumn, useDesktop } from '../../utils/desktop';
 import { OnPage, OpenAtSideButton } from '../app/PagePlace';
 import { goBack } from '../../services/backNavigation';
 import { SegmentTabs } from '../shared/SegmentTabs';
@@ -123,7 +123,6 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
     const isFullScreen = isFullScreenHeld || isFocusLocked;
     const [isSearchMode, setIsSearchMode] = useState(false);
     const desktop = useDesktop();
-    const bigScreen = useBigScreen();
     /** Big screens: this page is a column at the right; its posts open on the page (components/app/PagePlace.tsx). */
     const isColumn = !!useContext(PageColumn);
     const [searchQuery, setSearchQuery] = useState('');
@@ -895,14 +894,14 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
     // overflow: clip, not just hidden: a hidden box can still be scrolled sideways (a tap on a filter left the whole page 115 px off).
     return (
         <div className="w-full h-full bg-[#050505] desk-glass-over column-clear text-white flex flex-col relative overflow-clip desk:rounded-[28px] desk:border desk:border-white/10">
-            <div className={`absolute top-0 left-0 right-0 z-[60] h-[calc(52px+var(--sat))] flex items-start pt-[calc(7px+var(--sat))] justify-center pointer-events-none px-[57px] desk:px-4 desk:gap-3 transition-opacity duration-300 ${isFullScreen ? 'opacity-0' : 'opacity-100'}`}>
+            <div data-bar-controls className={`absolute top-0 left-0 right-0 z-[60] h-[calc(52px+var(--sat))] flex items-start pt-[calc(7px+var(--sat))] justify-center pointer-events-none px-[57px] desk:px-4 desk:gap-3 transition-opacity duration-300 ${isFullScreen ? 'opacity-0' : 'opacity-100'}`}>
                 {/* Glass like the full profile's header: the page scrolls under it (owner 2026-12-09); the
                     panes' scroll-padding keeps what is scrolled into view below it and their sticky headers. */}
-                {/* Phones: a lit edge and a soft shadow (`data-bar-edge`), but not on Feeds and Trends, whose bands touch it; on Explore it
+                {/* A lit edge and a soft shadow (`data-bar-edge`), but not on Feeds and Trends, whose bands touch it; on Explore it
                     comes in once the page is scrolled (owner 2026-12-29). `data-at-top` is changed by hand (onExploreScroll). */}
                 <div className="absolute inset-0 pointer-events-auto" />
-                {!bigScreen && <div aria-hidden data-clock-shade />}
-                <div ref={exploreBarRef} data-explore-header data-at-top="" data-see-through={!bigScreen && isGlowShown || undefined} data-bar-edge={bigScreen ? undefined : isSearchMode || activeTab === 'EXPLORE' || activeTab === 'PEOPLE' ? 'on' : 'none'} className="absolute inset-0 bg-[#0a0a0a]/60 backdrop-blur-xl border-b border-white/5 pointer-events-none" />
+                <div aria-hidden data-clock-shade />
+                <div ref={exploreBarRef} data-explore-header data-at-top="" data-see-through={isGlowShown || undefined} data-bar-edge={isSearchMode || activeTab === 'EXPLORE' || activeTab === 'PEOPLE' ? 'on' : 'none'} className="absolute inset-0 bg-[#0a0a0a]/60 backdrop-blur-xl border-b border-white/5 pointer-events-none" />
                 {desktop && (
                     <div className="pointer-events-auto relative z-10 flex-shrink-0">
                         <SegmentTabs label="Discover" active={isSearchMode ? '' : activeTab} onChange={(id) => { if (isSearchMode) closeSearch(); if (!isSearchMode || id !== activeTab) handleTabClick(id as SubTab); }}

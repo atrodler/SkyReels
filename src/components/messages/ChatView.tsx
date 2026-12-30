@@ -7,7 +7,6 @@ import { shortName } from '../../services/chatMappers';
 import GroupPicture from './GroupPicture';
 import { CornerGlow, type Glow, profileGradient, useGlow, useProfileHue } from '../profile/ProfileGlow';
 import { useProfileQuery } from '../../hooks/useQueries';
-import { useBigScreen } from '../../utils/desktop';
 import { agent, signedInUser } from '../../services/atp';
 
 /*
@@ -439,7 +438,6 @@ const ChatView: React.FC<ChatViewProps> = ({
         if (!message.reactions?.some(r => r.mine && r.value === '❤️')) onReact(message, '❤️');
     }, [onReact]);
 
-    const bigScreen = useBigScreen();
     const name = peer.displayName || peer.handle;
     return (
         <div className="w-full h-full text-white flex flex-col relative z-[200] bg-[#050507] column-clear" style={{ '--chat-mine': profileGradient(myHue), '--chat-theirs': profileGradient(peerHue) } as React.CSSProperties}>
@@ -449,10 +447,8 @@ const ChatView: React.FC<ChatViewProps> = ({
 
             {/* Header on the top grid (docs/specs/navigation.md → Top controls layer): the global
                 menu (x=12) and bell stay visible over it; back sits next to the menu. */}
-            {bigScreen
-                ? <div aria-hidden="true" className="absolute top-0 left-0 right-0 h-[64px] z-[201] bg-gradient-to-b from-black/75 to-transparent pointer-events-none" />
-                : <div aria-hidden="true" data-bar-glass="chat" data-bar-edge="on" className="absolute top-0 left-0 right-0 z-[201] pointer-events-none" />}
-            <div className="absolute top-[calc(7px+var(--sat))] left-[60px] right-[60px] desk:left-3 desk:right-[60px] z-[202] flex items-center gap-2">
+            <div aria-hidden="true" data-bar-glass="chat" data-bar-edge="on" className="absolute top-0 left-0 right-0 z-[201] pointer-events-none" />
+            <div data-bar-controls className="absolute top-[calc(7px+var(--sat))] left-[60px] right-[60px] desk:left-3 desk:right-[60px] z-[202] flex items-center gap-2">
                 <button aria-label="Back" onClick={onBack} className="desk:hidden h-[40px] w-[40px] min-w-[40px] flex items-center justify-center rounded-full bg-black/60 backdrop-blur-3xl border border-white/20 text-white hover:bg-white/10 transition-all duration-300 shadow-2xl shrink-0">
                     <Icons.ChevronLeft size={20} />
                 </button>

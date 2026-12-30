@@ -521,15 +521,14 @@
 /* Not filled yet: the same height, so nothing moves when it is. */
 [data-emoji-grid]:empty { height: calc(var(--rows) * (max(44px, (100cqw - 32px) / 9) + 2px) + 6px); }
 
-/* Discover's header with the bands stuck under it, and a profile's bar once scrolled: frosted glass, phones too (owner
+/* Discover's header with the bands stuck under it: frosted glass, phones too (owner
  * 2026-12-28). On big screens it is the one place where the blur is worth its cost: strips of 52 px, and without it the
  * words that scroll under would be read. */
-:is([data-explore-header], [data-section-header], [data-trends-band], [data-profile-bar][data-glass])[class*='backdrop-blur'][class][class] { background-color: rgb(10 12 14 / 0.15); backdrop-filter: blur(20px); box-shadow: var(--bar-depth, none); }
-[data-profile-bar][data-glass][class*='backdrop-blur'][class][class][class] { background-color: rgb(10 12 14 / 0.4); }
-[data-profile-bar][data-glass], [data-profile-bar][data-glass] > [data-bar-glow] { border-radius: 0 0 24px 24px; }
-/* The same on phones (owner 2026-12-29): always there over an open chat, once scrolled over the conversations and a profile. */
+:is([data-explore-header], [data-section-header], [data-trends-band])[class*='backdrop-blur'][class][class] { background-color: rgb(10 12 14 / 0.15); backdrop-filter: blur(20px); box-shadow: var(--bar-depth, none); }
+/* The same over an open chat (always), the conversations and a profile (once scrolled): phones since 2026-12-29, big screens
+ * since 2026-12-30 (owner: the headers of the phone version, with their transparency, on desktop too). */
 [data-bar-glass] { background-color: rgb(10 12 14 / 0.4); backdrop-filter: blur(20px); }
-/* A phone's glass header ends in a straight line that stands out a little: a thin lit edge, a touch of light just above it
+/* A glass header ends in a straight line that stands out a little: a thin lit edge, a touch of light just above it
  * and a soft shadow on what goes under (owner 2026-12-29; round corners, then sides curving down, before). */
 [data-bar-edge] {
   bottom: auto; height: calc(var(--sat) + 52px);
@@ -602,6 +601,8 @@
   /* So what floats over photos and text is nearly solid instead, to be read as well as with the blur. */
   :is(.bg-black\/45, .bg-black\/50, .bg-black\/55, .bg-black\/60, .bg-black\/70, .bg-black\/40)[class*='backdrop-blur']:not(.inset-0, [data-phone-pace] *) { background-color: rgb(9 11 13 / 0.88); }
   :is(.bg-\[\#0a0a0a\]\/60, .bg-\[\#0a0a0a\]\/75, .bg-\[\#0a0a0a\]\/80, .bg-\[\#0a0a0a\]\/85, .bg-\[\#050505\]\/80, .bg-\[\#121212\]\/80, .bg-\[\#141414\]\/80)[class*='backdrop-blur']:not([data-phone-pace] *) { background-color: rgb(10 12 14 / 0.96); }
+  /* On a header, which is frosted glass itself, the buttons and pills let it show as on a phone (owner 2026-12-30). */
+  :is([data-bar-controls] .bg-black\/60, .bg-black\/60[data-bar-controls])[class*='backdrop-blur'][class]:not(:hover, [data-phone-pace] *) { background-color: rgb(0 0 0 / 0.6); }
   /* Going through a prompt with the arrow keys (hooks/usePromptKeys.ts): the ring inside, so no box cuts it. */
   [data-with-keys] :focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
   [data-with-keys] :focus-visible:not([class*="bg-"]) { background-color: rgb(255 255 255 / 0.1); }

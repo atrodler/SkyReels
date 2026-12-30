@@ -78,7 +78,7 @@ Sixth round (owner 2026-12-27):
 45. **A wide post is in the middle of the page**, a tall one starts right under the feed pill; and it uses the width: at its left only the room of the ‹ of a carousel or thread (46 px). (For a few hours every post started under the pill: on a wide one it looked forced.)
 46. **The box changes shape together with the slide** of a thread or carousel, not after it (`STAGE_MOVE_MS`, 340 ms).
 47. **Full screen and a resized window keep the post**: `useSwipePager` puts the feed back on it before it is painted.
-48. **Discover's bands (Featured, Popular, Trending Topics)** leave no gap with the header, also while one pushes the other, and are frosted glass like the header (owner 2026-12-28; solid before: "muy oscuro"): a 15 % tint and a 20 px blur, so nothing under them can be read. Search's results are see-through too. **A scrolled profile's bar** is the same glass (40 %), with 24 px round corners at the bottom. **The search gallery** has as many columns as fit.
+48. **Discover's bands (Featured, Popular, Trending Topics)** leave no gap with the header, also while one pushes the other, and are frosted glass like the header (owner 2026-12-28; solid before: "muy oscuro"): a 15 % tint and a 20 px blur, so nothing under them can be read. Search's results are see-through too. **The headers are the phone's** (owner 2026-12-30: "replicar en desktop los estilos de headers y sus transparencias"): a scrolled profile, the conversations once scrolled (with the blue glow behind the inboxes before) and an open chat have the 40 % glass (`data-bar-glass`) ending in a straight lit edge (`data-bar-edge`; the profile's had 24 px round corners before); Explore has no strip at its top, the same edge once scrolled. Their buttons and pills are 60 % black (`data-bar-controls`), not the nearly solid black of what floats over photos. No glow of Explore's colours (not asked for). **The search gallery** has as many columns as fit.
 
 49. **A grid with empty room under it asks for more by itself** (search, Explore, Feeds; `useFillPage`): on a wide window a whole page of results fits, with nothing to scroll. Each page is asked for once; a failed one waits for a scroll.
 50. **The emoji drawer is light**: rows out of sight not drawn, two categories first and the rest right after it opens (`EmojiGrid`, `[data-emoji-drawer]` in `src/index.css`). Its look on phones is untouched.
@@ -152,7 +152,7 @@ Sixth round (owner 2026-12-27):
 - **Pages not on screen are not laid out** (`content-visibility: hidden`, `RESTING_PAGE` in `App.tsx`); on phones too since 2026-12-28, see *Pages that aren't on screen* in `navigation.md`.
 - **The light behind** (`PostGlow`) is one 96 × 54 canvas, stretched. A new post's picture is decoded away from the page's own thread once the post has stayed 180 ms, made tiny and big again (that is the blur), and mixed into the last light in 900 ms, 25 small steps a second: no layers added, no CSS filter, no React draw. A light counts as shown only once it is fully painted (2026-12-28: a post leaving the screen for an instant left it black for good; that also made the desktop screenshots fail at random).
 - **Every list that scrolls is a layer of its own** (`will-change: scroll-position, transform` on `.overflow-y-auto`). On a computer's screen (density 1) the browser otherwise draws a list over a see-through page again at every step: this was the main cause of the slow scrolling.
-- **No `backdrop-filter`** (except the composer, content warnings, the drawers from the bottom while they are open, and since 2026-12-28 three strips of ~50 px where text scrolls under: Discover's header, its bands, a scrolled profile's bar): what floats over photos is nearly solid black instead.
+- **No `backdrop-filter`** (except the composer, content warnings, the drawers from the bottom while they are open, and strips of ~50 px where something scrolls under: Discover's header and bands since 2026-12-28, a scrolled profile's bar, the conversations' and a chat's header since 2026-12-30): what floats over photos is nearly solid black instead.
 - **Tiles** (`.desk-tile`) aren't drawn far from the screen, and have no zoom, fade, blur or filter shadow; a thin dark border always, and under the mouse a lighter one and a shadow inside (no transition). No loading pulse on them, and Discover's sections out of sight are hidden: hundreds of endless animations used to run on every page.
 - **App draws on every new post; the pages don't**: what it gives them are stable functions (`useStableActions`). Don't pass them an inline arrow.
 - On big screens the usual 300 / 400 / 500 / 700 ms transitions are 180 / 240 ms (end of `src/index.css`), except in the composer.
@@ -226,7 +226,8 @@ The owner: "cualquier elemento (excepto menú principal y posts)" can be a colum
 - the Library keeps its tabs in the middle, whichever is chosen
 - Discover: nothing shows between the header and the bands while scrolling, in Feeds and in Trends; both are frosted glass
 - Search is as see-through as Explore, and what is behind it is hidden
-- a profile that scrolls: its bar is frosted glass, round at the bottom
+- a profile that scrolls: its bar is the phone's frosted glass, with a straight lit edge
+- Explore has no header strip at its top, and the phone's glass with its lit edge once scrolled
 - Search: the posts as a gallery use the whole width
 - Escape goes back in the page first, then closes the column beside it; the column being used goes first
 - L shows the heart; + and - show their faces over the post and reach the feed
@@ -245,7 +246,7 @@ The owner: "cualquier elemento (excepto menú principal y posts)" can be a colum
 - the pages of the menu; a resized window stays on its page
 - Discover: tabs with names and the search field always there
 - profile: tabs with names on top, more columns; a post opened there goes back to it
-- messages: the conversations beside the chat; changing chat leaves nothing of the last one
+- messages: the conversations beside the chat; changing chat leaves nothing of the last one; the phone's headers: the conversations go under theirs
 - a tablet held upright: only icons; with names the menu opens over the page and folds again
 - a tablet on its side: the comments still open beside the post
 - a phone, also on its side, keeps the phone layout

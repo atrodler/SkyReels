@@ -652,6 +652,15 @@ test('messages: the conversations beside the chat; changing chat leaves nothing 
   const chat = page.locator('[data-split="messages"] [data-split-column="second"]');
   await expect(chat.getByText('Hello from Bob Mock')).toBeVisible();
   await expect(chat.getByText('Hello from Ana')).toHaveCount(0);
+  // The phone's headers (owner 2026-12-30): the conversations go under theirs once scrolled; always glass over a chat.
+  await expect(chat.locator('[data-bar-glass="chat"]')).toHaveCSS('backdrop-filter', 'blur(20px)');
+  const strip = page.locator('[data-bar-glass="messages"]');
+  await expect(strip).toHaveCSS('opacity', '0');
+  await expect(page.locator('[data-tabs-glow]')).toHaveCSS('opacity', '1');
+  await page.locator('[data-convo-row="c0"]').evaluate((el) => { const list = el.closest('.overflow-y-auto') as HTMLElement; (list.firstElementChild as HTMLElement).style.paddingBottom = '1500px'; list.scrollTop = 70; });
+  await expect(strip).toHaveCSS('opacity', '1');
+  const under = (await convo(0).boundingBox())!, bar = (await strip.boundingBox())!;
+  expect(under.y).toBeLessThan(bar.y + bar.height);
 });
 
 test('a tablet held upright: only icons; with names the menu opens over the page and folds again', async ({ page }) => {
@@ -1189,7 +1198,7 @@ test('Search is as see-through as Explore, and what is behind it is hidden', asy
   await expect(page.locator('[data-explore-grid]')).toBeHidden();
 });
 
-test('a profile that scrolls: its bar is frosted glass, round at the bottom', async ({ page }) => {
+test('a profile that scrolls: its bar is the phone\'s frosted glass, with a straight lit edge', async ({ page }) => {
   await page.setViewportSize({ width: 1500, height: 620 });
   await openApp(page);
   await row(page, 'profile').click();
@@ -1197,8 +1206,24 @@ test('a profile that scrolls: its bar is frosted glass, round at the bottom', as
   await expect(bar.locator('xpath=..').getByText('Alice Mock').first()).toBeVisible();
   await page.mouse.move(900, 400);
   await expect(async () => { await page.mouse.wheel(0, 80); await expect(bar).toHaveAttribute('data-glass', 'true', { timeout: 300 }); }).toPass();
-  await expect(bar).toHaveCSS('border-bottom-left-radius', '24px');
-  await expect(bar).toHaveCSS('backdrop-filter', 'blur(20px)');
+  const glass = bar.locator('[data-bar-glass]');
+  await expect(glass).toHaveCSS('opacity', '1');
+  await expect(glass).toHaveCSS('backdrop-filter', 'blur(20px)');
+  await expect(glass).toHaveCSS('border-bottom-left-radius', '0px');
+  await expect(glass).toHaveCSS('box-shadow', /inset/);
+});
+
+// Owner 2026-12-30: the headers of the phone version, with their transparency, on big screens too.
+test('Explore has no header strip at its top, and the phone\'s glass with its lit edge once scrolled', async ({ page }) => {
+  await openApp(page);
+  await row(page, 'explore').click();
+  const header = page.locator('[data-explore-header]'), grid = page.locator('[data-explore-grid]');
+  await expect(grid).toBeInViewport();
+  await expect(header).toHaveCSS('opacity', '0');
+  await grid.evaluate((el) => { el.style.paddingBottom = '1500px'; el.closest('.overflow-y-auto')!.scrollTop = 60; });
+  await expect(header).toHaveCSS('opacity', '1');
+  await expect(header).toHaveCSS('box-shadow', /inset/);
+  await expect(page.getByRole('tablist', { name: 'Discover' })).toHaveCSS('background-color', 'rgba(0, 0, 0, 0.6)');
 });
 
 test('Search: the posts as a gallery use the whole width', async ({ page }) => {

@@ -31,8 +31,8 @@ const PagePlace: React.FC<{
             <div {...(isColumn ? { 'data-side-panel': id, 'data-page-column': '' } : {})} className={isColumn ? 'column-glass' : 'contents'}>
                 <PageColumn.Provider value={column}>{children}</PageColumn.Provider>
                 {isColumn && <>
-                    <button onClick={onOpenInPage} aria-label="Open in the page" title="Open in the page" className={`${ROUND} left-3 ${soft}`}><Icons.Maximize2 size={17} /></button>
-                    <button onClick={onClose} aria-label="Close the column" title="Close" className={`${ROUND} right-3 ${soft}`}><Icons.X size={20} /></button>
+                    <button data-bar-controls onClick={onOpenInPage} aria-label="Open in the page" title="Open in the page" className={`${ROUND} left-3 ${soft}`}><Icons.Maximize2 size={17} /></button>
+                    <button data-bar-controls onClick={onClose} aria-label="Close the column" title="Close" className={`${ROUND} right-3 ${soft}`}><Icons.X size={20} /></button>
                 </>}
             </div>
             {isColumn && <div ref={setHost} data-page-post={id} inert={isResting} style={isResting ? { contentVisibility: 'hidden' } : undefined}
@@ -54,7 +54,7 @@ export const OpenAtSideButton: React.FC<{ onClick: () => void; className?: strin
     const isInColumn = !!useContext(PageColumn);
     if (!useBigScreen() || isInColumn) return null;
     return (
-        <button data-open-at-side onClick={onClick} aria-label="Open at the side" title="Open at the side"
+        <button data-open-at-side data-bar-controls onClick={onClick} aria-label="Open at the side" title="Open at the side"
             className={`max-[999px]:hidden w-[40px] h-[40px] flex-shrink-0 flex items-center justify-center rounded-full bg-black/60 backdrop-blur-3xl border border-white/20 text-white hover:bg-white/10 transition-all shadow-2xl ${className}`}>
             <Icons.PanelRight size={18} />
         </button>
