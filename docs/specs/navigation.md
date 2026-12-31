@@ -94,7 +94,7 @@ The four pages stay made, but only the one on screen may cost anything (owner: "
 - **They rest**: `content-visibility: hidden` + `inert` (`offScreen`, `RESTING_PAGE` in `App.tsx`). A page that is a column on big screens doesn't.
 - **Their animations stop** (`src/hooks/useRestingAnimations.ts`) and go on when the page is back. One spinner out of sight, even paused, made the browser work 60 times a second on the page on screen. Now Home at rest costs nothing: measure with `npm run speed` (*idle*).
 - **Discover, Messages and Profile are made after the first post** (`src/hooks/useLaterPages.ts`): one at a time, in free moments; at once if one is chosen before. Their code is still downloaded at start.
-- **Discover's sections out of sight rest too, on phones** (2026-12-29): when the slide ends (its real end, not a clock: on a slow computer the section being left went black, owner 2026-12-31) they get `data-pane-resting` (`SearchTab.tsx`; `src/index.css`): not drawn, their loading signs stopped. A swipe wakes them on its first move. Before, 28 endless animations of Trends and People went on, unseen, over Explore.
+- **Discover's sections out of sight** (`SearchTab.tsx`, phones and big screens): one strip, side by side, **always drawn**; only their loading signs stop (`data-pane-resting`, `src/index.css`; before, 28 endless animations went on, unseen, over Explore) and they are `inert`. Not hidden (2026-12-29 to 31): a tab chosen while the page was still sliding left black gaps (owner, twice).
 - **The app isn't drawn for nothing** (2026-12-31): `useDesktopFrame` set the same value after every drawing, and on big screens React sometimes never stopped (the processor at 100 % with Explore at rest). An effect without a dependency list never sets state unless the value is new.
 - In a test, a text of a resting page is not visible any more: `getByText(x).filter({ visible: true }).first()`.
 - The emoji drawer opens with its first two categories and fills the others right after, on phones too (`EmojiDrawer.tsx`; the space of each is kept, so nothing moves).
@@ -277,7 +277,7 @@ What the automated tests check for this part of the app, one line per test (`tes
 - Nothing moves in a page that is not on screen, and it moves again when it is back
 - An endless animation stopped with its page goes on with it
 - A page chosen while the app is still starting is there at once
-- Discover's sections out of sight are neither drawn nor animated, and are there during a swipe
+- Discover's sections out of sight stay drawn, with nothing moving in them, also during a swipe
 - At rest, the app is not drawn again and again
 
 **`session.spec.ts`**

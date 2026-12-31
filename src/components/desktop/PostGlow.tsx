@@ -34,19 +34,21 @@ const lightOf = (img: HTMLImageElement, strength: number) => {
  * little, so no big layer is added, faded or drawn by React (owner 2026-12-25: the change was abrupt and heavy).
  * `frame`: the box of an opened post, the one with a back button. Its light is the same picture's but stronger than the one
  * behind the app, with a lit edge: with the same light only its line was seen (owner 2026-12-30, option "B").
+ * `whileNone`: the picture used while no post has been on screen yet (another page chosen before the feed was there).
  */
-const PostGlow: React.FC<{ frame?: boolean }> = ({ frame: isFrame }) => {
+const PostGlow: React.FC<{ frame?: boolean; whileNone?: string }> = ({ frame: isFrame, whileNone }) => {
     const post = usePostOnScreen()?.post;
-    const src = post ? post.thumbUrl || post.imageUrl : undefined;
+    const onScreen = post ? post.thumbUrl || post.imageUrl : undefined;
     const ref = useRef<HTMLCanvasElement>(null);
     const shown = useRef<string>(undefined);
-    const isOver = useRef(false);
+    /** There is some light in it: the next one is mixed into it. */
+    const isLit = useRef(false);
     // One over a page starts from the light behind the app (a frame, stronger): never black, also over a post without a picture.
     useLayoutEffect(() => {
         const ctx = ref.current?.getContext('2d', { alpha: false });
         const behind = document.querySelector<HTMLCanvasElement>('[data-post-glow="app"] canvas');
         if (!ctx || !behind || behind === ctx.canvas) return;
-        isOver.current = true;
+        isLit.current = true;
         ctx.drawImage(behind, 0, 0);
         if (!isFrame) return;
         ctx.globalCompositeOperation = 'lighter';
@@ -55,21 +57,30 @@ const PostGlow: React.FC<{ frame?: boolean }> = ({ frame: isFrame }) => {
         ctx.globalCompositeOperation = 'source-over';
         ctx.globalAlpha = 1;
     }, [isFrame]);
+    // What is being painted goes on when its post leaves the screen (another page is chosen); only another picture stops it.
+    // Before, leaving Home before its first light was done left every page black until another post (owner 2026-12-31).
+    const painting = useRef<{ src: string; stop: () => void }>(undefined);
+    useEffect(() => () => { painting.current?.stop(); painting.current = undefined; }, []);
     useEffect(() => {
-        if (!src || src === shown.current) return;
+        const src = onScreen ?? (isLit.current || painting.current ? undefined : whileNone);
+        if (!src || src === painting.current?.src) return;
+        painting.current?.stop();
+        painting.current = undefined;
+        if (src === shown.current) return;
         let alive = true, frame = 0;
         const timer = setTimeout(async () => {
             const img = new Image();
             img.decoding = 'async';
             img.src = src;
             // Decoded away from the page's own thread.
-            try { await img.decode(); } catch { return; }
+            const decoded = await img.decode().then(() => true, () => false);
+            if (!alive) return;
             const ctx = ref.current?.getContext('2d', { alpha: false });
-            const next = alive && img.naturalWidth ? lightOf(img, isFrame ? STRONG : SOFT) : null;
-            if (!ctx || !next) return;
+            const next = decoded && img.naturalWidth ? lightOf(img, isFrame ? STRONG : SOFT) : null;
+            if (!ctx || !next) { painting.current = undefined; return; }
             const before = canvasOf(W, H);
             before.getContext('2d')?.drawImage(ctx.canvas, 0, 0);
-            const first = !shown.current && !isOver.current;
+            const first = !isLit.current;
             const start = performance.now();
             let last = 0;
             const step = (now: number) => {
@@ -80,15 +91,17 @@ const PostGlow: React.FC<{ frame?: boolean }> = ({ frame: isFrame }) => {
                     ctx.drawImage(before, 0, 0);
                     ctx.globalAlpha = p * p * (3 - 2 * p);
                     ctx.drawImage(next, 0, 0);
+                    // Cut short by another picture, neither of the two is the one there.
+                    isLit.current = true;
+                    shown.current = undefined;
                 }
                 if (p < 1) frame = requestAnimationFrame(step);
-                // Only now: cut short (the post left for an instant), the same picture is painted again when it is back.
-                else shown.current = src;
+                else { shown.current = src; painting.current = undefined; }
             };
             frame = requestAnimationFrame(step);
-        }, shown.current ? SETTLE_MS : 0);
-        return () => { alive = false; clearTimeout(timer); cancelAnimationFrame(frame); };
-    }, [src, isFrame]);
+        }, isLit.current ? SETTLE_MS : 0);
+        painting.current = { src, stop: () => { alive = false; clearTimeout(timer); cancelAnimationFrame(frame); } };
+    }, [onScreen, whileNone, isFrame]);
     return (
         <div aria-hidden="true" data-post-glow={isFrame ? 'frame' : 'app'} className="absolute inset-0 overflow-hidden pointer-events-none bg-black">
             <canvas ref={ref} width={W} height={H} className="absolute inset-0 w-full h-full" />

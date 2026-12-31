@@ -12,8 +12,9 @@ interface UserHandleProps {
   tick?: Tick;
   /** The robot: its owner marked the account as automated (`isAutomated`). */
   isBot?: boolean;
-  /** It lies on a photo or a cover: a post, a profile with its cover; comments and replies too (owner 2026-12-30). */
-  overPicture?: boolean;
+  /** It lies on a photo or a cover: a post, a profile with its cover. `'flat'`: the same colour without a blur of its own, for
+   *  lists (comments, replies): there is only a plain dark behind, and one blur per row left them blank or blinking on phones. */
+  overPicture?: boolean | 'flat';
   timestamp?: string;
   /** 20 px high, 11 px text (search results, owner 2026-12-10). */
   size?: 'sm';
@@ -67,7 +68,7 @@ const UserHandle: React.FC<UserHandleProps> = ({ handle, did, tick, isBot, overP
   // It stands out the same everywhere (owner 2026-12-30: in profiles it was much blacker than over a post): over a picture,
   // glass a bit darker than it; over the app's own dark surfaces, a bit lighter. Not black/40: big screens turn that one
   // into their panels' near black (index.css).
-  const themeClasses = overPicture ? 'bg-black/35 backdrop-blur-md border-white/10' : 'bg-white/[0.13] border-white/10';
+  const themeClasses = overPicture ? `bg-black/35 border-white/10 ${overPicture === 'flat' ? '' : 'backdrop-blur-md'}` : 'bg-white/[0.13] border-white/10';
 
   // Where there is no room a long name shortens with "…" down to 5em, then the server's; the signs stay whole.
   const pillContainerClass = `${sm ? 'h-5' : 'h-[22px]'} max-w-full min-w-0 inline-flex items-center rounded-full border ${themeClasses} transition-colors group-hover:border-white/30 overflow-hidden select-none cursor-pointer`;

@@ -227,10 +227,11 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
 
     useSwipePager(exploreFeedOverlayRef, isViewingPost, isColumn);
 
-    // Sections sit side by side (Explore, Feeds, Trends) and slide horizontally. On big screens a far one comes in as if it
-    // were the next (the ones between are never drawn: they were a black gap going by, owner 2026-12-31).
+    // Sections sit side by side in one strip and slide horizontally, all of them always drawn: whatever is on screen at any
+    // instant is a section, also when another tab is chosen half way. Hiding the ones out of sight, or bringing a far one in
+    // from the side, left the page black for some frames (owner 2026-12-31, twice).
     const subTabIndex = SUB_TABS.indexOf(activeTab);
-    const placeOf = (i: number, at: number) => `${(desktop ? Math.sign(i - at) : i - at) * 100}% 0`;
+    const placeOf = (i: number, at: number) => `${(i - at) * 100}% 0`;
     const paneStyle = (tab: SubTab, extraTransition = ''): React.CSSProperties => ({
         translate: placeOf(SUB_TABS.indexOf(tab), subTabIndex),
         transition: [extraTransition, SUB_TAB_TRANSITION].filter(Boolean).join(', '),
@@ -238,14 +239,13 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
         ...((desktop || isColumn) && isSearchMode ? { visibility: 'hidden' } : {}),
     });
 
-    // Once the slide ends, the sections out of sight are neither drawn nor animated (owner 2026-12-29, the app's speed;
-    // `[data-pane-resting]`, src/index.css); a swipe or a tap on another one shows them again first. Its real end, not a clock:
-    // on a slow computer the clock ran out before the slide had begun, and the section being left was black (owner 2026-12-31).
+    // The loading signs of the sections out of sight stop once the slide ends (owner 2026-12-29, the app's speed;
+    // `[data-pane-resting]`, src/index.css); a swipe or a tap on another one starts them again.
     const restTurn = useRef(0);
     const allPanes = () => [exploreScrollRef.current, feedsScrollRef.current, trendsScrollRef.current, peopleScrollRef.current];
     const wakePanes = (...which: number[]) => {
         restTurn.current++;
-        allPanes().forEach((pane, i) => { if (pane) pane.toggleAttribute('data-pane-resting', desktop && !which.includes(i)); });
+        allPanes().forEach((pane, i) => { if (pane) pane.toggleAttribute('data-pane-resting', !which.includes(i)); });
     };
     const restPanes = (at: number) => {
         const turn = ++restTurn.current;
@@ -1015,7 +1015,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                     pullTarget={pullTarget}
                 />}
                 <div 
-                    ref={exploreScrollRef} 
+                    ref={exploreScrollRef} inert={activeTab !== 'EXPLORE'}
                     onScroll={onExploreScroll} 
                     className={`absolute inset-0 overflow-y-auto no-scrollbar pb-32 ${activeTab === 'EXPLORE' ? 'z-10' : 'z-0 pointer-events-none'}`}
                     style={pullPaneStyle('EXPLORE', activeTab === 'EXPLORE' ? 'translateY(0px)' : 'none')}
@@ -1070,7 +1070,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                 {createPortal(<ExploreTopicsSheet isOpen={isTopicsSheetOpen} choices={topicChoices} onChange={changeTopicChoices} onClose={() => setIsTopicsSheetOpen(false)} />, document.body)}
 
                 <div
-                    ref={feedsScrollRef}
+                    ref={feedsScrollRef} inert={activeTab !== 'FEEDS'}
                     onScroll={onFeedsScroll}
                     className={`absolute inset-0 scroll-pt-[calc(96px+var(--sat))] overflow-y-auto no-scrollbar pb-32 z-20 bg-black desk:bg-transparent column-clear ${activeTab === 'FEEDS' ? '' : 'pointer-events-none'}`}
                     style={{ overflowAnchor: 'none', ...pullPaneStyle('FEEDS', 'translateY(0px)') }}
@@ -1101,7 +1101,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                     (their pill goes below it). */}
                 {!isSearchMode && <RefreshIndicator pull={pull} isRefreshing={isRefreshing} pillFrom={52} />}
 
-                <div ref={trendsScrollRef} style={pullPaneStyle('TRENDS')} {...pullTarget} data-pull-pane {...(activeTab === 'TRENDS' ? pullHandlers : {})} className={`absolute inset-0 scroll-pt-[calc(100px+var(--sat))] overflow-y-auto no-scrollbar pb-[85px] desk:pr-4 bg-[#161618] desk:bg-transparent column-clear ${activeTab === 'TRENDS' ? 'z-10' : 'z-0 pointer-events-none'}`}>
+                <div ref={trendsScrollRef} inert={activeTab !== 'TRENDS'} style={pullPaneStyle('TRENDS')} {...pullTarget} data-pull-pane {...(activeTab === 'TRENDS' ? pullHandlers : {})} className={`absolute inset-0 scroll-pt-[calc(100px+var(--sat))] overflow-y-auto no-scrollbar pb-[85px] desk:pr-4 bg-[#161618] desk:bg-transparent column-clear ${activeTab === 'TRENDS' ? 'z-10' : 'z-0 pointer-events-none'}`}>
                     <TrendsPane
                         pulse={networkPulse}
                         isLoading={isFetchingTrends}
@@ -1110,7 +1110,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                     />
                 </div>
 
-                <div ref={peopleScrollRef} data-people-pane style={pullPaneStyle('PEOPLE')} {...pullTarget} data-pull-pane {...(activeTab === 'PEOPLE' ? pullHandlers : {})} className={`absolute inset-0 overflow-y-auto no-scrollbar pb-32 desk:pt-1.5 desk:px-3 bg-[#050505] desk:bg-transparent column-clear ${activeTab === 'PEOPLE' ? 'z-10' : 'z-0 pointer-events-none'}`}>
+                <div ref={peopleScrollRef} inert={activeTab !== 'PEOPLE'} data-people-pane style={pullPaneStyle('PEOPLE')} {...pullTarget} data-pull-pane {...(activeTab === 'PEOPLE' ? pullHandlers : {})} className={`absolute inset-0 overflow-y-auto no-scrollbar pb-32 desk:pt-1.5 desk:px-3 bg-[#050505] desk:bg-transparent column-clear ${activeTab === 'PEOPLE' ? 'z-10' : 'z-0 pointer-events-none'}`}>
                     <ExplorePeople enabled={!!isOnScreen && isAuthenticated && activeTab === 'PEOPLE'} onUserClick={onUserClick} onOpenPack={onListInfo} />
                 </div>
 

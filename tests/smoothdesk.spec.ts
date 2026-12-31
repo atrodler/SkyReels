@@ -52,31 +52,60 @@ test('a drawer that changes its view or its height stays in the middle, growing 
   await goesSmoothly('back', () => sheet.getByRole('button', { name: 'Back' }).click());
 });
 
-test('Discover: the section being left is drawn until it has gone, and the next one comes in right after it, also on a slow computer', async ({ page }) => {
+test('Discover: some section fills the page at every instant, also when another tab is chosen half way, on a slow computer', async ({ page }) => {
   await openApp(page);
   await page.locator('[data-side-row="explore"]').first().click();
-  const tab = (name: string) => page.getByRole('tab', { name, exact: true }).first();
   await expect(page.locator('[data-explore-grid] img').first()).toBeVisible();
   await page.waitForTimeout(900);
   const slow = await page.context().newCDPSession(page);
-  await slow.send('Emulation.setCPUThrottlingRate', { rate: 4 });
-  // Of each section on the page: where it is (in widths of the page) and whether it is drawn.
-  const panes = `() => { const grid = document.querySelector('[data-explore-grid]').closest('[data-pull-pane]'); const all = [...grid.parentElement.children].filter((e) => e.matches('[data-pull-pane]'));
-    const from = grid.parentElement.getBoundingClientRect(); return all.flatMap((e) => [(e.getBoundingClientRect().left - from.left) / from.width, getComputedStyle(e).visibility === 'visible' ? 1 : 0]); }`;
-  let seen = 0;
-  const order = ['Explore', 'Feeds', 'Trends', 'People'];
-  for (const [left, next] of [['Explore', 'Feeds'], ['Feeds', 'Trends'], ['Trends', 'Explore'], ['Explore', 'People']]) {
-    const watching = everyFrame(page, panes, 1100);
-    await tab(next).click();
-    const [a, b] = [order.indexOf(left), order.indexOf(next)];
-    const moving = (await watching).filter((f) => Math.abs(f[a * 2]) > 0.01 && Math.abs(f[a * 2]) < 0.99);
-    seen += moving.length;
-    for (const f of moving) {
-      expect([f[a * 2 + 1], f[b * 2 + 1]], `${left} → ${next}: both drawn`).toEqual([1, 1]);
-      expect(Math.abs(f[a * 2] - f[b * 2]), `${left} → ${next}: side by side`).toBeCloseTo(1, 1);
+  await slow.send('Emulation.setCPUThrottlingRate', { rate: 3 });
+  // How much of the page's width no drawn section covers (0 to 1), and where the first section is.
+  const uncovered = `() => { const all = [...document.querySelector('[data-people-pane]').parentElement.children].filter((e) => e.matches('[data-pull-pane]'));
+    const page = all[0].parentElement.getBoundingClientRect(); let bare = 0;
+    const spans = all.filter((e) => getComputedStyle(e).visibility === 'visible').map((e) => e.getBoundingClientRect().left);
+    for (let x = page.left + 12; x < page.right; x += 24) if (!spans.some((left) => left <= x + 4 && left + page.width >= x - 4)) bare += 24;
+    return [bare / page.width, all[0].getBoundingClientRect().left]; }`;
+  const watching = everyFrame(page, uncovered, 5200);
+  // Of all paces: done, half way, just begun.
+  await page.evaluate(async () => {
+    const tab = (name: string) => [...document.querySelectorAll<HTMLElement>('[role="tab"]')].find((e) => e.textContent?.trim() === name)!;
+    for (const [name, wait] of [['Feeds', 700], ['Trends', 150], ['Explore', 80], ['People', 200], ['Explore', 40], ['Feeds', 120], ['People', 700], ['Explore', 700], ['Trends', 60], ['People', 250], ['Feeds', 700]] as const) {
+      tab(name).click();
+      await new Promise((go) => setTimeout(go, wait));
     }
-    // Once there, only that one is drawn.
-    await expect.poll(async () => (await everyFrame(page, panes, 1))[0].filter((_, i) => i % 2)).toEqual(order.map((o) => (o === next ? 1 : 0)));
-  }
-  expect(seen, 'frames of the slides').toBeGreaterThan(4);
+  });
+  const frames = await watching;
+  expect(new Set(frames.map((f) => Math.round(f[1]))).size, 'places the strip goes through').toBeGreaterThan(10);
+  expect(Math.max(...frames.map((f) => f[0])), 'part of the page with no section').toBeLessThan(0.03);
+  // At rest: only the section chosen can be reached, and the loading signs of the others are still.
+  expect(await page.locator('[data-people-pane]').evaluate((e) => [...e.parentElement!.children].filter((p) => p.matches('[data-pull-pane]')).map((p) => (p as HTMLElement).inert))).toEqual([true, false, true, true]);
+  await expect(page.locator('[data-pane-resting]')).toHaveCount(3);
 });
+
+// Owner 2026-12-31: "the tabs of Discover go black at random". The light behind the app was given up when Home was left before
+// it was painted, and nothing painted it again.
+for (const [when, wait] of [['before the feed is there', 900], ['as soon as its first post is there', 0]] as const) {
+  test(`the light behind the app comes also when Home is left ${when}`, async ({ page }) => {
+    if (wait) await page.route(/app\.bsky\.feed\.get(Timeline|Feed)\b/, async (route) => { await new Promise((go) => setTimeout(go, wait)); await route.fallback(); });
+    await page.addInitScript((soon) => {
+      const look = () => {
+        const row = document.querySelector<HTMLElement>('[data-side-row="feeds"]');
+        if (row && (!soon || document.querySelector('[data-active]'))) row.click(); else requestAnimationFrame(look);
+      };
+      requestAnimationFrame(look);
+    }, !wait);
+    // How bright a corner of the page is, under everything.
+    const light = async () => {
+      const shot = (await page.screenshot({ clip: { x: 1180, y: 500, width: 8, height: 8 } })).toString('base64');
+      return page.evaluate(async (png) => {
+        const img = new Image(); img.src = `data:image/png;base64,${png}`; await img.decode();
+        const c = document.createElement('canvas'); c.width = c.height = 8; const g = c.getContext('2d')!; g.drawImage(img, 0, 0);
+        return Math.max(...g.getImageData(4, 4, 1, 1).data.slice(0, 3));
+      }, shot);
+    };
+    await mockBluesky(page, { runningClock: true });
+    await page.goto('/');
+    await expect(page.getByRole('tab', { name: 'Feeds', exact: true }).first()).toBeVisible();
+    await expect.poll(light).toBeGreaterThan(12);
+  });
+}

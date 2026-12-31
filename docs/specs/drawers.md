@@ -134,6 +134,7 @@ What the automated tests check for this part of the app, one line per test (`tes
 - Scrolled content goes back to the top, then the drawer follows the finger and closes
 - A drag that only scrolls the content leaves the drawer open
 - A short pull from the top springs back
+- nothing in the list of comments is frosted by itself (`comments.spec.ts`)
 - Comments: dragging down on the comments (not only the header) closes the drawer
 - Comments: stretching the drawer up or shrinking it down keeps the reply bar at the bottom; full height = the composer's
 

@@ -13,11 +13,13 @@ const DesktopFrame: React.FC<Omit<React.ComponentProps<typeof DesktopSidebar>, '
     panels: { slot: 0 | 1; pin?: { on: boolean; toggle: () => void }; right: string; width: () => number; max: () => number; onDrag: (px: number) => void; onDone: (px: number) => void }[];
     /** The browser's tab: whose post or profile is open. */
     tab: React.ComponentProps<typeof BrowserTab>;
-}> = ({ panels, tab, ...menu }) => {
+    /** Behind the app while no post has been on screen yet. */
+    firstLight?: string;
+}> = ({ panels, tab, firstLight, ...menu }) => {
     const { data: unread = 0 } = useUnreadNotificationsQuery(true);
     return (
         <>
-            <PostGlow />
+            <PostGlow whileNone={firstLight} />
             <BrowserTab {...tab} />
             <DesktopSidebar {...menu} unreadNotifications={unread} />
             {panels.map(({ slot, right, ...panel }) => (

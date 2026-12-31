@@ -674,6 +674,7 @@ const App: React.FC = () => {
                 {desktop && isAuthenticated && !isAddingAccount && (
                     <Suspense fallback={null}>
                         <DesktopFrame
+                            firstLight={activeIndex === TAB.HOME ? undefined : homeFeed.currentFeedPosts.map((p) => p.thumbUrl || p.imageUrl).find(Boolean)}
                             compact={frame.compact} isOver={frame.isMenuOver} onCompactChange={frame.setCompact} user={currentUserProfile}
                             openRows={[isNotificationsOpen && 'notifications', pageColumns.isColumn('messages') && 'messages', pageColumns.isColumn('profile') && !profileUser && 'profile', pageColumns.isColumn('discover') && searchActiveTab.toLowerCase()].filter((r) => r !== false)}
                             onMove={frame.beside ? handleSidebarMove : undefined}

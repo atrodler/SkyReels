@@ -540,8 +540,7 @@
 [data-explore-header][data-see-through][data-at-top] { opacity: 0; }
 /* Behind the phone's clock a header is a bit darker, with or without glass: it is read over a white photo too. */
 [data-bar-glass]:not([data-bar-glass='profile'])::before, [data-clock-shade] { content: ''; position: absolute; inset: 0 0 auto; height: calc(var(--sat) * 1.5); pointer-events: none; background: linear-gradient(rgb(0 0 0 / 0.35), rgb(0 0 0 / 0.25) 50%, transparent); }
-/* Discover's sections out of sight (SearchTab.tsx): not drawn, and their loading signs stop. */
-[data-pane-resting] { visibility: hidden; }
+/* Discover's sections out of sight (SearchTab.tsx): their loading signs stop. Never hidden: that left the page black. */
 [data-pane-resting] :is(.animate-pulse, .animate-ping, .animate-spin, .tile-box) { animation: none; }
 [data-pane-resting] [data-tile-state='wait']::before { animation: none; }
 /* Pull to refresh: what moves is a layer of its own from the moment the finger is on it (hooks/useGestures.ts). */

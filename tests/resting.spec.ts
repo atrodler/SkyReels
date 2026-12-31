@@ -50,19 +50,19 @@ test('a page chosen while the app is still starting is there at once', async ({ 
 });
 
 // Owner 2026-12-29, the app's speed: Trends' and People's loading signs went on, unseen, while looking at Explore.
-test("Discover's sections out of sight are neither drawn nor animated, and are there during a swipe", async ({ page }) => {
+test("Discover's sections out of sight stay drawn, with nothing moving in them, also during a swipe", async ({ page }) => {
   await mockBluesky(page, { runningClock: true });
   await page.goto('/');
   await expect(page.locator('[data-active]').first()).toBeVisible();
   await dock(page, 1).click();
-  const panes = () => page.evaluate(() => [...document.querySelectorAll<HTMLElement>('[data-pull-pane]')].filter((p) => !p.closest('[inert]') && p.getClientRects().length).map((p) => ({
+  const panes = () => page.evaluate(() => [...document.querySelectorAll<HTMLElement>('[data-pull-pane]')].filter((p) => p.parentElement!.querySelector(':scope > [data-people-pane]') && !p.parentElement!.closest('[inert]') && p.getClientRects().length).map((p) => ({
     seen: getComputedStyle(p).visibility === 'visible', at: Math.round(p.getBoundingClientRect().left / innerWidth),
     moving: p.getAnimations({ subtree: true }).filter((a) => a.playState === 'running').length,
-  })).filter((p) => p.at !== 0 || p.seen));
+  })));
   const others = async () => (await panes()).filter((p) => p.at !== 0);
   await expect.poll(async () => (await others()).length).toBe(3);
-  await expect.poll(async () => (await others()).every((p) => !p.seen && !p.moving)).toBe(true);
-  // The finger brings the next one in: it is drawn from the first move.
+  await expect.poll(async () => (await others()).every((p) => p.seen && !p.moving)).toBe(true);
+  // The finger brings the next one in.
   const cdp = await page.context().newCDPSession(page);
   const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', x?: number) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: x === undefined ? [] : [{ x, y: 500 }] });
   await touch('touchStart', 330);
@@ -71,7 +71,7 @@ test("Discover's sections out of sight are neither drawn nor animated, and are t
   // Let go early: it goes back, and they rest again.
   for (let x = 250; x <= 320; x += 10) { await touch('touchMove', x); await page.waitForTimeout(16); }
   await touch('touchEnd');
-  await expect.poll(async () => (await others()).every((p) => !p.seen)).toBe(true);
+  await expect.poll(async () => (await others()).every((p) => p.seen && !p.moving)).toBe(true);
 });
 
 // 2026-12-31: on big screens the app was told the same thing after every drawing, and sometimes never stopped drawing itself.

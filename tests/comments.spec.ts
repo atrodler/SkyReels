@@ -381,3 +381,11 @@ test('with the keyboard up the comments fill the space above it: the reply bar r
   const after = (await page.locator('[data-reply-bar]').boundingBox())!;
   expect(after.y + after.height).toBeGreaterThan(vh - 2);
 });
+
+// Owner 2026-12-31: on phones the comments came blank or blinking, only their username pills there: each had a blur of its own
+// over the drawer's glass.
+test('nothing in the list of comments is frosted by itself', async ({ page }) => {
+  await openComments(page);
+  await expect(page.locator('[data-comment] [data-username-pill]').first()).toBeVisible();
+  expect(await page.locator('[data-comment] *').evaluateAll((all) => all.filter((e) => getComputedStyle(e).backdropFilter !== 'none').length)).toBe(0);
+});
