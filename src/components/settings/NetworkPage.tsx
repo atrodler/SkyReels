@@ -21,8 +21,8 @@ const lasted = (ms: number) => {
 const during = (problems: NetworkProblem[], from: number, to: number) => problems.filter((p) => p.from < to && (p.to ?? Infinity) > from);
 const change = (value: number, than: number) => { const p = Math.round(100 * (value / than - 1)); return `${p > 0 ? '+' : ''}${p}%`; };
 
-const Card: React.FC<{ title?: string; note?: string; name: string; children: React.ReactNode }> = ({ title, note, name, children }) => (
-    <section data-network={name} className="rounded-[18px] border border-white/[0.08] bg-white/[0.045] p-3.5">
+const Card: React.FC<{ title?: string; note?: string; name: string; className?: string; children: React.ReactNode }> = ({ title, note, name, className = '', children }) => (
+    <section data-network={name} className={`rounded-[18px] border border-white/[0.08] bg-white/[0.045] p-3.5 ${className}`}>
         {title && <div className="flex items-baseline justify-between gap-2 mb-2.5"><h3 className="text-[13.5px] font-bold text-white">{title}</h3>{note && <span className="text-[11.5px] text-zinc-500">{note}</span>}</div>}
         {children}
     </section>
@@ -32,7 +32,7 @@ const Waiting: React.FC<{ failed?: boolean }> = ({ failed }) => (
 );
 
 /** The last 24 h, a column per hour made of what was done; a tap (or a finger along it) chooses the hour. Under it, that hour's service. */
-const HoursChart: React.FC<{ day: NetworkSample[]; chosen: number; onChoose: (at: number) => void; hours: number[]; problems: NetworkProblem[] | null; low: boolean }> = ({ day, chosen, onChoose, hours, problems, low }) => {
+const HoursChart: React.FC<{ day: NetworkSample[]; chosen: number; onChoose: (at: number) => void; hours: number[]; problems: NetworkProblem[] | null; grows: boolean }> = ({ day, chosen, onChoose, hours, problems, grows }) => {
     const top = Math.max(1, ...day.map((s) => s.all)) * 1.05;
     const step = [2, 5, 10, 20, 50, 100, 200, 500, 1000].find((s) => top / s < 4) ?? 2000;
     const lines = Array.from({ length: Math.floor(top / step) }, (_, i) => (i + 1) * step);
@@ -42,8 +42,8 @@ const HoursChart: React.FC<{ day: NetworkSample[]; chosen: number; onChoose: (at
         if (at !== chosen && day.some((s) => s.at === at)) onChoose(at);
     };
     return (
-        <div data-network-chart={day.length} className="relative pl-7">
-            <div className={`relative ${low ? 'h-[116px]' : 'h-[132px]'} border-b border-white/15`}>
+        <div data-network-chart={day.length} className={`relative pl-7 ${grows ? 'flex-1 flex flex-col' : ''}`}>
+            <div className={`relative ${grows ? 'flex-1 min-h-[112px]' : 'h-[132px]'} border-b border-white/15`}>
                 {lines.map((v) => (
                     <div key={v} className="absolute -left-7 right-0 h-px" style={{ bottom: `${v / top * 100}%` }}>
                         <span className="absolute left-0 -top-[5px] text-[8.5px] leading-none text-zinc-500 tabular-nums">{v}/s</span>
@@ -78,12 +78,26 @@ const HoursChart: React.FC<{ day: NetworkSample[]; chosen: number; onChoose: (at
 
 const SERVICES: Record<ServiceId, [string, IconName]> = { server: ['Your server', 'Server'], feeds: ['Feeds and search', 'Search'], relay: ['Relay', 'Waypoints'], accounts: ['Accounts', 'IdCard'], live: ['Live data', 'Radio'] };
 
-/** A line up to the time each one took to answer. */
-const Services: React.FC<{ services: ServiceAnswer[] }> = ({ services }) => {
+/** A line up to the time each one took to answer; `inOne`: it goes on the name's own line, in a wide column. */
+const Services: React.FC<{ services: ServiceAnswer[]; inOne: boolean }> = ({ services, inOne }) => {
     const longest = Math.max(500, ...services.map((s) => (s.ms ?? 0) * 1.1));
     return <>{services.map(({ id, where, ms }) => {
         const [name, icon] = SERVICES[id], Icon = Icons[icon];
         const colour = ms === null ? BAD : ms > 1500 ? WARN : GOOD, at = `${(ms ?? 0) / longest * 100}%`;
+        const line = (
+            <div className={`relative h-0.5 mr-1 rounded-full bg-white/[0.09] ${inOne ? 'flex-1' : 'mt-[9px]'}`}>
+                {ms !== null && <><span className="absolute inset-y-0 left-0 rounded-full" style={{ width: at, background: colour }} /><span className="absolute -top-[3px] -ml-1 w-2 h-2 rounded-full" style={{ left: at, background: colour }} /></>}
+            </div>
+        );
+        const answer = <span className={`shrink-0 text-right text-[12.5px] font-semibold tabular-nums ${inOne ? 'w-[68px]' : 'ml-auto'} ${ms === null ? 'text-red-400' : 'text-white'}`}>{ms === null ? 'No answer' : `${ms} ms`}</span>;
+        if (inOne) return (
+            <div key={id} data-service={id} className="flex-1 min-h-[28px] flex items-center gap-2.5">
+                <Icon size={15} className="shrink-0 text-zinc-300" />
+                <b className="w-[118px] shrink-0 text-[13px] font-semibold text-white whitespace-nowrap">{name}</b>
+                <span className="w-[150px] shrink-0 text-[11px] text-zinc-500 truncate">{where}</span>
+                {line}{answer}
+            </div>
+        );
         return (
             <div key={id} data-service={id} className="flex items-center gap-[11px] py-[7px]">
                 <span className="w-8 h-8 shrink-0 rounded-[10px] border border-white/10 bg-white/[0.05] flex items-center justify-center text-zinc-200"><Icon size={15} /></span>
@@ -91,11 +105,9 @@ const Services: React.FC<{ services: ServiceAnswer[] }> = ({ services }) => {
                     <div className="flex items-baseline gap-[7px]">
                         <b className="text-[13.5px] font-semibold text-white whitespace-nowrap">{name}</b>
                         <span className="text-[11px] text-zinc-500 truncate">{where}</span>
-                        <span className={`ml-auto shrink-0 text-[12.5px] font-semibold tabular-nums ${ms === null ? 'text-red-400' : 'text-white'}`}>{ms === null ? 'No answer' : `${ms} ms`}</span>
+                        {answer}
                     </div>
-                    <div className="relative h-0.5 mt-[9px] mr-1 rounded-full bg-white/[0.09]">
-                        {ms !== null && <><span className="absolute inset-y-0 left-0 rounded-full" style={{ width: at, background: colour }} /><span className="absolute -top-[3px] -ml-1 w-2 h-2 rounded-full" style={{ left: at, background: colour }} /></>}
-                    </div>
+                    {line}
                 </div>
             </div>
         );
@@ -103,7 +115,7 @@ const Services: React.FC<{ services: ServiceAnswer[] }> = ({ services }) => {
 };
 
 /** A square per day of the last two weeks, with how many problems it had, and which they were. */
-const Problems: React.FC<{ problems: NetworkProblem[]; now: number }> = ({ problems, now }) => {
+const Problems: React.FC<{ problems: NetworkProblem[]; now: number; twoLines: boolean }> = ({ problems, now, twoLines }) => {
     const midnight = new Date(now); midnight.setHours(0, 0, 0, 0);
     const days = Array.from({ length: 14 }, (_, i) => { const d = new Date(midnight); d.setDate(d.getDate() - 13 + i); return d; });
     const recent = during(problems, +days[0], now + DAY);
@@ -122,7 +134,10 @@ const Problems: React.FC<{ problems: NetworkProblem[]; now: number }> = ({ probl
         </div>
         {recent.length === 0 && <p className="text-[12.5px] text-zinc-400">None in two weeks</p>}
         {recent.map((p) => (
-            <div key={p.from + p.title} data-problem className="flex items-center gap-2 py-[5px] text-[12.5px]">
+            twoLines ? <div key={p.from + p.title} data-problem className="flex gap-2 py-1 text-[12.5px] leading-[1.35]">
+                <span className="w-2 h-2 mt-1 shrink-0 rounded-[3px]" style={{ background: WARN }} />
+                <span className="min-w-0"><b className="block font-semibold text-white">{p.title}</b><span className="text-[11.5px] text-zinc-500">{dateName(p.from)} · {p.to === null ? 'Not solved yet' : lasted(p.to - p.from)}</span></span>
+            </div> : <div key={p.from + p.title} data-problem className="flex items-center gap-2 py-[5px] text-[12.5px]">
                 <span className="w-2 h-2 shrink-0 rounded-[3px]" style={{ background: WARN }} />
                 <b className="font-semibold text-white truncate">{p.title}</b>
                 <span className="text-[11.5px] text-zinc-500 shrink-0">{dateName(p.from)}</span>
@@ -132,9 +147,9 @@ const Problems: React.FC<{ problems: NetworkProblem[]; now: number }> = ({ probl
     </>);
 };
 
-const Servers: React.FC<{ hosts: NetworkHosts }> = ({ hosts }) => (<>
+const Servers: React.FC<{ hosts: NetworkHosts; low: boolean }> = ({ hosts, low }) => (<>
     {hosts.top.map(([name, accounts], i) => (
-        <div key={name} data-server={name} className="relative flex items-center gap-2.5 mt-1 px-[11px] py-[9px] rounded-[9px] overflow-hidden bg-white/[0.03] text-[13px]">
+        <div key={name} data-server={name} className={`relative flex items-center gap-2.5 mt-1 px-[11px] rounded-[9px] overflow-hidden bg-white/[0.03] text-[13px] ${low ? 'flex-1 min-h-[26px]' : 'py-[9px]'}`}>
             <span className="absolute inset-y-0 left-0 rounded-r-[6px] bg-[#2a78d6]/30" style={{ width: `${accounts / hosts.top[0][1] * 100}%` }} />
             <span className="relative w-2.5 text-zinc-400">{i + 1}</span>
             <span className="relative flex-1 min-w-0 truncate text-white">{name}</span>
@@ -183,14 +198,15 @@ const summary = (services: ServiceAnswer[] | null, status: ReturnType<typeof use
     return ['Everything is working', 'text-emerald-400', 'CircleCheck'];
 };
 
-/** Which cards go in each column: one on a phone; two in the wider window of a big screen; three when that window is low, so that
- *  nothing is under its edge (owner 2026-12-31). */
-const LAYOUTS = [
-    [['state', 'day', 'services', 'problems', 'servers', 'posted', 'languages']],
-    [['state', 'day', 'problems', 'posted'], ['services', 'servers', 'languages']],
-    [['state', 'day', 'posted'], ['services', 'languages'], ['problems', 'servers']],
-] as const;
-type CardName = typeof LAYOUTS[0][0][number];
+/** Which cards go in each column: one on a phone, two in the wider window of a big screen. When that window is low its two columns are
+ *  wider, and the short cards go in pairs, so that nothing is under its edge (owner 2026-12-31). */
+const LAYOUTS = {
+    one: [['state', 'day', 'services', 'problems', 'servers', 'posted', 'languages']],
+    two: [['state', 'day', 'problems', 'posted'], ['services', 'servers', 'languages']],
+    low: [['state', 'day', ['posted', 'languages']], ['services', ['problems', 'servers']]],
+} as const;
+type Layout = keyof typeof LAYOUTS;
+type CardName = typeof LAYOUTS.one[0][number];
 
 const NetworkPage: React.FC = () => {
     const { day, yesterday, services, status, hosts, readAt, readAgain } = useNetworkPulse();
@@ -204,10 +220,11 @@ const NetworkPage: React.FC = () => {
     const problems = status && status !== 'failed' ? status.problems : null;
     const [text, colour, icon] = summary(services, status), StateIcon = Icons[icon];
     const root = useRef<HTMLDivElement>(null);
-    const [columns, setColumns] = useState(1);
+    const [layout, setLayout] = useState<Layout>('one');
+    const low = layout === 'low';
     useLayoutEffect(() => {
         const el = root.current!;
-        const measure = () => setColumns(el.clientWidth >= 1100 ? 3 : el.clientWidth >= 700 ? 2 : 1);
+        const measure = () => setLayout(el.clientWidth >= 1100 ? 'low' : el.clientWidth >= 700 ? 'two' : 'one');
         measure();
         const observer = new ResizeObserver(measure);
         observer.observe(el);
@@ -223,7 +240,7 @@ const NetworkPage: React.FC = () => {
             </div>
         ),
         day: (
-            <Card name="day">
+            <Card name="day" className={low ? 'flex-1 flex flex-col' : ''}>
                 <div className="grid grid-cols-2 gap-3 mb-3">
                     <div>
                         <div data-network-hour className="text-[12px] text-zinc-400">{isLast || !hour ? 'Last hour' : hourName(hour.at)}</div>
@@ -236,8 +253,8 @@ const NetworkPage: React.FC = () => {
                         <div className="text-[11.5px] text-zinc-400">actions, estimated</div>
                     </div>
                 </div>
-                <HoursChart day={day} hours={hours} chosen={hour?.at ?? 0} onChoose={setPicked} problems={problems} low={columns === 3} />
-                <div className="grid grid-cols-2 gap-x-5 gap-y-1.5 mt-3.5 text-[12.5px]">
+                <HoursChart day={day} hours={hours} chosen={hour?.at ?? 0} onChoose={setPicked} problems={problems} grows={low} />
+                <div className={`grid gap-x-5 gap-y-1.5 text-[12.5px] ${low ? 'grid-cols-4 mt-3' : 'grid-cols-2 mt-3.5'}`}>
                     {KINDS.map(([name, kind, dot]) => (
                         <div key={kind} data-network-kind={kind} className="flex items-center gap-2"><span className="w-2 h-2 rounded-full" style={{ background: dot }} /><span className="flex-1 text-zinc-300">{name}</span><b className="font-bold text-white tabular-nums">{hour ? `${Math.round(hour[kind])}/s` : '---'}</b></div>
                     ))}
@@ -245,13 +262,13 @@ const NetworkPage: React.FC = () => {
             </Card>
         ),
         services: (
-            <Card name="services" title="Services" note={services ? (services.every((s) => s.ms !== null) ? `all ${services.length} answering` : `${services.filter((s) => s.ms !== null).length} of ${services.length} answering`) : ''}>{services ? <Services services={services} /> : <Waiting />}</Card>
+            <Card name="services" className={low ? 'flex-1 flex flex-col' : ''} title="Services" note={services ? (services.every((s) => s.ms !== null) ? `all ${services.length} answering` : `${services.filter((s) => s.ms !== null).length} of ${services.length} answering`) : ''}>{services ? <Services services={services} inOne={low} /> : <Waiting />}</Card>
         ),
         problems: (
-            <Card name="problems" title="Problems" note="last 14 days">{problems ? <Problems problems={problems} now={now} /> : <Waiting failed={status === 'failed'} />}</Card>
+            <Card name="problems" title="Problems" note="last 14 days">{problems ? <Problems problems={problems} now={now} twoLines={low} /> : <Waiting failed={status === 'failed'} />}</Card>
         ),
         servers: (
-            <Card name="servers" title="Biggest independent servers" note={hosts && hosts !== 'failed' ? `${hosts.active.toLocaleString('en')} servers` : ''}>{hosts && hosts !== 'failed' ? <Servers hosts={hosts} /> : <Waiting failed={hosts === 'failed'} />}</Card>
+            <Card name="servers" className={low ? 'flex flex-col' : ''} title="Biggest independent servers" note={hosts && hosts !== 'failed' ? `${hosts.active.toLocaleString('en')} servers` : ''}>{hosts && hosts !== 'failed' ? <Servers hosts={hosts} low={low} /> : <Waiting failed={hosts === 'failed'} />}</Card>
         ),
         posted: (
             <Card name="posted" title="What people posted">{total === null ? <Waiting failed={!!readAt} /> : <Posted day={day} />}</Card>
@@ -261,10 +278,12 @@ const NetworkPage: React.FC = () => {
         ),
     };
     return (
-        <div ref={root} data-network-page={columns} className="flex items-start gap-3">
-            {LAYOUTS[columns - 1].map((names, i) => (
-                <div key={i} className={`flex-1 min-w-0 flex flex-col ${columns > 1 ? 'gap-3' : 'gap-2.5'}`}>
-                    {names.map((name) => <React.Fragment key={name}>{cards[name]}</React.Fragment>)}
+        <div ref={root} data-network-page={layout} className={`flex gap-3 ${low ? 'min-h-full' : 'items-start'}`}>
+            {LAYOUTS[layout].map((names, i) => (
+                <div key={i} className={`flex-1 min-w-0 flex flex-col ${layout === 'one' ? 'gap-2.5' : 'gap-3'}`}>
+                    {names.map((name) => typeof name === 'string'
+                        ? <React.Fragment key={name}>{cards[name]}</React.Fragment>
+                        : <div key={name[0]} className={`grid grid-cols-2 gap-3 ${name[0] === 'problems' ? 'flex-[2]' : ''}`}>{name.map((n) => <React.Fragment key={n}>{cards[n]}</React.Fragment>)}</div>)}
                 </div>
             ))}
         </div>

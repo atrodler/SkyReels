@@ -123,9 +123,14 @@ test('the video goes on in a small window on another page; a click goes back to 
   const time = () => mini(page).locator('video').evaluate((v: HTMLVideoElement) => v.currentTime);
   const first = await time();
   await expect.poll(time).toBeGreaterThan(first + 0.5);
-  // Its own Pause; what darkens the page stops it too.
+  // Its own Pause (two full bars, not two outlines: owner 2026-12-31); what darkens the page stops it too.
+  const icon = mini(page).getByRole('button', { name: 'Pause' }).locator('svg');
+  await expect(icon).toHaveCSS('fill', 'rgb(255, 255, 255)');
+  await expect(icon).toHaveCSS('stroke-width', '0px');
+  if (process.env.SHOTS) await mini(page).screenshot({ path: process.env.SHOTS + '/mini.png' });
   await mini(page).getByRole('button', { name: 'Pause' }).click();
   await expect.poll(() => mini(page).locator('video').evaluate((v: HTMLVideoElement) => v.paused)).toBe(true);
+  await expect(mini(page).getByRole('button', { name: 'Play' }).locator('svg')).toHaveCSS('fill', 'rgb(255, 255, 255)');
   await mini(page).getByRole('button', { name: 'Play' }).click();
   await expect.poll(() => mini(page).locator('video').evaluate((v: HTMLVideoElement) => v.paused)).toBe(false);
   // Dragged to another corner, where it stays.

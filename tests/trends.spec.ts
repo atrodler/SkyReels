@@ -154,9 +154,15 @@ test('Network Status on a big screen: columns in a wider window, with nothing to
     return scroller.scrollHeight - scroller.clientHeight;
   });
   expect(await hidden()).toBe(0);
-  // A lower screen (a laptop's): three columns.
+  // A lower screen (a laptop's): still two columns, wider, with the short cards in pairs.
   await page.setViewportSize({ width: 1366, height: 650 });
-  await expect(page.locator('[data-network-page]')).toHaveAttribute('data-network-page', '3');
+  await expect(page.locator('[data-network-page]')).toHaveAttribute('data-network-page', 'low');
+  const at = async (name: string) => (await part(page, name).boundingBox())!;
+  const [chart, answers, problems, biggest] = [await at('day'), await at('services'), await at('problems'), await at('servers')];
+  expect(chart.width).toBeGreaterThan(560);
+  expect(Math.abs(answers.width - chart.width)).toBeLessThan(2);
+  expect(answers.x).toBeGreaterThan(chart.x + chart.width);
+  expect([Math.round(problems.y), Math.round(problems.x)]).toEqual([Math.round(biggest.y), Math.round(answers.x)]);
   expect(await hidden()).toBe(0);
   await page.getByRole('button', { name: 'Back to settings' }).click();
   await expect(page.locator('[data-settings-categories]')).toBeVisible();

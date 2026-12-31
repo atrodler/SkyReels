@@ -99,7 +99,7 @@ const MiniPlayer: React.FC<{
                 <div className="flex items-center gap-2 mb-2.5">
                     <img src={post.author.avatarUrl} alt="" className="w-[26px] h-[26px] rounded-full object-cover flex-shrink-0" />
                     <b className="flex-1 min-w-0 truncate text-[12px]">{post.author.displayName || post.author.handle}</b>
-                    <button {...own} aria-label={paused ? 'Play' : 'Pause'} onClick={() => setPaused(!paused)} className={`${ROUND} flex-shrink-0`}>{paused ? <Icons.Play size={15} filled /> : <Icons.Pause size={15} />}</button>
+                    <button {...own} aria-label={paused ? 'Play' : 'Pause'} onClick={() => setPaused(!paused)} className={`${ROUND} flex-shrink-0`}>{paused ? <Icons.Play size={15} fill="currentColor" strokeWidth={0} className="ml-0.5" /> : <Icons.Pause size={15} fill="currentColor" strokeWidth={0} />}</button>
                     <button {...own} aria-label={isMuted ? 'Unmute' : 'Mute'} onClick={onToggleMute} className={`${ROUND} flex-shrink-0`}>{isMuted ? <Icons.VolumeX size={16} /> : <Icons.Volume2 size={16} />}</button>
                 </div>
                 <div className="h-[3px] rounded-full bg-white/30 overflow-hidden"><span ref={line} className="block h-full bg-white" /></div>

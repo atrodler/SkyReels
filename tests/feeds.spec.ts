@@ -749,3 +749,38 @@ test('Popular goes from more to fewer likes, whatever page they came in; more fe
   await expect(cards.first()).toContainText('Feed 200');
   await inOrder();
 });
+
+// Owner 2026-12-31: three columns cut the creator's name and put the likes in two lines.
+test('Discover → Feeds on a big screen: only as many columns as leave the creator whole and the likes in one line', async ({ page }) => {
+  await page.setViewportSize({ width: 1536, height: 730 });
+  await mockBluesky(page);
+  const names = ['skyfeed-maker.bsky.social', 'bob.mock.test', 'a.very.long.name.of.a.creator.that.never.ends.example-domain.com'];
+  await page.route(/getPopularFeedGenerators/, async (route) => {
+    if (route.request().method() === 'OPTIONS') return route.fallback();
+    await route.fulfill({ status: 200, headers: CORS, contentType: 'application/json', body: JSON.stringify({ feeds: Array.from({ length: 9 }, (_, i) => ({
+      $type: 'app.bsky.feed.defs#generatorView', uri: `at://did:plc:bobmock/app.bsky.feed.generator/f${i}`, cid: 'bafyreidfayvfuwqa7qlnopdjiqrxzs6blmoeu4rujcjtnci5beludirz2a', did: 'did:web:cats.mock.test',
+      creator: { ...BOB, handle: names[i % 3] }, displayName: `Feed ${i}`, description: 'A mock feed.', likeCount: 12_345, indexedAt: '2026-01-10T00:00:00.000Z',
+    })) }) });
+  });
+  await page.goto('/');
+  await page.locator('[data-side-row="feeds"]').click();
+  const cards = page.locator('[data-feed-card]');
+  await expect(cards).toHaveCount(9);
+  const look = () => cards.evaluateAll((all) => ({
+    columns: new Set(all.map((el) => Math.round(el.getBoundingClientRect().x))).size,
+    // The creator, then the likes.
+    lines: all.map((el) => { const [who, , likes] = [...el.querySelectorAll('h3 ~ div span')] as HTMLElement[]; return { cut: who.scrollWidth > who.clientWidth, tall: likes.getBoundingClientRect().height, whole: likes.scrollWidth <= likes.clientWidth + 1 }; }),
+  }));
+  for (const [width, columns] of [[1536, 2], [1920, 3], [1280, 2]]) {
+    await page.setViewportSize({ width, height: 730 });
+    await expect.poll(async () => (await look()).columns, `${width}`).toBe(columns);
+    const { lines } = await look();
+    lines.forEach((l, i) => {
+      expect(l.tall, `${width} likes`).toBeLessThan(18);
+      expect(l.whole, `${width} likes`).toBe(true);
+      // Only a name longer than any card ends in "…".
+      if (i % 3 < 2) expect(l.cut, `${width} ${names[i % 3]}`).toBe(false);
+    });
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/feeds-${width}.png` });
+  }
+});

@@ -44,11 +44,11 @@ export const FeedCard: React.FC<{
                     </p>
                 )}
                 <div className="flex items-center gap-1.5 mt-1 text-[9px] font-medium text-gray-600 uppercase tracking-wide">
-                    <span className="text-blue-400">@{feed.creatorHandle || 'System'}</span>
+                    <span className="min-w-0 truncate text-blue-400">@{feed.creatorHandle || 'System'}</span>
                     {feed.subscribers && (
                         <>
-                            <span className="w-0.5 h-0.5 bg-gray-600 rounded-full" />
-                            <span>{feed.subscribers} likes</span>
+                            <span className="flex-shrink-0 w-0.5 h-0.5 bg-gray-600 rounded-full" />
+                            <span className="flex-shrink-0 whitespace-nowrap">{feed.subscribers} likes</span>
                         </>
                     )}
                 </div>
