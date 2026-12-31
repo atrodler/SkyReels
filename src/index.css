@@ -571,10 +571,10 @@
 /* What comes in is hidden (and blurred) by itself, and the animation is what shows it: were it the other way round, a phone that
    takes a frame to start the animation would show the sharp picture first (owner 2026-12-31). */
 [data-tile-state='in'] > * { opacity: 0; }
-[data-tile-state='in'] > :first-child { animation: tile-photo 750ms ease-out both; }
+[data-tile-state='in'] > :first-child { animation: tile-photo 375ms ease-out both; }
 [data-tile-state='in'] > :first-child:not(.scale-110) { filter: blur(14px); }
 [data-tile-state='in'] > .scale-110:first-child { animation-name: tile-rest; } /* behind a warning: always blurred */
-[data-tile-state='in'] > :not(:first-child) { animation: tile-rest 450ms ease-out 300ms both; }
+[data-tile-state='in'] > :not(:first-child) { animation: tile-rest 225ms ease-out 150ms both; }
 @media (prefers-reduced-motion: reduce) {
   .tile-box, [data-tile-state]::before { animation: none; }
   [data-tile-state='in'][data-tile-state] > :first-child:not(.scale-110) { animation-name: tile-rest; filter: none; }

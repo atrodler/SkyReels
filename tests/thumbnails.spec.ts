@@ -58,7 +58,7 @@ test('a profile: no picture comes in until all on screen are there, then one aft
   expect(list[0].n).toBe(0);
   expect(list[0].missing).toBe(0);
   inOrder(list);
-  expect(list[3].at - list[0].at).toBeGreaterThan(150);
+  expect(list[3].at - list[0].at).toBeGreaterThan(75);
   // Once in, a tile is as if nothing had happened.
   await expect(page.locator(`${PROFILE} [data-profile-tile]`).first()).not.toHaveAttribute('data-tile-state');
 });
