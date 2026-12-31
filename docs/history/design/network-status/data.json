@@ -1,0 +1,602 @@
+{
+ "takenAt": "2026-12-31T20:45:55.242Z",
+ "live": {
+  "at": 0,
+  "all": 412.8333333333333,
+  "post": 43.93333333333333,
+  "like": 292.56666666666666,
+  "repost": 43.2,
+  "follow": 22.966666666666665,
+  "bytes": 246498.53333333333,
+  "langs": {
+   "en": 922,
+   "?": 145,
+   "ko": 9,
+   "ja": 46,
+   "pt": 35,
+   "tr": 12,
+   "es": 33,
+   "ru": 9,
+   "zh": 1,
+   "gl": 1,
+   "nl": 16,
+   "pl": 8,
+   "de": 35,
+   "fr": 20,
+   "uk": 1,
+   "it": 8,
+   "sv": 2,
+   "ca": 5,
+   "ar": 1,
+   "fi": 4,
+   "cs": 1,
+   "lv": 1,
+   "el": 2,
+   "da": 1
+  },
+  "media": {
+   "text": 853,
+   "images": 212,
+   "record": 56,
+   "external": 152,
+   "video": 41,
+   "gallery": 4
+  },
+  "apps": {
+   "teal.fm": 34,
+   "opnshelf.xyz": 3,
+   "standard.site": 7,
+   "rocksky.app": 25,
+   "plyr.fm": 1,
+   "pythonplayer123.dev": 1,
+   "delve.town": 6,
+   "tangled.org": 3,
+   "vibescrobble.com": 1,
+   "blacksky.community": 1
+  },
+  "events": 12898,
+  "perSec": [
+   405,
+   382,
+   458,
+   391,
+   448,
+   419,
+   410,
+   424,
+   440,
+   418,
+   377,
+   418,
+   398,
+   419,
+   375,
+   384,
+   374,
+   413,
+   408,
+   410,
+   419,
+   496,
+   407,
+   420,
+   400,
+   399,
+   438,
+   385,
+   366,
+   484
+  ],
+  "replies": 695,
+  "quotes": 0,
+  "del": 354
+ },
+ "day": [
+  {
+   "at": 1798666200000,
+   "all": 457,
+   "post": 64.66666666666667,
+   "like": 304,
+   "repost": 39,
+   "follow": 22.333333333333332,
+   "bytes": 279193.3333333333
+  },
+  {
+   "at": 1798669800000,
+   "all": 506.3333333333333,
+   "post": 65.66666666666667,
+   "like": 307,
+   "repost": 40.333333333333336,
+   "follow": 70.33333333333333,
+   "bytes": 306803.3333333333
+  },
+  {
+   "at": 1798673400000,
+   "all": 392.3333333333333,
+   "post": 58,
+   "like": 270,
+   "repost": 31.333333333333332,
+   "follow": 22.333333333333332,
+   "bytes": 250862.33333333334
+  },
+  {
+   "at": 1798677000000,
+   "all": 408.6666666666667,
+   "post": 50.666666666666664,
+   "like": 252.33333333333334,
+   "repost": 44.666666666666664,
+   "follow": 54.333333333333336,
+   "bytes": 291429.3333333333
+  },
+  {
+   "at": 1798680600000,
+   "all": 390.6666666666667,
+   "post": 53.333333333333336,
+   "like": 258,
+   "repost": 34.666666666666664,
+   "follow": 28.666666666666668,
+   "bytes": 231872.66666666666
+  },
+  {
+   "at": 1798684200000,
+   "all": 402,
+   "post": 48.333333333333336,
+   "like": 260,
+   "repost": 39.333333333333336,
+   "follow": 46.333333333333336,
+   "bytes": 239455
+  },
+  {
+   "at": 1798687800000,
+   "all": 369.3333333333333,
+   "post": 52.333333333333336,
+   "like": 241,
+   "repost": 35,
+   "follow": 34.666666666666664,
+   "bytes": 275978.3333333333
+  },
+  {
+   "at": 1798691400000,
+   "all": 316,
+   "post": 41.666666666666664,
+   "like": 209,
+   "repost": 32.666666666666664,
+   "follow": 21.666666666666668,
+   "bytes": 236218.66666666666
+  },
+  {
+   "at": 1798695000000,
+   "all": 301.3333333333333,
+   "post": 52.666666666666664,
+   "like": 195.33333333333334,
+   "repost": 26,
+   "follow": 22,
+   "bytes": 243105
+  },
+  {
+   "at": 1798698600000,
+   "all": 342,
+   "post": 36.666666666666664,
+   "like": 182.66666666666666,
+   "repost": 24,
+   "follow": 21.333333333333332,
+   "bytes": 208141
+  },
+  {
+   "at": 1798702200000,
+   "all": 324,
+   "post": 54,
+   "like": 175.33333333333334,
+   "repost": 25,
+   "follow": 22.666666666666668,
+   "bytes": 211159.33333333334
+  },
+  {
+   "at": 1798705800000,
+   "all": 290.3333333333333,
+   "post": 58.333333333333336,
+   "like": 169,
+   "repost": 20.666666666666668,
+   "follow": 28.666666666666668,
+   "bytes": 212834.66666666666
+  },
+  {
+   "at": 1798709400000,
+   "all": 293.6666666666667,
+   "post": 55.333333333333336,
+   "like": 180.66666666666666,
+   "repost": 23.333333333333332,
+   "follow": 25.666666666666668,
+   "bytes": 181072.66666666666
+  },
+  {
+   "at": 1798713000000,
+   "all": 297.3333333333333,
+   "post": 44,
+   "like": 186.66666666666666,
+   "repost": 23.333333333333332,
+   "follow": 25.333333333333332,
+   "bytes": 176857.66666666666
+  },
+  {
+   "at": 1798716600000,
+   "all": 327.3333333333333,
+   "post": 53,
+   "like": 202,
+   "repost": 27.333333333333332,
+   "follow": 33.666666666666664,
+   "bytes": 192351.66666666666
+  },
+  {
+   "at": 1798720200000,
+   "all": 388,
+   "post": 58.333333333333336,
+   "like": 235.33333333333334,
+   "repost": 36.333333333333336,
+   "follow": 30.666666666666668,
+   "bytes": 287216
+  },
+  {
+   "at": 1798723800000,
+   "all": 440,
+   "post": 70.66666666666667,
+   "like": 289.6666666666667,
+   "repost": 39.666666666666664,
+   "follow": 19.666666666666668,
+   "bytes": 263257.3333333333
+  },
+  {
+   "at": 1798727400000,
+   "all": 460,
+   "post": 74.33333333333333,
+   "like": 305.3333333333333,
+   "repost": 39.666666666666664,
+   "follow": 29.333333333333332,
+   "bytes": 277362
+  },
+  {
+   "at": 1798731000000,
+   "all": 521.3333333333334,
+   "post": 73,
+   "like": 349.6666666666667,
+   "repost": 53.666666666666664,
+   "follow": 24.333333333333332,
+   "bytes": 314831
+  },
+  {
+   "at": 1798734600000,
+   "all": 521.3333333333334,
+   "post": 85.66666666666667,
+   "like": 339,
+   "repost": 49,
+   "follow": 29,
+   "bytes": 319526
+  },
+  {
+   "at": 1798738200000,
+   "all": 504.3333333333333,
+   "post": 74,
+   "like": 340.3333333333333,
+   "repost": 43.666666666666664,
+   "follow": 32.333333333333336,
+   "bytes": 357618.6666666667
+  },
+  {
+   "at": 1798741800000,
+   "all": 466.3333333333333,
+   "post": 64.66666666666667,
+   "like": 311.3333333333333,
+   "repost": 46.333333333333336,
+   "follow": 28.333333333333332,
+   "bytes": 290619.6666666667
+  },
+  {
+   "at": 1798745400000,
+   "all": 464.6666666666667,
+   "post": 76,
+   "like": 300.6666666666667,
+   "repost": 47.333333333333336,
+   "follow": 25.333333333333332,
+   "bytes": 293919.3333333333
+  }
+ ],
+ "hosts": {
+  "status": {
+   "active": 2999,
+   "offline": 4645,
+   "idle": 367,
+   "banned": 99
+  },
+  "active": 2999,
+  "accounts": 49123257,
+  "bsky": 90,
+  "bskyAccounts": 48597611,
+  "top": [
+   [
+    "atproto.brid.gy",
+    73806
+   ],
+   [
+    "pds.wsocial.network",
+    63573
+   ],
+   [
+    "eurosky.social",
+    48232
+   ],
+   [
+    "blacksky.app",
+    45379
+   ],
+   [
+    "tdpl.io",
+    24856
+   ],
+   [
+    "knot1.tangled.sh",
+    24157
+   ],
+   [
+    "goodmkt.id",
+    19479
+   ],
+   [
+    "pds.1095.me",
+    16260
+   ]
+  ]
+ },
+ "plc10min": 1000,
+ "trends": [
+  {
+   "displayName": "Tesla reveals Optimus Gen 3 robots",
+   "description": "Debut video shows the humanoid robots playing soccer, carrying a couch, and picking groceries",
+   "startedAt": "2026-12-31T18:14:19.595409+00:00",
+   "postCount": 258,
+   "status": "trending",
+   "category": "science-tech",
+   "link": true,
+   "n": 5
+  },
+  {
+   "displayName": "Avengers: Doomsday in theaters",
+   "description": "Marvel Studios' Doctor Doom film is drawing reactions, including a new 4DX \"Doom Mode\" screening.",
+   "startedAt": "2026-12-31T14:24:19.925259+00:00",
+   "postCount": 155,
+   "status": "trending",
+   "category": "entertainment",
+   "link": true,
+   "n": 5
+  },
+  {
+   "displayName": "What book are you currently reading?",
+   "description": "Users share the novels, comics, and audiobooks they are working through right now.",
+   "startedAt": "2026-12-31T02:34:20.401399+00:00",
+   "postCount": 852,
+   "status": "trending",
+   "category": "culture",
+   "link": true,
+   "n": 5
+  },
+  {
+   "displayName": "Personal 2026 year in review",
+   "description": "Users share photo recaps, highlights, reading lists and memorable moments from the past twelve months.",
+   "startedAt": "2026-12-28T15:04:46.350619+00:00",
+   "postCount": 12738,
+   "status": "trending",
+   "category": "culture",
+   "link": true,
+   "n": 5
+  },
+  {
+   "displayName": "College football bowl season",
+   "description": "Nebraska, Florida, Penn State, Oregon and Auburn play in weekday postseason games across the country.",
+   "startedAt": "2026-12-30T16:34:20.689034+00:00",
+   "postCount": 421,
+   "status": "trending",
+   "category": "sports",
+   "link": true,
+   "n": 5
+  },
+  {
+   "displayName": "MeidasTouch video on Trump civil war remarks",
+   "description": "Ben Meiselas reports that Donald Trump and Stephen Miller discussed using NSPM-7 against critics.",
+   "startedAt": "2026-12-31T12:04:21.919665+00:00",
+   "postCount": 478,
+   "status": "saturating",
+   "category": "politics",
+   "link": true,
+   "n": 5
+  },
+  {
+   "displayName": "Will Stancil leaves Bluesky",
+   "description": "Commentator Will Stancil posts a Substack essay on leaving the left after his account ban.",
+   "startedAt": "2026-12-31T04:14:20.458515+00:00",
+   "postCount": 1211,
+   "status": "cooling",
+   "category": "politics",
+   "link": true,
+   "n": 5
+  },
+  {
+   "displayName": "Adult Harry Potter fandom",
+   "description": "Users argue over nostalgia for J.K. Rowling's books and recommend other childhood fantasy series.",
+   "startedAt": "2026-12-31T09:54:18.399038+00:00",
+   "postCount": 312,
+   "status": "cooling",
+   "category": "culture",
+   "link": true,
+   "n": 5
+  },
+  {
+   "displayName": "Trump signs Chinese car ban",
+   "description": "New law bars import, sale, and manufacturing of China-linked vehicles in the US until at least 2042.",
+   "startedAt": "2026-12-31T06:44:23.500455+00:00",
+   "postCount": 860,
+   "status": "cooling",
+   "category": "politics",
+   "link": true,
+   "n": 5
+  },
+  {
+   "displayName": "Krist Novoselic criticizes socialism",
+   "description": "The Nirvana bassist called today's democratic socialists a \"hipster thing\" in a new interview.",
+   "startedAt": "2026-12-31T16:54:20.432251+00:00",
+   "postCount": 175,
+   "status": "cooling",
+   "category": "politics",
+   "link": true,
+   "n": 5
+  },
+  {
+   "displayName": "World welcomes 2027",
+   "description": "Fireworks and drone shows light up Sydney, Auckland, Seoul, Hong Kong and other cities.",
+   "startedAt": "2026-12-30T13:04:28.739647+00:00",
+   "postCount": 7976,
+   "status": "cooling",
+   "category": "culture",
+   "link": true,
+   "n": 5
+  },
+  {
+   "displayName": "Report on Trump's Iran war",
+   "description": "Investigation says Pete Hegseth overruled Navy plans, leaving US troops and Gulf allies exposed.",
+   "startedAt": "2026-12-29T13:14:25.907560+00:00",
+   "postCount": 805,
+   "status": "cooling",
+   "category": "politics",
+   "link": true,
+   "n": 5
+  },
+  {
+   "displayName": "Trump says US \"hanging around\" Iran",
+   "description": "Donald Trump claims American forces aren't fighting and the conflict is in its \"final period.\"",
+   "startedAt": "2026-12-28T14:54:21.620921+00:00",
+   "postCount": 2514,
+   "status": "cooling",
+   "category": "politics",
+   "link": true,
+   "n": 5
+  },
+  {
+   "displayName": "C-SPAN callers criticize Trump",
+   "description": "Viral clips show call-in viewers attacking Donald Trump over a possible Cuba attack and Jeffrey Epstein.",
+   "startedAt": "2026-12-16T20:37:22.412521+00:00",
+   "postCount": 67610,
+   "status": "cooling",
+   "category": "politics",
+   "link": true,
+   "n": 5
+  },
+  {
+   "displayName": "Art vs. Artist 2026",
+   "description": "Users post monthly drawing recaps and self-portrait collages looking back on their year.",
+   "startedAt": "2026-12-24T11:44:20.139301+00:00",
+   "postCount": 6265,
+   "status": "cooling",
+   "category": "culture",
+   "link": true,
+   "n": 5
+  },
+  {
+   "displayName": "New Year's Eve party ideas",
+   "description": "Hourly countdown games, printable bingo, family activities and fireworks plans to celebrate until midnight.",
+   "startedAt": "2026-12-24T15:34:26.676082+00:00",
+   "postCount": 22927,
+   "status": "cooling",
+   "category": "culture",
+   "link": true,
+   "n": 5
+  },
+  {
+   "displayName": "Police warn about viral mog battles",
+   "description": "Hundreds of young men gather in Liverpool, Plymouth and Belfast to compete over their looks.",
+   "startedAt": "2026-12-31T08:34:20.644796+00:00",
+   "postCount": 496,
+   "status": "stale",
+   "category": "culture",
+   "link": true,
+   "n": 5
+  },
+  {
+   "displayName": "New Mexico report on Epstein ranch",
+   "description": "A 328-page state report says Trump's DOJ asked New Mexico in 2019 to stop interviewing Zorro Ranch witnesses.",
+   "startedAt": "2026-12-30T21:54:20.114818+00:00",
+   "postCount": 990,
+   "status": "stale",
+   "category": "politics",
+   "link": true,
+   "n": 5
+  },
+  {
+   "displayName": "Fetterman named to Foreign Relations Committee",
+   "description": "Senate Democrats draw criticism over the assignment; users cite John Fetterman's stances on Iran and Israel.",
+   "startedAt": "2026-12-29T17:44:20.710148+00:00",
+   "postCount": 8646,
+   "status": "stale",
+   "category": "politics",
+   "link": true,
+   "n": 5
+  },
+  {
+   "displayName": "Trump imposes tariff on copper imports",
+   "description": "A 15% levy on refined copper starts January 1 and rises to 30% later; copper prices jumped.",
+   "startedAt": "2026-12-31T04:14:20.458515+00:00",
+   "postCount": 370,
+   "status": "stale",
+   "category": "business",
+   "link": true,
+   "n": 5
+  },
+  {
+   "displayName": "Russia strikes Ukraine before truce",
+   "description": "Russian missiles and drones hit Kyiv and other cities hours before a New Year's ceasefire, causing blackouts.",
+   "startedAt": "2026-12-30T10:34:20.876161+00:00",
+   "postCount": 1483,
+   "status": "stale",
+   "category": "politics",
+   "link": true,
+   "n": 5
+  },
+  {
+   "displayName": "Panel votes on Trump's DC projects",
+   "description": "The National Capital Planning Commission meets on New Year's Eve before the new Congress convenes.",
+   "startedAt": "2026-12-31T11:54:19.885621+00:00",
+   "postCount": 193,
+   "status": "stale",
+   "category": "politics",
+   "link": true,
+   "n": 5
+  },
+  {
+   "displayName": "CIA doubts Cuban drone threat",
+   "description": "US officials say the CIA found Cuba's drones can't reach the US, contradicting Trump's case for strikes.",
+   "startedAt": "2026-12-31T07:14:23.899061+00:00",
+   "postCount": 314,
+   "status": "stale",
+   "category": "politics",
+   "link": true,
+   "n": 5
+  },
+  {
+   "displayName": "Congress presses DOJ on Epstein files",
+   "description": "Lawmakers demand the Justice Department release unredacted Epstein records under transparency law.",
+   "startedAt": "2026-12-29T17:14:26.199218+00:00",
+   "postCount": 1227,
+   "status": "stale",
+   "category": "politics",
+   "link": true,
+   "n": 5
+  },
+  {
+   "displayName": "Cold, wet New Year's Eve weather",
+   "description": "Rain, near-freezing temperatures and hilltop snow hit parts of the UK on December 31.",
+   "startedAt": "2026-12-31T09:04:22.147243+00:00",
+   "postCount": 572,
+   "status": "stale",
+   "category": "other",
+   "link": true,
+   "n": 5
+  }
+ ]
+}
