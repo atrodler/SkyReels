@@ -560,6 +560,8 @@
 
 /* Every thumbnail has a thin border that makes a dark picture stand out (owner 2026-12-26 on big screens, 2026-12-28 on phones). */
 .desk-tile::after { content: ''; position: absolute; inset: 0; z-index: 20; border: 1px solid rgb(255 255 255 / 0.07); border-radius: inherit; pointer-events: none; }
+/* Search's have their own border. */
+[data-search-tile]::after { display: none; }
 /* A grid's thumbnails while they load (hooks/useTileReveal.ts, owner 2026-12-31): grey boxes with a slow wave across them, only
  * the ones on screen; then each picture comes in from blurred to sharp over its box, which stays as bright as it was. */
 @keyframes tile-wave { 0%, 100% { opacity: 0.38; } 50% { opacity: 0.95; } }
@@ -730,11 +732,16 @@
   .desk-tile { opacity: 1; }
   .desk-tile:hover img:not(.scale-110) { transform: none; }
   .desk-tile [class*='drop-shadow'] { filter: none; text-shadow: 0 1px 3px rgb(0 0 0 / 0.8); }
-  /* Under the pointer: what the post says, on a shade from the bottom only (TileWords.tsx). With nothing to say, a lighter border. */
-  .desk-tile:hover:not(:has([data-tile-words]))::after { border-color: rgb(255 255 255 / 0.26); }
-  :is(.desk-tile, [data-search-tile]):hover :is(.tile-shade, .tile-words) { animation: tile-rest 200ms ease-out; }
-  :is(.desk-tile, [data-search-tile]):hover .tile-shade { display: block; }
-  :is(.desk-tile, [data-search-tile]):hover .tile-words { display: -webkit-box; }
+  /* Under the pointer: a shade from the bottom only and what the post says (TileWords.tsx); behind a warning, a lighter border. Never
+     while the tile is loading. What a text post's card has at its bottom, in black, turns white on the shade. */
+  [data-search-tile]:hover::after { display: block; }
+  .desk-tile:hover:not(:has(.tile-shade), [data-tile-state], [data-tile-late])::after { border-color: rgb(255 255 255 / 0.26); }
+  .desk-tile:hover:not([data-tile-state], [data-tile-late]) :is(.tile-shade, .tile-words) { animation: tile-rest 200ms ease-out; }
+  .desk-tile:hover:not([data-tile-state], [data-tile-late]) .tile-shade { display: block; }
+  .desk-tile:hover:not([data-tile-state], [data-tile-late]) .tile-words { display: -webkit-box; }
+  .desk-tile:hover:not([data-tile-state], [data-tile-late]):has(.tile-shade) .tile-ink { color: #fff; }
+  [data-tile-menu] { animation: tile-menu-in 170ms cubic-bezier(0.32, 0.72, 0, 1); }
+  [data-tile-menu][data-leaving] { animation: tile-menu-out 120ms ease-in forwards; pointer-events: none; }
   .desk-tile:has([data-tile-playing]) [data-play-sign] { opacity: 0; }
   [data-phone-pace] .duration-300 { transition-duration: 300ms; }
   [data-phone-pace] .duration-500 { transition-duration: 500ms; }
@@ -749,6 +756,8 @@
 @property --text-w { syntax: '<length>'; inherits: true; initial-value: 0px; }
 @property --text-h { syntax: '<length>'; inherits: true; initial-value: 0px; }
 @keyframes desk-in { from { opacity: 0.35; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes tile-menu-in { from { opacity: 0; transform: scale(0.9); } to { opacity: 1; transform: none; } }
+@keyframes tile-menu-out { to { opacity: 0; transform: scale(0.96); } }
 @keyframes desk-full { from { opacity: 0; } to { opacity: 1; } }
 
 /* The red dot of the bell and Trends' badge: three beats when they appear, then still. An endless one kept the screen working

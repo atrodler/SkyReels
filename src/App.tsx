@@ -111,7 +111,7 @@ const App: React.FC = () => {
         isCreateModalOpen, setCreateModalOpen,
         isCommentDrawerOpen, setCommentDrawerOpen,
         isShareDrawerOpen, setShareDrawerOpen,
-        isContextMenuOpen, setContextMenuOpen,
+        isContextMenuOpen, setContextMenuOpen, setPostMenuFromTile,
         isEditProfileOpen, setIsEditProfileOpen,
         isIdentityDetailsOpen, setIsIdentityDetailsOpen,
         isLinksDrawerOpen, setIsLinksDrawerOpen,
@@ -188,7 +188,7 @@ const App: React.FC = () => {
     useEffect(() => {
         const params = new URLSearchParams(window.location.search);
         const tab = params.get('tab');
-        if (tab === 'search') scrollToPage(TAB.SEARCH, true);
+        if (tab === 'search') { setShouldFocusSearch(true); scrollToPage(TAB.SEARCH, true); }
         else if (tab === 'activity') scrollToPage(TAB.ACTIVITY, true);
     }, []);
 
@@ -257,7 +257,7 @@ const App: React.FC = () => {
     const handleOpenNotifications = () => { setIsNotificationsOpen(true); if (!desktop) setIsPaused(true); };
     const handleOpenSettings = () => { setIsSettingsOpen(true); setIsMenuOpen(false); };
     const handleManageFeeds = () => { setIsManageFeedsOpen(true); setIsMenuOpen(false); setShowForYouMenu(false); };
-    const handleOpenSearch = () => { scrollToPage(1, true); setIsMenuOpen(false); };
+    const handleOpenSearch = () => { setShouldFocusSearch(true); scrollToPage(TAB.SEARCH, true); setIsMenuOpen(false); };
     // Whatever the card was opened from (notifications panel, comments, a post
     // open on the Profile page) makes way for the profile; back brings it all back.
     /** Before an action takes the user to another page (a full profile, a chat, a tag search):
@@ -299,7 +299,7 @@ const App: React.FC = () => {
     const handleSearchPosts = (query: string) => { setExternalSearchPosts(true); handleTagClick(query); };
     const handlePostWithText = (text: string) => { closeOverlays(); setComposerText(text); setCreateModalOpen(true); setIsPaused(true); };
     const handleQuoteClick = useCallback((post: Post) => { setQuotePost(post); setCreateModalOpen(true); setIsPaused(true); }, []);
-    const handleOpenContextMenu = (post: Post) => { drawerTriggerRef.current = document.activeElement as HTMLElement; setSelectedPost(post); setContextMenuOpen(true); setIsPaused(true); };
+    const handleOpenContextMenu = (post: Post, fromTile = false) => { drawerTriggerRef.current = document.activeElement as HTMLElement; setSelectedPost(post); setPostMenuFromTile(fromTile); setContextMenuOpen(true); setIsPaused(true); };
     const handleOpenIdentityDetails = (user: User) => { drawerTriggerRef.current = document.activeElement as HTMLElement; setIdentityUser(user); setIsIdentityDetailsOpen(true); setIsPaused(true); };
 
     const [libraryOpenId, setLibraryOpenId] = useState(0);
@@ -698,7 +698,7 @@ const App: React.FC = () => {
                     onAddress={(to) => { leaveFullScreen(); void openAddress(to); }}
                 /></Suspense>}
                 {desktop && zoomed && <Suspense fallback={null}><PhotoZoom photo={zoomed} /></Suspense>}
-                {desktop && tileMenu && <Suspense fallback={null}><TileMenu key={`${tileMenu.post.uri}:${tileMenu.x}:${tileMenu.y}`} {...tileMenu} /></Suspense>}
+                {desktop && tileMenu && <Suspense fallback={null}><TileMenu key={tileMenu.id} {...tileMenu} /></Suspense>}
                 {mini.video && <Suspense fallback={null}>
                     <MiniPlayer key={mini.video.post.uri} video={mini.video} isMuted={isGlobalMuted} onToggleMute={frame.toggleSound} waits={isAnyDrawerOpen} lifted={activeIndex === TAB.ACTIVITY} onClose={mini.close}
                         onBack={() => { const { post, from } = mini.video!; if (from === TAB.HOME) switchToPage(TAB.HOME, true); else handleOpenLibraryPost(post); }} />

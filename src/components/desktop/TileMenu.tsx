@@ -12,10 +12,15 @@ import { setTileMenu, type TileMenuAt } from '../../utils/tileMenu';
 
 interface Row { id: string; icon: IconType; label: string; keys?: string; run: () => void; on?: boolean; line?: boolean }
 
-/** The right button on a tile (big screens): the post's actions without opening it. Under the pointer, inside the window. */
+/** As long as `tile-menu-out` (index.css). */
+const CLOSE_MS = 120;
+
+/** The right button on a tile (big screens): the post's actions without opening it. Under the pointer, inside the window. While it
+ *  is open nothing else takes the mouse: a click anywhere outside only closes it (owner 2026-12-31). */
 const TileMenu: React.FC<TileMenuAt> = ({ post, x, y }) => {
     const box = useRef<HTMLDivElement>(null);
-    const [at, setAt] = useState<{ left: number; top: number } | null>(null);
+    const [at, setAt] = useState<{ left: number; top: number; transformOrigin: string } | null>(null);
+    const [leaving, setLeaving] = useState(false);
     const { toggleBookmark, isPostSaved, openPostMenu } = useAppActions();
     const { setShareTarget, setShareDrawerOpen, setIsPaused } = useStoreSetters();
     const queryClient = useQueryClient();
@@ -49,19 +54,20 @@ const TileMenu: React.FC<TileMenuAt> = ({ post, x, y }) => {
         { id: 'share', icon: Icons.Share, label: 'Share', keys: 'S', run: () => { setShareTarget({ type: 'POST', data: post }); setShareDrawerOpen(true); setIsPaused(true); } },
         { id: 'copy', icon: Icons.Link, label: 'Copy link', line: true, run: () => { navigator.clipboard.writeText(postLink(post)).then(() => notify('Link copied'), () => notify('Couldn\'t copy the link')); } },
         ...(!post.videoUrl && post.imageUrl ? [{ id: 'photo', icon: Icons.Download, label: 'Save photo', run: () => { void savePhoto(); } }] : []),
-        { id: 'more', icon: Icons.MoreHorizontal, label: 'More', keys: '.', line: true, run: () => openPostMenu(post) },
+        { id: 'more', icon: Icons.MoreHorizontal, label: 'More', keys: '.', line: true, run: () => openPostMenu(post, true) },
     ];
     const choose = (row: Row) => { setTileMenu(null); row.run(); };
     const now = useRef({ rows, choose });
     now.current = { rows, choose };
 
     useLayoutEffect(() => {
-        const r = box.current!.getBoundingClientRect();
-        setAt({ left: x + r.width + 8 > innerWidth ? x - r.width : x, top: Math.max(8, Math.min(y, innerHeight - r.height - 8)) });
+        // Its size without the opening animation's scale; it grows from the pointer.
+        const { offsetWidth: w, offsetHeight: h } = box.current!;
+        const left = x + w + 8 > innerWidth ? x - w : x, top = Math.max(8, Math.min(y, innerHeight - h - 8));
+        setAt({ left, top, transformOrigin: `${x - left}px ${y - top}px` });
     }, [x, y]);
     useEffect(() => {
-        const close = () => setTileMenu(null);
-        const outside = (e: Event) => { if (!box.current?.contains(e.target as Node)) close(); };
+        const close = () => setLeaving(true);
         const onKey = (e: KeyboardEvent) => {
             if (e.ctrlKey || e.metaKey || e.altKey) return;
             const buttons = [...box.current!.querySelectorAll('button')], here = buttons.indexOf(document.activeElement as HTMLButtonElement);
@@ -73,23 +79,26 @@ const TileMenu: React.FC<TileMenuAt> = ({ post, x, y }) => {
             else if (e.key === 'Enter' || e.key === ' ' || e.key === 'Tab') return;
             e.preventDefault(); e.stopImmediatePropagation();
         };
-        window.addEventListener('pointerdown', outside, true);
-        window.addEventListener('wheel', outside, { capture: true, passive: true });
         window.addEventListener('blur', close);
         window.addEventListener('resize', close);
         window.addEventListener('keydown', onKey, true);
         return () => {
-            window.removeEventListener('pointerdown', outside, true);
-            window.removeEventListener('wheel', outside, true);
             window.removeEventListener('blur', close);
             window.removeEventListener('resize', close);
             window.removeEventListener('keydown', onKey, true);
         };
     }, []);
+    useEffect(() => {
+        if (!leaving) return;
+        const t = setTimeout(() => setTileMenu(null), CLOSE_MS);
+        return () => clearTimeout(t);
+    }, [leaving]);
 
-    return (
+    return (<>
+        <div data-tile-menu-behind className={`fixed inset-0 z-[389] ${leaving ? 'pointer-events-none' : ''}`} onClick={() => setLeaving(true)} onWheel={() => setLeaving(true)}
+            onContextMenu={(e) => { e.preventDefault(); setLeaving(true); }} />
         <div ref={box} data-tile-menu role="menu" aria-label="Post" onContextMenu={(e) => e.preventDefault()}
-            className="fixed z-[390] w-[246px] p-[7px] rounded-[18px] bg-[#0d0d0f]/95 border border-white/15 shadow-[0_24px_70px_rgba(0,0,0,0.65)] text-white animate-fade-in"
+            className="fixed z-[390] w-[246px] p-[7px] rounded-[18px] bg-[#0d0d0f]/95 border border-white/15 shadow-[0_24px_70px_rgba(0,0,0,0.65)] text-white" data-leaving={leaving || undefined}
             style={at ?? { left: x, top: y, visibility: 'hidden' }}>
             {rows.map((row) => (
                 <React.Fragment key={row.id}>
@@ -103,6 +112,6 @@ const TileMenu: React.FC<TileMenuAt> = ({ post, x, y }) => {
                 </React.Fragment>
             ))}
         </div>
-    );
+    </>);
 };
 export default TileMenu;

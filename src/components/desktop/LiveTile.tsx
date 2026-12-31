@@ -41,7 +41,9 @@ const Live: React.FC<{ post: Post; words: boolean }> = ({ post, words }) => {
         const tile = mark.current?.closest<HTMLElement>('.desk-tile');
         if (!tile) return;
         let timer: ReturnType<typeof setTimeout>;
-        const enter = (e: PointerEvent) => { if (!plays || e.pointerType === 'touch') return; clearTimeout(timer); timer = setTimeout(() => setOn(true), WAIT_MS); };
+        // Not while the tile is still loading (hooks/useTileReveal.ts).
+        const play = () => { if (tile.matches('[data-tile-state], [data-tile-late]')) timer = setTimeout(play, WAIT_MS); else setOn(true); };
+        const enter = (e: PointerEvent) => { if (!plays || e.pointerType === 'touch') return; clearTimeout(timer); timer = setTimeout(play, WAIT_MS); };
         const leave = () => { clearTimeout(timer); setOn(false); };
         const menu = (e: MouseEvent) => { e.preventDefault(); e.stopPropagation(); setTileMenu({ post: now.current, x: e.clientX, y: e.clientY }); };
         // As with any link: Ctrl (or the wheel's button) opens it in a new tab.
@@ -67,7 +69,7 @@ const Live: React.FC<{ post: Post; words: boolean }> = ({ post, words }) => {
             tile.removeEventListener('mousedown', noScroll);
         };
     }, [plays]);
-    return <>{on && plays && <Playing src={post.videoUrl!} />}{words && <TileWords post={post} />}<span ref={mark} hidden /></>;
+    return <>{on && plays && <Playing src={post.videoUrl!} />}<TileWords post={post} words={words} /><span ref={mark} hidden /></>;
 };
 
 /** Big screens: a tile of any grid comes alive (owner 2026-12-27, idea 9). Its video plays under the mouse, the right button

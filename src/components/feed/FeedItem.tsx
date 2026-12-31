@@ -95,7 +95,7 @@ const FeedItem: React.FC<FeedItemProps> = ({
 }) => {
     const {
         setIsPaused, setIsUserPaused, setIsGlobalMuted, setIsFocusLocked, setIsFullScreenHeld, setIsScrubbing:
-        onScrubStateChange, setContextMenuOpen, setSelectedPost, setShareTarget, setShareDrawerOpen,
+        onScrubStateChange, setContextMenuOpen, setPostMenuFromTile, setSelectedPost, setShareTarget, setShareDrawerOpen,
         setCommentDrawerOpen
     } = useStoreSetters();
     const { isPaused, isGlobalMuted, isFocusLocked } = usePlayback();
@@ -122,6 +122,7 @@ const FeedItem: React.FC<FeedItemProps> = ({
     };
     const onContextMenuClick = (post: Post) => {
         setSelectedPost(post);
+        setPostMenuFromTile(false);
         setContextMenuOpen(true);
     };
     const isMuted = isGlobalMuted;

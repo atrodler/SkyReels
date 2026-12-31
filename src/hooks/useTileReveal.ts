@@ -125,9 +125,21 @@ const add = (el: HTMLElement) => {
     added.push(el);
 };
 
+/** A tile seen before whose picture has to come again: it is just there, but not under the pointer's shade until it has it. */
+const late = (el: HTMLElement) => {
+    const photo = el.querySelector<HTMLImageElement>('img[data-tile-photo]');
+    if (!photo || photo.complete) return undefined;
+    const done = () => el.removeAttribute('data-tile-late');
+    el.dataset.tileLate = '';
+    photo.addEventListener('load', done);
+    photo.addEventListener('error', done);
+    return () => { done(); photo.removeEventListener('load', done); photo.removeEventListener('error', done); };
+};
+
 /** Makes a tile (or a row) wait for its picture and come in with the others; the answer takes it back. */
 const reveal = (el: HTMLElement, id: string, row = false) => {
-    if (!el.parentElement || shown.has(id)) return undefined;
+    if (!el.parentElement) return undefined;
+    if (shown.has(id)) return row ? undefined : late(el);
     const t: Tile = { el, grid: el.parentElement!, id, visible: false, readyAt: null };
     const photo = el.querySelector<HTMLImageElement>(row ? 'img' : 'img[data-tile-photo]');
     const ready = () => { if (t.readyAt === null && byElement.get(el) === t) { t.readyAt = performance.now(); look(t.grid); } };

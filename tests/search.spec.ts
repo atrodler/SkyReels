@@ -316,3 +316,25 @@ test('a text post in the results grid is the paper card', async ({ page }) => {
   const quote = (await tile.locator('[data-text-tile] svg').first().boundingBox())!;
   expect(quote.y).toBeGreaterThanOrEqual(chip.y + chip.height);
 });
+
+// Owner 2026-12-31: "debería cargar directamente la página de búsqueda".
+test('Search in the menu opens the search itself, not Discover\'s tabs', async ({ page }) => {
+  await mockBluesky(page);
+  await page.goto('/');
+  await expect(page.getByText('A portrait photo with a caption').first()).toBeVisible();
+  const fromMenu = async () => {
+    await page.getByRole('button', { name: 'Open menu' }).first().click();
+    await page.getByText('Search', { exact: true }).filter({ visible: true }).first().click();
+  };
+  await fromMenu();
+  await expect(box(page)).toBeInViewport();
+  await expect(box(page)).toBeFocused();
+  await expect(page.locator('[data-search-panel]')).toBeInViewport();
+  // Also with a post open in Explore.
+  await page.getByRole('button', { name: 'Close search' }).click();
+  await page.locator('.desk-tile').filter({ visible: true }).first().click();
+  await expect(page.getByRole('button', { name: 'Open menu' }).first()).toBeVisible();
+  await fromMenu();
+  await expect(box(page)).toBeInViewport();
+  await expect(box(page)).toBeFocused();
+});

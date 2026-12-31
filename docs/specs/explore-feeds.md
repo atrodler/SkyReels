@@ -137,6 +137,7 @@ What the automated tests check for this part of the app, one line per test (`tes
 - Round 6: filters centred with Top / Latest left and the grid switch right; tiles and cards less flat
 - Swipes move between the filters; @handles are blue (not on grid tiles)
 - A text post in the results grid is the paper card
+- Search in the menu opens the search itself, not Discover's tabs (also with a post open there)
 
 **`trends.spec.ts`**
 

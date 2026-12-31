@@ -30,6 +30,8 @@ interface ContextMenuDrawerProps {
     isSaved?: boolean;
     /** Resolves to whether saving / unsaving worked. */
     onToggleSave?: () => Promise<boolean> | void;
+    /** Opened from a thumbnail (its right-button menu, "More"): the post isn't playing, so no playback controls (owner 2026-12-31). */
+    withoutPlayback?: boolean;
 }
 
 // -- Pieces of the menu ----------------------------------------------------------
@@ -196,7 +198,7 @@ const AUDIENCE_TO_GATE: Record<ReplyAudience, 'everybody' | 'followers' | 'follo
     everybody: 'everybody', followers: 'followers', following: 'following', mentioned: 'mentions', nobody: 'nobody',
 };
 
-const ContextMenuDrawer: React.FC<ContextMenuDrawerProps> = ({ isOpen, onClose, post, onPostHidden, isSaved, onToggleSave }) => {
+const ContextMenuDrawer: React.FC<ContextMenuDrawerProps> = ({ isOpen, onClose, post, onPostHidden, isSaved, onToggleSave, withoutPlayback }) => {
     const [isRendered, setIsRendered] = useState(false);
     const [isAnimating, setIsAnimating] = useState(false);
     /** "Show more / less like this": only a happy or sad face, at the top. */
@@ -483,7 +485,7 @@ const ContextMenuDrawer: React.FC<ContextMenuDrawerProps> = ({ isOpen, onClose, 
                         <QuickTile icon={Icons.EyeOff} label="Hide" onClick={handleHide} />
                     </div>
 
-                    <PlaybackControls kind={postKind} onFullScreen={handleFullScreen} />
+                    {!withoutPlayback && <PlaybackControls kind={postKind} onFullScreen={handleFullScreen} />}
 
                     {isOwnPost ? (
                         <>

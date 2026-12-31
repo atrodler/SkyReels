@@ -606,9 +606,12 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
         if (isSearchMode && inputRef.current) setTimeout(() => inputRef.current?.focus(), 100);
     }, [isSearchMode]);
 
-    useEffect(() => {
+    // Before it is drawn: opened from the menu, Discover's tabs aren't seen first. A post open here makes way.
+    React.useLayoutEffect(() => {
         if (shouldFocusSearch) {
             setIsSearchMode(true);
+            setSelectedSearchPost(null);
+            setSelectedExploreIndex(null);
             onSearchFocusHandled?.();
         }
     }, [shouldFocusSearch, onSearchFocusHandled]);

@@ -1,6 +1,5 @@
 import { revealRow } from '../../hooks/useTileReveal';
-import { TileWords } from '../desktop/TileWords';
-import { useBigScreen } from '../../utils/desktop';
+import { LiveTile } from '../desktop/LiveTile';
 import { useTileReveal } from '../../hooks/useTileReveal';
 import { isAutomated, tickOf, type Tick } from '../../utils/verification';
 import { avatarOr } from '../../utils/defaultAvatar';
@@ -330,20 +329,19 @@ const Chip: React.FC<{ children: React.ReactNode; className?: string }> = ({ chi
 );
 export const PostTile: React.FC<{ post: Post; onOpen: () => void; blurred?: boolean }> = ({ post, onOpen, blurred }) => {
     const ref = useTileReveal<HTMLDivElement>(post.uri);
-    const bigScreen = useBigScreen();
     const [broken, setBroken] = useState(false);
     const pic = post.thumbUrl || post.imageUrl;
     const count = post.images?.length ?? 0;
     const showPic = !!pic && !broken;
     const kind = post.videoUrl ? 'video' : !showPic ? 'text' : count > 1 ? 'photos' : 'photo';
     return (
-        <div ref={ref} data-search-tile onClick={onOpen} className="relative aspect-[3/4] rounded-lg overflow-hidden border border-white/5 bg-zinc-900 cursor-pointer active:scale-[0.98] transition-transform">
+        <div ref={ref} data-search-tile onClick={onOpen} className="relative desk-tile aspect-[3/4] rounded-lg overflow-hidden border border-white/5 bg-zinc-900 cursor-pointer active:scale-[0.98] transition-transform">
             {showPic
                 ? <img src={pic} data-tile-photo alt="" onError={() => setBroken(true)} className={`w-full h-full object-cover ${blurred ? 'blur-md scale-110' : ''}`} />
                 : <AuthorPaperText text={post.text || ''} author={post.author} under />}
             {showPic && <span className="absolute inset-x-0 top-0 h-6 bg-gradient-to-b from-black/35 to-transparent pointer-events-none" />}
             {showPic && <span className="absolute inset-x-0 bottom-0 h-7 bg-gradient-to-t from-black/45 to-transparent pointer-events-none" />}
-            {bigScreen && showPic && !blurred && <TileWords post={post} />}
+            <LiveTile post={post} words={showPic} />
             <span data-tile-kind={kind} className="absolute top-[3px] left-[3px] flex pointer-events-none">
                 <Chip>
                     {kind === 'video' ? <Icons.Play size={7} strokeWidth={3} className="fill-white" />
@@ -352,7 +350,7 @@ export const PostTile: React.FC<{ post: Post; onOpen: () => void; blurred?: bool
                         : <Icons.Image size={8} strokeWidth={2.5} />}
                 </Chip>
             </span>
-            <span className="absolute top-[3px] right-[3px] max-w-[calc(100%-30px)] flex pointer-events-none"><Chip className="min-w-0"><span data-tile-date className="truncate">{dayAndAgo(post.createdAt)}</span></Chip></span>
+            <span data-play-sign className="absolute top-[3px] right-[3px] max-w-[calc(100%-30px)] flex pointer-events-none"><Chip className="min-w-0"><span data-tile-date className="truncate">{dayAndAgo(post.createdAt)}</span></Chip></span>
             <span data-tile-author className="absolute bottom-[3px] left-[3px] right-[3px] flex pointer-events-none">
                 <AuthorPill avatar={post.author.avatarUrl} handle={post.author.handle} dark tiny />
             </span>

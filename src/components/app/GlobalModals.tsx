@@ -36,7 +36,7 @@ const GlobalModals: React.FC = () => {
        setShareTarget, setComposerText
    } = useStoreSetters();
    const {
-       viewingUser, isContextMenuOpen, selectedPost, isProfileMenuOpen, profileMenuUser, isEditProfileOpen,
+       viewingUser, isContextMenuOpen, isPostMenuFromTile, selectedPost, isProfileMenuOpen, profileMenuUser, isEditProfileOpen,
        isIdentityDetailsOpen, identityUser, isLinksDrawerOpen, activeLinksUser, isManageFeedsOpen,
        isSettingsOpen, isLibraryDrawerOpen, isCreateModalOpen, quotePost, composerText, isCommentDrawerOpen,
        isShareDrawerOpen, shareTarget, profileUser
@@ -90,6 +90,7 @@ const GlobalModals: React.FC = () => {
          />
          <ContextMenuDrawer
             isOpen={isContextMenuOpen}
+            withoutPlayback={isPostMenuFromTile}
             onClose={() => commonClose(setContextMenuOpen)}
             post={selectedPost}
             onPostHidden={actions.hidePost}

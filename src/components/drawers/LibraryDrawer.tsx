@@ -199,7 +199,7 @@ const Tile: React.FC<{ post: Post; manage: boolean; selected: boolean; onClick: 
             ) : (
                 // The profile grid's paper card (owner 2026-12-18), the author at the bottom like on a picture.
                 <AuthorPaperText text={post.text} author={post.author}>
-                    <span className="mt-auto pt-1 flex items-center gap-1 text-[9px] font-bold text-[#141414]/70 truncate"><Avatar src={post.author.avatarUrl} size={12} />{first}</span>
+                    <span className="tile-ink relative z-[11] mt-auto pt-1 flex items-center gap-1 text-[9px] font-bold text-[#141414]/70 truncate"><Avatar src={post.author.avatarUrl} size={12} />{first}</span>
                 </AuthorPaperText>
             )}
             {!media && !manage && <LiveTile post={post} />}

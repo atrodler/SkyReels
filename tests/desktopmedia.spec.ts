@@ -195,3 +195,103 @@ test('the right button on a tile: the post\'s actions, without opening it', asyn
   await expect(page.locator('[data-tile-menu]')).toHaveCount(0);
   await expect(page.locator('[role="dialog"]').filter({ visible: true }).first()).toBeVisible();
 });
+
+// Owner 2026-12-31, six points about the thumbnails.
+const picture = (id: string) => ({ $type: 'app.bsky.embed.images#view', images: [{ thumb: `https://img.mock.test/${id}.svg`, fullsize: `https://img.mock.test/${id}.svg`, alt: '', aspectRatio: { width: 1080, height: 1350 } }] });
+const three = () => [mockPost('t1', BOB, 'Words of a picture.', picture('portrait')), mockPost('t2', BOB, 'Only words here, no picture at all.', undefined, 30), mockPost('t3', BOB, 'The third one.', picture('landscape'), 60)];
+const profileWith = async (page: Page) => {
+  await withVideo(page, () => page.route(/app\.bsky\.feed\.getAuthorFeed/, (r) => r.fulfill(reply({ feed: three().map((post) => ({ post })) }))));
+  await row(page, 'profile').click();
+  await mini(page).getByRole('button', { name: 'Close the video' }).click();
+  await expect(page.locator('[data-profile-tile]')).toHaveCount(3);
+};
+const still = (page: Page, tiles: string) => expect(page.locator(`${tiles}[data-tile-state]`)).toHaveCount(0);
+
+test('a text post\'s tile has the shade under the mouse too, without its words again', async ({ page }) => {
+  await profileWith(page);
+  await still(page, '[data-profile-tile]');
+  const tile = page.locator('[data-profile-tile]').nth(1);
+  await expect(tile.locator('.tile-shade')).toBeHidden();
+  await tile.hover();
+  await expect(tile.locator('.tile-shade')).toBeVisible();
+  await expect(tile.locator('.tile-words')).toHaveCount(0);
+  await expect(tile.locator('.tile-ink')).toHaveCSS('color', 'rgb(255, 255, 255)');
+});
+
+test('while a tile\'s menu is open, a click elsewhere only closes it', async ({ page }) => {
+  await profileWith(page);
+  await still(page, '[data-profile-tile]');
+  const tiles = page.locator('[data-profile-tile]'), menu = page.locator('[data-tile-menu]');
+  const at = async (n: number) => { const b = (await tiles.nth(n).boundingBox())!; return [b.x + 12, b.y + 40] as const; };
+  await tiles.nth(2).click({ button: 'right' });
+  await expect(menu).toBeVisible();
+  await page.mouse.click(...await at(0));
+  await expect(menu).toHaveCount(0);
+  await expect(tiles).toHaveCount(3);
+  await expect(page.locator('[data-post-stage] [data-active]').filter({ visible: true })).toHaveCount(0);
+  // The app's menu neither, nor another tile's right button.
+  await tiles.nth(2).click({ button: 'right' });
+  await expect(menu).toBeVisible();
+  const home = (await row(page, 'home').boundingBox())!;
+  await page.mouse.click(home.x + 20, home.y + 10);
+  await expect(menu).toHaveCount(0);
+  await expect(row(page, 'profile')).toHaveAttribute('aria-current', 'page');
+  await tiles.nth(2).click({ button: 'right' });
+  await expect(menu).toBeVisible();
+  await page.mouse.click(...await at(0), { button: 'right' });
+  await expect(menu).toHaveCount(0);
+  // Closed, everything answers again.
+  await tiles.nth(0).click();
+  await expect(page.locator('[data-post-stage] [data-active]').filter({ visible: true })).not.toHaveCount(0);
+});
+
+test('More in a tile\'s menu: the post\'s menu without the playback controls', async ({ page }) => {
+  await profileWith(page);
+  const menu = page.getByRole('dialog', { name: 'Post options' });
+  await page.locator('[data-profile-tile]').first().click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'More' }).click();
+  await expect(menu.getByText('Copy text')).toBeVisible();
+  await expect(menu.getByText('Mute this thread')).toBeVisible();
+  await expect(menu.getByText('Full screen', { exact: true })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(menu).toHaveCount(0);
+  // The post's own three dots still have them.
+  await page.locator('[data-profile-tile]').first().click();
+  await expect(card(page).getByText('Words of a picture.')).toBeVisible();
+  await page.keyboard.press('.');
+  await expect(menu.getByText('Full screen', { exact: true })).toBeVisible();
+});
+
+test('Search\'s gallery has the tile\'s menu', async ({ page }) => {
+  await withVideo(page, () => page.route(/app\.bsky\.feed\.searchPosts/, (r) => r.fulfill(reply({ posts: three() }))));
+  await row(page, 'search').click();
+  await page.getByRole('textbox', { name: 'Search' }).fill('words');
+  await page.keyboard.press('Enter');
+  await page.getByRole('radio', { name: 'Posts' }).click();
+  if (await page.getByRole('button', { name: 'Show as grid' }).isVisible()) await page.getByRole('button', { name: 'Show as grid' }).click();
+  const tiles = page.locator('[data-search-tile]');
+  await expect(tiles).toHaveCount(3);
+  await still(page, '[data-search-tile]');
+  await tiles.first().hover();
+  await expect(tiles.first().locator('.tile-words')).toBeVisible();
+  await tiles.nth(1).click({ button: 'right' });
+  await expect(page.locator('[data-tile-menu]').getByRole('menuitem', { name: 'Like' })).toBeVisible();
+});
+
+test('a tile still loading shows no shade nor words under the mouse; they come once it is there', async ({ page }) => {
+  let go = () => {};
+  const held = new Promise<void>((r) => { go = r; });
+  await page.route(/img\.mock\.test\/landscape\.svg/, async (r) => { await held; await r.fallback(); });
+  await withVideo(page, () => page.route(/app\.bsky\.feed\.getAuthorFeed/, (r) => r.fulfill(reply({ feed: three().map((post) => ({ post })) }))));
+  await page.route(/img\.mock\.test\/landscape\.svg/, async (r) => { await held; await r.fallback(); });
+  await row(page, 'profile').click();
+  const tile = page.locator('[data-profile-tile]').nth(2);
+  await expect(tile).toHaveAttribute('data-tile-state', 'wait');
+  await tile.hover();
+  await page.waitForTimeout(300);
+  await expect(tile.locator('.tile-shade')).toBeHidden();
+  await expect(tile.locator('.tile-words')).toBeHidden();
+  go();
+  await expect(tile.locator('.tile-words')).toBeVisible();
+  await expect(tile).not.toHaveAttribute('data-tile-state');
+});

@@ -124,7 +124,7 @@ const PostTile: React.FC<{ post: Post; reposts: boolean; showsViews: boolean; ac
                 </span>
             ) : null}
             <div className="absolute bottom-2 left-2 right-1.5 flex flex-wrap-reverse items-end gap-y-1 gap-x-1 pointer-events-none">
-            <div className={`flex items-center gap-1 ${post.imageUrl || post.contentWarning ? 'text-white' : 'text-black/70'}`}>
+            <div className={`flex items-center gap-1 ${post.imageUrl || post.contentWarning ? 'text-white' : 'tile-ink text-black/70'}`}>
                 {reposts ? <Icons.Repeat2 size={11} /> : <Icons.Heart size={10} strokeWidth={2.75} />}
                 <span className={`text-[10px] font-bold ${post.imageUrl ? 'drop-shadow-md' : ''}`}>{reposts ? (post.sharesCount ?? 0) : showsViews && hasViews(post) ? compactNumber(post.likesCount) : post.likesCount}</span>
                 {/* My posts' views (owner 2026-12-26, design "F"); a post without the number stays as it was. */}

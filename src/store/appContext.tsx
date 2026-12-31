@@ -43,8 +43,8 @@ export interface AppActions {
     openListInfo: (list: LibraryList) => void;
     /** The feed details drawer's creator → their card. */
     openFeedCreator: (actor: string) => void;
-    /** A post's ⋯ menu (ContextMenuDrawer). */
-    openPostMenu: (post: Post) => void;
+    /** A post's ⋯ menu (ContextMenuDrawer). `fromTile`: from its thumbnail, without the playback controls. */
+    openPostMenu: (post: Post, fromTile?: boolean) => void;
     hidePost: (postId: string) => void;
     toggleBookmark: (post: Post) => Promise<boolean>;
     isPostSaved: (post: Post) => boolean;
