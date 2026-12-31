@@ -387,21 +387,22 @@ test('coming back from a settings page keeps the list where it was', async ({ pa
   const scroller = settings(page).locator('.overflow-y-auto').first();
   await row(page, 'Moderation Lists').scrollIntoViewIfNeeded();
   await scroller.evaluate((el) => { el.scrollTop += 120; });
-  const before = await scroller.evaluate((el) => el.scrollTop);
-  expect(before).toBeGreaterThan(200);
+  expect(await scroller.evaluate((el) => el.scrollTop)).toBeGreaterThan(200);
+  // Where the list is at each tap (Playwright may move it a little before tapping).
+  await scroller.evaluate((el) => el.addEventListener('click', () => { el.dataset.tappedAt = String(el.scrollTop); }, true));
+  const away = () => scroller.evaluate((el) => Math.abs(el.scrollTop - Number(el.dataset.tappedAt)));
 
   await row(page, 'Moderation Lists').click();
   await expect(settings(page).getByRole('heading', { name: 'Moderation Lists' })).toBeVisible();
   await expect.poll(() => scroller.evaluate((el) => el.scrollTop)).toBe(0);
   await page.goBack();
   await expect(settings(page).getByRole('heading', { name: 'Settings' })).toBeVisible();
-  await expect.poll(async () => Math.abs((await scroller.evaluate((el) => el.scrollTop)) - before)).toBeLessThanOrEqual(1);
+  await expect.poll(away).toBeLessThanOrEqual(1);
 
   // Same with the arrow in the header.
   await row(page, 'Muted Accounts').click();
-  const now = before;
   await page.getByRole('button', { name: 'Back to settings' }).click();
-  await expect.poll(async () => Math.abs((await scroller.evaluate((el) => el.scrollTop)) - now)).toBeLessThanOrEqual(1);
+  await expect.poll(away).toBeLessThanOrEqual(1);
 });
 
 const postMenu = (page: Page) => page.getByRole('dialog', { name: 'Post options' });

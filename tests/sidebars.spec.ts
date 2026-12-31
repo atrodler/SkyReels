@@ -251,7 +251,7 @@ test('Discover and Search share a column: another row changes its tab, Search wr
   await openApp(page);
   await move(page, 'explore');
   await row(page, 'trends').click();
-  await expect(column(page, 'discover').getByText('Trending Topics')).toBeInViewport();
+  await expect(column(page, 'discover').locator('[data-trends]')).toBeInViewport();
   await row(page, 'search').click();
   const box = column(page, 'discover').getByRole('textbox', { name: 'Search' });
   await expect(box).toBeFocused();

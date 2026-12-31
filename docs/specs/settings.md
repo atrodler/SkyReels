@@ -17,7 +17,16 @@ Everything in `src/components/settings/SettingsDrawer.tsx` really works; nothing
 
 **Every option AT Protocol / Bluesky offers must be in Settings.** When `@atproto/api` adds a preference, notification kind or setting record, add it. Besides actor prefs/notification filters/chat declaration it covers: chat alerts (`chat.bsky.notification` chat/chatRequest), push toggles per kind (Push Notifications page; SkyReels itself has no push yet), who can subscribe to your posts (`app.bsky.notification.declaration` record) and your post subscriptions, moderation services (labelers: add by handle, per-label settings, `applyLabelers` sends their DIDs in `atproto-accept-labelers`), muted/blocked accounts, moderation lists, hide-from-logged-out (`!no-unauthenticated` self-label on the profile record), replies by like count, live events, interests, birthday, email two-factor and data export (`com.atproto.sync.getRepo`).
 
-**Network Status** (owner 2026-12-31, phones and big screens; section Network, before Advanced; `src/components/settings/NetworkPage.tsx`, `src/hooks/useNetworkPulse.ts`, `src/services/networkPulse.ts`): the network's numbers, at the top of Trends before. **Nothing of it is loaded or asked until the page is opened** (its code comes then too) and leaving stops and frees everything. Read once on opening, then nothing moves: "now" listens to the live stream for 3 s (~1 MB) and closes it; the last 24 h are one second per hour of Jetstream's replay, kept on the device (`skyreels_network_day`, ~5 MB the first time, then only the new hours); servers and accounts from the relay's `listHosts` (kept 6 h); latency to your server. Only real numbers. **For now it is the card Trends had**: the page's own design is being chosen in `docs/history/design/network-status/` (rounds `status-1` to `status-4`; the owner wants everything visible and nothing twice, the last hour chosen at first, an hour's column tappable, no charts that keep moving).
+**Network Status** (owner 2026-12-31, phones and big screens; section Network, before Advanced; design "4B", `docs/history/design/network-status/status-4.png`; `src/components/settings/NetworkPage.tsx`, `src/hooks/useNetworkPulse.ts`, `src/services/networkPulse.ts`): how the network has been in the last 24 hours. Owner's rules: only real numbers, **each thing said once but nothing left out** ("condensar información no es quitar"), no charts that keep moving.
+
+- **Nothing is loaded or asked until the page is opened** (its code comes then too); leaving stops what is being read (`AbortSignal`) and frees everything. Read once, then still: "Read at 5:45 PM" with a button to read again.
+- **Top line:** a service that doesn't answer, else an open problem or what Bluesky's status page says, else "Everything is working".
+- **The day:** a column per hour made of likes, posts, reposts, follows and the rest. **The last hour is chosen at first**; a tap or a finger along the chart chooses another: its actions per second, vs yesterday at this moment (the last hour) or vs now (the others), and its kinds. "Last 24 hours" is **estimated** from the seconds read (it says so) and shows once 20 hours are there. Under the columns, the hours with a problem in amber.
+- **Services:** your server, AppView, relay, `plc.directory`, Jetstream: a line up to how long each took to answer (amber over 1.5 s, "No answer" in red).
+- **Problems:** a square per day of the last 14, with how many problems touched it, and all of them with their length; from `status.bsky.app` (`history.rss`), planned works left out.
+- **Biggest independent servers** (relay's `listHosts`, not `bsky.network` / `bsky.social`; kept 6 h), **what people posted** and **in which language** (as the posts say).
+- **What it reads:** 1 s per hour of Jetstream's replay, kept on the device (`skyreels_network_hours`; ~6 MB the first time, then only new hours) + 3 s of now and 3 s of yesterday (~1.5 MB) each time.
+- **Big screens:** the window of Settings is wider (940 px) on this page only, in two columns; as a side column it is the phone's.
 
 **Removed** (owner 2026-12-20): Demo Messages (Advanced), Show Swipe Tutorial Again, and the Show Adult Content switch of Privacy & Safety — adult content is set only in **Content Filters**, where it already was.
 
@@ -119,5 +128,7 @@ What the automated tests check for this part of the app, one line per test (`tes
 - App password: what it can't do is greyed with an arrow and opens bsky.app
 - An app password allowed to read messages keeps the chat settings
 - Network Status is in Settings: real numbers, asked only when it is opened (`trends.spec.ts`)
+- Network Status: leaving stops what is being read, and a service that does not answer is said (`trends.spec.ts`)
+- Network Status on a big screen: two columns in a wider window (`trends.spec.ts`)
 
 <!-- behaviour-checklist:end -->

@@ -1,138 +1,241 @@
-import React, { useMemo } from 'react';
-import { Icons, type IconType } from '../../constants';
-import { compactNumber, type NetworkSample } from '../../services/networkPulse';
+import React, { useState } from 'react';
+import { Icons, type IconName } from '../../constants';
+import { compactNumber, HOUR, type NetworkHosts, type NetworkProblem, type NetworkSample, type PostKind, type ServiceAnswer, type ServiceId } from '../../services/networkPulse';
 import { useNetworkPulse } from '../../hooks/useNetworkPulse';
 
 /*
- * Settings → Network Status (owner 2026-12-31; at the top of Trends before): real numbers only, read when the page opens. Its code
- * comes then too, and nothing of it is left on leaving. Still the card Trends had: its own design is being chosen
- * (docs/history/design/network-status/).
+ * Settings → Network Status, design "4B" (owner 2026-12-31, docs/history/design/network-status/status-4.png): how the network has been
+ * in the last 24 hours, each thing said once. Its code comes when the page opens and nothing of it is left on leaving.
  */
 
-const W = 340;
-const H = 92;
+const GOOD = '#22a55a', WARN = '#e0a106', BAD = '#f87171', NONE = 'rgb(255 255 255 / 0.12)';
+const KINDS = [['Likes', 'like', '#3987e5'], ['Posts', 'post', '#d95926'], ['Reposts', 'repost', '#199e70'], ['Follows', 'follow', '#c98500']] as const;
+const DAY = 24 * HOUR;
 
-/** The last 24 h as an area chart: one point per hour, "now" at the right end, the peak marked. */
-const DayChart: React.FC<{ samples: NetworkSample[]; nowRate: number | null }> = ({ samples, nowRate }) => {
-    const points = useMemo(() => {
-        const values = samples.map(s => s.all);
-        if (nowRate !== null && samples.length) values.push(nowRate);
-        return values;
-    }, [samples, nowRate]);
-    if (points.length < 2) {
-        return (
-            <div data-network-chart="loading" className="h-[108px] flex items-center justify-center gap-2 text-[10px] font-bold uppercase tracking-[0.15em] text-zinc-600">
-                <Icons.Loader2 size={13} className="animate-spin text-blue-500" /> Reading the last 24 h
-            </div>
-        );
-    }
-    const max = Math.max(...points) * 1.08;
-    // The chart always spans 24 h: hours not read yet leave a gap on the left.
-    const slots = 25;
-    const offset = slots - points.length;
-    const xy = points.map((v, i) => [((i + offset) * W) / (slots - 1), H - (v / max) * H] as const);
-    const line = xy.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
-    const area = `${line} L${W},${H} L${xy[0][0].toFixed(1)},${H} Z`;
-    const peakIndex = points.indexOf(Math.max(...points));
-    const [px, py] = xy[peakIndex];
-    const [lx, ly] = xy[xy.length - 1];
+const hourName = (at: number) => new Date(at).toLocaleTimeString('en', { hour: 'numeric' });
+const dateName = (at: number) => new Date(at).toLocaleDateString('en', { month: 'short', day: 'numeric' });
+const lasted = (ms: number) => {
+    const minutes = Math.round(ms / 60e3), days = Math.floor(minutes / 1440), hours = Math.floor(minutes / 60) % 24;
+    return [days && `${days} d`, hours && `${hours} h`, (minutes % 60 || minutes < 60) && `${minutes % 60} min`].filter(Boolean).join(' ');
+};
+const during = (problems: NetworkProblem[], from: number, to: number) => problems.filter((p) => p.from < to && (p.to ?? Infinity) > from);
+const change = (value: number, than: number) => { const p = Math.round(100 * (value / than - 1)); return `${p > 0 ? '+' : ''}${p}%`; };
+
+const Card: React.FC<{ title?: string; note?: string; name: string; order: string; children: React.ReactNode }> = ({ title, note, name, order, children }) => (
+    <section data-network={name} className={`${order} rounded-[18px] border border-white/[0.08] bg-white/[0.045] p-3.5`}>
+        {title && <div className="flex items-baseline justify-between gap-2 mb-2.5"><h3 className="text-[13.5px] font-bold text-white">{title}</h3>{note && <span className="text-[11.5px] text-zinc-500">{note}</span>}</div>}
+        {children}
+    </section>
+);
+const Waiting: React.FC<{ failed?: boolean }> = ({ failed }) => (
+    <div className="h-16 flex items-center justify-center text-[12px] text-zinc-500">{failed ? 'Can’t be read right now' : <Icons.Loader2 aria-label="Reading" size={16} className="animate-spin" />}</div>
+);
+
+/** The last 24 h, a column per hour made of what was done; a tap (or a finger along it) chooses the hour. Under it, that hour's service. */
+const HoursChart: React.FC<{ day: NetworkSample[]; chosen: number; onChoose: (at: number) => void; hours: number[]; problems: NetworkProblem[] | null }> = ({ day, chosen, onChoose, hours, problems }) => {
+    const top = Math.max(1, ...day.map((s) => s.all)) * 1.05;
+    const step = [2, 5, 10, 20, 50, 100, 200, 500, 1000].find((s) => top / s < 4) ?? 2000;
+    const lines = Array.from({ length: Math.floor(top / step) }, (_, i) => (i + 1) * step);
+    const slide = (e: React.PointerEvent<HTMLDivElement>) => {
+        if (e.type === 'pointermove' && !e.buttons) return;
+        const box = e.currentTarget.getBoundingClientRect(), at = hours[Math.min(23, Math.max(0, Math.floor((e.clientX - box.left) / box.width * 24)))];
+        if (at !== chosen && day.some((s) => s.at === at)) onChoose(at);
+    };
     return (
-        <svg data-network-chart={points.length} viewBox={`0 0 ${W} ${H + 16}`} className="block w-full overflow-visible" aria-label="Actions per second over the last 24 hours">
-            <defs>
-                <linearGradient id="network-day" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0" stopColor="#60a5fa" stopOpacity=".35" />
-                    <stop offset="1" stopColor="#60a5fa" stopOpacity="0" />
-                </linearGradient>
-            </defs>
-            {[0.25, 0.5, 0.75].map(f => <line key={f} x1="0" x2={W} y1={H * f} y2={H * f} stroke="rgba(255,255,255,.05)" strokeDasharray="2 4" />)}
-            <path d={area} fill="url(#network-day)" />
-            <path d={line} fill="none" stroke="#60a5fa" strokeWidth="2" strokeLinejoin="round" style={{ filter: 'drop-shadow(0 0 6px rgba(96,165,250,.55))' }} />
-            <circle cx={px} cy={py} r="2.5" fill="#fff" />
-            <text x={Math.min(Math.max(px, 30), W - 30)} y={py - 7} textAnchor="middle" fontSize="8.5" fill="#a1a1aa">peak {Math.round(points[peakIndex])}/s</text>
-            <circle cx={lx} cy={ly} r="6" fill="#60a5fa" opacity=".25" />
-            <circle cx={lx} cy={ly} r="3" fill="#60a5fa" />
-            {['24h ago', '18h', '12h', '6h', 'now'].map((t, i) => (
-                <text key={t} x={(i * W) / 4} y={H + 13} textAnchor={i === 0 ? 'start' : i === 4 ? 'end' : 'middle'} fontSize="8.5" fill="#52525b">{t}</text>
-            ))}
-        </svg>
+        <div data-network-chart={day.length} className="relative pl-7">
+            <div className="relative h-[132px] border-b border-white/15">
+                {lines.map((v) => (
+                    <div key={v} className="absolute -left-7 right-0 h-px" style={{ bottom: `${v / top * 100}%` }}>
+                        <span className="absolute left-0 -top-[5px] text-[8.5px] leading-none text-zinc-500 tabular-nums">{v}/s</span>
+                        <span className="absolute left-7 right-0 h-px bg-white/[0.07]" />
+                    </div>
+                ))}
+                <div onPointerDown={slide} onPointerMove={slide} className="absolute inset-0 flex touch-pan-y">
+                    {hours.map((at) => {
+                        const s = day.find((x) => x.at === at);
+                        if (!s) return <span key={at} className="flex-1" />;
+                        const parts = [...KINDS.map(([, kind, colour]) => [s[kind], colour] as const), [s.all - s.like - s.post - s.repost - s.follow, '#6b7280'] as const];
+                        return (
+                            <button key={at} data-hour={at} aria-pressed={at === chosen} aria-label={`${hourName(at)}, ${Math.round(s.all)} per second`} onClick={() => onChoose(at)}
+                                className={`flex-1 h-full px-px flex flex-col-reverse gap-[1.5px] transition-opacity ${at === chosen ? '' : 'opacity-40 [@media(hover:hover)]:hover:opacity-70'}`}>
+                                {parts.map(([v, colour], i) => v / top > 0.008 && <span key={i} className="block w-full rounded-[1.5px]" style={{ height: `${v / top * 100}%`, background: colour }} />)}
+                            </button>
+                        );
+                    })}
+                </div>
+                {!day.length && <div className="absolute inset-0 flex items-center justify-center gap-2 text-[12px] text-zinc-500"><Icons.Loader2 size={14} className="animate-spin" />Reading the last 24 hours</div>}
+            </div>
+            <div className="relative h-[18px] text-[9.5px] text-zinc-500">
+                {[0, 6, 12, 18].map((i) => <span key={i} className={`absolute top-1 whitespace-nowrap ${i ? '-translate-x-1/2' : ''}`} style={{ left: i ? `${(i + 0.5) / 24 * 100}%` : 0 }}>{hourName(hours[i])}</span>)}
+                <span className="absolute top-1 right-0">now</span>
+            </div>
+            <div data-network-strip className="flex mt-0.5" role="img" aria-label={!problems ? 'Service by hour' : `Hours with problems: ${hours.filter((at) => during(problems, at, at + HOUR).length).length} of 24`}>
+                {hours.map((at) => <span key={at} className="flex-1 px-px"><span className="block h-[18px] rounded-[4px]" style={{ background: !problems ? NONE : during(problems, at, at + HOUR).length ? WARN : GOOD }} /></span>)}
+            </div>
+        </div>
     );
 };
 
-/** Beats only while the number of now is being measured. */
-const LiveDot: React.FC<{ on: boolean; beats: boolean }> = ({ on, beats }) => (
-    <div className="relative">
-        <div className={`w-2 h-2 rounded-full ${on ? 'bg-emerald-500' : 'bg-amber-500'} z-10 relative`} />
-        {beats && <div className={`absolute inset-0 rounded-full ${on ? 'bg-emerald-500' : 'bg-amber-500'} animate-ping opacity-75`} />}
-    </div>
-);
+const SERVICES: Record<ServiceId, [string, IconName]> = { server: ['Your server', 'Server'], feeds: ['Feeds and search', 'Search'], relay: ['Relay', 'Waypoints'], accounts: ['Accounts', 'IdCard'], live: ['Live data', 'Radio'] };
 
-/** A small signal card: title, value, and a bottom line in the same color as the icon on the right. */
-const Signal: React.FC<{ label: string; value: string; sub: string; icon: IconType; color: string }> = ({ label, value, sub, icon: Icon, color }) => (
-    <div data-network-signal={label.toLowerCase()} className="bg-[#09090b] border border-white/10 rounded-xl px-2.5 py-2 relative overflow-hidden">
-        <div className="flex items-center justify-between gap-1 h-[11px]">
-            <span className="text-[8px] leading-none font-black text-zinc-500 tracking-[0.12em] uppercase">{label}</span>
-            <Icon size={11} className={color} strokeWidth={2.5} />
-        </div>
-        <div className="text-[15px] font-black font-mono text-white mt-1.5 leading-none tabular-nums">{value}</div>
-        <div className={`text-[7.5px] leading-none font-bold mt-1.5 tracking-wider uppercase ${color}`}>{sub}</div>
-    </div>
-);
-
-const NetworkCard: React.FC<{
-    samples: NetworkSample[];
-    nowRate: number | null;
-    latency: number | null;
-    servers: number | null;
-    accounts: number | null;
-    /** The number of now is being measured (a few seconds, once per visit). */
-    isMeasuring: boolean;
-    /** When it was measured. */
-    measuredAt: number | null;
-}> = ({ samples, nowRate, latency, servers, accounts, isMeasuring, measuredAt }) => {
-    const average = samples.length ? samples.reduce((a, s) => a + s.all, 0) / samples.length : null;
-    const change = nowRate !== null && average ? Math.round(100 * (nowRate / average - 1)) : null;
-    return (
-        <div className="px-1 py-1" data-network-card>
-            <div className="bg-[#09090b] border border-white/10 rounded-2xl p-4 overflow-hidden relative shadow-2xl">
-                <div className="absolute inset-0 bg-[linear-gradient(rgba(255,255,255,0.02)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.02)_1px,transparent_1px)] bg-[size:40px_40px] pointer-events-none" />
-                <div className="absolute top-0 right-0 w-[200px] h-[200px] bg-blue-600/10 blur-[80px] rounded-full pointer-events-none" />
-                <div className="relative z-10">
-                    <div className="flex justify-between items-center">
-                        <div className="flex items-center gap-2">
-                            <LiveDot on={nowRate !== null} beats={isMeasuring} />
-                            <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-[0.15em]">Network activity · 24h</span>
-                        </div>
-                        <div className="flex items-center gap-1.5 bg-white/5 px-2 py-1 rounded-md border border-white/5">
-                            <Icons.Activity size={10} className="text-blue-400" />
-                            <span data-network-time className="text-[9px] font-mono font-bold text-blue-300">{isMeasuring || !measuredAt ? 'LIVE' : new Date(measuredAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
-                        </div>
+/** A line up to the time each one took to answer. */
+const Services: React.FC<{ services: ServiceAnswer[] }> = ({ services }) => {
+    const longest = Math.max(500, ...services.map((s) => (s.ms ?? 0) * 1.1));
+    return <>{services.map(({ id, where, ms }) => {
+        const [name, icon] = SERVICES[id], Icon = Icons[icon];
+        const colour = ms === null ? BAD : ms > 1500 ? WARN : GOOD, at = `${(ms ?? 0) / longest * 100}%`;
+        return (
+            <div key={id} data-service={id} className="flex items-center gap-[11px] py-[7px]">
+                <span className="w-8 h-8 shrink-0 rounded-[10px] border border-white/10 bg-white/[0.05] flex items-center justify-center text-zinc-200"><Icon size={15} /></span>
+                <div className="flex-1 min-w-0">
+                    <div className="flex items-baseline gap-[7px]">
+                        <b className="text-[13.5px] font-semibold text-white whitespace-nowrap">{name}</b>
+                        <span className="text-[11px] text-zinc-500 truncate">{where}</span>
+                        <span className={`ml-auto shrink-0 text-[12.5px] font-semibold tabular-nums ${ms === null ? 'text-red-400' : 'text-white'}`}>{ms === null ? 'No answer' : `${ms} ms`}</span>
                     </div>
-                    <div className="flex items-end justify-between mt-2 mb-3">
-                        <div>
-                            <div data-network-now className="text-[40px] font-black font-mono tracking-tighter leading-none text-white tabular-nums">{nowRate !== null ? Math.round(nowRate).toLocaleString('en') : '---'}</div>
-                            <div className="text-[10px] font-bold text-zinc-600 mt-1 uppercase tracking-wide">Actions / second, now</div>
-                        </div>
-                        {change !== null && (
-                            <div className="text-right">
-                                <div className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider">vs 24h avg</div>
-                                <div className={`text-lg font-black font-mono leading-none ${change >= 0 ? 'text-emerald-400' : 'text-sky-400'}`}>{change >= 0 ? '+' : ''}{change}%</div>
-                            </div>
-                        )}
+                    <div className="relative h-0.5 mt-[9px] mr-1 rounded-full bg-white/[0.09]">
+                        {ms !== null && <><span className="absolute inset-y-0 left-0 rounded-full" style={{ width: at, background: colour }} /><span className="absolute -top-[3px] -ml-1 w-2 h-2 rounded-full" style={{ left: at, background: colour }} /></>}
                     </div>
-                    <div className="border-t border-white/5 pt-3"><DayChart samples={samples} nowRate={nowRate} /></div>
                 </div>
             </div>
-            <div className="grid grid-cols-3 gap-1.5 mt-1.5">
-                <Signal label="Latency" value={latency !== null ? `${latency}ms` : '---'} sub="Your server" icon={Icons.Zap} color="text-emerald-400" />
-                <Signal label="Servers" value={servers !== null ? compactNumber(servers) : '---'} sub="Active PDS" icon={Icons.Server} color="text-blue-400" />
-                <Signal label="Accounts" value={accounts !== null ? compactNumber(accounts) : '---'} sub="On the relay" icon={Icons.Users} color="text-violet-400" />
+        );
+    })}</>;
+};
+
+/** A square per day of the last two weeks, with how many problems it had, and which they were. */
+const Problems: React.FC<{ problems: NetworkProblem[]; now: number }> = ({ problems, now }) => {
+    const midnight = new Date(now); midnight.setHours(0, 0, 0, 0);
+    const days = Array.from({ length: 14 }, (_, i) => { const d = new Date(midnight); d.setDate(d.getDate() - 13 + i); return d; });
+    const recent = during(problems, +days[0], now + DAY);
+    return (<>
+        <div className="flex gap-1 mb-2">
+            {days.map((d) => {
+                const next = new Date(d); next.setDate(next.getDate() + 1);
+                const count = during(problems, +d, +next).length;
+                return (
+                    <div key={+d} className="flex-1 text-center">
+                        <div data-day-problems={count} className="h-[22px] rounded-[6px] flex items-center justify-center text-[11px] font-extrabold text-[#1a1300]" style={{ background: count ? WARN : GOOD }}>{count || ''}</div>
+                        <span className="text-[9px] text-zinc-500">{d.getDate()}</span>
+                    </div>
+                );
+            })}
+        </div>
+        {recent.length === 0 && <p className="text-[12.5px] text-zinc-400">None in two weeks</p>}
+        {recent.map((p) => (
+            <div key={p.from + p.title} data-problem className="flex items-center gap-2 py-[5px] text-[12.5px]">
+                <span className="w-2 h-2 shrink-0 rounded-[3px]" style={{ background: WARN }} />
+                <b className="font-semibold text-white truncate">{p.title}</b>
+                <span className="text-[11.5px] text-zinc-500 shrink-0">{dateName(p.from)}</span>
+                <span className="ml-auto shrink-0 text-zinc-300">{p.to === null ? 'Not solved yet' : lasted(p.to - p.from)}</span>
             </div>
+        ))}
+    </>);
+};
+
+const Servers: React.FC<{ hosts: NetworkHosts }> = ({ hosts }) => (<>
+    {hosts.top.map(([name, accounts], i) => (
+        <div key={name} data-server={name} className="relative flex items-center gap-2.5 mt-1 px-[11px] py-[9px] rounded-[9px] overflow-hidden bg-white/[0.03] text-[13px]">
+            <span className="absolute inset-y-0 left-0 rounded-r-[6px] bg-[#2a78d6]/30" style={{ width: `${accounts / hosts.top[0][1] * 100}%` }} />
+            <span className="relative w-2.5 text-zinc-400">{i + 1}</span>
+            <span className="relative flex-1 min-w-0 truncate text-white">{name}</span>
+            <b className="relative font-bold text-white tabular-nums">{compactNumber(accounts)}</b>
+        </div>
+    ))}
+    <p className="mt-[11px] text-[12px] leading-[1.45] text-zinc-400"><b className="text-white">{compactNumber(hosts.outside)}</b> accounts live outside Bluesky’s own servers, out of <b className="text-white">{compactNumber(hosts.accounts)}</b></p>
+</>);
+
+const SHADES = ['#3987e5', '#2f6db8', '#28568d', '#234569', '#3a3f45'];
+/** A bar divided in parts, and each part said under it in the same order. */
+const Parts: React.FC<{ title: string; parts: [string, number][] }> = ({ title, parts }) => {
+    const all = parts.reduce((a, p) => a + p[1], 0);
+    return (
+        <div className="[&+&]:mt-3.5 [&+&]:pt-3 [&+&]:border-t [&+&]:border-white/[0.06]">
+            <h3 className="text-[13px] font-bold text-white">{title}</h3>
+            <div className="flex gap-0.5 h-2 my-[9px]">{parts.map(([name, n], i) => n > 0 && <span key={name} className="rounded-[2px] min-w-[3px]" style={{ flex: n, background: SHADES[i] }} />)}</div>
+            <p className="flex flex-wrap gap-x-[9px] gap-y-1 text-[11px] text-zinc-400">
+                {parts.map(([name, n]) => <span key={name} className="whitespace-nowrap">{name} <b className="font-semibold text-white">{Math.round(n / all * 100)}%</b></span>)}
+            </p>
         </div>
     );
+};
+
+const POST_KINDS: [string, PostKind][] = [['Text', 'text'], ['Photos', 'photos'], ['Links', 'links'], ['Quotes', 'quotes'], ['Videos', 'videos']];
+const languageName = (code: string) => { try { return new Intl.DisplayNames('en', { type: 'language' }).of(code) ?? code; } catch { return code; } };
+
+const Posted: React.FC<{ day: NetworkSample[] }> = ({ day }) => {
+    const langs: Record<string, number> = {};
+    for (const s of day) for (const l in s.langs) langs[l] = (langs[l] ?? 0) + s.langs[l];
+    const said = Object.entries(langs).sort((a, b) => b[1] - a[1]), rest = said.slice(3).reduce((a, l) => a + l[1], 0);
+    return (<>
+        <Parts title="What people posted" parts={POST_KINDS.map(([name, kind]) => [name, day.reduce((a, s) => a + (s.carries[kind] ?? 0), 0)])} />
+        {said.length > 0 && <Parts title="In which language" parts={[...said.slice(0, 3).map(([l, n]): [string, number] => [languageName(l), n]), ...(rest ? [['Other', rest] as [string, number]] : [])]} />}
+    </>);
+};
+
+/** One line with how everything is: a service that doesn't answer, then what Bluesky says of itself. */
+const summary = (services: ServiceAnswer[] | null, status: ReturnType<typeof useNetworkPulse>['status']): [string, string, IconName] => {
+    if (!services || !status) return ['Checking…', 'text-zinc-400', 'Activity'];
+    const silent = services.filter((s) => s.ms === null);
+    if (silent.length === services.length) return ['Nothing answers: check your connection', 'text-red-400', 'TriangleAlert'];
+    if (silent.length) return [silent.length === 1 ? `${SERVICES[silent[0].id][0]} doesn’t answer` : `${silent.length} services don’t answer`, 'text-red-400', 'TriangleAlert'];
+    if (status === 'failed') return ['Every service answers', 'text-emerald-400', 'CircleCheck'];
+    const open = status.problems.find((p) => p.to === null);
+    if (open) return [open.title, 'text-amber-400', 'TriangleAlert'];
+    if (status.says === 'UNDERMAINTENANCE') return ['Bluesky is under maintenance', 'text-amber-400', 'TriangleAlert'];
+    if (status.says !== 'UP') return ['Bluesky reports problems', 'text-amber-400', 'TriangleAlert'];
+    return ['Everything is working', 'text-emerald-400', 'CircleCheck'];
 };
 
 const NetworkPage: React.FC = () => {
-    const pulse = useNetworkPulse();
-    return <NetworkCard samples={pulse.networkDay} nowRate={pulse.networkNow} latency={pulse.latency} servers={pulse.networkHosts?.active ?? null} accounts={pulse.networkHosts?.accounts ?? null} isMeasuring={pulse.isMeasuring} measuredAt={pulse.measuredAt} />;
+    const { day, yesterday, services, status, hosts, readAt, readAgain } = useNetworkPulse();
+    /** The hour whose numbers are said; null: the last one. */
+    const [picked, setPicked] = useState<number | null>(null);
+    const now = readAt ?? Date.now(), thisHour = day.at(-1)?.at ?? Math.floor(now / HOUR) * HOUR;
+    const hours = Array.from({ length: 24 }, (_, i) => thisHour - (23 - i) * HOUR);
+    const last = day.at(-1), hour = day.find((s) => s.at === picked) ?? last, isLast = hour === last;
+    // Not before nearly all the hours are read: with half of them it would be another number.
+    const total = day.length >= 20 ? day.reduce((a, s) => a + s.all, 0) / day.length * DAY / 1000 : null;
+    const problems = status && status !== 'failed' ? status.problems : null;
+    const [text, colour, icon] = summary(services, status), StateIcon = Icons[icon];
+    return (
+        <div data-network-page className="@container">
+            <div className="flex flex-col gap-2.5 @min-[700px]:flex-row @min-[700px]:items-start @min-[700px]:gap-3">
+                <div className="contents @min-[700px]:flex @min-[700px]:flex-col @min-[700px]:gap-3 @min-[700px]:flex-1 @min-[700px]:min-w-0">
+                    <div className="order-1 flex items-center justify-between gap-3 px-1 min-h-6">
+                        <span data-network-state className={`flex items-center gap-2 min-w-0 text-[13px] font-semibold ${colour}`}><StateIcon size={16} className="shrink-0" /><span className="truncate">{text}</span></span>
+                        <button onClick={readAgain} disabled={!readAt} aria-label="Read again" className="flex items-center gap-[7px] shrink-0 py-1 text-[12px] text-zinc-400 transition-colors [@media(hover:hover)]:hover:text-white">
+                            <span data-network-time>{readAt ? `Read at ${new Date(readAt).toLocaleTimeString('en', { hour: 'numeric', minute: '2-digit' })}` : 'Reading…'}</span><Icons.RefreshCw size={13} className={readAt ? '' : 'animate-spin'} />
+                        </button>
+                    </div>
+                    <Card name="day" order="order-2">
+                        <div className="grid grid-cols-2 gap-3 mb-3">
+                            <div>
+                                <div data-network-hour className="text-[12px] text-zinc-400">{isLast || !hour ? 'Last hour' : hourName(hour.at)}</div>
+                                <div className="text-[36px] leading-[1.15] font-extrabold tracking-[-0.04em] text-white tabular-nums"><span data-network-rate>{hour ? Math.round(hour.all).toLocaleString('en') : '---'}</span><span className="text-[18px] font-semibold tracking-normal text-zinc-400">/s</span></div>
+                                <div className="text-[11.5px] text-zinc-400 min-h-[17px]">{!hour || !last ? '' : !isLast ? `${change(hour.all, last.all)} vs now` : yesterday ? `${change(hour.all, yesterday)} vs yesterday` : 'actions per second'}</div>
+                            </div>
+                            <div className="border-l border-white/[0.08] pl-3.5">
+                                <div className="text-[12px] text-zinc-400">Last 24 hours</div>
+                                <div data-network-total className="text-[36px] leading-[1.15] font-extrabold tracking-[-0.04em] text-white tabular-nums">{total === null ? '---' : compactNumber(total)}</div>
+                                <div className="text-[11.5px] text-zinc-400">actions, estimated</div>
+                            </div>
+                        </div>
+                        <HoursChart day={day} hours={hours} chosen={hour?.at ?? 0} onChoose={setPicked} problems={problems} />
+                        <div className="grid grid-cols-2 gap-x-5 gap-y-1.5 mt-3.5 text-[12.5px]">
+                            {KINDS.map(([name, kind, dot]) => (
+                                <div key={kind} data-network-kind={kind} className="flex items-center gap-2"><span className="w-2 h-2 rounded-full" style={{ background: dot }} /><span className="flex-1 text-zinc-300">{name}</span><b className="font-bold text-white tabular-nums">{hour ? `${Math.round(hour[kind])}/s` : '---'}</b></div>
+                            ))}
+                        </div>
+                    </Card>
+                    <Card name="problems" order="order-4" title="Problems" note="last 14 days">{problems ? <Problems problems={problems} now={now} /> : <Waiting failed={status === 'failed'} />}</Card>
+                    <Card name="posted" order="order-6">{total === null ? <Waiting failed={!!readAt} /> : <Posted day={day} />}</Card>
+                </div>
+                <div className="contents @min-[700px]:flex @min-[700px]:flex-col @min-[700px]:gap-3 @min-[700px]:flex-1 @min-[700px]:min-w-0">
+                    <Card name="services" order="order-3" title="Services" note={services ? (services.every((s) => s.ms !== null) ? `all ${services.length} answering` : `${services.filter((s) => s.ms !== null).length} of ${services.length} answering`) : ''}>{services ? <Services services={services} /> : <Waiting />}</Card>
+                    <Card name="servers" order="order-5" title="Biggest independent servers" note={hosts && hosts !== 'failed' ? `${hosts.active.toLocaleString('en')} servers` : ''}>{hosts && hosts !== 'failed' ? <Servers hosts={hosts} /> : <Waiting failed={hosts === 'failed'} />}</Card>
+                </div>
+            </div>
+        </div>
+    );
 };
 export default NetworkPage;

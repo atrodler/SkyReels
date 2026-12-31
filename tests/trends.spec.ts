@@ -7,97 +7,147 @@ import { mockBluesky, BOB } from './mockBluesky';
 
 const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
 
+/** The network's own services, faked; says what was asked. `slow`: the replays don't end. */
+const mockNetwork = async (page: Page, { slow = false, relayDown = false } = {}) => {
+  const seen = { replays: [] as number[], open: 0, asked: [] as string[] };
+  await page.routeWebSocket(/jetstream/, (ws) => {
+    let isOpen = true;
+    seen.open++;
+    ws.onClose(() => { if (isOpen) seen.open--; isOpen = false; });
+    const cursor = Number(new URL(ws.url()).searchParams.get('cursor'));
+    if (!cursor) return;
+    seen.replays.push(cursor);
+    // 10 a second for 3.5 s: a post, then likes and a repost; of the posts, half with a photo, one in four in Spanish.
+    const kinds = ['post', 'like', 'like', 'repost', 'like'];
+    for (let i = 0; i <= (slow ? 3 : 35); i++) {
+      const n = Math.floor(i / 5), kind = kinds[i % 5];
+      const record = kind === 'post' ? { langs: [n % 4 ? 'en-US' : 'es'], ...(n % 2 ? { embed: { $type: 'app.bsky.embed.images' } } : {}) } : {};
+      ws.send(JSON.stringify({ time_us: cursor + i * 100_000, kind: 'commit', commit: { operation: 'create', collection: `app.bsky.feed.${kind}`, record } }));
+    }
+  });
+  const answer = (at: RegExp, body: unknown, status = 200) => page.route(at, (route) => {
+    if (route.request().method() === 'OPTIONS') return route.fallback();
+    seen.asked.push(new URL(route.request().url()).pathname);
+    return route.fulfill({ status, headers: CORS, contentType: 'text/plain', body: typeof body === 'string' ? body : JSON.stringify(body) });
+  });
+  await answer(/_health/, {});
+  if (relayDown) await answer(/relay1.*_health/, {}, 503);
+  await answer(/status\.bsky\.app\/api/, { page: { status: 'UP' } });
+  await answer(/status\.bsky\.app\/history\.rss/, `<rss><channel>${[
+    ['Mock outage &amp; delays', 'Incident', '3 hours and 5 minutes', 'Thu, 15 Jan 2026 03:20:00 +0000'], ['Mock works', 'Maintenance', '1 hour', 'Wed, 14 Jan 2026 03:00:00 +0000'], ['Mock old one', 'Incident', '49 minutes', 'Sat, 10 Jan 2026 12:00:00 +0000'], ['Mock too old', 'Incident', '2 hours', 'Mon, 01 Dec 2025 12:00:00 +0000'],
+  ].map(([title, type, lasted, from]) => `<item><title>${title}</title><description>\n    Type: ${type}\n    Duration: ${lasted}\n\n    Jan 1 - Resolved - Solved.</description><pubDate>${from}</pubDate></item>`).join('')}</channel></rss>`);
+  await answer(/com\.atproto\.sync\.listHosts/, { hosts: [
+    { hostname: 'a.host.bsky.network', status: 'active', accountCount: 2_000_000 }, { hostname: 'pds.example.com', status: 'active', accountCount: 5000 },
+    { hostname: 'big.example.org', status: 'active', accountCount: 40_000 }, { hostname: 'gone.example.com', status: 'offline', accountCount: 900_000 },
+  ] });
+  return seen;
+};
+const openStatus = async (page: Page) => {
+  await page.getByRole('button', { name: 'Open menu' }).first().click();
+  await page.getByText('Settings', { exact: true }).first().click();
+  await expect(page.getByPlaceholder('Search preferences...')).toBeInViewport();
+  await page.waitForTimeout(500);
+  await page.getByRole('button', { name: /^Network Status/ }).click();
+};
+const part = (page: Page, name: string) => page.locator(`[data-network="${name}"]`);
+
 test('Network Status is in Settings: real numbers, asked only when it is opened', async ({ page }) => {
   page.setDefaultTimeout(9000);
   await mockBluesky(page);
-  // A fake Jetstream: a replay (with a cursor) sends 3.5 s of creates, 10 per second; live sends 10 per second.
-  const replays: string[] = [];
-  let live = 0, liveOpen = 0, hosts = 0;
-  await page.routeWebSocket(/jetstream/, (ws) => {
-    const cursor = new URL(ws.url()).searchParams.get('cursor');
-    const event = (time: number, collection: string) => JSON.stringify({ time_us: time, kind: 'commit', commit: { operation: 'create', collection } });
-    if (cursor) {
-      replays.push(cursor);
-      for (let i = 0; i <= 35; i++) ws.send(event(Number(cursor) + i * 100_000, i % 2 ? 'app.bsky.feed.like' : 'app.bsky.feed.post'));
-      return;
-    }
-    live++; liveOpen++;
-    let t = 0;
-    const timer = setInterval(() => ws.send(event(t++, 'app.bsky.feed.like')), 100);
-    ws.onClose(() => { clearInterval(timer); liveOpen--; });
-  });
-  await page.route(/com\.atproto\.sync\.listHosts/, (route) => {
-    if (route.request().method() === 'OPTIONS') return route.fallback();
-    hosts++;
-    return route.fulfill({
-    status: 200, headers: CORS, contentType: 'application/json',
-    body: JSON.stringify({ hosts: [
-      { hostname: 'a.host.bsky.network', status: 'active', accountCount: 2_000_000 },
-      { hostname: 'pds.example.com', status: 'active', accountCount: 500 },
-      { hostname: 'gone.example.com', status: 'offline', accountCount: 9 },
-    ] }),
-  }); });
+  const seen = await mockNetwork(page);
   await page.goto('/');
   await expect(page.getByText('A portrait photo with a caption').first()).toBeVisible();
   // Neither Trends nor Settings' list ask for any of it.
   await page.locator('div[class*="z-[66]"] button').nth(1).click();
   await page.getByRole('button', { name: 'trends', exact: true }).click();
   await page.waitForTimeout(600);
-  const openStatus = async () => {
-    await page.getByRole('button', { name: 'Open menu' }).first().click();
-    await page.getByText('Settings', { exact: true }).first().click();
-    await expect(page.getByPlaceholder('Search preferences...')).toBeInViewport();
-    await page.waitForTimeout(500);
-    expect([replays.length, live, hosts]).toEqual(seen);
-    await page.getByRole('button', { name: /^Network Status/ }).click();
-  };
-  let seen = [0, 0, 0];
-  await openStatus();
+  await page.getByRole('button', { name: 'Open menu' }).first().click();
+  await page.getByText('Settings', { exact: true }).first().click();
+  await page.waitForTimeout(500);
+  expect([seen.replays.length, seen.open, seen.asked.length]).toEqual([0, 0, 0]);
+  await page.getByRole('button', { name: /^Network Status/ }).click();
 
-  const card = page.locator('[data-network-card]');
-  // The chart fills in with one point per hour of the last 24 h (+ now).
-  await expect.poll(() => card.locator('[data-network-chart]').getAttribute('data-network-chart'), { timeout: 20000 }).toBe('25');
-  expect(replays).toHaveLength(24);
-  // Now: about 10 actions per second, listened to for a few seconds.
-  await expect.poll(async () => Number(await card.locator('[data-network-now]').textContent()), { timeout: 10000 }).toBeGreaterThan(5);
-  await expect(card).toContainText('vs 24h avg');
-  // Then everything stays still, with the time it was measured, and nothing goes on arriving (owner 2026-12-30).
-  await expect(card.locator('[data-network-time]')).toHaveText(/\d{1,2}:\d{2}/);
-  await expect(card.locator('.animate-ping')).toHaveCount(0);
-  await expect.poll(() => liveOpen).toBe(0);
-  const still = await card.innerText();
-  await page.waitForTimeout(2500);
-  expect(await card.innerText()).toBe(still);
-  expect(live).toBe(1);
-  // Servers and accounts: only active hosts count.
-  await expect(card.locator('[data-network-signal="servers"]')).toContainText('2');
-  await expect(card.locator('[data-network-signal="accounts"]')).toContainText('2.0M');
-  // No invented numbers.
-  await expect(page.getByText('Capacity')).toHaveCount(0);
-  await expect(page.getByText('Health', { exact: false })).toHaveCount(0);
-  // The signal cards: icon on the right, the bottom line in the icon's color.
-  const look = await card.locator('[data-network-signal="latency"]').evaluate((el) => {
-    const icon = el.querySelector('svg')!.getBoundingClientRect();
-    const box = el.getBoundingClientRect();
-    const sub = el.lastElementChild as HTMLElement;
-    return { iconRight: box.right - icon.right, iconColor: getComputedStyle(el.querySelector('svg')!).color, subColor: getComputedStyle(sub).color, height: box.height };
-  });
-  expect(look.iconRight).toBeLessThan(16);
-  expect(look.subColor).toBe(look.iconColor);
-  expect(look.height).toBeLessThan(64);
+  // An hour per column, the last one chosen, and the same moment yesterday to compare with.
+  await expect(page.locator('[data-network-time]')).toHaveText(/Read at \d{1,2}:\d{2}/, { timeout: 20000 });
+  await expect(page.locator('[data-network-chart]')).toHaveAttribute('data-network-chart', '24');
+  expect(seen.replays).toHaveLength(25);
+  await expect(page.locator('[data-network-state]')).toHaveText('Everything is working');
+  const day = part(page, 'day');
+  await expect(day.locator('[data-network-hour]')).toHaveText('Last hour');
+  await expect(day.locator('[data-network-rate]')).toHaveText('10');
+  await expect(day).toContainText('vs yesterday');
+  await expect(day.locator('[data-network-total]')).toHaveText(/^\d{3}k|^1\.\dM/);
+  await expect(day.locator('[data-network-kind="like"]')).toHaveText('Likes6/s');
+  await expect(day.locator('[data-hour][aria-pressed="true"]')).toHaveCount(1);
+  await expect(day.locator('[data-hour]').last()).toHaveAttribute('aria-pressed', 'true');
+  // Another hour's numbers.
+  await day.locator('[data-hour]').nth(5).click();
+  await expect(day.locator('[data-network-hour]')).toHaveText(/^\d{1,2} [AP]M$/);
+  await expect(day).toContainText('vs now');
+  await expect(day.locator('[data-hour]').nth(5)).toHaveAttribute('aria-pressed', 'true');
+  // The outage of the night (3:20 to 6:25) takes four of its hours.
+  await expect(day.locator('[data-network-strip]')).toHaveAttribute('aria-label', 'Hours with problems: 4 of 24');
 
-  // Leaving takes it all away; coming back measures again, with the hours already read kept on this device.
-  seen = [24, 1, 1];
+  await expect(part(page, 'services').locator('[data-service]')).toHaveCount(5);
+  await expect(part(page, 'services')).toContainText('all 5 answering');
+  // Two weeks of problems, without the planned works.
+  await expect(part(page, 'problems').locator('[data-problem]')).toHaveText([/Mock outage & delays.*3 h 5 min/, /Mock old one.*49 min/]);
+  await expect(part(page, 'problems').locator('[data-day-problems="1"]')).toHaveCount(2);
+  // The independent ones, biggest first; not Bluesky's nor one that is off.
+  await expect(part(page, 'servers').locator('[data-server]')).toHaveText(['1big.example.org40k', '2pds.example.com5.0k']);
+  await expect(part(page, 'servers')).toContainText('45k accounts live outside Bluesky’s own servers, out of 2.0M');
+  await expect(part(page, 'servers')).toContainText('3 servers');
+  await expect(part(page, 'posted')).toContainText(/Photos \d+%/);
+  await expect(part(page, 'posted')).toContainText(/English \d+%.*Spanish \d+%/);
+
+  // Then everything stays still and nothing goes on arriving.
+  await expect.poll(() => seen.open).toBe(0);
+  const still = await page.locator('[data-network-page]').innerText(), asked = seen.asked.length;
+  await page.waitForTimeout(2000);
+  expect(await page.locator('[data-network-page]').innerText()).toBe(still);
+  expect([seen.replays.length, seen.asked.length]).toEqual([25, asked]);
+  // Read again: only the last hour and yesterday's, the others are kept on this device (the servers too).
+  await page.getByRole('button', { name: 'Read again' }).click();
+  await expect.poll(() => seen.replays.length).toBe(27);
+  await expect(page.locator('[data-network-time]')).toHaveText(/Read at/);
+  expect(seen.asked.filter((a) => a.includes('listHosts'))).toHaveLength(1);
+});
+
+test('Network Status: leaving stops what is being read, and a service that does not answer is said', async ({ page }) => {
+  page.setDefaultTimeout(9000);
+  await mockBluesky(page);
+  const seen = await mockNetwork(page, { slow: true, relayDown: true });
+  await page.goto('/');
+  await expect(page.getByText('A portrait photo with a caption').first()).toBeVisible();
+  await openStatus(page);
+  await expect(page.locator('[data-service="relay"]')).toContainText('No answer');
+  await expect(page.locator('[data-network-state]')).toHaveText('Relay doesn’t answer');
+  await expect.poll(() => seen.open).toBeGreaterThan(1);
+  const started = seen.replays.length;
   await page.evaluate(() => { history.back(); });
-  await expect(card).toHaveCount(0);
-  await page.getByRole('button', { name: 'Close', exact: true }).last().click();
-  await openStatus();
-  await expect.poll(() => card.locator('[data-network-chart]').getAttribute('data-network-chart'), { timeout: 10000 }).toBe('25');
-  await expect.poll(() => live).toBe(2);
-  expect(replays).toHaveLength(24);
-  // Leaving while it listens stops it.
-  await page.evaluate(() => { history.back(); });
-  await expect.poll(() => liveOpen, { timeout: 1500 }).toBe(0);
+  await expect(page.locator('[data-network-page]')).toHaveCount(0);
+  await expect.poll(() => seen.open, { timeout: 1500 }).toBe(0);
+  await page.waitForTimeout(500);
+  expect(seen.replays).toHaveLength(started);
+});
+
+test('Network Status on a big screen: two columns in a wider window', async ({ page }) => {
+  page.setDefaultTimeout(9000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await mockBluesky(page);
+  await mockNetwork(page);
+  await page.goto('/');
+  await page.getByText('Settings', { exact: true }).first().click();
+  const sheet = page.getByRole('dialog');
+  await expect(page.getByPlaceholder('Search preferences...')).toBeInViewport();
+  expect((await sheet.boundingBox())!.width).toBeLessThan(450);
+  await page.getByRole('button', { name: /^Network Status/ }).click();
+  await expect(part(page, 'servers').locator('[data-server]')).toHaveCount(2);
+  const day = (await part(page, 'day').boundingBox())!, services = (await part(page, 'services').boundingBox())!;
+  expect(services.x).toBeGreaterThan(day.x + day.width);
+  expect((await sheet.boundingBox())!.width).toBeGreaterThan(800);
+  await page.getByRole('button', { name: 'Back to settings' }).click();
+  await expect.poll(async () => (await sheet.boundingBox())!.width).toBeLessThan(450);
 });
 
 const TOPICS = [
@@ -141,8 +191,23 @@ test('Trends: the first topic large, over the cover of an article of a known out
   await expect(second).toContainText('Snow is expected.');
   await expect(second.getByRole('img', { name: 'Cooling' })).toBeVisible();
   await expect(page.locator('[data-network-card]')).toHaveCount(0);
-  await lead.click();
+});
+
+test('Trends: a tap searches the topic in Posts, in the view used last', async ({ page }) => {
+  await openTrends(page, []);
+  const posts = page.getByRole('radio', { name: 'Posts' }), view = page.locator('[data-search-view]');
+  const back = () => page.evaluate(() => { history.back(); });
+  await page.locator('[data-trend-lead]').click();
   await expect(page.locator('input[type="text"], input[type="search"]').first()).toHaveValue('Mock telescope images');
+  await expect(posts).toHaveAttribute('aria-checked', 'true');
+  await expect(view).toHaveAttribute('aria-label', 'Show as grid');
+  // As a gallery from now on: the next topic opens as one.
+  await view.click();
+  await back();
+  await page.locator('[data-trend="t2"]').click();
+  await expect(page.locator('input[type="text"], input[type="search"]').first()).toHaveValue('Mock winter weather');
+  await expect(posts).toHaveAttribute('aria-checked', 'true');
+  await expect(view).toHaveAttribute('aria-label', 'Show as list');
 });
 
 test('Trends: no article speaks of the first topic, no picture', async ({ page }) => {

@@ -565,6 +565,12 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
         searchResultsRef.current?.scrollTo({ top: 0 });
         executeSearch(submittedQuery, sort);
     };
+    /** A trend's posts, in the view used last (cards or gallery; owner 2026-12-31). */
+    const openTrend = (trend: TrendItem) => {
+        setIsSearchMode(true);
+        setSearchCategory('POSTS');
+        submitSearch(trend.displayName || trend.topic);
+    };
     const openSearchUser = (user: User) => { rememberUser(user); onUserClick?.(user); };
     /** The viewer's post (opened, or swiped to) plays at once, like a feed's next post (owner 2026-12-17). */
     const playViewerPost = () => { storeSetPaused(false); storeSetUserPaused(false); };
@@ -1123,7 +1129,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                         isLoading={isFetchingTrends}
                         trends={realProtocolTrends}
                         cover={trendCover}
-                        onOpenTrend={(t) => { setSearchQuery(t.displayName || t.topic); setIsSearchMode(true); }}
+                        onOpenTrend={openTrend}
                     />
                 </div>
 

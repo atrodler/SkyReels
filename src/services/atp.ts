@@ -52,6 +52,8 @@ class AccountSession implements SessionLike {
     }
 }
 const accountSession = new AccountSession();
+/** The address of the account's own server. */
+export const accountServer = async () => (await accountSession.pdsUrl()).host;
 
 /** The shared client (`Agent`, as the AT Protocol docs say; `BskyAgent` is deprecated). `agent.did` is the
  *  signed-in account, or undefined before sign-in. */
@@ -529,7 +531,7 @@ type VideoJob = { jobId?: string; state?: string; error?: string; message?: stri
 const uploadVideo = async (file: File): Promise<BlobRef> => {
     if (!agent.did) throw new Error('Not signed in');
     const did = agent.did;
-    const pdsHost = (await accountSession.pdsUrl()).host;
+    const pdsHost = await accountServer();
     const { data: auth } = await agent.com.atproto.server.getServiceAuth({
         aud: `did:web:${pdsHost}`, lxm: 'com.atproto.repo.uploadBlob', exp: Math.floor(Date.now() / 1000) + 60 * 30,
     });

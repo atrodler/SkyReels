@@ -501,6 +501,7 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
         const scroller = scrollRef.current;
         if (scroller) scroller.scrollTop = page === 'main' ? mainScrollTop.current : 0;
     }, [page]);
+    // Also on a tap: the page can change before the browser says that the list had moved, and it came back at its top.
     const handleScroll = (e: React.UIEvent<HTMLDivElement>) => {
         if (page === 'main') mainScrollTop.current = e.currentTarget.scrollTop;
     };
@@ -780,7 +781,7 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
             },
             {
                 id: 'network', title: 'Network', icon: 'Activity', items: [
-                    { id: 'network', label: 'Network Status', icon: 'Activity', kind: 'page', description: 'Activity, servers and accounts', onSelect: () => setSettingsPage('network') },
+                    { id: 'network', label: 'Network Status', icon: 'Activity', kind: 'page', description: 'The last 24 hours, services and servers', onSelect: () => setSettingsPage('network') },
                 ],
             },
             {
@@ -824,7 +825,7 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
                 role={side ? 'region' : 'dialog'}
                 data-side-sheet
                 aria-label={PAGE_TITLES[page]}
-                className={`sheet w-full md:max-w-md bg-[#0a0a0a]/75 backdrop-blur-3xl saturate-150 rounded-t-[36px] pointer-events-auto border-t border-white/10 shadow-[0_-12px_60px_rgba(0,0,0,0.9)] transform transition-transform duration-[400ms] will-change-transform ease-[cubic-bezier(0.32,0.72,0,1)] ${isAnimating ? 'translate-y-0' : 'translate-y-full'} flex flex-col h-[calc(100dvh-70px-var(--sat))]`}
+                className={`sheet w-full md:max-w-md ${page === 'network' && !side ? 'desk:max-w-[940px]!' : ''} bg-[#0a0a0a]/75 backdrop-blur-3xl saturate-150 rounded-t-[36px] pointer-events-auto border-t border-white/10 shadow-[0_-12px_60px_rgba(0,0,0,0.9)] transform transition-transform duration-[400ms] will-change-transform ease-[cubic-bezier(0.32,0.72,0,1)] ${isAnimating ? 'translate-y-0' : 'translate-y-full'} flex flex-col h-[calc(100dvh-70px-var(--sat))]`}
             >
                 {/* Sticky Header */}
                 <div className="flex-shrink-0 pt-2.5 pb-2 px-4 z-20 border-b border-white/5 rounded-t-[36px]">
@@ -863,7 +864,7 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
                     )}
                 </div>
 
-                <div ref={scrollRef} onScroll={handleScroll} className="flex-1 overflow-y-auto no-scrollbar px-3 pt-3 flex flex-col gap-2 pb-[calc(32px+var(--sab))] desk:px-0 desk:pt-0 desk:m-3 desk:rounded-[18px] desk:pb-2">
+                <div ref={scrollRef} onScroll={handleScroll} onClickCapture={handleScroll} className="flex-1 overflow-y-auto no-scrollbar px-3 pt-3 flex flex-col gap-2 pb-[calc(32px+var(--sab))] desk:px-0 desk:pt-0 desk:m-3 desk:rounded-[18px] desk:pb-2">
                     {page === 'labels' && <LabelsPage prefs={prefs} save={save} />}
                     {page === 'mutedWords' && <MutedWordsPage prefs={prefs} save={save} />}
                     {page === 'hiddenPosts' && <HiddenPostsPage prefs={prefs} save={save} />}

@@ -15,7 +15,7 @@ Design "D3 · Island" (owner 2026-12-07, `docs/history/design/feeds/options-3.pn
 
 ## Trends tab (`src/components/search/TrendsPane.tsx`, `TrendCards.tsx`, `src/services/trendCovers.ts`)
 
-Design "B1" (owner 2026-12-31, `docs/history/design/network-status/trends-3.png`, phones and big screens; design "A" of 2026-12-08 before). The network's card is no longer here: it is Settings → **Network Status** (`docs/specs/settings.md`), and Trends asks for nothing of it. No "Trending topics" band either, so the header has its lit edge like the other sections. Topics come from `app.bsky.unspecced.getTrends` (25), all with Bluesky's own name, sentence, category, post count, age and faces. Tapping one searches it.
+Design "B1" (owner 2026-12-31, `docs/history/design/network-status/trends-3.png`, phones and big screens; design "A" of 2026-12-08 before). The network's card is no longer here: it is Settings → **Network Status** (`docs/specs/settings.md`), and Trends asks for nothing of it. No "Trending topics" band either, so the header has its lit edge like the other sections. Topics come from `app.bsky.unspecced.getTrends` (25), all with Bluesky's own name, sentence, category, post count, age and faces. **Tapping one searches its name straight away, in Posts**, in the view used last (list or gallery; owner 2026-12-31).
 
 - **The first topic** is a large card (`TrendLead`, 22 px corners): what happens with it as a chip (Hot / Rising / Peaking / Cooling / Fading), faces, name, sentence, facts.
 - **Its picture** (`getTrendCover`; owner: "que no se invente la imagen y que si no se encuentra, no se pone imagen"): the cover of an **article of a known outlet** (`OUTLETS`, by address) that somebody shared in the topic's own posts and that **speaks of the topic** (words of its name in the headline and three with the sentence, `matchOf`), never in a labelled post; the outlet's name is said on it. Nobody chooses it by hand. Never a picture somebody posted (the most liked ones were memes and selfies). None found, too slow (3 s) or not loading: no picture, the card is its category's colour. On real topics about half have one. The list waits for it, so nothing moves afterwards.
@@ -152,6 +152,7 @@ What the automated tests check for this part of the app, one line per test (`tes
 
 - Trends: the first topic large, over the cover of an article of a known outlet that speaks of it
 - Trends: no article speaks of the first topic, no picture
+- Trends: a tap searches the topic in Posts, in the view used last
 
 **`thumbnails.spec.ts`**
 
