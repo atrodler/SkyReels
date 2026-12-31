@@ -138,6 +138,38 @@ test("Search's gallery loads the same way", async ({ page }) => {
   inOrder(list);
 });
 
+test("the Library's Saved and Likes load the same way, with boxes before the posts are known", async ({ page }) => {
+  await open(page, (n) => Math.max(100, 1300 - (n - 600) * 80));
+  let go = () => {};
+  const held = new Promise<void>((r) => { go = r; });
+  const list = (from: number) => posts(BOB, from);
+  await page.route(/bookmark\.getBookmarks/, async (route) => {
+    if (route.request().method() === 'OPTIONS') return route.fallback();
+    await held;
+    await route.fulfill({ headers: CORS, contentType: 'application/json', body: JSON.stringify({ bookmarks: list(600).map((p) => ({ subject: { uri: p.uri, cid: p.cid }, createdAt: p.indexedAt, item: { ...p, viewer: { bookmarked: true } } })) }) });
+  });
+  await page.route(/feed\.getActorLikes/, async (route) => {
+    if (route.request().method() === 'OPTIONS') return route.fallback();
+    await route.fulfill({ headers: CORS, contentType: 'application/json', body: JSON.stringify({ feed: list(640).map((post) => ({ post })) }) });
+  });
+  await page.getByRole('button', { name: 'Open menu' }).first().click();
+  await page.waitForTimeout(400);
+  await page.getByText('Saved', { exact: true }).first().click();
+  const library = page.getByRole('dialog', { name: 'Library' });
+  await expect(library.locator('[data-tile-box]')).toHaveCount(15);
+  await page.waitForTimeout(600);
+  go();
+  for (const tab of ['Saved', 'Likes']) {
+    if (tab === 'Likes') { await page.evaluate(() => (window as any).diary.length = 0); await library.getByRole('tab', { name: 'Likes' }).click(); }
+    await expect.poll(async () => (await diary(page)).length, { timeout: 10_000 }).toBeGreaterThan(5);
+    await expect.poll(() => waiting(page, `[data-library-grid="${tab}"]`).count(), { timeout: 10_000 }).toBe(0);
+    await expect(library.locator('[data-tile-box]')).toHaveCount(0);
+    const seen = await diary(page);
+    expect(seen[0]).toMatchObject({ n: 0, missing: 0 });
+    inOrder(seen);
+  }
+});
+
 test("Explore's mosaic loads the same way", async ({ page }) => {
   await open(page, () => 0);
   await page.route(/feed\.getFeed\?/, async (route) => {

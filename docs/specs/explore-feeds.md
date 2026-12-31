@@ -65,7 +65,7 @@ Owner 2026-12-13: pinned feeds came back after reopening the app. Pins, order an
 <!-- behaviour-checklist:start -->
 ## How thumbnails load (owner 2026-12-31)
 
-Mockup `docs/design/explore-feeds/thumbnails-loading.html`, the owner's mix: the boxes of "B · Ola", the pictures of "E · De borroso a nítido", in order. Phones and big screens; the profile's grid tabs, Explore's mosaic and Search's gallery (not the Library yet: offered). `src/hooks/useTileReveal.ts`, the look in `src/index.css` (`.tile-box`, `[data-tile-state]`).
+Mockup `docs/design/explore-feeds/thumbnails-loading.html`, the owner's mix: the boxes of "B · Ola", the pictures of "E · De borroso a nítido", in order. Phones and big screens; the profile's grid tabs, Explore's mosaic Search's gallery and the Library's Saved and Likes. `src/hooks/useTileReveal.ts`, the look in `src/index.css` (`.tile-box`, `[data-tile-state]`).
 
 - **Waiting**: grey boxes (`#34373d`) with a slow wave across the grid (2.4 s, later the further right and down). The boxes with no post yet (`TileBoxes`) and the tiles whose picture is coming go in step, so the change from one to the other isn't seen. Likes and badges wait with their picture. Going on down, boxes take the spinner's place.
 - **Coming in**: only once **every tile on screen has its picture**; then one after another as they are read, row by row (90 ms apart; all within 1.5 s on a big screen), each from blurred to sharp (0.75 s). A picture that doesn't arrive holds the others back 3 s at most, then comes in by itself.
@@ -141,6 +141,7 @@ What the automated tests check for this part of the app, one line per test (`tes
 - Going on down: boxes in place of a spinner, and the new posts also in order
 - Coming back to a profile, the pictures already seen are just there
 - Search's gallery loads the same way
+- The Library's Saved and Likes load the same way, with boxes before the posts are known
 - Explore's mosaic loads the same way
 
 <!-- behaviour-checklist:end -->

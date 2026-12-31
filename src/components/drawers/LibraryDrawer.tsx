@@ -7,6 +7,8 @@ import { avatarOr } from '../../utils/defaultAvatar';
 import React, { useState, useEffect, useRef, useLayoutEffect, useCallback } from 'react';
 import { useAppActions } from '../../store/appContext';
 import { linkifyText } from '../../utils/richtext';
+import { TileBoxes, boxesAfter } from '../shared/TileBoxes';
+import { useTileReveal } from '../../hooks/useTileReveal';
 import { LiveTile } from '../desktop/LiveTile';
 import { columnWaits } from '../../utils/escapeOrder';
 import { AuthorPaperText } from '../shared/TextPostThumbnail';
@@ -167,12 +169,18 @@ const Avatar: React.FC<{ src?: string; size: number }> = ({ src, size }) => (
     <img src={avatarOr(src)} alt="" className="rounded-full object-cover bg-zinc-800 flex-shrink-0" style={{ width: size, height: size }} />
 );
 
+const GRID = 'grid grid-cols-3 gap-1.5';
+/** The empty boxes' shape while posts load: a tile's. */
+const BOX = 'aspect-[3/4] rounded-xl';
+
 /** A post as a tile: its picture, or (text only) the profile grid's paper card. */
 const Tile: React.FC<{ post: Post; manage: boolean; selected: boolean; onClick: () => void }> = ({ post, manage, selected, onClick }) => {
+    const ref = useTileReveal<HTMLButtonElement>(post.uri);
     const media = post.thumbUrl || post.imageUrl;
     const first = (post.author.displayName || post.author.handle || '').split(' ')[0];
     return (
         <button
+            ref={ref}
             onClick={onClick}
             data-library-tile={post.uri}
             aria-label={`${post.author.displayName || post.author.handle}: ${post.text.slice(0, 60)}`}
@@ -182,7 +190,7 @@ const Tile: React.FC<{ post: Post; manage: boolean; selected: boolean; onClick: 
         >
             {media ? (
                 <>
-                    <img src={media} alt="" loading="lazy" className="absolute inset-0 w-full h-full object-cover bg-zinc-900" />
+                    <img src={media} data-tile-photo alt="" loading="lazy" className="absolute inset-0 w-full h-full object-cover bg-zinc-900" />
                     {!manage && <LiveTile post={post} />}
                     <div className="absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-black/60 to-transparent" />
                     {post.videoUrl && <span data-play-sign className="absolute top-1.5 left-1.5 text-white drop-shadow"><Icons.Play size={11} strokeWidth={3} fill="currentColor" /></span>}
@@ -835,7 +843,7 @@ const LibraryDrawer: React.FC<LibraryDrawerProps> = ({ isOpen, onClose, initialT
 
     const postsTab = (which: 'Saved' | 'Likes') => {
         const state = which === 'Saved' ? saved : likes;
-        if (state.status === 'loading') return <Spinner />;
+        if (state.status === 'loading') return <div className={GRID}><TileBoxes count={15} className={BOX} /></div>;
         if (state.status === 'error') return <Retry onRetry={() => loadPosts(which, false)} />;
         if (!state.posts.length) return which === 'Saved'
             ? <Empty icon={Icons.Bookmark} title="Nothing saved yet" text="Tap Save in a post's menu (•••) to keep it here. Only you see them." />
@@ -843,13 +851,14 @@ const LibraryDrawer: React.FC<LibraryDrawerProps> = ({ isOpen, onClose, initialT
         const looking = state.status === 'more' || searchingFurther;
         return (
             <>
-                {gridPosts.length > 0 && (
-                    <div className="grid grid-cols-3 gap-1.5" data-library-grid={which}>
+                {(gridPosts.length > 0 || looking) && (
+                    <div className={GRID} data-library-grid={which}>
                         {gridPosts.map(p => <Tile key={p.uri} post={p} manage={manage} selected={selected.has(p.uri)} onClick={() => manage ? toggle(p.uri) : openPost(p.uri, p)} />)}
+                        {looking && <TileBoxes count={boxesAfter(gridPosts.length, false)} className={BOX} />}
                     </div>
                 )}
                 {looking
-                    ? <div className="py-6 flex flex-col items-center gap-2 text-[11px] text-zinc-500"><Icons.Loader2 size={18} className="animate-spin" />{activeFilter !== 'All' && <span>Looking further back for {activeFilter.toLowerCase()}…</span>}</div>
+                    ? activeFilter !== 'All' && <p className="py-4 text-center text-[11px] text-zinc-500">Looking further back for {activeFilter.toLowerCase()}…</p>
                     : gridPosts.length === 0 && <p className="py-10 text-center text-[12.5px] text-zinc-500">No {activeFilter.toLowerCase()} {which === 'Saved' ? 'saved' : 'liked'} yet</p>}
             </>
         );
