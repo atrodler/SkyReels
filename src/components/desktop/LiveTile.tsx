@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import type { Post } from '../../types';
 import { useBigScreen } from '../../utils/desktop';
 import { useSmallVideo } from '../../hooks/useSmallVideo';
+import { TileWords } from './TileWords';
 import { openInNewTab } from '../../utils/address';
 import { setTileMenu } from '../../utils/tileMenu';
 
@@ -30,7 +31,7 @@ const Playing: React.FC<{ src: string }> = ({ src }) => {
     );
 };
 
-const Live: React.FC<{ post: Post }> = ({ post }) => {
+const Live: React.FC<{ post: Post; words: boolean }> = ({ post, words }) => {
     const mark = useRef<HTMLSpanElement>(null);
     const [on, setOn] = useState(false);
     const now = useRef(post);
@@ -66,9 +67,9 @@ const Live: React.FC<{ post: Post }> = ({ post }) => {
             tile.removeEventListener('mousedown', noScroll);
         };
     }, [plays]);
-    return <>{on && plays && <Playing src={post.videoUrl!} />}<span ref={mark} hidden /></>;
+    return <>{on && plays && <Playing src={post.videoUrl!} />}{words && <TileWords post={post} />}<span ref={mark} hidden /></>;
 };
 
 /** Big screens: a tile of any grid comes alive (owner 2026-12-27, idea 9). Its video plays under the mouse, the right button
- *  has the post's actions. Goes right after the tile's picture; draws nothing on a phone. */
-export const LiveTile: React.FC<{ post: Post }> = ({ post }) => (useBigScreen() ? <Live post={post} /> : null);
+ *  has the post's actions, and what the post says comes up over its picture (`words={false}`: the tile shows it already). Goes right after the tile's picture; draws nothing on a phone. */
+export const LiveTile: React.FC<{ post: Post; words?: boolean }> = ({ post, words = true }) => (useBigScreen() ? <Live post={post} words={words} /> : null);

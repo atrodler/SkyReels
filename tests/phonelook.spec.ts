@@ -67,7 +67,7 @@ test('my profile shows its cover from the screen\'s top; its thumbnails have a t
   expect((await cover.boundingBox())!.y).toBeCloseTo(0, 0);
   await expect(page.locator('[data-profile-glow]').filter({ visible: true })).toHaveCount(0);
   const border = () => page.locator('.desk-tile').filter({ visible: true }).first().evaluate((el) => getComputedStyle(el, '::after').borderTopColor);
-  expect(await border()).toBe('rgba(255, 255, 255, 0.13)');
+  expect(await border()).toBe('rgba(255, 255, 255, 0.07)');
 });
 
 test('the composer keeps its own glass', async ({ page }) => {

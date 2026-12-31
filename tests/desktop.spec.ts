@@ -969,25 +969,32 @@ test('Discover → Feeds: the bands go from edge to edge, touch the header and s
   await flush();
 });
 
-test('My feeds keeps its glass; every thumbnail has its border, and a shadow inside under the pointer', async ({ page }) => {
+test('My feeds keeps its glass; every thumbnail has its border, and what the post says comes up under the pointer', async ({ page }) => {
   await openApp(page);
   await row(page, 'myfeeds').click();
   expect(await page.locator('[data-my-feeds]').evaluate((el) => getComputedStyle(el.closest('.sheet-place')!.firstElementChild!).backdropFilter)).toContain('blur');
   await page.keyboard.press('Escape');
-  await row(page, 'explore').click();
-  const tile = page.locator('.desk-tile').filter({ visible: true }).first();
-  await expect(tile).toBeVisible();
-  const look = (what: 'borderTopWidth' | 'boxShadow') => tile.evaluate((el, w) => getComputedStyle(el, '::after')[w], what);
-  await page.mouse.move(5, 5);
-  expect(await look('borderTopWidth')).toBe('1px');
-  expect(await look('boxShadow')).toBe('none');
-  const quiet = await tile.evaluate((el) => getComputedStyle(el, '::after').borderTopColor);
-  await tile.hover();
-  await expect.poll(() => look('boxShadow')).toContain('inset');
-  // Dark, and lighter under the pointer (owner 2026-12-26).
-  const alpha = (c: string) => Number(c.match(/[\d.]+(?=\))/)![0]);
-  expect(alpha(quiet)).toBeLessThan(0.2);
-  expect(alpha(await tile.evaluate((el) => getComputedStyle(el, '::after').borderTopColor))).toBeGreaterThan(0.3);
+  for (const [id, tiles] of [['explore', '[data-explore-grid] .desk-tile'], ['profile', '[data-profile-tile]']]) {
+    await row(page, id).click();
+    const tile = page.locator(tiles).filter({ visible: true, has: page.locator('[data-tile-words]') }).first();
+    await expect(tile).toBeVisible();
+    await page.mouse.move(5, 5);
+    const frame = () => tile.evaluate((el) => { const c = getComputedStyle(el, '::after'); return [c.borderTopWidth, c.borderTopColor, c.boxShadow]; });
+    // Fainter, and no shadow inside (owner 2026-12-31).
+    expect(await frame()).toEqual(['1px', 'rgba(255, 255, 255, 0.07)', 'none']);
+    const words = tile.locator('[data-tile-words]');
+    await expect(words).toBeHidden();
+    await tile.hover();
+    await expect(words).toBeVisible();
+    await expect(words).toContainText('photo');
+    expect((await frame())[2]).toBe('none');
+    // Above the likes, inside the tile.
+    const [at, box] = [(await words.boundingBox())!, (await tile.boundingBox())!];
+    expect(at.y + at.height).toBeLessThan(box.y + box.height - 20);
+    expect(at.x).toBeGreaterThan(box.x);
+    await page.mouse.move(5, 5);
+    await expect(words).toBeHidden();
+  }
 });
 
 test('Shift + ? lists the shortcuts; the keys open what they say, not while writing', async ({ page }) => {
@@ -1509,7 +1516,7 @@ test('Escape goes back in the page first, then closes the column beside it; the 
   await page.goto('/');
   await expect(activePost(page).getByText('A portrait photo with a caption')).toBeVisible();
   await page.waitForTimeout(1000);
-  const library = page.locator('[data-library]'), card = page.locator('[data-user-card]'), post = page.getByText("Bob's post 6.").filter({ visible: true });
+  const library = page.locator('[data-library]'), card = page.locator('[data-user-card]'), post = page.getByText("Bob's post 6.").and(page.locator(':not([data-tile-words])')).filter({ visible: true }); // Not the thumbnail's words, under the pointer.
   const profile = page.locator('[data-profile-tab-content]');
   const escape = async () => { await page.keyboard.press('Escape'); await page.waitForTimeout(500); };
   const openProfile = async () => {

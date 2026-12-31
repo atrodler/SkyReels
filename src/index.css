@@ -559,7 +559,7 @@
 [data-bare] .post-view::after { opacity: 0; }
 
 /* Every thumbnail has a thin border that makes a dark picture stand out (owner 2026-12-26 on big screens, 2026-12-28 on phones). */
-.desk-tile::after { content: ''; position: absolute; inset: 0; z-index: 20; border: 1px solid rgb(255 255 255 / 0.13); border-radius: inherit; pointer-events: none; }
+.desk-tile::after { content: ''; position: absolute; inset: 0; z-index: 20; border: 1px solid rgb(255 255 255 / 0.07); border-radius: inherit; pointer-events: none; }
 /* A grid's thumbnails while they load (hooks/useTileReveal.ts, owner 2026-12-31): grey boxes with a slow wave across them, only
  * the ones on screen; then each picture comes in from blurred to sharp over its box, which stays as bright as it was. */
 @keyframes tile-wave { 0%, 100% { opacity: 0.38; } 50% { opacity: 0.95; } }
@@ -577,6 +577,10 @@
   .tile-box, [data-tile-state]::before { animation: none; }
   [data-tile-state='in'] > :first-child { animation-name: tile-rest; }
 }
+/* Hidden until the pointer is on the tile (above, big screens only). */
+.tile-shade, .tile-words { display: none; position: absolute; pointer-events: none; }
+.tile-shade { inset: 35% 0 0; background: linear-gradient(0deg, rgb(0 0 0 / 0.87), transparent); }
+.tile-words { inset: auto 8px 28px; z-index: 10; overflow: hidden; -webkit-line-clamp: 3; -webkit-box-orient: vertical; text-align: left; font-size: 11px; line-height: 1.3; font-weight: 600; color: #fff; overflow-wrap: anywhere; text-shadow: 0 1px 3px rgb(0 0 0 / 0.8); }
 /* Its cover is darkened as little as possible (ProfileBanner): the words over it carry their own shadow. */
 [data-profile-banner] ~ * :is([data-profile-name-row] h2, [data-profile-bio]) { text-shadow: 0 1px 3px rgb(0 0 0 / 0.55), 0 0 12px rgb(0 0 0 / 0.35); }
 /* Phones: every drawer is the same glass over the same darkened screen (owner 2026-12-28; before, each had its own, from 60 %
@@ -702,7 +706,11 @@
   .desk-tile { opacity: 1; }
   .desk-tile:hover img:not(.scale-110) { transform: none; }
   .desk-tile [class*='drop-shadow'] { filter: none; text-shadow: 0 1px 3px rgb(0 0 0 / 0.8); }
-  .desk-tile:hover::after { border-color: rgb(255 255 255 / 0.4); box-shadow: inset 0 0 32px rgb(0 0 0 / 0.75); }
+  /* Under the pointer: what the post says, on a shade from the bottom only (TileWords.tsx). With nothing to say, a lighter border. */
+  .desk-tile:hover:not(:has([data-tile-words]))::after { border-color: rgb(255 255 255 / 0.26); }
+  :is(.desk-tile, [data-search-tile]):hover :is(.tile-shade, .tile-words) { animation: tile-rest 200ms ease-out; }
+  :is(.desk-tile, [data-search-tile]):hover .tile-shade { display: block; }
+  :is(.desk-tile, [data-search-tile]):hover .tile-words { display: -webkit-box; }
   .desk-tile:has([data-tile-playing]) [data-play-sign] { opacity: 0; }
   [data-phone-pace] .duration-300 { transition-duration: 300ms; }
   [data-phone-pace] .duration-500 { transition-duration: 500ms; }

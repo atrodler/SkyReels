@@ -60,7 +60,7 @@ Fourth round (owner 2026-12-26):
 33. **A scrolled profile has a round button at its bottom right** that goes back to the top; since 2026-12-30 (owner) Explore, Feeds, Trends, People and the search results too (`components/desktop/BackToTop.tsx`). In a page under 900 px it goes above the pill at the bottom.
 34. **Discover → Feeds: the Featured / Popular bands** touch the header, go from edge to edge and stay under the header while scrolling.
 35. **A post opened from the Library goes on through that same tab**, in its order (`src/utils/openedList.ts`): Saved and Likes with the filter chosen, reading more near the end; History from the entry opened, both ways, in the order it had then.
-36. **Every thumbnail has a thin border** (profiles, Explore, Library), dark enough to only make it stand out (white 13 %); under the pointer it is lighter (40 %) and gets a shadow inside.
+36. **Every thumbnail has a thin border** (profiles, Explore, Library), dark enough to only make it stand out (white 7 % since 2026-12-31, 13 % before). **Under the pointer** (owner 2026-12-31, `docs/design/explore-feeds/thumbnails-frame-hover.html`, "1" + "D"; before, a lighter line and a shadow inside on every edge): a shade rises from the bottom only, with what the post says (up to 3 lines, above the likes; `TileWords.tsx`), in every grid, Search's gallery too. Nothing to say, or a paper card that says it already: only a lighter line (26 %). Behind a warning, never the words.
 
 Fifth round (owner 2026-12-26):
 
@@ -154,7 +154,7 @@ Sixth round (owner 2026-12-27):
 - **The light behind** (`PostGlow`) is one 96 × 54 canvas, stretched. A new post's picture is decoded away from the page's own thread once the post has stayed 180 ms, made tiny and big again (that is the blur), and mixed into the last light in 900 ms, 25 small steps a second: no layers added, no CSS filter, no React draw. A light counts as shown only once it is fully painted (2026-12-28: a post leaving the screen for an instant left it black for good; that also made the desktop screenshots fail at random).
 - **Every list that scrolls is a layer of its own** (`will-change: scroll-position, transform` on `.overflow-y-auto`). On a computer's screen (density 1) the browser otherwise draws a list over a see-through page again at every step: this was the main cause of the slow scrolling.
 - **No `backdrop-filter`** (except the composer, content warnings, the drawers from the bottom while they are open, and strips of ~50 px where something scrolls under: Discover's header and bands since 2026-12-28, a scrolled profile's bar, the conversations' and a chat's header since 2026-12-30): what floats over photos is nearly solid black instead.
-- **Tiles** (`.desk-tile`) aren't drawn far from the screen, and once loaded have no zoom, fade, blur or filter shadow; a thin dark border always, and under the mouse a lighter one and a shadow inside (no transition). While they load, a wave and a blur (owner 2026-12-31, `explore-feeds.md`, *How thumbnails load*), only on screen and only until they are in; and Discover's sections out of sight are hidden: hundreds of endless animations used to run on every page.
+- **Tiles** (`.desk-tile`) aren't drawn far from the screen, and once loaded have no zoom, fade, blur or filter shadow; a thin dark border always; under the mouse, point 36. While they load, a wave and a blur (owner 2026-12-31, `explore-feeds.md`, *How thumbnails load*), only on screen and only until they are in; and Discover's sections out of sight are hidden: hundreds of endless animations used to run on every page.
 - **App draws on every new post; the pages don't**: what it gives them are stable functions (`useStableActions`). Don't pass them an inline arrow.
 - On big screens the usual 300 / 400 / 500 / 700 ms transitions are 180 / 240 ms (end of `src/index.css`), except in the composer.
 
@@ -217,7 +217,7 @@ The owner: "cualquier elemento (excepto menú principal y posts)" can be a colum
 - Explore, Feeds, Trends, People and the search results have the button back to the top; in a narrow page it does not cover the pill
 - a username pill stands out the same: glass over a post, a cover and in comments, a bit lighter than a dark page
 - Discover → Feeds: the bands go from edge to edge, touch the header and stay under it
-- My feeds keeps its glass; every thumbnail has its border, and a shadow inside under the pointer
+- My feeds keeps its glass; every thumbnail has its border, and what the post says comes up under the pointer
 - Shift + ? lists the shortcuts; the keys open what they say, not while writing
 - adding an account: the sign-in has the whole window, only an X; it goes back to where it was
 - a photo opened from the comments is as big as the window allows; it and a reply's menu cover the columns and their edges

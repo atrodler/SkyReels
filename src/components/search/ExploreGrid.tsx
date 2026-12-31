@@ -71,7 +71,7 @@ export const ExploreGridItem: React.FC<{ post: Post, index: number, onClick: () 
                 className={`relative desk-tile phone-tile rounded-xl overflow-hidden cursor-pointer bg-white/5 ${span}`}
             >
                 <TextPostThumbnail text={post.text || "View Post"} className="absolute inset-0 z-0" />
-                <LiveTile post={post} />
+                <LiveTile post={post} words={false} />
                 {overlay}
             </div>
         );
