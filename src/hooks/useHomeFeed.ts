@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import { useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import type { InfiniteData } from '@tanstack/react-query';
 import { Feed, Post } from '../types';
@@ -19,6 +19,9 @@ import { INFINITE_SCROLL_ROOT_MARGIN } from '../config';
 import { useGestures } from './useGestures';
 import { useSwipePager } from './useSwipePager';
 import { useImagePreload } from './useImagePreload';
+
+/** Pages in a row with nothing to show that are gone through before giving up. */
+const MAX_EMPTY_PAGES = 8;
 
 export type HomeFeedType = 'FOLLOWING' | 'FOR_YOU';
 
@@ -102,8 +105,8 @@ export function useHomeFeed({ isAuthenticated, isAuthChecking, hideTextOnly }: {
         }
         return uniquePosts;
     }, [timelineData, hiddenPostIds, hiddenPostUris, isSessionHidden, activeFeedType, followingSort, hideTextOnly, moderationOpts, homeFeedPrefs]);
-    const isLoadingFeed = isFetching && !isFetchingNextPage && currentFeedPosts.length === 0;
-    const isFetchingMore = isFetchingNextPage;
+    const isLoadingFeed = isFetching && currentFeedPosts.length === 0;
+    const isFetchingMore = isFetchingNextPage && currentFeedPosts.length > 0;
     const feedError = isError ? "Failed to load feed. Tap here to retry." : null;
 
     const { data: savedFeedsData } = useSavedFeedsQuery(isAuthenticated);
@@ -195,6 +198,13 @@ export function useHomeFeed({ isAuthenticated, isAuthChecking, hideTextOnly }: {
         }
     }, [activeFeedItemIndex, currentFeedPosts.length, hasNextPage, isFetchingNextPage, fetchNextPage]);
 
+    // Nothing of what has come can be shown (a page of text-only posts, hidden by default): the next one is asked for, a few
+    // times. Following stayed black (owner 2026-12-31).
+    const emptyPages = timelineData?.pages.length ?? 0;
+    useEffect(() => {
+        if (emptyPages > 0 && emptyPages < MAX_EMPTY_PAGES && currentFeedPosts.length === 0 && hasNextPage && !isFetching && !isError) fetchNextPage();
+    }, [emptyPages, currentFeedPosts.length, hasNextPage, isFetching, isError, fetchNextPage]);
+
     // After a reload in the background: go back to the post the user was looking at.
     useEffect(() => {
         if (!isResuming || !resume?.postId || currentFeedPosts.length === 0) return;
@@ -233,8 +243,43 @@ export function useHomeFeed({ isAuthenticated, isAuthChecking, hideTextOnly }: {
     // Per-feed scroll-position memory: feedKey → saved activeFeedItemIndex.
     // Written synchronously in the switch handlers so the value is never stale.
     const feedScrollPositions = useRef<Map<string, number>>(new Map());
-    // Tracks whether the current feed's data has arrived at least once.
-    const prevFeedLengthRef = useRef(0);
+
+    // The post on screen and the scroll always say the same (owner 2026-12-31: Following came up black until a scroll, and
+    // pulling to refresh changed nothing). When new posts go in above, the browser's scroll-snap goes after the post it was
+    // on and may stop anywhere; and a list that isn't there yet can't be scrolled to where it was. So, each time the list
+    // changes, the app decides: at the top it stays at the top, on what is new; further down, on the same post.
+    /** The frame that gives the scroll back to the browser, while the list is held in its place. */
+    const holdRef = useRef(0);
+    const drawnRef = useRef<{ key: string; posts: Post[] }>({ key: activeFeedKey, posts: [] });
+    useLayoutEffect(() => {
+        const was = drawnRef.current;
+        drawnRef.current = { key: activeFeedKey, posts: currentFeedPosts };
+        const el = feedContainerRef.current;
+        const last = currentFeedPosts.length - 1;
+        const isNewFeed = was.key !== activeFeedKey;
+        if (last < 0) { if (isNewFeed || was.posts.length) setActiveFeedItemIndex(0); return; }
+        if (!el?.clientHeight || (!isNewFeed && !was.posts.length)) return;
+        let to = Math.min(activeFeedItemIndex, last);
+        if (!isNewFeed) {
+            const post = was.posts[activeFeedItemIndex]?.id;
+            // More posts at the end, or something changed in one: nothing moves.
+            if (currentFeedPosts[activeFeedItemIndex]?.id === post) return;
+            const same = activeFeedItemIndex > 0 ? currentFeedPosts.findIndex((p) => p.id === post) : -1;
+            if (same >= 0) to = same;
+        }
+        // A finger is moving it (useSwipePager): where it ends up says which post it is.
+        if (!isNewFeed && !holdRef.current && el.style.scrollSnapType === 'none') return;
+        setActiveFeedItemIndex(to);
+        const place = () => { el.scrollTop = to * el.clientHeight; };
+        cancelAnimationFrame(holdRef.current);
+        el.style.scrollSnapType = 'none';
+        place();
+        holdRef.current = requestAnimationFrame(() => {
+            holdRef.current = requestAnimationFrame(() => { holdRef.current = 0; place(); el.style.scrollSnapType = ''; });
+        });
+        // Only when the list changes: the post on screen is read as it is then.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [activeFeedKey, currentFeedPosts]);
 
     const pullToRefresh = useGestures(initializeRealData, feedContainerRef, false);
 
@@ -250,7 +295,6 @@ export function useHomeFeed({ isAuthenticated, isAuthChecking, hideTextOnly }: {
     ) => {
         // Save departing feed's position synchronously before any state changes
         feedScrollPositions.current.set(activeFeedKey, activeFeedItemIndex);
-        prevFeedLengthRef.current = 0;
 
         // When switching to a custom feed, remember its URI so the central tab
         // can restore it even after we switch away to Following (which sets activeFeedUri=null).
@@ -265,13 +309,8 @@ export function useHomeFeed({ isAuthenticated, isAuthChecking, hideTextOnly }: {
         // Never overwrite selectedFeedTitle when switching to Following —
         // the central tab must keep showing whatever custom feed was last selected.
         if (type === 'FOR_YOU' && title) setSelectedFeedTitle(title);
+        // The list goes there once it is drawn (above).
         setActiveFeedItemIndex(savedIndex);
-
-        requestAnimationFrame(() => {
-            if (feedContainerRef.current) {
-                feedContainerRef.current.scrollTop = savedIndex * feedContainerRef.current.clientHeight;
-            }
-        });
     };
 
     // The saved feeds query is kept on the device (IndexedDB): it must get the stored list too,
@@ -292,7 +331,10 @@ export function useHomeFeed({ isAuthenticated, isAuthChecking, hideTextOnly }: {
         try {
             await togglePinFeed(uri);
             storeSavedFeeds(await getSavedFeeds());
-        } catch { /* the drawer shows the saved state again */ setFeeds(f => [...f]); }
+        } catch {
+            notify("Couldn't pin or unpin this feed", 'CircleAlert');
+            setFeeds(f => [...f]); // the drawer shows the saved state again
+        }
     };
 
     /** Manage feeds closed with changes: store them on Bluesky; on failure show the stored list again. */
@@ -310,7 +352,7 @@ export function useHomeFeed({ isAuthenticated, isAuthChecking, hideTextOnly }: {
     return {
         activeFeedType, isStoriesOpen, setIsStoriesOpen, activeFeedUri, selectedFeedTitle,
         activeFeedItemIndex, setActiveFeedItemIndex, lastForYouUriRef, doSwitchFeed,
-        feeds, setFeeds, followingSort, setFollowingSort,
+        feeds, setFeeds, areFeedsLoaded: !!savedFeedsData, followingSort, setFollowingSort,
         handleToggleSaveFeed, handleTogglePinFeed, handleSaveFeedLayout,
         currentFeedPosts, isLoadingFeed, isFetchingMore, feedError, fetchNextPage,
         initializeRealData, setHiddenPostIds,

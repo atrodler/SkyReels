@@ -184,3 +184,25 @@ test("Explore's mosaic loads the same way", async ({ page }) => {
   expect(list[0].missing).toBe(0);
   inOrder(list);
 });
+
+// Owner 2026-12-31: often the sharp picture was seen for an instant right before it came in from blurred. Until the phone starts the
+// animation (or if it doesn't), what is coming in is hidden and blurred by itself.
+test('a picture coming in is hidden until its animation shows it, never sharp first', async ({ page }) => {
+  await open(page, () => 60);
+  await page.addStyleTag({ content: '[data-tile-state] > * { animation: none !important; }' });
+  await page.evaluate(() => {
+    const w = window as any;
+    w.first = [];
+    new MutationObserver((all) => { for (const m of all) {
+      const el = m.target as HTMLElement;
+      if (el.dataset.tileState !== 'in') continue;
+      const c = getComputedStyle(el.querySelector('img[data-tile-photo]')!);
+      w.first.push(`${c.opacity} ${c.filter}`);
+    } }).observe(document, { subtree: true, attributes: true, attributeFilter: ['data-tile-state'] });
+  });
+  await dock(page, 4).click();
+  await expect.poll(() => page.evaluate(() => (window as any).first.length)).toBeGreaterThan(5);
+  expect(await page.evaluate(() => [...new Set((window as any).first)])).toEqual(['0 blur(14px)']);
+  // Once in, it is as it is.
+  await expect.poll(() => page.locator('[data-profile-tile] img[data-tile-photo]').first().evaluate((e) => `${getComputedStyle(e).opacity} ${getComputedStyle(e).filter}`)).toBe('1 none');
+});

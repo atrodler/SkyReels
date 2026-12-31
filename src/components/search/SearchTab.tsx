@@ -32,7 +32,7 @@ import FeedItem from '../feed/FeedItem';
 import { useGestures } from '../../hooks/useGestures';
 import { RefreshIndicator } from '../shared/RefreshIndicator';
 import { useImagePreload } from '../../hooks/useImagePreload';
-import { OUT_OF_FOCUS_CLASS, TAB_SWIPE_SETTLE_MS } from '../../config';
+import { OUT_OF_FOCUS_CLASS, TAB_SWIPE_SETTLE_MS, TOP_BUTTON_CLASS } from '../../config';
 import { animateValue, type SwipeDirection, type SubTabSwipe } from '../../hooks/useTabSwipe';
 import { flushSync } from 'react-dom';
 import type { DockLevels } from '../../utils/dockTap';
@@ -1120,7 +1120,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                                     setSelectedExploreIndex(null);
                                 }}
                                 aria-label="Back"
-                                className="w-[40px] h-[40px] min-w-[40px] flex items-center justify-center rounded-full bg-black/60 backdrop-blur-3xl border border-white/20 text-white hover:bg-white/10 transition-colors shadow-2xl"
+                                className={TOP_BUTTON_CLASS}
                             >
                                 <Icons.ChevronLeft size={20} />
                             </button>

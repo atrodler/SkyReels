@@ -307,7 +307,7 @@ const ManageFeedsDrawer: React.FC<ManageFeedsDrawerProps> = ({ isOpen, onClose, 
                 </div>
 
                 <div ref={scrollRef} className="flex-1 overflow-y-auto no-scrollbar p-3 [overflow-anchor:none]">
-                    <div className={`space-y-1.5 transition-all duration-300 ${isManageMode && selectedFeedIds.size > 0 ? 'pb-[calc(96px+var(--sab))]' : 'pb-[calc(8px+var(--sab))]'}`}>
+                    <div className={`space-y-1.5 transition-all duration-300 ${isManageMode && selectedFeedIds.size > 0 ? 'pb-[calc(96px+var(--sab))]' : isManageMode ? 'pb-[calc(8px+var(--sab))]' : 'pb-2'}`}>
                         {/* Following: first, above Pinned; opens and shows its info, nothing else (owner 2026-12-16). */}
                         <div data-following-feed onClick={() => { if (!isManageMode) { onOpenFollowing?.(); closeUnlessSide(); } }}
                             className={`relative flex items-center gap-3 p-2.5 rounded-xl border bg-white/5 border-white/10 ${isManageMode ? 'opacity-60' : 'cursor-pointer active:scale-[0.98] transition-all'}`}>
@@ -421,7 +421,7 @@ const ManageFeedsDrawer: React.FC<ManageFeedsDrawerProps> = ({ isOpen, onClose, 
                     </div>
 
                     {!isManageMode && (
-                        <button onClick={() => { onDiscoverFeeds?.(); onClose(); }} className="w-full py-3.5 rounded-2xl bg-white/5 hover:bg-white/10 border border-white/5 border-dashed text-blue-400 font-bold text-xs flex items-center justify-center gap-2 mt-4 active:scale-[0.98] transition-all">
+                        <button onClick={() => { onDiscoverFeeds?.(); onClose(); }} className="w-full py-3.5 rounded-2xl bg-white/5 hover:bg-white/10 border border-white/5 border-dashed text-blue-400 font-bold text-xs flex items-center justify-center gap-2 mt-4 mb-[calc(8px+var(--sab))] desk:mb-0 active:scale-[0.98] transition-all">
                             <Icons.Compass size={18} /> EXPLORE MORE FEEDS
                         </button>
                     )}

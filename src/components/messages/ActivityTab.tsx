@@ -4,7 +4,7 @@ import { notify } from '../../services/notices';
 import { useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '../../hooks/useQueries';
 import { createPortal, flushSync } from 'react-dom';
-import { TAB_SWIPE_SETTLE_MS } from '../../config';
+import { TAB_SWIPE_SETTLE_MS, TOP_BUTTON_CLASS } from '../../config';
 import { animateValue, type SwipeDirection, type SubTabSwipe } from '../../hooks/useTabSwipe';
 import type { DockLevels } from '../../utils/dockTap';
 import { useBackState, useBackOverlay } from '../../hooks/useBackState';
@@ -664,7 +664,7 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
                 {/* Once scrolled, the conversations go under it behind frosted glass; before, only the blue glow (owner 2026-12-29). */}
                 <div aria-hidden="true" data-bar-glass="messages" data-bar-edge="on" className={`absolute inset-0 pointer-events-none ${isListScrolled ? 'opacity-100' : 'opacity-0'}`} />
                 <h1 className="sr-only">Messages</h1>
-                <button aria-label="New message" onClick={() => setIsNewMessageOpen(true)} className="absolute top-[calc(7px+var(--sat))] left-[60px] desk:left-3 w-[40px] h-[40px] flex items-center justify-center rounded-full bg-black/60 backdrop-blur-3xl border border-white/20 text-white hover:bg-white/10 transition-colors shadow-2xl">
+                <button aria-label="New message" onClick={() => setIsNewMessageOpen(true)} className={`absolute top-[calc(7px+var(--sat))] left-[60px] desk:left-3 ${TOP_BUTTON_CLASS}`}>
                     <Icons.SquarePen size={20} />
                 </button>
                 {isSearchOpen ? (
@@ -689,7 +689,7 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
                 <button
                     aria-label={isSearchOpen ? 'Close search' : 'Search messages'}
                     onClick={() => setIsSearchOpen(!isSearchOpen)}
-                    className="absolute top-[calc(7px+var(--sat))] right-[60px] desk:right-3 w-[40px] h-[40px] flex items-center justify-center rounded-full bg-black/60 backdrop-blur-3xl border border-white/20 text-white hover:bg-white/10 transition-colors shadow-2xl"
+                    className={`absolute top-[calc(7px+var(--sat))] right-[60px] desk:right-3 ${TOP_BUTTON_CLASS}`}
                 >
                     {isSearchOpen ? <Icons.X size={20} /> : <Icons.Search size={20} />}
                 </button>

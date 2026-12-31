@@ -84,6 +84,10 @@ export const FOCUS_LOCK_HOLD_MS = 3000;
 
 // ─── Top bar layers ──────────────────────────────────────────────────────────
 
+/** The round buttons over a page or a post: menu, notifications, back, play, mute… One look for all of them, the
+ *  notifications button's (owner 2026-12-31). `top-button` is what src/index.css knows them by. */
+export const TOP_BUTTON_CLASS = 'top-button w-[40px] h-[40px] min-w-[40px] flex items-center justify-center rounded-full bg-black/60 backdrop-blur-3xl border border-white/20 text-white hover:bg-white/10 transition-all duration-300 shadow-2xl';
+
 /** How the floating top controls (menu, notifications, feed pill, back
  *  buttons) look while a menu or drawer is open on top of them. Use this one
  *  value everywhere so controls on the same layer blur the same way. */

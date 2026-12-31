@@ -1,5 +1,6 @@
 import React from 'react';
 import { Icons } from '../../constants';
+import { TOP_BUTTON_CLASS } from '../../config';
 import { agent } from '../../services/atp';
 import { useUnreadNotificationsQuery } from '../../hooks/useQueries';
 
@@ -20,7 +21,7 @@ const NotificationButton: React.FC<NotificationButtonProps> = ({ onClick, classN
         onClick={onClick}
         aria-hidden={ariaHidden || undefined}
         tabIndex={ariaHidden ? -1 : undefined}
-        className={`h-[40px] w-[40px] min-w-[40px] flex items-center justify-center rounded-full bg-black/60 backdrop-blur-3xl border border-white/20 text-white hover:bg-white/10 transition-colors shadow-2xl relative flex-shrink-0 ${className}`}
+        className={`${TOP_BUTTON_CLASS} relative flex-shrink-0 ${className}`}
     >
         {isOpen ? <Icons.X size={20} /> : <Icons.Bell size={20} />}
         {/* New notifications: only when there are some, and not while the panel is open */}

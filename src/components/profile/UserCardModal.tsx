@@ -18,6 +18,8 @@ import { useAppActions } from '../../store/appContext';
 import { agent, prefetchProfile, recentProfile, type LibraryList } from '../../services/atp';
 import { useFollowMutation, useReadPostsAhead, useUnfollowMutation } from '../../hooks/useQueries';
 import { profileStatusOf, hidesPosts, statsModeOf, ProfileStatusCard, MutedStrip } from './ProfileStatus';
+import { TOP_BUTTON_CLASS } from '../../config';
+
 interface UserCardModalProps {
     user: User | null;
     onClose: () => void;
@@ -346,18 +348,18 @@ const UserCardModal: React.FC<UserCardModalProps> = ({ user, onClose, onOpenProf
                     aria-hidden
                 >
                     <div className="flex items-center gap-2 flex-shrink-0">
-                        <div className="w-[40px] h-[40px] flex items-center justify-center rounded-full bg-black/60 backdrop-blur-3xl border border-white/20 text-white shadow-2xl">
+                        <div className={TOP_BUTTON_CLASS}>
                             <Icons.Menu size={20} />
                         </div>
-                        <div className="w-[40px] h-[40px] flex items-center justify-center rounded-full bg-black/60 backdrop-blur-3xl border border-white/20 text-white shadow-2xl">
+                        <div className={TOP_BUTTON_CLASS}>
                             <Icons.ChevronLeft size={20} />
                         </div>
                     </div>
                     <div className="flex items-center gap-2 flex-shrink-0">
-                        <div className="w-[40px] h-[40px] flex items-center justify-center rounded-full bg-black/60 backdrop-blur-3xl border border-white/20 text-white shadow-2xl">
+                        <div className={TOP_BUTTON_CLASS}>
                             <Icons.MoreHorizontal size={20} />
                         </div>
-                        <div className="w-[40px] h-[40px] flex items-center justify-center rounded-full bg-black/60 backdrop-blur-3xl border border-white/20 text-white shadow-2xl">
+                        <div className={TOP_BUTTON_CLASS}>
                             <Icons.Bell size={20} />
                         </div>
                     </div>

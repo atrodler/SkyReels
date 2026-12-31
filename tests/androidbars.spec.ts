@@ -147,6 +147,12 @@ test("the last thing in the drawers is above the navigation bar", async ({ page 
   await expect.poll(() => bottom(page.getByText('Report post').first())).toBeLessThanOrEqual(limit);
   await page.keyboard.press('Escape');
   await expect(page.getByText('Report post')).toHaveCount(0);
+  // My Feeds: its last button, with some room under it (owner 2026-12-31).
+  await page.locator('button[aria-haspopup="listbox"]').nth(1).click();
+  await page.getByRole('button', { name: 'Manage Feeds' }).click();
+  await expect.poll(() => bottom(page.getByRole('button', { name: /explore more feeds/i }))).toBeLessThanOrEqual(limit - 16);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('[data-my-feeds]')).toBeHidden();
   await dock(page, 2).click();
   await page.locator('[data-start-skip]').click();
   await expect.poll(() => bottom(page.getByText('Anyone can interact').first())).toBeLessThanOrEqual(limit);

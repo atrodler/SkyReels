@@ -99,7 +99,7 @@ const PostTile: React.FC<{ post: Post; reposts: boolean; showsViews: boolean; ac
                     <span className="text-[9px] font-bold text-white/80 leading-tight">{post.contentWarning}</span>
                 </span>
             )}
-            {post.imageUrl && <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-40 group-hover:opacity-60 transition-opacity" />}
+            {post.imageUrl && <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-40 [--tile-rest:0.4] group-hover:opacity-60 transition-opacity" />}
             {reposts && (
                 <span data-repost-author className="absolute top-1.5 left-1.5 max-w-[90%] flex items-center gap-1 h-[18px] pl-0.5 pr-1.5 rounded-full bg-black/55 backdrop-blur text-[9px] font-bold text-white">
                     {post.author.avatarUrl

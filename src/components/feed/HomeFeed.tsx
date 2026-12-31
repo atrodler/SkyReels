@@ -34,6 +34,7 @@ export default function HomeFeed({ feed, isOnScreen, isCovered, onUserClick, onT
                 {...pullHandlers}
                 onScroll={(e) => {
                     const el = e.currentTarget;
+                    if (!el.clientHeight) return;
                     const newIndex = Math.round(el.scrollTop / el.clientHeight);
                     if (newIndex !== activeFeedItemIndex) {
                         setActiveFeedItemIndex(newIndex);

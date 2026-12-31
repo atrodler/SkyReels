@@ -23,7 +23,7 @@ export const VolumeButton: React.FC<{ isMuted: boolean; onToggleMute: () => void
         set(Math.min(1, Math.max(0, (r.bottom - e.clientY) / r.height)));
     };
     return (
-        <div data-volume className={`w-10 rounded-[20px] bg-black/55 backdrop-blur-md text-white/90 border border-white/10 overflow-hidden transition-[height] duration-200 ${dragging ? 'h-[156px]' : 'h-10 hover:h-[156px] has-[:focus-visible]:h-[156px]'}`} onClick={stop} onPointerDown={stop}>
+        <div data-volume className={`w-10 rounded-[20px] bg-black/60 backdrop-blur-3xl text-white border border-white/20 shadow-2xl overflow-hidden transition-[height] duration-200 ${dragging ? 'h-[156px]' : 'h-10 hover:h-[156px] has-[:focus-visible]:h-[156px]'}`} onClick={stop} onPointerDown={stop}>
             <button aria-label={isMuted ? 'Unmute' : 'Mute'} onClick={onToggleMute} className="w-full h-[38px] flex items-center justify-center">
                 {isMuted ? <Icons.VolumeX size={18} /> : <Icons.Volume2 size={18} />}
             </button>

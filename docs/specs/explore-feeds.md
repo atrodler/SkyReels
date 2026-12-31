@@ -49,7 +49,13 @@ Design "H2" (owner 2026-12-07, `docs/history/design/feed-info/options-3.png`) wi
 
 **An empty text pattern is not a rule** (owner 2026-12-22, "Popular Hoy (español)"): a SkyFeed text pattern block with nothing written in it filters nothing, so `describeFeed` leaves it out (before, its "Text pattern" opened an empty box). A pattern that can't be read as words is still shown as it is. `tests/feeds.spec.ts` ("feed rules: an empty text pattern…").
 
+## Pinned feeds popup (the feed pill, `src/components/feed/HomeFeedSelector.tsx`)
+
+The pinned feeds and, always, **the feed playing** (owner 2026-12-31): if it isn't pinned it has a pin, also when it isn't even saved (opened from Discover, a profile, a link…); pinning saves it too, and stores it on Bluesky (`togglePinFeed`). The `#` icons sit close to the left edge and the info buttons close to the right one, so the names have more room.
+
 ## My Feeds (Manage feeds drawer) — stored on Bluesky
+
+"Explore more feeds", the last button, keeps 20 px under it on phones, above the phone's navigation bar (owner 2026-12-31).
 
 **Following, first** (owner 2026-12-16): Home's Following feed is the first row (`[data-following-feed]`, `FOLLOWING_FEED` in `ManageFeedsDrawer.tsx`), above the "Pinned" title. A tap opens it on Home (`handleOpenFollowing` → `doSwitchFeed('FOLLOWING')`); its ⓘ opens a short info view in the feed details sheet (`kind: 'following'`, `[data-following-info]`: what it shows, its order Time · Relevance, made by Bluesky; no like, save, pin, share or report). In Manage it is locked ("Main Tab"): it can't be selected, unpinned or moved, and it is never part of the stored layout. `tests/feeds.spec.ts` ("My Feeds: Following first…"). Its info says only "Built in" under the name (owner 2026-12-16). **Any feed chosen in My Feeds, from any page, opens on Home straight away** (owner 2026-12-16: App wraps `handleSwitchFeed` / `handleOpenFollowing` with `scrollToPage(TAB.HOME)`; `tests/feeds.spec.ts`, "a feed chosen in My Feeds from another page…"). **"Explore more feeds"** (bottom of My Feeds) closes it and opens Discover on its **Feeds** tab (owner 2026-12-18; it used to open Explore; `handleDiscoverFeeds` in `src/App.tsx`, `tests/feeds.spec.ts`).
 
@@ -70,6 +76,7 @@ Mockup `docs/design/explore-feeds/thumbnails-loading.html`, the owner's mix: the
 - **Waiting**: grey boxes (`#34373d`) with a slow wave across the grid (2.4 s, later the further right and down). The boxes with no post yet (`TileBoxes`) and the tiles whose picture is coming go in step, so the change from one to the other isn't seen. Likes and badges wait with their picture. Going on down, boxes take the spinner's place.
 - **Coming in**: only once **every tile on screen has its picture**; then one after another as they are read, row by row (90 ms apart; all within 1.5 s on a big screen), each from blurred to sharp (0.75 s). A picture that doesn't arrive holds the others back 3 s at most, then comes in by itself.
 - **No effect** for a post already shown, nor for a picture that arrived while its tile was still below the screen.
+- **Never sharp first** (owner 2026-12-31: an instant of the sharp picture was often seen right before the effect): what is coming in is hidden and blurred by itself and the animation is what shows it (`both`), so a phone that takes a frame to start it shows nothing. It also waits for the picture to be decoded, not only downloaded. A child of a tile with its own opacity says so with `--tile-rest`.
 - **Cost**: only the boxes on screen are animated, and it all ends when they are in. The tiles' state is an attribute written straight on them, not React state. In the Android app a scroll costs about the same as before; on big screens scrolling into pictures not yet downloaded costs 2–3 times more while they come in (no stop over 70 ms with the processor slowed 4 times). A new grid: `useTileReveal(post.uri)` on the tile's outermost element, `data-tile-photo` on its picture, `TileBoxes` while it loads.
 
 ## Behaviour checklist
@@ -109,6 +116,7 @@ What the automated tests check for this part of the app, one line per test (`tes
 - The pinned feeds dropdown grows with the pinned feeds and stops above the dock
 - The pinned feeds dropdown is as wide as its longest name, 240 px at least, within the screen
 - The pinned feeds dropdown hangs 8 px under the pill, always (it was `fixed` and moved when the pill went out of focus, owner 2026-12-28)
+- The pinned feeds popup offers to pin the feed playing, saved or not; one that isn't saved is saved too, and a second tap doesn't take it out
 - My Feeds: Following first, above Pinned; opens it and shows its info, nothing to edit
 - Feed rules: an empty text pattern is not listed; a pattern that is not words is shown as it is
 - My Feeds → Manage: the grip drags at once, the row keeps its size and stays in its group; pinning keeps the view
@@ -140,6 +148,7 @@ What the automated tests check for this part of the app, one line per test (`tes
 - A picture that never arrives does not hold the others back for ever
 - Going on down: boxes in place of a spinner, and the new posts also in order
 - Coming back to a profile, the pictures already seen are just there
+- A picture coming in is hidden until its animation shows it, never sharp first
 - Search's gallery loads the same way
 - The Library's Saved and Likes load the same way, with boxes before the posts are known
 - Explore's mosaic loads the same way

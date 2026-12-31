@@ -31,7 +31,7 @@ import FeedItem from '../feed/FeedItem';
 import { useImagePreload } from "../../hooks/useImagePreload";
 import { useStoreSetters, usePlayback } from '../../store/useAppStore';
 import { useAppActions } from '../../store/appContext';
-import { OUT_OF_FOCUS_CLASS, TAB_SWIPE_SETTLE_MS } from '../../config';
+import { OUT_OF_FOCUS_CLASS, TAB_SWIPE_SETTLE_MS, TOP_BUTTON_CLASS } from '../../config';
 import { animateValue, type SwipeDirection, type SubTabSwipe } from '../../hooks/useTabSwipe';
 import type { DockLevels } from '../../utils/dockTap';
 import { profileStatusOf, hidesPosts, statsModeOf, ProfileStatusCard, MutedStrip, useUndoStatus } from './ProfileStatus';
@@ -553,7 +553,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
                         // opened from (notifications, search…), not always to the profile.
                         onClick={() => { if (!goBack()) onSelectPost?.(null); }}
                         aria-label="Back"
-                        className={`w-[40px] h-[40px] min-w-[40px] flex items-center justify-center rounded-full bg-black/60 backdrop-blur-3xl border border-white/20 text-white hover:bg-white/10 transition-all duration-300 shadow-2xl ${isDrawerOpen ? OUT_OF_FOCUS_CLASS : ''}`}
+                        className={`${TOP_BUTTON_CLASS} ${isDrawerOpen ? OUT_OF_FOCUS_CLASS : ''}`}
                     >
                         <Icons.ArrowLeft size={20} />
                     </button>
@@ -646,7 +646,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
                     <div className="flex items-center gap-1 flex-shrink-0 min-w-[88px]">
                         {onBack && !isCurrentUser && (
                             // ml-[48px]: one grid step right of the menu button (MainHeader, 12-52 px), drawn above this toolbar.
-                            <button onClick={onBack} aria-label="Back" className={`ml-[48px] desk:ml-0 w-[40px] h-[40px] flex items-center justify-center rounded-full bg-black/60 backdrop-blur-3xl border border-white/20 text-white hover:bg-white/10 transition-all shadow-2xl ${isDrawerOpen ? OUT_OF_FOCUS_CLASS : 'pointer-events-auto'}`}>
+                            <button onClick={onBack} aria-label="Back" className={`ml-[48px] desk:ml-0 ${TOP_BUTTON_CLASS} ${isDrawerOpen ? OUT_OF_FOCUS_CLASS : 'pointer-events-auto'}`}>
                                 <Icons.ChevronLeft size={20} />
                             </button>
                         )}
@@ -681,7 +681,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
                     {/* mr-[48px]: one grid step left of the notifications button (MainHeader), drawn above this toolbar. */}
                     <div className="flex items-center gap-2 flex-shrink-0 min-w-[88px] justify-end">
                         {onOpenAtSide && <OpenAtSideButton onClick={onOpenAtSide} className="pointer-events-auto" />}
-                        <button onClick={() => onOpenProfileMenu?.(user)} aria-label="Profile options" className={`mr-[48px] desk:mr-0 w-[40px] h-[40px] flex items-center justify-center rounded-full bg-black/60 backdrop-blur-3xl border border-white/20 text-white hover:bg-white/10 transition-all shadow-2xl ${isDrawerOpen ? OUT_OF_FOCUS_CLASS : 'desk:pointer-events-auto'}`}>
+                        <button onClick={() => onOpenProfileMenu?.(user)} aria-label="Profile options" className={`mr-[48px] desk:mr-0 ${TOP_BUTTON_CLASS} ${isDrawerOpen ? OUT_OF_FOCUS_CLASS : 'desk:pointer-events-auto'}`}>
                             <Icons.MoreHorizontal size={20} />
                         </button>
                     </div>

@@ -17,12 +17,13 @@ interface HomeFeedSelectorProps {
     activeFeedUri: string | null;
     selectedFeedTitle: string;
     feeds: Feed[];
+    /** The saved feeds are known: until then no one is said to be unpinned. */
+    areFeedsLoaded: boolean;
     followingSort: 'RELEVANCE' | 'TIME';
     onFollowingSortChange: (sort: 'RELEVANCE' | 'TIME') => void;
     onSelectFeed: (type: 'FOLLOWING' | 'FOR_YOU', uri: string | null, title?: string) => void;
     lastForYouUriRef: React.MutableRefObject<string | null>;
-    onSelectFeedByName: (feedName: string) => void;
-    onTogglePinFeed: (uri: string) => void;
+    onTogglePinFeed: (uri: string) => Promise<void>;
     onManageFeeds: () => void;
     onFeedInfo: (feed: Feed) => void;
     onActiveIndexChange: (index: number) => void;
@@ -83,14 +84,27 @@ const ScrollingTabLabel: React.FC<{
 };
 
 const HomeFeedSelector: React.FC<HomeFeedSelectorProps> = ({
-    activeFeedType, onOpenStories, activeFeedUri, selectedFeedTitle, feeds, followingSort, onFollowingSortChange,
-    onSelectFeed, lastForYouUriRef, onSelectFeedByName, onTogglePinFeed, onManageFeeds, onFeedInfo,
+    activeFeedType, onOpenStories, activeFeedUri, selectedFeedTitle, feeds, areFeedsLoaded, followingSort, onFollowingSortChange,
+    onSelectFeed, lastForYouUriRef, onTogglePinFeed, onManageFeeds, onFeedInfo,
     onActiveIndexChange, feedContainerRef, isDrawerOpen,
     showFollowingSortMenu, onFollowingSortMenuChange, showForYouMenu, onForYouMenuChange,
 }) => {
     const followingMenuRef = useRef(null);
     const forYouMenuRef = useRef<HTMLDivElement>(null);
     const forYouDropdownRef = useRef(null);
+
+    // The feed playing is always listed, with a pin if it has none: also one that isn't saved (opened from Discover, a
+    // profile, a link…). Pinning saves it too (owner 2026-12-31).
+    const playingUri = activeFeedUri ?? lastForYouUriRef.current;
+    const listed = feeds.filter((f) => f.viewerState?.isPinned || f.name === 'For You' || f.uri === playingUri);
+    if (playingUri && areFeedsLoaded && !feeds.some((f) => f.uri === playingUri)) listed.push({ id: playingUri, uri: playingUri, name: selectedFeedTitle });
+    /** Being pinned: a second tap would take it out again. */
+    const [pinning, setPinning] = useState<string | null>(null);
+    const pin = (uri: string) => {
+        if (pinning) return;
+        setPinning(uri);
+        void onTogglePinFeed(uri).finally(() => setPinning(null));
+    };
 
     // Handle Click Outside for Pinned Feeds Submenu
     useEffect(() => {
@@ -174,7 +188,21 @@ const HomeFeedSelector: React.FC<HomeFeedSelectorProps> = ({
                 if (activeFeedType === 'FOR_YOU') onForYouMenuChange(!showForYouMenu);
                 else { onSelectFeed('FOR_YOU', lastForYouUriRef.current); onForYouMenuChange(false); onFollowingSortMenuChange(false); }
             }} aria-haspopup="listbox" aria-expanded={activeFeedType === 'FOR_YOU' && showForYouMenu} className={`h-full px-3 rounded-full text-[13px] font-bold transition-all flex items-center justify-center gap-1 leading-none whitespace-nowrap ${activeFeedType === 'FOR_YOU' ? 'bg-white text-black shadow-lg' : 'text-white/70 hover:text-white hover:bg-white/10'}`}><ScrollingTabLabel text={selectedFeedTitle} containerClass="max-w-[100px]" textClass="text-[13px] font-bold leading-none" fadeLeft={true} />{activeFeedType === 'FOR_YOU' && (<Icons.ChevronDown size={10} className={`opacity-70 ${showForYouMenu ? 'rotate-180' : ''} transition-transform flex-shrink-0`} />)}</button>
-            <div ref={forYouDropdownRef}><AnimatedDropdown isOpen={showForYouMenu} className="absolute top-full left-1/2 -translate-x-1/2 mt-[9px] z-[60] origin-top w-max"><div data-pinned-feeds-menu className="bg-black/95 backdrop-blur-3xl saturate-150 border border-white/20 rounded-xl shadow-[0_20px_60px_rgba(0,0,0,1)] w-max min-w-[240px] max-w-[calc(100vw-24px)] md:max-w-[424px] flex flex-col overflow-hidden relative"><div className="px-4 py-1.5 bg-black text-[8px] font-black text-zinc-400 uppercase tracking-[0.2em] text-center border-b border-white/5 select-none rounded-t-xl">Pinned Feeds</div><div role="listbox" aria-label="Pinned feeds" className="bg-transparent overflow-y-auto no-scrollbar py-0.5 relative scroll-smooth" style={{ maxHeight: 'calc(100dvh - 200px - var(--sat) - env(safe-area-inset-bottom, 0px))' }} data-pinned-feeds-list>{feeds.filter(f => f.viewerState?.isPinned || f.name === 'For You' || activeFeedUri === f.uri).map(feed => { const FeedIcon = Icons[feed.icon || 'Hash'] || Icons.Hash; const isSelected = selectedFeedTitle === feed.name; return (<button key={feed.id || feed.uri} role="option" aria-selected={isSelected} onClick={() => { onSelectFeedByName(feed.name!); onForYouMenuChange(false); }} className={`w-full flex items-center gap-3.5 px-5 py-2 transition-all group text-left bg-transparent border-0 ${isSelected ? 'bg-blue-500/10 border-l-[3px] border-blue-500' : 'hover:bg-white/5 border-l-[3px] border-transparent'}`}><div className={`flex-shrink-0 transition-all duration-300 ${isSelected ? 'text-blue-400 scale-110' : 'text-zinc-500 group-hover:text-white'}`}><FeedIcon size={17} strokeWidth={isSelected ? 3 : 2} /></div><div className={`flex-1 text-[13px] font-bold truncate ${isSelected ? 'text-blue-400' : 'text-zinc-300 group-hover:text-white'}`}>{feed.name}</div>{(!feed.viewerState?.isPinned && feed.name !== 'For You') && (<span onClick={(e) => { e.stopPropagation(); onTogglePinFeed(feed.uri); }} role="button" tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && onTogglePinFeed(feed.uri)} className="p-1 transition-colors text-blue-500 hover:text-blue-400" title="Pin Feed"><Icons.Pin size={15} /></span>)}<span onClick={(e) => { e.stopPropagation(); onFeedInfo(feed); }} role="button" tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && onFeedInfo(feed)} className={`p-1 transition-colors ${isSelected ? 'text-blue-700 hover:text-blue-400' : 'text-zinc-700 hover:text-zinc-500'}`}><Icons.Info size={15} /></span></button>); })}</div><button onClick={() => { onManageFeeds(); onForYouMenuChange(false); }} className="flex items-center justify-center gap-2 py-2.5 bg-black border-t border-white/5 hover:bg-white/10 transition-all group active:bg-white/15 rounded-b-xl"><Icons.Settings size={13} className="text-zinc-500 group-hover:text-white transition-colors" /><span className="text-[9px] font-black uppercase tracking-[0.2em] text-zinc-400 group-hover:text-white transition-colors">Manage Feeds</span></button></div></AnimatedDropdown></div>
+            <div ref={forYouDropdownRef}><AnimatedDropdown isOpen={showForYouMenu} className="absolute top-full left-1/2 -translate-x-1/2 mt-[9px] z-[60] origin-top w-max"><div data-pinned-feeds-menu className="bg-black/95 backdrop-blur-3xl saturate-150 border border-white/20 rounded-xl shadow-[0_20px_60px_rgba(0,0,0,1)] w-max min-w-[240px] max-w-[calc(100vw-24px)] md:max-w-[424px] flex flex-col overflow-hidden relative"><div className="px-4 py-1.5 bg-black text-[8px] font-black text-zinc-400 uppercase tracking-[0.2em] text-center border-b border-white/5 select-none rounded-t-xl">Pinned Feeds</div><div role="listbox" aria-label="Pinned feeds" className="bg-transparent overflow-y-auto no-scrollbar py-0.5 relative scroll-smooth" style={{ maxHeight: 'calc(100dvh - 200px - var(--sat) - env(safe-area-inset-bottom, 0px))' }} data-pinned-feeds-list>{listed.map(feed => {
+                const FeedIcon = Icons[feed.icon || 'Hash'] || Icons.Hash;
+                const isSelected = feed.uri === playingUri;
+                const isPinned = !!feed.viewerState?.isPinned;
+                return (
+                    <button key={feed.id || feed.uri} role="option" aria-selected={isSelected} onClick={() => { onSelectFeed('FOR_YOU', feed.uri, feed.name); onForYouMenuChange(false); }} className={`w-full flex items-center gap-2.5 pl-3 pr-2.5 py-2 transition-all group text-left bg-transparent border-0 ${isSelected ? 'bg-blue-500/10 border-l-[3px] border-blue-500' : 'hover:bg-white/5 border-l-[3px] border-transparent'}`}>
+                        <div className={`flex-shrink-0 transition-all duration-300 ${isSelected ? 'text-blue-400 scale-110' : 'text-zinc-500 group-hover:text-white'}`}><FeedIcon size={17} strokeWidth={isSelected ? 3 : 2} /></div>
+                        <div className={`flex-1 text-[13px] font-bold truncate ${isSelected ? 'text-blue-400' : 'text-zinc-300 group-hover:text-white'}`}>{feed.name}</div>
+                        {!isPinned && (
+                            <span onClick={(e) => { e.stopPropagation(); pin(feed.uri); }} role="button" tabIndex={0} aria-label={`Pin ${feed.name}`} aria-disabled={pinning === feed.uri || undefined} onKeyDown={(e) => { if (e.key === 'Enter') { e.stopPropagation(); pin(feed.uri); } }} className={`p-1 transition-colors text-blue-500 hover:text-blue-400 ${pinning === feed.uri ? 'opacity-40' : ''}`} title="Pin Feed"><Icons.Pin size={15} /></span>
+                        )}
+                        <span onClick={(e) => { e.stopPropagation(); onFeedInfo(feed); }} role="button" tabIndex={0} aria-label={`About ${feed.name}`} onKeyDown={(e) => { if (e.key === 'Enter') { e.stopPropagation(); onFeedInfo(feed); } }} className={`p-1 transition-colors ${isSelected ? 'text-blue-700 hover:text-blue-400' : 'text-zinc-700 hover:text-zinc-500'}`}><Icons.Info size={15} /></span>
+                    </button>
+                );
+            })}</div><button onClick={() => { onManageFeeds(); onForYouMenuChange(false); }} className="flex items-center justify-center gap-2 py-2.5 bg-black border-t border-white/5 hover:bg-white/10 transition-all group active:bg-white/15 rounded-b-xl"><Icons.Settings size={13} className="text-zinc-500 group-hover:text-white transition-colors" /><span className="text-[9px] font-black uppercase tracking-[0.2em] text-zinc-400 group-hover:text-white transition-colors">Manage Feeds</span></button></div></AnimatedDropdown></div>
         </div>
         <button onClick={() => { onOpenStories(); onFollowingSortMenuChange(false); onForYouMenuChange(false); }} aria-pressed={activeFeedType === 'STORIES'} aria-label="Stories" className={`h-full px-3 rounded-full text-[13px] font-bold transition-all flex items-center justify-center gap-1 whitespace-nowrap ${activeFeedType === 'STORIES' ? 'bg-white shadow-lg' : 'text-white/70 hover:text-white hover:bg-white/10'}`}><Icons.Zap size={18} className={activeFeedType === 'STORIES' ? 'text-black' : ''} /></button>
     </div>

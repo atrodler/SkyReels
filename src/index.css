@@ -563,19 +563,24 @@
 /* A grid's thumbnails while they load (hooks/useTileReveal.ts, owner 2026-12-31): grey boxes with a slow wave across them, only
  * the ones on screen; then each picture comes in from blurred to sharp over its box, which stays as bright as it was. */
 @keyframes tile-wave { 0%, 100% { opacity: 0.38; } 50% { opacity: 0.95; } }
-@keyframes tile-photo { from { opacity: 0; filter: blur(14px); transform: scale(1.12); } 45% { opacity: 1; } }
-@keyframes tile-rest { from { opacity: 0; } }
+@keyframes tile-photo { from { opacity: 0; filter: blur(14px); transform: scale(1.12); } 45% { opacity: 1; } to { opacity: 1; filter: blur(0); transform: none; } }
+@keyframes tile-rest { from { opacity: 0; } to { opacity: var(--tile-rest, 1); } }
 .tile-box, [data-tile-state]::before { background-color: #34373d; opacity: 0.6; animation: tile-wave 2400ms ease-in-out var(--tile-wave, 0ms) infinite; }
 [data-tile-state] { isolation: isolate; background-color: #101113; }
 [data-tile-state]::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; }
 [data-tile-state='wait']:not([data-tile-on-screen])::before { animation: none; }
 [data-tile-state='wait'] > *, [data-tile-state='wait']::after { opacity: 0; }
 [data-tile-state='in']::before { animation-play-state: paused; }
-[data-tile-state='in'] > :first-child { animation: tile-photo 750ms ease-out; }
-[data-tile-state='in'] > :not(:first-child) { animation: tile-rest 450ms ease-out 300ms backwards; }
+/* What comes in is hidden (and blurred) by itself, and the animation is what shows it: were it the other way round, a phone that
+   takes a frame to start the animation would show the sharp picture first (owner 2026-12-31). */
+[data-tile-state='in'] > * { opacity: 0; }
+[data-tile-state='in'] > :first-child { animation: tile-photo 750ms ease-out both; }
+[data-tile-state='in'] > :first-child:not(.scale-110) { filter: blur(14px); }
+[data-tile-state='in'] > .scale-110:first-child { animation-name: tile-rest; } /* behind a warning: always blurred */
+[data-tile-state='in'] > :not(:first-child) { animation: tile-rest 450ms ease-out 300ms both; }
 @media (prefers-reduced-motion: reduce) {
   .tile-box, [data-tile-state]::before { animation: none; }
-  [data-tile-state='in'] > :first-child { animation-name: tile-rest; }
+  [data-tile-state='in'] > :first-child:not(.scale-110) { animation-name: tile-rest; filter: none; }
 }
 /* Hidden until the pointer is on the tile (above, big screens only). */
 .tile-shade, .tile-words { display: none; position: absolute; pointer-events: none; }
@@ -590,6 +595,8 @@
      profile's: their edges moved by half a pixel). The small badges are plain tinted
      glass, as on big screens: each one blurred was a layer and a blur more on every frame of a scroll (2026-12-29). */
   .phone-tile { contain: strict; content-visibility: auto; }
+  /* A finger leaves its "hover" on the last button it touched, which stayed lighter than the others (owner 2026-12-31). */
+  @media (hover: none) { .top-button:hover { background-color: rgb(0 0 0 / 0.6); } }
   .desk-tile [class*='backdrop-blur'] { backdrop-filter: none; }
   /* The comments only darken the post: what floats at its top is out of focus by itself, like the header's buttons
      (OUT_OF_FOCUS_CLASS in src/config.ts): a paused video's Play and Mute, the dots of a carousel or thread. */
@@ -737,9 +744,9 @@
  * drawers and the menus keep the real one, and so does what lies over a post: its own buttons and pills, the feed tabs, the
  * menu and the bell (`data-real-glass`, owner 2026-12-30: without it they were too see-through) (docs/specs/navigation.md,
  * *Speed of the Android app*). */
-[data-android-app] :is(button, a, span, div, p).rounded-full[class*='backdrop-blur']:not(.h-\[42px\], .h-\[52px\], [data-real-glass], [data-real-glass] *) { backdrop-filter: none; }
-[data-android-app] :is(.bg-black\/60, .bg-black\/55, .bg-black\/50, .bg-black\/45, .bg-black\/40).rounded-full[class*='backdrop-blur']:not(.h-\[42px\], [data-real-glass], [data-real-glass] *) { background-color: rgb(9 11 13 / 0.72); }
+[data-android-app] :is(button, a, span, div, p).rounded-full[class*='backdrop-blur']:not(.h-\[42px\], .h-\[52px\], .top-button, [data-real-glass], [data-real-glass] *) { backdrop-filter: none; }
+[data-android-app] :is(.bg-black\/60, .bg-black\/55, .bg-black\/50, .bg-black\/45, .bg-black\/40).rounded-full[class*='backdrop-blur']:not(.h-\[42px\], .top-button, [data-real-glass], [data-real-glass] *) { background-color: rgb(9 11 13 / 0.72); }
 /* The headers' blur, not the web's 64px: it looks the same behind a dark tint and is lighter to draw. */
-[data-android-app] [data-real-glass][class*='backdrop-blur-3xl'], [data-android-app] [data-real-glass] > .rounded-full[class*='backdrop-blur-3xl'] { backdrop-filter: blur(20px); }
+[data-android-app] [data-real-glass][class*='backdrop-blur-3xl'], [data-android-app] [data-real-glass] > .rounded-full[class*='backdrop-blur-3xl'], [data-android-app] .top-button { backdrop-filter: blur(20px); }
 /* Settings → App Text Size: the bars at the top grow less, or their pills would run into the menu and the bell. */
 [data-tight-text] { --text-scale: var(--text-scale-tight, 1); }

@@ -76,7 +76,7 @@ import ExitHint from './components/app/ExitHint';
 import { useUnreadChatsQuery } from './hooks/useQueries';
 import { listenForSignInReturn } from './services/oauth';
 import { initCapacitor, onHardwareBack } from './services/capacitor';
-import { TAB_SCROLL_DURATION_MS, TAB_SETTLE_MS, OUT_OF_FOCUS_CLASS } from './config';
+import { TAB_SCROLL_DURATION_MS, TAB_SETTLE_MS, OUT_OF_FOCUS_CLASS, TOP_BUTTON_CLASS } from './config';
 import { Cloud } from './components/app/AppLogo';
 
 /**
@@ -736,7 +736,7 @@ const App: React.FC = () => {
                             <button
                                 aria-label="Close"
                                 onClick={() => { setViewingQuotedPost(null); if (!isUserPaused) setIsPaused(false); }}
-                                className={`h-[40px] w-[40px] flex items-center justify-center rounded-full bg-black/60 backdrop-blur-3xl border border-white/20 text-white hover:bg-white/10 transition-all duration-300 shadow-2xl ${isAnyDrawerOpen ? OUT_OF_FOCUS_CLASS : 'pointer-events-auto'}`}
+                                className={`${TOP_BUTTON_CLASS} ${isAnyDrawerOpen ? OUT_OF_FOCUS_CLASS : 'pointer-events-auto'}`}
                             >
                                 <Icons.ArrowLeft size={20} />
                             </button>
@@ -803,8 +803,8 @@ const App: React.FC = () => {
                                         <div className="flex justify-center items-center h-[calc(52px+var(--sat))] pt-[var(--sat)] px-16 relative z-20">
                                             <HomeFeedSelector
                                                 activeFeedType={isStoriesOpen ? 'STORIES' : activeFeedType} onOpenStories={() => setIsStoriesOpen(true)} activeFeedUri={activeFeedUri}
-                                                selectedFeedTitle={selectedFeedTitle} feeds={feeds} followingSort={followingSort} onFollowingSortChange={setFollowingSort}
-                                                onSelectFeed={doSwitchFeed} lastForYouUriRef={lastForYouUriRef} onSelectFeedByName={handleSwitchFeed}
+                                                selectedFeedTitle={selectedFeedTitle} feeds={feeds} areFeedsLoaded={homeFeed.areFeedsLoaded} followingSort={followingSort} onFollowingSortChange={setFollowingSort}
+                                                onSelectFeed={doSwitchFeed} lastForYouUriRef={lastForYouUriRef}
                                                 onTogglePinFeed={handleTogglePinFeed} onManageFeeds={handleManageFeeds} onFeedInfo={setSelectedFeedInfo}
                                                 onActiveIndexChange={setActiveFeedItemIndex}
                                                 feedContainerRef={feedContainerRef} isDrawerOpen={isAnyDrawerOpen}

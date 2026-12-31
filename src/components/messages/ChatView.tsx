@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import { Icons, type IconType } from '../../constants';
 import { ChatMessage, ChatNoticeKind, Conversation, Post, User } from '../../types';
 import { hapticMedium } from '../../services/capacitor';
-import { LONG_PRESS_MOVE_TOLERANCE_PX } from '../../config';
+import { LONG_PRESS_MOVE_TOLERANCE_PX, TOP_BUTTON_CLASS } from '../../config';
 import { shortName } from '../../services/chatMappers';
 import GroupPicture from './GroupPicture';
 import { CornerGlow, type Glow, profileGradient, useGlow, useProfileHue } from '../profile/ProfileGlow';
@@ -449,7 +449,7 @@ const ChatView: React.FC<ChatViewProps> = ({
                 menu (x=12) and bell stay visible over it; back sits next to the menu. */}
             <div aria-hidden="true" data-bar-glass="chat" data-bar-edge="on" className="absolute top-0 left-0 right-0 z-[201] pointer-events-none" />
             <div data-bar-controls className="absolute top-[calc(7px+var(--sat))] left-[60px] right-[60px] desk:left-3 desk:right-[60px] z-[202] flex items-center gap-2">
-                <button aria-label="Back" onClick={onBack} className="desk:hidden h-[40px] w-[40px] min-w-[40px] flex items-center justify-center rounded-full bg-black/60 backdrop-blur-3xl border border-white/20 text-white hover:bg-white/10 transition-all duration-300 shadow-2xl shrink-0">
+                <button aria-label="Back" onClick={onBack} className={`desk:hidden ${TOP_BUTTON_CLASS} shrink-0`}>
                     <Icons.ChevronLeft size={20} />
                 </button>
                 <button onClick={onPeerClick} className="h-[40px] flex items-center gap-2 pl-1 pr-3 rounded-full bg-black/40 backdrop-blur-2xl border border-white/10 min-w-0 active:opacity-70 transition-opacity">

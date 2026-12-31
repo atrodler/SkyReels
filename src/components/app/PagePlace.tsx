@@ -1,11 +1,11 @@
 import React, { useContext, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icons } from '../../constants';
-import { OUT_OF_FOCUS_CLASS } from '../../config';
+import { OUT_OF_FOCUS_CLASS, TOP_BUTTON_CLASS } from '../../config';
 import { PageColumn, useBigScreen } from '../../utils/desktop';
 import type { SidePage } from '../../utils/sideMode';
 
-const ROUND = 'absolute top-[7px] z-[250] w-[40px] h-[40px] flex items-center justify-center rounded-full bg-black/60 backdrop-blur-3xl border border-white/20 text-white hover:bg-white/10 transition-all shadow-2xl';
+const ROUND = `absolute top-[7px] z-[250] ${TOP_BUTTON_CLASS}`;
 
 /**
  * A page's content, on its page or, on big screens, as a column at the right (owner 2026-12-27; hooks/usePageColumns.ts).
@@ -55,7 +55,7 @@ export const OpenAtSideButton: React.FC<{ onClick: () => void; className?: strin
     if (!useBigScreen() || isInColumn) return null;
     return (
         <button data-open-at-side data-bar-controls onClick={onClick} aria-label="Open at the side" title="Open at the side"
-            className={`max-[999px]:hidden w-[40px] h-[40px] flex-shrink-0 flex items-center justify-center rounded-full bg-black/60 backdrop-blur-3xl border border-white/20 text-white hover:bg-white/10 transition-all shadow-2xl ${className}`}>
+            className={`max-[999px]:hidden ${TOP_BUTTON_CLASS} flex-shrink-0 ${className}`}>
             <Icons.PanelRight size={18} />
         </button>
     );

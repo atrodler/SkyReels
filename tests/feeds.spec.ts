@@ -60,6 +60,43 @@ test('tapping a feed in the Feeds tab opens it on Home; back returns to the list
   await expect(page.getByText('Mock Cats').filter({ visible: true }).first()).toBeVisible();
 });
 
+// Owner 2026-12-31: whatever feed is playing, the popup offers to pin it; one that isn't saved is saved too.
+for (const saved of [false, true]) test(`the pinned feeds popup offers to pin the feed playing: ${saved ? 'saved, not pinned' : 'not saved'}`, async ({ page }) => {
+  const at = (name: string) => `at://did:plc:bobmock/app.bsky.feed.generator/${name}`;
+  const gen = (uri: string) => ({
+    $type: 'app.bsky.feed.defs#generatorView', uri, cid: 'bafyreidfayvfuwqa7qlnopdjiqrxzs6blmoeu4rujcjtnci5beludirz2a', did: 'did:web:cats.mock.test',
+    creator: BOB, displayName: uri.endsWith('cats') ? 'Mock Cats' : 'Mock Art', description: 'A feed.', likeCount: 5, indexedAt: '2026-01-01T00:00:00.000Z', labels: [], viewer: {},
+  });
+  const { state } = await mockBluesky(page);
+  const item = (name: string, pinned: boolean) => ({ id: name, type: 'feed', value: at(name), pinned });
+  state.preferences = [{ $type: 'app.bsky.actor.defs#savedFeedsPrefV2', items: [item('art', true), ...(saved ? [item('cats', false)] : [])] }];
+  const answer = (re: RegExp, body: (url: URL) => unknown) => page.route(re, (route) => route.request().method() === 'OPTIONS' ? route.fallback()
+    : route.fulfill({ status: 200, headers: CORS, contentType: 'application/json', body: JSON.stringify(body(new URL(route.request().url()))) }));
+  await answer(/getPopularFeedGenerators/, () => ({ feeds: [gen(at('cats'))] }));
+  await answer(/app\.bsky\.feed\.getFeedGenerators\?/, (url) => ({ feeds: url.searchParams.getAll('feeds').map(gen) }));
+  await page.goto('/');
+  await expect(pill(page)).toContainText('Mock Art', { timeout: 15_000 });
+  const menu = page.locator('[data-pinned-feeds-menu]');
+  const open = () => pill(page).locator('button[aria-haspopup="listbox"]').nth(1).click();
+  await open();
+  await expect(menu.getByRole('option')).toHaveCount(1);
+  await expect(menu.getByTitle('Pin Feed')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+
+  await page.locator('div[class*="z-[66]"] button').nth(1).click();
+  await page.locator('div[class*="z-[60]"] button').nth(1).click();
+  await page.getByText('Mock Cats').filter({ visible: true }).first().click();
+  await expect(pill(page)).toContainText('Mock Cats');
+  await open();
+  const cats = menu.getByRole('option').filter({ hasText: 'Mock Cats' });
+  await expect(cats).toHaveAttribute('aria-selected', 'true');
+  await cats.getByTitle('Pin Feed').dblclick(); // a second tap doesn't take it out again
+  await expect(menu.getByTitle('Pin Feed')).toHaveCount(0);
+  await expect(menu.getByRole('option')).toHaveText(['Mock Art', 'Mock Cats']);
+  const stored = () => (state.preferences as { $type: string; items?: { value: string; pinned: boolean }[] }[]).find((p) => p.$type.endsWith('savedFeedsPrefV2'))!.items!.map((i) => `${i.value.split('/').pop()} ${i.pinned}`);
+  expect(stored()).toEqual(['art true', 'cats true']);
+});
+
 // Design "D3 · Island" (owner 2026-12-07, docs/history/design/feeds/options-3.png): a capsule
 // above the dock with the topic; tapping it opens a grid of every topic, choosing one
 // lists that topic's hand-picked feeds (Featured) + the popular feeds found by its name.
@@ -392,6 +429,8 @@ test('the pinned feeds dropdown grows with the pinned feeds and stops above the 
 // Owner 2026-12-16: the pinned feeds dropdown is as wide as its longest feed name: never narrower than before
 // (240 px), never wider than the screen minus a small margin on each side (a longer name ends in "…"); centred.
 test('the pinned feeds dropdown is as wide as its longest name, 240 px at least, within the screen', async ({ page }) => {
+  // Each one starts with nothing kept on the device: the saved list of the one before could still be there.
+  await page.addInitScript(() => { indexedDB.deleteDatabase('keyval-store'); });
   const menuWith = async (names: string[]) => {
     const uris = names.map((_, i) => `at://${BOB.did}/app.bsky.feed.generator/w${i}`);
     const { state } = await mockBluesky(page);

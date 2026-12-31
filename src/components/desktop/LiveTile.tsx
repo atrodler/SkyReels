@@ -16,7 +16,7 @@ const Playing: React.FC<{ src: string }> = ({ src }) => {
     const [moving, setMoving] = useState(false);
     useSmallVideo(video, src, { maxBufferLength: 6, maxMaxBufferLength: 10 });
     return (
-        <span data-tile-playing={moving || undefined} className={`absolute inset-0 pointer-events-none ${moving ? '' : 'opacity-0'}`}>
+        <span data-tile-playing={moving || undefined} className={`absolute inset-0 pointer-events-none ${moving ? '' : 'opacity-0 [--tile-rest:0]'}`}>
             <video ref={video} muted loop autoPlay playsInline disableRemotePlayback className="absolute inset-0 w-full h-full object-cover"
                 onTimeUpdate={(e) => {
                     const v = e.currentTarget;

@@ -15,6 +15,8 @@ const MAX_WAIT_MS = 3000;
 const STEP_MS = 90, ALL_MS = 1500;
 /** As long as `tile-photo` and `tile-rest` (index.css). */
 const REVEAL_MS = 800;
+/** A picture that takes longer than this to be decoded comes in anyway. */
+const DECODE_MS = 250;
 
 interface Tile { el: HTMLElement; grid: Element; id: string; visible: boolean; readyAt: number | null; timer?: ReturnType<typeof setTimeout> }
 interface Grid { tiles: Set<Tile>; busyUntil: number; timer?: ReturnType<typeof setTimeout> }
@@ -130,15 +132,18 @@ export function useTileReveal<T extends HTMLElement>(id: string): RefObject<T | 
         const ready = () => { if (t.readyAt === null && byElement.get(el) === t) { t.readyAt = performance.now(); look(t.grid); } };
         // One that failed may try another address (Explore): what counts is what is left once the tile has been drawn again.
         const failed = () => setTimeout(() => { if (!photo?.isConnected || (photo.complete && !photo.naturalWidth)) ready(); }, 50);
-        if (!photo || (photo.complete && photo.naturalWidth)) t.readyAt = performance.now();
-        photo?.addEventListener('load', ready);
+        // Ready to be drawn, not only downloaded: or its first frames would come in without it.
+        const loaded = () => { void Promise.race([photo!.decode(), new Promise((go) => setTimeout(go, DECODE_MS))]).then(ready, ready); };
+        if (!photo) t.readyAt = performance.now();
+        else if (photo.complete && photo.naturalWidth) loaded();
+        photo?.addEventListener('load', loaded);
         photo?.addEventListener('error', failed);
         byElement.set(el, t);
         gridOf(t.grid).tiles.add(t);
         el.dataset.tileState = 'wait';
         add(el);
         return () => {
-            photo?.removeEventListener('load', ready);
+            photo?.removeEventListener('load', loaded);
             photo?.removeEventListener('error', failed);
             const waiting = byElement.get(el) === t;
             clearTimeout(t.timer);

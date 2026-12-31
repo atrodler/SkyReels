@@ -1,6 +1,6 @@
 import React from 'react';
 import { Icons } from '../../constants';
-import { OUT_OF_FOCUS_CLASS } from '../../config';
+import { OUT_OF_FOCUS_CLASS, TOP_BUTTON_CLASS } from '../../config';
 import NotificationButton from './NotificationButton';
 import { useStoreSetters } from '../../store/useAppStore';
 
@@ -22,8 +22,6 @@ interface MainHeaderProps {
    onBack?: () => void;
    showBack?: boolean;
 }
-
-const MENU_BUTTON_CLASS = 'h-[40px] w-[40px] min-w-[40px] flex items-center justify-center rounded-full bg-black/60 backdrop-blur-3xl border border-white/20 text-white hover:bg-white/10 transition-all duration-300 shadow-2xl';
 
 /**
  * Menu + notifications buttons (and the glass behind the phone's clock over a post), drawn in two layers:
@@ -53,7 +51,7 @@ const MainHeader: React.FC<MainHeaderProps> = ({
    if (onCancelAddAccount) {
       return (
          <div className="absolute top-0 left-0 right-0 h-[calc(52px+var(--sat))] px-3 flex justify-end items-start pt-[calc(7px+var(--sat))] pointer-events-none z-[68]">
-            <button data-cancel-add-account aria-label="Cancel adding account" onClick={onCancelAddAccount} className={`${MENU_BUTTON_CLASS} pointer-events-auto animate-fade-in`}>
+            <button data-cancel-add-account aria-label="Cancel adding account" onClick={onCancelAddAccount} className={`${TOP_BUTTON_CLASS} pointer-events-auto animate-fade-in`}>
                <Icons.X size={20} />
             </button>
          </div>
@@ -80,7 +78,7 @@ const MainHeader: React.FC<MainHeaderProps> = ({
                aria-hidden={menuCloseOnTop || undefined}
                tabIndex={menuCloseOnTop ? -1 : undefined}
                onClick={() => isMenuOpen ? setIsMenuOpen(false) : onOpenMenu()}
-               className={`${MENU_BUTTON_CLASS} ${menuCloseOnTop ? hidden : barState}`}
+               className={`${TOP_BUTTON_CLASS} ${menuCloseOnTop ? hidden : barState}`}
             >
                {isMenuOpen ? <Icons.X size={20} /> : <Icons.Menu size={20} />}
             </button>
@@ -105,7 +103,7 @@ const MainHeader: React.FC<MainHeaderProps> = ({
                   <button
                      aria-label="Close menu"
                      onClick={() => setIsMenuOpen(false)}
-                     className={`${MENU_BUTTON_CLASS} pointer-events-auto`}
+                     className={`${TOP_BUTTON_CLASS} pointer-events-auto`}
                   >
                      <Icons.X size={20} />
                   </button>
