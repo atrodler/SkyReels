@@ -844,6 +844,8 @@ test('a post opened from the Library goes on through that tab, in its order, rea
   await row(page, 'Saved').click();
   await page.locator('[data-library-tile]').nth(2).click();
   await expect(activeStage(page).getByText('Saved number 2.')).toBeInViewport();
+  // Playwright scrolls the list by itself to click a button that is still coming in.
+  await page.waitForTimeout(500);
   await page.getByRole('button', { name: 'Previous post' }).click();
   await expect(activeStage(page).getByText('Saved number 1.')).toBeInViewport();
   for (let i = 2; i < 12; i++) {

@@ -149,7 +149,7 @@ const TextPostCard: React.FC<Props> = ({ post, live, textStyle, align, fontFamil
                         data-text-size={size}
                         lang={post.langs?.[0] || undefined}
                         className={`whitespace-pre-line [overflow-wrap:anywhere] ${live ? '[&_a]:pointer-events-auto [&_span]:pointer-events-auto' : ''}`}
-                        data-text-font={font.family} style={{ fontFamily: family, fontWeight: font.weight, lineHeight, letterSpacing: st.tracking, color: ink, fontSize: size, textAlign: align, hyphens: align === 'justify' ? 'auto' : 'manual', WebkitHyphens: align === 'justify' ? 'auto' : 'manual' } as React.CSSProperties}
+                        data-text-font={font.family} style={{ fontFamily: family, fontWeight: font.weight, lineHeight, letterSpacing: st.tracking, color: ink, fontSize: size, textAlign: align, hyphens: align === 'justify' ? 'auto' : 'manual', WebkitHyphens: align === 'justify' ? 'auto' : 'manual' }}
                     >
                         {linkifyText(post.text, onHandleClick, post.facets, onTagClick)}
                         {tags.map((tag) => <span key={tag} style={{ opacity: 0.7 }}> #{tag}</span>)}

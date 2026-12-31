@@ -27,6 +27,8 @@ Opening starts with `useOpeningSlide(isOpen && isRendered, isAnimating, setIsAni
 4. Add it to the back history in `src/hooks/useAppBackHistory.ts` (App's own state) or `src/hooks/useDrawerBackHistory.ts` (store flags) with `useBackOverlay` (or `useBackState` if it shows an item), **or back will skip it**
 5. Close it in `closeOverlays` (`src/App.tsx`), **or it stays on top of a profile/chat opened from it**
 
+**A small drawer opened by a store value** (a hashtag, a post's views, a report, someone's lists): `src/hooks/useTargetSheet.ts` does the opening slide, the drag to close, Escape and the back step, and keeps showing its target while it slides away (2026-12-31; before, each one had its own copy).
+
 Big screens show it in the middle of the window: give its boxes the classes `sheet-place`, `sheet` and `sheet-grip` (`docs/specs/desktop.md`, *Drawers*).
 
 ## Share drawer (`src/components/drawers/ShareDrawer.tsx`)

@@ -32,7 +32,7 @@ export const FullBox: React.FC<{ shape: number; full: FullScreen; whole: boolean
     return (
         <>
             {known && <FocusAura kind="behind" style={light} transition={transition} isFocused={on} />}
-            <div data-full-box className={`relative z-10 flex-shrink-0 overflow-hidden flex items-center justify-center ${whole ? '' : 'bg-black'} ${boxed ? 'rounded-[28px]' : 'rounded-none'}`}
+            <div className={`relative z-10 flex-shrink-0 overflow-hidden flex items-center justify-center ${whole ? '' : 'bg-black'} ${boxed ? 'rounded-[28px]' : 'rounded-none'}`}
                 style={{ width: boxed ? `${w}px` : '100%', height: boxed ? `${h}px` : '100%', transition }}>
                 {children}
             </div>

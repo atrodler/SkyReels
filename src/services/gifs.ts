@@ -68,8 +68,8 @@ const mapGif = (g: KlipyGif): Gif | null => {
     if (g?.id == null || !big || !small) return null;
     const size = big.width && big.height ? big : small;
     return {
-        id: String(g!.id),
-        title: String(g!.title || g!.content_description || '').trim(),
+        id: String(g.id),
+        title: String(g.title || g.content_description || '').trim(),
         preview: small.url,
         url: big.url,
         still: still?.url || small.url,

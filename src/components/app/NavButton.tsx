@@ -31,7 +31,7 @@ const NavButton: React.FC<NavButtonProps> = ({
     }
 
     if (isActive) {
-      onDockSameTap(index as number);
+      onDockSameTap(index);
       return;
     }
 
@@ -39,7 +39,7 @@ const NavButton: React.FC<NavButtonProps> = ({
     setProfileSelectedPost(null);
     setViewingUser(null);
     // Don't clear profileUser here — switching tabs doesn't close profile overlay
-    onGoToPage(index as number, true);
+    onGoToPage(index, true);
   };
 
   if (index === 'CREATE') {
@@ -59,7 +59,7 @@ const NavButton: React.FC<NavButtonProps> = ({
   // Design "S1" (owner 2026-12-08, docs/history/design/dock/options-4.png): thin outlines while inactive,
   // solid white on the page on screen, no glow; the red dot only when there's something unread.
   const OutlineIcon: IconType = index === 0 ? Icons.Home : index === 1 ? Icons.Compass : index === 2 ? Icons.MessageCircle : Icons.User;
-  const SolidIcon = SOLID[index as number];
+  const SolidIcon = SOLID[index];
 
   return (
     <button

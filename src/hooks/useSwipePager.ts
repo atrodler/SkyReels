@@ -54,7 +54,7 @@ export const useSwipePager = (ref: RefObject<HTMLElement | null>, enabled: boole
     }, [ref, enabled, place]);
 
     useEffect(() => {
-        const el = ref.current as HTMLElement | null;
+        const el = ref.current;
         if (!enabled || !el) return;
 
         let drag: Drag | null = null;

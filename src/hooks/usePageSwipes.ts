@@ -31,7 +31,7 @@ export function usePageSwipes(p: {
     /** The side menu (from the left) or the notifications panel (from the
      *  right) follows the finger, then opens or slides back. */
     const panelMover = (side: 'left' | 'right'): SwipeMover | null => {
-        const panel = (side === 'left' ? sideMenuPanelRef.current : notifMenuPanelRef.current) as HTMLElement | null;
+        const panel = side === 'left' ? sideMenuPanelRef.current : notifMenuPanelRef.current;
         const open = side === 'left' ? onOpenMenu : onOpenNotifications;
         const sign = side === 'left' ? -1 : 1; // where the panel waits while closed
         const backdrop = panel?.previousElementSibling as HTMLElement | null;

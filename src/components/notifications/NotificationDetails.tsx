@@ -150,7 +150,7 @@ const NotificationDetails: React.FC<Props> = ({ group, isOpen, onClose, onOpenIt
                     )}
                 </div>
                 {n.type === 'REPOST' && (
-                    <button type="button" data-see-repost onClick={(e) => { e.stopPropagation(); onOpenProfile(n.user); }} className="h-7 px-2.5 rounded-full bg-white/10 border border-white/15 text-[10px] font-bold flex items-center gap-1 shrink-0 active:scale-95">
+                    <button type="button" onClick={(e) => { e.stopPropagation(); onOpenProfile(n.user); }} className="h-7 px-2.5 rounded-full bg-white/10 border border-white/15 text-[10px] font-bold flex items-center gap-1 shrink-0 active:scale-95">
                         <Icons.Repeat2 size={12} />See it
                     </button>
                 )}
@@ -191,7 +191,7 @@ const NotificationDetails: React.FC<Props> = ({ group, isOpen, onClose, onOpenIt
                         <button type="button" data-open-post onClick={() => onOpenPost(post)} className="h-7 px-3 rounded-full bg-white/10 border border-white/15 text-[10.5px] font-bold shrink-0 active:scale-95">Open post</button>
                     )}
                 </div>
-                <div data-notif-details-list className="min-h-0 flex-1 overflow-y-auto no-scrollbar pb-3">
+                <div className="min-h-0 flex-1 overflow-y-auto no-scrollbar pb-3">
                     {sections.map(([type, items]) => (
                         <section key={type} data-notif-section={type}>
                             <div className="sticky top-0 z-10 flex items-center gap-1.5 px-4 pt-2.5 pb-1.5 text-[10px] font-black uppercase tracking-widest text-gray-400 bg-[#0d0d0d]">

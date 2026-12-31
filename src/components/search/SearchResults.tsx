@@ -8,7 +8,7 @@ import { Post, User } from '../../types';
 import { Icons, linkifyText, type IconName } from '../../constants';
 import { AuthorPaperText } from '../shared/TextPostThumbnail';
 import UserHandle from '../shared/UserHandle';
-import { useFollowMutation, useUnfollowMutation } from '../../hooks/useQueries';
+import { useFollowToggle } from '../../hooks/useFollowToggle';
 import { compactNumber, dayAndAgo } from '../../services/mappers';
 import { searchFeeds, searchUsersTypeahead, type FeedCard } from '../../services/atp';
 import {
@@ -53,7 +53,7 @@ const pillLight = 'bg-white/[0.07] border border-white/10';
 const pillDark = 'bg-black/55 backdrop-blur-md border border-white/10';
 /** Who: photo + (name) + @handle, as a small pill (round 6, owner 2026-12-09). */
 const AuthorPill: React.FC<{ avatar?: string; name?: string; handle: string; dark?: boolean; tiny?: boolean }> = ({ avatar, name, handle, dark, tiny }) => (
-    <span data-author-pill className={`inline-flex items-center gap-1 max-w-full min-w-0 rounded-full pl-[2px] ${tiny ? 'h-[15px] pr-1' : 'h-[18px] pr-1.5'} ${dark ? pillDark : pillLight}`}>
+    <span className={`inline-flex items-center gap-1 max-w-full min-w-0 rounded-full pl-[2px] ${tiny ? 'h-[15px] pr-1' : 'h-[18px] pr-1.5'} ${dark ? pillDark : pillLight}`}>
         <Face src={avatar} size={tiny ? 11 : 14} />
         {name && <span className="truncate flex-shrink text-[9.5px] font-bold text-white">{name}</span>}
         <span className={`truncate ${name ? 'flex-shrink-[2] text-[8.5px] text-blue-400 font-semibold' : tiny ? 'text-[7.5px] tracking-[-0.01em] text-white/90 font-bold' : 'text-[8.5px] text-blue-400 font-bold'}`}>@{handle}</span>
@@ -87,7 +87,7 @@ export const SearchHistory: React.FC<{ onSearch: (q: string) => void; onOpenUser
         );
     }
     return (
-        <div data-search-history className="px-3 pt-3 pb-28 space-y-2">
+        <div className="px-3 pt-3 pb-28 space-y-2">
             <div className="flex justify-between items-center px-1">
                 <span className={cap}>Recent searches</span>
                 <button onClick={clearSearchHistory} className="text-[10px] font-bold text-blue-400 py-1">Clear all</button>
@@ -109,7 +109,7 @@ export const SearchHistory: React.FC<{ onSearch: (q: string) => void; onOpenUser
                         ) : e.kind === 'tag' ? (
                             <>
                                 <RowIcon name="Hash" />
-                                <span className="flex-1 min-w-0 flex"><span data-tag-pill className="inline-flex items-center h-5 max-w-full rounded-full bg-blue-500/15 text-blue-300 px-2 text-[12px] font-bold"><span className="truncate">{e.q.startsWith('#') ? e.q : `#${e.q}`}</span></span></span>
+                                <span className="flex-1 min-w-0 flex"><span className="inline-flex items-center h-5 max-w-full rounded-full bg-blue-500/15 text-blue-300 px-2 text-[12px] font-bold"><span className="truncate">{e.q.startsWith('#') ? e.q : `#${e.q}`}</span></span></span>
                             </>
                         ) : (
                             <>
@@ -213,21 +213,7 @@ const num = (n: number | undefined, label: string) => <><b className="text-zinc-
 
 /** A person: photo · name (Follow on the right) · @handle + "Follows you" · posts · followers · following. */
 export const UserResult: React.FC<{ user: User; onOpen: () => void }> = ({ user, onOpen }) => {
-    const [followUri, setFollowUri] = useState(user.viewer?.following);
-    const [busy, setBusy] = useState(false);
-    const follow = useFollowMutation();
-    const unfollow = useUnfollowMutation();
-    useEffect(() => setFollowUri(user.viewer?.following), [user.viewer?.following]);
-    const toggle = async (e: React.MouseEvent) => {
-        e.stopPropagation();
-        if (busy) return;
-        setBusy(true);
-        try {
-            if (followUri) { await unfollow.mutateAsync(followUri); setFollowUri(undefined); }
-            else { const res = await follow.mutateAsync(user.id); setFollowUri(res?.uri || 'pending'); }
-        } catch (err) { console.error('Follow error', err); }
-        finally { setBusy(false); }
-    };
+    const { followUri, busy, toggle } = useFollowToggle(user);
     const counted = user.followers || user.following || user.postsCount;
     return (
         <div data-search-result="user" onClick={onOpen} className={card}>

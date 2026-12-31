@@ -440,11 +440,6 @@
   .snap-stop-always { scroll-snap-stop: always; }
   /* Allow zooming only on images within Lightbox */
   .allow-zoom { touch-action: auto !important; }
-  /* Special styling for the Plasma Aura Border */
-  .plasma-aura {
-    background: linear-gradient(115deg, #4285F4, #34A853, #FBBC05, #EA4335, #4285F4, #34A853, #FBBC05, #EA4335);
-    background-size: 400% 400%;
-  }
 }
 
 @keyframes photo-pan { from { transform: translateX(var(--pan, 0px)); } to { transform: translateX(calc(-1 * var(--pan, 0px))); } }

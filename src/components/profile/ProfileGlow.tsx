@@ -100,7 +100,7 @@ export const useGlow = (user?: Pick<User, 'id' | 'avatarUrl'> | null, withPosts 
     const avatar = isOwnPhoto(user?.avatarUrl) ? user!.avatarUrl : undefined;
     const opts = useModerationOpts();
     const { data, isPending, isError } = useAuthorFeedQuery(withPosts ? user?.id || '' : '', 'posts_no_replies');
-    const posts = (data?.pages?.[0]?.posts ?? []) as Post[];
+    const posts = data?.pages?.[0]?.posts ?? [];
     const fromPosts = useMemo(() => postPictures(posts, opts), [posts, opts]);
     if (!user?.id) return undefined;
     // A profile whose posts can't be seen (ProfileStatus): its photo alone, or the neutral glow.
@@ -181,7 +181,7 @@ const ProfileGlow: React.FC<{ glow?: Glow | null; amount?: number; className?: s
         <div
             aria-hidden
             data-profile-glow={strip ? undefined : true}
-            data-glow-strip={strip || undefined}
+           
             data-glow-neutral={neutral || undefined}
             data-glow-pictures={pictures.join(' ') || undefined}
             className={`absolute inset-x-0 overflow-hidden pointer-events-none ${className}`}

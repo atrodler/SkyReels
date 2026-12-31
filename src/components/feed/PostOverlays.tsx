@@ -59,7 +59,7 @@ export const FocusAura: React.FC<{ kind: 'behind' | 'border'; style: React.CSSPr
             ) : (
                 <div
                     className="absolute inset-[-3px] rounded-[31px]"
-                    style={{ padding: '3px', overflow: 'hidden', WebkitMask: 'linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)', WebkitMaskComposite: 'xor', maskComposite: 'exclude' } as React.CSSProperties}
+                    style={{ padding: '3px', overflow: 'hidden', WebkitMask: 'linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)', WebkitMaskComposite: 'xor', maskComposite: 'exclude' }}
                 >
                     {colours}
                 </div>

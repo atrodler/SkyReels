@@ -231,7 +231,7 @@ const ReplyMenu: React.FC<ReplyMenuProps> = ({ comment: commentProp, root, isHid
 
     const first = comment.media?.[0];
     const preview = (
-        <div data-reply-menu-preview className="flex items-center gap-2.5 px-1 pb-0.5">
+        <div className="flex items-center gap-2.5 px-1 pb-0.5">
             <img src={comment.author.avatarUrl} alt="" className="w-[22px] h-[22px] rounded-full object-cover flex-shrink-0" />
             <div className="min-w-0 flex-1">
                 <div className="text-[10.5px] font-bold text-zinc-400 truncate">@{handle}</div>

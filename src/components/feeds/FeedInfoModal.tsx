@@ -454,7 +454,7 @@ const FeedInfoModal: React.FC<FeedInfoModalProps> = ({ isOpen, onClose, feed, sa
   const share = () => onShare?.({ uri: f.uri, name: f.name!, avatar: f.avatar, creatorHandle: f.creatorHandle, creatorDid: f.creatorDid });
   /** Before something takes the user out of the drawer: back will show it as it is now. */
   const leaving = () => {
-    if (feed) (feed as FeedWithUi)[LEFT_UI] = { showDetails, view, scroll: mainScrollRef.current?.scrollTop ?? 0, like } as LeftUi;
+    if (feed) (feed as FeedWithUi)[LEFT_UI] = { showDetails, view, scroll: mainScrollRef.current?.scrollTop ?? 0, like };
   };
   const openCreator = (actor: string) => { leaving(); onCreatorClick?.(actor); };
   const openFeed = onOpenFeed && ((uri: string) => { leaving(); onOpenFeed(uri); });
@@ -485,7 +485,7 @@ const FeedInfoModal: React.FC<FeedInfoModalProps> = ({ isOpen, onClose, feed, sa
   if (details && f.acceptsInteractions) also.push({ icon: 'ThumbsUp', title: 'Listens to “Show more / less like this”', text: 'In a post’s menu (⋯), those buttons tell this feed what you want to see more or less of.' });
   if (details && String(f.contentMode || '').endsWith('contentModeVideo')) also.push({ icon: 'Clapperboard', title: 'Videos only', text: 'It only shows posts with a video.' });
   if (details && f.labels?.length) also.push({ icon: 'Tag', title: `Labeled: ${f.labels.join(', ')}`, text: 'A moderation service put this label on the feed itself.' });
-  const Also = () => also.length ? (
+  const alsoRows = also.length ? (
     <div className="border-t border-white/5" data-feed-also>
       {also.map(a => (
         <button key={a.icon} type="button" onClick={() => openInfo(a.icon, a.title, a.text)} className="w-full px-3 py-2 flex items-center gap-2 text-left border-b border-white/5 last:border-0 active:bg-white/5 no-drag">
@@ -533,7 +533,7 @@ const FeedInfoModal: React.FC<FeedInfoModalProps> = ({ isOpen, onClose, feed, sa
         {orderChip && <Step title="Order">{orderChip}</Step>}
       </div>
       {rules.sentence && <p className="px-3.5 pb-2.5 -mt-0.5 text-[10.5px] text-gray-500 leading-snug" data-feed-summary>{rules.sentence}</p>}
-      <Also />
+      {alsoRows}
     </>
   );
 
@@ -546,7 +546,7 @@ const FeedInfoModal: React.FC<FeedInfoModalProps> = ({ isOpen, onClose, feed, sa
           : 'Its rules aren\'t public: only the people who made it know how it picks posts.'}</p>
       </div>
       {orderChip && <div className="px-2.5 pb-2.5"><Step title="Order" first>{orderChip}</Step></div>}
-      <Also />
+      {alsoRows}
     </>
   );
 

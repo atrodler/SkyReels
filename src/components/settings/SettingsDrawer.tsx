@@ -38,13 +38,10 @@ import {
     CONTENT_LABELS, type LabelVisibility, type ThreadSort, type HomeFeedPrefs, type ReplyAudience, type ChatAudience,
     setAdultContentEnabled, setContentLabelPref, addMutedWord, removeMutedWord, unhidePost,
     setVerificationHideBadges, setThreadSort, setHomeFeedPrefs, setPostInteractionDefaults,
-    replyAudienceFromRules, quotesAllowed, type NotificationPrefs,
+    replyAudienceFromRules, quotesAllowed,
     type SubscriptionAudience, fetchActivityDeclaration, saveActivityDeclaration,
     fetchHiddenFromLoggedOut, setHiddenFromLoggedOut, setHideRepliesByLikeCount, toggleHideLiveEvents, exportRepository,
 } from '../../services/preferences';
-
-/** Your defaults for new posts (who can reply, quotes), as Bluesky keeps them. */
-type PostInteraction = NonNullable<BskyPreferences['postInteractionSettings']>;
 
 interface SettingsDrawerProps {
     isOpen: boolean;
@@ -606,7 +603,7 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
                 options: row.include ? NOTIFY_INCLUDE_OPTIONS : NOTIFY_ONOFF_OPTIONS,
                 onSelect: (choice: string) => {
                     const next = { ...pref, list: choice !== 'off', ...(row.include && choice !== 'off' ? { include: choice } : {}) };
-                    notificationMutation.mutate({ [row.key]: next as NotificationPrefs[string] }, { onError: onSaveError });
+                    notificationMutation.mutate({ [row.key]: next }, { onError: onSaveError });
                 },
             };
         };
@@ -660,7 +657,7 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
             toggle: {
                 value: inAppOn,
                 onToggle: (on: boolean) => notificationMutation.mutate(
-                    Object.fromEntries(NOTIFICATION_ROWS.map((row) => [row.key, { ...notificationPrefs?.[row.key], list: on } as NotificationPrefs[string]])),
+                    Object.fromEntries(NOTIFICATION_ROWS.map((row) => [row.key, { ...notificationPrefs?.[row.key], list: on }])),
                     { onError: onSaveError },
                 ),
             },
@@ -715,18 +712,18 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
                 id: 'posting', title: 'New Posts', icon: 'Edit3', items: [
                     {
                         id: 'replyAudience', label: 'Who Can Reply', icon: 'MessageSquare', kind: 'choice', description: 'Default for your new posts', loading,
-                        options: REPLY_AUDIENCE_OPTIONS, value: replyAudienceFromRules(interaction?.threadgateAllowRules as { $type: string }[] | undefined),
+                        options: REPLY_AUDIENCE_OPTIONS, value: replyAudienceFromRules(interaction?.threadgateAllowRules),
                         onSelect: (value: ReplyAudience) => interaction !== undefined || prefs ? save(
                             () => setPostInteractionDefaults(interaction ?? {}, { replies: value }),
-                            p => ({ ...p, postInteractionSettings: { ...p.postInteractionSettings, threadgateAllowRules: (value === 'everybody' ? undefined : value === 'nobody' ? [] : [{ $type: `app.bsky.feed.threadgate#${value === 'followers' ? 'followerRule' : value === 'following' ? 'followingRule' : 'mentionRule'}` }]) as PostInteraction['threadgateAllowRules'] } }),
+                            p => ({ ...p, postInteractionSettings: { ...p.postInteractionSettings, threadgateAllowRules: (value === 'everybody' ? undefined : value === 'nobody' ? [] : [{ $type: `app.bsky.feed.threadgate#${value === 'followers' ? 'followerRule' : value === 'following' ? 'followingRule' : 'mentionRule'}` }]) } }),
                         ) : undefined,
                     },
                     {
                         id: 'allowQuotes', label: 'Allow Quote Posts', icon: 'Quote', kind: 'toggle', description: 'Default for your new posts', loading,
-                        value: quotesAllowed(interaction?.postgateEmbeddingRules as { $type: string }[] | undefined),
+                        value: quotesAllowed(interaction?.postgateEmbeddingRules),
                         onSelect: (on: boolean) => save(
                             () => setPostInteractionDefaults(interaction ?? {}, { allowQuotes: on }),
-                            p => ({ ...p, postInteractionSettings: { ...p.postInteractionSettings, postgateEmbeddingRules: (on ? [] : [{ $type: 'app.bsky.feed.postgate#disableRule' }]) as PostInteraction['postgateEmbeddingRules'] } }),
+                            p => ({ ...p, postInteractionSettings: { ...p.postInteractionSettings, postgateEmbeddingRules: (on ? [] : [{ $type: 'app.bsky.feed.postgate#disableRule' }]) } }),
                         ),
                     },
                 ],

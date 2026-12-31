@@ -10,6 +10,14 @@ export const useAppInitialization = () => {
    const [currentUserProfile, setCurrentUserProfile] = useState<User | null>(null);
    const [accounts, setAccounts] = useState<User[]>([]);
 
+   /** Signed in: the active account's profile, then every account's (the accounts list). */
+   const showAccounts = useCallback(async () => {
+      setCurrentUserProfile(await getCurrentUserProfile());
+      setIsAuthenticated(true);
+      const profiles = await Promise.all(listSessions().map(s => getProfile(s.did)));
+      setAccounts(profiles.filter(p => p !== null));
+   }, []);
+
    const checkSession = useCallback(async () => {
       try {
          // Migration: convert old SKYREELS_SESSION to SKYREELS_SESSIONS
@@ -25,14 +33,7 @@ export const useAppInitialization = () => {
          // was gone): load the page again with its own (utils/queryCache.ts).
          if (resumed && !cacheIsFor(getActiveDid())) { reloadForAccount(); return; }
          if (resumed) {
-            const profile = await getCurrentUserProfile();
-            setCurrentUserProfile(profile);
-            setIsAuthenticated(true);
-            
-            // Load all accounts profiles
-            const sessions = listSessions();
-            const profiles = await Promise.all(sessions.map(s => getProfile(s.did)));
-            setAccounts(profiles.filter(p => p !== null) as User[]);
+            await showAccounts();
          }
       } catch (e) {
          logger.error("Session check error", e);
@@ -52,14 +53,7 @@ export const useAppInitialization = () => {
       // A new account is now the active one: load the page again so nothing from the account on screen before
       // (feeds, notifications… in memory and saved) shows as this one's (owner 2026-12-17).
       if (!cacheIsFor(getActiveDid())) { reloadForAccount(); return true; }
-      void (async () => {
-         const profile = await getCurrentUserProfile();
-         setCurrentUserProfile(profile);
-         setIsAuthenticated(true);
-         const sessions = listSessions();
-         const profiles = await Promise.all(sessions.map(s => getProfile(s.did)));
-         setAccounts(profiles.filter(p => p !== null) as User[]);
-      })();
+      void showAccounts();
       return false;
    }, []);
 

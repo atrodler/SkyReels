@@ -6,4 +6,4 @@ import type HlsType from 'hls.js';
  * videos don't have (checked in 72 real ones: the sound is always inside the video) or the app doesn't show.
  */
 let pending: Promise<typeof HlsType> | null = null;
-export const loadHls = () => (pending ??= import('hls.js/light').then((m) => m.default as unknown as typeof HlsType));
+export const loadHls = () => (pending ??= import('hls.js/light').then((m) => m.default));

@@ -51,7 +51,7 @@ const MainHeader: React.FC<MainHeaderProps> = ({
    if (onCancelAddAccount) {
       return (
          <div className="absolute top-0 left-0 right-0 h-[calc(52px+var(--sat))] px-3 flex justify-end items-start pt-[calc(7px+var(--sat))] pointer-events-none z-[68]">
-            <button data-cancel-add-account aria-label="Cancel adding account" onClick={onCancelAddAccount} className={`${TOP_BUTTON_CLASS} pointer-events-auto animate-fade-in`}>
+            <button aria-label="Cancel adding account" onClick={onCancelAddAccount} className={`${TOP_BUTTON_CLASS} pointer-events-auto animate-fade-in`}>
                <Icons.X size={20} />
             </button>
          </div>

@@ -54,7 +54,7 @@ export const queryKeys = {
 export const useTimelineQuery = (feedUri?: string, enabled: boolean = true, refetchOnMount: boolean = true) => {
     return useInfiniteQuery({
         queryKey: queryKeys.timeline(feedUri),
-        queryFn: ({ pageParam }) => getTimeline(pageParam as string | undefined, feedUri),
+        queryFn: ({ pageParam }) => getTimeline(pageParam, feedUri),
         initialPageParam: undefined as string | undefined,
         getNextPageParam: (lastPage) => lastPage.cursor || undefined,
         enabled,
@@ -68,7 +68,7 @@ export const useTimelineQuery = (feedUri?: string, enabled: boolean = true, refe
 export const useAuthorFeedQuery = (actor: string, filter: string = 'posts_no_replies') => {
     return useInfiniteQuery({
         queryKey: queryKeys.authorFeed(actor, filter),
-        queryFn: ({ pageParam }) => getAuthorFeed(actor, filter, pageParam as string | undefined),
+        queryFn: ({ pageParam }) => getAuthorFeed(actor, filter, pageParam),
         initialPageParam: undefined as string | undefined,
         getNextPageParam: (lastPage) => lastPage.cursor || undefined,
         enabled: !!actor,

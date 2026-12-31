@@ -1,7 +1,7 @@
 import { isAutomated, tickOf } from '../utils/verification';
 import { emptyLookup, feedRuleRefs } from '../utils/feedRules';
 import { Agent, CredentialSession, RichText } from '@atproto/api';
-import type { AppBskyFeedThreadgate, AtpSessionData, BlobRef, AppBskyActorDefs, AppBskyEmbedRecordWithMedia, AppBskyFeedPost, AppBskyRichtextFacet, AppBskyFeedDefs, AppBskyGraphDefs, AppBskyNotificationListNotifications, AppBskyFeedPostgate, ChatBskyConvoDefs } from '@atproto/api';
+import type { AtpSessionData, BlobRef, AppBskyActorDefs, AppBskyEmbedRecordWithMedia, AppBskyFeedPost, AppBskyRichtextFacet, AppBskyFeedDefs, AppBskyGraphDefs, AppBskyNotificationListNotifications, AppBskyFeedPostgate, ChatBskyConvoDefs } from '@atproto/api';
 import { Post, User, Comment, Notification, NotificationPost, Conversation, ChatMessage, ErrorLike } from '../types';
 import { formatRelativeTime, mapProfileToUser, mapPostToLocal, mapComment } from './mappers';
 import { toChatMessages, toConversation } from './chatMappers';
@@ -432,7 +432,7 @@ export const getAuthorFeed = async (actor: string, filter: string = 'posts_no_re
             const isView = (v: { $type?: string; record?: unknown; author?: unknown } | undefined): v is AppBskyFeedDefs.PostView => !!v && (v.$type === 'app.bsky.feed.defs#postView' || (!v.$type && !!v.record && !!v.author));
             const parentPost = isView(parent) ? mapPostToLocal(parent) : null;
             const threadAuthor = isView(root) && parentPost && root.uri !== (parent as AppBskyFeedDefs.PostView).uri
-                ? (root.author?.displayName || root.author?.handle) as string : undefined;
+                ? (root.author?.displayName || root.author?.handle) : undefined;
             p.replyParent = { post: parentPost, threadAuthor };
         }
         return p;
@@ -448,7 +448,7 @@ export const getPostByUri = async (uri: string): Promise<Post | null> => {
             return mapPostToLocal(res.data.posts[0]);
         }
         return null;
-    } catch (e) {
+    } catch {
         return null;
     }
 }
@@ -704,7 +704,7 @@ export const getPostInteractionDefaults = async (): Promise<{ allow?: { $type: s
 /** Makes these the defaults for new posts (Bluesky's own preference). Throws. */
 export const savePostInteractionDefaults = async (allow: { $type: string; list?: string }[] | undefined, quotes: boolean) => {
     await agent.setPostInteractionSettings({
-        threadgateAllowRules: allow as AppBskyFeedThreadgate.Record['allow'],
+        threadgateAllowRules: allow,
         postgateEmbeddingRules: quotes ? [] : [{ $type: 'app.bsky.feed.postgate#disableRule' as const }],
     });
 };
@@ -915,7 +915,7 @@ const writeThreadgate = async (postUri: string, change: (gate: GateRules) => Gat
     let current: GateRules & { createdAt?: string } = {};
     try {
         const res = await agent.com.atproto.repo.getRecord({ repo, collection: 'app.bsky.feed.threadgate', rkey });
-        current = res.data.value as GateRules & { createdAt?: string };
+        current = res.data.value;
     } catch { /* none yet */ }
     const next = change({ allow: current.allow, hiddenReplies: current.hiddenReplies });
     const hidden = next.hiddenReplies?.length ? next.hiddenReplies : undefined;
@@ -961,7 +961,7 @@ export const setQuotesAllowed = async (postUri: string, allowed: boolean) => {
     if (!agent.did) throw new Error('Not signed in');
     const repo = agent.did, rkey = postUri.split('/').pop()!;
     let current: Partial<AppBskyFeedPostgate.Record> = {};
-    try { current = (await agent.com.atproto.repo.getRecord({ repo, collection: 'app.bsky.feed.postgate', rkey })).data.value as Partial<AppBskyFeedPostgate.Record>; } catch { /* none yet */ }
+    try { current = (await agent.com.atproto.repo.getRecord({ repo, collection: 'app.bsky.feed.postgate', rkey })).data.value; } catch { /* none yet */ }
     const detached = current.detachedEmbeddingUris?.length ? current.detachedEmbeddingUris : undefined;
     if (allowed && !detached) {
         try { await agent.com.atproto.repo.deleteRecord({ repo, collection: 'app.bsky.feed.postgate', rkey }); } catch { /* wasn't there */ }
@@ -1077,7 +1077,7 @@ export const getPostComments = async (uri: string, sort?: ReplySort): Promise<{ 
             return { comments, parentChain, root };
         }
         return { comments: [], parentChain: [] };
-    } catch (e) {
+    } catch {
         return { comments: [], parentChain: [] };
     }
 }
@@ -1092,7 +1092,7 @@ export const getSelfThread = async (uri: string): Promise<{ posts: Post[]; index
     const node = data.thread as ThreadNode;
     if (!node?.post || node.post.uri !== uri) return null;
     const did = node.post.author?.did;
-    const answers = (child: ThreadNode, parent: ThreadNode): child is ThreadReply => child?.post?.author?.did === did && child.post!.record?.reply?.parent?.uri === parent.post!.uri;
+    const answers = (child: ThreadNode, parent: ThreadNode): child is ThreadReply => child?.post?.author?.did === did && child.post.record?.reply?.parent?.uri === parent.post!.uri;
     const before: PostView[] = [];
     let up = node;
     while (up.parent?.post && answers(up, up.parent)) { before.unshift(up.parent.post); up = up.parent; }
@@ -1232,7 +1232,7 @@ export const getListPage = async (uri: string, cursor?: string) => {
     const { data } = await agent.app.bsky.graph.getList({ list: uri, limit: 50, cursor });
     const l = data.list;
     return {
-        list: { name: l.name as string, description: (l.description || '') as string, count: (!cursor && !data.cursor ? data.items.length : l.listItemCount) as number | undefined, avatar: l.avatar as string | undefined, creatorHandle: l.creator?.handle as string, purpose: l.purpose as string },
+        list: { name: l.name, description: l.description || '', count: (!cursor && !data.cursor ? data.items.length : l.listItemCount), avatar: l.avatar, creatorHandle: l.creator?.handle, purpose: l.purpose },
         members: data.items.map((i) => mapProfileToUser(i.subject)),
         cursor: data.cursor,
     };
@@ -1262,8 +1262,8 @@ const mapFeedGenerator = (f: AppBskyFeedDefs.GeneratorView) => ({
     /** The service that runs it (e.g. did:web:skyfeed.me). */
     serviceDid: f.did,
     acceptsInteractions: !!f.acceptsInteractions,
-    contentMode: f.contentMode as string | undefined,
-    labels: (f.labels ?? []).map((l) => l.val as string),
+    contentMode: f.contentMode,
+    labels: (f.labels ?? []).map((l) => l.val),
     avatar: f.avatar,
     icon: 'Globe',
     type: 'Community',
@@ -1362,7 +1362,7 @@ export const toggleSaveFeed = async (feedUri: string) => {
             ]
         });
         return true;
-    } catch (e) {
+    } catch {
         return false;
     }
 }
@@ -1610,7 +1610,7 @@ export const getActorLists = async (actor: string) => {
     return res.data.lists.map((l) => ({
         ...mapLibraryList(l),
         id: l.uri,
-        description: l.description as string | undefined,
+        description: l.description,
     }));
 }
 
@@ -1786,8 +1786,8 @@ export const getListMembers = async (uri: string, cursor?: string) => {
     const { data } = await agent.app.bsky.graph.getList({ list: uri, limit: 50, cursor });
     const l = data.list;
     return {
-        list: { ...mapLibraryList(l), description: (l.description || '') as string, muted: !!l.viewer?.muted, blocked: l.viewer?.blocked as string | undefined },
-        members: data.items.map((i) => ({ user: mapProfileToUser(i.subject), itemUri: i.uri as string })),
+        list: { ...mapLibraryList(l), description: l.description || '', muted: !!l.viewer?.muted, blocked: l.viewer?.blocked },
+        members: data.items.map((i) => ({ user: mapProfileToUser(i.subject), itemUri: i.uri })),
         cursor: data.cursor,
     };
 };
@@ -2090,7 +2090,7 @@ export const submitReport = async (
         }
         body = { $type: 'com.atproto.repo.strongRef', uri: subject.uri, cid };
     }
-    const client = serviceDid === bskyServiceDid ? agent : agent.withProxy('atproto_labeler', serviceDid as `did:${string}:${string}`);
+    const client = serviceDid === bskyServiceDid ? agent : agent.withProxy('atproto_labeler', serviceDid);
     await client.createModerationReport({ reasonType, reason: details.trim() || undefined, subject: body });
 };
 

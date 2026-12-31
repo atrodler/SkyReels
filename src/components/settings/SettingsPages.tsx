@@ -6,7 +6,7 @@ import { Icons } from '../../constants';
 import { SettingRow, Section, Note, type SettingItem } from './SettingsParts';
 import { preferenceKeys, useSettingQuery, useSettingMutation, useNotificationPreferencesQuery, useNotificationPreferenceMutation } from '../../hooks/usePreferences';
 import {
-    type LabelVisibility, type NotificationPrefs, INTEREST_TAGS, BSKY_LABELER_DID,
+    type LabelVisibility, INTEREST_TAGS, BSKY_LABELER_DID,
     fetchLabelers, findLabeler, addLabeler, removeLabeler, setLabelerLabelPref,
     fetchMutedAccounts, fetchBlockedAccounts, fetchMutedLists, fetchBlockedLists,
     unmuteAccount, unblockAccount, unmuteList, unblockList,
@@ -188,7 +188,7 @@ export const LabelersPage: React.FC<{ prefs?: BskyPreferences; save: SaveFn; toa
                                     {defs.map((def, i) => {
                                         const locked = !!def.adultOnly && !adult;
                                         const name = def.locales?.[0]?.name || def.identifier;
-                                        const current: LabelVisibility = locked ? 'hide' : (labelPrefs[def.identifier] as LabelVisibility) ?? (def.defaultSetting as LabelVisibility) ?? 'warn';
+                                        const current: LabelVisibility = locked ? 'hide' : labelPrefs[def.identifier] ?? (def.defaultSetting as LabelVisibility) ?? 'warn';
                                         return (
                                             <LabelChoice
                                                 key={def.identifier} isLast={i === defs.length - 1} title={name}
@@ -346,7 +346,7 @@ export const PushPage: React.FC<{ toast: Toast }> = ({ toast }) => {
                     const pref = prefs?.[row.key];
                     const item: SettingItem = {
                         id: `push.${row.key}`, label: row.label, icon: row.icon, kind: 'toggle', value: !!pref?.push, loading: !prefs,
-                        onSelect: (on: boolean) => mutation.mutate({ [row.key]: { ...pref, push: on } as NotificationPrefs[string] }, { onError: () => toast(SAVE_ERROR) }),
+                        onSelect: (on: boolean) => mutation.mutate({ [row.key]: { ...pref, push: on } }, { onError: () => toast(SAVE_ERROR) }),
                     };
                     return <SettingRow key={row.key} item={item} isLast={idx === PUSH_ROWS.length - 1} expanded={false} onExpand={() => {}} />;
                 })}
@@ -555,7 +555,7 @@ export const TextFontPage: React.FC<{ settings: Partial<DeviceSettings>; onChang
                                 role="radio"
                                 aria-checked={on}
                                 aria-label={font.family}
-                                data-text-font-option={font.family}
+                               
                                 onClick={() => onChange({ textFonts: { ...(settings.textFonts ?? {}), [style]: font.family } })}
                                 className={`w-full flex items-center gap-3 px-3.5 py-2.5 text-left no-drag transition-colors active:bg-white/[0.06] ${i < list.length - 1 ? 'border-b border-white/[0.05]' : ''}`}
                             >
@@ -594,7 +594,7 @@ export const TextBackgroundSection: React.FC<{ settings: Partial<DeviceSettings>
                             aria-checked={on}
                             aria-label={b.name}
                             title={b.name}
-                            data-text-background-option={b.id}
+                           
                             onClick={() => onChange({ textBackground: b.id })}
                             className={`no-drag aspect-square rounded-[12px] flex items-center justify-center text-[13px] font-bold transition-[box-shadow] ${on ? 'ring-2 ring-blue-400 ring-offset-2 ring-offset-[#121212]' : 'ring-1 ring-white/15'}`}
                             style={{ background: b.color, color: ink }}

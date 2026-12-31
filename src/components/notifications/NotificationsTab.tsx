@@ -142,7 +142,7 @@ const NotificationsMenu = forwardRef<HTMLDivElement, NotificationsMenuProps>(({ 
         dragSamplesRef.current = [{ x: e.touches[0].clientX, t: e.timeStamp }];
         setIsDragging(true);
         if (menuRef.current) {
-            menuRef.current!.style.transition = 'none';
+            menuRef.current.style.transition = 'none';
         }
     };
 
@@ -171,7 +171,7 @@ const NotificationsMenu = forwardRef<HTMLDivElement, NotificationsMenuProps>(({ 
         dragAxisRef.current = null;
         dragXRef.current = 0;
         if (menuRef.current) {
-            menuRef.current!.style.transition = '';
+            menuRef.current.style.transition = '';
         }
         if (close) onClose();
     };
@@ -186,8 +186,8 @@ const NotificationsMenu = forwardRef<HTMLDivElement, NotificationsMenuProps>(({ 
         dragAxisRef.current = null;
         dragXRef.current = 0;
         if (menuRef.current) {
-            menuRef.current!.style.transition = '';
-            menuRef.current!.style.transform = '';
+            menuRef.current.style.transition = '';
+            menuRef.current.style.transform = '';
         }
     };
     useEffect(() => { if (!isOpen) resetDrag(); }, [isOpen]);
@@ -226,7 +226,7 @@ const NotificationsMenu = forwardRef<HTMLDivElement, NotificationsMenuProps>(({ 
             >
                 {/* The time, on the line above the row, on the right (owner 2026-12-12): the line, "↓ 2h", then a
                     short piece of line. Drawn over the row's edge, so the row is no taller. */}
-                <div data-notif-time-line aria-hidden="true" className="absolute inset-x-0 top-0 -translate-y-1/2 flex items-center gap-1 pointer-events-none z-[1]" style={{ fontFamily: NOTIF_FONT }}>
+                <div aria-hidden="true" className="absolute inset-x-0 top-0 -translate-y-1/2 flex items-center gap-1 pointer-events-none z-[1]" style={{ fontFamily: NOTIF_FONT }}>
                     <span className="flex-1 h-px bg-white/[0.09]" />
                     <span data-notif-row-time className="flex items-center gap-[1px] text-[9px] leading-none font-medium text-zinc-500 whitespace-nowrap">
                         <Icons.ArrowDown size={8} strokeWidth={2.5} />{notifTime(g.items[0].indexedAt)}
@@ -354,7 +354,7 @@ const NotificationsMenu = forwardRef<HTMLDivElement, NotificationsMenuProps>(({ 
                             {earlierGroups.map(groupRow)}
 
                             {loadingMore && (
-                                <div data-notif-loading-more className="flex justify-center py-4 opacity-60"><Icons.Loader2 className="w-5 h-5 animate-spin text-blue-500" /></div>
+                                <div className="flex justify-center py-4 opacity-60"><Icons.Loader2 className="w-5 h-5 animate-spin text-blue-500" /></div>
                             )}
 
                             {groups.length === 0 && !cursor && (

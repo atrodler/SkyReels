@@ -48,7 +48,7 @@ const ProfileTabsBar: React.FC<{ tabs: ProfileTabDef[]; active: string; onChange
     }, []);
 
     const ready = !!sizes && (floating || rowWidth > 0);
-    const activeWidth = ready ? sizes!.tab[active] : 0;
+    const activeWidth = ready ? sizes.tab[active] : 0;
     const pad = floating ? FLOAT_PAD : PAD, gap = floating ? 0 : GAP;
     const otherWidth = !ready ? 0 : floating ? FLOAT_OTHER : (rowWidth - 2 * PAD - GAP * (tabs.length - 1) - activeWidth) / (tabs.length - 1);
     const index = Math.max(0, tabs.findIndex(t => t.id === active));

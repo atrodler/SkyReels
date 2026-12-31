@@ -176,14 +176,14 @@ const PlaybackControls: React.FC<{ kind: PostKind; onFullScreen: () => void }> =
             {alone ? (
                 <Category icon={Icons.Maximize} name="Screen">{fullScreen}</Category>
             ) : (
-                <Category icon={Icons.Proportions || Icons.Scan} name="Picture">
+                <Category icon={Icons.Proportions} name="Picture">
                     <div className="flex gap-1.5">
                         <Segment
                             name="Picture"
                             className="flex-1 min-w-0"
                             value={settings.videoFit === 'contain' ? 'contain' : 'cover'}
                             onChange={videoFit => updateDeviceSettings({ videoFit: videoFit as 'cover' | 'contain' })}
-                            choices={[{ value: 'cover', label: 'Fill', icon: Icons.RectangleVertical }, { value: 'contain', label: 'Fit', icon: Icons.Proportions || Icons.Scan }]}
+                            choices={[{ value: 'cover', label: 'Fill', icon: Icons.RectangleVertical }, { value: 'contain', label: 'Fit', icon: Icons.Proportions }]}
                         />
                         {fullScreen}
                     </div>
@@ -480,7 +480,7 @@ const ContextMenuDrawer: React.FC<ContextMenuDrawerProps> = ({ isOpen, onClose, 
                     {/* Quick actions */}
                     <div className="grid grid-cols-4 gap-1.5">
                         <QuickTile icon={Icons.Bookmark} label={isSaved ? 'Saved' : 'Save'} active={isSaved} onClick={handleToggleSaveAction} />
-                        <QuickTile icon={Icons.Languages || Icons.Globe} label="Translate" onClick={handleTranslate} />
+                        <QuickTile icon={Icons.Languages} label="Translate" onClick={handleTranslate} />
                         <QuickTile icon={Icons.Clipboard} label="Copy text" onClick={handleCopy} />
                         <QuickTile icon={Icons.EyeOff} label="Hide" onClick={handleHide} />
                     </div>

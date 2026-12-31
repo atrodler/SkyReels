@@ -94,6 +94,26 @@ interface SearchTabProps {
 /** Waits before Explore's first page is asked again when it came back empty. */
 const EXPLORE_EMPTY_RETRY_MS = [1200, 2500, 5000];
 
+/** A band of Discover → Feeds: its name, how many, and folding it. */
+const SectionHeader: React.FC<{ title: string; accent: string; count: number; isCollapsed: boolean; onToggle: () => void }> = ({ title, accent, count, isCollapsed, onToggle }) => (
+    <div
+        data-section-header
+        onClick={(e) => { e.stopPropagation(); onToggle(); }}
+        className="sticky top-[calc(51px+var(--sat))] z-[40] bg-[#050505]/80 backdrop-blur-2xl border-b border-white/5 py-2.5 px-5 flex items-center justify-between transition-all duration-300 cursor-pointer active:bg-[#111]/80"
+    >
+        <div className="flex items-center gap-3">
+            <div className={`w-1 h-3.5 rounded-full ${accent}`} />
+            <h3 className="text-[11px] font-black text-white uppercase tracking-[0.15em] drop-shadow-sm">{title}</h3>
+            <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-md bg-white/10 text-gray-300 font-mono tracking-tight">{count}</span>
+        </div>
+        <div className="flex items-center gap-1.5">
+            <button className="w-7 h-7 flex items-center justify-center rounded-lg bg-white/5 hover:bg-white/10 text-gray-400 hover:text-white transition-all border border-white/5">
+                {isCollapsed ? <Icons.ChevronDown size={14} /> : <Icons.ChevronUp size={14} />}
+            </button>
+        </div>
+    </div>
+);
+
 const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
     {
         isAuthenticated,
@@ -337,10 +357,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
             } else if (isSearchMode && submittedQuery) {
                 searchResultsRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
             } else {
-                if (activeTab === 'EXPLORE') exploreScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
-                else if (activeTab === 'FEEDS') feedsScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
-                else if (activeTab === 'TRENDS') trendsScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
-                else if (activeTab === 'PEOPLE') peopleScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+                allPanes()[subTabIndex]?.scrollTo({ top: 0, behavior: 'smooth' });
             }
         },
         leaveSearch: () => {
@@ -393,7 +410,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                 const feeds = await getPopularFeeds(undefined, 50);
                 setDiscoverFeeds(feeds.feeds || []);
                 setDiscoverFeedsCursor(feeds.cursor);
-            } catch (e) {
+            } catch {
                 setFeedsError("Failed to load feeds");
             }
         } else if (activeTab === 'TRENDS') {
@@ -660,13 +677,8 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
 
     const handleTabClick = (tab: SubTab) => {
         if (activeTab === tab) {
-            if (tab === 'EXPLORE') {
-                if (selectedExploreIndex !== null) setSelectedExploreIndex(null);
-                else exploreScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
-            }
-            if (tab === 'FEEDS') feedsScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
-            if (tab === 'TRENDS') trendsScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
-            if (tab === 'PEOPLE') peopleScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+            if (tab === 'EXPLORE' && selectedExploreIndex !== null) setSelectedExploreIndex(null);
+            else allPanes()[subTabIndex]?.scrollTo({ top: 0, behavior: 'smooth' });
         } else {
             onTabChange(tab);
         }
@@ -758,12 +770,12 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
     const feedsLoading = isTopicFeeds && !topicFeeds && !topicFeedsError;
     const showFeedsError = isTopicFeeds ? topicFeedsError && !topicFeeds : !!feedsError && discoverFeeds.length <= 3;
 
-    const onFeedsScroll = useCallback((e: React.UIEvent<HTMLDivElement>) => {
+    const onFeedsScroll = (e: React.UIEvent<HTMLDivElement>) => {
         const { scrollTop, scrollHeight, clientHeight } = e.currentTarget;
         if (scrollHeight - scrollTop - clientHeight < 600) {
             handleLoadMoreFeeds();
         }
-    }, [handleLoadMoreFeeds]);
+    };
 
 
     useEffect(() => {
@@ -785,7 +797,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
             // getTrends: each trend with its post count, status, category, start and who posts.
             const res = await agent.app.bsky.unspecced.getTrends({ limit: 25 });
             setRealProtocolTrends(res?.data?.trends ?? []);
-        } catch (e) {
+        } catch {
             setRealProtocolTrends([]);
         } finally { setIsFetchingTrends(false); }
     };
@@ -849,45 +861,6 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
     };
 
     const isFeedSaved = (feedUri: string) => savedFeeds?.some(f => f.uri === feedUri);
-
-    const SectionHeader = ({ title, count, isCollapsed, onToggleCollapse, onSeeAll }: { title: string; count?: number; isCollapsed?: boolean; onToggleCollapse?: () => void; onSeeAll?: () => void }) => {
-        const handleToggle = (e?: React.MouseEvent) => {
-            if (onToggleCollapse) {
-                e?.stopPropagation();
-                onToggleCollapse();
-            }
-        };
-        const getAccentColor = () => {
-            if (title === 'Featured') return 'bg-cyan-400 shadow-[0_0_10px_rgba(34,211,238,0.5)]';
-            if (title === 'Popular') return 'bg-fuchsia-500 shadow-[0_0_10px_rgba(217,70,239,0.5)]';
-            if (title.includes('Feed')) return 'bg-emerald-400 shadow-[0_0_10px_rgba(52,211,153,0.5)]';
-            if (title.includes('Community')) return 'bg-violet-500 shadow-[0_0_10px_rgba(139,92,246,0.5)]';
-            if (title.includes('Public')) return 'bg-amber-400 shadow-[0_0_10px_rgba(251,191,36,0.5)]';
-            return 'bg-white/50';
-        };
-        const accentClass = getAccentColor();
-        return (
-            <div
-                data-section-header
-                onClick={onToggleCollapse ? handleToggle : undefined}
-                className={`sticky top-[calc(51px+var(--sat))] z-[40] bg-[#050505]/80 backdrop-blur-2xl border-b border-white/5 py-2.5 px-5 flex items-center justify-between transition-all duration-300 ${onToggleCollapse ? 'cursor-pointer active:bg-[#111]/80' : ''}`}
-            >
-                <div className="flex items-center gap-3">
-                    <div className={`w-1 h-3.5 rounded-full ${accentClass}`} />
-                    <h3 className="text-[11px] font-black text-white uppercase tracking-[0.15em] drop-shadow-sm">{title}</h3>
-                    <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-md bg-white/10 text-gray-300 font-mono tracking-tight">{count}</span>
-                </div>
-                <div className="flex items-center gap-1.5">
-                    {onSeeAll && <button onClick={(e) => { e.stopPropagation(); onSeeAll(); }} className="text-[9px] font-bold text-blue-400 hover:text-blue-300 uppercase tracking-wider mr-2 transition-colors">See All</button>}
-                    {onToggleCollapse && (
-                        <button onClick={handleToggle} className="w-7 h-7 flex items-center justify-center rounded-lg bg-white/5 hover:bg-white/10 text-gray-400 hover:text-white transition-all border border-white/5">
-                            {isCollapsed ? <Icons.ChevronDown size={14} /> : <Icons.ChevronUp size={14} />}
-                        </button>
-                    )}
-                </div>
-            </div>
-        );
-    };
 
     // People the account's moderation leaves out of lists (blocks, a "hide" label), like Bluesky.
     const foundUsers = useMemo(() => searchResults.users.filter((u) => !isProfileFiltered(u, moderationOpts)), [searchResults.users, moderationOpts]);
@@ -997,7 +970,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                                     ? <FeedResult key={`f:${r.feed.uri}`} feed={r.feed} saved={!!isFeedSaved(r.feed.uri)} onOpen={() => onFeedClick?.(r.feed)} onInfo={onFeedInfo} onToggleSave={onToggleSave} />
                                     : <PostResult key={`p:${r.post.uri}`} post={r.post} blurred={!!r.post.contentWarning} onOpen={() => openSearchPost(r.post)} {...searchLinks} />)}
                             {isSearching && shownResults.length === 0 && !showsGallery && <div className="flex justify-center py-10"><Icons.Loader2 className="animate-spin text-blue-500" size={24} /></div>}
-                            {!isSearching && shownResults.length === 0 && <div data-search-nothing className="pt-16 text-center text-[13px] text-gray-500">No {searchCategory === 'ALL' ? 'results' : searchCategory.toLowerCase()} for “{submittedQuery}”.</div>}
+                            {!isSearching && shownResults.length === 0 && <div className="pt-16 text-center text-[13px] text-gray-500">No {searchCategory === 'ALL' ? 'results' : searchCategory.toLowerCase()} for “{submittedQuery}”.</div>}
                             {(isLoadingMore.posts || isLoadingMore.users || isLoadingMore.feeds) && !showsGallery && <div className="py-4 flex justify-center"><Icons.Loader2 className="animate-spin text-gray-500" size={16} /></div>}
                         </div>
                         {/* A soft shade rising from the dock, so the filters stand out over the results (owner 2026-12-09). */}
@@ -1088,10 +1061,10 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                     ) : (
                         <div className="pt-[calc(52px+var(--sat))] pb-2">
                             {feedsLoading ? (
-                                <div data-feeds-loading className="pt-24 flex justify-center"><Icons.Loader2 className="animate-spin text-blue-500" size={22} /></div>
+                                <div className="pt-24 flex justify-center"><Icons.Loader2 className="animate-spin text-blue-500" size={22} /></div>
                             ) : (<>
-                            <div className="animate-slide-up"><SectionHeader title="Featured" count={featuredFeeds.length} isCollapsed={!sectionVisibility.featured} onToggleCollapse={() => setSectionVisibility(prev => ({ ...prev, featured: !prev.featured }))} />{sectionVisibility.featured && <div className="space-y-1.5 mt-2 transition-all duration-300 px-3 desk:px-4 desk:grid desk:grid-cols-[repeat(auto-fill,minmax(340px,1fr))] desk:gap-2 desk:space-y-0 pb-2 desk:pb-3 col:pb-3">{featuredFeeds.map(f => <FeedCard key={f.id} feed={f} isAdded={isFeedSaved(f.uri)} onClick={() => onFeedClick?.(f)} onInfo={onFeedInfo} onToggleSave={onToggleSave} />)}</div>}</div>
-                            <div className="animate-slide-up" style={{ animationDelay: '0.1s' }}><SectionHeader title="Popular" count={popularFeeds.length} isCollapsed={!sectionVisibility.popular} onToggleCollapse={() => setSectionVisibility(prev => ({ ...prev, popular: !prev.popular }))} />{sectionVisibility.popular && <div className="space-y-1.5 mt-2 transition-all duration-300 px-3 desk:px-4 desk:grid desk:grid-cols-[repeat(auto-fill,minmax(340px,1fr))] desk:gap-2 desk:space-y-0">{popularFeeds.map(f => <FeedCard key={f.id} feed={f} isAdded={isFeedSaved(f.uri)} onClick={() => onFeedClick?.(f)} onInfo={onFeedInfo} onToggleSave={onToggleSave} />)}{moreFeedsCursor && <div className="py-8 flex justify-center"><Icons.Loader2 className={`animate-spin text-blue-500 ${isLoadingMoreFeeds ? 'opacity-100' : 'opacity-0'}`} size={20} /></div>}</div>}</div>
+                            <div className="animate-slide-up"><SectionHeader title="Featured" accent="bg-cyan-400 shadow-[0_0_10px_rgba(34,211,238,0.5)]" count={featuredFeeds.length} isCollapsed={!sectionVisibility.featured} onToggle={() => setSectionVisibility(prev => ({ ...prev, featured: !prev.featured }))} />{sectionVisibility.featured && <div className="space-y-1.5 mt-2 transition-all duration-300 px-3 desk:px-4 desk:grid desk:grid-cols-[repeat(auto-fill,minmax(340px,1fr))] desk:gap-2 desk:space-y-0 pb-2 desk:pb-3 col:pb-3">{featuredFeeds.map(f => <FeedCard key={f.id} feed={f} isAdded={isFeedSaved(f.uri)} onClick={() => onFeedClick?.(f)} onInfo={onFeedInfo} onToggleSave={onToggleSave} />)}</div>}</div>
+                            <div className="animate-slide-up" style={{ animationDelay: '0.1s' }}><SectionHeader title="Popular" accent="bg-fuchsia-500 shadow-[0_0_10px_rgba(217,70,239,0.5)]" count={popularFeeds.length} isCollapsed={!sectionVisibility.popular} onToggle={() => setSectionVisibility(prev => ({ ...prev, popular: !prev.popular }))} />{sectionVisibility.popular && <div className="space-y-1.5 mt-2 transition-all duration-300 px-3 desk:px-4 desk:grid desk:grid-cols-[repeat(auto-fill,minmax(340px,1fr))] desk:gap-2 desk:space-y-0">{popularFeeds.map(f => <FeedCard key={f.id} feed={f} isAdded={isFeedSaved(f.uri)} onClick={() => onFeedClick?.(f)} onInfo={onFeedInfo} onToggleSave={onToggleSave} />)}{moreFeedsCursor && <div className="py-8 flex justify-center"><Icons.Loader2 className={`animate-spin text-blue-500 ${isLoadingMoreFeeds ? 'opacity-100' : 'opacity-0'}`} size={20} /></div>}</div>}</div>
                             </>)}
                         </div>
                     )}

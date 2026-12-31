@@ -173,7 +173,7 @@ export function useDesktopFrame({ pagerRef, page }: { pagerRef: RefObject<HTMLDi
             right: handleRight(slot),
             width: () => widthOf(slot),
             max: () => window.innerWidth - kept - other(),
-            onDrag: moves as (px: number) => void,
+            onDrag: moves,
             onDone: (px: number) => {
                 // From here on they follow the saved width again.
                 moves(null);

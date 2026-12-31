@@ -238,7 +238,7 @@ export const loadExplorePage = async (feeds: ExploreFeed[], cursors: FeedCursors
     // A slow feed can't hold the others back: it's skipped this time and asked again next page.
     const results = await Promise.allSettled(pending.map(f => withTimeout(getTimeline(cursors[f.uri] ?? undefined, f.uri), FEED_TIMEOUT_MS)));
     if (pending.length && results.every(r => r.status === 'rejected')) {
-        throw (results[0] as PromiseRejectedResult).reason ?? new Error('Explore failed');
+        throw results[0].reason ?? new Error('Explore failed');
     }
     const next: FeedCursors = { ...cursors };
     const queues: Post[][] = [];

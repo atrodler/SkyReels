@@ -45,7 +45,7 @@ export function usePostEngagement(activePost: Post | null | undefined, onQuoteCl
         try {
             const res = await likeMutation.mutateAsync({ uri: activePost.uri, cid: activePost.cid });
             if (res && res.uri) setLikeUri(res.uri);
-        } catch (e) {
+        } catch {
             setLiked(false);
             setLikesCount(prev => prev - 1);
         }
@@ -65,7 +65,7 @@ export function usePostEngagement(activePost: Post | null | undefined, onQuoteCl
                 await unlikeMutation.mutateAsync({ postUri: activePost.uri, likeUri });
                 setLikeUri(undefined);
             }
-        } catch (e) {
+        } catch {
             setLiked(!isNowLiked);
             setLikesCount(prev => !isNowLiked ? prev + 1 : prev - 1);
         }
@@ -84,7 +84,7 @@ export function usePostEngagement(activePost: Post | null | undefined, onQuoteCl
                     await deleteRepostMutation.mutateAsync({ postUri: activePost.uri, repostUri });
                     setRepostUri(undefined);
                 }
-            } catch (e) {
+            } catch {
                 setReposted(true);
                 setRepostsCount(prev => prev + 1);
             }
@@ -101,7 +101,7 @@ export function usePostEngagement(activePost: Post | null | undefined, onQuoteCl
         try {
             const res = await repostMutation.mutateAsync({ uri: activePost.uri, cid: activePost.cid });
             if (res && res.uri) setRepostUri(res.uri);
-        } catch (e) {
+        } catch {
             setReposted(false);
             setRepostsCount(prev => prev - 1);
         }

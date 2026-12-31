@@ -68,7 +68,7 @@ export function useHomeFeed({ isAuthenticated, isAuthChecking, hideTextOnly }: {
         timelineQueryUri,
         // Disable the query when FOR_YOU but no URI is known yet — wait until
         // savedFeeds loads and sets the initial feed URI.
-        activeFeedType === 'FOR_YOU' && !activeFeedUri ? false : true,
+        activeFeedType !== 'FOR_YOU' || !!activeFeedUri,
         // Coming back after a reload: show the saved posts, not a new batch without our post.
         !isResuming
     );

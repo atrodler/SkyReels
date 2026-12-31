@@ -31,7 +31,7 @@ const RING_STYLE: React.CSSProperties = {
     WebkitMaskComposite: 'xor',
     mask: 'linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0)',
     maskComposite: 'exclude',
-} as React.CSSProperties;
+};
 
 // A message that is a single emoji shows on its own, big, without a bubble.
 const segmenter = typeof Intl !== 'undefined' && Intl.Segmenter ? new Intl.Segmenter(undefined, { granularity: 'grapheme' }) : null;
@@ -255,7 +255,7 @@ const Bubble: React.FC<BubbleProps> = React.memo(({ message, first, last, burst,
                 >
                     {message.post && <div className={message.text ? 'mb-[3px]' : ''}><SharedPost post={message.post} onOpen={onOpenPost} /></div>}
                     {bigEmoji ? (
-                        <div data-big-emoji className="px-1 text-[56px] leading-[1.15] select-none">{message.text!.trim()}</div>
+                        <div data-big-emoji className="px-1 text-[56px] leading-[1.15] select-none">{message.text.trim()}</div>
                     ) : (message.text || !message.post) && (
                         <div
                             data-bubble={mine ? 'mine' : 'theirs'}

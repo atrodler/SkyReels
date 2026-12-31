@@ -31,7 +31,7 @@ const PlayDot: React.FC<{ big?: boolean }> = ({ big }) => (
 /** A covered photo: blurred, an eye; a tap shows it (and is not passed on). */
 const Cover: React.FC<{ reason: string; onShow: () => void; big?: boolean }> = ({ reason, onShow, big }) => (
     <button
-        data-media-cover
+       
         aria-label={`Show media: ${reason}`}
         onClick={(e) => { e.stopPropagation(); onShow(); }}
         className="absolute inset-0 backdrop-blur-xl bg-black/40 flex flex-col items-center justify-center gap-1 text-zinc-200"

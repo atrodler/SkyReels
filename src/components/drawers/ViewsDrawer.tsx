@@ -1,11 +1,8 @@
 import { SheetGrip } from '../shared/SheetGrip';
-import React, { useEffect, useRef, useState } from 'react';
+import React from 'react';
 import { Icons } from '../../constants';
-import type { Post } from '../../types';
 import { useStoreSetters, useUIState } from '../../store/useAppStore';
-import { useOpeningSlide } from '../../hooks/useOpeningSlide';
-import { useSheetDrag } from '../../hooks/useSheetDrag';
-import { useBackOverlay } from '../../hooks/useBackState';
+import { useTargetSheet } from '../../hooks/useTargetSheet';
 import { useShowViewCountsMutation, useViewCountPrefs } from '../../hooks/usePreferences';
 import { notify } from '../../services/notices';
 
@@ -16,43 +13,13 @@ import { notify } from '../../services/notices';
 const ViewsDrawer: React.FC = () => {
     const { setViewsPost } = useStoreSetters();
     const { viewsPost } = useUIState();
-    // Keeps showing what it showed while it slides away.
-    const [post, setPost] = useState<Post | null>(null);
-    const [isRendered, setIsRendered] = useState(false);
-    const [isAnimating, setIsAnimating] = useState(false);
-    const sheetRef = useRef<HTMLDivElement>(null);
-    const isOpen = !!viewsPost;
     const close = () => setViewsPost(null);
+    const { shown: post, isOpen, isAnimating, sheetRef } = useTargetSheet('views', viewsPost, close);
     const { data: prefs } = useViewCountPrefs(isOpen);
     const mutation = useShowViewCountsMutation();
 
-    useEffect(() => {
-        let timeout: ReturnType<typeof setTimeout>;
-        if (viewsPost) {
-            setPost(viewsPost);
-            setIsRendered(true);
-        } else {
-            setIsAnimating(false);
-            timeout = setTimeout(() => setIsRendered(false), 400);
-        }
-        return () => clearTimeout(timeout);
-    }, [viewsPost]);
-    useOpeningSlide(isOpen && isRendered, isAnimating, setIsAnimating);
-    useSheetDrag(sheetRef, isRendered, close);
-    useBackOverlay('views', isOpen, (open) => { if (!open) close(); });
 
-    useEffect(() => {
-        if (!isOpen) return;
-        const onKey = (e: KeyboardEvent) => {
-            if (e.key !== 'Escape') return;
-            e.stopImmediatePropagation();
-            close();
-        };
-        window.addEventListener('keydown', onKey, true);
-        return () => window.removeEventListener('keydown', onKey, true);
-    });
-
-    if (!isRendered || !post) return null;
+    if (!post) return null;
     const count = post.viewsCount ?? 0;
     const show = prefs?.show ?? true;
 

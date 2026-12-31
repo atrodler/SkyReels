@@ -71,11 +71,11 @@ const DesktopSidebar: React.FC<{
                     {n > 0 && compact && <span className="absolute -top-1 right-[15px] w-2 h-2 rounded-full bg-red-500" />}
                 </span>
                 <span className={`flex-1 min-w-0 truncate text-left text-[13px] font-medium tracking-wide ${fade}`}>{label}</span>
-                {n > 0 && !compact && <span data-side-badge className={`${moves ? 'group-hover/row:opacity-0 group-focus-within/row:opacity-0' : ''} mr-3 text-[9px] font-bold text-white min-w-[18px] h-[18px] px-1 flex items-center justify-center rounded-full bg-red-500 leading-none`}>{n > 99 ? '99+' : n}</span>}
+                {n > 0 && !compact && <span className={`${moves ? 'group-hover/row:opacity-0 group-focus-within/row:opacity-0' : ''} mr-3 text-[9px] font-bold text-white min-w-[18px] h-[18px] px-1 flex items-center justify-center rounded-full bg-red-500 leading-none`}>{n > 99 ? '99+' : n}</span>}
                 {tip(label)}
             </button>
             {moves && (
-                <button data-side-move={id} aria-label={`${label}: ${moveLabel.toLowerCase()}`} title={moveLabel} onClick={() => onMove!(id)}
+                <button data-side-move={id} aria-label={`${label}: ${moveLabel.toLowerCase()}`} title={moveLabel} onClick={() => onMove(id)}
                     className="absolute right-2 top-1/2 -translate-y-1/2 w-[26px] h-[min(26px,var(--row))] flex items-center justify-center rounded-full bg-zinc-900 border border-white/20 text-zinc-300 hover:text-white hover:bg-zinc-800 transition-opacity opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100">
                     <MoveIcon size={13} />
                 </button>

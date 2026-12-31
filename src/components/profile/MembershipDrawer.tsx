@@ -1,11 +1,9 @@
 import { SheetGrip } from '../shared/SheetGrip';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icons } from '../../constants';
 import { useStoreSetters, useUIState } from '../../store/useAppStore';
-import { useOpeningSlide } from '../../hooks/useOpeningSlide';
-import { useSheetDrag } from '../../hooks/useSheetDrag';
-import { useBackOverlay } from '../../hooks/useBackState';
+import { useTargetSheet } from '../../hooks/useTargetSheet';
 import {
     addToList, removeFromList, createList, createStarterPackWith, getMyListsFor, getMyStarterPacksFor,
     type Membership,
@@ -42,17 +40,11 @@ const Check: React.FC<{ on: boolean; busy: boolean }> = ({ on, busy }) => busy
 const MembershipDrawer: React.FC = () => {
     const { setMembershipTarget } = useStoreSetters();
     const { membershipTarget } = useUIState();
-    // Keeps showing what it showed while it slides away.
-    const [target, setTarget] = useState<{ kind: 'lists' | 'packs'; user: User } | null>(null);
-    const [isRendered, setIsRendered] = useState(false);
-    const [isAnimating, setIsAnimating] = useState(false);
     const [items, setItems] = useState<Membership[] | null>(null);
     const [loadError, setLoadError] = useState(false);
     const [busy, setBusy] = useState<string | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [newName, setNewName] = useState<string | null>(null);
-    const sheetRef = useRef<HTMLDivElement>(null);
-    const isOpen = !!membershipTarget;
     const close = () => setMembershipTarget(null);
 
     const load = (t: { kind: 'lists' | 'packs'; user: User }) => {
@@ -60,36 +52,12 @@ const MembershipDrawer: React.FC = () => {
         (t.kind === 'lists' ? getMyListsFor(t.user.id) : getMyStarterPacksFor(t.user.id))
             .then(setItems).catch(() => setLoadError(true));
     };
-
-    useEffect(() => {
-        let timeout: ReturnType<typeof setTimeout>;
-        if (membershipTarget) {
-            setTarget(membershipTarget);
-            setError(null); setBusy(null); setNewName(null);
-            load(membershipTarget);
-            setIsRendered(true);
-        } else {
-            setIsAnimating(false);
-            timeout = setTimeout(() => setIsRendered(false), 400);
-        }
-        return () => clearTimeout(timeout);
-    }, [membershipTarget]);
-    useOpeningSlide(isOpen && isRendered, isAnimating, setIsAnimating);
-    useSheetDrag(sheetRef, isRendered, close);
-    useBackOverlay('membership', isOpen, (open) => { if (!open) close(); });
-
-    useEffect(() => {
-        if (!isOpen) return;
-        const onKey = (e: KeyboardEvent) => {
-            if (e.key !== 'Escape') return;
-            e.stopImmediatePropagation();
-            close();
-        };
-        window.addEventListener('keydown', onKey, true);
-        return () => window.removeEventListener('keydown', onKey, true);
+    const { shown: target, isAnimating, sheetRef } = useTargetSheet('membership', membershipTarget, close, {
+        onShow: (t) => { setError(null); setBusy(null); setNewName(null); load(t); },
     });
 
-    if (!isRendered || !target) return null;
+
+    if (!target) return null;
     const { user } = target;
     const handle = user.handle.replace('@', '');
     const isPacks = target.kind === 'packs';

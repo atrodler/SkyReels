@@ -126,7 +126,7 @@ const EmojiDrawer: React.FC<EmojiDrawerProps> = ({ isOpen, onClose, onSelectEmoj
     const sectionTops = () => {
         const box = scrollContainerRef.current;
         if (!box) return [];
-        return Array.from(box.querySelectorAll<HTMLElement>('[data-emoji-category]')).map((el) => (el as HTMLElement).offsetTop);
+        return Array.from(box.querySelectorAll<HTMLElement>('[data-emoji-category]')).map((el) => el.offsetTop);
     };
     const jumpTo = (idx: number) => {
         const box = scrollContainerRef.current;

@@ -774,7 +774,7 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
     if (!desktop) return <>{list}{overlays}</>;
     // A big screen: the conversations and the open chat side by side (docs/specs/desktop.md).
     return (
-        <div data-messages-panels className="relative w-full h-full">
+        <div className="relative w-full h-full">
             {overlays}
             {onOpenAtSide && <OpenAtSideButton onClick={onOpenAtSide} className="!absolute top-[calc(7px+var(--sat))] right-3 z-[203]" />}
             <SplitColumns

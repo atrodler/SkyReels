@@ -75,7 +75,7 @@ const UserHandle: React.FC<UserHandleProps> = ({ handle, did, tick, isBot, overP
 
   // A trusted source has Bluesky's wavy seal, white with the tick in blue (owner 2026-12-27); the segment is the same.
   const isSource = tick === 'source';
-  const TickSegment = () => (
+  const tickSegment = hasTick && (
       <div data-tick={tick} role="img" aria-label={isSource ? 'Trusted source' : 'Verified'} className={`h-full ${isSource ? 'px-[5px]' : 'px-1.5'} bg-blue-600 flex items-center justify-center flex-shrink-0`}>
           {isSource ? (
               <svg width="14" height="14" viewBox="0 0 24 24" className="text-blue-600">
@@ -91,7 +91,7 @@ const UserHandle: React.FC<UserHandleProps> = ({ handle, did, tick, isBot, overP
   );
 
   // Grey: the owner says so, it is neither a prize nor a warning (owner 2026-12-27, option 1). Always before the tick: the pill ends in it.
-  const BotSegment = () => (
+  const botSegment = isBot && (
       <div data-bot role="img" aria-label="Automated account" className="h-full px-1.5 bg-zinc-600 text-white flex items-center justify-center flex-shrink-0">
           <BotIcon size={12} />
       </div>
@@ -99,44 +99,30 @@ const UserHandle: React.FC<UserHandleProps> = ({ handle, did, tick, isBot, overP
 
   const timeString = timestamp ? formatTimeShort(timestamp) : null;
 
-  if (hostServer) {
-    const username = cleanHandle.replace(`.${hostServer}`, '');
-    
-    return (
-      <div data-username-pill className="inline-flex max-w-full min-w-0 items-center relative group">
-        <div className={pillContainerClass}>
-            <div style={username.length > 12 ? { minWidth: '5em' } : { flexShrink: 0 }} className={`${sm ? 'pl-2 pr-1.5' : 'pl-2.5 pr-1.5'} shrink-[1000] text-[12px] h-full flex items-center justify-center`}>
-                <span className={textClass}>{username}</span>
-            </div>
-            
-            <div className="h-full w-[1px] flex-shrink-0 bg-white/10"></div>
-
-            <div className={`${sm ? 'pl-1.5 pr-2' : 'pl-1.5 pr-2.5'} min-w-0 h-full flex items-center justify-center`}>
-                <span className={`${sm ? 'text-[11px]' : 'text-[12px]'} truncate font-bold leading-none tracking-wide text-emerald-400 pb-px`}>{hostServer}</span>
-            </div>
-            {isBot && <BotSegment />}
-            {hasTick && <TickSegment />}
-        </div>
-        
-        {timeString && (
-            <span className="ml-2 flex-shrink-0 text-[11px] font-medium text-white/60 drop-shadow-md tracking-wide">
-                {timeString}
-            </span>
-        )}
-      </div>
-    );
-  }
+  // "ana | eurosky.social"; the server's name of their own domain, whole.
+  const username = hostServer && cleanHandle.replace(`.${hostServer}`, '');
 
   return (
     <div data-username-pill className="inline-flex max-w-full min-w-0 items-center relative group">
         <div className={pillContainerClass}>
-            <div className={`${sm ? 'px-2' : 'px-2.5'} min-w-0 h-full flex items-center justify-center`}>
-                <span className={textClass}>{cleanHandle}</span>
-            </div>
-            {isBot && <BotSegment />}
-            {hasTick && <TickSegment />}
+            {username ? (
+                <>
+                    <div style={username.length > 12 ? { minWidth: '5em' } : { flexShrink: 0 }} className={`${sm ? 'pl-2 pr-1.5' : 'pl-2.5 pr-1.5'} shrink-[1000] text-[12px] h-full flex items-center justify-center`}>
+                        <span className={textClass}>{username}</span>
+                    </div>
+                    <div className="h-full w-[1px] flex-shrink-0 bg-white/10"></div>
+                    <div className={`${sm ? 'pl-1.5 pr-2' : 'pl-1.5 pr-2.5'} min-w-0 h-full flex items-center justify-center`}>
+                        <span className={`${sm ? 'text-[11px]' : 'text-[12px]'} truncate font-bold leading-none tracking-wide text-emerald-400 pb-px`}>{hostServer}</span>
+                    </div>
+                </>
+            ) : (
+                <div className={`${sm ? 'px-2' : 'px-2.5'} min-w-0 h-full flex items-center justify-center`}>
+                    <span className={textClass}>{cleanHandle}</span>
+                </div>
+            )}
+            {botSegment}
+            {tickSegment}
         </div>
-
         {timeString && (
             <span className="ml-2 flex-shrink-0 text-[11px] font-medium text-white/60 drop-shadow-md tracking-wide">
                 {timeString}

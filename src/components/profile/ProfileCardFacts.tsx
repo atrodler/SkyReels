@@ -4,7 +4,7 @@ import type { Post, User } from '../../types';
 import { useAuthorFeedQuery, useLikedByFollowsQuery } from '../../hooks/useQueries';
 import { useModerationOpts } from '../../hooks/usePreferences';
 import { moderateLocalPost } from '../../utils/moderation';
-import { compactNumber, mapProfileToUser, type RawProfile } from '../../services/mappers';
+import { compactNumber, mapProfileToUser } from '../../services/mappers';
 import { useStoreSetters } from '../../store/useAppStore';
 import { firstName } from '../feed/SocialPill';
 import { useProfileAccent } from './ProfileGlow';
@@ -87,7 +87,7 @@ const ProfileCardFacts: React.FC<{
     // The same query as the glow and the profile's grid.
     const { data, isPending } = useAuthorFeedQuery(user.id, 'posts_no_replies');
     const page = data?.pages?.[0];
-    const own = useMemo(() => ownRecentPosts((page?.posts ?? []) as Post[]), [page]);
+    const own = useMemo(() => ownRecentPosts(page?.posts ?? []), [page]);
     // Posts that can be shown as a picture: nothing hidden or behind a warning (as in the glow).
     const shown = useMemo(() => own.filter((p) => {
         if (!opts) return !p.labels?.length;
@@ -113,7 +113,7 @@ const ProfileCardFacts: React.FC<{
 
     let row: React.ReactNode = null;
     if (kind === 'followed') {
-        const people = followedBy!.followers.map((f) => mapProfileToUser(f as RawProfile));
+        const people = followedBy!.followers.map((f) => mapProfileToUser(f));
         row = (
             <button type="button" data-card-row="followed" onClick={onOpenFollowers} className={`${ROW} active:bg-white/5 transition-colors`}>
                 <Faces people={people} />

@@ -18,7 +18,7 @@ const AddAccountScreen: React.FC<{ onLoginSuccess: () => void; onClose: () => vo
     return (
         <div data-add-account-screen className="absolute inset-0 z-[600] bg-black animate-fade-in">
             <LoginOverlay onLoginSuccess={onLoginSuccess} />
-            <button data-cancel-add-account aria-label="Cancel adding account" onClick={onClose}
+            <button aria-label="Cancel adding account" onClick={onClose}
                 className="absolute right-5 top-5 z-[260] w-12 h-12 flex items-center justify-center rounded-full bg-white/10 border border-white/15 text-white hover:bg-white/20 active:scale-90 transition-all">
                 <Icons.X size={20} />
             </button>

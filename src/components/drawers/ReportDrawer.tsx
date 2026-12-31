@@ -1,11 +1,9 @@
 import { SheetGrip } from '../shared/SheetGrip';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icons } from '../../constants';
 import { useStoreSetters, useUIState } from '../../store/useAppStore';
-import { useOpeningSlide } from '../../hooks/useOpeningSlide';
-import { useSheetDrag } from '../../hooks/useSheetDrag';
-import { useBackOverlay } from '../../hooks/useBackState';
+import { useTargetSheet } from '../../hooks/useTargetSheet';
 import { preferenceKeys, usePreferencesQuery, useSettingQuery } from '../../hooks/usePreferences';
 import { BSKY_LABELER_DID, fetchLabelers } from '../../services/preferences';
 import { submitReport } from '../../services/atp';
@@ -72,12 +70,6 @@ const Card: React.FC<{ children: React.ReactNode; label: string }> = ({ children
 const ReportDrawer: React.FC = () => {
     const { setReportTarget } = useStoreSetters();
     const { reportTarget } = useUIState();
-    // The drawer keeps showing what it reported while it slides away.
-    const [target, setTarget] = useState<ReportTarget | null>(null);
-    const [isRendered, setIsRendered] = useState(false);
-    const [isAnimating, setIsAnimating] = useState(false);
-    const sheetRef = useRef<HTMLDivElement>(null);
-    const isOpen = !!reportTarget;
     const close = () => setReportTarget(null);
 
     const [category, setCategory] = useState<ReportCategory | null>(null);
@@ -87,33 +79,10 @@ const ReportDrawer: React.FC = () => {
     const [sending, setSending] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [sent, setSent] = useState(false);
-
-    useEffect(() => {
-        let timeout: ReturnType<typeof setTimeout>;
-        if (reportTarget) {
-            setTarget(reportTarget);
-            setCategory(null); setReason(null); setService(null); setDetails(''); setError(null); setSent(false); setSending(false);
-            setIsRendered(true);
-        } else {
-            setIsAnimating(false);
-            timeout = setTimeout(() => setIsRendered(false), 400);
-        }
-        return () => clearTimeout(timeout);
-    }, [reportTarget]);
-    useOpeningSlide(isOpen && isRendered, isAnimating, setIsAnimating);
-    useSheetDrag(sheetRef, isRendered, close);
-    useBackOverlay('report', isOpen, (open) => { if (!open) close(); });
-
-    useEffect(() => {
-        if (!isOpen) return;
-        const onKey = (e: KeyboardEvent) => {
-            if (e.key !== 'Escape') return;
-            e.stopImmediatePropagation();
-            close();
-        };
-        window.addEventListener('keydown', onKey, true);
-        return () => window.removeEventListener('keydown', onKey, true);
+    const { shown: target, isOpen, isAnimating, sheetRef } = useTargetSheet('report', reportTarget, close, {
+        onShow: () => { setCategory(null); setReason(null); setService(null); setDetails(''); setError(null); setSent(false); setSending(false); },
     });
+
 
     // Moderation services: Bluesky's + the ones subscribed to in Settings that take this kind of report.
     const kind = target?.kind ?? 'post';
@@ -136,7 +105,7 @@ const ReportDrawer: React.FC = () => {
     // With only one service there is nothing to choose.
     const chosenService = service ?? (reason && services.length === 1 ? services[0] : null);
 
-    if (!isRendered || !target) return null;
+    if (!target) return null;
 
     const pickCategory = (c: ReportCategory) => {
         setCategory(c);

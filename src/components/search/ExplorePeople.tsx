@@ -6,7 +6,8 @@ import { Icons } from '../../constants';
 import type { User } from '../../types';
 import type { LibraryList } from '../../services/atp';
 import type { SuggestedStarterPack } from '../../services/peopleSuggestions';
-import { useFollowMutation, useUnfollowMutation, useSuggestedPeopleQuery, useSuggestedStarterPacksQuery } from '../../hooks/useQueries';
+import { useSuggestedPeopleQuery, useSuggestedStarterPacksQuery } from '../../hooks/useQueries';
+import { useFollowToggle } from '../../hooks/useFollowToggle';
 
 /*
  * Explore's People section (owner 2026-12-15, design "X1"; look "V1-A" since 2026-12-16, docs/history/design/explore-people/): a 4th icon in
@@ -53,7 +54,7 @@ const WhyLine: React.FC<{ user: User }> = ({ user }) => {
                         : <span key={f.did} className={`w-3.5 h-3.5 rounded-full border-[1.5px] border-[#0b0b0d] bg-zinc-700 ${i ? '-ml-[5px]' : ''}`} />)}
                 </span>
                 <span className="text-[10px] text-zinc-400 truncate">
-                    Followed by <b className="text-zinc-300 font-bold">{first.displayName || first.handle}</b>{known.count! > 1 ? ` and ${known.count! - 1} more` : ''}
+                    Followed by <b className="text-zinc-300 font-bold">{first.displayName || first.handle}</b>{known.count > 1 ? ` and ${known.count - 1} more` : ''}
                 </span>
             </div>
         );
@@ -65,21 +66,7 @@ const WhyLine: React.FC<{ user: User }> = ({ user }) => {
 };
 
 const PersonRow: React.FC<{ user: User; onOpen: () => void }> = ({ user, onOpen }) => {
-    const [followUri, setFollowUri] = useState(user.viewer?.following);
-    const [busy, setBusy] = useState(false);
-    const follow = useFollowMutation();
-    const unfollow = useUnfollowMutation();
-    useEffect(() => setFollowUri(user.viewer?.following), [user.viewer?.following]);
-    const toggle = async (e: React.MouseEvent) => {
-        e.stopPropagation();
-        if (busy) return;
-        setBusy(true);
-        try {
-            if (followUri) { await unfollow.mutateAsync(followUri); setFollowUri(undefined); }
-            else { const res = await follow.mutateAsync(user.id); setFollowUri(res?.uri || 'pending'); }
-        } catch (err) { console.error('Follow error', err); }
-        finally { setBusy(false); }
-    };
+    const { followUri, busy, toggle } = useFollowToggle(user);
     const bio = user.description?.replace(/\s+/g, ' ').trim();
     return (
         <div data-suggested-person={user.handle} onClick={onOpen} className={`flex gap-2.5 px-2.5 py-[9px] cursor-pointer active:bg-white/[0.07] transition-colors ${BOX}`}>
@@ -218,7 +205,7 @@ export const ExplorePeople: React.FC<{ enabled: boolean; onUserClick?: (u: User)
                 </section>
     );
     return (
-        <div data-explore-people className="pt-[calc(52px+var(--sat))] pb-6">
+        <div className="pt-[calc(52px+var(--sat))] pb-6">
             {/* A big screen: the accounts on the left, the starter packs on the right (owner 2026-12-25). */}
             {desktop && starterPacks
                 ? <SplitColumns id="people" sized="second" initial={400} min={300} rest={300} stack first={accounts} second={starterPacks} />

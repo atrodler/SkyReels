@@ -199,7 +199,7 @@ const FeedItem: React.FC<FeedItemProps> = ({
     const isWindowFull = desktop && isFocusLocked;
     // A video too: its card has its shape, so nothing is cut (owner 2026-12-27).
     const wholeMedia = wholePhoto || (desktop && !!activePost?.videoUrl);
-    const fit: 'cover' | 'contain' = wholeMedia || isWindowFull || settings?.videoFit === 'contain' ? 'contain' : (objectFit as 'cover' | 'contain');
+    const fit: 'cover' | 'contain' = wholeMedia || isWindowFull || settings?.videoFit === 'contain' ? 'contain' : objectFit;
     // The photo's small copy when it has enough pixels for this screen (utils/imageSize.ts): same look, less memory.
     const photoSrc = activePost && !activePost.videoUrl ? feedImageSrc(activePost.imageUrl, activePost.thumbUrl, activePost.aspectRatio, fit) : activePost?.imageUrl;
     // A picture already loaded in this visit (a thread's next post, seen beside it while sliding) is shown from the
@@ -353,7 +353,7 @@ const FeedItem: React.FC<FeedItemProps> = ({
         goSide, togglePauseHere,
         zoom: (at?: { x: number; y: number }) => {
             const src = !activePost || activePost.videoUrl || isCoveredByWarning ? undefined : photoCount ? activePost.images![galleryIndex] : activePost.imageUrl;
-            if (src) setPhotoZoom({ src, alt: activePost!.imageAlts?.[photoCount ? galleryIndex : 0], at });
+            if (src) setPhotoZoom({ src, alt: activePost.imageAlts?.[photoCount ? galleryIndex : 0], at });
         },
         // The heart as with a double click; taking a like back has none.
         like: () => { if (!engagement.liked) showHeart(); engagement.handleToggleLike(); },

@@ -15,7 +15,7 @@ import { SegmentTabs } from '../shared/SegmentTabs';
 import { PageColumn, useDesktop } from '../../utils/desktop';
 import PostGlow from '../desktop/PostGlow';
 import { SocialPill } from '../feed/SocialPill';
-import { mapProfileToUser, type RawProfile } from '../../services/mappers';
+import { mapProfileToUser } from '../../services/mappers';
 import { BackToTop } from '../desktop/BackToTop';
 import { OnPage, OpenAtSideButton } from '../app/PagePlace';
 import ProfileTabsBar from './ProfileTabsBar';
@@ -208,7 +208,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
                 if (activeUserIdRef.current !== targetUserId) return;
                 setStarterPacks(data);
             }
-        } catch (e) {
+        } catch {
             if (activeUserIdRef.current === targetUserId) {
                 setTabErrors(prev => ({ ...prev, [tabId]: 'Failed to load content' }));
             }
@@ -398,7 +398,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
 
     const PROFILE_TABS = [
         { id: 'Posts', label: 'Posts', icon: Icons.Grid },
-        { id: 'Reposts', label: 'Reposts', icon: Icons.Repeat2 || Icons.Repeat },
+        { id: 'Reposts', label: 'Reposts', icon: Icons.Repeat2 },
         { id: 'Replies', label: 'Replies', icon: Icons.MessageCircle },
         { id: 'Media', label: 'Media', icon: Icons.Image },
         { id: 'Videos', label: 'Videos', icon: Icons.Clapperboard },
@@ -449,7 +449,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
             } else {
                 await followUser(user.id);
             }
-        } catch (e) {
+        } catch {
             setIsFollowing(originalFollowing);
         }
     };
@@ -753,7 +753,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
                         {status?.kind === 'muted' && <MutedStrip status={status} user={fullProfile ? { ...user, ...fullProfile } : user} onOpenList={onListInfo} />}
                         {followedBy && (
                             <SocialPill interactive place={desktop && banner ? 'cover' : 'profile'} onOpen={() => onOpenFollows?.('followers', user)}
-                                social={{ kind: 'followed', people: followedBy.followers.map((f) => mapProfileToUser(f as RawProfile)), count: followedBy.count }} />
+                                social={{ kind: 'followed', people: followedBy.followers.map((f) => mapProfileToUser(f)), count: followedBy.count }} />
                         )}
                     </ProfileSummary>
                 </div>

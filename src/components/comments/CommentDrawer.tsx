@@ -525,7 +525,7 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
                 scrollPositionsRef.current['root'] = rootScrollRef.current.scrollTop;
             }
             Object.entries(stackScrollRefs.current).forEach(([id, el]) => {
-                if (el) scrollPositionsRef.current[id] = (el as HTMLDivElement).scrollTop;
+                if (el) scrollPositionsRef.current[id] = el.scrollTop;
             });
 
             // Unmount after the closing animation
@@ -789,7 +789,7 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
         } else {
             const last = navigationStack[navigationStack.length - 1];
             const el = stackScrollRefs.current[last.id];
-            if (el) scrollPositionsRef.current[last.id] = (el as HTMLDivElement).scrollTop;
+            if (el) scrollPositionsRef.current[last.id] = el.scrollTop;
         }
         setNavigationStack(prev => [...prev, c]);
         // Six levels down the first load has no replies: read them now.
@@ -810,7 +810,7 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
         const last = navigationStack[navigationStack.length - 1];
         if (last) {
             const el = stackScrollRefs.current[last.id];
-            if (el) scrollPositionsRef.current[last.id] = (el as HTMLDivElement).scrollTop;
+            if (el) scrollPositionsRef.current[last.id] = el.scrollTop;
         }
         setNavigationStack(prev => prev.slice(0, -1));
         setBaseDepth(d => Math.min(d, navigationStack.length - 1));
@@ -820,7 +820,7 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
     useEffect(() => {
         const last = navigationStack[navigationStack.length - 1];
         const id = last ? last.id : 'root';
-        const el = (last ? stackScrollRefs.current[last.id] : rootScrollRef.current) as HTMLDivElement | null;
+        const el = (last ? stackScrollRefs.current[last.id] : rootScrollRef.current);
         if (!el) return;
         const saved = scrollPositionsRef.current[id];
         el.scrollTop = saved || 0;

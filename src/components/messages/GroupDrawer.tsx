@@ -276,17 +276,17 @@ const GroupDrawer: React.FC<GroupDrawerProps> = ({ convo, onClose, onConvoChange
                             <div className={`mt-4 ${LIST}`}>
                                 {(linkOn || group.joinRequests > 0) && (
                                     <Row icon={Icons.UserCheck} label="Requests to join" caption="People who used the link" onClick={() => setView('requests')}>
-                                        {group.joinRequests > 0 && <span data-join-requests className="h-[20px] min-w-[20px] px-1.5 rounded-full bg-blue-500 text-[11px] font-black text-white flex items-center justify-center">{group.joinRequests > 20 ? '20+' : group.joinRequests}</span>}
+                                        {group.joinRequests > 0 && <span className="h-[20px] min-w-[20px] px-1.5 rounded-full bg-blue-500 text-[11px] font-black text-white flex items-center justify-center">{group.joinRequests > 20 ? '20+' : group.joinRequests}</span>}
                                         <Icons.ChevronRight size={16} className="text-gray-500" />
                                     </Row>
                                 )}
                                 {!group.closed && <Row icon={Icons.Link} label="Invite link" on={linkOn} disabled={busy} onClick={toggleLink}
-                                    caption={!linkOn ? 'Off' : `${link!.followedOnly ? 'People you follow' : 'Anyone'} · ${link!.requireApproval ? 'you approve each person' : 'they join at once'}`} />}
+                                    caption={!linkOn ? 'Off' : `${link.followedOnly ? 'People you follow' : 'Anyone'} · ${link.requireApproval ? 'you approve each person' : 'they join at once'}`} />}
                                 {!group.closed && linkOn && (
                                     <>
-                                        <Row label="Copy the link" caption={groupLinkUrl(link!).replace('https://', '')} onClick={copyLink}><Icons.Copy size={15} className="text-gray-400" /></Row>
-                                        <Row label="Only people I follow" on={link!.followedOnly} disabled={busy} onClick={() => editLink({ followedOnly: !link!.followedOnly })} />
-                                        <Row label="I approve each person" on={link!.requireApproval} disabled={busy} onClick={() => editLink({ requireApproval: !link!.requireApproval })} />
+                                        <Row label="Copy the link" caption={groupLinkUrl(link).replace('https://', '')} onClick={copyLink}><Icons.Copy size={15} className="text-gray-400" /></Row>
+                                        <Row label="Only people I follow" on={link.followedOnly} disabled={busy} onClick={() => editLink({ followedOnly: !link.followedOnly })} />
+                                        <Row label="I approve each person" on={link.requireApproval} disabled={busy} onClick={() => editLink({ requireApproval: !link.requireApproval })} />
                                     </>
                                 )}
                                 <Row icon={Icons.Lock} label="Close the group" on={group.closed} disabled={busy || group.closedByModerators} onClick={toggleClosed}

@@ -80,6 +80,8 @@ Mockup `docs/design/explore-feeds/thumbnails-loading.html`, the owner's mix: the
 - **Only the thumbnails of posts** (the grids above). **Lists of rows and cards have none of this**: feeds, trends, people, starter packs, search results, History, lists, notifications, messages, comments, Followers / Following… a small loading sign, and then everything at once. Tried on 2026-12-31 and taken back by the owner: first the same as the thumbnails (wave, order, blur), then a short cascade (`docs/design/explore-feeds/rows-loading.html`, "C"). The boxes and the order made the whole app feel slower, most of all in the comments: don't bring them back.
 - **Cost**: only the boxes on screen are animated, and it all ends when they are in. The tiles' state is an attribute written straight on them, not React state. In the Android app a scroll costs about the same as before; on big screens scrolling into pictures not yet downloaded costs 2–3 times more while they come in (no stop over 70 ms with the processor slowed 4 times). A new grid: `useTileReveal(post.uri)` on the tile's outermost element, `data-tile-photo` on its picture, `TileBoxes` while it loads.
 
+**Follow buttons** in Explore → People and in Search's results share `src/hooks/useFollowToggle.ts` (2026-12-31).
+
 ## Behaviour checklist
 
 What the automated tests check for this part of the app, one line per test (`tests/<name>.spec.ts` in the `testing` branch). Each line is a behaviour that must keep working: a change that breaks one is a regression, not a new design. When a behaviour changes on purpose, change its test and this list together.

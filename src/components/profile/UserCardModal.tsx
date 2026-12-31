@@ -268,7 +268,7 @@ const UserCardModal: React.FC<UserCardModalProps> = ({ user, onClose, onOpenProf
                 const res = await followMutation.mutateAsync(internalUser.id);
                 if (res && res.uri) setFollowUri(res.uri);
             }
-        } catch (e) {
+        } catch {
             setIsFollowing(originalFollowing);
             setFollowUri(originalUri);
             setFollowersCount(originalCount);

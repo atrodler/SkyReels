@@ -696,7 +696,7 @@ const ShareDrawer: React.FC<ShareDrawerProps> = ({ isOpen, onClose, post, profil
                 <div ref={bodyRef} className="flex flex-col min-h-0">
                     <div
                         key={view}
-                        data-share-view={view}
+                       
                         className={`flex flex-col min-h-0 ${view === 'list' ? 'h-[calc(100dvh-110px-var(--sat))]' : ''}`}
                         style={slideFrom ? { animation: `share-from-${slideFrom} ${SLIDE_MS}ms ${EASE}` } : undefined}
                     >

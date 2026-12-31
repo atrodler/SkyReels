@@ -134,13 +134,13 @@ export type ChatNotificationPrefs = Record<'chat' | 'chatRequest', { include: st
 export const fetchChatNotificationPreferences = async (): Promise<ChatNotificationPrefs> => {
     requireSession();
     const res = await agent.chat.bsky.notification.getPreferences({}, CHAT_PROXY);
-    return res.data.preferences as unknown as ChatNotificationPrefs;
+    return res.data.preferences;
 };
 
 export const saveChatNotificationPreference = async (key: 'chat' | 'chatRequest', value: { include: string; push: boolean }): Promise<ChatNotificationPrefs> => {
     requireSession();
     const res = await agent.chat.bsky.notification.putPreferences({ [key]: value }, CHAT_PROXY);
-    return res.data.preferences as unknown as ChatNotificationPrefs;
+    return res.data.preferences;
 };
 
 export type ChatAudience = 'all' | 'following' | 'none';

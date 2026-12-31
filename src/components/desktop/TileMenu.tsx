@@ -40,7 +40,7 @@ const TileMenu: React.FC<TileMenuAt> = ({ post, x, y }) => {
     };
     const savePhoto = async () => {
         try {
-            const blob = await (await fetch(post.images?.[0] ?? post.imageUrl!)).blob();
+            const blob = await (await fetch(post.images?.[0] ?? post.imageUrl)).blob();
             await saveImage(blob, `skyreels-${post.uri.split('/').pop()}.${(blob.type.split('/')[1] || 'jpg').replace('jpeg', 'jpg')}`);
             notify('Photo saved', 'Check');
         } catch { notify('Couldn\'t save the photo', 'CircleAlert'); }

@@ -159,7 +159,7 @@ export const toChatMessages = (messages: { $type?: string }[], related: Profile[
             isSelf,
             reactions: (msg.reactions ?? []).map((r) => ({ value: r.value, mine: r.sender?.did === me })),
             post,
-            replyTo: msg.replyTo && toReply(msg.replyTo as AnyMessage, people, me),
+            replyTo: msg.replyTo && toReply(msg.replyTo, people, me),
         };
     }).reverse();
 };

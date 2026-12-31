@@ -19,7 +19,7 @@ export const FeedbackFace = ({ kind, face, className }: Feedback & { className: 
     return (
         <div className={`absolute ${className} flex justify-center pointer-events-none`} role="status">
             <span className="sr-only">{kind === 'more' ? 'We\'ll show more like this' : 'We\'ll show less like this'}</span>
-            <div aria-hidden="true" data-feedback-face={kind} data-face-name={face.name} className="animate-heart-beat">
+            <div aria-hidden="true" data-feedback-face={kind} className="animate-heart-beat">
                 <svg
                     width="96" height="96" viewBox="0 0 24 24" overflow="visible"
                     style={{ ['--ink' as string]: ink, ['--zz' as string]: ink, filter: `drop-shadow(0 0 6px ${glow}) drop-shadow(0 0 16px ${glow})` }}

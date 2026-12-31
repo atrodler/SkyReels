@@ -21,7 +21,7 @@ export function useNetworkPulse(isTrendsOnScreen: boolean, isAuthenticated: bool
         try {
             // Use resolveHandle instead of getProfile for a faster, lighter check
             await agent.resolveHandle({ handle: 'bsky.app' });
-        } catch (e) {
+        } catch {
             // If resolving standard handle fails, network might be down
         }
         const end = performance.now();

@@ -1,11 +1,9 @@
 import { SheetGrip } from '../shared/SheetGrip';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Icons, type IconType } from '../../constants';
-import { useStoreSetters, useUIState, type HashtagTarget } from '../../store/useAppStore';
+import { useStoreSetters, useUIState } from '../../store/useAppStore';
 import { useAppActions } from '../../store/appContext';
-import { useOpeningSlide } from '../../hooks/useOpeningSlide';
-import { useSheetDrag } from '../../hooks/useSheetDrag';
-import { useBackOverlay } from '../../hooks/useBackState';
+import { useTargetSheet } from '../../hooks/useTargetSheet';
 import { usePreferencesQuery, usePreferencesMutation } from '../../hooks/usePreferences';
 import { addMutedWord, removeMutedWord } from '../../services/preferences';
 import { agent } from '../../services/atp';
@@ -35,52 +33,24 @@ const HashtagMenu: React.FC = () => {
     const { setHashtagTarget } = useStoreSetters();
     const { hashtagTarget } = useUIState();
     const { searchPosts, postWithText } = useAppActions();
-    // Keeps showing what it showed while it slides away.
-    const [target, setTarget] = useState<HashtagTarget | null>(null);
-    const [isRendered, setIsRendered] = useState(false);
-    const [isAnimating, setIsAnimating] = useState(false);
     const [copied, setCopied] = useState(false);
-    const sheetRef = useRef<HTMLDivElement>(null);
-    const isOpen = !!hashtagTarget;
     const close = () => setHashtagTarget(null);
-    const { data: prefs } = usePreferencesQuery(isOpen);
-    const preferencesMutation = usePreferencesMutation();
-
-    useEffect(() => {
-        let timeout: ReturnType<typeof setTimeout>;
-        if (hashtagTarget) {
-            setTarget(hashtagTarget);
-            setCopied(false);
-            setIsRendered(true);
-        } else {
-            setIsAnimating(false);
-            timeout = setTimeout(() => setIsRendered(false), 400);
-        }
-        return () => clearTimeout(timeout);
-    }, [hashtagTarget]);
-    useOpeningSlide(isOpen && isRendered, isAnimating, setIsAnimating);
-    useSheetDrag(sheetRef, isRendered, close);
     // Transient, like the other menus: the search or the composer it opens takes its back step.
-    useBackOverlay('hashtagMenu', isOpen, (open) => { if (!open) close(); }, { transient: true });
+    const { shown: target, isOpen, isAnimating, sheetRef } = useTargetSheet('hashtagMenu', hashtagTarget, close, {
+        onShow: () => { setCopied(false); },
+        transient: true,
+    });
 
     useEffect(() => {
         if (!copied) return;
         const t = setTimeout(close, COPIED_MS);
         return () => clearTimeout(t);
     }, [copied]);
+    const { data: prefs } = usePreferencesQuery(isOpen);
+    const preferencesMutation = usePreferencesMutation();
 
-    useEffect(() => {
-        if (!isOpen) return;
-        const onKey = (e: KeyboardEvent) => {
-            if (e.key !== 'Escape') return;
-            e.stopImmediatePropagation();
-            close();
-        };
-        window.addEventListener('keydown', onKey, true);
-        return () => window.removeEventListener('keydown', onKey, true);
-    });
 
-    if (!isRendered || !target) return null;
+    if (!target) return null;
     const { tag, author } = target;
     const hashtag = `#${tag}`;
     const handle = author?.handle.replace('@', '');

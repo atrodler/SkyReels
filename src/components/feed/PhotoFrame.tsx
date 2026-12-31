@@ -36,9 +36,9 @@ export const PhotoFrame: React.FC<{
     const width = ratio ? `${cover ? 'max' : 'min'}(100cqw, calc(100cqh * ${ratio}))` : '100cqw';
     const on = !!full?.on, moves = !!full?.moves;
     let scale = 1;
-    if (on && ratio && full!.screen.width) {
-        const { width: W, height: H } = full!.screen;
-        scale = fullBox(ratio, full!.screen).w / (cover ? Math.max(W, H * ratio) : Math.min(W, H * ratio));
+    if (on && ratio && full.screen.width) {
+        const { width: W, height: H } = full.screen;
+        scale = fullBox(ratio, full.screen).w / (cover ? Math.max(W, H * ratio) : Math.min(W, H * ratio));
     }
 
     // Full screen shows the whole photo: the pan glides back to the middle from where it was (stopping it at once made

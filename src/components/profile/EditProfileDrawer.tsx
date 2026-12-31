@@ -311,7 +311,7 @@ const EditProfileDrawer: React.FC<EditProfileDrawerProps> = ({ isOpen, onClose, 
                     </label>
 
                     {/* 3. Links: Bluesky's profile links (owner 2026-12-20). */}
-                    <div data-edit-links className="space-y-2">
+                    <div className="space-y-2">
                         <div className="flex items-center justify-between px-1 -mb-0.5">
                             <label className="text-[10px] font-bold text-gray-500 uppercase tracking-wider">Links ({links.length}/{MAX_PROFILE_LINKS})</label>
                             {links.length > 1 && <span className="text-[10px] font-bold text-gray-600">Drag to reorder</span>}
@@ -360,7 +360,7 @@ const EditProfileDrawer: React.FC<EditProfileDrawerProps> = ({ isOpen, onClose, 
                 </div>
             </div>
 
-            <input ref={fileRef} type="file" accept="image/*" data-photo-file onChange={onPhotoFile} className="hidden" />
+            <input ref={fileRef} type="file" accept="image/*" onChange={onPhotoFile} className="hidden" />
             <input ref={cameraRef} type="file" accept="image/*" capture={isCover ? 'environment' : 'user'} onChange={onPhotoFile} className="hidden" />
 
             {/* A tap on the photo or the cover: choose one, take one (on a phone) or remove it. */}
