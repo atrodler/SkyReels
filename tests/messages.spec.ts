@@ -640,6 +640,47 @@ test('tapping the person in an open chat\'s header opens the profile card, not t
   await expect(page.locator('div[class*="z-[900]"]')).toBeVisible();
 });
 
+// Owner 2026-12-31: Bluesky calls it a "request" until something is written, but a request is only what others send me.
+test('A chat I open with someone new is not a request: in All while it is open, and there to stay once I write', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await mockBluesky(page);
+  await mockChat(page);
+  const vera = { did: 'did:plc:vera', handle: 'vera.mock.test', displayName: 'Vera Nueva', viewer: { followedBy: 'at://did:plc:vera/app.bsky.graph.follow/1' } };
+  const convo: any = { ...CONVOS[0], id: 'c-vera', members: [me, vera], unreadCount: 0, status: 'request', lastMessage: undefined };
+  await page.route(/app\.bsky\.actor\.searchActors/, (route) => route.fulfill(reply({ actors: [vera] })));
+  await page.route(/chat\.bsky\.convo\.(getConvoForMembers|getConvo)\b/, (route) => route.fulfill(reply({ convo })));
+  await page.route(/chat\.bsky\.convo\.getMessages/, (route) => route.fulfill(reply({ messages: convo.lastMessage ? [convo.lastMessage] : [] })));
+  await page.route(/chat\.bsky\.convo\.sendMessage/, (route) => {
+    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS_HEADERS });
+    convo.lastMessage = message('v1', 'Hola Vera', me.did, 0);
+    return route.fulfill(reply(convo.lastMessage));
+  });
+  await page.goto('/');
+  await page.getByRole('button', { name: /^Messages/ }).first().click();
+  const start = async () => {
+    await page.getByRole('button', { name: 'New message' }).first().click();
+    const drawer = page.getByRole('dialog', { name: 'New message' });
+    await drawer.getByPlaceholder('Search people').fill('vera');
+    await drawer.getByRole('region', { name: 'People' }).getByRole('button', { name: 'Vera Nueva' }).click();
+    await expect(page.getByPlaceholder('Message...')).toBeVisible();
+  };
+  await start();
+  await expect(row(page, 'Vera Nueva')).toHaveCount(1);
+  await page.getByRole('radio', { name: /^Requests/ }).click();
+  await expect(page.locator('[data-request]')).toHaveCount(1); // Diego's only
+  await expect(page.getByRole('region', { name: 'Request from Vera' })).toHaveCount(0);
+  await page.getByRole('radio', { name: /^All/ }).click();
+  // Nothing written: with another chat open it leaves no empty row.
+  await row(page, 'Lucía Fernández').click();
+  await expect(row(page, 'Vera Nueva')).toHaveCount(0);
+  await start();
+  await page.getByPlaceholder('Message...').fill('Hola Vera');
+  await page.keyboard.press('Enter');
+  await expect(row(page, 'Vera Nueva')).toContainText('You: Hola Vera');
+  await row(page, 'Lucía Fernández').click();
+  await expect(row(page, 'Vera Nueva')).toHaveCount(1);
+});
+
 test('no + in the composer until Bluesky messages can carry photos or videos', async ({ page }) => {
   await mockBluesky(page);
   await mockChat(page);

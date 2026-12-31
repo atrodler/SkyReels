@@ -138,6 +138,8 @@ test('the Feeds tab island chooses a topic: its feeds, kept after a reload; back
   await island.click();
   await expect(grid).toHaveAttribute('aria-hidden', 'false');
   await expect.poll(async () => (await grid.boundingBox())!.y + (await grid.boundingBox())!.height).toBeLessThan(await dockTop());
+  // Every drawer's glass: the feeds behind don't mix with it (owner 2026-12-31).
+  expect(await grid.evaluate((el) => { const s = getComputedStyle(el); return `${s.backdropFilter} ${s.backgroundColor}`; })).toBe('blur(40px) rgba(10, 10, 10, 0.7)');
   // It is part of the page: the menu and the bell stay sharp (owner 2026-12-08).
   const bell = page.getByRole('button', { name: 'Open notifications' }).first();
   await page.waitForTimeout(400);

@@ -1,4 +1,5 @@
 import { SheetGrip } from '../shared/SheetGrip';
+import { useInFront } from '../../hooks/useInFront';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icons, type IconType } from '../../constants';
@@ -319,8 +320,9 @@ export const ConversationGroups: React.FC<ListProps> = ({ conversations, activeI
     const groups = useMemo(() => {
         const out: { title: string; items: Conversation[] }[] = [];
         for (const convo of conversations) {
-            const title = groupOf(convo.lastMessageDate);
             const last = out[out.length - 1];
+            // Nothing written yet, so no date: with the ones around it (a second "Earlier" at the top left its row drawn for good).
+            const title = convo.lastMessageDate ? groupOf(convo.lastMessageDate) : last?.title ?? 'Today';
             if (last && last.title === title) last.items.push(convo);
             else out.push({ title, items: [convo] });
         }
@@ -365,6 +367,7 @@ export const DeleteConversationSheet: React.FC<{
     block?: boolean;
 }> = ({ convo, onCancel, onConfirm, block = false }) => {
     const isOpen = !!convo;
+    useInFront(isOpen);
     const [shown, setShown] = useState<Conversation | null>(convo);
     const [isRendered, setIsRendered] = useState(false);
     const [isAnimating, setIsAnimating] = useState(false);

@@ -1,4 +1,5 @@
 import { SheetGrip } from '../shared/SheetGrip';
+import { useInFront } from '../../hooks/useInFront';
 import React, { useEffect, useRef, useState } from 'react';
 import { openTranslation } from '../../utils/translate';
 import { createPortal } from 'react-dom';
@@ -87,6 +88,7 @@ const HANDLE = 'text-zinc-400';
 
 const ReplyMenu: React.FC<ReplyMenuProps> = ({ comment: commentProp, root, isHiddenForEveryone, threadMuted, onThreadMuted, onClose, onChange, onBookmarked }) => {
     const isOpen = !!commentProp;
+    useInFront(isOpen);
     /** Big screens: over the whole window, not only the comments' column (its edges and the other column stayed sharp, owner 2026-12-29). */
     const big = useBigScreen();
     const [comment, setComment] = useState<Comment | null>(commentProp);

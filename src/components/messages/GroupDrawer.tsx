@@ -1,4 +1,5 @@
 import { SheetGrip } from '../shared/SheetGrip';
+import { useInFront } from '../../hooks/useInFront';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icons, type IconType } from '../../constants';
@@ -98,6 +99,7 @@ interface GroupDrawerProps {
 
 const GroupDrawer: React.FC<GroupDrawerProps> = ({ convo, onClose, onConvoChange, onToggleMute, onLeave, onReport, onUserClick, isCovered }) => {
     const isOpen = !!convo;
+    useInFront(isOpen);
     const [shown, setShown] = useState<Conversation | null>(convo);
     const [isRendered, setIsRendered] = useState(false);
     const [isAnimating, setIsAnimating] = useState(false);

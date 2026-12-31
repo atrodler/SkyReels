@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
+import { useInFront } from '../../hooks/useInFront';
 import { isDesktop } from '../../utils/desktop';
 import { Icons } from '../../constants';
 
@@ -6,6 +7,7 @@ import { Icons } from '../../constants';
 export const RepostConfirm: React.FC<{ isOpen: boolean; onClose: () => void; onRepost: () => void; onQuote: () => void }> = ({ isOpen, onClose, onRepost, onQuote }) => {
     const [isVisible, setIsVisible] = useState(false);
     const [shouldRender, setShouldRender] = useState(false);
+    useInFront(isOpen);
 
     useEffect(() => {
         let timer: ReturnType<typeof setTimeout>;

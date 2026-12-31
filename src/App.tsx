@@ -42,6 +42,7 @@ const MiniPlayer = React.lazy(() => import('./components/desktop/MiniPlayer'));
 const FullScreen = React.lazy(() => import('./components/desktop/FullScreen'));
 import LoginOverlay from './components/app/LoginOverlay';
 import MainHeader from './components/app/MainHeader';
+import { useSomethingInFront } from './hooks/useInFront';
 import { useKeyboardFrame } from './hooks/useKeyboardFrame';
 import AppDock from './components/app/AppDock';
 import GlobalModals from './components/app/GlobalModals';
@@ -426,19 +427,19 @@ const App: React.FC = () => {
     // An open chat is a screen of the Messages tab, not a drawer: the top buttons stay normal.
     // On a big screen the comments, the notifications and the drawers in side mode are columns beside the page: nothing is behind them.
     const isAnyDrawerOpen = isMenuOpen || (isNotificationsOpen && !desktop) || isOtherDrawerOpen;
-    // Settings opens from menus that resume the video as they close: keep it paused while Settings
-    // is open, and resume it when Settings closes (any way: X, swipe, Escape, back) with nothing else open.
-    // The Report drawer opens from the post menu the same way; a hashtag's menu, a post's views and a feed's or a list's details pause it too.
-    const keepsPaused = (isSettingsOpen && !frame.side.settings) || !!reportTarget || !!hashtagTarget || !!viewsPost || !!selectedFeedInfo || !!selectedListInfo || (desktop && isAddingAccount);
-    const wasSettingsOpenRef = useRef(false);
+    // Behind any drawer the post is paused (owner 2026-12-31: a few forgot to), whatever opened it or resumed the video meanwhile
+    // (a menu that closes as it opens another one); it goes on when the last one closes, unless the user had paused it.
+    const isInFront = useSomethingInFront();
+    const keepsPaused = isAnyDrawerOpen || isInFront || isAddingAccount;
+    const wasPausedByDrawer = useRef(false);
     useEffect(() => {
         if (keepsPaused) {
             if (!isPaused) setIsPaused(true);
-        } else if (wasSettingsOpenRef.current && !isAnyDrawerOpen && !isUserPaused) {
+        } else if (wasPausedByDrawer.current && !isUserPaused) {
             setIsPaused(false);
         }
-        wasSettingsOpenRef.current = keepsPaused;
-    }, [keepsPaused, isPaused, isAnyDrawerOpen, isUserPaused]);
+        wasPausedByDrawer.current = keepsPaused;
+    }, [keepsPaused, isPaused, isUserPaused]);
 
     // A chat, Edit Profile or the comments with the keyboard up: the app follows the visible part of the screen (hooks/useKeyboardFrame.ts).
     const keyboardFrame = useKeyboardFrame((isChatOpen && activeIndex === TAB.ACTIVITY) || isEditProfileOpen || isCommentDrawerOpen);
@@ -701,7 +702,7 @@ const App: React.FC = () => {
                 {desktop && zoomed && <Suspense fallback={null}><PhotoZoom photo={zoomed} /></Suspense>}
                 {desktop && tileMenu && <Suspense fallback={null}><TileMenu key={tileMenu.id} {...tileMenu} /></Suspense>}
                 {mini.video && <Suspense fallback={null}>
-                    <MiniPlayer key={mini.video.post.uri} video={mini.video} isMuted={isGlobalMuted} onToggleMute={frame.toggleSound} waits={isAnyDrawerOpen} lifted={activeIndex === TAB.ACTIVITY} onClose={mini.close}
+                    <MiniPlayer key={mini.video.post.uri} video={mini.video} isMuted={isGlobalMuted} onToggleMute={frame.toggleSound} waits={keepsPaused} lifted={activeIndex === TAB.ACTIVITY} onClose={mini.close}
                         onBack={() => { const { post, from } = mini.video!; if (from === TAB.HOME) switchToPage(TAB.HOME, true); else handleOpenLibraryPost(post); }} />
                 </Suspense>}
                 {desktop && isAddingAccount && <Suspense fallback={null}><AddAccountScreen onLoginSuccess={() => { if (!handleLoginSuccess()) setIsAddingAccount(false); }} onClose={() => setIsAddingAccount(false)} /></Suspense>}

@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { useInFront } from '../../hooks/useInFront';
 import { createPortal } from 'react-dom';
 import { loadHls } from '../../utils/loadHls';
 import { watchEndStall } from '../../utils/endStall';
@@ -215,6 +216,7 @@ interface MediaViewerProps {
  * them ("1 / 3" and dots), pinch or double tap to zoom, its ALT description below, and ♥ / Save / Share.
  */
 export const MediaViewer: React.FC<MediaViewerProps> = ({ media, index: startIndex, onClose, likes, onShare }) => {
+    useInFront(true);
     const [index, setIndex] = useState(Math.min(startIndex, media.length - 1));
     const [visible, setVisible] = useState(false);
     const [scale, setScale] = useState(1);

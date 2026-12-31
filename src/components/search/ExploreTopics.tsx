@@ -356,8 +356,9 @@ export const FeedsTopicIsland: React.FC<{
                 ref={gridRef}
                 role="dialog"
                 aria-label="Feed topics"
+                data-feeds-topics
                 aria-hidden={!isOpen}
-                className={`absolute left-3 right-3 bottom-3 mx-auto max-w-[456px] rounded-[28px] bg-black/60 backdrop-blur-xl border border-white/10 shadow-[0_8px_30px_rgba(0,0,0,0.45)] p-3 transition-transform duration-[400ms] ease-[cubic-bezier(0.32,0.72,0,1)] will-change-transform ${isOpen ? 'pointer-events-auto translate-y-0' : 'translate-y-[calc(100%+16px)]'}`}
+                className={`absolute left-3 right-3 bottom-3 mx-auto max-w-[456px] rounded-[28px] border border-white/10 shadow-[0_8px_30px_rgba(0,0,0,0.45)] p-3 transition-transform duration-[400ms] ease-[cubic-bezier(0.32,0.72,0,1)] will-change-transform ${isOpen ? 'pointer-events-auto translate-y-0' : 'translate-y-[calc(100%+16px)]'}`}
             >
                 <SheetGrip from={12} space={16} className="desk:hidden col:hidden" />
                 <div className="grid grid-cols-4 gap-2">

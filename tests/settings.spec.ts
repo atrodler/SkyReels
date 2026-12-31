@@ -350,8 +350,13 @@ test('device settings: languages, autoplay and haptics are remembered', async ({
 
   // Feeds get the chosen languages.
   const timeline = page.waitForRequest((r) => r.url().includes('app.bsky.feed.getTimeline'));
-  // A fresh start: a reload of the same tab would show the saved feed without asking again.
-  await page.evaluate(() => sessionStorage.clear());
+  // A fresh start: a reload of the same tab would show the saved feed without asking again. The feed, coming again in the new
+  // languages, could write its place once more between this and the reload.
+  await page.evaluate(() => {
+    sessionStorage.clear();
+    const set = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) { if (this !== sessionStorage) set.call(this, key, value); };
+  });
   await page.reload();
   expect((await timeline).headers()['accept-language']).toBe('en');
   await openSettings(page);

@@ -320,4 +320,6 @@ export interface Conversation {
   muted?: boolean;
   /** 'request' = someone I don't follow wrote first and I haven't accepted yet. */
   status?: string;
+  /** I opened it and nobody has written yet: in the list only while it is open. */
+  isUnwritten?: boolean;
 }

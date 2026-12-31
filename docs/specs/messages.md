@@ -108,6 +108,7 @@ The result: the menu, the bell, back and the person's name stay on top, and the 
 
 ## Requests
 
+- **A request is only what someone else sends me** (owner 2026-12-31). Bluesky also gives the status `request` to a chat I open with someone new, until something is written: `toConversation` treats it as a chat like the others (`isUnwritten` while empty: in All only while it is open, then gone unless I wrote). Being added to a group is still a request.
 - Shown as cards (`RequestCards`): **Accept** (moves it to your chats) · **Delete** · **Block** (asks first in a confirmation sheet, then writes a block and removes the request).
 - **The dock's red dot and the side menu's badge** (dock design "S1", owner 2026-12-08, `docs/history/design/dock/options-4.png`) count only unread messages in accepted conversations that aren't muted: never requests or muted chats. The dot stays while on Messages, and goes off once every counted message is read.
 
@@ -170,6 +171,7 @@ What the automated tests check for this part of the app, one line per test (`tes
 - The emoji drawer opens over the whole app and adds emojis to the message
 - Requests are cards: Accept moves it to your chats, Block asks first and blocks the account
 - Blocking a request writes a block and removes it
+- A chat I open with someone new is not a request: in All while it is open, and there to stay once I write
 - "New message": frequent people, people you follow, search, and a lock for who doesn't take messages
 - A person who only takes messages from people they follow shows a lock; a failed start says why
 - The dock’s red dot and the menu’s badge count only real unread messages, not requests

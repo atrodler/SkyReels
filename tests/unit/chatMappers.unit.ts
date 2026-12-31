@@ -51,6 +51,19 @@ describe('what happens in a group, in words', () => {
     });
 });
 
+describe('a request is somebody writing to me', () => {
+    const direct = (lastMessage?: unknown) => toConversation(group({ kind: { $type: `${D}directConvo` }, status: 'request', members: [{ did: ME, handle: 'me.test' }, sofi], lastMessage }), ME);
+    it('theirs is; one I opened is not, with something of mine in it or still empty', () => {
+        expect(direct(msg('1', 'Hola', sofi.did))).toMatchObject({ status: 'request' });
+        expect(direct(msg('1', 'Hola', ME))).toMatchObject({ status: 'accepted' });
+        expect(direct(msg('1', 'Hola', ME)).isUnwritten).toBeUndefined();
+        expect(direct()).toMatchObject({ status: 'accepted', isUnwritten: true });
+    });
+    it('being added to a group always is', () => {
+        expect(toConversation(group({ status: 'request' }), ME).status).toBe('request');
+    });
+});
+
 describe('messages', () => {
     it('come oldest first, with who wrote them, notices and what they answer', () => {
         const list = toChatMessages([

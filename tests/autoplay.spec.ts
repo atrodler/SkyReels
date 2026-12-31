@@ -96,3 +96,32 @@ test("a carousel's dots are out of focus too while the comments are open", async
   await page.locator('[data-active] div[class*="right-[10px]"][class*="w-[44px]"]').first().locator('button').nth(2).click();
   await expect.poll(look).toBe('blur(2px) 0.6');
 });
+
+// Owner 2026-12-31: every drawer over a post pauses it, also the ones that forgot to.
+test('any drawer or menu over a post pauses it, and closing it plays it again', async ({ page }) => {
+  await mockBluesky(page);
+  await page.goto('/');
+  await expect(page.getByText('A portrait photo with a caption').first()).toBeVisible();
+  const post = page.locator('[data-active]').first();
+  const [likes, comments, repost, share] = [1, 2, 3, 4].map((i) => post.locator('button').nth(i));
+  await expect(likes).toBeVisible();
+  await expect(post).not.toHaveAttribute('data-paused');
+  const drawers: [string, () => Promise<unknown>, () => Promise<unknown>][] = [
+    ['post menu', () => post.getByRole('button', { name: 'More options' }).click(), () => page.keyboard.press('Escape')],
+    ['comments', () => comments.click(), () => page.keyboard.press('Escape')],
+    ['repost or quote', () => repost.click(), () => page.getByRole('button', { name: 'Cancel' }).first().click()],
+    ['share', () => share.click(), () => page.keyboard.press('Escape')],
+    ['the author’s card', () => post.getByRole('button', { name: /followers/ }).click(), () => page.keyboard.press('Escape')],
+    ['notifications', () => page.getByRole('button', { name: 'Open notifications' }).first().click(), () => page.keyboard.press('Escape')],
+    ['a new post', () => page.locator('div[class*="z-[66]"] button').nth(2).click(), () => page.keyboard.press('Escape')],
+  ];
+  for (const [name, open, close] of drawers) {
+    await open();
+    await expect(post, name).toHaveAttribute('data-paused', 'true');
+    await page.waitForTimeout(600);
+    await expect(post, name).toHaveAttribute('data-paused', 'true');
+    await close();
+    await expect(post, `${name}, closed`).not.toHaveAttribute('data-paused');
+    await page.waitForTimeout(600);
+  }
+});

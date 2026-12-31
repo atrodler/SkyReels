@@ -1,4 +1,5 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useInFront } from '../../hooks/useInFront';
 import { safeBottomPx, safeTopPx } from '../../utils/safeArea';
 import { createPortal } from 'react-dom';
 import { Icons, type IconType } from '../../constants';
@@ -52,6 +53,7 @@ const Row: React.FC<{ label: string; icon: IconType; danger?: boolean; onClick: 
 );
 
 const MessageMenu: React.FC<MessageMenuProps> = ({ target, onClose, onReact, onMoreReactions, onReply, onCopy, onTranslate, onDelete, onReport }) => {
+    useInFront(!!target);
     const [shown, setShown] = useState(false);
     const cloneHost = useRef<HTMLDivElement>(null);
     const menuRef = useRef<HTMLDivElement>(null);

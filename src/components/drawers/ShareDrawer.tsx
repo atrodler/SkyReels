@@ -434,7 +434,7 @@ const ShareDrawer: React.FC<ShareDrawerProps> = ({ isOpen, onClose, post, profil
             const seen = new Set<string>([me]);
             const list: Person[] = [];
             const add = (p: Person) => { if (!seen.has(p.user.id)) { seen.add(p.user.id); if (!shareLock(p)) list.push(p); } };
-            for (const c of convos) if (c.status !== 'request' && !c.group && c.peer?.id) add({ user: c.peer, fromChat: true });
+            for (const c of convos) if (c.status !== 'request' && !c.isUnwritten && !c.group && c.peer?.id) add({ user: c.peer, fromChat: true });
             for (const u of follows) add({ user: u, fromChat: false });
             setPeople(list);
         });

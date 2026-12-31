@@ -1,4 +1,5 @@
 import { SheetGrip } from '../shared/SheetGrip';
+import { useInFront } from '../../hooks/useInFront';
 import React, { useState, useEffect, useLayoutEffect, useMemo, useCallback, useRef } from 'react';
 import { useOpeningSlide } from '../../hooks/useOpeningSlide';
 import { useSheetDrag } from '../../hooks/useSheetDrag';
@@ -64,6 +65,7 @@ const NAME_HEIGHT = 28;
 const FILLED_FIRST = 2, FILL_AFTER_MS = 260, FILL_EVERY_MS = 40, ALL = 99;
 
 const EmojiDrawer: React.FC<EmojiDrawerProps> = ({ isOpen, onClose, onSelectEmoji }) => {
+    useInFront(isOpen);
     const onWindow = useOnWindow(isOpen, onClose);
     const glass = (backgroundColor: string, blur: string): React.CSSProperties => ({ backgroundColor, backdropFilter: blur, WebkitBackdropFilter: blur });
     const [searchTerm, setSearchTerm] = useState('');

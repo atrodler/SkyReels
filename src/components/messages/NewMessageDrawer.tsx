@@ -1,4 +1,5 @@
 import { SheetGrip } from '../shared/SheetGrip';
+import { useInFront } from '../../hooks/useInFront';
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icons } from '../../constants';
@@ -65,6 +66,7 @@ interface NewMessageDrawerProps {
 const GROUP_ROOM = 99;
 
 const NewMessageDrawer: React.FC<NewMessageDrawerProps> = ({ isOpen, onClose, frequent, onPick, onGroupCreated }) => {
+    useInFront(isOpen);
     const [isRendered, setIsRendered] = useState(false);
     const [isAnimating, setIsAnimating] = useState(false);
     const sheetRef = useRef<HTMLDivElement>(null);

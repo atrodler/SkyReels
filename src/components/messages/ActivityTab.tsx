@@ -377,6 +377,8 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
             setReplyingTo(null);
             const list = await getChatMessages(activeConvo.id);
             if (openConvoId.current === activeConvo.id) setMessages(list);
+            // Its first message: from now on it is in the list like the others.
+            if (openConvo?.isUnwritten) getConversation(activeConvo.id).then((fresh) => patchConvo(fresh.id, fresh)).catch(() => {});
         } catch (e) {
             console.error("Failed to send", e);
             notify(groupErrorText(e, "Couldn't send it"), 'CircleAlert');
@@ -541,7 +543,7 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
         setConversations(prev => [convo, ...prev.filter(c => c.id !== convo.id)]);
         setActiveConvo(convo);
     }, []);
-    const frequentPeople = conversations.filter(c => c.status !== 'request' && !c.group).map(c => c.peer);
+    const frequentPeople = conversations.filter(c => c.status !== 'request' && !c.group && !c.isUnwritten).map(c => c.peer);
 
     // The dock's red dot and the menu's badge follow what this list knows at once (when it holds every
     // conversation), then ask Bluesky again a few seconds later, once it has the read.
@@ -555,7 +557,7 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
     }, [unreadHere, conversations]);
 
     const requests = conversations.filter(c => c.status === 'request');
-    const accepted = conversations.filter(c => c.status !== 'request');
+    const accepted = conversations.filter(c => c.status !== 'request' && (!c.isUnwritten || c.id === activeConvo?.id));
     const unreadCount = accepted.filter(c => c.unreadCount > 0).length;
     const query = searchQuery.trim().toLowerCase();
     const visibleConversations = (filter === 'requests' ? requests : filter === 'unread' ? accepted.filter(c => c.unreadCount > 0) : accepted)

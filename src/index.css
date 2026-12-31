@@ -538,6 +538,8 @@
  * fades a blur out near its edge, and the words under the last 25 px were read (seen 2026-12-31). */
 [data-bar-blur] { position: absolute; inset: 0; overflow: hidden; }
 [data-bar-blur]::before { content: ''; position: absolute; inset: 0 0 -40px; backdrop-filter: blur(20px); transition: opacity 300ms; }
+/* The Feeds tab's grid of topics: every drawer's glass, on big screens too (owner 2026-12-31: the feeds behind mixed with it). */
+[data-feeds-topics] { background-color: rgb(10 10 10 / 0.7); backdrop-filter: blur(40px); }
 /* Feeds: the title that has gone under the header is said small in it, on the same glass, which comes down 28 px (SearchTab.tsx,
  * FeedsNow). The glass always has its full size, the rest of it above the page: only a move, nothing is laid out again. */
 [data-explore-header] { --feeds-now: 28px; }

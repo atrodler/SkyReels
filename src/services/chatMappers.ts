@@ -112,6 +112,9 @@ export const toConversation = (convo: ChatBskyConvoDefs.ConvoView, me: string | 
     const when = last?.sentAt || (convo as { updatedAt?: string }).updatedAt || (convo as { indexedAt?: string }).indexedAt;
     const mine = !!last?.sender?.did && last.sender.did === me;
     const writer = group && last?.sender && !mine ? people.get(last.sender.did) : undefined;
+    // A request is somebody writing to me. Bluesky also calls so a chat I have just opened with someone new, until I write in it
+    // (owner 2026-12-31: that one is a chat like the others).
+    const isMine = !group && convo.status === 'request' && (!last || mine);
     return {
         id: convo.id,
         peer,
@@ -125,7 +128,8 @@ export const toConversation = (convo: ChatBskyConvoDefs.ConvoView, me: string | 
         lastMessageIsPost: isPost,
         unreadCount: convo.unreadCount,
         muted: !!convo.muted,
-        status: convo.status,
+        status: isMine ? 'accepted' : convo.status,
+        isUnwritten: (isMine && !last) || undefined,
         rev: convo.rev,
     };
 };

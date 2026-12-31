@@ -238,6 +238,7 @@ What the automated tests check for this part of the app, one line per test (`tes
 
 - A video opened from a profile plays at once, even after pausing one in the feed
 - A video whose first play() is refused still starts playing
+- Any drawer or menu over a post pauses it, and closing it plays it again
 
 **`gifloop.spec.ts`**
 
