@@ -6,6 +6,7 @@ import { useOnWindow } from '../shared/onWindow';
 import { Icons } from '../../constants';
 import { accountLocal } from '../../utils/accountStorage';
 import { EMOJI_CATEGORIES, EMOJI_TAGS, e } from './emojiData';
+import { drawAhead } from './emojiPictures';
 
 interface EmojiDrawerProps {
     isOpen: boolean;
@@ -38,14 +39,14 @@ type Emoji = (typeof EMOJI_CATEGORIES)[number]['emojis'][number];
 /** One category's emojis; drawn again only when they change, not when the lit category or anything else does. */
 const EmojiGrid = React.memo(({ emojis, filled, onPick }: { emojis: Emoji[]; filled: boolean; onPick: (char: string) => void }) => (
     <div data-emoji-grid className="grid grid-cols-9 gap-0.5 px-2 py-1" style={{ '--rows': Math.ceil(emojis.length / 9) } as React.CSSProperties}>
-        {filled ? emojis.map((emoji, emojiIdx) => (
+        {filled ? emojis.map((emoji) => (
             <button
-                key={emojiIdx}
+                key={emoji.char}
                 onClick={(ev) => { ev.stopPropagation(); onPick(emoji.char); }}
                 className="text-[25px] leading-none hover:scale-125 transition-transform active:scale-95 flex items-center justify-center aspect-square min-h-[44px] rounded-lg hover:bg-white/10"
                 title={emoji.name}
             >
-                {emoji.char}
+                <span data-emoji className="flex items-center justify-center">{emoji.char}</span>
             </button>
         )) : null}
     </div>
@@ -88,6 +89,10 @@ const EmojiDrawer: React.FC<EmojiDrawerProps> = ({ isOpen, onClose, onSelectEmoj
         const timer = setTimeout(() => setFilled((n) => n + 1), filled === FILLED_FIRST ? FILL_AFTER_MS : FILL_EVERY_MS);
         return () => clearTimeout(timer);
     }, [isRendered, isOpen, filled]);
+    // Once every category is in: the emojis are drawn ahead of the scroll.
+    const allIn = filled > EMOJI_CATEGORIES.length;
+    useEffect(() => (isRendered && isOpen && allIn && !searchTerm && scrollContainerRef.current ? drawAhead(scrollContainerRef.current) : undefined),
+        [isRendered, isOpen, allIn, recent, searchTerm]);
     const recentEmojis = useMemo(() => recent.map((char) => e(char, nameOf(char))), [recent]);
     const pickRef = useRef<(char: string) => void>(() => {});
     pickRef.current = (char) => { setRecent(rememberEmoji(char)); onSelectEmoji(char); };

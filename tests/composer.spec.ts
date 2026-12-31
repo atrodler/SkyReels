@@ -161,6 +161,34 @@ test('Cancel offers a draft; Drafts brings it back', async ({ page }) => {
   await expect(page.locator('[data-composer-panel="drafts"] [data-draft]')).toHaveCount(0);
 });
 
+// Owner 2026-12-31: in a quick scroll the emojis came late, the browser draws each letter only when it comes on screen.
+test('emoji drawer: every emoji is drawn ahead of the scroll, and stays the right one after picking and searching', async ({ page }) => {
+  await open(page);
+  await composer(page).getByRole('button', { name: 'Emoji' }).click();
+  const drawer = page.locator('[data-emoji-drawer]');
+  const allDrawn = () => expect.poll(() => drawer.evaluate((el) => [el.querySelectorAll('[data-emoji]').length > 1800, el.querySelectorAll('[data-emoji]:not([data-drawn])').length]), { timeout: 30_000 }).toEqual([true, 0]);
+  await allDrawn();
+  // What is seen (the picture) is the emoji its button picks: the same colours as the letter.
+  const colour = (el: Element) => {
+    const [, url] = /url\("(.+?)"\)/.exec(getComputedStyle(el).backgroundImage)!, cell = (el as HTMLElement).offsetWidth, x = -parseFloat(getComputedStyle(el).backgroundPositionX);
+    return new Promise<number[]>((done) => { const img = new Image(); img.onload = () => {
+      const c = document.createElement('canvas'); c.width = c.height = 1; const k = img.naturalHeight / cell;
+      const ctx = c.getContext('2d')!; ctx.drawImage(img, x * k, 0, cell * k, cell * k, 0, 0, 1, 1); done([...ctx.getImageData(0, 0, 1, 1).data]);
+    }; img.src = url; });
+  };
+  const green = drawer.locator('button[title="green heart"] [data-emoji]').last(), before = await green.evaluate(colour);
+  expect(before[1]).toBeGreaterThan(before[0] + 20);
+  await green.click();
+  await page.getByPlaceholder('Search emojis...').fill('heart');
+  await expect(drawer.locator('[data-emoji]').first()).toBeVisible();
+  await page.getByPlaceholder('Search emojis...').fill('');
+  await allDrawn();
+  const recent = drawer.locator('[data-emoji-category="Recent"] [data-emoji]').first();
+  await expect(recent).toHaveText('💚');
+  expect(await recent.evaluate(colour)).toEqual(before);
+  await expect(text(page)).toHaveValue(/💚/);
+});
+
 test('emoji drawer: fixed categories that jump, and Recent first', async ({ page }) => {
   await open(page);
   await composer(page).getByRole('button', { name: 'Emoji' }).click();

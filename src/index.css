@@ -513,6 +513,9 @@
 /* The emoji drawer: about 1,900 emojis. The rows out of sight are not drawn, and the one under the pointer is only lit. */
 [data-emoji-drawer] { container-type: inline-size; }
 [data-emoji-grid] { content-visibility: auto; contain-intrinsic-height: calc(var(--rows) * (max(44px, (100cqw - 32px) / 9) + 2px) - 2px); }
+/* Drawn ahead (emojiPictures.ts): the picture is what is seen, the letter stays for who listens to the page.
+ * Its points are the screen's own, so they are shown as they are: smoothed, at 125 % they were a little soft. */
+[data-emoji][data-drawn] { font-size: 0; image-rendering: pixelated; }
 /* Not filled yet: the same height, so nothing moves when it is. */
 [data-emoji-grid]:empty { height: calc(var(--rows) * (max(44px, (100cqw - 32px) / 9) + 2px) + 6px); }
 
