@@ -415,8 +415,7 @@ test('on a phone the header of Feeds is frosted glass, from edge to edge', async
 });
 
 // Owner 2026-12-29, phones: the glass ends in a straight line that stands out a little (a lit edge, a soft shadow).
-// Trends has a band that touches the header, so its has none.
-test('on a phone the header ends in a straight lit edge in Explore, Feeds, People and Search, not over the band of Trends', async ({ page }) => {
+test('on a phone the header ends in a straight lit edge in Explore, Feeds, Trends, People and Search', async ({ page }) => {
   await openExplore(page);
   const header = page.locator('[data-explore-header]');
   const tab = (name: string) => header.locator('..').getByRole('button', { name, exact: true });
@@ -427,9 +426,9 @@ test('on a phone the header ends in a straight lit edge in Explore, Feeds, Peopl
   // Explore: once scrolled.
   await page.locator('[data-explore-grid]').evaluate((el) => { (el as HTMLElement).style.paddingBottom = '1500px'; el.parentElement!.scrollTop = 120; });
   await expect.poll(hasEdge).toBe(true);
-  for (const [name, edge] of [['feeds', true], ['trends', false], ['people', true]] as const) {
+  for (const name of ['feeds', 'trends', 'people']) {
     await tab(name).click();
-    await expect.poll(hasEdge, name).toBe(edge);
+    await expect.poll(hasEdge, name).toBe(true);
   }
   await tab('feeds').click();
   await tab('Search').click();

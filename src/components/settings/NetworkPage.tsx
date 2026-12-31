@@ -1,13 +1,12 @@
-import { avatarOr } from '../../utils/defaultAvatar';
 import React, { useMemo } from 'react';
-import { Icons, type IconType, type IconName } from '../../constants';
-import { compactNumber, NetworkSample } from '../../services/networkPulse';
+import { Icons, type IconType } from '../../constants';
+import { compactNumber, type NetworkSample } from '../../services/networkPulse';
+import { useNetworkPulse } from '../../hooks/useNetworkPulse';
 
 /*
- * Trends tab, design "A" (owner 2026-12-08, docs/history/design/trends/options-1.png + options-2.png):
- * the old look with real numbers only — actions per second now, the last 24 h chart, latency /
- * servers / accounts (smaller cards, the icon on the right, the bottom line in the icon's color),
- * and each trend with how hot it is, its posts, topic, age and who is posting.
+ * Settings → Network Status (owner 2026-12-31; at the top of Trends before): real numbers only, read when the page opens. Its code
+ * comes then too, and nothing of it is left on leaving. Still the card Trends had: its own design is being chosen
+ * (docs/history/design/network-status/).
  */
 
 const W = 340;
@@ -79,7 +78,7 @@ const Signal: React.FC<{ label: string; value: string; sub: string; icon: IconTy
     </div>
 );
 
-export const NetworkCard: React.FC<{
+const NetworkCard: React.FC<{
     samples: NetworkSample[];
     nowRate: number | null;
     latency: number | null;
@@ -132,63 +131,8 @@ export const NetworkCard: React.FC<{
     );
 };
 
-const CATEGORY: Record<string, [string, string]> = {
-    politics: ['Politics', '#f43f5e'], 'science-tech': ['Tech & Science', '#22d3ee'], sports: ['Sports', '#22c55e'],
-    culture: ['Culture', '#f59e0b'], entertainment: ['Entertainment', '#a855f7'], 'video-games': ['Games', '#84cc16'],
-    pop: ['Pop', '#ec4899'], news: ['News', '#60a5fa'], other: ['Other', '#9ca3af'],
+const NetworkPage: React.FC = () => {
+    const pulse = useNetworkPulse();
+    return <NetworkCard samples={pulse.networkDay} nowRate={pulse.networkNow} latency={pulse.latency} servers={pulse.networkHosts?.active ?? null} accounts={pulse.networkHosts?.accounts ?? null} isMeasuring={pulse.isMeasuring} measuredAt={pulse.measuredAt} />;
 };
-const STATUS: Record<string, [string, string, IconName]> = {
-    hot: ['Hot', 'text-rose-300 bg-rose-500/15 border-rose-400/25', 'Flame'],
-    trending: ['Rising', 'text-emerald-300 bg-emerald-500/15 border-emerald-400/25', 'TrendingUp'],
-    saturating: ['Peaking', 'text-amber-300 bg-amber-500/15 border-amber-400/25', 'Flame'],
-    cooling: ['Cooling', 'text-sky-300 bg-sky-500/10 border-sky-400/20', 'TrendingDown'],
-    stale: ['Fading', 'text-zinc-400 bg-white/5 border-white/10', 'Minus'],
-};
-
-const age = (iso?: string) => {
-    const t = iso ? Date.parse(iso) : NaN;
-    if (isNaN(t)) return '';
-    const h = (Date.now() - t) / 3.6e6;
-    return h < 1 ? `${Math.max(1, Math.round(h * 60))}m` : h < 48 ? `${Math.round(h)}h` : `${Math.round(h / 24)}d`;
-};
-
-export interface TrendItem {
-    topic: string;
-    displayName?: string;
-    postCount?: number;
-    status?: string;
-    category?: string;
-    startedAt?: string;
-    actors?: { did: string; avatar?: string; handle?: string }[];
-}
-
-export const TrendRow: React.FC<{ item: TrendItem; rank: number; onOpen: (item: TrendItem) => void }> = ({ item, rank, onOpen }) => {
-    const status = item.status ? STATUS[item.status] : undefined;
-    const StatusIcon = status ? Icons[status[2]] : null;
-    const category = item.category ? (CATEGORY[item.category] ?? [item.category.replace(/-/g, ' '), '#9ca3af']) : null;
-    const when = age(item.startedAt);
-    const faces = (item.actors ?? []).filter(a => a.avatar).slice(0, 3);
-    return (
-        <div data-trend={item.topic} onClick={() => onOpen(item)} className="flex items-start gap-3 px-4 py-3 border-b border-white/[0.04] transition-all group cursor-pointer active:bg-white/[0.08] [@media(hover:hover)]:hover:bg-white/[0.03]">
-            <div className={`w-5 text-center font-black text-xs tabular-nums mt-0.5 ${rank <= 3 ? 'text-blue-500' : 'text-zinc-600'}`}>{rank}</div>
-            <div className="flex-1 min-w-0">
-                <div className="text-[14px] font-bold text-white tracking-tight truncate">{item.displayName || item.topic}</div>
-                <div className="flex items-center gap-1.5 mt-1 text-[10.5px] text-zinc-500 whitespace-nowrap overflow-hidden">
-                    {status && StatusIcon && (
-                        <span data-trend-status={item.status} className={`inline-flex items-center gap-1 h-[18px] px-1.5 rounded-full border text-[9px] font-black uppercase tracking-wide shrink-0 ${status[1]}`}>
-                            <StatusIcon size={10} strokeWidth={2.5} />{status[0]}
-                        </span>
-                    )}
-                    {typeof item.postCount === 'number' && <span>{compactNumber(item.postCount)} posts</span>}
-                    {category && <><span>·</span><span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: category[1] }} /><span className="capitalize truncate">{category[0]}</span></>}
-                    {when && <><span>·</span><span>{when}</span></>}
-                </div>
-            </div>
-            {faces.length > 0 && (
-                <div className="flex mt-1 shrink-0" aria-hidden="true">
-                    {faces.map((a, i) => <img key={a.did} src={avatarOr(a.avatar)} alt="" loading="lazy" className="w-5 h-5 rounded-full object-cover border-2 border-[#121214] bg-gray-800" style={{ marginLeft: i ? -7 : 0 }} />)}
-                </div>
-            )}
-        </div>
-    );
-};
+export default NetworkPage;

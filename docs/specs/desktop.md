@@ -25,12 +25,12 @@ Second round, after trying it (2026-12-25):
 7. **A photo is always whole**: the card takes the photo's own shape, also for each photo of a carousel or thread, so it never pans (nor has the menu's Fill / Fit). Full screen: see 24.
 8. **The arrows of a carousel or thread are outside the picture**, at its sides.
 9. **Panels are see-through black**, never a flat colour (a profile's is clearer since 2026-12-28, `profile-glass`; its cover is darkened only as much as the words need, 15 % a dark one to 58 % a white one, measured in `ProfileBanner`, and the name and description have a shadow). Explore has no glow at the top.
-10. **The edge between two sections can be dragged** (a post and its comments, the conversations and the chat, a page and the Library), except the menu's. **Not between two parts of one page** (Trends, People): those columns are fixed.
+10. **The edge between two sections can be dragged** (a post and its comments, the conversations and the chat, a page and the Library), except the menu's. **Not between two parts of one page** (People): those columns are fixed.
 11. **The Library is a column at the far right**; since 2026-12-26 it can also be a drawer (29).
 12. **A full profile shows its cover behind the header**; Follow comes first, right of the numbers, then Message, Links, Share, all 40 px tall.
 13. **Leaving a page leaves full screen**: before, Discover's tabs stayed hidden.
 14. **From the profile card to the full profile** the card fades away (160 ms) while the profile fades in: never a phone-sized profile in between.
-15. Trends and People use the whole width in two columns.
+15. People uses the whole width in two columns; Trends its first topic across and the others in columns (2026-12-31).
 
 Third round (2026-12-25):
 
@@ -78,7 +78,7 @@ Sixth round (owner 2026-12-27):
 45. **A wide post is in the middle of the page**, a tall one starts right under the feed pill; and it uses the width: at its left only the room of the ‹ of a carousel or thread (46 px). (For a few hours every post started under the pill: on a wide one it looked forced.)
 46. **The box changes shape together with the slide** of a thread or carousel, not after it (`STAGE_MOVE_MS`, 340 ms).
 47. **Full screen and a resized window keep the post**: `useSwipePager` puts the feed back on it before it is painted.
-48. **Discover's band (Trending Topics; Feeds had two until 2026-12-31)** leaves no gap with the header and is frosted glass like the header (owner 2026-12-28; solid before: "muy oscuro"): a 15 % tint and a 20 px blur, so nothing under them can be read. Search's results are see-through too. **The headers are the phone's** (owner 2026-12-30: "replicar en desktop los estilos de headers y sus transparencias"): a scrolled profile, the conversations once scrolled (with the blue glow behind the inboxes before) and an open chat have the 40 % glass (`data-bar-glass`) ending in a straight lit edge (`data-bar-edge`; the profile's had 24 px round corners before); Explore has no strip at its top, the same edge once scrolled. Their buttons and pills are 60 % black (`data-bar-controls`), not the nearly solid black of what floats over photos. No glow of Explore's colours (not asked for). **The search gallery** has as many columns as fit.
+48. **Discover's header** is frosted glass (Trends and Feeds had bands stuck under it until 2026-12-31) (owner 2026-12-28; solid before: "muy oscuro"): a 15 % tint and a 20 px blur, so nothing under them can be read. Search's results are see-through too. **The headers are the phone's** (owner 2026-12-30: "replicar en desktop los estilos de headers y sus transparencias"): a scrolled profile, the conversations once scrolled (with the blue glow behind the inboxes before) and an open chat have the 40 % glass (`data-bar-glass`) ending in a straight lit edge (`data-bar-edge`; the profile's had 24 px round corners before); Explore has no strip at its top, the same edge once scrolled. Their buttons and pills are 60 % black (`data-bar-controls`), not the nearly solid black of what floats over photos. No glow of Explore's colours (not asked for). **The search gallery** has as many columns as fit.
 
 49. **A grid with empty room under it asks for more by itself** (search, Explore, Feeds; `useFillPage`): on a wide window a whole page of results fits, with nothing to scroll. Each page is asked for once; a failed one waits for a scroll.
 50. **The emoji drawer is light**: rows out of sight not drawn, two categories first and the rest right after it opens (`EmojiGrid`, `[data-emoji-drawer]` in `src/index.css`). Its look on phones is untouched.
@@ -93,7 +93,7 @@ Sixth round (owner 2026-12-27):
 - 12 px around everything. Panels have 28 px corners and a thin `white/10` border. Behind it all, the post on screen as a soft light (`PostGlow`: its small picture, blurred); it keeps the last one on pages with no post. **It is never left half way** (owner 2026-12-31, "se ponen en negro de manera aleatoria"): leaving Home before it was painted gave it up for good, and every page stayed black; now it goes on, and if no post has been on screen yet it takes the feed's first picture (`firstLight`).
 - **Menu:** the account card (opens Accounts), Home, Notifications, then the side menu's groups, New post, Settings (its highlight is a rounded box: the menu's round corner is right under it). The row of the page on screen is marked. Tapping the row of the page you are on does what the dock does on a phone (up, refresh, first tab). On a short screen (a notebook's browser) the rows are lower, so all of them fit without scrolling. With only icons, the name shows beside the icon under the mouse.
 - **Right column (400 px to start with), one at a time (two from 1700 px, or from 1252 px beside a pinned one):** comments, notifications, a drawer in side mode (the Library, Settings, the composer, My feeds), or a page (*Pages as columns*). Opening it narrows the page; the video goes on playing. None of them counts as an open drawer (`isAnyDrawerOpen`). A post opened from the Library leaves it open; another Library row of the menu changes its tab.
-- **Edges to drag** (`ColumnHandle`, a small grip in the gap): right column 350 px (the composer's rows need it) to whatever leaves the page 440 px; Messages' conversations. `SplitColumns` without a `label` has fixed columns (Trends, People). A double click goes back to the first size, ← → move it with the keyboard. Kept on the device (`skyreels_width_<id>`), the right column's shared by its three panels.
+- **Edges to drag** (`ColumnHandle`, a small grip in the gap): right column 350 px (the composer's rows need it) to whatever leaves the page 440 px; Messages' conversations. `SplitColumns` without a `label` has fixed columns (People). A double click goes back to the first size, ← → move it with the keyboard. Kept on the device (`skyreels_width_<id>`), the right column's shared by its three panels.
 - **Open comments follow the post on screen** (300 ms after it changes); on a page with no post they stay with the last one's (41). They are one back step, whatever posts were seen meanwhile.
 - **Drawers** (owner 2026-12-27): every one that isn't a column (post menu, Share, the profile card, starter packs, the composer, Settings, emojis, GIFs, My feeds…) is the phone's 448 px sheet **in the exact middle of the window**, round on its four corners (28 px) and **without the line at its top**; it can't be dragged closed with a finger. It appears there (closer and clearer) instead of coming from below. A new drawer needs three classes: `sheet-place` on its outer box, `sheet` on the sheet, `sheet-grip` on the line (rules in `src/index.css`, only for big screens). A drawer opened from the composer or the comments (emojis, GIFs, ALT…) is drawn on the whole window too, also when these are a column, and Escape closes only it (`components/shared/onWindow.ts`).
 - **What a drawer in the middle looks like** (owner 2026-12-28): **everything behind it is blurred** (its veil: black 60 %, 20 px blur, over the whole window, the menu and columns too; the composer's veil keeps its lighter dark) and **every sheet has the same background, feed details'**: `rgb(10 10 10 / 0.7)`, border `white/10`, one shadow. All in `src/index.css`: the sheet itself doesn't blur (the veil already did), so there is one blur per drawer. Not the composer. Solid pieces inside a sheet are not wanted.
@@ -144,7 +144,7 @@ Sixth round (owner 2026-12-27):
 
 ## Pages
 
-- **Discover:** tabs with names + the search field; the mosaic has as many columns as fit; Feeds in columns; Trends: topics left, network card right (it stays in sight). People: accounts left (in columns), starter packs right. Under 640 px both go one above the other. Search results in a 680 px column. The page is see-through black.
+- **Discover:** tabs with names + the search field; the mosaic has as many columns as fit; Feeds in columns; Trends: the first topic across, the others in as many columns as fit. People: accounts left (in columns), starter packs right. Under 640 px they go one above the other. Search results in a 680 px column. The page is see-through black.
 - **Profile:** photo (124 px) at the left; name and handle, numbers and buttons, and under them the description (owner 2026-12-27) beside it, over the cover, which fades out over the grid's first row (no cover: the phone's glow; hidden when blocked, gone, or labelled as something Bluesky would cover); the tabs, icon and name each, in a pill at the bottom, in the middle, over the grid (owner 2026-12-30: where a phone and a column have them; under the header before); as many columns as fit. Tabs with lists: a 680 px column.
 - **Messages:** the conversations (348 px to start with) beside the chat. The open one is marked. Changing chat clears its messages and what was being written, so nothing goes to the wrong person. The right mouse button on a conversation shows the buttons a swipe shows on a phone.
 
@@ -229,7 +229,7 @@ The owner: "cualquier elemento (excepto menú principal y posts)" can be a colum
 - in a thread the box changes shape together with the slide, and the words keep their size
 - Settings: side button at the left, name in the middle, X at the right; as a column it stays after an action
 - the Library keeps its tabs in the middle, whichever is chosen
-- Discover: nothing shows between the header and the band of Trends while scrolling; both are frosted glass
+- Discover: the topics of Trends go under the frosted glass header while scrolling
 - Search is as see-through as Explore, and what is behind it is hidden
 - a profile that scrolls: its bar is the phone's frosted glass, with a straight lit edge
 - Explore has no header strip at its top, and the phone's glass with its lit edge once scrolled
@@ -241,7 +241,7 @@ The owner: "cualquier elemento (excepto menú principal y posts)" can be a colum
 - the emoji drawer of the composer as a column is round and fills by itself
 - the notifications panel scrolls and its rows open
 - nothing goes on moving on a page out of sight
-- Trends and People in two columns of the same page: no edge to drag
+- Trends uses the whole width, its topics in columns; People in two columns of the same page: no edge to drag
 - on a short screen every row of the menu fits, none under New post
 - the feed pill sits at the top, centred over the post
 - next / previous, the wheel and the arrow keys change post; a wide photo keeps its shape

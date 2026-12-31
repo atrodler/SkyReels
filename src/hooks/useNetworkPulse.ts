@@ -2,11 +2,8 @@ import { useEffect, useState } from 'react';
 import { agent } from '../services/atp';
 import { measureNow, loadNetworkDay, getNetworkHosts, type NetworkSample, type NetworkHosts } from '../services/networkPulse';
 
-/**
- * Trends' network card (components/search/NetworkPulse.tsx): every number is read from the network.
- * Moved out of components/search/SearchTab.tsx as it was (2026-12-19); called where its effect was.
- */
-export function useNetworkPulse(isTrendsOnScreen: boolean, isAuthenticated: boolean) {
+/** The numbers of Settings → Network Status (components/settings/NetworkPage.tsx), read from the network once, when the page opens. */
+export function useNetworkPulse() {
     const [networkNow, setNetworkNow] = useState<number | null>(null);
     const [networkDay, setNetworkDay] = useState<NetworkSample[]>([]);
     const [networkHosts, setNetworkHosts] = useState<NetworkHosts | null>(null);
@@ -14,7 +11,6 @@ export function useNetworkPulse(isTrendsOnScreen: boolean, isAuthenticated: bool
     const [isMeasuring, setIsMeasuring] = useState(false);
     /** When `networkNow` was measured (ms). */
     const [measuredAt, setMeasuredAt] = useState<number | null>(null);
-    const [round, setRound] = useState(0);
 
     const checkLatency = async () => {
         const start = performance.now();
@@ -28,10 +24,8 @@ export function useNetworkPulse(isTrendsOnScreen: boolean, isAuthenticated: bool
         return Math.round(end - start);
     };
 
-    // Read once each time Trends comes on screen, and when it is refreshed; then nothing moves and nothing is asked
-    // (owner 2026-12-30: the live stream is the whole network's activity, about 20 MB a minute).
+    // Read once; then nothing moves and nothing is asked (owner 2026-12-30: the live stream is about 15 MB a minute).
     useEffect(() => {
-        if (!isTrendsOnScreen) return;
         let alive = true;
         setIsMeasuring(true);
         const stopMeasuring = measureNow((rate) => {
@@ -40,12 +34,9 @@ export function useNetworkPulse(isTrendsOnScreen: boolean, isAuthenticated: bool
         });
         loadNetworkDay((list) => { if (alive) setNetworkDay(list); }).catch(() => { /* the chart says it is reading */ });
         getNetworkHosts().then((h) => { if (alive) setNetworkHosts(h); }).catch(() => { /* shows --- */ });
-        if (isAuthenticated) checkLatency().then((ms) => { if (alive) setLatency(ms); });
+        checkLatency().then((ms) => { if (alive) setLatency(ms); });
         return () => { alive = false; stopMeasuring(); setIsMeasuring(false); };
-    }, [isTrendsOnScreen, isAuthenticated, round]); // eslint-disable-line react-hooks/exhaustive-deps
+    }, []);
 
-    /** Pull to refresh on Trends: every number again. */
-    const refresh = () => setRound((n) => n + 1);
-
-    return { networkNow, networkDay, networkHosts, latency, isMeasuring, measuredAt, refresh };
+    return { networkNow, networkDay, networkHosts, latency, isMeasuring, measuredAt };
 }

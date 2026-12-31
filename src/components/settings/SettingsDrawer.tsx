@@ -1,6 +1,6 @@
 import { SheetGrip } from '../shared/SheetGrip';
 import { avatarOr } from '../../utils/defaultAvatar';
-import React, { useState, useEffect, useLayoutEffect, useRef, useMemo } from 'react';
+import React, { lazy, Suspense, useState, useEffect, useLayoutEffect, useRef, useMemo } from 'react';
 import { notify } from '../../services/notices';
 import { useQuery } from '@tanstack/react-query';
 import type { BskyPreferences, AppBskyActorDefs } from '@atproto/api';
@@ -43,6 +43,9 @@ import {
     fetchHiddenFromLoggedOut, setHiddenFromLoggedOut, setHideRepliesByLikeCount, toggleHideLiveEvents, exportRepository,
 } from '../../services/preferences';
 
+/** Its code comes when the page is opened, and it asks for nothing before (owner 2026-12-31). */
+const NetworkPage = lazy(() => import('./NetworkPage'));
+
 interface SettingsDrawerProps {
     isOpen: boolean;
     onClose: () => void;
@@ -54,7 +57,7 @@ interface SettingsDrawerProps {
 
 interface SettingSection { id: string; title: string; icon: string; items: SettingItem[] }
 
-type Page = 'main' | 'labels' | 'labelers' | 'mutedWords' | 'hiddenPosts' | 'mutedAccounts' | 'blockedAccounts' | 'modLists' | 'subscriptions' | 'push' | 'inApp' | 'interests' | 'languages' | 'textScale' | 'textPosts' | 'textFont' | 'birthday' | 'twoFactor' | 'appState'
+type Page = 'main' | 'labels' | 'labelers' | 'mutedWords' | 'hiddenPosts' | 'mutedAccounts' | 'blockedAccounts' | 'modLists' | 'subscriptions' | 'push' | 'inApp' | 'interests' | 'languages' | 'textScale' | 'textPosts' | 'textFont' | 'birthday' | 'twoFactor' | 'appState' | 'network'
     | 'handle' | 'email' | 'password' | 'appPasswords' | 'deactivate' | 'deleteAccount' | 'chatData';
 /** Big screens' header buttons, like the Library's. */
 const ROUND = 'no-drag w-9 h-9 flex-shrink-0 rounded-full bg-white/5 border border-white/10 flex items-center justify-center text-zinc-300 hover:text-white hover:bg-white/10 active:scale-90 transition-all';
@@ -78,6 +81,7 @@ const PAGE_TITLES: Record<Page, string> = {
     birthday: 'Birthday',
     twoFactor: 'Two-Factor Authentication',
     appState: 'Internal App State',
+    network: 'Network Status',
     handle: 'Change Handle',
     email: 'Email',
     password: 'Change Password',
@@ -775,6 +779,11 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
                 ],
             },
             {
+                id: 'network', title: 'Network', icon: 'Activity', items: [
+                    { id: 'network', label: 'Network Status', icon: 'Activity', kind: 'page', description: 'Activity, servers and accounts', onSelect: () => setSettingsPage('network') },
+                ],
+            },
+            {
                 id: 'advanced', title: 'Advanced & Danger Zone', icon: 'Cpu', items: [
                     { id: 'appState', label: 'Internal App State', icon: 'Database', kind: 'page', description: 'Drawing speed and your stored preferences', onSelect: () => setSettingsPage('appState') },
                     { id: 'deactivate', label: 'Deactivate Account', icon: 'UserMinus', kind: 'page', danger: true, description: 'Hide everything until you come back', elsewhere: can('deactivate') ? undefined : BSKY_ACCOUNT, onSelect: () => setSettingsPage('deactivate') },
@@ -859,6 +868,7 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
                     {page === 'mutedWords' && <MutedWordsPage prefs={prefs} save={save} />}
                     {page === 'hiddenPosts' && <HiddenPostsPage prefs={prefs} save={save} />}
                     {page === 'appState' && <AppStatePage prefs={prefs} />}
+                    {page === 'network' && isOpen && <Suspense fallback={null}><NetworkPage /></Suspense>}
                     {page === 'labelers' && <LabelersPage prefs={prefs} save={save} toast={showToast} />}
                     {page === 'mutedAccounts' && <MutedAccountsPage toast={showToast} />}
                     {page === 'blockedAccounts' && <BlockedAccountsPage toast={showToast} />}

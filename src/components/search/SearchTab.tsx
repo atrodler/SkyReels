@@ -1,5 +1,6 @@
 import { Post, User, Feed } from '../../types';
-import type { TrendItem } from './NetworkPulse';
+import type { TrendItem } from './TrendCards';
+import { getTrendCover, type TrendCover } from '../../services/trendCovers';
 import { getFeedInfo, getPopularFeeds, getTopicFeeds, getProfile, searchFeeds, searchPosts, searchUsers, agent, type FeedCard as FeedCardData } from '../../services/atp';
 import { SearchHistory, SearchSuggestions, SearchFilters, UserResult, FeedResult, PostResult, PostTile, loadPostsView, savePostsView, type PostsView, mixResults, rememberUser, type SearchFilter, type SearchSort, SEARCH_FILTERS } from './SearchResults';
 import { addSearchHistory, getSearchHistory } from '../../services/searchHistory';
@@ -23,7 +24,6 @@ import { ExplorePeople } from './ExplorePeople';
 import { queryKeys } from '../../hooks/useQueries';
 import { useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import React, { useCallback, useContext, useEffect, useRef, useLayoutEffect, useState, forwardRef, useImperativeHandle, useMemo } from 'react';
-import { useNetworkPulse } from '../../hooks/useNetworkPulse';
 import { TrendsPane } from './TrendsPane';
 import { useBackState, useBackOverlay } from '../../hooks/useBackState';
 import { useFillPage } from '../../hooks/useFillPage';
@@ -173,6 +173,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
     const [isLoadingMore, setIsLoadingMore] = useState<{ users: boolean, feeds: boolean, posts: boolean }>({ users: false, feeds: false, posts: false });
 
     const [realProtocolTrends, setRealProtocolTrends] = useState<TrendItem[]>([]);
+    const [trendCover, setTrendCover] = useState<TrendCover | null>(null);
     const [isFetchingTrends, setIsFetchingTrends] = useState(false);
 
 
@@ -426,7 +427,6 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                 setFeedsError("Failed to load feeds");
             }
         } else if (activeTab === 'TRENDS') {
-            networkPulse.refresh();
             await fetchProtocolTrends();
         } else if (activeTab === 'PEOPLE') {
             // Only the first page of each: the others come again as they are reached.
@@ -683,10 +683,6 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
         }
     }, [externalSearchQuery, externalSearchPosts, onExternalSearchHandled]);
 
-    // While Trends is on screen: the network card's numbers (hooks/useNetworkPulse.ts).
-    const isTrendsOnScreen = !!isOnScreen && activeTab === 'TRENDS';
-    const networkPulse = useNetworkPulse(isTrendsOnScreen, isAuthenticated);
-
     const handleTabClick = (tab: SubTab) => {
         if (activeTab === tab) {
             if (tab === 'EXPLORE' && selectedExploreIndex !== null) setSelectedExploreIndex(null);
@@ -837,7 +833,11 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
         try {
             // getTrends: each trend with its post count, status, category, start and who posts.
             const res = await agent.app.bsky.unspecced.getTrends({ limit: 25 });
-            setRealProtocolTrends(res?.data?.trends ?? []);
+            const trends = res?.data?.trends ?? [];
+            // Both at once, so nothing moves when the picture comes. Without it (or too slow) there is simply none.
+            const cover = trends[0] ? await getTrendCover(trends[0]).catch(() => null) : null;
+            setRealProtocolTrends(trends);
+            setTrendCover(cover);
         } catch {
             setRealProtocolTrends([]);
         } finally { setIsFetchingTrends(false); }
@@ -922,11 +922,11 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
             <div data-bar-controls className={`absolute top-0 left-0 right-0 z-[60] h-[calc(52px+var(--sat))] flex items-start pt-[calc(7px+var(--sat))] justify-center pointer-events-none px-[57px] desk:px-4 desk:gap-3 transition-opacity duration-300 ${isFullScreen ? 'opacity-0' : 'opacity-100'}`}>
                 {/* Glass like the full profile's header: the page scrolls under it (owner 2026-12-09); the
                     panes' scroll-padding keeps what is scrolled into view below it and their sticky headers. */}
-                {/* A lit edge and a soft shadow (`data-bar-edge`), but not on Trends, whose band touches it; on Explore it
+                {/* A lit edge and a soft shadow (`data-bar-edge`); on Explore it
                     comes in once the page is scrolled (owner 2026-12-29). `data-at-top` is changed by hand (onExploreScroll). */}
                 <div className="absolute inset-0 pointer-events-auto" />
                 <div aria-hidden data-clock-shade />
-                <div ref={exploreBarRef} data-explore-header data-at-top="" data-see-through={isGlowShown || undefined} data-feeds={(activeTab === 'FEEDS' && !isSearchMode) || undefined} data-bar-edge={isSearchMode || activeTab !== 'TRENDS' ? 'on' : 'none'} className="absolute inset-0 border-b border-white/5 pointer-events-none">
+                <div ref={exploreBarRef} data-explore-header data-at-top="" data-see-through={isGlowShown || undefined} data-feeds={(activeTab === 'FEEDS' && !isSearchMode) || undefined} data-bar-edge="on" className="absolute inset-0 border-b border-white/5 pointer-events-none">
                     <div data-bar-blur />
                     {activeTab === 'FEEDS' && !isSearchMode && <FeedsNow counts={{ featured: featuredFeeds.length, popular: popularFeeds.length }} />}
                 </div>
@@ -1118,11 +1118,11 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                     (their pill goes below it). */}
                 {!isSearchMode && <RefreshIndicator pull={pull} isRefreshing={isRefreshing} pillFrom={52} />}
 
-                <div ref={trendsScrollRef} inert={activeTab !== 'TRENDS'} style={pullPaneStyle('TRENDS')} {...pullTarget} data-pull-pane {...(activeTab === 'TRENDS' ? pullHandlers : {})} className={`absolute inset-0 scroll-pt-[calc(100px+var(--sat))] overflow-y-auto no-scrollbar pb-[85px] desk:pr-4 bg-[#161618] desk:bg-transparent column-clear ${activeTab === 'TRENDS' ? 'z-10' : 'z-0 pointer-events-none'}`}>
+                <div ref={trendsScrollRef} inert={activeTab !== 'TRENDS'} style={pullPaneStyle('TRENDS')} {...pullTarget} data-pull-pane {...(activeTab === 'TRENDS' ? pullHandlers : {})} className={`absolute inset-0 scroll-pt-[calc(52px+var(--sat))] overflow-y-auto no-scrollbar pb-[100px] desk:px-4 bg-[#0e0e11] desk:bg-transparent column-clear ${activeTab === 'TRENDS' ? 'z-10' : 'z-0 pointer-events-none'}`}>
                     <TrendsPane
-                        pulse={networkPulse}
                         isLoading={isFetchingTrends}
                         trends={realProtocolTrends}
+                        cover={trendCover}
                         onOpenTrend={(t) => { setSearchQuery(t.displayName || t.topic); setIsSearchMode(true); }}
                     />
                 </div>

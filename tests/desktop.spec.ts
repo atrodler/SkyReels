@@ -433,13 +433,16 @@ test('from the card to the full profile: never a phone-sized profile in between'
   expect(Math.abs(follow.y + follow.height / 2 - (stats.y + stats.height / 2))).toBeLessThan(2);
 });
 
-test('Trends and People in two columns of the same page: no edge to drag', async ({ page }) => {
+test('Trends uses the whole width, its topics in columns; People in two columns of the same page: no edge to drag', async ({ page }) => {
   await openApp(page);
+  await page.route(/getTrends\b/, (r) => r.fulfill(reply({ trends: Array.from({ length: 5 }, (_, i) => ({ topic: `t${i}`, displayName: `Topic number ${i}`, link: '/x', startedAt: NOW, postCount: 100 + i, actors: [] })) })));
   await row(page, 'trends').click();
-  await expect(page.locator('[data-network-card]')).toBeInViewport();
+  await expect(page.locator('[data-trend="t0"]')).toBeInViewport();
   await page.waitForTimeout(400);
-  const topics = (await page.getByText('Trending topics').boundingBox())!, network = await box(page, '[data-network-card]');
-  expect(network.x).toBeGreaterThan(topics.x + topics.width);
+  const [lead, one, two] = [await box(page, '[data-trend="t0"]'), await box(page, '[data-trend="t1"]'), await box(page, '[data-trend="t2"]')];
+  expect(two.x).toBeGreaterThan(one.x + one.width);
+  expect(Math.abs(two.y - one.y)).toBeLessThan(1);
+  expect(lead.width).toBeGreaterThan(one.width * 1.9);
   await expect(page.getByRole('separator')).toHaveCount(0);
   await row(page, 'people').click();
   await expect(page.locator('[data-suggested-packs]')).toBeInViewport();
@@ -578,10 +581,10 @@ test('a column stays open on every page, also its own post gone; only another co
 test('the pages of the menu; a resized window stays on its page', async ({ page }) => {
   await openApp(page);
   await row(page, 'trends').click();
-  await expect(page.getByText('Trending topics')).toBeInViewport();
+  await expect(page.locator('[data-trends]')).toBeInViewport();
   await expect(row(page, 'trends')).toHaveAttribute('aria-current', 'page');
   await page.setViewportSize({ width: 1200, height: 800 });
-  await expect(page.getByText('Trending topics')).toBeInViewport();
+  await expect(page.locator('[data-trends]')).toBeInViewport();
   await row(page, 'profile').click();
   await expect(page.locator('[data-profile-tab-content]')).toBeInViewport();
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -910,7 +913,7 @@ test('Explore, Feeds, Trends, People and the search results have the button back
     });
     await expect(top).toHaveCSS('opacity', '1');
   };
-  for (const [id, inside] of [['explore', '[data-explore-grid]'], ['feeds', '[data-section-title]'], ['trends', '[data-trends-band]'], ['people', '[data-people-pane] > *']]) {
+  for (const [id, inside] of [['explore', '[data-explore-grid]'], ['feeds', '[data-section-title]'], ['trends', '[data-trends]'], ['people', '[data-people-pane] > *']]) {
     await row(page, id).click();
     await goDown(inside);
     if (id === 'explore') {
@@ -1275,25 +1278,19 @@ test('the Library keeps its tabs in the middle, whichever is chosen', async ({ p
   }
 });
 
-test('Discover: nothing shows between the header and the band of Trends while scrolling', async ({ page }) => {
+test('Discover: the topics of Trends go under the frosted glass header while scrolling', async ({ page }) => {
   await mockBluesky(page, { trueShapes: true });
   await page.route(/getTrends\b/, (r) => r.fulfill(reply({ trends: Array.from({ length: 40 }, (_, i) => ({ topic: `t${i}`, displayName: `Topic number ${i}`, link: '/x', startedAt: NOW, postCount: 100 + i, actors: [] })) })));
   await page.goto('/');
   await expect(activePost(page)).toBeVisible();
-  /** What is painted at each px under the header, down to the first band's end: only bands. */
-  const between = (band: string) => page.evaluate((b) => {
-    const head = document.querySelector('[data-explore-header]')!.getBoundingClientRect();
-    return Array.from({ length: 24 }, (_, i) => document.elementFromPoint(head.left + 200, head.bottom + 0.5 + i)?.closest(b)).filter((e) => !e).length;
-  }, band);
   await row(page, 'trends').click();
   await expect(page.getByText('Topic number 0')).toBeVisible();
   await page.waitForTimeout(600);
   await page.mouse.move(810, 520);
-  for (let i = 0; i < 12; i++) { expect(await between('[data-trends-band]')).toBe(0); await page.mouse.wheel(0, 25); await page.waitForTimeout(40); }
+  await page.mouse.wheel(0, 700);
   await expect(page.getByText('Topic number 0')).not.toBeInViewport();
-  expect(await page.locator('[data-trends-band]').evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgba(10, 12, 14, 0.15)');
   // Frosted glass: what goes under is blurred, not read (owner 2026-12-28).
-  for (const strip of ['[data-explore-header]', '[data-trends-band]']) await expect.poll(() => barGlass(page.locator(strip))).toBe('blur(20px)');
+  await expect.poll(() => barGlass(page.locator('[data-explore-header]'))).toBe('blur(20px)');
 });
 
 test('Search is as see-through as Explore, and what is behind it is hidden', async ({ page }) => {

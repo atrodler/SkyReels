@@ -519,10 +519,10 @@
 /* Not filled yet: the same height, so nothing moves when it is. */
 [data-emoji-grid]:empty { height: calc(var(--rows) * (max(44px, (100cqw - 32px) / 9) + 2px) + 6px); }
 
-/* Discover's header with Trends' band stuck under it: frosted glass, phones too (owner
+/* Discover's header: frosted glass, phones too (owner
  * 2026-12-28). On big screens it is the one place where the blur is worth its cost: strips of 52 px, and without it the
  * words that scroll under would be read. */
-[data-explore-header], [data-trends-band] { background-color: rgb(10 12 14 / 0.15); }
+[data-explore-header] { background-color: rgb(10 12 14 / 0.15); }
 /* The same over an open chat (always), the conversations and a profile (once scrolled): phones since 2026-12-29, big screens
  * since 2026-12-30 (owner: the headers of the phone version, with their transparency, on desktop too). */
 [data-bar-glass] { background-color: rgb(10 12 14 / 0.4); }
