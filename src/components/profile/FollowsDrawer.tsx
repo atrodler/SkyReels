@@ -1,3 +1,5 @@
+import { revealRow } from '../../hooks/useTileReveal';
+import { RowBoxes } from '../shared/TileBoxes';
 import { SheetGrip } from '../shared/SheetGrip';
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { followLabel } from '../../utils/followLabel';
@@ -206,7 +208,7 @@ const FollowsDrawer: React.FC<FollowsDrawerProps> = ({ isOpen, onClose, user, in
                 {/* Only the list scrolls, inside its own rounded box, so its corners stay. */}
                 <div className="flex-1 min-h-0 flex flex-col px-4 pt-4 pb-[calc(16px+env(safe-area-inset-bottom))]">
                     {isLoading ? (
-                        <div className="py-10 flex justify-center"><Icons.Loader2 size={22} className="animate-spin text-gray-500" /></div>
+                        <div className="min-h-0 overflow-hidden flex flex-col gap-1"><RowBoxes count={12} className="h-14 shrink-0 rounded-[14px]" /></div>
                     ) : failed ? (
                         <button onClick={() => load(false)} className="py-8 text-center text-[13px] text-gray-400">Couldn't load. <span className="font-bold text-white">Try again</span></button>
                     ) : people.length === 0 ? (
@@ -221,6 +223,7 @@ const FollowsDrawer: React.FC<FollowsDrawerProps> = ({ isOpen, onClose, user, in
                                 return (
                                     <div
                                         key={person.id}
+                                        ref={revealRow(`${type}:${person.id}`)}
                                         data-follows-row={person.handle}
                                         onClick={() => { onUserClick?.(person); onClose(); }}
                                         className="w-full h-[60px] px-3.5 flex items-center gap-3 text-left border-b border-white/[0.06] cursor-pointer active:bg-white/10 transition-colors"
@@ -243,7 +246,7 @@ const FollowsDrawer: React.FC<FollowsDrawerProps> = ({ isOpen, onClose, user, in
                                 );
                             })}
                             {rows.after > 0 && <div style={{ height: rows.after }} />}
-                            {isFetchingMore && <div className="py-3 flex justify-center"><Icons.Loader2 className="animate-spin text-white/30" size={18} /></div>}
+                            {isFetchingMore && <RowBoxes count={2} className="h-[60px]" />}
                             <div ref={observerTarget} className="h-px w-full" />
                         </div>
                     )}

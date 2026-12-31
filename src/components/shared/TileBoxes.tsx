@@ -8,3 +8,6 @@ export const TileBoxes: React.FC<{ count: number; className: string | ((i: numbe
 
 /** How many boxes follow `count` tiles in rows of three: the row begun and two more; plenty on a big screen. */
 export const boxesAfter = (count: number, big: boolean) => big ? 14 : 6 + (3 - (count % 3)) % 3;
+
+/** The same for rows and cards that are still coming (a list's first load, or its next page). `className`: a row's height and corners. */
+export const RowBoxes: React.FC<{ count: number; className: string }> = ({ count, className }) => <TileBoxes count={count} className={`row-box ${className}`} />;

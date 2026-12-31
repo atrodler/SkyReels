@@ -1,3 +1,4 @@
+import { revealRow } from '../../hooks/useTileReveal';
 import { avatarOr } from '../../utils/defaultAvatar';
 import React, { useMemo } from 'react';
 import { Icons, type IconType, type IconName } from '../../constants';
@@ -169,7 +170,7 @@ export const TrendRow: React.FC<{ item: TrendItem; rank: number; onOpen: (item: 
     const when = age(item.startedAt);
     const faces = (item.actors ?? []).filter(a => a.avatar).slice(0, 3);
     return (
-        <div data-trend={item.topic} onClick={() => onOpen(item)} className="flex items-start gap-3 px-4 py-3 border-b border-white/[0.04] transition-all group cursor-pointer active:bg-white/[0.08] [@media(hover:hover)]:hover:bg-white/[0.03]">
+        <div ref={revealRow(`trends:${item.topic}`)} data-trend={item.topic} onClick={() => onOpen(item)} className="flex items-start gap-3 px-4 py-3 border-b border-white/[0.04] transition-all group cursor-pointer active:bg-white/[0.08] [@media(hover:hover)]:hover:bg-white/[0.03]">
             <div className={`w-5 text-center font-black text-xs tabular-nums mt-0.5 ${rank <= 3 ? 'text-blue-500' : 'text-zinc-600'}`}>{rank}</div>
             <div className="flex-1 min-w-0">
                 <div className="text-[14px] font-bold text-white tracking-tight truncate">{item.displayName || item.topic}</div>

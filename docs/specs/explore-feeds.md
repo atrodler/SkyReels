@@ -77,6 +77,7 @@ Mockup `docs/design/explore-feeds/thumbnails-loading.html`, the owner's mix: the
 - **Coming in**: only once **every tile on screen has its picture**; then one after another as they are read, row by row (90 ms apart; all within 1.5 s on a big screen), each from blurred to sharp (0.75 s). A picture that doesn't arrive holds the others back 3 s at most, then comes in by itself.
 - **No effect** for a post already shown, nor for a picture that arrived while its tile was still below the screen.
 - **Never sharp first** (owner 2026-12-31: an instant of the sharp picture was often seen right before the effect): what is coming in is hidden and blurred by itself and the animation is what shows it (`both`), so a phone that takes a frame to start it shows nothing. It also waits for the picture to be decoded, not only downloaded. A child of a tile with its own opacity says so with `--tile-rest`.
+- **Rows and cards too** (owner 2026-12-31: "feeds, starter packs, cualquier elemento que se esté cargando"): Discover's feeds, people, starter packs, trends and search results; the profile's Replies, Feeds, Lists and Starter packs, Followers / Following; the accounts of a list; the Library's Lists and History; notifications, conversations, who to write to, a group's people; comments; Share's people. `RowBoxes` (darker, `#24262b`, the row's height) take the spinners' place, on the first load and going on down; then the rows come in one after another (60 ms apart), only the picture from blurred to sharp, the words just appear and the box fades. Words wait for slow pictures 0.7 s at most. A row that has its own list (`revealRow('list:' + id)` as its `ref`) comes in once per list; a comment just written is there at once. Settings' short lists only have the boxes. Not the composer.
 - **Cost**: only the boxes on screen are animated, and it all ends when they are in. The tiles' state is an attribute written straight on them, not React state. In the Android app a scroll costs about the same as before; on big screens scrolling into pictures not yet downloaded costs 2–3 times more while they come in (no stop over 70 ms with the processor slowed 4 times). A new grid: `useTileReveal(post.uri)` on the tile's outermost element, `data-tile-photo` on its picture, `TileBoxes` while it loads.
 
 ## Behaviour checklist
@@ -152,5 +153,6 @@ What the automated tests check for this part of the app, one line per test (`tes
 - Search's gallery loads the same way
 - The Library's Saved and Likes load the same way, with boxes before the posts are known
 - Explore's mosaic loads the same way
+- Rows load the same way: empty boxes with the wave, then each one in order, and the next time they are just there
 
 <!-- behaviour-checklist:end -->

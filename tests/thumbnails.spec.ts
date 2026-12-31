@@ -206,3 +206,34 @@ test('a picture coming in is hidden until its animation shows it, never sharp fi
   // Once in, it is as it is.
   await expect.poll(() => page.locator('[data-profile-tile] img[data-tile-photo]').first().evaluate((e) => `${getComputedStyle(e).opacity} ${getComputedStyle(e).filter}`)).toBe('1 none');
 });
+
+// Owner 2026-12-31: "Utilicemos el nuevo modo de cargar miniaturas en otros elementos, por ejemplo, feeds, starter packs…".
+test('rows load the same way: empty boxes with the wave, then each one in order, and the next time they are just there', async ({ page }) => {
+  await open(page, () => 100);
+  let go = () => {};
+  const held = new Promise<void>((r) => { go = r; });
+  const feed = (n: number) => ({ $type: 'app.bsky.feed.defs#generatorView', uri: `at://did:plc:bobmock/app.bsky.feed.generator/row${n}`, cid: 'bafyreidfayvfuwqa7qlnopdjiqrxzs6blmoeu4rujcjtnci5beludirz2a', did: 'did:web:rows.mock.test',
+    creator: BOB, displayName: `Row feed ${n}`, description: 'A feed.', avatar: `https://img.mock.test/t${n}.svg`, likeCount: n, indexedAt: '2026-01-01T00:00:00.000Z', labels: [], viewer: {} });
+  await page.route(/feed\.getActorFeeds\?/, async (route) => {
+    if (route.request().method() === 'OPTIONS') return route.fallback();
+    await held;
+    await route.fulfill({ headers: CORS, contentType: 'application/json', body: JSON.stringify({ feeds: Array.from({ length: 6 }, (_, n) => feed(n)) }) });
+  });
+  await dock(page, 4).click();
+  const tabs = page.locator('[data-profile-tabs-layer] button').filter({ visible: true });
+  await tabs.nth(5).click();
+  await expect(page.locator(`${PROFILE} .row-box`)).toHaveCount(6);
+  await page.evaluate(() => { (window as any).diary = []; });
+  go();
+  const rows = page.locator('[data-profile-feed]');
+  await expect(rows).toHaveCount(6);
+  await expect(page.locator(`${PROFILE} .row-box`)).toHaveCount(0);
+  await expect.poll(async () => (await diary(page)).length).toBe(6);
+  inOrder(await diary(page));
+  await expect(page.locator('[data-profile-feed][data-tile-state]')).toHaveCount(0);
+  // Another tab and back: seen already, nothing comes in again.
+  await tabs.nth(6).click();
+  await tabs.nth(5).click();
+  await expect(rows).toHaveCount(6);
+  expect((await diary(page)).length).toBe(6);
+});

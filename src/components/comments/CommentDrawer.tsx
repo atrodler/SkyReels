@@ -1,3 +1,5 @@
+import { revealRow } from '../../hooks/useTileReveal';
+import { RowBoxes } from '../shared/TileBoxes';
 import { SheetGrip } from '../shared/SheetGrip';
 import { isAutomated, tickOf } from '../../utils/verification';
 import { safeTopPx } from '../../utils/safeArea';
@@ -181,7 +183,8 @@ const CommentItem: React.FC<CommentItemProps> = ({
     const textPart = comment.text ? linkifyText(comment.text, onHandleClick, comment.facets, onTagClick && ((tag) => onTagClick(tag, comment.author))) : null;
 
     return (
-        <div data-comment={comment.uri} data-focused={isFocused || undefined}
+        // Not the one being pointed at, nor one just written.
+        <div ref={revealRow(`comments:${comment.uri}`, isFocused || Date.now() - Date.parse(comment.createdIso ?? '') < 30_000)} data-comment={comment.uri} data-focused={isFocused || undefined}
             onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={endPress} onPointerCancel={endPress} onPointerLeave={endPress}
             onClick={onBodyClick}
             onContextMenu={(e) => { if (!isOwnControl(e.target)) { e.preventDefault(); endPress(); onOpenMenu(comment); } }}
@@ -994,10 +997,7 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
                                 style={{ WebkitOverflowScrolling: 'touch' }}
                             >
                                 {isLoadingComments ? (
-                                    <div className="flex flex-col items-center justify-center h-40 gap-3 opacity-20">
-                                        <Icons.Loader2 className="animate-spin" size={18} />
-                                        <span className="text-[9px] font-black uppercase tracking-[0.2em]">Syncing Feed</span>
-                                    </div>
+                                    <div data-comments-loading className="pt-1 flex flex-col gap-1.5"><RowBoxes count={6} className="h-[74px] rounded-xl" /></div>
                                 ) : (
                                     <div className="pb-32 pt-1">
                                         {/* Parent chain context (thread ancestors) */}
@@ -1060,7 +1060,7 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
                                         <div className="pb-32 pt-2">
                                             {renderLevel(parent.id, filteredReplies, (_c, i, all) => ({ isLast: i === all.length - 1, showLine: true }))}
                                             {hasUnloadedReplies(parent) && (
-                                                <div data-replies-loading className="flex justify-center py-6 opacity-30"><Icons.Loader2 className="animate-spin" size={16} /></div>
+                                                <div data-replies-loading className="pt-1 flex flex-col gap-1.5"><RowBoxes count={2} className="h-[74px] rounded-xl" /></div>
                                             )}
                                         </div>
                                     </div>

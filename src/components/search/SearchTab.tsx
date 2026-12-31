@@ -16,7 +16,7 @@ import { OnPage, OpenAtSideButton } from '../app/PagePlace';
 import { goBack } from '../../services/backNavigation';
 import { SegmentTabs } from '../shared/SegmentTabs';
 import PostGlow from '../desktop/PostGlow';
-import { TileBoxes, boxesAfter } from '../shared/TileBoxes';
+import { TileBoxes, RowBoxes, boxesAfter } from '../shared/TileBoxes';
 import { BackToTop } from '../desktop/BackToTop';
 import { Icons } from '../../constants';
 import { ExplorePeople } from './ExplorePeople';
@@ -64,6 +64,8 @@ export interface SearchTabHandle {
 type SubTab = 'EXPLORE' | 'FEEDS' | 'TRENDS' | 'PEOPLE';
 /** People: suggested accounts and starter packs (owner 2026-12-15, design X1). */
 const SUB_TABS: SubTab[] = ['EXPLORE', 'FEEDS', 'TRENDS', 'PEOPLE'];
+/** Discover → Feeds: a card under another, in columns on big screens. */
+const FEEDS_GRID = 'space-y-1.5 px-3 desk:px-4 desk:grid desk:grid-cols-[repeat(auto-fill,minmax(340px,1fr))] desk:gap-2 desk:space-y-0';
 const SUB_TAB_TRANSITION = `translate ${TAB_SWIPE_SETTLE_MS}ms cubic-bezier(0.32, 0.72, 0, 1)`;
 
 interface SearchTabProps {
@@ -227,33 +229,38 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
 
     useSwipePager(exploreFeedOverlayRef, isViewingPost, isColumn);
 
-    // Sections sit side by side (Explore, Feeds, Trends) and slide horizontally.
+    // Sections sit side by side (Explore, Feeds, Trends) and slide horizontally. On big screens a far one comes in as if it
+    // were the next (the ones between are never drawn: they were a black gap going by, owner 2026-12-31).
     const subTabIndex = SUB_TABS.indexOf(activeTab);
+    const placeOf = (i: number, at: number) => `${(desktop ? Math.sign(i - at) : i - at) * 100}% 0`;
     const paneStyle = (tab: SubTab, extraTransition = ''): React.CSSProperties => ({
-        translate: `${(SUB_TABS.indexOf(tab) - subTabIndex) * 100}% 0`,
-        transition: [extraTransition, SUB_TAB_TRANSITION, desktop && SUB_TABS.indexOf(tab) !== subTabIndex && 'visibility 0s 300ms'].filter(Boolean).join(', '),
-        // Big screens: a section out of sight is not drawn, nor its loading animations.
-        // Nor, in a see-through column, the section behind the search.
-        ...((desktop && SUB_TABS.indexOf(tab) !== subTabIndex) || ((desktop || isColumn) && isSearchMode) ? { visibility: 'hidden' } : {}),
+        translate: placeOf(SUB_TABS.indexOf(tab), subTabIndex),
+        transition: [extraTransition, SUB_TAB_TRANSITION].filter(Boolean).join(', '),
+        // The section behind the search isn't drawn where it is see-through: big screens and columns.
+        ...((desktop || isColumn) && isSearchMode ? { visibility: 'hidden' } : {}),
     });
 
-    // Phones too (owner 2026-12-29, the app's speed): once the slide ends, the sections out of sight are neither drawn nor animated
-    // (`[data-pane-resting]`, src/index.css); a swipe or a tap on another one shows them all again first.
-    const restTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-    const wakePanes = () => {
-        clearTimeout(restTimer.current);
-        for (const pane of [exploreScrollRef.current, feedsScrollRef.current, trendsScrollRef.current, peopleScrollRef.current]) delete pane?.dataset.paneResting;
+    // Once the slide ends, the sections out of sight are neither drawn nor animated (owner 2026-12-29, the app's speed;
+    // `[data-pane-resting]`, src/index.css); a swipe or a tap on another one shows them again first. Its real end, not a clock:
+    // on a slow computer the clock ran out before the slide had begun, and the section being left was black (owner 2026-12-31).
+    const restTurn = useRef(0);
+    const allPanes = () => [exploreScrollRef.current, feedsScrollRef.current, trendsScrollRef.current, peopleScrollRef.current];
+    const wakePanes = (...which: number[]) => {
+        restTurn.current++;
+        allPanes().forEach((pane, i) => { if (pane) pane.toggleAttribute('data-pane-resting', desktop && !which.includes(i)); });
     };
     const restPanes = (at: number) => {
-        clearTimeout(restTimer.current);
-        restTimer.current = setTimeout(() => {
-            [exploreScrollRef.current, feedsScrollRef.current, trendsScrollRef.current, peopleScrollRef.current].forEach((pane, i) => { if (pane && i !== at) pane.dataset.paneResting = ''; });
-        }, TAB_SWIPE_SETTLE_MS + 60);
+        const turn = ++restTurn.current;
+        const slides = allPanes().flatMap((pane) => pane?.getAnimations() ?? []).filter((a) => (a as CSSTransition).transitionProperty === 'translate');
+        void Promise.allSettled(slides.map((a) => a.finished)).then(() => {
+            if (turn === restTurn.current) allPanes().forEach((pane, i) => { if (pane && i !== at) pane.dataset.paneResting = ''; });
+        });
     };
+    const lastSubTabRef = useRef(subTabIndex);
     React.useLayoutEffect(() => {
-        wakePanes();
+        wakePanes(lastSubTabRef.current, subTabIndex);
+        lastSubTabRef.current = subTabIndex;
         restPanes(subTabIndex);
-        return () => clearTimeout(restTimer.current);
     }, [subTabIndex]); // eslint-disable-line react-hooks/exhaustive-deps -- both only read refs
 
     useImperativeHandle(ref, () => ({
@@ -286,11 +293,11 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
             if (isSearchMode || isViewingPost) return null;
             const target = subTabIndex + direction;
             if (target < 0 || target >= SUB_TABS.length) return 'edge';
-            const panes = [exploreScrollRef.current, feedsScrollRef.current, trendsScrollRef.current, peopleScrollRef.current];
+            const panes = allPanes();
             if (panes.some((pane) => !pane)) return null;
             const transitions = panes.map((pane) => pane!.style.transition);
             const width = panes[0]!.clientWidth;
-            wakePanes();
+            wakePanes(subTabIndex, target);
             // Leaving Explore: its glow fades as the finger moves (gone by 40% of the way),
             // instead of staying until the swipe ends (owner 2026-12-07).
             const glow = activeTab === 'EXPLORE' ? exploreGlowRef.current : null;
@@ -317,7 +324,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                     // Back to the stylesheet's slide, which animates from where the finger left it.
                     panes.forEach((pane, i) => {
                         pane!.style.transition = transitions[i];
-                        pane!.style.translate = `${(i - final) * 100}% 0`;
+                        pane!.style.translate = placeOf(i, final);
                     });
                     if (go) onTabChange(SUB_TABS[target]);
                     else restPanes(subTabIndex);
@@ -988,9 +995,9 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                                 : r.kind === 'feed'
                                     ? <FeedResult key={`f:${r.feed.uri}`} feed={r.feed} saved={!!isFeedSaved(r.feed.uri)} onOpen={() => onFeedClick?.(r.feed)} onInfo={onFeedInfo} onToggleSave={onToggleSave} />
                                     : <PostResult key={`p:${r.post.uri}`} post={r.post} blurred={!!r.post.contentWarning} onOpen={() => openSearchPost(r.post)} {...searchLinks} />)}
-                            {isSearching && shownResults.length === 0 && !showsGallery && <div className="flex justify-center py-10"><Icons.Loader2 className="animate-spin text-blue-500" size={24} /></div>}
+                            {isSearching && shownResults.length === 0 && !showsGallery && <RowBoxes count={9} className="h-[72px] rounded-xl" />}
                             {!isSearching && shownResults.length === 0 && <div data-search-nothing className="pt-16 text-center text-[13px] text-gray-500">No {searchCategory === 'ALL' ? 'results' : searchCategory.toLowerCase()} for “{submittedQuery}”.</div>}
-                            {(isLoadingMore.posts || isLoadingMore.users || isLoadingMore.feeds) && !showsGallery && <div className="py-4 flex justify-center"><Icons.Loader2 className="animate-spin text-gray-500" size={16} /></div>}
+                            {(isLoadingMore.posts || isLoadingMore.users || isLoadingMore.feeds) && !showsGallery && <RowBoxes count={2} className="h-[72px] rounded-xl" />}
                         </div>
                         {/* A soft shade rising from the dock, so the filters stand out over the results (owner 2026-12-09). */}
                         <div data-search-shade aria-hidden="true" className="absolute inset-x-0 bottom-0 h-24 z-20 pointer-events-none bg-gradient-to-t from-black/80 via-black/40 to-transparent" />
@@ -1080,10 +1087,10 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                     ) : (
                         <div className="pt-[calc(52px+var(--sat))] pb-2">
                             {feedsLoading ? (
-                                <div data-feeds-loading className="pt-24 flex justify-center"><Icons.Loader2 className="animate-spin text-blue-500" size={22} /></div>
+                                <div data-feeds-loading className={`pt-[52px] ${FEEDS_GRID}`}><RowBoxes count={desktop ? 24 : 10} className="h-[66px] rounded-xl" /></div>
                             ) : (<>
-                            <div className="animate-slide-up"><SectionHeader title="Featured" count={featuredFeeds.length} isCollapsed={!sectionVisibility.featured} onToggleCollapse={() => setSectionVisibility(prev => ({ ...prev, featured: !prev.featured }))} />{sectionVisibility.featured && <div className="space-y-1.5 mt-2 transition-all duration-300 px-3 desk:px-4 desk:grid desk:grid-cols-[repeat(auto-fill,minmax(340px,1fr))] desk:gap-2 desk:space-y-0 pb-2 desk:pb-3 col:pb-3">{featuredFeeds.map(f => <FeedCard key={f.id} feed={f} isAdded={isFeedSaved(f.uri)} onClick={() => onFeedClick?.(f)} onInfo={onFeedInfo} onToggleSave={onToggleSave} />)}</div>}</div>
-                            <div className="animate-slide-up" style={{ animationDelay: '0.1s' }}><SectionHeader title="Popular" count={popularFeeds.length} isCollapsed={!sectionVisibility.popular} onToggleCollapse={() => setSectionVisibility(prev => ({ ...prev, popular: !prev.popular }))} />{sectionVisibility.popular && <div className="space-y-1.5 mt-2 transition-all duration-300 px-3 desk:px-4 desk:grid desk:grid-cols-[repeat(auto-fill,minmax(340px,1fr))] desk:gap-2 desk:space-y-0">{popularFeeds.map(f => <FeedCard key={f.id} feed={f} isAdded={isFeedSaved(f.uri)} onClick={() => onFeedClick?.(f)} onInfo={onFeedInfo} onToggleSave={onToggleSave} />)}{moreFeedsCursor && <div className="py-8 flex justify-center"><Icons.Loader2 className={`animate-spin text-blue-500 ${isLoadingMoreFeeds ? 'opacity-100' : 'opacity-0'}`} size={20} /></div>}</div>}</div>
+                            <div className="animate-soft-in"><SectionHeader title="Featured" count={featuredFeeds.length} isCollapsed={!sectionVisibility.featured} onToggleCollapse={() => setSectionVisibility(prev => ({ ...prev, featured: !prev.featured }))} />{sectionVisibility.featured && <div className={`mt-2 pb-2 desk:pb-3 col:pb-3 ${FEEDS_GRID}`}>{featuredFeeds.map(f => <FeedCard key={f.id} feed={f} isAdded={isFeedSaved(f.uri)} onClick={() => onFeedClick?.(f)} onInfo={onFeedInfo} onToggleSave={onToggleSave} />)}</div>}</div>
+                            <div className="animate-soft-in"><SectionHeader title="Popular" count={popularFeeds.length} isCollapsed={!sectionVisibility.popular} onToggleCollapse={() => setSectionVisibility(prev => ({ ...prev, popular: !prev.popular }))} />{sectionVisibility.popular && <div className={`mt-2 ${FEEDS_GRID}`}>{popularFeeds.map(f => <FeedCard key={f.id} feed={f} isAdded={isFeedSaved(f.uri)} onClick={() => onFeedClick?.(f)} onInfo={onFeedInfo} onToggleSave={onToggleSave} />)}{moreFeedsCursor && <RowBoxes count={desktop ? 6 : 2} className="h-[66px] rounded-xl" />}</div>}</div>
                             </>)}
                         </div>
                     )}

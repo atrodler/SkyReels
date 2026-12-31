@@ -1,3 +1,5 @@
+import { revealRow } from '../../hooks/useTileReveal';
+import { RowBoxes } from '../shared/TileBoxes';
 import React, { useState } from 'react';
 import { Icons } from '../../constants';
 import { User } from '../../types';
@@ -56,7 +58,7 @@ const PeoplePicker: React.FC<{
                             const name = user.displayName || user.handle;
                             return (
                                 <button
-                                    key={user.id} role="checkbox" aria-checked={on || !!already} aria-disabled={off} aria-label={`${name}${already ? ', in the group' : lock ? `, ${lock}` : ''}`}
+                                    key={user.id} ref={revealRow(`pick:${user.id}`)} role="checkbox" aria-checked={on || !!already} aria-disabled={off} aria-label={`${name}${already ? ', in the group' : lock ? `, ${lock}` : ''}`}
                                     onClick={() => { if (!off) toggle(user); }}
                                     className={`w-full h-[56px] px-3.5 flex items-center gap-3 text-left border-b border-white/[0.06] last:border-b-0 transition-colors ${off ? 'cursor-default' : 'active:bg-white/10'}`}
                                 >
@@ -74,7 +76,7 @@ const PeoplePicker: React.FC<{
                         })}
                     </div>
                 ) : loading ? (
-                    <div className="py-8 flex justify-center"><Icons.Loader2 size={20} className="animate-spin text-gray-500" /></div>
+                    <div className="min-h-0 overflow-hidden flex flex-col gap-1"><RowBoxes count={10} className="h-[52px] shrink-0 rounded-[14px]" /></div>
                 ) : (
                     <p className="py-6 text-center text-[13px] text-gray-500">{isSearch ? 'No one found' : "You don't follow anyone yet"}</p>
                 )}

@@ -1,4 +1,5 @@
 /** One row of the profile's Replies tab (docs/specs/profile.md). Split from ProfileTab.tsx 2026-12-19, unchanged. */
+import { revealRow } from '../../hooks/useTileReveal';
 import { isAutomated, tickOf } from '../../utils/verification';
 import React, { useState, useEffect } from 'react';
 import { Icons, linkifyText } from '../../constants';
@@ -127,7 +128,7 @@ export const ReplyRow: React.FC<{ reply: Post; onOpenReply: () => void; onOpenPa
     );
     return (
         // Design "C1" (owner 2026-12-16): each set in a rounded glass box.
-        <div data-reply-row={reply.uri} className="px-2.5 pt-2.5 pb-1 rounded-[18px] border border-white/[0.08] bg-white/[0.065]">
+        <div ref={revealRow(`replies:${reply.uri}`)} data-reply-row={reply.uri} className="px-2.5 pt-2.5 pb-1 rounded-[18px] border border-white/[0.08] bg-white/[0.065]">
             {/* The post answered, with the line down to the reply. */}
             <div className="flex gap-2">
                 <div className="flex flex-col items-center flex-shrink-0">

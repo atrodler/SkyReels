@@ -1,4 +1,5 @@
 /** The rows of the profile's Feeds, Lists and Starter packs tabs. Split from ProfileTab.tsx 2026-12-19, unchanged. */
+import { revealRow } from '../../hooks/useTileReveal';
 import React from 'react';
 import { Icons } from '../../constants';
 import { type StarterPackInfo, type LibraryList } from '../../services/atp';
@@ -6,7 +7,7 @@ import type { Feed } from '../../types';
 
 /** A feed in the Feeds tab: a tap opens its details (FeedInfoModal: Save, Pin to Home, like, share...). */
 export const FeedRow: React.FC<{ feed: Feed; onOpen?: () => void }> = ({ feed, onOpen }) => (
-    <button onClick={onOpen} data-profile-feed={feed.name} className="w-full bg-white/5 border border-white/5 rounded-2xl p-3 flex items-center gap-3 text-left active:scale-[0.98] hover:bg-white/10 transition-all">
+    <button ref={revealRow(`profile:${feed.uri}`)} onClick={onOpen} data-profile-feed={feed.name} className="w-full bg-white/5 border border-white/5 rounded-2xl p-3 flex items-center gap-3 text-left active:scale-[0.98] hover:bg-white/10 transition-all">
         {feed.avatar ? (
             <img src={feed.avatar} className="w-10 h-10 rounded-xl object-cover border border-white/5 flex-shrink-0" alt="" />
         ) : (
@@ -24,7 +25,7 @@ export const FeedRow: React.FC<{ feed: Feed; onOpen?: () => void }> = ({ feed, o
 
 /** A list in the Lists tab: a tap opens it (ListInfoDrawer: its accounts, Save / Pin or Mute / Block). */
 export const ListRow: React.FC<{ list: LibraryList; onOpen?: () => void }> = ({ list, onOpen }) => (
-    <button onClick={onOpen} data-profile-list={list.name} className="w-full bg-white/5 border border-white/5 rounded-2xl p-3 flex items-center gap-3 text-left active:scale-[0.98] hover:bg-white/10 transition-all">
+    <button ref={revealRow(`profile:${list.uri}`)} onClick={onOpen} data-profile-list={list.name} className="w-full bg-white/5 border border-white/5 rounded-2xl p-3 flex items-center gap-3 text-left active:scale-[0.98] hover:bg-white/10 transition-all">
         {list.avatar ? (
             <img src={list.avatar} className="w-10 h-10 rounded-xl object-cover flex-shrink-0" alt="" />
         ) : (
@@ -43,7 +44,7 @@ export const ListRow: React.FC<{ list: LibraryList; onOpen?: () => void }> = ({ 
 /** A starter pack in the Starter packs tab, in the Lists tab's row look: people in it and how many
  *  joined Bluesky with it (Bluesky's own counts). */
 export const StarterPackRow: React.FC<{ pack: StarterPackInfo; onOpen?: () => void }> = ({ pack, onOpen }) => (
-    <button onClick={onOpen} disabled={!onOpen} data-profile-starter-pack={pack.name} className="w-full bg-white/5 border border-white/5 rounded-2xl p-3 flex items-center gap-3 text-left active:scale-[0.98] hover:bg-white/10 transition-all">
+    <button ref={revealRow(`profile:${pack.uri}`)} onClick={onOpen} disabled={!onOpen} data-profile-starter-pack={pack.name} className="w-full bg-white/5 border border-white/5 rounded-2xl p-3 flex items-center gap-3 text-left active:scale-[0.98] hover:bg-white/10 transition-all">
         <div className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 bg-blue-500/15 text-blue-300">
             <Icons.Package size={18} />
         </div>

@@ -84,6 +84,8 @@ Sixth round (owner 2026-12-27):
 50. **The emoji drawer is light**: rows out of sight not drawn, two categories first and the rest right after it opens (`EmojiGrid`, `[data-emoji-drawer]` in `src/index.css`). Its look on phones is untouched.
 51. **What a shortcut opens is gone through with the keyboard**, and the page behind waits until it is closed (*Keyboard*). L shows the heart; + / - are "Show more / less like this", with their faces over the post.
 52. **Escape goes back in the page before it closes the column beside it** (`src/utils/escapeOrder.ts`, `useEscapeKey`): what is over the page (full screen, a card, a drawer), then what the page went into — a post, someone's profile, a post opened in Explore or Search: what has a back button at the top left —, then the column. Only when the column is the one being used (the last click was in it, or something is being written in it) it goes first; a shortcut about the post gives the turn back to the page. A post or profile closed this way returns to where it was opened from (`closePageStep`).
+53. **A drawer in the middle stays in the middle** (owner 2026-12-31: feed details went down and came back when a rule was opened): when what it holds gets taller or shorter — another view, a list that arrives, Show details — it grows or shrinks from its middle in 260 ms (`src/hooks/useSheetResize.ts`, in every drawer through `useSheetDrag`; not the composer's). Nothing comes in from the bottom of the window: `animate-slide-up` only fades in here.
+54. **Discover's sections slide side by side**: the one being left is drawn until it has gone, and a far one comes in as if it were the next (before, the ones between went by as a black gap).
 
 ## The frame
 
@@ -311,3 +313,8 @@ The owner: "cualquier elemento (excepto menú principal y posts)" can be a colum
 - Settings: what scrolls ends round, with a margin
 - the menu: the line of a group goes on after its name, to the same margin, at the middle of the name
 - Feeds as a column: its bands touch the header, also while one pushes the other
+
+**`smoothdesk.spec.ts`**
+
+- a drawer that changes its view or its height stays in the middle, growing little by little
+- Discover: the section being left is drawn until it has gone, and the next one comes in right after it, also on a slow computer

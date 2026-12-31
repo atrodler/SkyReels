@@ -1,3 +1,4 @@
+import { revealRow } from '../../hooks/useTileReveal';
 import { SheetGrip } from '../shared/SheetGrip';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -166,6 +167,7 @@ const ConversationRow: React.FC<RowProps> = ({ convo, isCurrent, isLast, isSwipe
     ];
     // The row's width, so all the buttons fit in it (five or six of them on a narrow phone).
     const rowRef = useRef<HTMLDivElement>(null);
+    useLayoutEffect(() => revealRow(`conversations:${convo.id}`)(rowRef.current), [convo.id]);
     const [rowWidth, setRowWidth] = useState(0);
     useLayoutEffect(() => {
         const el = rowRef.current;

@@ -1,4 +1,5 @@
 /** A feed in the Feeds tab of Explore. Split from SearchTab.tsx 2026-12-19, unchanged. */
+import { revealRow } from '../../hooks/useTileReveal';
 import { Icons } from '../../constants';
 import type { Feed } from '../../types';
 import React, { useState } from 'react';
@@ -23,6 +24,7 @@ export const FeedCard: React.FC<{
 
     return (
         <div
+            ref={revealRow(`feeds:${feed.uri}`)}
             onClick={onClick}
             className={`relative flex items-center gap-3 p-2.5 rounded-xl border transition-all group cursor-pointer active:scale-[0.98] ${isAdded ? 'bg-white/5 border-white/10' : 'bg-black/20 border-white/5 hover:bg-white/10'}`}
         >

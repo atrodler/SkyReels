@@ -1,3 +1,4 @@
+import { RowBoxes } from '../shared/TileBoxes';
 import React, { useState, useEffect, useLayoutEffect, useRef, useCallback, useImperativeHandle } from 'react';
 import { openTranslation } from '../../utils/translate';
 import { notify } from '../../services/notices';
@@ -709,9 +710,7 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
             >
                 <div ref={listContentRef}>
                 {isLoading && conversations.length === 0 ? (
-                    <div className="py-20 flex justify-center">
-                        <Icons.Loader2 className="animate-spin text-blue-500" size={24} />
-                    </div>
+                    <div className="pt-[38px] flex flex-col gap-1.5"><RowBoxes count={9} className="h-[68px] rounded-[20px]" /></div>
                 ) : loadFailed && conversations.length === 0 ? (
                     <div className="py-20 text-center flex flex-col items-center">
                         <Icons.WifiOff size={36} className="mb-3 text-gray-500" />
@@ -743,9 +742,7 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
                             onReport={handleReportConversation}
                         />
                         {isFetchingMore && (
-                            <div className="py-6 flex justify-center">
-                                <Icons.Loader2 className="animate-spin text-gray-500" size={18} />
-                            </div>
+                            <div className="pt-2 flex flex-col gap-1.5"><RowBoxes count={2} className="h-[68px] rounded-[20px]" /></div>
                         )}
                     </>
                 ) : (

@@ -1,3 +1,5 @@
+import { revealRow } from '../../hooks/useTileReveal';
+import { RowBoxes } from '../shared/TileBoxes';
 import { SheetGrip } from '../shared/SheetGrip';
 import { avatarOr } from '../../utils/defaultAvatar';
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -11,6 +13,7 @@ import { getFeedDetails, getListPage, likeFeed, unlikeFeed } from '../../service
 import { describeFeed, feedServiceName, FeedRule, FeedSource } from '../../utils/feedRules';
 import { SharedFeed } from '../../utils/share';
 import { useStoreSetters } from '../../store/useAppStore';
+import { isDesktop } from '../../utils/desktop';
 
 /** The feed details drawer, design "H2" (owner 2026-12-07, `docs/history/design/feed-info/options-3.png`)
  *  with the flow of round 8 "B · M3" (`options-8.png`): header (photo, name, creator, ❤️ with its
@@ -264,7 +267,7 @@ const ListPane: React.FC<{ view: Extract<SubView, { kind: 'list' }>; onBack: () 
         {failed ? (
           <div className="py-10 flex flex-col items-center gap-3 text-[12.5px] text-gray-400">Couldn't load this list<button type="button" onClick={load} className="h-9 px-4 rounded-xl bg-white/10 text-white font-bold text-[12px]">Try again</button></div>
         ) : !page ? (
-          <div className="py-12 flex justify-center"><Icons.Loader2 size={20} className="animate-spin text-gray-500" /></div>
+          <><RowBoxes count={1} className="h-[74px] shrink-0 rounded-xl" /><RowBoxes count={6} className="h-[50px] shrink-0 rounded-xl" /></>
         ) : (
           <>
             <div className="rounded-xl bg-white/5 border border-white/5 p-3 flex items-center gap-3 shrink-0">
@@ -285,7 +288,7 @@ const ListPane: React.FC<{ view: Extract<SubView, { kind: 'list' }>; onBack: () 
                 onScroll={e => { const el = e.currentTarget; if (el.scrollHeight - el.scrollTop - el.clientHeight < 300) more(); }}
               >
                 {members.map(u => (
-                  <button key={u.id} type="button" data-feed-list-member onClick={() => onUserClick(u)} className="far-row w-full flex items-center gap-3 px-3 py-2 border-b border-white/5 last:border-0 text-left active:bg-white/5">
+                  <button key={u.id} ref={revealRow(`${view.uri}:${u.id}`)} type="button" data-feed-list-member onClick={() => onUserClick(u)} className="far-row w-full flex items-center gap-3 px-3 py-2 border-b border-white/5 last:border-0 text-left active:bg-white/5">
                     {u.avatarUrl ? <img src={u.avatarUrl} alt="" className="w-[34px] h-[34px] rounded-full object-cover shrink-0" /> : <div className="w-[34px] h-[34px] rounded-full bg-white/10 shrink-0" />}
                     <div className="min-w-0 flex-1">
                       <div className="text-[12.5px] font-bold text-white truncate">{u.displayName || u.handle}</div>
@@ -294,7 +297,7 @@ const ListPane: React.FC<{ view: Extract<SubView, { kind: 'list' }>; onBack: () 
                     <Icons.ChevronRight size={14} className="text-gray-600 shrink-0" />
                   </button>
                 ))}
-                {page.cursor && <div className="py-3 flex justify-center"><Icons.Loader2 size={16} className={`animate-spin text-gray-500 ${loadingMore ? '' : 'opacity-0'}`} /></div>}
+                {page.cursor && <RowBoxes count={2} className="h-[50px]" />}
               </div>
             )}
             {needle && !members.length && !page.cursor && <p className="text-[11.5px] text-gray-500 px-1">No account matches “{q}”</p>}
@@ -354,7 +357,7 @@ const FeedInfoModal: React.FC<FeedInfoModalProps> = ({ isOpen, onClose, feed, sa
   // (on a wrapper, so the drag's own transform is untouched): animating the height made every frame
   // lay the sheet out again and the views felt slow (owner 2026-12-07). Taller: the new height at
   // once, starting lower (its bottom below the screen). Shorter: the old height kept while it slides
-  // down, then the new one in the same frame.
+  // down, then the new one in the same frame. Phones only: on big screens it grows from its middle (useSheetResize).
   useEffect(() => {
     const el = drawerRef.current, wrap = sheetRef.current;
     if (!isRendered || !el || !wrap || typeof ResizeObserver === 'undefined' || typeof wrap.animate !== 'function') return;
@@ -364,7 +367,7 @@ const FeedInfoModal: React.FC<FeedInfoModalProps> = ({ isOpen, onClose, feed, sa
       if (busy) return;
       const to = el.offsetHeight, from = last;
       last = to;
-      if (!isAnimatingRef.current || Math.abs(to - from) < 2) return;
+      if (!isAnimatingRef.current || Math.abs(to - from) < 2 || isDesktop()) return;
       busy = true;
       const done = () => { busy = false; last = el.offsetHeight; };
       if (to > from) {

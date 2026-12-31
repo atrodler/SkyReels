@@ -566,7 +566,8 @@
 @keyframes tile-photo { from { opacity: 0; filter: blur(14px); transform: scale(1.12); } 45% { opacity: 1; } to { opacity: 1; filter: blur(0); transform: none; } }
 @keyframes tile-rest { from { opacity: 0; } to { opacity: var(--tile-rest, 1); } }
 .tile-box, [data-tile-state]::before { background-color: #34373d; opacity: 0.6; animation: tile-wave 2400ms ease-in-out var(--tile-wave, 0ms) infinite; }
-[data-tile-state] { isolation: isolate; background-color: #101113; }
+[data-tile-state] { isolation: isolate; }
+[data-tile-state]:not([data-reveal-row]) { background-color: #101113; }
 [data-tile-state]::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; }
 [data-tile-state='wait']:not([data-tile-on-screen])::before { animation: none; }
 [data-tile-state='wait'] > *, [data-tile-state='wait']::after { opacity: 0; }
@@ -578,9 +579,23 @@
 [data-tile-state='in'] > :first-child:not(.scale-110) { filter: blur(14px); }
 [data-tile-state='in'] > .scale-110:first-child { animation-name: tile-rest; } /* behind a warning: always blurred */
 [data-tile-state='in'] > :not(:first-child) { animation: tile-rest 450ms ease-out 300ms both; }
+/* Rows and cards (revealRow): a darker box, that goes as they come in; only their picture is blurred, the words just appear. */
+.row-box, [data-reveal-row][data-tile-state]::before { background-color: #24262b; }
+[data-reveal-row][data-tile-state] { position: relative; }
+[data-reveal-row][data-tile-state='in']::before { animation: row-box-out 450ms ease-out both; }
+[data-reveal-row][data-tile-state='in'] > :not(:first-child) { animation-delay: 80ms; }
+[data-reveal-row][data-tile-state='in'] > :first-child:not(img, [data-row-photo]) { animation: tile-rest 450ms ease-out both; filter: none; }
+[data-reveal-row][data-tile-state='in'] > :is(img, [data-row-photo]):first-child { filter: blur(8px); animation-name: row-photo; }
+@keyframes row-box-out { from { opacity: 0.6; } to { opacity: 0; } }
+@keyframes row-photo { from { opacity: 0; filter: blur(8px); transform: scale(1.1); } 45% { opacity: 1; } to { opacity: 1; filter: blur(0); transform: none; } }
+/* Rows in one box have no corners of their own: apart from each other while they wait, like the empty ones before them. */
+[data-reveal-row][data-tile-state]:not([class*='rounded'])::before { inset: 3px 4px; border-radius: 12px; }
+[data-comment][data-tile-state]::before { inset: 3px 0 !important; }
+/* A conversation's hidden buttons are under what slides over them: not seen through it meanwhile. */
+[data-convo-row][data-tile-state] > :first-child { animation: none !important; opacity: 0; }
 @media (prefers-reduced-motion: reduce) {
   .tile-box, [data-tile-state]::before { animation: none; }
-  [data-tile-state='in'] > :first-child:not(.scale-110) { animation-name: tile-rest; filter: none; }
+  [data-tile-state='in'][data-tile-state] > :first-child:not(.scale-110) { animation-name: tile-rest; filter: none; }
 }
 /* Hidden until the pointer is on the tile (above, big screens only). */
 .tile-shade, .tile-words { display: none; position: absolute; pointer-events: none; }
@@ -648,6 +663,8 @@
   .sheet-place:not([data-side-panel]) .sheet:not([data-composer]) { background-color: rgb(10 10 10 / 0.7); border-color: rgb(255 255 255 / 0.1); box-shadow: 0 -10px 40px rgb(0 0 0 / 0.6); backdrop-filter: none; }
   .sheet-place:not([data-side-panel]) .sheet[data-composer] { transition-property: transform, opacity, height; }
   .sheet-place:not([data-side-panel]) .sheet.translate-y-full { transform: translateY(16px) scale(0.97); opacity: 0; pointer-events: none; }
+  /* What comes in from its own height below on a phone (a settings group, Discover's bands, My feeds' buttons) only appears. */
+  .animate-slide-up:not([class*='desk:animate']) { animation-name: desk-full; }
   .sheet-grip.absolute { display: none; }
   .sheet-grip:not(.absolute) { visibility: hidden; height: 14px; margin: 0; padding: 0; }
   /* A drawer from the bottom keeps its glass, as on a phone (owner 2026-12-26: without it My feeds was see-through). */
