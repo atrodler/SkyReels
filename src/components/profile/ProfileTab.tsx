@@ -14,6 +14,8 @@ import { useBackState } from '../../hooks/useBackState';
 import { SegmentTabs } from '../shared/SegmentTabs';
 import { PageColumn, useDesktop } from '../../utils/desktop';
 import PostGlow from '../desktop/PostGlow';
+import { SocialPill } from '../feed/SocialPill';
+import { mapProfileToUser, type RawProfile } from '../../services/mappers';
 import { BackToTop } from '../desktop/BackToTop';
 import { OnPage, OpenAtSideButton } from '../app/PagePlace';
 import ProfileTabsBar from './ProfileTabsBar';
@@ -528,6 +530,9 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
 
     // A hook: before the early return for an open post.
     const profileLinks = useProfileLinks(fullProfile?.profileLinks ? { ...user, profileLinks: fullProfile.profileLinks } : user);
+    // Who of the people I follow follows them (comes with the profile), also when I already follow them (owner 2026-12-31).
+    const known = fullProfile?.viewer?.knownFollowers;
+    const followedBy = !isCurrentUser && !hidden && !accountGone && known && known.count > 0 && known.followers?.length ? known : null;
     const glow = useGlow(accountGone ? { ...user, avatarUrl: DEFAULT_AVATAR } : fullProfile ? { ...user, avatarUrl: fullProfile.avatarUrl || user.avatarUrl } : user, !hidden);
     const accent = useProfileAccent(user);
     // A big screen shows the cover itself behind the header (owner 2026-12-25), also as a column (2026-12-27); not one
@@ -687,7 +692,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
                 {/* The glow starts at the screen's top, behind the bar (this layer starts under it). */}
                 {banner ? <ProfileBanner url={banner} onUnusable={dropCover} isLow={!desktop} /> : <ProfileGlow glow={glow} top="calc(-52px - var(--sat))" height={glowHeight} />}
                 {/* Same layout as the profile card (UserCardModal), so opening it from there is seamless. */}
-                <div ref={summaryRef} className="relative z-10 px-[25px] pt-2 pb-6 desk:pt-0 desk:-mt-7 desk:pb-4">
+                <div ref={summaryRef} className={`relative z-10 px-[25px] pt-2 desk:pt-0 desk:-mt-7 ${followedBy ? 'pb-3' : 'pb-6 desk:pb-4'}`}>
                     {status?.kind === 'suspended' && (
                         <div aria-hidden className="absolute top-[calc(-52px-var(--sat))] inset-x-0 h-[320px] pointer-events-none" style={{ background: 'radial-gradient(120% 80% at 10% 0%, rgba(220,38,38,0.35), transparent 70%)' }} />
                     )}
@@ -746,6 +751,10 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
                         </>}
                     >
                         {status?.kind === 'muted' && <MutedStrip status={status} user={fullProfile ? { ...user, ...fullProfile } : user} onOpenList={onListInfo} />}
+                        {followedBy && (
+                            <SocialPill interactive place={desktop && banner ? 'cover' : 'profile'} onOpen={() => onOpenFollows?.('followers', user)}
+                                social={{ kind: 'followed', people: followedBy.followers.map((f) => mapProfileToUser(f as RawProfile)), count: followedBy.count }} />
+                        )}
                     </ProfileSummary>
                 </div>
 

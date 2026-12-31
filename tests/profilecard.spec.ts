@@ -232,3 +232,43 @@ test('the post waits while the card is open, also after closing what was opened 
     await expect(post).toHaveAttribute('data-paused', 'true');
   }
 });
+
+// Owner 2026-12-31 (docs/design/profile/followed-by.png, "1"): the post's social pill, under the bio.
+for (const [name, viewer] of [['someone I do not follow', KNOWN], ['someone I already follow', { ...KNOWN, ...FOLLOWED }]] as const) {
+  test(`the full profile of ${name} says who of the people I follow follows them, under the bio; a tap opens their Followers`, async ({ page }) => {
+    await openCard(page, { profile: { viewer, followersCount: 8902 } });
+    await card(page).locator('[data-profile-avatar]').click();
+    const pill = page.locator('[data-social-pill="followed"]').filter({ visible: true }).last();
+    await expect(pill).toHaveText('Followed by Lucia, Mateo and 12 others you follow');
+    await expect(card(page)).toHaveCount(0);
+    await page.waitForTimeout(500);
+    const box = async (s: string) => (await page.locator(s).filter({ visible: true }).last().boundingBox())!;
+    const bio = await box('[data-profile-bio]'), it = (await pill.boundingBox())!, tile = await box('[data-profile-tile]:first-child');
+    expect(it.y - bio.y - bio.height).toBeGreaterThan(4);
+    expect(it.y - bio.y - bio.height).toBeLessThan(12);
+    expect(tile.y - it.y - it.height).toBeLessThan(20);
+    await pill.click();
+    await expect(page.getByRole('dialog', { name: 'Followers' }).getByRole('heading', { name: 'Followers' })).toBeInViewport();
+  });
+}
+
+test('on a big screen the pill is under the bio too, on a dark tint over the cover', async ({ page }) => {
+  await page.setViewportSize({ width: 1360, height: 720 });
+  await openCard(page, { profile: { viewer: KNOWN, followersCount: 8902 } });
+  await card(page).locator('[data-profile-avatar]').click();
+  const pill = page.locator('.profile-glass [data-social-pill="followed"]');
+  await expect(pill).toHaveCSS('background-color', 'rgba(0, 0, 0, 0.35)');
+  await page.waitForTimeout(600);
+  const bio = (await page.locator('.profile-glass [data-profile-bio]').boundingBox())!, it = (await pill.boundingBox())!;
+  expect(it.y - bio.y - bio.height).toBeLessThan(12);
+  expect(Math.abs(it.x - bio.x)).toBeLessThan(3);
+});
+
+test('the full profile without anyone I follow among their followers has no pill', async ({ page }) => {
+  await openCard(page);
+  await card(page).locator('[data-profile-avatar]').click();
+  await expect(card(page)).toHaveCount(0);
+  await expect(page.locator('[data-profile-tile]').filter({ visible: true }).first()).toBeInViewport();
+  await expect(page.locator('[data-profile-bio]').filter({ visible: true }).last()).toBeInViewport();
+  await expect(page.locator('[data-social-pill="followed"]')).toHaveCount(0);
+});

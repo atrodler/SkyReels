@@ -15,15 +15,15 @@ const namesLine = (people: User[], count: number) => {
 };
 
 /** Under a post: who of my follows liked it → who of my follows follow its author → the author's followers. A tap
- *  opens those people (or the Followers drawer). */
-export const SocialPill: React.FC<{ social: PostSocial; interactive: boolean; onOpen: () => void }> = ({ social, interactive, onOpen }) => {
+ *  opens those people (or the Followers drawer). Under a profile's bio too (`place`), over its cover on a dark tint. */
+export const SocialPill: React.FC<{ social: PostSocial; interactive: boolean; onOpen: () => void; place?: 'profile' | 'cover' }> = ({ social, interactive, onOpen, place }) => {
     const faces = social.kind === 'followers' ? [] : social.people.slice(0, 3);
     return (
         <button
             type="button"
             data-social-pill={social.kind}
             onClick={(e) => { e.stopPropagation(); onOpen(); }}
-            className={`mt-2 inline-flex min-w-0 max-w-full items-center gap-1.5 h-[22px] ${faces.length ? 'pl-1' : 'pl-2'} pr-2.5 rounded-full bg-white/5 backdrop-blur-md border border-white/5 text-[10px] font-medium text-white active:scale-95 transition-transform ${interactive ? 'pointer-events-auto' : 'pointer-events-none'}`}
+            className={`${place ? '-mt-0.5 self-start' : 'mt-2'} inline-flex min-w-0 max-w-full items-center gap-1.5 h-[22px] ${faces.length ? 'pl-1' : 'pl-2'} pr-2.5 rounded-full ${place === 'cover' ? 'bg-black/35 border-white/15' : 'bg-white/5 border-white/5'} backdrop-blur-md border text-[10px] font-medium text-white active:scale-95 transition-transform ${interactive ? 'pointer-events-auto' : 'pointer-events-none'}`}
         >
             {faces.length > 0 ? (
                 <span className="flex -space-x-1.5 shrink-0">
