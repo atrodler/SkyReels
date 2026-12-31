@@ -58,7 +58,7 @@ Fourth round (owner 2026-12-26):
 31. **No full-screen button on the post**: F, the ⋯ menu or holding the post.
 32. **Every drawer from the bottom keeps its glass blur** (`rounded-t-[…]` + `backdrop-blur`): without it My feeds was see-through.
 33. **A scrolled profile has a round button at its bottom right** that goes back to the top; since 2026-12-30 (owner) Explore, Feeds, Trends, People and the search results too (`components/desktop/BackToTop.tsx`). In a page under 900 px it goes above the pill at the bottom.
-34. **Discover → Feeds: the Featured / Popular bands** touch the header, go from edge to edge and stay under the header while scrolling.
+34. **Discover → Feeds: Featured / Popular** are titles in the open that the header says small once they are under it (owner 2026-12-31, the same on phones: `explore-feeds.md`; bands before).
 35. **A post opened from the Library goes on through that same tab**, in its order (`src/utils/openedList.ts`): Saved and Likes with the filter chosen, reading more near the end; History from the entry opened, both ways, in the order it had then.
 36. **Every thumbnail has a thin border** (profiles, Explore, Library), dark enough to only make it stand out (white 7 % since 2026-12-31, 13 % before). **Under the pointer** (owner 2026-12-31, `docs/design/explore-feeds/thumbnails-frame-hover.html`, "1" + "D"; before, a lighter line and a shadow inside on every edge): a shade rises from the bottom only, with what the post says (up to 3 lines, above the likes; `TileWords.tsx`), in every grid, Search's gallery too. Nothing to say, or a paper card that says it already: only the shade, and what the card has at its bottom turns white (owner 2026-12-31; before, only a lighter line). Behind a warning: only a lighter line (26 %). **Never while the tile is loading** (`data-tile-state`, `data-tile-late`), nor does its video start.
 
@@ -78,7 +78,7 @@ Sixth round (owner 2026-12-27):
 45. **A wide post is in the middle of the page**, a tall one starts right under the feed pill; and it uses the width: at its left only the room of the ‹ of a carousel or thread (46 px). (For a few hours every post started under the pill: on a wide one it looked forced.)
 46. **The box changes shape together with the slide** of a thread or carousel, not after it (`STAGE_MOVE_MS`, 340 ms).
 47. **Full screen and a resized window keep the post**: `useSwipePager` puts the feed back on it before it is painted.
-48. **Discover's bands (Featured, Popular, Trending Topics)** leave no gap with the header, also while one pushes the other, and are frosted glass like the header (owner 2026-12-28; solid before: "muy oscuro"): a 15 % tint and a 20 px blur, so nothing under them can be read. Search's results are see-through too. **The headers are the phone's** (owner 2026-12-30: "replicar en desktop los estilos de headers y sus transparencias"): a scrolled profile, the conversations once scrolled (with the blue glow behind the inboxes before) and an open chat have the 40 % glass (`data-bar-glass`) ending in a straight lit edge (`data-bar-edge`; the profile's had 24 px round corners before); Explore has no strip at its top, the same edge once scrolled. Their buttons and pills are 60 % black (`data-bar-controls`), not the nearly solid black of what floats over photos. No glow of Explore's colours (not asked for). **The search gallery** has as many columns as fit.
+48. **Discover's band (Trending Topics; Feeds had two until 2026-12-31)** leaves no gap with the header and is frosted glass like the header (owner 2026-12-28; solid before: "muy oscuro"): a 15 % tint and a 20 px blur, so nothing under them can be read. Search's results are see-through too. **The headers are the phone's** (owner 2026-12-30: "replicar en desktop los estilos de headers y sus transparencias"): a scrolled profile, the conversations once scrolled (with the blue glow behind the inboxes before) and an open chat have the 40 % glass (`data-bar-glass`) ending in a straight lit edge (`data-bar-edge`; the profile's had 24 px round corners before); Explore has no strip at its top, the same edge once scrolled. Their buttons and pills are 60 % black (`data-bar-controls`), not the nearly solid black of what floats over photos. No glow of Explore's colours (not asked for). **The search gallery** has as many columns as fit.
 
 49. **A grid with empty room under it asks for more by itself** (search, Explore, Feeds; `useFillPage`): on a wide window a whole page of results fits, with nothing to scroll. Each page is asked for once; a failed one waits for a scroll.
 50. **The emoji drawer is light**: rows out of sight not drawn, two categories first and the rest right after it opens (`EmojiGrid`, `[data-emoji-drawer]` in `src/index.css`). Its look on phones is untouched.
@@ -218,7 +218,7 @@ The owner: "cualquier elemento (excepto menú principal y posts)" can be a colum
 - a scrolled profile has a button back to its top
 - Explore, Feeds, Trends, People and the search results have the button back to the top; in a narrow page it does not cover the pill
 - a username pill stands out the same: glass over a post, a cover and in comments, a bit lighter than a dark page
-- Discover → Feeds: the bands go from edge to edge, touch the header and stay under it
+- Discover → Feeds: the titles go up with the page and the header says small which part is on screen, with no arrows
 - My feeds keeps its glass; every thumbnail has its border, and what the post says comes up under the pointer
 - Shift + ? lists the shortcuts; the keys open what they say, not while writing
 - adding an account: the sign-in has the whole window, only an X; it goes back to where it was
@@ -229,7 +229,7 @@ The owner: "cualquier elemento (excepto menú principal y posts)" can be a colum
 - in a thread the box changes shape together with the slide, and the words keep their size
 - Settings: side button at the left, name in the middle, X at the right; as a column it stays after an action
 - the Library keeps its tabs in the middle, whichever is chosen
-- Discover: nothing shows between the header and the bands while scrolling, in Feeds and in Trends; both are frosted glass
+- Discover: nothing shows between the header and the band of Trends while scrolling; both are frosted glass
 - Search is as see-through as Explore, and what is behind it is hidden
 - a profile that scrolls: its bar is the phone's frosted glass, with a straight lit edge
 - Explore has no header strip at its top, and the phone's glass with its lit edge once scrolled
@@ -317,7 +317,7 @@ The owner: "cualquier elemento (excepto menú principal y posts)" can be a colum
 - the emoji drawer: its header and names are glass, and the names touch the header while scrolling
 - Settings: what scrolls ends round, with a margin
 - the menu: the line of a group goes on after its name, to the same margin, at the middle of the name
-- Feeds as a column: its bands touch the header, also while one pushes the other
+- Feeds as a column: the header says small which part is on screen, inside the column
 
 **`smoothdesk.spec.ts`**
 

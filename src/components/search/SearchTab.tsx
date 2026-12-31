@@ -94,23 +94,34 @@ interface SearchTabProps {
 /** Waits before Explore's first page is asked again when it came back empty. */
 const EXPLORE_EMPTY_RETRY_MS = [1200, 2500, 5000];
 
-/** A band of Discover → Feeds: its name, how many, and folding it. */
-const SectionHeader: React.FC<{ title: string; accent: string; count: number; isCollapsed: boolean; onToggle: () => void }> = ({ title, accent, count, isCollapsed, onToggle }) => (
-    <div
-        data-section-header
-        onClick={(e) => { e.stopPropagation(); onToggle(); }}
-        className="sticky top-[calc(51px+var(--sat))] z-[40] bg-[#050505]/80 backdrop-blur-2xl border-b border-white/5 py-2.5 px-5 flex items-center justify-between transition-all duration-300 cursor-pointer active:bg-[#111]/80"
-    >
-        <div className="flex items-center gap-3">
-            <div className={`w-1 h-3.5 rounded-full ${accent}`} />
-            <h3 className="text-[11px] font-black text-white uppercase tracking-[0.15em] drop-shadow-sm">{title}</h3>
-            <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-md bg-white/10 text-gray-300 font-mono tracking-tight">{count}</span>
-        </div>
-        <div className="flex items-center gap-1.5">
-            <button className="w-7 h-7 flex items-center justify-center rounded-lg bg-white/5 hover:bg-white/10 text-gray-400 hover:text-white transition-all border border-white/5">
-                {isCollapsed ? <Icons.ChevronDown size={14} /> : <Icons.ChevronUp size={14} />}
-            </button>
-        </div>
+/** The two parts of Discover → Feeds: their name in the open, which goes up with the page; once under the header, the
+ *  header's own glass grows and says it small (FeedsNow; owner 2026-12-31, docs/history/design/feeds/options-5.png, "4"). */
+const FEED_SECTIONS = {
+    featured: { title: 'Featured', accent: 'bg-cyan-400 shadow-[0_0_10px_rgba(34,211,238,0.5)]' },
+    popular: { title: 'Popular', accent: 'bg-fuchsia-500 shadow-[0_0_10px_rgba(217,70,239,0.5)]' },
+};
+/** How much the header grows to say it: --feeds-now in src/index.css. */
+const FEEDS_NOW_HEIGHT = 28;
+type FeedSection = keyof typeof FEED_SECTIONS;
+
+const SectionTitle: React.FC<{ id: FeedSection; count: number }> = ({ id, count }) => (
+    <div data-section-title={id} className="flex items-center gap-2.5 px-[18px] desk:px-5 pt-5 pb-1.5">
+        <div className={`w-1 h-[19px] rounded-full ${FEED_SECTIONS[id].accent}`} />
+        <h2 className="text-[21px] leading-7 font-extrabold tracking-tight text-white">{FEED_SECTIONS[id].title}</h2>
+        <span className="text-[15px] font-semibold text-gray-400 mt-1">{count}</span>
+    </div>
+);
+
+/** The part being looked at, small, at the bottom of the header. Which one: `data-feeds-now` on the header (markFeedsNow). */
+const FeedsNow: React.FC<{ counts: Record<FeedSection, number> }> = ({ counts }) => (
+    <div aria-hidden data-feeds-strip>
+        {(Object.keys(FEED_SECTIONS) as FeedSection[]).map((id) => (
+            <div key={id} data-feeds-name={id} className="flex items-center gap-2.5 px-[18px] desk:px-5">
+                <div className={`w-1 h-3 rounded-full ${FEED_SECTIONS[id].accent}`} />
+                <span className="text-[13px] font-bold text-white">{FEED_SECTIONS[id].title}</span>
+                <span className="text-[12px] font-semibold text-gray-400">{counts[id]}</span>
+            </div>
+        ))}
     </div>
 );
 
@@ -162,7 +173,6 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
     const [realProtocolTrends, setRealProtocolTrends] = useState<TrendItem[]>([]);
     const [isFetchingTrends, setIsFetchingTrends] = useState(false);
 
-    const [sectionVisibility, setSectionVisibility] = useState({ featured: true, popular: true });
 
     const [discoverFeeds, setDiscoverFeeds] = useState<FeedCardData[]>([]);
     const [discoverFeedsCursor, setDiscoverFeedsCursor] = useState<string | undefined>(undefined);
@@ -770,8 +780,23 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
     const feedsLoading = isTopicFeeds && !topicFeeds && !topicFeedsError;
     const showFeedsError = isTopicFeeds ? topicFeedsError && !topicFeeds : !!feedsError && discoverFeeds.length <= 3;
 
+    /** Tells the header which part's title has gone under it (by hand: the page is not drawn again while it scrolls). */
+    const markFeedsNow = useCallback(() => {
+        const bar = exploreBarRef.current, pane = feedsScrollRef.current;
+        if (!bar || !pane) return;
+        const header = bar.parentElement!.getBoundingClientRect().bottom; // As it is at rest: the glass grows out of it.
+        let now = '';
+        pane.querySelectorAll<HTMLElement>('[data-section-title]').forEach((title) => {
+            // The first one leaves under the header; the next ones, under the header with the small name.
+            if (title.getBoundingClientRect().bottom < header + (now ? FEEDS_NOW_HEIGHT + 8 : 8)) now = title.dataset.sectionTitle!;
+        });
+        if ((bar.dataset.feedsNow || '') !== now) bar.dataset.feedsNow = now;
+    }, []);
+    useEffect(markFeedsNow, [markFeedsNow, activeTab, feedsTopic, feedsLoading, popularFeeds.length]);
+
     const onFeedsScroll = (e: React.UIEvent<HTMLDivElement>) => {
         const { scrollTop, scrollHeight, clientHeight } = e.currentTarget;
+        markFeedsNow();
         if (scrollHeight - scrollTop - clientHeight < 600) {
             handleLoadMoreFeeds();
         }
@@ -841,7 +866,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
         load: () => handleLoadMoreSearchResults(searchMore),
     });
     useFillPage(feedsScrollRef, {
-        next: isOnScreen && !isSearchMode && activeTab === 'FEEDS' && sectionVisibility.popular && !isLoadingMoreFeeds && moreFeedsCursor ? `${feedsTopic}|${moreFeedsCursor}` : undefined,
+        next: isOnScreen && !isSearchMode && activeTab === 'FEEDS' && !isLoadingMoreFeeds && moreFeedsCursor ? `${feedsTopic}|${moreFeedsCursor}` : undefined,
         count: popularFeeds.length,
         load: handleLoadMoreFeeds,
     });
@@ -881,11 +906,14 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
             <div data-bar-controls className={`absolute top-0 left-0 right-0 z-[60] h-[calc(52px+var(--sat))] flex items-start pt-[calc(7px+var(--sat))] justify-center pointer-events-none px-[57px] desk:px-4 desk:gap-3 transition-opacity duration-300 ${isFullScreen ? 'opacity-0' : 'opacity-100'}`}>
                 {/* Glass like the full profile's header: the page scrolls under it (owner 2026-12-09); the
                     panes' scroll-padding keeps what is scrolled into view below it and their sticky headers. */}
-                {/* A lit edge and a soft shadow (`data-bar-edge`), but not on Feeds and Trends, whose bands touch it; on Explore it
+                {/* A lit edge and a soft shadow (`data-bar-edge`), but not on Trends, whose band touches it; on Explore it
                     comes in once the page is scrolled (owner 2026-12-29). `data-at-top` is changed by hand (onExploreScroll). */}
                 <div className="absolute inset-0 pointer-events-auto" />
                 <div aria-hidden data-clock-shade />
-                <div ref={exploreBarRef} data-explore-header data-at-top="" data-see-through={isGlowShown || undefined} data-bar-edge={isSearchMode || activeTab === 'EXPLORE' || activeTab === 'PEOPLE' ? 'on' : 'none'} className="absolute inset-0 bg-[#0a0a0a]/60 backdrop-blur-xl border-b border-white/5 pointer-events-none" />
+                <div ref={exploreBarRef} data-explore-header data-at-top="" data-see-through={isGlowShown || undefined} data-feeds={(activeTab === 'FEEDS' && !isSearchMode) || undefined} data-bar-edge={isSearchMode || activeTab !== 'TRENDS' ? 'on' : 'none'} className="absolute inset-0 border-b border-white/5 pointer-events-none">
+                    <div data-bar-blur />
+                    {activeTab === 'FEEDS' && !isSearchMode && <FeedsNow counts={{ featured: featuredFeeds.length, popular: popularFeeds.length }} />}
+                </div>
                 {desktop && (
                     <div className="pointer-events-auto relative z-10 flex-shrink-0">
                         <SegmentTabs label="Discover" active={isSearchMode ? '' : activeTab} onChange={(id) => { if (isSearchMode) closeSearch(); if (!isSearchMode || id !== activeTab) handleTabClick(id as SubTab); }}
@@ -1063,8 +1091,8 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                             {feedsLoading ? (
                                 <div className="pt-24 flex justify-center"><Icons.Loader2 className="animate-spin text-blue-500" size={22} /></div>
                             ) : (<>
-                            <div className="animate-slide-up"><SectionHeader title="Featured" accent="bg-cyan-400 shadow-[0_0_10px_rgba(34,211,238,0.5)]" count={featuredFeeds.length} isCollapsed={!sectionVisibility.featured} onToggle={() => setSectionVisibility(prev => ({ ...prev, featured: !prev.featured }))} />{sectionVisibility.featured && <div className="space-y-1.5 mt-2 transition-all duration-300 px-3 desk:px-4 desk:grid desk:grid-cols-[repeat(auto-fill,minmax(340px,1fr))] desk:gap-2 desk:space-y-0 pb-2 desk:pb-3 col:pb-3">{featuredFeeds.map(f => <FeedCard key={f.id} feed={f} isAdded={isFeedSaved(f.uri)} onClick={() => onFeedClick?.(f)} onInfo={onFeedInfo} onToggleSave={onToggleSave} />)}</div>}</div>
-                            <div className="animate-slide-up" style={{ animationDelay: '0.1s' }}><SectionHeader title="Popular" accent="bg-fuchsia-500 shadow-[0_0_10px_rgba(217,70,239,0.5)]" count={popularFeeds.length} isCollapsed={!sectionVisibility.popular} onToggle={() => setSectionVisibility(prev => ({ ...prev, popular: !prev.popular }))} />{sectionVisibility.popular && <div className="space-y-1.5 mt-2 transition-all duration-300 px-3 desk:px-4 desk:grid desk:grid-cols-[repeat(auto-fill,minmax(340px,1fr))] desk:gap-2 desk:space-y-0">{popularFeeds.map(f => <FeedCard key={f.id} feed={f} isAdded={isFeedSaved(f.uri)} onClick={() => onFeedClick?.(f)} onInfo={onFeedInfo} onToggleSave={onToggleSave} />)}{moreFeedsCursor && <div className="py-8 flex justify-center"><Icons.Loader2 className={`animate-spin text-blue-500 ${isLoadingMoreFeeds ? 'opacity-100' : 'opacity-0'}`} size={20} /></div>}</div>}</div>
+                            <div className="animate-slide-up"><SectionTitle id="featured" count={featuredFeeds.length} /><div className="space-y-1.5 mt-2 transition-all duration-300 px-3 desk:px-4 desk:grid desk:grid-cols-[repeat(auto-fill,minmax(340px,1fr))] desk:gap-2 desk:space-y-0 pb-2 desk:pb-3 col:pb-3">{featuredFeeds.map(f => <FeedCard key={f.id} feed={f} isAdded={isFeedSaved(f.uri)} onClick={() => onFeedClick?.(f)} onInfo={onFeedInfo} onToggleSave={onToggleSave} />)}</div></div>
+                            <div className="animate-slide-up" style={{ animationDelay: '0.1s' }}><SectionTitle id="popular" count={popularFeeds.length} /><div className="space-y-1.5 mt-2 transition-all duration-300 px-3 desk:px-4 desk:grid desk:grid-cols-[repeat(auto-fill,minmax(340px,1fr))] desk:gap-2 desk:space-y-0">{popularFeeds.map(f => <FeedCard key={f.id} feed={f} isAdded={isFeedSaved(f.uri)} onClick={() => onFeedClick?.(f)} onInfo={onFeedInfo} onToggleSave={onToggleSave} />)}{moreFeedsCursor && <div className="py-8 flex justify-center"><Icons.Loader2 className={`animate-spin text-blue-500 ${isLoadingMoreFeeds ? 'opacity-100' : 'opacity-0'}`} size={20} /></div>}</div></div>
                             </>)}
                         </div>
                     )}

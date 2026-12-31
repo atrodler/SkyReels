@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Locator, type Page } from '@playwright/test';
 import { mockBluesky } from './mockBluesky';
 
 // Explore (design V3, docs/history/design/explore/options-3.png): photos and videos mixed
@@ -15,6 +15,8 @@ const feedsAsked = (page: Page) => {
   });
   return uris;
 };
+/** The header's blur is a piece of its own (see [data-bar-blur] in src/index.css). */
+const blurOf = (header: Locator, what: 'backdropFilter' | 'opacity' = 'backdropFilter') => header.locator('[data-bar-blur]').evaluate((el, w) => getComputedStyle(el, '::before')[w], what);
 const openExplore = async (page: Page, options = {}) => {
   await mockBluesky(page, options);
   const asked = feedsAsked(page);
@@ -111,11 +113,13 @@ test('the first photos glow behind the header, and the content starts below it',
 test("Explore's header has no glass until the page is scrolled; then it is the same as in the other tabs", async ({ page }) => {
   await openExplore(page);
   const header = page.locator('[data-explore-header]');
-  const look = () => header.evaluate((el) => { const s = getComputedStyle(el); return [s.opacity, s.backgroundColor, s.backdropFilter]; });
-  await expect(header).toHaveCSS('opacity', '0');
+  const look = () => header.evaluate((el) => { const s = getComputedStyle(el), blur = getComputedStyle(el.querySelector('[data-bar-blur]')!, '::before'); return [blur.opacity, s.backgroundColor, blur.backdropFilter]; });
+  await expect.poll(() => blurOf(header, 'opacity')).toBe('0');
+  await expect(header).toHaveCSS('box-shadow', 'none');
   const scroll = (y: number) => page.locator('[data-explore-grid]').evaluate((el, top) => { (el as HTMLElement).style.paddingBottom = '1500px'; el.parentElement!.scrollTop = top; }, y);
   await scroll(120);
-  await expect(header).toHaveCSS('opacity', '1');
+  await expect.poll(() => blurOf(header, 'opacity')).toBe('1');
+  await page.waitForTimeout(400);
   const explore = await look();
   expect(explore[2]).toContain('blur');
   await page.locator('div[class*="z-[60]"] button').nth(1).click();
@@ -123,7 +127,8 @@ test("Explore's header has no glass until the page is scrolled; then it is the s
   expect(await look()).toEqual(explore);
   await page.locator('div[class*="z-[60]"] button').nth(0).click();
   await scroll(0);
-  await expect(header).toHaveCSS('opacity', '0');
+  await expect.poll(() => blurOf(header, 'opacity')).toBe('0');
+  await expect(header).toHaveCSS('box-shadow', 'none');
 });
 
 test("a tile's feed label opens that feed's details", async ({ page }) => {
@@ -400,35 +405,31 @@ test('Explore tiles: feed name top left, likes bottom left, a carousel\'s count 
 });
 
 
-test('on a phone the header and the bands of Feeds are frosted glass, from edge to edge', async ({ page }) => {
-  await mockBluesky(page);
-  await page.goto('/');
-  await expect(page.getByText('A portrait photo with a caption').first()).toBeVisible();
-  await page.locator('div[class*="z-[66]"] button').nth(1).click();
-  const header = page.locator('[data-explore-header]'), band = page.locator('[data-section-header]').first();
+test('on a phone the header of Feeds is frosted glass, from edge to edge', async ({ page }) => {
+  await openExplore(page);
+  const header = page.locator('[data-explore-header]');
   await header.locator('..').getByRole('button', { name: 'feeds' }).click();
-  await expect(band).toBeVisible();
-  await page.waitForTimeout(800);
-  for (const strip of [header, band]) {
-    await expect(strip).toHaveCSS('background-color', 'rgba(10, 12, 14, 0.15)');
-    await expect(strip).toHaveCSS('backdrop-filter', 'blur(20px)');
-  }
-  const box = (await band.boundingBox())!;
+  await expect(page.locator('[data-section-title]')).toHaveCount(2);
+  await expect(header).toHaveCSS('background-color', 'rgba(10, 12, 14, 0.15)');
+  expect(await blurOf(header)).toBe('blur(20px)');
+  const box = (await header.boundingBox())!;
   expect([box.x, box.width]).toEqual([0, page.viewportSize()!.width]);
-  expect(box.y).toBeLessThanOrEqual(52);
 });
 
 // Owner 2026-12-29, phones: the glass ends in a straight line that stands out a little (a lit edge, a soft shadow).
-// Feeds and Trends have a band that touches the header, so theirs has none.
-test('on a phone the header ends in a straight lit edge in Explore, People and Search, not over the bands of Feeds and Trends', async ({ page }) => {
+// Trends has a band that touches the header, so its has none.
+test('on a phone the header ends in a straight lit edge in Explore, Feeds, People and Search, not over the band of Trends', async ({ page }) => {
   await openExplore(page);
   const header = page.locator('[data-explore-header]');
   const tab = (name: string) => header.locator('..').getByRole('button', { name, exact: true });
   const hasEdge = () => header.evaluate((el) => getComputedStyle(el).boxShadow.includes('inset'));
-  expect((await header.boundingBox())!.height).toBe(52);
+  const box = (await header.boundingBox())!;
+  expect(box.y + box.height).toBe(52);
   await expect(header).toHaveCSS('border-bottom-left-radius', '0px');
+  // Explore: once scrolled.
+  await page.locator('[data-explore-grid]').evaluate((el) => { (el as HTMLElement).style.paddingBottom = '1500px'; el.parentElement!.scrollTop = 120; });
   await expect.poll(hasEdge).toBe(true);
-  for (const [name, edge] of [['feeds', false], ['trends', false], ['people', true]] as const) {
+  for (const [name, edge] of [['feeds', true], ['trends', false], ['people', true]] as const) {
     await tab(name).click();
     await expect.poll(hasEdge, name).toBe(edge);
   }

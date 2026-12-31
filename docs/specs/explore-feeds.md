@@ -19,6 +19,8 @@ Design "A" (owner 2026-12-08, `docs/history/design/trends/options-1.png`): the o
 
 **Measured once (owner 2026-12-30):** every number of the card is read once each time Trends comes on screen, and again when it is refreshed (pull down, or the dock's button at the top); then nothing moves and nothing is asked. For "now", `measureNow` listens to the live stream for 3 s and closes it (~1 MB; it used to stay open, ~24 MB a minute, and the latency was asked every 10 s). With the app out of sight it stops and starts again when it is back. The green dot beats and the badge says LIVE only while measuring; then the badge is the time it was measured (`[data-network-time]`). On coming back the last numbers stay until the new ones are ready.
 
+**Feeds: titles in the open (owner 2026-12-31, `docs/history/design/feeds/options-5.png` "4", phones and big screens):** the bands looked dated. **Featured** and **Popular** are large titles (21 px) with their colour tick and count, no box, that go up with the page; **no arrow: they don't fold**. Once a title is under the header, the header's own glass comes down 28 px and says it small, one single piece with one edge (`FeedsNow`, `[data-feeds-now]` on the header, set by hand in `markFeedsNow` while scrolling so the page isn't drawn again); the next title replaces it. A card says **likes**, which is what the number is ("subs" before). **The header's blur** (`[data-bar-blur]`) goes on 40 px below the header and is cut there: on screens with small points Chrome fades a blur out near its edge and the words under the last ~25 px were read. What follows is from before where it speaks of Feeds' bands.
+
 **Frosted headers, phones too (owner 2026-12-28, as on big screens):** the header, Feeds' Featured / Popular bands and Trending Topics are one glass, a 15 % dark tint with a 20 px blur (one rule in `src/index.css`; it wins over their own classes), and the bands go from edge to edge and touch the header. On phones it ends in a straight line that stands out a little (a thin lit edge and a soft shadow, `[data-bar-edge]`) in Explore, People and Search, and plain on Feeds and Trends, where a band touches it; **on Explore there is no glass at the top of the page**, only the glow: it comes in with the scroll (`data-at-top`, changed by hand in `onExploreScroll`) (owner 2026-12-29). Big screens keep the header as it was. What follows is how it was made before. **Header glass on Feeds, Trends and Search (owner 2026-12-09):** the header is glass like the full profile's (`bg-[#0a0a0a]/60 backdrop-blur-xl`, `[data-explore-header]`) and every page scrolls under it: the Feeds pane, the Trends pane and the Search panel start at the top with 52 px of room inside (Feeds `pt-[60px]` on its content, not on the scroller, or its sticky Featured / Popular headers would stop at 104 px instead of 52 px; Search's history, suggestions and results `pt-[52px]` / `pt-[62px]`). Their `scroll-padding-top` keeps what is scrolled into view below the header and the sticky headers. Pull to refresh starts under the header on every section (`top 0`, pill from 56 px).
 
 ## People (`src/components/search/ExplorePeople.tsx`)
@@ -87,14 +89,14 @@ Mockup `docs/design/explore-feeds/thumbnails-loading.html`, the owner's mix: the
 What the automated tests check for this part of the app, one line per test (`tests/<name>.spec.ts` in the `testing` branch). Each line is a behaviour that must keep working: a change that breaks one is a regression, not a new design. When a behaviour changes on purpose, change its test and this list together.
 
 **`explore.spec.ts`**
-- On a phone the header ends in a straight lit edge in Explore, People and Search, not over the bands of Feeds and Trends
+- On a phone the header ends in a straight lit edge in Explore, Feeds, People and Search, not over the band of Trends
 
 - Mix reads feeds from every topic; a topic reads only its own; the choice is remembered
 - The topics list pins topics to the bar and chooses what Mix reads; back closes it
 - Only as many topics as fit can be pinned
 - The first photos glow behind the header, and the content starts below it
 - Explore's header has no glass until the page is scrolled; then it is the same as in the other tabs (phones and desktop, owner 2026-12-28; it was clear)
-- On a phone the header and the bands of Feeds are frosted glass, from edge to edge
+- On a phone the header of Feeds is frosted glass, from edge to edge
 - A tile's feed label opens that feed's details
 - Posts the account would hide or cover are left out of Explore
 - The topics list is drawn over the dock and blurs the menu and bell like every drawer

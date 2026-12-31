@@ -181,18 +181,20 @@ test('the menu: the line of a group goes on after its name, to the same margin, 
   }
 });
 
-test('Feeds as a column: its bands touch the header, also while one pushes the other', async ({ page }) => {
+test('Feeds as a column: the header says small which part is on screen, inside the column', async ({ page }) => {
   await openApp(page);
   await row(page, 'feeds').hover();
   await page.locator('[data-side-move="feeds"]').click();
   const column = page.locator('[data-side-panel="discover"]');
-  await expect(column.locator('[data-section-header]')).toHaveCount(2);
+  await expect(column.locator('[data-section-title]')).toHaveCount(2);
   await page.waitForTimeout(900);
+  await page.addStyleTag({ content: '[data-section-title] + div { padding-bottom: 900px !important; }' });
+  await page.waitForTimeout(500); // That room comes in 300 ms.
   await column.hover();
-  /** What is painted under the header, at the middle and at both edges, down to the band's end: only bands. */
-  const gaps = () => column.evaluate((el) => {
-    const head = el.querySelector('[data-explore-header]')!.getBoundingClientRect();
-    return [14, head.width / 2, head.width - 14].flatMap((x) => Array.from({ length: 24 }, (_, i) => document.elementFromPoint(head.left + x, head.bottom + 0.5 + i)?.closest('[data-section-header]'))).filter((e) => !e).length;
-  });
-  for (let i = 0; i < 25; i++) { expect(await gaps()).toBe(0); await page.mouse.wheel(0, 9); await page.waitForTimeout(40); }
+  await page.mouse.wheel(0, 300);
+  const name = column.locator('[data-feeds-name="featured"]');
+  await expect(name).toHaveCSS('opacity', '1');
+  const c = (await column.boundingBox())!, n = (await name.boundingBox())!;
+  expect(n.x).toBeGreaterThanOrEqual(c.x);
+  expect(n.x + n.width).toBeLessThanOrEqual(c.x + c.width + 1);
 });

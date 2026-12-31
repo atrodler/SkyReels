@@ -910,7 +910,7 @@ test('Explore, Feeds, Trends, People and the search results have the button back
     });
     await expect(top).toHaveCSS('opacity', '1');
   };
-  for (const [id, inside] of [['explore', '[data-explore-grid]'], ['feeds', '[data-section-header]'], ['trends', '[data-trends-band]'], ['people', '[data-people-pane] > *']]) {
+  for (const [id, inside] of [['explore', '[data-explore-grid]'], ['feeds', '[data-section-title]'], ['trends', '[data-trends-band]'], ['people', '[data-people-pane] > *']]) {
     await row(page, id).click();
     await goDown(inside);
     if (id === 'explore') {
@@ -949,26 +949,36 @@ test('a username pill stands out the same: glass over a post, a cover and in com
   await expect(look('[data-search-result]')).toHaveCSS('background-color', /0\.13\)$/);
 });
 
-test('Discover → Feeds: the bands go from edge to edge, touch the header and stay under it', async ({ page }) => {
+// Owner 2026-12-31 (docs/history/design/feeds/options-5.png, "4"): titles in the open; the one that has gone up is said in the header.
+test('Discover → Feeds: the titles go up with the page and the header says small which part is on screen, with no arrows', async ({ page }) => {
   await openApp(page);
   await row(page, 'feeds').click();
-  const bands = page.locator('[data-section-header]');
-  await expect(bands).toHaveCount(2);
+  const titles = page.locator('[data-section-title]'), header = page.locator('[data-explore-header]');
+  await expect(titles).toHaveCount(2);
+  await expect(titles.getByRole('button')).toHaveCount(0);
   await page.waitForTimeout(900);
-  const header = (await page.locator('[data-explore-header]').boundingBox())!;
-  const first = async () => (await bands.first().boundingBox())!;
-  const flush = async () => {
-    const b = await first();
-    expect(Math.abs(b.y - (header.y + header.height))).toBeLessThanOrEqual(1);
-    expect([Math.round(b.x), Math.round(b.width)]).toEqual([Math.round(header.x), Math.round(header.width)]);
-  };
-  await flush();
+  const end = async () => { const b = (await header.boundingBox())!; return Math.round(b.y + b.height); };
+  const rest = await end(), name = (id: string) => header.locator(`[data-feeds-name="${id}"]`);
+  await expect(name('featured')).toHaveCSS('opacity', '0');
+  expect((await titles.first().boundingBox())!.y).toBeGreaterThanOrEqual(rest - 1);
   // Small lists in the test: room to scroll.
-  await page.addStyleTag({ content: '[data-section-header] + div { padding-bottom: 900px !important; }' });
+  await page.addStyleTag({ content: '[data-section-title] + div { padding-bottom: 900px !important; }' });
+  await page.waitForTimeout(500); // That room comes in 300 ms.
   await page.mouse.move(800, 500);
   await page.mouse.wheel(0, 300);
-  await page.waitForTimeout(500);
-  await flush();
+  await expect(name('featured')).toHaveCSS('opacity', '1');
+  await expect.poll(end).toBe(rest + 28);
+  await page.mouse.wheel(0, 900);
+  await expect(name('popular')).toHaveCSS('opacity', '1');
+  await expect(name('featured')).toHaveCSS('opacity', '0');
+  // Another section or a search: the header as always; and as it was when coming back.
+  await row(page, 'people').click();
+  await expect.poll(end).toBe(rest);
+  await row(page, 'feeds').click();
+  await expect(name('popular')).toHaveCSS('opacity', '1');
+  await page.locator('[data-section-title]').first().evaluate((el) => { el.closest('.overflow-y-auto')!.scrollTop = 0; });
+  await expect(name('popular')).toHaveCSS('opacity', '0');
+  await expect.poll(end).toBe(rest);
 });
 
 test('My feeds keeps its glass; every thumbnail has its border, and what the post says comes up under the pointer', async ({ page }) => {
@@ -1265,23 +1275,16 @@ test('the Library keeps its tabs in the middle, whichever is chosen', async ({ p
   }
 });
 
-test('Discover: nothing shows between the header and the bands while scrolling, in Feeds and in Trends', async ({ page }) => {
+test('Discover: nothing shows between the header and the band of Trends while scrolling', async ({ page }) => {
   await mockBluesky(page, { trueShapes: true });
-  const feed = (i: number) => ({ $type: 'app.bsky.feed.defs#generatorView', uri: `at://${BOB.did}/app.bsky.feed.generator/f${i}`, cid: 'bafyreidfayvfuwqa7qlnopdjiqrxzs6blmoeu4rujcjtnci5beludirz2a', did: BOB.did, creator: BOB, displayName: `Feed ${i}`, description: 'words', likeCount: i, indexedAt: NOW });
-  await page.route(/getPopularFeedGenerators/, (r) => r.fulfill(reply({ feeds: Array.from({ length: 60 }, (_, i) => feed(i)) })));
   await page.route(/getTrends\b/, (r) => r.fulfill(reply({ trends: Array.from({ length: 40 }, (_, i) => ({ topic: `t${i}`, displayName: `Topic number ${i}`, link: '/x', startedAt: NOW, postCount: 100 + i, actors: [] })) })));
   await page.goto('/');
   await expect(activePost(page)).toBeVisible();
-  await row(page, 'feeds').click();
-  await expect(page.locator('[data-section-header]')).toHaveCount(2);
-  await page.waitForTimeout(900);
   /** What is painted at each px under the header, down to the first band's end: only bands. */
   const between = (band: string) => page.evaluate((b) => {
     const head = document.querySelector('[data-explore-header]')!.getBoundingClientRect();
     return Array.from({ length: 24 }, (_, i) => document.elementFromPoint(head.left + 200, head.bottom + 0.5 + i)?.closest(b)).filter((e) => !e).length;
   }, band);
-  await page.mouse.move(800, 500);
-  for (let i = 0; i < 25; i++) { expect(await between('[data-section-header]')).toBe(0); await page.mouse.wheel(0, 12); await page.waitForTimeout(40); }
   await row(page, 'trends').click();
   await expect(page.getByText('Topic number 0')).toBeVisible();
   await page.waitForTimeout(600);
@@ -1290,7 +1293,8 @@ test('Discover: nothing shows between the header and the bands while scrolling, 
   await expect(page.getByText('Topic number 0')).not.toBeInViewport();
   expect(await page.locator('[data-trends-band]').evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgba(10, 12, 14, 0.15)');
   // Frosted glass: what goes under is blurred, not read (owner 2026-12-28).
-  for (const strip of ['[data-explore-header]', '[data-trends-band]']) await expect(page.locator(strip)).toHaveCSS('backdrop-filter', 'blur(20px)');
+  await expect(page.locator('[data-trends-band]')).toHaveCSS('backdrop-filter', 'blur(20px)');
+  expect(await page.locator('[data-bar-blur]').evaluate((el) => getComputedStyle(el, '::before').backdropFilter)).toBe('blur(20px)');
 });
 
 test('Search is as see-through as Explore, and what is behind it is hidden', async ({ page }) => {
@@ -1326,9 +1330,11 @@ test('Explore has no header strip at its top, and the phone\'s glass with its li
   await row(page, 'explore').click();
   const header = page.locator('[data-explore-header]'), grid = page.locator('[data-explore-grid]');
   await expect(grid).toBeInViewport();
-  await expect(header).toHaveCSS('opacity', '0');
+  const blur = () => header.locator('[data-bar-blur]').evaluate((el) => getComputedStyle(el, '::before').opacity);
+  await expect.poll(blur).toBe('0');
+  await expect(header).toHaveCSS('box-shadow', 'none');
   await grid.evaluate((el) => { el.style.paddingBottom = '1500px'; el.closest('.overflow-y-auto')!.scrollTop = 60; });
-  await expect(header).toHaveCSS('opacity', '1');
+  await expect.poll(blur).toBe('1');
   await expect(header).toHaveCSS('box-shadow', /inset/);
   await expect(page.getByRole('tablist', { name: 'Discover' })).toHaveCSS('background-color', 'rgba(0, 0, 0, 0.6)');
 });

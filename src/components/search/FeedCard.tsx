@@ -47,7 +47,7 @@ export const FeedCard: React.FC<{
                     {feed.subscribers && (
                         <>
                             <span className="w-0.5 h-0.5 bg-gray-600 rounded-full" />
-                            <span>{feed.subscribers} subs</span>
+                            <span>{feed.subscribers} likes</span>
                         </>
                     )}
                 </div>
