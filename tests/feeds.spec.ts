@@ -707,3 +707,43 @@ test('Stories only says "Coming soon": no menu, the feed waits where it was; bac
   await expect(screen).toHaveCount(0);
   await expect.poll(() => feed.evaluate((el) => el.scrollTop)).toBe(at);
 });
+
+// Owner 2026-12-31: Popular from more to fewer likes. Bluesky's pages come in another order: the second had feeds with more likes.
+test('Popular goes from more to fewer likes, whatever page they came in; more feeds never move what is on screen', async ({ page }) => {
+  await mockBluesky(page);
+  const gen = (i: number, likeCount: number) => ({
+    $type: 'app.bsky.feed.defs#generatorView', uri: `at://did:plc:bobmock/app.bsky.feed.generator/f${i}`, cid: 'bafyreidfayvfuwqa7qlnopdjiqrxzs6blmoeu4rujcjtnci5beludirz2a', did: 'did:web:feeds.mock.test',
+    creator: BOB, displayName: `Feed ${i}`, description: 'words', likeCount, indexedAt: '2026-01-01T00:00:00.000Z', labels: [], viewer: {},
+  });
+  const pages: Record<string, { feeds: unknown[]; cursor?: string }> = {
+    '': { feeds: Array.from({ length: 30 }, (_, i) => gen(i, (i * 7) % 30 + 100)), cursor: 'p2' },
+    p2: { feeds: [gen(100, 5000), ...Array.from({ length: 20 }, (_, i) => gen(101 + i, i))], cursor: 'p3' },
+    p3: { feeds: [gen(200, 9000), gen(201, 50), gen(100, 5000)] },
+  };
+  let hold = true;
+  await page.route(/getPopularFeedGenerators/, async (route) => {
+    if (route.request().method() === 'OPTIONS') return route.fallback();
+    const cursor = new URL(route.request().url()).searchParams.get('cursor') ?? '';
+    while (cursor === 'p3' && hold) await new Promise((r) => setTimeout(r, 50));
+    await route.fulfill({ status: 200, headers: CORS, contentType: 'application/json', body: JSON.stringify(pages[cursor]) });
+  });
+  await page.goto('/');
+  await expect(page.getByText('A portrait photo with a caption').first()).toBeVisible();
+  await page.locator('div[class*="z-[66]"] button').nth(1).click();
+  await page.locator('div[class*="z-[60]"] button').nth(1).click();
+  const cards = page.locator('[data-section-title="popular"] + div [data-feed-card]');
+  const likes = () => cards.evaluateAll((all) => all.map((el) => Number(/(\d+) likes/i.exec(el.textContent ?? '')![1])));
+  await expect(cards.first()).toContainText('Feed 100');
+  const inOrder = async () => { const now = await likes(); expect(now).toEqual([...now].sort((a, b) => b - a)); return now.length; };
+  expect(await inOrder()).toBe(47);
+  // At the end of the list the next page comes; one of its feeds goes to the top, above what is being looked at.
+  await cards.first().evaluate((el) => { const pane = el.closest('.overflow-y-auto')!; pane.scrollTop = pane.scrollHeight - pane.clientHeight - 300; });
+  await page.waitForTimeout(400);
+  const watched = page.locator('[data-feed-card]').filter({ hasText: 'Feed 112' });
+  const before = (await watched.boundingBox())!.y;
+  hold = false;
+  await expect(cards).toHaveCount(49);
+  expect(Math.abs((await watched.boundingBox())!.y - before)).toBeLessThan(1);
+  await expect(cards.first()).toContainText('Feed 200');
+  await inOrder();
+});

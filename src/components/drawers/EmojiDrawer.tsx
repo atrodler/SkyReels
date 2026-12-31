@@ -6,7 +6,11 @@ import { useOnWindow } from '../shared/onWindow';
 import { Icons } from '../../constants';
 import { accountLocal } from '../../utils/accountStorage';
 import { EMOJI_CATEGORIES, EMOJI_TAGS, e } from './emojiData';
-import { drawAhead } from './emojiPictures';
+import { EMOJI_FONT, emojisNear, pictureStyle, prepareEmojis, useEmojiPictures } from './emojiPictures';
+import { isDesktop } from '../../utils/desktop';
+
+// This file comes a moment after the app has started (lazyOnOpen): on big screens the pictures too.
+if (isDesktop()) setTimeout(() => { void prepareEmojis(); }, 3000);
 
 interface EmojiDrawerProps {
     isOpen: boolean;
@@ -37,7 +41,9 @@ const nameOf = (char: string) => {
 
 type Emoji = (typeof EMOJI_CATEGORIES)[number]['emojis'][number];
 /** One category's emojis; drawn again only when they change, not when the lit category or anything else does. */
-const EmojiGrid = React.memo(({ emojis, filled, onPick }: { emojis: Emoji[]; filled: boolean; onPick: (char: string) => void }) => (
+const EmojiGrid = React.memo(({ emojis, filled, onPick }: { emojis: Emoji[]; filled: boolean; onPick: (char: string) => void }) => {
+    const drawn = useEmojiPictures(useMemo(() => emojis.map((em) => em.char), [emojis]));
+    return (
     <div data-emoji-grid className="grid grid-cols-9 gap-0.5 px-2 py-1" style={{ '--rows': Math.ceil(emojis.length / 9) } as React.CSSProperties}>
         {filled ? emojis.map((emoji) => (
             <button
@@ -46,11 +52,12 @@ const EmojiGrid = React.memo(({ emojis, filled, onPick }: { emojis: Emoji[]; fil
                 className="text-[25px] leading-none hover:scale-125 transition-transform active:scale-95 flex items-center justify-center aspect-square min-h-[44px] rounded-lg hover:bg-white/10"
                 title={emoji.name}
             >
-                <span data-emoji className="flex items-center justify-center">{emoji.char}</span>
+                <span data-emoji data-drawn={drawn ? '' : undefined} style={drawn ? pictureStyle(emoji.char) : undefined} className="flex items-center justify-center">{emoji.char}</span>
             </button>
         )) : null}
     </div>
-));
+    );
+});
 /** The drawer opens with these many categories; the rest are filled one by one once it is in place. */
 /** A category's name line. */
 const NAME_HEIGHT = 28;
@@ -89,10 +96,7 @@ const EmojiDrawer: React.FC<EmojiDrawerProps> = ({ isOpen, onClose, onSelectEmoj
         const timer = setTimeout(() => setFilled((n) => n + 1), filled === FILLED_FIRST ? FILL_AFTER_MS : FILL_EVERY_MS);
         return () => clearTimeout(timer);
     }, [isRendered, isOpen, filled]);
-    // Once every category is in: the emojis are drawn ahead of the scroll.
-    const allIn = filled > EMOJI_CATEGORIES.length;
-    useEffect(() => (isRendered && isOpen && allIn && !searchTerm && scrollContainerRef.current ? drawAhead(scrollContainerRef.current) : undefined),
-        [isRendered, isOpen, allIn, recent, searchTerm]);
+    useEffect(() => { if (isOpen) void prepareEmojis(); }, [isOpen]);
     const recentEmojis = useMemo(() => recent.map((char) => e(char, nameOf(char))), [recent]);
     const pickRef = useRef<(char: string) => void>(() => {});
     pickRef.current = (char) => { setRecent(rememberEmoji(char)); onSelectEmoji(char); };
@@ -150,7 +154,7 @@ const EmojiDrawer: React.FC<EmojiDrawerProps> = ({ isOpen, onClose, onSelectEmoj
         tops.forEach((t, i) => { if (t <= y) idx = i; });
         // Scrolled to the end: the last category, even if it is short.
         if (box.scrollTop + box.clientHeight >= box.scrollHeight - 2) idx = tops.length - 1;
-        if (idx !== activeCat) setActiveCat(idx);
+        if (idx !== activeCat) { setActiveCat(idx); emojisNear(filteredCategories[idx]?.name ?? ''); }
     };
 
     return onWindow((
@@ -179,7 +183,7 @@ const EmojiDrawer: React.FC<EmojiDrawerProps> = ({ isOpen, onClose, onSelectEmoj
                     ref={scrollContainerRef}
                     onScroll={onScroll}
                     className="absolute inset-0 overflow-y-auto no-scrollbar pb-[calc(32px+var(--sab))]"
-                    style={{ paddingTop: headerRoom, fontFamily: "'SkyReels Flags', 'Apple Color Emoji', 'Noto Color Emoji', 'Segoe UI Emoji', sans-serif" }}
+                    style={{ paddingTop: headerRoom, fontFamily: EMOJI_FONT }}
                 >
                     {filteredCategories.length === 0 ? (
                         <div className="flex flex-col items-center justify-center pt-16 text-gray-500">

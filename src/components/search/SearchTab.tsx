@@ -22,7 +22,7 @@ import { Icons } from '../../constants';
 import { ExplorePeople } from './ExplorePeople';
 import { queryKeys } from '../../hooks/useQueries';
 import { useQueryClient, type InfiniteData } from '@tanstack/react-query';
-import React, { useCallback, useContext, useEffect, useRef, useState, forwardRef, useImperativeHandle, useMemo } from 'react';
+import React, { useCallback, useContext, useEffect, useRef, useLayoutEffect, useState, forwardRef, useImperativeHandle, useMemo } from 'react';
 import { useNetworkPulse } from '../../hooks/useNetworkPulse';
 import { TrendsPane } from './TrendsPane';
 import { useBackState, useBackOverlay } from '../../hooks/useBackState';
@@ -103,6 +103,8 @@ const FEED_SECTIONS = {
 /** How much the header grows to say it: --feeds-now in src/index.css. */
 const FEEDS_NOW_HEIGHT = 28;
 type FeedSection = keyof typeof FEED_SECTIONS;
+
+const byLikes = (feeds: FeedCardData[]) => [...feeds].sort((a, b) => b.likeCount - a.likeCount);
 
 const SectionTitle: React.FC<{ id: FeedSection; count: number }> = ({ id, count }) => (
     <div data-section-title={id} className="flex items-center gap-2.5 px-[18px] desk:px-5 pt-5 pb-1.5">
@@ -417,7 +419,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
         } else if (activeTab === 'FEEDS') {
             setFeedsError(null);
             try {
-                const feeds = await getPopularFeeds(undefined, 50);
+                const feeds = await getPopularFeeds(undefined);
                 setDiscoverFeeds(feeds.feeds || []);
                 setDiscoverFeedsCursor(feeds.cursor);
             } catch {
@@ -589,7 +591,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
 
         if (discoverFeeds.length <= 3) {
             setFeedsError(null);
-            getPopularFeeds(undefined, 50).then(res => {
+            getPopularFeeds(undefined).then(res => {
                 if (res.feeds.length > 0) {
                     setDiscoverFeeds(res.feeds);
                     setDiscoverFeedsCursor(res.cursor);
@@ -704,6 +706,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
             try {
                 const res = await getTopicFeeds([], topic.label, current.cursor);
                 if (id !== topicFeedsLoadRef.current) return;
+                keepFeedsPlace();
                 setTopicFeeds(prev => {
                     if (!prev) return prev;
                     const seen = new Set([...prev.featured, ...prev.popular].map(f => f.uri));
@@ -717,9 +720,10 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
         if (isLoadingMoreFeeds || !discoverFeedsCursor || !isAuthenticated) return;
         setIsLoadingMoreFeeds(true);
         try {
-            const res = await getPopularFeeds(discoverFeedsCursor, 50);
+            const res = await getPopularFeeds(discoverFeedsCursor);
             if (res.feeds.length > 0) {
-                setDiscoverFeeds(prev => [...prev, ...res.feeds]);
+                keepFeedsPlace();
+                setDiscoverFeeds(prev => uniqueBy([...prev, ...res.feeds], (f) => f.uri));
                 setDiscoverFeedsCursor(res.cursor);
             } else setDiscoverFeedsCursor(undefined);
         } catch (e) { console.error("Failed to load more feeds", e); }
@@ -772,10 +776,9 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
         feedsScrollRef.current?.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
     };
     const isTopicFeeds = feedsTopic !== ALL_FEEDS_ID;
-    const featuredFeeds = isTopicFeeds ? (topicFeeds?.featured ?? []) : discoverFeeds.slice(0, 4);
-    // Popular: most subscribers first (owner 2026-12-07); a feed's likes are its subscribers.
-    const popularFeeds = [...(isTopicFeeds ? (topicFeeds?.popular ?? []) : discoverFeeds.slice(4))]
-        .sort((a, b) => (Number(b.subscribers) || 0) - (Number(a.subscribers) || 0));
+    // Most likes first (owner 2026-12-07 and 2026-12-31); a topic's hand-picked ones keep their order.
+    const featuredFeeds = isTopicFeeds ? (topicFeeds?.featured ?? []) : byLikes(discoverFeeds.slice(0, 4));
+    const popularFeeds = byLikes(isTopicFeeds ? (topicFeeds?.popular ?? []) : discoverFeeds.slice(4));
     const moreFeedsCursor = isTopicFeeds ? topicFeeds?.cursor : discoverFeedsCursor;
     const feedsLoading = isTopicFeeds && !topicFeeds && !topicFeedsError;
     const showFeedsError = isTopicFeeds ? topicFeedsError && !topicFeeds : !!feedsError && discoverFeeds.length <= 3;
@@ -793,6 +796,19 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
         if ((bar.dataset.feedsNow || '') !== now) bar.dataset.feedsNow = now;
     }, []);
     useEffect(markFeedsNow, [markFeedsNow, activeTab, feedsTopic, feedsLoading, popularFeeds.length]);
+
+    // More feeds take their place by likes, some of them above what is on screen: that stays where it is.
+    const feedsAnchorRef = useRef<{ card: Element; top: number } | null>(null);
+    const keepFeedsPlace = () => {
+        const pane = feedsScrollRef.current, header = exploreBarRef.current?.getBoundingClientRect().bottom ?? 0;
+        const card = pane && pane.scrollTop > 0 ? Array.from(pane.querySelectorAll('[data-feed-card]')).find((el) => el.getBoundingClientRect().top >= header) : undefined;
+        feedsAnchorRef.current = card ? { card, top: card.getBoundingClientRect().top } : null;
+    };
+    useLayoutEffect(() => {
+        const anchor = feedsAnchorRef.current;
+        feedsAnchorRef.current = null;
+        if (anchor?.card.isConnected && feedsScrollRef.current) feedsScrollRef.current.scrollTop += anchor.card.getBoundingClientRect().top - anchor.top;
+    }, [popularFeeds.length]);
 
     const onFeedsScroll = (e: React.UIEvent<HTMLDivElement>) => {
         const { scrollTop, scrollHeight, clientHeight } = e.currentTarget;

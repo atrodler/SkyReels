@@ -1182,12 +1182,21 @@ export const getPostCommentsAt = async (uri: string, path: string[], sort?: Repl
 
 // -- FEEDS & LISTS --
 
-export const getPopularFeeds = async (cursor?: string, limit: number = 50): Promise<{ feeds: FeedCard[], cursor?: string }> => {
+/** Bluesky gives its popular feeds page by page in an order of its own: the second page has feeds with more likes than most of
+ *  the first (seen 2026-12-31). So the first load brings two long pages (all of Bluesky's popular ones, the best of a search), for
+ *  the list to be in order of likes from the start. */
+const popularFeedPages = async (cursor?: string, query?: string): Promise<{ feeds: FeedCard[]; cursor?: string }> => {
+    const page = (from?: string) => agent.app.bsky.unspecced.getPopularFeedGenerators({ limit: 100, cursor: from, query }).then((res) => res.data);
+    const first = await page(cursor);
+    const second = !cursor && first.cursor ? await page(first.cursor).catch(() => null) : null;
+    const views = new Map([...first.feeds, ...(second?.feeds ?? [])].map((f) => [f.uri, f]));
+    return { feeds: [...views.values()].map(mapFeedGenerator), cursor: second ? second.cursor : first.cursor };
+};
+
+export const getPopularFeeds = async (cursor?: string): Promise<{ feeds: FeedCard[], cursor?: string }> => {
     if (!agent.did) return { feeds: [], cursor: undefined };
     try {
-        const res = await agent.app.bsky.unspecced.getPopularFeedGenerators({ limit, cursor });
-        const feeds = res.data.feeds.map(mapFeedGenerator);
-        return { feeds, cursor: res.data.cursor };
+        return await popularFeedPages(cursor);
     } catch {
         return { feeds: [], cursor: undefined };
     }
@@ -1276,12 +1285,12 @@ const mapFeedGenerator = (f: AppBskyFeedDefs.GeneratorView) => ({
 export const getTopicFeeds = async (uris: string[], term: string, cursor?: string): Promise<{ featured: FeedCard[]; popular: FeedCard[]; cursor?: string }> => {
     const [picked, found] = await Promise.all([
         cursor || !uris.length ? Promise.resolve(null) : agent.app.bsky.feed.getFeedGenerators({ feeds: uris }),
-        agent.app.bsky.unspecced.getPopularFeedGenerators({ limit: 50, cursor, query: term }),
+        popularFeedPages(cursor, term),
     ]);
     const featured = picked
         ? uris.map(u => picked.data.feeds.find((f) => f.uri === u)).filter((f): f is AppBskyFeedDefs.GeneratorView => Boolean(f)).map(mapFeedGenerator)
         : [];
-    return { featured, popular: found.data.feeds.map(mapFeedGenerator), cursor: found.data.cursor };
+    return { featured, popular: found.feeds, cursor: found.cursor };
 };
 
 export const searchFeeds = async (term: string, limit: number = 20, cursor?: string): Promise<{ items: FeedCard[], cursor?: string }> => {

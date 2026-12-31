@@ -189,6 +189,26 @@ test('emoji drawer: every emoji is drawn ahead of the scroll, and stays the righ
   await expect(text(page)).toHaveValue(/💚/);
 });
 
+test('emoji drawer: the pictures are kept on the device, and drawn apart from the page', async ({ page }) => {
+  let workers = 0;
+  page.on('worker', () => { workers++; });
+  await open(page);
+  const drawn = async () => {
+    await composer(page).getByRole('button', { name: 'Emoji' }).click();
+    await expect.poll(() => page.locator('[data-emoji-drawer]').evaluate((el) => [el.querySelectorAll('[data-emoji]').length > 1800, el.querySelectorAll('[data-emoji]:not([data-drawn])').length]), { timeout: 30_000 }).toEqual([true, 0]);
+  };
+  await drawn();
+  expect(workers).toBe(1);
+  await expect.poll(() => page.evaluate(() => new Promise((done) => {
+    const db = indexedDB.open('keyval-store');
+    db.onsuccess = () => { const ask = db.result.transaction('keyval').objectStore('keyval').get('skyreels_emoji_pictures'); ask.onsuccess = () => done(ask.result?.rows.length > 200); };
+  }))).toBe(true);
+  await page.goto('about:blank');
+  await open(page);
+  await drawn();
+  expect(workers).toBe(1);
+});
+
 test('emoji drawer: fixed categories that jump, and Recent first', async ({ page }) => {
   await open(page);
   await composer(page).getByRole('button', { name: 'Emoji' }).click();

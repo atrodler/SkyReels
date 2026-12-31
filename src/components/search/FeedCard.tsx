@@ -23,8 +23,9 @@ export const FeedCard: React.FC<{
 
     return (
         <div
+            data-feed-card
             onClick={onClick}
-            className={`relative flex items-center gap-3 p-2.5 rounded-xl border transition-all group cursor-pointer active:scale-[0.98] ${isAdded ? 'bg-white/5 border-white/10' : 'bg-black/20 border-white/5 hover:bg-white/10'}`}
+            className={`relative flex items-center gap-3 p-2.5 rounded-xl border transition-[transform,background-color,border-color] group cursor-pointer active:scale-[0.98] ${isAdded ? 'bg-white/5 border-white/10' : 'bg-black/20 border-white/5 hover:bg-white/10'}`}
         >
             {feed.avatar ? (
                 <img src={feed.avatar} alt={feed.name} className={`w-9 h-9 rounded-xl object-cover border flex-shrink-0 ${isAdded ? 'border-blue-500/30' : 'border-white/10'}`} />
