@@ -10,12 +10,12 @@ The Settings drawer: the account's Bluesky preferences, moderation, this device'
 
 Design "A" (owner 2026-12-31, `docs/history/design/settings/order-1.png`, `order-1-desktop.png`, `order-1-index.png`; one long list of seven sections before). **A new option goes in the category where someone would look for it, in one of its groups; nothing is loose in the first page.**
 
-- **First page:** the search, my card (photo, name, handle; opens Edit Profile, which has no row of its own), six categories in cards — Account · Feeds, Display, Notifications · Privacy, Moderation —, Network Status, About This App and Log Out. It fits in a phone without scrolling.
+- **First page:** the search, my card (photo, name, handle and only an arrow, no "Edit Profile" words: owner 2026-12-31; opens Edit Profile, which has no row of its own; from the floating window it opens over Settings, which is there again on Cancel or Save), six categories in cards — Account · Feeds, Display, Notifications · Privacy, Moderation —, Network Status, About This App and Log Out. It fits in a phone without scrolling.
 - **A category** (`categories` in `SettingsDrawer.tsx`): its rows in cards under small names (11 px). Account: You, Signing in, Your data, Leaving. Feeds: Following feed, Every feed. Display: Text, Posts. Notifications. Privacy: Who can reach you, Who can see you. Moderation: What you see, People.
 - **Names in "Who can reach you"** go on from it: Reply to Your Posts, Quote Your Posts, Send You Messages, Add You to Groups, Subscribe to Your Posts (before: Who Can Reply, Allow Quote Posts, Allow DMs From, Group Chat Invites, Who Can Subscribe). The search still finds the old ones (`SettingItem.keywords`).
 - **Search:** in every category and in the kinds of in-app notifications; what is found is grouped by category and changed right there; back from a page found returns to what was found.
 - **Steps back:** page → its category → first page → out (`PARENTS`); each comes back where it was scrolled. "Mute words & tags" (post menu) opens its page directly: the arrow goes to Moderation, back closes it.
-- **Big screens, floating window:** 940 px wide, 820 px high at most; categories, search and Log Out stay at the left (320 px, lower rows, so that all fits in a 730 px window) and what they hold at the right, Account at first. Going between categories leaves no steps back. Network Status takes the whole window. As a side column it is the phone's.
+- **Big screens, floating window:** 940 px wide, 820 px high at most; categories, search and Log Out stay at the left (320 px, lower rows, so that all fits in a 730 px window) and what they hold at the right, Account at first. The category is not named again at the right (owner 2026-12-31); a page inside it is, with its back arrow, and so is what a search finds. Going between categories leaves no steps back. Network Status takes the whole window. As a side column it is the phone's.
 - **About This App:** the version (from `package.json`; a tap copies it), drawing speed and the stored preferences (Internal App State before).
 
 ## Settings (account preferences)
@@ -127,6 +127,7 @@ What the automated tests check for this part of the app, one line per test (`tes
 - The first page fits: me, six categories, Network Status, About and Log Out; every option is in its category
 - The search finds in every category, by the old names too; changed right there, and back returns to what was found
 - Big screens: the categories stay at the left, what they hold at the right; as a side column it is the phone's
+- Big screens: Edit Profile opens over Settings, which is there again after Cancel, back, Escape or Save
 
 **`settingsaccount.spec.ts`**
 

@@ -879,6 +879,9 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
     const category = showsFound ? undefined : (pathOf(page)[0] ?? (isWide ? 'account' : undefined));
     const shownCategory = categories.find((c) => c.id === (page === 'main' && isWide ? 'account' : page));
     const backLabel = `Back to ${query ? 'settings' : PARENTS[page] ? PAGE_TITLES[PARENTS[page]] : 'settings'}`;
+    const pageName = showsFound ? 'Found' : shownCategory?.title ?? PAGE_TITLES[page];
+    /** Big window: a page inside a category, or one found with the search. */
+    const goesBack = !showsFound && (!!PARENTS[page] || (page === 'appState' && !!query));
     const openPage = (next: Page) => { setSearchQuery(''); setExpandedId(null); if (next !== page) setSettingsPage(next); };
     const list = (items: SettingItem[], under = '') => (
         <div className="bg-white/5 rounded-xl overflow-hidden border border-white/5 shadow-sm">
@@ -924,7 +927,6 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
                         <span className="block text-[14px] font-black text-white leading-tight truncate">{currentUserProfile.displayName || currentUserProfile.handle}</span>
                         <span className="block text-[11px] text-gray-500 leading-tight truncate mt-0.5">@{currentHandle() ?? currentUserProfile.handle}</span>
                     </span>
-                    <span className="flex-shrink-0 text-[11px] font-bold text-gray-300">Edit Profile</span>
                     <Icons.ChevronRight size={14} strokeWidth={2.5} className="flex-shrink-0 text-gray-600" />
                 </button>
             )}
@@ -947,8 +949,8 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
     );
 
     return (
-        // Opened from a reply's menu ("Mute words & tags"): above the comments drawer (z-[250]).
-        <div data-side-panel={side ? 'settings' : undefined} className={`sheet-place absolute inset-0 ${isCommentDrawerOpen ? 'z-[280]' : 'z-[160]'} flex items-end justify-center pointer-events-none`}>
+        // Opened from a reply's menu ("Mute words & tags"): above the comments drawer (z-[250]); on a big screen they are a column, under every drawer.
+        <div data-side-panel={side ? 'settings' : undefined} className={`sheet-place absolute inset-0 ${isCommentDrawerOpen && !desktop ? 'z-[280]' : 'z-[160]'} flex items-end justify-center pointer-events-none`}>
             <div
                 data-sheet-backdrop
                 className={`absolute inset-0 bg-black/70 backdrop-blur-md pointer-events-auto transition-opacity duration-[400ms] ease-out ${isAnimating ? 'opacity-100' : 'opacity-0'}`}
@@ -986,11 +988,12 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
                         <div className="flex-1 overflow-y-auto no-scrollbar m-3 mt-2 rounded-[18px] flex flex-col gap-[7px] [&_[data-setting]_button]:py-[7px]! [&_[data-settings-me]]:py-2!">{home}</div>
                     </div>
                 )}
-                <div data-settings-page className="flex-1 min-w-0 flex flex-col">
-                {isWide && (
+                <div data-settings-page role={isWide ? 'region' : undefined} aria-label={isWide ? pageName : undefined} className="flex-1 min-w-0 flex flex-col">
+                {/* What is chosen at the left isn't named again (owner 2026-12-31): only a page inside a category, and what a search finds. */}
+                {isWide && (showsFound || goesBack) && (
                     <div className="flex-shrink-0 flex items-center gap-2.5 h-9 px-4 mt-3">
-                        {(PARENTS[page] || (page === 'appState' && query)) && !showsFound && <button onClick={goUp} aria-label={backLabel} className={ROUND}><Icons.ChevronLeft size={18} /></button>}
-                        <h2 className="text-[17px] font-black text-white tracking-tight truncate">{showsFound ? 'Found' : shownCategory?.title ?? PAGE_TITLES[page]}</h2>
+                        {goesBack && <button onClick={goUp} aria-label={backLabel} className={ROUND}><Icons.ChevronLeft size={18} /></button>}
+                        <h2 className="text-[17px] font-black text-white tracking-tight truncate">{pageName}</h2>
                     </div>
                 )}
                 <div ref={scrollRef} onScroll={handleScroll} onClickCapture={handleScroll} className="flex-1 overflow-y-auto no-scrollbar px-3 pt-3 flex flex-col gap-2 pb-[calc(32px+var(--sab))] desk:px-0 desk:pt-0 desk:m-3 desk:rounded-[18px] desk:pb-2">

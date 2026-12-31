@@ -235,7 +235,7 @@ const EditProfileDrawer: React.FC<EditProfileDrawerProps> = ({ isOpen, onClose, 
     if (!isRendered) return null;
 
     return (
-        <div className="sheet-place absolute inset-0 z-[150] flex items-end justify-center pointer-events-none">
+        <div className="sheet-place absolute inset-0 z-[165] flex items-end justify-center pointer-events-none">
             {/* Backdrop */}
             <div
                 className={`absolute inset-0 bg-black/60 backdrop-blur-sm pointer-events-auto transition-opacity duration-[400ms] ease-[cubic-bezier(0.32,0.72,0,1)] ${isAnimating ? 'opacity-100' : 'opacity-0'}`}

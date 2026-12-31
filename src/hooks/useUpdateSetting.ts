@@ -1,6 +1,7 @@
 import { accountLocal } from '../utils/accountStorage';
 import { HIDE_TEXT_ONLY_STORAGE_KEY, useStoreSetters } from '../store/useAppStore';
 import { type DeviceSettings } from '../utils/deviceSettings';
+import { isDesktop } from '../utils/desktop';
 import { staysBeside } from '../utils/sideMode';
 import { applyContentLanguages } from '../services/atp';
 
@@ -23,7 +24,8 @@ export function useUpdateSetting() {
                 return;
             }
             case 'editProfile':
-                if (!staysBeside('settings')) setIsSettingsOpen(false);
+                // Big screens: over Settings, which is there again on Cancel or Save (owner 2026-12-31).
+                if (!isDesktop()) setIsSettingsOpen(false);
                 setIsEditProfileOpen(true);
                 return;
             case 'manageFeeds':

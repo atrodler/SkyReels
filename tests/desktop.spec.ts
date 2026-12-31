@@ -1256,7 +1256,7 @@ test('Settings: side button at the left, name in the middle, X at the right; as 
   expect(Math.abs(await mid(sheet.getByRole('heading', { name: 'Settings', exact: true })) - middle)).toBeLessThan(1.5);
   expect(await mid(sheet.locator('[data-side-mode]'))).toBeLessThan(middle - 100);
   expect(await mid(sheet.getByRole('button', { name: 'Close', exact: true }))).toBeGreaterThan(middle + 100);
-  await sheet.getByText('Edit Profile').first().click();
+  await sheet.getByRole('button', { name: 'Edit your profile' }).click();
   await expect(page.getByRole('button', { name: /^save$/i }).first()).toBeInViewport();
   await expect(sheet).toBeInViewport();
   await page.keyboard.press('Escape');

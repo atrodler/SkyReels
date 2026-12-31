@@ -707,23 +707,28 @@ test('big screens: the categories stay at the left, what they hold at the right;
   const left = page.locator('[data-settings-categories]'), right = page.locator('[data-settings-page]');
   const title = right.getByRole('heading', { level: 2 });
   const current = left.locator('[aria-current="page"]');
-  await expect(title).toHaveText('Account');
+  // The category is marked at the left and not named again at the right; a page inside it is.
+  await expect(right).toHaveAttribute('aria-label', 'Account');
+  await expect(current).toContainText('Account');
+  await expect(title).toHaveCount(0);
   await expect(left.getByRole('button', { name: 'Log Out' })).toBeInViewport({ ratio: 1 });
   await left.getByRole('button', { name: /^Moderation/ }).click();
-  await expect(title).toHaveText('Moderation');
+  await expect(right).toHaveAttribute('aria-label', 'Moderation');
   await expect(current).toContainText('Moderation');
   await right.getByRole('button', { name: /^Muted Words/ }).click();
   await expect(title).toHaveText('Muted Words & Tags');
   await expect(current).toContainText('Moderation');
   await page.goBack();
-  await expect(title).toHaveText('Moderation');
+  await expect(right).toHaveAttribute('aria-label', 'Moderation');
+  await expect(title).toHaveCount(0);
   // Searching from any page: what is found takes the right side.
   await left.getByRole('button', { name: /^About This App/ }).click();
-  await expect(title).toHaveText('About This App');
+  await expect(right).toHaveAttribute('aria-label', 'About This App');
   await left.getByPlaceholder('Search preferences...').fill('autoplay');
   await expect(right.getByRole('button', { name: /^Autoplay Videos/ })).toBeVisible();
+  await expect(title).toHaveText('Found');
   await left.getByRole('button', { name: /^Feeds/ }).click();
-  await expect(title).toHaveText('Feeds');
+  await expect(right).toHaveAttribute('aria-label', 'Feeds');
   await expect(left.getByPlaceholder('Search preferences...')).toHaveValue('');
   // Going between categories leaves no steps: back closes Settings.
   await page.goBack();
@@ -738,4 +743,31 @@ test('big screens: the categories stay at the left, what they hold at the right;
   await expect(column.getByRole('heading', { name: 'Privacy' })).toBeVisible();
   await column.getByRole('button', { name: 'Back to settings' }).click();
   await expect(column.getByRole('button', { name: /^Privacy/ })).toBeVisible();
+});
+
+// Owner 2026-12-31: my card says it only with its arrow; from the floating window, Edit Profile opens over Settings.
+test('big screens: Edit Profile opens over Settings, which is there again after Cancel, back, Escape or Save', async ({ page }) => {
+  await page.setViewportSize({ width: 1536, height: 730 });
+  await openApp(page);
+  const windows = page.locator('[data-settings-categories]'), me = page.locator('[data-settings-me]');
+  const save = page.getByRole('button', { name: /^save$/i }).first();
+  await page.locator('[data-sidebar]').getByRole('button', { name: 'Settings' }).click();
+  await windows.getByRole('button', { name: /^Privacy/ }).click();
+  await expect(me).not.toContainText('Edit');
+  for (const close of [() => page.getByRole('button', { name: 'Cancel', exact: true }).click(), () => page.goBack(), () => page.keyboard.press('Escape'), () => save.click()]) {
+    await me.click();
+    await expect(save).toBeInViewport();
+    await page.waitForTimeout(500);
+    // On top of everything: a real tap reaches it.
+    await save.click({ trial: true });
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/edit.png` });
+    await close();
+    await expect(save).toHaveCount(0);
+    await expect(windows).toBeInViewport();
+    // Where it was.
+    await expect(windows.locator('[aria-current="page"]')).toContainText('Privacy');
+  }
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/priv.png` });
+  await page.keyboard.press('Escape');
+  await expect(windows).toHaveCount(0);
 });
