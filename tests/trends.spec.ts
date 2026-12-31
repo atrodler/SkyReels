@@ -98,7 +98,7 @@ test('Network Status is in Settings: real numbers, asked only when it is opened'
   await expect(part(page, 'servers')).toContainText('45k accounts live outside Bluesky’s own servers, out of 2.0M');
   await expect(part(page, 'servers')).toContainText('3 servers');
   await expect(part(page, 'posted')).toContainText(/Photos \d+%/);
-  await expect(part(page, 'posted')).toContainText(/English \d+%.*Spanish \d+%/);
+  await expect(part(page, 'languages')).toContainText(/English \d+%.*Spanish \d+%/);
 
   // Then everything stays still and nothing goes on arriving.
   await expect.poll(() => seen.open).toBe(0);
@@ -131,7 +131,7 @@ test('Network Status: leaving stops what is being read, and a service that does 
   expect(seen.replays).toHaveLength(started);
 });
 
-test('Network Status on a big screen: two columns in a wider window', async ({ page }) => {
+test('Network Status on a big screen: columns in a wider window, with nothing to scroll', async ({ page }) => {
   page.setDefaultTimeout(9000);
   await page.setViewportSize({ width: 1440, height: 900 });
   await mockBluesky(page);
@@ -146,6 +146,19 @@ test('Network Status on a big screen: two columns in a wider window', async ({ p
   const day = (await part(page, 'day').boundingBox())!, services = (await part(page, 'services').boundingBox())!;
   expect(services.x).toBeGreaterThan(day.x + day.width);
   expect((await sheet.boundingBox())!.width).toBeGreaterThan(800);
+  // What people posted and in which language are two cards, one per column, and nothing is under the window's edge (owner 2026-12-31).
+  const posted = (await part(page, 'posted').boundingBox())!, languages = (await part(page, 'languages').boundingBox())!;
+  expect([Math.round(posted.x), Math.round(languages.x)]).toEqual([Math.round(day.x), Math.round(services.x)]);
+  const hidden = () => page.locator('[data-network-page]').evaluate((el) => {
+    let scroller = el.parentElement!;
+    while (getComputedStyle(scroller).overflowY !== 'auto') scroller = scroller.parentElement!;
+    return scroller.scrollHeight - scroller.clientHeight;
+  });
+  expect(await hidden()).toBe(0);
+  // A lower screen (a laptop's): three columns.
+  await page.setViewportSize({ width: 1366, height: 650 });
+  await expect(page.locator('[data-network-page]')).toHaveAttribute('data-network-page', '3');
+  expect(await hidden()).toBe(0);
   await page.getByRole('button', { name: 'Back to settings' }).click();
   await expect.poll(async () => (await sheet.boundingBox())!.width).toBeLessThan(450);
 });

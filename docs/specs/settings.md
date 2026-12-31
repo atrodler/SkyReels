@@ -26,7 +26,7 @@ Everything in `src/components/settings/SettingsDrawer.tsx` really works; nothing
 - **Problems:** a square per day of the last 14, with how many problems touched it, and all of them with their length; from `status.bsky.app` (`history.rss`), planned works left out.
 - **Biggest independent servers** (relay's `listHosts`, not `bsky.network` / `bsky.social`; kept 6 h), **what people posted** and **in which language** (as the posts say).
 - **What it reads:** 1 s per hour of Jetstream's replay, kept on the device (`skyreels_network_hours`; ~6 MB the first time, then only new hours) + 3 s of now and 3 s of yesterday (~1.5 MB) each time.
-- **Big screens:** the window of Settings is wider (940 px) on this page only, in two columns; as a side column it is the phone's.
+- **Big screens:** the window of Settings is wider on this page only, so that everything is seen without scrolling (owner 2026-12-31): 940 px and two columns, or 1240 px and three when the browser's window is lower than 900 px and at least 1280 px wide (`LAYOUTS`: which cards go in each column). **What people posted** and **In which language** are two cards, one per column. As a side column it is the phone's.
 
 **Removed** (owner 2026-12-20): Demo Messages (Advanced), Show Swipe Tutorial Again, and the Show Adult Content switch of Privacy & Safety — adult content is set only in **Content Filters**, where it already was.
 
@@ -129,6 +129,6 @@ What the automated tests check for this part of the app, one line per test (`tes
 - An app password allowed to read messages keeps the chat settings
 - Network Status is in Settings: real numbers, asked only when it is opened (`trends.spec.ts`)
 - Network Status: leaving stops what is being read, and a service that does not answer is said (`trends.spec.ts`)
-- Network Status on a big screen: two columns in a wider window (`trends.spec.ts`)
+- Network Status on a big screen: columns in a wider window, with nothing to scroll (`trends.spec.ts`)
 
 <!-- behaviour-checklist:end -->
