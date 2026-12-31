@@ -154,6 +154,7 @@ test('system notices: off until its switch; then what arrives while the app is b
   await page.waitForTimeout(400);
   expect(await page.evaluate(() => (window as any).shown)).toEqual([]);
   await row(page, 'settings').click();
+  await page.getByRole('dialog', { name: 'Settings' }).getByRole('button', { name: /^Notifications/ }).click();
   await page.getByRole('button', { name: /^System Notices/ }).click();
   await arrive(3);
   await expect(page).toHaveTitle('(3) SkyReels');

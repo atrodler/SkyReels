@@ -20,23 +20,32 @@ const openSettings = async (page: Page) => {
   await page.waitForTimeout(500);
 };
 
-const settings = (page: Page) => page.getByRole('dialog', { name: /Settings|In-app Notifications|Change Handle|Email|Change Password|App Passwords|Deactivate Account|Delete Account|Chat Data|Two-Factor/ });
+const settings = (page: Page) => page.getByRole('dialog', { name: /Settings|About This App|Account|Feeds|Display|Notifications|Privacy|In-app Notifications|Change Handle|Email|Change Password|App Passwords|Deactivate Account|Delete Account|Chat Data|Two-Factor/ });
 const row = (page: Page, label: string) => settings(page).getByRole('button', { name: new RegExp(`^${label}`) }).first();
+/** Opens one of Settings' categories, from any of its pages (phones: back to the list first). */
+const category = async (page: Page, name: string) => {
+  const back = settings(page).getByRole('button', { name: /^Back to / });
+  while (await back.count()) { await back.click(); await page.waitForTimeout(100); }
+  await settings(page).getByRole('button', { name: new RegExp(`^${name}`) }).click();
+  await expect(settings(page).getByRole('heading', { name, exact: true })).toBeVisible();
+};
 const wrote = (state: MockState, method: string) => state.writes.filter((w) => w.method === method);
 const elsewhere = (page: Page, id: string) => settings(page).locator(`[data-setting="${id}"]`);
 
 test('main password: everything is in the app, nothing greyed', async ({ page }) => {
   await openApp(page);
   await openSettings(page);
-  await expect(settings(page).locator('[data-elsewhere]')).toHaveCount(0);
-  for (const label of ['Change Handle', 'Email', 'Change Password', 'App Passwords', 'Two-Factor Authentication', 'Deactivate Account', 'Delete Account', 'Hide From Algorithmic Feeds', 'Chat Data']) {
-    await expect(row(page, label)).toBeVisible();
+  for (const [name, labels] of [['Account', ['Change Handle', 'Email', 'Change Password', 'App Passwords', 'Two-Factor Authentication', 'Deactivate Account', 'Delete Account', 'Chat Data']], ['Privacy', ['Hide From Algorithmic Feeds']]] as const) {
+    await category(page, name);
+    for (const label of labels) await expect(row(page, label)).toBeVisible();
+    await expect(settings(page).locator('[data-elsewhere]')).toHaveCount(0);
   }
 });
 
 test('change the handle: a bsky.social name, or an own domain once it is verified', async ({ page }) => {
   const state = await openApp(page);
   await openSettings(page);
+  await category(page, 'Account');
   await row(page, 'Change Handle').click();
   await settings(page).getByRole('textbox', { name: 'New handle' }).fill('newname');
   await settings(page).getByRole('button', { name: 'Change' }).click();
@@ -55,6 +64,7 @@ test('change the handle: a bsky.social name, or an own domain once it is verifie
 test('email: change it with the code sent to the old one, then confirm the new one', async ({ page }) => {
   const state = await openApp(page);
   await openSettings(page);
+  await category(page, 'Account');
   await row(page, 'Email').click();
   await expect(settings(page)).toContainText('mock@mock.test');
   await expect(settings(page)).toContainText('Confirmed');
@@ -74,6 +84,7 @@ test('email: change it with the code sent to the old one, then confirm the new o
 test('password: a code by email, then the new password', async ({ page }) => {
   const state = await openApp(page);
   await openSettings(page);
+  await category(page, 'Account');
   await row(page, 'Change Password').click();
   await expect(settings(page).getByRole('textbox', { name: 'Email of your account' })).toHaveValue('mock@mock.test');
   await settings(page).getByRole('button', { name: 'Send code' }).click();
@@ -88,6 +99,7 @@ test('password: a code by email, then the new password', async ({ page }) => {
 test('app passwords: listed, a new one shown once, one deleted after a second tap', async ({ page }) => {
   const state = await openApp(page);
   await openSettings(page);
+  await category(page, 'Account');
   await row(page, 'App Passwords').click();
   await expect(settings(page)).toContainText('SkyReels');
   await settings(page).getByRole('textbox', { name: 'App password name' }).fill('My laptop');
@@ -107,6 +119,7 @@ test('app passwords: listed, a new one shown once, one deleted after a second ta
 test('hide from algorithmic feeds is a record on Bluesky', async ({ page }) => {
   const state = await openApp(page);
   await openSettings(page);
+  await category(page, 'Privacy');
   await row(page, 'Hide From Algorithmic Feeds').click();
   await expect.poll(() => state.contentVisibility?.hideFromAlgorithmicRecommendations).toBe(true);
   await expect(row(page, 'Hide From Algorithmic Feeds')).toHaveAttribute('aria-pressed', 'true');
@@ -115,6 +128,7 @@ test('hide from algorithmic feeds is a record on Bluesky', async ({ page }) => {
 test('chat data: export downloads the chats; delete asks a second tap', async ({ page }) => {
   const state = await openApp(page);
   await openSettings(page);
+  await category(page, 'Account');
   await row(page, 'Chat Data').click();
   const download = page.waitForEvent('download');
   await row(page, 'Export Chat Data').click();
@@ -134,6 +148,7 @@ const signIn = async (page: Page, handle = 'alice.mock.test') => {
 test('deactivate signs out; signing in again offers to reactivate it', async ({ page }) => {
   const state = await openApp(page);
   await openSettings(page);
+  await category(page, 'Account');
   await row(page, 'Deactivate Account').click();
   await settings(page).getByRole('button', { name: 'Deactivate account' }).click();
   await settings(page).getByRole('button', { name: 'Tap again to deactivate' }).click();
@@ -151,6 +166,7 @@ test('deactivate signs out; signing in again offers to reactivate it', async ({ 
 test('delete the account: a code by email and the main password, then a second tap', async ({ page }) => {
   const state = await openApp(page);
   await openSettings(page);
+  await category(page, 'Account');
   await row(page, 'Delete Account').click();
   await settings(page).getByRole('button', { name: 'Send a code to my email' }).click();
   await settings(page).getByRole('textbox', { name: 'Code from the email' }).fill('ABCDE-12345');
@@ -176,19 +192,24 @@ test('with two-factor sign-in on, signing in asks for the emailed code', async (
 test('app password: what it can\'t do is greyed with an arrow and opens bsky.app', async ({ page }) => {
   await openApp(page, { access: 'appPassword' });
   await openSettings(page);
+  await category(page, 'Account');
   for (const id of ['twoFactor', 'deactivate', 'delete', 'chatData']) {
     await expect(elsewhere(page, id)).toHaveAttribute('data-elsewhere', '');
     await expect(elsewhere(page, id).locator('[data-elsewhere-arrow]')).toBeVisible();
   }
   // The message notifications are on In-app Notifications' page.
+  await category(page, 'Notifications');
   await elsewhere(page, 'inApp').getByRole('button').first().click();
   for (const id of ['chatNotify.chat', 'chatNotify.chatRequest']) {
     await expect(elsewhere(page, id)).toHaveAttribute('data-elsewhere', '');
     await expect(elsewhere(page, id).locator('[data-elsewhere-arrow]')).toBeVisible();
   }
-  await page.getByRole('button', { name: 'Back to settings' }).click();
+  await page.getByRole('button', { name: 'Back to Notifications' }).click();
   // What an app password can do stays normal.
-  for (const id of ['handle', 'email', 'password', 'appPasswords', 'hideFromAlgorithms']) {
+  await category(page, 'Privacy');
+  await expect(elsewhere(page, 'hideFromAlgorithms')).not.toHaveAttribute('data-elsewhere', '');
+  await category(page, 'Account');
+  for (const id of ['handle', 'email', 'password', 'appPasswords']) {
     await expect(elsewhere(page, id)).not.toHaveAttribute('data-elsewhere', '');
   }
   await expect(elsewhere(page, 'twoFactor')).toContainText('On bsky.app');
@@ -196,7 +217,7 @@ test('app password: what it can\'t do is greyed with an arrow and opens bsky.app
   await page.evaluate(() => { (window as any).__opened = []; window.open = ((url: string) => { (window as any).__opened.push(url); return null; }) as any; });
   await elsewhere(page, 'deactivate').getByRole('button').click();
   await expect.poll(() => page.evaluate(() => (window as any).__opened)).toEqual(['https://bsky.app/settings/account']);
-  await expect(settings(page)).toHaveAttribute('aria-label', 'Settings'); // nothing opened here
+  await expect(settings(page)).toHaveAttribute('aria-label', 'Account'); // nothing opened here
 
   // Inside: confirming the email works, changing it and creating app passwords are on bsky.app.
   await row(page, 'Email').click();
@@ -210,8 +231,10 @@ test('app password: what it can\'t do is greyed with an arrow and opens bsky.app
 test('an app password allowed to read messages keeps the chat settings', async ({ page }) => {
   await openApp(page, { access: 'appPasswordPrivileged' });
   await openSettings(page);
+  await category(page, 'Account');
   await expect(elsewhere(page, 'chatData')).not.toHaveAttribute('data-elsewhere', '');
   await expect(elsewhere(page, 'deactivate')).toHaveAttribute('data-elsewhere', '');
+  await category(page, 'Notifications');
   await elsewhere(page, 'inApp').getByRole('button').first().click();
   await expect(elsewhere(page, 'chatNotify.chat')).not.toHaveAttribute('data-elsewhere', '');
 });

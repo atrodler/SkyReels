@@ -37,9 +37,10 @@ const isCentred = async (page: Page, name: string, close = true) => {
   const sheet = page.locator('.sheet-place:not([data-side-panel]) .sheet').last();
   await expect(sheet, name).toBeVisible();
   const { width, height } = page.viewportSize()!;
-  await expect.poll(async () => { const b = (await sheet.boundingBox())!; return Math.max(Math.abs(b.x + b.width / 2 - width / 2), Math.abs(b.y + b.height / 2 - height / 2), Math.abs(b.width - 448)); }, name).toBeLessThan(0.6);
+  const wide = name === 'settings' ? 940 : 448; // its categories and what they hold, side by side (owner 2026-12-31)
+  await expect.poll(async () => { const b = (await sheet.boundingBox())!; return Math.max(Math.abs(b.x + b.width / 2 - width / 2), Math.abs(b.y + b.height / 2 - height / 2), Math.abs(b.width - wide)); }, name).toBeLessThan(0.6);
   const b = (await sheet.boundingBox())!;
-  expect(b.width, name).toBeCloseTo(448, 0);
+  expect(b.width, name).toBeCloseTo(wide, 0);
   expect(b.y, name).toBeGreaterThan(15);
   await expect(sheet.locator('.sheet-grip').filter({ visible: true }), name).toHaveCount(0);
   expect(await sheet.evaluate((el) => getComputedStyle(el).borderBottomLeftRadius), name).toBe('28px');

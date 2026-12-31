@@ -108,14 +108,18 @@ const openSettings = async (page: Page) => {
   await page.getByText('Settings', { exact: true }).first().click();
   await page.waitForTimeout(500);
 };
+const openDisplay = async (page: Page) => {
+  await openSettings(page);
+  await page.getByRole('dialog', { name: 'Settings' }).getByRole('button', { name: /^Display/ }).click();
+};
 
 test('Settings → Text Posts: every option open; Settings reopens there after a change, until back', async ({ page }) => {
   await open(page);
-  await openSettings(page);
-  const settings = page.getByRole('dialog', { name: 'Settings' });
-  await expect(settings.getByRole('button', { name: /^Style/ })).toHaveCount(0);
-  await expect(settings.getByRole('button', { name: /^Text Posts Style/ })).toContainText('Sans · Inter');
-  await settings.getByRole('button', { name: /^Text Posts Style/ }).click();
+  await openDisplay(page);
+  const settings = page.getByRole('dialog', { name: 'Settings' }), display = page.getByRole('dialog', { name: 'Display' });
+  await expect(display.getByRole('button', { name: /^Style/ })).toHaveCount(0);
+  await expect(display.getByRole('button', { name: /^Text Posts Style/ })).toContainText('Sans · Inter');
+  await display.getByRole('button', { name: /^Text Posts Style/ }).click();
   const text = page.getByRole('dialog', { name: 'Text Posts Style' });
   // Style, size, alignment and line spacing already open; the font is a row of its own (names, owner 2026-12-20).
   await expect(text.getByRole('listbox')).toHaveCount(4);
@@ -134,7 +138,7 @@ test('Settings → Text Posts: every option open; Settings reopens there after a
   await openSettings(page);
   await expect(page.getByRole('dialog', { name: 'Text Posts Style' })).toBeVisible();
 
-  // The font list goes back to Text Posts, then to the main list; after that Settings opens on the main list.
+  // The font list goes back to Text Posts, then to Display and the main list; after that Settings opens on the main list.
   await text.getByRole('button', { name: /^Text Font/ }).click();
   const fonts = page.getByRole('dialog', { name: 'Text Font' });
   await fonts.getByRole('radio', { name: 'Lora' }).click();
@@ -142,9 +146,10 @@ test('Settings → Text Posts: every option open; Settings reopens there after a
   await expect(fonts).toBeHidden();
   await openSettings(page);
   await expect(fonts).toBeVisible();
-  await fonts.getByRole('button', { name: 'Back to settings' }).click();
+  await fonts.getByRole('button', { name: 'Back to Text Posts Style' }).click();
   await expect(text).toBeVisible();
-  await text.getByRole('button', { name: 'Back to settings' }).click();
+  await text.getByRole('button', { name: 'Back to Display' }).click();
+  await display.getByRole('button', { name: 'Back to settings' }).click();
   await expect(settings).toBeVisible();
   await settings.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(settings).toBeHidden();
@@ -155,8 +160,8 @@ test('Settings → Text Posts: every option open; Settings reopens there after a
 
 test('Settings: the font list follows the style (sans, serif or mono fonts) and the size caps the words', async ({ page }) => {
   await open(page);
-  await openSettings(page);
-  await page.getByRole('dialog', { name: 'Settings' }).getByRole('button', { name: /^Text Posts Style/ }).click();
+  await openDisplay(page);
+  await page.getByRole('dialog', { name: 'Display' }).getByRole('button', { name: /^Text Posts Style/ }).click();
   const settings = page.getByRole('dialog', { name: 'Text Posts Style' });
   await expect(settings.getByRole('button', { name: /^Text Font/ })).toContainText('Inter');
 
@@ -175,8 +180,8 @@ test('Settings: the font list follows the style (sans, serif or mono fonts) and 
   await page.reload();
   await expect(words(page)).toHaveAttribute('data-text-font', 'Newsreader');
   expect(Number(await words(page).getAttribute('data-text-size'))).toBeLessThanOrEqual(20);
-  await openSettings(page);
-  await page.getByRole('dialog', { name: 'Settings' }).getByRole('button', { name: /^Text Posts Style/ }).click();
+  await openDisplay(page);
+  await page.getByRole('dialog', { name: 'Display' }).getByRole('button', { name: /^Text Posts Style/ }).click();
   await settings.getByRole('button', { name: /^Text Font/ }).click();
   await expect(fonts.getByRole('radiogroup', { name: 'Serif fonts' })).toBeVisible();
   await expect(fonts.getByRole('radio', { name: 'Geist' })).toHaveCount(0);
@@ -196,8 +201,8 @@ test('Settings → Text Posts Style → Line Spacing: more or less room between 
   await open(page);
   const ratio = () => words(page).evaluate((el) => parseFloat(getComputedStyle(el).lineHeight) / parseFloat(getComputedStyle(el).fontSize));
   const normal = await ratio();
-  await openSettings(page);
-  await page.getByRole('dialog', { name: 'Settings' }).getByRole('button', { name: /^Text Posts Style/ }).click();
+  await openDisplay(page);
+  await page.getByRole('dialog', { name: 'Display' }).getByRole('button', { name: /^Text Posts Style/ }).click();
   const text = page.getByRole('dialog', { name: 'Text Posts Style' });
   await text.getByRole('option', { name: 'Loose' }).click();
   await expect.poll(ratio).toBeGreaterThan(normal * 1.3);
@@ -209,8 +214,8 @@ test('Settings → Text Posts Style → Line Spacing: more or less room between 
 
 test('Settings → Text Posts Style → Background: dark and light colours; the words turn black or white for contrast', async ({ page }) => {
   await open(page);
-  await openSettings(page);
-  await page.getByRole('dialog', { name: 'Settings' }).getByRole('button', { name: /^Text Posts Style/ }).click();
+  await openDisplay(page);
+  await page.getByRole('dialog', { name: 'Display' }).getByRole('button', { name: /^Text Posts Style/ }).click();
   const text = page.getByRole('dialog', { name: 'Text Posts Style' });
   await expect(text.getByRole('radiogroup', { name: 'Dark backgrounds' }).getByRole('radio')).toHaveCount(7);
   await expect(text.getByRole('radiogroup', { name: 'Light backgrounds' }).getByRole('radio')).toHaveCount(7);

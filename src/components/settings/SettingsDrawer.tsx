@@ -19,6 +19,8 @@ import {
     BSKY_ACCOUNT, HandlePage, EmailPage, PasswordPage, AppPasswordsPage, DeactivatePage, DeleteAccountPage, ChatDataPage,
 } from './SettingsAccountPages';
 import { useStoreSetters, useUIState, type AppSettings } from '../../store/useAppStore';
+import { useAppData } from '../../store/appContext';
+import { version } from '../../../package.json';
 import { picturesOf, type RawEmbed, type RawPostRecord } from '../../services/mappers';
 import { SettingRow, Section, Note, REPLY_AUDIENCE_OPTIONS, type Option, type SettingItem } from './SettingsParts';
 import {
@@ -55,14 +57,24 @@ interface SettingsDrawerProps {
     onUpdateSetting: (id: string, value?: unknown) => void;
 }
 
-interface SettingSection { id: string; title: string; icon: string; items: SettingItem[] }
+/** What Settings' first page lists (design "A", owner 2026-12-31): each opens its own page, with its rows in small groups. */
+interface SettingCategory { id: Category; title: string; icon: string; description: string; groups: { title: string; items: SettingItem[] }[] }
+type Category = 'account' | 'feeds' | 'display' | 'notifications' | 'privacy' | 'moderation';
+/** How they are put together on the first page. */
+const CATEGORY_CARDS: Category[][] = [['account'], ['feeds', 'display', 'notifications'], ['privacy', 'moderation']];
 
-type Page = 'main' | 'labels' | 'labelers' | 'mutedWords' | 'hiddenPosts' | 'mutedAccounts' | 'blockedAccounts' | 'modLists' | 'subscriptions' | 'push' | 'inApp' | 'interests' | 'languages' | 'textScale' | 'textPosts' | 'textFont' | 'birthday' | 'twoFactor' | 'appState' | 'network'
+type Page = 'main' | Category | 'labels' | 'labelers' | 'mutedWords' | 'hiddenPosts' | 'mutedAccounts' | 'blockedAccounts' | 'modLists' | 'subscriptions' | 'push' | 'inApp' | 'interests' | 'languages' | 'textScale' | 'textPosts' | 'textFont' | 'birthday' | 'twoFactor' | 'appState' | 'network'
     | 'handle' | 'email' | 'password' | 'appPasswords' | 'deactivate' | 'deleteAccount' | 'chatData';
 /** Big screens' header buttons, like the Library's. */
 const ROUND = 'no-drag w-9 h-9 flex-shrink-0 rounded-full bg-white/5 border border-white/10 flex items-center justify-center text-zinc-300 hover:text-white hover:bg-white/10 active:scale-90 transition-all';
 const PAGE_TITLES: Record<Page, string> = {
     main: 'Settings',
+    account: 'Account',
+    feeds: 'Feeds',
+    display: 'Display',
+    notifications: 'Notifications',
+    privacy: 'Privacy',
+    moderation: 'Moderation',
     labels: 'Content Filters',
     mutedWords: 'Muted Words & Tags',
     hiddenPosts: 'Hidden Posts',
@@ -80,7 +92,7 @@ const PAGE_TITLES: Record<Page, string> = {
     textFont: 'Text Font',
     birthday: 'Birthday',
     twoFactor: 'Two-Factor Authentication',
-    appState: 'Internal App State',
+    appState: 'About This App',
     network: 'Network Status',
     handle: 'Change Handle',
     email: 'Email',
@@ -90,6 +102,18 @@ const PAGE_TITLES: Record<Page, string> = {
     deleteAccount: 'Delete Account',
     chatData: 'Chat Data',
 };
+
+const isCategory = (page: Page) => (CATEGORY_CARDS.flat() as Page[]).includes(page);
+/** Where the arrow at the top goes back to; not here: the first page. */
+const PARENTS: Partial<Record<Page, Page>> = {
+    handle: 'account', email: 'account', birthday: 'account', password: 'account', twoFactor: 'account', appPasswords: 'account', chatData: 'account', deactivate: 'account', deleteAccount: 'account',
+    interests: 'feeds',
+    textScale: 'display', textPosts: 'display', textFont: 'textPosts', languages: 'display',
+    inApp: 'notifications', push: 'notifications', subscriptions: 'notifications',
+    labels: 'moderation', labelers: 'moderation', mutedWords: 'moderation', hiddenPosts: 'moderation', mutedAccounts: 'moderation', blockedAccounts: 'moderation', modLists: 'moderation',
+};
+/** From the category down to the page. */
+const pathOf = (page: Page): Page[] => { const up = PARENTS[page]; return up ? [...pathOf(up), page] : page === 'main' ? [] : [page]; };
 
 const BSKY_SETTINGS = 'https://bsky.app/settings';
 const BSKY_CHAT_SETTINGS = 'https://bsky.app/messages/settings';
@@ -426,18 +450,35 @@ const DrawingSpeed: React.FC = () => {
     }, []);
     const engine = navigator.userAgent.match(/Chrome\/(\d+)/)?.[1];
     return (
-        <div data-drawing-speed className="flex items-center justify-between px-3 h-10 bg-white/5 border border-white/5 rounded-xl text-[12px]">
+        <div data-drawing-speed className="flex-shrink-0 flex items-center justify-between px-3 h-10 bg-white/5 border border-white/5 rounded-xl text-[12px]">
             <span className="text-gray-400">Drawing speed{engine ? ` · Chrome ${engine}` : ''}</span>
             <span className="font-bold text-white">{perSecond ? `${perSecond} fps` : '…'}</span>
         </div>
     );
 };
 
+/** The version; a tap copies it, for a report. */
+const AppVersion: React.FC = () => {
+    const [copied, setCopied] = useState(false);
+    const copy = () => {
+        navigator.clipboard?.writeText(`SkyReels ${version}\nAT Protocol Federated`);
+        setCopied(true);
+        setTimeout(() => setCopied(false), 2000);
+    };
+    return (
+        <button data-app-version onClick={copy} aria-label="Copy the version" className="flex-shrink-0 flex items-center justify-between px-3 h-10 bg-white/5 border border-white/5 rounded-xl text-[12px] [@media(hover:hover)]:hover:bg-white/10 active:bg-white/10 transition-colors">
+            <span className="text-gray-400">SkyReels</span>
+            <span className={`font-bold ${copied ? 'text-green-400' : 'text-white'}`}>{copied ? 'Copied' : version}</span>
+        </button>
+    );
+};
+
 const AppStatePage: React.FC<{ prefs?: BskyPreferences }> = ({ prefs }) => (
     <>
+        <AppVersion />
         <DrawingSpeed />
         <Note>Your account preferences exactly as Bluesky stores them (read-only). Useful for troubleshooting.</Note>
-        <pre className="no-drag text-[10px] leading-relaxed text-gray-300 bg-white/5 border border-white/5 rounded-xl p-3 overflow-x-auto whitespace-pre-wrap break-all select-text">
+        <pre className="no-drag flex-shrink-0 text-[10px] leading-relaxed text-gray-300 bg-white/5 border border-white/5 rounded-xl p-3 overflow-x-auto whitespace-pre-wrap break-all select-text">
             {prefs ? JSON.stringify(prefs, null, 2) : 'Loading…'}
         </pre>
     </>
@@ -454,10 +495,10 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
     const [isRendered, setIsRendered] = useState(false);
     const [isAnimating, setIsAnimating] = useState(false);
     const [searchQuery, setSearchQuery] = useState('');
-    const [appInfoCopied, setAppInfoCopied] = useState(false);
     const [expandedId, setExpandedId] = useState<string | null>(null);
     const { setSettingsPage } = useStoreSetters();
     const { settingsPage, isCommentDrawerOpen } = useUIState();
+    const { currentUserProfile } = useAppData();
     const page = (settingsPage in PAGE_TITLES ? settingsPage : 'main') as Page;
 
     const drawerRef = useRef<HTMLDivElement>(null);
@@ -476,7 +517,7 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
                 setSettingsPage('main');
                 setSearchQuery('');
                 setExpandedId(null);
-                mainScrollTop.current = 0;
+                scrollTops.current = {};
             }, 400);
         }
         return () => clearTimeout(timeout);
@@ -486,25 +527,27 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
     const side = useSideMode('settings');
     useSheetDrag(drawerRef, isRendered && !side, onClose);
 
-    // Each subpage is one step back.
+    // The floating window of a big screen: the categories stay at the left and what they hold is at the right (Network Status takes it all).
+    const isWide = desktop && !side && page !== 'network';
+    // Each page is one step back; a category of the floating window isn't (its list never leaves).
     useBackState<string>('settingsPage', {
-        kind: 'overlay', key: isOpen && page !== 'main' ? (page === 'textFont' ? 'textPosts|textFont' : page) : '', value: page,
-        restore: (p) => { if (!p || p === 'main') resumeTextPage = null; setSettingsPage(p ?? 'main'); },
+        kind: 'overlay', key: isOpen ? pathOf(page).filter((p) => !(isWide && isCategory(p))).join('|') : '', value: page,
+        restore: (p) => { if (p !== 'textPosts' && p !== 'textFont') resumeTextPage = null; setSettingsPage(p ?? 'main'); },
     });
     // While remembered, the text post page followed is the one to reopen.
     useEffect(() => {
         if (resumeTextPage && (page === 'textPosts' || page === 'textFont')) resumeTextPage = page;
     }, [page]);
-    // Subpages open at their top; coming back shows the main list where you left it.
-    const mainScrollTop = useRef(0);
+    // A page opens at its top; coming back to the one before, it is where you left it.
+    const scrollTops = useRef<Partial<Record<Page, number>>>({});
+    const pageBefore = useRef<Page>('main');
     useLayoutEffect(() => {
-        const scroller = scrollRef.current;
-        if (scroller) scroller.scrollTop = page === 'main' ? mainScrollTop.current : 0;
+        const cameBack = pathOf(pageBefore.current).slice(0, -1).includes(page) || page === 'main';
+        pageBefore.current = page;
+        if (scrollRef.current) scrollRef.current.scrollTop = cameBack ? scrollTops.current[page] ?? 0 : 0;
     }, [page]);
     // Also on a tap: the page can change before the browser says that the list had moved, and it came back at its top.
-    const handleScroll = (e: React.UIEvent<HTMLDivElement>) => {
-        if (page === 'main') mainScrollTop.current = e.currentTarget.scrollTop;
-    };
+    const handleScroll = (e: React.UIEvent<HTMLDivElement>) => { scrollTops.current[page] = e.currentTarget.scrollTop; };
 
     const { data: prefs } = usePreferencesQuery(isRendered);
     const systemNotices = useSystemNotices();
@@ -538,11 +581,13 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
         if (page === 'textPosts' || page === 'textFont') resumeTextPage = page;
         updateDevice(changes);
     };
+    const query = searchQuery.trim().toLowerCase();
     // The header's back arrow: one level up (the font list is inside Text Posts).
     const goUp = () => {
         if (page === 'textFont') { setSettingsPage('textPosts'); return; }
         resumeTextPage = null;
-        setSettingsPage('main');
+        // A page found with the search goes back to what was found.
+        setSettingsPage(query ? 'main' : PARENTS[page] ?? 'main');
     };
     const textStyle = settings.textStyle ?? 'sans';
     // Text Posts page: every choice open (owner 2026-12-15); the font opens its own list.
@@ -576,13 +621,7 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
         }
     };
 
-    const handleCopyAppInfo = () => {
-        navigator.clipboard?.writeText("SkyReels Core 0.5.2\nAT Protocol Federated");
-        setAppInfoCopied(true);
-        setTimeout(() => setAppInfoCopied(false), 2000);
-    };
-
-    const { sections, inAppItems } = useMemo(() => {
+    const { categories, more, inAppItems } = useMemo(() => {
         const loading = !prefs;
         const moderation = prefs?.moderationPrefs;
         const home: Partial<HomeFeedPrefs> = prefs?.feedViewPrefs?.home ?? {};
@@ -613,7 +652,7 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
             };
         };
         const chatChoice = (key: 'allowIncoming' | 'allowGroupInvites', label: string, icon: string, description: string, does: string): SettingItem => ({
-            id: `chat.${key}`, label, icon, description, kind: 'choice', options: chatAudienceOptions(does),
+            id: `chat.${key}`, label, icon, description, keywords: 'allow dms from group chat invites', kind: 'choice', options: chatAudienceOptions(does),
             value: chatDeclaration?.[key], loading: !chatDeclaration,
             onSelect: (value: ChatAudience) => chatDeclarationMutation.mutate({ [key]: value }, { onError: onSaveError }),
         });
@@ -668,148 +707,244 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
             },
         };
 
-        const sections: SettingSection[] = [
+        const categories: SettingCategory[] = [
             {
-                id: 'account', title: 'Account & Security', icon: 'Shield', items: [
-                    // In Account & Security since 2026-12-20 (owner); it had a Profile section of its own.
-                    { id: 'editProfile', label: 'Edit Profile', icon: 'Edit3', kind: 'page', description: 'Name, bio, picture and banner', onSelect: () => onUpdateSetting('editProfile', true) },
-                    { id: 'handle', label: 'Change Handle', icon: 'AtSign', kind: 'page', description: currentHandle() ? `@${currentHandle()}` : undefined, elsewhere: can('handle') ? undefined : BSKY_ACCOUNT, onSelect: () => setSettingsPage('handle') },
-                    { id: 'email', label: 'Email', icon: 'Mail', kind: 'page', description: 'Confirm or change it', elsewhere: can('emailConfirm') ? undefined : BSKY_ACCOUNT, onSelect: () => setSettingsPage('email') },
-                    { id: 'password', label: 'Change Password', icon: 'Key', kind: 'page', description: 'With a code sent to your email', onSelect: () => setSettingsPage('password') },
-                    { id: 'appPasswords', label: 'App Passwords', icon: 'Lock', kind: 'page', description: 'Passwords for other apps', elsewhere: can('appPasswords') ? undefined : `${BSKY_SETTINGS}/app-passwords`, onSelect: () => setSettingsPage('appPasswords') },
-                    { id: 'twoFactor', label: 'Two-Factor Authentication', icon: 'KeyRound', kind: 'page', description: 'Email code when you sign in', elsewhere: can('twoFactor') ? undefined : BSKY_ACCOUNT, onSelect: () => setSettingsPage('twoFactor') },
-                    { id: 'birthday', label: 'Birthday', icon: 'Cake', kind: 'page', description: prefs?.birthDate && !isNaN(new Date(prefs.birthDate).getTime()) ? new Date(prefs.birthDate).toLocaleDateString(undefined, { timeZone: 'UTC' }) : 'Only you can see it', onSelect: () => setSettingsPage('birthday') },
-                    { id: 'export', label: 'Export My Data', icon: 'Download', kind: 'action', description: 'All your posts, likes and follows (.car file)', loading: isExporting, onSelect: handleExport },
+                id: 'account', title: 'Account', icon: 'CircleUserRound', description: 'Handle, email, password, your data', groups: [
+                    { title: 'You', items: [
+                        { id: 'editProfile', label: 'Edit Profile', icon: 'Edit3', kind: 'page', description: 'Name, bio, picture and banner', onSelect: () => onUpdateSetting('editProfile', true) },
+                        { id: 'handle', label: 'Change Handle', icon: 'AtSign', kind: 'page', description: currentHandle() ? `@${currentHandle()}` : undefined, elsewhere: can('handle') ? undefined : BSKY_ACCOUNT, onSelect: () => setSettingsPage('handle') },
+                        { id: 'email', label: 'Email', icon: 'Mail', kind: 'page', description: 'Confirm or change it', elsewhere: can('emailConfirm') ? undefined : BSKY_ACCOUNT, onSelect: () => setSettingsPage('email') },
+                        { id: 'birthday', label: 'Birthday', icon: 'Cake', kind: 'page', description: prefs?.birthDate && !isNaN(new Date(prefs.birthDate).getTime()) ? new Date(prefs.birthDate).toLocaleDateString(undefined, { timeZone: 'UTC' }) : 'Only you can see it', onSelect: () => setSettingsPage('birthday') },
+                    ] },
+                    { title: 'Signing in', items: [
+                        { id: 'password', label: 'Change Password', icon: 'Key', kind: 'page', description: 'With a code sent to your email', onSelect: () => setSettingsPage('password') },
+                        { id: 'twoFactor', label: 'Two-Factor Authentication', icon: 'KeyRound', kind: 'page', description: 'Email code when you sign in', elsewhere: can('twoFactor') ? undefined : BSKY_ACCOUNT, onSelect: () => setSettingsPage('twoFactor') },
+                        { id: 'appPasswords', label: 'App Passwords', icon: 'Lock', kind: 'page', description: 'Passwords for other apps', elsewhere: can('appPasswords') ? undefined : `${BSKY_SETTINGS}/app-passwords`, onSelect: () => setSettingsPage('appPasswords') },
+                    ] },
+                    { title: 'Your data', items: [
+                        { id: 'export', label: 'Export My Data', icon: 'Download', kind: 'action', description: 'All your posts, likes and follows (.car file)', loading: isExporting, onSelect: handleExport },
+                        { id: 'chatData', label: 'Chat Data', icon: 'MessagesSquare', kind: 'page', description: 'Export or delete your chats', elsewhere: can('chat') ? undefined : BSKY_CHAT_SETTINGS, onSelect: () => setSettingsPage('chatData') },
+                    ] },
+                    { title: 'Leaving', items: [
+                        { id: 'deactivate', label: 'Deactivate Account', icon: 'UserMinus', kind: 'page', danger: true, description: 'Hide everything until you come back', elsewhere: can('deactivate') ? undefined : BSKY_ACCOUNT, onSelect: () => setSettingsPage('deactivate') },
+                        { id: 'delete', label: 'Delete Account', icon: 'Trash2', kind: 'page', danger: true, description: 'For good, with a code by email', elsewhere: can('delete') ? undefined : BSKY_ACCOUNT, onSelect: () => setSettingsPage('deleteAccount') },
+                    ] },
                 ],
             },
             {
-                id: 'privacy', title: 'Privacy & Safety', icon: 'EyeOff', items: [
-                    { id: 'labels', label: 'Content Filters', icon: 'Filter', kind: 'page', description: labelSummary ?? 'Show, warn or hide labelled posts', onSelect: () => setSettingsPage('labels') },
-                    { id: 'mutedWords', label: 'Muted Words & Tags', icon: 'VolumeX', kind: 'page', description: moderation ? `${moderation.mutedWords.length} muted` : undefined, onSelect: () => setSettingsPage('mutedWords') },
-                    { id: 'hiddenPosts', label: 'Hidden Posts', icon: 'EyeOff', kind: 'page', description: moderation ? `${moderation.hiddenPosts.length} hidden` : undefined, onSelect: () => setSettingsPage('hiddenPosts') },
-                    { id: 'labelers', label: 'Moderation Services', icon: 'ShieldCheck', kind: 'page', description: moderation ? `${moderation.labelers.filter(l => l.did !== 'did:plc:ar7c4by46qjdydhdevvrndac').length + 1} in use` : 'Who labels posts for you', onSelect: () => setSettingsPage('labelers') },
-                    { id: 'mutedAccounts', label: 'Muted Accounts', icon: 'VolumeX', kind: 'page', description: 'Accounts you muted', onSelect: () => setSettingsPage('mutedAccounts') },
-                    { id: 'blockedAccounts', label: 'Blocked Accounts', icon: 'UserX', kind: 'page', description: 'Accounts you blocked', onSelect: () => setSettingsPage('blockedAccounts') },
-                    { id: 'modLists', label: 'Moderation Lists', icon: 'ListX', kind: 'page', description: 'Lists you mute or block', onSelect: () => setSettingsPage('modLists') },
-                    chatChoice('allowIncoming', 'Allow DMs From', 'Mail', 'Who can start a chat with you', 'start a chat with you'),
-                    chatChoice('allowGroupInvites', 'Group Chat Invites', 'Users', 'Who can add you to group chats', 'add you to group chats'),
-                    {
-                        id: 'allowSubscriptions', label: 'Who Can Subscribe', icon: 'BellRing', kind: 'choice', description: 'To be notified when you post', options: SUBSCRIBE_OPTIONS,
-                        value: subscribeAudience, loading: !subscribeAudience,
-                        onSelect: (value: SubscriptionAudience) => subscribeMutation.mutate(value, { onError: onSaveError }),
-                    },
-                    {
-                        id: 'loggedOut', label: 'Hide From Logged-out Visitors', icon: 'EyeOff', kind: 'toggle', description: 'Asks apps and sites not to show your profile', value: !!hiddenFromLoggedOut, loading: hiddenFromLoggedOut === undefined,
-                        onSelect: (on: boolean) => loggedOutMutation.mutate(on, { onError: onSaveError }),
-                    },
-                    {
-                        id: 'hideFromAlgorithms', label: 'Hide From Algorithmic Feeds', icon: 'Sparkles', kind: 'toggle', description: 'Asks feeds and suggestions not to pick your posts', value: !!hiddenFromAlgorithms, loading: hiddenFromAlgorithms === undefined,
-                        onSelect: (on: boolean) => algorithmsMutation.mutate(on, { onError: onSaveError }),
-                    },
-                    { id: 'chatData', label: 'Chat Data', icon: 'MessagesSquare', kind: 'page', description: 'Export or delete your chats', elsewhere: can('chat') ? undefined : BSKY_CHAT_SETTINGS, onSelect: () => setSettingsPage('chatData') },
-                    {
-                        id: 'hideBadges', label: 'Hide Verification Badges', icon: 'ShieldCheck', kind: 'toggle', value: !!prefs?.verificationPrefs?.hideBadges, loading,
-                        onSelect: (on: boolean) => save(() => setVerificationHideBadges(on), p => ({ ...p, verificationPrefs: { ...p.verificationPrefs, hideBadges: on } })),
-                    },
-                ],
-            },
-            {
-                id: 'posting', title: 'New Posts', icon: 'Edit3', items: [
-                    {
-                        id: 'replyAudience', label: 'Who Can Reply', icon: 'MessageSquare', kind: 'choice', description: 'Default for your new posts', loading,
-                        options: REPLY_AUDIENCE_OPTIONS, value: replyAudienceFromRules(interaction?.threadgateAllowRules),
-                        onSelect: (value: ReplyAudience) => interaction !== undefined || prefs ? save(
-                            () => setPostInteractionDefaults(interaction ?? {}, { replies: value }),
-                            p => ({ ...p, postInteractionSettings: { ...p.postInteractionSettings, threadgateAllowRules: (value === 'everybody' ? undefined : value === 'nobody' ? [] : [{ $type: `app.bsky.feed.threadgate#${value === 'followers' ? 'followerRule' : value === 'following' ? 'followingRule' : 'mentionRule'}` }]) } }),
-                        ) : undefined,
-                    },
-                    {
-                        id: 'allowQuotes', label: 'Allow Quote Posts', icon: 'Quote', kind: 'toggle', description: 'Default for your new posts', loading,
-                        value: quotesAllowed(interaction?.postgateEmbeddingRules),
-                        onSelect: (on: boolean) => save(
-                            () => setPostInteractionDefaults(interaction ?? {}, { allowQuotes: on }),
-                            p => ({ ...p, postInteractionSettings: { ...p.postInteractionSettings, postgateEmbeddingRules: (on ? [] : [{ $type: 'app.bsky.feed.postgate#disableRule' }]) } }),
-                        ),
-                    },
-                ],
-            },
-            {
-                id: 'notifications', title: 'Notifications', icon: 'Bell', items: [
-                    inApp,
-                    // Big screens, while the app is open in another tab or behind (owner 2026-12-27).
-                    ...(desktop && canNotify() ? [{
-                        id: 'systemNotices', label: 'System Notices', icon: 'Monitor', kind: 'toggle' as const, value: systemNotices, description: 'From your computer, while SkyReels is open in the background',
-                        onSelect: (on: unknown) => { void setSystemNotices(!!on).then((ok) => { if (!ok) showToast('Your browser blocks notices from this page'); }); },
-                    }] : []),
-                    { id: 'push', label: 'Push Notifications', icon: 'Smartphone', kind: 'page', description: 'Phone alerts, per kind', onSelect: () => setSettingsPage('push') },
-                    { id: 'subscriptions', label: 'Post Subscriptions', icon: 'BellRing', kind: 'page', description: 'Accounts whose posts notify you', onSelect: () => setSettingsPage('subscriptions') },
-                ],
-            },
-            {
-                id: 'display', title: 'Content & Display', icon: 'Layout', items: [
-                    { id: 'textScale', label: 'App Text Size', icon: 'ALargeSmall', kind: 'page', description: `${settings.textScale ?? 100} % of the normal size`, onSelect: () => setSettingsPage('textScale') },
-                    {
-                        id: 'threadSort', label: 'Reply Order', icon: 'ArrowDown', kind: 'choice', options: THREAD_SORT_OPTIONS, loading,
-                        value: prefs?.threadViewPrefs?.sort ?? 'hotness', description: 'In the comments of a post',
-                        onSelect: (sort: ThreadSort) => save(() => setThreadSort(sort), p => ({ ...p, threadViewPrefs: { ...p.threadViewPrefs, sort } })),
-                    },
-                    homeToggle('hideReplies', 'Hide Replies', 'MessageSquare', 'Following feed'),
-                    homeToggle('hideRepliesByUnfollowed', 'Only Replies to People I Follow', 'UserX', 'Following feed'),
-                    {
-                        id: 'replyLikes', label: 'Hide Replies With Few Likes', icon: 'Heart', kind: 'choice', description: 'Following feed', options: REPLY_LIKES_OPTIONS, loading,
-                        value: String(homePrefs?.hideRepliesByLikeCount ?? 0),
-                        onSelect: (v: string) => {
-                            const count = Number(v);
-                            save(() => setHideRepliesByLikeCount(count), p => ({ ...p, feedViewPrefs: { ...p.feedViewPrefs, home: { ...p.feedViewPrefs.home, hideRepliesByLikeCount: count } } }));
+                id: 'feeds', title: 'Feeds', icon: 'Rows3', description: 'Replies, reposts, quotes, interests', groups: [
+                    { title: 'Following feed', items: [
+                        homeToggle('hideReplies', 'Hide Replies', 'MessageSquare', 'Following feed'),
+                        homeToggle('hideRepliesByUnfollowed', 'Only Replies to People I Follow', 'UserX', 'Following feed'),
+                        {
+                            id: 'replyLikes', label: 'Hide Replies With Few Likes', icon: 'Heart', kind: 'choice', description: 'Following feed', options: REPLY_LIKES_OPTIONS, loading,
+                            value: String(homePrefs?.hideRepliesByLikeCount ?? 0),
+                            onSelect: (v: string) => {
+                                const count = Number(v);
+                                save(() => setHideRepliesByLikeCount(count), p => ({ ...p, feedViewPrefs: { ...p.feedViewPrefs, home: { ...p.feedViewPrefs.home, hideRepliesByLikeCount: count } } }));
+                            },
                         },
-                    },
-                    homeToggle('hideReposts', 'Hide Reposts', 'Repeat', 'Following feed'),
-                    homeToggle('hideQuotePosts', 'Hide Quote Posts', 'Quote', 'Following feed'),
-                    { id: 'textPosts', label: 'Text Posts Style', icon: 'Type', kind: 'page', description: `${TEXT_STYLE_OPTIONS.find(o => o.value === (settings.textStyle ?? 'sans'))?.label} · ${textFontFor(settings.textStyle ?? 'sans', settings.textFonts?.[settings.textStyle ?? 'sans']).family}`, onSelect: () => setSettingsPage('textPosts') },
-                    { id: 'hideTextOnly', label: 'Hide Text-Only Posts', icon: 'Type', kind: 'toggle', value: !!settings.hideTextOnly, description: 'Only photos and videos in the feed', onSelect: (on: boolean) => onUpdateSetting('hideTextOnly', on) },
-                    {
-                        id: 'showViews', label: 'Views on My Posts', icon: 'Eye', kind: 'toggle', description: 'An estimate from Bluesky only you can see', value: !!viewCounts?.show, loading: !viewCounts,
-                        onSelect: (on: boolean) => viewCountsMutation.mutate(on, { onError: onSaveError }),
-                    },
-                    { id: 'hideLive', label: 'Hide Live Events', icon: 'Radio', kind: 'toggle', description: 'Live event banners in Bluesky apps', value: !!prefs?.liveEventPreferences?.hideAllFeeds, loading, onSelect: toggleLive },
-                    { id: 'autoplay', label: 'Autoplay Videos', icon: 'CirclePlay', kind: 'toggle', description: 'Off: tap a video to play it', value: settings.autoplayVideos !== false, onSelect: (on: boolean) => updateDevice({ autoplayVideos: on }) },
-                    { id: 'haptics', label: 'Haptic Feedback', icon: 'Vibrate', kind: 'toggle', description: 'Vibration on likes and long presses (Android)', value: settings.haptics !== false, onSelect: (on: boolean) => updateDevice({ haptics: on }) },
-                    { id: 'languages', label: 'Languages', icon: 'Languages', kind: 'page', description: languagesSummary, onSelect: () => setSettingsPage('languages') },
-                    { id: 'interests', label: 'Interests', icon: 'Sparkles', kind: 'page', description: prefs?.interests?.tags?.length ? `${prefs.interests.tags.length} selected` : 'Topics for suggestions', onSelect: () => setSettingsPage('interests') },
-                    { id: 'manageFeeds', label: 'Manage Saved Feeds', icon: 'List', kind: 'page', onSelect: () => onUpdateSetting('manageFeeds', true) },
+                        homeToggle('hideReposts', 'Hide Reposts', 'Repeat', 'Following feed'),
+                        homeToggle('hideQuotePosts', 'Hide Quote Posts', 'Quote', 'Following feed'),
+                    ] },
+                    { title: 'Every feed', items: [
+                        { id: 'hideTextOnly', label: 'Hide Text-Only Posts', icon: 'Type', kind: 'toggle', value: !!settings.hideTextOnly, description: 'Only photos and videos in the feed', onSelect: (on: boolean) => onUpdateSetting('hideTextOnly', on) },
+                        { id: 'hideLive', label: 'Hide Live Events', icon: 'Radio', kind: 'toggle', description: 'Live event banners in Bluesky apps', value: !!prefs?.liveEventPreferences?.hideAllFeeds, loading, onSelect: toggleLive },
+                        { id: 'interests', label: 'Interests', icon: 'Sparkles', kind: 'page', description: prefs?.interests?.tags?.length ? `${prefs.interests.tags.length} selected` : 'Topics for suggestions', onSelect: () => setSettingsPage('interests') },
+                        { id: 'manageFeeds', label: 'Manage Saved Feeds', icon: 'List', kind: 'page', onSelect: () => onUpdateSetting('manageFeeds', true) },
+                    ] },
                 ],
             },
             {
-                id: 'network', title: 'Network', icon: 'Activity', items: [
-                    { id: 'network', label: 'Network Status', icon: 'Activity', kind: 'page', description: 'The last 24 hours, services and servers', onSelect: () => setSettingsPage('network') },
+                id: 'display', title: 'Display', icon: 'Palette', description: 'Text size, videos, languages', groups: [
+                    { title: 'Text', items: [
+                        { id: 'textScale', label: 'App Text Size', icon: 'ALargeSmall', kind: 'page', description: `${settings.textScale ?? 100} % of the normal size`, onSelect: () => setSettingsPage('textScale') },
+                        { id: 'textPosts', label: 'Text Posts Style', icon: 'Type', kind: 'page', description: `${TEXT_STYLE_OPTIONS.find(o => o.value === (settings.textStyle ?? 'sans'))?.label} · ${textFontFor(settings.textStyle ?? 'sans', settings.textFonts?.[settings.textStyle ?? 'sans']).family}`, onSelect: () => setSettingsPage('textPosts') },
+                        { id: 'languages', label: 'Languages', icon: 'Languages', kind: 'page', description: languagesSummary, onSelect: () => setSettingsPage('languages') },
+                    ] },
+                    { title: 'Posts', items: [
+                        { id: 'autoplay', label: 'Autoplay Videos', icon: 'CirclePlay', kind: 'toggle', description: 'Off: tap a video to play it', value: settings.autoplayVideos !== false, onSelect: (on: boolean) => updateDevice({ autoplayVideos: on }) },
+                        {
+                            id: 'threadSort', label: 'Reply Order', icon: 'ArrowDown', kind: 'choice', options: THREAD_SORT_OPTIONS, loading,
+                            value: prefs?.threadViewPrefs?.sort ?? 'hotness', description: 'In the comments of a post',
+                            onSelect: (sort: ThreadSort) => save(() => setThreadSort(sort), p => ({ ...p, threadViewPrefs: { ...p.threadViewPrefs, sort } })),
+                        },
+                        {
+                            id: 'showViews', label: 'Views on My Posts', icon: 'Eye', kind: 'toggle', description: 'An estimate from Bluesky only you can see', value: !!viewCounts?.show, loading: !viewCounts,
+                            onSelect: (on: boolean) => viewCountsMutation.mutate(on, { onError: onSaveError }),
+                        },
+                        {
+                            id: 'hideBadges', label: 'Hide Verification Badges', icon: 'ShieldCheck', kind: 'toggle', value: !!prefs?.verificationPrefs?.hideBadges, loading,
+                            onSelect: (on: boolean) => save(() => setVerificationHideBadges(on), p => ({ ...p, verificationPrefs: { ...p.verificationPrefs, hideBadges: on } })),
+                        },
+                        { id: 'haptics', label: 'Haptic Feedback', icon: 'Vibrate', kind: 'toggle', description: 'Vibration on likes and long presses (Android)', value: settings.haptics !== false, onSelect: (on: boolean) => updateDevice({ haptics: on }) },
+                    ] },
                 ],
             },
             {
-                id: 'advanced', title: 'Advanced & Danger Zone', icon: 'Cpu', items: [
-                    { id: 'appState', label: 'Internal App State', icon: 'Database', kind: 'page', description: 'Drawing speed and your stored preferences', onSelect: () => setSettingsPage('appState') },
-                    { id: 'deactivate', label: 'Deactivate Account', icon: 'UserMinus', kind: 'page', danger: true, description: 'Hide everything until you come back', elsewhere: can('deactivate') ? undefined : BSKY_ACCOUNT, onSelect: () => setSettingsPage('deactivate') },
-                    { id: 'delete', label: 'Delete Account', icon: 'Trash2', kind: 'page', danger: true, description: 'For good, with a code by email', elsewhere: can('delete') ? undefined : BSKY_ACCOUNT, onSelect: () => setSettingsPage('deleteAccount') },
+                id: 'notifications', title: 'Notifications', icon: 'Bell', description: 'In the app, on your phone', groups: [
+                    { title: '', items: [
+                        inApp,
+                        // Big screens, while the app is open in another tab or behind (owner 2026-12-27).
+                        ...(desktop && canNotify() ? [{
+                            id: 'systemNotices', label: 'System Notices', icon: 'Monitor', kind: 'toggle' as const, value: systemNotices, description: 'From your computer, while SkyReels is open in the background',
+                            onSelect: (on: unknown) => { void setSystemNotices(!!on).then((ok) => { if (!ok) showToast('Your browser blocks notices from this page'); }); },
+                        }] : []),
+                        { id: 'push', label: 'Push Notifications', icon: 'Smartphone', kind: 'page', description: 'Phone alerts, per kind', onSelect: () => setSettingsPage('push') },
+                        { id: 'subscriptions', label: 'Post Subscriptions', icon: 'BellRing', kind: 'page', description: 'Accounts whose posts notify you', onSelect: () => setSettingsPage('subscriptions') },
+                    ] },
+                ],
+            },
+            {
+                id: 'privacy', title: 'Privacy', icon: 'Lock', description: 'Who can reply, write to you, see you', groups: [
+                    { title: 'Who can reach you', items: [
+                        {
+                            id: 'replyAudience', label: 'Reply to Your Posts', keywords: 'who can reply new posts', icon: 'MessageSquare', kind: 'choice', description: 'Default for your new posts', loading,
+                            options: REPLY_AUDIENCE_OPTIONS, value: replyAudienceFromRules(interaction?.threadgateAllowRules),
+                            onSelect: (value: ReplyAudience) => interaction !== undefined || prefs ? save(
+                                () => setPostInteractionDefaults(interaction ?? {}, { replies: value }),
+                                p => ({ ...p, postInteractionSettings: { ...p.postInteractionSettings, threadgateAllowRules: (value === 'everybody' ? undefined : value === 'nobody' ? [] : [{ $type: `app.bsky.feed.threadgate#${value === 'followers' ? 'followerRule' : value === 'following' ? 'followingRule' : 'mentionRule'}` }]) } }),
+                            ) : undefined,
+                        },
+                        {
+                            id: 'allowQuotes', label: 'Quote Your Posts', keywords: 'allow quote posts new posts', icon: 'Quote', kind: 'toggle', description: 'Default for your new posts', loading,
+                            value: quotesAllowed(interaction?.postgateEmbeddingRules),
+                            onSelect: (on: boolean) => save(
+                                () => setPostInteractionDefaults(interaction ?? {}, { allowQuotes: on }),
+                                p => ({ ...p, postInteractionSettings: { ...p.postInteractionSettings, postgateEmbeddingRules: (on ? [] : [{ $type: 'app.bsky.feed.postgate#disableRule' }]) } }),
+                            ),
+                        },
+                        chatChoice('allowIncoming', 'Send You Messages', 'Mail', 'Who can start a chat with you', 'start a chat with you'),
+                        chatChoice('allowGroupInvites', 'Add You to Groups', 'Users', 'Who can add you to group chats', 'add you to group chats'),
+                        {
+                            id: 'allowSubscriptions', label: 'Subscribe to Your Posts', keywords: 'who can subscribe', icon: 'BellRing', kind: 'choice', description: 'To be notified when you post', options: SUBSCRIBE_OPTIONS,
+                            value: subscribeAudience, loading: !subscribeAudience,
+                            onSelect: (value: SubscriptionAudience) => subscribeMutation.mutate(value, { onError: onSaveError }),
+                        },
+                    ] },
+                    { title: 'Who can see you', items: [
+                        {
+                            id: 'loggedOut', label: 'Hide From Logged-out Visitors', icon: 'EyeOff', kind: 'toggle', description: 'Asks apps and sites not to show your profile', value: !!hiddenFromLoggedOut, loading: hiddenFromLoggedOut === undefined,
+                            onSelect: (on: boolean) => loggedOutMutation.mutate(on, { onError: onSaveError }),
+                        },
+                        {
+                            id: 'hideFromAlgorithms', label: 'Hide From Algorithmic Feeds', icon: 'Sparkles', kind: 'toggle', description: 'Asks feeds and suggestions not to pick your posts', value: !!hiddenFromAlgorithms, loading: hiddenFromAlgorithms === undefined,
+                            onSelect: (on: boolean) => algorithmsMutation.mutate(on, { onError: onSaveError }),
+                        },
+                    ] },
+                ],
+            },
+            {
+                id: 'moderation', title: 'Moderation', icon: 'ShieldCheck', description: 'Filters, muted, blocked', groups: [
+                    { title: 'What you see', items: [
+                        { id: 'labels', label: 'Content Filters', icon: 'Filter', kind: 'page', description: labelSummary ?? 'Show, warn or hide labelled posts', onSelect: () => setSettingsPage('labels') },
+                        { id: 'labelers', label: 'Moderation Services', icon: 'ShieldCheck', kind: 'page', description: moderation ? `${moderation.labelers.filter(l => l.did !== 'did:plc:ar7c4by46qjdydhdevvrndac').length + 1} in use` : 'Who labels posts for you', onSelect: () => setSettingsPage('labelers') },
+                        { id: 'mutedWords', label: 'Muted Words & Tags', icon: 'VolumeX', kind: 'page', description: moderation ? `${moderation.mutedWords.length} muted` : undefined, onSelect: () => setSettingsPage('mutedWords') },
+                        { id: 'hiddenPosts', label: 'Hidden Posts', icon: 'EyeOff', kind: 'page', description: moderation ? `${moderation.hiddenPosts.length} hidden` : undefined, onSelect: () => setSettingsPage('hiddenPosts') },
+                    ] },
+                    { title: 'People', items: [
+                        { id: 'mutedAccounts', label: 'Muted Accounts', icon: 'VolumeX', kind: 'page', description: 'Accounts you muted', onSelect: () => setSettingsPage('mutedAccounts') },
+                        { id: 'blockedAccounts', label: 'Blocked Accounts', icon: 'UserX', kind: 'page', description: 'Accounts you blocked', onSelect: () => setSettingsPage('blockedAccounts') },
+                        { id: 'modLists', label: 'Moderation Lists', icon: 'ListX', kind: 'page', description: 'Lists you mute or block', onSelect: () => setSettingsPage('modLists') },
+                    ] },
                 ],
             },
         ];
-        return { sections, inAppItems };
+        // On their own at the end of the list.
+        const more: SettingItem[] = [
+            { id: 'network', label: 'Network Status', icon: 'Activity', kind: 'page', description: 'The last 24 hours, services and servers', onSelect: () => setSettingsPage('network') },
+            { id: 'appState', label: 'About This App', keywords: 'internal app state', icon: 'Info', kind: 'page', description: 'Version and stored data', onSelect: () => setSettingsPage('appState') },
+        ];
+        return { categories, more, inAppItems };
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [prefs, notificationPrefs, chatDeclaration, chatNotificationPrefs, subscribeAudience, hiddenFromLoggedOut, hiddenFromAlgorithms, viewCounts, isExporting, settings, access]);
 
-    const filteredSections = useMemo(() => {
-        const query = searchQuery.trim().toLowerCase();
-        if (!query) return sections;
-        // The kinds of notification live on their own page; a search finds them too.
-        const inAppSection: SettingSection = { id: 'inApp', title: 'In-app Notifications', icon: 'Bell', items: inAppItems };
-        return [...sections, inAppSection]
-            .map(section => ({
-                ...section,
-                items: section.items.filter(item => item.label.toLowerCase().includes(query) || section.title.toLowerCase().includes(query) || item.description?.toLowerCase().includes(query)),
-            }))
-            .filter(section => section.items.length > 0);
-    }, [sections, inAppItems, searchQuery]);
+    /** What a search finds, in every category at once; the kinds of notification live on their own page and are found too. */
+    const found = useMemo(() => {
+        if (!query) return [];
+        const matches = (text?: string) => !!text?.toLowerCase().includes(query);
+        return [
+            ...categories.map(({ title, groups }) => ({ title, items: groups.flatMap((g) => matches(g.title) ? g.items.map((item) => ({ item, all: true })) : g.items.map((item) => ({ item, all: false }))) })),
+            { title: 'In-app Notifications', items: inAppItems.map((item) => ({ item, all: false })) },
+            { title: 'More', items: more.map((item) => ({ item, all: false })) },
+        ].map(({ title, items }) => ({
+            title, items: items.filter(({ item, all }) => all || matches(title) || matches(item.label) || matches(item.description) || matches(item.keywords)).map(({ item }) => item),
+        })).filter((section) => section.items.length > 0);
+    }, [categories, more, inAppItems, query]);
 
     if (!isRendered) return null;
+
+    const showsFound = !!query && (page === 'main' || isCategory(page));
+    /** The category in sight: the one opened, or the first one of a big window. */
+    const category = showsFound ? undefined : (pathOf(page)[0] ?? (isWide ? 'account' : undefined));
+    const shownCategory = categories.find((c) => c.id === (page === 'main' && isWide ? 'account' : page));
+    const backLabel = `Back to ${query ? 'settings' : PARENTS[page] ? PAGE_TITLES[PARENTS[page]] : 'settings'}`;
+    const openPage = (next: Page) => { setSearchQuery(''); setExpandedId(null); if (next !== page) setSettingsPage(next); };
+    const list = (items: SettingItem[], under = '') => (
+        <div className="bg-white/5 rounded-xl overflow-hidden border border-white/5 shadow-sm">
+            {items.map((item, i) => (
+                <SettingRow key={item.id} item={item.description === under ? { ...item, description: undefined } : item} isLast={i === items.length - 1} expanded={expandedId === item.id} onExpand={setExpandedId} />
+            ))}
+        </div>
+    );
+    const groupTitle = (title: string) => title && <h3 className="px-2 pt-2 pb-1.5 text-[11px] font-bold text-zinc-400">{title}</h3>;
+
+    const search = (
+        <div className="relative group no-drag">
+            <Icons.Search size={14} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-500 group-focus-within:text-white transition-colors" />
+            <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => {
+                    setSearchQuery(e.target.value);
+                    // Big window: from inside a page, what is found takes its place.
+                    if (e.target.value.trim() && !isCategory(page)) setSettingsPage(PARENTS[page] ? pathOf(page)[0] : 'main');
+                }}
+                placeholder="Search preferences..."
+                className="w-full bg-white/5 border border-white/5 focus:border-white/15 text-[13px] font-medium text-white placeholder-gray-600 rounded-xl pl-9 pr-8 py-2.5 outline-none transition-all focus:bg-white/10"
+            />
+            {searchQuery && (
+                <button
+                    onClick={() => setSearchQuery('')}
+                    aria-label="Clear search"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-600 hover:text-white p-0.5 rounded-full hover:bg-white/10 transition-colors"
+                >
+                    <Icons.X size={12} strokeWidth={3} />
+                </button>
+            )}
+        </div>
+    );
+    /** Settings' first page: me, the categories, and what is on its own. */
+    const home = (
+        <>
+            {currentUserProfile && (
+                <button data-settings-me onClick={() => onUpdateSetting('editProfile', true)} aria-label="Edit your profile" className="flex-shrink-0 w-full flex items-center gap-3 px-3.5 py-3 text-left rounded-xl bg-white/5 border border-white/5 [@media(hover:hover)]:hover:bg-white/10 active:bg-white/10 transition-colors">
+                    <img src={avatarOr(currentUserProfile.avatarUrl)} alt="" className="w-11 h-11 flex-shrink-0 rounded-full object-cover bg-white/5" />
+                    <span className="flex-1 min-w-0">
+                        <span className="block text-[14px] font-black text-white leading-tight truncate">{currentUserProfile.displayName || currentUserProfile.handle}</span>
+                        <span className="block text-[11px] text-gray-500 leading-tight truncate mt-0.5">@{currentHandle() ?? currentUserProfile.handle}</span>
+                    </span>
+                    <span className="flex-shrink-0 text-[11px] font-bold text-gray-300">Edit Profile</span>
+                    <Icons.ChevronRight size={14} strokeWidth={2.5} className="flex-shrink-0 text-gray-600" />
+                </button>
+            )}
+            {CATEGORY_CARDS.map((ids) => (
+                <div key={ids[0]} className="flex-shrink-0">
+                    {list(categories.filter((c) => ids.includes(c.id)).map(({ id, title, icon, description }) => (
+                        { id: `category.${id}`, label: title, icon, description, kind: 'page', current: category === id, onSelect: () => openPage(id) }
+                    )))}
+                </div>
+            ))}
+            <div className="flex-shrink-0">{list(more.map((item) => ({ ...item, current: item.id === 'appState' && page === 'appState' })))}</div>
+            <button
+                onClick={() => logout()}
+                className="flex-shrink-0 w-full mt-1 py-2.5 rounded-xl bg-red-500/5 border border-red-500/10 text-red-500 font-bold text-xs flex items-center justify-center gap-2 hover:bg-red-500/10 active:scale-[0.98] transition-all group"
+            >
+                <Icons.LogOut size={14} className="group-hover:translate-x-0.5 transition-transform" />
+                Log Out
+            </button>
+        </>
+    );
 
     return (
         // Opened from a reply's menu ("Mute words & tags"): above the comments drawer (z-[250]).
@@ -824,8 +959,8 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
                 ref={drawerRef}
                 role={side ? 'region' : 'dialog'}
                 data-side-sheet
-                aria-label={PAGE_TITLES[page]}
-                className={`sheet w-full md:max-w-md ${page === 'network' && !side ? 'desk:max-w-[940px]! [@media(min-width:1280px)_and_(min-height:560px)_and_(max-height:899px)]:max-w-[1240px]!' : ''} bg-[#0a0a0a]/75 backdrop-blur-3xl saturate-150 rounded-t-[36px] pointer-events-auto border-t border-white/10 shadow-[0_-12px_60px_rgba(0,0,0,0.9)] transform transition-transform duration-[400ms] will-change-transform ease-[cubic-bezier(0.32,0.72,0,1)] ${isAnimating ? 'translate-y-0' : 'translate-y-full'} flex flex-col h-[calc(100dvh-70px-var(--sat))]`}
+                aria-label={isWide ? PAGE_TITLES.main : PAGE_TITLES[page]}
+                className={`sheet w-full md:max-w-md ${side ? '' : 'desk:max-w-[940px]!'} ${isWide ? 'max-h-[820px]' : ''} ${page === 'network' && !side ? '[@media(min-width:1280px)_and_(min-height:560px)_and_(max-height:899px)]:max-w-[1240px]!' : ''} bg-[#0a0a0a]/75 backdrop-blur-3xl saturate-150 rounded-t-[36px] pointer-events-auto border-t border-white/10 shadow-[0_-12px_60px_rgba(0,0,0,0.9)] transform transition-transform duration-[400ms] will-change-transform ease-[cubic-bezier(0.32,0.72,0,1)] ${isAnimating ? 'translate-y-0' : 'translate-y-full'} flex flex-col h-[calc(100dvh-70px-var(--sat))]`}
             >
                 {/* Sticky Header */}
                 <div className="flex-shrink-0 pt-2.5 pb-2 px-4 z-20 border-b border-white/5 rounded-t-[36px]">
@@ -834,36 +969,30 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
                     {/* Equal sides, so the title is always centred; the same buttons as the other drawers (owner 2026-12-27; phones too since 2026-12-30). */}
                     <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 h-10 mb-2">
                         <div className="flex items-center gap-1.5">
-                            {page !== 'main' && <button onClick={goUp} aria-label="Back to settings" className={ROUND}><Icons.ChevronLeft size={18} /></button>}
+                            {page !== 'main' && !isWide && <button onClick={goUp} aria-label={backLabel} className={ROUND}><Icons.ChevronLeft size={18} /></button>}
                             <SideModeButton id="settings" className="desk:w-9 desk:h-9" />
                         </div>
-                        <h2 className="text-[15px] font-black text-white tracking-tight truncate">{PAGE_TITLES[page]}</h2>
+                        <h2 className="text-[15px] font-black text-white tracking-tight truncate">{isWide ? PAGE_TITLES.main : PAGE_TITLES[page]}</h2>
                         <button onClick={onClose} aria-label="Close" className={`${ROUND} justify-self-end`}><Icons.X size={17} /></button>
                     </div>
 
-                    {page === 'main' && (
-                        <div className="relative group no-drag mb-2">
-                            <Icons.Search size={14} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-500 group-focus-within:text-white transition-colors" />
-                            <input
-                                type="text"
-                                value={searchQuery}
-                                onChange={(e) => setSearchQuery(e.target.value)}
-                                placeholder="Search preferences..."
-                                className="w-full bg-white/5 border border-white/5 focus:border-white/15 text-[13px] font-medium text-white placeholder-gray-600 rounded-xl pl-9 pr-8 py-2.5 outline-none transition-all focus:bg-white/10"
-                            />
-                            {searchQuery && (
-                                <button
-                                    onClick={() => setSearchQuery('')}
-                                    aria-label="Clear search"
-                                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-600 hover:text-white p-0.5 rounded-full hover:bg-white/10 transition-colors"
-                                >
-                                    <Icons.X size={12} strokeWidth={3} />
-                                </button>
-                            )}
-                        </div>
-                    )}
+                    {page === 'main' && !isWide && <div className="mb-2">{search}</div>}
                 </div>
 
+                <div className="flex-1 min-h-0 flex">
+                {isWide && (
+                    <div data-settings-categories className="w-[320px] flex-shrink-0 flex flex-col border-r border-white/5">
+                        <div className="flex-shrink-0 px-3 pt-3">{search}</div>
+                        <div className="flex-1 overflow-y-auto no-scrollbar m-3 mt-2 rounded-[18px] flex flex-col gap-[7px] [&_[data-setting]_button]:py-[7px]! [&_[data-settings-me]]:py-2!">{home}</div>
+                    </div>
+                )}
+                <div data-settings-page className="flex-1 min-w-0 flex flex-col">
+                {isWide && (
+                    <div className="flex-shrink-0 flex items-center gap-2.5 h-9 px-4 mt-3">
+                        {(PARENTS[page] || (page === 'appState' && query)) && !showsFound && <button onClick={goUp} aria-label={backLabel} className={ROUND}><Icons.ChevronLeft size={18} /></button>}
+                        <h2 className="text-[17px] font-black text-white tracking-tight truncate">{showsFound ? 'Found' : shownCategory?.title ?? PAGE_TITLES[page]}</h2>
+                    </div>
+                )}
                 <div ref={scrollRef} onScroll={handleScroll} onClickCapture={handleScroll} className="flex-1 overflow-y-auto no-scrollbar px-3 pt-3 flex flex-col gap-2 pb-[calc(32px+var(--sab))] desk:px-0 desk:pt-0 desk:m-3 desk:rounded-[18px] desk:pb-2">
                     {page === 'labels' && <LabelsPage prefs={prefs} save={save} />}
                     {page === 'mutedWords' && <MutedWordsPage prefs={prefs} save={save} />}
@@ -911,56 +1040,25 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
                     {page === 'deleteAccount' && <DeleteAccountPage toast={showToast} />}
                     {page === 'chatData' && <ChatDataPage toast={showToast} />}
 
-                    {page === 'main' && (
-                        <>
-                            {filteredSections.map(section => (
-                                <Section key={section.id} title={section.title} icon={section.icon}>
-                                    {section.items.map((item, idx) => (
-                                        <SettingRow key={item.id} item={item} isLast={idx === section.items.length - 1} expanded={expandedId === item.id} onExpand={setExpandedId} />
-                                    ))}
-                                </Section>
-                            ))}
-
-                            {filteredSections.length === 0 && (
-                                <div className="text-center py-20 text-gray-700">
-                                    <Icons.Search size={32} className="mx-auto mb-3 opacity-10" />
-                                    <p className="text-[10px] font-bold uppercase tracking-widest">No matching settings</p>
-                                </div>
-                            )}
-
-                            {!searchQuery && (
-                                <div className="mt-3 flex flex-col gap-3 px-1">
-                                    <button
-                                        onClick={() => logout()}
-                                        className="w-full py-2.5 rounded-xl bg-red-500/5 border border-red-500/10 text-red-500 font-bold text-xs flex items-center justify-center gap-2 hover:bg-red-500/10 active:scale-[0.98] transition-all group"
-                                    >
-                                        <Icons.LogOut size={14} className="group-hover:translate-x-0.5 transition-transform" />
-                                        Log Out
-                                    </button>
-
-                                    <div className="flex justify-center pb-6 mt-1">
-                                        <button onClick={handleCopyAppInfo} className="text-center group transition-all active:scale-95">
-                                            <div className={`text-[9px] font-mono uppercase tracking-[0.25em] transition-all duration-500 ${appInfoCopied ? 'text-green-400 font-bold text-glow-green' : 'text-gray-700 group-hover:text-gray-500'}`}>
-                                                {appInfoCopied ? 'Copied' : 'SkyReels v0.5.2'}
-                                            </div>
-                                            <div className={`text-[8px] font-bold uppercase tracking-[0.1em] mt-0.5 transition-all duration-500 ${appInfoCopied ? 'text-green-500/70' : 'text-gray-800 group-hover:text-gray-600'}`}>
-                                                AT Protocol Federated
-                                            </div>
-                                        </button>
-                                    </div>
-                                </div>
-                            )}
-                        </>
+                    {page === 'main' && !isWide && !query && home}
+                    {/* Edit Profile is the card with my name; a search finds it here. */}
+                    {!showsFound && shownCategory?.groups.map(({ title, items }) => (
+                        <div key={title} className="flex-shrink-0">{groupTitle(title)}{list(items.filter((item) => item.id !== 'editProfile'), title)}</div>
+                    ))}
+                    {showsFound && found.map(({ title, items }) => (
+                        <div key={title} data-settings-found={title} className="flex-shrink-0">{groupTitle(title)}{list(items)}</div>
+                    ))}
+                    {showsFound && found.length === 0 && (
+                        <div className="text-center py-20 text-gray-700">
+                            <Icons.Search size={32} className="mx-auto mb-3 opacity-10" />
+                            <p className="text-[10px] font-bold uppercase tracking-widest">No matching settings</p>
+                        </div>
                     )}
+                </div>
+                </div>
                 </div>
 
             </div>
-
-            <style>{`
-            .text-glow-green {
-                text-shadow: 0 0 10px rgba(74, 222, 128, 0.5);
-            }
-        `}</style>
         </div>
     );
 };

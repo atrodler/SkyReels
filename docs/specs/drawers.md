@@ -63,7 +63,7 @@ What a tap on a #hashtag opens (owner 2026-12-25, design **"B"**, `docs/history/
 
 ## Post views (`src/components/drawers/ViewsDrawer.tsx`)
 
-What a tap on my post's "1.8K views" opens (owner 2026-12-26, design "E", `docs/history/design/post-views/options-2.png`): the whole number, what it means ("About how many times people saw this post on Bluesky. Only you can see this number.") and the switch **Show views on my posts** (Bluesky's own setting; also Settings → Content & Display → *Views on My Posts*, the way back once it is off). `viewsPost` in the store; pauses the video; closes with a swipe, a tap outside, Escape or back. `tests/views.spec.ts` (listed in `feed.md`).
+What a tap on my post's "1.8K views" opens (owner 2026-12-26, design "E", `docs/history/design/post-views/options-2.png`): the whole number, what it means ("About how many times people saw this post on Bluesky. Only you can see this number.") and the switch **Show views on my posts** (Bluesky's own setting; also Settings → Display → *Views on My Posts*, the way back once it is off). `viewsPost` in the store; pauses the video; closes with a swipe, a tap outside, Escape or back. `tests/views.spec.ts` (listed in `feed.md`).
 
 ## Report drawer (`src/components/drawers/ReportDrawer.tsx`)
 

@@ -145,10 +145,10 @@ test('back undoes a mix of tabs, menus and drawers step by step', async ({ page 
   await page.waitForTimeout(600);
   await page.getByRole('button', { name: 'Open menu' }).first().click();
   await page.getByText('Settings', { exact: true }).first().click();
-  await expect(page.getByText('Change Handle')).toBeInViewport();
+  await expect(page.getByText('About This App')).toBeInViewport();
 
   await back(page); // settings -> menu
-  await expect(page.getByText('Change Handle')).toHaveCount(0);
+  await expect(page.getByText('About This App')).toHaveCount(0);
   await expect(page.getByText('History', { exact: true }).first()).toBeInViewport();
   await back(page); // menu -> profile tab
   await expect(page.getByText('History', { exact: true }).first()).not.toBeInViewport();

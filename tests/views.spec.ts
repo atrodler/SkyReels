@@ -80,7 +80,8 @@ test('"Show views on my posts" off hides them, is saved with the rest of Bluesky
 
   await page.locator('div[class*="z-[68]"] button').first().click();
   await page.getByRole('button', { name: 'Settings' }).first().click();
-  const row = page.getByRole('dialog', { name: 'Settings' }).getByRole('button', { name: /^Views on My Posts/ });
+  await page.getByRole('dialog', { name: 'Settings' }).getByRole('button', { name: /^Display/ }).click();
+  const row = page.getByRole('dialog', { name: 'Display' }).getByRole('button', { name: /^Views on My Posts/ });
   await expect(row).toHaveAttribute('aria-pressed', 'false');
   await row.click();
   await expect.poll(() => appState()[0].hidePostViewCounts).toBe(false);

@@ -82,7 +82,7 @@ const drawers: [name: string, open: (page: Page) => Promise<void>, text: string]
   ['share', (page) => postAction(page, 4).click(), 'Copy Link'],
   ['create post, first screen', (page) => dockButtons(page).nth(2).click(), '[data-start-skip]'],
   ['create post', async (page) => { await dockButtons(page).nth(2).click(); await page.locator('[data-start-skip]').click(); }, '[data-add-thread]'],
-  ['settings', (page) => openMenuItem(page, 'Settings'), 'Change Handle'],
+  ['settings', (page) => openMenuItem(page, 'Settings'), 'About This App'],
   ['my feeds', (page) => openMenuItem(page, 'My Feeds'), 'Explore more feeds'],
   ['library', (page) => openMenuItem(page, 'Lists'), 'New list'],
   ['edit profile', async (page) => {
@@ -113,7 +113,7 @@ test('side menu: Settings can be tapped', async ({ page }) => {
   await openApp(page);
   await openMenu(page);
   await page.getByText('Settings', { exact: true }).first().click({ timeout: 5000 });
-  await expect(page.getByText('Change Handle')).toBeVisible();
+  await expect(page.getByText('About This App')).toBeVisible();
 });
 
 // `trial` runs every check of a real click (including what is on top) without clicking.

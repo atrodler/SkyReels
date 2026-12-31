@@ -4,20 +4,32 @@ The Settings drawer: the account's Bluesky preferences, moderation, this device'
 
 **Code:** `src/components/settings/` (`SettingsDrawer.tsx` the drawer and main list, `SettingsPages.tsx` sub pages, `SettingsAccountPages.tsx` the account pages, `SettingsParts.tsx` rows and sections), `src/services/preferences.ts`, `src/hooks/usePreferences.ts`, `src/services/account.ts`, `src/services/accountAccess.ts`, `src/utils/deviceSettings.ts`, `src/utils/moderation.ts`.
 
-**Final design (1.0):** `docs/design/settings/settings.png`.
+**Final design:** the order and pages, `docs/history/design/settings/order-1.png` and `order-1-desktop.png` (below); rows and controls, `docs/design/settings/settings.png` (1.0; its long list is gone).
+
+## How it is ordered
+
+Design "A" (owner 2026-12-31, `docs/history/design/settings/order-1.png`, `order-1-desktop.png`, `order-1-index.png`; one long list of seven sections before). **A new option goes in the category where someone would look for it, in one of its groups; nothing is loose in the first page.**
+
+- **First page:** the search, my card (photo, name, handle; opens Edit Profile, which has no row of its own), six categories in cards — Account · Feeds, Display, Notifications · Privacy, Moderation —, Network Status, About This App and Log Out. It fits in a phone without scrolling.
+- **A category** (`categories` in `SettingsDrawer.tsx`): its rows in cards under small names (11 px). Account: You, Signing in, Your data, Leaving. Feeds: Following feed, Every feed. Display: Text, Posts. Notifications. Privacy: Who can reach you, Who can see you. Moderation: What you see, People.
+- **Names in "Who can reach you"** go on from it: Reply to Your Posts, Quote Your Posts, Send You Messages, Add You to Groups, Subscribe to Your Posts (before: Who Can Reply, Allow Quote Posts, Allow DMs From, Group Chat Invites, Who Can Subscribe). The search still finds the old ones (`SettingItem.keywords`).
+- **Search:** in every category and in the kinds of in-app notifications; what is found is grouped by category and changed right there; back from a page found returns to what was found.
+- **Steps back:** page → its category → first page → out (`PARENTS`); each comes back where it was scrolled. "Mute words & tags" (post menu) opens its page directly: the arrow goes to Moderation, back closes it.
+- **Big screens, floating window:** 940 px wide, 820 px high at most; categories, search and Log Out stay at the left (320 px, lower rows, so that all fits in a 730 px window) and what they hold at the right, Account at first. Going between categories leaves no steps back. Network Status takes the whole window. As a side column it is the phone's.
+- **About This App:** the version (from `package.json`; a tap copies it), drawing speed and the stored preferences (Internal App State before).
 
 ## Settings (account preferences)
 
 Everything in `src/components/settings/SettingsDrawer.tsx` really works; nothing is "Unavailable". Look (design "T2", owner 2026-12-05): the post menu's see-through glass, a bit darker (`bg-[#0a0a0a]/75 backdrop-blur-3xl`, header without its own background), cards and inputs `bg-white/5`, choice boxes `bg-black/70` (owner 2026-12-05: almost black, not solid); never opaque greys like `#121212`. Each row is one of:
 - **Stored on Bluesky** (shared with the official app): `src/services/preferences.ts` (calls, all throw on failure) + `src/hooks/usePreferences.ts` (queries/mutations per account, optimistic, "Couldn't save" toast on error). Actor preferences (`agent.getPreferences()`), notification filters (`app.bsky.notification.putPreferencesV2`), chat declaration record (who can DM you / add you to group chats).
-- **This app's own** (`onUpdateSetting` in `src/App.tsx`): Hide Text-Only Posts (localStorage `skyreels_hide_text_only`), Edit Profile (first row of Account & Security since 2026-12-20, owner; it had a Profile section of its own), Manage Saved Feeds, and the device settings in `src/utils/deviceSettings.ts` (`onUpdateSetting('device', changes)`, localStorage `skyreels_device_settings`, merged into the store's `settings`): Autoplay Videos (off → `FeedItem` pauses each video until tapped), Haptic Feedback (`src/services/capacitor.ts`), content languages (`Accept-Language` header on the agent) and post language (`langs` in `createPost`).
+- **This app's own** (`onUpdateSetting` in `src/App.tsx`): Hide Text-Only Posts (localStorage `skyreels_hide_text_only`), Edit Profile (my card on the first page), Manage Saved Feeds, and the device settings in `src/utils/deviceSettings.ts` (`onUpdateSetting('device', changes)`, localStorage `skyreels_device_settings`, merged into the store's `settings`): Autoplay Videos (off → `FeedItem` pauses each video until tapped), Haptic Feedback (`src/services/capacitor.ts`), content languages (`Accept-Language` header on the agent) and post language (`langs` in `createPost`).
 - **The account itself** (owner 2026-12-19, see *The account* below): handle, email, password, app passwords, two-factor, deactivate, delete, chat data — done in the app when the way you signed in allows it, otherwise greyed with an arrow to bsky.app.
 
 ## Goal: everything Bluesky offers (owner 2026-12-04)
 
 **Every option AT Protocol / Bluesky offers must be in Settings.** When `@atproto/api` adds a preference, notification kind or setting record, add it. Besides actor prefs/notification filters/chat declaration it covers: chat alerts (`chat.bsky.notification` chat/chatRequest), push toggles per kind (Push Notifications page; SkyReels itself has no push yet), who can subscribe to your posts (`app.bsky.notification.declaration` record) and your post subscriptions, moderation services (labelers: add by handle, per-label settings, `applyLabelers` sends their DIDs in `atproto-accept-labelers`), muted/blocked accounts, moderation lists, hide-from-logged-out (`!no-unauthenticated` self-label on the profile record), replies by like count, live events, interests, birthday, email two-factor and data export (`com.atproto.sync.getRepo`).
 
-**Network Status** (owner 2026-12-31, phones and big screens; section Network, before Advanced; design "4B", `docs/history/design/network-status/status-4.png`; `src/components/settings/NetworkPage.tsx`, `src/hooks/useNetworkPulse.ts`, `src/services/networkPulse.ts`): how the network has been in the last 24 hours. Owner's rules: only real numbers, **each thing said once but nothing left out** ("condensar información no es quitar"), no charts that keep moving.
+**Network Status** (owner 2026-12-31, phones and big screens; on the first page; design "4B", `docs/history/design/network-status/status-4.png`; `src/components/settings/NetworkPage.tsx`, `src/hooks/useNetworkPulse.ts`, `src/services/networkPulse.ts`): how the network has been in the last 24 hours. Owner's rules: only real numbers, **each thing said once but nothing left out** ("condensar información no es quitar"), no charts that keep moving.
 
 - **Nothing is loaded or asked until the page is opened** (its code comes then too); leaving stops what is being read (`AbortSignal`) and frees everything. Read once, then still: "Read at 5:45 PM" with a button to read again.
 - **Top line:** a service that doesn't answer, else an open problem or what Bluesky's status page says, else "Everything is working".
@@ -42,7 +54,7 @@ Following feed options (`feedViewPrefs.home`) use `post.feedReply`/`repostedBy`/
 
 ## App Text Size
 
-Owner 2026-12-29: the Android app follows the phone's own size of letters, and this is on top of it. Content & Display → **App Text Size** (first row) opens a page with a sample and a slider, 80 % to 130 % in steps of 5; the sample follows the finger and the app changes on letting go (or the slider would move from under it); "Back to 100 %" undoes it. Device setting `textScale`. Every size of letters in the app is `calc(N px * var(--text-scale, 1))`, written by `scripts/tailwind-v3-compat.ts` from the usual classes (`text-[13px]`, `leading-5`), so a new class needs nothing. `applyTextScale` sets the variable on `<html>`. The bars at the top (`data-tight-text`: feed pill, Explore's tabs, the profile's bar) stop at 110 %, or they would run into the menu and the bell. The words of text-only posts don't follow it (they fit their card).
+Owner 2026-12-29: the Android app follows the phone's own size of letters, and this is on top of it. Display → **App Text Size** (first row) opens a page with a sample and a slider, 80 % to 130 % in steps of 5; the sample follows the finger and the app changes on letting go (or the slider would move from under it); "Back to 100 %" undoes it. Device setting `textScale`. Every size of letters in the app is `calc(N px * var(--text-scale, 1))`, written by `scripts/tailwind-v3-compat.ts` from the usual classes (`text-[13px]`, `leading-5`), so a new class needs nothing. `applyTextScale` sets the variable on `<html>`. The bars at the top (`data-tight-text`: feed pill, Explore's tabs, the profile's bar) stop at 110 %, or they would run into the menu and the bell. The words of text-only posts don't follow it (they fit their card).
 
 ## Choice rows and pages
 
@@ -83,7 +95,7 @@ What the automated tests check for this part of the app, one line per test (`tes
 
 - A toggle is saved on Bluesky and read back after a reload
 - A muted word removes matching posts from the feed
-- Back closes a settings page before the drawer
+- Back goes from a settings page to its category, to the list and out
 - Content filters: adult labels stay hidden until adult content is on
 - Chat, notification, reply and feed choices are saved
 - Hide Text-Only Posts is remembered on this device
@@ -112,6 +124,9 @@ What the automated tests check for this part of the app, one line per test (`tes
 - A birthday survives the app being reloaded (dates kept in the saved cache)
 - The video behind Settings stays paused while it is open, and plays again when it closes
 - App Text Size: the slider shows a sample, changes every letter on letting go and is remembered
+- The first page fits: me, six categories, Network Status, About and Log Out; every option is in its category
+- The search finds in every category, by the old names too; changed right there, and back returns to what was found
+- Big screens: the categories stay at the left, what they hold at the right; as a side column it is the phone's
 
 **`settingsaccount.spec.ts`**
 

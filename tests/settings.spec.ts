@@ -19,8 +19,15 @@ const openSettings = async (page: Page) => {
   await page.waitForTimeout(500); // opening slide
 };
 
-const settings = (page: Page) => page.getByRole('dialog', { name: /Settings|In-app Notifications|Content Filters|Muted Words|Hidden Posts|Internal App State|Moderation|Muted Accounts|Blocked Accounts|Post Subscriptions|Push Notifications|Interests|Languages|Birthday|Two-Factor|App Text Size/ });
+const settings = (page: Page) => page.getByRole('dialog', { name: /Settings|About This App|Account|Feeds|Display|Notifications|Privacy|In-app Notifications|Content Filters|Muted Words|Hidden Posts|Internal App State|Moderation|Muted Accounts|Blocked Accounts|Post Subscriptions|Push Notifications|Interests|Languages|Birthday|Two-Factor|App Text Size/ });
 const row = (page: Page, label: string) => settings(page).getByRole('button', { name: new RegExp(`^${label}`) });
+/** Opens one of Settings' categories, from any of its pages (phones: back to the list first). */
+const category = async (page: Page, name: string) => {
+  const back = settings(page).getByRole('button', { name: /^Back to / });
+  while (await back.count()) { await back.click(); await page.waitForTimeout(100); }
+  await settings(page).getByRole('button', { name: new RegExp(`^${name}`) }).click();
+  await expect(settings(page).getByRole('heading', { name, exact: true })).toBeVisible();
+};
 
 const pref = (state: MockState, type: string) => state.preferences.find((p) => p.$type === `app.bsky.actor.defs#${type}`);
 const wrote = (state: MockState, method: string) => state.writes.filter((w) => w.method === method);
@@ -28,6 +35,7 @@ const wrote = (state: MockState, method: string) => state.writes.filter((w) => w
 test('a toggle is saved on Bluesky and read back after a reload', async ({ page }) => {
   const state = await openApp(page, { runningClock: true });
   await openSettings(page);
+  await category(page, 'Display');
   const badges = row(page, 'Hide Verification Badges');
   await expect(badges).toHaveAttribute('aria-pressed', 'false');
   await badges.click();
@@ -42,12 +50,14 @@ test('a toggle is saved on Bluesky and read back after a reload', async ({ page 
   await page.reload();
   await expect(page.getByText('A portrait photo with a caption').first()).toBeVisible();
   await openSettings(page);
+  await category(page, 'Display');
   await expect(row(page, 'Hide Verification Badges')).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('a muted word removes matching posts from the feed', async ({ page }) => {
   const state = await openApp(page);
   await openSettings(page);
+  await category(page, 'Moderation');
   await row(page, 'Muted Words').click();
   await expect(settings(page).getByRole('heading', { name: 'Muted Words & Tags' })).toBeVisible();
   await page.getByRole('textbox', { name: 'Word to mute' }).fill('portrait');
@@ -63,6 +73,7 @@ test('a muted word removes matching posts from the feed', async ({ page }) => {
 
   // Unmuting brings it back.
   await openSettings(page);
+  await category(page, 'Moderation');
   await row(page, 'Muted Words').click();
   await page.getByRole('button', { name: 'Unmute portrait' }).click();
   await expect.poll(() => pref(state, 'mutedWordsPref')?.items?.length).toBe(0);
@@ -70,11 +81,14 @@ test('a muted word removes matching posts from the feed', async ({ page }) => {
   await expect(firstPost).toContainText('A portrait photo with a caption');
 });
 
-test('back closes a settings page before the drawer', async ({ page }) => {
+test('back goes from a settings page to its category, to the list and out', async ({ page }) => {
   await openApp(page);
   await openSettings(page);
+  await category(page, 'Moderation');
   await row(page, 'Content Filters').click();
   await expect(settings(page).getByRole('heading', { name: 'Content Filters' })).toBeVisible();
+  await page.goBack();
+  await expect(settings(page).getByRole('heading', { name: 'Moderation' })).toBeVisible();
   await page.goBack();
   await expect(settings(page).getByRole('heading', { name: 'Settings' })).toBeVisible();
   await page.goBack();
@@ -84,6 +98,7 @@ test('back closes a settings page before the drawer', async ({ page }) => {
 test('content filters: adult labels stay hidden until adult content is on', async ({ page }) => {
   const state = await openApp(page);
   await openSettings(page);
+  await category(page, 'Moderation');
   await row(page, 'Content Filters').click();
   const nudity = settings(page).getByRole('radiogroup', { name: 'Non-sexual Nudity' });
   await expect(nudity.getByRole('radio', { name: 'Hide' })).toHaveAttribute('aria-checked', 'true');
@@ -105,13 +120,15 @@ test('chat, notification, reply and feed choices are saved', async ({ page }) =>
   const state = await openApp(page);
   await openSettings(page);
 
-  await row(page, 'Allow DMs From').click();
+  await category(page, 'Privacy');
+  await row(page, 'Send You Messages').click();
   await settings(page).getByRole('option', { name: 'Everyone' }).click();
   await expect.poll(() => state.declaration.allowIncoming).toBe('all');
-  await row(page, 'Group Chat Invites').click();
+  await row(page, 'Add You to Groups').click();
   await settings(page).getByRole('option', { name: 'No one' }).click();
   await expect.poll(() => state.declaration).toMatchObject({ allowIncoming: 'all', allowGroupInvites: 'none' });
 
+  await category(page, 'Notifications');
   await row(page, 'In-app Notifications').click();
   await row(page, 'Likes').first().click();
   await settings(page).getByRole('option', { name: 'People I follow' }).click();
@@ -119,18 +136,21 @@ test('chat, notification, reply and feed choices are saved', async ({ page }) =>
   await row(page, 'Starter Pack Joins').click();
   await settings(page).getByRole('option', { name: 'Off' }).click();
   await expect.poll(() => state.notificationPreferences.starterpackJoined.list).toBe(false);
-  await page.getByRole('button', { name: 'Back to settings' }).click();
+  await page.getByRole('button', { name: 'Back to Notifications' }).click();
 
-  await row(page, 'Who Can Reply').click();
+  await category(page, 'Privacy');
+  await row(page, 'Reply to Your Posts').click();
   await settings(page).getByRole('option', { name: 'Your followers' }).click();
   await expect.poll(() => pref(state, 'postInteractionSettingsPref')?.threadgateAllowRules).toEqual([{ $type: 'app.bsky.feed.threadgate#followerRule' }]);
-  await row(page, 'Allow Quote Posts').click();
+  await row(page, 'Quote Your Posts').click();
   await expect.poll(() => pref(state, 'postInteractionSettingsPref')?.postgateEmbeddingRules).toEqual([{ $type: 'app.bsky.feed.postgate#disableRule' }]);
 
+  await category(page, 'Display');
   await row(page, 'Reply Order').click();
   await settings(page).getByRole('option', { name: 'Most liked' }).click();
   await expect.poll(() => pref(state, 'threadViewPref')?.sort).toBe('most-likes');
 
+  await category(page, 'Feeds');
   await row(page, 'Hide Reposts').click();
   await expect.poll(() => state.preferences.find((p) => p.$type === 'app.bsky.actor.defs#feedViewPref' && p.feed === 'home')?.hideReposts).toBe(true);
 });
@@ -138,6 +158,7 @@ test('chat, notification, reply and feed choices are saved', async ({ page }) =>
 test('Hide Text-Only Posts is remembered on this device', async ({ page }) => {
   await openApp(page);
   await openSettings(page);
+  await category(page, 'Feeds');
   const textOnly = row(page, 'Hide Text-Only Posts');
   await expect(textOnly).toHaveAttribute('aria-pressed', 'true');
   await textOnly.click();
@@ -145,6 +166,7 @@ test('Hide Text-Only Posts is remembered on this device', async ({ page }) => {
   await page.reload();
   await expect(page.getByText('A portrait photo with a caption').first()).toBeVisible();
   await openSettings(page);
+  await category(page, 'Feeds');
   await expect(row(page, 'Hide Text-Only Posts')).toHaveAttribute('aria-pressed', 'false');
 });
 
@@ -157,6 +179,7 @@ test('hiding a post from its menu is saved and can be undone in Settings', async
 
   await page.waitForTimeout(1800); // the menu closes after its confirmation
   await openSettings(page);
+  await category(page, 'Moderation');
   await row(page, 'Hidden Posts').click();
   await settings(page).getByRole('button', { name: 'Unhide' }).click();
   await expect.poll(() => pref(state, 'hiddenPostsPref')?.items?.length ?? 0).toBe(0);
@@ -167,6 +190,9 @@ test('"Mute words & tags" in a post menu opens the muted words page', async ({ p
   await page.getByRole('button', { name: 'More options' }).first().click();
   await page.getByText('Mute words & tags').click();
   await expect(settings(page).getByRole('heading', { name: 'Muted Words & Tags' })).toBeVisible();
+  // The arrow goes to its category, as if it had been opened from there.
+  await page.getByRole('button', { name: 'Back to Moderation' }).click();
+  await expect(row(page, 'Content Filters')).toBeVisible();
 });
 
 test('a labelled post is covered by a warning until "Show"; adult labels are hidden', async ({ page }) => {
@@ -188,7 +214,8 @@ test('subscriptions, logged-out visibility, few-likes replies and live events ar
   const state = await openApp(page);
   await openSettings(page);
 
-  await row(page, 'Who Can Subscribe').click();
+  await category(page, 'Privacy');
+  await row(page, 'Subscribe to Your Posts').click();
   await settings(page).getByRole('option', { name: 'Mutuals' }).click();
   await expect.poll(() => state.activityDeclaration?.allowSubscriptions).toBe('mutuals');
 
@@ -199,6 +226,7 @@ test('subscriptions, logged-out visibility, few-likes replies and live events ar
   // The rest of the profile is kept.
   expect(state.profileRecord.displayName).toBe('Alice Mock');
 
+  await category(page, 'Feeds');
   await row(page, 'Hide Replies With Few Likes').click();
   await settings(page).getByRole('option', { name: '5 likes or more', exact: true }).click();
   await expect.poll(() => state.preferences.find((p) => p.$type === 'app.bsky.actor.defs#feedViewPref' && p.feed === 'home')?.hideRepliesByLikeCount).toBe(5);
@@ -213,6 +241,7 @@ test('chat alerts, new notification kinds and push are saved', async ({ page }) 
 
   // Every kind lives on In-app Notifications' own page (owner 2026-12-20); Push and Post Subscriptions stay below it.
   await expect(row(page, 'New Messages')).toHaveCount(0);
+  await category(page, 'Notifications');
   await row(page, 'In-app Notifications').click();
   await expect(page.getByRole('dialog', { name: 'In-app Notifications' })).toBeVisible();
   await row(page, 'New Messages').click();
@@ -229,7 +258,7 @@ test('chat alerts, new notification kinds and push are saved', async ({ page }) 
   await settings(page).getByRole('option', { name: 'Off' }).click();
   await expect.poll(() => state.notificationPreferences.subscribedPost.list).toBe(false);
 
-  await page.getByRole('button', { name: 'Back to settings' }).click();
+  await page.getByRole('button', { name: 'Back to Notifications' }).click();
   await row(page, 'Push Notifications').click();
   await settings(page).getByRole('button', { name: 'Likes', exact: true }).click();
   await expect.poll(() => state.notificationPreferences.like.push).toBe(false);
@@ -240,6 +269,7 @@ test('chat alerts, new notification kinds and push are saved', async ({ page }) 
 test("In-app Notifications' switch turns every kind's list off and on at once, and keeps push", async ({ page }) => {
   const state = await openApp(page);
   await openSettings(page);
+  await category(page, 'Notifications');
   const toggle = settings(page).getByRole('button', { name: 'Turn In-app Notifications on or off' });
   await expect(toggle).toHaveAttribute('aria-pressed', 'true');
   await toggle.click();
@@ -248,9 +278,10 @@ test("In-app Notifications' switch turns every kind's list off and on at once, a
   expect(state.notificationPreferences.like.push).toBe(true);
   await expect(toggle).toHaveAttribute('aria-pressed', 'false');
   // The page shows every kind as Off.
+  await category(page, 'Notifications');
   await row(page, 'In-app Notifications').click();
   await expect(settings(page).locator('[data-setting="notify.like"]')).toContainText('Off');
-  await page.getByRole('button', { name: 'Back to settings' }).click();
+  await page.getByRole('button', { name: 'Back to Notifications' }).click();
   await toggle.click();
   await expect.poll(() => state.notificationPreferences.like.list).toBe(true);
   await expect.poll(() => state.notificationPreferences.verified.list).toBe(true);
@@ -263,6 +294,7 @@ test('Settings has no Demo Messages, swipe tutorial or second adult content swit
     await expect(settings(page).getByRole('button', { name: new RegExp(`^${name}`) })).toHaveCount(0);
   }
   // Adult content is set in Content Filters.
+  await category(page, 'Moderation');
   await row(page, 'Content Filters').click();
   await expect(settings(page).getByText(/adult content/i).first()).toBeVisible();
 });
@@ -271,6 +303,7 @@ test('muted and blocked accounts, lists and post subscriptions can be undone', a
   const state = await openApp(page);
   await openSettings(page);
 
+  await category(page, 'Moderation');
   await row(page, 'Muted Accounts').click();
   await settings(page).getByRole('button', { name: 'Unmute bob.mock.test' }).click();
   await expect.poll(() => state.mutes.length).toBe(0);
@@ -287,6 +320,7 @@ test('muted and blocked accounts, lists and post subscriptions can be undone', a
   await expect.poll(() => state.mutedLists.length).toBe(0);
   await page.goBack();
 
+  await category(page, 'Notifications');
   await row(page, 'Post Subscriptions').click();
   await settings(page).getByRole('checkbox', { name: 'Replies too' }).click();
   await expect.poll(() => state.subscriptions[0]?.viewer.activitySubscription).toEqual({ post: true, reply: true });
@@ -297,6 +331,7 @@ test('muted and blocked accounts, lists and post subscriptions can be undone', a
 test('a moderation service can be added, configured and removed', async ({ page }) => {
   const state = await openApp(page);
   await openSettings(page);
+  await category(page, 'Moderation');
   await row(page, 'Moderation Services').click();
   await expect(settings(page).getByText('Bluesky Moderation Service')).toBeVisible();
 
@@ -317,12 +352,14 @@ test('interests, birthday and two-factor sign-in are saved', async ({ page }) =>
   const state = await openApp(page);
   await openSettings(page);
 
+  await category(page, 'Feeds');
   await row(page, 'Interests').click();
   await settings(page).getByRole('checkbox', { name: 'Photography' }).click();
   await settings(page).getByRole('checkbox', { name: 'Music' }).click();
   await expect.poll(() => pref(state, 'interestsPref')?.tags).toEqual(['photography', 'music']);
   await page.goBack();
 
+  await category(page, 'Account');
   await row(page, 'Birthday').click();
   await settings(page).getByRole('textbox', { name: 'Birthday' }).fill('1990-05-20');
   await settings(page).getByRole('button', { name: 'Save' }).click();
@@ -340,6 +377,7 @@ test('interests, birthday and two-factor sign-in are saved', async ({ page }) =>
 test('device settings: languages, autoplay and haptics are remembered', async ({ page }) => {
   await openApp(page);
   await openSettings(page);
+  await category(page, 'Display');
   await row(page, 'Languages').click();
   await settings(page).getByRole('radiogroup', { name: 'Post language' }).getByRole('radio', { name: 'Español' }).click();
   await settings(page).getByRole('group', { name: 'Content languages' }).getByRole('checkbox', { name: 'English' }).click();
@@ -360,6 +398,7 @@ test('device settings: languages, autoplay and haptics are remembered', async ({
   await page.reload();
   expect((await timeline).headers()['accept-language']).toBe('en');
   await openSettings(page);
+  await category(page, 'Display');
   await expect(row(page, 'Autoplay Videos')).toHaveAttribute('aria-pressed', 'false');
   await expect(row(page, 'Haptic Feedback')).toHaveAttribute('aria-pressed', 'false');
 });
@@ -368,6 +407,7 @@ test('Export My Data downloads the account repository', async ({ page }) => {
   await openApp(page);
   await openSettings(page);
   const download = page.waitForEvent('download');
+  await category(page, 'Account');
   await row(page, 'Export My Data').click();
   expect((await download).suggestedFilename()).toMatch(/^bluesky-alice\.mock\.test-.*\.car$/);
 });
@@ -375,6 +415,7 @@ test('Export My Data downloads the account repository', async ({ page }) => {
 test('a muted word can expire and skip people I follow', async ({ page }) => {
   const state = await openApp(page);
   await openSettings(page);
+  await category(page, 'Moderation');
   await row(page, 'Muted Words').click();
   await page.getByRole('textbox', { name: 'Word to mute' }).fill('spoiler');
   await page.getByText('Not from people I follow').click();
@@ -387,12 +428,14 @@ test('a muted word can expire and skip people I follow', async ({ page }) => {
 });
 
 test('coming back from a settings page keeps the list where it was', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 460 });
   await openApp(page);
   await openSettings(page);
   const scroller = settings(page).locator('.overflow-y-auto').first();
+  await category(page, 'Moderation');
   await row(page, 'Moderation Lists').scrollIntoViewIfNeeded();
   await scroller.evaluate((el) => { el.scrollTop += 120; });
-  expect(await scroller.evaluate((el) => el.scrollTop)).toBeGreaterThan(200);
+  expect(await scroller.evaluate((el) => el.scrollTop)).toBeGreaterThan(80);
   // Where the list is at each tap (Playwright may move it a little before tapping).
   await scroller.evaluate((el) => el.addEventListener('click', () => { el.dataset.tappedAt = String(el.scrollTop); }, true));
   const away = () => scroller.evaluate((el) => Math.abs(el.scrollTop - Number(el.dataset.tappedAt)));
@@ -401,12 +444,12 @@ test('coming back from a settings page keeps the list where it was', async ({ pa
   await expect(settings(page).getByRole('heading', { name: 'Moderation Lists' })).toBeVisible();
   await expect.poll(() => scroller.evaluate((el) => el.scrollTop)).toBe(0);
   await page.goBack();
-  await expect(settings(page).getByRole('heading', { name: 'Settings' })).toBeVisible();
+  await expect(settings(page).getByRole('heading', { name: 'Moderation' })).toBeVisible();
   await expect.poll(away).toBeLessThanOrEqual(1);
 
   // Same with the arrow in the header.
   await row(page, 'Muted Accounts').click();
-  await page.getByRole('button', { name: 'Back to settings' }).click();
+  await page.getByRole('button', { name: 'Back to Moderation' }).click();
   await expect.poll(away).toBeLessThanOrEqual(1);
 });
 
@@ -421,6 +464,7 @@ test('a post hidden from its menu comes back in the feed after "Unhide"', async 
   await expect(feed).not.toContainText('A portrait photo with a caption');
   await page.waitForTimeout(1800);
   await openSettings(page);
+  await category(page, 'Moderation');
   await row(page, 'Hidden Posts').click();
   await settings(page).getByRole('button', { name: 'Unhide' }).click();
   await expect.poll(() => pref(state, 'hiddenPostsPref')?.items?.length ?? 0).toBe(0);
@@ -542,6 +586,7 @@ test('a birthday survives the app being reloaded (dates kept in the saved cache)
   await expect(page.getByText('A portrait photo with a caption').first()).toBeVisible();
   await expect(page.getByText('Something went wrong')).toHaveCount(0);
   await openSettings(page);
+  await category(page, 'Account');
   await expect(row(page, 'Birthday')).toContainText('1990');
 });
 
@@ -578,6 +623,7 @@ test('App Text Size: the slider shows a sample, changes every letter on letting 
   const size = () => caption.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
   const before = await size();
   await openSettings(page);
+  await category(page, 'Display');
   await row(page, 'App Text Size').click();
   const slider = settings(page).getByRole('slider', { name: 'App text size' });
   await expect(slider).toHaveValue('100');
@@ -596,7 +642,100 @@ test('App Text Size: the slider shows a sample, changes every letter on letting 
   await page.reload();
   await expect.poll(size).toBeCloseTo(before * 1.3, 1);
   await openSettings(page);
+  await category(page, 'Display');
   await row(page, 'App Text Size').click();
   await settings(page).getByRole('button', { name: 'Back to 100 %' }).click();
   await expect.poll(size).toBe(before);
+});
+
+// Design "A" (owner 2026-12-31, docs/history/design/settings/order-1.png): every option in one category.
+const ORDER: Record<string, string[]> = {
+  account: ['handle', 'email', 'birthday', 'password', 'twoFactor', 'appPasswords', 'export', 'chatData', 'deactivate', 'delete'],
+  feeds: ['home.hideReplies', 'home.hideRepliesByUnfollowed', 'replyLikes', 'home.hideReposts', 'home.hideQuotePosts', 'hideTextOnly', 'hideLive', 'interests', 'manageFeeds'],
+  display: ['textScale', 'textPosts', 'languages', 'autoplay', 'threadSort', 'showViews', 'hideBadges', 'haptics'],
+  notifications: ['inApp', 'push', 'subscriptions'],
+  privacy: ['replyAudience', 'allowQuotes', 'chat.allowIncoming', 'chat.allowGroupInvites', 'allowSubscriptions', 'loggedOut', 'hideFromAlgorithms'],
+  moderation: ['labels', 'labelers', 'mutedWords', 'hiddenPosts', 'mutedAccounts', 'blockedAccounts', 'modLists'],
+};
+const ids = (page: Page, inside: string) => page.locator(`${inside} [data-setting]`).evaluateAll((all) => all.map((el) => el.getAttribute('data-setting')));
+
+test('the first page fits: me, six categories, Network Status, About and Log Out; every option is in its category', async ({ page }) => {
+  await openApp(page);
+  await openSettings(page);
+  await expect(page.locator('[data-settings-me]')).toContainText('@alice.mock.test');
+  expect(await ids(page, '[data-settings-page]')).toEqual([...Object.keys(ORDER).map((id) => `category.${id}`), 'network', 'appState']);
+  await expect(settings(page).getByRole('button', { name: 'Log Out' })).toBeInViewport({ ratio: 1 });
+  for (const [id, options] of Object.entries(ORDER)) {
+    await page.locator(`[data-setting="category.${id}"] button`).click();
+    expect(await ids(page, '[data-settings-page]')).toEqual(options);
+    await page.goBack();
+  }
+  await row(page, 'About This App').click();
+  await expect(page.locator('[data-app-version]')).toContainText(/\d+\.\d+/);
+  await expect(page.locator('[data-drawing-speed]')).toBeVisible();
+  await page.goBack();
+  await page.locator('[data-settings-me]').click();
+  await expect(page.getByRole('button', { name: /^save$/i }).first()).toBeInViewport();
+});
+
+test('the search finds in every category, by the old names too; changed right there, and back returns to what was found', async ({ page }) => {
+  const state = await openApp(page);
+  await openSettings(page);
+  const search = page.getByPlaceholder('Search preferences...');
+  const found = () => page.locator('[data-settings-found]').evaluateAll((all) => all.map((el) => el.getAttribute('data-settings-found')));
+  await search.fill('repl');
+  expect(await found()).toEqual(['Feeds', 'Display', 'Notifications', 'Privacy', 'In-app Notifications']);
+  await row(page, 'Hide Replies').first().click();
+  await expect.poll(() => state.preferences.find((p) => p.$type === 'app.bsky.actor.defs#feedViewPref' && p.feed === 'home')?.hideReplies).toBe(true);
+  await search.fill('allow dms');
+  await expect(row(page, 'Send You Messages')).toBeVisible();
+  await search.fill('birth');
+  await row(page, 'Birthday').click();
+  await expect(settings(page).getByRole('textbox', { name: 'Birthday' })).toBeVisible();
+  await page.getByRole('button', { name: 'Back to settings' }).click();
+  await expect(search).toHaveValue('birth');
+  await expect(row(page, 'Birthday')).toBeVisible();
+  await search.fill('zzz');
+  await expect(settings(page).getByText('No matching settings')).toBeVisible();
+});
+
+test('big screens: the categories stay at the left, what they hold at the right; as a side column it is the phone\'s', async ({ page }) => {
+  await page.setViewportSize({ width: 1536, height: 730 });
+  await openApp(page);
+  await page.locator('[data-sidebar]').getByRole('button', { name: 'Settings' }).click();
+  await page.waitForTimeout(600);
+  const left = page.locator('[data-settings-categories]'), right = page.locator('[data-settings-page]');
+  const title = right.getByRole('heading', { level: 2 });
+  const current = left.locator('[aria-current="page"]');
+  await expect(title).toHaveText('Account');
+  await expect(left.getByRole('button', { name: 'Log Out' })).toBeInViewport({ ratio: 1 });
+  await left.getByRole('button', { name: /^Moderation/ }).click();
+  await expect(title).toHaveText('Moderation');
+  await expect(current).toContainText('Moderation');
+  await right.getByRole('button', { name: /^Muted Words/ }).click();
+  await expect(title).toHaveText('Muted Words & Tags');
+  await expect(current).toContainText('Moderation');
+  await page.goBack();
+  await expect(title).toHaveText('Moderation');
+  // Searching from any page: what is found takes the right side.
+  await left.getByRole('button', { name: /^About This App/ }).click();
+  await expect(title).toHaveText('About This App');
+  await left.getByPlaceholder('Search preferences...').fill('autoplay');
+  await expect(right.getByRole('button', { name: /^Autoplay Videos/ })).toBeVisible();
+  await left.getByRole('button', { name: /^Feeds/ }).click();
+  await expect(title).toHaveText('Feeds');
+  await expect(left.getByPlaceholder('Search preferences...')).toHaveValue('');
+  // Going between categories leaves no steps: back closes Settings.
+  await page.goBack();
+  await expect(left).toHaveCount(0);
+
+  await page.locator('[data-sidebar]').getByRole('button', { name: 'Settings' }).click();
+  await page.waitForTimeout(600);
+  await page.getByRole('dialog', { name: 'Settings' }).locator('[data-side-mode]').click();
+  const column = page.locator('[data-side-panel="settings"]');
+  await expect(left).toHaveCount(0);
+  await column.getByRole('button', { name: /^Privacy/ }).click();
+  await expect(column.getByRole('heading', { name: 'Privacy' })).toBeVisible();
+  await column.getByRole('button', { name: 'Back to settings' }).click();
+  await expect(column.getByRole('button', { name: /^Privacy/ })).toBeVisible();
 });

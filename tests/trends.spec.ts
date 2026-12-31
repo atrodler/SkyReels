@@ -140,7 +140,6 @@ test('Network Status on a big screen: columns in a wider window, with nothing to
   await page.getByText('Settings', { exact: true }).first().click();
   const sheet = page.getByRole('dialog');
   await expect(page.getByPlaceholder('Search preferences...')).toBeInViewport();
-  expect((await sheet.boundingBox())!.width).toBeLessThan(450);
   await page.getByRole('button', { name: /^Network Status/ }).click();
   await expect(part(page, 'servers').locator('[data-server]')).toHaveCount(2);
   const day = (await part(page, 'day').boundingBox())!, services = (await part(page, 'services').boundingBox())!;
@@ -160,7 +159,7 @@ test('Network Status on a big screen: columns in a wider window, with nothing to
   await expect(page.locator('[data-network-page]')).toHaveAttribute('data-network-page', '3');
   expect(await hidden()).toBe(0);
   await page.getByRole('button', { name: 'Back to settings' }).click();
-  await expect.poll(async () => (await sheet.boundingBox())!.width).toBeLessThan(450);
+  await expect(page.locator('[data-settings-categories]')).toBeVisible();
 });
 
 const TOPICS = [

@@ -20,6 +20,10 @@ export interface SettingItem {
     kind: 'toggle' | 'choice' | 'page' | 'action' | 'link';
     value?: unknown;
     options?: Option[];
+    /** Other words a search finds it with. */
+    keywords?: string;
+    /** Its page is the one in sight (the list at the left of a big window). */
+    current?: boolean;
     /** Toggle → new boolean; choice → option value; page/action/link → true. */
     // Method syntax: each row's handler takes its own kind of value (boolean, an option's value...).
     onSelect?(value: unknown): void;
@@ -100,16 +104,17 @@ export const SettingRow: React.FC<{ item: SettingItem; isLast: boolean; expanded
     }
 
     const titleColor = item.danger ? 'text-red-500' : 'text-gray-200 [@media(hover:hover)]:group-hover:text-white';
-    const iconStyle = item.danger ? 'bg-red-500/10 border-red-500/20 text-red-500' : 'bg-white/5 border-white/5 text-gray-400 [@media(hover:hover)]:group-hover:text-white';
+    const iconStyle = item.danger ? 'bg-red-500/10 border-red-500/20 text-red-500' : item.current ? 'bg-white border-white text-black' : 'bg-white/5 border-white/5 text-gray-400 [@media(hover:hover)]:group-hover:text-white';
 
     return (
-        <div data-setting={item.id} data-elsewhere={item.elsewhere ? '' : undefined} className={`${!isLast ? 'border-b border-white/5' : ''} ${expanded && !item.elsewhere ? 'bg-white/[0.025]' : ''} ${item.elsewhere ? 'opacity-40' : ''} transition-colors`}>
+        <div data-setting={item.id} data-elsewhere={item.elsewhere ? '' : undefined} className={`${!isLast ? 'border-b border-white/5' : ''} ${item.current ? 'bg-white/[0.08]' : expanded && !item.elsewhere ? 'bg-white/[0.025]' : ''} ${item.elsewhere ? 'opacity-40' : ''} transition-colors`}>
             <button
                 onClick={handleClick}
                 disabled={disabled}
                 aria-expanded={item.kind === 'choice' && !item.alwaysOpen && !item.elsewhere ? expanded : undefined}
                 title={item.elsewhere ? 'Done on bsky.app' : undefined}
                 aria-pressed={item.kind === 'toggle' ? !!item.value : undefined}
+                aria-current={item.current ? 'page' : undefined}
                 aria-label={item.labelNode ? item.label : undefined}
                 className={`w-full flex items-center justify-between px-3.5 ${item.plain ? 'h-[42px]' : 'py-2.5'} [@media(hover:hover)]:hover:bg-white/5 transition-colors active:bg-white/10 text-left group cursor-pointer disabled:cursor-wait`}
             >

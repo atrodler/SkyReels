@@ -134,7 +134,7 @@ The Android app shows the page inside Android's own web viewer (WebView), which 
 - **The unread dot** on the bell pulses 3 times and stays still, on the web too since 2026-12-30 (`.pulse-thrice`, also Trends' badge): pulsing forever, it kept the whole page being drawn on every screen, also at rest. A new endless animation costs the same: avoid it.
 - **The screen's fastest mode** (90 / 120 Hz): `MainActivity.useFastestScreenMode()` asks for it; many phones give an app like this one 60.
 - **The APK is a release build** (signed with the test key): Android runs a debug one slower.
-- **To check on a phone:** Settings → Internal App State shows how many times a second the app is being drawn (`[data-drawing-speed]`).
+- **To check on a phone:** Settings → About This App shows how many times a second the app is being drawn (`[data-drawing-speed]`).
 - **Camera:** `CAMERA` in the manifest makes Capacitor ask with Android's own question ("While using the app / Only this time / Don't allow") before "Take picture" or "Record video"; `<queries>` lets the app find the camera (without it the file picker opened instead). Photos and files need no permission: Android's own picker gives the app only what is picked, and has no question of its own.
 
 ## Text notices (owner 2026-12-13, design "N2", `docs/history/design/toasts/options-1.png`, smaller)

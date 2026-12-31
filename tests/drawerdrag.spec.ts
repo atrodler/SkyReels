@@ -36,17 +36,24 @@ const openSettings = async (page: Page) => {
   await expect(page.getByPlaceholder('Search preferences...')).toBeInViewport();
   await page.waitForTimeout(600); // opening slide
 };
+/** A category taller than the drawer, on a short phone. */
+const openAccount = async (page: Page) => {
+  await page.setViewportSize({ width: 390, height: 560 });
+  await openSettings(page);
+  await page.getByRole('dialog', { name: 'Settings' }).getByRole('button', { name: /^Account/ }).click();
+  await expect(settingsDrawer(page)).toHaveAttribute('aria-label', 'Account');
+};
 
 /** The settings list (the drawer's scrollable part). */
 const settingsDrawer = (page: Page) =>
-  page.locator('[role="dialog"][data-side-sheet]', { has: page.getByPlaceholder('Search preferences...') });
+  page.locator('[role="dialog"][data-side-sheet]:is([aria-label="Settings"], [aria-label="Account"])');
 const settingsList = (page: Page) => settingsDrawer(page).locator('div.overflow-y-auto').first();
 
 const scrollTop = (list: Locator) => list.evaluate((el) => el.scrollTop);
 
 test('scrolled content goes back to the top, then the drawer follows the finger and closes', async ({ page }) => {
   const cdp = await openApp(page);
-  await openSettings(page);
+  await openAccount(page);
   const list = settingsList(page);
   await list.evaluate((el) => { el.scrollTop = 120; });
   expect(await scrollTop(list)).toBeGreaterThan(100);
@@ -54,20 +61,21 @@ test('scrolled content goes back to the top, then the drawer follows the finger 
   const box = (await list.boundingBox())!;
   // 120 px to scroll back up, then 250 px of drawer.
   await dragDown(cdp, page, { x: box.x + box.width / 2, y: box.y + 40 }, 370);
-  await expect(page.getByPlaceholder('Search preferences...')).toHaveCount(0);
+  await expect(settingsDrawer(page)).toHaveCount(0);
 });
 
 test('a drag that only scrolls the content leaves the drawer open', async ({ page }) => {
   const cdp = await openApp(page);
-  await openSettings(page);
+  await openAccount(page);
   const list = settingsList(page);
-  await list.evaluate((el) => { el.scrollTop = 300; });
+  await list.evaluate((el) => { el.scrollTop = 230; });
   const box = (await list.boundingBox())!;
-  await dragDown(cdp, page, { x: box.x + box.width / 2, y: box.y + 40 }, 200);
+  const before = await scrollTop(list);
+  await dragDown(cdp, page, { x: box.x + box.width / 2, y: box.y + 40 }, 120);
   await page.waitForTimeout(800);
-  expect(await scrollTop(list)).toBeLessThan(300);
+  expect(await scrollTop(list)).toBeLessThan(before);
   expect(await scrollTop(list)).toBeGreaterThan(0);
-  await expect(page.getByPlaceholder('Search preferences...')).toBeInViewport();
+  await expect(settingsDrawer(page)).toBeInViewport();
   // Back in place, not left halfway down.
   const drawer = settingsDrawer(page);
   expect(await drawer.evaluate((el) => el.style.transform)).toBe('');
