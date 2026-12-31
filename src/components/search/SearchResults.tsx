@@ -296,7 +296,7 @@ export const PostResult: React.FC<{ post: Post; onOpen: () => void; blurred?: bo
     return (
         <div ref={revealRow(`search:${post.uri}`)} data-search-result="post" onClick={onOpen} className={card}>
             {pic && !broken ? (
-                <span data-row-photo className={`${PIC} relative rounded-lg overflow-hidden bg-zinc-900`}>
+                <span className={`${PIC} relative rounded-lg overflow-hidden bg-zinc-900`}>
                     <img src={pic} alt="" onError={() => setBroken(true)} className={`w-full h-full object-cover ${blurred ? 'blur-md scale-110' : ''}`} />
                     {post.videoUrl && <span className="absolute inset-0 flex items-center justify-center"><span className="w-5 h-5 rounded-full bg-black/55 flex items-center justify-center"><Icons.Play size={9} className="fill-white text-white" /></span></span>}
                     {!post.videoUrl && count > 1 && <span className="absolute top-0.5 right-0.5 text-[7.5px] font-black bg-black/60 rounded px-1">1/{count}</span>}

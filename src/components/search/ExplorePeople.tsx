@@ -110,7 +110,7 @@ const PersonRow: React.FC<{ user: User; onOpen: () => void }> = ({ user, onOpen 
  *  how many joined this week; who made it. */
 const PackCard: React.FC<{ pack: SuggestedStarterPack; onOpen?: () => void }> = ({ pack, onOpen }) => (
     <div ref={revealRow(`suggested:${pack.uri}`)} data-suggested-pack={pack.name} onClick={onOpen} className={`p-1.5 min-w-0 cursor-pointer active:scale-[0.98] transition-transform ${BOX}`}>
-        <div data-row-photo className="relative h-[78px] rounded-[14px] overflow-hidden bg-zinc-900">
+        <div className="relative h-[78px] rounded-[14px] overflow-hidden bg-zinc-900">
             {pack.faces[0] && <img src={pack.faces[0]} alt="" className="absolute -inset-[20%] w-[140%] h-[140%] max-w-none object-cover blur-[18px] saturate-150 opacity-75" />}
             <div className="absolute inset-0 flex items-center justify-center">
                 {pack.faces.length ? pack.faces.map((src, i) => (

@@ -281,7 +281,7 @@ const HistoryRow: React.FC<{ entry: HistoryEntry; manage: boolean; selected: boo
             </span>
         )}
         {entry.thumb
-            ? <span data-row-photo className="relative w-11 h-14 rounded-lg overflow-hidden flex-shrink-0 bg-zinc-900">
+            ? <span className="relative w-11 h-14 rounded-lg overflow-hidden flex-shrink-0 bg-zinc-900">
                 <img src={entry.thumb} alt="" loading="lazy" className="w-full h-full object-cover" />
                 {entry.isVideo && <span className="absolute top-1 left-1 text-white drop-shadow"><Icons.Play size={9} strokeWidth={3} fill="currentColor" /></span>}
               </span>

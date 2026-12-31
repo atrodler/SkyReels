@@ -21,6 +21,12 @@ const openSearch = async (page: Page) => {
   await expect(box(page)).toBeVisible();
 };
 
+/** The rows are in their place: measuring or clicking what still moves is a race (Playwright scrolls the pages by itself). */
+const settled = async (page: Page) => {
+  await expect(page.locator('[data-search-panel]')).toHaveCSS('transform', 'matrix(1, 0, 0, 1, 0, 0)');
+  await expect(page.locator('[data-row-state]')).toHaveCount(0);
+};
+
 /** Records each searchPosts call's `sort`. */
 const recordPostSearches = async (page: Page) => {
   const sorts: string[] = [];
@@ -59,6 +65,7 @@ test('typing shows suggestions; Enter shows the mixed results and saves the sear
   // Filters at the bottom; Top / Latest only in Posts (in All it would mix people and feeds).
   const filters = page.locator('[data-search-filters]');
   await expect(filters.locator('[data-search-sort]')).toHaveCount(0);
+  await settled(page);
   await filters.getByRole('radio', { name: 'Users' }).click();
   await expect(results.locator('[data-search-result]').first()).toHaveAttribute('data-search-result', 'user');
   await expect(results.locator('[data-search-result="post"]')).toHaveCount(0);
@@ -209,6 +216,7 @@ test('round 6: filters centred with Top / Latest left and the grid switch right;
   // text; round 7: the username pill under it, titles 13.5 px, the Feeds tab's frame.
   const card = page.locator('[data-search-result="post"]').first();
   await expect(card.locator('[data-post-author]')).toBeVisible();
+  await settled(page);
   const top = (await card.boundingBox())!.y;
   expect((await card.locator('[data-post-author]').boundingBox())!.y - top).toBeLessThanOrEqual(12);
   const author = (await card.locator('[data-post-author]').boundingBox())!;

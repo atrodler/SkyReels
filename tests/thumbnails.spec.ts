@@ -207,9 +207,9 @@ test('a picture coming in is hidden until its animation shows it, never sharp fi
   await expect.poll(() => page.locator('[data-profile-tile] img[data-tile-photo]').first().evaluate((e) => `${getComputedStyle(e).opacity} ${getComputedStyle(e).filter}`)).toBe('1 none');
 });
 
-// Owner 2026-12-31: "Utilicemos el nuevo modo de cargar miniaturas en otros elementos, por ejemplo, feeds, starter packs…".
-test('rows load the same way: empty boxes with the wave, then each one in order, and the next time they are just there', async ({ page }) => {
-  await open(page, () => 100);
+// Owner 2026-12-31: the blur and the wait for the pictures made lists feel slower; option "C" (docs/design/explore-feeds/rows-loading.html).
+test('rows come in one right after another as soon as they are known, without blur nor waiting for their pictures; the next time they are just there', async ({ page }) => {
+  await open(page, () => 2500);
   let go = () => {};
   const held = new Promise<void>((r) => { go = r; });
   const feed = (n: number) => ({ $type: 'app.bsky.feed.defs#generatorView', uri: `at://did:plc:bobmock/app.bsky.feed.generator/row${n}`, cid: 'bafyreidfayvfuwqa7qlnopdjiqrxzs6blmoeu4rujcjtnci5beludirz2a', did: 'did:web:rows.mock.test',
@@ -223,17 +223,33 @@ test('rows load the same way: empty boxes with the wave, then each one in order,
   const tabs = page.locator('[data-profile-tabs-layer] button').filter({ visible: true });
   await tabs.nth(5).click();
   await expect(page.locator(`${PROFILE} .row-box`)).toHaveCount(6);
-  await page.evaluate(() => { (window as any).diary = []; });
+  await page.evaluate(() => { 
+    const w = window as any;
+    w.rows = []; w.blurred = 0;
+    new MutationObserver((all) => { for (const m of all) {
+      const el = m.target as HTMLElement;
+      if (el.dataset.rowState !== 'in' || m.oldValue === 'in') continue;
+      w.rows.push({ n: [...el.parentElement!.children].indexOf(el), at: performance.now(), picture: el.querySelector('img')?.naturalWidth });
+      if ([el, ...el.querySelectorAll('*')].some((e) => getComputedStyle(e).filter.includes('blur'))) w.blurred++;
+    } }).observe(document, { subtree: true, attributes: true, attributeFilter: ['data-row-state'], attributeOldValue: true });
+  });
+  const come = () => page.evaluate(() => (window as any).rows as { n: number; at: number; picture: number }[]);
   go();
   const rows = page.locator('[data-profile-feed]');
   await expect(rows).toHaveCount(6);
   await expect(page.locator(`${PROFILE} .row-box`)).toHaveCount(0);
-  await expect.poll(async () => (await diary(page)).length).toBe(6);
-  inOrder(await diary(page));
-  await expect(page.locator('[data-profile-feed][data-tile-state]')).toHaveCount(0);
+  await expect.poll(async () => (await come()).length).toBe(6);
+  const list = await come();
+  inOrder(list);
+  expect(list.map((r) => r.picture)).toEqual([0, 0, 0, 0, 0, 0]);
+  expect(list[5].at - list[0].at).toBeLessThan(600); // 90 ms by itself; room for a busy machine
+  expect(await page.evaluate(() => (window as any).blurred)).toBe(0);
+  await expect(page.locator('[data-profile-feed][data-row-state]')).toHaveCount(0);
+  await expect(rows.first().locator('img').first()).toHaveAttribute('data-row-picture', 'wait');
+  await expect(rows.first().locator('img').first()).toHaveAttribute('data-row-picture', 'in');
   // Another tab and back: seen already, nothing comes in again.
   await tabs.nth(6).click();
   await tabs.nth(5).click();
   await expect(rows).toHaveCount(6);
-  expect((await diary(page)).length).toBe(6);
+  expect((await come()).length).toBe(6);
 });
