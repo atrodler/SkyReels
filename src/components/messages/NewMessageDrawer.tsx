@@ -1,5 +1,3 @@
-import { revealRow } from '../../hooks/useTileReveal';
-import { RowBoxes } from '../shared/TileBoxes';
 import { SheetGrip } from '../shared/SheetGrip';
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -37,7 +35,6 @@ const PersonRow: React.FC<{ user: User; onPick: (user: User) => void }> = ({ use
     const lock = messageLock(user);
     return (
         <button
-            ref={revealRow(`message:${user.id}`)}
             onClick={() => { if (!lock) onPick(user); }}
             aria-disabled={!!lock}
             aria-label={`${user.displayName || user.handle}${lock ? `, ${lock}` : ''}`}
@@ -213,7 +210,7 @@ const NewMessageDrawer: React.FC<NewMessageDrawerProps> = ({ isOpen, onClose, fr
                                 {list.map(user => <PersonRow key={user.id} user={user} onPick={pick} />)}
                             </div>
                         ) : loading ? (
-                            <div className="min-h-0 overflow-hidden flex flex-col gap-1"><RowBoxes count={10} className="h-14 shrink-0 rounded-[14px]" /></div>
+                            <div className="py-8 flex justify-center"><Icons.Loader2 size={20} className="animate-spin text-gray-500" /></div>
                         ) : (
                             <p className="py-6 text-center text-[13px] text-gray-500">{term ? 'No one found' : "You don't follow anyone yet"}</p>
                         )}

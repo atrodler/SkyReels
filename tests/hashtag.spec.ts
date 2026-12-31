@@ -123,9 +123,6 @@ test('in a post opened inside Search: the results take its place, and it is sear
   await page.route(/app\.bsky\.feed\.searchPosts/, (route) => route.request().method() === 'OPTIONS' ? route.fallback()
     : route.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: { posts: [found, mockPost('found2', BOB, 'One more', image)] } }));
   await row(page, 'posts').click();
-  // Once its picture has come in: clicking one that still moves, Playwright scrolls the pages by itself too.
-  await expect(page.locator('[data-search-result="post"]').first()).toBeInViewport();
-  await expect(page.locator('[data-search-result][data-row-state]')).toHaveCount(0);
   await page.locator('[data-search-result="post"] img').first().click();
   const tag = page.locator('.line-clamp-3').getByText('#valley');
   // Once the post is in its place: looking for a word that still moves, Playwright scrolls the pages by itself, back to Home.

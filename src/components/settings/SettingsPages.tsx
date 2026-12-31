@@ -1,4 +1,3 @@
-import { RowBoxes } from '../shared/TileBoxes';
 import { avatarOr } from '../../utils/defaultAvatar';
 import React, { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -218,7 +217,7 @@ export const MutedAccountsPage: React.FC<{ toast: Toast }> = ({ toast }) => {
     return (
         <>
             <Section title={`Muted (${accounts?.length ?? 0})`} icon="VolumeX">
-                {!accounts?.length ? (isLoading ? <RowBoxes count={3} className="h-[50px]" /> : <Empty>{'You haven\'t muted anyone.'}</Empty>) : accounts.map((a, idx) => (
+                {!accounts?.length ? <Empty>{isLoading ? 'Loading…' : 'You haven\'t muted anyone.'}</Empty> : accounts.map((a, idx) => (
                     <ListRow key={a.did} avatar={a.avatar} title={a.displayName || a.handle} subtitle={`@${a.handle}`} isLast={idx === accounts.length - 1}>
                         <SmallButton onClick={() => unmute.mutate(a.did, { onError: () => toast(SAVE_ERROR) })} label={`Unmute ${a.handle}`}>Unmute</SmallButton>
                     </ListRow>
@@ -235,7 +234,7 @@ export const BlockedAccountsPage: React.FC<{ toast: Toast }> = ({ toast }) => {
     return (
         <>
             <Section title={`Blocked (${accounts?.length ?? 0})`} icon="UserX">
-                {!accounts?.length ? (isLoading ? <RowBoxes count={3} className="h-[50px]" /> : <Empty>{'You haven\'t blocked anyone.'}</Empty>) : accounts.map((a, idx) => (
+                {!accounts?.length ? <Empty>{isLoading ? 'Loading…' : 'You haven\'t blocked anyone.'}</Empty> : accounts.map((a, idx) => (
                     <ListRow key={a.did} avatar={a.avatar} title={a.displayName || a.handle} subtitle={`@${a.handle}`} isLast={idx === accounts.length - 1}>
                         <SmallButton onClick={() => a.viewer?.blocking && unblock.mutate({ did: a.did, uri: a.viewer.blocking }, { onError: () => toast(SAVE_ERROR) })} disabled={!a.viewer?.blocking} label={`Unblock ${a.handle}`}>Unblock</SmallButton>
                     </ListRow>
@@ -270,7 +269,7 @@ export const ModerationListsPage: React.FC<{ toast: Toast }> = ({ toast }) => {
         const lists = data?.[kind] ?? [];
         return (
             <Section title={`${title} (${lists.length})`} icon={icon}>
-                {!lists.length ? (isLoading ? <RowBoxes count={3} className="h-[50px]" /> : <Empty>{empty}</Empty>) : lists.map((l, idx) => (
+                {!lists.length ? <Empty>{isLoading ? 'Loading…' : empty}</Empty> : lists.map((l, idx) => (
                     <ListRow key={l.uri} avatar={l.avatar} round={false} title={l.name} subtitle={`By @${l.creator?.handle ?? '…'}${l.listItemCount != null ? ` · ${l.listItemCount} accounts` : ''}`} isLast={idx === lists.length - 1}>
                         <SmallButton onClick={() => leave(l.uri, kind)} disabled={pending === l.uri} label={`${kind === 'muted' ? 'Unmute' : 'Unblock'} list ${l.name}`}>{kind === 'muted' ? 'Unmute' : 'Unblock'}</SmallButton>
                     </ListRow>
@@ -302,7 +301,7 @@ export const SubscriptionsPage: React.FC<{ toast: Toast }> = ({ toast }) => {
     return (
         <>
             <Section title={`Subscribed (${accounts?.length ?? 0})`} icon="BellRing">
-                {!accounts?.length ? (isLoading ? <RowBoxes count={3} className="h-[50px]" /> : <Empty>{'You aren\'t subscribed to anyone\'s posts.'}</Empty>) : accounts.map((a, idx) => {
+                {!accounts?.length ? <Empty>{isLoading ? 'Loading…' : 'You aren\'t subscribed to anyone\'s posts.'}</Empty> : accounts.map((a, idx) => {
                     const sub = a.viewer?.activitySubscription ?? { post: false, reply: false };
                     return (
                         <ListRow key={a.did} avatar={a.avatar} title={a.displayName || a.handle} subtitle={`@${a.handle}`} isLast={idx === accounts.length - 1}>

@@ -1,5 +1,3 @@
-import { revealRow } from '../../hooks/useTileReveal';
-import { RowBoxes } from '../shared/TileBoxes';
 import { SheetGrip } from '../shared/SheetGrip';
 import { avatarOr } from '../../utils/defaultAvatar';
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -267,7 +265,7 @@ const ListPane: React.FC<{ view: Extract<SubView, { kind: 'list' }>; onBack: () 
         {failed ? (
           <div className="py-10 flex flex-col items-center gap-3 text-[12.5px] text-gray-400">Couldn't load this list<button type="button" onClick={load} className="h-9 px-4 rounded-xl bg-white/10 text-white font-bold text-[12px]">Try again</button></div>
         ) : !page ? (
-          <><RowBoxes count={1} className="h-[74px] shrink-0 rounded-xl" /><RowBoxes count={6} className="h-[50px] shrink-0 rounded-xl" /></>
+          <div className="py-12 flex justify-center"><Icons.Loader2 size={20} className="animate-spin text-gray-500" /></div>
         ) : (
           <>
             <div className="rounded-xl bg-white/5 border border-white/5 p-3 flex items-center gap-3 shrink-0">
@@ -288,7 +286,7 @@ const ListPane: React.FC<{ view: Extract<SubView, { kind: 'list' }>; onBack: () 
                 onScroll={e => { const el = e.currentTarget; if (el.scrollHeight - el.scrollTop - el.clientHeight < 300) more(); }}
               >
                 {members.map(u => (
-                  <button key={u.id} ref={revealRow(`${view.uri}:${u.id}`)} type="button" data-feed-list-member onClick={() => onUserClick(u)} className="far-row w-full flex items-center gap-3 px-3 py-2 border-b border-white/5 last:border-0 text-left active:bg-white/5">
+                  <button key={u.id} type="button" data-feed-list-member onClick={() => onUserClick(u)} className="far-row w-full flex items-center gap-3 px-3 py-2 border-b border-white/5 last:border-0 text-left active:bg-white/5">
                     {u.avatarUrl ? <img src={u.avatarUrl} alt="" className="w-[34px] h-[34px] rounded-full object-cover shrink-0" /> : <div className="w-[34px] h-[34px] rounded-full bg-white/10 shrink-0" />}
                     <div className="min-w-0 flex-1">
                       <div className="text-[12.5px] font-bold text-white truncate">{u.displayName || u.handle}</div>
@@ -297,7 +295,7 @@ const ListPane: React.FC<{ view: Extract<SubView, { kind: 'list' }>; onBack: () 
                     <Icons.ChevronRight size={14} className="text-gray-600 shrink-0" />
                   </button>
                 ))}
-                {page.cursor && <RowBoxes count={2} className="h-[50px]" />}
+                {page.cursor && <div className="py-3 flex justify-center"><Icons.Loader2 size={16} className={`animate-spin text-gray-500 ${loadingMore ? '' : 'opacity-0'}`} /></div>}
               </div>
             )}
             {needle && !members.length && !page.cursor && <p className="text-[11.5px] text-gray-500 px-1">No account matches “{q}”</p>}

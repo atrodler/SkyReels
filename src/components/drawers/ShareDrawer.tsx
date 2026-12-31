@@ -1,5 +1,3 @@
-import { revealRow } from '../../hooks/useTileReveal';
-import { RowBoxes } from '../shared/TileBoxes';
 import { SheetGrip } from '../shared/SheetGrip';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { notify } from '../../services/notices';
@@ -137,7 +135,6 @@ const GRID_AVATAR = 56;
 
 const PersonCell: React.FC<{ person: Person; selected: boolean; onTap: (p: Person) => void }> = ({ person, selected, onTap }) => (
     <button
-        ref={revealRow(`share:${person.user.id}`)}
         type="button"
         data-share-person={person.user.handle}
         aria-pressed={selected}
@@ -598,7 +595,7 @@ const ShareDrawer: React.FC<ShareDrawerProps> = ({ isOpen, onClose, post, profil
                 {searchBox}
                 <div aria-label="People" className="min-h-[150px]">
                     {loading ? (
-                        <div className="grid grid-cols-4 gap-y-2.5"><RowBoxes count={8} className="h-[70px] mx-1 rounded-2xl" /></div>
+                        <div className="h-[150px] flex items-center justify-center"><Icons.Loader2 size={20} className="animate-spin text-gray-500" /></div>
                     ) : grid.shown.length === 0 ? (
                         <p className="h-[150px] flex items-center justify-center text-[12px] text-gray-500">{emptyText}</p>
                     ) : (
@@ -638,7 +635,7 @@ const ShareDrawer: React.FC<ShareDrawerProps> = ({ isOpen, onClose, post, profil
             )}
             <div className="flex-1 min-h-[200px] px-3 pt-3 flex flex-col">
                 {loading ? (
-                    <div className="flex flex-col gap-1"><RowBoxes count={6} className="h-[52px] rounded-xl" /></div>
+                    <div className="py-10 flex justify-center"><Icons.Loader2 size={20} className="animate-spin text-gray-500" /></div>
                 ) : matching.length === 0 ? (
                     <p className="py-10 text-center text-[13px] text-gray-500">{emptyText}</p>
                 ) : (

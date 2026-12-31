@@ -21,10 +21,9 @@ const openSearch = async (page: Page) => {
   await expect(box(page)).toBeVisible();
 };
 
-/** The rows are in their place: measuring or clicking what still moves is a race (Playwright scrolls the pages by itself). */
+/** The panel is in its place: measuring or clicking what still moves is a race (Playwright scrolls the pages by itself). */
 const settled = async (page: Page) => {
   await expect(page.locator('[data-search-panel]')).toHaveCSS('transform', 'matrix(1, 0, 0, 1, 0, 0)');
-  await expect(page.locator('[data-row-state]')).toHaveCount(0);
 };
 
 /** Records each searchPosts call's `sort`. */

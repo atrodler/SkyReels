@@ -1,5 +1,3 @@
-import { revealRow } from '../../hooks/useTileReveal';
-import { RowBoxes } from '../shared/TileBoxes';
 import { SheetGrip } from '../shared/SheetGrip';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -57,7 +55,7 @@ const Tag: React.FC<{ children: React.ReactNode }> = ({ children }) => (
 );
 
 const Person: React.FC<{ user: User; caption?: string; onOpen: () => void; children?: React.ReactNode }> = ({ user, caption, onOpen, children }) => (
-    <div ref={revealRow(`group:${user.id}`)} data-group-person={user.id} className="flex items-center gap-2 pr-3 min-h-[52px]">
+    <div data-group-person={user.id} className="flex items-center gap-2 pr-3 min-h-[52px]">
         <button onClick={onOpen} aria-label={`Open ${user.displayName || user.handle}`} className="flex-1 min-w-0 pl-3 py-2 flex items-center gap-3 text-left active:opacity-70 transition-opacity">
             <img src={user.avatarUrl} alt="" className="w-[34px] h-[34px] rounded-full object-cover bg-gray-800 border border-white/10 shrink-0" />
             <span className="min-w-0 leading-tight">
@@ -71,7 +69,7 @@ const Person: React.FC<{ user: User; caption?: string; onOpen: () => void; child
 
 const LIST = 'rounded-[18px] bg-white/5 border border-white/10 divide-y divide-white/[0.06] overflow-hidden';
 const TITLE = 'mt-5 mb-2 px-1 text-[11px] font-bold uppercase tracking-wider text-gray-500';
-const Loading = () => <div className="flex flex-col gap-1"><RowBoxes count={5} className="h-14 rounded-[14px]" /></div>;
+const Loading = () => <div className="py-8 flex justify-center"><Icons.Loader2 size={20} className="animate-spin text-gray-500" /></div>;
 const Failed: React.FC<{ text: string; onRetry: () => void }> = ({ text, onRetry }) => (
     <div className="py-6 text-center text-[13px] text-gray-400">{text} <button onClick={onRetry} className="ml-1 font-bold text-blue-400">Try again</button></div>
 );

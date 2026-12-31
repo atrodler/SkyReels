@@ -1,5 +1,3 @@
-import { revealRow } from '../../hooks/useTileReveal';
-import { RowBoxes } from '../shared/TileBoxes';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { followLabel } from '../../utils/followLabel';
 import { useDesktop } from '../../utils/desktop';
@@ -39,8 +37,6 @@ const useOnce = <T,>(pages: { items: T[] }[] | undefined, keyOf: (item: T) => st
 
 /** One rounded glass box per person (design "V1-A", owner 2026-12-16, docs/history/design/explore-people/options-2.png). */
 const BOX = 'rounded-[18px] border border-white/[0.08] bg-white/[0.04]';
-const PEOPLE_GRID = 'mx-2 flex flex-col gap-1.5 desk:grid desk:grid-cols-[repeat(auto-fill,minmax(320px,1fr))] desk:gap-2';
-const PACKS_GRID = 'mx-2 grid grid-cols-2 desk:grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-2';
 
 /** "Followed by X and N more" (people I follow who follow them, Bluesky's `viewer.knownFollowers`), or
  *  "Follows you"; nothing when Bluesky sends neither. */
@@ -86,7 +82,7 @@ const PersonRow: React.FC<{ user: User; onOpen: () => void }> = ({ user, onOpen 
     };
     const bio = user.description?.replace(/\s+/g, ' ').trim();
     return (
-        <div ref={revealRow(`suggested:${user.id}`)} data-suggested-person={user.handle} onClick={onOpen} className={`flex gap-2.5 px-2.5 py-[9px] cursor-pointer active:bg-white/[0.07] transition-colors ${BOX}`}>
+        <div data-suggested-person={user.handle} onClick={onOpen} className={`flex gap-2.5 px-2.5 py-[9px] cursor-pointer active:bg-white/[0.07] transition-colors ${BOX}`}>
             <img src={user.avatarUrl} alt="" className="w-10 h-10 rounded-full object-cover bg-zinc-900 flex-shrink-0" />
             <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2">
@@ -109,7 +105,7 @@ const PersonRow: React.FC<{ user: User; onOpen: () => void }> = ({ user, onOpen 
 /** A starter pack: a cover made of its people's faces over their own colours, blurred; how many people and
  *  how many joined this week; who made it. */
 const PackCard: React.FC<{ pack: SuggestedStarterPack; onOpen?: () => void }> = ({ pack, onOpen }) => (
-    <div ref={revealRow(`suggested:${pack.uri}`)} data-suggested-pack={pack.name} onClick={onOpen} className={`p-1.5 min-w-0 cursor-pointer active:scale-[0.98] transition-transform ${BOX}`}>
+    <div data-suggested-pack={pack.name} onClick={onOpen} className={`p-1.5 min-w-0 cursor-pointer active:scale-[0.98] transition-transform ${BOX}`}>
         <div className="relative h-[78px] rounded-[14px] overflow-hidden bg-zinc-900">
             {pack.faces[0] && <img src={pack.faces[0]} alt="" className="absolute -inset-[20%] w-[140%] h-[140%] max-w-none object-cover blur-[18px] saturate-150 opacity-75" />}
             <div className="absolute inset-0 flex items-center justify-center">
@@ -125,6 +121,17 @@ const PackCard: React.FC<{ pack: SuggestedStarterPack; onOpen?: () => void }> = 
             </div>
             <div className="text-[10px] text-zinc-500 mt-px truncate">by {pack.creatorName}</div>
         </div>
+    </div>
+);
+
+const Skeleton = () => (
+    <div className="mx-2 flex flex-col gap-1.5">
+        {Array.from({ length: 4 }).map((_, i) => (
+            <div key={i} className={`flex items-center gap-2.5 px-2.5 py-[9px] ${BOX}`}>
+                <div className="w-10 h-10 rounded-full bg-white/10 animate-pulse" />
+                <div className="flex-1 flex flex-col gap-1.5"><div className="h-3 w-28 rounded bg-white/10 animate-pulse" /><div className="h-2.5 w-20 rounded bg-white/5 animate-pulse" /></div>
+            </div>
+        ))}
     </div>
 );
 
@@ -169,15 +176,14 @@ export const ExplorePeople: React.FC<{ enabled: boolean; onUserClick?: (u: User)
     const accounts = (
             <section data-suggested-people>
                 <SectionTitle title="Suggested accounts" icon={<Icons.Users size={14} />} />
-                {people.isPending ? <div className={PEOPLE_GRID}><RowBoxes count={desktop ? 12 : 6} className="h-[76px] rounded-[18px]" /></div> : peopleList.length > 0 ? (
-                    <div className={PEOPLE_GRID}>
+                {people.isPending ? <Skeleton /> : peopleList.length > 0 ? (
+                    <div className="mx-2 flex flex-col gap-1.5 desk:grid desk:grid-cols-[repeat(auto-fill,minmax(320px,1fr))] desk:gap-2">
                         {peopleList.map((u) => <PersonRow key={u.id} user={u} onOpen={() => onUserClick?.(u)} />)}
-                        {hasMorePeople && !peopleFailed && <RowBoxes count={desktop ? 4 : 2} className="h-[76px] rounded-[18px]" />}
                     </div>
                 ) : !hasMorePeople && <div className="mx-4 text-[12px] text-zinc-500">{people.isError ? "Couldn't load suggestions." : 'No suggestions right now.'}</div>}
                 {hasPeople && (
                     <div ref={endRef} className="h-12 mt-2 flex items-center justify-center">
-                        {peopleFailed && <Again onClick={() => fetchPeople()} />}
+                        {peopleFailed ? <Again onClick={() => fetchPeople()} /> : hasMorePeople && <Icons.Loader2 size={18} className="animate-spin text-zinc-500" />}
                     </div>
                 )}
             </section>
@@ -188,9 +194,9 @@ export const ExplorePeople: React.FC<{ enabled: boolean; onUserClick?: (u: User)
                 <section data-suggested-packs>
                     <SectionTitle title="Starter packs" icon={<Icons.Package size={14} />} />
                     {isFirstLoad ? (
-                        <div className={PACKS_GRID}><RowBoxes count={desktop ? FIRST_PACKS_WIDE : FIRST_PACKS} className="h-[148px] rounded-[18px]" /></div>
+                        <div className="mx-2 grid grid-cols-2 gap-2">{Array.from({ length: FIRST_PACKS }, (_, i) => <div key={i} className={`h-[148px] animate-pulse ${BOX}`} />)}</div>
                     ) : (
-                        <div className={PACKS_GRID}>
+                        <div className="mx-2 grid grid-cols-2 desk:grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-2">
                             {shownPacks.map((p) => (
                                 <PackCard key={p.uri} pack={p} onOpen={() => onOpenPack?.({
                                     id: p.listUri, uri: p.listUri!, name: p.name, purpose: 'reference',

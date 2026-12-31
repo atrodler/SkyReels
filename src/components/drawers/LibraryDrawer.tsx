@@ -7,8 +7,8 @@ import { avatarOr } from '../../utils/defaultAvatar';
 import React, { useState, useEffect, useRef, useLayoutEffect, useCallback } from 'react';
 import { useAppActions } from '../../store/appContext';
 import { linkifyText } from '../../utils/richtext';
-import { TileBoxes, RowBoxes, boxesAfter } from '../shared/TileBoxes';
-import { useTileReveal, revealRow } from '../../hooks/useTileReveal';
+import { TileBoxes, boxesAfter } from '../shared/TileBoxes';
+import { useTileReveal } from '../../hooks/useTileReveal';
 import { LiveTile } from '../desktop/LiveTile';
 import { columnWaits } from '../../utils/escapeOrder';
 import { AuthorPaperText } from '../shared/TextPostThumbnail';
@@ -234,7 +234,7 @@ const Retry: React.FC<{ onRetry: () => void }> = ({ onRetry }) => (
     <button onClick={onRetry} className="w-full py-10 text-center text-[13px] text-zinc-400">Couldn't load. <span className="font-bold text-white">Try again</span></button>
 );
 
-const Rows: React.FC<{ count: number }> = ({ count }) => <div className="rounded-xl overflow-hidden flex flex-col gap-1"><RowBoxes count={count} className="h-[54px] flex-shrink-0 rounded-xl" /></div>;
+const Spinner = () => <div className="py-8 flex justify-center"><Icons.Loader2 size={20} className="animate-spin text-zinc-500" /></div>;
 
 const ListIcon: React.FC<{ list: LibraryList }> = ({ list }) => list.avatar
     ? <img src={list.avatar} alt="" className="w-9 h-9 rounded-xl object-cover flex-shrink-0 bg-zinc-800" />
@@ -245,7 +245,7 @@ const ListIcon: React.FC<{ list: LibraryList }> = ({ list }) => list.avatar
 const listKind = (l: LibraryList) => l.purpose === 'mod' ? 'Moderation list' : l.purpose === 'reference' ? 'Starter pack' : 'Curated list';
 
 const ListRow: React.FC<{ list: LibraryList; mine: boolean; manage: boolean; onOpen: () => void; onRemove: () => void }> = ({ list, mine, manage, onOpen, onRemove }) => (
-    <div ref={revealRow(`library:${list.uri}`)} data-library-list={list.name} className="flex items-center gap-2.5 px-2.5 h-[54px]">
+    <div data-library-list={list.name} className="flex items-center gap-2.5 px-2.5 h-[54px]">
         {manage && (
             <button onClick={onRemove} aria-label={mine ? `Delete ${list.name}` : `Stop saving ${list.name}`} className="w-6 h-6 rounded-full bg-red-500 flex items-center justify-center flex-shrink-0 active:scale-90 transition-transform">
                 <Icons.Minus size={13} strokeWidth={4} className="text-white" />
@@ -274,7 +274,7 @@ const dayLabel = (t: number) => {
 const timeOf = (t: number) => new Date(t).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
 
 const HistoryRow: React.FC<{ entry: HistoryEntry; manage: boolean; selected: boolean; onClick: () => void }> = ({ entry, manage, selected, onClick }) => (
-    <button ref={revealRow(`history:${entry.uri}`)} onClick={onClick} data-history-row={entry.uri} aria-pressed={manage ? selected : undefined} className="w-full flex items-center gap-2.5 px-2.5 py-2 text-left active:bg-white/5 transition-colors">
+    <button onClick={onClick} data-history-row={entry.uri} aria-pressed={manage ? selected : undefined} className="w-full flex items-center gap-2.5 px-2.5 py-2 text-left active:bg-white/5 transition-colors">
         {manage && (
             <span className={`w-5 h-5 rounded-full border-2 flex-shrink-0 flex items-center justify-center ${selected ? 'bg-blue-500 border-blue-500' : 'border-white/40'}`}>
                 {selected && <Icons.Check size={11} strokeWidth={4} className="text-white" />}
@@ -487,14 +487,14 @@ export const ListView: React.FC<{
                 </Card>
             )}
 
-            {members.status === 'loading' ? <Rows count={Math.min(8, list.count || 4)} />
+            {members.status === 'loading' ? <Spinner />
                 : members.status === 'error' ? <Retry onRetry={() => load(false)} />
                 : members.items.length === 0 ? <Empty icon={Icons.Users} title="No one here yet" text={mine ? 'Search above to add people to this list.' : 'This list has no accounts.'} />
                 : <>
                     <Label right={<span className="text-[10px] text-zinc-500">{list.count}</span>}>People</Label>
                     <PeopleBox scroll={scrollPeople}>
                     <Card>{members.items.map(m => (
-                        <div key={m.itemUri} ref={revealRow(m.itemUri)} data-member-row={m.user.handle} className="h-[56px] px-2.5 flex items-center gap-2.5">
+                        <div key={m.itemUri} data-member-row={m.user.handle} className="h-[56px] px-2.5 flex items-center gap-2.5">
                             <button onClick={() => onUserClick?.(m.user)} className="flex-1 min-w-0 flex items-center gap-2.5 text-left">
                                 <Avatar src={m.user.avatarUrl} size={36} />
                                 <span className="flex-1 min-w-0 leading-tight"><span className="block text-[13px] font-bold text-white truncate">{m.user.displayName || m.user.handle}</span><span className="block text-[11px] text-zinc-500 truncate">@{m.user.handle}</span></span>
@@ -505,7 +505,7 @@ export const ListView: React.FC<{
                             )}
                         </div>
                     ))}</Card>
-                    {members.status === 'more' && <Rows count={2} />}
+                    {members.status === 'more' && <Spinner />}
                     <div ref={endRef} className="h-px" />
                     </PeopleBox>
                 </>}
@@ -864,7 +864,7 @@ const LibraryDrawer: React.FC<LibraryDrawerProps> = ({ isOpen, onClose, initialT
         );
     };
 
-    const listsTab = () => lists.status === 'loading' && !lists.mine.length && !lists.saved.length ? <Rows count={6} />
+    const listsTab = () => lists.status === 'loading' && !lists.mine.length && !lists.saved.length ? <Spinner />
         : lists.status === 'error' ? <Retry onRetry={loadLists} />
         : <>
             <Label right={<span className="text-[10px] text-zinc-500">{lists.mine.length || ''}</span>}>My lists</Label>

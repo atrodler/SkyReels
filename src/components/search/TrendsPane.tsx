@@ -1,7 +1,7 @@
-import { RowBoxes } from '../shared/TileBoxes';
 import React from 'react';
 import { useDesktop } from '../../utils/desktop';
 import { SplitColumns } from '../desktop/Columns';
+import { Icons } from '../../constants';
 import { NetworkCard, TrendRow, type TrendItem } from './NetworkPulse';
 import type { useNetworkPulse } from '../../hooks/useNetworkPulse';
 
@@ -25,7 +25,7 @@ export const TrendsPane: React.FC<{
                 </div>
                 <div className="flex flex-col bg-[#121214] desk:bg-white/[0.03] desk:rounded-br-2xl desk:overflow-hidden min-h-full">
                     {isLoading ? (
-                        <div className="flex flex-col gap-1.5 p-3"><RowBoxes count={9} className="h-[52px] rounded-xl" /></div>
+                        <div className="py-20 flex flex-col items-center justify-center gap-3 opacity-50"><Icons.Loader2 className="animate-spin text-blue-500" size={20} /><span className="text-[9px] font-black uppercase tracking-[0.2em]">Syncing Protocol Pulse...</span></div>
                     ) : trends.length > 0 ? (
                         <>
                             {trends.map((item, idx) => (

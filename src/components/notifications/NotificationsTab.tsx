@@ -1,5 +1,3 @@
-import { revealRow } from '../../hooks/useTileReveal';
-import { RowBoxes } from '../shared/TileBoxes';
 import React, { useState, useEffect, useRef, forwardRef, useImperativeHandle, useMemo } from 'react';
 import { swipeShouldClose, type SwipeSample } from '../../utils/swipeClose';
 import { useGestures } from '../../hooks/useGestures';
@@ -219,7 +217,6 @@ const NotificationsMenu = forwardRef<HTMLDivElement, NotificationsMenuProps>(({ 
         return (
             <div
                 key={g.key}
-                ref={revealRow(`notifications:${g.key}`)}
                 role="button"
                 tabIndex={0}
                 data-notif-group={g.kind}
@@ -345,7 +342,10 @@ const NotificationsMenu = forwardRef<HTMLDivElement, NotificationsMenuProps>(({ 
                 >
 
                     {loading && !hasLoadedOnce ? (
-                        <div className="flex flex-col gap-1.5 px-2 pt-2"><RowBoxes count={10} className="h-[70px] rounded-2xl" /></div>
+                        <div className="flex flex-col items-center justify-center h-40 gap-3 opacity-50">
+                            <Icons.Loader2 className="w-6 h-6 animate-spin text-blue-500" />
+                            <span className="text-[10px] font-black uppercase tracking-[0.2em]">Checking...</span>
+                        </div>
                     ) : (
                         <div className="flex flex-col pt-1.5">
                             {newGroups.length > 0 && sectionTitle('New')}
@@ -354,7 +354,7 @@ const NotificationsMenu = forwardRef<HTMLDivElement, NotificationsMenuProps>(({ 
                             {earlierGroups.map(groupRow)}
 
                             {loadingMore && (
-                                <div data-notif-loading-more className="flex flex-col gap-1.5 px-2 pt-2"><RowBoxes count={2} className="h-[70px] rounded-2xl" /></div>
+                                <div data-notif-loading-more className="flex justify-center py-4 opacity-60"><Icons.Loader2 className="w-5 h-5 animate-spin text-blue-500" /></div>
                             )}
 
                             {groups.length === 0 && !cursor && (

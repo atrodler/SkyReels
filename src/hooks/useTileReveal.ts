@@ -5,10 +5,6 @@ import { useLayoutEffect, useRef, type RefObject } from 'react';
  * slow wave across them; once every one on screen has its picture they come in one after another, first to last, from blurred to
  * sharp. The look is in src/index.css ([data-tile-state], .tile-box). All of it is written straight on the tiles: a grid isn't
  * drawn again for each picture that arrives.
- *
- * Rows and cards (feeds, people, lists, starter packs, results, notifications…) are quick instead (`revealRow`; owner 2026-12-31,
- * docs/design/explore-feeds/rows-loading.html, "C"): they rise a little, one right after another, as soon as they are known, and
- * wait for no picture. `RowBoxes` (shared/TileBoxes.tsx) while there is nothing to show.
  */
 
 /** One breath of the wave, and how much later it reaches each pixel further right or down. Same length as `tile-wave` (index.css). */
@@ -17,8 +13,6 @@ const WAVE_MS = 2400, WAVE_MS_PER_PX = 1.3;
 const MAX_WAIT_MS = 3000;
 /** Between one tile and the next; many of them (a big screen) go faster, all within `ALL_MS`. */
 const STEP_MS = 90, ALL_MS = 1500;
-/** The same for rows, and as long as `row-in` (index.css). */
-const ROW_STEP_MS = 18, ROW_ALL_MS = 220, ROW_IN_MS = 160;
 /** As long as `tile-photo` and `tile-rest` (index.css). */
 const REVEAL_MS = 800;
 /** A picture that takes longer than this to be decoded comes in anyway. */
@@ -173,69 +167,6 @@ export function useTileReveal<T extends HTMLElement>(id: string): RefObject<T | 
     useLayoutEffect(() => (ref.current ? reveal(ref.current, id) : undefined), [id]);
     return ref;
 }
-
-/** Rows added in one go: the ones on screen come in one after another, the others are just there. */
-let newRows: HTMLElement[] = [];
-const rowTimers = new WeakMap<HTMLElement, ReturnType<typeof setTimeout>>();
-const cascade = () => {
-    const lists = new Map<Element, { el: HTMLElement; at: DOMRect }[]>();
-    for (const el of newRows) {
-        if (!el.isConnected) continue;
-        const list = lists.get(el.parentElement!) ?? [];
-        list.push({ el, at: el.getBoundingClientRect() });
-        lists.set(el.parentElement!, list);
-    }
-    newRows = [];
-    lists.forEach((list, parent) => {
-        const box = parent.getBoundingClientRect();
-        const seen = list.filter(({ at }) => at.bottom > 0 && at.top < innerHeight && at.right > 0 && at.left < innerWidth)
-            .sort((a, b) => Math.round(a.at.top - b.at.top) || a.at.left - b.at.left);
-        const step = Math.min(ROW_STEP_MS, ROW_ALL_MS / seen.length);
-        list.forEach(({ el }) => el.removeAttribute('data-row-state'));
-        seen.forEach(({ el, at }, i) => {
-            const come = () => {
-                el.dataset.rowState = 'in';
-                rowTimers.set(el, setTimeout(() => el.removeAttribute('data-row-state'), ROW_IN_MS));
-            };
-            if (!i) { come(); return; }
-            wave(el, at, box);
-            el.dataset.rowState = 'wait';
-            rowTimers.set(el, setTimeout(come, i * step));
-        });
-    });
-};
-const revealNewRow = (el: HTMLElement, id: string) => {
-    if (!el.parentElement || shown.has(id)) return undefined;
-    shown.add(id);
-    if (!newRows.length) queueMicrotask(cascade);
-    newRows.push(el);
-    // Its picture comes when it comes: a grey box until then, and a short fade.
-    const photo = el.querySelector('img');
-    const loaded = () => { photo!.dataset.rowPicture = 'in'; };
-    const failed = () => photo!.removeAttribute('data-row-picture');
-    if (photo && !photo.complete) {
-        photo.dataset.rowPicture = 'wait';
-        photo.addEventListener('load', loaded);
-        photo.addEventListener('error', failed);
-    }
-    return () => {
-        clearTimeout(rowTimers.get(el));
-        el.removeAttribute('data-row-state');
-        photo?.removeEventListener('load', loaded);
-        photo?.removeEventListener('error', failed);
-        photo?.removeAttribute('data-row-picture');
-    };
-};
-
-/** A row's or a card's `ref`, on its outermost element. `id`: the list it is in and what it is
- *  ("search:did:…"), so that a list already seen is just there. `atOnce`: it doesn't come in (one just written). The same function each time, or every draw would begin it again. */
-const rowRefs = new Map<string, (el: HTMLElement | null) => (() => void) | undefined>();
-export const revealRow = (id: string, atOnce = false) => {
-    if (atOnce) shown.add(id);
-    let ref = rowRefs.get(id);
-    if (!ref) rowRefs.set(id, ref = (el) => (el ? revealNewRow(el, id) : undefined));
-    return ref;
-};
 
 /** An empty box (no post yet): only the wave. */
 export const waveBox = (el: HTMLElement | null) => { if (el) add(el); };

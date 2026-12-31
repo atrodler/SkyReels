@@ -136,8 +136,6 @@ test('a tap on the post answered opens that post, without the comments', async (
 
 test("a photo in a row opens that person's card", async ({ page }) => {
   await openReplies(page);
-  // Once in its place: looking for what still moves, Playwright scrolls it under the header.
-  await expect(page.locator('[data-reply-row][data-row-state]')).toHaveCount(0);
   await row(page, DIRECT).locator('img').first().click();
   await expect(page.locator('div[class*="z-[900]"] img[alt="Bob Mock"]')).toBeInViewport();
 });

@@ -1,4 +1,3 @@
-import { RowBoxes } from '../shared/TileBoxes';
 import { isAutomated, tickOf } from '../../utils/verification';
 import { readMoreOpened, setOpenedList, useOpenedList } from '../../utils/openedList';
 import { useModerationOpts } from '../../hooks/usePreferences';
@@ -458,7 +457,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
 
     const renderReplies = () => {
         if (isLoadingActiveTab && replyList.length === 0) {
-            return <div className="flex flex-col gap-1.5 px-2 pt-1.5 pb-32"><RowBoxes count={6} className="h-[128px] rounded-[18px]" /></div>;
+            return <div className="p-10 text-center text-gray-500 text-xs font-bold uppercase tracking-widest">Loading replies...</div>;
         }
         if (replyList.length === 0 && !isFetchingNextPage && !(hasNextPage && (feedData?.pages.length ?? 0) < 15)) {
             return <EmptyStateCTA tab="Replies" isCurrentUser={isCurrentUser} who={firstName} />;
@@ -470,14 +469,16 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
                         onOpenReply={() => onCommentClick?.(reply)}
                         onOpenParent={(post) => onSelectPost?.(post)} onOpenMenu={onContextMenuClick} />
                 ))}
-                {isFetchingNextPage && <RowBoxes count={replyList.length ? 2 : 6} className="h-[128px] rounded-[18px]" />}
+                {isFetchingNextPage && (
+                    <div className="py-8 flex justify-center"><Icons.Loader2 className="animate-spin text-gray-700" size={20} /></div>
+                )}
             </div>
         );
     };
 
     const renderFeedsShowcase = () => {
         if (loadingFeedsLists['Feeds'] && feeds.length === 0) {
-            return <div className="p-4 space-y-3 pb-32"><RowBoxes count={6} className="h-[66px] rounded-2xl" /></div>;
+            return <div className="p-10 text-center text-gray-500 text-xs font-bold uppercase tracking-widest">Loading feeds...</div>;
         }
         if (feeds.length === 0) {
             return <EmptyStateCTA tab="Feeds" isCurrentUser={isCurrentUser} who={firstName} />;
@@ -493,7 +494,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
 
     const renderLists = () => {
         if (loadingFeedsLists['Lists'] && lists.length === 0) {
-            return <div className="p-4 space-y-3 pb-32"><RowBoxes count={6} className="h-[66px] rounded-2xl" /></div>;
+            return <div className="p-10 text-center text-gray-500 text-xs font-bold uppercase tracking-widest">Loading lists...</div>;
         }
         if (lists.length === 0) {
             return <EmptyStateCTA tab="Lists" isCurrentUser={isCurrentUser} who={firstName} />;
@@ -510,7 +511,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
     // A starter pack opens like a list: its people (Bluesky's starter pack list), in the list sheet.
     const renderStarterPacks = () => {
         if (loadingFeedsLists['Starter packs'] && starterPacks.length === 0) {
-            return <div className="p-4 space-y-3 pb-32"><RowBoxes count={6} className="h-[66px] rounded-2xl" /></div>;
+            return <div className="p-10 text-center text-gray-500 text-xs font-bold uppercase tracking-widest">Loading starter packs...</div>;
         }
         if (starterPacks.length === 0) {
             return <EmptyStateCTA tab="Starter packs" isCurrentUser={isCurrentUser} who={firstName} />;

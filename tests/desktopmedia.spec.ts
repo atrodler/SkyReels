@@ -281,9 +281,11 @@ test('Search\'s gallery has the tile\'s menu', async ({ page }) => {
 test('a tile still loading shows no shade nor words under the mouse; they come once it is there', async ({ page }) => {
   let go = () => {};
   const held = new Promise<void>((r) => { go = r; });
-  await page.route(/img\.mock\.test\/landscape\.svg/, async (r) => { await held; await r.fallback(); });
-  await withVideo(page, () => page.route(/app\.bsky\.feed\.getAuthorFeed/, (r) => r.fulfill(reply({ feed: three().map((post) => ({ post })) }))));
-  await page.route(/img\.mock\.test\/landscape\.svg/, async (r) => { await held; await r.fallback(); });
+  // Held from the start: the profile may be asked for before it is opened.
+  await withVideo(page, async () => {
+    await page.route(/app\.bsky\.feed\.getAuthorFeed/, (r) => r.fulfill(reply({ feed: three().map((post) => ({ post })) })));
+    await page.route(/img\.mock\.test\/landscape\.svg/, async (r) => { await held; await r.fallback(); });
+  });
   await row(page, 'profile').click();
   const tile = page.locator('[data-profile-tile]').nth(2);
   await expect(tile).toHaveAttribute('data-tile-state', 'wait');
