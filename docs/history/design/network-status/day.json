@@ -1,0 +1,983 @@
+{
+ "takenAt": "2026-12-31T20:56:10.859Z",
+ "seconds": 3,
+ "hours": [
+  {
+   "at": 1798666200000,
+   "all": 1371,
+   "post": 194,
+   "like": 912,
+   "repost": 117,
+   "follow": 67,
+   "replies": 82,
+   "del": 30,
+   "langs": {
+    "en": 114,
+    "fr": 4,
+    "es": 13,
+    "?": 43,
+    "ko": 2,
+    "tr": 3,
+    "ja": 8,
+    "de": 4,
+    "nl": 1,
+    "pt": 2
+   },
+   "media": {
+    "text": 128,
+    "images": 27,
+    "external": 28,
+    "record": 9,
+    "video": 2
+   },
+   "apps": {
+    "rocksky.app": 2,
+    "standard.site": 2,
+    "sprk.so": 1,
+    "teal.fm": 26,
+    "atmowx.net": 1
+   }
+  },
+  {
+   "at": 1798669800000,
+   "all": 1519,
+   "post": 197,
+   "like": 921,
+   "repost": 121,
+   "follow": 211,
+   "replies": 107,
+   "del": 33,
+   "langs": {
+    "en": 123,
+    "ko": 4,
+    "ja": 14,
+    "?": 34,
+    "ca": 1,
+    "pt": 7,
+    "nl": 1,
+    "it": 1,
+    "es": 3,
+    "nb": 1,
+    "de": 4,
+    "sr": 1,
+    "fr": 1,
+    "ru": 1,
+    "zh": 1
+   },
+   "media": {
+    "text": 136,
+    "images": 22,
+    "external": 29,
+    "video": 3,
+    "record": 7
+   },
+   "apps": {
+    "delve.town": 1,
+    "rocksky.app": 3,
+    "teal.fm": 28,
+    "standard.site": 1
+   }
+  },
+  {
+   "at": 1798673400000,
+   "all": 1177,
+   "post": 174,
+   "like": 810,
+   "repost": 94,
+   "follow": 67,
+   "replies": 74,
+   "del": 233,
+   "langs": {
+    "?": 40,
+    "en": 101,
+    "de": 2,
+    "ja": 11,
+    "zh": 2,
+    "it": 1,
+    "pt": 4,
+    "es": 5,
+    "ko": 2,
+    "nl": 3,
+    "th": 1,
+    "fr": 2
+   },
+   "media": {
+    "text": 114,
+    "images": 29,
+    "record": 6,
+    "external": 24,
+    "video": 1
+   },
+   "apps": {
+    "rocksky.app": 1,
+    "professorbutts.com": 1,
+    "teal.fm": 9
+   }
+  },
+  {
+   "at": 1798677000000,
+   "all": 1226,
+   "post": 152,
+   "like": 757,
+   "repost": 134,
+   "follow": 163,
+   "replies": 65,
+   "del": 19,
+   "langs": {
+    "en": 92,
+    "ja": 19,
+    "pt": 3,
+    "?": 33,
+    "es": 3,
+    "uk": 1,
+    "fr": 1
+   },
+   "media": {
+    "record": 9,
+    "text": 104,
+    "images": 20,
+    "external": 16,
+    "video": 3
+   },
+   "apps": {
+    "rocksky.app": 1,
+    "teal.fm": 1,
+    "sensorthings.dev": 1,
+    "sprk.so": 1
+   }
+  },
+  {
+   "at": 1798680600000,
+   "all": 1172,
+   "post": 160,
+   "like": 774,
+   "repost": 104,
+   "follow": 86,
+   "replies": 74,
+   "del": 33,
+   "langs": {
+    "en": 110,
+    "pt": 4,
+    "de": 1,
+    "?": 27,
+    "ja": 12,
+    "ko": 3,
+    "tr": 1,
+    "zh": 1,
+    "es": 1
+   },
+   "media": {
+    "text": 110,
+    "gallery": 1,
+    "external": 20,
+    "images": 22,
+    "video": 2,
+    "record": 5
+   },
+   "apps": {
+    "rocksky.app": 4,
+    "teal.fm": 26
+   }
+  },
+  {
+   "at": 1798684200000,
+   "all": 1206,
+   "post": 145,
+   "like": 780,
+   "repost": 118,
+   "follow": 139,
+   "replies": 67,
+   "del": 49,
+   "langs": {
+    "?": 31,
+    "en": 78,
+    "ja": 22,
+    "zh": 2,
+    "de": 2,
+    "pt": 5,
+    "ko": 3,
+    "nl": 1,
+    "fr": 1
+   },
+   "media": {
+    "images": 22,
+    "text": 103,
+    "external": 15,
+    "record": 2,
+    "video": 3
+   },
+   "apps": {
+    "rocksky.app": 1,
+    "teal.fm": 2,
+    "lexicon.store": 1
+   }
+  },
+  {
+   "at": 1798687800000,
+   "all": 1108,
+   "post": 157,
+   "like": 723,
+   "repost": 105,
+   "follow": 104,
+   "replies": 60,
+   "del": 22,
+   "langs": {
+    "en": 91,
+    "de": 2,
+    "ja": 22,
+    "fr": 2,
+    "?": 34,
+    "pt": 2,
+    "ko": 3,
+    "th": 1
+   },
+   "media": {
+    "text": 109,
+    "images": 27,
+    "record": 4,
+    "video": 5,
+    "external": 12
+   },
+   "apps": {
+    "rocksky.app": 2,
+    "teal.fm": 2,
+    "standard.site": 1,
+    "vibescrobble.com": 1,
+    "sensorthings.dev": 1
+   }
+  },
+  {
+   "at": 1798691400000,
+   "all": 948,
+   "post": 125,
+   "like": 627,
+   "repost": 98,
+   "follow": 65,
+   "replies": 41,
+   "del": 35,
+   "langs": {
+    "en": 62,
+    "pt": 3,
+    "ja": 24,
+    "?": 32,
+    "de": 1,
+    "ko": 3
+   },
+   "media": {
+    "text": 87,
+    "record": 6,
+    "images": 14,
+    "external": 18
+   },
+   "apps": {
+    "rocksky.app": 2,
+    "standard.site": 4,
+    "studynext.app": 1,
+    "5leaf.jp": 1,
+    "teal.fm": 1,
+    "sensorthings.dev": 1
+   }
+  },
+  {
+   "at": 1798695000000,
+   "all": 904,
+   "post": 158,
+   "like": 586,
+   "repost": 78,
+   "follow": 66,
+   "replies": 69,
+   "del": 19,
+   "langs": {
+    "?": 67,
+    "en": 54,
+    "ja": 28,
+    "fr": 2,
+    "ru": 2,
+    "zh": 1,
+    "es": 1,
+    "de": 1,
+    "nl": 2
+   },
+   "media": {
+    "text": 129,
+    "external": 18,
+    "images": 6,
+    "video": 2,
+    "record": 3
+   },
+   "apps": {
+    "rocksky.app": 1,
+    "standard.site": 2,
+    "teal.fm": 1,
+    "sensorthings.dev": 1
+   }
+  },
+  {
+   "at": 1798698600000,
+   "all": 1026,
+   "post": 110,
+   "like": 548,
+   "repost": 72,
+   "follow": 64,
+   "replies": 25,
+   "del": 27,
+   "langs": {
+    "ja": 17,
+    "en": 43,
+    "?": 32,
+    "es": 6,
+    "de": 4,
+    "vi": 1,
+    "ko": 1,
+    "nl": 1,
+    "tr": 2,
+    "fr": 1,
+    "zh": 2
+   },
+   "media": {
+    "text": 68,
+    "images": 18,
+    "video": 6,
+    "external": 17,
+    "gallery": 1
+   },
+   "apps": {
+    "rocksky.app": 5,
+    "teal.fm": 208,
+    "atpota.to": 1
+   }
+  },
+  {
+   "at": 1798702200000,
+   "all": 972,
+   "post": 162,
+   "like": 526,
+   "repost": 75,
+   "follow": 68,
+   "replies": 61,
+   "del": 126,
+   "langs": {
+    "fr": 5,
+    "?": 62,
+    "ja": 28,
+    "en": 44,
+    "es": 6,
+    "th": 1,
+    "it": 1,
+    "pt": 3,
+    "ko": 3,
+    "ca": 2,
+    "ar": 1,
+    "nb": 2,
+    "pl": 1,
+    "de": 2,
+    "nl": 1
+   },
+   "media": {
+    "text": 114,
+    "external": 20,
+    "record": 8,
+    "images": 20
+   },
+   "apps": {
+    "teal.fm": 121,
+    "studynext.app": 1
+   }
+  },
+  {
+   "at": 1798705800000,
+   "all": 871,
+   "post": 175,
+   "like": 507,
+   "repost": 62,
+   "follow": 86,
+   "replies": 88,
+   "del": 428,
+   "langs": {
+    "en": 53,
+    "?": 76,
+    "fi": 1,
+    "cs": 1,
+    "ja": 20,
+    "id": 1,
+    "ko": 1,
+    "de": 7,
+    "es": 6,
+    "fr": 2,
+    "tr": 2,
+    "ca": 2,
+    "bg": 1,
+    "he": 1,
+    "sr": 1
+   },
+   "media": {
+    "external": 21,
+    "text": 131,
+    "record": 2,
+    "images": 17,
+    "video": 4
+   },
+   "apps": {
+    "standard.site": 2,
+    "sifa.id": 1,
+    "teal.fm": 6,
+    "studynext.app": 1
+   }
+  },
+  {
+   "at": 1798709400000,
+   "all": 881,
+   "post": 166,
+   "like": 542,
+   "repost": 70,
+   "follow": 77,
+   "replies": 69,
+   "del": 27,
+   "langs": {
+    "de": 14,
+    "?": 63,
+    "ja": 24,
+    "en": 48,
+    "da": 1,
+    "es": 7,
+    "ru": 2,
+    "ko": 1,
+    "th": 2,
+    "zh": 1,
+    "ar": 1,
+    "tr": 1,
+    "fr": 1
+   },
+   "media": {
+    "text": 115,
+    "video": 2,
+    "external": 20,
+    "images": 24,
+    "record": 5
+   },
+   "apps": {
+    "rocksky.app": 2,
+    "teal.fm": 2,
+    "5leaf.jp": 1
+   }
+  },
+  {
+   "at": 1798713000000,
+   "all": 892,
+   "post": 132,
+   "like": 560,
+   "repost": 70,
+   "follow": 76,
+   "replies": 37,
+   "del": 34,
+   "langs": {
+    "en": 46,
+    "?": 29,
+    "de": 7,
+    "ja": 26,
+    "fr": 3,
+    "es": 8,
+    "pl": 1,
+    "ca": 1,
+    "fi": 2,
+    "it": 2,
+    "tr": 1,
+    "nl": 4,
+    "ru": 1,
+    "sv": 1
+   },
+   "media": {
+    "text": 91,
+    "video": 5,
+    "external": 20,
+    "images": 16
+   },
+   "apps": {
+    "rocksky.app": 3,
+    "teal.fm": 17,
+    "beaconbits.app": 1,
+    "delve.town": 3,
+    "foulweather.org": 1
+   }
+  },
+  {
+   "at": 1798716600000,
+   "all": 982,
+   "post": 159,
+   "like": 606,
+   "repost": 82,
+   "follow": 101,
+   "replies": 52,
+   "del": 37,
+   "langs": {
+    "fr": 6,
+    "de": 12,
+    "hu": 1,
+    "ko": 5,
+    "pt": 3,
+    "en": 37,
+    "zh": 1,
+    "ja": 38,
+    "?": 39,
+    "es": 8,
+    "ru": 1,
+    "ca": 2,
+    "nl": 3,
+    "it": 2,
+    "tr": 1
+   },
+   "media": {
+    "external": 21,
+    "text": 112,
+    "images": 18,
+    "video": 3,
+    "record": 5
+   },
+   "apps": {
+    "rocksky.app": 3,
+    "standard.site": 4,
+    "teal.fm": 1
+   }
+  },
+  {
+   "at": 1798720200000,
+   "all": 1164,
+   "post": 175,
+   "like": 706,
+   "repost": 109,
+   "follow": 92,
+   "replies": 49,
+   "del": 29,
+   "langs": {
+    "fi": 2,
+    "en": 60,
+    "ja": 42,
+    "pt": 2,
+    "de": 3,
+    "?": 41,
+    "fr": 5,
+    "it": 2,
+    "nl": 2,
+    "es": 7,
+    "el": 2,
+    "ru": 1,
+    "ko": 4,
+    "zh": 1,
+    "ca": 1
+   },
+   "media": {
+    "text": 107,
+    "record": 5,
+    "external": 23,
+    "images": 36,
+    "video": 2,
+    "gallery": 2
+   },
+   "apps": {
+    "rocksky.app": 22,
+    "teal.fm": 6,
+    "studynext.app": 1,
+    "standard.site": 2,
+    "sensorthings.dev": 1
+   }
+  },
+  {
+   "at": 1798723800000,
+   "all": 1320,
+   "post": 212,
+   "like": 869,
+   "repost": 119,
+   "follow": 59,
+   "replies": 67,
+   "del": 29,
+   "langs": {
+    "en": 78,
+    "ja": 42,
+    "?": 56,
+    "ko": 2,
+    "fr": 6,
+    "pt": 5,
+    "es": 8,
+    "de": 5,
+    "zh": 1,
+    "it": 2,
+    "th": 2,
+    "tr": 1,
+    "el": 1,
+    "da": 1,
+    "fa": 1,
+    "cs": 1
+   },
+   "media": {
+    "images": 29,
+    "text": 141,
+    "external": 31,
+    "record": 7,
+    "gallery": 2,
+    "video": 2
+   },
+   "apps": {
+    "teal.fm": 8,
+    "currents.is": 1,
+    "rocksky.app": 3
+   }
+  },
+  {
+   "at": 1798727400000,
+   "all": 1380,
+   "post": 223,
+   "like": 916,
+   "repost": 119,
+   "follow": 88,
+   "replies": 76,
+   "del": 25,
+   "langs": {
+    "ja": 49,
+    "en": 89,
+    "ko": 2,
+    "es": 10,
+    "?": 48,
+    "de": 8,
+    "zh": 1,
+    "pt": 8,
+    "nl": 2,
+    "it": 1,
+    "ca": 1,
+    "fr": 2,
+    "tr": 1,
+    "ru": 1
+   },
+   "media": {
+    "text": 150,
+    "record": 8,
+    "images": 28,
+    "video": 7,
+    "external": 30
+   },
+   "apps": {
+    "tangled.org": 4,
+    "mycrab.space": 1,
+    "teal.fm": 3,
+    "rocksky.app": 1
+   }
+  },
+  {
+   "at": 1798731000000,
+   "all": 1564,
+   "post": 219,
+   "like": 1049,
+   "repost": 161,
+   "follow": 73,
+   "replies": 66,
+   "del": 62,
+   "langs": {
+    "ja": 37,
+    "en": 103,
+    "ko": 7,
+    "pt": 5,
+    "?": 42,
+    "de": 7,
+    "es": 8,
+    "fr": 5,
+    "ca": 1,
+    "he": 1,
+    "nl": 1,
+    "sv": 1,
+    "tr": 1
+   },
+   "media": {
+    "text": 132,
+    "external": 33,
+    "images": 43,
+    "record": 11
+   },
+   "apps": {
+    "atmowx.net": 1,
+    "standard.site": 1,
+    "rocksky.app": 2,
+    "tangled.org": 1,
+    "sprk.so": 2,
+    "teal.fm": 3,
+    "craftsky.social": 1
+   }
+  },
+  {
+   "at": 1798734600000,
+   "all": 1564,
+   "post": 257,
+   "like": 1017,
+   "repost": 147,
+   "follow": 87,
+   "replies": 97,
+   "del": 42,
+   "langs": {
+    "en": 138,
+    "nl": 2,
+    "de": 13,
+    "ja": 30,
+    "pt": 6,
+    "?": 44,
+    "es": 8,
+    "fr": 3,
+    "ru": 2,
+    "th": 1,
+    "fi": 1,
+    "ca": 1,
+    "sl": 1,
+    "zh": 1,
+    "ar": 1,
+    "it": 1,
+    "pl": 3,
+    "nn": 1
+   },
+   "media": {
+    "record": 7,
+    "text": 163,
+    "video": 8,
+    "images": 48,
+    "external": 28,
+    "gallery": 3
+   },
+   "apps": {
+    "rocksky.app": 1,
+    "teal.fm": 13,
+    "standard.site": 1
+   }
+  },
+  {
+   "at": 1798738200000,
+   "all": 1513,
+   "post": 222,
+   "like": 1021,
+   "repost": 131,
+   "follow": 97,
+   "replies": 98,
+   "del": 26,
+   "langs": {
+    "en": 105,
+    "?": 66,
+    "fr": 5,
+    "es": 10,
+    "nl": 1,
+    "de": 10,
+    "ja": 12,
+    "tr": 2,
+    "th": 1,
+    "ca": 1,
+    "pt": 3,
+    "fi": 1,
+    "zh": 1,
+    "ru": 1,
+    "ko": 1,
+    "da": 1,
+    "nb": 1
+   },
+   "media": {
+    "external": 32,
+    "text": 142,
+    "images": 34,
+    "record": 10,
+    "video": 4
+   },
+   "apps": {
+    "teal.fm": 10,
+    "currents.is": 1,
+    "rocksky.app": 2,
+    "sensorthings.dev": 1
+   }
+  },
+  {
+   "at": 1798741800000,
+   "all": 1399,
+   "post": 194,
+   "like": 934,
+   "repost": 139,
+   "follow": 85,
+   "replies": 80,
+   "del": 34,
+   "langs": {
+    "?": 53,
+    "en": 99,
+    "pt": 6,
+    "es": 12,
+    "ja": 9,
+    "ca": 1,
+    "it": 1,
+    "nl": 4,
+    "de": 4,
+    "fr": 2,
+    "sv": 1,
+    "el": 1,
+    "ko": 1
+   },
+   "media": {
+    "text": 124,
+    "images": 31,
+    "record": 9,
+    "external": 26,
+    "video": 3,
+    "gallery": 1
+   },
+   "apps": {
+    "delve.town": 1,
+    "rocksky.app": 1,
+    "techne.pub": 2,
+    "teal.fm": 1,
+    "sprk.so": 2
+   }
+  },
+  {
+   "at": 1798745400000,
+   "all": 1394,
+   "post": 228,
+   "like": 902,
+   "repost": 142,
+   "follow": 76,
+   "replies": 130,
+   "del": 47,
+   "langs": {
+    "?": 80,
+    "ja": 8,
+    "en": 111,
+    "ca": 3,
+    "nl": 2,
+    "pt": 5,
+    "it": 1,
+    "de": 3,
+    "fr": 4,
+    "hu": 1,
+    "es": 6,
+    "ru": 1,
+    "sv": 1,
+    "zh": 1,
+    "fi": 1
+   },
+   "media": {
+    "text": 166,
+    "images": 30,
+    "external": 22,
+    "record": 7,
+    "gallery": 1,
+    "video": 2
+   },
+   "apps": {
+    "rocksky.app": 3,
+    "teal.fm": 7
+   }
+  },
+  {
+   "at": 1798750530859,
+   "all": 1236,
+   "post": 131,
+   "like": 877,
+   "repost": 137,
+   "follow": 60,
+   "replies": 72,
+   "del": 23,
+   "langs": {
+    "?": 17,
+    "en": 84,
+    "ko": 1,
+    "pt": 6,
+    "ja": 9,
+    "nl": 1,
+    "fr": 1,
+    "es": 5,
+    "tr": 1,
+    "de": 4,
+    "el": 1,
+    "ru": 1
+   },
+   "media": {
+    "external": 14,
+    "images": 25,
+    "text": 81,
+    "record": 9,
+    "video": 2
+   },
+   "apps": {
+    "teal.fm": 1,
+    "rocksky.app": 1
+   }
+  }
+ ],
+ "yesterday": {
+  "at": 1798664130859,
+  "all": 1248,
+  "post": 134,
+  "like": 887,
+  "repost": 130,
+  "follow": 48,
+  "replies": 81,
+  "del": 30,
+  "langs": {
+   "en": 95,
+   "it": 1,
+   "ja": 7,
+   "de": 5,
+   "fi": 2,
+   "?": 7,
+   "pt": 7,
+   "nl": 4,
+   "fr": 2,
+   "ko": 1,
+   "es": 2,
+   "da": 1
+  },
+  "media": {
+   "external": 10,
+   "text": 94,
+   "images": 22,
+   "record": 7,
+   "video": 1
+  },
+  "apps": {
+   "rocksky.app": 5,
+   "teal.fm": 27
+  }
+ },
+ "newAccountsPerMin": [
+  221,
+  479,
+  77,
+  243,
+  217,
+  144,
+  278,
+  72,
+  60,
+  98,
+  124,
+  472,
+  486,
+  269,
+  59,
+  469,
+  442,
+  104,
+  71,
+  366,
+  260,
+  104,
+  367,
+  565
+ ],
+ "incidents": [
+  [
+   "Service disruption",
+   "Type: Incident Duration: 3 hours and 1 minute Affected Components: Feeds, Website, App, and API, Images and Videos, Website and App → Dec 28, 21:02:48 GMT+0 - Resolved - This incident has been resolved. Dec 28, 18:56:20 GMT+0 - Monitoring - We have identified the issue; service should now be restored. We will continue monitoring"
+  ],
+  [
+   "Delayed events on Jetstream",
+   "Type: Incident Duration: 6 hours and 11 minutes Affected Components: Relay East, Relay West, Jetstream East, Jetstream West, Network Infrastructure → Dec 23, 05:42:35 GMT+0 - Resolved - This incident has been resolved. Dec 22, 23:31:38 GMT+0 - Investigating - Since about 22:47 UTC on December 22, Jetstream at East region has sto"
+  ],
+  [
+   "Upgrading backend servers",
+   "Type: Maintenance Duration: 1 hour and 30 minutes Affected Components: Feeds, Website, App, and API, Images and Videos, Website and App → Dec 22, 21:30:00 GMT+0 - Completed - Maintenance has completed successfully Dec 22, 20:00:01 GMT+0 - Identified - Maintenance is now in progress Dec 22, 19:47:18 GMT+0 - Identified - We are up"
+  ],
+  [
+   "App instability",
+   "Type: Incident Duration: 49 minutes Affected Components: Feeds, Website, App, and API, Images and Videos, Website and App → Dec 22, 03:50:46 GMT+0 - Resolved - This incident has been resolved. Dec 22, 03:01:40 GMT+0 - Investigating - Some users may experience delayed actions in the app and temporary issues viewing profiles"
+  ]
+ ]
+}
