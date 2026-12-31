@@ -310,7 +310,8 @@ test('a text post in the results grid is the paper card', async ({ page }) => {
   const tile = page.locator('[data-search-tile]').first();
   await expect(tile.locator('[data-tile-kind="text"]')).toBeVisible();
   await expect(tile.locator('[data-text-tile]')).toContainText('Only words in this one');
-  // The text starts under the kind chip.
+  // The text starts under the kind chip (once it has come in, tests/thumbnails.spec.ts).
+  await expect(tile).not.toHaveAttribute('data-tile-state');
   const chip = (await tile.locator('[data-tile-kind]').boundingBox())!;
   const quote = (await tile.locator('[data-text-tile] svg').first().boundingBox())!;
   expect(quote.y).toBeGreaterThanOrEqual(chip.y + chip.height);

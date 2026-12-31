@@ -1,0 +1,153 @@
+import { useLayoutEffect, useRef, type RefObject } from 'react';
+
+/*
+ * How a grid's thumbnails load (owner 2026-12-31, docs/design/explore-feeds/thumbnails-loading.html, "B" then "E"): grey boxes with a
+ * slow wave across them; once every one on screen has its picture they come in one after another, first to last, from blurred to
+ * sharp. The look is in src/index.css ([data-tile-state], .tile-box). All of it is written straight on the tiles: a grid isn't
+ * drawn again for each picture that arrives.
+ */
+
+/** One breath of the wave, and how much later it reaches each pixel further right or down. Same length as `tile-wave` (index.css). */
+const WAVE_MS = 2400, WAVE_MS_PER_PX = 1.3;
+/** A picture that doesn't arrive holds the others back this long at most; it comes in by itself later. */
+const MAX_WAIT_MS = 3000;
+/** Between one tile and the next; many of them (a big screen) go faster, all within `ALL_MS`. */
+const STEP_MS = 90, ALL_MS = 1500;
+/** As long as `tile-photo` and `tile-rest` (index.css). */
+const REVEAL_MS = 800;
+
+interface Tile { el: HTMLElement; grid: Element; id: string; visible: boolean; readyAt: number | null; timer?: ReturnType<typeof setTimeout> }
+interface Grid { tiles: Set<Tile>; busyUntil: number; timer?: ReturnType<typeof setTimeout> }
+
+const grids = new WeakMap<Element, Grid>();
+const byElement = new WeakMap<Element, Tile>();
+/** Posts already shown: coming back to a grid they are just there. */
+const shown = new Set<string>();
+
+const gridOf = (el: Element) => {
+    let g = grids.get(el);
+    if (!g) grids.set(el, g = { tiles: new Set(), busyUntil: 0 });
+    return g;
+};
+
+/** The wave is the same for every box, whenever it was added: a box and the tile that takes its place go on in step. */
+const wave = (el: HTMLElement, at: DOMRect, grid: DOMRect) => {
+    const later = ((at.left - grid.left + at.top - grid.top) * WAVE_MS_PER_PX) % WAVE_MS;
+    el.style.setProperty('--tile-wave', `${Math.round(later - (performance.now() % WAVE_MS) - WAVE_MS)}ms`);
+};
+
+const watcher = typeof IntersectionObserver === 'undefined' ? null : new IntersectionObserver((entries) => {
+    const touched = new Set<Element>();
+    for (const e of entries) {
+        const t = byElement.get(e.target);
+        if (!t || t.visible === e.isIntersecting) continue;
+        setVisible(t, e.isIntersecting);
+        touched.add(t.grid);
+    }
+    touched.forEach(look);
+});
+
+const setVisible = (t: Tile, visible: boolean) => {
+    t.visible = visible;
+    t.el.toggleAttribute('data-tile-on-screen', visible);
+};
+
+const drop = (t: Tile) => {
+    clearTimeout(t.timer);
+    watcher?.unobserve(t.el);
+    gridOf(t.grid).tiles.delete(t);
+    byElement.delete(t.el);
+};
+
+const show = (t: Tile, animated: boolean) => {
+    drop(t);
+    shown.add(t.id);
+    t.el.removeAttribute('data-tile-on-screen');
+    if (!animated) { t.el.removeAttribute('data-tile-state'); return; }
+    t.el.dataset.tileState = 'in';
+    t.timer = setTimeout(() => t.el.removeAttribute('data-tile-state'), REVEAL_MS);
+};
+
+const look = (gridEl: Element) => {
+    const grid = gridOf(gridEl);
+    clearTimeout(grid.timer);
+    const now = performance.now();
+    const all = [...grid.tiles].filter((t) => t.timer === undefined);
+    const onScreen = all.filter((t) => t.visible);
+    // Out of sight and with their picture already: they are just there when the scroll arrives. Not before the first ones have
+    // come in, so that nothing below is there while the top is still empty.
+    if (now >= grid.busyUntil && (grid.busyUntil || !onScreen.length)) for (const t of all) if (!t.visible && t.readyAt !== null) show(t, false);
+    if (!onScreen.length) {
+        if (now < grid.busyUntil) grid.timer = setTimeout(() => look(gridEl), grid.busyUntil - now);
+        return;
+    }
+    const ready = onScreen.filter((t) => t.readyAt !== null);
+    if (!ready.length) return;
+    const waited = now - Math.min(...ready.map((t) => t.readyAt!));
+    if (ready.length < onScreen.length && waited < MAX_WAIT_MS) {
+        grid.timer = setTimeout(() => look(gridEl), MAX_WAIT_MS - waited);
+        return;
+    }
+    // As they are seen, row by row: in Explore's mosaic a big tile may go below others that come after it.
+    const order = ready.map((t) => ({ t, at: t.el.getBoundingClientRect() })).sort((a, b) => Math.round(a.at.top - b.at.top) || a.at.left - b.at.left).map((o) => o.t);
+    const step = Math.min(STEP_MS, ALL_MS / ready.length);
+    const from = Math.max(now, grid.busyUntil);
+    order.forEach((t, i) => { t.timer = setTimeout(() => show(t, true), from - now + i * step); });
+    grid.busyUntil = from + ready.length * step;
+    grid.timer = setTimeout(() => look(gridEl), grid.busyUntil - now);
+};
+
+/** Tiles and boxes added in one go are measured together, before they are drawn. */
+let added: HTMLElement[] = [];
+const measure = () => {
+    const now = added.filter((el) => el.isConnected);
+    added = [];
+    const at = now.map((el) => [el, el.getBoundingClientRect(), el.parentElement!.getBoundingClientRect()] as const);
+    const touched = new Set<Element>();
+    for (const [el, box, grid] of at) {
+        wave(el, box, grid);
+        const t = byElement.get(el);
+        if (!t) continue;
+        setVisible(t, box.bottom > 0 && box.top < innerHeight && box.right > 0 && box.left < innerWidth);
+        watcher?.observe(el);
+        touched.add(t.grid);
+    }
+    touched.forEach(look);
+};
+const add = (el: HTMLElement) => {
+    if (!added.length) queueMicrotask(measure);
+    added.push(el);
+};
+
+/** A grid's tile, on its outermost element. Its picture, if it has one, is the `<img data-tile-photo>` in it. */
+export function useTileReveal<T extends HTMLElement>(id: string): RefObject<T | null> {
+    const ref = useRef<T>(null);
+    useLayoutEffect(() => {
+        const el = ref.current;
+        if (!el?.parentElement || shown.has(id)) return;
+        const t: Tile = { el, grid: el.parentElement, id, visible: false, readyAt: null };
+        const photo = el.querySelector<HTMLImageElement>('img[data-tile-photo]');
+        const ready = () => { if (t.readyAt === null && byElement.get(el) === t) { t.readyAt = performance.now(); look(t.grid); } };
+        // One that failed may try another address (Explore): what counts is what is left once the tile has been drawn again.
+        const failed = () => setTimeout(() => { if (!photo?.isConnected || (photo.complete && !photo.naturalWidth)) ready(); }, 50);
+        if (!photo || (photo.complete && photo.naturalWidth)) t.readyAt = performance.now();
+        photo?.addEventListener('load', ready);
+        photo?.addEventListener('error', failed);
+        byElement.set(el, t);
+        gridOf(t.grid).tiles.add(t);
+        el.dataset.tileState = 'wait';
+        add(el);
+        return () => {
+            photo?.removeEventListener('load', ready);
+            photo?.removeEventListener('error', failed);
+            const waiting = byElement.get(el) === t;
+            clearTimeout(t.timer);
+            if (waiting) { drop(t); look(t.grid); }
+            el.removeAttribute('data-tile-state');
+        };
+    }, [id]);
+    return ref;
+}
+
+/** An empty box (no post yet): only the wave. */
+export const waveBox = (el: HTMLElement | null) => { if (el) add(el); };

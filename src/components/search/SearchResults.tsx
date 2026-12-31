@@ -1,3 +1,4 @@
+import { useTileReveal } from '../../hooks/useTileReveal';
 import { isAutomated, tickOf, type Tick } from '../../utils/verification';
 import { avatarOr } from '../../utils/defaultAvatar';
 import React, { useEffect, useState } from 'react';
@@ -325,15 +326,16 @@ const Chip: React.FC<{ children: React.ReactNode; className?: string }> = ({ chi
     <span className={`inline-flex items-center gap-0.5 h-[15px] rounded-full px-1 text-[7.5px] font-bold text-white whitespace-nowrap ${pillDark} ${className}`}>{children}</span>
 );
 export const PostTile: React.FC<{ post: Post; onOpen: () => void; blurred?: boolean }> = ({ post, onOpen, blurred }) => {
+    const ref = useTileReveal<HTMLDivElement>(post.uri);
     const [broken, setBroken] = useState(false);
     const pic = post.thumbUrl || post.imageUrl;
     const count = post.images?.length ?? 0;
     const showPic = !!pic && !broken;
     const kind = post.videoUrl ? 'video' : !showPic ? 'text' : count > 1 ? 'photos' : 'photo';
     return (
-        <div data-search-tile onClick={onOpen} className="relative aspect-[3/4] rounded-lg overflow-hidden border border-white/5 bg-zinc-900 cursor-pointer active:scale-[0.98] transition-transform">
+        <div ref={ref} data-search-tile onClick={onOpen} className="relative aspect-[3/4] rounded-lg overflow-hidden border border-white/5 bg-zinc-900 cursor-pointer active:scale-[0.98] transition-transform">
             {showPic
-                ? <img src={pic} alt="" onError={() => setBroken(true)} className={`w-full h-full object-cover ${blurred ? 'blur-md scale-110' : ''}`} />
+                ? <img src={pic} data-tile-photo alt="" onError={() => setBroken(true)} className={`w-full h-full object-cover ${blurred ? 'blur-md scale-110' : ''}`} />
                 : <AuthorPaperText text={post.text || ''} author={post.author} under />}
             {showPic && <span className="absolute inset-x-0 top-0 h-6 bg-gradient-to-b from-black/35 to-transparent pointer-events-none" />}
             {showPic && <span className="absolute inset-x-0 bottom-0 h-7 bg-gradient-to-t from-black/45 to-transparent pointer-events-none" />}

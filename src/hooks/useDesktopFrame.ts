@@ -34,7 +34,8 @@ export function useDesktopFrame({ pagerRef, page }: { pagerRef: RefObject<HTMLDi
     pageRef.current = page;
     const [pager, setPager] = useState<HTMLDivElement | null>(null);
     // The pages aren't there while the session is read.
-    useEffect(() => { setPager(pagerRef.current); });
+    // Only a new one: told the same again after every drawing, React sometimes never stopped drawing (2026-12-31).
+    useEffect(() => { if (pagerRef.current !== pager) setPager(pagerRef.current); });
     useEffect(() => {
         if (!pager) return;
         let width = pager.clientWidth;

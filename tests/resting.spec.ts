@@ -73,3 +73,24 @@ test("Discover's sections out of sight are neither drawn nor animated, and are t
   await touch('touchEnd');
   await expect.poll(async () => (await others()).every((p) => !p.seen)).toBe(true);
 });
+
+// 2026-12-31: on big screens the app was told the same thing after every drawing, and sometimes never stopped drawing itself.
+test('at rest, the app is not drawn again and again', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.addInitScript(() => {
+    const w = window as any;
+    w.drawn = 0;
+    w.__REACT_DEVTOOLS_GLOBAL_HOOK__ = { supportsFiber: true, renderers: new Map(), inject: () => 1, onCommitFiberUnmount() {}, onPostCommitFiberRoot() {}, onCommitFiberRoot() { w.drawn++; } };
+  });
+  await mockBluesky(page, { runningClock: true });
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+  await page.goto('/');
+  await expect(page.locator('[data-active]').first()).toBeVisible();
+  for (const id of ['explore', 'profile', 'home']) {
+    await page.locator(`[data-side-row="${id}"]`).click();
+    await page.waitForTimeout(2500);
+    const drawn = await page.evaluate(async () => { const w = window as any, from = w.drawn; await new Promise((r) => setTimeout(r, 600)); return w.drawn - from; });
+    expect(drawn, id).toBeLessThan(8);
+  }
+});

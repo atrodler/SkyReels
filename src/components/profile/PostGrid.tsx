@@ -7,6 +7,8 @@ import { hasViews, useShowsViews } from '../../hooks/usePreferences';
 import { compactNumber } from '../../services/mappers';
 import { Post } from '../../types';
 import { LiveTile } from '../desktop/LiveTile';
+import { TileBoxes, boxesAfter } from '../shared/TileBoxes';
+import { useTileReveal } from '../../hooks/useTileReveal';
 import { PaperTextThumbnail } from '../shared/TextPostThumbnail';
 
 /** What an empty tab says (owner 2026-12-15, design E3 without the glow, docs/history/design/round-12-15/empty-tabs.png):
@@ -71,6 +73,73 @@ const TileThread: React.FC<{ post: Post }> = ({ post }) => {
     );
 };
 
+/** The empty boxes' shape: a tile's. */
+const BOX = 'aspect-[3/4] rounded-[12px]';
+
+const PostTile: React.FC<{ post: Post; reposts: boolean; showsViews: boolean; accent: string; onPostClick?: (post: Post) => void }> = ({ post, reposts, showsViews, accent, onPostClick }) => {
+    const ref = useTileReveal<HTMLDivElement>(post.uri);
+    return (
+        <div
+            ref={ref}
+            data-profile-tile
+            data-post-uri={post.uri}
+            onClick={() => onPostClick?.(post)}
+            className="relative desk-tile group cursor-pointer overflow-hidden rounded-[12px] bg-[#1a1a1a] aspect-[3/4] hover:opacity-100 opacity-95 transition-opacity"
+        >
+            {post.imageUrl ? (
+                <img loading="lazy" data-tile-photo src={post.thumbUrl || post.imageUrl} className={`w-full h-full object-cover transition-transform duration-500 group-hover:scale-105 ${post.contentWarning ? 'blur-xl scale-110' : ''}`} alt="" />
+            ) : (
+                <PaperTextThumbnail text={post.contentWarning ? '' : post.text} accent={accent} />
+            )}
+            <LiveTile post={post} />
+            {/* Behind a warning (the account's moderation settings): covered, the reason on it. */}
+            {post.contentWarning && (
+                <span data-tile-warning className={`absolute inset-0 flex flex-col items-center justify-center gap-1 px-2 text-center ${post.imageUrl ? 'bg-black/30' : 'bg-[#141414]'}`}>
+                    <Icons.EyeOff size={16} className="text-white/80" />
+                    <span className="text-[9px] font-bold text-white/80 leading-tight">{post.contentWarning}</span>
+                </span>
+            )}
+            {post.imageUrl && <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-40 group-hover:opacity-60 transition-opacity" />}
+            {reposts && (
+                <span data-repost-author className="absolute top-1.5 left-1.5 max-w-[90%] flex items-center gap-1 h-[18px] pl-0.5 pr-1.5 rounded-full bg-black/55 backdrop-blur text-[9px] font-bold text-white">
+                    {post.author.avatarUrl
+                        ? <img src={post.author.avatarUrl} alt="" className="w-3.5 h-3.5 rounded-full object-cover shrink-0" />
+                        : <span className="w-3.5 h-3.5 rounded-full bg-gradient-to-br from-blue-500 to-violet-600 shrink-0" />}
+                    <span className="truncate">@{post.author.handle.replace('@', '')}</span>
+                </span>
+            )}
+            {!reposts && post.isPinned && (
+                <span data-pinned className={`${TILE_BADGE} left-1.5`}>
+                    <Icons.Pin size={9} strokeWidth={3} /> Pinned
+                </span>
+            )}
+            {/* What the post is, top right: a carousel and how many pictures it has, or a video. */}
+            {(post.images?.length ?? 0) > 1 ? (
+                <span data-tile-carousel className={`${TILE_BADGE} right-1.5`}>
+                    <Icons.Copy size={10} strokeWidth={2.75} /> {post.images!.length}
+                </span>
+            ) : post.videoUrl ? (
+                <span data-tile-video data-play-sign className={`${TILE_BADGE} right-1.5 px-[5px]`}>
+                    <Icons.Play size={9} strokeWidth={0} className="fill-white" />
+                </span>
+            ) : null}
+            <div className="absolute bottom-2 left-2 right-1.5 flex flex-wrap-reverse items-end gap-y-1 gap-x-1 pointer-events-none">
+            <div className={`flex items-center gap-1 ${post.imageUrl || post.contentWarning ? 'text-white' : 'text-black/70'}`}>
+                {reposts ? <Icons.Repeat2 size={11} /> : <Icons.Heart size={10} strokeWidth={2.75} />}
+                <span className={`text-[10px] font-bold ${post.imageUrl ? 'drop-shadow-md' : ''}`}>{reposts ? (post.sharesCount ?? 0) : showsViews && hasViews(post) ? compactNumber(post.likesCount) : post.likesCount}</span>
+                {/* My posts' views (owner 2026-12-26, design "F"); a post without the number stays as it was. */}
+                {showsViews && hasViews(post) && (
+                    <span data-tile-views aria-label={`${post.viewsCount} ${post.viewsCount === 1 ? 'view' : 'views'}`} className={`flex items-center gap-0.5 ml-0.5 text-[10px] font-bold ${post.imageUrl ? 'drop-shadow-md' : ''}`}>
+                        <Icons.Eye size={11} strokeWidth={2.5} /> {compactNumber(post.viewsCount)}
+                    </span>
+                )}
+            </div>
+            <TileThread post={post} />
+            </div>
+        </div>
+    );
+};
+
 export const PostGrid: React.FC<{ posts: Post[]; isLoading: boolean; isFetchingMore: boolean; onPostClick?: (post: Post) => void; isCurrentUser: boolean; who?: string; tabName: string; accent: string }> = ({ posts, isLoading, isFetchingMore, onPostClick, isCurrentUser, who, tabName, accent }) => {
     // Reposts (owner 2026-12-13, docs/history/design/profile/options-6.png): whose post it is on top, its reposts below.
     const reposts = tabName === 'Reposts';
@@ -78,9 +147,7 @@ export const PostGrid: React.FC<{ posts: Post[]; isLoading: boolean; isFetchingM
     if (isLoading && posts.length === 0) {
         return (
             <div className={GRID_CLASS}>
-                {Array.from({ length: isDesktop() ? 15 : 9 }).map((_, i) => (
-                    <div key={i} className="aspect-[3/4] bg-white/5 animate-pulse rounded-[12px]" />
-                ))}
+                <TileBoxes count={isDesktop() ? 21 : 12} className={BOX} />
             </div>
         );
     }
@@ -91,69 +158,8 @@ export const PostGrid: React.FC<{ posts: Post[]; isLoading: boolean; isFetchingM
 
     return (
         <div data-profile-grid className={`${GRID_CLASS} pb-32`}>
-            {posts.map((post) => (
-                <div
-                    data-profile-tile
-                    data-post-uri={post.uri}
-                    key={post.id}
-                    onClick={() => onPostClick?.(post)}
-                    className="relative desk-tile group cursor-pointer overflow-hidden rounded-[12px] bg-[#1a1a1a] aspect-[3/4] hover:opacity-100 opacity-95 transition-opacity"
-                >
-                    {post.imageUrl ? (
-                        <img loading="lazy" src={post.thumbUrl || post.imageUrl} className={`w-full h-full object-cover transition-transform duration-500 group-hover:scale-105 ${post.contentWarning ? 'blur-xl scale-110' : ''}`} alt="" />
-                    ) : (
-                        <PaperTextThumbnail text={post.contentWarning ? '' : post.text} accent={accent} />
-                    )}
-                    <LiveTile post={post} />
-                    {/* Behind a warning (the account's moderation settings): covered, the reason on it. */}
-                    {post.contentWarning && (
-                        <span data-tile-warning className={`absolute inset-0 flex flex-col items-center justify-center gap-1 px-2 text-center ${post.imageUrl ? 'bg-black/30' : 'bg-[#141414]'}`}>
-                            <Icons.EyeOff size={16} className="text-white/80" />
-                            <span className="text-[9px] font-bold text-white/80 leading-tight">{post.contentWarning}</span>
-                        </span>
-                    )}
-                    {post.imageUrl && <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-40 group-hover:opacity-60 transition-opacity" />}
-                    {reposts && (
-                        <span data-repost-author className="absolute top-1.5 left-1.5 max-w-[90%] flex items-center gap-1 h-[18px] pl-0.5 pr-1.5 rounded-full bg-black/55 backdrop-blur text-[9px] font-bold text-white">
-                            {post.author.avatarUrl
-                                ? <img src={post.author.avatarUrl} alt="" className="w-3.5 h-3.5 rounded-full object-cover shrink-0" />
-                                : <span className="w-3.5 h-3.5 rounded-full bg-gradient-to-br from-blue-500 to-violet-600 shrink-0" />}
-                            <span className="truncate">@{post.author.handle.replace('@', '')}</span>
-                        </span>
-                    )}
-                    {!reposts && post.isPinned && (
-                        <span data-pinned className={`${TILE_BADGE} left-1.5`}>
-                            <Icons.Pin size={9} strokeWidth={3} /> Pinned
-                        </span>
-                    )}
-                    {/* What the post is, top right: a carousel and how many pictures it has, or a video. */}
-                    {(post.images?.length ?? 0) > 1 ? (
-                        <span data-tile-carousel className={`${TILE_BADGE} right-1.5`}>
-                            <Icons.Copy size={10} strokeWidth={2.75} /> {post.images!.length}
-                        </span>
-                    ) : post.videoUrl ? (
-                        <span data-tile-video data-play-sign className={`${TILE_BADGE} right-1.5 px-[5px]`}>
-                            <Icons.Play size={9} strokeWidth={0} className="fill-white" />
-                        </span>
-                    ) : null}
-                    <div className="absolute bottom-2 left-2 right-1.5 flex flex-wrap-reverse items-end gap-y-1 gap-x-1 pointer-events-none">
-                    <div className={`flex items-center gap-1 ${post.imageUrl || post.contentWarning ? 'text-white' : 'text-black/70'}`}>
-                        {reposts ? <Icons.Repeat2 size={11} /> : <Icons.Heart size={10} strokeWidth={2.75} />}
-                        <span className={`text-[10px] font-bold ${post.imageUrl ? 'drop-shadow-md' : ''}`}>{reposts ? (post.sharesCount ?? 0) : showsViews && hasViews(post) ? compactNumber(post.likesCount) : post.likesCount}</span>
-                        {/* My posts' views (owner 2026-12-26, design "F"); a post without the number stays as it was. */}
-                        {showsViews && hasViews(post) && (
-                            <span data-tile-views aria-label={`${post.viewsCount} ${post.viewsCount === 1 ? 'view' : 'views'}`} className={`flex items-center gap-0.5 ml-0.5 text-[10px] font-bold ${post.imageUrl ? 'drop-shadow-md' : ''}`}>
-                                <Icons.Eye size={11} strokeWidth={2.5} /> {compactNumber(post.viewsCount)}
-                            </span>
-                        )}
-                    </div>
-                    <TileThread post={post} />
-                    </div>
-                </div>
-            ))}
-            {isFetchingMore && Array.from({ length: 3 }).map((_, i) => (
-                <div key={`more-${i}`} className="aspect-[3/4] bg-white/5 animate-pulse rounded-[12px]" />
-            ))}
+            {posts.map((post) => <PostTile key={post.id} post={post} reposts={reposts} showsViews={showsViews} accent={accent} onPostClick={onPostClick} />)}
+            {isFetchingMore && <TileBoxes count={boxesAfter(posts.length, isDesktop())} className={BOX} />}
         </div>
     );
 };

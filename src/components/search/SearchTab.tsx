@@ -16,6 +16,7 @@ import { OnPage, OpenAtSideButton } from '../app/PagePlace';
 import { goBack } from '../../services/backNavigation';
 import { SegmentTabs } from '../shared/SegmentTabs';
 import PostGlow from '../desktop/PostGlow';
+import { TileBoxes, boxesAfter } from '../shared/TileBoxes';
 import { BackToTop } from '../desktop/BackToTop';
 import { Icons } from '../../constants';
 import { ExplorePeople } from './ExplorePeople';
@@ -882,6 +883,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
 
     // People the account's moderation leaves out of lists (blocks, a "hide" label), like Bluesky.
     const foundUsers = useMemo(() => searchResults.users.filter((u) => !isProfileFiltered(u, moderationOpts)), [searchResults.users, moderationOpts]);
+    const showsGallery = searchCategory === 'POSTS' && postsView === 'grid';
     const shownResults = useMemo(() => {
         const posts = foundPosts;
         if (searchCategory === 'USERS') return foundUsers.map((user) => ({ kind: 'user' as const, user }));
@@ -971,23 +973,24 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                             ref={searchResultsRef}
                             data-search-results
                             onScroll={handleSearchResultsScroll}
-                            className={`space-y-1.5 px-3 ${searchCategory === 'POSTS' && postsView === 'grid' ? 'desk:px-4' : 'desk:px-[max(12px,calc(50%-340px))]'} pb-20 overflow-y-auto no-scrollbar flex-1 scroll-container pt-[calc(62px+var(--sat))] scroll-pt-[calc(60px+var(--sat))] relative z-20 bg-[#050505] desk:bg-transparent column-clear`}
+                            className={`space-y-1.5 px-3 ${showsGallery ? 'desk:px-4' : 'desk:px-[max(12px,calc(50%-340px))]'} pb-20 overflow-y-auto no-scrollbar flex-1 scroll-container pt-[calc(62px+var(--sat))] scroll-pt-[calc(60px+var(--sat))] relative z-20 bg-[#050505] desk:bg-transparent column-clear`}
                             style={{ overflowAnchor: 'none', transform: isSearchMode ? pullTransform('translateY(0px)') : 'translateY(0px)', transition: pullTransitionCss }}
                             {...pullTarget} data-pull-pane
                             {...pullHandlers}
                         >
-                            {searchCategory === 'POSTS' && postsView === 'grid' ? (
+                            {showsGallery ? (
                                 <div data-search-grid className="grid grid-cols-3 desk:grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-1 desk:gap-2">
                                     {shownResults.map((r) => r.kind === 'post' && <PostTile key={`p:${r.post.uri}`} post={r.post} blurred={!!r.post.contentWarning} onOpen={() => openSearchPost(r.post)} />)}
+                                    {(isLoadingMore.posts || (isSearching && !shownResults.length)) && <TileBoxes count={shownResults.length ? boxesAfter(shownResults.length, desktop) : desktop ? 24 : 12} className="aspect-[3/4] rounded-lg" />}
                                 </div>
                             ) : shownResults.map((r) => r.kind === 'user'
                                 ? <UserResult key={`u:${r.user.id}`} user={r.user} onOpen={() => openSearchUser(r.user)} />
                                 : r.kind === 'feed'
                                     ? <FeedResult key={`f:${r.feed.uri}`} feed={r.feed} saved={!!isFeedSaved(r.feed.uri)} onOpen={() => onFeedClick?.(r.feed)} onInfo={onFeedInfo} onToggleSave={onToggleSave} />
                                     : <PostResult key={`p:${r.post.uri}`} post={r.post} blurred={!!r.post.contentWarning} onOpen={() => openSearchPost(r.post)} {...searchLinks} />)}
-                            {isSearching && shownResults.length === 0 && <div className="flex justify-center py-10"><Icons.Loader2 className="animate-spin text-blue-500" size={24} /></div>}
+                            {isSearching && shownResults.length === 0 && !showsGallery && <div className="flex justify-center py-10"><Icons.Loader2 className="animate-spin text-blue-500" size={24} /></div>}
                             {!isSearching && shownResults.length === 0 && <div data-search-nothing className="pt-16 text-center text-[13px] text-gray-500">No {searchCategory === 'ALL' ? 'results' : searchCategory.toLowerCase()} for “{submittedQuery}”.</div>}
-                            {(isLoadingMore.posts || isLoadingMore.users || isLoadingMore.feeds) && <div className="py-4 flex justify-center"><Icons.Loader2 className="animate-spin text-gray-500" size={16} /></div>}
+                            {(isLoadingMore.posts || isLoadingMore.users || isLoadingMore.feeds) && !showsGallery && <div className="py-4 flex justify-center"><Icons.Loader2 className="animate-spin text-gray-500" size={16} /></div>}
                         </div>
                         {/* A soft shade rising from the dock, so the filters stand out over the results (owner 2026-12-09). */}
                         <div data-search-shade aria-hidden="true" className="absolute inset-x-0 bottom-0 h-24 z-20 pointer-events-none bg-gradient-to-t from-black/80 via-black/40 to-transparent" />
@@ -1022,7 +1025,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                     ) : (
                         <div data-explore-grid className="relative grid grid-cols-3 grid-flow-dense auto-rows-[128px] gap-1.5 px-1.5 pt-[calc(52px+var(--sat))] desk:grid-cols-[repeat(auto-fill,minmax(150px,1fr))] desk:auto-rows-[170px] desk:gap-2 desk:px-4 desk:pt-[calc(62px+var(--sat))]">
                             {isLoadingExplore && explorePosts.length === 0 ? (
-                                Array.from({ length: desktop ? 30 : 15 }).map((_, i) => <div key={i} className={`rounded-xl bg-white/5 animate-pulse ${exploreTileSpan(i)}`} />)
+                                <TileBoxes count={desktop ? 30 : 15} className={(i) => `rounded-xl ${exploreTileSpan(i)}`} />
                             ) : (
                                 gridPosts.map((post, i) => (
                                     <ExploreGridItem
@@ -1044,7 +1047,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                             {!isLoadingExplore && !exploreError && gridPosts.length === 0 && (
                                 <div className="col-span-3 desk:col-span-full pt-28 text-center text-[13px] text-gray-500">Nothing here right now. Pull down to try again.</div>
                             )}
-                            {isExploreLoadingMore && <div className="col-span-3 desk:col-span-full py-10 flex justify-center"><Icons.Loader2 className="animate-spin text-blue-500" size={24} /></div>}
+                            {isExploreLoadingMore && <TileBoxes count={desktop ? 20 : 12} className={(i) => `rounded-xl ${exploreTileSpan(gridPosts.length + i)}`} />}
                         </div>
                     )}
                 </div>

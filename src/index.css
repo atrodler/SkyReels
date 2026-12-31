@@ -542,7 +542,8 @@
 [data-bar-glass]:not([data-bar-glass='profile'])::before, [data-clock-shade] { content: ''; position: absolute; inset: 0 0 auto; height: calc(var(--sat) * 1.5); pointer-events: none; background: linear-gradient(rgb(0 0 0 / 0.35), rgb(0 0 0 / 0.25) 50%, transparent); }
 /* Discover's sections out of sight (SearchTab.tsx): not drawn, and their loading signs stop. */
 [data-pane-resting] { visibility: hidden; }
-[data-pane-resting] :is(.animate-pulse, .animate-ping, .animate-spin) { animation: none; }
+[data-pane-resting] :is(.animate-pulse, .animate-ping, .animate-spin, .tile-box) { animation: none; }
+[data-pane-resting] [data-tile-state='wait']::before { animation: none; }
 /* Pull to refresh: what moves is a layer of its own from the moment the finger is on it (hooks/useGestures.ts). */
 [data-pull][data-pull-armed], [data-pull-armed] [data-pull-slide] { will-change: transform; }
 /* A post on screen (owner 2026-12-29): the phone's status bar is plain black, the post and the buttons over it start as high
@@ -559,6 +560,23 @@
 
 /* Every thumbnail has a thin border that makes a dark picture stand out (owner 2026-12-26 on big screens, 2026-12-28 on phones). */
 .desk-tile::after { content: ''; position: absolute; inset: 0; z-index: 20; border: 1px solid rgb(255 255 255 / 0.13); border-radius: inherit; pointer-events: none; }
+/* A grid's thumbnails while they load (hooks/useTileReveal.ts, owner 2026-12-31): grey boxes with a slow wave across them, only
+ * the ones on screen; then each picture comes in from blurred to sharp over its box, which stays as bright as it was. */
+@keyframes tile-wave { 0%, 100% { opacity: 0.38; } 50% { opacity: 0.95; } }
+@keyframes tile-photo { from { opacity: 0; filter: blur(14px); transform: scale(1.12); } 45% { opacity: 1; } }
+@keyframes tile-rest { from { opacity: 0; } }
+.tile-box, [data-tile-state]::before { background-color: #34373d; opacity: 0.6; animation: tile-wave 2400ms ease-in-out var(--tile-wave, 0ms) infinite; }
+[data-tile-state] { isolation: isolate; background-color: #101113; }
+[data-tile-state]::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; }
+[data-tile-state='wait']:not([data-tile-on-screen])::before { animation: none; }
+[data-tile-state='wait'] > *, [data-tile-state='wait']::after { opacity: 0; }
+[data-tile-state='in']::before { animation-play-state: paused; }
+[data-tile-state='in'] > :first-child { animation: tile-photo 750ms ease-out; }
+[data-tile-state='in'] > :not(:first-child) { animation: tile-rest 450ms ease-out 300ms backwards; }
+@media (prefers-reduced-motion: reduce) {
+  .tile-box, [data-tile-state]::before { animation: none; }
+  [data-tile-state='in'] > :first-child { animation-name: tile-rest; }
+}
 /* Its cover is darkened as little as possible (ProfileBanner): the words over it carry their own shadow. */
 [data-profile-banner] ~ * :is([data-profile-name-row] h2, [data-profile-bio]) { text-shadow: 0 1px 3px rgb(0 0 0 / 0.55), 0 0 12px rgb(0 0 0 / 0.35); }
 /* Phones: every drawer is the same glass over the same darkened screen (owner 2026-12-28; before, each had its own, from 60 %

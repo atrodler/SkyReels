@@ -2,6 +2,7 @@
 import { Post } from '../../types';
 import { Icons } from '../../constants';
 import React, { useState } from 'react';
+import { useTileReveal } from '../../hooks/useTileReveal';
 import { LiveTile } from '../desktop/LiveTile';
 import { TextPostThumbnail } from '../shared/TextPostThumbnail';
 
@@ -21,13 +22,14 @@ export const ExploreGlow = React.forwardRef<HTMLDivElement, { posts: Post[]; vis
 export const exploreTileSpan = (index: number) => index % 12 === 0 ? 'col-span-2 row-span-2' : index % 12 === 7 ? 'col-span-2 row-span-2 col-start-2' : '';
 
 export const ExploreGridItem: React.FC<{ post: Post, index: number, onClick: () => void, onSourceClick?: (source: { uri: string; name: string }) => void }> = ({ post, index, onClick, onSourceClick }) => {
-    const [status, setStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
+    const ref = useTileReveal<HTMLDivElement>(post.uri);
+    const [failed, setFailed] = useState(false);
     const [displayUrl, setDisplayUrl] = useState<string>(post.thumbUrl || post.imageUrl || '');
     const span = exploreTileSpan(index);
 
     const handleError = () => {
         if (displayUrl === post.thumbUrl && post.imageUrl && post.imageUrl !== post.thumbUrl) setDisplayUrl(post.imageUrl);
-        else setStatus('error');
+        else setFailed(true);
     };
 
     const source = post.exploreSource;
@@ -57,9 +59,10 @@ export const ExploreGridItem: React.FC<{ post: Post, index: number, onClick: () 
         </>
     );
 
-    if (status === 'error' || !displayUrl) {
+    if (failed || !displayUrl) {
         return (
             <div
+                ref={ref}
                 onClick={onClick}
                 role="button"
                 tabIndex={0}
@@ -76,6 +79,7 @@ export const ExploreGridItem: React.FC<{ post: Post, index: number, onClick: () 
 
     return (
         <div
+            ref={ref}
             onClick={onClick}
             role="button"
             tabIndex={0}
@@ -83,13 +87,12 @@ export const ExploreGridItem: React.FC<{ post: Post, index: number, onClick: () 
             onKeyDown={(e) => { if (e.key === 'Enter') onClick(); }}
             className={`relative desk-tile phone-tile rounded-xl bg-[#09090b] overflow-hidden group cursor-pointer ${span}`}
         >
-            {status !== 'success' && <div className="absolute inset-0 bg-white/[0.05] animate-pulse desk:animate-none" />}
             <img
                 src={displayUrl}
-                className={`w-full h-full object-cover transition-all desk:transition-[opacity,scale,transform] duration-700 group-hover:scale-105 ${status === 'success' ? 'opacity-100' : 'opacity-0'}`}
+                data-tile-photo
+                className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
                 alt=""
                 loading="lazy"
-                onLoad={() => setStatus('success')}
                 onError={handleError}
             />
             <LiveTile post={post} />

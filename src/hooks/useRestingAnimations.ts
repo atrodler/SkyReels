@@ -39,9 +39,9 @@ export function useRestingAnimations(pagesRef: RefObject<HTMLElement | null>, re
             clearTimeout(first);
             clearInterval(timer);
             for (const a of held) {
-                const target = (a.effect as KeyframeEffect).target;
+                const { target, pseudoElement } = a.effect as KeyframeEffect;
                 // Unless what it moved is gone, or no longer moves.
-                if (target?.isConnected && a.playState === 'idle' && getComputedStyle(target).animationName === a.animationName) a.play();
+                if (target?.isConnected && a.playState === 'idle' && getComputedStyle(target, pseudoElement).animationName === a.animationName) a.play();
             }
         };
     }, [pagesRef, resting]);

@@ -63,6 +63,15 @@ Owner 2026-12-13: pinned feeds came back after reopening the app. Pins, order an
 - **Trends' network card**: servers and accounts count only active hosts; every number comes from the network, none is invented; they are read once per visit or refresh and then stay still.
 
 <!-- behaviour-checklist:start -->
+## How thumbnails load (owner 2026-12-31)
+
+Mockup `docs/design/explore-feeds/thumbnails-loading.html`, the owner's mix: the boxes of "B · Ola", the pictures of "E · De borroso a nítido", in order. Phones and big screens; the profile's grid tabs, Explore's mosaic and Search's gallery (not the Library yet: offered). `src/hooks/useTileReveal.ts`, the look in `src/index.css` (`.tile-box`, `[data-tile-state]`).
+
+- **Waiting**: grey boxes (`#34373d`) with a slow wave across the grid (2.4 s, later the further right and down). The boxes with no post yet (`TileBoxes`) and the tiles whose picture is coming go in step, so the change from one to the other isn't seen. Likes and badges wait with their picture. Going on down, boxes take the spinner's place.
+- **Coming in**: only once **every tile on screen has its picture**; then one after another as they are read, row by row (90 ms apart; all within 1.5 s on a big screen), each from blurred to sharp (0.75 s). A picture that doesn't arrive holds the others back 3 s at most, then comes in by itself.
+- **No effect** for a post already shown, nor for a picture that arrived while its tile was still below the screen.
+- **Cost**: only the boxes on screen are animated, and it all ends when they are in. The tiles' state is an attribute written straight on them, not React state. In the Android app a scroll costs about the same as before; on big screens scrolling into pictures not yet downloaded costs 2–3 times more while they come in (no stop over 70 ms with the processor slowed 4 times). A new grid: `useTileReveal(post.uri)` on the tile's outermost element, `data-tile-photo` on its picture, `TileBoxes` while it loads.
+
 ## Behaviour checklist
 
 What the automated tests check for this part of the app, one line per test (`tests/<name>.spec.ts` in the `testing` branch). Each line is a behaviour that must keep working: a change that breaks one is a regression, not a new design. When a behaviour changes on purpose, change its test and this list together.
@@ -123,5 +132,15 @@ What the automated tests check for this part of the app, one line per test (`tes
 **`trends.spec.ts`**
 
 - The network card and the trends use real data
+
+**`thumbnails.spec.ts`**
+
+- A profile: no picture comes in until all on screen are there, then one after another from the first
+- The boxes on screen carry the wave, later the further they are, and it goes on from the empty box to the tile
+- A picture that never arrives does not hold the others back for ever
+- Going on down: boxes in place of a spinner, and the new posts also in order
+- Coming back to a profile, the pictures already seen are just there
+- Search's gallery loads the same way
+- Explore's mosaic loads the same way
 
 <!-- behaviour-checklist:end -->
