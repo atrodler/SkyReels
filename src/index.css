@@ -522,29 +522,26 @@
 /* Discover's header with Trends' band stuck under it: frosted glass, phones too (owner
  * 2026-12-28). On big screens it is the one place where the blur is worth its cost: strips of 52 px, and without it the
  * words that scroll under would be read. */
-[data-explore-header] { background-color: rgb(10 12 14 / 0.15); }
-[data-trends-band][class*='backdrop-blur'][class][class] { background-color: rgb(10 12 14 / 0.15); backdrop-filter: blur(20px); box-shadow: var(--bar-depth, none); }
+[data-explore-header], [data-trends-band] { background-color: rgb(10 12 14 / 0.15); }
 /* The same over an open chat (always), the conversations and a profile (once scrolled): phones since 2026-12-29, big screens
  * since 2026-12-30 (owner: the headers of the phone version, with their transparency, on desktop too). */
-[data-bar-glass] { background-color: rgb(10 12 14 / 0.4); backdrop-filter: blur(20px); }
+[data-bar-glass] { background-color: rgb(10 12 14 / 0.4); }
 /* A glass header ends in a straight line that stands out a little: a thin lit edge, a touch of light just above it
  * and a soft shadow on what goes under (owner 2026-12-29; round corners, then sides curving down, before). */
 [data-bar-edge] {
   bottom: auto; height: calc(var(--sat) + 52px);
-  transition: opacity 300ms, box-shadow 300ms;
+  transition: background-color 300ms, box-shadow 300ms;
 }
 [data-bar-edge='on'] { --bar-depth: inset 0 -1px 0 rgb(255 255 255 / 0.16), 0 1px 0 rgb(0 0 0 / 0.55), 0 10px 22px -6px rgb(0 0 0 / 0.6); border-bottom: 0; box-shadow: var(--bar-depth); }
-[data-bar-edge='on']::after { content: ''; position: absolute; inset: auto 0 1px; height: 14px; background: linear-gradient(transparent, rgb(255 255 255 / 0.045)); }
-/* Its blur is a piece of its own that goes on 40 px below the header and is cut there: on screens with small points Chrome
+[data-bar-edge='on']::after { content: ''; position: absolute; inset: auto 0 0; height: 15px; box-shadow: inset 0 -1px 0 rgb(255 255 255 / 0.16); background: linear-gradient(transparent, rgb(255 255 255 / 0.045)); }
+/* The blur of all of these is a piece of its own that goes on 40 px below the header and is cut there: on screens with small points Chrome
  * fades a blur out near its edge, and the words under the last 25 px were read (seen 2026-12-31). */
 [data-bar-blur] { position: absolute; inset: 0; overflow: hidden; }
 [data-bar-blur]::before { content: ''; position: absolute; inset: 0 0 -40px; backdrop-filter: blur(20px); transition: opacity 300ms; }
-/* The lit edge, over that blur. */
-[data-explore-header][data-bar-edge='on']::after { bottom: 0; height: 15px; box-shadow: inset 0 -1px 0 rgb(255 255 255 / 0.16); }
 /* Feeds: the title that has gone under the header is said small in it, on the same glass, which comes down 28 px (SearchTab.tsx,
  * FeedsNow). The glass always has its full size, the rest of it above the page: only a move, nothing is laid out again. */
 [data-explore-header] { --feeds-now: 28px; }
-[data-explore-header][data-bar-edge] { top: calc(-1 * var(--feeds-now)); height: calc(var(--sat) + 52px + var(--feeds-now)); transition: background-color 300ms, box-shadow 300ms; }
+[data-explore-header][data-bar-edge] { top: calc(-1 * var(--feeds-now)); height: calc(var(--sat) + 52px + var(--feeds-now)); }
 [data-explore-header][data-feeds][data-bar-edge] { transition: background-color 300ms, box-shadow 300ms, translate 220ms cubic-bezier(0.32, 0.72, 0, 1); }
 [data-explore-header][data-feeds]:is([data-feeds-now='featured'], [data-feeds-now='popular']) { translate: 0 var(--feeds-now); }
 [data-feeds-strip] { position: absolute; inset: auto 0 0; height: var(--feeds-now); overflow: hidden; }
@@ -552,10 +549,12 @@
 [data-feeds-name] { position: absolute; inset: 0 0 5px; opacity: 0; translate: 0 12px; transition: opacity 160ms, translate 220ms cubic-bezier(0.32, 0.72, 0, 1); }
 [data-feeds-now='popular'] [data-feeds-name='featured'] { translate: 0 -12px; }
 :is([data-feeds-now='featured'] [data-feeds-name='featured'], [data-feeds-now='popular'] [data-feeds-name='popular']) { opacity: 1; translate: 0 0; }
-/* Explore at its top: no glass, the page's glow as it is. (Piece by piece: with the opacity of the whole, its blur has nothing to blur.) */
-[data-explore-header]::after { transition: opacity 300ms; }
-[data-explore-header][data-see-through][data-at-top] { background-color: transparent; border-color: transparent; box-shadow: none; }
-[data-explore-header][data-see-through][data-at-top]::after, [data-explore-header][data-see-through][data-at-top] > [data-bar-blur]::before { opacity: 0; }
+/* No glass while nothing goes under: Explore at its top (the page's glow as it is), the conversations and a profile
+ * (`data-bar-off`). Piece by piece: with the opacity of the whole, the blur would have nothing to blur while it fades. */
+[data-bar-edge]::before, [data-bar-edge]::after { transition: opacity 300ms; }
+:is([data-bar-off], [data-explore-header][data-see-through][data-at-top]) { background-color: transparent; border-color: transparent; box-shadow: none; }
+:is([data-bar-off], [data-explore-header][data-see-through][data-at-top])::before, :is([data-bar-off], [data-explore-header][data-see-through][data-at-top])::after,
+:is([data-bar-off], [data-explore-header][data-see-through][data-at-top]) > [data-bar-blur]::before { opacity: 0; }
 /* Behind the phone's clock a header is a bit darker, with or without glass: it is read over a white photo too. */
 [data-bar-glass]:not([data-bar-glass='profile'])::before, [data-clock-shade] { content: ''; position: absolute; inset: 0 0 auto; height: calc(var(--sat) * 1.5); pointer-events: none; background: linear-gradient(rgb(0 0 0 / 0.35), rgb(0 0 0 / 0.25) 50%, transparent); }
 /* Discover's sections out of sight (SearchTab.tsx): their loading signs stop. Never hidden: that left the page black. */

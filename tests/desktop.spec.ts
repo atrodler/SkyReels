@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { mockBluesky, mockPost, ALICE, BOB, NOW } from './mockBluesky';
+import { mockBluesky, mockPost, ALICE, BOB, NOW, barGlass } from './mockBluesky';
 
 // The big-screen layout (docs/specs/desktop.md): the menu always in sight, the post as a card with its buttons
 // beside it, comments and notifications as panels at the right, the conversations beside the chat.
@@ -657,12 +657,12 @@ test('messages: the conversations beside the chat; changing chat leaves nothing 
   await expect(chat.getByText('Hello from Bob Mock')).toBeVisible();
   await expect(chat.getByText('Hello from Ana')).toHaveCount(0);
   // The phone's headers (owner 2026-12-30): the conversations go under theirs once scrolled; always glass over a chat.
-  await expect(chat.locator('[data-bar-glass="chat"]')).toHaveCSS('backdrop-filter', 'blur(20px)');
+  await expect.poll(() => barGlass(chat.locator('[data-bar-glass="chat"]'))).toBe('blur(20px)');
   const strip = page.locator('[data-bar-glass="messages"]');
-  await expect(strip).toHaveCSS('opacity', '0');
+  await expect.poll(() => barGlass(strip)).toBe('off');
   await expect(page.locator('[data-tabs-glow]')).toHaveCSS('opacity', '1');
   await page.locator('[data-convo-row="c0"]').evaluate((el) => { const list = el.closest('.overflow-y-auto') as HTMLElement; (list.firstElementChild as HTMLElement).style.paddingBottom = '1500px'; list.scrollTop = 70; });
-  await expect(strip).toHaveCSS('opacity', '1');
+  await expect.poll(() => barGlass(strip)).toBe('blur(20px)');
   const under = (await convo(0).boundingBox())!, bar = (await strip.boundingBox())!;
   expect(under.y).toBeLessThan(bar.y + bar.height);
 });
@@ -1293,8 +1293,7 @@ test('Discover: nothing shows between the header and the band of Trends while sc
   await expect(page.getByText('Topic number 0')).not.toBeInViewport();
   expect(await page.locator('[data-trends-band]').evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgba(10, 12, 14, 0.15)');
   // Frosted glass: what goes under is blurred, not read (owner 2026-12-28).
-  await expect(page.locator('[data-trends-band]')).toHaveCSS('backdrop-filter', 'blur(20px)');
-  expect(await page.locator('[data-bar-blur]').evaluate((el) => getComputedStyle(el, '::before').backdropFilter)).toBe('blur(20px)');
+  for (const strip of ['[data-explore-header]', '[data-trends-band]']) await expect.poll(() => barGlass(page.locator(strip))).toBe('blur(20px)');
 });
 
 test('Search is as see-through as Explore, and what is behind it is hidden', async ({ page }) => {
@@ -1318,8 +1317,7 @@ test('a profile that scrolls: its bar is the phone\'s frosted glass, with a stra
   await page.mouse.move(900, 400);
   await expect(async () => { await page.mouse.wheel(0, 80); await expect(bar).toHaveAttribute('data-glass', 'true', { timeout: 300 }); }).toPass();
   const glass = bar.locator('[data-bar-glass]');
-  await expect(glass).toHaveCSS('opacity', '1');
-  await expect(glass).toHaveCSS('backdrop-filter', 'blur(20px)');
+  await expect.poll(() => barGlass(bar)).toBe('blur(20px)');
   await expect(glass).toHaveCSS('border-bottom-left-radius', '0px');
   await expect(glass).toHaveCSS('box-shadow', /inset/);
 });
@@ -1330,11 +1328,10 @@ test('Explore has no header strip at its top, and the phone\'s glass with its li
   await row(page, 'explore').click();
   const header = page.locator('[data-explore-header]'), grid = page.locator('[data-explore-grid]');
   await expect(grid).toBeInViewport();
-  const blur = () => header.locator('[data-bar-blur]').evaluate((el) => getComputedStyle(el, '::before').opacity);
-  await expect.poll(blur).toBe('0');
+  await expect.poll(() => barGlass(header)).toBe('off');
   await expect(header).toHaveCSS('box-shadow', 'none');
   await grid.evaluate((el) => { el.style.paddingBottom = '1500px'; el.closest('.overflow-y-auto')!.scrollTop = 60; });
-  await expect.poll(blur).toBe('1');
+  await expect.poll(() => barGlass(header)).toBe('blur(20px)');
   await expect(header).toHaveCSS('box-shadow', /inset/);
   await expect(page.getByRole('tablist', { name: 'Discover' })).toHaveCSS('background-color', 'rgba(0, 0, 0, 0.6)');
 });

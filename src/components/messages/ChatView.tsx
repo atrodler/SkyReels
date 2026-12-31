@@ -447,7 +447,7 @@ const ChatView: React.FC<ChatViewProps> = ({
 
             {/* Header on the top grid (docs/specs/navigation.md → Top controls layer): the global
                 menu (x=12) and bell stay visible over it; back sits next to the menu. */}
-            <div aria-hidden="true" data-bar-glass="chat" data-bar-edge="on" className="absolute top-0 left-0 right-0 z-[201] pointer-events-none" />
+            <div aria-hidden="true" data-bar-glass="chat" data-bar-edge="on" className="absolute top-0 left-0 right-0 z-[201] pointer-events-none"><div data-bar-blur /></div>
             <div data-bar-controls className="absolute top-[calc(7px+var(--sat))] left-[60px] right-[60px] desk:left-3 desk:right-[60px] z-[202] flex items-center gap-2">
                 <button aria-label="Back" onClick={onBack} className={`desk:hidden ${TOP_BUTTON_CLASS} shrink-0`}>
                     <Icons.ChevronLeft size={20} />

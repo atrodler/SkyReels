@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { mockBluesky, ALICE, BOB, mockPost } from './mockBluesky';
+import { mockBluesky, ALICE, BOB, mockPost, barGlass } from './mockBluesky';
 
 // The full profile uses the profile card's layout (components/profile/ProfileSummary.tsx).
 
@@ -476,13 +476,12 @@ test('no cover: the glow behind the header; the bar keeps a strip of it when scr
   const bar = page.locator('[data-profile-bar]').filter({ visible: true }).first();
   await expect(bar).not.toHaveAttribute('data-glass');
   // No glass until something scrolls under it (owner 2026-12-29).
-  await expect(bar.locator('[data-bar-glass]')).toHaveCSS('opacity', '0');
+  await expect.poll(() => barGlass(bar)).toBe('off');
   const scroller = page.locator('div.overflow-y-auto.overflow-x-hidden').first();
   await scroller.evaluate((el) => { el.style.paddingBottom = '3000px'; el.scrollTop = 400; });
   await expect(bar).toHaveAttribute('data-glass', 'true');
   const glass = bar.locator('[data-bar-glass]');
-  await expect(glass).toHaveCSS('opacity', '1');
-  await expect(glass).toHaveCSS('backdrop-filter', 'blur(20px)');
+  await expect.poll(() => barGlass(bar)).toBe('blur(20px)');
   await expect(glass).toHaveCSS('pointer-events', 'none');
   expect([(await bar.boundingBox())!.height, (await glass.boundingBox())!.height]).toEqual([52, 52]);
   await expect.poll(() => bar.locator('[data-bar-glow]').evaluate((el) => getComputedStyle(el).opacity)).toBe('0.28');

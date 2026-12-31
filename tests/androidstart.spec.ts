@@ -80,7 +80,7 @@ test('in the Android app small buttons are plain glass, but what lies over a pos
   expect(await post.evaluate((el) => [...el.querySelectorAll('[class*="backdrop-blur"]')].filter((e) => getComputedStyle(e).backdropFilter === 'none').length)).toBe(0);
   await expect(dot).toHaveCSS('animation-iteration-count', '3');
   await page.locator('div[class*="z-[66]"] button').nth(1).click();
-  expect(await page.locator('[data-bar-blur]').first().evaluate((el) => getComputedStyle(el, '::before').backdropFilter)).toBe('blur(20px)');
+  await expect(page.locator('[data-explore-header] > [data-bar-blur]')).toHaveCount(1);
   await page.locator('div[class*="z-[66]"] button').nth(4).click();
   await expect(page.locator('[data-profile-tile]').first()).toBeInViewport();
   const small = page.locator('.rounded-full[class*="backdrop-blur"]').filter({ visible: true });

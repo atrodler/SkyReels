@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { mockBluesky, ALICE, NOW } from './mockBluesky';
+import { mockBluesky, ALICE, NOW, barGlass } from './mockBluesky';
 
 // Messages tab, design "final" (docs/history/design/messages): conversations grouped
 // by day, All / Unread / Requests, search, and swipe left → Read / Profile / Mute / Block / Report / Delete.
@@ -827,9 +827,8 @@ test('the header is a blue glow until the list is scrolled, then frosted glass; 
   await mockChat(page);
   await openMessages(page);
   const strip = page.locator('[data-bar-glass="messages"]'), glow = page.locator('[data-tabs-glow]');
-  await expect(strip).toHaveCSS('opacity', '0');
+  await expect.poll(() => barGlass(strip)).toBe('off');
   await expect(glow).toHaveCSS('opacity', '1');
-  await expect(strip).toHaveCSS('backdrop-filter', 'blur(20px)');
   expect((await strip.boundingBox())!.height).toBe(52);
   const scroll = (y: number) => page.locator('[data-convo-row]').first().evaluate((row, top) => {
     const list = row.closest('.overflow-y-auto') as HTMLElement;
@@ -837,12 +836,12 @@ test('the header is a blue glow until the list is scrolled, then frosted glass; 
     list.scrollTop = top;
   }, y);
   await scroll(50);
-  await expect(strip).toHaveCSS('opacity', '1');
+  await expect.poll(() => barGlass(strip)).toBe('blur(20px)');
   await expect(glow).toHaveCSS('opacity', '0');
   await scroll(0);
-  await expect(strip).toHaveCSS('opacity', '0');
+  await expect.poll(() => barGlass(strip)).toBe('off');
   await page.locator('[data-convo-row] [role="button"]').first().click();
   const chat = page.locator('[data-bar-glass="chat"]');
-  await expect(chat).toHaveCSS('backdrop-filter', 'blur(20px)');
+  await expect.poll(() => barGlass(chat)).toBe('blur(20px)');
   expect((await chat.boundingBox())!.height).toBe(52);
 });

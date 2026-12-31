@@ -662,7 +662,7 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
                 <div aria-hidden="true" data-tabs-glow className={`absolute inset-x-0 top-0 h-[calc(110px+var(--sat))] pointer-events-none transition-opacity duration-300 ${isListScrolled ? 'opacity-0' : 'opacity-100'}`}
                     style={{ background: 'radial-gradient(190px 74px at 50% calc(27px + var(--sat)), rgba(59,130,246,0.38), rgba(59,130,246,0.14) 45%, transparent)' }} />
                 {/* Once scrolled, the conversations go under it behind frosted glass; before, only the blue glow (owner 2026-12-29). */}
-                <div aria-hidden="true" data-bar-glass="messages" data-bar-edge="on" className={`absolute inset-0 pointer-events-none ${isListScrolled ? 'opacity-100' : 'opacity-0'}`} />
+                <div aria-hidden="true" data-bar-glass="messages" data-bar-edge="on" data-bar-off={!isListScrolled || undefined} className="absolute inset-0 pointer-events-none"><div data-bar-blur /></div>
                 <h1 className="sr-only">Messages</h1>
                 <button aria-label="New message" onClick={() => setIsNewMessageOpen(true)} className={`absolute top-[calc(7px+var(--sat))] left-[60px] desk:left-3 ${TOP_BUTTON_CLASS}`}>
                     <Icons.SquarePen size={20} />

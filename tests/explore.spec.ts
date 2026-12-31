@@ -1,5 +1,5 @@
-import { test, expect, type Locator, type Page } from '@playwright/test';
-import { mockBluesky } from './mockBluesky';
+import { test, expect, type Page } from '@playwright/test';
+import { mockBluesky, barGlass } from './mockBluesky';
 
 // Explore (design V3, docs/history/design/explore/options-3.png): photos and videos mixed
 // from community feeds per topic (services/exploreTopics.ts), a topic bar over the
@@ -15,8 +15,6 @@ const feedsAsked = (page: Page) => {
   });
   return uris;
 };
-/** The header's blur is a piece of its own (see [data-bar-blur] in src/index.css). */
-const blurOf = (header: Locator, what: 'backdropFilter' | 'opacity' = 'backdropFilter') => header.locator('[data-bar-blur]').evaluate((el, w) => getComputedStyle(el, '::before')[w], what);
 const openExplore = async (page: Page, options = {}) => {
   await mockBluesky(page, options);
   const asked = feedsAsked(page);
@@ -114,11 +112,11 @@ test("Explore's header has no glass until the page is scrolled; then it is the s
   await openExplore(page);
   const header = page.locator('[data-explore-header]');
   const look = () => header.evaluate((el) => { const s = getComputedStyle(el), blur = getComputedStyle(el.querySelector('[data-bar-blur]')!, '::before'); return [blur.opacity, s.backgroundColor, blur.backdropFilter]; });
-  await expect.poll(() => blurOf(header, 'opacity')).toBe('0');
+  await expect.poll(() => barGlass(header)).toBe('off');
   await expect(header).toHaveCSS('box-shadow', 'none');
   const scroll = (y: number) => page.locator('[data-explore-grid]').evaluate((el, top) => { (el as HTMLElement).style.paddingBottom = '1500px'; el.parentElement!.scrollTop = top; }, y);
   await scroll(120);
-  await expect.poll(() => blurOf(header, 'opacity')).toBe('1');
+  await expect.poll(() => barGlass(header)).toBe('blur(20px)');
   await page.waitForTimeout(400);
   const explore = await look();
   expect(explore[2]).toContain('blur');
@@ -127,7 +125,7 @@ test("Explore's header has no glass until the page is scrolled; then it is the s
   expect(await look()).toEqual(explore);
   await page.locator('div[class*="z-[60]"] button').nth(0).click();
   await scroll(0);
-  await expect.poll(() => blurOf(header, 'opacity')).toBe('0');
+  await expect.poll(() => barGlass(header)).toBe('off');
   await expect(header).toHaveCSS('box-shadow', 'none');
 });
 
@@ -411,7 +409,7 @@ test('on a phone the header of Feeds is frosted glass, from edge to edge', async
   await header.locator('..').getByRole('button', { name: 'feeds' }).click();
   await expect(page.locator('[data-section-title]')).toHaveCount(2);
   await expect(header).toHaveCSS('background-color', 'rgba(10, 12, 14, 0.15)');
-  expect(await blurOf(header)).toBe('blur(20px)');
+  expect(await barGlass(header)).toBe('blur(20px)');
   const box = (await header.boundingBox())!;
   expect([box.x, box.width]).toEqual([0, page.viewportSize()!.width]);
 });

@@ -642,7 +642,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
                 <div data-profile-bar data-bar-controls data-tight-text data-glass={barIsGlass || undefined} className={`flex items-start justify-between px-3 pt-[calc(7px+var(--sat))] sticky top-0 z-[160] h-[calc(52px+var(--sat))] transition-colors duration-300 ${isFocusLocked ? 'opacity-0 pointer-events-none' : `opacity-100 pointer-events-auto ${barIsGlass ? '' : 'desk:pointer-events-none'}`}`}>
                     {/* The glass is a layer of its own, there once something scrolls under it. */}
                     <div aria-hidden data-clock-shade className="-z-10" />
-                    <div aria-hidden data-bar-glass="profile" data-bar-edge="on" className={`absolute inset-x-0 top-0 -z-10 pointer-events-none ${barIsGlass ? 'opacity-100' : 'opacity-0'}`}>{barGlow}</div>
+                    <div aria-hidden data-bar-glass="profile" data-bar-edge="on" data-bar-off={!barIsGlass || undefined} className="absolute inset-x-0 top-0 -z-10 pointer-events-none">{barGlow}<div data-bar-blur /></div>
                     <div className="flex items-center gap-1 flex-shrink-0 min-w-[88px]">
                         {onBack && !isCurrentUser && (
                             // ml-[48px]: one grid step right of the menu button (MainHeader, 12-52 px), drawn above this toolbar.

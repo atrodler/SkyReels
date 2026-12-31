@@ -1,4 +1,4 @@
-import type { Page, Route } from '@playwright/test';
+import type { Locator, Page, Route } from '@playwright/test';
 
 // Fake Bluesky backend. Nothing here reaches the real network or a real account.
 
@@ -674,3 +674,9 @@ export const mockBluesky = async (page: Page, { accounts = [ALICE], activeDid, o
 
   return unmocked;
 };
+
+/** The glass of a header, whose blur is a piece of its own (`[data-bar-blur]`, src/index.css): is it there, and how much it blurs. */
+export const barGlass = (header: Locator) => header.locator('[data-bar-blur]').evaluate((el) => {
+  const blur = getComputedStyle(el, '::before');
+  return blur.opacity === '1' ? blur.backdropFilter : blur.opacity === '0' ? 'off' : 'coming';
+});
