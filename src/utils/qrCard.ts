@@ -1,5 +1,5 @@
 import QRCode from 'qrcode';
-import { loadImage } from './qrBackground';
+import { loadImage, loadPhoto } from './qrBackground';
 import { CLOUD_PATH } from '../components/app/AppLogo';
 
 /*
@@ -61,7 +61,7 @@ export const drawQrCard = async (o: { link: string; name: string; handle: string
     // Avatar
     let y = c.pad;
     const cx = W / 2, r = c.avatar / 2;
-    const avatar = o.avatarUrl ? await loadImage(o.avatarUrl).catch(() => null) : null;
+    const avatar = o.avatarUrl ? await loadPhoto(o.avatarUrl).catch(() => null) : null;
     ctx.save();
     ctx.beginPath();
     ctx.arc(cx, y + r, r, 0, Math.PI * 2);

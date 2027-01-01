@@ -5,6 +5,7 @@ import { useOpeningSlide } from '../../hooks/useOpeningSlide';
 import { useSheetDrag } from '../../hooks/useSheetDrag';
 import { useBackState } from '../../hooks/useBackState';
 import { useQrBackground } from '../../hooks/useQrBackground';
+import { loadPhoto } from '../../utils/qrBackground';
 import { useKeyboardInset } from '../../hooks/useKeyboardInset';
 import { Icons, type IconType } from '../../constants';
 import { Post, User } from '../../types';
@@ -279,6 +280,8 @@ const QrSheet: React.FC<{ who: User; url: string; photo: string; photoKey: strin
     // Made when the sheet opens (see ShareDrawer); if it isn't ready yet, the card waits for it.
     const background = useQrBackground(photo || undefined, photoKey);
     const ready = !!background;
+    // The author's photo for the saved image, ready by the time Download or Share is tapped.
+    useEffect(() => { if (who.avatarUrl) loadPhoto(who.avatarUrl).catch(() => {}); }, [who.avatarUrl]);
     const [busy, setBusy] = useState<'save' | 'share' | null>(null);
     const [saved, setSaved] = useState(false);
     const savedTimer = useRef<ReturnType<typeof setTimeout>>(undefined);

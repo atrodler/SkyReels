@@ -1,3 +1,5 @@
+import { readablePicture } from '../services/originalFile';
+
 /*
  * The QR card's background (owner 2027-01-01, option "B", docs/design/drawers/qr-colors.png): the photo itself, enlarged,
  * out of focus and darkened as much as the white words need. Made once as a small picture that the card on screen and the
@@ -80,6 +82,24 @@ export const loadImage = (src: string) => new Promise<HTMLImageElement>((resolve
     img.src = src;
 });
 
+/** The last photos read: the card's picture is asked for when the sheet opens and used again by Download / Share. */
+const photos = new Map<string, Promise<HTMLImageElement>>();
+const KEEP = 4, PHOTO_WAIT_MS = 10_000;
+/** A photo whose pixels can be read: the original when Bluesky's copy doesn't allow it (services/originalFile.ts). */
+export const loadPhoto = (src: string): Promise<HTMLImageElement> => {
+    let job = photos.get(src);
+    if (!job) {
+        job = Promise.race([
+            readablePicture(src).then(loadImage),
+            new Promise<never>((_, reject) => { setTimeout(() => reject(new Error('Too slow')), PHOTO_WAIT_MS); }),
+        ]);
+        photos.set(src, job);
+        job.catch(() => photos.delete(src));
+        if (photos.size > KEEP) photos.delete(photos.keys().next().value!);
+    }
+    return job;
+};
+
 /** Draws on a new small canvas and turns it into the background. */
 const paintWith = (fallbackKey: string, draw?: (ctx: CanvasRenderingContext2D, w: number, h: number) => void): string => {
     const { width: w, height: h } = QR_BACK;
@@ -96,17 +116,17 @@ const paintWith = (fallbackKey: string, draw?: (ctx: CanvasRenderingContext2D, w
     return canvas.toDataURL();
 };
 
-/** The background as a PNG address (`data:`). Never fails: an unreadable photo gives the plain colour. */
-export const makeQrBackground = async (photo: string | undefined, fallbackKey: string): Promise<string> => {
+/** The background as a PNG address (`data:`). Never fails: an unreadable photo gives the plain colour (`failed`: worth another try). */
+export const makeQrBackground = async (photo: string | undefined, fallbackKey: string): Promise<{ background: string; failed?: true }> => {
     try {
-        if (!photo) return paintWith(fallbackKey);
-        const img = await loadImage(photo);
-        return paintWith(fallbackKey, (ctx, w, h) => {
+        if (!photo) return { background: paintWith(fallbackKey) };
+        const img = await loadPhoto(photo);
+        return { background: paintWith(fallbackKey, (ctx, w, h) => {
             const iw = img.naturalWidth || w, ih = img.naturalHeight || h, scale = Math.max(w / iw, h / ih);
             ctx.imageSmoothingQuality = 'high';
             ctx.drawImage(img, (w - iw * scale) / 2, (h - ih * scale) / 2, iw * scale, ih * scale);
-        });
+        }) };
     } catch {
-        return paintWith(fallbackKey);
+        return { background: paintWith(fallbackKey), failed: true };
     }
 };

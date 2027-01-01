@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { mockBluesky, BOB } from './mockBluesky';
+import { mockBluesky, mockPost, BOB } from './mockBluesky';
 
 // Share drawer (components/drawers/ShareDrawer.tsx, docs/history/design/share/options-5.png + options-6.png Q1):
 // send to people as a DM, copy the link, "Share to" other apps, QR code.
@@ -239,6 +239,40 @@ test('on an Android phone, Share to opens the app itself (falls back to the web 
     `intent://send?text=${encodeURIComponent(POST_LINK)}#Intent;scheme=whatsapp;package=com.whatsapp;` +
     `S.browser_fallback_url=${encodeURIComponent(`https://wa.me/?text=${encodeURIComponent(POST_LINK)}`)};end`);
   await context.close();
+});
+
+// Owner 2027-01-01: "no funciona cuando el post es imagen": cdn.bsky.app lets a page show its copies but not read them.
+test('the QR card of a photo post has the photo behind, and the saved one the author\'s too: read from their server', async ({ page }) => {
+  const cid = (n: string) => `bafkrei${n.repeat(60)}`.slice(0, 59);
+  const cdn = (kind: string, n: string) => `https://cdn.bsky.app/img/${kind}/plain/${BOB.did}/${cid(n)}@jpeg`;
+  const svg = (color: string) => `<svg xmlns="http://www.w3.org/2000/svg" width="90" height="160"><rect width="90" height="160" fill="${color}"/></svg>`;
+  const headers = { 'access-control-allow-origin': '*' }, contentType = 'image/svg+xml';
+  await mockBluesky(page);
+  const photo = { thumb: cdn('feed_thumbnail', 'p'), fullsize: cdn('feed_fullsize', 'p'), alt: '', aspectRatio: { width: 90, height: 160 } };
+  const post = mockPost('red', { ...BOB, avatar: cdn('avatar', 'a') }, 'All red.', { $type: 'app.bsky.embed.images#view', images: [photo] });
+  await page.route(/app\.bsky\.feed\.(getTimeline|getFeed)\b/, (r) => r.request().method() === 'OPTIONS' ? r.fallback() : r.fulfill({ headers, json: { feed: [{ post }] } }));
+  // Without permission to be read, like the real one.
+  await page.route(/cdn\.bsky\.app\/img\//, (r) => r.fulfill({ contentType, body: svg(r.request().url().includes('/avatar/') ? '#00f' : '#f00') }));
+  // The author's server, which need not be one of Bluesky's.
+  await page.route(/plc\.directory\/did/, (r) => r.fulfill({ headers, json: { service: [{ id: '#atproto_pds', serviceEndpoint: 'https://pds.example.com' }] } }));
+  await page.route(/pds\.example\.com\/xrpc\/com\.atproto\.sync\.getBlob/, (r) => r.fulfill({ headers, contentType, body: svg(r.request().url().includes(cid('a')) ? '#00f' : '#f00') }));
+  await page.goto('/');
+  await expect(page.getByText('All red.').first()).toBeVisible();
+  await page.getByRole('button', { name: 'Share' }).first().click();
+  await page.getByRole('dialog', { name: 'Share post' }).getByRole('button', { name: 'QR code' }).click();
+  await expect(page.locator('[data-qr-card][data-ready]')).toBeVisible();
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Download' }).click();
+  const png = Buffer.concat(await (await (await download).createReadStream()).toArray()).toString('base64');
+  const [back, face] = await page.evaluate(async (src) => {
+    const img = new Image(); img.src = `data:image/png;base64,${src}`; await img.decode();
+    const c = document.createElement('canvas'); c.width = 300; c.height = 438;
+    const ctx = c.getContext('2d')!; ctx.drawImage(img, 0, 0, 300, 438);
+    return [[10, 220], [150, 50]].map(([x, y]) => [...ctx.getImageData(x, y, 1, 1).data.slice(0, 3)]);
+  }, png);
+  expect(back[0]).toBeGreaterThan(80);
+  expect(back[1] + back[2]).toBeLessThan(20);
+  expect(face).toEqual([0, 0, 255]);
 });
 
 test('the QR card shows its final background from the first frame', async ({ page }) => {

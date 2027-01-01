@@ -13,6 +13,7 @@ What **Bluesky Protocol Services** (`https://bsky.network/docs/…`, run by Blue
 | Relay | `https://relay1.us-east.bsky.network` (current); `https://bsky.network` is the original, still used | server state, Trends' network card |
 | Jetstream | v2 `jetstream.us-east` / `jetstream.us-west`; v1 `jetstream1.us-west`, `jetstream2.us-east` (`.bsky.network`) | v1, see below |
 | Video | `https://video.bsky.app` | uploads |
+| Pictures | `https://cdn.bsky.app/img/…` | shown everywhere. **No CORS** (checked 2027-01-01): a page can show them but not read their pixels; `video.bsky.app` covers can be read. To read one, ask its author's server for the original: `src/services/originalFile.ts` |
 | Messages | `did:web:api.bsky.chat#bsky_chat` | chats |
 
 - **A handle on Bluesky's servers is only `.bsky.social`** and those servers must be shown to people as "bsky.social": what `docs/specs/profile.md` (*Name and server*) does.

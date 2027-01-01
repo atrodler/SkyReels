@@ -4,13 +4,16 @@ import { makeQrBackground } from '../utils/qrBackground';
 /** The last ones made: opening the QR again shows it at once. */
 const made = new Map<string, string>();
 const KEEP = 12;
+/** A photo that couldn't be read (no connection): asked again after this. */
+const RETRY_MS = 60_000;
 const making = new Map<string, Promise<string>>();
 
 const make = (key: string, photo: string | undefined, fallbackKey: string) => {
     let job = making.get(key);
     if (!job) {
-        job = makeQrBackground(photo, fallbackKey).then((background) => {
+        job = makeQrBackground(photo, fallbackKey).then(({ background, failed }) => {
             made.set(key, background);
+            if (failed) setTimeout(() => { if (made.get(key) === background) made.delete(key); }, RETRY_MS);
             if (made.size > KEEP) made.delete(made.keys().next().value!);
             return background;
         }).finally(() => making.delete(key));

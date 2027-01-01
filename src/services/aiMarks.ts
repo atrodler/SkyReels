@@ -1,5 +1,6 @@
 import type { Post } from '../types';
 import { loadPart } from '../utils/newVersion';
+import { fileUrl, originalOf, serverOf, type OriginalFile } from './originalFile';
 
 /**
  * Is a post's picture or video made with AI? Only what can be proved or what its author says (owner 2027-01-01): never a
@@ -16,7 +17,7 @@ export type AiSign = AiMark | { by: 'author'; tag: string };
 /** `claim`: a file says it is AI but nothing proves who wrote it. `marked` of `files`: how many carry the mark. */
 export type AiAnswer = { sign: AiSign | null; claim?: boolean; files?: number; marked?: number };
 
-export type AiFile = { did: string; cid: string; video: boolean };
+export type AiFile = OriginalFile & { video: boolean };
 
 // --- What the author says ---------------------------------------------------------
 
@@ -31,10 +32,9 @@ const WORDS_AGAINST = /\b(no|not|isn['’]t|never|without|anti|stop)[ -](an? |ma
 /** The post whose picture or video is on screen: a quote without its own shows the quoted one's. */
 const ownerOf = (post: Post): Post => (post.quotedPost && !post.quoterHasOwnMedia ? post.quotedPost : post);
 
-const FILE = /^https:\/\/(?:cdn\.bsky\.app\/img\/[^/]+\/plain|video\.bsky\.app\/watch)\/(did:[^/]+)\/([a-z0-9]{50,})/;
 const fileOf = (url: string | undefined, video: boolean): AiFile[] => {
-    const found = url && decodeURIComponent(url).match(FILE);
-    return found ? [{ did: found[1], cid: found[2], video }] : [];
+    const found = url ? originalOf(url) : null;
+    return found ? [{ ...found, video }] : [];
 };
 
 /** A post's own pictures or video as they were uploaded. None for words, a link's card or a GIF. */
@@ -65,29 +65,17 @@ export const authorTag = (shown: Post): AiSign | null => {
 /** The author keeps their posts on a server of their own: the app may only read Bluesky's. */
 export class OtherServerError extends Error {}
 
-const servers = new Map<string, Promise<string>>();
-const serverOf = (did: string): Promise<string> => {
-    let asked = servers.get(did);
-    if (!asked) {
-        asked = (async () => {
-            if (!did.startsWith('did:plc:')) throw new OtherServerError(did);
-            const res = await fetch(`https://plc.directory/${did}`, { signal: AbortSignal.timeout(10_000) });
-            if (!res.ok) throw new Error(`plc.directory ${res.status}`);
-            const { service } = await res.json() as { service?: { id: string; serviceEndpoint: string }[] };
-            const url = new URL(service?.find((s) => s.id.endsWith('#atproto_pds'))?.serviceEndpoint ?? '');
-            // index.html's security policy lets the app reach no other.
-            if (!url.hostname.endsWith('.bsky.network')) throw new OtherServerError(url.hostname);
-            return url.origin;
-        })();
-        servers.set(did, asked);
-        asked.catch((e) => { if (!(e instanceof OtherServerError)) servers.delete(did); });
-    }
-    return asked;
+const bskyServerOf = async (did: string): Promise<string> => {
+    if (!did.startsWith('did:plc:')) throw new OtherServerError(did);
+    const server = await serverOf(did);
+    // index.html's security policy lets the app read no other.
+    if (!new URL(server).hostname.endsWith('.bsky.network')) throw new OtherServerError(server);
+    return server;
 };
 
 const ask = async (file: AiFile, range?: [from: number, to: number]): Promise<Response> => {
-    const server = await serverOf(file.did);
-    const res = await fetch(`${server}/xrpc/com.atproto.sync.getBlob?did=${encodeURIComponent(file.did)}&cid=${file.cid}`, {
+    const server = await bskyServerOf(file.did);
+    const res = await fetch(fileUrl(server, file), {
         headers: range ? { Range: `bytes=${range[0]}-${range[1]}` } : undefined, signal: AbortSignal.timeout(range ? 15_000 : 90_000),
     });
     if (!res.ok) throw new Error(`getBlob ${res.status}`);
