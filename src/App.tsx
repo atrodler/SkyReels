@@ -317,7 +317,8 @@ const App: React.FC = () => {
         setOpenedList(list ?? null);
         setProfileSelectedPost(post); playOpenedPost(); scrollToPage(3, true);
     };
-    const handleSearchNavigate = (tab: 'EXPLORE' | 'FEEDS' | 'TRENDS' | 'PEOPLE') => { scrollToPage(1, true); setTimeout(() => setSearchActiveTab(tab), 400); };
+    /** The side menu's sections of Discover. A search, or a post open there, makes way (owner 2027-01-01). */
+    const handleSearchNavigate = (tab: 'EXPLORE' | 'FEEDS' | 'TRENDS' | 'PEOPLE') => { searchTabRef.current?.leaveSearch(); scrollToPage(1, true); setTimeout(() => setSearchActiveTab(tab), 400); };
 
     const scrollToPage = (index: number, immediate: boolean = false) => {
         if (mainScrollRef.current) {
@@ -454,7 +455,7 @@ const App: React.FC = () => {
     /** Discover on one of its tabs, or searching, wherever it is now. */
     const setDiscoverTab = (id: string) => {
         if (id === 'search') { setShouldFocusSearch(true); return; }
-        searchTabRef.current?.stopSearching();
+        searchTabRef.current?.leaveSearch();
         setSearchActiveTab(DISCOVER[id as keyof typeof DISCOVER]);
     };
     /** The small button of a page's row in the big screens' menu: the page goes to its other place. */
@@ -494,7 +495,8 @@ const App: React.FC = () => {
         switchToPage(page, true);
         if (id === 'search') { setShouldFocusSearch(true); return; }
         const tab = DISCOVER[id as keyof typeof DISCOVER];
-        if (samePage && tab === searchActiveTab) { handleDockSameTap(page); return; }
+        // While searching it is another place, also with a post found open (owner 2027-01-01).
+        if (samePage && tab === searchActiveTab && !searchTabRef.current?.isSearching()) { handleDockSameTap(page); return; }
         searchTabRef.current?.leaveSearch();
         setSearchActiveTab(tab);
     };
@@ -659,6 +661,7 @@ const App: React.FC = () => {
         discoverFeeds: () => {
             setIsLibraryDrawerOpen(false);
             setIsManageFeedsOpen(false);
+            searchTabRef.current?.leaveSearch();
             setSearchActiveTab('FEEDS'); // owner 2026-12-18: straight to Discover's Feeds tab
             pageColumns.show('discover');
         },

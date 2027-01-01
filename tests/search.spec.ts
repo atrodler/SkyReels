@@ -367,6 +367,68 @@ test('a search opens on what the tab was showing: posts, feeds, posts, people', 
   }
 });
 
+// Owner 2027-01-01: "si hay una búsqueda activa igual se debería ir a dónde le decimos".
+const PANES = { Explore: 0, Feeds: 1, Trends: 2, People: 3 };
+/** That section of Discover is on screen, with no search nor post over it. */
+const isOn = async (page: Page, name: keyof typeof PANES) => {
+  await expect(page.locator('[data-search-results]').filter({ visible: true })).toHaveCount(0);
+  await expect(page.locator('div.absolute.inset-0.bg-black.animate-slide-up').filter({ visible: true })).toHaveCount(0);
+  await expect.poll(() => page.locator('[data-pull-pane]:not([data-search-results])').evaluateAll((panes, at) => {
+    const all = panes.filter((p) => p.parentElement!.querySelector(':scope > [data-people-pane]'));
+    return all.length === 4 && Math.abs(all[at].getBoundingClientRect().left - all[at].parentElement!.getBoundingClientRect().left) < 1;
+  }, PANES[name])).toBe(true);
+};
+/** Results of a search made from the section on screen, or a post of them. */
+const search = async (page: Page, post: boolean) => {
+  await box(page).fill('mock');
+  await box(page).press('Enter');
+  await settled(page);
+  await page.locator('[data-search-filters]').getByRole('radio', { name: 'Posts' }).click();
+  const found = page.locator('[data-search-result="post"], [data-search-tile]').first();
+  await expect(found).toBeVisible();
+  if (!post) return;
+  await found.click();
+  await expect(page.locator('div.absolute.inset-0.bg-black.animate-slide-up')).toBeVisible();
+};
+
+for (const post of [false, true]) test(`the side menu leaves the search for the section chosen, also the one it was opened from${post ? ', with a post found open' : ''}`, async ({ page }) => {
+  page.setDefaultTimeout(9000);
+  await openSearch(page);
+  for (const [i, to] of (['Explore', 'Feeds', 'Feeds', 'People'] as const).entries()) {
+    if (i) await page.getByLabel('Search', { exact: true }).click();
+    await search(page, post);
+    await page.getByRole('button', { name: 'Open menu' }).first().click();
+    await page.locator('div[class*="w-[280px]"]').getByText(to, { exact: true }).click();
+    await isOn(page, to);
+    await page.waitForTimeout(700); // the menu slides away
+    await isOn(page, to);
+  }
+});
+
+for (const column of [false, true]) test(`big screens: a row of the menu, a key and a tab leave the search${column ? ' (Discover as a column)' : ''}, also with a post found open`, async ({ page }) => {
+  page.setDefaultTimeout(9000);
+  await page.setViewportSize({ width: 1800, height: 1000 });
+  await mockBluesky(page, { trueShapes: true });
+  await page.goto('/');
+  await expect(page.getByText('A portrait photo with a caption').first()).toBeVisible();
+  await page.waitForTimeout(1200);
+  const row = (id: string) => page.locator(`[data-side-row="${id}"]`);
+  if (column) { await row('explore').hover(); await page.locator('[data-side-move="explore"]').click(); } else await row('explore').click();
+  const go = {
+    row: (to: string) => row(to.toLowerCase()).click(),
+    key: async (to: string) => { await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur()); await page.keyboard.press('g'); await page.keyboard.press(to[0].toLowerCase()); },
+    tab: (to: string) => page.getByRole('tablist', { name: 'Discover' }).getByText(to, { exact: true }).click(),
+  };
+  const ways = [['row', 'Explore', true], ['row', 'Explore', false], ['row', 'Trends', true], ['key', 'Feeds', false], ['key', 'Feeds', true], ...(column ? [] : [['tab', 'People', false], ['tab', 'People', false]] as const)] as const;
+  for (const [how, to, post] of ways) {
+    if (column) await page.getByRole('button', { name: 'Search', exact: true }).filter({ visible: true }).last().click(); else await box(page).click();
+    // In a column a post found opens on the page, beside it.
+    await search(page, post && !column);
+    await go[how](to);
+    await isOn(page, to);
+  }
+});
+
 // Owner 2027-01-01: Feeds by relevance or top (likes), Users by relevance or followers.
 for (const width of [360, 412]) test(`found people go in order of followers and found feeds of likes, the filters still centred (${width} px)`, async ({ page }) => {
   page.setDefaultTimeout(9000);
