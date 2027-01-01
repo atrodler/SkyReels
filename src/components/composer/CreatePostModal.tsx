@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { Suspense, useState, useEffect, useRef } from 'react';
 import { useOpeningSlide } from '../../hooks/useOpeningSlide';
 import { useBackOverlay } from '../../hooks/useBackState';
 import { useKeyboardInset } from '../../hooks/useKeyboardInset';
@@ -10,6 +10,9 @@ import { LANGUAGES, languageName, readDeviceSettings } from '../../utils/deviceS
 import { readDrafts, saveDraft, deleteDraft, type Draft, type DraftPost } from '../../utils/drafts';
 import { lazyOnOpen } from '../../utils/lazyOnOpen';
 const EmojiDrawer = lazyOnOpen(() => import('../drawers/EmojiDrawer'));
+import { loadPart } from '../../utils/newVersion';
+import { isDesktop } from '../../utils/desktop';
+const CameraCapture = React.lazy(() => loadPart(() => import('../desktop/CameraCapture')));
 import { useSideMode } from '../../utils/sideMode';
 import { DropArea } from '../desktop/DropArea';
 import SideModeButton from '../shared/SideModeButton';
@@ -127,7 +130,7 @@ const draftDate = (t: number) => {
 /** A small chip over a picture (ALT, crop, remove). */
 const chip = 'h-7 rounded-full bg-black/65 backdrop-blur-md border border-white/15 text-white flex items-center justify-center';
 
-type PanelId = '' | 'interaction' | 'labels' | 'language' | 'drafts' | 'alt' | 'gif' | 'confirm';
+type PanelId = '' | 'interaction' | 'labels' | 'language' | 'drafts' | 'alt' | 'gif' | 'camera' | 'confirm';
 
 /** The header buttons' common shape: Post's pill (32 px tall, 14 px bold). */
 const HEADER_PILL = 'h-8 px-4 rounded-full text-[14px] font-bold flex items-center gap-1.5 whitespace-nowrap transition-all active:scale-95';
@@ -157,6 +160,7 @@ const CreatePostModal: React.FC<CreatePostModalProps> = ({ isOpen, onClose, curr
     const [confirmMounted, setConfirmMounted] = useState(false);
     const [confirmVisible, setConfirmVisible] = useState(false);
     const fileInputRef = useRef<HTMLInputElement>(null);
+    const cameraInputRef = useRef<HTMLInputElement>(null);
     const textareaRef = useRef<HTMLTextAreaElement>(null);
     const urlsRef = useRef<Set<string>>(new Set());
 
@@ -175,6 +179,7 @@ const CreatePostModal: React.FC<CreatePostModalProps> = ({ isOpen, onClose, curr
     useBackOverlay('createPostDrafts', isOpen && panel === 'drafts', panelSetter('drafts'));
     useBackOverlay('createPostAlt', isOpen && panel === 'alt', panelSetter('alt'));
     useBackOverlay('createPostGif', isOpen && panel === 'gif', panelSetter('gif'));
+    useBackOverlay('createPostCamera', isOpen && panel === 'camera', panelSetter('camera'));
     useBackOverlay('createPostCrop', isOpen && !!cropTarget, (open) => { if (!open) setCropTarget(''); });
 
     const user = currentUser || signedInUser();
@@ -336,6 +341,14 @@ const CreatePostModal: React.FC<CreatePostModalProps> = ({ isOpen, onClose, curr
             return { media: [...kept, ...picked.slice(0, room).map((f) => mediaOf(f))], gif: null };
         });
         setIsExpanded(true); // room for the media
+    };
+
+    /** The app's own camera, where Photo and Video change in place (owner 2027-01-01). A phone's page without https can't
+     *  use it: the phone's own camera then. */
+    const openCamera = () => {
+        (document.activeElement as HTMLElement | null)?.blur(); // the keyboard goes away
+        if (!isDesktop() && !navigator.mediaDevices?.getUserMedia) cameraInputRef.current?.click();
+        else setPanel('camera');
     };
 
     const removeMedia = (id: string) => updateCur((p) => {
@@ -738,11 +751,14 @@ const CreatePostModal: React.FC<CreatePostModalProps> = ({ isOpen, onClose, curr
                 </div>
 
                 <input type="file" ref={fileInputRef} className="hidden" multiple accept="image/*,video/*" onChange={handleFileSelect} data-composer-file />
+                <input type="file" ref={cameraInputRef} className="hidden" accept="image/*,video/*" capture="environment" onChange={(e) => { handleFileSelect(e); e.target.value = ''; }} />
 
                 {/* Tools: media, GIF, emoji · language, characters left. Always visible. */}
                 <div className="flex items-center gap-1 px-4 h-[50px] border-t border-white/10 flex-shrink-0">
                     <button onClick={() => fileInputRef.current?.click()} aria-label="Add pictures or a video" disabled={cur.media.length >= 4 || cur.media.some((m) => isVideo(m.file))}
                         className="w-9 h-9 rounded-xl flex items-center justify-center text-blue-400 hover:bg-blue-500/10 transition-colors disabled:opacity-40"><Icons.ImagePlay size={22} /></button>
+                    <button onClick={openCamera} aria-label="Take a photo or video" disabled={cur.media.length >= 4 || cur.media.some((m) => isVideo(m.file))} data-camera-button
+                        className="w-9 h-9 rounded-xl flex items-center justify-center text-blue-400 hover:bg-blue-500/10 transition-colors disabled:opacity-40"><Icons.Camera size={22} /></button>
                     <button onClick={() => setPanel('gif')} aria-label="GIF" disabled={cur.media.length > 0} data-gif-button
                         className="h-9 px-1.5 rounded-xl flex items-center justify-center hover:bg-emerald-500/10 transition-colors disabled:opacity-40">
                         <span className="text-[10.5px] font-black border-2 border-emerald-400 text-emerald-400 rounded-[5px] px-[3px] leading-[14px]">GIF</span>
@@ -751,10 +767,10 @@ const CreatePostModal: React.FC<CreatePostModalProps> = ({ isOpen, onClose, curr
                         className={`w-9 h-9 rounded-xl flex items-center justify-center transition-colors ${isEmojiDrawerOpen ? 'bg-yellow-500/20 text-yellow-300' : 'text-yellow-400 hover:bg-yellow-500/10'}`}><Icons.Smile size={22} /></button>
                     <span className="flex-1" />
                     <button onClick={() => { setLangSearch(''); setPanel('language'); }} aria-label="Post language" data-language-button
-                        className="h-7 px-2.5 rounded-full bg-white/[0.06] border border-white/10 text-[11px] font-bold text-zinc-300 flex items-center gap-1 whitespace-nowrap max-w-[130px]">
+                        className="min-w-0 h-7 px-2.5 rounded-full bg-white/[0.06] border border-white/10 text-[11px] font-bold text-zinc-300 flex items-center gap-1 whitespace-nowrap max-w-[130px]">
                         <Icons.Languages size={13} className="flex-shrink-0" /><span className="truncate">{languageName(langs[0])}{langs.length > 1 ? ` +${langs.length - 1}` : ''}</span>
                     </button>
-                    <span className="ml-2 flex items-center gap-1.5" data-char-count={remainingChars}>
+                    <span className="ml-2 flex flex-shrink-0 items-center gap-1.5" data-char-count={remainingChars}>
                         <span className="text-[12px] font-bold tabular-nums min-w-[22px] text-right" style={{ color: isOverLimit || isApproachingLimit ? ringColor : '#a1a1aa' }} data-char-number>{remainingChars}</span>
                         <svg width="24" height="24" viewBox="0 0 24 24" aria-label={`${remainingChars} characters left`}>
                             <circle cx="12" cy="12" r="9.5" fill="none" stroke="rgba(255,255,255,.15)" strokeWidth="2.5" />
@@ -927,6 +943,11 @@ const CreatePostModal: React.FC<CreatePostModalProps> = ({ isOpen, onClose, curr
                 </div>
             </SubDrawer>
 
+            {panel === 'camera' && (
+                <Suspense fallback={null}>
+                    <CameraCapture onClose={() => setPanel('')} onDone={(file) => { setPanel(''); handleFileSelect(file); }} />
+                </Suspense>
+            )}
             <SubDrawer id="gif" isOpen={panel === 'gif'} onClose={() => setPanel('')} label="Choose a GIF" height="78%">
                 {panel === 'gif' && <GifPicker onPick={pickGif} />}
             </SubDrawer>

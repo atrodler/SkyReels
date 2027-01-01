@@ -1304,6 +1304,20 @@ export const searchFeeds = async (term: string, limit: number = 20, cursor?: str
     } catch { return { items: [] }; }
 }
 
+/** The most liked feeds found for `term`. Bluesky's search has no such order: the best matches it gives (up to 300) are
+ *  put in order here. Throws. */
+export const searchTopFeeds = async (term: string): Promise<FeedCard[]> => {
+    const found = new Map<string, FeedCard>();
+    let cursor: string | undefined;
+    for (let page = 0; page < 3; page++) {
+        const res = await agent.app.bsky.unspecced.getPopularFeedGenerators({ limit: 100, cursor, query: term });
+        res.data.feeds.forEach((f) => found.set(f.uri, { ...mapFeedGenerator(f), icon: 'Hash', type: 'Search Result' }));
+        cursor = res.data.cursor;
+        if (!cursor || !res.data.feeds.length) break;
+    }
+    return [...found.values()].sort((a, b) => b.likeCount - a.likeCount);
+};
+
 /** Fetches the user's saved/pinned feed list. Requires two round-trips:
  *  (1) actor preferences to get saved feed URIs, (2) feed generator details
  *  to get display names and avatars. Returns [] if no feeds are saved.
@@ -1451,6 +1465,22 @@ export const getProfilesOf = async (dids: string[]): Promise<User[]> => {
         out.push(...res.data.profiles.map(mapProfileToUser));
     }
     return out;
+};
+
+/** The most followed people found for `term`. Bluesky's search has no such order and gives no counts: the best matches
+ *  (up to 200) are read with their numbers and put in order here. Throws. */
+export const searchTopUsers = async (term: string): Promise<User[]> => {
+    const dids = new Set<string>();
+    let cursor: string | undefined;
+    for (let page = 0; page < 2; page++) {
+        const res = await agent.searchActors({ term, limit: 100, cursor });
+        res.data.actors.forEach((a) => dids.add(a.did));
+        cursor = res.data.cursor;
+        if (!cursor || !res.data.actors.length) break;
+    }
+    const all = [...dids];
+    const pages = Array.from({ length: Math.ceil(all.length / 25) }, (_, i) => getProfilesOf(all.slice(i * 25, i * 25 + 25)));
+    return (await Promise.all(pages)).flat().sort((a, b) => b.followers - a.followers);
 };
 
 // -- NOTIFICATIONS --

@@ -52,6 +52,8 @@ test('typing shows suggestions; Enter shows the mixed results and saves the sear
 
   await box(page).press('Enter');
   const results = page.locator('[data-search-results]');
+  await settled(page);
+  await page.getByRole('radio', { name: 'All' }).click(); // searched from Explore: it opens on Posts
   await expect(results.locator('[data-search-result="user"]').first()).toBeVisible();
   await expect(results.locator('[data-search-result="feed"]').first()).toBeVisible();
   await expect(results.locator('[data-search-result="post"]').first()).toBeVisible();
@@ -61,14 +63,14 @@ test('typing shows suggestions; Enter shows the mixed results and saves the sear
   await expect(results.locator('[data-post-date]').first()).toHaveText(/^[A-Z][a-z]{2} \d{1,2}(, \d{4})? · \S+$/);
   expect(sorts).toEqual(['top']);
 
-  // Filters at the bottom; Top / Latest only in Posts (in All it would mix people and feeds).
+  // Filters at the bottom; an order in Posts, Users and Feeds (in All it would mix people and feeds).
   const filters = page.locator('[data-search-filters]');
   await expect(filters.locator('[data-search-sort]')).toHaveCount(0);
   await settled(page);
   await filters.getByRole('radio', { name: 'Users' }).click();
   await expect(results.locator('[data-search-result]').first()).toHaveAttribute('data-search-result', 'user');
   await expect(results.locator('[data-search-result="post"]')).toHaveCount(0);
-  await expect(filters.locator('[data-search-sort]')).toHaveCount(0);
+  await expect(filters.locator('[data-search-sort]')).toHaveText('Relevance');
   await filters.getByRole('radio', { name: 'Feeds' }).click();
   await expect(results.locator('[data-search-result="feed"]')).toHaveCount(1);
   await filters.getByRole('radio', { name: 'Posts' }).click();
@@ -279,6 +281,8 @@ test('swipes move between the filters; @handles are blue (not on grid tiles)', a
   await box(page).press('Enter');
   const filters = page.locator('[data-search-filters]');
   const chosen = () => filters.locator('[role="radio"][aria-checked="true"]');
+  await settled(page);
+  await filters.getByRole('radio', { name: 'All' }).click();
   await expect(chosen()).toHaveAttribute('aria-label', 'All');
   const width = page.viewportSize()!.width;
   await expect.poll(async () => { const b = (await filters.getByRole('radiogroup').boundingBox())!; return Math.abs(b.x + b.width / 2 - width / 2); }).toBeLessThanOrEqual(1);
@@ -344,4 +348,71 @@ test('Search in the menu opens the search itself, not Discover\'s tabs', async (
   await fromMenu();
   await expect(box(page)).toBeInViewport();
   await expect(box(page)).toBeFocused();
+});
+
+// Owner 2027-01-01: "los resultados tienen que mostrar directamente el tipo de item del tab que ya estaba viendo".
+test('a search opens on what the tab was showing: posts, feeds, posts, people', async ({ page }) => {
+  await openSearch(page);
+  const tabs = ['explore', 'feeds', 'trends', 'people'];
+  for (const [i, kind] of ['Posts', 'Feeds', 'Posts', 'Users'].entries()) {
+    if (i) {
+      await page.getByRole('button', { name: 'Close search' }).click();
+      await page.getByRole('button', { name: tabs[i], exact: true }).click();
+      await page.getByLabel('Search', { exact: true }).click();
+    }
+    await box(page).fill('cats');
+    await box(page).press('Enter');
+    await expect(page.getByRole('radio', { name: kind })).toHaveAttribute('aria-checked', 'true');
+    await settled(page);
+  }
+});
+
+// Owner 2027-01-01: Feeds by relevance or top (likes), Users by relevance or followers.
+for (const width of [360, 412]) test(`found people go in order of followers and found feeds of likes, the filters still centred (${width} px)`, async ({ page }) => {
+  page.setDefaultTimeout(9000);
+  await page.setViewportSize({ width, height: 800 });
+  await mockBluesky(page);
+  const people = [3, 900, 50].map((followersCount, i) => ({ ...BOB, did: `did:plc:${'abc'[i].repeat(24)}`, handle: `p${followersCount}.test`, displayName: `Has ${followersCount}`, followersCount }));
+  await page.route(/app\.bsky\.actor\.searchActors\?/, (r) => r.fulfill({ json: { actors: people.map(({ followersCount: _, ...p }) => p) } }));
+  await page.route(/app\.bsky\.actor\.getProfiles\?/, (r) => r.fulfill({ json: { profiles: people } }));
+  let fails = true;
+  await page.route(/app\.bsky\.unspecced\.getPopularFeedGenerators\?.*query=/, (r) => {
+    if (fails && r.request().url().includes('limit=100')) return r.fulfill({ status: 400, json: { error: 'InvalidRequest' } });
+    return r.fulfill({ json: { feeds: [7, 400, 30].map((likeCount) => ({ uri: `at://${BOB.did}/app.bsky.feed.generator/f${likeCount}`, cid: 'bafyreidfayvfuwqa7qlnopdjiqrxzs6blmoeu4rujcjtnci5beludirz2a', did: 'did:web:f.test', creator: BOB, displayName: `Liked ${likeCount}`, likeCount, indexedAt: '2026-01-01T00:00:00.000Z' })) } });
+  });
+  await page.goto('/');
+  await expect(page.getByText('A portrait photo with a caption').first()).toBeVisible();
+  await dock(page, 1).click();
+  await page.getByLabel('Search', { exact: true }).click();
+  await box(page).fill('cats');
+  await box(page).press('Enter');
+  await settled(page);
+  const results = page.locator('[data-search-results]');
+  const order = page.locator('[data-search-sort]');
+  const isCentred = async () => {
+    await page.waitForTimeout(400);
+    const pill = (await page.getByRole('radiogroup', { name: 'Show' }).boundingBox())!;
+    expect(Math.abs(pill.x + pill.width / 2 - width / 2)).toBeLessThan(2);
+    const b = (await order.boundingBox())!;
+    expect(b.x).toBeGreaterThanOrEqual(0);
+    expect(b.x + b.width).toBeLessThanOrEqual(pill.x);
+  };
+  await page.getByRole('radio', { name: 'Users' }).click();
+  await expect(results.getByText(/^Has \d+$/)).toHaveText(['Has 3', 'Has 900', 'Has 50']);
+  await expect(order).toHaveText('Relevance');
+  await order.click();
+  await expect(order).toHaveText('Followers');
+  await isCentred();
+  await expect(results.getByText(/^Has \d+$/)).toHaveText(['Has 900', 'Has 50', 'Has 3']);
+  // Each list has its own order. One that can't be read says so and can be asked again.
+  await page.getByRole('radio', { name: 'Feeds' }).click();
+  await expect(order).toHaveText('Relevance');
+  await expect(results.getByText(/^Liked \d+$/)).toHaveText(['Liked 7', 'Liked 400', 'Liked 30']);
+  await isCentred();
+  await order.click();
+  await expect(order).toHaveText('Top');
+  await expect(results.getByText(/Couldn.t load these results/)).toBeVisible();
+  fails = false;
+  await results.getByRole('button', { name: 'Try again' }).click();
+  await expect(results.getByText(/^Liked \d+$/)).toHaveText(['Liked 400', 'Liked 30', 'Liked 7']);
 });

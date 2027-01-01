@@ -73,7 +73,7 @@ const trimForSaving = (client: PersistedClient): PersistedClient => {
 // Lists that are only seen while open (a profile's posts, search results, comments, followers, a chat) leave
 // memory 30 min after they were last shown, not 24 h: a long session visits many of them. Opening one again
 // after that loads it as on a first visit.
-for (const key of ['authorFeed', 'searchUsers', 'searchPosts', 'searchFeeds', 'postComments', 'followers', 'following', 'chatMessages']) {
+for (const key of ['authorFeed', 'searchUsers', 'searchPosts', 'searchFeeds', 'searchTopUsers', 'searchTopFeeds', 'postComments', 'followers', 'following', 'chatMessages']) {
     queryClient.setQueryDefaults([key], { gcTime: 30 * 60 * 1000 });
 }
 // Two small queries per post seen (its social pill and its same-author thread): only for the post on screen, so
@@ -86,7 +86,7 @@ for (const key of ['selfThread', 'postSocial', 'likedByFollows']) {
  *  per person and only useful while open; saved, they grew with every post seen (real posts weigh ~8 kB each) and
  *  the whole cache is turned into text on every save, on the main thread, while posts slide. */
 const NOT_SAVED = new Set(['selfThread', 'postSocial', 'likedByFollows', 'identity', 'postComments', 'chatMessages', 'followers', 'following',
-    'suggestedPeoplePages', 'suggestedStarterPackPages', 'searchUsers', 'searchPosts', 'searchFeeds', 'hiddenPostsPreview']);
+    'suggestedPeoplePages', 'suggestedStarterPackPages', 'searchUsers', 'searchPosts', 'searchFeeds', 'searchTopUsers', 'searchTopFeeds', 'hiddenPostsPreview']);
 const shouldSaveQuery = (query: Query) => defaultShouldDehydrateQuery(query) && !query.meta?.ahead && !NOT_SAVED.has(String(query.queryKey[0]));
 
 // One saved cache per account (utils/queryCache.ts); the shared one of before and signed-out accounts' go.

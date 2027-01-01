@@ -55,6 +55,10 @@
     <!-- "Take picture" / "Record video": Capacitor asks the person first, with Android's own question. Photos and files need no
          permission: Android's own picker gives the app only what the person picks. -->
     <uses-permission android:name="android.permission.CAMERA" />
+    <!-- The app's own camera (the composer's camera button): a video with sound. Asked only when Video is chosen. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
     <!-- Share drawer: saving the QR image to Documents on Android 9 and older (@capacitor/filesystem). -->

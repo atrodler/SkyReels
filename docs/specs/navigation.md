@@ -135,7 +135,7 @@ The Android app shows the page inside Android's own web viewer (WebView), which 
 - **The screen's fastest mode** (90 / 120 Hz): `MainActivity.useFastestScreenMode()` asks for it; many phones give an app like this one 60.
 - **The APK is a release build** (signed with the test key): Android runs a debug one slower.
 - **To check on a phone:** Settings → About This App shows how many times a second the app is being drawn (`[data-drawing-speed]`).
-- **Camera:** `CAMERA` in the manifest makes Capacitor ask with Android's own question ("While using the app / Only this time / Don't allow") before "Take picture" or "Record video"; `<queries>` lets the app find the camera (without it the file picker opened instead). Photos and files need no permission: Android's own picker gives the app only what is picked, and has no question of its own.
+- **Camera:** `CAMERA` in the manifest makes Capacitor ask with Android's own question ("While using the app / Only this time / Don't allow") before "Take picture" or "Record video"; `<queries>` lets the app find the camera (without it the file picker opened instead). `RECORD_AUDIO` / `MODIFY_AUDIO_SETTINGS`: the microphone of the app's own camera (the composer's camera button), asked when Video is chosen. Photos and files need no permission: Android's own picker gives the app only what is picked, and has no question of its own.
 
 ## Text notices (owner 2026-12-13, design "N2", `docs/history/design/toasts/options-1.png`, smaller)
 

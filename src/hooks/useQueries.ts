@@ -18,6 +18,7 @@ import {
     deleteRepost,
     getSelfThread,
     getPostSocial, getLikedByFollows,
+    searchTopUsers, searchTopFeeds,
 } from '../services/atp';
 import { KEY_TIMELINE, KEY_AUTHOR_FEED, KEY_LIKED_POSTS } from './queryKeys';
 import { updatePostInCache } from '../utils/cacheUtils';
@@ -30,6 +31,8 @@ export const queryKeys = {
     profile: (handleOrDid: string) => ['profile', handleOrDid] as const,
     searchUsers: (term: string) => ['searchUsers', term] as const,
     searchPosts: (term: string) => ['searchPosts', term] as const,
+    topUsers: (term: string) => ['searchTopUsers', term] as const,
+    topFeeds: (term: string) => ['searchTopFeeds', term] as const,
     searchFeeds: (term: string) => ['searchFeeds', term] as const,
     postComments: (uri: string) => ['postComments', uri] as const,
     savedFeeds: () => ['savedFeeds'] as const,
@@ -287,6 +290,10 @@ export const useDeleteRepostMutation = () => {
 };
 
 // -- EXPLORE · PEOPLE --
+
+/** The search's Users by followers and Feeds by likes; asked only when that order is chosen. */
+export const useTopUsersQuery = (term: string, enabled: boolean) => useQuery({ queryKey: queryKeys.topUsers(term), queryFn: () => searchTopUsers(term), enabled });
+export const useTopFeedsQuery = (term: string, enabled: boolean) => useQuery({ queryKey: queryKeys.topFeeds(term), queryFn: () => searchTopFeeds(term), enabled });
 
 /** Accounts and starter packs Bluesky suggests (Explore's People section). Asked only while it is on screen. */
 export const useSuggestedPeopleQuery = (enabled: boolean) => useInfiniteQuery({

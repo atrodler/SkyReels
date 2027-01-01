@@ -2,7 +2,7 @@ import { Post, User, Feed } from '../../types';
 import type { TrendItem } from './TrendCards';
 import { getTrendCover, type TrendCover } from '../../services/trendCovers';
 import { getFeedInfo, getPopularFeeds, getTopicFeeds, getProfile, searchFeeds, searchPosts, searchUsers, agent, type FeedCard as FeedCardData } from '../../services/atp';
-import { SearchHistory, SearchSuggestions, SearchFilters, UserResult, FeedResult, PostResult, PostTile, loadPostsView, savePostsView, type PostsView, mixResults, rememberUser, type SearchFilter, type SearchSort, SEARCH_FILTERS } from './SearchResults';
+import { SearchHistory, SearchSuggestions, SearchFilters, UserResult, FeedResult, PostResult, PostTile, loadPostsView, savePostsView, type PostsView, mixResults, rememberUser, type SearchFilter, type SearchSort, type FoundSort, SEARCH_FILTERS } from './SearchResults';
 import { addSearchHistory, getSearchHistory } from '../../services/searchHistory';
 import { useHiddenPostUris, useModerationOpts } from '../../hooks/usePreferences';
 import { useSessionHides } from '../../utils/sessionHides';
@@ -21,7 +21,7 @@ import { TileBoxes, boxesAfter } from '../shared/TileBoxes';
 import { BackToTop } from '../desktop/BackToTop';
 import { Icons } from '../../constants';
 import { ExplorePeople } from './ExplorePeople';
-import { queryKeys } from '../../hooks/useQueries';
+import { queryKeys, useTopFeedsQuery, useTopUsersQuery } from '../../hooks/useQueries';
 import { useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import React, { useCallback, useContext, useEffect, useRef, useLayoutEffect, useState, forwardRef, useImperativeHandle, useMemo } from 'react';
 import { TrendsPane } from './TrendsPane';
@@ -64,6 +64,8 @@ export interface SearchTabHandle {
 type SubTab = 'EXPLORE' | 'FEEDS' | 'TRENDS' | 'PEOPLE';
 /** People: suggested accounts and starter packs (owner 2026-12-15, design X1). */
 const SUB_TABS: SubTab[] = ['EXPLORE', 'FEEDS', 'TRENDS', 'PEOPLE'];
+/** A search made from a tab opens on what that tab shows (owner 2027-01-01). */
+const TAB_FILTER: Record<SubTab, SearchFilter> = { EXPLORE: 'POSTS', FEEDS: 'FEEDS', TRENDS: 'POSTS', PEOPLE: 'USERS' };
 const SUB_TAB_TRANSITION = `translate ${TAB_SWIPE_SETTLE_MS}ms cubic-bezier(0.32, 0.72, 0, 1)`;
 
 interface SearchTabProps {
@@ -166,6 +168,8 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
     const [submittedQuery, setSubmittedQuery] = useState('');
     const [searchCategory, setSearchCategory] = useState<SearchFilter>('ALL');
     const [searchSort, setSearchSort] = useState<SearchSort>('top');
+    const [usersSort, setUsersSort] = useState<FoundSort>('relevance');
+    const [feedsSort, setFeedsSort] = useState<FoundSort>('relevance');
     const [postsView, setPostsView] = useState<PostsView>(loadPostsView);
 
     const [searchResults, setSearchResults] = useState<{ users: User[], feeds: FeedCardData[], posts: Post[] }>({ users: [], feeds: [], posts: [] });
@@ -226,6 +230,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
     const [exploreError, setExploreError] = useState<string | null>(null);
     const [feedsError, setFeedsError] = useState<string | null>(null);
 
+    const wasOnScreenRef = useRef(false);
     const inputRef = useRef<HTMLInputElement>(null);
 
     const exploreScrollRef = useRef<HTMLDivElement>(null);
@@ -412,7 +417,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
 
     const handleRefresh = async () => {
         if (isSearchMode && submittedQuery) {
-            await executeSearch(submittedQuery, searchSort);
+            await Promise.all([executeSearch(submittedQuery, searchSort), ranked?.refetch()]);
         } else if (activeTab === 'EXPLORE') {
             await fetchExploreContent();
         } else if (activeTab === 'FEEDS' && feedsTopic !== ALL_FEEDS_ID) {
@@ -541,6 +546,8 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
         finally { if (run === searchRunRef.current) setIsSearching(false); }
     }, [isAuthenticated]);
 
+    /** The search opened from a tab of this page. */
+    const startSearch = () => { setIsSearchMode(true); setSearchCategory(TAB_FILTER[activeTab]); };
     const closeSearch = () => {
         setSearchQuery('');
         setIsSearchMode(false);
@@ -642,12 +649,15 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
     // Before it is drawn: opened from the menu, Discover's tabs aren't seen first. A post open here makes way.
     React.useLayoutEffect(() => {
         if (shouldFocusSearch) {
+            // Opened from the menu: on what the tab shows if the page was already on screen; from elsewhere, everything.
+            if (!isSearchMode) setSearchCategory(wasOnScreenRef.current ? TAB_FILTER[activeTab] : 'ALL');
             setIsSearchMode(true);
             setSelectedSearchPost(null);
             setSelectedExploreIndex(null);
             onSearchFocusHandled?.();
         }
     }, [shouldFocusSearch, onSearchFocusHandled]);
+    useEffect(() => { wasOnScreenRef.current = !!isOnScreen; }, [isOnScreen]);
 
     // Scroll jump when Explore overlay opens — fires before browser paint
     React.useLayoutEffect(() => {
@@ -683,7 +693,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
             // A post open here (its hashtag was tapped) makes way for the results; back brings it back.
             setSelectedSearchPost(null);
             setSelectedExploreIndex(null);
-            if (externalSearchPosts) setSearchCategory('POSTS');
+            setSearchCategory(externalSearchPosts ? 'POSTS' : 'ALL');
             submitSearch(externalSearchQuery);
             onExternalSearchHandled?.();
         }
@@ -879,11 +889,13 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
         finally { setIsLoadingMore(prev => ({ ...prev, [type.toLowerCase()]: false })); }
     };
 
+    /** In order of followers / likes the list comes whole: no more pages. */
+    const isRanked = (searchCategory === 'USERS' && usersSort === 'top') || (searchCategory === 'FEEDS' && feedsSort === 'top');
     const searchMore = searchCategory === 'USERS' ? 'USERS' : searchCategory === 'FEEDS' ? 'FEEDS' : 'POSTS';
     const searchMoreKey = searchMore.toLowerCase() as 'users' | 'feeds' | 'posts';
     const isSearchShown = !!isOnScreen && isSearchMode && !!submittedQuery && searchQuery.trim() === submittedQuery;
     useFillPage(searchResultsRef, {
-        next: isSearchShown && !isSearching && !isLoadingMore[searchMoreKey] && searchCursors[searchMoreKey] ? [submittedQuery, searchSort, searchMore, searchCursors[searchMoreKey]].join('|') : undefined,
+        next: isSearchShown && !isRanked && !isSearching && !isLoadingMore[searchMoreKey] && searchCursors[searchMoreKey] ? [submittedQuery, searchSort, searchMore, searchCursors[searchMoreKey]].join('|') : undefined,
         count: searchResults[searchMoreKey].length,
         load: () => handleLoadMoreSearchResults(searchMore),
     });
@@ -900,7 +912,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
 
     const handleSearchResultsScroll = (e: React.UIEvent<HTMLDivElement>) => {
         const { scrollTop, scrollHeight, clientHeight } = e.currentTarget;
-        if (scrollHeight - scrollTop - clientHeight < 200) {
+        if (!isRanked && scrollHeight - scrollTop - clientHeight < 200) {
             if (searchCategory === 'USERS') handleLoadMoreSearchResults('USERS');
             else if (searchCategory === 'POSTS' || searchCategory === 'ALL') handleLoadMoreSearchResults('POSTS');
             else if (searchCategory === 'FEEDS') handleLoadMoreSearchResults('FEEDS');
@@ -912,13 +924,20 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
     // People the account's moderation leaves out of lists (blocks, a "hide" label), like Bluesky.
     const foundUsers = useMemo(() => searchResults.users.filter((u) => !isProfileFiltered(u, moderationOpts)), [searchResults.users, moderationOpts]);
     const showsGallery = searchCategory === 'POSTS' && postsView === 'grid';
+    const topUsers = useTopUsersQuery(submittedQuery, isSearchShown && searchCategory === 'USERS' && usersSort === 'top');
+    const topFeeds = useTopFeedsQuery(submittedQuery, isSearchShown && searchCategory === 'FEEDS' && feedsSort === 'top');
+    /** The list in order of followers / likes, when it is the one chosen. */
+    const ranked = searchCategory === 'USERS' && usersSort === 'top' ? topUsers : searchCategory === 'FEEDS' && feedsSort === 'top' ? topFeeds : null;
+    const isFinding = ranked ? ranked.isFetching : isSearching;
     const shownResults = useMemo(() => {
         const posts = foundPosts;
+        if (searchCategory === 'USERS' && usersSort === 'top') return (topUsers.data ?? []).filter((u) => !isProfileFiltered(u, moderationOpts)).map((user) => ({ kind: 'user' as const, user }));
+        if (searchCategory === 'FEEDS' && feedsSort === 'top') return (topFeeds.data ?? []).map((feed) => ({ kind: 'feed' as const, feed }));
         if (searchCategory === 'USERS') return foundUsers.map((user) => ({ kind: 'user' as const, user }));
         if (searchCategory === 'FEEDS') return searchResults.feeds.map((feed) => ({ kind: 'feed' as const, feed }));
         if (searchCategory === 'POSTS') return posts.map((post) => ({ kind: 'post' as const, post }));
         return mixResults(foundUsers, posts, searchResults.feeds);
-    }, [foundUsers, searchResults.feeds, foundPosts, searchCategory]);
+    }, [foundUsers, searchResults.feeds, foundPosts, searchCategory, usersSort, feedsSort, topUsers.data, topFeeds.data, moderationOpts]);
 
     const isGlowShown = activeTab === 'EXPLORE' && !isSearchMode;
 
@@ -952,7 +971,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                                 type="text"
                                 value={searchQuery}
                                 onChange={(e) => setSearchQuery(e.target.value)}
-                                onFocus={() => { if (!isSearchMode) setIsSearchMode(true); }}
+                                onFocus={() => { if (!isSearchMode) startSearch(); }}
                                 onKeyDown={(e) => { if (e.key === 'Enter' && searchQuery.trim()) submitSearch(searchQuery); }}
                                 enterKeyHint="search"
                                 aria-label="Search"
@@ -975,7 +994,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                                 ))}
                             </div>
                             <div className="w-[1px] h-4 bg-white/10 mx-1 flex-shrink-0" />
-                            <button aria-label="Search" onClick={() => setIsSearchMode(true)} className={`w-9 h-9 rounded-full flex items-center justify-center transition-colors flex-shrink-0 text-white/70 hover:text-white hover:bg-white/10`}>
+                            <button aria-label="Search" onClick={startSearch} className={`w-9 h-9 rounded-full flex items-center justify-center transition-colors flex-shrink-0 text-white/70 hover:text-white hover:bg-white/10`}>
                                 <Icons.Search size={18} />
                             </button>
                         </>
@@ -1019,13 +1038,21 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                                 : r.kind === 'feed'
                                     ? <FeedResult key={`f:${r.feed.uri}`} feed={r.feed} saved={!!isFeedSaved(r.feed.uri)} onOpen={() => onFeedClick?.(r.feed)} onInfo={onFeedInfo} onToggleSave={onToggleSave} />
                                     : <PostResult key={`p:${r.post.uri}`} post={r.post} blurred={!!r.post.contentWarning} onOpen={() => openSearchPost(r.post)} {...searchLinks} />)}
-                            {isSearching && shownResults.length === 0 && !showsGallery && <div className="flex justify-center py-10"><Icons.Loader2 className="animate-spin text-blue-500" size={24} /></div>}
-                            {!isSearching && shownResults.length === 0 && <div className="pt-16 text-center text-[13px] text-gray-500">No {searchCategory === 'ALL' ? 'results' : searchCategory.toLowerCase()} for “{submittedQuery}”.</div>}
+                            {isFinding && shownResults.length === 0 && !showsGallery && <div className="flex justify-center py-10"><Icons.Loader2 className="animate-spin text-blue-500" size={24} /></div>}
+                            {ranked?.isError && shownResults.length === 0 && !isFinding && (
+                                <div className="pt-16 flex flex-col items-center gap-3 text-[13px] text-gray-500">
+                                    Couldn’t load these results.
+                                    <button onClick={() => ranked.refetch()} className="h-9 px-4 rounded-full bg-white/10 border border-white/15 text-white text-[12.5px] font-bold">Try again</button>
+                                </div>
+                            )}
+                            {!isFinding && !ranked?.isError && shownResults.length === 0 && <div className="pt-16 text-center text-[13px] text-gray-500">No {searchCategory === 'ALL' ? 'results' : searchCategory.toLowerCase()} for “{submittedQuery}”.</div>}
                             {(isLoadingMore.posts || isLoadingMore.users || isLoadingMore.feeds) && !showsGallery && <div className="py-4 flex justify-center"><Icons.Loader2 className="animate-spin text-gray-500" size={16} /></div>}
                         </div>
                         {/* A soft shade rising from the dock, so the filters stand out over the results (owner 2026-12-09). */}
                         <div data-search-shade aria-hidden="true" className="absolute inset-x-0 bottom-0 h-24 z-20 pointer-events-none bg-gradient-to-t from-black/80 via-black/40 to-transparent" />
-                        <SearchFilters filter={searchCategory} onFilter={(f) => { setSearchCategory(f); searchResultsRef.current?.scrollTo({ top: 0 }); }} sort={searchSort} onSort={changeSort} view={postsView} onView={(v) => { setPostsView(v); savePostsView(v); }} />
+                        <SearchFilters filter={searchCategory} onFilter={(f) => { setSearchCategory(f); searchResultsRef.current?.scrollTo({ top: 0 }); }} sort={searchSort} onSort={changeSort}
+                            foundSort={searchCategory === 'FEEDS' ? feedsSort : usersSort} onFoundSort={(s) => { (searchCategory === 'FEEDS' ? setFeedsSort : setUsersSort)(s); searchResultsRef.current?.scrollTo({ top: 0 }); }}
+                            view={postsView} onView={(v) => { setPostsView(v); savePostsView(v); }} />
                         </div>
                     )}
                 </div>

@@ -311,6 +311,7 @@ test('the composer takes a picture and records a video with the computer\'s came
   await expect(activePost(page)).toBeVisible();
   await row(page, 'new').click();
   await page.locator('[data-start-record]').click();
+  await expect(camera.getByRole('radio', { name: 'Video' })).toHaveAttribute('aria-checked', 'true');
   await camera.getByRole('button', { name: 'Start recording' }).click();
   await page.waitForTimeout(1500);
   await camera.getByRole('button', { name: 'Stop recording' }).click();
@@ -603,6 +604,9 @@ test('Discover: tabs with names and the search field always there', async ({ pag
   await field.click();
   await field.fill('photo');
   await field.press('Enter');
+  // Searched from People: people, and the filters go to the rest.
+  await expect(page.getByRole('radio', { name: 'Users' })).toHaveAttribute('aria-checked', 'true');
+  await page.getByRole('radio', { name: 'Feeds' }).click();
   await expect(page.locator('[data-search-results]').getByText('Mock Photos')).toBeVisible();
   // A tab leaves the search.
   await page.getByRole('tab', { name: 'Explore' }).click();

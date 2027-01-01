@@ -545,3 +545,56 @@ test('the emoji drawer has no gap under its header, whatever the size of the let
     await expect.poll(async () => { const px = await overlap(); return px > 0 && px < 3; }, size).toBe(true);
   }
 });
+
+// Owner 2027-01-01: a camera button beside the media one, where photo and video change in place.
+test('the composer\'s camera button: photo and video in the same camera, both sides, back closes only the camera', async ({ page }) => {
+  await page.addInitScript(() => {
+    const w = window as any;
+    w.asked = [];
+    const camera = (id: string) => ({ deviceId: id, groupId: '', kind: 'videoinput', label: '', toJSON: () => ({}) });
+    Object.defineProperty(navigator, 'mediaDevices', { value: {
+      getUserMedia: async (c: MediaStreamConstraints) => {
+        w.asked.push(c.video ? (c.video as any).facingMode.ideal : 'microphone');
+        if (!c.video) return new AudioContext().createMediaStreamDestination().stream;
+        const el = document.createElement('canvas');
+        el.width = 360; el.height = 640;
+        const ctx = el.getContext('2d')!;
+        setInterval(() => { ctx.fillStyle = `hsl(${Date.now() / 20 % 360} 70% 50%)`; ctx.fillRect(0, 0, 360, 640); }, 50);
+        return el.captureStream(20);
+      },
+      enumerateDevices: async () => [camera('a'), camera('b')],
+    } });
+  });
+  await openStart(page);
+  await page.locator('[data-start-skip]').click();
+  const button = page.locator('[data-camera-button]');
+  const media = (await page.getByRole('button', { name: 'Add pictures or a video' }).boundingBox())!;
+  expect((await button.boundingBox())!.x - (media.x + media.width)).toBeLessThan(8);
+  const camera = page.locator('[data-camera]');
+  await button.click();
+  await expect(camera.getByRole('radio', { name: 'Photo' })).toHaveAttribute('aria-checked', 'true');
+  await page.evaluate(() => { const w = window as any; if (w.__skyBack) w.__skyBack(); else history.back(); });
+  await expect(camera).toHaveCount(0);
+  await expect(composer(page)).toBeVisible();
+  // A picture, with the other side.
+  await button.click();
+  await camera.getByRole('button', { name: 'Switch camera' }).click();
+  await camera.getByRole('button', { name: 'Shoot' }).click();
+  await camera.getByRole('button', { name: 'Use picture' }).click();
+  await expect(composer(page).locator('img[src^="blob:"]')).toBeVisible();
+  await expect(camera).toHaveCount(0);
+  // To Video in place: only the microphone is asked, the picture goes on.
+  await button.click();
+  await expect(camera.getByRole('button', { name: 'Shoot' })).toBeEnabled();
+  const before = await page.evaluate(() => (window as any).asked.length);
+  await camera.getByRole('radio', { name: 'Video' }).click();
+  await camera.getByRole('button', { name: 'Start recording' }).click();
+  expect(await page.evaluate((n) => (window as any).asked.slice(n), before)).toEqual(['microphone']);
+  await expect(camera.getByRole('radio', { name: 'Photo' })).toBeDisabled();
+  await page.waitForTimeout(1500);
+  await camera.getByRole('button', { name: 'Stop recording' }).click();
+  await camera.getByRole('button', { name: 'Use video' }).click();
+  await expect(composer(page).locator('video')).toBeVisible();
+  // One video per post: no more media.
+  await expect(button).toBeDisabled();
+});

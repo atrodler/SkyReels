@@ -24,6 +24,8 @@ import { accountLocal } from '../../utils/accountStorage';
 
 export type SearchFilter = 'ALL' | 'USERS' | 'POSTS' | 'FEEDS';
 export type SearchSort = 'top' | 'latest';
+/** Users and Feeds: as Bluesky finds them, or the most followed / most liked first (owner 2027-01-01). */
+export type FoundSort = 'relevance' | 'top';
 /** How Posts shows: cards, or the 3-column gallery grid (owner 2026-12-09, round 5 "V1"). Remembered. */
 export type PostsView = 'cards' | 'grid';
 const VIEW_KEY = 'SKYREELS_SEARCH_POSTS_VIEW';
@@ -365,7 +367,8 @@ export const mixResults = (users: User[], posts: Post[], feeds: FeedCard[]): Sea
 /**
  * The filters at the bottom, always centred, in the style of Explore's topic bar (owner 2026-12-09):
  * icons, the chosen one white with its name, which opens and closes smoothly as the choice moves.
- * Top / Latest on their left and the list / grid switch on their right, in Posts only (in All the order
+ * On their left the order: Top / Latest in Posts, Relevance / Followers in Users, Relevance / Top (likes) in Feeds.
+ * The list / grid switch on their right, in Posts only (in All the order
  * would mix people and feeds, owner 2026-12-09); swipes move between the filters too.
  */
 export const SEARCH_FILTERS = [
@@ -376,15 +379,23 @@ export const SEARCH_FILTERS = [
 ] as const;
 const glass = 'pointer-events-auto h-[42px] rounded-full bg-black/50 backdrop-blur-xl border border-white/10 shadow-[0_8px_30px_rgba(0,0,0,0.45)] flex items-center flex-shrink-0';
 const EASE = 'cubic-bezier(0.32,0.72,0,1)';
+const foundSortName = (filter: SearchFilter, sort: FoundSort) => (sort === 'relevance' ? 'Relevance' : filter === 'USERS' ? 'Followers' : 'Top');
 export const SearchFilters: React.FC<{
-    filter: SearchFilter; onFilter: (f: SearchFilter) => void; sort: SearchSort; onSort: (s: SearchSort) => void; view: PostsView; onView: (v: PostsView) => void;
-}> = ({ filter, onFilter, sort, onSort, view, onView }) => (
+    filter: SearchFilter; onFilter: (f: SearchFilter) => void; sort: SearchSort; onSort: (s: SearchSort) => void; foundSort: FoundSort; onFoundSort: (s: FoundSort) => void; view: PostsView; onView: (v: PostsView) => void;
+}> = ({ filter, onFilter, sort, onSort, foundSort, onFoundSort, view, onView }) => (
     <div data-search-filters className="absolute bottom-3 inset-x-0 px-2 grid grid-cols-[1fr_auto_1fr] items-center gap-1.5 z-30 pointer-events-none">
         <div className="flex justify-end min-w-0">
             {filter === 'POSTS' && (
                 <button data-search-sort aria-label={`Order: ${sort === 'top' ? 'Top' : 'Latest'}`} onClick={() => onSort(sort === 'top' ? 'latest' : 'top')}
                     className={`${glass} px-3 gap-1 text-[12px] font-bold text-gray-200 active:scale-95`}>
                     <Icons.ArrowDownUp size={13} strokeWidth={2.25} />{sort === 'top' ? 'Top' : 'Latest'}
+                </button>
+            )}
+            {(filter === 'USERS' || filter === 'FEEDS') && (
+                // Longer words than Top / Latest: on a narrow phone they go without the arrows, so the filters stay centred.
+                <button data-search-sort aria-label={`Order: ${foundSortName(filter, foundSort)}`} onClick={() => onFoundSort(foundSort === 'top' ? 'relevance' : 'top')}
+                    className={`${glass} px-2 min-[430px]:px-3 gap-1 text-[11px] min-[430px]:text-[12px] font-bold text-gray-200 active:scale-95`}>
+                    <Icons.ArrowDownUp size={13} strokeWidth={2.25} className="hidden min-[430px]:block" />{foundSortName(filter, foundSort)}
                 </button>
             )}
         </div>
