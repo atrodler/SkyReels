@@ -705,28 +705,35 @@ test('big screens: the categories stay at the left, what they hold at the right;
   await page.locator('[data-sidebar]').getByRole('button', { name: 'Settings' }).click();
   await page.waitForTimeout(600);
   const left = page.locator('[data-settings-categories]'), right = page.locator('[data-settings-page]');
-  const title = right.getByRole('heading', { level: 2 });
+  // The window's only name (owner 2027-01-01): "Settings", or the page's inside a category, with its back arrow at the left.
+  const dialog = page.getByRole('dialog', { name: 'Settings' });
+  const title = dialog.getByRole('heading', { level: 2 }), back = dialog.getByRole('button', { name: /^Back to / });
   const current = left.locator('[aria-current="page"]');
-  // The category is marked at the left and not named again at the right; a page inside it is.
+  // The category is marked at the left and not named again; a page inside it is, in the header.
   await expect(right).toHaveAttribute('aria-label', 'Account');
   await expect(current).toContainText('Account');
-  await expect(title).toHaveCount(0);
+  await expect(title).toHaveText('Settings');
+  await expect(back).toHaveCount(0);
   await expect(left.getByRole('button', { name: 'Log Out' })).toBeInViewport({ ratio: 1 });
   await left.getByRole('button', { name: /^Moderation/ }).click();
   await expect(right).toHaveAttribute('aria-label', 'Moderation');
   await expect(current).toContainText('Moderation');
   await right.getByRole('button', { name: /^Muted Words/ }).click();
   await expect(title).toHaveText('Muted Words & Tags');
+  const xOf = async (l: ReturnType<Page['locator']>) => (await l.boundingBox())!;
+  const side = await xOf(dialog.locator('[data-side-mode]')), arrow = await xOf(back), name = await xOf(title);
+  expect(arrow.x).toBeGreaterThan(side.x + side.width);
+  expect(name.x).toBeGreaterThan(arrow.x + arrow.width);
   await expect(current).toContainText('Moderation');
   await page.goBack();
   await expect(right).toHaveAttribute('aria-label', 'Moderation');
-  await expect(title).toHaveCount(0);
+  await expect(title).toHaveText('Settings');
   // Searching from any page: what is found takes the right side.
   await left.getByRole('button', { name: /^About This App/ }).click();
   await expect(right).toHaveAttribute('aria-label', 'About This App');
   await left.getByPlaceholder('Search preferences...').fill('autoplay');
   await expect(right.getByRole('button', { name: /^Autoplay Videos/ })).toBeVisible();
-  await expect(title).toHaveText('Found');
+  await expect(title).toHaveText('Settings');
   await left.getByRole('button', { name: /^Feeds/ }).click();
   await expect(right).toHaveAttribute('aria-label', 'Feeds');
   await expect(left.getByPlaceholder('Search preferences...')).toHaveValue('');
@@ -770,4 +777,36 @@ test('big screens: Edit Profile opens over Settings, which is there again after 
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/priv.png` });
   await page.keyboard.press('Escape');
   await expect(windows).toHaveCount(0);
+});
+
+// Owner 2027-01-01: the floating window's header is as low as My feeds', and every small title is the blue icon with capitals.
+test('Settings\' header is as low as My feeds\' on a big screen; every title looks the same and none repeats the header', async ({ page }) => {
+  await openApp(page);
+  await openSettings(page);
+  for (const name of ['Account', 'Feeds', 'Display', 'Notifications', 'Privacy', 'Moderation']) {
+    await category(page, name);
+    const pages = await settings(page).locator('[data-settings-page] [data-setting] > button:not([aria-pressed]):not([aria-expanded])').evaluateAll((all) => all.map((b) => b.parentElement!.getAttribute('data-setting')!));
+    for (const id of ['', ...pages.filter((id) => !['exportData', 'manageFeeds', 'subscriptionsWeb'].includes(id))]) {
+      if (id) await page.locator(`[data-settings-page] [data-setting="${id}"] > button`).first().click();
+      const dialog = page.locator('[data-side-sheet]:has([data-settings-page])');
+      const header = (await dialog.getByRole('heading', { level: 2 }).innerText()).toLowerCase();
+      if (id && header === name.toLowerCase()) continue; // not a page
+      const titles = await dialog.locator('[data-settings-page] h3').evaluateAll((all) => all.map((h) => [h.textContent!.toLowerCase(), !!h.closest('[data-settings-title]')?.querySelector('svg')] as const));
+      for (const [title, styled] of titles) { expect(styled, `${id} ${title}`).toBe(true); expect(title).not.toBe(header); }
+      if (id) await page.goBack();
+    }
+  }
+  await settings(page).getByRole('button', { name: 'Close', exact: true }).click();
+  await page.setViewportSize({ width: 1536, height: 860 });
+  const line = async (sheet: ReturnType<Page['locator']>) => {
+    await page.waitForTimeout(600);
+    const box = (await sheet.boundingBox())!, x = (await sheet.getByRole('button', { name: 'Close', exact: true }).boundingBox())!;
+    return x.y + x.height / 2 - box.y;
+  };
+  await page.locator('[data-sidebar]').getByRole('button', { name: 'My feeds' }).click();
+  const feeds = await line(page.locator('[data-my-feeds]'));
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(500);
+  await page.locator('[data-sidebar]').getByRole('button', { name: 'Settings' }).click();
+  expect(Math.abs(await line(page.locator('[data-side-sheet]:has([data-settings-page])')) - feeds)).toBeLessThan(1.5);
 });

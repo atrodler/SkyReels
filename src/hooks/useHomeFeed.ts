@@ -64,7 +64,7 @@ export function useHomeFeed({ isAuthenticated, isAuthChecking, hideTextOnly }: {
     // When FOR_YOU but no URI yet (app just loaded), also use undefined so we don't
     // accidentally hit the same cache as Following — handled by enabled flag below.
     const timelineQueryUri = activeFeedType === 'FOLLOWING' ? undefined : (activeFeedUri || undefined);
-    const { data: timelineData, fetchNextPage, hasNextPage, isFetchingNextPage, isFetching, isError, refetch } = useTimelineQuery(
+    const { data: timelineData, fetchNextPage, hasNextPage, isFetchingNextPage, isFetching, isPaused: isOffline, isError, refetch } = useTimelineQuery(
         timelineQueryUri,
         // Disable the query when FOR_YOU but no URI is known yet — wait until
         // savedFeeds loads and sets the initial feed URI.
@@ -107,6 +107,12 @@ export function useHomeFeed({ isAuthenticated, isAuthChecking, hideTextOnly }: {
     }, [timelineData, hiddenPostIds, hiddenPostUris, isSessionHidden, activeFeedType, followingSort, hideTextOnly, moderationOpts, homeFeedPrefs]);
     const isLoadingFeed = isFetching && currentFeedPosts.length === 0;
     const isFetchingMore = isFetchingNextPage && currentFeedPosts.length > 0;
+    // The feed answered and there is really nothing (owner 2027-01-01: "This feed is empty", as in Bluesky's app). Never while
+    // it loads, after a failure, with no connection or before the account is ready; nor while there are pages left to look in.
+    const pagesRead = timelineData?.pages.length ?? 0;
+    const isDone = isAuthenticated && pagesRead > 0 && !isFetching && !isOffline && !isError && (!hasNextPage || pagesRead >= MAX_EMPTY_PAGES);
+    /** 'feed': it sent no posts. 'mine': it did, and my own settings hide them all. */
+    const emptyBecause = !isDone || currentFeedPosts.length > 0 ? null : timelineData!.pages.some((p) => p.posts.length > 0) ? 'mine' : 'feed';
     const feedError = isError ? "Failed to load feed. Tap here to retry." : null;
 
     const { data: savedFeedsData } = useSavedFeedsQuery(isAuthenticated);
@@ -200,10 +206,9 @@ export function useHomeFeed({ isAuthenticated, isAuthChecking, hideTextOnly }: {
 
     // Nothing of what has come can be shown (a page of text-only posts, hidden by default): the next one is asked for, a few
     // times. Following stayed black (owner 2026-12-31).
-    const emptyPages = timelineData?.pages.length ?? 0;
     useEffect(() => {
-        if (emptyPages > 0 && emptyPages < MAX_EMPTY_PAGES && currentFeedPosts.length === 0 && hasNextPage && !isFetching && !isError) fetchNextPage();
-    }, [emptyPages, currentFeedPosts.length, hasNextPage, isFetching, isError, fetchNextPage]);
+        if (pagesRead > 0 && pagesRead < MAX_EMPTY_PAGES && currentFeedPosts.length === 0 && hasNextPage && !isFetching && !isError) fetchNextPage();
+    }, [pagesRead, currentFeedPosts.length, hasNextPage, isFetching, isError, fetchNextPage]);
 
     // After a reload in the background: go back to the post the user was looking at.
     useEffect(() => {
@@ -354,7 +359,7 @@ export function useHomeFeed({ isAuthenticated, isAuthChecking, hideTextOnly }: {
         activeFeedItemIndex, setActiveFeedItemIndex, lastForYouUriRef, doSwitchFeed,
         feeds, setFeeds, areFeedsLoaded: !!savedFeedsData, followingSort, setFollowingSort,
         handleToggleSaveFeed, handleTogglePinFeed, handleSaveFeedLayout,
-        currentFeedPosts, isLoadingFeed, isFetchingMore, feedError, fetchNextPage,
+        currentFeedPosts, isLoadingFeed, isFetchingMore, feedError, emptyBecause, fetchNextPage,
         initializeRealData, setHiddenPostIds,
         feedContainerRef, infiniteSentinelRef, pullToRefresh,
     };

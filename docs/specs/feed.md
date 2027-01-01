@@ -41,6 +41,7 @@ grid use the thumbnail. Full-size viewers (zoom, lightbox) keep the original.
 
 - *New posts going in above.* The browser's scroll-snap went after the post it was on and stopped anywhere. Now, each time the list changes, the app decides where it stays: at the top, on what is new; further down, on the same post (or the same place, if that post is gone). It holds that place for two frames with the snap off. More posts at the end move nothing. Another feed of the pill opens where it was left once its list is drawn; if nothing was loaded, at its top.
 - *A page with nothing to show* (all text-only posts, hidden by default): the list stayed empty and the next page was never asked for. Now it goes on, up to `MAX_EMPTY_PAGES` pages.
+- **"This feed is empty"** (owner 2027-01-01, as in Bluesky's app; `emptyBecause` in `useHomeFeed.ts`, `[data-feed-empty]` in `HomeFeed.tsx`): only when the feed answered, sent no posts and has no more pages. Never while it loads, with no connection or when it failed (that keeps its own "Failed to load feed"). If it did send posts but my settings hide them all (text-only, filters, muted…) it says "Nothing to show here. Its posts are hidden by your settings". Pulling down asks again.
 
 ## Feed post edges
 

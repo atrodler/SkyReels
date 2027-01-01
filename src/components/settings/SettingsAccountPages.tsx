@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Icons } from '../../constants';
-import { Section, Note, SettingRow } from './SettingsParts';
+import { Section, SectionTitle, Note, SettingRow } from './SettingsParts';
 import { Empty, SmallButton, ListRow, TextInput, PrimaryButton, type Toast } from './SettingsPages';
 import { preferenceKeys, useSettingQuery } from '../../hooks/usePreferences';
 import { fetchAccountStatus, requestEmailConfirmation, confirmEmail, type AccountStatus } from '../../services/preferences';
@@ -33,9 +33,10 @@ const useRun = (toast: Toast) => {
     return { busy, run };
 };
 
-const Field: React.FC<{ label: string; children: React.ReactNode }> = ({ label, children }) => (
+/** `icon`: its name is a title like the others; without it (a code sent to an address) a plain line. */
+const Field: React.FC<{ label: string; icon?: string; children: React.ReactNode }> = ({ label, icon, children }) => (
     <label className="flex flex-col gap-1 no-drag">
-        <span className="px-1 text-[10.5px] font-bold text-gray-400">{label}</span>
+        {icon ? <SectionTitle as="span" title={label} icon={icon} className="px-2 pt-[3px]" /> : <span className="px-2 text-[10.5px] font-bold text-gray-400">{label}</span>}
         <div className="flex gap-2">{children}</div>
     </label>
 );
@@ -87,8 +88,8 @@ export const HandlePage: React.FC<{ toast: Toast }> = ({ toast }) => {
                 ))}
             </div>
             {mode === 'server' ? (
-                <Field label="New handle">
-                    <div className="flex-1 flex items-center bg-white/5 border border-white/5 rounded-xl pr-3.5">
+                <Field label="New handle" icon="Pencil">
+                    <div className="flex-1 min-w-0 flex items-center bg-white/5 border border-white/5 rounded-xl pr-3.5">
                         <input value={name} onChange={e => setName(e.target.value)} placeholder="yourname" aria-label="New handle" autoCapitalize="none" autoCorrect="off" spellCheck={false}
                             className="flex-1 min-w-0 bg-transparent text-[13px] font-medium text-white placeholder-gray-600 px-3.5 py-2.5 outline-none" />
                         <span className="text-[12px] text-gray-500">{suffix}</span>
@@ -97,7 +98,7 @@ export const HandlePage: React.FC<{ toast: Toast }> = ({ toast }) => {
                 </Field>
             ) : (
                 <>
-                    <Field label="Your domain">
+                    <Field label="Your domain" icon="Globe">
                         <TextInput value={domain} onChange={e => setDomain(e.target.value)} placeholder="example.com" aria-label="Your domain" autoCapitalize="none" autoCorrect="off" spellCheck={false} />
                         <PrimaryButton onClick={change} disabled={!ready || busy}>Verify</PrimaryButton>
                     </Field>
@@ -143,7 +144,7 @@ export const EmailPage: React.FC<{ toast: Toast; canChange: boolean }> = ({ toas
 
     return (
         <>
-            <Section title="Your email" icon="Mail">
+            <Section title="Current email" icon="Mail">
                 <ListRow title={isLoading ? '…' : status?.email ?? 'No email'} subtitle={status ? (status.emailConfirmed ? 'Confirmed' : 'Not confirmed yet') : undefined} isLast round={false}>
                     {status && !status.emailConfirmed && step === 'idle' && <SmallButton onClick={sendConfirmation} disabled={busy}>Confirm</SmallButton>}
                     {status?.emailConfirmed && <Icons.BadgeCheck size={16} className="text-green-400" aria-label="Confirmed" />}
@@ -157,7 +158,7 @@ export const EmailPage: React.FC<{ toast: Toast; canChange: boolean }> = ({ toas
             )}
             {canChange ? (
                 <>
-                    <Field label="New email">
+                    <Field label="New email" icon="Pencil">
                         <TextInput value={newEmail} onChange={e => setNewEmail(e.target.value)} type="email" placeholder="you@example.com" aria-label="New email" disabled={step === 'changeCode'} />
                         {step !== 'changeCode' && <PrimaryButton onClick={startChange} disabled={!validEmail || busy}>Change</PrimaryButton>}
                     </Field>
@@ -169,7 +170,7 @@ export const EmailPage: React.FC<{ toast: Toast; canChange: boolean }> = ({ toas
                     )}
                 </>
             ) : (
-                <Section title="Change" icon="Mail">
+                <Section>
                     <SettingRow item={{ id: 'changeEmail', label: 'Change Email', icon: 'Mail', kind: 'page', elsewhere: BSKY_ACCOUNT }} isLast expanded={false} onExpand={() => {}} />
                 </Section>
             )}
@@ -197,16 +198,16 @@ export const PasswordPage: React.FC<{ toast: Toast }> = ({ toast }) => {
 
     return (
         <>
-            <Field label="Email of your account">
+            <Field label="Email of your account" icon="Mail">
                 <TextInput value={email || status?.email || ''} onChange={e => setEmail(e.target.value)} type="email" placeholder="you@example.com" aria-label="Email of your account" disabled={sent} />
                 {!sent && <PrimaryButton onClick={send} disabled={!/^[^\s@]+@[^\s@]+$/.test(address) || busy}>Send code</PrimaryButton>}
             </Field>
             {sent && (
                 <>
-                    <Field label="Code from the email">
+                    <Field label="Code from the email" icon="Mail">
                         <TextInput value={code} onChange={e => setCode(e.target.value)} placeholder="XXXXX-XXXXX" aria-label="Code from the email" autoCapitalize="characters" />
                     </Field>
-                    <Field label="New password">
+                    <Field label="New password" icon="Lock">
                         <TextInput value={password} onChange={e => setPassword(e.target.value)} type="password" placeholder="At least 8 characters" aria-label="New password" autoComplete="new-password" />
                         <PrimaryButton onClick={save} disabled={!code.trim() || password.length < 8 || busy}>Save</PrimaryButton>
                     </Field>
@@ -257,7 +258,7 @@ export const AppPasswordsPage: React.FC<{ toast: Toast; canCreate: boolean }> = 
             )}
             {canCreate ? (
                 <>
-                    <Field label="New app password">
+                    <Field label="New" icon="Plus">
                         <TextInput value={name} onChange={e => setName(e.target.value)} placeholder="A name, e.g. My laptop" aria-label="App password name" maxLength={32} />
                         <PrimaryButton onClick={create} disabled={name.trim().length < 4 || busy}>Create</PrimaryButton>
                     </Field>
@@ -267,11 +268,11 @@ export const AppPasswordsPage: React.FC<{ toast: Toast; canCreate: boolean }> = 
                     </label>
                 </>
             ) : (
-                <Section title="Create" icon="Lock">
+                <Section>
                     <SettingRow item={{ id: 'createAppPassword', label: 'Create App Password', icon: 'Plus', kind: 'page', elsewhere: 'https://bsky.app/settings/app-passwords' }} isLast expanded={false} onExpand={() => {}} />
                 </Section>
             )}
-            <Section title="Your app passwords" icon="Lock">
+            <Section title="In use" icon="KeyRound">
                 {isLoading ? <Empty>Loading…</Empty> : !passwords?.length ? <Empty>No app passwords yet</Empty> : passwords.map((p, i) => (
                     <ListRow key={p.name} title={p.name} subtitle={`Created ${new Date(p.createdAt).toLocaleDateString()}${p.privileged ? ' · direct messages' : ''}`} isLast={i === passwords.length - 1} round={false}>
                         <SmallButton danger onClick={() => revoke(p.name)} disabled={busy} label={`Delete ${p.name}`}>{armed === p.name ? 'Sure?' : 'Delete'}</SmallButton>
@@ -318,10 +319,10 @@ export const DeleteAccountPage: React.FC<{ toast: Toast }> = ({ toast }) => {
                 <PrimaryButton onClick={send} disabled={busy}>Send a code to my email</PrimaryButton>
             ) : (
                 <>
-                    <Field label="Code from the email">
+                    <Field label="Code from the email" icon="Mail">
                         <TextInput value={code} onChange={e => setCode(e.target.value)} placeholder="XXXXX-XXXXX" aria-label="Code from the email" autoCapitalize="characters" />
                     </Field>
-                    <Field label="Your main password">
+                    <Field label="Your main password" icon="Lock">
                         <TextInput value={password} onChange={e => setPassword(e.target.value)} type="password" aria-label="Your main password" autoComplete="current-password" />
                     </Field>
                     <ConfirmButton label="Delete my account" confirm="Tap again: delete it forever" onConfirm={remove} disabled={!code.trim() || !password || busy} />
@@ -356,7 +357,7 @@ export const ChatDataPage: React.FC<{ toast: Toast }> = ({ toast }) => {
     }, 'Couldn\'t delete your chats');
     return (
         <>
-            <Section title="Your chats" icon="MessagesSquare">
+            <Section>
                 <SettingRow item={{ id: 'exportChats', label: 'Export Chat Data', icon: 'Download', kind: 'action', description: 'Every chat and message (.jsonl file)', loading: busy, onSelect: download }} isLast expanded={false} onExpand={() => {}} />
             </Section>
             <ConfirmButton label="Delete all my chat data" confirm="Tap again: delete every chat" onConfirm={remove} disabled={busy} />

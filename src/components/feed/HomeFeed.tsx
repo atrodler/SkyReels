@@ -19,7 +19,7 @@ export default function HomeFeed({ feed, isOnScreen, isCovered, onUserClick, onT
     onQuoteClick: (post: Post) => void;
 }) {
     const { setIsPaused, setIsUserPaused } = useStoreSetters();
-    const { currentFeedPosts, activeFeedItemIndex, setActiveFeedItemIndex, isLoadingFeed, isFetchingMore, feedError,
+    const { activeFeedType, currentFeedPosts, activeFeedItemIndex, setActiveFeedItemIndex, isLoadingFeed, isFetchingMore, feedError, emptyBecause,
         fetchNextPage, initializeRealData, feedContainerRef, infiniteSentinelRef } = feed;
     const { pull, isRefreshing, pullContentStyle, pullTarget, pullHandlers } = feed.pullToRefresh;
     return (
@@ -54,6 +54,17 @@ export default function HomeFeed({ feed, isOnScreen, isCovered, onUserClick, onT
                                 {feedError}
                             </div>
                             <button className="px-6 py-2.5 bg-white/10 hover:bg-white/20 rounded-full font-bold text-sm text-white transition-colors mt-2 uppercase tracking-wider">Try Again</button>
+                        </div>
+                    ) : emptyBecause ? (
+                        // As Bluesky's app says it, only when the feed really answered with nothing (owner 2027-01-01).
+                        <div data-feed-empty={emptyBecause} className="w-full h-full flex flex-col items-center justify-center bg-black desk:bg-transparent text-center px-8">
+                            <div className="w-16 h-16 rounded-full bg-white/5 flex items-center justify-center mb-5">
+                                <Icons.Inbox size={28} className="text-zinc-400" />
+                            </div>
+                            <div className="text-white font-bold text-[15px]">{emptyBecause === 'feed' ? 'This feed is empty' : 'Nothing to show here'}</div>
+                            <div className="mt-1.5 text-[13px] leading-snug text-zinc-500 max-w-[280px]">{emptyBecause === 'mine' ? 'Its posts are hidden by your settings'
+                                : activeFeedType === 'FOLLOWING' ? 'Follow people to see their posts here'
+                                : 'You may need to follow more people or change your languages'}</div>
                         </div>
                     ) : currentFeedPosts.map((post, index) => {
                         const isVirtualVisible = Math.abs(index - activeFeedItemIndex) <= FEED_VIRTUAL_WINDOW;

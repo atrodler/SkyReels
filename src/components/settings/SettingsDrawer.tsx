@@ -22,7 +22,7 @@ import { useStoreSetters, useUIState, type AppSettings } from '../../store/useAp
 import { useAppData } from '../../store/appContext';
 import { version } from '../../../package.json';
 import { picturesOf, type RawEmbed, type RawPostRecord } from '../../services/mappers';
-import { SettingRow, Section, Note, REPLY_AUDIENCE_OPTIONS, type Option, type SettingItem } from './SettingsParts';
+import { SettingRow, Section, SectionTitle, countOf, Note, REPLY_AUDIENCE_OPTIONS, type Option, type SettingItem } from './SettingsParts';
 import {
     type SaveFn, LabelersPage, MutedAccountsPage, BlockedAccountsPage, ModerationListsPage, SubscriptionsPage,
     PushPage, InterestsPage, LanguagesPage, TextScalePage, TextFontPage, TextBackgroundSection, BirthdayPage, TwoFactorPage,
@@ -59,7 +59,7 @@ interface SettingsDrawerProps {
 }
 
 /** What Settings' first page lists (design "A", owner 2026-12-31): each opens its own page, with its rows in small groups. */
-interface SettingCategory { id: Category; title: string; icon: string; description: string; groups: { title: string; items: SettingItem[] }[] }
+interface SettingCategory { id: Category; title: string; icon: string; description: string; groups: { title: string; icon?: string; items: SettingItem[] }[] }
 type Category = 'account' | 'feeds' | 'display' | 'notifications' | 'privacy' | 'moderation';
 /** How they are put together on the first page. */
 const CATEGORY_CARDS: Category[][] = [['account'], ['feeds', 'display', 'notifications'], ['privacy', 'moderation']];
@@ -344,7 +344,7 @@ const MutedWordsPage: React.FC<{ prefs?: BskyPreferences; save: SaveFn }> = ({ p
                     </div>
                 </div>
             </Section>
-            <Section title={`Muted (${words.length})`} icon="VolumeX">
+            <Section title={`Your list (${words.length})`} icon="VolumeX">
                 {words.length === 0 ? (
                     <div className="px-3.5 py-5 text-center text-[11px] text-gray-500">{prefs ? 'You haven\'t muted any words or tags yet.' : 'Loading…'}</div>
                 ) : words.map((word, idx) => (
@@ -395,7 +395,7 @@ const HiddenPostsPage: React.FC<{ prefs?: BskyPreferences; save: SaveFn }> = ({ 
 
     return (
         <>
-            <Section title={`Hidden (${uris.length})`} icon="EyeOff">
+            <Section title={countOf(uris.length, 'post')} icon="EyeOff">
                 {uris.length === 0 ? (
                     <div className="px-3.5 py-5 text-center text-[11px] text-gray-500">{prefs ? 'No hidden posts. Use "Hide" in a post\'s menu.' : 'Loading…'}</div>
                 ) : visible.map((uri, idx) => {
@@ -478,10 +478,11 @@ const AppStatePage: React.FC<{ prefs?: BskyPreferences }> = ({ prefs }) => (
     <>
         <AppVersion />
         <DrawingSpeed />
-        <Note>Your account preferences exactly as Bluesky stores them (read-only). Useful for troubleshooting.</Note>
+        <SectionTitle title="Stored preferences" icon="Database" className="flex-shrink-0 px-2 pt-[3px] -mb-1" />
         <pre className="no-drag flex-shrink-0 text-[10px] leading-relaxed text-gray-300 bg-white/5 border border-white/5 rounded-xl p-3 overflow-x-auto whitespace-pre-wrap break-all select-text">
             {prefs ? JSON.stringify(prefs, null, 2) : 'Loading…'}
         </pre>
+        <Note>Your account preferences exactly as Bluesky stores them (read-only). Useful for troubleshooting.</Note>
     </>
 );
 
@@ -711,22 +712,22 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
         const categories: SettingCategory[] = [
             {
                 id: 'account', title: 'Account', icon: 'CircleUserRound', description: 'Handle, email, password, your data', groups: [
-                    { title: 'You', items: [
+                    { title: 'You', icon: 'CircleUserRound', items: [
                         { id: 'editProfile', label: 'Edit Profile', icon: 'Edit3', kind: 'page', description: 'Name, bio, picture and banner', onSelect: () => onUpdateSetting('editProfile', true) },
                         { id: 'handle', label: 'Change Handle', icon: 'AtSign', kind: 'page', description: currentHandle() ? `@${currentHandle()}` : undefined, elsewhere: can('handle') ? undefined : BSKY_ACCOUNT, onSelect: () => setSettingsPage('handle') },
                         { id: 'email', label: 'Email', icon: 'Mail', kind: 'page', description: 'Confirm or change it', elsewhere: can('emailConfirm') ? undefined : BSKY_ACCOUNT, onSelect: () => setSettingsPage('email') },
                         { id: 'birthday', label: 'Birthday', icon: 'Cake', kind: 'page', description: prefs?.birthDate && !isNaN(new Date(prefs.birthDate).getTime()) ? new Date(prefs.birthDate).toLocaleDateString(undefined, { timeZone: 'UTC' }) : 'Only you can see it', onSelect: () => setSettingsPage('birthday') },
                     ] },
-                    { title: 'Signing in', items: [
+                    { title: 'Signing in', icon: 'KeyRound', items: [
                         { id: 'password', label: 'Change Password', icon: 'Key', kind: 'page', description: 'With a code sent to your email', onSelect: () => setSettingsPage('password') },
                         { id: 'twoFactor', label: 'Two-Factor Authentication', icon: 'KeyRound', kind: 'page', description: 'Email code when you sign in', elsewhere: can('twoFactor') ? undefined : BSKY_ACCOUNT, onSelect: () => setSettingsPage('twoFactor') },
                         { id: 'appPasswords', label: 'App Passwords', icon: 'Lock', kind: 'page', description: 'Passwords for other apps', elsewhere: can('appPasswords') ? undefined : `${BSKY_SETTINGS}/app-passwords`, onSelect: () => setSettingsPage('appPasswords') },
                     ] },
-                    { title: 'Your data', items: [
+                    { title: 'Your data', icon: 'Database', items: [
                         { id: 'export', label: 'Export My Data', icon: 'Download', kind: 'action', description: 'All your posts, likes and follows (.car file)', loading: isExporting, onSelect: handleExport },
                         { id: 'chatData', label: 'Chat Data', icon: 'MessagesSquare', kind: 'page', description: 'Export or delete your chats', elsewhere: can('chat') ? undefined : BSKY_CHAT_SETTINGS, onSelect: () => setSettingsPage('chatData') },
                     ] },
-                    { title: 'Leaving', items: [
+                    { title: 'Leaving', icon: 'LogOut', items: [
                         { id: 'deactivate', label: 'Deactivate Account', icon: 'UserMinus', kind: 'page', danger: true, description: 'Hide everything until you come back', elsewhere: can('deactivate') ? undefined : BSKY_ACCOUNT, onSelect: () => setSettingsPage('deactivate') },
                         { id: 'delete', label: 'Delete Account', icon: 'Trash2', kind: 'page', danger: true, description: 'For good, with a code by email', elsewhere: can('delete') ? undefined : BSKY_ACCOUNT, onSelect: () => setSettingsPage('deleteAccount') },
                     ] },
@@ -734,7 +735,7 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
             },
             {
                 id: 'feeds', title: 'Feeds', icon: 'Rows3', description: 'Replies, reposts, quotes, interests', groups: [
-                    { title: 'Following feed', items: [
+                    { title: 'Following feed', icon: 'Users', items: [
                         homeToggle('hideReplies', 'Hide Replies', 'MessageSquare', 'Following feed'),
                         homeToggle('hideRepliesByUnfollowed', 'Only Replies to People I Follow', 'UserX', 'Following feed'),
                         {
@@ -748,7 +749,7 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
                         homeToggle('hideReposts', 'Hide Reposts', 'Repeat', 'Following feed'),
                         homeToggle('hideQuotePosts', 'Hide Quote Posts', 'Quote', 'Following feed'),
                     ] },
-                    { title: 'Every feed', items: [
+                    { title: 'Every feed', icon: 'Rss', items: [
                         { id: 'hideTextOnly', label: 'Hide Text-Only Posts', icon: 'Type', kind: 'toggle', value: !!settings.hideTextOnly, description: 'Only photos and videos in the feed', onSelect: (on: boolean) => onUpdateSetting('hideTextOnly', on) },
                         { id: 'hideLive', label: 'Hide Live Events', icon: 'Radio', kind: 'toggle', description: 'Live event banners in Bluesky apps', value: !!prefs?.liveEventPreferences?.hideAllFeeds, loading, onSelect: toggleLive },
                         { id: 'interests', label: 'Interests', icon: 'Sparkles', kind: 'page', description: prefs?.interests?.tags?.length ? `${prefs.interests.tags.length} selected` : 'Topics for suggestions', onSelect: () => setSettingsPage('interests') },
@@ -758,12 +759,12 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
             },
             {
                 id: 'display', title: 'Display', icon: 'Palette', description: 'Text size, videos, languages', groups: [
-                    { title: 'Text', items: [
+                    { title: 'Text', icon: 'Type', items: [
                         { id: 'textScale', label: 'App Text Size', icon: 'ALargeSmall', kind: 'page', description: `${settings.textScale ?? 100} % of the normal size`, onSelect: () => setSettingsPage('textScale') },
                         { id: 'textPosts', label: 'Text Posts Style', icon: 'Type', kind: 'page', description: `${TEXT_STYLE_OPTIONS.find(o => o.value === (settings.textStyle ?? 'sans'))?.label} · ${textFontFor(settings.textStyle ?? 'sans', settings.textFonts?.[settings.textStyle ?? 'sans']).family}`, onSelect: () => setSettingsPage('textPosts') },
                         { id: 'languages', label: 'Languages', icon: 'Languages', kind: 'page', description: languagesSummary, onSelect: () => setSettingsPage('languages') },
                     ] },
-                    { title: 'Posts', items: [
+                    { title: 'Posts', icon: 'Image', items: [
                         { id: 'autoplay', label: 'Autoplay Videos', icon: 'CirclePlay', kind: 'toggle', description: 'Off: tap a video to play it', value: settings.autoplayVideos !== false, onSelect: (on: boolean) => updateDevice({ autoplayVideos: on }) },
                         {
                             id: 'threadSort', label: 'Reply Order', icon: 'ArrowDown', kind: 'choice', options: THREAD_SORT_OPTIONS, loading,
@@ -798,7 +799,7 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
             },
             {
                 id: 'privacy', title: 'Privacy', icon: 'Lock', description: 'Who can reply, write to you, see you', groups: [
-                    { title: 'Who can reach you', items: [
+                    { title: 'Who can reach you', icon: 'MessageCircle', items: [
                         {
                             id: 'replyAudience', label: 'Reply to Your Posts', keywords: 'who can reply new posts', icon: 'MessageSquare', kind: 'choice', description: 'Default for your new posts', loading,
                             options: REPLY_AUDIENCE_OPTIONS, value: replyAudienceFromRules(interaction?.threadgateAllowRules),
@@ -823,7 +824,7 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
                             onSelect: (value: SubscriptionAudience) => subscribeMutation.mutate(value, { onError: onSaveError }),
                         },
                     ] },
-                    { title: 'Who can see you', items: [
+                    { title: 'Who can see you', icon: 'Eye', items: [
                         {
                             id: 'loggedOut', label: 'Hide From Logged-out Visitors', icon: 'EyeOff', kind: 'toggle', description: 'Asks apps and sites not to show your profile', value: !!hiddenFromLoggedOut, loading: hiddenFromLoggedOut === undefined,
                             onSelect: (on: boolean) => loggedOutMutation.mutate(on, { onError: onSaveError }),
@@ -837,13 +838,13 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
             },
             {
                 id: 'moderation', title: 'Moderation', icon: 'ShieldCheck', description: 'Filters, muted, blocked', groups: [
-                    { title: 'What you see', items: [
+                    { title: 'What you see', icon: 'Eye', items: [
                         { id: 'labels', label: 'Content Filters', icon: 'Filter', kind: 'page', description: labelSummary ?? 'Show, warn or hide labelled posts', onSelect: () => setSettingsPage('labels') },
                         { id: 'labelers', label: 'Moderation Services', icon: 'ShieldCheck', kind: 'page', description: moderation ? `${moderation.labelers.filter(l => l.did !== 'did:plc:ar7c4by46qjdydhdevvrndac').length + 1} in use` : 'Who labels posts for you', onSelect: () => setSettingsPage('labelers') },
                         { id: 'mutedWords', label: 'Muted Words & Tags', icon: 'VolumeX', kind: 'page', description: moderation ? `${moderation.mutedWords.length} muted` : undefined, onSelect: () => setSettingsPage('mutedWords') },
                         { id: 'hiddenPosts', label: 'Hidden Posts', icon: 'EyeOff', kind: 'page', description: moderation ? `${moderation.hiddenPosts.length} hidden` : undefined, onSelect: () => setSettingsPage('hiddenPosts') },
                     ] },
-                    { title: 'People', items: [
+                    { title: 'People', icon: 'Users', items: [
                         { id: 'mutedAccounts', label: 'Muted Accounts', icon: 'VolumeX', kind: 'page', description: 'Accounts you muted', onSelect: () => setSettingsPage('mutedAccounts') },
                         { id: 'blockedAccounts', label: 'Blocked Accounts', icon: 'UserX', kind: 'page', description: 'Accounts you blocked', onSelect: () => setSettingsPage('blockedAccounts') },
                         { id: 'modLists', label: 'Moderation Lists', icon: 'ListX', kind: 'page', description: 'Lists you mute or block', onSelect: () => setSettingsPage('modLists') },
@@ -865,11 +866,11 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
         if (!query) return [];
         const matches = (text?: string) => !!text?.toLowerCase().includes(query);
         return [
-            ...categories.map(({ title, groups }) => ({ title, items: groups.flatMap((g) => matches(g.title) ? g.items.map((item) => ({ item, all: true })) : g.items.map((item) => ({ item, all: false }))) })),
-            { title: 'In-app Notifications', items: inAppItems.map((item) => ({ item, all: false })) },
-            { title: 'More', items: more.map((item) => ({ item, all: false })) },
-        ].map(({ title, items }) => ({
-            title, items: items.filter(({ item, all }) => all || matches(title) || matches(item.label) || matches(item.description) || matches(item.keywords)).map(({ item }) => item),
+            ...categories.map(({ title, icon, groups }) => ({ title, icon, items: groups.flatMap((g) => matches(g.title) ? g.items.map((item) => ({ item, all: true })) : g.items.map((item) => ({ item, all: false }))) })),
+            { title: 'In-app Notifications', icon: 'BellRing', items: inAppItems.map((item) => ({ item, all: false })) },
+            { title: 'More', icon: 'Ellipsis', items: more.map((item) => ({ item, all: false })) },
+        ].map(({ title, icon, items }) => ({
+            title, icon, items: items.filter(({ item, all }) => all || matches(title) || matches(item.label) || matches(item.description) || matches(item.keywords)).map(({ item }) => item),
         })).filter((section) => section.items.length > 0);
     }, [categories, more, inAppItems, query]);
 
@@ -883,6 +884,9 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
     const pageName = showsFound ? 'Found' : shownCategory?.title ?? PAGE_TITLES[page];
     /** Big window: a page inside a category, or one found with the search. */
     const goesBack = !showsFound && (!!PARENTS[page] || (page === 'appState' && !!query));
+    /** What the header says: the page's name; on the big window, what is chosen at the left isn't said again. */
+    const headerTitle = isWide && !goesBack ? PAGE_TITLES.main : PAGE_TITLES[page];
+    const canGoUp = isWide ? goesBack : page !== 'main';
     const openPage = (next: Page) => { setSearchQuery(''); setExpandedId(null); if (next !== page) setSettingsPage(next); };
     const list = (items: SettingItem[], under = '') => (
         <div className="bg-white/5 rounded-xl overflow-hidden border border-white/5 shadow-sm">
@@ -891,7 +895,6 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
             ))}
         </div>
     );
-    const groupTitle = (title: string) => title && <h3 className="px-2 pt-2 pb-1.5 text-[11px] font-bold text-zinc-400">{title}</h3>;
 
     const search = (
         <div className="relative group no-drag">
@@ -966,20 +969,20 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
                 className={`sheet w-full md:max-w-md ${side ? '' : 'desk:max-w-[940px]!'} ${isWide ? 'max-h-[820px]' : ''} ${page === 'network' && !side ? 'desk:h-[calc(100dvh-32px)]! max-h-[840px]' : ''} bg-[#0a0a0a]/75 backdrop-blur-3xl saturate-150 rounded-t-[36px] pointer-events-auto border-t border-white/10 shadow-[0_-12px_60px_rgba(0,0,0,0.9)] transform transition-transform duration-[400ms] will-change-transform ease-[cubic-bezier(0.32,0.72,0,1)] ${isAnimating ? 'translate-y-0' : 'translate-y-full'} flex flex-col h-[calc(100dvh-70px-var(--sat))]`}
             >
                 {/* Sticky Header */}
-                <div className="flex-shrink-0 pt-2.5 pb-2 px-4 z-20 border-b border-white/5 rounded-t-[36px]">
+                <div className="flex-shrink-0 pt-2.5 pb-2 desk:py-0 px-4 z-20 border-b border-white/5 rounded-t-[36px]">
                     <SheetGrip from={10} space={16} className="desk:!hidden" />
 
                     {/* Equal sides, so the title is always centred; the same buttons as the other drawers (owner 2026-12-27; phones too since 2026-12-30). */}
-                    <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 h-10 mb-2">
+                    <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 h-10 mb-2 desk:h-[60px] desk:mb-0">
                         <div className="flex items-center gap-1.5">
-                            {page !== 'main' && !isWide && <button onClick={goUp} aria-label={backLabel} className={ROUND}><Icons.ChevronLeft size={18} /></button>}
                             <SideModeButton id="settings" className="desk:w-9 desk:h-9" />
+                            {canGoUp && <button onClick={goUp} aria-label={backLabel} title={backLabel} className={ROUND}><Icons.ChevronLeft size={18} /></button>}
                         </div>
-                        <h2 className="text-[15px] font-black text-white tracking-tight truncate">{isWide ? PAGE_TITLES.main : PAGE_TITLES[page]}</h2>
+                        <h2 className={`${side ? '' : 'desk:text-[18px]'} text-[15px] font-black text-white tracking-tight truncate`}>{headerTitle}</h2>
                         <button onClick={onClose} aria-label="Close" className={`${ROUND} justify-self-end`}><Icons.X size={17} /></button>
                     </div>
 
-                    {page === 'main' && !isWide && <div className="mb-2">{search}</div>}
+                    {page === 'main' && !isWide && <div className="mb-2 desk:mb-3">{search}</div>}
                 </div>
 
                 <div className="flex-1 min-h-0 flex">
@@ -990,13 +993,6 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
                     </div>
                 )}
                 <div data-settings-page role={isWide ? 'region' : undefined} aria-label={isWide ? pageName : undefined} className="flex-1 min-w-0 flex flex-col">
-                {/* What is chosen at the left isn't named again (owner 2026-12-31): only a page inside a category, and what a search finds. */}
-                {isWide && (showsFound || goesBack) && (
-                    <div className="flex-shrink-0 flex items-center gap-2.5 h-9 px-4 mt-3">
-                        {goesBack && <button onClick={goUp} aria-label={backLabel} className={ROUND}><Icons.ChevronLeft size={18} /></button>}
-                        <h2 className="text-[17px] font-black text-white tracking-tight truncate">{pageName}</h2>
-                    </div>
-                )}
                 <div ref={scrollRef} onScroll={handleScroll} onClickCapture={handleScroll} className="flex-1 overflow-y-auto no-scrollbar px-3 pt-3 flex flex-col gap-2 pb-[calc(32px+var(--sab))] desk:px-0 desk:pt-0 desk:m-3 desk:rounded-[18px] desk:pb-2">
                     {page === 'labels' && <LabelsPage prefs={prefs} save={save} />}
                     {page === 'mutedWords' && <MutedWordsPage prefs={prefs} save={save} />}
@@ -1011,7 +1007,7 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
                     {page === 'push' && <PushPage toast={showToast} />}
                     {page === 'inApp' && (
                         <>
-                            <Section title="Notifications" icon="Bell">
+                            <Section>
                                 {inAppItems.map((item, idx) => (
                                     <SettingRow key={item.id} item={item} isLast={idx === inAppItems.length - 1} expanded={expandedId === item.id} onExpand={setExpandedId} />
                                 ))}
@@ -1024,7 +1020,7 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
                     {page === 'textScale' && <TextScalePage settings={settings} onChange={updateDevice} />}
                     {page === 'textPosts' && (
                         <>
-                            <Section title="Text-only posts" icon="Type">
+                            <Section title="Text" icon="Type">
                                 {textPostItems.map((item, idx) => (
                                     <SettingRow key={item.id} item={item} isLast={idx === textPostItems.length - 1} expanded={item.kind === 'choice'} onExpand={() => {}} />
                                 ))}
@@ -1046,11 +1042,11 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
 
                     {page === 'main' && !isWide && !query && home}
                     {/* Edit Profile is the card with my name; a search finds it here. */}
-                    {!showsFound && shownCategory?.groups.map(({ title, items }) => (
-                        <div key={title} className="flex-shrink-0">{groupTitle(title)}{list(items.filter((item) => item.id !== 'editProfile'), title)}</div>
+                    {!showsFound && shownCategory?.groups.map(({ title, icon = 'List', items }) => (
+                        <div key={title} className="flex-shrink-0">{title && <SectionTitle title={title} icon={icon} />}{list(items.filter((item) => item.id !== 'editProfile'), title)}</div>
                     ))}
-                    {showsFound && found.map(({ title, items }) => (
-                        <div key={title} data-settings-found={title} className="flex-shrink-0">{groupTitle(title)}{list(items)}</div>
+                    {showsFound && found.map(({ title, icon, items }) => (
+                        <div key={title} data-settings-found={title} className="flex-shrink-0">{title && <SectionTitle title={title} icon={icon} />}{list(items)}</div>
                     ))}
                     {showsFound && found.length === 0 && (
                         <div className="text-center py-20 text-gray-700">

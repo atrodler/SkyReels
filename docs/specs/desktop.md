@@ -72,7 +72,7 @@ Fifth round (owner 2026-12-26):
 Sixth round (owner 2026-12-27):
 
 41. **A column at the right is closed only by another one** (or its own X / Escape): going to another page, or doing something in it, never does (`staysBeside` in `src/utils/sideMode.ts`). Also the comments: on a page with no post they stay with the last one's. Under 1000 px, where it lies over the page, it still closes.
-42. **Settings has the other drawers' header**: side mode button (and back) at the left, name in the middle, X at the right. As a column it stays open when an action opens something (Edit Profile…). The same on phones since 2026-12-30 (owner, option "A"; a white Done before), without the side mode button.
+42. **Settings has the other drawers' header**: side mode button (and, right after it, back) at the left, name in the middle, X at the right. As a column it stays open when an action opens something (Edit Profile…). The same on phones since 2026-12-30 (owner, option "A"; a white Done before), without the side mode button.
 43. **The Library's tabs are always centred** (equal sides, whatever buttons they have).
 44. **A video takes its own shape too, whole** (4:5, square, wide…); the ⋯ menu has no Fill / Fit here. With no shape declared, its first picture tells it before the post is reached.
 45. **A wide post is in the middle of the page**, a tall one starts right under the feed pill; and it uses the width: at its left only the room of the ‹ of a carousel or thread (46 px). (For a few hours every post started under the pill: on a wide one it looked forced.)

@@ -135,6 +135,7 @@ What the automated tests check for this part of the app, one line per test (`tes
 - The pinned feeds dropdown is as wide as its longest name, 240 px at least, within the screen
 - The pinned feeds dropdown hangs 8 px under the pill, always (it was `fixed` and moved when the pill went out of focus, owner 2026-12-28)
 - The pinned feeds popup offers to pin the feed playing, saved or not; one that isn't saved is saved too, and a second tap doesn't take it out
+- A feed with nothing to show says why: "This feed is empty" only when it answered with nothing; a failure and posts hidden by my settings say their own
 - My Feeds: Following first, above Pinned; opens it and shows its info, nothing to edit
 - Feed rules: an empty text pattern is not listed; a pattern that is not words is shown as it is
 - My Feeds → Manage: the grip drags at once, the row keeps its size and stays in its group; pinning keeps the view

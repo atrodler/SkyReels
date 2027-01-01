@@ -193,14 +193,26 @@ export const SettingRow: React.FC<{ item: SettingItem; isLast: boolean; expanded
     );
 };
 
-export const Section: React.FC<{ title: string; icon: string; children: React.ReactNode }> = ({ title, icon, children }) => {
-    const SectionIcon = Icons[icon] || Icons.List;
+/** The one look of every small title in Settings (owner 2027-01-01): a blue icon and the name in capitals, not fully white.
+ *  It never says again what the header already says. `as="span"`: the name of a field, inside its label. */
+export const SectionTitle: React.FC<{ title: string; icon: string; as?: 'h3' | 'span'; className?: string }> = ({ title, icon, as: Name = 'h3', className = 'px-2 pt-[3px] mb-1' }) => {
+    const TitleIcon = Icons[icon] || Icons.List;
+    return (
+        <span data-settings-title className={`flex items-center gap-1.5 opacity-60 ${className}`}>
+            <TitleIcon size={10} className="flex-shrink-0 text-blue-400" />
+            <Name className="text-[9px] font-black text-blue-100 uppercase tracking-[0.15em]">{title}</Name>
+        </span>
+    );
+};
+
+/** A list's title when the header already says what it holds: "3 accounts"; empty, "Accounts". */
+export const countOf = (n: number | undefined, one: 'account' | 'post') => n ? `${n} ${one}${n === 1 ? '' : 's'}` : one === 'account' ? 'Accounts' : 'Posts';
+
+/** A card of rows; without a title when the header's name is enough. */
+export const Section: React.FC<{ title?: string; icon?: string; children: React.ReactNode }> = ({ title, icon = 'List', children }) => {
     return (
         <div className="animate-slide-up">
-            <div className="px-2 pt-[3px] mb-1 flex items-center gap-1.5 opacity-60">
-                <SectionIcon size={10} className="text-blue-400" />
-                <span className="text-[9px] font-black text-blue-100 uppercase tracking-[0.15em]">{title}</span>
-            </div>
+            {title && <SectionTitle title={title} icon={icon} />}
             <div className="bg-white/5 rounded-xl overflow-hidden border border-white/5 shadow-sm">{children}</div>
         </div>
     );

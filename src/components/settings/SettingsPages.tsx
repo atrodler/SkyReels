@@ -3,7 +3,7 @@ import React, { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import type { AppBskyActorDefs, AppBskyGraphDefs, BskyPreferences } from '@atproto/api';
 import { Icons } from '../../constants';
-import { SettingRow, Section, Note, type SettingItem } from './SettingsParts';
+import { SettingRow, Section, SectionTitle, countOf, Note, type SettingItem } from './SettingsParts';
 import { preferenceKeys, useSettingQuery, useSettingMutation, useNotificationPreferencesQuery, useNotificationPreferenceMutation } from '../../hooks/usePreferences';
 import {
     type LabelVisibility, INTEREST_TAGS, BSKY_LABELER_DID,
@@ -160,7 +160,7 @@ export const LabelersPage: React.FC<{ prefs?: BskyPreferences; save: SaveFn; toa
                 <TextInput value={draft} onChange={e => setDraft(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') add(); }} placeholder="Service handle, e.g. moderation.example.com" aria-label="Moderation service to add" />
                 <PrimaryButton onClick={add} disabled={!draft.trim() || busy || !prefs}>Add</PrimaryButton>
             </div>
-            <Section title={`Services (${dids.length})`} icon="ShieldCheck">
+            <Section title={`In use (${dids.length})`} icon="ShieldCheck">
                 {dids.map((did, idx) => {
                     const view = views?.find((v) => v.creator?.did === did);
                     const isBsky = did === BSKY_LABELER_DID;
@@ -216,7 +216,7 @@ export const MutedAccountsPage: React.FC<{ toast: Toast }> = ({ toast }) => {
     const unmute = useSettingMutation<AppBskyActorDefs.ProfileView[], string>(preferenceKeys.mutedAccounts, unmuteAccount, (list, did) => (list ?? []).filter(a => a.did !== did));
     return (
         <>
-            <Section title={`Muted (${accounts?.length ?? 0})`} icon="VolumeX">
+            <Section title={countOf(accounts?.length, 'account')} icon="VolumeX">
                 {!accounts?.length ? <Empty>{isLoading ? 'Loading…' : 'You haven\'t muted anyone.'}</Empty> : accounts.map((a, idx) => (
                     <ListRow key={a.did} avatar={a.avatar} title={a.displayName || a.handle} subtitle={`@${a.handle}`} isLast={idx === accounts.length - 1}>
                         <SmallButton onClick={() => unmute.mutate(a.did, { onError: () => toast(SAVE_ERROR) })} label={`Unmute ${a.handle}`}>Unmute</SmallButton>
@@ -233,7 +233,7 @@ export const BlockedAccountsPage: React.FC<{ toast: Toast }> = ({ toast }) => {
     const unblock = useSettingMutation<AppBskyActorDefs.ProfileView[], { did: string; uri: string }>(preferenceKeys.blockedAccounts, ({ uri }) => unblockAccount(uri), (list, { did }) => (list ?? []).filter(a => a.did !== did));
     return (
         <>
-            <Section title={`Blocked (${accounts?.length ?? 0})`} icon="UserX">
+            <Section title={countOf(accounts?.length, 'account')} icon="UserX">
                 {!accounts?.length ? <Empty>{isLoading ? 'Loading…' : 'You haven\'t blocked anyone.'}</Empty> : accounts.map((a, idx) => (
                     <ListRow key={a.did} avatar={a.avatar} title={a.displayName || a.handle} subtitle={`@${a.handle}`} isLast={idx === accounts.length - 1}>
                         <SmallButton onClick={() => a.viewer?.blocking && unblock.mutate({ did: a.did, uri: a.viewer.blocking }, { onError: () => toast(SAVE_ERROR) })} disabled={!a.viewer?.blocking} label={`Unblock ${a.handle}`}>Unblock</SmallButton>
@@ -279,8 +279,8 @@ export const ModerationListsPage: React.FC<{ toast: Toast }> = ({ toast }) => {
     };
     return (
         <>
-            {block('muted', 'Muted lists', 'VolumeX', 'You don\'t mute any list.')}
-            {block('blocked', 'Blocked lists', 'Ban', 'You don\'t block any list.')}
+            {block('muted', 'Muted', 'VolumeX', 'You don\'t mute any list.')}
+            {block('blocked', 'Blocked', 'Ban', 'You don\'t block any list.')}
             <Note>Moderation lists mute or block every account on them at once. You subscribe to them from the list's page.</Note>
         </>
     );
@@ -300,7 +300,7 @@ export const SubscriptionsPage: React.FC<{ toast: Toast }> = ({ toast }) => {
     const set = (did: string, post: boolean, reply: boolean) => update.mutate({ did, post, reply }, { onError: () => toast(SAVE_ERROR) });
     return (
         <>
-            <Section title={`Subscribed (${accounts?.length ?? 0})`} icon="BellRing">
+            <Section title={countOf(accounts?.length, 'account')} icon="BellRing">
                 {!accounts?.length ? <Empty>{isLoading ? 'Loading…' : 'You aren\'t subscribed to anyone\'s posts.'}</Empty> : accounts.map((a, idx) => {
                     const sub = a.viewer?.activitySubscription ?? { post: false, reply: false };
                     return (
@@ -341,7 +341,7 @@ export const PushPage: React.FC<{ toast: Toast }> = ({ toast }) => {
     const mutation = useNotificationPreferenceMutation();
     return (
         <>
-            <Section title="Push notifications" icon="Smartphone">
+            <Section>
                 {PUSH_ROWS.map((row, idx) => {
                     const pref = prefs?.[row.key];
                     const item: SettingItem = {
@@ -382,14 +382,14 @@ export const LanguagesPage: React.FC<{ settings: Partial<DeviceSettings>; onChan
     const toggle = (code: string) => onChange({ contentLanguages: content.includes(code) ? content.filter(c => c !== code) : [...content, code] });
     return (
         <>
-            <Section title="Post language" icon="Edit3">
+            <Section title="Your posts" icon="Edit3">
                 <div className="p-3 no-drag flex flex-wrap gap-1.5" role="radiogroup" aria-label="Post language">
                     <Chip role="radio" on={!post} onClick={() => onChange({ postLanguage: '' })}>Not set</Chip>
                     {LANGUAGES.map(l => <Chip role="radio" key={l.code} on={post === l.code} onClick={() => onChange({ postLanguage: l.code })}>{l.name}</Chip>)}
                 </div>
             </Section>
             <Note>Your new posts are tagged with this language, so people who filter by language can find them.</Note>
-            <Section title="Content languages" icon="Languages">
+            <Section title="What you see" icon="Eye">
                 <div className="p-3 no-drag flex flex-wrap gap-1.5" role="group" aria-label="Content languages">
                     {LANGUAGES.map(l => <Chip key={l.code} on={content.includes(l.code)} onClick={() => toggle(l.code)}>{l.name}</Chip>)}
                 </div>
@@ -474,7 +474,7 @@ export const TwoFactorPage: React.FC<{ toast: Toast }> = ({ toast }) => {
 
     return (
         <>
-            <Section title="Two-factor authentication" icon="Lock">
+            <Section>
                 <SettingRow item={item} isLast expanded={false} onExpand={() => {}} />
             </Section>
             {status && !status.emailConfirmed && step === 'idle' && (
@@ -545,7 +545,7 @@ export const TextFontPage: React.FC<{ settings: Partial<DeviceSettings>; onChang
     const kind = style === 'sans' ? 'Sans' : style === 'serif' ? 'Serif' : 'Mono';
     return (
         <>
-            <Section title={`${kind} fonts`} icon="Type">
+            <Section title={kind} icon="Type">
                 <div role="radiogroup" aria-label={`${kind} fonts`}>
                     {TEXT_FONTS[style].map((font, i, list) => {
                         const on = font.family === current.family;
@@ -580,9 +580,9 @@ export const TextFontPage: React.FC<{ settings: Partial<DeviceSettings>; onChang
  *  the words will take on it (black or white, by contrast). */
 export const TextBackgroundSection: React.FC<{ settings: Partial<DeviceSettings>; onChange: (changes: Partial<DeviceSettings>) => void }> = ({ settings, onChange }) => {
     const current = textBackgroundFor(settings.textBackground);
-    const row = (title: string, list: typeof TEXT_BACKGROUNDS.dark) => (
+    const row = (title: string, icon: string, list: typeof TEXT_BACKGROUNDS.dark) => (
         <div className="px-3.5 py-2.5">
-            <div className="text-[10px] font-bold uppercase tracking-widest text-gray-500 mb-2">{title}</div>
+            <SectionTitle title={title} icon={icon} className="mb-2" />
             <div role="radiogroup" aria-label={`${title} backgrounds`} className="grid grid-cols-7 gap-2">
                 {list.map((b) => {
                     const on = b.id === current.id;
@@ -608,9 +608,9 @@ export const TextBackgroundSection: React.FC<{ settings: Partial<DeviceSettings>
     );
     return (
         <Section title="Background" icon="Palette">
-            {row('Dark', TEXT_BACKGROUNDS.dark)}
+            {row('Dark', 'Moon', TEXT_BACKGROUNDS.dark)}
             <div className="border-t border-white/5" />
-            {row('Light', TEXT_BACKGROUNDS.light)}
+            {row('Light', 'Sun', TEXT_BACKGROUNDS.light)}
             <div className="px-3.5 pb-2.5 text-[10.5px] text-gray-500 flex items-center gap-1.5">
                 <Icons.Check size={13} strokeWidth={3} className="text-blue-400 flex-shrink-0" />
                 <span className="truncate">{current.name}: the words turn {textInkFor(current.color).light ? 'black' : 'white'} for contrast.</span>

@@ -1,6 +1,7 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import { Icons, type IconName } from '../../constants';
 import { compactNumber, HOUR, type NetworkHosts, type NetworkProblem, type NetworkSample, type PostKind, type ServiceAnswer, type ServiceId } from '../../services/networkPulse';
+import { SectionTitle } from './SettingsParts';
 import { useNetworkPulse } from '../../hooks/useNetworkPulse';
 
 /*
@@ -21,9 +22,9 @@ const lasted = (ms: number) => {
 const during = (problems: NetworkProblem[], from: number, to: number) => problems.filter((p) => p.from < to && (p.to ?? Infinity) > from);
 const change = (value: number, than: number) => { const p = Math.round(100 * (value / than - 1)); return `${p > 0 ? '+' : ''}${p}%`; };
 
-const Card: React.FC<{ title?: string; note?: string; name: string; children: React.ReactNode }> = ({ title, note, name, children }) => (
+const Card: React.FC<{ title?: string; icon?: string; note?: string; name: string; children: React.ReactNode }> = ({ title, icon = 'Activity', note, name, children }) => (
     <section data-network={name} className="rounded-[18px] border border-white/[0.08] bg-white/[0.045] p-3.5">
-        {title && <div className="flex items-baseline justify-between gap-2 mb-2.5"><h3 className="text-[13.5px] font-bold text-white">{title}</h3>{note && <span className="text-[11.5px] text-zinc-500">{note}</span>}</div>}
+        {title && <div className="flex items-center justify-between gap-2 mb-2.5"><SectionTitle title={title} icon={icon} className="" />{note && <span className="text-[11.5px] text-zinc-500">{note}</span>}</div>}
         {children}
     </section>
 );
@@ -274,19 +275,19 @@ const NetworkPage: React.FC = () => {
             </Card>
         ),
         services: (
-            <Card name="services" title="Services" note={services ? (services.every((s) => s.ms !== null) ? `all ${services.length} answering` : `${services.filter((s) => s.ms !== null).length} of ${services.length} answering`) : ''}>{services ? <Services services={services} low={low} /> : <Waiting />}</Card>
+            <Card name="services" title="Services" icon="Server" note={services ? (services.every((s) => s.ms !== null) ? `all ${services.length} answering` : `${services.filter((s) => s.ms !== null).length} of ${services.length} answering`) : ''}>{services ? <Services services={services} low={low} /> : <Waiting />}</Card>
         ),
         problems: (
-            <Card name="problems" title="Problems" note="last 14 days">{problems ? <Problems problems={problems} now={now} low={low} /> : <Waiting failed={status === 'failed'} />}</Card>
+            <Card name="problems" title="Problems" icon="TriangleAlert" note="last 14 days">{problems ? <Problems problems={problems} now={now} low={low} /> : <Waiting failed={status === 'failed'} />}</Card>
         ),
         servers: (
-            <Card name="servers" title="Biggest independent servers" note={hosts && hosts !== 'failed' ? `${hosts.active.toLocaleString('en')} servers` : ''}>{hosts && hosts !== 'failed' ? <Servers hosts={hosts} low={low} /> : <Waiting failed={hosts === 'failed'} />}</Card>
+            <Card name="servers" title="Biggest independent servers" icon="Globe" note={hosts && hosts !== 'failed' ? `${hosts.active.toLocaleString('en')} servers` : ''}>{hosts && hosts !== 'failed' ? <Servers hosts={hosts} low={low} /> : <Waiting failed={hosts === 'failed'} />}</Card>
         ),
         posted: (
-            <Card name="posted" title="What people posted">{total === null ? <Waiting failed={!!readAt} /> : <Posted day={day} />}</Card>
+            <Card name="posted" title="What people posted" icon="Image">{total === null ? <Waiting failed={!!readAt} /> : <Posted day={day} />}</Card>
         ),
         languages: (
-            <Card name="languages" title="In which language">{total === null ? <Waiting failed={!!readAt} /> : <PostLanguages day={day} />}</Card>
+            <Card name="languages" title="In which language" icon="Languages">{total === null ? <Waiting failed={!!readAt} /> : <PostLanguages day={day} />}</Card>
         ),
     };
     return (

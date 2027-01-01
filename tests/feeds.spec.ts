@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { mockBluesky, BOB } from './mockBluesky';
+import { mockBluesky, mockPost, BOB } from './mockBluesky';
 
 // The user's saved feeds (feed pill, side menu, Manage Feeds...) must appear on
 // the first load even if the first request for them fails: before, a failure
@@ -822,4 +822,43 @@ test('Discover → Feeds on a big screen: only as many columns as leave the crea
     });
     if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/feeds-${width}.png` });
   }
+});
+
+// Owner 2027-01-01: "This feed is empty", as in Bluesky's app, and only when it really is: never while it loads or when it failed.
+for (const now of ['empty', 'failed', 'hidden'] as const) test(`a feed with nothing to show says why: ${now}`, async ({ page }) => {
+  await mockBluesky(page);
+  let answer: () => void = () => {}, works = false;
+  const held = new Promise<void>((done) => { answer = done; });
+  const words = mockPost('words', BOB, 'Only words');
+  await page.route(/app\.bsky\.feed\.get(Feed|Timeline)\?/, async (route) => {
+    if (route.request().method() === 'OPTIONS' || works) return route.fallback();
+    await held;
+    const reply = (status: number, body: unknown) => route.fulfill({ status, headers: CORS, contentType: 'application/json', body: JSON.stringify(body) });
+    return now === 'failed' ? reply(502, { error: 'UpstreamFailure', message: 'feed unavailable' }) : reply(200, { feed: now === 'hidden' ? [{ post: words }] : [] });
+  });
+  await page.goto('/');
+  const empty = page.locator('[data-feed-empty]');
+  await page.waitForTimeout(1500);
+  await expect(empty).toHaveCount(0); // still loading
+  answer();
+  if (now === 'failed') {
+    await expect(page.getByText('Failed to load feed')).toBeVisible({ timeout: 15000 });
+    await expect(empty).toHaveCount(0);
+  } else {
+    await expect(empty).toContainText(now === 'empty' ? 'This feed is empty' : 'Its posts are hidden by your settings');
+    if (now === 'hidden') await expect(empty).not.toContainText('This feed is empty');
+    await expect(page.getByText('Failed to load feed')).toHaveCount(0);
+  }
+  if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/feed-${now}.png` });
+  if (now !== 'empty') return;
+  // It has posts again: pulling down brings them.
+  works = true;
+  const box = (await empty.boundingBox())!, x = box.x + box.width / 2;
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', y?: number) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: y === undefined ? [] : [{ x, y }] });
+  await touch('touchStart', 250);
+  for (let y = 270; y <= 560; y += 20) { await touch('touchMove', y); await page.waitForTimeout(16); }
+  await touch('touchEnd');
+  await expect(page.getByText('A portrait photo with a caption').first()).toBeVisible();
+  await expect(empty).toHaveCount(0);
 });
