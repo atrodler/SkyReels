@@ -202,6 +202,59 @@ test('the estimate of several pictures says which one', async ({ page }) => {
   await expect(drawer(page)).toContainText('Most like AI');
 });
 
+// Owner 2027-01-01: a clear AI video went through "Check for AI" without a word: videos weren't looked at.
+const VIDEO_DIR = new URL('./fixtures/gif-hls/', import.meta.url).pathname;
+const video = (did: string, cid = 'bafyreidfayvfuwqa7qlnopdjiqrxzs6blmoeu4rujcjtnci5beludirz2a') => ({ $type: 'app.bsky.embed.video#view', cid, aspectRatio: { width: 1, height: 1 },
+  playlist: `https://video.bsky.app/watch/${encodeURIComponent(did)}/${cid}/playlist.m3u8`, thumbnail: 'https://img.mock.test/v.svg' });
+const openVideo = async (page: Page) => {
+  const headers = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
+  const seen = await open(page, [mockPost('video', BOB, 'A short film.', video(BOB.did))]);
+  await page.route(/com\.atproto\.sync\.getBlob/, (route) => route.fulfill({ headers, contentType: 'video/mp4', body: Buffer.alloc(64) }));
+  await page.route(/video\.bsky\.app\/watch\//, (route) => {
+    const name = new URL(route.request().url()).pathname.split('/').pop()!;
+    return route.fulfill({ headers, contentType: name.endsWith('.m3u8') ? 'application/vnd.apple.mpegurl' : 'video/mp2t', body: readFileSync(VIDEO_DIR + name) });
+  });
+  return seen;
+};
+for (const [name, scores, level, words] of [
+  ['most moments look like AI: strong signs', [0.9991, 0.9999, 0.9762, 0.9987, 0.9991, 0.9993], 'strong', '5 of 6 moments'],
+  ['two moments do: some signs', [0.1, 0.999, 0.2, 0.998, 0.3, 0.1], 'some', '2 of 6 moments'],
+  ['only one does: nothing clear', [0.1, 0.9999, 0.2, 0.9, 0.3, 0.1], 'none', '6 moments of the video'],
+] as const) test(`the estimate of a video, ${name}`, async ({ page }) => {
+  await openVideo(page);
+  await detectorSays(page, [...scores], 150);
+  await check(page);
+  await expect(look(page)).toHaveText('Look at the video');
+  await look(page).click();
+  await expect(drawer(page)).toContainText(/Moment \d of 6/);
+  await expect(drawer(page).locator('[data-ai-level]')).toHaveAttribute('data-ai-level', level);
+  await expect(drawer(page)).toContainText(words);
+  await expect(page.locator('[data-ai-pill]')).toHaveCount(0);
+});
+
+test('the estimate of a video looks at the original when it can be played, not at Bluesky\'s copy', async ({ page }) => {
+  await openVideo(page);
+  const webm = readFileSync(new URL('./fixtures/video-42s.webm', import.meta.url));
+  await page.route(/com\.atproto\.sync\.getBlob/, (route) => route.fulfill({ headers: { 'access-control-allow-origin': '*' }, contentType: 'video/webm', body: webm }));
+  await page.route(/video\.bsky\.app\/watch\/.*m3u8/, (route) => route.fulfill({ status: 404, headers: { 'access-control-allow-origin': '*' } }));
+  await detectorSays(page, [0.1, 0.1, 0.1, 0.1, 0.1, 0.1]);
+  await check(page);
+  await look(page).click();
+  await expect(drawer(page).locator('[data-ai-level]')).toHaveAttribute('data-ai-level', 'none');
+});
+
+test('the estimate of a video: the real detector looks at its moments; one that can\'t be played says so', async ({ page }) => {
+  await openVideo(page);
+  let isBroken = true;
+  await page.route(/video\.bsky\.app\/watch\/.*m3u8/, (route) => isBroken ? route.fulfill({ status: 404, headers: { 'access-control-allow-origin': '*' } }) : route.fallback());
+  await check(page);
+  await look(page).click();
+  await expect(drawer(page)).toContainText('Couldn’t look at the video', { timeout: 25000 });
+  isBroken = false;
+  await look(page).click();
+  await expect(drawer(page).locator('[data-ai-level]')).toBeVisible({ timeout: 40000 });
+});
+
 test('the estimate can\'t be made: it says so, "Try again" works', async ({ page }) => {
   await open(page, [mockPost('plain', BOB, 'Early walk.', photos(BOB.did, 'plain.jpg'))]);
   await detectorSays(page, [0.2]);

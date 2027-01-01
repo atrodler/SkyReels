@@ -45,8 +45,8 @@ export const useAiCheck = (post: Post, isOpen: boolean, onDone: () => void) => {
         setIsChecking(true);
         try {
             const answer = await queryClient.fetchQuery({ queryKey: checkKey(post), queryFn: () => fullCheck(post), staleTime: Infinity, retry: false });
-            const pictures = answer.sign || answer.claim ? [] : filesOf(post).filter((f) => !f.video);
-            const guess = pictures.length ? { pictures, now: await isModelKept() } : undefined;
+            const files = answer.sign || answer.claim ? [] : filesOf(post);
+            const guess = files.length ? { files, now: await isModelKept() } : undefined;
             if (!stillOpen.current) return;
             onDone();
             setAiAnswer({ ...answer, guess });

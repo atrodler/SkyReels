@@ -4,7 +4,7 @@ import { Icons, type IconType } from '../../constants';
 import { useStoreSetters, useUIState } from '../../store/useAppStore';
 import { useTargetSheet } from '../../hooks/useTargetSheet';
 import type { AiAnswer, AiGuessOffer } from '../../services/aiMarks';
-import { guessAi, type Guess, type GuessLevel, type GuessStep } from '../../services/aiGuess';
+import { guessAi, MOMENTS, type Guess, type GuessLevel, type GuessStep } from '../../services/aiGuess';
 
 /*
  * Why a post has the "AI" tag, or what "Check for AI" found (owner 2027-01-01, docs/design/feed/ai-labels-details.png and
@@ -54,19 +54,19 @@ const wordsFor = ({ sign, claim, files = 1, marked = 0 }: AiAnswer): Words => {
         icon: Icons.ScanSearch, violet: false, title: 'No sign of AI found',
         text: 'That doesn’t mean it’s real. Most AI pictures and videos lose their mark before they are posted.',
         lines: [...checked, { icon: Icons.Minus, name: 'Signed mark in the file', value: 'None' }, { icon: Icons.Minus, name: 'What the author says', value: 'No AI hashtag' }],
-        foot: 'Videos are checked for a mark and for what the author says, not for how they look.',
+        foot: 'Read from the original file.',
     };
 };
 
 /** What the estimate says. */
 const GUESSES: Record<GuessLevel, { title: string; text: string; foot: string }> = {
-    none: { title: 'No sign of AI found', text: 'That doesn’t mean it’s real: the estimate misses many AI pictures.', foot: 'Estimated on this device.' },
+    none: { title: 'No sign of AI found', text: 'That doesn’t mean it’s real: the estimate misses a lot of what AI makes.', foot: 'Estimated on this device.' },
     some: {
-        title: 'Some signs of AI', text: 'It has things in common with the pictures AI makes, but so does some art made by people. Don’t take it as a yes.',
+        title: 'Some signs of AI', text: 'It has things in common with what AI makes, but so does some art made by people. Don’t take it as a yes.',
         foot: 'It is often wrong, above all with digital art. Only you see this: the post gets no tag.',
     },
     strong: {
-        title: 'Looks made with AI', text: 'Nothing proves it, but the picture looks very much like the ones AI makes.',
+        title: 'Looks made with AI', text: 'Nothing proves it, but it looks very much like what AI makes.',
         foot: 'It can be wrong, above all with digital art made by people. Only you see this: the post gets no tag.',
     },
 };
@@ -98,8 +98,9 @@ const Lines: React.FC<{ lines: Line[] }> = ({ lines }) => lines.length > 0 && (
 );
 
 const GuessBody: React.FC<{ offer: AiGuessOffer; onClose: () => void }> = ({ offer, onClose }) => {
-    const { pictures, now } = offer, many = pictures.length > 1;
-    const [step, setStep] = useState<GuessStep | null>(now ? { doing: 'look', picture: 1, of: pictures.length } : null);
+    const { files, now } = offer, many = files.length > 1, isVideo = files[0].video;
+    const what = isVideo ? 'video' : many ? 'pictures' : 'picture', of = isVideo ? MOMENTS : files.length;
+    const [step, setStep] = useState<GuessStep | null>(now ? { doing: 'look', picture: 1, of } : null);
     const [guess, setGuess] = useState<Guess | null>(null);
     const [hasFailed, setHasFailed] = useState(false);
     const running = useRef<AbortController>(undefined);
@@ -107,11 +108,11 @@ const GuessBody: React.FC<{ offer: AiGuessOffer; onClose: () => void }> = ({ off
         running.current?.abort();
         const run = running.current = new AbortController();
         setHasFailed(false);
-        setStep({ doing: 'look', picture: 1, of: pictures.length });
-        guessAi(pictures, (s) => { if (!run.signal.aborted) setStep(s); }, run.signal)
+        setStep({ doing: 'look', picture: 1, of });
+        guessAi(files, (s) => { if (!run.signal.aborted) setStep(s); }, run.signal)
             .then((g) => { if (!run.signal.aborted) setGuess(g); })
             .catch((e) => { if (!run.signal.aborted) { console.error('AI estimate failed', e); setHasFailed(true); setStep(null); } });
-    }, [pictures]);
+    }, [files, of]);
     useEffect(() => {
         if (now) look();
         return () => running.current?.abort();
@@ -134,7 +135,7 @@ const GuessBody: React.FC<{ offer: AiGuessOffer; onClose: () => void }> = ({ off
                     })}
                 </div>
                 <Text>{text}</Text>
-                <Lines lines={[...(many ? [{ icon: Icons.Images, name: isSign ? 'Most like AI' : 'Looked at', value: isSign ? `Picture ${guess.picture} of ${guess.of}` : `${guess.of} pictures` }] : []), ...NO_MARK]} />
+                <Lines lines={[...(isVideo ? [{ icon: Icons.Video, name: isSign ? 'Look like AI' : 'Looked at', value: isSign ? `${guess.picture} of ${guess.of} moments` : `${guess.of} moments of the video` }] : many ? [{ icon: Icons.Images, name: isSign ? 'Most like AI' : 'Looked at', value: isSign ? `Picture ${guess.picture} of ${guess.of}` : `${guess.of} pictures` }] : []), ...NO_MARK]} />
                 <Foot>{foot}</Foot>
             </>
         );
@@ -143,27 +144,27 @@ const GuessBody: React.FC<{ offer: AiGuessOffer; onClose: () => void }> = ({ off
         const isDownload = step.doing === 'download';
         return (
             <>
-                <Head icon={Icons.ScanSearch} tint={GREY} title={isDownload ? 'Downloading the detector…' : `Looking at the ${many ? 'pictures' : 'picture'}…`} />
+                <Head icon={Icons.ScanSearch} tint={GREY} title={isDownload ? 'Downloading the detector…' : `Looking at the ${what}…`} />
                 <div role="progressbar" aria-label={isDownload ? 'Download' : 'Looking'} aria-valuenow={isDownload ? Math.round(step.part * 100) : undefined} className="mt-4 h-[5px] rounded-full bg-white/10 overflow-hidden">
                     <div className={`h-full rounded-full bg-violet-300 transition-[width] duration-300 ${isDownload ? '' : 'animate-pulse'}`} style={{ width: `${(isDownload ? step.part : (step.picture - 0.5) / step.of) * 100}%` }} />
                 </div>
-                <Text>{isDownload ? 'Only this time. It stays on this device.' : many ? `Picture ${step.picture} of ${step.of}. Each one can take a few seconds.` : 'This can take a few seconds.'}</Text>
+                <Text>{isDownload ? 'Only this time. It stays on this device.' : isVideo || many ? `${isVideo ? 'Moment' : 'Picture'} ${step.picture} of ${step.of}. Each one can take a few seconds.` : 'This can take a few seconds.'}</Text>
                 <Lines lines={NO_MARK} />
-                <Foot>It runs on this device: {many ? 'the pictures aren’t' : 'the picture isn’t'} sent to anyone.</Foot>
+                <Foot>It runs on this device: the {what} {many ? 'aren’t' : 'isn’t'} sent to anyone.</Foot>
             </>
         );
     }
     const button = 'h-[42px] rounded-xl text-[13px] font-bold active:scale-[0.98] transition-transform';
     return (
         <>
-            <Head icon={hasFailed ? Icons.CircleAlert : Icons.ScanSearch} tint={GREY} title={hasFailed ? `Couldn’t look at the ${many ? 'pictures' : 'picture'}` : 'No mark in the file'} />
-            <Text>{hasFailed ? 'The connection failed, or this device is short of memory.' : `SkyReels can also look at the ${many ? 'pictures themselves' : 'picture itself'} and estimate if AI made ${many ? 'them' : 'it'}.`}</Text>
+            <Head icon={hasFailed ? Icons.CircleAlert : Icons.ScanSearch} tint={GREY} title={hasFailed ? `Couldn’t look at the ${what}` : 'No mark in the file'} />
+            <Text>{hasFailed ? 'The connection failed, or this device is short of memory.' : `SkyReels can also look at the ${many ? 'pictures themselves' : `${what} itself`} and estimate if AI made ${many ? 'them' : 'it'}.`}</Text>
             <Lines lines={NO_MARK} />
             <div className="mt-4 grid grid-cols-[1fr_1.7fr] gap-2">
                 <button type="button" onClick={onClose} className={`${button} bg-white/5 border border-white/10 text-white`}>Not now</button>
-                <button type="button" data-ai-look onClick={look} className={`${button} bg-white text-black`}>{hasFailed ? 'Try again' : `Look at the ${many ? `${pictures.length} pictures` : 'picture'}`}</button>
+                <button type="button" data-ai-look onClick={look} className={`${button} bg-white text-black`}>{hasFailed ? 'Try again' : `Look at the ${many ? `${files.length} pictures` : what}`}</button>
             </div>
-            <Foot>{now ? '' : 'The first time it downloads about 28 MB. '}It runs on this device: {many ? 'the pictures aren’t' : 'the picture isn’t'} sent to anyone.</Foot>
+            <Foot>{now ? '' : 'The first time it downloads about 28 MB. '}It runs on this device: the {what} {many ? 'aren’t' : 'isn’t'} sent to anyone.</Foot>
         </>
     );
 };

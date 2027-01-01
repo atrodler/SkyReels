@@ -16,8 +16,8 @@ export type AiMark = { by: 'mark'; parts: boolean; tool?: string; signer?: strin
 export type AiSign = AiMark | { by: 'author'; tag: string };
 /** `claim`: a file says it is AI but nothing proves who wrote it. `marked` of `files`: how many carry the mark. */
 export type AiAnswer = { sign: AiSign | null; claim?: boolean; files?: number; marked?: number; guess?: AiGuessOffer };
-/** Nothing was found: these pictures can be looked at (services/aiGuess.ts); `now`, without asking: the detector is here already. */
-export type AiGuessOffer = { pictures: AiFile[]; now: boolean };
+/** Nothing was found: these pictures, or this video, can be looked at (services/aiGuess.ts); `now`, without asking: the detector is here already. */
+export type AiGuessOffer = { files: AiFile[]; now: boolean };
 
 export type AiFile = OriginalFile & { video: boolean };
 
@@ -205,9 +205,15 @@ export const firstLook = async (file: AiFile): Promise<AiMark | null> => {
     return provenIn(whole);
 };
 
+/** The video checked last: its estimate reads the same file again. */
+let lastVideo: { cid: string; whole: Blob } | undefined;
+/** A video as it was uploaded; null when it is too big to read whole. */
+export const originalVideo = async (file: AiFile): Promise<Blob | null> => (lastVideo?.cid === file.cid ? lastVideo.whole : wholeFile(file, NOTES_MAX));
+
 const fullLook = async (file: AiFile): Promise<{ mark: AiMark | null; claim: boolean }> => {
     const whole = await wholeFile(file, NOTES_MAX) ?? (await hasMarkPlace(reader(file)) ? await wholeFile(file, WHOLE_MAX) : null);
     if (!whole) return { mark: null, claim: false };
+    if (file.video) lastVideo = whole.size <= NOTES_MAX ? { cid: file.cid, whole } : undefined;
     const bytes = new Uint8Array(await whole.arrayBuffer());
     const ai = saysAi(bytes);
     const mark = ai ? await provenIn(whole) : null;
