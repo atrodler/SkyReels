@@ -7,9 +7,10 @@ const { chromium } = require('playwright');
 const ROOT = path.join(__dirname, '..', '..', '..');
 const fonts = fs.readFileSync(path.join(ROOT, 'public/fonts/fonts.css'), 'utf8').replace(/url\((['"]?)\/?fonts\//g, `url($1file://${path.join(ROOT, 'public', 'fonts')}/`);
 const LINK = 'https://bsky.app/profile/nora.walks.social/post/3lexample';
-/** `hole`: the photo in the middle of the code, which then repeats more of itself so that it still reads ("H"). */
-const qr = (size, hole = '') => {
-  const { modules: m } = QRCode.create(LINK, { errorCorrectionLevel: hole ? 'H' : 'M' });
+/** `hole`: the photo in the middle of the code. Measured with two readers, small, turned and blurred: with "M", as today, its
+ *  bigger squares read as well or better than the denser "H" first drawn for option 3. */
+const qr = (size, hole = '', level = 'M') => {
+  const { modules: m } = QRCode.create(LINK, { errorCorrectionLevel: level });
   let d = '';
   for (let y = 0; y < m.size; y++) for (let x = 0; x < m.size; x++) if (m.get(x, y)) d += `M${x + 2} ${y + 2}h1v1h-1z`;
   return `<div class="q" style="width:${size}px;height:${size}px"><svg width="100%" height="100%" viewBox="0 0 ${m.size + 4} ${m.size + 4}" shape-rendering="crispEdges"><path d="${d}"/></svg>${hole ? `<span class="hole">${hole}</span>` : ''}</div>`;
@@ -26,10 +27,22 @@ const LAYOUTS = [
   ['now', 'The one before', 'D as you saw it, with the pill. The photo takes a line for itself.', (w) => `${K.av(w.p, 52, 'ring')}${name(w, 36)}${pill(w)}${qr(224)}${logo()}`],
   ['L1', '1 · Photo at the side', 'Photo, name and username in one block, to the left. Long names have less room.', (w) => `<div class="side">${K.av(w.p, 58, 'ring')}<div class="txt">${name(w, 32)}${pill(w)}</div></div>${qr(260)}${logo()}`],
   ['L2', '2 · Photo in the pill', 'The name across the whole width; the photo goes with the username.', (w) => `${name(w, 46)}${pill(w, 26)}${qr(260)}${logo()}`],
-  ['L3', '3 · Photo in the code', 'The photo in the middle of the QR: no line for it. The code is denser.', (w) => `${name(w, 46)}${pill(w)}${qr(260, K.av(w.p, 50))}${logo()}`],
+  ['L3', '3 · Photo in the code', 'The photo in the middle of the QR: no line for it. The code is denser.', (w) => `${name(w, 46)}${pill(w)}${qr(260, K.av(w.p, 50), 'H')}${logo()}`],
   ['L4', '4 · Two lines only', 'The name above; below, the username and the cloud share a line.', (w) => `${name(w, 46)}${qr(260)}<div class="end">${pill(w, 26)}<svg width="26" height="26" viewBox="0 0 24 24" fill="#fff" stroke="#fff" stroke-width="2" stroke-linejoin="round"><path d="${CLOUD}"/></svg></div>`],
 ];
-const html = `<style>${fonts}
+const cloud = (s) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="#fff" stroke="#fff" stroke-width="2" stroke-linejoin="round"><path d="${CLOUD}"/></svg>`;
+/** 3 and 4 together (owner): the photo in the code, and only two lines. */
+const MIX = [
+  LAYOUTS[3], LAYOUTS[4],
+  ['M1', 'A · The two as they are', 'The name above, the photo in the code, the username and the cloud below. The code is no longer dense.', (w) => `${name(w, 46)}${qr(260, K.av(w.p, 50))}<div class="end">${pill(w)}${cloud(26)}</div>`],
+  ['M2', 'B · With the word SkyReels', 'The same, with the whole logo when there is room; with a long username, only the cloud.', (w) => `${name(w, 46)}${qr(260, K.av(w.p, 50))}<div class="end">${pill(w)}${w.handle.length < 22 ? logo(20) : cloud(26)}</div>`],
+  ['M3', 'C · The code first', 'The code on top and all the words together under it, to the left.', (w) => `${qr(260, K.av(w.p, 50))}<div class="left">${name(w, 46)}</div><div class="end" style="margin-top:8px">${pill(w)}${w.handle.length < 22 ? logo(20) : cloud(26)}</div>`],
+];
+const SHEETS = {
+  'qr-layout': ['The QR card in less height', 'In 1 to 4 the margins are narrower too, so the code is bigger than before (260 instead of 224) in a shorter card. Above, a short name; below, a very long one.', LAYOUTS],
+  'qr-mix': ['The QR card: 3 and 4 together', 'The two you liked, and three ways to join them. Above, a short name; below, a very long one.', MIX],
+};
+const page = ([title, sub, LAYOUTS]) => `<style>${fonts}
 *{box-sizing:border-box;margin:0} body{background:#0b0b0c;color:#fff;font-family:Inter,sans-serif;padding:32px;width:1676px;-webkit-font-smoothing:antialiased}
 .row{display:flex;gap:28px;align-items:flex-start}.head{width:300px}.t{font-weight:900;font-size:17px}.n{font-size:12.5px;line-height:17px;color:#a1a1aa;margin-top:5px;height:40px}.h{font-size:12px;font-weight:700;color:#a1a1aa;margin-top:10px;text-align:center}
 .card{position:relative;width:300px;border-radius:28px;padding:20px 20px 16px;display:flex;flex-direction:column;align-items:center;overflow:hidden}
@@ -42,15 +55,17 @@ const html = `<style>${fonts}
 .with{height:34px;border-radius:17px;padding:0 13px 0 3px}
 .side{width:100%;display:flex;align-items:center;gap:12px}.txt{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start}.side .nm{text-align:left}.side .hd{margin-top:5px;height:26px;padding:0 10px}
 .end{width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px}.end .hd{margin-top:0;min-width:0}.end svg{flex-shrink:0}
+.M3{padding-bottom:18px}.M3 .q{margin:0 0 13px}.left{width:100%}.left .nm{text-align:left}.M1 .hd,.M2 .hd{height:30px;border-radius:15px}
 .now{padding:24px}.now .nm{margin-top:10px}.now .q{padding:12px;border-radius:18px;margin:16px 0}
-</style><div style="font-size:24px;font-weight:900">The QR card in less height</div><div style="font-size:13px;color:#a1a1aa;margin:4px 0 20px">In 1 to 4 the margins are narrower too, so the code is bigger than before (260 instead of 224) in a shorter card. Above, a short name; below, a very long one.</div>
+</style><div style="font-size:24px;font-weight:900">${title}</div><div style="font-size:13px;color:#a1a1aa;margin:4px 0 20px">${sub}</div>
 <div class="row">${LAYOUTS.map(([, t, n]) => `<div class="head"><div class="t">${t}</div><div class="n">${n}</div></div>`).join('')}</div>
 ${PEOPLE.map((w, i) => `<div class="row" style="margin-top:${i ? 26 : 14}px">${LAYOUTS.map(([id, , , draw]) => `<div><div class="card ${id}" data-id="${id}-${i}"><div class="bg">${K.scene(w.pic, 300, 470)}</div><div class="dark"></div><div class="in">${draw(w)}</div></div><div class="h"></div></div>`).join('')}</div>`).join('')}`;
 (async () => {
   const b = await chromium.launch(fs.existsSync('/opt/pw-browsers/chromium') ? { executablePath: '/opt/pw-browsers/chromium' } : {});
   const p = await b.newPage({ viewport: { width: 1676, height: 1000 }, deviceScaleFactor: 2 });
-  const file = path.join(__dirname, '.qr-layout.html');
-  fs.writeFileSync(file, `<!doctype html><meta charset="utf-8">${html}`);
+  for (const [out, sheet] of Object.entries(SHEETS)) {
+  const file = path.join(__dirname, `.${out}.html`);
+  fs.writeFileSync(file, `<!doctype html><meta charset="utf-8">${page(sheet)}`);
   await p.goto('file://' + file, { waitUntil: 'networkidle' });
   await p.evaluate(async () => {
     await document.fonts.load('900 20px Inter');
@@ -66,8 +81,9 @@ ${PEOPLE.map((w, i) => `<div class="row" style="margin-top:${i ? 26 : 14}px">${L
     document.querySelectorAll('.hd').forEach((el) => { for (let s = 13.5; s > 8 && wide(el); s -= 0.25) el.style.fontSize = s + 'px'; });
     document.querySelectorAll('.card').forEach((c) => { c.nextElementSibling.textContent = `${Math.round(c.offsetHeight)} px tall`; });
   });
-  await p.screenshot({ path: path.join(__dirname, 'qr-layout.png'), fullPage: true });
-  if (process.env.CARDS) for (const c of await p.locator('.card').all()) await c.screenshot({ path: path.join(process.env.CARDS, `card-${await c.getAttribute('data-id')}.png`) });
+  await p.screenshot({ path: path.join(__dirname, `${out}.png`), fullPage: true });
+  if (process.env.CARDS) for (const c of await p.locator('.card').all()) await c.screenshot({ path: path.join(process.env.CARDS, `${out}-${await c.getAttribute('data-id')}.png`) });
   fs.unlinkSync(file);
+  }
   await b.close();
 })();
