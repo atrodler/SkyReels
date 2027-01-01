@@ -17,7 +17,7 @@ import {
     canSystemShare, systemShare, shareImage, saveImage,
 } from '../../utils/share';
 import { isDesktop } from '../../utils/desktop';
-import { QR_CARD, QR_MARGIN, qrModules, drawQrCard } from '../../utils/qrCard';
+import { QR_BRAND, QR_CARD, QR_MARGIN, drawQrCard, layoutQrCard, qrFonts, qrFontsReady, qrModules, trackingOf } from '../../utils/qrCard';
 
 /*
  * Share drawer (owner 2026-12-06; docs/history/design/share/options-5.png, options-6.png Q1,
@@ -258,7 +258,7 @@ const AppsSheet: React.FC<{ post: Post | null; profile?: User; feed?: SharedFeed
     );
 };
 
-// ── QR code (design Q1): the photo out of focus behind it, classic black squares ──
+// ── QR code (design Q1): the photo out of focus behind it, the author's in its middle, classic black squares ──
 
 const QrSvg: React.FC<{ text: string; size: number }> = ({ text, size }) => {
     const path = useMemo(() => {
@@ -268,7 +268,7 @@ const QrSvg: React.FC<{ text: string; size: number }> = ({ text, size }) => {
         return { d, total: n + QR_MARGIN * 2 };
     }, [text]);
     return (
-        <svg width={size} height={size} viewBox={`0 0 ${path.total} ${path.total}`} shapeRendering="crispEdges" role="img" aria-label="QR code">
+        <svg className="block" width={size} height={size} viewBox={`0 0 ${path.total} ${path.total}`} shapeRendering="crispEdges" role="img" aria-label="QR code">
             <path d={path.d} fill="#000" />
         </svg>
     );
@@ -279,7 +279,14 @@ const NO_SATURATE = 'saturate(calc(1 / 1.5))';
 const QrSheet: React.FC<{ who: User; url: string; photo: string; photoKey: string; fileName: string; kind: 'post' | 'profile' | 'feed'; onNotice: (m: string) => void }> = ({ who, url, photo, photoKey, fileName, kind, onNotice }) => {
     // Made when the sheet opens (see ShareDrawer); if it isn't ready yet, the card waits for it.
     const background = useQrBackground(photo || undefined, photoKey);
-    const ready = !!background;
+    const [fonts, setFonts] = useState(qrFontsReady);
+    useEffect(() => {
+        if (fonts) return;
+        let gone = false;
+        void qrFonts().then(() => { if (!gone) setFonts(true); });
+        return () => { gone = true; };
+    }, [fonts]);
+    const ready = !!background && fonts;
     // The author's photo for the saved image, ready by the time Download or Share is tapped.
     useEffect(() => { if (who.avatarUrl) loadPhoto(who.avatarUrl).catch(() => {}); }, [who.avatarUrl]);
     const [busy, setBusy] = useState<'save' | 'share' | null>(null);
@@ -287,6 +294,7 @@ const QrSheet: React.FC<{ who: User; url: string; photo: string; photoKey: strin
     const savedTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
     useEffect(() => () => clearTimeout(savedTimer.current), []);
     const name = who.displayName || who.handle;
+    const words = useMemo(() => layoutQrCard(name, who.handle), [name, who.handle, fonts]);
     const image = () => drawQrCard({ link: url, name, handle: who.handle, avatarUrl: who.avatarUrl, background: background! });
     const showSaved = () => { setSaved(true); clearTimeout(savedTimer.current); savedTimer.current = setTimeout(() => setSaved(false), COPIED_MS); };
     const download = async () => {
@@ -307,18 +315,24 @@ const QrSheet: React.FC<{ who: User; url: string; photo: string; photoKey: strin
             <div
                 data-qr-card
                 data-ready={ready || undefined}
-                className={`mx-auto mt-2 shrink-0 flex flex-col items-center shadow-[0_10px_40px_rgba(0,0,0,0.5)] transition-opacity duration-200 ${ready ? 'opacity-100' : 'opacity-0'}`}
-                style={{ width: c.width, padding: c.pad, gap: c.gap, borderRadius: c.radius, background: background ? `url(${background}) center / 100% 100%` : undefined, filter: NO_SATURATE }}
+                className={`mx-auto mt-2 shrink-0 text-white shadow-[0_10px_40px_rgba(0,0,0,0.5)] transition-opacity duration-200 ${ready ? 'opacity-100' : 'opacity-0'}`}
+                style={{ width: c.width, height: words.height, padding: `${c.pad}px ${c.pad}px ${c.bottom}px`, borderRadius: c.radius, background: background ? `url(${background}) center / 100% 100%` : undefined, filter: NO_SATURATE }}
             >
-                <div className="flex flex-col items-center gap-2 text-white text-center max-w-full">
-                    <Avatar user={who} size={c.avatar} className="border-2 border-white/80" />
-                    <div className="max-w-full leading-tight">
-                        <div className="text-[16px] font-black truncate">{name}</div>
-                        <div className="text-[12px] opacity-80 truncate">@{who.handle}</div>
-                    </div>
+                <div className="relative bg-white" style={{ padding: c.qrPad, borderRadius: c.qrRadius }}>
+                    <QrSvg text={url} size={c.qr} />
+                    <span className="absolute inset-0 m-auto rounded-full bg-white" style={{ width: c.avatar + c.avatarRing * 2, height: c.avatar + c.avatarRing * 2, padding: c.avatarRing }}>
+                        <Avatar user={who} size={c.avatar} />
+                    </span>
                 </div>
-                <div className="bg-white" style={{ padding: c.qrPad, borderRadius: c.qrRadius }}><QrSvg text={url} size={c.qr} /></div>
-                <div className="flex items-center gap-1.5 text-white text-[13px] font-black" style={{ height: c.footer }}><Cloud size={20} />SkyReels</div>
+                <div data-qr-name className="font-black uppercase whitespace-nowrap text-left" style={{ marginTop: c.nameGap, fontSize: words.nameSize, lineHeight: `${words.lineHeight}px` }}>
+                    {words.lines.map((line, i) => <div key={i} style={{ letterSpacing: `${trackingOf(line, c.nameTracking)}em` }}>{line}{' '}</div>)}
+                </div>
+                <div className="flex items-center justify-between" style={{ marginTop: c.lineGap, height: c.pill }}>
+                    <span data-qr-handle className="h-full flex items-center rounded-full bg-black/[0.38] border border-white/[0.18] font-bold whitespace-nowrap" style={{ padding: `0 ${c.pillPad}px`, fontSize: words.handleSize }}>{words.handle}</span>
+                    {words.word
+                        ? <span data-qr-brand className="flex items-center font-black uppercase" style={{ gap: c.cloudGap, fontSize: c.word, letterSpacing: `${c.wordTracking}em` }}><Cloud size={c.cloud} />{QR_BRAND}</span>
+                        : <Cloud size={c.cloudAlone} className="shrink-0" />}
+                </div>
             </div>
             <p className="text-center text-[11px] text-gray-500 mt-3 px-6">Point a phone's camera at it to open the {kind}</p>
             <div className="mt-auto px-3 pt-4 pb-[calc(16px+env(safe-area-inset-bottom))] flex gap-1.5 shrink-0">

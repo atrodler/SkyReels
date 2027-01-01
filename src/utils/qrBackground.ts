@@ -6,15 +6,15 @@ import { readablePicture } from '../services/originalFile';
  * image for Download / Share both stretch, so they are the same everywhere (Safari can't blur on a canvas).
  */
 
-/** Half the card's size (QR_CARD): out of focus, nothing is lost. */
-export const QR_BACK = { width: 150, height: 219 } as const;
-/** Where the words are, from the top: the author's name, then "SkyReels". */
-const NAME_ZONE = [0.03, 0.27] as const, FOOT_ZONE = [0.86, 1] as const;
+/** Half the card's size (layoutQrCard; a name in two lines makes it a little taller): out of focus, nothing is lost. */
+export const QR_BACK = { width: 150, height: 195 } as const;
+/** Where the words are, under the code: the name, the username and SkyReels. Above, only the code on its white box. */
+const WORDS_FROM = 0.71;
 const BLUR = 9, SATURATE = 1.15;
 /** White words against the brightest spot behind them (the handle, at 80%, stays over 4.5). */
 const CONTRAST = 6;
-/** Never less dark than this, at the top and at the bottom; never black. */
-const LEAST = [0.35, 0.47] as const, MOST = 0.88;
+/** How dark the top is, and the least behind the words; never black. */
+const TOP = 0.35, LEAST = 0.47, MOST = 0.88;
 
 const linear = (v: number) => ((v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
 /** White over this colour. */
@@ -58,11 +58,10 @@ export const paintBackground = (px: Uint8ClampedArray, w: number, h: number) => 
         for (let c = 0; c < 3; c++) px[i + c] = grey + (px[i + c] - grey) * SATURATE;
         px[i + 3] = 255;
     }
-    const top = shadeFor(px, w, h, NAME_ZONE, LEAST[0]), foot = shadeFor(px, w, h, FOOT_ZONE, LEAST[1]);
-    // The same shade behind all of each group of words, and from one to the other between them.
-    const [from, to] = [NAME_ZONE[1] * h, FOOT_ZONE[0] * h];
+    const words = shadeFor(px, w, h, [WORDS_FROM, 1], LEAST), from = WORDS_FROM * h;
+    // The same shade behind all the words; above them it clears little by little.
     for (let y = 0; y < h; y++) {
-        const light = 1 - (top + (foot - top) * Math.max(0, Math.min(1, (y - from) / (to - from))));
+        const light = 1 - (TOP + (words - TOP) * Math.min(1, y / from));
         for (let i = y * w * 4; i < (y + 1) * w * 4; i += 4) for (let c = 0; c < 3; c++) px[i + c] *= light;
     }
 };

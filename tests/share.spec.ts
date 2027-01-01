@@ -176,7 +176,8 @@ test('QR code shows the author and a code, and Download saves the card as an ima
   await sheet.getByRole('button', { name: 'QR code' }).click();
   const qr = page.getByRole('dialog', { name: 'QR code' });
   const card = qr.locator('[data-qr-card]');
-  await expect(card).toContainText('Bob Mock');
+  await expect(card.locator('[data-qr-name] > div')).toHaveText(['Bob Mock']);
+  await expect(card.locator('[data-qr-brand]')).toHaveText('SkyReels');
   await expect(card).toContainText('@bob.mock.test');
   await expect(card.getByRole('img', { name: 'QR code' })).toBeVisible();
 
@@ -192,9 +193,9 @@ test('QR code shows the author and a code, and Download saves the card as an ima
   const far = await page.evaluate(async ([png, screen]) => {
     const pixels = async (src: string) => {
       const img = new Image(); img.src = src; await img.decode();
-      const c = document.createElement('canvas'); c.width = 30; c.height = 44;
-      const ctx = c.getContext('2d')!; ctx.drawImage(img, 0, 0, 30, 44);
-      return [[2, 20], [27, 20], [15, 1], [2, 34]].map(([x, y]) => [...ctx.getImageData(x, y, 1, 1).data.slice(0, 3)]);
+      const c = document.createElement('canvas'); c.width = 30; c.height = 39;
+      const ctx = c.getContext('2d')!; ctx.drawImage(img, 0, 0, 30, 39);
+      return [[0, 20], [29, 20], [15, 0], [0, 32]].map(([x, y]) => [...ctx.getImageData(x, y, 1, 1).data.slice(0, 3)]);
     };
     const shown = await pixels(`data:image/png;base64,${screen}`);
     const saved = await pixels(`data:image/png;base64,${png}`);
@@ -266,13 +267,58 @@ test('the QR card of a photo post has the photo behind, and the saved one the au
   const png = Buffer.concat(await (await (await download).createReadStream()).toArray()).toString('base64');
   const [back, face] = await page.evaluate(async (src) => {
     const img = new Image(); img.src = `data:image/png;base64,${src}`; await img.decode();
-    const c = document.createElement('canvas'); c.width = 300; c.height = 438;
-    const ctx = c.getContext('2d')!; ctx.drawImage(img, 0, 0, 300, 438);
-    return [[10, 220], [150, 50]].map(([x, y]) => [...ctx.getImageData(x, y, 1, 1).data.slice(0, 3)]);
+    const c = document.createElement('canvas'); c.width = 300; c.height = 387;
+    const ctx = c.getContext('2d')!; ctx.drawImage(img, 0, 0, 300, 387);
+    return [[10, 220], [150, 150]].map(([x, y]) => [...ctx.getImageData(x, y, 1, 1).data.slice(0, 3)]);
   }, png);
   expect(back[0]).toBeGreaterThan(80);
   expect(back[1] + back[2]).toBeLessThan(20);
   expect(face).toEqual([0, 0, 255]);
+});
+
+// Owner 2027-01-01, option "C" (docs/design/drawers/qr-mix.png).
+for (const [what, displayName, handle, lines] of [
+  ['a long name and username', 'Lucía Fernández Fotografía', 'lucia-fernandez.photography.social', 2],
+  ['one endless word', 'Supercalifragilisticoespialidosoooooooo', 'a-really-endless-username-that-never-stops.photography.example.social', 2],
+  ['emojis and no photo', 'Kai 👨‍👩‍👧 🌊', 'kai.photo', 1],
+  ['Arabic', 'نورا للتصوير', 'nora.test', 1],
+] as [string, string, string, number][]) test(`the QR card with ${what}: nothing is cut, and the saved one is the same`, async ({ page }) => {
+  await mockBluesky(page);
+  const post = mockPost('words', { ...BOB, displayName, handle, ...(what.includes('no photo') && { avatar: undefined }) }, 'Long words.', { $type: 'app.bsky.embed.images#view', images: [{ thumb: 'https://img.mock.test/avatar-2.svg', fullsize: 'https://img.mock.test/avatar-2.svg', alt: '', aspectRatio: { width: 90, height: 160 } }] });
+  await page.route(/app\.bsky\.feed\.(getTimeline|getFeed)\b/, (r) => r.request().method() === 'OPTIONS' ? r.fallback() : r.fulfill(reply({ feed: [{ post }] })));
+  await page.goto('/');
+  await expect(page.getByText('Long words.').first()).toBeVisible();
+  await page.getByRole('button', { name: 'Share' }).first().click();
+  await page.getByRole('dialog', { name: 'Share post' }).getByRole('button', { name: 'QR code' }).click();
+  const card = page.locator('[data-qr-card][data-ready]');
+  await expect(card).toBeVisible();
+  await expect(card.locator('[data-qr-name] > div')).toHaveCount(lines);
+  await page.waitForTimeout(600); // the view has slid in
+  const over = await card.evaluate((el) => {
+    const right = el.getBoundingClientRect().right - 20 + 1;
+    const ends = [...el.querySelectorAll('[data-qr-name] > div, [data-qr-handle]')].map((x) => { const r = document.createRange(); r.selectNodeContents(x); return r.getBoundingClientRect().right; });
+    return Math.max(...ends) - right;
+  });
+  expect(over).toBeLessThan(0);
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Download' }).click();
+  const png = Buffer.concat(await (await (await download).createReadStream()).toArray());
+  const shot = await card.screenshot();
+  if (process.env.QR_OUT) for (const [n, b] of [['saved', png], ['screen', shot]] as const) (await import('fs')).writeFileSync(`${process.env.QR_OUT}/${handle.slice(0, 9)}-${n}.png`, b);
+  // How many points of the words' area differ: the edges of the letters may, the words in another place would not pass.
+  const differ = await page.evaluate(async ([a, b]) => {
+    const pixels = async (src: string) => {
+      const img = new Image(); img.src = `data:image/png;base64,${src}`; await img.decode();
+      const c = document.createElement('canvas'); c.width = 150; c.height = 200;
+      const ctx = c.getContext('2d')!; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(img, 0, 0, 150, 200);
+      return ctx.getImageData(0, 144, 150, 56).data;
+    };
+    const [x, y] = [await pixels(a), await pixels(b)];
+    let n = 0;
+    for (let i = 0; i < x.length; i += 4) if (Math.abs(x[i] - y[i]) > 70) n++;
+    return n / (x.length / 4);
+  }, [png, shot].map((b) => b.toString('base64')));
+  expect(differ).toBeLessThan(0.035); // the screenshot starts up to a pixel off
 });
 
 test('the QR card shows its final background from the first frame', async ({ page }) => {

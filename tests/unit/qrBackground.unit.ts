@@ -20,8 +20,7 @@ it.each([
 ] as [string, (x: number, y: number) => number[]][])('white words read well on %s', (_name, at) => {
     const px = photo(at);
     paintBackground(px, w, h);
-    expect(worst(px, 0.03, 0.27)).toBeGreaterThan(5.8);
-    expect(worst(px, 0.86, 1)).toBeGreaterThan(5.8);
+    expect(worst(px, 0.71, 1)).toBeGreaterThan(5.8);
 });
 it('a grey photo stays grey: no colour it never had', () => {
     const px = photo((x) => [x, x, x]);
