@@ -69,7 +69,7 @@ What a tap on my post's "1.8K views" opens (owner 2026-12-26, design "E", `docs/
 
 ## Made with AI (`src/components/drawers/AiDrawer.tsx`)
 
-Why a post has the "AI" tag, and what "Check for AI" found (owner 2027-01-01, `docs/design/feed/ai-labels-details.png`, `ai-check.png`): "Made with AI" / "Parts made with AI" (tool, signer, date, how many pictures), "The author says it's AI" (the hashtag), "It says AI, without proof", "No sign of AI found" (always with "That doesn't mean it's real"). `aiAnswer` in the store; `useTargetSheet`. How it is decided: `feed.md`, *Made with AI*. `tests/aimarks.spec.ts` (listed in `feed.md`), `tests/unit/aiMarks.unit.ts`.
+Why a post has the "AI" tag, and what "Check for AI" found (owner 2027-01-01, `docs/design/feed/ai-labels-details.png`, `ai-check.png`): "Made with AI" / "Parts made with AI" (tool, signer, date, how many pictures), "The author says it's AI" (the hashtag), "It says AI, without proof", "No sign of AI found" (always with "That doesn't mean it's real"). Posts with pictures and no mark: the estimate (`GuessBody`), offered, downloading, looking, and its three steps, dashed. `aiAnswer` in the store; `useTargetSheet`. How it is decided: `feed.md`, *Made with AI*. `tests/aimarks.spec.ts` (listed in `feed.md`), `tests/unit/aiMarks.unit.ts`.
 
 ## Report drawer (`src/components/drawers/ReportDrawer.tsx`)
 

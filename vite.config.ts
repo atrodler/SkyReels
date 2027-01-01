@@ -34,6 +34,8 @@ export default defineConfig(({ mode }) => {
       // The security policy in index.html allows no inline scripts; the dev server's live reload needs one.
       { name: 'dev-inline-scripts', apply: 'serve' as const,
         transformIndexHtml: (html: string) => html.replace("script-src  'self'", "script-src  'self' 'unsafe-inline'") },
+      // The Android app asks the published app for the detector of "Check for AI" (services/aiGuess.ts).
+      { name: 'app-host-policy', transformIndexHtml: (html: string) => (env.VITE_APP_HOST ? html.replace("connect-src 'self'", `connect-src 'self' https://${env.VITE_APP_HOST}`) : html) },
       { name: 'server-domains', configureServer: (server: ViteDevServer) => { server.middlewares.use(serverDomains); }, configurePreviewServer: (server: PreviewServer) => { server.middlewares.use(serverDomains); } },
       // Run `ANALYZE=true npm run build` to emit stats.html with a bundle treemap
       analyze && visualizer({

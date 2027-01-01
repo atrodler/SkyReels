@@ -15,7 +15,9 @@ import { fileUrl, originalOf, serverOf, type OriginalFile } from './originalFile
 export type AiMark = { by: 'mark'; parts: boolean; tool?: string; signer?: string; date?: string };
 export type AiSign = AiMark | { by: 'author'; tag: string };
 /** `claim`: a file says it is AI but nothing proves who wrote it. `marked` of `files`: how many carry the mark. */
-export type AiAnswer = { sign: AiSign | null; claim?: boolean; files?: number; marked?: number };
+export type AiAnswer = { sign: AiSign | null; claim?: boolean; files?: number; marked?: number; guess?: AiGuessOffer };
+/** Nothing was found: these pictures can be looked at (services/aiGuess.ts); `now`, without asking: the detector is here already. */
+export type AiGuessOffer = { pictures: AiFile[]; now: boolean };
 
 export type AiFile = OriginalFile & { video: boolean };
 
@@ -81,6 +83,9 @@ const ask = async (file: AiFile, range?: [from: number, to: number]): Promise<Re
     if (!res.ok) throw new Error(`getBlob ${res.status}`);
     return res;
 };
+
+/** A picture as it was uploaded. */
+export const readOriginal = async (file: AiFile): Promise<Blob> => (await ask(file)).blob();
 
 export type ReadAt = (from: number, length: number) => Promise<Uint8Array>;
 const text = (b: Uint8Array, at: number, length: number) => String.fromCharCode(...b.subarray(at, at + length));

@@ -48,6 +48,8 @@ jobs:
 
       - run: npm ci
       - run: npm run build
+      # 25 MB only "Check for AI" uses: the app asks the published one for it the first time (src/services/aiGuess.ts).
+      - run: if [ -n "$VITE_APP_HOST" ]; then rm -rf dist/models; fi
       - run: npx cap sync android
 
       # Release, not debug: Android runs a debug app slower (docs/specs/navigation.md, "Speed of the Android app").

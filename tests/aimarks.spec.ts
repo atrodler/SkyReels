@@ -46,6 +46,10 @@ const check = async (page: Page) => {
   await page.locator('[data-active]').getByRole('button', { name: /^(More|Post) options|^More$/ }).first().click();
   await page.locator('[data-ai-check]').click();
 };
+/** After `open`. The detector, answering what a test says instead of looking (in the built app its file is /assets/aiGuessWorker-….js). */
+const detectorSays = (page: Page, scores: number[], wait = 0) => page.route(/\/assets\/aiGuessWorker.*\.js/, (route) => route.fulfill({ contentType: 'text/javascript',
+  body: `const s = ${JSON.stringify(scores)}; onmessage = ({ data }) => { if (!data.model) setTimeout(() => postMessage({ score: s.shift() }), ${wait}); };` }));
+const look = (page: Page) => page.locator('[data-ai-look]');
 /** To the next post, as a finished swipe leaves it. */
 const next = (page: Page) => page.locator('div.overflow-y-scroll.snap-y').first().evaluate((el) => { el.scrollTop += el.clientHeight; });
 const back = (page: Page) => page.evaluate(() => { const w = window as any; if (w.__skyBack) w.__skyBack(); else history.back(); });
@@ -113,11 +117,11 @@ test('"Check for AI": every picture, whole; what it finds stays as the post\'s t
   await expect(pill(page)).toHaveAttribute('data-ai-pill', 'mark');
 });
 
-test('"Check for AI" finds nothing: it never says it is real; an unproved note is told, without a tag', async ({ page }) => {
+test('"Check for AI" finds nothing: it offers the estimate; an unproved note is told, without a tag', async ({ page }) => {
   await open(page, [mockPost('plain', BOB, 'Early walk.', photos(BOB.did, 'plain.jpg')), mockPost('claim', BOB, 'Who signed this.', photos(BOB.did, 'ai-unproved.jpg'))]);
   await check(page);
-  await expect(drawer(page)).toContainText('No sign of AI found');
-  await expect(drawer(page)).toContainText('That doesn’t mean it’s real');
+  await expect(drawer(page)).toContainText('No mark in the file');
+  await expect(drawer(page)).toContainText('The first time it downloads about 28 MB');
   await page.keyboard.press('Escape');
   await expect(drawer(page)).toHaveCount(0);
   await next(page);
@@ -148,4 +152,67 @@ test('an account on a server of its own: it says it can\'t be checked', async ({
   await check(page);
   await expect(page.getByText("This post's server can't be checked")).toBeVisible();
   expect(seen.reads).toEqual([]);
+});
+
+test('the estimate: nothing is downloaded until asked; the real detector looks at the picture on the device, and is kept', async ({ page }) => {
+  const models: string[] = [];
+  page.on('request', (r) => { if (/\/models\/|ort-wasm/.test(r.url())) models.push(new URL(r.url()).pathname); });
+  await open(page, [mockPost('plain', BOB, 'Early walk.', photos(BOB.did, 'plain.jpg')), mockPost('camera', ALICE, 'From my camera.', photos(ALICE.did, 'camera.jpg'))]);
+  await check(page);
+  await expect(look(page)).toBeVisible();
+  expect(models).toEqual([]);
+  await look(page).click();
+  await expect(drawer(page).locator('[data-ai-level]')).toHaveAttribute('data-ai-level', /^(none|some|strong)$/, { timeout: 25000 });
+  await expect(drawer(page).locator('[data-ai-estimate]')).toBeVisible();
+  expect(models.filter((m) => m.startsWith('/models/'))).toHaveLength(1);
+  await page.keyboard.press('Escape');
+  await expect(drawer(page)).toHaveCount(0);
+  await next(page);
+  await expect(page.locator('[data-active]').getByText('From my camera.').first()).toBeVisible();
+  await page.waitForTimeout(600);
+  // The next one doesn't ask: it is here already.
+  await check(page);
+  await expect(drawer(page).locator('[data-ai-level]')).toBeVisible({ timeout: 25000 });
+  expect(models.filter((m) => m.startsWith('/models/'))).toHaveLength(1);
+});
+
+for (const [name, score, level, title] of [['strong signs', 0.9995, 'strong', 'Looks made with AI'], ['some signs', 0.997, 'some', 'Some signs of AI'], ['nothing clear', 0.99, 'none', 'No sign of AI found']] as const) {
+  test(`the estimate says ${name}: marked as an estimate, and the post gets no tag`, async ({ page }) => {
+    await open(page, [mockPost('plain', BOB, 'Early walk.', photos(BOB.did, 'plain.jpg'))]);
+    await detectorSays(page, [score]);
+    await check(page);
+    await look(page).click();
+    await expect(drawer(page).locator('[data-ai-level]')).toHaveAttribute('data-ai-level', level);
+    for (const words of [title, 'Estimate', 'None', 'No AI hashtag']) await expect(drawer(page)).toContainText(words);
+    if (level === 'none') await expect(drawer(page)).toContainText('That doesn’t mean it’s real');
+    await page.waitForTimeout(500);
+    await back(page);
+    await expect(drawer(page)).toHaveCount(0);
+    await expect(page.locator('[data-ai-pill]')).toHaveCount(0);
+  });
+}
+
+test('the estimate of several pictures says which one', async ({ page }) => {
+  await open(page, [mockPost('two', BOB, 'Two pictures.', photos(BOB.did, 'plain.jpg', 'camera.jpg'))]);
+  await detectorSays(page, [0.2, 0.9995], 700);
+  await check(page);
+  await look(page).click();
+  await expect(drawer(page)).toContainText('Picture 2 of 2');
+  await expect(drawer(page).locator('[data-ai-level]')).toHaveAttribute('data-ai-level', 'strong');
+  await expect(drawer(page)).toContainText('Most like AI');
+});
+
+test('the estimate can\'t be made: it says so, "Try again" works', async ({ page }) => {
+  await open(page, [mockPost('plain', BOB, 'Early walk.', photos(BOB.did, 'plain.jpg'))]);
+  await detectorSays(page, [0.2]);
+  let isBroken = true;
+  await page.route(/\/models\//, (route) => isBroken ? route.fulfill({ status: 500 }) : route.fallback());
+  await check(page);
+  await look(page).click();
+  await expect(drawer(page)).toContainText('Couldn’t look at the picture');
+  isBroken = false;
+  await look(page).click();
+  await expect(drawer(page).locator('[data-ai-level]')).toHaveAttribute('data-ai-level', 'none');
+  await page.keyboard.press('Escape');
+  await expect(drawer(page)).toHaveCount(0);
 });

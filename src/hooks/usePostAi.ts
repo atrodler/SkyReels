@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Post } from '../types';
 import { authorTag, filesOf, firstLook, fullCheck, OtherServerError, type AiAnswer } from '../services/aiMarks';
+import { isModelKept } from '../services/aiGuess';
 import { notify } from '../services/notices';
 import { useStoreSetters } from '../store/useAppStore';
 
@@ -44,9 +45,11 @@ export const useAiCheck = (post: Post, isOpen: boolean, onDone: () => void) => {
         setIsChecking(true);
         try {
             const answer = await queryClient.fetchQuery({ queryKey: checkKey(post), queryFn: () => fullCheck(post), staleTime: Infinity, retry: false });
+            const pictures = answer.sign || answer.claim ? [] : filesOf(post).filter((f) => !f.video);
+            const guess = pictures.length ? { pictures, now: await isModelKept() } : undefined;
             if (!stillOpen.current) return;
             onDone();
-            setAiAnswer(answer);
+            setAiAnswer({ ...answer, guess });
         } catch (e) {
             if (stillOpen.current) notify(e instanceof OtherServerError ? "This post's server can't be checked" : "Couldn't read the original file", 'CircleAlert');
         } finally { setIsChecking(false); }

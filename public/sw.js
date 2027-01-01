@@ -1,6 +1,8 @@
 const CACHE_NAME = 'skyreels-20261221';
 // The text-post fonts kept on the device (utils/textFonts.ts): the app manages it, a new version keeps it.
 const TEXT_FONT_CACHE = 'skyreels-text-fonts';
+// The detector of "Check for AI" (services/aiGuess.ts), kept by the app itself too.
+const AI_LOOK_CACHE = 'skyreels-ai-look';
 const PRECACHE_ASSETS = [
   '/',
   '/index.html',
@@ -25,7 +27,7 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME && k !== TEXT_FONT_CACHE).map((k) => caches.delete(k)))
+      Promise.all(keys.filter((k) => ![CACHE_NAME, TEXT_FONT_CACHE, AI_LOOK_CACHE].includes(k)).map((k) => caches.delete(k)))
     )
   );
   self.clients.claim();
@@ -56,6 +58,7 @@ self.addEventListener('fetch', (event) => {
   // Skip non-GET or cross-origin API requests (Bluesky ATP)
   if (request.method !== 'GET') return;
   if (url.hostname.includes('bsky.') || url.hostname.includes('atproto.')) return;
+  if (url.pathname.startsWith('/models/')) return;
   // Google Fonts: only the chosen text-post fonts are kept, by the app itself (utils/textFonts.ts).
   if (url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com') return;
 
