@@ -962,7 +962,7 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
                 role={side ? 'region' : 'dialog'}
                 data-side-sheet
                 aria-label={isWide ? PAGE_TITLES.main : PAGE_TITLES[page]}
-                className={`sheet w-full md:max-w-md ${side ? '' : 'desk:max-w-[940px]!'} ${isWide ? 'max-h-[820px]' : ''} ${page === 'network' && !side ? 'desk:h-[calc(100dvh-32px)]! max-h-[820px]' : ''} bg-[#0a0a0a]/75 backdrop-blur-3xl saturate-150 rounded-t-[36px] pointer-events-auto border-t border-white/10 shadow-[0_-12px_60px_rgba(0,0,0,0.9)] transform transition-transform duration-[400ms] will-change-transform ease-[cubic-bezier(0.32,0.72,0,1)] ${isAnimating ? 'translate-y-0' : 'translate-y-full'} flex flex-col h-[calc(100dvh-70px-var(--sat))]`}
+                className={`sheet w-full md:max-w-md ${side ? '' : 'desk:max-w-[940px]!'} ${isWide ? 'max-h-[820px]' : ''} ${page === 'network' && !side ? 'desk:h-[calc(100dvh-32px)]! max-h-[840px]' : ''} bg-[#0a0a0a]/75 backdrop-blur-3xl saturate-150 rounded-t-[36px] pointer-events-auto border-t border-white/10 shadow-[0_-12px_60px_rgba(0,0,0,0.9)] transform transition-transform duration-[400ms] will-change-transform ease-[cubic-bezier(0.32,0.72,0,1)] ${isAnimating ? 'translate-y-0' : 'translate-y-full'} flex flex-col h-[calc(100dvh-70px-var(--sat))]`}
             >
                 {/* Sticky Header */}
                 <div className="flex-shrink-0 pt-2.5 pb-2 px-4 z-20 border-b border-white/5 rounded-t-[36px]">

@@ -172,6 +172,35 @@ test('Network Status on a big screen: columns in a wider window, with nothing to
   await expect(page.locator('[data-settings-categories]')).toBeVisible();
 });
 
+// Owner 2027-01-01: the line is a time, not a percentage; always 0 to 2 seconds, written below.
+test('Network Status: the services’ lines have a fixed scale, with a mark where slow begins', async ({ page }) => {
+  page.setDefaultTimeout(9000);
+  await mockBluesky(page);
+  await mockNetwork(page, { relayDown: true });
+  let wait = 1650;
+  await page.route(/plc\.directory\/_health/, async (route) => { await new Promise((done) => setTimeout(done, wait)); await route.fallback(); });
+  await page.goto('/');
+  await openStatus(page);
+  const card = part(page, 'services'), row = (id: string) => card.locator(`[data-service="${id}"]`);
+  await expect(card.locator('[data-service]')).toHaveCount(5);
+  await expect(card.locator('[data-service-scale]')).toHaveText('01 sslow2 s');
+  /** The time a row says, and how much of its line is drawn. */
+  const read = (id: string) => row(id).evaluate((el) => {
+    const line = el.querySelector('.h-0\\.5')!, filled = line.firstElementChild!;
+    return { ms: parseInt(el.textContent!.match(/(\d+) ms/)![1]), part: filled.getBoundingClientRect().width / line.getBoundingClientRect().width };
+  });
+  for (const id of ['feeds', 'accounts']) { const { ms, part } = await read(id); expect(part).toBeCloseTo(ms / 2000, 1); }
+  expect((await read('accounts')).ms).toBeGreaterThan(1500);
+  await expect(row('relay')).toContainText('No answer');
+  await card.scrollIntoViewIfNeeded();
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/serv.png` });
+  // Slower than the scale: the line is full and its end says so.
+  wait = 2300;
+  await page.getByRole('button', { name: /read again/i }).click();
+  await expect(card.locator('[data-service-scale]')).toContainText('over 2 s');
+  expect((await read('accounts')).part).toBeCloseTo(1, 2);
+});
+
 const TOPICS = [
   { topic: 't1', displayName: 'Mock telescope images', description: 'Astronomers share the first pictures of a mock galaxy.', postCount: 1925, status: 'trending', category: 'science-tech', startedAt: '2026-01-15T07:00:00Z', link: '/profile/did:plc:trends/feed/t1', actors: [BOB] },
   { topic: 't2', displayName: 'Mock winter weather', description: 'Snow is expected.', postCount: 412, status: 'cooling', category: 'other', startedAt: '2026-01-13T12:00:00Z', link: '/profile/did:plc:trends/feed/t2', actors: [] },

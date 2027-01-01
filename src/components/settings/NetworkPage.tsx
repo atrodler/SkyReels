@@ -78,12 +78,15 @@ const HoursChart: React.FC<{ day: NetworkSample[]; chosen: number; onChoose: (at
 
 const SERVICES: Record<ServiceId, [string, IconName]> = { server: ['Your server', 'Server'], feeds: ['Feeds and search', 'Search'], relay: ['Relay', 'Waypoints'], accounts: ['Accounts', 'IdCard'], live: ['Live data', 'Radio'] };
 
-/** A line up to the time each one took to answer. */
+/** The services' lines always go from 0 to this (option A, owner 2027-01-01: up to the slowest answer, they read as a percentage), and from where an answer is slow. */
+const SCALE_MS = 2000, SLOW_MS = 1500, SLOW_AT = `${SLOW_MS / SCALE_MS * 100}%`;
+
+/** A line up to the time each one took to answer, over a scale written below. */
 const Services: React.FC<{ services: ServiceAnswer[]; low: boolean }> = ({ services, low }) => {
-    const longest = Math.max(500, ...services.map((s) => (s.ms ?? 0) * 1.1));
-    return <>{services.map(({ id, where, ms }) => {
+    return <>
+    {services.map(({ id, where, ms }) => {
         const [name, icon] = SERVICES[id], Icon = Icons[icon];
-        const colour = ms === null ? BAD : ms > 1500 ? WARN : GOOD, at = `${(ms ?? 0) / longest * 100}%`;
+        const colour = ms === null ? BAD : ms > SLOW_MS ? WARN : GOOD, at = `${Math.min(1, (ms ?? 0) / SCALE_MS) * 100}%`;
         return (
             <div key={id} data-service={id} className={`flex items-center gap-[11px] ${low ? 'py-[3px]' : 'py-[7px]'}`}>
                 <span className="w-8 h-8 shrink-0 rounded-[10px] border border-white/10 bg-white/[0.05] flex items-center justify-center text-zinc-200"><Icon size={15} /></span>
@@ -95,11 +98,19 @@ const Services: React.FC<{ services: ServiceAnswer[]; low: boolean }> = ({ servi
                     </div>
                     <div className={`relative h-0.5 ${low ? 'mt-[6px]' : 'mt-[9px]'} mr-1 rounded-full bg-white/[0.09]`}>
                         {ms !== null && <><span className="absolute inset-y-0 left-0 rounded-full" style={{ width: at, background: colour }} /><span className="absolute -top-[3px] -ml-1 w-2 h-2 rounded-full" style={{ left: at, background: colour }} /></>}
+                        <span className="absolute -top-[3px] w-px h-2 bg-white/40" style={{ left: SLOW_AT }} />
                     </div>
                 </div>
             </div>
         );
-    })}</>;
+    })}
+        <div data-service-scale className={`relative ml-[43px] mr-1 h-3.5 text-[10px] leading-[14px] text-zinc-500 ${low ? '' : 'mt-0.5'}`}>
+            <span className="absolute left-0">0</span>
+            <span className="absolute left-1/2 -translate-x-1/2">1 s</span>
+            <span className="absolute -translate-x-1/2 text-zinc-300" style={{ left: SLOW_AT }}>slow</span>
+            <span className="absolute right-0">{services.some((s) => (s.ms ?? 0) > SCALE_MS) ? 'over 2 s' : '2 s'}</span>
+        </div>
+    </>;
 };
 
 /** A square per day of the last two weeks, with how many problems it had, and which they were. */
