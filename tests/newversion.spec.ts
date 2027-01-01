@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 import { mockBluesky } from './mockBluesky';
 
 // Owner 2026-12-17: "Something went wrong — Failed to fetch dynamically imported module …/ProfileTab-….js". A new
@@ -39,4 +39,44 @@ test('if it is still missing after that reload, the error screen offers to reloa
   await page.waitForTimeout(2000);
   expect(loads).toBe(settled);
   expect(loads).toBeLessThanOrEqual(2);
+});
+
+// Owner 2027-01-01: the first click on a photo's magnifier sometimes left everything black, with no way back. Its code came
+// with that click; with the connection lost just then the page reloaded into nothing.
+test.describe('the connection is lost for a moment (big screens)', () => {
+  test.use({ viewport: { width: 1440, height: 900 }, hasTouch: false });
+  const magnifier = (page: Page) => page.locator('[data-zoom-button]').first();
+
+  test('what a click opens is already there: the magnifier works with no connection', async ({ page, context }) => {
+    await mockBluesky(page);
+    const came = page.waitForResponse(/\/assets\/PhotoZoom-[^/]+\.js$/);
+    await page.goto('/');
+    await expect(magnifier(page)).toBeAttached();
+    await came;
+    await page.waitForTimeout(500);
+    await context.setOffline(true);
+    await magnifier(page).click({ force: true });
+    await expect(page.locator('[data-photo-zoom]')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('[data-photo-zoom]')).toHaveCount(0);
+    await context.setOffline(false);
+  });
+
+  test('a part that can’t come yet: the page stays, never reloads, and the part opens when the connection is back', async ({ page }) => {
+    await mockBluesky(page);
+    let lost = true, loads = 0;
+    page.on('load', () => { loads++; });
+    await page.route(/\/assets\/PhotoZoom-[^/]+\.js$/, (route) => lost ? route.abort() : route.fallback());
+    await page.route((url) => url.pathname === '/', (route) => lost && route.request().method() === 'HEAD' ? route.abort() : route.fallback());
+    await page.goto('/');
+    await expect(magnifier(page)).toBeAttached();
+    await page.waitForTimeout(500);
+    await magnifier(page).click({ force: true });
+    await page.waitForTimeout(2500);
+    await expect(page.getByText('A portrait photo with a caption').first()).toBeVisible();
+    await expect(page.locator('[data-photo-zoom]')).toHaveCount(0);
+    lost = false;
+    await expect(page.locator('[data-photo-zoom]')).toBeVisible({ timeout: 8000 });
+    expect(loads).toBe(1);
+  });
 });

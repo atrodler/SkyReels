@@ -36,6 +36,7 @@ import {
     useChatNotificationPreferencesQuery, useChatNotificationPreferenceMutation,
     useSettingQuery, useSettingMutation, preferenceKeys, useViewCountPrefs, useShowViewCountsMutation,
 } from '../../hooks/usePreferences';
+import { loadPart } from '../../utils/newVersion';
 import {
     CONTENT_LABELS, type LabelVisibility, type ThreadSort, type HomeFeedPrefs, type ReplyAudience, type ChatAudience,
     setAdultContentEnabled, setContentLabelPref, addMutedWord, removeMutedWord, unhidePost,
@@ -46,7 +47,7 @@ import {
 } from '../../services/preferences';
 
 /** Its code comes when the page is opened, and it asks for nothing before (owner 2026-12-31). */
-const NetworkPage = lazy(() => import('./NetworkPage'));
+const NetworkPage = lazy(() => loadPart(() => import('./NetworkPage')));
 
 interface SettingsDrawerProps {
     isOpen: boolean;

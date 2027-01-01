@@ -12,11 +12,15 @@ import { get, set, del } from 'idb-keyval';
 import { loadedQueryCacheKey, forgetOtherCaches } from './utils/queryCache';
 import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persister';
 import { readResumeState } from './utils/resumeState';
-import { reloadForNewVersion } from './utils/newVersion';
+import { reloadForNewVersion, whenReachable } from './utils/newVersion';
 
 
 // A part of the app from a version that is no longer published: reload into the new one (utils/newVersion.ts).
-window.addEventListener('vite:preloadError', () => { reloadForNewVersion(); });
+// Only once the server answers: without a connection there is nothing to reload, and the part is asked for again.
+window.addEventListener('vite:preloadError', () => {
+  const failedAt = performance.now();
+  void whenReachable().then(() => { if (performance.now() - failedAt < 1500) reloadForNewVersion(); });
+});
 
 /** Before the one retry: Bluesky's rate limit (429) says when it resets (`ratelimit-reset`, seconds since 1970);
  *  wait until then (at most 30 s), as the AT Protocol docs ask. Other errors keep TanStack's own delay. */

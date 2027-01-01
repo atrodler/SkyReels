@@ -5,6 +5,8 @@ import { useAddress } from './hooks/useAddress';
 import { postAddress, profileAddress } from './utils/address';
 import { useMiniVideo } from './hooks/useMiniVideo';
 import { setPhotoZoom, usePhotoZoom } from './utils/photoZoom';
+import { loadPart } from './utils/newVersion';
+import { desktopPart, preloadDesktopParts } from './utils/lazyOnOpen';
 import { staysBeside, type SidePage } from './utils/sideMode';
 import { setOpenedList, type PostList } from './utils/openedList';
 import React, { useState, useEffect, useRef, useCallback, Suspense } from 'react';
@@ -23,23 +25,23 @@ import StoriesSoon from './components/feed/StoriesSoon';
 
 // Lazy-loaded tabs — not needed on first paint; each becomes its own JS chunk
 const pageCode = {
-    search: () => import('./components/search/SearchTab'),
-    messages: () => import('./components/messages/ActivityTab'),
-    profile: () => import('./components/profile/ProfileTab'),
+    search: () => loadPart(() => import('./components/search/SearchTab')),
+    messages: () => loadPart(() => import('./components/messages/ActivityTab')),
+    profile: () => loadPart(() => import('./components/profile/ProfileTab')),
 };
 const SearchTab = React.lazy(pageCode.search);
 const ActivityTab = React.lazy(pageCode.messages);
 const ProfileTab = React.lazy(pageCode.profile);
-const SideMenu = React.lazy(() => import('./components/app/SideMenu'));
-const NotificationsMenu = React.lazy(() => import('./components/notifications/NotificationsTab'));
-const DesktopFrame = React.lazy(() => import('./components/desktop/DesktopFrame'));
-const ShortcutsDialog = React.lazy(() => import('./components/desktop/ShortcutsDialog'));
-const AddAccountScreen = React.lazy(() => import('./components/desktop/AddAccountScreen'));
-const PhotoZoom = React.lazy(() => import('./components/desktop/PhotoZoom'));
-const GoAnywhere = React.lazy(() => import('./components/desktop/GoAnywhere'));
-const TileMenu = React.lazy(() => import('./components/desktop/TileMenu'));
-const MiniPlayer = React.lazy(() => import('./components/desktop/MiniPlayer'));
-const FullScreen = React.lazy(() => import('./components/desktop/FullScreen'));
+const SideMenu = React.lazy(() => loadPart(() => import('./components/app/SideMenu')));
+const NotificationsMenu = React.lazy(() => loadPart(() => import('./components/notifications/NotificationsTab')));
+const DesktopFrame = desktopPart(() => import('./components/desktop/DesktopFrame'));
+const ShortcutsDialog = desktopPart(() => import('./components/desktop/ShortcutsDialog'));
+const AddAccountScreen = desktopPart(() => import('./components/desktop/AddAccountScreen'));
+const PhotoZoom = desktopPart(() => import('./components/desktop/PhotoZoom'));
+const GoAnywhere = desktopPart(() => import('./components/desktop/GoAnywhere'));
+const TileMenu = desktopPart(() => import('./components/desktop/TileMenu'));
+const MiniPlayer = desktopPart(() => import('./components/desktop/MiniPlayer'));
+const FullScreen = desktopPart(() => import('./components/desktop/FullScreen'));
 import LoginOverlay from './components/app/LoginOverlay';
 import MainHeader from './components/app/MainHeader';
 import { useSomethingInFront } from './hooks/useInFront';
@@ -607,6 +609,7 @@ const App: React.FC = () => {
     useRestingAnimations(mainScrollRef, [offScreen(TAB.HOME), isResting(TAB.SEARCH, 'discover'), isResting(TAB.ACTIVITY, 'messages'), isResting(TAB.PROFILE, 'profile')].join() + isAuthChecking);
     // Their code comes at once all the same: were the connection lost meanwhile, they would be missing.
     useEffect(() => { Object.values(pageCode).forEach((load) => load().catch(() => { /* asked again when the page is made */ })); }, []);
+    useEffect(() => (desktop ? preloadDesktopParts() : undefined), [desktop]);
     const laterPages = useLaterPages(!isAuthChecking && (!isAuthenticated || homeFeed.currentFeedPosts.length > 0),
         activeIndex !== TAB.HOME || (['discover', 'messages', 'profile'] as const).some((id) => pageColumns.isColumn(id)));
     if (isAuthChecking) return <div className="flex h-screen w-full bg-black items-center justify-center text-white">Loading...</div>;

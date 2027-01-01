@@ -37,6 +37,17 @@ self.addEventListener('notificationclick', (event) => {
   event.waitUntil(self.clients.matchAll({ type: 'window' }).then((open) => (open[0] ? open[0].focus() : self.clients.openWindow('/'))));
 });
 
+// No connection: the app, if everything its page asks for at start is kept too; if not it would be an empty black page
+// (owner 2027-01-01), so the one that says there is no connection.
+const offlinePage = async () => {
+  const page = await caches.match('/index.html');
+  if (page) {
+    const parts = [...(await page.clone().text()).matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)].map((m) => m[1]);
+    if ((await Promise.all(parts.map((part) => caches.match(part, { ignoreVary: true })))).every(Boolean)) return page;
+  }
+  return (await caches.match('/offline.html')) || Response.error();
+};
+
 // Fetch: network-first with cache fallback for navigation requests
 self.addEventListener('fetch', (event) => {
   const { request } = event;
@@ -51,9 +62,14 @@ self.addEventListener('fetch', (event) => {
   // For navigation requests: network → cached index.html → offline page
   if (request.mode === 'navigate') {
     event.respondWith(
-      fetch(request)
-        .catch(() => caches.match('/index.html'))
-        .catch(() => caches.match('/offline.html'))
+      fetch(request).then((response) => {
+        // The page that goes with the parts being kept: the one from the install may ask for an old version's.
+        if (response.ok && url.origin === self.location.origin && (url.pathname === '/' || url.pathname === '/index.html')) {
+          const cloned = response.clone();
+          event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.put('/index.html', cloned)).catch(() => {}));
+        }
+        return response;
+      }).catch(offlinePage)
     );
     return;
   }

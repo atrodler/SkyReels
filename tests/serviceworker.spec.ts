@@ -23,3 +23,27 @@ test('a file whose name stays the same (fonts.css) comes new from the server aft
   expect(await css()).toContain('new');
   await context.setOffline(false);
 });
+
+// Owner 2027-01-01: reloaded with no connection, the kept page asked for parts that weren't kept: all black for good.
+test('reloaded with no connection and without its parts kept: it says so, and comes back by itself', async ({ page, context }) => {
+  await mockBluesky(page);
+  await page.goto('/');
+  await expect(page.getByText('A portrait photo with a caption').first()).toBeVisible();
+  await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
+  await page.evaluate(async () => { for (const name of await caches.keys()) { const cache = await caches.open(name); for (const r of await cache.keys()) if (r.url.includes('/assets/')) await cache.delete(r); } });
+  await context.setOffline(true);
+  await page.reload();
+  await expect(page.getByText("You're offline")).toBeVisible();
+  await context.setOffline(false);
+  await expect(page.getByText('A portrait photo with a caption').first()).toBeVisible();
+  // Seen once with the service worker, everything it needs is kept: it opens with no connection.
+  await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+  await page.reload();
+  await expect(page.getByText('A portrait photo with a caption').first()).toBeVisible();
+  await page.waitForTimeout(1000);
+  await context.setOffline(true);
+  await page.reload();
+  await expect(page.locator('#root > *').first()).toBeAttached();
+  await expect(page.getByText("You're offline")).toHaveCount(0);
+  await context.setOffline(false);
+});

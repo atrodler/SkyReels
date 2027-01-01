@@ -40,5 +40,6 @@
   <h1>You're offline</h1>
   <p>SkyReels needs a connection to load your feed. Check your network and try again.</p>
   <button onclick="window.location.reload()">Try again</button>
+  <script>window.addEventListener('online', () => window.location.reload());</script>
 </body>
 </html>

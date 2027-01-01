@@ -15,6 +15,7 @@ const PhotoZoom: React.FC<{ photo: ZoomedPhoto }> = ({ photo }) => {
     const [win, setWin] = useState({ w: window.innerWidth, h: window.innerHeight });
     const [size, setSize] = useState<{ w: number; h: number } | null>(null);
     const [view, setView] = useState({ z: 1, x: 0, y: 0, glide: false });
+    const [failed, setFailed] = useState(false);
     const root = useRef<HTMLDivElement>(null);
     const fit = size ? Math.min(win.w / size.w, win.h / size.h) : 1;
     const whole = size ? { w: size.w * fit, h: size.h * fit } : { w: 0, h: 0 };
@@ -111,10 +112,12 @@ const PhotoZoom: React.FC<{ photo: ZoomedPhoto }> = ({ photo }) => {
             <img
                 src={photo.src} alt={photo.alt || ''} draggable={false}
                 onLoad={(e) => setSize({ w: e.currentTarget.naturalWidth || 1, h: e.currentTarget.naturalHeight || 1 })}
+                onError={() => setFailed(true)}
                 className="absolute left-1/2 top-1/2 max-w-none pointer-events-none"
                 style={{ width: whole.w, height: whole.h, opacity: size ? 1 : 0, transform: `translate(-50%, -50%) translate(${view.x}px, ${view.y}px) scale(${view.z})`, transition: view.glide ? 'transform 200ms cubic-bezier(0.32, 0.72, 0, 1)' : 'none' }}
             />
-            {!size && <div className="absolute left-1/2 top-1/2 w-8 h-8 -ml-4 -mt-4 rounded-full border-2 border-white/20 border-t-white animate-spin" />}
+            {failed && <p className="absolute inset-x-0 top-1/2 -mt-3 text-center text-sm text-white/60">This photo couldn't be loaded</p>}
+            {!size && !failed && <div className="absolute left-1/2 top-1/2 w-8 h-8 -ml-4 -mt-4 rounded-full border-2 border-white/20 border-t-white animate-spin" />}
             <button {...stop} aria-label="Close" onClick={close} className="absolute right-5 top-5 w-11 h-11 flex items-center justify-center rounded-full bg-black/70 border border-white/15 text-white hover:bg-zinc-800"><Icons.X size={20} /></button>
             <div {...stop} className="absolute left-1/2 bottom-6 -translate-x-1/2 h-11 px-1 flex items-center gap-1 rounded-full bg-black/75 border border-white/15 text-white text-[13px] font-bold cursor-default">
                 <button aria-label="Farther" disabled={view.z <= 1} onClick={() => zoom((z) => z / STEP)} className={ROUND}><Icons.Minus size={18} /></button>
