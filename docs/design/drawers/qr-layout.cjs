@@ -38,12 +38,34 @@ const MIX = [
   ['M2', 'B · With the word SkyReels', 'The same, with the whole logo when there is room; with a long username, only the cloud.', (w) => `${name(w, 46)}${qr(260, K.av(w.p, 50))}<div class="end">${pill(w)}${w.handle.length < 22 ? logo(20) : cloud(26)}</div>`],
   ['M3', 'C · The code first', 'The code on top and all the words together under it, to the left.', (w) => `${qr(260, K.av(w.p, 50))}<div class="left">${name(w, 46)}</div><div class="end" style="margin-top:8px">${pill(w)}${w.handle.length < 22 ? logo(20) : cloud(26)}</div>`],
 ];
+/** So that the code says "a post" and not "a profile" (owner): the same card, something of the post's own in it. */
+const POSTS = [
+  { ...PEOPLE[0], kind: 'Video', words: 'The whole bay went pink for a minute' },
+  { ...PEOPLE[1], kind: 'Photo', words: 'Morning fog between the pines, before the town wakes up' },
+];
+const play = '<svg class="play" width="22" height="22" viewBox="0 0 24 24"><circle cx="12" cy="12" r="12" fill="rgba(0,0,0,.55)"/><path d="M9.5 7.5v9l7-4.5z" fill="#fff"/></svg>';
+const thumb = (w) => `<div class="thumb">${K.scene(w.pic, 300, 360)}${w.kind === 'Video' ? play : ''}</div>`;
+const kind = (w, size = 12) => `${K.I(w.kind === 'Video' ? 'Play' : 'Image', size, 2.5, '', w.kind === 'Video' ? { fill: 'currentColor' } : {})}`;
+const over = (w) => `<div class="over">${kind(w)}<span>${w.kind} by</span></div>`;
+const foot = (w, photo = 0) => `<div class="end" style="margin-top:8px">${pill(w, photo)}${w.handle.length < 22 ? logo(20) : cloud(26)}</div>`;
+const code = (w, middle, edge = '') => qr(260, middle).replace('<div class="q"', `<div class="q ${edge ? 'edged' : ''}"`).replace(/<\/div>$/, `${edge}</div>`);
+const label = (w) => `<div class="edge">${kind(w, 11)}<span>${w.kind} by</span></div>`;
+const KINDS = [
+  ['M3', 'Today', 'Only the person is named: it reads as a profile.', (w) => `${code(w, K.av(w.p, 50))}${name(w, 46)}${foot(w)}`],
+  ['M3', 'A · The post in the code', 'The post itself, in focus, where the author’s photo was; that photo goes to the username’s pill.', (w) => `${code(w, thumb(w)).replace('"hole"', '"hole sq"')}${name(w, 46)}${foot(w, 24)}`],
+  ['M3', 'B · It says it', 'A small line over the name: “Video by”, “Photo by”, “Post by”.', (w) => `${code(w, K.av(w.p, 50))}${over(w)}${name(w, 46)}${foot(w)}`],
+  ['M3', 'C · A label on the edge', 'The same words on the white box’s edge: the card is almost as short as today.', (w) => `${code(w, K.av(w.p, 50), label(w))}${name(w, 46)}${foot(w)}`],
+  ['M3', 'D · A and C together', 'The post is seen and named, almost as short as today; the author’s photo in the pill.', (w) => `${code(w, thumb(w), label(w)).replace('"hole"', '"hole sq"')}${name(w, 46)}${foot(w, 24)}`],
+  ['M3', 'E · The post’s words', 'What the post says, in big, instead of the name; the author only in the pill. Without words, the name.', (w) => `${code(w, thumb(w)).replace('"hole"', '"hole sq"')}<div class="says">${w.words}</div>${foot(w, 24)}`],
+];
 const SHEETS = {
   'qr-layout': ['The QR card in less height', 'In 1 to 4 the margins are narrower too, so the code is bigger than before (260 instead of 224) in a shorter card. Above, a short name; below, a very long one.', LAYOUTS],
   'qr-mix': ['The QR card: 3 and 4 together', 'The two you liked, and three ways to join them. Above, a short name; below, a very long one.', MIX],
+  'qr-post': ['The QR card says it is a post', 'The same card, five ways. Above, a video with a short name; below, a photo with a very long one. A profile’s and a feed’s card stay as today.', KINDS, POSTS],
 };
-const page = ([title, sub, LAYOUTS]) => `<style>${fonts}
-*{box-sizing:border-box;margin:0} body{background:#0b0b0c;color:#fff;font-family:Inter,sans-serif;padding:32px;width:1676px;-webkit-font-smoothing:antialiased}
+const widthOf = (n) => n * 300 + (n - 1) * 28 + 64;
+const page = ([title, sub, LAYOUTS, people = PEOPLE]) => `<style>${fonts}
+*{box-sizing:border-box;margin:0} body{background:#0b0b0c;color:#fff;font-family:Inter,sans-serif;padding:32px;width:${widthOf(LAYOUTS.length)}px;-webkit-font-smoothing:antialiased}
 .row{display:flex;gap:28px;align-items:flex-start}.head{width:300px}.t{font-weight:900;font-size:17px}.n{font-size:12.5px;line-height:17px;color:#a1a1aa;margin-top:5px;height:40px}.h{font-size:12px;font-weight:700;color:#a1a1aa;margin-top:10px;text-align:center}
 .card{position:relative;width:300px;border-radius:28px;padding:20px 20px 16px;display:flex;flex-direction:column;align-items:center;overflow:hidden}
 .bg{position:absolute;inset:-40px;filter:blur(26px)}.bg svg{position:absolute;inset:0;width:100%;height:100%}.dark{position:absolute;inset:0;background:rgba(0,0,0,.42)}
@@ -56,14 +78,21 @@ const page = ([title, sub, LAYOUTS]) => `<style>${fonts}
 .side{width:100%;display:flex;align-items:center;gap:12px}.txt{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start}.side .nm{text-align:left}.side .hd{margin-top:5px;height:26px;padding:0 10px}
 .end{width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px}.end .hd{margin-top:0;min-width:0}.end svg{flex-shrink:0}
 .M3{padding-bottom:18px}.M3 .q{margin:0 0 13px}.left{width:100%}.left .nm{text-align:left}.M1 .hd,.M2 .hd{height:30px;border-radius:15px}
+.hole.sq{border-radius:13px}.thumb{position:relative;width:46px;height:56px;border-radius:9px;overflow:hidden}.thumb>svg:first-child{position:absolute;inset:0;width:100%;height:100%}.play{position:absolute;left:12px;top:17px}
+.over{display:flex;align-items:center;gap:5px;height:14px;margin-bottom:5px;font-size:11.5px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:rgba(255,255,255,.85)}
+.edge{position:absolute;left:50%;bottom:-11px;transform:translateX(-50%);height:23px;padding:0 11px;border-radius:12px;background:#111;color:#fff;display:flex;align-items:center;gap:5px;font-size:10.5px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;white-space:nowrap}.M3 .edged{margin-bottom:18px}
+.says{width:100%;text-align:center;font-weight:900;font-size:21px;line-height:23px;letter-spacing:-.03em;text-wrap:balance;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.M3 .with{height:30px;border-radius:15px;padding:0 12px 0 3px}
 .now{padding:24px}.now .nm{margin-top:10px}.now .q{padding:12px;border-radius:18px;margin:16px 0}
 </style><div style="font-size:24px;font-weight:900">${title}</div><div style="font-size:13px;color:#a1a1aa;margin:4px 0 20px">${sub}</div>
 <div class="row">${LAYOUTS.map(([, t, n]) => `<div class="head"><div class="t">${t}</div><div class="n">${n}</div></div>`).join('')}</div>
-${PEOPLE.map((w, i) => `<div class="row" style="margin-top:${i ? 26 : 14}px">${LAYOUTS.map(([id, , , draw]) => `<div><div class="card ${id}" data-id="${id}-${i}"><div class="bg">${K.scene(w.pic, 300, 470)}</div><div class="dark"></div><div class="in">${draw(w)}</div></div><div class="h"></div></div>`).join('')}</div>`).join('')}`;
+${people.map((w, i) => `<div class="row" style="margin-top:${i ? 26 : 14}px">${LAYOUTS.map(([id, , , draw], n) => `<div><div class="card ${id}" data-id="${id}-${n}-${i}"><div class="bg">${K.scene(w.pic, 300, 470)}</div><div class="dark"></div><div class="in">${draw(w)}</div></div><div class="h"></div></div>`).join('')}</div>`).join('')}`;
 (async () => {
   const b = await chromium.launch(fs.existsSync('/opt/pw-browsers/chromium') ? { executablePath: '/opt/pw-browsers/chromium' } : {});
   const p = await b.newPage({ viewport: { width: 1676, height: 1000 }, deviceScaleFactor: 2 });
+  const only = process.argv[2];
   for (const [out, sheet] of Object.entries(SHEETS)) {
+  if (only && out !== only) continue;
+  await p.setViewportSize({ width: widthOf(sheet[2].length), height: 1000 });
   const file = path.join(__dirname, `.${out}.html`);
   fs.writeFileSync(file, `<!doctype html><meta charset="utf-8">${page(sheet)}`);
   await p.goto('file://' + file, { waitUntil: 'networkidle' });
