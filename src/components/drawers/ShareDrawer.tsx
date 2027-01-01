@@ -324,7 +324,7 @@ const QrSheet: React.FC<{ who: User; url: string; photo: string; photoKey: strin
                         <Avatar user={who} size={c.avatar} />
                     </span>
                 </div>
-                <div data-qr-name className="font-black uppercase whitespace-nowrap text-left" style={{ marginTop: c.nameGap, fontSize: words.nameSize, lineHeight: `${words.lineHeight}px` }}>
+                <div data-qr-name className="font-black uppercase whitespace-nowrap text-center" style={{ marginTop: c.nameGap, fontSize: words.nameSize, lineHeight: `${words.lineHeight}px` }}>
                     {words.lines.map((line, i) => <div key={i} style={{ letterSpacing: `${trackingOf(line, c.nameTracking)}em` }}>{line}{' '}</div>)}
                 </div>
                 <div className="flex items-center justify-between" style={{ marginTop: c.lineGap, height: c.pill }}>

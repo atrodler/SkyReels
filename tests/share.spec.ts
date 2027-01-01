@@ -300,6 +300,12 @@ for (const [what, displayName, handle, lines] of [
     return Math.max(...ends) - right;
   });
   expect(over).toBeLessThan(0);
+  // The name is centred under the code.
+  const aside = await card.evaluate((el) => {
+    const box = el.getBoundingClientRect();
+    return Math.max(...[...el.querySelectorAll('[data-qr-name] > div')].map((x) => { const r = document.createRange(); r.selectNodeContents(x); const b = r.getBoundingClientRect(); return Math.abs(b.left + b.right - box.left - box.right) / 2; }));
+  });
+  expect(aside).toBeLessThan(2);
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Download' }).click();
   const png = Buffer.concat(await (await (await download).createReadStream()).toArray());

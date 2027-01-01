@@ -4,8 +4,8 @@ import { CLOUD_PATH } from '../components/app/AppLogo';
 
 /*
  * The QR card (owner 2027-01-01, option "C", docs/design/drawers/qr-mix.png): over the photo out of focus (qrBackground.ts),
- * a classic black-and-white QR code with the author's photo in its middle; under it, to the left, their name in big
- * capitals, and a line with the username's pill and SkyReels. `QR_CARD` sizes and `layoutQrCard` are shared by the card
+ * a classic black-and-white QR code with the author's photo in its middle; under it, their name in big
+ * capitals, centred, and a line with the username's pill and SkyReels. `QR_CARD` sizes and `layoutQrCard` are shared by the card
  * on screen and the image made for Download / Share image, so both look the same.
  */
 
@@ -196,7 +196,8 @@ export const drawQrCard = async (o: { link: string; name: string; handle: string
     // The name
     ctx.fillStyle = '#fff';
     for (const line of words.lines) {
-        drawText(ctx, line.toUpperCase(), x, y, words.lineHeight, 900, words.nameSize, trackingOf(line, c.nameTracking));
+        const text = line.toUpperCase(), tracking = trackingOf(line, c.nameTracking);
+        drawText(ctx, text, cx - widthOf(ctx, text, 900, words.nameSize, tracking) / 2, y, words.lineHeight, 900, words.nameSize, tracking);
         y += words.lineHeight;
     }
     y += c.lineGap;
