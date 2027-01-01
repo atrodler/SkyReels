@@ -269,3 +269,27 @@ test('the estimate can\'t be made: it says so, "Try again" works', async ({ page
   await page.keyboard.press('Escape');
   await expect(drawer(page)).toHaveCount(0);
 });
+
+// Owner 2027-01-01: a post that already has the tag (a hashtag, say) can be looked at all the same.
+for (const [name, file, level, words] of [
+  ['the author\'s hashtag', 'plain.jpg', 'none', ['Nothing clear in the picture', 'The author still says it’s AI', '#aiart', 'keeps its tag']],
+  ['the author\'s hashtag', 'plain.jpg', 'strong', ['Looks made with AI', 'as the author says', '#aiart']],
+  ['a signed mark', 'ai-all.webp', 'some', ['Some signs of AI', 'The signed mark is still the proof', 'Made with AI']],
+  ['an unproved note', 'ai-unproved.jpg', 'strong', ['Looks made with AI', 'Says AI, without a signature', 'the post gets no tag']],
+] as const) test(`"Check for AI" with ${name}: why first, then the picture itself can be looked at: ${level}`, async ({ page }) => {
+  const isSaid = name.includes('hashtag'), post = mockPost('said', BOB, isSaid ? 'Night garden. #aiart' : 'Night garden.', photos(BOB.did, file));
+  await open(page, [isSaid ? tagged(post, 'aiart') : post]);
+  await detectorSays(page, [{ none: 0.2, some: 0.997, strong: 0.9995 }[level]]);
+  await check(page);
+  await expect(drawer(page)).toContainText(isSaid ? 'The author says it’s AI' : level === 'some' ? 'Made with AI' : 'It says AI, without proof');
+  await expect(look(page)).toHaveText('Look at the picture too');
+  await page.waitForTimeout(600);
+  if (process.env.SHOT) await drawer(page).screenshot({ path: `${process.env.SHOT}/ai-${file}-${level}-1.png` });
+  await look(page).click();
+  await expect(drawer(page).locator('[data-ai-level]')).toHaveAttribute('data-ai-level', level);
+  for (const w of words) await expect(drawer(page)).toContainText(w);
+  if (process.env.SHOT) await drawer(page).screenshot({ path: `${process.env.SHOT}/ai-${file}-${level}-2.png` });
+  await page.keyboard.press('Escape');
+  await expect(drawer(page)).toHaveCount(0);
+  await expect(pill(page)).toHaveCount(name === 'an unproved note' ? 0 : 1);
+});

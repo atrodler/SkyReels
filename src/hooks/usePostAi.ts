@@ -45,7 +45,7 @@ export const useAiCheck = (post: Post, isOpen: boolean, onDone: () => void) => {
         setIsChecking(true);
         try {
             const answer = await queryClient.fetchQuery({ queryKey: checkKey(post), queryFn: () => fullCheck(post), staleTime: Infinity, retry: false });
-            const files = answer.sign || answer.claim ? [] : filesOf(post);
+            const files = filesOf(post);
             const guess = files.length ? { files, now: await isModelKept() } : undefined;
             if (!stillOpen.current) return;
             onDone();

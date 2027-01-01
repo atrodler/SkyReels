@@ -16,7 +16,7 @@ export type AiMark = { by: 'mark'; parts: boolean; tool?: string; signer?: strin
 export type AiSign = AiMark | { by: 'author'; tag: string };
 /** `claim`: a file says it is AI but nothing proves who wrote it. `marked` of `files`: how many carry the mark. */
 export type AiAnswer = { sign: AiSign | null; claim?: boolean; files?: number; marked?: number; guess?: AiGuessOffer };
-/** Nothing was found: these pictures, or this video, can be looked at (services/aiGuess.ts); `now`, without asking: the detector is here already. */
+/** These pictures, or this video, can be looked at themselves, whatever was found (services/aiGuess.ts); `now`, without asking: the detector is here already. */
 export type AiGuessOffer = { files: AiFile[]; now: boolean };
 
 export type AiFile = OriginalFile & { video: boolean };

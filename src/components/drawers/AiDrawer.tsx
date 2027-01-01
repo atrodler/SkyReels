@@ -8,8 +8,8 @@ import { guessAi, MOMENTS, type Guess, type GuessLevel, type GuessStep } from '.
 
 /*
  * Why a post has the "AI" tag, or what "Check for AI" found (owner 2027-01-01, docs/design/feed/ai-labels-details.png and
- * ai-check.png). It never says that something is real: most AI pictures lose their mark before they are posted. When nothing
- * is found, the picture itself can be looked at (services/aiGuess.ts; "B" of ai-estimate-answers.png): an estimate, drawn
+ * ai-check.png). It never says that something is real: most AI pictures lose their mark before they are posted. Whatever
+ * was found, the picture itself can be looked at too (services/aiGuess.ts; "B" of ai-estimate-answers.png): an estimate, drawn
  * with a dashed line so that it never looks like a proof.
  */
 type Line = { icon: IconType; name: string; value: string };
@@ -71,7 +71,25 @@ const GUESSES: Record<GuessLevel, { title: string; text: string; foot: string }>
     },
 };
 const LEVELS: [GuessLevel, string][] = [['none', 'Nothing clear'], ['some', 'Some signs'], ['strong', 'Strong signs']];
-const NO_MARK: Line[] = [{ icon: Icons.Minus, name: 'Signed mark in the file', value: 'None' }, { icon: Icons.Minus, name: 'What the author says', value: 'No AI hashtag' }];
+/** What is known apart from the estimate. */
+const knownOf = ({ sign, claim }: AiAnswer): Line[] => sign?.by === 'mark'
+    ? [{ icon: Icons.ShieldCheck, name: 'Signed mark in the file', value: `${sign.parts ? 'Parts made with AI' : 'Made with AI'}${sign.tool ? ` · ${sign.tool}` : ''}` }]
+    : [
+        claim ? { icon: Icons.CircleHelp, name: 'A note in the file', value: 'Says AI, without a signature' } : { icon: Icons.Minus, name: 'Signed mark in the file', value: 'None' },
+        sign ? { icon: Icons.Hash, name: 'What the author says', value: `#${sign.tag}` } : { icon: Icons.Minus, name: 'What the author says', value: 'No AI hashtag' },
+    ];
+/** The estimate's words for something that already says it is AI: they never take it back. */
+const guessWords = (level: GuessLevel, { sign, claim }: AiAnswer, what: string) => {
+    if (!sign && !claim) return GUESSES[level];
+    const stands = sign?.by === 'mark' ? 'The signed mark is still the proof.' : sign ? 'The author still says it’s AI.' : 'The note in the file still says AI.';
+    return {
+        title: level === 'none' ? `Nothing clear in the ${what}` : GUESSES[level].title,
+        text: level === 'none' ? `The estimate misses a lot of what AI makes. ${stands}`
+            : level === 'some' ? `It has things in common with what AI makes, but so does some art made by people. ${stands}`
+                : `It looks very much like what AI makes, ${sign?.by === 'mark' ? 'as the signed mark says' : sign ? 'as the author says' : 'as the note in the file says'}.`,
+        foot: sign ? 'Estimated on this device. Only you see this: the post keeps its tag as it was.' : GUESSES[level].foot,
+    };
+};
 
 const Head: React.FC<{ icon: IconType; tint: string; title: string; estimate?: boolean }> = ({ icon: Icon, tint, title, estimate }) => (
     <div className="flex items-center gap-3">
@@ -97,8 +115,10 @@ const Lines: React.FC<{ lines: Line[] }> = ({ lines }) => lines.length > 0 && (
     </dl>
 );
 
-const GuessBody: React.FC<{ offer: AiGuessOffer; onClose: () => void }> = ({ offer, onClose }) => {
-    const { files, now } = offer, many = files.length > 1, isVideo = files[0].video;
+const GuessBody: React.FC<{ answer: AiAnswer; offer: AiGuessOffer; onClose: () => void }> = ({ answer, offer, onClose }) => {
+    // Something already says AI: first what it is, and the estimate only if asked for (owner 2027-01-01).
+    const hasReason = !!(answer.sign || answer.claim), known = knownOf(answer);
+    const { files } = offer, now = offer.now && !hasReason, many = files.length > 1, isVideo = files[0].video;
     const what = isVideo ? 'video' : many ? 'pictures' : 'picture', of = isVideo ? MOMENTS : files.length;
     const [step, setStep] = useState<GuessStep | null>(now ? { doing: 'look', picture: 1, of } : null);
     const [guess, setGuess] = useState<Guess | null>(null);
@@ -119,7 +139,7 @@ const GuessBody: React.FC<{ offer: AiGuessOffer; onClose: () => void }> = ({ off
     }, [now, look]);
 
     if (guess) {
-        const { title, text, foot } = GUESSES[guess.level], isSign = guess.level !== 'none';
+        const { title, text, foot } = guessWords(guess.level, answer, what), isSign = guess.level !== 'none';
         return (
             <>
                 <Head icon={Icons.ScanSearch} tint={isSign ? DASHED : GREY} title={title} estimate />
@@ -135,7 +155,7 @@ const GuessBody: React.FC<{ offer: AiGuessOffer; onClose: () => void }> = ({ off
                     })}
                 </div>
                 <Text>{text}</Text>
-                <Lines lines={[...(isVideo ? [{ icon: Icons.Video, name: isSign ? 'Look like AI' : 'Looked at', value: isSign ? `${guess.picture} of ${guess.of} moments` : `${guess.of} moments of the video` }] : many ? [{ icon: Icons.Images, name: isSign ? 'Most like AI' : 'Looked at', value: isSign ? `Picture ${guess.picture} of ${guess.of}` : `${guess.of} pictures` }] : []), ...NO_MARK]} />
+                <Lines lines={[...(isVideo ? [{ icon: Icons.Video, name: isSign ? 'Look like AI' : 'Looked at', value: isSign ? `${guess.picture} of ${guess.of} moments` : `${guess.of} moments of the video` }] : many ? [{ icon: Icons.Images, name: isSign ? 'Most like AI' : 'Looked at', value: isSign ? `Picture ${guess.picture} of ${guess.of}` : `${guess.of} pictures` }] : []), ...known]} />
                 <Foot>{foot}</Foot>
             </>
         );
@@ -149,22 +169,32 @@ const GuessBody: React.FC<{ offer: AiGuessOffer; onClose: () => void }> = ({ off
                     <div className={`h-full rounded-full bg-violet-300 transition-[width] duration-300 ${isDownload ? '' : 'animate-pulse'}`} style={{ width: `${(isDownload ? step.part : (step.picture - 0.5) / step.of) * 100}%` }} />
                 </div>
                 <Text>{isDownload ? 'Only this time. It stays on this device.' : isVideo || many ? `${isVideo ? 'Moment' : 'Picture'} ${step.picture} of ${step.of}. Each one can take a few seconds.` : 'This can take a few seconds.'}</Text>
-                <Lines lines={NO_MARK} />
+                <Lines lines={known} />
                 <Foot>It runs on this device: the {what} {many ? 'aren’t' : 'isn’t'} sent to anyone.</Foot>
             </>
         );
     }
     const button = 'h-[42px] rounded-xl text-[13px] font-bold active:scale-[0.98] transition-transform';
+    const download = offer.now ? '' : 'The first time it downloads about 28 MB. ', stays = `It runs on this device: the ${what} ${many ? 'aren’t' : 'isn’t'} sent to anyone.`;
+    if (hasReason && !hasFailed) {
+        return (
+            <>
+                <AnswerBody answer={answer} />
+                <button type="button" data-ai-look onClick={look} className={`${button} mt-4 w-full bg-white text-black`}>Look at the {many ? `${files.length} pictures` : what} too</button>
+                <Foot>It estimates if AI made {many ? 'them' : 'it'} from how {many ? 'they look' : 'it looks'}. {download}{stays}</Foot>
+            </>
+        );
+    }
     return (
         <>
             <Head icon={hasFailed ? Icons.CircleAlert : Icons.ScanSearch} tint={GREY} title={hasFailed ? `Couldn’t look at the ${what}` : 'No mark in the file'} />
             <Text>{hasFailed ? 'The connection failed, or this device is short of memory.' : `SkyReels can also look at the ${many ? 'pictures themselves' : `${what} itself`} and estimate if AI made ${many ? 'them' : 'it'}.`}</Text>
-            <Lines lines={NO_MARK} />
+            <Lines lines={known} />
             <div className="mt-4 grid grid-cols-[1fr_1.7fr] gap-2">
                 <button type="button" onClick={onClose} className={`${button} bg-white/5 border border-white/10 text-white`}>Not now</button>
                 <button type="button" data-ai-look onClick={look} className={`${button} bg-white text-black`}>{hasFailed ? 'Try again' : `Look at the ${many ? `${files.length} pictures` : what}`}</button>
             </div>
-            <Foot>{now ? '' : 'The first time it downloads about 28 MB. '}It runs on this device: the {what} {many ? 'aren’t' : 'isn’t'} sent to anyone.</Foot>
+            <Foot>{download}{stays}</Foot>
         </>
     );
 };
@@ -187,13 +217,13 @@ const AiDrawer: React.FC = () => {
             <div
                 ref={sheetRef}
                 role="dialog"
-                aria-label={shown.guess ? 'Check for AI' : wordsFor(shown).title}
+                aria-label={shown.guess && !shown.sign && !shown.claim ? 'Check for AI' : wordsFor(shown).title}
                 data-ai-drawer
                 className={`sheet w-full md:max-w-md rounded-t-[28px] pointer-events-auto border-t border-white/10 shadow-[0_-10px_40px_rgba(0,0,0,0.6)] transform transition-transform duration-[400ms] will-change-transform ease-[cubic-bezier(0.32,0.72,0,1)] ${isAnimating ? 'translate-y-0' : 'translate-y-full'}`}
             >
                 <SheetGrip space={14} />
                 <div className="px-5 pt-5 desk:pt-1.5" style={{ paddingBottom: 'calc(20px + var(--sab))' }}>
-                    {shown.guess ? <GuessBody offer={shown.guess} onClose={close} /> : <AnswerBody answer={shown} />}
+                    {shown.guess ? <GuessBody answer={shown} offer={shown.guess} onClose={close} /> : <AnswerBody answer={shown} />}
                 </div>
             </div>
         </div>
