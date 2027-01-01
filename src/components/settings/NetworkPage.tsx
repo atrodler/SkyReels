@@ -96,9 +96,9 @@ const Services: React.FC<{ services: ServiceAnswer[]; low: boolean }> = ({ servi
                         <span className="text-[11px] text-zinc-500 truncate">{where}</span>
                         <span className={`ml-auto shrink-0 text-[12.5px] font-semibold tabular-nums ${ms === null ? 'text-red-400' : 'text-white'}`}>{ms === null ? 'No answer' : `${ms} ms`}</span>
                     </div>
-                    <div className={`relative h-0.5 ${low ? 'mt-[6px]' : 'mt-[9px]'} mr-1 rounded-full bg-white/[0.09]`}>
-                        {ms !== null && <><span className="absolute inset-y-0 left-0 rounded-full" style={{ width: at, background: colour }} /><span className="absolute -top-[3px] -ml-1 w-2 h-2 rounded-full" style={{ left: at, background: colour }} /></>}
-                        <span className="absolute -top-[3px] w-px h-2 bg-white/40" style={{ left: SLOW_AT }} />
+                    <div data-service-line className={`relative h-(--line) ${low ? 'mt-[6px]' : 'mt-[9px]'} mr-1 rounded-full bg-white/[0.09]`}>
+                        {ms !== null && <><span className="absolute inset-y-0 left-0 rounded-full" style={{ width: at, background: colour }} /><span className="absolute top-[calc((var(--line)-var(--dot))/2)] -ml-1 w-(--dot) h-(--dot) rounded-full" style={{ left: at, background: colour }} /></>}
+                        <span className="absolute top-[calc((var(--line)-var(--dot))/2)] w-px h-(--dot) bg-white/40" style={{ left: SLOW_AT }} />
                     </div>
                 </div>
             </div>
@@ -228,9 +228,14 @@ const NetworkPage: React.FC = () => {
             setColumns(isTwo ? 2 : 1);
             setLow(isTwo && room < LOW);
             const next = isTwo ? Math.max(0.75, Math.min(1, Math.floor(100 * room / (inside.getBoundingClientRect().height / zoom)) / 100)) : 1;
-            if (next === zoom) return;
-            zoom = next;
-            inside.style.zoom = zoom === 1 ? '' : String(zoom);
+            if (next !== zoom) {
+                zoom = next;
+                inside.style.zoom = zoom === 1 ? '' : String(zoom);
+            }
+            // The services' lines and dots take a whole number of the screen's own pixels, rounded up: 2 px at 125 %, or drawn
+            // smaller, were 2 of them on one line and 3 on the next (owner 2027-01-01).
+            const line = Math.ceil(2 * devicePixelRatio - 0.01), round = Math.ceil(8 * devicePixelRatio - 0.01), dot = round + (round - line) % 2;
+            for (const [name, n] of [['--line', line], ['--dot', dot]] as const) inside.style.setProperty(name, `${(n + 0.005) / (devicePixelRatio * zoom)}px`);
         };
         measure();
         const observer = new ResizeObserver(measure);

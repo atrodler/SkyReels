@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import sharp from 'sharp';
 import { mockBluesky, BOB } from './mockBluesky';
 
 // Trends, design "B1", and Settings → Network Status (owner 2026-12-31, docs/history/design/network-status/): the first topic is
@@ -186,7 +187,7 @@ test('Network Status: the services’ lines have a fixed scale, with a mark wher
   await expect(card.locator('[data-service-scale]')).toHaveText('01 sslow2 s');
   /** The time a row says, and how much of its line is drawn. */
   const read = (id: string) => row(id).evaluate((el) => {
-    const line = el.querySelector('.h-0\\.5')!, filled = line.firstElementChild!;
+    const line = el.querySelector('[data-service-line]')!, filled = line.firstElementChild!;
     return { ms: parseInt(el.textContent!.match(/(\d+) ms/)![1]), part: filled.getBoundingClientRect().width / line.getBoundingClientRect().width };
   });
   for (const id of ['feeds', 'accounts']) { const { ms, part } = await read(id); expect(part).toBeCloseTo(ms / 2000, 1); }
@@ -200,6 +201,37 @@ test('Network Status: the services’ lines have a fixed scale, with a mark wher
   await expect(card.locator('[data-service-scale]')).toContainText('over 2 s');
   expect((await read('accounts')).part).toBeCloseTo(1, 2);
 });
+
+// Owner 2027-01-01: some lines looked thinner than others: 2 px are not a whole number of the screen's own pixels at 125 %, or
+// when the page is drawn smaller to fit. Counted on a picture of the page.
+for (const [scale, width, height, thick] of [[1.25, 1536, 730, 3], [1.25, 1366, 650, 3], [1.5, 1280, 720, 3], [1, 1366, 650, 2], [1, 1920, 945, 2]] as const) {
+  test(`Network Status: every service’s line is as thick as the others (screen at ${scale * 100} %, ${width}x${height})`, async ({ playwright, launchOptions, baseURL }) => {
+    // A browser on a screen with that scale: `deviceScaleFactor` only enlarges the picture, and rounds otherwise.
+    const browser = await playwright.chromium.launch({ ...launchOptions, args: [...(launchOptions.args ?? []), `--force-device-scale-factor=${scale}`, `--window-size=${width},${height}`] });
+    try {
+      const page = await browser.newPage({ viewport: null, baseURL });
+      page.setDefaultTimeout(9000);
+      await mockBluesky(page);
+      await mockNetwork(page);
+      await page.goto('/');
+      await page.getByText('Settings', { exact: true }).first().click();
+      await page.waitForTimeout(600);
+      await page.getByRole('button', { name: /^Network Status/ }).click();
+      await expect(part(page, 'languages')).toContainText('%');
+      await page.waitForTimeout(600);
+      expect(await page.evaluate(() => devicePixelRatio)).toBe(scale);
+      const lines = await page.locator('[data-service-line]').evaluateAll((all) => all.map((el) => { const b = el.getBoundingClientRect(); return { x: b.x + b.width * 0.4, y: b.y }; }));
+      expect(lines).toHaveLength(5);
+      const { data, info } = await sharp(await page.screenshot()).greyscale().raw().toBuffer({ resolveWithObject: true });
+      const thickness = lines.map(({ x, y }) => {
+        const column = Array.from({ length: 16 }, (_, i) => data[(Math.round(y * scale) - 6 + i) * info.width + Math.round(x * scale)]);
+        return column.filter((v) => v > Math.min(...column) + 9).length;
+      });
+      expect(thickness).toEqual(Array(5).fill(thick));
+      if (process.env.SHOTS) await part(page, 'services').screenshot({ path: `${process.env.SHOTS}/th-${scale}-${width}.png` });
+    } finally { await browser.close(); }
+  });
+}
 
 const TOPICS = [
   { topic: 't1', displayName: 'Mock telescope images', description: 'Astronomers share the first pictures of a mock galaxy.', postCount: 1925, status: 'trending', category: 'science-tech', startedAt: '2026-01-15T07:00:00Z', link: '/profile/did:plc:trends/feed/t1', actors: [BOB] },
