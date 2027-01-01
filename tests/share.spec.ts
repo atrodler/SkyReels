@@ -188,6 +188,20 @@ test('QR code shows the author and a code, and Download saves the card as an ima
   expect(Buffer.concat(bytes).subarray(1, 4).toString()).toBe('PNG');
   await expect(qr.getByRole('button', { name: 'Saved' })).toBeVisible();
 
+  // What is saved is what was on screen: the same background, corner to corner (owner 2027-01-01, the photo out of focus).
+  const far = await page.evaluate(async ([png, screen]) => {
+    const pixels = async (src: string) => {
+      const img = new Image(); img.src = src; await img.decode();
+      const c = document.createElement('canvas'); c.width = 30; c.height = 44;
+      const ctx = c.getContext('2d')!; ctx.drawImage(img, 0, 0, 30, 44);
+      return [[2, 20], [27, 20], [15, 1], [2, 34]].map(([x, y]) => [...ctx.getImageData(x, y, 1, 1).data.slice(0, 3)]);
+    };
+    const shown = await pixels(`data:image/png;base64,${screen}`);
+    const saved = await pixels(`data:image/png;base64,${png}`);
+    return Math.max(...shown.flatMap((p, i) => p.map((v, k) => Math.abs(v - saved[i][k]))));
+  }, [Buffer.concat(bytes), await card.screenshot()].map((b) => b.toString('base64')));
+  expect(far).toBeLessThan(10);
+
   await qr.getByRole('button', { name: 'Back' }).click();
   await expect(qr).toHaveCount(0);
   await expect(sheet).toBeVisible();
@@ -227,7 +241,7 @@ test('on an Android phone, Share to opens the app itself (falls back to the web 
   await context.close();
 });
 
-test('the QR card shows its final color from the first frame', async ({ page }) => {
+test('the QR card shows its final background from the first frame', async ({ page }) => {
   const { sheet } = await openShare(page);
   await page.evaluate(() => {
     const seen: string[] = ((window as any).qrColors = []);

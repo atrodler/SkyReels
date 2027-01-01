@@ -1,10 +1,10 @@
 import QRCode from 'qrcode';
-import { RGB } from '../hooks/useAvatarColor';
+import { loadImage } from './qrBackground';
 import { CLOUD_PATH } from '../components/app/AppLogo';
 
 /*
- * The QR card (design Q1, docs/history/design/share/options-6.png): a card in the
- * post's colors with the author on top, a classic black-and-white QR code and
+ * The QR card (design Q1, docs/history/design/share/options-6.png): a card with
+ * the photo out of focus behind it (qrBackground.ts), the author on top, a classic black-and-white QR code and
  * the SkyReels cloud below. `QR_CARD` sizes are shared by the card on screen
  * and the image made for Download / Share image, so both look the same.
  */
@@ -20,35 +20,7 @@ export const qrModules = (text: string) => {
 };
 export const QR_MARGIN = 2;
 
-// ── Card colors: from the post's photo (or the profile's avatar) ──
-const toHsl = ([r, g, b]: RGB): [number, number, number] => {
-    const R = r / 255, G = g / 255, B = b / 255;
-    const max = Math.max(R, G, B), min = Math.min(R, G, B), d = max - min;
-    let h = 0;
-    if (d > 0) h = (max === R ? ((G - B) / d) % 6 : max === G ? (B - R) / d + 2 : (R - G) / d + 4) * 60;
-    const l = (max + min) / 2;
-    const s = d === 0 ? 0 : d / (1 - Math.abs(2 * l - 1));
-    return [(h + 360) % 360, s, l];
-};
-const hsl = (h: number, s: number, l: number) => `hsl(${Math.round(h)} ${Math.round(s * 100)}% ${Math.round(l * 100)}%)`;
-
-/** Top and bottom of the card's gradient: the photo's color (kept rich enough for white text) and a neighbour hue. */
-export const cardColors = (color: RGB): [string, string] => {
-    const [h, s] = toHsl(color);
-    const sat = Math.max(0.6, Math.min(0.9, s));
-    return [hsl(h, sat, 0.52), hsl(h + 40, Math.min(0.95, sat + 0.05), 0.48)];
-};
-
 // ── The card as an image ──
-const loadImage = (src: string) => new Promise<HTMLImageElement | null>((resolve) => {
-    if (!src) return resolve(null);
-    const img = new Image();
-    img.crossOrigin = 'anonymous';
-    img.onload = () => resolve(img);
-    img.onerror = () => resolve(null);
-    img.src = src;
-});
-
 const roundRect = (ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) => {
     ctx.beginPath();
     ctx.moveTo(x + r, y);
@@ -67,7 +39,7 @@ const qrCardHeight = () => {
 };
 
 /** Draws the card (3× for sharp prints) and returns it as a PNG. */
-export const drawQrCard = async (o: { link: string; name: string; handle: string; avatarUrl?: string; colors: [string, string] }): Promise<Blob> => {
+export const drawQrCard = async (o: { link: string; name: string; handle: string; avatarUrl?: string; background: string }): Promise<Blob> => {
     const c = QR_CARD, scale = 3, W = c.width, H = qrCardHeight();
     const canvas = document.createElement('canvas');
     canvas.width = W * scale;
@@ -78,17 +50,18 @@ export const drawQrCard = async (o: { link: string; name: string; handle: string
     if (document.fonts?.ready) await document.fonts.ready;
 
     // Card
-    const grad = ctx.createLinearGradient(W * 0.4, 0, W * 0.6, H);
-    grad.addColorStop(0, o.colors[0]);
-    grad.addColorStop(1, o.colors[1]);
+    const back = await loadImage(o.background);
+    ctx.save();
     roundRect(ctx, 0, 0, W, H, c.radius);
-    ctx.fillStyle = grad;
-    ctx.fill();
+    ctx.clip();
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(back, 0, 0, W, H);
+    ctx.restore();
 
     // Avatar
     let y = c.pad;
     const cx = W / 2, r = c.avatar / 2;
-    const avatar = await loadImage(o.avatarUrl || '');
+    const avatar = o.avatarUrl ? await loadImage(o.avatarUrl).catch(() => null) : null;
     ctx.save();
     ctx.beginPath();
     ctx.arc(cx, y + r, r, 0, Math.PI * 2);
@@ -134,8 +107,10 @@ export const drawQrCard = async (o: { link: string; name: string; handle: string
     const { size, isDark } = qrModules(o.link);
     const cell = c.qr / (size + QR_MARGIN * 2);
     ctx.fillStyle = '#000';
+    // On whole pixels of the image: no pale lines between the squares.
+    const edge = (start: number, n: number) => Math.round((start + c.qrPad + (n + QR_MARGIN) * cell) * scale) / scale;
     for (let my = 0; my < size; my++) for (let mx = 0; mx < size; mx++) {
-        if (isDark(mx, my)) ctx.fillRect(bx + c.qrPad + (mx + QR_MARGIN) * cell, y + c.qrPad + (my + QR_MARGIN) * cell, cell + 0.02, cell + 0.02);
+        if (isDark(mx, my)) ctx.fillRect(edge(bx, mx), edge(y, my), edge(bx, mx + 1) - edge(bx, mx), edge(y, my + 1) - edge(y, my));
     }
     y += box + c.gap;
 

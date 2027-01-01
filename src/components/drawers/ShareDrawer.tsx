@@ -4,7 +4,7 @@ import { notify } from '../../services/notices';
 import { useOpeningSlide } from '../../hooks/useOpeningSlide';
 import { useSheetDrag } from '../../hooks/useSheetDrag';
 import { useBackState } from '../../hooks/useBackState';
-import { useAvatarColorState } from '../../hooks/useAvatarColor';
+import { useQrBackground } from '../../hooks/useQrBackground';
 import { useKeyboardInset } from '../../hooks/useKeyboardInset';
 import { Icons, type IconType } from '../../constants';
 import { Post, User } from '../../types';
@@ -16,7 +16,7 @@ import {
     canSystemShare, systemShare, shareImage, saveImage,
 } from '../../utils/share';
 import { isDesktop } from '../../utils/desktop';
-import { QR_CARD, QR_MARGIN, qrModules, cardColors, drawQrCard } from '../../utils/qrCard';
+import { QR_CARD, QR_MARGIN, qrModules, drawQrCard } from '../../utils/qrCard';
 
 /*
  * Share drawer (owner 2026-12-06; docs/history/design/share/options-5.png, options-6.png Q1,
@@ -257,7 +257,7 @@ const AppsSheet: React.FC<{ post: Post | null; profile?: User; feed?: SharedFeed
     );
 };
 
-// ── QR code (design Q1): card in the post's colors, classic black squares ──
+// ── QR code (design Q1): the photo out of focus behind it, classic black squares ──
 
 const QrSvg: React.FC<{ text: string; size: number }> = ({ text, size }) => {
     const path = useMemo(() => {
@@ -273,17 +273,18 @@ const QrSvg: React.FC<{ text: string; size: number }> = ({ text, size }) => {
     );
 };
 
-const QrSheet: React.FC<{ who: User; url: string; colorImage: string; colorKey: string; fileName: string; kind: 'post' | 'profile' | 'feed'; onNotice: (m: string) => void }> = ({ who, url, colorImage, colorKey, fileName, kind, onNotice }) => {
-    // The color is read when the sheet opens (see ShareDrawer); if it isn't ready yet,
-    // the card waits for it instead of showing another color first.
-    const { color, ready } = useAvatarColorState(colorImage || undefined, colorKey);
-    const colors = cardColors(color);
+/** The drawer's `saturate-150` makes all in it more colourful: undone for the card, which must look like the image it saves. */
+const NO_SATURATE = 'saturate(calc(1 / 1.5))';
+const QrSheet: React.FC<{ who: User; url: string; photo: string; photoKey: string; fileName: string; kind: 'post' | 'profile' | 'feed'; onNotice: (m: string) => void }> = ({ who, url, photo, photoKey, fileName, kind, onNotice }) => {
+    // Made when the sheet opens (see ShareDrawer); if it isn't ready yet, the card waits for it.
+    const background = useQrBackground(photo || undefined, photoKey);
+    const ready = !!background;
     const [busy, setBusy] = useState<'save' | 'share' | null>(null);
     const [saved, setSaved] = useState(false);
     const savedTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
     useEffect(() => () => clearTimeout(savedTimer.current), []);
     const name = who.displayName || who.handle;
-    const image = () => drawQrCard({ link: url, name, handle: who.handle, avatarUrl: who.avatarUrl, colors });
+    const image = () => drawQrCard({ link: url, name, handle: who.handle, avatarUrl: who.avatarUrl, background: background! });
     const showSaved = () => { setSaved(true); clearTimeout(savedTimer.current); savedTimer.current = setTimeout(() => setSaved(false), COPIED_MS); };
     const download = async () => {
         setBusy('save');
@@ -304,7 +305,7 @@ const QrSheet: React.FC<{ who: User; url: string; colorImage: string; colorKey: 
                 data-qr-card
                 data-ready={ready || undefined}
                 className={`mx-auto mt-2 shrink-0 flex flex-col items-center shadow-[0_10px_40px_rgba(0,0,0,0.5)] transition-opacity duration-200 ${ready ? 'opacity-100' : 'opacity-0'}`}
-                style={{ width: c.width, padding: c.pad, gap: c.gap, borderRadius: c.radius, background: `linear-gradient(170deg, ${colors[0]}, ${colors[1]})` }}
+                style={{ width: c.width, padding: c.pad, gap: c.gap, borderRadius: c.radius, background: background ? `url(${background}) center / 100% 100%` : undefined, filter: NO_SATURATE }}
             >
                 <div className="flex flex-col items-center gap-2 text-white text-center max-w-full">
                     <Avatar user={who} size={c.avatar} className="border-2 border-white/80" />
@@ -318,10 +319,10 @@ const QrSheet: React.FC<{ who: User; url: string; colorImage: string; colorKey: 
             </div>
             <p className="text-center text-[11px] text-gray-500 mt-3 px-6">Point a phone's camera at it to open the {kind}</p>
             <div className="mt-auto px-3 pt-4 pb-[calc(16px+env(safe-area-inset-bottom))] flex gap-1.5 shrink-0">
-                <button type="button" onClick={download} disabled={!!busy} className={`flex-1 h-[44px] rounded-xl border font-bold text-[12.5px] flex items-center justify-center gap-1.5 transition-colors duration-300 active:scale-[0.98] ${saved ? 'bg-emerald-500/10 border-emerald-400/25 text-emerald-300' : 'bg-white/5 border-white/5 text-white'}`}>
+                <button type="button" onClick={download} disabled={!!busy || !ready} className={`flex-1 h-[44px] rounded-xl border font-bold text-[12.5px] flex items-center justify-center gap-1.5 transition-colors duration-300 active:scale-[0.98] ${saved ? 'bg-emerald-500/10 border-emerald-400/25 text-emerald-300' : 'bg-white/5 border-white/5 text-white'}`}>
                     {busy === 'save' ? <Icons.Loader2 size={15} className="animate-spin" /> : saved ? <Icons.Check size={15} strokeWidth={2.5} /> : <Icons.Download size={15} />}{saved ? 'Saved' : 'Download'}
                 </button>
-                <button type="button" onClick={share} disabled={!!busy} className="flex-1 h-[44px] rounded-xl bg-white text-black font-bold text-[12.5px] flex items-center justify-center gap-1.5 active:scale-[0.98] transition-transform">
+                <button type="button" onClick={share} disabled={!!busy || !ready} className="flex-1 h-[44px] rounded-xl bg-white text-black font-bold text-[12.5px] flex items-center justify-center gap-1.5 active:scale-[0.98] transition-transform">
                     {busy === 'share' ? <Icons.Loader2 size={15} className="animate-spin" /> : <Icons.Share size={15} />}Share image
                 </button>
             </div>
@@ -462,10 +463,10 @@ const ShareDrawer: React.FC<ShareDrawerProps> = ({ isOpen, onClose, post, profil
         : profile ?? post?.author ?? null;
     const url = feed ? feedLink(feed) : profile ? profileLink(profile) : post ? postLink(post) : '';
     const title = feed ? 'Share feed' : profile ? 'Share profile' : 'Share post';
-    // The QR card's color, read as soon as the sheet opens so the card shows it at once.
-    const qrColorImage = feed ? (feed.avatar || '') : profile ? (profile.avatarUrl || '') : (post?.thumbUrl || post?.imageUrl || post?.images?.[0] || who?.avatarUrl || '');
-    const qrColorKey = feed ? feed.uri : profile ? profile.id : (post?.id || who?.id || '');
-    useAvatarColorState(isOpen && qrColorImage ? qrColorImage : undefined, qrColorKey);
+    // The QR card's background, made as soon as the sheet opens so the card shows it at once.
+    const qrPhoto = feed ? (feed.avatar || '') : profile ? (profile.avatarUrl || '') : (post?.thumbUrl || post?.imageUrl || post?.images?.[0] || who?.avatarUrl || '');
+    const qrPhotoKey = feed ? feed.uri : profile ? profile.id : (post?.id || who?.id || '');
+    useQrBackground(qrPhoto || undefined, qrPhotoKey, isOpen);
 
     // Everyone matching: my people that match first, then Bluesky's results.
     const matching = useMemo(() => {
@@ -664,8 +665,8 @@ const ShareDrawer: React.FC<ShareDrawerProps> = ({ isOpen, onClose, post, profil
                     who={who}
                     url={url}
                     kind={feed ? 'feed' : profile ? 'profile' : 'post'}
-                    colorImage={qrColorImage}
-                    colorKey={qrColorKey}
+                    photo={qrPhoto}
+                    photoKey={qrPhotoKey}
                     fileName={`skyreels-qr-${(feed ? feed.uri.split('/').pop() : profile ? profile.handle : (post?.uri || '').split('/').pop()) || 'share'}.png`}
                     onNotice={showNotice}
                 />
