@@ -31,7 +31,7 @@ const WAYS = {
     ${k === 'rec' ? '<span class="w-16 h-16 rounded-full border-4 border-white flex items-center justify-center"><span class="w-6 h-6 rounded-md bg-red-500"></span></span>' : shutter(k, 64)}<span class="justify-self-end">${k === 'rec' ? '' : plain(I('SwitchCamera', 20), 44)}</span></div>`,
   // The words slide, the chosen one always under the shutter.
   A: (k) => `<div class="w-full h-full flex flex-col items-center justify-center gap-3">${line(gap, shutter(k), k === 'rec' ? gap : flip)}
-    <div class="relative w-full h-7 ${k === 'rec' ? 'opacity-0' : ''}">${[['photo', 'Photo'], ['video', 'Video']].map(([x, n], i) => `<span class="absolute left-1/2 top-0 h-7 w-[68px] -ml-[34px] flex items-center justify-center text-[14px] ${x === k ? 'font-black text-white' : 'font-semibold text-white/50'}" style="transform:translateX(${(i - (k === 'photo' ? 0 : 1)) * 74}px)">${n}</span>`).join('')}
+    <div class="relative w-full h-7 ${k === 'rec' ? 'opacity-0' : ''}">${[['photo', 'PHOTO'], ['video', 'VIDEO']].map(([x, n], i) => `<span class="absolute left-1/2 top-0 h-7 w-[68px] -ml-[34px] flex items-center justify-center text-[13px] tracking-[.08em] ${x === k ? 'font-black text-white' : 'font-semibold text-white/50'}" style="transform:translateX(${(i - (k === 'photo' ? 0 : 1)) * 74}px)">${n}</span>`).join('')}
     <span class="absolute left-1/2 -ml-[2.5px] -bottom-[3px] w-[5px] h-[5px] rounded-full ${k === 'photo' ? 'bg-white' : 'bg-red-500'}"></span></div></div>`,
   // A small switch with icons; its knob takes the shutter's colour.
   B: (k) => `<div class="w-full h-full flex items-center">${line(k === 'rec' ? '<span class="w-[92px]"></span>' : `<span class="relative w-[92px] h-12 rounded-full bg-white/10 border border-white/10 flex items-center">
@@ -56,6 +56,24 @@ const today = phone(`<div class="absolute top-3 inset-x-3 h-10 flex items-center
 const strip = (name, w, k) => `<div class="mt-4"><div class="text-[11px] font-bold text-zinc-400 mb-1.5">${name}</div><div class="relative w-[390px] h-[151px] rounded-[24px] bg-black border border-white/10 overflow-hidden">${WAYS[w](k)}</div></div>`;
 const way = (w, first) => `${first}${w === 'D' ? '' : strip('In Video', w, 'video')}${strip('Recording', w, 'rec')}`;
 
+/** Option A again (owner: "variants of A, the words in capitals"): `slide`, the words move and the chosen one stays in the middle. */
+const MODES = [['photo', 'PHOTO'], ['video', 'VIDEO']];
+const word = (on, cls = '') => `text-[13px] tracking-[.08em] flex items-center justify-center ${on ? 'font-black text-white' : 'font-semibold text-white/55'} ${cls}`;
+const slide = (k, { behind = '', chosen = '', step = 80 } = {}) => `<div class="relative w-full h-8 ${k === 'rec' ? 'opacity-0' : ''}">${behind}${MODES.map(([x, n], i) => `<span class="absolute left-1/2 top-0 h-8 w-[76px] -ml-[38px] ${word(x === k, x === k ? chosen : '')}" style="transform:translateX(${(i - (k === 'photo' ? 0 : 1)) * step}px)">${n}</span>`).join('')}</div>`;
+const stack = (k, words) => `<div class="w-full h-full flex flex-col items-center justify-center gap-2.5">${line(gap, shutter(k), k === 'rec' ? gap : flip)}${words}</div>`;
+const behind = (cls) => `<span class="absolute left-1/2 top-0 h-8 w-[76px] -ml-[38px] rounded-full ${cls}"></span>`;
+Object.assign(WAYS, {
+  A1: (k) => stack(k, slide(k, { behind: `<span class="absolute left-1/2 -ml-[2.5px] -bottom-[3px] w-[5px] h-[5px] rounded-full ${k === 'photo' ? 'bg-white' : 'bg-red-500'}"></span>` })),
+  A2: (k) => stack(k, slide(k, { behind: behind('bg-white/15 border border-white/15'), step: 84 })),
+  A3: (k) => stack(k, slide(k, { behind: behind(k === 'photo' ? 'bg-white' : 'bg-red-500'), chosen: k === 'photo' ? '!text-black' : '', step: 84 })),
+  A4: (k) => stack(k, `<div class="flex ${k === 'rec' ? 'opacity-0' : ''}">${MODES.map(([x, n]) => `<span class="relative h-8 w-[76px] ${word(x === k)}">${n}${x === k ? `<span class="absolute bottom-0 inset-x-[14px] h-[3px] rounded-full ${k === 'photo' ? 'bg-white' : 'bg-red-500'}"></span>` : ''}</span>`).join('')}</div>`),
+  A5: (k) => `<div class="w-full h-full flex items-center">${line(gap, shutter(k, 84), k === 'rec' ? gap : flip)}</div>`,
+});
+/** A5's words, on the lower edge of the picture. */
+const onPicture = (k) => (k === 'rec' ? '' : `<div class="absolute inset-x-0 z-10 flex justify-center" style="top:${H - 54}px"><div class="h-10 p-1 rounded-full bg-black/35 border border-white/15 backdrop-blur-xl flex">${MODES.map(([x, n]) => `<span class="h-full w-[76px] rounded-full ${word(x === k, x === k ? 'bg-white/20' : '')}">${n}</span>`).join('')}</div></div>`);
+const five = (k) => phone(view(k) + onPicture(k) + controls('A5', k));
+const cut = (k) => `<div class="mt-4"><div class="text-[11px] font-bold text-zinc-400 mb-1.5">In Video</div><div class="relative w-[390px] h-[215px] rounded-[24px] bg-black border border-white/10 overflow-hidden"><div class="absolute inset-x-0 bottom-0 h-[842px]">${view(k)}${onPicture(k)}${controls('A5', k)}</div></div></div>`;
+
 /** After the shot: the same place, the two answers under it. */
 const review = phone(`<div class="absolute inset-x-0 top-0 rounded-b-[28px] overflow-hidden" style="height:${H}px">${scene('sunset', 390, H)}<div class="absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-black/60 to-transparent"></div>
     <div class="absolute inset-x-5 bottom-5 flex items-center gap-3 text-[12px] font-bold tabular-nums">${I('Pause', 18, 2, '', { fill: '#fff' })}<span class="flex-1 h-[4px] rounded-full bg-white/30"><span class="block w-[38%] h-full rounded-full bg-white"></span></span>0:19 / 0:50</div></div>
@@ -74,6 +92,13 @@ render(__dirname, {
     col('B · A switch with icons', 'Small, all in one line. Its knob takes the shutter’s colour.', way('B', screen('B', 'photo'))),
     col('C · Two shutters', 'The other one waits at the left; a tap brings it to the middle.', way('C', screen('C', 'photo'))),
     col('D · No switch', 'A tap takes a photo, holding records. The fewest buttons, but the finger stays down.', way('D', screen('D', 'photo'))),
+  ]],
+  'camera-a-variants': ['Option A: five ways to draw it', 'The words in capitals, always with the shutter in the middle. A swipe on the picture changes them in all five.', [
+    col('A1 · A dot', 'The words slide; a dot marks the chosen one. The lightest.', way('A1', screen('A1', 'photo'))),
+    col('A2 · A glass pill', 'The pill stays still in the middle and the words slide under it.', way('A2', screen('A2', 'photo'))),
+    col('A3 · A pill with the shutter’s colour', 'White for a photo, red for a video: the mode is clear at a glance.', way('A3', screen('A3', 'photo'))),
+    col('A4 · Still words, a line that moves', 'Both stay in place, centred as a pair; only the line slides.', way('A4', screen('A4', 'photo'))),
+    col('A5 · On the picture', 'A pill at its lower edge; the shutter is alone under it, and bigger.', `${five('photo')}${cut('video')}${strip('Recording', 'A5', 'rec')}`),
   ]],
   'camera-flow': ['The whole camera, with option A', 'The same frame would work with B, C or D.', [
     col('1 · Photo', 'Only what is needed: close, the shutter, the other side.', screen('A', 'photo')),
