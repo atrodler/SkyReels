@@ -71,7 +71,7 @@ npm run test:ui:update # Re-approve screenshots — ONLY after reviewing an inte
 
 **Online (HTTPS):** Cloudflare "Workers & Pages" builds the `testing` branch on every push (`npm run build`, then `npx wrangler deploy`, configured by `wrangler.jsonc`, which serves `dist/`). Without `wrangler.jsonc` in a branch, wrangler tries to auto-configure the Vite project and fails.
 
-**A new file the app imports must be in git** (2027-01-01: `.gitignore` left out a `.pem`, everything passed here and Cloudflare's build failed): after adding one, `git status --short --ignored` must not list it; if in doubt, build a fresh clone.
+**A new file the app imports must be in git** (2027-01-01: `.gitignore` left out a `.pem`, everything passed here and Cloudflare's build failed): after adding one, `git status --short --ignored` must not list it; if in doubt, build a fresh clone. After each push, check that the online build passed: `gh api repos/{owner}/{repo}/commits/<sha>/check-runs` (*Workers Builds*, under a minute).
 
 Verification = `npx tsc --noEmit` + `npm run test:unit` + `npm run test:ui` (it builds first) + a manual check in the browser. No linter is configured.
 
