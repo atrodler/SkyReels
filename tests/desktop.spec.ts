@@ -302,7 +302,7 @@ test('the composer takes a picture and records a video with the computer\'s came
   await expect(camera).toHaveCount(0);
   await page.locator('[data-start-photo]').click();
   await camera.getByRole('button', { name: 'Shoot' }).click();
-  await camera.getByRole('button', { name: 'Try again' }).click();
+  await camera.getByRole('button', { name: 'Retake' }).click();
   await camera.getByRole('button', { name: 'Shoot' }).click();
   await camera.getByRole('button', { name: 'Use picture' }).click();
   await expect(page.locator('[data-composer] img[src^="blob:"]')).toBeVisible();

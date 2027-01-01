@@ -576,6 +576,26 @@ test('the composer\'s camera button: photo and video in the same camera, both si
   await page.evaluate(() => { const w = window as any; if (w.__skyBack) w.__skyBack(); else history.back(); });
   await expect(camera).toHaveCount(0);
   await expect(composer(page)).toBeVisible();
+  // Everything that is kept is seen, from the top edge (9:16), and the words are on its lower edge; a swipe changes them too.
+  await button.click();
+  await expect(camera.getByRole('button', { name: 'Shoot' })).toBeEnabled();
+  const view = (await camera.locator('[data-camera-view]').boundingBox())!, words = (await camera.getByRole('radiogroup').boundingBox())!, shutter = (await camera.getByRole('button', { name: 'Shoot' }).boundingBox())!;
+  expect([view.x, view.y]).toEqual([0, 0]);
+  expect(view.height).toBeLessThanOrEqual(view.width * 16 / 9 + 1);
+  expect(words.y + words.height).toBeLessThan(view.y + view.height);
+  expect(shutter.y).toBeGreaterThan(view.y + view.height);
+  expect(Math.abs(shutter.x + shutter.width / 2 - view.width / 2)).toBeLessThan(1);
+  const swipe = (by: number) => camera.locator('[data-camera-view]').evaluate((el, by) => {
+    const at = (x: number) => [new Touch({ identifier: 1, target: el, clientX: x, clientY: 300 })];
+    el.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, touches: at(200), changedTouches: at(200) }));
+    el.dispatchEvent(new TouchEvent('touchend', { bubbles: true, touches: [], changedTouches: at(200 + by) }));
+  }, by);
+  await swipe(-90);
+  await expect(camera.getByRole('radio', { name: 'Video' })).toHaveAttribute('aria-checked', 'true');
+  await swipe(90);
+  await expect(camera.getByRole('radio', { name: 'Photo' })).toHaveAttribute('aria-checked', 'true');
+  await camera.getByRole('button', { name: 'Close camera' }).click();
+  await expect(camera).toHaveCount(0);
   // A picture, with the other side.
   await button.click();
   await camera.getByRole('button', { name: 'Switch camera' }).click();
@@ -592,7 +612,12 @@ test('the composer\'s camera button: photo and video in the same camera, both si
   expect(await page.evaluate((n) => (window as any).asked.slice(n), before)).toEqual(['microphone']);
   await expect(camera.getByRole('radio', { name: 'Photo' })).toBeDisabled();
   await page.waitForTimeout(1500);
+  await expect(camera.locator('[data-camera-time]')).toHaveText('0:01');
+  await expect(camera.getByRole('button', { name: 'Close camera' })).toHaveCount(0);
   await camera.getByRole('button', { name: 'Stop recording' }).click();
+  await expect(camera.locator('[data-camera-player]')).toContainText(/\/ 0:0[12]/);
+  await camera.getByRole('button', { name: 'Pause' }).click();
+  await expect(camera.getByRole('button', { name: 'Play' })).toBeVisible();
   await camera.getByRole('button', { name: 'Use video' }).click();
   await expect(composer(page).locator('video')).toBeVisible();
   // One video per post: no more media.

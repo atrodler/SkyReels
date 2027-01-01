@@ -79,6 +79,6 @@ What the automated tests check for this part of the app, one line per test (`tes
 - Cancel on the first screen closes it; the next time it starts there again
 - A video from the first screen lands in the composer with its length; over 3 minutes it turns red
 - A picture taken on the first screen lands in the composer, without a length
-- The composer's camera button: photo and video in the same camera, both sides, back closes only the camera
+- The composer's camera button: photo and video in the same camera, both sides, back closes only the camera (the words on the picture, a swipe, the time, the video's own player)
 
 <!-- behaviour-checklist:end -->
