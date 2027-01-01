@@ -58,10 +58,21 @@ const KINDS = [
   ['M3', 'D · A and C together', 'The post is seen and named, almost as short as today; the author’s photo in the pill.', (w) => `${code(w, thumb(w), label(w)).replace('"hole"', '"hole sq"')}${name(w, 46)}${foot(w, 24)}`],
   ['M3', 'E · The post’s words', 'What the post says, in big, instead of the name; the author only in the pill. Without words, the name.', (w) => `${code(w, thumb(w)).replace('"hole"', '"hole sq"')}<div class="says">${w.words}</div>${foot(w, 24)}`],
 ];
+/** As today, with a pill like C's on the top edge (owner). `icon`: what the post is. */
+const tag = (words, icon = '', at = 'top') => `<div class="edge ${at}">${icon}<span>${words}</span></div>`;
+const tagged = (t, n, words, at) => ['M3', t, n, (w) => `${code(w, K.av(w.p, 50), words(w)).replace('q edged', at === 'low' ? 'q edged' : 'q')}${name(w, 46)}${foot(w)}`];
+const TAGS = [
+  tagged('1 · Post by', 'Your idea, only the words.', () => tag('Post by')),
+  tagged('2 · Posted by', 'The other words.', () => tag('Posted by')),
+  tagged('3 · With a symbol', 'The same words; the symbol says what it is: video, photo or text.', (w) => tag('Post by', kind(w, 11))),
+  tagged('4 · Words that stand alone', 'Without “by”, which at the top is far from the name: “Video post”, “Photo post”, “Post”.', (w) => tag(`${w.kind} post`, kind(w, 11))),
+  tagged('5 · Below, by the name', 'The same as 3 on the lower edge: it reads at once, “Post by Nora Walks”.', (w) => tag('Post by', kind(w, 11), 'low'), 'low'),
+];
 const SHEETS = {
   'qr-layout': ['The QR card in less height', 'In 1 to 4 the margins are narrower too, so the code is bigger than before (260 instead of 224) in a shorter card. Above, a short name; below, a very long one.', LAYOUTS],
   'qr-mix': ['The QR card: 3 and 4 together', 'The two you liked, and three ways to join them. Above, a short name; below, a very long one.', MIX],
   'qr-post': ['The QR card says it is a post', 'The same card, five ways. Above, a video with a short name; below, a photo with a very long one. A profile’s and a feed’s card stay as today.', KINDS, POSTS],
+  'qr-post-tag': ['Today’s QR card with a pill that says it is a post', 'At the top it uses the margin that is already there. Above, a video with a short name; below, a photo with a very long one.', TAGS, POSTS],
 };
 const widthOf = (n) => n * 300 + (n - 1) * 28 + 64;
 const page = ([title, sub, LAYOUTS, people = PEOPLE]) => `<style>${fonts}
@@ -80,7 +91,7 @@ const page = ([title, sub, LAYOUTS, people = PEOPLE]) => `<style>${fonts}
 .M3{padding-bottom:18px}.M3 .q{margin:0 0 13px}.left{width:100%}.left .nm{text-align:left}.M1 .hd,.M2 .hd{height:30px;border-radius:15px}
 .hole.sq{border-radius:13px}.thumb{position:relative;width:46px;height:56px;border-radius:9px;overflow:hidden}.thumb>svg:first-child{position:absolute;inset:0;width:100%;height:100%}.play{position:absolute;left:12px;top:17px}
 .over{display:flex;align-items:center;gap:5px;height:14px;margin-bottom:5px;font-size:11.5px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:rgba(255,255,255,.85)}
-.edge{position:absolute;left:50%;bottom:-11px;transform:translateX(-50%);height:23px;padding:0 11px;border-radius:12px;background:#111;color:#fff;display:flex;align-items:center;gap:5px;font-size:10.5px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;white-space:nowrap}.M3 .edged{margin-bottom:18px}
+.edge{position:absolute;left:50%;bottom:-11px;transform:translateX(-50%);height:23px;padding:0 11px;border-radius:12px;background:#111;color:#fff;display:flex;align-items:center;gap:5px;font-size:10.5px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;white-space:nowrap}.edge.top{bottom:auto;top:-11px}.M3 .edged{margin-bottom:18px}
 .says{width:100%;text-align:center;font-weight:900;font-size:21px;line-height:23px;letter-spacing:-.03em;text-wrap:balance;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.M3 .with{height:30px;border-radius:15px;padding:0 12px 0 3px}
 .now{padding:24px}.now .nm{margin-top:10px}.now .q{padding:12px;border-radius:18px;margin:16px 0}
 </style><div style="font-size:24px;font-weight:900">${title}</div><div style="font-size:13px;color:#a1a1aa;margin:4px 0 20px">${sub}</div>
