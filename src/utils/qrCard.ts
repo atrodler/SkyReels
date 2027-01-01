@@ -13,6 +13,8 @@ export const QR_CARD = {
     width: 300, pad: 20, bottom: 18, radius: 28, qr: 240, qrPad: 10, qrRadius: 20, avatar: 50, avatarRing: 4,
     nameGap: 13, lineGap: 8, pill: 28, pillPad: 12, footGap: 10, cloud: 20, cloudAlone: 26, cloudGap: 6, word: 15,
     nameTracking: -0.045, wordTracking: -0.02,
+    // "Post by", on the white box's top edge: in the margin that is already there, so the card is no taller.
+    tag: 23, tagUp: 11, tagPad: 11, tagGap: 5, tagIcon: 11, tagText: 10.5, tagTracking: 0.07, tagColor: '#111',
 } as const;
 const NAME_MAX = 46, ONE_LINE_MIN = 24, TWO_LINES_MAX = 34, NAME_MIN = 8;
 const HANDLE_MAX = 13.5, HANDLE_MIN = 7.5;
@@ -20,6 +22,18 @@ const HANDLE_MAX = 13.5, HANDLE_MIN = 7.5;
 const HANDLE_MIN_WITH_WORD = 12;
 const INNER = QR_CARD.width - QR_CARD.pad * 2;
 export const QR_BRAND = 'SkyReels';
+
+/** A post's card says so (owner 2027-01-01, option 3 of docs/design/drawers/qr-post-tag.png: with only the author's photo and
+ *  name it read as a profile's), with the symbol of what the post is. */
+export type QrPostKind = 'video' | 'photo' | 'text';
+export const QR_TAG = 'Post by';
+/** lucide's Play, Image and AlignLeft as paths: the same drawing on screen and in the saved image. */
+export const QR_TAG_ICONS: Record<QrPostKind, string> = {
+    video: 'M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z',
+    photo: 'M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM7 9a2 2 0 1 0 4 0a2 2 0 1 0-4 0M21 15l-3.086-3.086a2 2 0 0 0-2.828 0L6 21',
+    text: 'M21 5H3M15 12H3M17 19H3',
+};
+export const QR_TAG_STROKE = 2.5;
 
 /** The QR's dark squares, as a grid of booleans (with a 2-square margin inside the white box). */
 export const qrModules = (text: string) => {
@@ -98,9 +112,9 @@ export const layoutQrCard = (rawName: string, rawHandle: string): QrLayout => {
     return { lines, nameSize, lineHeight, handle, handleSize, word, height };
 };
 
-/** Inter in the two weights the card uses: the words are measured with it. */
-export const qrFonts = () => Promise.all([900, 700].map((w) => document.fonts.load(`${w} 20px Inter`))).then(() => {}, () => {});
-export const qrFontsReady = () => document.fonts.check('900 20px Inter') && document.fonts.check('700 20px Inter');
+/** Inter in the three weights the card uses: the words are measured with it. */
+export const qrFonts = () => Promise.all([900, 800, 700].map((w) => document.fonts.load(`${w} 20px Inter`))).then(() => {}, () => {});
+export const qrFontsReady = () => document.fonts.check('900 20px Inter') && document.fonts.check('800 20px Inter') && document.fonts.check('700 20px Inter');
 
 /** A line of text where CSS would put it in a line box at `top`, `height` tall. */
 const drawText = (ctx: CanvasRenderingContext2D, text: string, x: number, top: number, height: number, weight: number, size: number, tracking = 0) => {
@@ -133,7 +147,7 @@ const drawCloud = (ctx: CanvasRenderingContext2D, x: number, y: number, size: nu
 };
 
 /** Draws the card (3× for sharp prints) and returns it as a PNG. */
-export const drawQrCard = async (o: { link: string; name: string; handle: string; avatarUrl?: string; background: string }): Promise<Blob> => {
+export const drawQrCard = async (o: { link: string; name: string; handle: string; avatarUrl?: string; background: string; post?: QrPostKind }): Promise<Blob> => {
     await qrFonts();
     const c = QR_CARD, scale = 3, W = c.width, words = layoutQrCard(o.name, o.handle), H = words.height;
     const canvas = document.createElement('canvas');
@@ -191,6 +205,25 @@ export const drawQrCard = async (o: { link: string; name: string; handle: string
         drawText(ctx, letter, cx - widthOf(ctx, letter, 900, r * 0.8) / 2, cy - r, c.avatar, 900, r * 0.8);
     }
     ctx.restore();
+
+    if (o.post) {
+        const text = QR_TAG.toUpperCase(), textWidth = widthOf(ctx, text, 800, c.tagText, c.tagTracking);
+        const wide = c.tagPad * 2 + c.tagIcon + c.tagGap + textWidth, left = cx - wide / 2, top = y - c.tagUp;
+        roundRect(ctx, left, top, wide, c.tag, c.tag / 2);
+        ctx.fillStyle = c.tagColor;
+        ctx.fill();
+        ctx.fillStyle = ctx.strokeStyle = '#fff';
+        drawText(ctx, text, left + c.tagPad + c.tagIcon + c.tagGap, top, c.tag, 800, c.tagText, c.tagTracking);
+        ctx.save();
+        ctx.translate(left + c.tagPad, top + (c.tag - c.tagIcon) / 2);
+        ctx.scale(c.tagIcon / 24, c.tagIcon / 24);
+        ctx.lineWidth = QR_TAG_STROKE;
+        ctx.lineCap = ctx.lineJoin = 'round';
+        const icon = new Path2D(QR_TAG_ICONS[o.post]);
+        if (o.post === 'video') ctx.fill(icon);
+        ctx.stroke(icon);
+        ctx.restore();
+    }
     y += box + c.nameGap;
 
     // The name

@@ -276,6 +276,66 @@ test('the QR card of a photo post has the photo behind, and the saved one the au
   expect(face).toEqual([0, 0, 255]);
 });
 
+// How many points differ between two pictures of the card, `height` from `top` (the card is 150 × 200 here): the edges of the
+// letters may, something in another place would not pass.
+const differing = (page: Page, one: Buffer, other: Buffer, top: number, height: number) => page.evaluate(async ([a, b, top, height]) => {
+  const pixels = async (src: string) => {
+    const img = new Image(); img.src = `data:image/png;base64,${src}`; await img.decode();
+    const c = document.createElement('canvas'); c.width = 150; c.height = 200;
+    const ctx = c.getContext('2d')!; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(img, 0, 0, 150, 200);
+    return ctx.getImageData(0, top, 150, height).data;
+  };
+  const [x, y] = [await pixels(a), await pixels(b)];
+  let n = 0;
+  for (let i = 0; i < x.length; i += 4) if (Math.abs(x[i] - y[i]) > 70) n++;
+  return n / (x.length / 4);
+}, [one.toString('base64'), other.toString('base64'), top, height] as const);
+
+// Owner 2027-01-01, option 3 of docs/design/drawers/qr-post-tag.png: with only its author on it, a post's card read as a profile's.
+for (const kind of ['video', 'photo', 'text'] as const) test(`the QR card of a ${kind} post says "Post by" on its top edge, and so does the saved one`, async ({ page }) => {
+  await mockBluesky(page);
+  const picture = 'https://img.mock.test/avatar-2.svg', aspectRatio = { width: 90, height: 160 };
+  const post = mockPost('tagged', BOB, 'What it says.', {
+    video: { $type: 'app.bsky.embed.video#view', cid: 'bafyreidfayvfuwqa7qlnopdjiqrxzs6blmoeu4rujcjtnci5beludirz2a', playlist: 'https://video.bsky.app/watch/clip/playlist.m3u8', thumbnail: picture, aspectRatio },
+    photo: { $type: 'app.bsky.embed.images#view', images: [{ thumb: picture, fullsize: picture, alt: '', aspectRatio }] },
+    text: undefined,
+  }[kind]);
+  await page.addInitScript(() => localStorage.setItem('skyreels_hide_text_only', '0'));
+  await page.route(/app\.bsky\.feed\.(getTimeline|getFeed)\b/, (r) => r.request().method() === 'OPTIONS' ? r.fallback() : r.fulfill(reply({ feed: [{ post }] })));
+  await page.goto('/');
+  await expect(page.getByText('What it says.').first()).toBeVisible();
+  await page.getByRole('button', { name: 'Share' }).first().click();
+  await page.getByRole('dialog', { name: 'Share post' }).getByRole('button', { name: 'QR code' }).click();
+  const card = page.locator('[data-qr-card][data-ready]'), tag = card.locator(`[data-qr-tag="${kind}"]`);
+  await expect(tag).toHaveText('Post by');
+  await page.waitForTimeout(600); // the view has slid in
+  // Centred, inside the card's own margin: the card is as tall as without it.
+  const [box, pill] = [(await card.boundingBox())!, (await tag.boundingBox())!];
+  expect(Math.abs(pill.x + pill.width / 2 - box.x - box.width / 2)).toBeLessThan(1);
+  expect(pill.y).toBeGreaterThan(box.y + 5);
+  expect(Math.round(box.height)).toBe(393); // 20 + 260 + 13 + 46 + 8 + 28 + 18
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Download' }).click();
+  const png = Buffer.concat(await (await (await download).createReadStream()).toArray());
+  const shot = await card.screenshot();
+  if (process.env.QR_OUT) for (const [n, b] of [['saved', png], ['screen', shot]] as const) (await import('fs')).writeFileSync(`${process.env.QR_OUT}/${kind}-${n}.png`, b);
+  // The pill below the white box's edge (the screenshot starts up to a pixel off, which would count that whole line).
+  expect(await differing(page, png, shot, 12, 4)).toBeLessThan(0.05);
+  await tag.evaluate((el) => { el.style.visibility = 'hidden'; });
+  expect(await differing(page, png, await card.screenshot(), 12, 4)).toBeGreaterThan(0.15);
+});
+
+test('the QR card of a profile has no "Post by"', async ({ page }) => {
+  await openShare(page);
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog', { name: 'Share post' })).toHaveCount(0);
+  await page.locator('div[class*="z-[66]"] button').nth(4).click();
+  await page.getByRole('button', { name: 'Share' }).last().click();
+  await page.getByRole('dialog', { name: 'Share profile' }).getByRole('button', { name: 'QR code' }).click();
+  await expect(page.locator('[data-qr-card][data-ready]')).toBeVisible();
+  await expect(page.locator('[data-qr-tag]')).toHaveCount(0);
+});
+
 // Owner 2027-01-01, option "C" (docs/design/drawers/qr-mix.png).
 for (const [what, displayName, handle, lines] of [
   ['a long name and username', 'Lucía Fernández Fotografía', 'lucia-fernandez.photography.social', 2],
@@ -311,19 +371,7 @@ for (const [what, displayName, handle, lines] of [
   const png = Buffer.concat(await (await (await download).createReadStream()).toArray());
   const shot = await card.screenshot();
   if (process.env.QR_OUT) for (const [n, b] of [['saved', png], ['screen', shot]] as const) (await import('fs')).writeFileSync(`${process.env.QR_OUT}/${handle.slice(0, 9)}-${n}.png`, b);
-  // How many points of the words' area differ: the edges of the letters may, the words in another place would not pass.
-  const differ = await page.evaluate(async ([a, b]) => {
-    const pixels = async (src: string) => {
-      const img = new Image(); img.src = `data:image/png;base64,${src}`; await img.decode();
-      const c = document.createElement('canvas'); c.width = 150; c.height = 200;
-      const ctx = c.getContext('2d')!; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(img, 0, 0, 150, 200);
-      return ctx.getImageData(0, 144, 150, 56).data;
-    };
-    const [x, y] = [await pixels(a), await pixels(b)];
-    let n = 0;
-    for (let i = 0; i < x.length; i += 4) if (Math.abs(x[i] - y[i]) > 70) n++;
-    return n / (x.length / 4);
-  }, [png, shot].map((b) => b.toString('base64')));
+  const differ = await differing(page, png, shot, 144, 56); // the words
   expect(differ).toBeLessThan(0.035); // the screenshot starts up to a pixel off
 });
 

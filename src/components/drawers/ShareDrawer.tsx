@@ -17,7 +17,7 @@ import {
     canSystemShare, systemShare, shareImage, saveImage,
 } from '../../utils/share';
 import { isDesktop } from '../../utils/desktop';
-import { QR_BRAND, QR_CARD, QR_MARGIN, drawQrCard, layoutQrCard, qrFonts, qrFontsReady, qrModules, trackingOf } from '../../utils/qrCard';
+import { QR_BRAND, QR_CARD, QR_MARGIN, QR_TAG, QR_TAG_ICONS, QR_TAG_STROKE, type QrPostKind, drawQrCard, layoutQrCard, qrFonts, qrFontsReady, qrModules, trackingOf } from '../../utils/qrCard';
 
 /*
  * Share drawer (owner 2026-12-06; docs/history/design/share/options-5.png, options-6.png Q1,
@@ -276,7 +276,7 @@ const QrSvg: React.FC<{ text: string; size: number }> = ({ text, size }) => {
 
 /** The drawer's `saturate-150` makes all in it more colourful: undone for the card, which must look like the image it saves. */
 const NO_SATURATE = 'saturate(calc(1 / 1.5))';
-const QrSheet: React.FC<{ who: User; url: string; photo: string; photoKey: string; fileName: string; kind: 'post' | 'profile' | 'feed'; onNotice: (m: string) => void }> = ({ who, url, photo, photoKey, fileName, kind, onNotice }) => {
+const QrSheet: React.FC<{ who: User; url: string; photo: string; photoKey: string; fileName: string; kind: 'post' | 'profile' | 'feed'; post?: QrPostKind; onNotice: (m: string) => void }> = ({ who, url, photo, photoKey, fileName, kind, post, onNotice }) => {
     // Made when the sheet opens (see ShareDrawer); if it isn't ready yet, the card waits for it.
     const background = useQrBackground(photo || undefined, photoKey);
     const [fonts, setFonts] = useState(qrFontsReady);
@@ -295,7 +295,7 @@ const QrSheet: React.FC<{ who: User; url: string; photo: string; photoKey: strin
     useEffect(() => () => clearTimeout(savedTimer.current), []);
     const name = who.displayName || who.handle;
     const words = useMemo(() => layoutQrCard(name, who.handle), [name, who.handle, fonts]);
-    const image = () => drawQrCard({ link: url, name, handle: who.handle, avatarUrl: who.avatarUrl, background: background! });
+    const image = () => drawQrCard({ link: url, name, handle: who.handle, avatarUrl: who.avatarUrl, background: background!, post });
     const showSaved = () => { setSaved(true); clearTimeout(savedTimer.current); savedTimer.current = setTimeout(() => setSaved(false), COPIED_MS); };
     const download = async () => {
         setBusy('save');
@@ -323,6 +323,12 @@ const QrSheet: React.FC<{ who: User; url: string; photo: string; photoKey: strin
                     <span className="absolute inset-0 m-auto rounded-full bg-white" style={{ width: c.avatar + c.avatarRing * 2, height: c.avatar + c.avatarRing * 2, padding: c.avatarRing }}>
                         <Avatar user={who} size={c.avatar} />
                     </span>
+                    {post && (
+                        <span data-qr-tag={post} className="absolute left-1/2 -translate-x-1/2 flex items-center rounded-full font-extrabold uppercase whitespace-nowrap" style={{ top: -c.tagUp, height: c.tag, padding: `0 ${c.tagPad}px`, gap: c.tagGap, fontSize: c.tagText, letterSpacing: `${c.tagTracking}em`, background: c.tagColor }}>
+                            <svg width={c.tagIcon} height={c.tagIcon} viewBox="0 0 24 24" fill={post === 'video' ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth={QR_TAG_STROKE} strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={QR_TAG_ICONS[post]} /></svg>
+                            {QR_TAG}
+                        </span>
+                    )}
                 </div>
                 <div data-qr-name className="font-black uppercase whitespace-nowrap text-center" style={{ marginTop: c.nameGap, fontSize: words.nameSize, lineHeight: `${words.lineHeight}px` }}>
                     {words.lines.map((line, i) => <div key={i} style={{ letterSpacing: `${trackingOf(line, c.nameTracking)}em` }}>{line}{' '}</div>)}
@@ -682,6 +688,7 @@ const ShareDrawer: React.FC<ShareDrawerProps> = ({ isOpen, onClose, post, profil
                     who={who}
                     url={url}
                     kind={feed ? 'feed' : profile ? 'profile' : 'post'}
+                    post={feed || profile || !post ? undefined : post.videoUrl ? 'video' : post.imageUrl || post.images?.length ? 'photo' : 'text'}
                     photo={qrPhoto}
                     photoKey={qrPhotoKey}
                     fileName={`skyreels-qr-${(feed ? feed.uri.split('/').pop() : profile ? profile.handle : (post?.uri || '').split('/').pop()) || 'share'}.png`}
