@@ -37,12 +37,16 @@ const mBox = (rows, cls = 'bg-white/[.05] border-white/10 divide-white/[.06]') =
 const quick = (ic, t) => `<div class="h-[58px] rounded-[16px] bg-white/[.05] border border-white/10 flex flex-col items-center justify-center gap-1 text-[11px] font-semibold">${I(ic, 17)}${t}</div>`;
 const seg = (ic, t, on) => `<span class="h-[28px] px-3 rounded-full flex items-center gap-1.5 text-[12px] font-bold ${on ? 'bg-white/10 text-blue-300' : 'text-zinc-400'}">${I(ic, 13)}${t}</span>`;
 const handle = (t) => `<span class="text-blue-400">@${t}</span>`;
-const menu = (checking) => sheet(`<div class="px-3 pt-4 pb-5 space-y-2.5">
-  <div class="grid grid-cols-4 gap-2">${quick('Bookmark', 'Save')}${quick('Languages', 'Translate')}${quick('Clipboard', 'Copy text')}${quick('EyeOff', 'Hide')}</div>
+/** `way`: where the option goes (A its own row, B a tile, C among the other rows, D a line that answers in place). */
+const line2 = (right, sub) => `<div class="flex items-center gap-3 px-4 h-[52px]">${I('ScanSearch', 17)}<span class="flex-1 min-w-0"><span class="block text-[13px] font-semibold">Is it AI?</span><span class="block text-[11px] text-zinc-400 truncate">${sub}</span></span>${right}</div>`;
+const checkPill = '<span class="h-[28px] px-3.5 rounded-full bg-white/10 border border-white/15 text-[12px] font-bold flex items-center">Check</span>';
+const menu = (checking, way = 'A') => sheet(`<div class="px-3 pt-4 pb-5 space-y-2.5">
+  <div class="grid ${way === 'B' ? 'grid-cols-5' : 'grid-cols-4'} gap-2">${quick('Bookmark', 'Save')}${quick('Languages', 'Translate')}${quick('Clipboard', 'Copy text')}${quick('EyeOff', 'Hide')}${way === 'B' ? quick('ScanSearch', 'Check AI') : ''}</div>
   <div class="rounded-[16px] bg-white/[.05] border border-white/10 p-2.5 flex justify-between"><span class="rounded-full bg-black/25 p-[3px] flex">${seg('Timer', 'Stay', true)}${seg('ChevronsDown', '', false)}</span><span class="rounded-full bg-black/25 p-[3px] flex">${seg('RectangleVertical', 'Fill', true)}${seg('Proportions', '', false)}</span></div>
   <div class="rounded-[16px] bg-white/[.05] border border-white/10 h-[42px] grid grid-cols-2 divide-x divide-white/10 text-[12px] font-semibold"><span class="flex items-center justify-center gap-2">${I('Smile', 15)}Show more like this</span><span class="flex items-center justify-center gap-2">${I('Frown', 15)}Show less like this</span></div>
-  ${mBox([checking ? mRow('ScanSearch', 'Checking the original file…', 'text-white/70', I('LoaderCircle', 16, 2.4, 'text-violet-300')) : mRow('ScanSearch', 'Check for AI')], 'bg-violet-500/[.10] border-violet-300/25')}
-  ${mBox([mRow('BellOff', 'Mute this thread'), mRow('Funnel', 'Mute words &amp; tags'), mRow('VolumeX', `Mute ${handle('mateoruiz.bsky.social')}`)])}
+  ${way === 'D' ? mBox([line2(checkPill, 'No sign at first look')]) : way === 'D2' ? mBox([line2(I('Info', 16, 2, 'text-zinc-400'), 'No sign found. It may still be AI')]) : ''}
+  ${way !== 'A' ? '' : mBox([checking ? mRow('ScanSearch', 'Checking the original file…', 'text-white/70', I('LoaderCircle', 16, 2.4, 'text-violet-300')) : mRow('ScanSearch', 'Check for AI')], 'bg-violet-500/[.10] border-violet-300/25')}
+  ${mBox([...(way === 'C' ? [mRow('ScanSearch', 'Check for AI')] : []), mRow('BellOff', 'Mute this thread'), mRow('Funnel', 'Mute words &amp; tags'), mRow('VolumeX', `Mute ${handle('mateoruiz.bsky.social')}`)])}
   ${mBox([mRow('UserX', 'Block @mateoruiz.bsky.social'), mRow('TriangleAlert', 'Report post')], 'bg-red-500/[.07] border-red-500/30 divide-red-500/20 text-red-400')}</div>`);
 const did = (ok, a, b) => `<div class="flex items-start gap-3 px-4 py-3"><span class="mt-0.5 ${ok ? 'text-violet-300' : 'text-zinc-500'}">${I(ok ? 'Check' : 'Minus', 16, 2.6)}</span><div class="min-w-0"><div class="text-[13.5px] font-semibold leading-snug">${a}</div><div class="text-[11.5px] text-zinc-500 leading-snug mt-0.5">${b}</div></div></div>`;
 const none = info2('ScanSearch', GREY, 'No sign of AI found', 'That doesn’t mean it’s real. Most AI pictures and videos lose their mark before they are posted.', [did(false, 'Signed mark in the file', 'None'), did(false, 'What the author says', 'No AI hashtag')], 'SkyReels never guesses from how a picture looks.');
@@ -66,5 +70,12 @@ render(__dirname, {
     col('2 · While it looks', 'In the same row; the menu stays open.', post(...walk, 'says', '', menu(true))),
     col('3a · Nothing found', 'The usual answer. It never says “it’s real”.', post(...walk, 'says', '', none)),
     col('3b · A mark found', 'What it found; the post gets its tag.', post(...walk, 'made', 'A', found)),
+  ]],
+  'ai-check-places': ['“Check for AI”: other ways to show it in the menu', 'The same menu each time. Only where the option goes, and how it answers, changes.', [
+    col('A · Its own row, in colour', 'The one shown before. It opens the result in a sheet.', post(...walk, 'says', '', menu(false))),
+    col('B · A tile at the top', 'The quickest to reach; the other four get narrower.', post(...walk, 'says', '', menu(false, 'B'))),
+    col('C · One more row in the list', 'The quietest: no colour, no extra box.', post(...walk, 'says', '', menu(false, 'C'))),
+    col('D · A line that answers in place', 'It says what is known already; “Check” looks at the whole file.', post(...walk, 'says', '', menu(false, 'D'))),
+    col('D · After “Check”', 'The answer stays in the line; a tap on it says why.', post(...walk, 'says', '', menu(false, 'D2'))),
   ]],
 }, { tag: 'mockup' });
