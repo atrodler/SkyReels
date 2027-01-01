@@ -52,6 +52,27 @@ const did = (ok, a, b) => `<div class="flex items-start gap-3 px-4 py-3"><span c
 const none = info2('ScanSearch', GREY, 'No sign of AI found', 'That doesn’t mean it’s real. Most AI pictures and videos lose their mark before they are posted.', [did(false, 'Signed mark in the file', 'None'), did(false, 'What the author says', 'No AI hashtag')], 'SkyReels never guesses from how a picture looks.');
 const found = info2('ShieldCheck', VIOLET, 'Made with AI', 'The file carries a signed mark from the tool that made it, and the signature is valid.', [did(true, 'Signed mark in the file', 'Example Image Tool · signed by Example Company'), did(false, 'What the author says', 'No AI hashtag')], 'The post keeps its AI tag from now on.');
 
+// The estimate (owner 2027-01-01): when nothing is proved, a detector that runs on the device looks at the picture itself.
+const GUESS = 'bg-violet-500/[.06] border border-dashed border-violet-300/50 text-violet-200';
+const btn = (t, white) => `<span class="h-[42px] rounded-[14px] flex items-center justify-center text-[13px] font-bold ${white ? 'bg-white text-black' : 'bg-white/[.07] border border-white/10'}">${t}</span>`;
+const bar = (pct) => `<div class="mt-3 h-[5px] rounded-full bg-white/10 overflow-hidden"><div class="h-full rounded-full bg-violet-300" style="width:${pct}%"></div></div>`;
+const est = '<span class="ml-auto h-[22px] px-2.5 rounded-full border border-dashed border-violet-300/50 text-violet-200 text-[11px] font-bold flex items-center">Estimate</span>';
+const own = (head, body) => sheet(`<div class="px-5 pt-5 pb-8"><div class="flex items-center gap-3">${head}</div>${body}</div>`);
+const head = (ic, tint, t, extra = '') => `<span class="w-11 h-11 rounded-full flex items-center justify-center flex-shrink-0 ${tint}">${I(ic, 21)}</span><span class="text-[18px] font-black leading-tight">${t}</span>${extra}`;
+const para = (t) => `<p class="mt-3 text-[13.5px] leading-[20px] text-zinc-300">${t}</p>`;
+const foot = (t) => `<p class="mt-4 text-[12px] leading-[17px] text-zinc-500">${t}</p>`;
+const noProof = [did(false, 'Signed mark in the file', 'None'), did(false, 'What the author says', 'Nothing about AI')];
+const seen = (t) => `<div class="flex items-start gap-3 px-4 py-3"><span class="mt-0.5 text-violet-300">${I('ScanSearch', 16, 2.4)}</span><div class="min-w-0"><div class="text-[13.5px] font-semibold leading-snug">How the picture looks</div><div class="text-[11.5px] text-zinc-400 leading-snug mt-0.5">${t}</div></div></div>`;
+const ask = own(head('ScanSearch', GREY, 'No mark in the file'), para('SkyReels can also look at the picture itself and estimate if it was made with AI.') + box(noProof)
+  + `<div class="mt-4 grid grid-cols-[1fr_1.7fr] gap-2">${btn('Not now')}${btn('Look at the picture', true)}</div>` + foot('The first time it downloads 28 MB. It runs on this device: the picture isn’t sent to anyone.'));
+const looking = own(head('ScanSearch', GREY, 'Looking at the picture…'), bar(62) + para('This can take a few seconds.') + box(noProof) + foot('On this device. You can close this and go on.'));
+const WARN = 'It can be wrong, above all with digital art made by people. Only you see this: the post gets no tag.';
+const looks = own(head('ScanSearch', GUESS, 'Looks made with AI', est), para('Nothing proves it, but the picture looks very much like the ones AI makes.') + box([seen('Very much like AI'), ...noProof]) + foot(WARN));
+const noSign = own(head('ScanSearch', GREY, 'No sign of AI found'), para('That doesn’t mean it’s real: the estimate misses about half of AI pictures.') + box([`<div class="contents">${did(false, 'How the picture looks', 'Nothing clear')}</div>`, ...noProof]) + foot('Estimated on this device.'));
+const step = (t, on) => `<div class="flex-1 text-center"><div class="h-[6px] rounded-full ${on ? 'bg-violet-300' : 'bg-white/10'}"></div><div class="mt-2 text-[11px] font-bold ${on ? 'text-violet-200' : 'text-zinc-500'}">${t}</div></div>`;
+const steps = own(head('ScanSearch', GUESS, 'Looks made with AI', est), `<div class="mt-5 flex gap-1.5">${step('Nothing clear')}${step('Some signs')}${step('Strong signs', true)}</div>` + para('Nothing proves it, but the picture looks very much like the ones AI makes.') + box(noProof) + foot(WARN));
+const percent = own(head('ScanSearch', GUESS, 'Looks made with AI', est), `<div class="mt-4 flex items-end gap-2"><span class="text-[38px] leading-none font-black">92%</span><span class="text-[12px] text-zinc-400 pb-1">how much it looks like AI</span></div>${bar(92)}` + para('Nothing proves it, but the picture looks very much like the ones AI makes.') + box(noProof) + foot(WARN));
+
 const back = [['city', P.kai, T.made, 'made'], ['ocean', P.nora, T.parts, 'parts'], ['aurora', P.ana, T.says, 'says']];
 const walk = ['forest', P.mateo, 'Early walk.'];
 render(__dirname, {
@@ -77,5 +98,16 @@ render(__dirname, {
     col('C · One more row in the list', 'The quietest: no colour, no extra box.', post(...walk, 'says', '', menu(false, 'C'))),
     col('D · A line that answers in place', 'It says what is known already; “Check” looks at the whole file.', post(...walk, 'says', '', menu(false, 'D'))),
     col('D · After “Check”', 'The answer stays in the line; a tap on it says why.', post(...walk, 'says', '', menu(false, 'D2'))),
+  ]],
+  'ai-estimate': ['“Check for AI” with an estimate', 'Only when the file and the author say nothing. A proof still shows as before, with its violet tag.', [
+    col('1 · No mark: it offers to look', 'Nothing is downloaded until you say so. Later checks skip this.', post(...walk, 'says', '', ask)),
+    col('2 · While it looks', 'The same sheet.', post(...walk, 'says', '', looking)),
+    col('3a · It looks like AI', 'Dashed and “Estimate”: never the look of a proof.', post(...walk, 'says', '', looks)),
+    col('3b · Nothing clear', 'The usual answer. It never says “it’s real”.', post(...walk, 'says', '', noSign)),
+  ]],
+  'ai-estimate-answers': ['The estimate: three ways to say it', 'The same picture and the same result.', [
+    col('A · In words', 'One more line in the list. The simplest.', post(...walk, 'says', '', looks)),
+    col('B · Three steps', 'Shows a middle answer too, which is wrong more often.', post(...walk, 'says', '', steps)),
+    col('C · A percentage', 'Looks more exact than it is.', post(...walk, 'says', '', percent)),
   ]],
 }, { tag: 'mockup' });
