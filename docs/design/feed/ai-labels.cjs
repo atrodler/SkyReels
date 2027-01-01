@@ -6,7 +6,7 @@ const { I, P, scene, topBar, homePill, dock, page, phone, col, render, actions, 
 const KINDS = {
   made: { icon: 'ShieldCheck', text: 'Made with AI', cls: 'bg-violet-500/30 border-violet-300/40 text-violet-50', dot: 'text-violet-200' },
   parts: { icon: 'ShieldCheck', text: 'Parts made with AI', cls: 'bg-violet-500/30 border-violet-300/40 text-violet-50', dot: 'text-violet-200' },
-  says: { icon: 'User', text: 'Author says AI', cls: 'bg-white/10 border-white/15 text-white', dot: 'text-white/80' },
+  says: { icon: 'User', text: 'Author says AI', cls: 'bg-violet-500/30 border-violet-300/40 text-violet-50', dot: 'text-violet-200' },
 };
 const social = (t) => `<span class="inline-flex items-center gap-1.5 h-[24px] px-2.5 rounded-full bg-white/10 border border-white/5 backdrop-blur text-[11px] font-bold whitespace-nowrap">${I('Users', 12)}${t}</span>`;
 
@@ -29,7 +29,7 @@ const VIOLET = 'bg-violet-500/20 border border-violet-300/30 text-violet-200', G
 const sheets = [
   info2('ShieldCheck', VIOLET, 'Made with AI', 'The file carries a signed mark from the tool that made it, and the signature is valid.', [line('Sparkles', 'Made with', 'Example Image Tool'), line('BadgeCheck', 'Signed by', 'Example Company'), line('CalendarDays', 'Date', 'Jan 15, 2026')], 'Read from the original file (Content Credentials).'),
   info2('ShieldCheck', VIOLET, 'Parts made with AI', 'The signed mark says this video mixes real footage with parts made with AI.', [line('Video', 'Started as', 'A camera recording'), line('Sparkles', 'Edited with AI in', 'Example Video Tool'), line('CircleHelp', 'Which parts', 'The mark doesn’t say')], 'Read from the original file (Content Credentials).'),
-  info2('User', GREY, 'The author says it’s AI', 'The author tagged this post as made with AI. SkyReels hasn’t checked the file for proof.', [line('Hash', 'Tag in the post', '#aiart')], 'Nothing else was used to decide this.'),
+  info2('User', VIOLET, 'The author says it’s AI', 'The author tagged this post as made with AI. SkyReels hasn’t checked the file for proof.', [line('Hash', 'Tag in the post', '#aiart')], 'Nothing else was used to decide this.'),
 ];
 // "Check for AI": the ⋯ menu as it is, with one more row.
 const mRow = (ic, t, cls = '', right = I('ChevronRight', 15, 2, 'opacity-50')) => `<div class="flex items-center gap-3 px-4 h-[44px] text-[13px] font-semibold ${cls}">${I(ic, 17)}<span class="flex-1">${t}</span>${right}</div>`;
@@ -52,8 +52,8 @@ const back = [['city', P.kai, T.made, 'made'], ['ocean', P.nora, T.parts, 'parts
 const walk = ['forest', P.mateo, 'Early walk.'];
 render(__dirname, {
   'ai-labels': ['Made with AI: the tag', 'Beside the social pill, only “AI”. Posts with no proof and no word from their author show nothing.', [
-    col('Proved by the file', 'Purple with a shield: a valid signed mark, all or part of it AI.', post(...back[0], 'A')),
-    col('The author says so', 'Grey with a person: a clear hashtag such as #aiart.', post(...back[2], 'A')),
+    col('Proved by the file', 'With a shield: a valid signed mark, all or part of it AI.', post(...back[0], 'A')),
+    col('The author says so', 'The same colour, with a person: a clear hashtag such as #aiart.', post(...back[2], 'A')),
     col('With a long social pill', 'The pill keeps its words.', post(...back[1], 'A', '', 'Liked by sofir and 12 you follow')),
   ]],
   'ai-labels-details': ['Made with AI: why, with a tap on the tag', 'Each one says what it is based on.', [
