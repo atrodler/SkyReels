@@ -33,7 +33,7 @@ export default defineConfig(({ mode }) => {
       trimLexiconsPlugin(),
       // The security policy in index.html allows no inline scripts; the dev server's live reload needs one.
       { name: 'dev-inline-scripts', apply: 'serve' as const,
-        transformIndexHtml: (html: string) => html.replace("script-src  'self';", "script-src  'self' 'unsafe-inline';") },
+        transformIndexHtml: (html: string) => html.replace("script-src  'self'", "script-src  'self' 'unsafe-inline'") },
       { name: 'server-domains', configureServer: (server: ViteDevServer) => { server.middlewares.use(serverDomains); }, configurePreviewServer: (server: PreviewServer) => { server.middlewares.use(serverDomains); } },
       // Run `ANALYZE=true npm run build` to emit stats.html with a bundle treemap
       analyze && visualizer({

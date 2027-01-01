@@ -100,6 +100,13 @@ Videos start muted; turning the device's volume up turns the sound on (`useAppSt
 
 **Views on my own posts** (owner 2026-12-26, design **"B"** + "E" + "F", `docs/history/design/post-views/`): a second pill beside the social one, eye + "1.8K views" (`ViewsPill` in `SocialPill.tsx`, `[data-views-pill]`). The number is Bluesky's estimate (`viewCount` on a post → `Post.viewsCount`): it is sent **only to the post's author**, only for posts made since Bluesky started counting, and never as 0; without it nothing is shown, never a made-up number. Like in Bluesky's app it also needs the account to be an adult's (`declaredAgePref`, or the birthday) and "show views" on (`hidePostViewCounts` in `bskyAppStatePref`, the same setting as Bluesky's app; `useShowsViews` in `src/hooks/usePreferences.ts`, asked only when there is a number). The social pill shortens to make room; both appear together. A text-only post has the views pill alone, with its words 30 px higher (`VIEWS_ROOM`). A tap opens the drawer (`docs/specs/drawers.md`, *Post views*); in the profile's grid: `docs/specs/profile.md`. `tests/views.spec.ts`.
 
+**Made with AI** (owner 2027-01-01; tag "A" with only "AI", menu option "A"; `docs/design/feed/ai-*.png`): a violet "AI" tag beside the social pill (`AiPill`, `[data-ai-pill]`), the same colour always: a **shield**, the file's signed mark proves it; a **person**, the author says so. A tap opens why (`AiDrawer`, `docs/specs/drawers.md`). Never a guess from how it looks, and no tag without proof or the author's word (owner: no false positives).
+- **By itself** (`usePostAi`, `src/services/aiMarks.ts`), for the post on screen for 0.7 s: (1) a clear hashtag (`AI_TAGS`: #aiart, #madewithai…; not #ai nor a tool's name; nothing if the post is against AI, e.g. #noai); (2) `firstLook`: about 16 kB of the original file on its author's server (Bluesky's own copies lose the mark), jumping through its structure to where Content Credentials (C2PA) go, also when that is at its end (WebP). Only its first picture or its video, each file once. Only if that place exists is the file read whole (up to 10 MB), and only if it says AI is the signature checked: the C2PA library (`aiProof.ts`, 3.4 MB to download, once) is a part of its own. With the phone's data saver on, only the hashtag.
+- **"Check for AI"** in the ⋯ menu, a violet row above the mute ones (mine too; not on words, links or GIFs): every picture, whole (videos: up to 30 MB, or 200 MB when marked), and notes nobody signed. Meanwhile the row says "Checking the original file…"; the answer opens in the drawer and a mark found stays as the tag. A file that can't be read is a notice, never "nothing found".
+- **Proved** = the signature holds and its maker is in the standard's public lists ("Trusted"). A broken signature, an unknown signer (anyone can make one) or a bare note gets no tag: "Check for AI" says "It says AI, without proof". **Parts** = AI used on something that began otherwise (`src/utils/aiStore.ts`); the mark doesn't say which parts.
+- **Limits:** most AI pictures lose the mark before they are posted (2 of 130 had one in AI feeds, 0 of 25 videos, measured 2027-01-01), so most tags come from hashtags. Posting from SkyReels also takes it off (`photoMetadata.ts`). Accounts on a server of their own can't be checked: the security policy in `index.html` only allows Bluesky's servers and where they send the file (`*.r2.cloudflarestorage.com`); `wasm-unsafe-eval` is there for the library.
+- **The list of known makers**, `src/assets/c2pa-trust-list.pem`, is a copy of two public lists: the official one (`c2pa-org/conformance-public`, `trust-list/C2PA-TRUST-LIST.pem`) and the closed earlier one (`contentauth/verify-site`, `static/trust/anchors.pem`). Refresh the first now and then, or new makers count as unknown.
+
 
 **Quotes and reposts** (owner 2026-12-16, design "Q1", `docs/history/design/quotes/batch-1.png` and `batch-2.png`; `src/components/feed/QuoteCard.tsx`). Under the quoter's name pill an arrow line says what is quoted — "Quoting @x" with x's tiny avatar, "Quoting a post" (the quoted post is gone), "Sharing a feed / list / starter pack" — and under it a glass card with **only what the quoted post says** (its @handle is never repeated: the arrow line already names it), tappable (">", opens the quoted post). **The card always goes above the quoter's own words.** The quoted post's picture is the big one when the quoter added none (the mapper promotes it); when the quoter has their own photo or video, the card shows the quoted one small (44 px, with a ▶ for a video). Cases (`tests/quotes.spec.ts`):
 - **Quoted post with only words, quoter added nothing**: the quoted words are the post (the big text card), and instead of a card a chip **"Open original post ›"** with the author's avatar (owner: not "Open @x's post", it repeated the name).
@@ -218,6 +225,16 @@ What the automated tests check for this part of the app, one line per test (`tes
 - Serif's quote mark: top left with any alignment, the words may go over it
 - On a light background the bottom shade is there; the author pill and the counts keep their colours
 - The chosen text-post font is kept on the device, works offline, and the previous choice is removed
+
+**`aimarks.spec.ts`**
+- a signed mark: the tag comes by itself beside the social pill, a tap says who signed it, back closes
+- parts of it made with AI: the same tag, the drawer says so
+- no proof, no tag: a plain photo, a camera's signed one and an unknown signature; nothing heavy is read for the first two
+- the author's hashtag: the same tag with a person, and the drawer says it is their word
+- "Check for AI": every picture, whole; what it finds stays as the post's tag
+- "Check for AI" finds nothing: it never says it is real; an unproved note is told, without a tag
+- a file that can't be read: a notice, never "nothing found"; a link has no option
+- an account on a server of its own: it says it can't be checked
 
 **`views.spec.ts`**
 

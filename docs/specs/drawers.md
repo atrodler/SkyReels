@@ -2,7 +2,7 @@
 
 The drawer contract (how every drawer looks, opens, closes and joins back history), how to add one, and every drawer except Settings and the composer.
 
-**Code:** `src/components/drawers/` (`ShareDrawer`, `ReportDrawer`, `LibraryDrawer`, `EmojiDrawer` + `emojiData`, `HashtagMenu`, `ViewsDrawer`), `src/components/comments/` (`CommentDrawer`, `ReplyMenu`, `ReplyMedia`), `src/components/app/GlobalModals.tsx`, `src/hooks/useSheetDrag.ts`, `useExpandableSheet.ts`, `useOpeningSlide.ts`, `src/utils/lazyOnOpen.tsx`, `src/utils/share.ts`, `src/utils/qrCard.ts`, `src/utils/reportReasons.ts`, `src/utils/viewHistory.ts`.
+**Code:** `src/components/drawers/` (`ShareDrawer`, `ReportDrawer`, `LibraryDrawer`, `EmojiDrawer` + `emojiData`, `HashtagMenu`, `ViewsDrawer`, `AiDrawer`), `src/components/comments/` (`CommentDrawer`, `ReplyMenu`, `ReplyMedia`), `src/components/app/GlobalModals.tsx`, `src/hooks/useSheetDrag.ts`, `useExpandableSheet.ts`, `useOpeningSlide.ts`, `src/utils/lazyOnOpen.tsx`, `src/utils/share.ts`, `src/utils/qrCard.ts`, `src/utils/reportReasons.ts`, `src/utils/viewHistory.ts`.
 **Final design (1.0):** `docs/design/drawers/` (`drawers.png`, `library.png`). **Design rounds:** `docs/history/design/share/`, `docs/history/design/comments/`, `docs/history/design/report/`, `docs/history/design/library/`.
 
 ## Drawer UI pattern
@@ -64,6 +64,10 @@ What a tap on a #hashtag opens (owner 2026-12-25, design **"B"**, `docs/history/
 ## Post views (`src/components/drawers/ViewsDrawer.tsx`)
 
 What a tap on my post's "1.8K views" opens (owner 2026-12-26, design "E", `docs/history/design/post-views/options-2.png`): the whole number, what it means ("About how many times people saw this post on Bluesky. Only you can see this number.") and the switch **Show views on my posts** (Bluesky's own setting; also Settings → Display → *Views on My Posts*, the way back once it is off). `viewsPost` in the store; pauses the video; closes with a swipe, a tap outside, Escape or back. `tests/views.spec.ts` (listed in `feed.md`).
+
+## Made with AI (`src/components/drawers/AiDrawer.tsx`)
+
+Why a post has the "AI" tag, and what "Check for AI" found (owner 2027-01-01, `docs/design/feed/ai-labels-details.png`, `ai-check.png`): "Made with AI" / "Parts made with AI" (tool, signer, date, how many pictures), "The author says it's AI" (the hashtag), "It says AI, without proof", "No sign of AI found" (always with "That doesn't mean it's real"). `aiAnswer` in the store; `useTargetSheet`. How it is decided: `feed.md`, *Made with AI*. `tests/aimarks.spec.ts` (listed in `feed.md`), `tests/unit/aiMarks.unit.ts`.
 
 ## Report drawer (`src/components/drawers/ReportDrawer.tsx`)
 

@@ -19,6 +19,8 @@ import { notify } from '../../services/notices';
 import { usePreferencesMutation, preferenceKeys } from '../../hooks/usePreferences';
 import { hideAuthorNow, hideThreadNow, threadRootOf } from '../../utils/sessionHides';
 import { useStoreSetters, useAccountState } from '../../store/useAppStore';
+import { useAiCheck } from '../../hooks/usePostAi';
+import { filesOf } from '../../services/aiMarks';
 import { FeedbackFace, FACE_MS, pickFace, type Feedback } from './FeedbackFace';
 import { feedTakesFeedback, feedTakesFeedbackNow, askFeedFor } from '../../services/feedFeedback';
 
@@ -71,6 +73,25 @@ const Rows: React.FC<{ items: SettingItem[]; expandedId?: string | null; onExpan
     </Card>
 );
 
+
+/** "Check for AI" (owner 2027-01-01, option "A"): looks through the whole original files; the answer opens in its own drawer. */
+const AiCheckRow: React.FC<{ post: Post; isOpen: boolean; onDone: () => void }> = ({ post, isOpen, onDone }) => {
+    const { isChecking, check } = useAiCheck(post, isOpen, onDone);
+    return (
+        <button
+            type="button"
+            data-ai-check
+            aria-busy={isChecking}
+            disabled={isChecking}
+            onClick={check}
+            className="w-full flex items-center gap-3 h-[43px] shrink-0 px-4 rounded-xl border border-violet-300/25 bg-violet-500/10 text-left [@media(hover:hover)]:hover:bg-violet-500/15 active:bg-violet-500/20 transition-colors"
+        >
+            <Icons.ScanSearch size={16} className="shrink-0 text-violet-200" />
+            <span aria-live="polite" className={`flex-1 text-[13px] font-semibold ${isChecking ? 'text-white/70' : 'text-white'}`}>{isChecking ? 'Checking the original file…' : 'Check for AI'}</span>
+            {isChecking ? <Icons.Loader2 size={15} className="shrink-0 animate-spin text-violet-300" /> : <Icons.ChevronRight size={15} className="shrink-0 text-white/40" />}
+        </button>
+    );
+};
 
 /** One choice of a playback segment: the chosen one shows its name (and grows
  *  when the others are icons only), like Settings' choices. */
@@ -489,6 +510,7 @@ const ContextMenuDrawer: React.FC<ContextMenuDrawerProps> = ({ isOpen, onClose, 
 
                     {isOwnPost ? (
                         <>
+                            {post && filesOf(post).length > 0 && <AiCheckRow key={post.id} post={post} isOpen={isOpen} onDone={onClose} />}
                             <Rows
                                 expandedId={expandedId}
                                 onExpand={setExpandedId}
@@ -508,6 +530,7 @@ const ContextMenuDrawer: React.FC<ContextMenuDrawerProps> = ({ isOpen, onClose, 
                                     <FeedbackButton icon={Icons.Frown} label="Show less like this" onClick={() => handleFeedback('less')} />
                                 </div>
                             )}
+                            {post && filesOf(post).length > 0 && <AiCheckRow key={post.id} post={post} isOpen={isOpen} onDone={onClose} />}
                             <Rows items={[
                                 { id: 'muteThread', label: 'Mute this thread', icon: 'BellOff', kind: 'action', onSelect: handleMuteThreadAction },
                                 { id: 'muteWords', label: 'Mute words & tags', icon: 'Filter', kind: 'action', onSelect: handleMuteWords },

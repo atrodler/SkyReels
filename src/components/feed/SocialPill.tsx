@@ -1,6 +1,7 @@
 import React from 'react';
 import { User } from '../../types';
 import { Icons } from '../../constants';
+import type { AiSign } from '../../services/aiMarks';
 import type { PostSocial } from '../../services/atp';
 import { compactNumber } from '../../services/mappers';
 
@@ -50,3 +51,21 @@ export const ViewsPill: React.FC<{ count: number; interactive: boolean; onOpen: 
         <span><b className="font-bold">{compactNumber(count)}</b> {count === 1 ? 'view' : 'views'}</span>
     </button>
 );
+
+/** "AI", beside the social pill (owner 2027-01-01): a shield, its file's signed mark says so; a person, its author does.
+ *  The same colour in both. A tap says why (AiDrawer). */
+export const AiPill: React.FC<{ sign: AiSign; interactive: boolean; onOpen: () => void }> = ({ sign, interactive, onOpen }) => {
+    const Icon = sign.by === 'mark' ? Icons.ShieldCheck : Icons.User;
+    return (
+        <button
+            type="button"
+            data-ai-pill={sign.by}
+            aria-label={sign.by === 'mark' ? 'Made with AI: proved by the file' : 'Made with AI: the author says so'}
+            onClick={(e) => { e.stopPropagation(); onOpen(); }}
+            className={`mt-2 inline-flex shrink-0 items-center gap-1 h-[22px] pl-2 pr-2.5 rounded-full bg-violet-500/30 backdrop-blur-md border border-violet-300/40 text-[10px] font-black text-violet-50 whitespace-nowrap active:scale-95 transition-transform ${interactive ? 'pointer-events-auto' : 'pointer-events-none'}`}
+        >
+            <Icon size={11} strokeWidth={2.5} className="shrink-0" />
+            <span>AI</span>
+        </button>
+    );
+};

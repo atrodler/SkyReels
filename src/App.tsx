@@ -18,6 +18,7 @@ import ReportDrawer from './components/drawers/ReportDrawer';
 import MembershipDrawer from './components/profile/MembershipDrawer';
 import HashtagMenu from './components/drawers/HashtagMenu';
 import ViewsDrawer from './components/drawers/ViewsDrawer';
+import AiDrawer from './components/drawers/AiDrawer';
 import AccountsDrawer from './components/app/AccountsDrawer';
 import HomeFeedSelector from './components/feed/HomeFeedSelector';
 import HomeFeed from './components/feed/HomeFeed';
@@ -124,7 +125,7 @@ const App: React.FC = () => {
         isExploreTopicsOpen, setIsExploreTopicsOpen, setIsFeedsTopicsOpen, isNotifDetailsOpen, setIsNotifDetailsOpen,
         isProfileMenuOpen, setIsProfileMenuOpen,
         reportTarget,
-        membershipTarget, setMembershipTarget, hashtagTarget, setHashtagTarget, viewsPost, setViewsPost, setComposerText, isAccountsOpen, setIsAccountsOpen,
+        membershipTarget, setMembershipTarget, hashtagTarget, setHashtagTarget, viewsPost, setViewsPost, aiAnswer, setAiAnswer, setComposerText, isAccountsOpen, setIsAccountsOpen,
 
         viewingUser, setViewingUser,
         profileUser, setProfileUser,
@@ -278,7 +279,7 @@ const App: React.FC = () => {
         setShareDrawerOpen(false); setContextMenuOpen(false); setIsIdentityDetailsOpen(false); setIsLinksDrawerOpen(false);
         setIsExploreTopicsOpen(false); setIsNotifDetailsOpen(false);
         setIsFeedsTopicsOpen(false); setIsProfileMenuOpen(false); follows.setIsOpen(false); setSelectedFeedInfo(null);
-        setSelectedListInfo(null); setViewingQuotedPost(null); setMembershipTarget(null); setHashtagTarget(null); setViewsPost(null); setIsAccountsOpen(false); setIsShortcutsOpen(false); setIsGoOpen(false);
+        setSelectedListInfo(null); setViewingQuotedPost(null); setMembershipTarget(null); setHashtagTarget(null); setViewsPost(null); setAiAnswer(null); setIsAccountsOpen(false); setIsShortcutsOpen(false); setIsGoOpen(false);
     };
     const handleNavigateToProfile = (user: User) => {
         closeOverlays();
@@ -423,7 +424,7 @@ const App: React.FC = () => {
     };
 
     // Drawers other than the side menu / notifications panel (see MainHeader).
-    const isOtherDrawerOpen = !!viewingUser || !!selectedFeedInfo || !!selectedListInfo || (isCreateModalOpen && !frame.side.composer) || (isCommentDrawerOpen && !desktop) || isShareDrawerOpen || isContextMenuOpen || isEditProfileOpen || isIdentityDetailsOpen || isLinksDrawerOpen || (isManageFeedsOpen && !frame.side.myfeeds) || (isSettingsOpen && !frame.side.settings) || (isLibraryDrawerOpen && !frame.side.library) || isExploreTopicsOpen || isNotifDetailsOpen || isProfileMenuOpen || follows.isOpen || !!reportTarget || !!membershipTarget || !!hashtagTarget || !!viewsPost || isAccountsOpen || isShortcutsOpen || isGoOpen;
+    const isOtherDrawerOpen = !!viewingUser || !!selectedFeedInfo || !!selectedListInfo || (isCreateModalOpen && !frame.side.composer) || (isCommentDrawerOpen && !desktop) || isShareDrawerOpen || isContextMenuOpen || isEditProfileOpen || isIdentityDetailsOpen || isLinksDrawerOpen || (isManageFeedsOpen && !frame.side.myfeeds) || (isSettingsOpen && !frame.side.settings) || (isLibraryDrawerOpen && !frame.side.library) || isExploreTopicsOpen || isNotifDetailsOpen || isProfileMenuOpen || follows.isOpen || !!reportTarget || !!membershipTarget || !!hashtagTarget || !!viewsPost || !!aiAnswer || isAccountsOpen || isShortcutsOpen || isGoOpen;
     // The Feeds tab's topic grid (isFeedsTopicsOpen) is not in this list: it is part of the page, so the menu
     // and bell stay sharp over it (owner 2026-12-08).
     // An open chat is a screen of the Messages tab, not a drawer: the top buttons stay normal.
@@ -878,6 +879,7 @@ const App: React.FC = () => {
                 <MembershipDrawer />
                 <HashtagMenu />
                 <ViewsDrawer />
+                <AiDrawer />
                 <AccountsDrawer
                     currentUser={currentUserProfile}
                     onAddAccount={() => { setIsAccountsOpen(false); setIsMenuOpen(false); setIsAddingAccount(true); if (!desktop) switchToPage(0, true); }}

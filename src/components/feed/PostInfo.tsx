@@ -4,10 +4,11 @@ import { Post, User } from '../../types';
 import { Icons, linkifyText } from '../../constants';
 import { usePostSocialQuery, useReadPostsAhead } from '../../hooks/useQueries';
 import { prefetchProfile } from '../../services/atp';
+import { usePostAi } from '../../hooks/usePostAi';
 import { useStoreSetters } from '../../store/useAppStore';
 import UserHandle from '../shared/UserHandle';
 import { QuoteCard, QuoteTargetCard, QuoteChip } from './QuoteCard';
-import { SocialPill, ViewsPill } from './SocialPill';
+import { AiPill, SocialPill, ViewsPill } from './SocialPill';
 import { quotesWordsOnly } from './postLayout';
 
 /**
@@ -27,13 +28,14 @@ export const PostInfo: React.FC<{
     onHandleClick: (handle: string) => void;
     onTagClick: (tag: string) => void;
 }> = ({ post: activePost, isActive, isNearActive, isTextOnly, hidden: shouldHideOverlay, bottomOffset, showsViews, onUserClick, onHandleClick, onTagClick }) => {
-    const { setViewingQuotedPost, setIsPaused, setPeopleRequest, setViewsPost } = useStoreSetters();
+    const { setViewingQuotedPost, setIsPaused, setPeopleRequest, setViewsPost, setAiAnswer } = useStoreSetters();
     const [isExpanded, setIsExpanded] = useState(false);
     // Another post (a thread's next one): its words start folded again, before it is painted.
     useLayoutEffect(() => { setIsExpanded(false); }, [activePost.id]);
 
     const readPostsAhead = useReadPostsAhead();
     const social = usePostSocialQuery(activePost, (isActive || !!isNearActive) && !isTextOnly);
+    const ai = usePostAi(activePost, isActive);
     const openSocial = () => {
         const s = social.data;
         if (!s) return;
@@ -108,12 +110,13 @@ export const PostInfo: React.FC<{
             </div>
             {/* The social pill (owner 2026-12-15, docs/history/design/round-12-15/social-pill.png) in place of "Original Sound":
                 its room is kept while it loads, so the name and text never jump. */}
-            {!isTextOnly && !showsViews && socialPill}
-            {/* My post's views beside it; a text-only post has them alone. They come together: neither moves the other. */}
-            {showsViews && (
+            {!isTextOnly && !showsViews && !ai && socialPill}
+            {/* My post's views and the "AI" tag beside it; a text-only post has the views alone. They come together: none moves the others. */}
+            {(showsViews || ai) && (
                 <div className="flex items-center gap-1.5 max-w-full">
                     {!isTextOnly && socialPill}
-                    {(isTextOnly || !social.isPending) && <ViewsPill count={activePost.viewsCount!} interactive={!shouldHideOverlay} onOpen={() => setViewsPost(activePost)} />}
+                    {showsViews && (isTextOnly || !social.isPending) && <ViewsPill count={activePost.viewsCount!} interactive={!shouldHideOverlay} onOpen={() => setViewsPost(activePost)} />}
+                    {ai?.sign && !social.isPending && <AiPill sign={ai.sign} interactive={!shouldHideOverlay} onOpen={() => setAiAnswer(ai)} />}
                 </div>
             )}
         </div>

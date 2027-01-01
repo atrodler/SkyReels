@@ -1,0 +1,151 @@
+import { test, expect, type Page } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+import { mockBluesky, mockPost, ALICE, BOB } from './mockBluesky';
+
+// "Made with AI" (owner 2027-01-01, docs/design/feed/ai-*.png): the tag by itself, why, and "Check for AI". The files are
+// really signed (tests/fixtures/ai, by a made-up company) and really checked; only the list of known makers is the test's.
+
+const cidOf = (name: string) => `bafkrei${name.replace(/[^a-z]/g, '')}${'a'.repeat(52)}`.slice(0, 59);
+const FILES = ['ai-all.webp', 'ai-parts.jpg', 'ai-unproved.jpg', 'camera.jpg', 'plain.jpg'];
+const file = (name: string) => readFileSync(new URL(`./fixtures/ai/${name}`, import.meta.url));
+const photos = (did: string, ...names: string[]) => ({ $type: 'app.bsky.embed.images#view', images: names.map((n) => {
+  const url = (size: string) => `https://cdn.bsky.app/img/${size}/plain/${did}/${cidOf(n)}@jpeg`;
+  return { thumb: url('feed_thumbnail'), fullsize: url('feed_fullsize'), alt: '', aspectRatio: { width: 300, height: 400 } };
+}) });
+const tagged = (post: any, tag: string) => {
+  const at = post.record.text.indexOf(`#${tag}`);
+  post.record.facets = [{ index: { byteStart: at, byteEnd: at + tag.length + 1 }, features: [{ $type: 'app.bsky.richtext.facet#tag', tag }] }];
+  return post;
+};
+const open = async (page: Page, posts: any[], { server = 200, pds = '' } = {}) => {
+  const seen = { reads: [] as string[], proofs: 0 };
+  await mockBluesky(page, { runningClock: true });
+  const headers = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
+  await page.route(/app\.bsky\.feed\.(getTimeline|getFeed)\b/, (route) => route.request().method() === 'OPTIONS' ? route.fallback() : route.fulfill({ headers, json: { feed: posts.map((post) => ({ post })) } }));
+  await page.route(/cdn\.bsky\.app\/img\//, (route) => route.fulfill({ headers, contentType: 'image/jpeg', body: file('plain.jpg') }));
+  if (pds) await page.route(/plc\.directory\/did/, (route) => route.fulfill({ headers, json: { service: [{ id: '#atproto_pds', serviceEndpoint: pds }] } }));
+  await page.route(/com\.atproto\.sync\.getBlob/, (route) => {
+    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
+    const name = FILES.find((n) => cidOf(n) === new URL(route.request().url()).searchParams.get('cid'))!;
+    const range = route.request().headers().range?.match(/bytes=(\d+)-(\d+)/);
+    seen.reads.push(`${name} ${range ? 'part' : 'whole'}`);
+    if (server !== 200) return route.fulfill({ status: server, headers, json: {} });
+    const body = file(name), contentType = name.endsWith('webp') ? 'image/webp' : 'image/jpeg';
+    if (!range) return route.fulfill({ headers, contentType, body });
+    if (+range[1] >= body.length) return route.fulfill({ status: 416, headers });
+    return route.fulfill({ status: 206, headers, contentType, body: body.subarray(+range[1], +range[2] + 1) });
+  });
+  await page.route(/c2pa-trust-list.*\.pem/, (route) => { seen.proofs++; return route.fulfill({ body: file('test-trust.pem') }); });
+  await page.goto('/');
+  await expect(page.getByText(posts[0].record.text.split(' #')[0]).first()).toBeVisible();
+  return seen;
+};
+const pill = (page: Page) => page.locator('[data-active] [data-ai-pill]').first();
+const drawer = (page: Page) => page.locator('[data-ai-drawer]');
+const check = async (page: Page) => {
+  await page.locator('[data-active]').getByRole('button', { name: /^(More|Post) options|^More$/ }).first().click();
+  await page.locator('[data-ai-check]').click();
+};
+/** To the next post, as a finished swipe leaves it. */
+const next = (page: Page) => page.locator('div.overflow-y-scroll.snap-y').first().evaluate((el) => { el.scrollTop += el.clientHeight; });
+const back = (page: Page) => page.evaluate(() => { const w = window as any; if (w.__skyBack) w.__skyBack(); else history.back(); });
+
+test('a signed mark: the tag comes by itself beside the social pill; a tap says who signed it, back closes', async ({ page }) => {
+  const seen = await open(page, [mockPost('made', BOB, 'A city that never was.', photos(BOB.did, 'ai-all.webp'))]);
+  await expect(pill(page)).toHaveAttribute('data-ai-pill', 'mark');
+  await expect(pill(page)).toHaveText('AI');
+  const [ai, social] = await Promise.all([pill(page).boundingBox(), page.locator('[data-active] [data-social-pill]').first().boundingBox()]);
+  expect(Math.abs(ai!.y - social!.y)).toBeLessThan(1);
+  expect(ai!.height).toBe(social!.height);
+  expect(ai!.x).toBeGreaterThan(social!.x + social!.width);
+  await pill(page).click();
+  await expect(drawer(page)).toBeInViewport();
+  for (const words of ['Made with AI', 'Example Image Tool', 'Example Company']) await expect(drawer(page)).toContainText(words);
+  await page.waitForTimeout(500);
+  await back(page);
+  await expect(drawer(page)).toHaveCount(0);
+  expect(seen.proofs).toBe(1);
+});
+
+test('parts of it made with AI: the same tag, the drawer says so', async ({ page }) => {
+  await open(page, [mockPost('parts', BOB, 'The whale came later.', photos(BOB.did, 'ai-parts.jpg'))]);
+  await pill(page).click();
+  await expect(drawer(page)).toContainText('Parts made with AI');
+  await page.keyboard.press('Escape');
+  await expect(drawer(page)).toHaveCount(0);
+});
+
+test('no proof, no tag: a plain photo, a camera\'s signed one and an unknown signature; nothing heavy is read for the first two', async ({ page }) => {
+  const seen = await open(page, [mockPost('plain', BOB, 'Early walk.', photos(BOB.did, 'plain.jpg')), mockPost('camera', ALICE, 'From my camera.', photos(ALICE.did, 'camera.jpg')), mockPost('claim', BOB, 'Who signed this.', photos(BOB.did, 'ai-unproved.jpg'))]);
+  await expect.poll(() => seen.reads.length).toBeGreaterThan(0);
+  await page.waitForTimeout(600);
+  expect(seen.reads).toEqual(['plain.jpg part']);
+  await next(page);
+  await expect.poll(() => seen.reads).toContain('camera.jpg whole');
+  await page.waitForTimeout(600);
+  expect(seen.proofs).toBe(0);
+  await next(page);
+  await expect.poll(() => seen.proofs).toBe(1);
+  await page.waitForTimeout(1200);
+  await expect(page.locator('[data-ai-pill]')).toHaveCount(0);
+});
+
+test('the author\'s hashtag: the same tag with a person, and the drawer says it is their word', async ({ page }) => {
+  await open(page, [tagged(mockPost('says', BOB, 'Night garden. #aiart', photos(BOB.did, 'plain.jpg')), 'aiart')]);
+  await expect(pill(page)).toHaveAttribute('data-ai-pill', 'author');
+  await pill(page).click();
+  await expect(drawer(page)).toContainText('The author says it’s AI');
+  await expect(drawer(page)).toContainText('#aiart');
+});
+
+test('"Check for AI": every picture, whole; what it finds stays as the post\'s tag', async ({ page }) => {
+  const seen = await open(page, [mockPost('four', BOB, 'Three pictures.', photos(BOB.did, 'plain.jpg', 'camera.jpg', 'ai-all.webp'))]);
+  await page.waitForTimeout(1200);
+  await expect(page.locator('[data-ai-pill]')).toHaveCount(0);
+  await check(page);
+  await expect(drawer(page)).toBeInViewport();
+  await expect(drawer(page)).toContainText('1 of 3 pictures');
+  expect(seen.reads).toEqual(['plain.jpg part', 'plain.jpg whole', 'camera.jpg whole', 'ai-all.webp whole']);
+  await page.waitForTimeout(500);
+  await back(page);
+  await expect(drawer(page)).toHaveCount(0);
+  await expect(page.locator('[data-ai-check]')).toHaveCount(0);
+  await expect(pill(page)).toHaveAttribute('data-ai-pill', 'mark');
+});
+
+test('"Check for AI" finds nothing: it never says it is real; an unproved note is told, without a tag', async ({ page }) => {
+  await open(page, [mockPost('plain', BOB, 'Early walk.', photos(BOB.did, 'plain.jpg')), mockPost('claim', BOB, 'Who signed this.', photos(BOB.did, 'ai-unproved.jpg'))]);
+  await check(page);
+  await expect(drawer(page)).toContainText('No sign of AI found');
+  await expect(drawer(page)).toContainText('That doesn’t mean it’s real');
+  await page.keyboard.press('Escape');
+  await expect(drawer(page)).toHaveCount(0);
+  await next(page);
+  await expect(page.locator('[data-active]').getByText('Who signed this.').first()).toBeVisible();
+  await page.waitForTimeout(600);
+  await check(page);
+  await expect(drawer(page)).toContainText('It says AI, without proof');
+  await expect(page.locator('[data-ai-pill]')).toHaveCount(0);
+});
+
+test('a file that can\'t be read: a notice, never "nothing found"; a link has no option', async ({ page }) => {
+  await open(page, [mockPost('lost', BOB, 'Lost file.', photos(BOB.did, 'plain.jpg')), mockPost('link', BOB, 'A link.', { $type: 'app.bsky.embed.external#view', external: { uri: 'https://news.mock.test/a', title: 'News', description: '', thumb: photos(BOB.did, 'plain.jpg').images[0].thumb } })], { server: 500 });
+  await check(page);
+  await expect(page.getByText("Couldn't read the original file")).toBeVisible();
+  await expect(drawer(page)).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(500);
+  await next(page);
+  await expect(page.locator('[data-active]').getByText('A link.').first()).toBeVisible();
+  await page.waitForTimeout(700);
+  await page.locator('[data-active]').getByRole('button', { name: /^(More|Post) options|^More$/ }).first().click();
+  await expect(page.getByRole('dialog', { name: 'Post options' })).toBeInViewport();
+  await expect(page.locator('[data-ai-check]')).toHaveCount(0);
+});
+
+test('an account on a server of its own: it says it can\'t be checked', async ({ page }) => {
+  const seen = await open(page, [mockPost('own', BOB, 'My own server.', photos(BOB.did, 'plain.jpg'))], { pds: 'https://pds.mock.test' });
+  await check(page);
+  await expect(page.getByText("This post's server can't be checked")).toBeVisible();
+  expect(seen.reads).toEqual([]);
+});

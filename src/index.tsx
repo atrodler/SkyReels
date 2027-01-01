@@ -87,7 +87,9 @@ for (const key of ['selfThread', 'postSocial', 'likedByFollows']) {
  *  the whole cache is turned into text on every save, on the main thread, while posts slide. */
 const NOT_SAVED = new Set(['selfThread', 'postSocial', 'likedByFollows', 'identity', 'postComments', 'chatMessages', 'followers', 'following',
     'suggestedPeoplePages', 'suggestedStarterPackPages', 'searchUsers', 'searchPosts', 'searchFeeds', 'searchTopUsers', 'searchTopFeeds', 'hiddenPostsPreview']);
-const shouldSaveQuery = (query: Query) => defaultShouldDehydrateQuery(query) && !query.meta?.ahead && !NOT_SAVED.has(String(query.queryKey[0]));
+/** One per picture seen, nearly always "no mark": only the marks found are worth keeping. */
+const isEmptyLook = (query: Query) => query.queryKey[0] === 'aiLook' && !query.state.data;
+const shouldSaveQuery = (query: Query) => defaultShouldDehydrateQuery(query) && !isEmptyLook(query) && !query.meta?.ahead && !NOT_SAVED.has(String(query.queryKey[0]));
 
 // One saved cache per account (utils/queryCache.ts); the shared one of before and signed-out accounts' go.
 forgetOtherCaches().catch(() => {});
