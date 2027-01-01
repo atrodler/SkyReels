@@ -71,6 +71,8 @@ npm run test:ui:update # Re-approve screenshots — ONLY after reviewing an inte
 
 **Online (HTTPS):** Cloudflare "Workers & Pages" builds the `testing` branch on every push (`npm run build`, then `npx wrangler deploy`, configured by `wrangler.jsonc`, which serves `dist/`). Without `wrangler.jsonc` in a branch, wrangler tries to auto-configure the Vite project and fails.
 
+**A new file the app imports must be in git** (2027-01-01: `.gitignore` left out a `.pem`, everything passed here and Cloudflare's build failed): after adding one, `git status --short --ignored` must not list it; if in doubt, build a fresh clone.
+
 Verification = `npx tsc --noEmit` + `npm run test:unit` + `npm run test:ui` (it builds first) + a manual check in the browser. No linter is configured.
 
 `npm run test:ui` uses port 4317 and a fake Bluesky backend (`tests/mockBluesky.ts`): no real account is involved. Browser: the installed Chrome on Windows/macOS, Chromium on Linux/cloud (`/opt/pw-browsers/chromium` when present). Run it before and after every change; failures are shown with `npx playwright show-report tests/report`. **Never update screenshots or raise `maxDiffPixels` just to get a pass.** Screenshots are kept **for Linux only** (`tests/__screenshots__/linux/`, decided 2026-12-03): fonts render differently on Windows, so `visual.spec.ts` is skipped there and only the behaviour specs run. Create/update screenshots in a cloud session, after reviewing the diff. The app's fonts are inside it (`public/fonts/fonts.css`, `tests/fonts.spec.ts`). Not covered: animations, video playback, open chats, populated lists.
