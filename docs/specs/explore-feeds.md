@@ -61,6 +61,8 @@ Design "H2" (owner 2026-12-07, `docs/history/design/feed-info/options-3.png`) wi
 
 The pinned feeds and, always, **the feed playing** (owner 2026-12-31): if it isn't pinned it has a pin, also when it isn't even saved (opened from Discover, a profile, a link…); pinning saves it too, and stores it on Bluesky (`togglePinFeed`). The `#` icons sit close to the left edge and the info buttons close to the right one, so the names have more room.
 
+**The feed's name in the pill:** on phones it has 100 px and a longer one slides. On big screens (owner 2027-01-01) the tab is as wide as the name, which never moves, whether or not it is the active tab; only what can't fit (over 360 px, or a narrow page) ends in "…". `tests/feeds.spec.ts` ("the pill: a long feed name…").
+
 ## My Feeds (Manage feeds drawer) — stored on Bluesky
 
 "Explore more feeds", the last button, keeps 20 px under it on phones, above the phone's navigation bar (owner 2026-12-31).

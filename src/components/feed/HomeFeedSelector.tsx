@@ -3,6 +3,7 @@ import AnimatedDropdown from '../shared/AnimatedDropdown';
 import { Icons } from '../../constants';
 import { OUT_OF_FOCUS_CLASS } from '../../config';
 import type { Feed } from '../../types';
+import { useDesktop } from '../../utils/desktop';
 
 type FeedType = 'FOLLOWING' | 'FOR_YOU' | 'STORIES';
 
@@ -89,6 +90,7 @@ const HomeFeedSelector: React.FC<HomeFeedSelectorProps> = ({
     onActiveIndexChange, feedContainerRef, isDrawerOpen,
     showFollowingSortMenu, onFollowingSortMenuChange, showForYouMenu, onForYouMenuChange,
 }) => {
+    const desktop = useDesktop();
     const followingMenuRef = useRef(null);
     const forYouMenuRef = useRef<HTMLDivElement>(null);
     const forYouDropdownRef = useRef(null);
@@ -173,7 +175,7 @@ const HomeFeedSelector: React.FC<HomeFeedSelectorProps> = ({
     }, [showFollowingSortMenu, showForYouMenu]);
 
     return (
-    <div data-tight-text data-real-glass className={`relative z-10 h-[40px] flex items-center bg-black/60 backdrop-blur-3xl border border-white/20 rounded-full p-1 shadow-2xl mx-auto transition-all duration-300 gap-1 ${isDrawerOpen ? OUT_OF_FOCUS_CLASS : 'pointer-events-auto'}`}>
+    <div data-tight-text data-real-glass className={`relative z-10 h-[40px] flex items-center bg-black/60 backdrop-blur-3xl border border-white/20 rounded-full p-1 shadow-2xl mx-auto desk:min-w-0 transition-all duration-300 gap-1 ${isDrawerOpen ? OUT_OF_FOCUS_CLASS : 'pointer-events-auto'}`}>
         <div className="relative h-full flex items-center" ref={followingMenuRef}>
             <button onClick={() => {
                 if (activeFeedType === 'FOLLOWING') onFollowingSortMenuChange(!showFollowingSortMenu);
@@ -183,11 +185,14 @@ const HomeFeedSelector: React.FC<HomeFeedSelectorProps> = ({
         </div>
         {/* Not `relative`: its popup hangs from the whole pill, centred, always 8 px under it (owner 2026-12-28; it was `fixed`,
             so it moved when the pill went out of focus). */}
-        <div className="h-full flex items-center" ref={forYouMenuRef}>
+        <div className="h-full flex items-center desk:min-w-0" ref={forYouMenuRef}>
             <button onClick={() => {
                 if (activeFeedType === 'FOR_YOU') onForYouMenuChange(!showForYouMenu);
                 else { onSelectFeed('FOR_YOU', lastForYouUriRef.current); onForYouMenuChange(false); onFollowingSortMenuChange(false); }
-            }} aria-haspopup="listbox" aria-expanded={activeFeedType === 'FOR_YOU' && showForYouMenu} className={`h-full px-3 rounded-full text-[13px] font-bold transition-all flex items-center justify-center gap-1 leading-none whitespace-nowrap ${activeFeedType === 'FOR_YOU' ? 'bg-white text-black shadow-lg' : 'text-white/70 hover:text-white hover:bg-white/10'}`}><ScrollingTabLabel text={selectedFeedTitle} containerClass="max-w-[100px]" textClass="text-[13px] font-bold leading-none" fadeLeft={true} />{activeFeedType === 'FOR_YOU' && (<Icons.ChevronDown size={10} className={`opacity-70 ${showForYouMenu ? 'rotate-180' : ''} transition-transform flex-shrink-0`} />)}</button>
+            }} aria-haspopup="listbox" aria-expanded={activeFeedType === 'FOR_YOU' && showForYouMenu} className={`h-full px-3 desk:min-w-0 rounded-full text-[13px] font-bold transition-all flex items-center justify-center gap-1 leading-none whitespace-nowrap ${activeFeedType === 'FOR_YOU' ? 'bg-white text-black shadow-lg' : 'text-white/70 hover:text-white hover:bg-white/10'}`}>{desktop
+                // Big screens have the room: the whole name, still (owner 2027-01-01). Only one that can't fit ends in "…".
+                ? <span data-feed-name title={selectedFeedTitle} className="min-w-0 max-w-[360px] truncate leading-5">{selectedFeedTitle}</span>
+                : <ScrollingTabLabel text={selectedFeedTitle} containerClass="max-w-[100px]" textClass="text-[13px] font-bold leading-none" fadeLeft={true} />}{activeFeedType === 'FOR_YOU' && (<Icons.ChevronDown size={10} className={`opacity-70 ${showForYouMenu ? 'rotate-180' : ''} transition-transform flex-shrink-0`} />)}</button>
             <div ref={forYouDropdownRef}><AnimatedDropdown isOpen={showForYouMenu} className="absolute top-full left-1/2 -translate-x-1/2 mt-[9px] z-[60] origin-top w-max"><div data-pinned-feeds-menu className="bg-black/95 backdrop-blur-3xl saturate-150 border border-white/20 rounded-xl shadow-[0_20px_60px_rgba(0,0,0,1)] w-max min-w-[240px] max-w-[calc(100vw-24px)] md:max-w-[424px] flex flex-col overflow-hidden relative"><div className="px-4 py-1.5 bg-black text-[8px] font-black text-zinc-400 uppercase tracking-[0.2em] text-center border-b border-white/5 select-none rounded-t-xl">Pinned Feeds</div><div role="listbox" aria-label="Pinned feeds" className="bg-transparent overflow-y-auto no-scrollbar py-0.5 relative scroll-smooth" style={{ maxHeight: 'calc(100dvh - 200px - var(--sat) - env(safe-area-inset-bottom, 0px))' }} data-pinned-feeds-list>{listed.map(feed => {
                 const FeedIcon = Icons[feed.icon || 'Hash'] || Icons.Hash;
                 const isSelected = feed.uri === playingUri;
@@ -204,7 +209,7 @@ const HomeFeedSelector: React.FC<HomeFeedSelectorProps> = ({
                 );
             })}</div><button onClick={() => { onManageFeeds(); onForYouMenuChange(false); }} className="flex items-center justify-center gap-2 py-2.5 bg-black border-t border-white/5 hover:bg-white/10 transition-all group active:bg-white/15 rounded-b-xl"><Icons.Settings size={13} className="text-zinc-500 group-hover:text-white transition-colors" /><span className="text-[9px] font-black uppercase tracking-[0.2em] text-zinc-400 group-hover:text-white transition-colors">Manage Feeds</span></button></div></AnimatedDropdown></div>
         </div>
-        <button onClick={() => { onOpenStories(); onFollowingSortMenuChange(false); onForYouMenuChange(false); }} aria-pressed={activeFeedType === 'STORIES'} aria-label="Stories" className={`h-full px-3 rounded-full text-[13px] font-bold transition-all flex items-center justify-center gap-1 whitespace-nowrap ${activeFeedType === 'STORIES' ? 'bg-white shadow-lg' : 'text-white/70 hover:text-white hover:bg-white/10'}`}><Icons.Zap size={18} className={activeFeedType === 'STORIES' ? 'text-black' : ''} /></button>
+        <button onClick={() => { onOpenStories(); onFollowingSortMenuChange(false); onForYouMenuChange(false); }} aria-pressed={activeFeedType === 'STORIES'} aria-label="Stories" className={`flex-shrink-0 h-full px-3 rounded-full text-[13px] font-bold transition-all flex items-center justify-center gap-1 whitespace-nowrap ${activeFeedType === 'STORIES' ? 'bg-white shadow-lg' : 'text-white/70 hover:text-white hover:bg-white/10'}`}><Icons.Zap size={18} className={activeFeedType === 'STORIES' ? 'text-black' : ''} /></button>
     </div>
     );
 };

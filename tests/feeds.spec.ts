@@ -394,6 +394,8 @@ test('My Feeds: a feed unpinned there is stored on Bluesky and stays unpinned wh
 // Owner 2026-12-14: the pinned feeds dropdown is as long as its feeds: shorter with few, longer with many,
 // limited only by the screen (it stops above the dock and scrolls inside itself).
 test('the pinned feeds dropdown grows with the pinned feeds and stops above the dock', async ({ page }) => {
+  // Each one starts with nothing kept on the device, as in the next test: now and then the list of the one before was still there.
+  await page.addInitScript(() => { indexedDB.deleteDatabase('keyval-store'); });
   const heightWith = async (count: number) => {
     const uris = Array.from({ length: count }, (_, i) => `at://${BOB.did}/app.bsky.feed.generator/f${i}`);
     const { state } = await mockBluesky(page);
@@ -472,6 +474,43 @@ test('the pinned feeds dropdown is as wide as its longest name, 240 px at least,
   expect(huge.x).toBeGreaterThanOrEqual(huge.vw > 768 ? 0 : 11);
   expect(huge.cut).toBe(true);
   expect(Math.abs(huge.centre - huge.vw / 2)).toBeLessThan(2);
+});
+
+// Owner 2027-01-01: on big screens the tab grows to the feed's name; on phones a long one still slides.
+test('the pill: a long feed name is whole and still on big screens, and slides on phones', async ({ page }) => {
+  page.setDefaultTimeout(9000);
+  const name = 'Photography Around World';
+  await mockBluesky(page);
+  await page.route(/app\.bsky\.feed\.getFeedGenerators\b/, async (route) => {
+    if (route.request().method() === 'OPTIONS') return route.fallback();
+    const uris = new URL(route.request().url()).searchParams.getAll('feeds');
+    return route.fulfill({ status: 200, headers: CORS, contentType: 'application/json', body: JSON.stringify({ feeds: uris.map((uri) => ({
+      $type: 'app.bsky.feed.defs#generatorView', uri, cid: 'bafyreidfayvfuwqa7qlnopdjiqrxzs6blmoeu4rujcjtnci5beludirz2a', did: 'did:web:feed.mock.test',
+      creator: BOB, displayName: name, description: '', likeCount: 1, indexedAt: '2026-01-01T00:00:00.000Z', labels: [], viewer: {},
+    })) }) });
+  });
+  await page.goto('/');
+  await expect(pill(page)).toContainText(name);
+  await expect(pill(page).locator('.animate-marquee-tab')).toHaveCount(1);
+  const label = pill(page).locator('[data-feed-name]');
+  const isCut = () => label.evaluate((el) => el.scrollWidth > el.clientWidth);
+  for (const [width, height] of [[1440, 900], [780, 900]]) {
+    await page.setViewportSize({ width, height });
+    await expect(label).toHaveText(name);
+    await expect(pill(page).locator('.animate-marquee-tab')).toHaveCount(0);
+    expect(await isCut()).toBe(false);
+    await label.click();
+    await page.waitForTimeout(400);
+    expect(await isCut()).toBe(false);
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/pill-${width}.png`, clip: { x: 0, y: 0, width, height: 300 } });
+    await page.keyboard.press('Escape');
+  }
+  // One that can't fit ends in "…", inside the page.
+  await page.evaluate(() => { document.querySelector('[data-feed-name]')!.textContent = 'A list with a really very long name that could never fit in this window at all'; });
+  expect(await isCut()).toBe(true);
+  const box = (await pill(page).boundingBox())!;
+  expect(box.x + box.width).toBeLessThanOrEqual(780);
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/pill-cut.png`, clip: { x: 0, y: 0, width: 780, height: 300 } });
 });
 
 // Owner 2026-12-16: My Feeds lists Home's Following first, above "Pinned": it opens and shows its info; it can't be
