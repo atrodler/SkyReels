@@ -59,6 +59,8 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
   if (url.hostname.includes('bsky.') || url.hostname.includes('atproto.')) return;
   if (url.pathname.startsWith('/models/')) return;
+  // The Android app's own look for news (alerts.html): never kept as the app's page.
+  if (url.pathname === '/alerts.html') return;
   // Google Fonts: only the chosen text-post fonts are kept, by the app itself (utils/textFonts.ts).
   if (url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com') return;
 

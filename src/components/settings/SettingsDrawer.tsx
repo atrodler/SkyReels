@@ -7,6 +7,7 @@ import type { BskyPreferences, AppBskyActorDefs } from '@atproto/api';
 import { useOpeningSlide } from '../../hooks/useOpeningSlide';
 import { useSideMode } from '../../utils/sideMode';
 import { canNotify, setSystemNotices, useSystemNotices } from '../../services/systemNotices';
+import { hasPhoneAlerts, setPhoneAlerts, usePhoneAlertsOn } from '../../services/phoneAlerts';
 import { useDesktop } from '../../utils/desktop';
 import SideModeButton from '../shared/SideModeButton';
 import { useSheetDrag } from '../../hooks/useSheetDrag';
@@ -27,7 +28,7 @@ import { picturesOf, type RawEmbed, type RawPostRecord } from '../../services/ma
 import { SettingRow, Section, SectionTitle, countOf, Note, REPLY_AUDIENCE_OPTIONS, type Option, type SettingItem } from './SettingsParts';
 import {
     type SaveFn, LabelersPage, MutedAccountsPage, BlockedAccountsPage, ModerationListsPage, SubscriptionsPage,
-    PUSH_ROWS, PushPage, InterestsPage, LanguagesPage, TextScalePage, TextFontPage, TextBackgroundSection, BirthdayPage, TwoFactorPage,
+    PUSH_ROWS, PUSH_CHAT_ROWS, PushPage, InterestsPage, LanguagesPage, TextScalePage, TextFontPage, TextBackgroundSection, BirthdayPage, TwoFactorPage,
 } from './SettingsPages';
 import { textFontFor } from '../../utils/textFonts';
 import { languageName, type DeviceSettings, type TextPostStyle, type TextPostAlign, type TextPostSize, type TextPostSpacing } from '../../utils/deviceSettings';
@@ -35,7 +36,7 @@ import {
     usePreferencesQuery, usePreferencesMutation,
     useNotificationPreferencesQuery, useNotificationPreferenceMutation,
     useChatDeclarationQuery, useChatDeclarationMutation,
-    useChatNotificationPreferencesQuery, useChatNotificationPreferenceMutation,
+    useChatNotificationPreferencesQuery, useChatNotificationPreferenceMutation, useChatPushMutation,
     useSettingQuery, useSettingMutation, preferenceKeys, useViewCountPrefs, useShowViewCountsMutation,
 } from '../../hooks/usePreferences';
 import { loadPart } from '../../utils/newVersion';
@@ -561,6 +562,7 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
 
     const { data: prefs } = usePreferencesQuery(isRendered);
     const systemNotices = useSystemNotices();
+    const phoneAlerts = usePhoneAlertsOn();
     const { data: notificationPrefs } = useNotificationPreferencesQuery(isRendered);
     const { data: chatDeclaration } = useChatDeclarationQuery(isRendered);
     const preferencesMutation = usePreferencesMutation();
@@ -568,6 +570,7 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
     const chatDeclarationMutation = useChatDeclarationMutation();
     const { data: chatNotificationPrefs } = useChatNotificationPreferencesQuery(isRendered);
     const chatNotificationMutation = useChatNotificationPreferenceMutation();
+    const chatPushMutation = useChatPushMutation();
     const { data: subscribeAudience } = useSettingQuery(preferenceKeys.activityDeclaration(), fetchActivityDeclaration, isRendered);
     const subscribeMutation = useSettingMutation<SubscriptionAudience, SubscriptionAudience>(preferenceKeys.activityDeclaration, saveActivityDeclaration, (_c, v) => v);
     const { data: hiddenFromLoggedOut } = useSettingQuery(preferenceKeys.hiddenFromLoggedOut(), fetchHiddenFromLoggedOut, isRendered);
@@ -718,17 +721,17 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
         };
 
         // The same for the phone's alerts (owner 2027-01-01).
-        const pushOn = PUSH_ROWS.some((row) => notificationPrefs?.[row.key]?.push);
+        const pushOn = PUSH_ROWS.some((row) => notificationPrefs?.[row.key]?.push) || PUSH_CHAT_ROWS.some((row) => chatNotificationPrefs?.[row.key]?.push);
         const push: SettingItem = {
             id: 'push', label: 'Push Notifications', icon: 'Smartphone', kind: 'page', loading: !notificationPrefs,
             description: pushOn || !notificationPrefs ? 'Phone alerts, per kind' : 'Off: no alerts on your phone',
             onSelect: () => setSettingsPage('push'),
             toggle: {
                 value: pushOn,
-                onToggle: (on: boolean) => notificationMutation.mutate(
-                    Object.fromEntries(PUSH_ROWS.map((row) => [row.key, { ...notificationPrefs?.[row.key], push: on }])),
-                    { onError: onSaveError },
-                ),
+                onToggle: (on: boolean) => {
+                    notificationMutation.mutate(Object.fromEntries(PUSH_ROWS.map((row) => [row.key, { ...notificationPrefs?.[row.key], push: on }])), { onError: onSaveError });
+                    if (chatNotificationPrefs && can('chat')) chatPushMutation.mutate(on, { onError: onSaveError });
+                },
             },
         };
 
@@ -815,6 +818,11 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
                             id: 'systemNotices', label: 'System Notices', icon: 'Monitor', kind: 'toggle' as const, value: systemNotices, description: 'From your computer, while SkyReels is open in the background',
                             onSelect: (on: unknown) => { void setSystemNotices(!!on).then((ok) => { if (!ok) showToast('Your browser blocks notices from this page'); }); },
                         }] : []),
+                        // The Android app, also with it closed (owner 2027-01-02).
+                        ...(hasPhoneAlerts ? [{
+                            id: 'phoneAlerts', label: 'Alerts on This Phone', icon: 'Bell', kind: 'toggle' as const, value: phoneAlerts, keywords: 'background closed push', description: 'Also with SkyReels closed. Looks every 15 minutes or more',
+                            onSelect: (on: unknown) => { void setPhoneAlerts(!!on).then((ok) => { if (!ok) showToast('Allow notifications for SkyReels in your phone\'s settings'); }).catch(onSaveError); },
+                        }] : []),
                         push,
                         { id: 'subscriptions', label: 'Post Subscriptions', icon: 'BellRing', kind: 'page', description: 'Accounts whose posts notify you', onSelect: () => setSettingsPage('subscriptions') },
                     ] },
@@ -882,7 +890,7 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
         ];
         return { categories, more, inAppItems };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [prefs, notificationPrefs, chatDeclaration, chatNotificationPrefs, subscribeAudience, hiddenFromLoggedOut, hiddenFromAlgorithms, viewCounts, isExporting, settings, access]);
+    }, [prefs, notificationPrefs, chatDeclaration, chatNotificationPrefs, subscribeAudience, hiddenFromLoggedOut, hiddenFromAlgorithms, viewCounts, isExporting, settings, access, systemNotices, phoneAlerts]);
 
     /** What a search finds, in every category at once; the kinds of notification live on their own page and are found too. */
     const found = useMemo(() => {
@@ -1041,7 +1049,7 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
                     {page === 'blockedAccounts' && <BlockedAccountsPage toast={showToast} />}
                     {page === 'modLists' && <ModerationListsPage toast={showToast} />}
                     {page === 'subscriptions' && <SubscriptionsPage toast={showToast} />}
-                    {page === 'push' && <PushPage toast={showToast} />}
+                    {page === 'push' && <PushPage toast={showToast} chatElsewhere={can('chat') ? undefined : BSKY_CHAT_SETTINGS} />}
                     {page === 'inApp' && (
                         <>
                             <Section>

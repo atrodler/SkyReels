@@ -294,9 +294,12 @@ test("Push Notifications' switch turns every kind's push off and on at once, and
   await category(page, 'Notifications');
   const toggle = settings(page).getByRole('button', { name: 'Turn Push Notifications on or off' });
   await expect(toggle).toHaveAttribute('aria-pressed', 'true');
-  const before = structuredClone(state.notificationPreferences);
+  // (`chat` there is no longer used by Bluesky: the chats' are their own service's.)
+  const { chat: _chat, ...before } = structuredClone(state.notificationPreferences);
+  const chats = () => Object.values(state.chatNotificationPreferences).map((p: any) => p.push);
   await toggle.click();
-  await expect.poll(() => Object.entries(state.notificationPreferences).filter(([, p]: any) => p.push).map(([kind]) => kind)).toEqual([]);
+  await expect.poll(chats).toEqual([false, false]);
+  await expect.poll(() => Object.entries(state.notificationPreferences).filter(([kind, p]: any) => p.push && kind !== 'chat').map(([kind]) => kind)).toEqual([]);
   await expect(toggle).toHaveAttribute('aria-pressed', 'false');
   for (const [kind, p] of Object.entries(before) as [string, any][]) expect(state.notificationPreferences[kind], kind).toEqual({ ...p, push: false });
   // One kind turned on again inside: the switch is on.
@@ -309,6 +312,11 @@ test("Push Notifications' switch turns every kind's push off and on at once, and
   await expect.poll(() => state.notificationPreferences.like.push).toBe(false);
   await toggle.click();
   await expect.poll(() => Object.values(state.notificationPreferences).every((p: any) => p.push)).toBe(true);
+  await expect.poll(chats).toEqual([true, true]);
+  // One by one too.
+  await row(page, 'Push Notifications').click();
+  await settings(page).getByRole('button', { name: 'Message Requests', exact: true }).click();
+  await expect.poll(chats).toEqual([true, false]);
 });
 
 test('Settings has no Demo Messages, swipe tutorial or second adult content switch', async ({ page }) => {

@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<!-- Android app only: looks for news while the app is closed (src/alerts.ts). -->
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>SkyReels</title>
+    <meta http-equiv="Content-Security-Policy" content="
+      default-src 'self';
+      script-src  'self' 'wasm-unsafe-eval';
+      style-src   'self' 'unsafe-inline' https://fonts.googleapis.com;
+      font-src    'self' https://fonts.gstatic.com;
+      img-src     'self' data: blob: https:;
+      media-src   'self' blob: https:;
+      connect-src 'self' https://bsky.social https://plc.directory https://*.bsky.network https://*.r2.cloudflarestorage.com https://*.bsky.app wss://bsky.social wss://*.bsky.network https://api.klipy.com https://*.klipy.com https://fonts.googleapis.com https://fonts.gstatic.com;
+      worker-src  'self' blob:;
+      object-src  'none';
+      frame-src   'none';
+    " />
+  </head>
+  <body>
+    <script type="module" src="/src/alerts.ts"></script>
+  </body>
+</html>

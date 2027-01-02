@@ -2,7 +2,7 @@ import { useBackOverlay } from './hooks/useBackState';
 import { getPostOnScreen } from './utils/desktop';
 import { setTileMenu, useTileMenu } from './utils/tileMenu';
 import { useAddress } from './hooks/useAddress';
-import { addressPart, feedAddress, profileAddress, searchAddress, settingsAddress, type Place } from './utils/address';
+import { addressPart, feedAddress, profileAddress, searchAddress, settingsAddress, readAddress, type Place } from './utils/address';
 import { useMiniVideo } from './hooks/useMiniVideo';
 import { setPhotoZoom, usePhotoZoom } from './utils/photoZoom';
 import { loadPart } from './utils/newVersion';
@@ -57,7 +57,8 @@ import Notices from './components/app/Notices';
 
 import { Icons } from './constants';
 import { Feed, Notification, Post, User } from './types';
-import { getProfile, getPostByUri, getFeedInfo, signedInUser, canMessage, type LibraryList } from './services/atp';
+import { usePhoneAlerts, type AlertTarget } from './services/phoneAlerts';
+import { getProfile, getPostByUri, getNotifications, getFeedInfo, signedInUser, canMessage, type LibraryList } from './services/atp';
 import { notify } from './services/notices';
 
 import { useAccountOff } from './services/accountOff';
@@ -599,6 +600,18 @@ const App: React.FC = () => {
     };
     const shownUser = profileUser || currentUserProfile;
     const profilePath = shownUser ? profileAddress(shownUser) : '/';
+    /** A tap on one of the phone's notifications (Android app): what the same row of the panel opens, or its place. */
+    const openAlert = async ({ did, path, notification, chatWith }: AlertTarget) => {
+        if (did !== signedInUser().id) return;
+        closeOverlays();
+        const notif = notification && (await getNotifications().catch(() => null))?.notifications.find((n) => n.id === notification);
+        if (notif) { await give.openNotification(notif); return; }
+        const user = chatWith && await getProfile(chatWith).catch(() => null);
+        if (user) setPendingChatUser(user);
+        const place = readAddress(path);
+        if (place) await openAddress(place);
+    };
+    usePhoneAlerts(isAppReady && !isGuest, async () => (await loadPart(() => import('./services/alertCheck'))).findAlerts(), (target) => void openAlert(target));
     useAddress({
         ready: isAppReady, onOpen: openAddress,
         read: () => {

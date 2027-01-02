@@ -141,6 +141,26 @@ export const useChatNotificationPreferenceMutation = () => {
     });
 };
 
+/** Push for chats and message requests, both at once. */
+export const useChatPushMutation = () => {
+    const queryClient = useQueryClient();
+    const qk = preferenceKeys.chatNotifications;
+    return useMutation({
+        mutationFn: async (on: boolean) => {
+            const now = await fetchChatNotificationPreferences();
+            await saveChatNotificationPreference('chat', { ...now.chat, push: on });
+            return saveChatNotificationPreference('chatRequest', { ...now.chatRequest, push: on });
+        },
+        onMutate: async (on) => {
+            await queryClient.cancelQueries({ queryKey: qk() });
+            const previous = queryClient.getQueryData<ChatNotificationPrefs>(qk());
+            if (previous) queryClient.setQueryData(qk(), { chat: { ...previous.chat, push: on }, chatRequest: { ...previous.chatRequest, push: on } });
+        },
+        onError: () => queryClient.invalidateQueries({ queryKey: qk() }),
+        onSuccess: (prefs) => queryClient.setQueryData(qk(), prefs),
+    });
+};
+
 export const useChatDeclarationQuery = (enabled = true) => useQuery({
     queryKey: preferenceKeys.chatDeclaration(),
     queryFn: fetchChatDeclaration,

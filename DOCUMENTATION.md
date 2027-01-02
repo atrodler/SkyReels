@@ -540,6 +540,7 @@ The top controls (menu, bell, back buttons) dim with `OUT_OF_FOCUS_CLASS` (`conf
 | Splash screen | `@capacitor/splash-screen` | Hidden after the first data load |
 | Haptics | `@capacitor/haptics` | Likes, long presses (can be turned off in Settings) |
 | Hardware back | `@capacitor/app` | The back history (§14) |
+| Notifications, also with the app closed | `AlertsPlugin.java`, `AlertsJob.java` (the app's own) | `services/phoneAlerts.ts`, `alerts.html` (`docs/specs/navigation.md`, *Alerts on the phone*) |
 
 **Build on GitHub** (no Android Studio needed):
 1. Open **Actions → Android APK → Run workflow**.

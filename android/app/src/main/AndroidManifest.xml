@@ -32,6 +32,12 @@
 
         </activity>
 
+        <!-- Looks for news with the app closed (Settings → Notifications → Alerts on This Phone). -->
+        <service
+            android:name=".AlertsJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
@@ -52,6 +58,11 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Alerts on This Phone: Android asks the person when its switch is turned on. The other two: to look only when there is a
+         connection, and to go on after the phone is restarted. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- "Take picture" / "Record video": Capacitor asks the person first, with Android's own question. Photos and files need no
          permission: Android's own picker gives the app only what the person picks. -->
     <uses-permission android:name="android.permission.CAMERA" />

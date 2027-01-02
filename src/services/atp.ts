@@ -10,6 +10,7 @@ import { bskyFeedHeaders, rememberFeedOrigin, sendFeedInteraction } from './feed
 import { readDeviceSettings } from '../utils/deviceSettings';
 import { withDeviceIds } from './deviceIds';
 import * as oauth from './oauth';
+import { clearPhoneAlerts } from './phoneAlerts';
 import { offStatusOf, setAccountOff, type OffStatus } from './accountOff';
 import { DEFAULT_AVATAR } from '../utils/defaultAvatar';
 import { accessFromJwt, type AccessLevel } from './accountAccess';
@@ -178,6 +179,8 @@ const saveSessions = (sessions: StoredSession[]) => {
 export const getActiveDid = () => localStorage.getItem(ACTIVE_DID_STORAGE_KEY);
 
 const setActiveDid = (did: string) => {
+    // Another account's alerts aren't this one's.
+    if (getActiveDid() && getActiveDid() !== did) clearPhoneAlerts('');
     localStorage.setItem(ACTIVE_DID_STORAGE_KEY, did);
 };
 
@@ -325,6 +328,7 @@ export const logout = async (did?: string) => {
         }
     } else {
         localStorage.removeItem(ACTIVE_DID_STORAGE_KEY);
+        clearPhoneAlerts('');
         reloadAtHome();
     }
 };
@@ -1549,7 +1553,7 @@ const NOTIFICATION_TYPE: Record<string, Notification['type']> = {
 };
 /** What the code reads from a notification's record (Bluesky types it as an open object). */
 type NotificationRecord = PostRecord & { subject?: { uri?: string }; embed?: { record?: { uri?: string; record?: { uri?: string } } } };
-type RawNotification = Omit<AppBskyNotificationListNotifications.Notification, 'record'> & { record: NotificationRecord };
+export type RawNotification = Omit<AppBskyNotificationListNotifications.Notification, 'record'> & { record: NotificationRecord };
 /** A thread node that is gone: 'deleted' (not found) or 'blocked'. */
 const goneOf = (n: (ThreadNode & { notFound?: boolean; blocked?: boolean }) | undefined): 'deleted' | 'blocked' | undefined =>
     n?.notFound || String(n?.$type).endsWith('#notFoundPost') ? 'deleted' : n?.blocked || String(n?.$type).endsWith('#blockedPost') ? 'blocked' : undefined;
@@ -1670,6 +1674,7 @@ export const countUnreadNotifications = async (): Promise<number> => {
 
 export const markNotificationsSeen = async () => {
     if (!agent.did) return;
+    clearPhoneAlerts('notification:');
     try {
         await agent.updateSeenNotifications(new Date().toISOString());
     } catch { }
@@ -2118,6 +2123,7 @@ export const countUnreadMessages = async (): Promise<number> => {
 
 export const updateReadStatus = async (convoId: string) => {
     if (!agent.did || !convoId) return;
+    clearPhoneAlerts(`chat:${convoId}`);
     try {
         // We generally don't need to await this to block UI
         agent.api.chat.bsky.convo.updateRead(
@@ -2141,7 +2147,7 @@ export const setMessageReaction = (convoId: string, messageId: string, value: st
     return on ? convo.addReaction({ convoId, messageId, value }, opts) : convo.removeReaction({ convoId, messageId, value }, opts);
 };
 /** Marks a conversation as read. Throws on failure. */
-export const markConversationRead = (convoId: string) => chatCall('updateRead', convoId);
+export const markConversationRead = (convoId: string) => { clearPhoneAlerts(`chat:${convoId}`); return chatCall('updateRead', convoId); };
 /** Mutes or unmutes a conversation (no notifications). Throws on failure. */
 export const setConversationMuted = (convoId: string, muted: boolean) => chatCall(muted ? 'muteConvo' : 'unmuteConvo', convoId);
 /** Removes a conversation from my list (the other person keeps it). Throws on failure. */

@@ -55,6 +55,8 @@ export default defineConfig(({ mode }) => {
       // Bluesky's library (vendor-atproto, ~900 kB) is one file on purpose; only warn above that.
       chunkSizeWarningLimit: 1000,
       rolldownOptions: {
+        // alerts.html: the Android app's look for news while it is closed (src/alerts.ts).
+        input: ['index.html', 'alerts.html'],
         output: {
           // Libraries in their own files: they change rarely, so after an app update the phone keeps them cached
           // and downloads only the app's own code again.

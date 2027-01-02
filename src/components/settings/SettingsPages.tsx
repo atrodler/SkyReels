@@ -4,7 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import type { AppBskyActorDefs, AppBskyGraphDefs, BskyPreferences } from '@atproto/api';
 import { Icons } from '../../constants';
 import { SettingRow, Section, SectionTitle, countOf, Note, type SettingItem } from './SettingsParts';
-import { preferenceKeys, useSettingQuery, useSettingMutation, useNotificationPreferencesQuery, useNotificationPreferenceMutation } from '../../hooks/usePreferences';
+import { preferenceKeys, useSettingQuery, useSettingMutation, useNotificationPreferencesQuery, useNotificationPreferenceMutation, useChatNotificationPreferencesQuery, useChatNotificationPreferenceMutation } from '../../hooks/usePreferences';
 import {
     type LabelVisibility, INTEREST_TAGS, BSKY_LABELER_DID,
     fetchLabelers, findLabeler, addLabeler, removeLabeler, setLabelerLabelPref,
@@ -14,6 +14,7 @@ import {
     setInterests, setBirthDate,
     fetchAccountStatus, requestEmailCode, setEmailTwoFactor, requestEmailConfirmation, confirmEmail, type AccountStatus,
 } from '../../services/preferences';
+import { hasPhoneAlerts } from '../../services/phoneAlerts';
 import { LANGUAGES, TEXT_SCALE, type DeviceSettings, type TextPostStyle } from '../../utils/deviceSettings';
 import { TEXT_FONTS, TEXT_BACKGROUNDS, textBackgroundFor, textFontFor, textInkFor, previewTextFonts } from '../../utils/textFonts';
 
@@ -333,25 +334,42 @@ export const PUSH_ROWS: { key: string; label: string; icon: string }[] = [
     { key: 'starterpackJoined', label: 'Starter Pack Joins', icon: 'Package' },
     { key: 'verified', label: 'Verified', icon: 'ShieldCheck' },
     { key: 'unverified', label: 'Verification Removed', icon: 'ShieldAlert' },
+];
+/** These two are the chat service's own (`chat.bsky.notification`): the `chat` of the list above is no longer used by Bluesky. */
+export const PUSH_CHAT_ROWS: { key: 'chat' | 'chatRequest'; label: string; icon: string }[] = [
     { key: 'chat', label: 'Chats', icon: 'MessageCircle' },
+    { key: 'chatRequest', label: 'Message Requests', icon: 'Inbox' },
 ];
 
-export const PushPage: React.FC<{ toast: Toast }> = ({ toast }) => {
+/** `chatElsewhere`: where the chats' are changed when this sign-in can't. */
+export const PushPage: React.FC<{ toast: Toast; chatElsewhere?: string }> = ({ toast, chatElsewhere }) => {
+    const { data: chatPrefs } = useChatNotificationPreferencesQuery();
+    const chatMutation = useChatNotificationPreferenceMutation();
     const { data: prefs } = useNotificationPreferencesQuery();
     const mutation = useNotificationPreferenceMutation();
     return (
         <>
             <Section>
-                {PUSH_ROWS.map((row, idx) => {
+                {PUSH_ROWS.map((row) => {
                     const pref = prefs?.[row.key];
                     const item: SettingItem = {
                         id: `push.${row.key}`, label: row.label, icon: row.icon, kind: 'toggle', value: !!pref?.push, loading: !prefs,
                         onSelect: (on: boolean) => mutation.mutate({ [row.key]: { ...pref, push: on } }, { onError: () => toast(SAVE_ERROR) }),
                     };
-                    return <SettingRow key={row.key} item={item} isLast={idx === PUSH_ROWS.length - 1} expanded={false} onExpand={() => {}} />;
+                    return <SettingRow key={row.key} item={item} isLast={false} expanded={false} onExpand={() => {}} />;
+                })}
+                {PUSH_CHAT_ROWS.map((row, idx) => {
+                    const pref = chatPrefs?.[row.key];
+                    const item: SettingItem = {
+                        id: `push.${row.key}`, label: row.label, icon: row.icon, kind: 'toggle', value: !!pref?.push, loading: !chatPrefs, elsewhere: chatElsewhere,
+                        onSelect: (on: boolean) => chatMutation.mutate({ key: row.key, value: { include: pref?.include ?? 'all', push: on } }, { onError: () => toast(SAVE_ERROR) }),
+                    };
+                    return <SettingRow key={row.key} item={item} isLast={idx === PUSH_CHAT_ROWS.length - 1} expanded={false} onExpand={() => {}} />;
                 })}
             </Section>
-            <Note>Alerts on your phone's lock screen, sent by Bluesky to the official app. SkyReels doesn't receive push alerts yet; these settings are kept for you on Bluesky.</Note>
+            <Note>{hasPhoneAlerts
+                ? 'What alerts you on this phone while SkyReels is closed (Notifications → Alerts on This Phone). Kept on Bluesky, so its official app follows them too.'
+                : 'Alerts on your phone: from Bluesky\'s official app, and from SkyReels\' Android app when its Alerts on This Phone is on. A browser doesn\'t show them. Kept for you on Bluesky.'}</Note>
         </>
     );
 };

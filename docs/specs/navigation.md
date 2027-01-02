@@ -122,6 +122,17 @@ The four pages stay made, but only the one on screen may cost anything (owner: "
 - In a test, a text of a resting page is not visible any more: `getByText(x).filter({ visible: true }).first()`.
 - The emoji drawer opens with its first two categories and fills the others right after, on phones too (`EmojiDrawer.tsx`; the space of each is kept, so nothing moves).
 
+## Alerts on the phone (the Android app, owner 2027-01-02)
+
+The phone's own notifications, also with the app closed, without a server of ours (Bluesky's push only serves its own app). Off until **Settings → Notifications → Alerts on This Phone** is turned on, which is when Android asks for permission (`docs/specs/settings.md`). Only in the APK.
+
+- **When:** Android runs `AlertsJob` every 15 minutes at the earliest, only with a connection, also after a restart of the phone; with the phone asleep or saving battery it waits longer. They are never instant.
+- **Who looks:** always the app's own code, so the session (also "Sign in with Bluesky") and the rules are one. App closed: `AlertsJob.java` opens `alerts.html` (`src/alerts.ts`) in a page out of sight, 90 s at most. App open behind others: its own page is asked (`check`), never a second one, so two don't renew the same session. App in front: nothing is told.
+- **What** (`src/services/alertCheck.ts`): what arrived since the last time and isn't read, once each, for the active account. The kinds and "people I follow" are the account's (Push Notifications; chats, `chat.bsky.notification`). Muted chats, hidden people and muted words are left out. Likes, reposts of one post, and followers, go together ("Ana and 2 others liked your post"), and a newer one takes the place of the one before. At most 8 + 8. A list that couldn't be read is asked again the next time.
+- **What counts as seen:** everything there was when the switch was turned on and each time the app is left. Opening the notifications panel, or a chat, takes its alerts away; changing account or signing out, all of them.
+- **A tap** (`openAlert` in `src/App.tsx`): what the same row of the panel opens; one person's follow, their profile; a chat with someone, that chat (a group or a request: Messages). One of another account opens nothing.
+- **Drawn by** `Alerts.java`: the person's picture, round; the app's cloud in the status bar (`ic_alert.xml`); three categories (Messages · Replies, mentions and quotes · Likes, followers and the rest), each with its sound in the phone's settings. `AlertsPlugin.java` is the bridge (`src/services/phoneAlerts.ts`).
+
 ## The Android app's start (2026-12-28)
 
 The Android app opens with a splash, a black page over everything, that the app itself takes away (`hideSplash`, `src/hooks/useHomeFeed.ts`) when there is something to see: the login page (a session that ended), the feed's first posts, or that the feed has none or failed. As a safety net it goes by itself after 5 s (`launchAutoHide` / `launchShowDuration` in `capacitor.config.ts`). Before, only the first posts took it away: the owner's first APK, with no account signed in, stayed black forever. Tested with Capacitor's own bridge script and a stand-in for the phone's side, not on a real Android.
@@ -329,5 +340,13 @@ What the automated tests check for this part of the app, one line per test (`tes
 - After switching, the feed is the new account's own, never the one saved for the other
 - After adding an account, the feed is the new account's own, never the one on screen before
 - What is kept on the device (History, device settings) is separate for each account
+- Phone alerts: with the app closed: what arrived is told once, several likes of a post together
+- Phone alerts: only the kinds of Push Notifications, from whom they say, and not what the account mutes
+- Phone alerts: the chats that can't be read leave the rest; the first time nothing old is told; nor without an account
+- Phone alerts: the switch in Settings turns them on and off, and says so when the phone refuses
+- Phone alerts: behind other apps, the app itself looks for news when the phone asks
+- Phone alerts: a tap on an alert opens its post, a person or their chat; one of another account opens nothing
+- Phone alerts: what is seen in the app leaves the phone's list
+- Phone alerts: in a browser there is no such switch
 
 <!-- behaviour-checklist:end -->
