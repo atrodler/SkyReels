@@ -90,7 +90,7 @@ const LoginOverlay: React.FC<LoginOverlayProps> = ({ onLoginSuccess }) => {
   };
 
   return (
-    <div className="absolute inset-0 z-[250] bg-black flex flex-col items-center justify-center p-8 overflow-hidden">
+    <div data-keeps-tab className="absolute inset-0 z-[250] bg-black flex flex-col items-center justify-center p-8 overflow-hidden">
       <div className="absolute top-[-10%] left-[-10%] w-[60%] h-[50%] bg-blue-600/20 rounded-full blur-[120px] pointer-events-none" />
       <div className="absolute bottom-[-10%] right-[-10%] w-[60%] h-[50%] bg-purple-600/10 rounded-full blur-[120px] pointer-events-none" />
       

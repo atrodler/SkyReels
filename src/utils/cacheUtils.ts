@@ -1,9 +1,7 @@
 import { InfiniteData, QueryClient } from '@tanstack/react-query';
 import type { Post } from '../types';
 
-/** A cached post. Some optimistic updates in useQueries also write `viewer` / `repostsCount`, which the app doesn't read. */
-type CachedPost = Post & { viewer?: { like?: string; repost?: string }; repostsCount?: number };
-type PostPages = InfiniteData<{ posts: CachedPost[] }>;
+type PostPages = InfiniteData<{ posts: Post[] }>;
 import { KEY_TIMELINE, KEY_AUTHOR_FEED, KEY_LIKED_POSTS } from '../hooks/queryKeys';
 
 /**
@@ -14,7 +12,7 @@ import { KEY_TIMELINE, KEY_AUTHOR_FEED, KEY_LIKED_POSTS } from '../hooks/queryKe
 export const updatePostInCache = (
     queryClient: QueryClient,
     postUri: string,
-    updater: (post: CachedPost) => CachedPost
+    updater: (post: Post) => Post
 ): void => {
     const prefixes = [KEY_TIMELINE, KEY_AUTHOR_FEED, KEY_LIKED_POSTS];
 

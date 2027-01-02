@@ -35,6 +35,11 @@
 ## 1. Waiting for the owner
 
 - **The app without an account** is built (2027-01-02, `docs/specs/signed-out.md`): the owner should try it on the phone and the PC after signing out (or in a private window).
+- **Mockups waiting for the pick** (2027-01-02, `docs/history/design/names-notices/`): names with their key beside the buttons on big screens (`names-AB.jpg`, A dark / B white); the notice of an account deactivated or suspended elsewhere (`account-off.jpg`); link previews (`link-preview.jpg`: the worker would answer the post's title and picture to WhatsApp and the like; today "Copy link" gives bsky.app links, which already have theirs).
+- **Notifications with the app closed** (owner wants them): to choose, A the Android app looks by itself every 15 min or more (no server), or B an own push server (at once, also on the web; Bluesky's own one only serves its app).
+- **The APK's fixed signature**: built, waits for the owner to run `scripts/make-android-key.sh` and save the secret `ANDROID_KEY`; not tried on GitHub yet.
+- **OAuth's old permissions go in 2027** (`docs/specs/bluesky-platform.md`, *Coming*): explained to the owner, waiting for the go-ahead.
+- Owner 2027-01-02: the Stories ⚡ button stays; no automatic tests on GitHub for now.
 0. **Stories** (owner 2026-12-30): the ⚡ button stays and its screen says "Coming soon"; the old story code is gone. Open: what it will really be.
 1. **Try a video reply with a real account.** Replies with a video can't be checked in the tests (Bluesky's video service can't be faked).
 2. **Desktop layout: built 2026-12-25** (`docs/specs/desktop.md`), second round with the owner's 14 points the same day (columns that resize, whole photos, Library as a column, covers…). The owner has to try it again on their notebook and tablet.
@@ -101,7 +106,6 @@ Planned as **round 1.1** in `docs/history/modernization-1.0.md` (owner 2026-12-1
 
 ## 7. Accessibility (keyboard and screen readers)
 
-1. **Keep keyboard focus inside an open drawer.** [39] Today Tab can move to the page behind it.
 2. **"Skip to content" link** so keyboard users don't tab through the header and dock first. [45]
 
 ---
@@ -139,6 +143,7 @@ Planned as **round 1.1** in `docs/history/modernization-1.0.md` (owner 2026-12-1
 - **After a scripted edit, read the diff**: a text that appears twice in a file can be replaced in the wrong place.
 
 ## Recently done
+- 2027-01-02: likes, reposts and follows that fail are put back and say so, a like stays when its post comes back, quick double taps end right (`docs/specs/feed.md`); Tab stays inside the open drawer (`docs/specs/drawers.md`).
 - 2027-01-02: the app without an account: no login wall, everything public open, the rest asks to sign in (`docs/specs/signed-out.md`).
 - 2026-12-31: Trends without the network's card: the first topic large over a news article's cover, or no picture (`docs/specs/explore-feeds.md`). A topic's tap searches it in Posts. The network is in Settings → Network Status (design 4B, `docs/specs/settings.md`), loaded only when opened.
 - 2026-12-27: Big screens, the profile, Messages and Discover / Search can be a column at the right; the least used gives its place, a pin keeps one (`docs/specs/desktop.md`, *Pages as columns*, `tests/sidebars.spec.ts`). Phones unchanged. Also fails now and then without these changes (3 of 16): desktop "what a key opens is gone through with the arrows".

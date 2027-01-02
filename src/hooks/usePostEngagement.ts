@@ -1,19 +1,19 @@
-import { useState, useLayoutEffect, useId } from 'react';
+import { useState, useLayoutEffect, useId, useRef } from 'react';
 import { Post } from '../types';
-import { useLikeMutation, useUnlikeMutation, useRepostMutation, useDeleteRepostMutation } from './useQueries';
+import { useToggleLike, useToggleRepost } from './useMarks';
 import { useBackOverlay } from './useBackState';
 import { hapticLight } from '../services/capacitor';
 import { requireAccount } from '../services/signIn';
 
 /**
- * A post's like and repost: shown at once (optimistic), undone if Bluesky refuses. Reposting asks first
+ * A post's like and repost: shown at once (optimistic), undone if Bluesky refuses (useMarks). Reposting asks first
  * ("Repost or Quote", a back step). Reset to the post's own values whenever another post is shown.
  */
 export function usePostEngagement(activePost: Post | null | undefined, onQuoteClick?: (post: Post) => void) {
-    const likeMutation = useLikeMutation();
-    const unlikeMutation = useUnlikeMutation();
-    const repostMutation = useRepostMutation();
-    const deleteRepostMutation = useDeleteRepostMutation();
+    const toggleLike = useToggleLike();
+    const toggleRepost = useToggleRepost();
+    /** The post on screen now: an answer for the one before doesn't touch it. */
+    const shown = useRef(activePost?.uri);
 
     const [liked, setLiked] = useState(activePost?.isLiked || false);
     const [likesCount, setLikesCount] = useState(activePost?.likesCount || 0);
@@ -30,6 +30,7 @@ export function usePostEngagement(activePost: Post | null | undefined, onQuoteCl
 
     // Before the post is painted, like the rest of the post's reset (FeedItem).
     useLayoutEffect(() => {
+        shown.current = activePost?.uri;
         if (!activePost) return;
         setLiked(activePost.isLiked);
         setLikesCount(activePost.likesCount);
@@ -39,73 +40,41 @@ export function usePostEngagement(activePost: Post | null | undefined, onQuoteCl
         setRepostUri(activePost.repostUri);
     }, [activePost?.id]);
 
-    const like = async () => {
+    const markLike = async (on: boolean) => {
         if (!activePost) return;
-        setLiked(true);
-        setLikesCount(prev => prev + 1);
-        try {
-            const res = await likeMutation.mutateAsync({ uri: activePost.uri, cid: activePost.cid });
-            if (res && res.uri) setLikeUri(res.uri);
-        } catch {
-            setLiked(false);
-            setLikesCount(prev => prev - 1);
-        }
+        const others = likesCount - +liked;
+        const show = (isOn: boolean, uri?: string) => { setLiked(isOn); setLikesCount(others + +isOn); setLikeUri(uri); };
+        show(on, on ? undefined : likeUri);
+        const now = await toggleLike(activePost, { on: liked, uri: likeUri }, on);
+        if (shown.current === activePost.uri) show(now.on, now.uri);
+    };
+    const markRepost = async (on: boolean) => {
+        if (!activePost) return;
+        const others = repostsCount - +reposted;
+        const show = (isOn: boolean, uri?: string) => { setReposted(isOn); setRepostsCount(others + +isOn); setRepostUri(uri); };
+        show(on, on ? undefined : repostUri);
+        const now = await toggleRepost(activePost, { on: reposted, uri: repostUri }, on);
+        if (shown.current === activePost.uri) show(now.on, now.uri);
     };
 
-    const handleToggleLike = async () => {
+    const handleToggleLike = () => {
         if (!activePost || !requireAccount('like', { post: activePost })) return;
         hapticLight();
-        const isNowLiked = !liked;
-        setLiked(isNowLiked);
-        setLikesCount(prev => isNowLiked ? prev + 1 : prev - 1);
-        try {
-            if (isNowLiked) {
-                const res = await likeMutation.mutateAsync({ uri: activePost.uri, cid: activePost.cid });
-                if (res && res.uri) setLikeUri(res.uri);
-            } else if (likeUri) {
-                await unlikeMutation.mutateAsync({ postUri: activePost.uri, likeUri });
-                setLikeUri(undefined);
-            }
-        } catch {
-            setLiked(!isNowLiked);
-            setLikesCount(prev => !isNowLiked ? prev + 1 : prev - 1);
-        }
+        void markLike(!liked);
     };
 
     /** A double tap only likes (never unlikes); the heart shows either way (FeedItem). */
-    const likeOnDoubleTap = () => { if (!liked && requireAccount('like', { post: activePost })) like(); };
+    const likeOnDoubleTap = () => { if (!liked && requireAccount('like', { post: activePost })) void markLike(true); };
 
-    const handleToggleRepost = async () => {
+    const handleToggleRepost = () => {
         if (!activePost || !requireAccount('repost', { post: activePost })) return;
-        if (reposted) {
-            setReposted(false);
-            setRepostsCount(prev => prev - 1);
-            try {
-                if (repostUri) {
-                    await deleteRepostMutation.mutateAsync({ postUri: activePost.uri, repostUri });
-                    setRepostUri(undefined);
-                }
-            } catch {
-                setReposted(true);
-                setRepostsCount(prev => prev + 1);
-            }
-        } else {
-            setShowRepostConfirmation(true);
-        }
+        if (reposted) void markRepost(false);
+        else setShowRepostConfirmation(true);
     };
 
-    const confirmRepost = async () => {
-        if (!activePost) return;
+    const confirmRepost = () => {
         setShowRepostConfirmation(false);
-        setReposted(true);
-        setRepostsCount(prev => prev + 1);
-        try {
-            const res = await repostMutation.mutateAsync({ uri: activePost.uri, cid: activePost.cid });
-            if (res && res.uri) setRepostUri(res.uri);
-        } catch {
-            setReposted(false);
-            setRepostsCount(prev => prev - 1);
-        }
+        void markRepost(true);
     };
 
     const handleQuote = () => {

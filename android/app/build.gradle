@@ -3,6 +3,8 @@ apply plugin: 'com.android.application'
 // "Sign in with Bluesky" comes back from the phone's browser through the publishing host backwards (src/services/oauthMetadata.ts).
 // The same variable as the web build; without it the app has no such button and this address is never used.
 def appHost = (System.getenv('VITE_APP_HOST') ?: '').trim().toLowerCase()
+/** The signing key's file, if there is one. */
+def keyFile = System.getenv('ANDROID_KEY_FILE') ?: ''
 
 android {
     namespace = "com.skyreels.app"
@@ -11,7 +13,8 @@ android {
         applicationId "com.skyreels.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
+        // Goes up with each build on GitHub: Android never installs an older number over a newer one.
+        versionCode((System.getenv('ANDROID_VERSION_CODE') ?: '1') as Integer)
         versionName "1.0.0-beta.1"
         manifestPlaceholders = [signInScheme: appHost ? appHost.tokenize('.').reverse().join('.') : 'com.skyreels.app']
         aaptOptions {
@@ -21,10 +24,22 @@ android {
         }
     }
     lint { checkReleaseBuilds false }
+    signingConfigs {
+        // The same key every time, so a new APK installs over the one before (scripts/make-android-key.sh; GitHub gives the file).
+        fixed {
+            if (keyFile) {
+                storeFile file(keyFile)
+                storeType 'pkcs12'
+                storePassword 'skyreels'
+                keyAlias 'skyreels'
+                keyPassword 'skyreels'
+            }
+        }
+    }
     buildTypes {
         release {
-            // Installed by hand, not from a store: signed with the test key, like the debug build.
-            signingConfig signingConfigs.debug
+            // Without the key: the test one, another in each computer that builds it (the app before must be uninstalled).
+            signingConfig keyFile ? signingConfigs.fixed : signingConfigs.debug
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }

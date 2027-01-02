@@ -2,7 +2,7 @@
 import { isAutomated, tickOf } from '../../utils/verification';
 import React, { useState, useEffect } from 'react';
 import { Icons, linkifyText } from '../../constants';
-import { useLikeMutation, useUnlikeMutation } from '../../hooks/useQueries';
+import { useToggleLike } from '../../hooks/useMarks';
 import { requireAccount } from '../../services/signIn';
 import { useAppActions } from '../../store/appContext';
 import UserHandle from '../shared/UserHandle';
@@ -39,18 +39,15 @@ const ReplyThumb: React.FC<{ post: Post; big?: boolean; gif?: boolean }> = ({ po
 // The classic ♥ (likes on its left) and ⋯, at the right of each person's line in a Replies row
 // (design "E1", owner 2026-12-16): the post answered and the reply each get their own.
 const ReplyLineActions: React.FC<{ post: Post; kind: 'reply' | 'post'; onOpenMenu?: (post: Post) => void }> = ({ post, kind, onOpenMenu }) => {
-    const likeMutation = useLikeMutation();
-    const unlikeMutation = useUnlikeMutation();
+    const markLike = useToggleLike();
     const [like, setLike] = useState({ liked: !!post.isLiked, count: post.likesCount || 0, uri: post.likeUri });
     useEffect(() => { setLike({ liked: !!post.isLiked, count: post.likesCount || 0, uri: post.likeUri }); }, [post.isLiked, post.likesCount, post.likeUri]);
     const toggleLike = async () => {
         if (!requireAccount('like', { post })) return;
-        const was = like;
-        setLike({ liked: !was.liked, count: was.count + (was.liked ? -1 : 1), uri: was.uri });
-        try {
-            if (was.liked && was.uri) { await unlikeMutation.mutateAsync({ postUri: post.uri, likeUri: was.uri }); setLike((l) => ({ ...l, uri: undefined })); }
-            else if (!was.liked) { const res = await likeMutation.mutateAsync({ uri: post.uri, cid: post.cid }); if (res?.uri) setLike((l) => ({ ...l, uri: res.uri })); }
-        } catch { setLike(was); }
+        const others = like.count - +like.liked;
+        setLike({ liked: !like.liked, count: others + +!like.liked, uri: like.uri });
+        const now = await markLike(post, { on: like.liked, uri: like.uri }, !like.liked);
+        setLike({ liked: now.on, count: others + +now.on, uri: now.uri });
     };
     const what = kind === 'reply' ? 'reply' : 'post';
     return (

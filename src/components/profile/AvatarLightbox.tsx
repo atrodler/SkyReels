@@ -83,7 +83,7 @@ export const AvatarLightbox: React.FC<{ rect: DOMRect; src: string; onClose: () 
     };
 
     return (
-        <div ref={containerRef} className="absolute inset-0 z-[200] flex items-center justify-center" onClick={handleClose}>
+        <div ref={containerRef} data-keeps-tab className="absolute inset-0 z-[200] flex items-center justify-center" onClick={handleClose}>
             <div className={`absolute inset-0 bg-black/90 backdrop-blur-xl transition-opacity duration-300 ease-out ${isActive ? 'opacity-100' : 'opacity-0'}`} />
             <img
                 src={src}

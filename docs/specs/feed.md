@@ -80,6 +80,14 @@ Owner 2026-12-09: Bluesky's feeds (e.g. "Video") kept showing the same posts in 
 **A refresh is what the feed answers** (owner 2026-12-26: nothing forced or reordered to look new): the first page asked again without a cursor, never from the browser's own copy (`cache: 'no-store'`), shown in the feed's order. A batch of feedback that fails is told again with the next one. `?feedcheck` after the app's address (`src/services/feedCheck.ts`, temporary) asks "Video" as the app does and then changing one thing at a time, and shows which one brings other posts (TASKS, "Video" stuck).
 
 
+## Likes, reposts and follows (owner 2027-01-02)
+
+One way for all of them, wherever they are tapped: `useToggleLike`, `useToggleRepost`, `useToggleFollow` (`src/hooks/useMarks.ts`, over `settle` in `src/utils/settle.ts`). Never call `likePost` / `followUser`… from a component.
+
+- **Shown at once** in every list that holds the post, and kept there: a post left behind comes back with its heart.
+- **If Bluesky doesn't take it, it is put back as it was and says so** ("Couldn't like it", "Couldn't follow"…). The feed isn't asked again: it would change under the finger.
+- **One request at a time for each; the last tap wins**: two quick taps leave Bluesky as the screen says.
+
 ## Videos play by themselves (owner 2026-12-17)
 
 A video never waits paused for a tap unless the user paused it (or Settings → Autoplay is off). A post opened on its own — profile grid, Search, the Library, a notification — and the next post of the Profile / Search viewers or of a thread's carousel reset the shared pause (`setIsPaused(false)` + `setIsUserPaused(false)`: `playOpenedPost` in `src/hooks/usePostOpeners.ts`, the `selectedPost` effect and `handleProfileFeedScroll` in `ProfileTab`, `playViewerPost` in `SearchTab`, `goThread` in `FeedItem`); a comments drawer opened in front of it (a reply's thread) pauses it again. The Profile and Search viewers count as active only while their page is on screen (`isOnScreen`), so unpausing never starts a video on a page behind. `useVideoPlayback` has a play guard: while a video should play it starts it again when data arrives (`loadeddata`/`canplay`) or when it is found paused (a refused or cut-short `play()`), and if its time sits still 2 s it steps over a gap before its first data or asks hls.js to load again (`tests/autoplay.spec.ts`).
@@ -312,5 +320,16 @@ What the automated tests check for this part of the app, one line per test (`tes
 - A profile grid leaves out hidden posts and covers warned ones
 - Notifications from a muted account are left out
 - People with a "hide" label are left out of the search
+
+**`marks.spec.ts`**
+- A like Bluesky doesn't take is put back, says so, and the feed isn't asked again
+- A like stays when its post is left behind and comes back, and can be taken away then
+- Tapped twice quickly, Bluesky ends up as the screen: no like
+- A like that can't be taken away stays, and says so
+- A repost Bluesky doesn't take is put back and says so
+- Follow on a profile: refused it comes back and says so; done and undone at once, it is undone on Bluesky
+
+**`tests/unit/settle.unit.ts`**
+- One request at a time and the last thing asked wins; refused, it answers how it was, and says it failed once; refused but no longer wanted, nothing failed
 
 <!-- behaviour-checklist:end -->

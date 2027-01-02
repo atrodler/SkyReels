@@ -8,7 +8,7 @@ import { useSheetDrag } from '../../hooks/useSheetDrag';
 import { User } from '../../types';
 import { Icons } from '../../constants';
 import { agent, getFollowers, getFollowing, getKnownFollowers, getLikedByFollows } from '../../services/atp';
-import { useFollowMutation, useUnfollowMutation } from '../../hooks/useQueries';
+import { useToggleFollow } from '../../hooks/useMarks';
 
 /*
  * Followers / Following of a profile (owner 2026-12-08): two separate drawers (no tabs), each with
@@ -46,8 +46,7 @@ const FollowsDrawer: React.FC<FollowsDrawerProps> = ({ isOpen, onClose, user, in
     const [isRendered, setIsRendered] = useState(false);
     const [isAnimating, setIsAnimating] = useState(false);
     const drawerRef = useRef<HTMLDivElement>(null);
-    const followMutation = useFollowMutation();
-    const unfollowMutation = useUnfollowMutation();
+    const markFollow = useToggleFollow();
 
     const type = initialType;
     const [known, setKnown] = useState<User[]>([]);
@@ -150,17 +149,10 @@ const FollowsDrawer: React.FC<FollowsDrawerProps> = ({ isOpen, onClose, user, in
         e.stopPropagation();
         if (!requireAccount('follow')) return;
         const before = followState[person.id] ?? null;
-        if (before !== null) {
-            setFollowState(prev => ({ ...prev, [person.id]: null }));
-            try { if (before) await unfollowMutation.mutateAsync(before); else throw new Error('No follow record'); }
-            catch { setFollowState(prev => ({ ...prev, [person.id]: before })); }
-        } else {
-            setFollowState(prev => ({ ...prev, [person.id]: '' }));
-            try {
-                const res = await followMutation.mutateAsync(person.id);
-                setFollowState(prev => ({ ...prev, [person.id]: res?.uri ?? '' }));
-            } catch { setFollowState(prev => ({ ...prev, [person.id]: null })); }
-        }
+        const show = (uri: string | null) => setFollowState((p) => ({ ...p, [person.id]: uri }));
+        show(before === null ? '' : null);
+        const now = await markFollow(person.id, { on: before !== null, uri: before || undefined }, before === null);
+        show(now.on ? now.uri ?? '' : null);
     };
 
     if (!isRendered) return null;

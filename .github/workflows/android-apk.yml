@@ -53,6 +53,21 @@ jobs:
       - run: npx cap sync android
 
       # Release, not debug: Android runs a debug app slower (docs/specs/navigation.md, "Speed of the Android app").
+      # Every APK with the same signature, so it installs over the one before: the secret ANDROID_KEY, made once with
+      # scripts/make-android-key.sh (DOCUMENTATION.md, "Android").
+      - name: The signing key
+        env:
+          ANDROID_KEY: ${{ secrets.ANDROID_KEY }}
+        run: |
+          echo "ANDROID_VERSION_CODE=${{ github.run_number }}" >> "$GITHUB_ENV"
+          if [ -z "$ANDROID_KEY" ]; then
+            echo "::warning::Signed with a new test key: uninstall the app before installing this one. To stop that, run scripts/make-android-key.sh once."
+            exit 0
+          fi
+          echo "$ANDROID_KEY" | base64 -d > "$RUNNER_TEMP/skyreels.p12"
+          keytool -list -keystore "$RUNNER_TEMP/skyreels.p12" -storetype pkcs12 -storepass skyreels -alias skyreels > /dev/null
+          echo "ANDROID_KEY_FILE=$RUNNER_TEMP/skyreels.p12" >> "$GITHUB_ENV"
+
       - name: Build the APK
         working-directory: android
         run: ./gradlew assembleRelease --no-daemon

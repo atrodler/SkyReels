@@ -24,7 +24,8 @@ const topLayer = () => {
         return !!hit && el.contains(hit);
     }) ?? all[0];
 };
-const itemsOf = (layer: HTMLElement) => [...layer.querySelectorAll<HTMLElement>(ITEMS)].filter((el) => {
+/** What can be chosen in it, in order. */
+export const itemsOf = (layer: HTMLElement) => [...layer.querySelectorAll<HTMLElement>(ITEMS)].filter((el) => {
     const r = el.getBoundingClientRect();
     return r.width > 0 && r.height > 0 && el.tabIndex >= 0 && !(el as HTMLButtonElement).disabled && getComputedStyle(el).visibility !== 'hidden' && !el.closest('[inert]');
 });

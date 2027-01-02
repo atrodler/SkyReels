@@ -1,3 +1,4 @@
+import { useToggleFollow } from '../../hooks/useMarks';
 import { isAutomated, tickOf } from '../../utils/verification';
 import { requireAccount } from '../../services/signIn';
 import { readMoreOpened, setOpenedList, useOpenedList } from '../../utils/openedList';
@@ -23,7 +24,7 @@ import ProfileTabsBar from './ProfileTabsBar';
 import ProfileGlow, { PROFILE_GLOW_HEIGHT, useGlow, useProfileAccent } from './ProfileGlow';
 import { useSwipePager } from '../../hooks/useSwipePager';
 import { Icons } from '../../constants';
-import { getActorFeeds, getActorLists, getActorStarterPacks, followUser, unfollowUser, signedInUser, agent, type StarterPackInfo } from '../../services/atp';
+import { getActorFeeds, getActorLists, getActorStarterPacks, signedInUser, agent, type StarterPackInfo } from '../../services/atp';
 import { useProfileQuery } from '../../hooks/useQueries';
 import ProfileSummary, { PROFILE_ACTION_BUTTON, PROFILE_ACTION_ICON, profileMainButton } from './ProfileSummary';
 import UserHandle from '../shared/UserHandle';
@@ -97,6 +98,9 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
     /** The tab chosen, and whose profile it was chosen on: another profile starts on Posts. */
     const [chosenTab, setChosenTab] = useState<{ user: string; tab: string } | null>(null);
     const [isFollowing, setIsFollowing] = useState(false);
+    const followUri = useRef<string | undefined>(undefined);
+    const shownDid = useRef<string | undefined>(undefined);
+    const markFollow = useToggleFollow();
     const desktop = useDesktop();
     /** Big screens: the profile is a column at the right; its posts open on the page (components/app/PagePlace.tsx). */
     const isColumn = !!useContext(PageColumn);
@@ -160,7 +164,11 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
 
     // Before the profile is painted: the button never says "Follow" for an instant to someone I follow.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    useLayoutEffect(() => setIsFollowing(!!user.viewer?.following), [user.id]);
+    useLayoutEffect(() => {
+        setIsFollowing(!!user.viewer?.following);
+        followUri.current = user.viewer?.following;
+        shownDid.current = user.id;
+    }, [user.id]);
     useEffect(() => {
         activeUserIdRef.current = user.id;
 
@@ -442,17 +450,12 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
 
     const handleFollowToggle = async () => {
         if (!user || !requireAccount('follow')) return;
-        const originalFollowing = isFollowing;
-        setIsFollowing(!originalFollowing);
-        try {
-            if (originalFollowing && user.viewer?.following) {
-                await unfollowUser(user.viewer.following);
-            } else {
-                await followUser(user.id);
-            }
-        } catch {
-            setIsFollowing(originalFollowing);
-        }
+        const did = user.id;
+        setIsFollowing(!isFollowing);
+        const now = await markFollow(did, { on: isFollowing, uri: followUri.current }, !isFollowing);
+        if (shownDid.current !== did) return; // another profile by now
+        followUri.current = now.uri;
+        setIsFollowing(now.on);
     };
 
 

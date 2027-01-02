@@ -1,7 +1,7 @@
 import { useCallback } from 'react';
-import type { Post, User } from '../types';
+import type { Post } from '../types';
 import type { RawPost, RawPostRecord } from '../services/mappers';
-import { useQuery, useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { getSuggestedPeople, getSuggestedStarterPacks, FIRST_SUGGESTIONS } from '../services/peopleSuggestions';
 import { PROFILE_STALE_MS, SAVED_FEEDS_STALE_MS } from '../config';
 import {
@@ -9,19 +9,12 @@ import {
     getAuthorFeed,
     getProfile,
     getSavedFeeds,
-    followUser,
-    unfollowUser,
     countUnreadNotifications,
-    likePost,
-    unlikePost,
-    repostPost,
-    deleteRepost,
     getSelfThread,
     getPostSocial, getLikedByFollows,
     searchTopUsers, searchTopFeeds,
 } from '../services/atp';
 import { KEY_TIMELINE, KEY_AUTHOR_FEED, KEY_LIKED_POSTS } from './queryKeys';
-import { updatePostInCache } from '../utils/cacheUtils';
 import { countUnreadChats } from '../services/chat';
 
 // Using constants for query keys to ensure consistency
@@ -162,132 +155,6 @@ export const useUnreadNotificationsQuery = (enabled: boolean, inBackground = fal
     refetchIntervalInBackground: inBackground,
     refetchOnWindowFocus: true,
 });
-
-// -- MUTATIONS --
-
-export const useFollowMutation = () => {
-    const queryClient = useQueryClient();
-    return useMutation({
-        mutationFn: (did: string) => followUser(did),
-        onMutate: async (did) => {
-            await queryClient.cancelQueries({ queryKey: queryKeys.profile(did) });
-            const previousProfile = queryClient.getQueryData(queryKeys.profile(did));
-            
-            queryClient.setQueryData(queryKeys.profile(did), (old: User | undefined) => {
-                if (!old) return old;
-                return { ...old, viewer: { ...old.viewer, following: 'optimistic-uri' } };
-            });
-
-            return { previousProfile };
-        },
-        onError: (_err, did, context) => {
-            if (context?.previousProfile) {
-                queryClient.setQueryData(queryKeys.profile(did), context.previousProfile);
-            }
-        },
-        onSettled: (_, __, did) => {
-            queryClient.invalidateQueries({ queryKey: queryKeys.profile(did) });
-        }
-    });
-};
-
-export const useUnfollowMutation = () => {
-    return useMutation({
-        mutationFn: (followUri: string) => unfollowUser(followUri),
-    });
-};
-
-export const useLikeMutation = () => {
-    const queryClient = useQueryClient();
-    return useMutation({
-        mutationFn: ({ uri, cid }: { uri: string, cid: string }) => likePost(uri, cid),
-        onMutate: async ({ uri }) => {
-            // Cancel any outgoing refetches so they don't overwrite our optimistic update
-            await queryClient.cancelQueries({ queryKey: [KEY_TIMELINE] });
-            await queryClient.cancelQueries({ queryKey: [KEY_AUTHOR_FEED] });
-
-            // Snapshot the previous value
-            const previousTimeline = queryClient.getQueryData(queryKeys.timeline());
-
-            // Optimistically update
-            updatePostInCache(queryClient, uri, (post) => ({
-                ...post,
-                viewer: { ...post.viewer, like: 'optimistic-uri' },
-                likesCount: (post.likesCount || 0) + 1
-            }));
-
-            return { previousTimeline };
-        },
-        onError: () => {
-            // Every list may hold this post: they are asked again instead of undoing the like in each one.
-            queryClient.invalidateQueries({ queryKey: [KEY_TIMELINE] });
-            queryClient.invalidateQueries({ queryKey: [KEY_AUTHOR_FEED] });
-        }
-    });
-};
-
-export const useUnlikeMutation = () => {
-    const queryClient = useQueryClient();
-    return useMutation({
-        mutationFn: ({ likeUri }: { postUri: string, likeUri: string }) => unlikePost(likeUri),
-        onMutate: async ({ postUri }) => {
-            await queryClient.cancelQueries({ queryKey: [KEY_TIMELINE] });
-            await queryClient.cancelQueries({ queryKey: [KEY_AUTHOR_FEED] });
-
-            updatePostInCache(queryClient, postUri, (post) => ({
-                ...post,
-                viewer: { ...post.viewer, like: undefined },
-                likesCount: Math.max((post.likesCount || 1) - 1, 0)
-            }));
-        },
-        onError: () => {
-            queryClient.invalidateQueries({ queryKey: [KEY_TIMELINE] });
-            queryClient.invalidateQueries({ queryKey: [KEY_AUTHOR_FEED] });
-        }
-    });
-};
-
-export const useRepostMutation = () => {
-    const queryClient = useQueryClient();
-    return useMutation({
-        mutationFn: ({ uri, cid }: { uri: string, cid: string }) => repostPost(uri, cid),
-        onMutate: async ({ uri }) => {
-            await queryClient.cancelQueries({ queryKey: [KEY_TIMELINE] });
-            await queryClient.cancelQueries({ queryKey: [KEY_AUTHOR_FEED] });
-
-            updatePostInCache(queryClient, uri, (post) => ({
-                ...post,
-                viewer: { ...post.viewer, repost: 'optimistic-uri' },
-                repostsCount: (post.repostsCount || 0) + 1
-            }));
-        },
-        onError: () => {
-             queryClient.invalidateQueries({ queryKey: [KEY_TIMELINE] });
-             queryClient.invalidateQueries({ queryKey: [KEY_AUTHOR_FEED] });
-        }
-    });
-};
-
-export const useDeleteRepostMutation = () => {
-    const queryClient = useQueryClient();
-    return useMutation({
-        mutationFn: ({ repostUri }: { postUri: string, repostUri: string }) => deleteRepost(repostUri),
-        onMutate: async ({ postUri }) => {
-            await queryClient.cancelQueries({ queryKey: [KEY_TIMELINE] });
-            await queryClient.cancelQueries({ queryKey: [KEY_AUTHOR_FEED] });
-
-            updatePostInCache(queryClient, postUri, (post) => ({
-                ...post,
-                viewer: { ...post.viewer, repost: undefined },
-                repostsCount: Math.max((post.repostsCount || 1) - 1, 0)
-            }));
-        },
-        onError: () => {
-            queryClient.invalidateQueries({ queryKey: [KEY_TIMELINE] });
-            queryClient.invalidateQueries({ queryKey: [KEY_AUTHOR_FEED] });
-        }
-    });
-};
 
 // -- EXPLORE · PEOPLE --
 

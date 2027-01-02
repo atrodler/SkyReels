@@ -1,13 +1,11 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
 import { Icons, type IconType } from '../../constants';
-import { useLikeMutation, useUnlikeMutation } from '../../hooks/useQueries';
+import { useToggleLike } from '../../hooks/useMarks';
 import { notify } from '../../services/notices';
 import { requireAccount } from '../../services/signIn';
 import { useAppActions } from '../../store/appContext';
 import { useStoreSetters } from '../../store/useAppStore';
 import { openInNewTab } from '../../utils/address';
-import { updatePostInCache } from '../../utils/cacheUtils';
 import { postLink, saveImage } from '../../utils/share';
 import { setTileMenu, type TileMenuAt } from '../../utils/tileMenu';
 
@@ -24,21 +22,13 @@ const TileMenu: React.FC<TileMenuAt> = ({ post, x, y }) => {
     const [leaving, setLeaving] = useState(false);
     const { toggleBookmark, isPostSaved, openPostMenu } = useAppActions();
     const { setShareTarget, setShareDrawerOpen, setIsPaused } = useStoreSetters();
-    const queryClient = useQueryClient();
-    const like = useLikeMutation(), unlike = useUnlikeMutation();
+    const markLike = useToggleLike();
     const saved = isPostSaved(post);
 
     const toggleLike = async () => {
         if (!requireAccount('like', { post })) return;
         const liked = !post.isLiked;
-        try {
-            const res = liked ? await like.mutateAsync({ uri: post.uri, cid: post.cid }) : post.likeUri ? await unlike.mutateAsync({ postUri: post.uri, likeUri: post.likeUri }) : undefined;
-            const now = { isLiked: liked, likeUri: liked && res && 'uri' in res ? res.uri : undefined };
-            // On the lists' copy and on this very one (grids that aren't in those lists): opened next, it has its heart.
-            Object.assign(post, now);
-            updatePostInCache(queryClient, post.uri, (p) => ({ ...p, ...now }));
-            notify(liked ? 'Liked' : 'Like removed', liked ? 'Check' : 'Trash2');
-        } catch { notify(liked ? 'Couldn\'t like it' : 'Couldn\'t remove the like', 'CircleAlert'); }
+        if ((await markLike(post, { on: !!post.isLiked, uri: post.likeUri }, liked)).on === liked) notify(liked ? 'Liked' : 'Like removed', liked ? 'Check' : 'Trash2');
     };
     const savePhoto = async () => {
         try {

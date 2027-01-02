@@ -6,7 +6,7 @@ import { Icons } from '../../constants';
 import type { Notification, User } from '../../types';
 import { useOpeningSlide } from '../../hooks/useOpeningSlide';
 import { useSheetDrag } from '../../hooks/useSheetDrag';
-import { useFollowMutation, useUnfollowMutation } from '../../hooks/useQueries';
+import { useToggleFollow } from '../../hooks/useMarks';
 import { notifTime } from '../../services/mappers';
 import { agent } from '../../services/atp';
 import { KIND_ORDER, kindLabel, groupBreakdown, groupTitle, timeBucket, type NotifGroup } from '../../utils/notificationGroups';
@@ -56,20 +56,14 @@ const NotificationDetails: React.FC<Props> = ({ group, isOpen, onClose, onOpenIt
             return next;
         });
     }, [group]);
-    const followMutation = useFollowMutation();
-    const unfollowMutation = useUnfollowMutation();
+    const markFollow = useToggleFollow();
     const toggleFollow = async (e: React.MouseEvent, person: User) => {
         e.stopPropagation();
         const before = follows[person.id] ?? null;
-        if (before !== null) {
-            setFollows((p) => ({ ...p, [person.id]: null }));
-            try { if (before) await unfollowMutation.mutateAsync(before); else throw new Error('No follow record'); }
-            catch { setFollows((p) => ({ ...p, [person.id]: before })); }
-        } else {
-            setFollows((p) => ({ ...p, [person.id]: '' }));
-            try { const res = await followMutation.mutateAsync(person.id); setFollows((p) => ({ ...p, [person.id]: res?.uri ?? '' })); }
-            catch { setFollows((p) => ({ ...p, [person.id]: null })); }
-        }
+        const show = (uri: string | null) => setFollows((p) => ({ ...p, [person.id]: uri }));
+        show(before === null ? '' : null);
+        const now = await markFollow(person.id, { on: before !== null, uri: before || undefined }, before === null);
+        show(now.on ? now.uri ?? '' : null);
     };
 
     if (!isRendered || !group) return null;

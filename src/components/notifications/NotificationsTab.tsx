@@ -307,6 +307,7 @@ const NotificationsMenu = forwardRef<HTMLDivElement, NotificationsMenuProps>(({ 
             {/* Menu Panel - Slides from RIGHT */}
             <div
                 ref={menuRef}
+                data-keeps-tab
                 data-side-panel="notifications"
                 className={`absolute inset-y-0 right-0 w-full max-w-[380px] ${isOpen ? 'desk:pointer-events-auto' : ''} desk:inset-y-3 desk:right-3 desk:max-w-none desk:rounded-[28px] desk:border desk:overflow-hidden desk:shadow-none bg-[#050505]/85 backdrop-blur-3xl saturate-150 desk-glass-over border-l border-white/10 text-white flex flex-col shadow-[-10px_0_40px_rgba(0,0,0,0.5)] transform transition-all duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] desk-panel will-change-transform ${isOpen && !isDragging ? 'translate-x-0 opacity-100' : 'translate-x-[110%] opacity-0 invisible'}`}
                 style={isDragging && isOpen ? { transform: 'translateX(0px)', opacity: 1, visibility: 'visible' } : undefined}

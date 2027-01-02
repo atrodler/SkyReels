@@ -547,6 +547,13 @@ The top controls (menu, bell, back buttons) dim with `OUT_OF_FOCUS_CLASS` (`conf
 
 The workflow (`.github/workflows/android-apk.yml`) uses Node 22 and JDK 21.
 
+**The same signature in every APK** (so a new one installs over the one before, keeping the accounts): do this once.
+1. `bash scripts/make-android-key.sh` (Git Bash on Windows). It makes `skyreels-android-key/` in your home folder.
+2. GitHub → *Settings → Secrets and variables → Actions → New repository secret*: name `ANDROID_KEY`, value everything in `ANDROID_KEY.txt`.
+3. Keep a copy of that folder in a safe place, never in the repository. With another key the app must be uninstalled again.
+
+Without the secret the run warns, and signs with a test key that is new each time.
+
 **Build by hand:**
 
 ```bash

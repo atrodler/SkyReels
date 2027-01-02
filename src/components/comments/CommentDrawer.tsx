@@ -23,7 +23,7 @@ import ReplyMenu, { type ReplyChange } from './ReplyMenu';
 import { getPostComments, getPostCommentsAt, getReplyContext, getReplyReplies, hasUnloadedReplies, isSignedOut, signedInUser, type ThreadRootInfo } from '../../services/atp';
 import { useStoreSetters, useUIState } from '../../store/useAppStore';
 import { usePreferencesQuery, useModerationOpts, useHiddenPostUris } from '../../hooks/usePreferences';
-import { useLikeMutation, useUnlikeMutation } from '../../hooks/useQueries';
+import { useToggleLike } from '../../hooks/useMarks';
 import UserHandle from '../shared/UserHandle';
 import { lazyOnOpen } from '../../utils/lazyOnOpen';
 const EmojiDrawer = lazyOnOpen(() => import('../drawers/EmojiDrawer'));
@@ -344,8 +344,7 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
     const fileInputRef = useRef<HTMLInputElement>(null);
     const moderationOpts = useModerationOpts(isOpen);
     const hiddenPostUris = useHiddenPostUris();
-    const likeMutation = useLikeMutation();
-    const unlikeMutation = useUnlikeMutation();
+    const markLike = useToggleLike();
     const { setShareTarget, setShareDrawerOpen } = useStoreSetters();
     const [isEmojiDrawerOpen, setIsEmojiDrawerOpen] = useState(false);
     // A GIF from KLIPY instead of photos / a video (owner 2026-12-13); its ALT starts as its title.
@@ -758,19 +757,11 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
         if (!c.uri || !c.cid || !requireAccount('like', { post })) return;
         const was = likeOf(c);
         if (onlyLike && was.liked) return;
-        setLikes(prev => ({ ...prev, [c.id]: { ...was, liked: !was.liked, count: Math.max(0, was.count + (was.liked ? -1 : 1)) } }));
-        try {
-            if (was.liked && was.likeUri) {
-                await unlikeMutation.mutateAsync({ postUri: c.uri, likeUri: was.likeUri });
-                setLikes(prev => ({ ...prev, [c.id]: { ...prev[c.id], likeUri: undefined } }));
-            } else if (!was.liked) {
-                const res = await likeMutation.mutateAsync({ uri: c.uri, cid: c.cid });
-                if (res?.uri) setLikes(prev => ({ ...prev, [c.id]: { ...prev[c.id], likeUri: res.uri } }));
-            }
-        } catch {
-            setLikes(prev => ({ ...prev, [c.id]: was }));
-        }
-    }, [likeOf, likeMutation, unlikeMutation]);
+        const show = (liked: boolean, likeUri?: string) => setLikes(prev => ({ ...prev, [c.id]: { liked, count: was.count + +liked - +was.liked, likeUri } }));
+        show(!was.liked, was.likeUri);
+        const now = await markLike({ uri: c.uri, cid: c.cid }, { on: was.liked, uri: was.likeUri }, !was.liked);
+        show(now.on, now.uri);
+    }, [likeOf, markLike]);
 
     const handleOpenMenu = useCallback((c: Comment) => setMenuComment(c), []);
     const handleOpenMedia = useCallback((c: Comment, index: number) => setEnlargedMedia({ comment: c, index }), []);
@@ -934,6 +925,7 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
 
             <div
                 ref={drawerRef}
+                data-keeps-tab
                 data-side-panel={desktop ? 'comments' : undefined}
                 className={`${desktop ? 'desk-glass rounded-[28px] border ' : 'w-full md:max-w-md bg-[#0a0a0a]/70 backdrop-blur-2xl rounded-t-[35px] border-t shadow-[0_-10px_40px_rgba(0,0,0,0.6)]'} pointer-events-auto border-white/10 flex flex-col ${desktop ? 'desk-panel' : 'transition-all duration-[400ms] ease-[cubic-bezier(0.32,0.72,0,1)]'} overflow-hidden`}
                 style={{ transform: currentTransform, height: desktop ? '100%' : targetHeight, contain: 'strict' }}

@@ -73,6 +73,7 @@ import { useDesktopFrame } from './hooks/useDesktopFrame';
 import { pageIdOf, usePageColumns } from './hooks/usePageColumns';
 import PagePlace from './components/app/PagePlace';
 import { useDesktopKeys } from './hooks/useDesktopKeys';
+import { useTabInside } from './hooks/useTabInside';
 import { usePromptKeys } from './hooks/usePromptKeys';
 import { useUpdateSetting } from './hooks/useUpdateSetting';
 import { useAppStore } from './store/useAppStore';
@@ -510,6 +511,7 @@ const App: React.FC = () => {
         searchTabRef.current?.leaveSearch();
         setSearchActiveTab(tab);
     };
+    useTabInside();
     usePromptKeys(desktop && !!isReady && !isAddingAccount);
     /** What a keyboard shortcut does (components/desktop/shortcuts.ts); a row of the menu has its own id. */
     useDesktopKeys(desktop && !!isReady && !isAddingAccount && !isAnyDrawerOpen, (id) => {

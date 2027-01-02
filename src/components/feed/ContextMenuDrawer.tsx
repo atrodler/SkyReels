@@ -9,7 +9,7 @@ import { Icons, type IconType } from '../../constants';
 import { Post } from '../../types';
 import type { AppBskyFeedThreadgate } from '@atproto/api';
 import { agent, muteUser, blockUser, muteThread, deletePost, setPinnedPost, updateInteractionSettings } from '../../services/atp';
-import { useDeleteRepostMutation } from '../../hooks/useQueries';
+import { useToggleRepost } from '../../hooks/useMarks';
 import { useBackOverlay } from '../../hooks/useBackState';
 import { useQueryClient } from '@tanstack/react-query';
 import { KEY_AUTHOR_FEED } from '../../hooks/queryKeys';
@@ -245,7 +245,7 @@ const ContextMenuDrawer: React.FC<ContextMenuDrawerProps> = ({ isOpen, onClose, 
     const isOwnPost = !!post && post.author.id === agent.did;
     // My repost of someone's post (e.g. opened from my profile's Reposts): it can be taken back from here.
     const isMyRepost = !isOwnPost && !!post?.repostUri && post.repostedBy?.id === agent.did;
-    const deleteRepostMutation = useDeleteRepostMutation();
+    const markRepost = useToggleRepost();
     // Deleting asks first (owner 2026-12-16): a small card like the composer's "Save this post as draft?".
     const [confirmDelete, setConfirmDelete] = useState<'post' | 'repost' | null>(null);
     const [shownConfirm, setShownConfirm] = useState<'post' | 'repost' | null>(null);
@@ -446,14 +446,10 @@ const ContextMenuDrawer: React.FC<ContextMenuDrawerProps> = ({ isOpen, onClose, 
     const deleteRepostNow = async () => {
         setConfirmDelete(null);
         if (!post?.repostUri) return;
-        try {
-            await deleteRepostMutation.mutateAsync({ postUri: post.uri, repostUri: post.repostUri });
-            onPostHidden?.(post.id);
-            queryClient.invalidateQueries({ queryKey: [KEY_AUTHOR_FEED, agent.did] });
-            showToast('Repost deleted');
-        } catch {
-            showToast('Failed to delete repost');
-        }
+        if ((await markRepost(post, { on: true, uri: post.repostUri }, false)).on) return; // it says so
+        onPostHidden?.(post.id);
+        queryClient.invalidateQueries({ queryKey: [KEY_AUTHOR_FEED, agent.did] });
+        showToast('Repost deleted');
     };
 
     // Pin / unpin on my profile: the post becomes the first of my Posts grid.

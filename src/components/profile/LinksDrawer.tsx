@@ -136,6 +136,7 @@ const LinksDrawer: React.FC<LinksDrawerProps> = ({ isOpen, onClose, user, onHand
             />
             <div
                 ref={drawerRef}
+                data-keeps-tab
                 data-links-drawer
                 data-expanded={expanded || undefined}
                 style={expanded ? { height: SHEET_FULL_HEIGHT } : undefined}

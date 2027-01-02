@@ -5,7 +5,7 @@ import { isAutomated, tickOf } from '../../utils/verification';
 import { useDesktop } from '../../utils/desktop';
 import { useProfileLinks } from '../../hooks/useProfileLinks';
 import { followLabel } from '../../utils/followLabel';
-import React, { useEffect, useState, useRef } from 'react';
+import React, { useEffect, useState, useRef, useLayoutEffect } from 'react';
 import { useOpeningSlide } from '../../hooks/useOpeningSlide';
 import { Icons } from '../../constants';
 import { Post, User } from '../../types';
@@ -18,7 +18,8 @@ import ProfileSummary, { PROFILE_ACTION_BUTTON, PROFILE_ACTION_ICON, profileMain
 import UserHandle from '../shared/UserHandle';
 import { useAppActions } from '../../store/appContext';
 import { isSignedOut, agent, prefetchProfile, recentProfile, type LibraryList } from '../../services/atp';
-import { useFollowMutation, useReadPostsAhead, useUnfollowMutation } from '../../hooks/useQueries';
+import { useReadPostsAhead } from '../../hooks/useQueries';
+import { useToggleFollow } from '../../hooks/useMarks';
 import { profileStatusOf, hidesPosts, statsModeOf, ProfileStatusCard, MutedStrip } from './ProfileStatus';
 import { TOP_BUTTON_CLASS } from '../../config';
 
@@ -61,8 +62,9 @@ const UserCardModal: React.FC<UserCardModalProps> = ({ user, onClose, onOpenProf
     const [followersCount, setFollowersCount] = useState(0);
     const [isBioExpanded, setIsBioExpanded] = useState(false);
 
-    const followMutation = useFollowMutation();
-    const unfollowMutation = useUnfollowMutation();
+    const markFollow = useToggleFollow();
+    const shownDid = useRef<string | undefined>(undefined);
+    useLayoutEffect(() => { shownDid.current = internalUser?.id; }, [internalUser?.id]);
     const readPostsAhead = useReadPostsAhead();
 
     const drawerRef = useRef<HTMLDivElement>(null);
@@ -257,24 +259,12 @@ const UserCardModal: React.FC<UserCardModalProps> = ({ user, onClose, onOpenProf
 
     const handleFollowToggle = async () => {
         if (!internalUser || !requireAccount('follow')) return;
-        const originalFollowing = isFollowing;
-        const originalUri = followUri;
-        const originalCount = followersCount;
-        setIsFollowing(!originalFollowing);
-        setFollowersCount(originalFollowing ? originalCount - 1 : originalCount + 1);
-        try {
-            if (originalFollowing && originalUri) {
-                await unfollowMutation.mutateAsync(originalUri);
-                setFollowUri(undefined);
-            } else {
-                const res = await followMutation.mutateAsync(internalUser.id);
-                if (res && res.uri) setFollowUri(res.uri);
-            }
-        } catch {
-            setIsFollowing(originalFollowing);
-            setFollowUri(originalUri);
-            setFollowersCount(originalCount);
-        }
+        const others = followersCount - +isFollowing, did = internalUser.id;
+        const show = (on: boolean, uri?: string) => { setIsFollowing(on); setFollowUri(uri); setFollowersCount(others + +on); };
+        show(!isFollowing, followUri);
+        const now = await markFollow(did, { on: isFollowing, uri: followUri }, !isFollowing);
+        // The card may show somebody else by now.
+        if (shownDid.current === did) show(now.on, now.uri);
     };
 
 
