@@ -174,7 +174,12 @@ test('Ctrl + K goes anywhere by writing: a section, a person, the search, a past
   await openApp(page);
   await page.keyboard.press('Control+k');
   await expect(go(page).getByRole('combobox')).toBeFocused();
+  // In the middle of the window, and as big with one thing found.
+  const box = (await go(page).boundingBox())!;
+  expect(Math.abs(box.x + box.width / 2 - 720)).toBeLessThan(1);
+  expect(Math.abs(box.y + box.height / 2 - 450)).toBeLessThan(1);
   await page.keyboard.type('tre');
+  expect(await go(page).boundingBox()).toEqual(box);
   await expect(go(page).locator('[aria-selected="true"]')).toHaveAttribute('data-go', 'trends');
   await page.keyboard.press('Enter');
   await expect(go(page)).toHaveCount(0);

@@ -92,9 +92,9 @@ const GoAnywhere: React.FC<{
     }, []);
 
     return (
-        <div className="absolute inset-0 z-[410] flex justify-center items-start px-6 pt-[min(150px,14vh)] pb-6 bg-black/50 animate-fade-in" onClick={p.onClose}>
+        <div className="absolute inset-0 z-[410] flex justify-center items-center p-6 bg-black/50 animate-fade-in" onClick={p.onClose}>
             <div role="dialog" aria-modal="true" aria-label="Go anywhere" data-go-anywhere onClick={(e) => e.stopPropagation()}
-                className="w-full max-w-[600px] max-h-full flex flex-col rounded-[26px] overflow-hidden bg-[#0d0d0f]/95 border border-white/15 shadow-[0_24px_70px_rgba(0,0,0,0.65)] text-white">
+                className="w-full max-w-[600px] h-[min(680px,100%)] flex flex-col rounded-[26px] overflow-hidden bg-[#0d0d0f]/95 border border-white/15 shadow-[0_24px_70px_rgba(0,0,0,0.65)] text-white">
                 <label className="flex items-center gap-3 h-[62px] px-5 flex-shrink-0 border-b border-white/10">
                     <Icons.Search size={20} className="flex-shrink-0" />
                     <input ref={input} value={text} onChange={(e) => setText(e.target.value)} placeholder="Go to a feed, a person or a section" aria-label="Go to" role="combobox" aria-expanded="true" aria-controls="go-list" aria-activedescendant={rows[lit] ? `go-${lit}` : undefined}

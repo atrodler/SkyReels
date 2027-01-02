@@ -173,6 +173,24 @@ test('Network Status on a big screen: columns in a wider window, with nothing to
   await expect(page.locator('[data-settings-categories]')).toBeVisible();
 });
 
+for (const [width, height] of [[430, 1100], [700, 1000], [1280, 720], [1440, 900], [1920, 1080]] as const) {
+  test(`Opening Network Status doesn’t change the size of Settings (${width}x${height})`, async ({ page }) => {
+    page.setDefaultTimeout(9000);
+    await page.setViewportSize({ width, height });
+    await mockBluesky(page);
+    await mockNetwork(page);
+    await page.goto('/settings');
+    const sheet = page.getByRole('dialog').filter({ has: page.locator('[data-settings-header]') });
+    await expect(page.getByRole('button', { name: /^Network Status/ })).toBeVisible();
+    await page.waitForTimeout(800);
+    const before = await sheet.boundingBox();
+    await page.getByRole('button', { name: /^Network Status/ }).click();
+    await expect(page.locator('[data-network-page]')).toBeVisible();
+    await page.waitForTimeout(500);
+    expect(await sheet.boundingBox()).toEqual(before);
+  });
+}
+
 // Owner 2027-01-01: the line is a time, not a percentage; always 0 to 2 seconds, written below.
 test('Network Status: the services’ lines have a fixed scale, with a mark where slow begins', async ({ page }) => {
   page.setDefaultTimeout(9000);
