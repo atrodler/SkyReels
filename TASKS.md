@@ -35,6 +35,7 @@
 ## 1. Waiting for the owner
 
 - **The app without an account** is built (2027-01-02, `docs/specs/signed-out.md`): the owner should try it on the phone and the PC after signing out (or in a private window).
+- **ActivityPub / the fediverse** (owner asked 2027-01-02, waiting for the pick): A, a "Fediverse" page in Settings that turns on Bridgy Fed (follow `@ap.brid.gy`, block it to turn it off) and a mark on accounts bridged from there (`*.ap.brid.gy`); B, signing in with a Mastodon / Pixelfed account too (each server registers the app; likes, feeds and posts twice); C, an ActivityPub server of our own (not recommended).
 - **Mockups waiting for the pick** (2027-01-02, `docs/history/design/names-notices/`): link previews (`link-preview.jpg`: the worker would answer the post's title and picture to WhatsApp and the like; today "Copy link" gives bsky.app links, which already have theirs).
 - **Notifications with the app closed** (owner wants them): to choose, A the Android app looks by itself every 15 min or more (no server), or B an own push server (at once, also on the web; Bluesky's own one only serves its app).
 - **The APK's fixed signature**: built, waits for the owner to run `scripts/make-android-key.sh` and save the secret `ANDROID_KEY`; not tried on GitHub yet.

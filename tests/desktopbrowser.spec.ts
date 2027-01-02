@@ -174,12 +174,16 @@ test('Ctrl + K goes anywhere by writing: a section, a person, the search, a past
   await openApp(page);
   await page.keyboard.press('Control+k');
   await expect(go(page).getByRole('combobox')).toBeFocused();
-  // In the middle of the window, and as big with one thing found.
+  // At its tallest (680 px, its list scrolls) in the middle of the window; with less found, as tall as that, from the same top.
   const box = (await go(page).boundingBox())!;
+  expect(box.height).toBe(680);
   expect(Math.abs(box.x + box.width / 2 - 720)).toBeLessThan(1);
   expect(Math.abs(box.y + box.height / 2 - 450)).toBeLessThan(1);
   await page.keyboard.type('tre');
-  expect(await go(page).boundingBox()).toEqual(box);
+  await expect.poll(async () => (await go(page).boundingBox())!.height).toBeLessThan(400);
+  await expect.poll(() => go(page).getByRole('listbox').evaluate((el) => el.scrollHeight - el.clientHeight)).toBe(0);
+  expect((await go(page).boundingBox())!.y).toBe(box.y);
+  await expect(go(page).getByRole('option').last()).toBeInViewport({ ratio: 1 });
   await expect(go(page).locator('[aria-selected="true"]')).toHaveAttribute('data-go', 'trends');
   await page.keyboard.press('Enter');
   await expect(go(page)).toHaveCount(0);

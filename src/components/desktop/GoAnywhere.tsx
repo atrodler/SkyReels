@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Icons, type IconType } from '../../constants';
 import { isSignedOut, searchUsersTypeahead } from '../../services/atp';
 import type { Feed, User } from '../../types';
@@ -44,7 +44,9 @@ const GoAnywhere: React.FC<{
     const [text, setText] = useState('');
     const [people, setPeople] = useState<User[]>([]);
     const [at, setAt] = useState(0);
-    const input = useRef<HTMLInputElement>(null), list = useRef<HTMLDivElement>(null);
+    const input = useRef<HTMLInputElement>(null), list = useRef<HTMLDivElement>(null), found = useRef<HTMLDivElement>(null);
+    /** As tall as what was found (owner 2027-01-02); the change is animated. */
+    const [height, setHeight] = useState<number>();
     const written = text.trim();
 
     useEffect(() => {
@@ -71,6 +73,7 @@ const GoAnywhere: React.FC<{
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [written, people, p.feeds]);
     const rows = groups.flatMap((g) => g.rows);
+    useLayoutEffect(() => setHeight(found.current?.offsetHeight), [groups]);
     const lit = Math.min(at, rows.length - 1);
     useEffect(() => setAt(0), [written]);
     useEffect(() => { list.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' }); }, [lit]);
@@ -95,15 +98,18 @@ const GoAnywhere: React.FC<{
 
     return (
         <div className="absolute inset-0 z-[410] flex justify-center items-center p-6 bg-black/50 animate-fade-in" onClick={p.onClose}>
+            {/* The room of the tallest one, in the middle of the window: the box hangs from its top, so the field never moves. */}
+            <div className="w-full max-w-[600px] h-[min(680px,100%)]">
             <div role="dialog" aria-modal="true" aria-label="Go anywhere" data-go-anywhere onClick={(e) => e.stopPropagation()}
-                className="w-full max-w-[600px] h-[min(680px,100%)] flex flex-col rounded-[26px] overflow-hidden bg-[#0d0d0f]/95 border border-white/15 shadow-[0_24px_70px_rgba(0,0,0,0.65)] text-white">
+                className="w-full max-h-full flex flex-col rounded-[26px] overflow-hidden bg-[#0d0d0f]/95 border border-white/15 shadow-[0_24px_70px_rgba(0,0,0,0.65)] text-white">
                 <label className="flex items-center gap-3 h-[62px] px-5 flex-shrink-0 border-b border-white/10">
                     <Icons.Search size={20} className="flex-shrink-0" />
                     <input ref={input} value={text} onChange={(e) => setText(e.target.value)} placeholder="Go to a feed, a person or a section" aria-label="Go to" role="combobox" aria-expanded="true" aria-controls="go-list" aria-activedescendant={rows[lit] ? `go-${lit}` : undefined}
                         autoComplete="off" spellCheck={false} className="flex-1 min-w-0 bg-transparent outline-none text-[18px] font-semibold placeholder:text-zinc-500 placeholder:font-medium" />
                     <Kbd>Esc</Kbd>
                 </label>
-                <div ref={list} id="go-list" role="listbox" aria-label="Places" className="min-h-0 overflow-y-auto no-scrollbar px-2 pt-1 pb-2.5">
+                <div ref={list} id="go-list" role="listbox" aria-label="Places" style={{ height }} className="min-h-0 overflow-y-auto no-scrollbar transition-[height] duration-200 ease-out motion-reduce:transition-none">
+                    <div ref={found} className="px-2 pt-1 pb-2.5">
                     {groups.map((g) => (
                         <div key={g.title} role="group" aria-label={g.title || 'Search'} className={g.title ? '' : 'border-t border-white/10 mt-2 pt-1.5'}>
                             {g.title && <div className="text-[10px] font-black uppercase tracking-[0.15em] text-zinc-400 px-3.5 pt-3 pb-1.5">{g.title}</div>}
@@ -121,7 +127,9 @@ const GoAnywhere: React.FC<{
                             })}
                         </div>
                     ))}
+                    </div>
                 </div>
+            </div>
             </div>
         </div>
     );
