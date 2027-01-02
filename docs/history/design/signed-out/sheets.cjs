@@ -9,23 +9,16 @@ const cell = (t, d, i, w, pick) => `<div style="width:${w}px"><div style="font-s
 const M = (t, d, n, p) => cell(t, d, img(n, 390, 844, 30), 390, p), D = (t, d, n, p) => cell(t, d, img(n, 960, 600, 18), 960, p);
 const G = 36, W3 = 3 * 390 + 2 * G, W4 = 4 * 390 + 3 * G, W2 = 2 * 960 + G;
 const sheets = {
-  'round2-1-mobile': [W4, 'Sin cuenta · mobile', [
-    M('Home', 'Crear, mensajes y perfil apagados. El logo redondo va donde estaban las notificaciones.', 'm1'),
-    M('Lista de feeds', 'Discover fijo a la izquierda y seis feeds de prueba. "Manage feeds" apagado.', 'm2'),
-    M('Menú lateral', 'Solo lo que se puede ver, y la invitación arriba de Settings.', 'm3'),
-    M('Al tocar algo apagado', 'El mismo drawer para todo; cambia el título según lo que se tocó.', 'm4')]],
-  'round2-2-mobile-settings': [W3, 'Sin cuenta · Settings y comentarios', [
-    M('Settings', '"Sign in" en lugar de la cuenta. Lo que depende de ella, apagado. Sin "Log Out".', 'm5'),
-    M('Una página de Settings', 'Funciona lo que se guarda en el teléfono; lo que se guarda en la cuenta, apagado.', 'm6'),
-    M('Comentarios', 'Se leen todos. Para escribir, responder o dar like hay que entrar.', 'm7')]],
-  'round2-3-mobile-other': [2 * 390 + G, 'Sin cuenta · lo que faltaba definir', [
-    M('Menú ⋯ de un post', 'Sigue lo que no necesita cuenta. Guardar, silenciar, bloquear y reportar, apagados.', 'm8'),
-    M('Search', 'Personas y feeds sí. Bluesky no deja buscar posts sin cuenta, y se explica.', 'm9')]],
-  'round2-4-desktop': [W2, 'Sin cuenta · desktop', [
-    D('Home y la lista de feeds', 'Menú reducido, con la invitación arriba de Settings.', 'd1'),
-    D('Discover', 'Completo: Explore, Feeds, Trends y People.', 'd4'),
-    D('Settings', 'Se abre en Display, porque Account está apagada.', 'd2'),
-    D('Al comentar', 'La ventana aparece en el centro y después se vuelve al mismo lugar.', 'd3')]],
+  'round3-1-mobile': [W3, 'Sin cuenta · mobile', [
+    M('Home', 'La app se abre en Discover. El único logo es el redondo de arriba a la derecha.', 'm1'),
+    M('Feeds pineados', 'Discover, videos y Catch Up. "Manage feeds" apagado: no se pueden cambiar.', 'm2'),
+    M('Menú lateral', 'Sin el logo ni el nombre repetidos arriba.', 'm3')]],
+  'round3-2-search-people': [2 * 390 + G, 'Sin cuenta · buscar y descubrir personas', [
+    M('Search', 'Personas y feeds se buscan. Para los posts, el mensaje.', 'm9'),
+    M('People', 'Completa, con starter packs y cuentas sugeridas. "Follow" pide iniciar sesión.', 'm10')]],
+  'round3-3-desktop': [W2, 'Sin cuenta · desktop', [
+    D('Home y los feeds pineados', 'Arriba del menú, el logo con el nombre.', 'd1'),
+    D('People', 'También completa.', 'd5')]],
 };
 (async () => {
   const b = await chromium.launch(fs.existsSync('/opt/pw-browsers/chromium') ? { executablePath: '/opt/pw-browsers/chromium' } : {});
