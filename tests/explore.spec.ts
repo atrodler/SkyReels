@@ -44,7 +44,7 @@ test('Mix reads feeds from every topic; a topic reads only its own; the choice i
   expect(asked).not.toContain(NATURE_FEED);
 
   await page.waitForTimeout(1500);
-  await page.reload();
+  await page.goto('/'); // (a reload would stay in Explore)
   await expect(page.getByText('A portrait photo with a caption').first()).toBeVisible();
   await page.locator('div[class*="z-[66]"] button').nth(1).click();
   await expect(bar(page).getByRole('tab', { name: 'Art' })).toHaveAttribute('aria-selected', 'true');
@@ -255,7 +255,7 @@ test('pins and Mix choices are kept when the app is opened again', async ({ page
   await expect(sheet.getByRole('switch', { name: 'Movies in Mix' })).toHaveAttribute('aria-checked', 'true');
   await page.keyboard.press('Escape');
   await page.waitForTimeout(500);
-  await page.reload();
+  await page.goto('/'); // (a reload would stay in Explore)
   await expect(page.getByText('A portrait photo with a caption').first()).toBeVisible();
   await page.locator('div[class*="z-[66]"] button').nth(1).click();
   await expect(bar(page).getByRole('tab', { name: 'Art' })).toBeVisible();
