@@ -52,9 +52,6 @@ const DesktopSidebar: React.FC<{
     const fade = `transition-opacity duration-200 ${compact ? 'opacity-0' : 'opacity-100'}`;
     const count = (id: string) => (id === 'messages' ? unreadMessages : id === 'notifications' ? unreadNotifications : 0);
     /** With only icons, the name shows beside the icon under the mouse. */
-    const tip = (label: string) => compact && (
-        <span aria-hidden="true" className="absolute left-[62px] z-10 px-2.5 h-7 flex items-center rounded-lg bg-zinc-900 border border-white/15 text-[12px] font-bold text-white whitespace-nowrap shadow-xl pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity duration-150">{label}</span>
-    );
     const row = (id: string, label: string, Icon: IconType) => {
         const n = count(id);
         const here = id === place;
@@ -78,7 +75,6 @@ const DesktopSidebar: React.FC<{
                 </span>
                 <span className={`flex-1 min-w-0 truncate text-left text-[13px] font-medium tracking-wide ${fade}`}>{label}</span>
                 {n > 0 && !compact && <span className={`${moves ? 'group-hover/row:opacity-0 group-focus-within/row:opacity-0' : ''} mr-3 text-[9px] font-bold text-white min-w-[18px] h-[18px] px-1 flex items-center justify-center rounded-full bg-red-500 leading-none`}>{n > 99 ? '99+' : n}</span>}
-                {tip(label)}
             </button>
             {moves && (
                 <button data-side-move={id} aria-label={`${label}: ${moveLabel.toLowerCase()}`} title={moveLabel} onClick={() => onMove(id)}
@@ -137,7 +133,6 @@ const DesktopSidebar: React.FC<{
                 {isGuest && compact && (
                     <button data-side-row="sign-in" aria-label="Sign in" onClick={() => askToSignIn()} className="group relative mx-[9px] my-2 h-[44px] flex-shrink-0 flex items-center rounded-[16px] bg-white text-black hover:bg-zinc-200 active:scale-[0.98] transition">
                         <span className="w-[44px] flex-shrink-0 flex justify-center"><Icons.LogIn size={20} strokeWidth={2.5} /></span>
-                        {tip('Sign in')}
                     </button>
                 )}
                 {!isGuest && <button
@@ -148,7 +143,6 @@ const DesktopSidebar: React.FC<{
                 >
                     <span className="w-[44px] flex-shrink-0 flex justify-center"><Icons.Plus size={22} strokeWidth={2.5} /></span>
                     <span className={`text-[13.5px] font-bold whitespace-nowrap overflow-hidden ${fade}`}>New post</span>
-                    {tip('New post')}
                 </button>}
                 {/* The menu's round corner is right under it: its highlight is a rounded box, like New post's. */}
                 <button
@@ -159,7 +153,6 @@ const DesktopSidebar: React.FC<{
                 >
                     <span className="w-[44px] flex-shrink-0 flex justify-center"><Icons.Settings size={18} strokeWidth={2} /></span>
                     <span className={`text-[13px] font-medium tracking-wide ${fade}`}>Settings</span>
-                    {tip('Settings')}
                 </button>
             </div>
             <button

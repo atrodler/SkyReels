@@ -35,7 +35,7 @@
 ## 1. Waiting for the owner
 
 - **The app without an account** is built (2027-01-02, `docs/specs/signed-out.md`): the owner should try it on the phone and the PC after signing out (or in a private window).
-- **Mockups waiting for the pick** (2027-01-02, `docs/history/design/names-notices/`): names with their key beside the buttons on big screens (`names-AB.jpg`, A dark / B white); the notice of an account deactivated or suspended elsewhere (`account-off.jpg`); link previews (`link-preview.jpg`: the worker would answer the post's title and picture to WhatsApp and the like; today "Copy link" gives bsky.app links, which already have theirs).
+- **Mockups waiting for the pick** (2027-01-02, `docs/history/design/names-notices/`): link previews (`link-preview.jpg`: the worker would answer the post's title and picture to WhatsApp and the like; today "Copy link" gives bsky.app links, which already have theirs).
 - **Notifications with the app closed** (owner wants them): to choose, A the Android app looks by itself every 15 min or more (no server), or B an own push server (at once, also on the web; Bluesky's own one only serves its app).
 - **The APK's fixed signature**: built, waits for the owner to run `scripts/make-android-key.sh` and save the secret `ANDROID_KEY`; not tried on GitHub yet.
 - **OAuth's old permissions go in 2027** (`docs/specs/bluesky-platform.md`, *Coming*): explained to the owner, waiting for the go-ahead.
@@ -58,7 +58,7 @@ Found 2026-12-27 comparing the app with Bluesky's docs (details: `docs/specs/blu
 1. **A suspected bug around accounts.** [87] Suspected from the code, not seen — check it first: the notifications panel may stay open over a profile opened from it. (A failed "Add account" login no longer touches the current account since 2026-12-14: the login uses its own session. Switching accounts several times works, owner 2026-12-09.)
 2. **Moderation everywhere, like Bluesky (owner 2026-12-09).** [84] Applies in Home, Explore, search (posts and people), comments, profile grids and notifications. Still to check: saved posts and the History in Library, quoted posts inside a post, a labelled profile's header (avatar / banner covered), Followers / Following lists.
 3. **During development the app can show old code.** [80] The service worker also runs with `npm run dev`; register it only in production builds (`src/index.tsx`).
-4. **An account deactivated or suspended elsewhere while signed in here just shows an empty app.** Signing in to a deactivated account already offers Reactivate (2026-12-19); still missing: noticing it for an account that is already signed in (the session comes back with `active: false` and a `status`). Mockup first.
+4. **Two tests of `feeds.spec.ts` fail about half the times** (seen 2027-01-02, also before that day's changes): "a feed unpinned there… stays unpinned when the app opens again" (Manage shows it pinned after a reload: look first whether the app's own copy is stale, it may be a real bug) and "Popular goes from more to fewer likes" (the list moves 4 to 90 px when a page comes).
 6. **`npm audit` shows 16 "high" entries, all one cause:** zod 3 inside `@atproto/api` / `@atproto/oauth-client-browser` (a crafted, oversized input could make validation use a lot of memory). Only fixed in zod 4, which atproto doesn't use yet; the app only validates Bluesky's own answers, so low real risk. Update `@atproto/*` when a release moves to zod 4.
 7. (done 2026-12-18: the generic picture, `src/utils/defaultAvatar.ts`)
 8. **Sign in with Bluesky in the Android app** (built 2026-12-29): check it on a real phone with a new APK. It is only tested against a pretend Bluesky.
@@ -143,6 +143,7 @@ Planned as **round 1.1** in `docs/history/modernization-1.0.md` (owner 2026-12-1
 - **After a scripted edit, read the diff**: a text that appears twice in a file can be replaced in the wrong place.
 
 ## Recently done
+- 2027-01-02: big screens, an icon button says its name and key under the mouse (`docs/specs/desktop.md`, *Button names*); my account deactivated or suspended elsewhere has its notice on Home (`docs/specs/signed-out.md`).
 - 2027-01-02: likes, reposts and follows that fail are put back and say so, a like stays when its post comes back, quick double taps end right (`docs/specs/feed.md`); Tab stays inside the open drawer (`docs/specs/drawers.md`).
 - 2027-01-02: the app without an account: no login wall, everything public open, the rest asks to sign in (`docs/specs/signed-out.md`).
 - 2026-12-31: Trends without the network's card: the first topic large over a news article's cover, or no picture (`docs/specs/explore-feeds.md`). A topic's tap searches it in Posts. The network is in Settings → Network Status (design 4B, `docs/specs/settings.md`), loaded only when opened.

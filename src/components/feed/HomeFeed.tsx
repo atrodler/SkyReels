@@ -1,6 +1,8 @@
 import { askToSignIn } from '../../services/signIn';
 import FeedItem from './FeedItem';
 import { RefreshIndicator } from '../shared/RefreshIndicator';
+import AccountOff from '../app/AccountOff';
+import { useAccountOff } from '../../services/accountOff';
 import { Icons } from '../../constants';
 import { Post, User } from '../../types';
 import { useStoreSetters } from '../../store/useAppStore';
@@ -23,6 +25,8 @@ export default function HomeFeed({ feed, isOnScreen, isCovered, onUserClick, onT
     const { activeFeedType, currentFeedPosts, activeFeedItemIndex, setActiveFeedItemIndex, isLoadingFeed, isFetchingMore, feedError, isPersonalFeed, emptyBecause,
         fetchNextPage, initializeRealData, feedContainerRef, infiniteSentinelRef } = feed;
     const { pull, isRefreshing, pullContentStyle, pullTarget, pullHandlers } = feed.pullToRefresh;
+    const off = useAccountOff();
+    if (off) return <AccountOff status={off} />;
     return (
         <div inert={isCovered} style={isCovered ? { visibility: 'hidden' } : undefined} className="post-stage relative w-full h-full">
             {/* Pull to refresh: below the feed header and its buttons. */}

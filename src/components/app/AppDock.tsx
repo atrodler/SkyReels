@@ -1,7 +1,7 @@
 import React from 'react';
 import NavButton from './NavButton';
 import { useStoreSetters } from '../../store/useAppStore';
-import { askToSignIn } from '../../services/signIn';
+import { askToSignIn, requireAccount } from '../../services/signIn';
 import type { SearchTabHandle } from '../search/SearchTab';
 
 interface AppDockProps {
@@ -81,6 +81,7 @@ const AppDock: React.FC<AppDockProps> = ({
                {...sharedNavProps}
                index={0}
                onOpenCreate={() => {
+                  if (!requireAccount('post')) return;
                   setIsPaused(true);
                   setCreateModalOpen(true);
                }}
@@ -103,6 +104,7 @@ const AppDock: React.FC<AppDockProps> = ({
                onOff={isGuest ? () => askToSignIn('post') : undefined}
                onGoToPage={(i) => onGoToPage(i, true)}
                onOpenCreate={() => {
+                  if (!requireAccount('post')) return;
                   setIsPaused(true);
                   setCreateModalOpen(true);
                }}

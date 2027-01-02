@@ -10,6 +10,7 @@ import { bskyFeedHeaders, rememberFeedOrigin, sendFeedInteraction } from './feed
 import { readDeviceSettings } from '../utils/deviceSettings';
 import { withDeviceIds } from './deviceIds';
 import * as oauth from './oauth';
+import { offStatusOf, setAccountOff, type OffStatus } from './accountOff';
 import { DEFAULT_AVATAR } from '../utils/defaultAvatar';
 import { accessFromJwt, type AccessLevel } from './accountAccess';
 import { reloadAtHome } from '../utils/queryCache';
@@ -43,7 +44,10 @@ class AccountSession implements SessionLike {
     fetchHandler(path: `/${string}`, init?: RequestInit) {
         // A feed is always asked to the server, never taken from the browser's own copy of an earlier answer.
         const fresh: RequestInit | undefined = /^\/xrpc\/app\.bsky\.feed\.get(Feed|Timeline)\?/.test(path) ? { ...init, cache: 'no-store' } : init;
-        return this.current.fetchHandler(path, withDeviceIds(path, fresh));
+        const answer = this.current.fetchHandler(path, withDeviceIds(path, fresh));
+        // My own account refused (somebody else's is a 400): it was turned off while the app was open.
+        void answer.then((res) => res.status === 401 && this.did ? res.clone().json().then((said) => noteAccountOff(offStatusOf(said))) : undefined).catch(() => { /* the caller sees the failure */ });
+        return answer;
     }
     /** The account's own server (PDS): where its data lives and video service tokens are made for. */
     async pdsUrl(): Promise<URL> {
@@ -57,6 +61,21 @@ class AccountSession implements SessionLike {
 const publicSession: SessionLike = {
     fetchHandler: (path, init) => fetch(`${/^\/xrpc\/com\.atproto\.server\./.test(path) ? SERVICE : PUBLIC_SERVICE}${path}`, init),
 };
+const noteAccountOff = (status?: OffStatus) => { if (status) setAccountOff(status); };
+/** What everybody sees of an account: turned off (and why), there, or unknown (no connection). */
+const publicStatus = async (did: string): Promise<OffStatus | 'there' | undefined> => {
+    try {
+        const res = await publicSession.fetchHandler(`/xrpc/app.bsky.actor.getProfile?actor=${encodeURIComponent(did)}`, { cache: 'no-store' });
+        return res.ok ? 'there' : offStatusOf(await res.json());
+    } catch { return undefined; }
+};
+/** Why a stored account couldn't be resumed, when it is because it was turned off. */
+const offReason = async (e: unknown, did: string): Promise<OffStatus | undefined> => {
+    const status = offStatusOf(e) ?? await publicStatus(did);
+    return status === 'there' ? undefined : status;
+};
+/** The account turned off somewhere else is on again. */
+export const ownAccountIsBack = async () => !!agent.did && await publicStatus(agent.did) === 'there';
 const accountSession = new AccountSession();
 /** The address of the account's own server. */
 export const accountServer = async () => (await accountSession.pdsUrl()).host;
@@ -192,12 +211,20 @@ export const resumeSession = async () => {
                 const password = passwordSession();
                 accountSession.current = password;
                 await password.resumeSession(session as AtpSessionData);
+                // Signed in all the same, but the server says that it is turned off.
+                if (password.session?.active === false) noteAccountOff(offStatusOf({ message: password.session.status }));
             }
             setActiveDid(session.did);
             return true;
         } catch (e) {
             logger.error("Resume session failed", e);
-            return false;
+            const status = await offReason(e, session.did);
+            if (!status) return false;
+            // No session to have, but still this account: the app says why, over what everybody can see (docs/specs/signed-out.md).
+            accountSession.current = { did: session.did, fetchHandler: publicSession.fetchHandler };
+            setActiveDid(session.did);
+            setAccountOff(status);
+            return true;
         }
     }
     accountSession.current = publicSession;
@@ -261,7 +288,10 @@ export const switchAccount = async (did: string) => {
         return true;
     } catch (e) {
         logger.error("Switch account failed", e);
-        return false;
+        // Turned off: it is opened, and the app says so.
+        if (!await offReason(e, did)) return false;
+        setActiveDid(did);
+        return true;
     }
 };
 
@@ -312,7 +342,7 @@ export const getProfile = async (handle: string): Promise<User | null> => {
         rememberProfile(user);
         return user;
     } catch (e) {
-        const status = accountStatusOf(e);
+        const status = offStatusOf(e);
         if (!status) return null;
         // Its profile can't be read: a stand-in that says why (never remembered, so it is asked again next time).
         let did = handle.startsWith('did:') ? handle : '';
@@ -326,15 +356,6 @@ export const getProfile = async (handle: string): Promise<User | null> => {
 }
 
 /** What the code reads from an error Bluesky's client threw (`XRPCError`: status, error name, message). */
-
-/** 'deactivated' / 'suspended' when Bluesky refused a profile for that reason (AccountDeactivated / AccountTakedown). */
-const accountStatusOf = (e: unknown): User['accountStatus'] | undefined => {
-    const err = e as ErrorLike;
-    const code = `${err?.error || ''} ${err?.message || ''}`;
-    if (/AccountDeactivated|deactivated/i.test(code)) return 'deactivated';
-    if (/AccountTakedown|takendown|taken down|suspended/i.test(code)) return 'suspended';
-    return undefined;
-};
 
 /*
  * Profiles read in the last minutes, in memory only (owner 2026-12-18): the author of a post that stays on screen a
@@ -372,7 +393,10 @@ export const prefetchProfile = (actor: string | undefined): Promise<User | null>
 
 export const getCurrentUserProfile = async (): Promise<User | null> => {
     if (!agent.did) return null;
-    return getProfile(agent.did);
+    const me = await getProfile(agent.did);
+    if (me?.accountStatus !== 'deactivated' && me?.accountStatus !== 'suspended') return me;
+    setAccountOff(me.accountStatus);
+    return { ...me, ...signedInUser() };
 }
 
 /** Fetches the next page of posts. When `feedUri` is an `at://` URI the

@@ -1,10 +1,9 @@
 import React, { useEffect, useRef } from 'react';
 import { Icons } from '../../constants';
-import { SHORTCUTS } from './shortcuts';
+import { SHORTCUTS, keyName } from './shortcuts';
 
-const NAMES: Record<string, string> = { arrowdown: '↓', arrowup: '↑', arrowright: '→', arrowleft: '←', space: 'Space', escape: 'Esc', arrows: '↑ ↓ ← →', enter: 'Enter', '?': 'Shift + ?', 'ctrl+k': /Mac|iPad/.test(navigator.platform) ? '⌘ + K' : 'Ctrl + K' };
 const Key: React.FC<{ name: string }> = ({ name }) => (
-    <kbd className="min-w-[24px] h-6 px-1.5 inline-flex items-center justify-center rounded-md bg-white/10 border border-white/15 border-b-2 text-[11px] font-bold text-white font-sans whitespace-nowrap">{NAMES[name] ?? name.toUpperCase()}</kbd>
+    <kbd className="min-w-[24px] h-6 px-1.5 inline-flex items-center justify-center rounded-md bg-white/10 border border-white/15 border-b-2 text-[11px] font-bold text-white font-sans whitespace-nowrap">{keyName(name)}</kbd>
 );
 const Or: React.FC<{ children: string }> = ({ children }) => <span className="text-[10px] text-zinc-500">{children}</span>;
 

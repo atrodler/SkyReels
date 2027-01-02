@@ -1,4 +1,6 @@
 import { useSyncExternalStore } from 'react';
+import { accountOff } from './accountOff';
+import { notify } from './notices';
 import { isSignedOut } from './atp';
 import { rememberSignInPlace } from '../utils/queryCache';
 import { postAddress } from '../utils/address';
@@ -46,6 +48,8 @@ export const useSignInAsk = () => useSyncExternalStore(subscribe, () => asked);
 
 /** Before anything that needs an account: true when there is one (or it is still being resumed); without one it asks for it. */
 export const requireAccount = (reason: SignInReason, about?: SignInAbout): boolean => {
+    const off = accountOff();
+    if (off && reason !== 'any' && reason !== 'profile') { notify(`Your account is ${off}`, 'CircleAlert'); return false; }
     if (!isSignedOut()) return true;
     askToSignIn(reason, about);
     return false;

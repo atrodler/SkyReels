@@ -16,7 +16,11 @@ export const useAppInitialization = () => {
    const showAccounts = useCallback(async () => {
       setCurrentUserProfile(await getCurrentUserProfile());
       setIsAuthenticated(true);
-      const profiles = await Promise.all(listSessions().map(s => getProfile(s.did)));
+      const profiles = await Promise.all(listSessions().map(async (s) => {
+         const p = await getProfile(s.did);
+         // Turned off: its profile says nothing, not even its name.
+         return p && !p.handle && s.handle ? { ...p, handle: s.handle, displayName: s.handle } : p;
+      }));
       setAccounts(profiles.filter(p => p !== null));
    }, []);
 

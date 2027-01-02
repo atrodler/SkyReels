@@ -3,6 +3,7 @@ import PostGlow from './PostGlow';
 import DesktopSidebar from './DesktopSidebar';
 import { ColumnHandle } from './Columns';
 import { SIDE_PANEL, SIDE_PANEL_MIN } from './layout';
+import ButtonNames from './ButtonNames';
 import BrowserTab from './BrowserTab';
 import { useUnreadNotificationsQuery } from '../../hooks/useQueries';
 
@@ -21,6 +22,7 @@ const DesktopFrame: React.FC<Omit<React.ComponentProps<typeof DesktopSidebar>, '
         <>
             <PostGlow whileNone={firstLight} />
             <BrowserTab {...tab} />
+            <ButtonNames />
             <DesktopSidebar {...menu} unreadNotifications={unread} />
             {panels.map(({ slot, right, ...panel }) => (
                 <ColumnHandle key={slot} label={slot ? 'Resize the second panel' : 'Resize the panel'} slot={slot} {...panel} min={SIDE_PANEL_MIN} initial={SIDE_PANEL} side={-1}

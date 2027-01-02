@@ -41,6 +41,16 @@ Owner 2027-01-02: "debería poder ver todo lo de la página de Discover"; "cuand
 - **After signing in the app is where it was**: the post, page or profile (`rememberSignInPlace`). Closing the drawer forgets it.
 - Signing out, deactivating or deleting the account leaves the open app, not a login page. An account whose session ended isn't "without an account": the login asks for that account again.
 
+## My account turned off somewhere else
+
+Owner 2027-01-02, `docs/history/design/names-notices/account-off.jpg`. Deactivated by its owner in another app, or suspended by Bluesky's moderation: before, the app was empty or asked to sign in, with no reason. Now **a card in Home's feed place** says it (`src/components/app/AccountOff.tsx`), with the rest of the app around it.
+
+- **How it is known** (`src/services/accountOff.ts`, `src/services/atp.ts`; Bluesky's server code): deactivated, the session is renewed with `active: false` and the profile is refused (`AccountDeactivated`); suspended, renewing the session is refused (`AccountTakedown`). A session that can't be renewed for another reason is checked against the public profile, and if the account is there the login page opens as always. While the app is open, any 401 with those names says it too.
+- **Deactivated:** *Reactivate my account* does it there, only with the main password's session; with an app password or Sign in with Bluesky (Bluesky refuses it) the button is *Reactivate it on Bluesky* and opens bsky.app. Coming back to SkyReels looks again, and opens it if it is on.
+- **Suspended:** *Ask Bluesky to review it* opens bsky.app: the appeal is written there, when signing in.
+- *Switch account* opens Accounts; *Log out* signs this one out. Switching to an account that is turned off opens it with its card.
+- Liking, posting, following, saving and the like do nothing but say "Your account is suspended" (`requireAccount`). The photo is the generic one: Bluesky doesn't give the profile.
+
 ## Behaviour checklist
 
 **`signedout.spec.ts`**
@@ -57,6 +67,15 @@ Owner 2027-01-02: "debería poder ver todo lo de la página de Discover"; "cuand
 - Places that need an account ask to sign in, and signing in goes there
 - The menu has the app's name, Discover and the box to sign in; what asks opens in the middle; the shortcuts ask too
 - Settings opens on Display
+
+**`accountoff.spec.ts`**
+- A deactivated account says so, keeps its name and is turned on again from there
+- With an app password it is turned on again in Bluesky, and coming back opens the app
+- A suspended account says so instead of the login page; it asks Bluesky, and can't post
+- From the notice: another account, or out of this one
+- Turned off while the app is open: the first thing refused says it
+- A session that can't be renewed for another reason still asks to sign in
+- On a big screen the notice is in the post's place, with the menu beside it
 
 **`tests/unit/signedOut.unit.ts`**
 

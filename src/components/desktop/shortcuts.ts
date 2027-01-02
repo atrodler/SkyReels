@@ -57,3 +57,7 @@ export const SHORTCUTS: { title: string; rows: Shortcut[] }[] = [
         { id: 'help', keys: '?', label: 'These shortcuts' },
     ] },
 ];
+
+const NAMES: Record<string, string> = { arrowdown: '↓', arrowup: '↑', arrowright: '→', arrowleft: '←', space: 'Space', escape: 'Esc', arrows: '↑ ↓ ← →', enter: 'Enter', '?': 'Shift + ?', 'ctrl+k': /Mac|iPad/.test(navigator.platform) ? '⌘ + K' : 'Ctrl + K' };
+/** A key as it is written on the screen. */
+export const keyName = (key: string) => NAMES[key] ?? key.toUpperCase();

@@ -60,6 +60,7 @@ import { Feed, Notification, Post, User } from './types';
 import { getProfile, getPostByUri, getFeedInfo, signedInUser, canMessage, type LibraryList } from './services/atp';
 import { notify } from './services/notices';
 
+import { useAccountOff } from './services/accountOff';
 import { useAppInitialization } from './hooks/useAppInitialization';
 import { useHomeFeed } from './hooks/useHomeFeed';
 import { useBookmarks } from './hooks/useBookmarks';
@@ -106,6 +107,8 @@ const App: React.FC = () => {
     const { isAuthChecking, isAuthenticated, isGuest, currentUserProfile, accounts: initAccounts, switchAccount: initSwitchAccount, handleLoginSuccess, checkSession } = useAppInitialization();
     /** There is an app to see: with an account, or without one (docs/specs/signed-out.md). Neither: a stored account that couldn't be resumed. */
     const isReady = isAuthenticated || isGuest;
+    /** Turned off somewhere else: Home says so instead of a feed. */
+    const isMyAccountOff = !!useAccountOff();
 
     const [activeIndex, setActiveIndex] = useState(0);
     // Destination tab. Unlike activeIndex, it skips the tabs a scroll passes through.
@@ -192,7 +195,7 @@ const App: React.FC = () => {
     }, []);
 
     // The Home page's feed: its posts, loading more, refreshing, the post on screen, the saved feeds.
-    const homeFeed = useHomeFeed({ isAuthenticated: isReady, isAuthChecking, hideTextOnly: settings.hideTextOnly });
+    const homeFeed = useHomeFeed({ isAuthenticated: isReady && !isMyAccountOff, isAuthChecking, hideTextOnly: settings.hideTextOnly });
     const {
         activeFeedType, isStoriesOpen, setIsStoriesOpen, activeFeedUri, selectedFeedTitle, feeds, setFeeds, followingSort, setFollowingSort,
         doSwitchFeed, lastForYouUriRef, setActiveFeedItemIndex, feedContainerRef,
@@ -669,7 +672,7 @@ const App: React.FC = () => {
     // Their code comes at once all the same: were the connection lost meanwhile, they would be missing.
     useEffect(() => { Object.values(pageCode).forEach((load) => load().catch(() => { /* asked again when the page is made */ })); }, []);
     useEffect(() => (desktop ? preloadDesktopParts() : undefined), [desktop]);
-    const laterPages = useLaterPages(!isAuthChecking && (!isReady || homeFeed.currentFeedPosts.length > 0),
+    const laterPages = useLaterPages(!isAuthChecking && (!isReady || isMyAccountOff || homeFeed.currentFeedPosts.length > 0),
         activeIndex !== TAB.HOME || (['discover', 'messages', 'profile'] as const).some((id) => pageColumns.isColumn(id)));
     if (isAuthChecking) return <div className="flex h-screen w-full bg-black items-center justify-center text-white">Loading...</div>;
     const isGlobalFocused = isFullScreenHeld || isFocusLocked;

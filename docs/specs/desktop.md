@@ -131,6 +131,12 @@ Sixth round (owner 2026-12-27):
 - **+ / -** (Show more / less like this): the post menu's rule and faces (`FeedbackFace.tsx`); where the feed doesn't listen, a notice says so. After - the post leaves the feed. **L** shows the heart when it likes, not when it takes the like back.
 - Repost or Quote opened with R: Escape or R closes it.
 
+## Button names
+
+- **A button that is only an icon says its name under the mouse, with its key** (owner 2027-01-02, "A": the dark pill; `docs/history/design/names-notices/names-AB.jpg`). `src/components/desktop/ButtonNames.tsx`, one for the whole window: it reads the button's `aria-label` (or `title`), so a new icon button only needs that. The post's keys and the menu's come from `shortcuts.ts`.
+- After 350 ms, at once when going from one button to the next; a click, a key or scrolling puts it away. At the left of the post's buttons, at the right of the folded menu, under the others. The browser's own `title` is taken off meanwhile.
+- Not in the composer, on buttons with words or photos, on touch, nor on phones.
+
 ## Full screen
 
 - **In:** F, the post menu, or holding the mouse on the post (it stays, no need to hold 3 s). **Out:** Escape, F, or a click on a photo; a click on a video plays / pauses. The X at the top right is only for touch screens.
