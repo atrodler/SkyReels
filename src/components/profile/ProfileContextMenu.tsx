@@ -1,4 +1,5 @@
 import { SheetGrip } from '../shared/SheetGrip';
+import { NeedsAccount } from '../shared/NeedsAccount';
 import React, { useState, useEffect, useRef } from 'react';
 import { useOpeningSlide } from '../../hooks/useOpeningSlide';
 import { useSheetDrag } from '../../hooks/useSheetDrag';
@@ -152,16 +153,16 @@ const ProfileContextMenu: React.FC<ProfileContextMenuProps> = ({ isOpen, onClose
                         <ProfileActionItem icon={Icons.Search} label="Search posts" onClick={handleSearchPosts} />
                     </div>
 
-                    <div className="bg-white/5 rounded-2xl overflow-hidden border border-white/5">
+                    <NeedsAccount reason="any"><div className="bg-white/5 rounded-2xl overflow-hidden border border-white/5">
                         <ProfileActionItem icon={Icons.Sparkles} label="Add to starter packs" onClick={() => { setMembershipTarget({ kind: 'packs', user }); onClose(); }} />
                         <ProfileActionItem icon={Icons.ListPlus} label="Add to lists" onClick={() => { setMembershipTarget({ kind: 'lists', user }); onClose(); }} />
-                    </div>
+                    </div></NeedsAccount>
 
-                    <div className="bg-white/5 rounded-2xl overflow-hidden border border-white/5">
+                    <NeedsAccount reason="moderate"><div className="bg-white/5 rounded-2xl overflow-hidden border border-white/5">
                         <ProfileActionItem icon={Icons.MicOff} label={state.muted ? 'Unmute account' : 'Mute account'} onClick={handleMuteAction} />
                         <ProfileActionItem icon={Icons.UserX} label={state.blocking ? 'Unblock account' : 'Block account'} danger onClick={handleBlockAction} />
                         <ProfileActionItem icon={Icons.Flag} label="Report account" danger onClick={handleReportAction} />
-                    </div>
+                    </div></NeedsAccount>
                 </div>
             </div>
         </div>

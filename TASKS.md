@@ -34,12 +34,7 @@
 
 ## 1. Waiting for the owner
 
-- **Using the app without an account** (2027-01-02): mockups in `docs/history/design/signed-out/` (A only the post, B a bar / card, C the app open), waiting for the owner's pick. Checked on Bluesky's public API: profiles, an author's posts, feeds, trends and people search answer without an account; searching posts (403) and likes don't. `!no-unauthenticated` must be respected.
-  - **Owner's answer (2027-01-02), drawn in `round2-*.jpg`, waiting for the go-ahead:** the whole app open. Menu without Notifications, Profile, Messages, My Feeds, New post and Library; the sign-in box over Settings (phone menu too); Settings with what belongs to the account grey and "Sign in" instead of my card; phone dock with +, Messages and Profile grey (a tap asks to sign in); the round logo where the bell is; feed pill with feeds to try that can't be edited; a like, comment… asks to sign in (drawer / window in the middle).
-  - Proposed: Discover fixed at the left of the pill (no Following, no Stories); grey things always ask to sign in; post ⋯ menu and comments' bar; Search explains posts need an account; adult content hidden; signing out leaves the app open.
-  - Checked on the public API: these feeds answer without an account, with recent photos/videos: whats-hot, Photography, Nature Photography, Art: What's Hot, Cute Animals, Travel Videos, Touch Grass. `thevids` and best-of-follows need one; for-you gives 1 post. People: `getSuggestedStarterPacks` works, `getSuggestions` is empty and `getSuggestedUsers` answered 422. Who liked a post (`getLikes`) works; a person's likes don't.
-  - **Third round (2027-01-02, `round3-*.jpg`; the rest as in round 2):** pinned by default Discover (at the left, opens first), a video feed and Catch Up (`did:plc:tenurhgjptubkk5zf5qhi3og/catch-up`), no others; no logo or name at the top of the phone's side menu (only the round one where the bell was), on big screens yes. Bluesky's "Video" (`thevids`) needs an account: in its place "OG Videos" (`did:plc:6i6n57nrkq6xavqbdo6bvkqr/trending-vids`, 30 of 30 vertical videos, last 48 h). People: `getSuggestedUsersForDiscover` / `ForExplore` do answer without an account (replaces what is said above). No "Follows you" / "Followed by".
-  - Accounts that hide from signed-out people come in public feeds too (5 of 30 in Discover): the app must leave them out.
+- **The app without an account** is built (2027-01-02, `docs/specs/signed-out.md`): the owner should try it on the phone and the PC after signing out (or in a private window).
 0. **Stories** (owner 2026-12-30): the ⚡ button stays and its screen says "Coming soon"; the old story code is gone. Open: what it will really be.
 1. **Try a video reply with a real account.** Replies with a video can't be checked in the tests (Bluesky's video service can't be faked).
 2. **Desktop layout: built 2026-12-25** (`docs/specs/desktop.md`), second round with the owner's 14 points the same day (columns that resize, whole photos, Library as a column, covers…). The owner has to try it again on their notebook and tablet.
@@ -144,6 +139,7 @@ Planned as **round 1.1** in `docs/history/modernization-1.0.md` (owner 2026-12-1
 - **After a scripted edit, read the diff**: a text that appears twice in a file can be replaced in the wrong place.
 
 ## Recently done
+- 2027-01-02: the app without an account: no login wall, everything public open, the rest asks to sign in (`docs/specs/signed-out.md`).
 - 2026-12-31: Trends without the network's card: the first topic large over a news article's cover, or no picture (`docs/specs/explore-feeds.md`). A topic's tap searches it in Posts. The network is in Settings → Network Status (design 4B, `docs/specs/settings.md`), loaded only when opened.
 - 2026-12-27: Big screens, the profile, Messages and Discover / Search can be a column at the right; the least used gives its place, a pin keeps one (`docs/specs/desktop.md`, *Pages as columns*, `tests/sidebars.spec.ts`). Phones unchanged. Also fails now and then without these changes (3 of 16): desktop "what a key opens is gone through with the arrows".
 - 2026-12-27: posts with 5 to 10 photos show them all (Bluesky's gallery format); photos are posted without their hidden data (place, camera); signing out of an app-password account ends the session on the server.

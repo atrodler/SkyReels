@@ -1,8 +1,8 @@
 import { Post, User, Feed } from '../../types';
 import type { TrendItem } from './TrendCards';
 import { getTrendCover, type TrendCover } from '../../services/trendCovers';
-import { getFeedInfo, getPopularFeeds, getTopicFeeds, getProfile, searchFeeds, searchPosts, searchUsers, agent, type FeedCard as FeedCardData } from '../../services/atp';
-import { SearchHistory, SearchSuggestions, SearchFilters, UserResult, FeedResult, PostResult, PostTile, loadPostsView, savePostsView, type PostsView, mixResults, rememberUser, type SearchFilter, type SearchSort, type FoundSort, SEARCH_FILTERS } from './SearchResults';
+import { isSignedOut, getFeedInfo, getPopularFeeds, getTopicFeeds, getProfile, searchFeeds, searchPosts, searchUsers, agent, type FeedCard as FeedCardData } from '../../services/atp';
+import { PostsNeedAccount, SearchHistory, SearchSuggestions, SearchFilters, UserResult, FeedResult, PostResult, PostTile, loadPostsView, savePostsView, type PostsView, mixResults, rememberUser, type SearchFilter, type SearchSort, type FoundSort, SEARCH_FILTERS } from './SearchResults';
 import { addSearchHistory, getSearchHistory } from '../../services/searchHistory';
 import { useHiddenPostUris, useModerationOpts } from '../../hooks/usePreferences';
 import { useSessionHides } from '../../utils/sessionHides';
@@ -846,7 +846,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
     }, [selectedExploreIndex, isExploreLoadingMore, exploreCursor, handleLoadMoreExplore]);
 
     const fetchProtocolTrends = async () => {
-        if (isFetchingTrends || !agent.did || !isAuthenticated) return;
+        if (isFetchingTrends || (!agent.did && !isSignedOut()) || !isAuthenticated) return;
         setIsFetchingTrends(true);
         try {
             // getTrends: each trend with its post count, status, category, start and who posts.
@@ -921,7 +921,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
         }
     };
 
-    const isFeedSaved = (feedUri: string) => savedFeeds?.some(f => f.uri === feedUri);
+    const isFeedSaved = (feedUri: string) => !isSignedOut() && savedFeeds?.some(f => f.uri === feedUri);
 
     // People the account's moderation leaves out of lists (blocks, a "hide" label), like Bluesky.
     const foundUsers = useMemo(() => searchResults.users.filter((u) => !isProfileFiltered(u, moderationOpts)), [searchResults.users, moderationOpts]);
@@ -940,6 +940,9 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
         if (searchCategory === 'POSTS') return posts.map((post) => ({ kind: 'post' as const, post }));
         return mixResults(foundUsers, posts, searchResults.feeds);
     }, [foundUsers, searchResults.feeds, foundPosts, searchCategory, usersSort, feedsSort, topUsers.data, topFeeds.data, moderationOpts]);
+
+    /** Bluesky doesn't search posts for people without an account. */
+    const lacksPosts = isSignedOut() && (searchCategory === 'POSTS' || searchCategory === 'ALL');
 
     const isGlowShown = activeTab === 'EXPLORE' && !isSearchMode;
 
@@ -1047,7 +1050,8 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
                                     <button onClick={() => ranked.refetch()} className="h-9 px-4 rounded-full bg-white/10 border border-white/15 text-white text-[12.5px] font-bold">Try again</button>
                                 </div>
                             )}
-                            {!isFinding && !ranked?.isError && shownResults.length === 0 && <div className="pt-16 text-center text-[13px] text-gray-500">No {searchCategory === 'ALL' ? 'results' : searchCategory.toLowerCase()} for “{submittedQuery}”.</div>}
+                            {lacksPosts && !isFinding && <PostsNeedAccount />}
+                            {!isFinding && !ranked?.isError && shownResults.length === 0 && !lacksPosts && <div className="pt-16 text-center text-[13px] text-gray-500">No {searchCategory === 'ALL' ? 'results' : searchCategory.toLowerCase()} for “{submittedQuery}”.</div>}
                             {(isLoadingMore.posts || isLoadingMore.users || isLoadingMore.feeds) && !showsGallery && <div className="py-4 flex justify-center"><Icons.Loader2 className="animate-spin text-gray-500" size={16} /></div>}
                         </div>
                         {/* A soft shade rising from the dock, so the filters stand out over the results (owner 2026-12-09). */}

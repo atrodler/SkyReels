@@ -3,6 +3,7 @@
 The Settings drawer: the account's Bluesky preferences, moderation, this device's settings and the account itself.
 
 **Code:** `src/components/settings/` (`SettingsDrawer.tsx` the drawer and main list, `SettingsPages.tsx` sub pages, `SettingsAccountPages.tsx` the account pages, `SettingsParts.tsx` rows and sections), `src/services/preferences.ts`, `src/hooks/usePreferences.ts`, `src/services/account.ts`, `src/services/accountAccess.ts`, `src/utils/deviceSettings.ts`, `src/utils/moderation.ts`.
+**Without an account** it changes: [`signed-out.md`](signed-out.md).
 
 **Final design:** the order and pages, `docs/history/design/settings/order-1.png` and `order-1-desktop.png` (below); rows and controls, `docs/design/settings/settings.png` (1.0; its long list is gone).
 

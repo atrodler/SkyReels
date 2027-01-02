@@ -46,7 +46,7 @@ export interface AppActions {
     /** A post's ⋯ menu (ContextMenuDrawer). `fromTile`: from its thumbnail, without the playback controls. */
     openPostMenu: (post: Post, fromTile?: boolean) => void;
     hidePost: (postId: string) => void;
-    toggleBookmark: (post: Post) => Promise<boolean>;
+    toggleBookmark: (post: Post) => Promise<boolean | null>;
     isPostSaved: (post: Post) => boolean;
     /** Posts removed from Saved in the Library. */
     bookmarksRemoved: (uris: string[]) => void;

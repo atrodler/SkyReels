@@ -3,6 +3,7 @@
 The Explore / Search page (its sections Explore, Feeds, Trends and People, and the search), the feed details drawer, Manage feeds and a list's drawer.
 
 **Code:** `src/components/search/SearchTab.tsx` (the page: Explore, Feeds, Trends, People and the search) + `src/components/search/` (`ExploreTopics`, `ExploreGrid` tiles and glow, `ExplorePeople`, `FeedCard`, `TrendsPane`, `TrendCards`, `SearchResults`, `searchData`), `src/components/feeds/` (`FeedInfoModal`, `ManageFeedsDrawer`, `ListInfoDrawer`), `src/services/exploreTopics.ts`, `src/services/trendCovers.ts`, `src/services/searchHistory.ts`, `src/utils/feedRules.ts`. The page was split into these files on 2026-12-19 with no change.
+**Without an account** it changes: [`signed-out.md`](signed-out.md).
 **Final design (1.0):** `docs/design/explore-feeds/` (`explore.png`, `search.png`). **Design rounds:** `docs/history/design/explore/`, `docs/history/design/explore-people/`, `docs/history/design/trends/`, `docs/history/design/network-status/` (`trends-*`), `docs/history/design/search/`, `docs/history/design/feed-info/`.
 
 ## Explore (`SearchTab` Explore section, `src/services/exploreTopics.ts`, `src/components/search/ExploreTopics.tsx`)

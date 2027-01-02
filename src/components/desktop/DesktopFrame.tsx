@@ -16,7 +16,7 @@ const DesktopFrame: React.FC<Omit<React.ComponentProps<typeof DesktopSidebar>, '
     /** Behind the app while no post has been on screen yet. */
     firstLight?: string;
 }> = ({ panels, tab, firstLight, ...menu }) => {
-    const { data: unread = 0 } = useUnreadNotificationsQuery(true);
+    const { data: unread = 0 } = useUnreadNotificationsQuery(!menu.isGuest);
     return (
         <>
             <PostGlow whileNone={firstLight} />

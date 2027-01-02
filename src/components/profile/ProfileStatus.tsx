@@ -8,6 +8,7 @@ import { unmuteAccount, unblockAccount } from '../../services/preferences';
 import { preferenceKeys } from '../../hooks/usePreferences';
 import { queryKeys } from '../../hooks/useQueries';
 import { showAuthorAgain } from '../../utils/sessionHides';
+import { askToSignIn } from '../../services/signIn';
 import { notify } from '../../services/notices';
 
 /*
@@ -17,7 +18,7 @@ import { notify } from '../../services/notices';
  * and its button opens it, since only the list can be changed.
  */
 
-type Kind = 'deactivated' | 'suspended' | 'blocking' | 'blockedBy' | 'muted';
+type Kind = 'deactivated' | 'suspended' | 'signedInOnly' | 'blocking' | 'blockedBy' | 'muted';
 interface ProfileStatus {
     kind: Kind;
     /** The moderation list that mutes / blocks them, when it is a list and not me. */
@@ -40,7 +41,7 @@ export const profileStatusOf = (user: User | null | undefined, isMe = false): Pr
 export const hidesPosts = (s: ProfileStatus | null) => !!s && s.kind !== 'muted';
 /** How ProfileSummary shows the counts. */
 export const statsModeOf = (s: ProfileStatus | null): 'shown' | 'dashes' | 'none' =>
-    !s || s.kind === 'muted' ? 'shown' : s.kind === 'deactivated' || s.kind === 'suspended' ? 'none' : 'dashes';
+    !s || s.kind === 'muted' ? 'shown' : s.kind === 'deactivated' || s.kind === 'suspended' || s.kind === 'signedInOnly' ? 'none' : 'dashes';
 
 /** The list as ListInfoDrawer opens it. */
 const asLibraryList = (l: NonNullable<ProfileStatus['list']>) => ({
@@ -78,6 +79,7 @@ export const useUndoStatus = (user: User) => {
 const TEXT: Record<Exclude<Kind, 'muted'>, { icon: IconType; tone: string; title: string; body: string }> = {
     deactivated: { icon: Icons.Moon, tone: 'bg-white/10 text-gray-300', title: 'This account is deactivated', body: 'Its owner turned it off for now. It may come back; its posts are hidden until then.' },
     suspended: { icon: Icons.ShieldX, tone: 'bg-red-500/15 text-red-400', title: 'This account is suspended', body: "Bluesky's moderation took it down for breaking the rules. Its posts can't be seen." },
+    signedInOnly: { icon: Icons.Lock, tone: 'bg-white/10 text-gray-300', title: 'Only for people signed in', body: 'This person asks Bluesky not to show their profile and posts to people without an account.' },
     blocking: { icon: Icons.Ban, tone: 'bg-red-500/15 text-red-400', title: 'You blocked this account', body: "You don't see each other's posts, and they can't reply to you or follow you." },
     blockedBy: { icon: Icons.Ban, tone: 'bg-white/10 text-gray-300', title: 'This account blocked you', body: "You can't see its posts or interact with it." },
 };
@@ -90,7 +92,7 @@ export const ProfileStatusCard: React.FC<{ status: ProfileStatus; user: User; co
     const Icon = t.icon;
     const byList = status.kind === 'blocking' && status.list;
     const title = byList ? <>Blocked by the list <span className="italic">{status.list!.name}</span></> : t.title;
-    const button = status.kind !== 'blocking' ? null
+    const button = status.kind === 'signedInOnly' ? { label: 'Sign in', run: () => askToSignIn('any') } : status.kind !== 'blocking' ? null
         : byList ? { label: 'Open list', run: () => onOpenList?.(asLibraryList(status.list!)) }
         : { label: 'Unblock', run: unblock };
     return (

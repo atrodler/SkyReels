@@ -1,4 +1,5 @@
 import { LiveTile } from '../desktop/LiveTile';
+import { askToSignIn } from '../../services/signIn';
 import { useTileReveal } from '../../hooks/useTileReveal';
 import { isAutomated, tickOf, type Tick } from '../../utils/verification';
 import { avatarOr } from '../../utils/defaultAvatar';
@@ -371,6 +372,16 @@ export const mixResults = (users: User[], posts: Post[], feeds: FeedCard[]): Sea
  * The list / grid switch on their right, in Posts only (in All the order
  * would mix people and feeds, owner 2026-12-09); swipes move between the filters too.
  */
+/** In place of the posts found, without an account (docs/specs/signed-out.md). */
+export const PostsNeedAccount: React.FC = () => (
+    <div data-posts-need-account className="p-5 rounded-[20px] bg-white/5 border border-white/10 flex flex-col items-center text-center">
+        <Icons.Search size={22} className="text-zinc-400" />
+        <div className="text-[14.5px] font-extrabold mt-2.5">Posts need an account</div>
+        <div className="text-[12px] text-zinc-400 mt-1 mb-3.5">Bluesky only searches posts for people signed in.</div>
+        <button onClick={() => askToSignIn('search')} className="h-[38px] px-5 rounded-full bg-white text-black text-[13px] font-extrabold active:scale-95 transition-transform">Sign in</button>
+    </div>
+);
+
 export const SEARCH_FILTERS = [
     { value: 'ALL', label: 'All', icon: 'Layers' },
     { value: 'USERS', label: 'Users', icon: 'Users' },

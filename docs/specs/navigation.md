@@ -3,6 +3,7 @@
 How you move around the app: back, side swipes, the dock, the top controls (menu and bell), the side menu and accounts, the notifications panel and tapping a notification, pull to refresh, text notices.
 
 **Code:** `src/services/backNavigation.ts`, `src/hooks/useBackState.ts`, `useAppBackHistory.ts`, `useDrawerBackHistory.ts`, `usePageSwipes.ts`, `useTabSwipe.ts`, `useDockSameTap.ts`, `useGestures.ts`, `src/components/app/` (`AppDock`, `NavButton`, `MainHeader`, `SideMenu`, `AccountsDrawer`, `LoginOverlay`, `ExitHint`, `Notices`), `src/components/notifications/`, `src/components/shared/RefreshIndicator.tsx`, `src/utils/notificationGroups.ts`, `src/services/notices.ts`.
+**Without an account** it changes: [`signed-out.md`](signed-out.md).
 **Final design (1.0):** `docs/design/navigation/navigation.png`. **Design rounds:** `docs/history/design/notifications/`, `docs/history/design/pull-refresh/`, `docs/history/design/accounts/`, `docs/history/design/toasts/`.
 
 ## Back navigation
@@ -39,7 +40,7 @@ Every place has its own address in the browser's bar, on phones and big screens 
 - **A reload opens the same place**, one step over Home. On Home it goes back to its feed and post (`resumeState.ts`): the history entry carries `skyHome`; the same address in another tab opens the post on its own.
 - **Big screens:** a column beside the page counts from when it opens until something moves on the page. A drawer in the middle always counts.
 - Other drawers (share, comments, a card…) have none: the address stays the one of what is behind.
-- An address opened signed out stays for after signing in with a password; changing account starts on Home.
+- An address opened without an account opens (one that needs it asks to sign in), and signing in stays there (`docs/specs/signed-out.md`); changing account starts on Home.
 - The addresses of before (`/#/profile/…`, `/?tab=…`) still open. One typed in the bar with `#` is taken off the history and opened as a step of the app.
 - **Not in the Android app**: it has no bar, and its own server doesn't find an address with a dot. Cloudflare answers every address with the app's page (`not_found_handling` in `wrangler.jsonc`), and so does `public/sw.js` with no connection.
 - "Copy link" and the QR codes stay on bsky.app: anyone can open those without an account.
@@ -123,7 +124,7 @@ The four pages stay made, but only the one on screen may cost anything (owner: "
 
 ## The Android app's start (2026-12-28)
 
-The Android app opens with a splash, a black page over everything, that the app itself takes away (`hideSplash`, `src/hooks/useHomeFeed.ts`) when there is something to see: the login page, the feed's first posts, or that the feed has none or failed. As a safety net it goes by itself after 5 s (`launchAutoHide` / `launchShowDuration` in `capacitor.config.ts`). Before, only the first posts took it away: the owner's first APK, with no account signed in, stayed black forever. Tested with Capacitor's own bridge script and a stand-in for the phone's side, not on a real Android.
+The Android app opens with a splash, a black page over everything, that the app itself takes away (`hideSplash`, `src/hooks/useHomeFeed.ts`) when there is something to see: the login page (a session that ended), the feed's first posts, or that the feed has none or failed. As a safety net it goes by itself after 5 s (`launchAutoHide` / `launchShowDuration` in `capacitor.config.ts`). Before, only the first posts took it away: the owner's first APK, with no account signed in, stayed black forever. Tested with Capacitor's own bridge script and a stand-in for the phone's side, not on a real Android.
 
 ## The phone's bars (Android app, owner 2026-12-29)
 
@@ -175,7 +176,7 @@ What the automated tests check for this part of the app, one line per test (`tes
 - Every kind of address opens what it says, also after a reload
 - A feed's address plays it on Home
 - An address that says nothing is Home
-- A link opened signed out opens after signing in
+- A link opened signed out opens, and is still there after signing in
 - Changing account starts on Home
 - Big screens: a column beside the page counts until something moves on the page
 
@@ -302,7 +303,7 @@ What the automated tests check for this part of the app, one line per test (`tes
 - Times: on the line above each row — days, weeks, months, then "Feb 2024"
 
 **`androidstart.spec.ts`**
-- The Android app shows the login page on a new install: the splash goes with no account
+- The Android app opens with no account on a new install: the splash goes with the first posts
 - With an account, the splash goes with the first posts, and also when the feed fails
 - In the Android app small buttons are plain glass, but what lies over a post (its buttons and pills, the feed tabs, the menu, the bell) keeps the frosted one; the web page keeps its own; the red dot beats three times on both
 - The Android app signs in with Bluesky: it asks as itself, and the answer that comes back is used once

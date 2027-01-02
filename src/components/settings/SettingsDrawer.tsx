@@ -12,7 +12,9 @@ import SideModeButton from '../shared/SideModeButton';
 import { useSheetDrag } from '../../hooks/useSheetDrag';
 import { useBackState } from '../../hooks/useBackState';
 import { Icons } from '../../constants';
-import { agent, currentHandle, logout, sessionAccess } from '../../services/atp';
+import { agent, currentHandle, isSignedOut, logout, sessionAccess } from '../../services/atp';
+import { askToSignIn } from '../../services/signIn';
+import { NeedsAccount } from '../shared/NeedsAccount';
 import { canDo } from '../../services/accountAccess';
 import { fetchHiddenFromAlgorithms, setHiddenFromAlgorithms } from '../../services/account';
 import {
@@ -113,6 +115,9 @@ const PARENTS: Partial<Record<Page, Page>> = {
     inApp: 'notifications', push: 'notifications', subscriptions: 'notifications',
     labels: 'moderation', labelers: 'moderation', mutedWords: 'moderation', hiddenPosts: 'moderation', mutedAccounts: 'moderation', blockedAccounts: 'moderation', modLists: 'moderation',
 };
+/** What works without an account (docs/specs/signed-out.md): the rows kept on this device and their pages. */
+const WITHOUT_ACCOUNT = new Set(['category.feeds', 'category.display', 'hideTextOnly', 'textScale', 'textPosts', 'languages', 'autoplay', 'haptics', 'network', 'appState']);
+const PAGES_WITHOUT_ACCOUNT: Page[] = ['main', 'feeds', 'display', 'textScale', 'textPosts', 'textFont', 'languages', 'network', 'appState'];
 /** From the category down to the page. */
 const pathOf = (page: Page): Page[] => { const up = PARENTS[page]; return up ? [...pathOf(up), page] : page === 'main' ? [] : [page]; };
 
@@ -478,11 +483,11 @@ const AppStatePage: React.FC<{ prefs?: BskyPreferences }> = ({ prefs }) => (
     <>
         <AppVersion />
         <DrawingSpeed />
-        <SectionTitle title="Stored preferences" icon="Database" className="flex-shrink-0 px-2 pt-[3px] -mb-1" />
+        {!isSignedOut() && <><SectionTitle title="Stored preferences" icon="Database" className="flex-shrink-0 px-2 pt-[3px] -mb-1" />
         <pre className="no-drag flex-shrink-0 text-[10px] leading-relaxed text-gray-300 bg-white/5 border border-white/5 rounded-xl p-3 overflow-x-auto whitespace-pre-wrap break-all select-text">
             {prefs ? JSON.stringify(prefs, null, 2) : 'Loading…'}
         </pre>
-        <Note>Your account preferences exactly as Bluesky stores them (read-only). Useful for troubleshooting.</Note>
+        <Note>Your account preferences exactly as Bluesky stores them (read-only). Useful for troubleshooting.</Note></>}
     </>
 );
 
@@ -501,7 +506,10 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
     const { setSettingsPage } = useStoreSetters();
     const { settingsPage, isCommentDrawerOpen } = useUIState();
     const { currentUserProfile } = useAppData();
-    const page = (settingsPage in PAGE_TITLES ? settingsPage : 'main') as Page;
+    const noAccount = isSignedOut();
+    const page = (settingsPage in PAGE_TITLES && (!noAccount || PAGES_WITHOUT_ACCOUNT.includes(settingsPage as Page)) ? settingsPage : 'main') as Page;
+    /** What a big window opens on. */
+    const first: Category = noAccount ? 'display' : 'account';
 
     const drawerRef = useRef<HTMLDivElement>(null);
     const scrollRef = useRef<HTMLDivElement>(null);
@@ -893,8 +901,8 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
 
     const showsFound = !!query && (page === 'main' || isCategory(page));
     /** The category in sight: the one opened, or the first one of a big window. */
-    const category = showsFound ? undefined : (pathOf(page)[0] ?? (isWide ? 'account' : undefined));
-    const shownCategory = categories.find((c) => c.id === (page === 'main' && isWide ? 'account' : page));
+    const category = showsFound ? undefined : (pathOf(page)[0] ?? (isWide ? first : undefined));
+    const shownCategory = categories.find((c) => c.id === (page === 'main' && isWide ? first : page));
     const backLabel = `Back to ${query ? 'settings' : PARENTS[page] ? PAGE_TITLES[PARENTS[page]] : 'settings'}`;
     const pageName = showsFound ? 'Found' : shownCategory?.title ?? PAGE_TITLES[page];
     /** Big window: a page inside a category, or one found with the search. */
@@ -907,9 +915,12 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
     const openPage = (next: Page) => { setSearchQuery(''); setExpandedId(null); if (next !== page) setSettingsPage(next); };
     const list = (items: SettingItem[], under = '') => (
         <div className="bg-white/5 rounded-xl overflow-hidden border border-white/5 shadow-sm">
-            {items.map((item, i) => (
-                <SettingRow key={item.id} item={item.description === under ? { ...item, description: undefined } : item} isLast={i === items.length - 1} expanded={expandedId === item.id} onExpand={setExpandedId} />
-            ))}
+            {items.map((item, i) => {
+                const isOff = noAccount && !WITHOUT_ACCOUNT.has(item.id);
+                const shown = { ...item, description: item.description === under ? undefined : item.description, ...(isOff ? { loading: false, elsewhere: undefined } : {}) };
+                const row = <SettingRow key={item.id} item={shown} isLast={i === items.length - 1} expanded={expandedId === item.id} onExpand={setExpandedId} />;
+                return isOff ? <NeedsAccount key={item.id} reason="settings">{row}</NeedsAccount> : row;
+            })}
         </div>
     );
 
@@ -941,6 +952,16 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
     /** Settings' first page: me, the categories, and what is on its own. */
     const home = (
         <>
+            {noAccount && (
+                <button data-settings-me onClick={() => askToSignIn()} className="flex-shrink-0 w-full flex items-center gap-3 px-3.5 py-3 text-left rounded-xl bg-white/5 border border-white/5 [@media(hover:hover)]:hover:bg-white/10 active:bg-white/10 transition-colors">
+                    <span className="w-11 h-11 flex-shrink-0 rounded-full bg-white/[0.08] flex items-center justify-center text-white"><Icons.LogIn size={19} /></span>
+                    <span className="flex-1 min-w-0">
+                        <span className="block text-[15px] font-black text-white leading-tight">Sign in</span>
+                        <span className="block text-[11.5px] text-zinc-400 leading-tight mt-0.5">or create an account</span>
+                    </span>
+                    <Icons.ChevronRight size={14} strokeWidth={2.5} className="flex-shrink-0 text-gray-600" />
+                </button>
+            )}
             {currentUserProfile && (
                 <button data-settings-me onClick={() => onUpdateSetting('editProfile', true)} aria-label="Edit your profile" className="flex-shrink-0 w-full flex items-center gap-3 px-3.5 py-3 text-left rounded-xl bg-white/5 border border-white/5 [@media(hover:hover)]:hover:bg-white/10 active:bg-white/10 transition-colors">
                     <img src={avatarOr(currentUserProfile.avatarUrl)} alt="" className="w-11 h-11 flex-shrink-0 rounded-full object-cover bg-white/5" />
@@ -959,13 +980,13 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
                 </div>
             ))}
             <div className="flex-shrink-0">{list(more.map((item) => ({ ...item, current: item.id === 'appState' && page === 'appState' })))}</div>
-            <button
+            {!noAccount && <button
                 onClick={() => logout()}
                 className="flex-shrink-0 w-full mt-1 py-2.5 rounded-xl bg-red-500/5 border border-red-500/10 text-red-500 font-bold text-xs flex items-center justify-center gap-2 hover:bg-red-500/10 active:scale-[0.98] transition-all group"
             >
                 <Icons.LogOut size={14} className="group-hover:translate-x-0.5 transition-transform" />
                 Log Out
-            </button>
+            </button>}
         </>
     );
 

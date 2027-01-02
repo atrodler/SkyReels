@@ -2,6 +2,7 @@ import { useState, useCallback } from 'react';
 import { Post } from '../types';
 import { createBookmark, deleteBookmark } from '../services/atp';
 import { logger } from '../services/logger';
+import { requireAccount } from '../services/signIn';
 
 /** Saved posts (Bluesky's own bookmarks, private, shared with the official app). */
 export function useBookmarks() {
@@ -9,8 +10,9 @@ export function useBookmarks() {
     const [bookmarkedPosts, setBookmarkedPosts] = useState<Record<string, boolean>>({});
     const isPostSaved = useCallback((p: Post) => bookmarkedPosts[p.uri] ?? !!p.isBookmarked, [bookmarkedPosts]);
 
-    /** Saves / unsaves a post. Optimistic; returns whether it worked (the post menu says so). */
-    const handleToggleBookmark = async (post: Post): Promise<boolean> => {
+    /** Saves / unsaves a post. Optimistic; returns whether it worked (the post menu says so), null without an account (it asks for one). */
+    const handleToggleBookmark = async (post: Post): Promise<boolean | null> => {
+        if (!requireAccount('save', { post })) return null;
         const wasSaved = isPostSaved(post);
         setBookmarkedPosts(prev => ({ ...prev, [post.uri]: !wasSaved }));
         try {

@@ -1,4 +1,6 @@
 import { SheetGrip } from '../shared/SheetGrip';
+import { RoundLogo } from '../app/SignIn';
+import { requireAccount } from '../../services/signIn';
 import { isAutomated, tickOf } from '../../utils/verification';
 import { useDesktop } from '../../utils/desktop';
 import { useProfileLinks } from '../../hooks/useProfileLinks';
@@ -15,7 +17,7 @@ import ProfileCardFacts from './ProfileCardFacts';
 import ProfileSummary, { PROFILE_ACTION_BUTTON, PROFILE_ACTION_ICON, profileMainButton } from './ProfileSummary';
 import UserHandle from '../shared/UserHandle';
 import { useAppActions } from '../../store/appContext';
-import { agent, prefetchProfile, recentProfile, type LibraryList } from '../../services/atp';
+import { isSignedOut, agent, prefetchProfile, recentProfile, type LibraryList } from '../../services/atp';
 import { useFollowMutation, useReadPostsAhead, useUnfollowMutation } from '../../hooks/useQueries';
 import { profileStatusOf, hidesPosts, statsModeOf, ProfileStatusCard, MutedStrip } from './ProfileStatus';
 import { TOP_BUTTON_CLASS } from '../../config';
@@ -254,7 +256,7 @@ const UserCardModal: React.FC<UserCardModalProps> = ({ user, onClose, onOpenProf
     };
 
     const handleFollowToggle = async () => {
-        if (!internalUser) return;
+        if (!internalUser || !requireAccount('follow')) return;
         const originalFollowing = isFollowing;
         const originalUri = followUri;
         const originalCount = followersCount;
@@ -359,9 +361,9 @@ const UserCardModal: React.FC<UserCardModalProps> = ({ user, onClose, onOpenProf
                         <div className={TOP_BUTTON_CLASS}>
                             <Icons.MoreHorizontal size={20} />
                         </div>
-                        <div className={TOP_BUTTON_CLASS}>
+                        {isSignedOut() ? <RoundLogo size={38} /> : <div className={TOP_BUTTON_CLASS}>
                             <Icons.Bell size={20} />
-                        </div>
+                        </div>}
                     </div>
                 </div>
 

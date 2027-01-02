@@ -1,4 +1,5 @@
 import { SheetGrip } from '../shared/SheetGrip';
+import { requireAccount } from '../../services/signIn';
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { followLabel } from '../../utils/followLabel';
 import { useOpeningSlide } from '../../hooks/useOpeningSlide';
@@ -147,6 +148,7 @@ const FollowsDrawer: React.FC<FollowsDrawerProps> = ({ isOpen, onClose, user, in
 
     const toggleFollow = async (e: React.MouseEvent, person: User) => {
         e.stopPropagation();
+        if (!requireAccount('follow')) return;
         const before = followState[person.id] ?? null;
         if (before !== null) {
             setFollowState(prev => ({ ...prev, [person.id]: null }));

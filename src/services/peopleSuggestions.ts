@@ -1,7 +1,6 @@
 import type { AppBskyActorDefs, AppBskyGraphDefs } from '@atproto/api';
 import type { User } from '../types';
-import { agent, type StarterPackInfo } from './atp';
-import { mapProfileToUser } from './mappers';
+import { agent, isSignedOut, mapPeople, type StarterPackInfo } from './atp';
 import { INTEREST_TAGS } from './preferences';
 
 /*
@@ -26,6 +25,7 @@ type Topic = (typeof INTEREST_TAGS)[number];
 let topics: { did: string; value: Promise<Topic[]> } | null = null;
 /** Bluesky's topics, my interests first. */
 const myTopics = (): Promise<Topic[]> => {
+    if (isSignedOut()) return Promise.resolve(INTEREST_TAGS);
     const did = agent.did!;
     if (topics?.did !== did) {
         topics = {
@@ -42,12 +42,23 @@ const myTopics = (): Promise<Topic[]> => {
 /** Bluesky answered that it can't (not a lost connection, nor too many requests): asking again would not help. */
 const isRefused = (e: unknown) => { const s = (e as { status?: number })?.status ?? 0; return s >= 400 && s < 600 && s !== 429; };
 
-const toUsers = (actors: AppBskyActorDefs.ProfileView[]) => actors.filter((a) => a.did !== agent.did && !a.viewer?.following && !a.viewer?.blocking).map(mapProfileToUser);
+const toUsers = (actors: AppBskyActorDefs.ProfileView[]) => mapPeople(actors.filter((a) => a.did !== agent.did && !a.viewer?.following && !a.viewer?.blocking));
 
 /** Accounts Bluesky suggests to me: `unspecced.getSuggestedUsers` (or `actor.getSuggestions` where a server lacks it),
  *  then the ones of each topic, then the rest of `getSuggestions`. Throws on failure. */
 export const getSuggestedPeople = async ({ topic, cursor }: SuggestionsFrom = FIRST_SUGGESTIONS): Promise<SuggestionsPage<User>> => {
-    if (!agent.did) throw new Error('getSuggestedPeople: no session yet');
+    if (!agent.did && !isSignedOut()) throw new Error('getSuggestedPeople: no session yet');
+    // Without an account the other suggestions don't answer (checked 2027-01-02); these do, whole and by topic.
+    if (isSignedOut()) {
+        if (topic < 0) return { items: toUsers((await agent.app.bsky.unspecced.getSuggestedUsersForDiscover({ limit: 25 })).data.actors), next: { topic: 0 } };
+        const next = topic + 1 < INTEREST_TAGS.length ? { topic: topic + 1 } : undefined;
+        try {
+            return { items: toUsers((await agent.app.bsky.unspecced.getSuggestedUsersForSeeMore({ category: INTEREST_TAGS[topic].id, limit: 25 })).data.actors), next };
+        } catch (e) {
+            if (!isRefused(e)) throw e;
+            return { items: [], next };
+        }
+    }
     if (topic < 0) {
         let actors: AppBskyActorDefs.ProfileView[];
         try {
@@ -93,7 +104,7 @@ const isAdult = (sp: AppBskyGraphDefs.StarterPackView) => [...(sp.labels ?? []),
 
 /** Starter packs: the ones Bluesky suggests to me and to newcomers, then a search of each topic. Throws on failure. */
 export const getSuggestedStarterPacks = async ({ topic }: SuggestionsFrom = FIRST_SUGGESTIONS): Promise<SuggestionsPage<SuggestedStarterPack>> => {
-    if (!agent.did) throw new Error('getSuggestedStarterPacks: no session yet');
+    if (!agent.did && !isSignedOut()) throw new Error('getSuggestedStarterPacks: no session yet');
     if (topic < 0) {
         const [mine, newcomers] = await Promise.all([
             agent.app.bsky.unspecced.getSuggestedStarterPacks({ limit: 25 }),

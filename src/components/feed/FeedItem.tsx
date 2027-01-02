@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
+import { requireAccount } from '../../services/signIn';
 import { Post, User } from '../../types';
 import { AUTO_SCROLL_STILL_MS } from '../../utils/deviceSettings';
-import { agent, prefetchProfile } from '../../services/atp';
+import { agent, isSignedOut, prefetchProfile } from '../../services/atp';
 import { useStoreSetters, usePlayback, useAccountState } from '../../store/useAppStore';
 import { PostActions } from './PostActions';
 import { ImageGallery } from './ImageGallery';
@@ -244,7 +245,7 @@ const FeedItem: React.FC<FeedItemProps> = ({
     const handleDoubleTapLike = () => {
         if (!activePost) return;
         hapticLight();
-        showHeart();
+        if (!isSignedOut()) showHeart();
         engagement.likeOnDoubleTap();
     };
     const showHeart = () => {
@@ -357,9 +358,9 @@ const FeedItem: React.FC<FeedItemProps> = ({
             if (src) setPhotoZoom({ src, alt: activePost.imageAlts?.[photoCount ? galleryIndex : 0], at });
         },
         // The heart as with a double click; taking a like back has none.
-        like: () => { if (!engagement.liked) showHeart(); engagement.handleToggleLike(); },
+        like: () => { if (!engagement.liked && !isSignedOut()) showHeart(); engagement.handleToggleLike(); },
         feedback: async (kind: Feedback['kind']) => {
-            if (!activePost || feedbackFace) return;
+            if (!activePost || feedbackFace || !requireAccount('moderate', { post: activePost })) return;
             // The same rule as in the post menu: only a feed that listens, never one's own post.
             if (activePost.author.id === agent.did || !(await feedTakesFeedback(activePost.feedOrigin).catch(() => false))) {
                 notify(activePost.author.id === agent.did ? 'It isn\'t for your own posts' : 'This feed isn\'t taking “more / less like this”', 'CircleAlert');

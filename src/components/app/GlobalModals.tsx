@@ -7,9 +7,12 @@ import { useStoreSetters, useUIState, usePlayback, useAccountState } from '../..
 import { useAppActions, useAppData } from '../../store/appContext';
 import UserCardModal from '../profile/UserCardModal';
 import ContextMenuDrawer from '../feed/ContextMenuDrawer';
-import { Post, User } from '../../types';
-import { getFeedInfo } from '../../services/atp';
+import { Feed, Post, User } from '../../types';
+import { getFeedInfo, isSignedOut } from '../../services/atp';
 import { lazyOnOpen, preloadLazyDrawers } from '../../utils/lazyOnOpen';
+
+/** Without an account none is saved: the ones it opens with are the app's. */
+const NO_FEEDS: Feed[] = [];
 
 // Closed at start: their code is downloaded when the app is idle (see lazyOnOpen).
 const FeedInfoModal = lazyOnOpen(() => import('../feeds/FeedInfoModal'));
@@ -66,7 +69,7 @@ const GlobalModals: React.FC = () => {
             isOpen={!!selectedFeedInfo}
             onClose={() => setSelectedFeedInfo(null)}
             feed={selectedFeedInfo}
-            savedFeeds={feeds}
+            savedFeeds={isSignedOut() ? NO_FEEDS : feeds}
             onShare={(feed: SharedFeed) => { setShareTarget({ type: 'FEED', data: { ...feed, id: feed.uri } }); setShareDrawerOpen(true); }}
             onOpenFeed={(uri: string) => { getFeedInfo(uri).then(setSelectedFeedInfo).catch(() => { }); }}
             onCreatorClick={actions.openFeedCreator}

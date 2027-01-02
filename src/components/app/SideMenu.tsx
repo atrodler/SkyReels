@@ -2,6 +2,7 @@ import React, { useState, useRef, forwardRef, useImperativeHandle, useEffect } f
 import { Icons, type IconType } from '../../constants';
 import { User, Feed } from '../../types';
 import { useStoreSetters, useUIState, type AppSettings } from '../../store/useAppStore';
+import { SignInBox } from './SignIn';
 import { signedInUser } from '../../services/atp';
 
 interface SideMenuProps {
@@ -24,6 +25,8 @@ interface SideMenuProps {
     onOpenLibrary?: () => void;
     feeds?: Feed[];
     currentUser?: User | null;
+    /** No account: only Discover, the sign-in box and Settings. */
+    isGuest?: boolean;
 }
 
 const ScrollingMenuLabel: React.FC<{ text: string }> = ({ text }) => {
@@ -110,6 +113,7 @@ const SideMenu = forwardRef<HTMLDivElement, SideMenuProps>(({
     onManageFeeds,
     onOpenSearch,
     currentUser,
+    isGuest,
     unreadMessages = 0
 }, ref) => {
   const { setIsAccountsOpen } = useStoreSetters();
@@ -184,7 +188,7 @@ const SideMenu = forwardRef<HTMLDivElement, SideMenuProps>(({
                 drawer (design "C2", docs/history/design/accounts/). */}
             <div className="flex-shrink-0 h-[calc(54px+var(--sat))] pt-[var(--sat)] px-3 flex items-center gap-3">
                 <div className="w-[40px] flex-shrink-0" />
-                <button
+                {!isGuest && <button
                     onClick={() => setIsAccountsOpen(true)}
                     data-account-card
                     className={`flex-1 min-w-0 h-[calc(50px-min(6px,var(--sat)))] flex items-center gap-2.5 p-[4px] pr-3.5 rounded-full border transition-all active:scale-[0.98] ${isAccountsOpen ? 'bg-white/10 border-white/20' : 'bg-white/5 border-white/10'}`}
@@ -198,11 +202,11 @@ const SideMenu = forwardRef<HTMLDivElement, SideMenuProps>(({
                             @{user.handle.replace(/^@/, '')}
                         </span>
                     </div>
-                </button>
+                </button>}
             </div>
 
             <div className="flex-1 overflow-y-auto no-scrollbar pb-2">
-                <CategoryLabel first>Personal</CategoryLabel>
+                {!isGuest && <><CategoryLabel first>Personal</CategoryLabel>
                 <div className="space-y-0.5">
                     <MenuRow 
                         label="Profile" 
@@ -221,9 +225,9 @@ const SideMenu = forwardRef<HTMLDivElement, SideMenuProps>(({
                         icon={Icons.Grid} 
                         onClick={() => handleNavigation(() => onManageFeeds?.())} 
                     />
-                </div>
+                </div></>}
 
-                <CategoryLabel>Discover</CategoryLabel>
+                <CategoryLabel first={isGuest}>Discover</CategoryLabel>
                 <div className="space-y-0.5">
                     <MenuRow 
                         label="Explore" 
@@ -252,7 +256,7 @@ const SideMenu = forwardRef<HTMLDivElement, SideMenuProps>(({
                     />
                 </div>
 
-                <CategoryLabel>Library</CategoryLabel>
+                {!isGuest && <><CategoryLabel>Library</CategoryLabel>
                 <div className="space-y-0.5">
                     <MenuRow 
                         label="Saved" 
@@ -274,8 +278,9 @@ const SideMenu = forwardRef<HTMLDivElement, SideMenuProps>(({
                         icon={Icons.History} 
                         onClick={() => handleNavigation(() => onLibrarySelect?.('History'))} 
                     />
-                </div>
+                </div></>}
             </div>
+            {isGuest && <div className="px-3 pb-2.5"><SignInBox /></div>}
 
             <div className="p-2 pb-[calc(8px+var(--sab))] border-t border-white/5 bg-black/20 backdrop-blur-md">
                 <MenuRow 

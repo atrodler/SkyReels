@@ -1,10 +1,10 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo } from 'react';
-import type { BskyPreferences, ModerationOpts } from '@atproto/api';
+import { DEFAULT_LABEL_SETTINGS, type BskyPreferences, type ModerationOpts } from '@atproto/api';
 import type { Post } from '../types';
-import { agent, applyLabelers } from '../services/atp';
+import { agent, applyLabelers, isSignedOut } from '../services/atp';
 import {
-    fetchPreferences, fetchNotificationPreferences, fetchChatNotificationPreferences, fetchChatDeclaration,
+    BSKY_LABELER_DID, fetchPreferences, fetchNotificationPreferences, fetchChatNotificationPreferences, fetchChatDeclaration,
     fetchViewCountPrefs, setShowViewCounts, type ViewCountPrefs,
     saveNotificationPreferences, saveChatNotificationPreference, saveChatDeclaration,
     type NotificationPrefs, type ChatNotificationPrefs, type ChatDeclaration,
@@ -169,6 +169,14 @@ export const useChatDeclarationMutation = () => {
     });
 };
 
+/** Without an account: Bluesky's own rules for somebody signed out. Nothing for adults, and not the people who ask not to
+ *  be shown to who isn't signed in (`!no-unauthenticated`). */
+const SIGNED_OUT_OPTS: ModerationOpts = {
+    userDid: undefined,
+    prefs: { adultContentEnabled: false, labels: DEFAULT_LABEL_SETTINGS, labelers: [{ did: BSKY_LABELER_DID, labels: {} }], mutedWords: [], hiddenPosts: [] },
+    labelDefs: {},
+};
+
 /** Options for `moderateLocalPost`: the account's moderation settings plus the
  *  label definitions of any extra moderation services it subscribes to. */
 export const useModerationOpts = (enabled = true): ModerationOpts | undefined => {
@@ -183,7 +191,7 @@ export const useModerationOpts = (enabled = true): ModerationOpts | undefined =>
         staleTime: 60 * 60_000,
         retry: 1,
     });
-    return useMemo(() => prefs ? {
+    return useMemo(() => isSignedOut() ? SIGNED_OUT_OPTS : prefs ? {
         userDid: agent.did,
         prefs: prefs.moderationPrefs,
         labelDefs: labelDefs ?? {},

@@ -1,4 +1,5 @@
 import { SheetGrip } from '../shared/SheetGrip';
+import { requireAccount } from '../../services/signIn';
 import React, { useEffect, useRef, useState } from 'react';
 import { notify } from '../../services/notices';
 import { useOpeningSlide } from '../../hooks/useOpeningSlide';
@@ -100,18 +101,20 @@ const ListInfoDrawer: React.FC<ListInfoDrawerProps> = ({ isOpen, list: listProp,
         catch { setState(before); showToast("Couldn't change it"); }
     };
     const toggleSave = () => {
+        if (!requireAccount('feeds')) return;
         const saved = !state.saved;
         change({ saved, pinned: saved ? state.pinned : false }, () => setListSaved(list.uri, saved, saved ? state.pinned : false), saved ? 'List saved' : 'List removed from saved');
     };
     const togglePin = () => {
+        if (!requireAccount('feeds')) return;
         const pinned = !state.pinned;
         change({ saved: true, pinned }, () => setListSaved(list.uri, true, pinned), pinned ? 'Pinned to Home' : 'Unpinned');
     };
-    const toggleMute = () => change({ muted: !state.muted }, () => setModListMuted(list.uri, !state.muted), state.muted ? 'Accounts unmuted' : 'Accounts in this list muted');
-    const toggleBlock = () => change({ blocked: !state.blocked }, () => setModListBlocked(list.uri, !state.blocked), state.blocked ? 'Accounts unblocked' : 'Accounts in this list blocked');
+    const toggleMute = () => requireAccount('moderate') && change({ muted: !state.muted }, () => setModListMuted(list.uri, !state.muted), state.muted ? 'Accounts unmuted' : 'Accounts in this list muted');
+    const toggleBlock = () => requireAccount('moderate') && change({ blocked: !state.blocked }, () => setModListBlocked(list.uri, !state.blocked), state.blocked ? 'Accounts unblocked' : 'Accounts in this list blocked');
 
     const followAll = async () => {
-        if (followingAll !== 'idle') return;
+        if (followingAll !== 'idle' || !requireAccount('follow')) return;
         setFollowingAll('checking');
         try {
             const todo = await getListPeopleToFollow(list.uri);

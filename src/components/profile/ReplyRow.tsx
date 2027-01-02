@@ -3,6 +3,7 @@ import { isAutomated, tickOf } from '../../utils/verification';
 import React, { useState, useEffect } from 'react';
 import { Icons, linkifyText } from '../../constants';
 import { useLikeMutation, useUnlikeMutation } from '../../hooks/useQueries';
+import { requireAccount } from '../../services/signIn';
 import { useAppActions } from '../../store/appContext';
 import UserHandle from '../shared/UserHandle';
 import { User, Post } from '../../types';
@@ -43,6 +44,7 @@ const ReplyLineActions: React.FC<{ post: Post; kind: 'reply' | 'post'; onOpenMen
     const [like, setLike] = useState({ liked: !!post.isLiked, count: post.likesCount || 0, uri: post.likeUri });
     useEffect(() => { setLike({ liked: !!post.isLiked, count: post.likesCount || 0, uri: post.likeUri }); }, [post.isLiked, post.likesCount, post.likeUri]);
     const toggleLike = async () => {
+        if (!requireAccount('like', { post })) return;
         const was = like;
         setLike({ liked: !was.liked, count: was.count + (was.liked ? -1 : 1), uri: was.uri });
         try {

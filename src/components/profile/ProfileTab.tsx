@@ -1,4 +1,5 @@
 import { isAutomated, tickOf } from '../../utils/verification';
+import { requireAccount } from '../../services/signIn';
 import { readMoreOpened, setOpenedList, useOpenedList } from '../../utils/openedList';
 import { useModerationOpts } from '../../hooks/usePreferences';
 import ProfileBanner, { useCover } from '../desktop/ProfileBanner';
@@ -440,7 +441,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
     };
 
     const handleFollowToggle = async () => {
-        if (!user) return;
+        if (!user || !requireAccount('follow')) return;
         const originalFollowing = isFollowing;
         setIsFollowing(!originalFollowing);
         try {

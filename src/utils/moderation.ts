@@ -42,6 +42,8 @@ const describe = (cause?: ModerationCause): string => {
  * the original data (e.g. from an old cache) are left as they are.
  */
 export const moderateLocalPost = (post: Post, opts?: ModerationOpts, { onProfile = false } = {}): PostModeration => {
+    // Without an account, neither the people who ask not to be shown then nor what they repost.
+    if (post.author.accountStatus === 'signedInOnly' || post.repostedBy?.accountStatus === 'signedInOnly') return { filter: true };
     if (!opts || !post.raw?.author || !post.raw?.record) return { filter: false };
     try {
         const decision = moderatePost(post.raw, opts);
@@ -102,6 +104,8 @@ export const moderateReply = (raw: AppBskyFeedDefs.PostView | undefined, opts?: 
         const list = decision.ui('contentList');
         const cause = list.filters[0] ?? list.blurs[0];
         if (cause && (cause.type === 'hidden' || cause.type === 'blocking' || cause.type === 'blocked-by' || cause.type === 'block-other')) return { remove: true };
+        // Without an account: who asks not to be shown to people signed out is left out, as everywhere.
+        if (cause?.type === 'label' && cause.label.val === '!no-unauthenticated') return { remove: true };
         if (list.filter || list.blur) return { remove: false, fold: cause?.type === 'muted' ? 'Reply from an account you muted' : describe(cause) };
         const media = decision.ui('contentMedia');
         if (media.blur) return { remove: false, mediaWarning: describe(media.blurs[0]) };

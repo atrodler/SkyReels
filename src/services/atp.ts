@@ -3,7 +3,7 @@ import { emptyLookup, feedRuleRefs } from '../utils/feedRules';
 import { Agent, CredentialSession, RichText } from '@atproto/api';
 import type { AtpSessionData, BlobRef, AppBskyActorDefs, AppBskyEmbedRecordWithMedia, AppBskyFeedPost, AppBskyRichtextFacet, AppBskyFeedDefs, AppBskyGraphDefs, AppBskyNotificationListNotifications, AppBskyFeedPostgate, ChatBskyConvoDefs } from '@atproto/api';
 import { Post, User, Comment, Notification, NotificationPost, Conversation, ChatMessage, ErrorLike } from '../types';
-import { formatRelativeTime, mapProfileToUser, mapPostToLocal, mapComment } from './mappers';
+import { formatRelativeTime, mapProfileToUser, mapPostToLocal, mapComment, mapForSignedOut } from './mappers';
 import { toChatMessages, toConversation } from './chatMappers';
 import { logger } from './logger';
 import { bskyFeedHeaders, rememberFeedOrigin, sendFeedInteraction } from './feedFeedback';
@@ -16,6 +16,7 @@ import { reloadAtHome } from '../utils/queryCache';
 import { fitImage, POST_IMAGE_MAX_BYTES, LINK_THUMB_MAX_BYTES } from '../utils/fitImage';
 
 const SERVICE = 'https://bsky.social';
+const PUBLIC_SERVICE = 'https://public.api.bsky.app';
 
 // Bluesky replaces the refresh token on every renewal, so each new one must be
 // stored or the next launch starts with an old token that may be rejected.
@@ -52,6 +53,10 @@ class AccountSession implements SessionLike {
         return new URL(SERVICE);
     }
 }
+/** No account (owner 2027-01-02, docs/specs/signed-out.md): what Bluesky gives to everybody, from its public address. */
+const publicSession: SessionLike = {
+    fetchHandler: (path, init) => fetch(`${/^\/xrpc\/com\.atproto\.server\./.test(path) ? SERVICE : PUBLIC_SERVICE}${path}`, init),
+};
 const accountSession = new AccountSession();
 /** The address of the account's own server. */
 export const accountServer = async () => (await accountSession.pdsUrl()).host;
@@ -59,6 +64,15 @@ export const accountServer = async () => (await accountSession.pdsUrl()).host;
 /** The shared client (`Agent`, as the AT Protocol docs say; `BskyAgent` is deprecated). `agent.did` is the
  *  signed-in account, or undefined before sign-in. */
 export const agent = new Agent(accountSession);
+
+let hasNoAccount = false;
+/** The app is open without an account: everything public works, and what needs one asks to sign in (`requireAccount` in
+ *  services/signIn.ts). Never while the session is being resumed, nor when a stored one couldn't be. */
+export const isSignedOut = () => hasNoAccount && !agent.did;
+/** This page was opened without an account (also just after signing in, until it loads again). */
+export const openedSignedOut = () => hasNoAccount;
+/** There is someone to ask as: an account, or nobody on purpose. */
+const canRead = () => !!agent.did || hasNoAccount;
 
 /** A request with only the headers given (services/feedCheck.ts compares them). */
 export const askPlainly = (path: `/${string}`, init: RequestInit) => accountSession.current.fetchHandler(path, init);
@@ -151,8 +165,8 @@ const setActiveDid = (did: string) => {
 export const listSessions = () => getStoredSessions();
 
 /** Restores the active account's session (or the first stored one when the
- *  active account isn't stored). Returns false if there is none or it can't be
- *  resumed. It never falls back to a different account after a failure: the
+ *  active account isn't stored). Returns false if there is none (the app then opens
+ *  without an account, `isSignedOut`) or it can't be resumed. It never falls back to a different account after a failure: the
  *  user could end up posting as someone else without noticing. */
 export const resumeSession = async () => {
     // Coming back from Bluesky's sign-in page: that account is the one to use (also when it was added as another one).
@@ -186,6 +200,9 @@ export const resumeSession = async () => {
             return false;
         }
     }
+    accountSession.current = publicSession;
+    hasNoAccount = true;
+    mapForSignedOut();
     return false;
 };
 
@@ -284,8 +301,11 @@ export const logout = async (did?: string) => {
 
 // -- DATA FETCHING --
 
+/** People as every list shows them: without an account, not those who ask to be seen only by people signed in. */
+export const mapPeople = (profiles: Parameters<typeof mapProfileToUser>[0][]): User[] => profiles.map(mapProfileToUser).filter((u) => u.accountStatus !== 'signedInOnly');
+
 export const getProfile = async (handle: string): Promise<User | null> => {
-    if (!agent.did || !handle) return null;
+    if (!canRead() || !handle) return null;
     try {
         const res = await agent.getProfile({ actor: handle });
         const user = mapProfileToUser(res.data);
@@ -367,7 +387,7 @@ const withThreadRoot = (p: Post, item: AppBskyFeedDefs.FeedViewPost) => {
 };
 
 export const getTimeline = async (cursor?: string, feedUri?: string): Promise<{ posts: Post[], cursor?: string }> => {
-    if (!agent.did) return { posts: [] };
+    if (!canRead()) return { posts: [] };
     // Validation to prevent InvalidRequest
     if (feedUri && feedUri.startsWith('at://')) {
         // Bluesky's own feeds also get the account's interests and time zone, as in its app.
@@ -418,7 +438,7 @@ export const getTimeline = async (cursor?: string, feedUri?: string): Promise<{ 
 }
 
 export const getAuthorFeed = async (actor: string, filter: string = 'posts_no_replies', cursor?: string) => {
-    if (!agent.did || !actor) return { posts: [] };
+    if (!canRead() || !actor) return { posts: [] };
     // The Posts tab starts with the pinned post (Bluesky sends it first, marked with reasonPin).
     const res = await agent.getAuthorFeed({ actor, cursor: cursor || undefined, filter, limit: 20, includePins: filter === 'posts_no_replies' });
     const posts = res.data.feed.map((item) => {
@@ -444,11 +464,12 @@ export const getAuthorFeed = async (actor: string, filter: string = 'posts_no_re
 }
 
 export const getPostByUri = async (uri: string): Promise<Post | null> => {
-    if (!agent.did || !uri) return null;
+    if (!canRead() || !uri) return null;
     try {
         const res = await agent.getPosts({ uris: [uri] });
         if (res.data.posts.length > 0) {
-            return mapPostToLocal(res.data.posts[0]);
+            const post = mapPostToLocal(res.data.posts[0]);
+            return post.author.accountStatus ? null : post;
         }
         return null;
     } catch {
@@ -1055,7 +1076,7 @@ const rootInfoOf = (view: PostView & { threadgate?: { record?: { hiddenReplies?:
 });
 
 export const getPostComments = async (uri: string, sort?: ReplySort): Promise<{ comments: Comment[], parentChain: Comment[], root?: ThreadRootInfo }> => {
-    if (!agent.did || !uri) return { comments: [], parentChain: [] };
+    if (!canRead() || !uri) return { comments: [], parentChain: [] };
     try {
         const res = await agent.getPostThread({ uri, depth: 6, parentHeight: 5 });
         if (res.data.thread) {
@@ -1090,7 +1111,7 @@ export const getPostComments = async (uri: string, sort?: ReplySort): Promise<{ 
  *  author's chain: the first answer of theirs to each post (oldest first), never other people's replies.
  *  Null when the post is not part of such a thread. Throws on failure. */
 export const getSelfThread = async (uri: string): Promise<{ posts: Post[]; index: number } | null> => {
-    if (!agent.did || !uri) throw new Error('getSelfThread: no session yet');
+    if (!canRead() || !uri) throw new Error('getSelfThread: no session yet');
     const { data } = await agent.getPostThread({ uri, depth: 30, parentHeight: 30 });
     const node = data.thread as ThreadNode;
     if (!node?.post || node.post.uri !== uri) return null;
@@ -1117,7 +1138,7 @@ export const getSelfThread = async (uri: string): Promise<{ posts: Post[]; index
 /** Where a reply sits: the thread's root post and the replies from the first
  *  level down to it (uris, the reply itself last). Null if it can't be read. */
 export const getReplyContext = async (uri: string): Promise<{ root: Post; path: string[] } | null> => {
-    if (!agent.did || !uri) return null;
+    if (!canRead() || !uri) return null;
     const res = await agent.getPostThread({ uri, depth: 0, parentHeight: 1000 });
     let node = res.data.thread as ThreadNode;
     if (!node?.post) return null;
@@ -1197,7 +1218,7 @@ const popularFeedPages = async (cursor?: string, query?: string): Promise<{ feed
 };
 
 export const getPopularFeeds = async (cursor?: string): Promise<{ feeds: FeedCard[], cursor?: string }> => {
-    if (!agent.did) return { feeds: [], cursor: undefined };
+    if (!canRead()) return { feeds: [], cursor: undefined };
     try {
         return await popularFeedPages(cursor);
     } catch {
@@ -1245,7 +1266,7 @@ export const getListPage = async (uri: string, cursor?: string) => {
     const l = data.list;
     return {
         list: { name: l.name, description: l.description || '', count: (!cursor && !data.cursor ? data.items.length : l.listItemCount), avatar: l.avatar, creatorHandle: l.creator?.handle, purpose: l.purpose },
-        members: data.items.map((i) => mapProfileToUser(i.subject)),
+        members: mapPeople(data.items.map((i) => i.subject)),
         cursor: data.cursor,
     };
 };
@@ -1297,7 +1318,7 @@ export const getTopicFeeds = async (uris: string[], term: string, cursor?: strin
 };
 
 export const searchFeeds = async (term: string, limit: number = 20, cursor?: string): Promise<{ items: FeedCard[], cursor?: string }> => {
-    if (!agent.did) return { items: [] };
+    if (!canRead()) return { items: [] };
     try {
         const res = await agent.app.bsky.unspecced.getPopularFeedGenerators({ limit, cursor, query: term });
         const items = res.data.feeds.map((f) => ({ ...mapFeedGenerator(f), icon: 'Hash', type: 'Search Result' }));
@@ -1326,6 +1347,7 @@ export const searchTopFeeds = async (term: string): Promise<FeedCard[]> => {
  *  returning [] there was stored as "the user has no feeds", and they only
  *  came back after a few reloads. */
 export const getSavedFeeds = async () => {
+    if (isSignedOut()) return getSignedOutFeeds();
     if (!agent.did) throw new Error('getSavedFeeds: no session yet');
     const prefs = await agent.app.bsky.actor.getPreferences();
     const savedFeedsPref = prefs.data.preferences.find((p) => p.$type === 'app.bsky.actor.defs#savedFeedsPrefV2') as AppBskyActorDefs.SavedFeedsPrefV2 | undefined;
@@ -1337,33 +1359,43 @@ export const getSavedFeeds = async () => {
 
     if (feedUris.length === 0) return [];
 
-    const gens = await agent.app.bsky.feed.getFeedGenerators({ feeds: feedUris });
-    // In the order they are saved (the order Manage feeds stores), not the server's.
-    const at = (uri: string) => feedUris.indexOf(uri);
-    return [...gens.data.feeds].sort((a, b) => at(a.uri) - at(b.uri)).map((f) => {
-        const item = items.find((i) => i.value === f.uri);
-        return {
-            id: f.uri,
-            uri: f.uri,
-            name: f.displayName,
-            description: f.description,
-            avatar: f.avatar,
-            // The creator comes whole with the list: kept, so the feed's details drawer shows them at once.
-            creatorHandle: f.creator.handle,
-            creatorDid: f.creator.did,
-            creatorName: f.creator.displayName,
-            creatorTick: tickOf(f.creator),
-            creatorIsBot: isAutomated(f.creator?.did, f.creator),
-            creatorAvatar: f.creator.avatar,
-            viewerState: {
-                ...f.viewer,
-                isPinned: item?.pinned,
-                isSaved: true
-            },
-            likeCount: f.likeCount
-        };
-    });
+    return feedsInOrder(feedUris, (uri) => items.find((i) => i.value === uri)?.pinned);
 }
+
+/** The feeds of the pill without an account, in the owner's order (2027-01-02); the first one is always at its left. */
+const SIGNED_OUT_FEEDS = [
+    'at://did:plc:z72i7hdynmk6r22z27h6tvur/app.bsky.feed.generator/whats-hot', // Discover
+    'at://did:plc:tenurhgjptubkk5zf5qhi3og/app.bsky.feed.generator/catch-up',
+    'at://did:plc:z72i7hdynmk6r22z27h6tvur/app.bsky.feed.generator/hot-classic',
+    'at://did:plc:z72i7hdynmk6r22z27h6tvur/app.bsky.feed.generator/bsky-team',
+];
+const getSignedOutFeeds = () => feedsInOrder(SIGNED_OUT_FEEDS, () => true);
+
+/** These feeds with their details, in this order (not the server's). */
+const feedsInOrder = async (feedUris: string[], isPinned: (uri: string) => boolean | undefined) => {
+    const gens = await agent.app.bsky.feed.getFeedGenerators({ feeds: feedUris });
+    const at = (uri: string) => feedUris.indexOf(uri);
+    return [...gens.data.feeds].sort((a, b) => at(a.uri) - at(b.uri)).map((f) => ({
+        id: f.uri,
+        uri: f.uri,
+        name: f.displayName,
+        description: f.description,
+        avatar: f.avatar,
+        // The creator comes whole with the list: kept, so the feed's details drawer shows them at once.
+        creatorHandle: f.creator.handle,
+        creatorDid: f.creator.did,
+        creatorName: f.creator.displayName,
+        creatorTick: tickOf(f.creator),
+        creatorIsBot: isAutomated(f.creator?.did, f.creator),
+        creatorAvatar: f.creator.avatar,
+        viewerState: {
+            ...f.viewer,
+            isPinned: isPinned(f.uri),
+            isSaved: true
+        },
+        likeCount: f.likeCount
+    }));
+};
 
 export const toggleSaveFeed = async (feedUri: string) => {
     if (!agent.did) return false;
@@ -1433,10 +1465,10 @@ export const saveFeedLayout = async (feeds: { uri: string; pinned: boolean }[], 
 // -- SEARCH --
 
 export const searchUsers = async (term: string, limit: number = 20, cursor?: string): Promise<{ items: User[], cursor?: string }> => {
-    if (!agent.did) return { items: [] };
+    if (!canRead()) return { items: [] };
     try {
         const res = await agent.searchActors({ term, limit, cursor });
-        return { items: res.data.actors.map(mapProfileToUser), cursor: res.data.cursor };
+        return { items: mapPeople(res.data.actors), cursor: res.data.cursor };
     } catch { return { items: [] }; }
 }
 
@@ -1450,10 +1482,10 @@ export const searchPosts = async (term: string, limit: number = 20, cursor?: str
 
 /** People whose name or handle starts like `term`, while typing in the search (Bluesky's typeahead). */
 export const searchUsersTypeahead = async (term: string, limit: number = 5): Promise<User[]> => {
-    if (!agent.did || !term.trim()) return [];
+    if (!canRead() || !term.trim()) return [];
     try {
         const res = await agent.searchActorsTypeahead({ q: term, limit });
-        return res.data.actors.map(mapProfileToUser);
+        return mapPeople(res.data.actors);
     } catch { return []; }
 };
 
@@ -1624,7 +1656,7 @@ export const markNotificationsSeen = async () => {
 // -- LISTS & GRAPHS --
 
 export const getActorFeeds = async (actor: string) => {
-    if (!agent.did || !actor) return [];
+    if (!canRead() || !actor) return [];
     try {
         const res = await agent.app.bsky.feed.getActorFeeds({ actor });
         return res.data.feeds.map((f) => ({
@@ -1647,7 +1679,7 @@ export const getActorFeeds = async (actor: string) => {
 /** A profile's Lists tab: curated and moderation lists only, like Bluesky (a starter pack's own
  *  list shows under Starter packs). Throws on failure, so the tab can offer "Try again". */
 export const getActorLists = async (actor: string) => {
-    if (!agent.did || !actor) throw new Error('getActorLists: no session yet');
+    if (!canRead() || !actor) throw new Error('getActorLists: no session yet');
     const res = await agent.app.bsky.graph.getLists({ actor, limit: 100, purposes: ['modlist', 'curatelist'] });
     return res.data.lists.map((l) => ({
         ...mapLibraryList(l),
@@ -1699,7 +1731,7 @@ export const followAccounts = async (dids: string[]): Promise<void> => {
 
 /** A profile's Starter packs tab (`app.bsky.graph.getActorStarterPacks`). Throws on failure. */
 export const getActorStarterPacks = async (actor: string): Promise<StarterPackInfo[]> => {
-    if (!agent.did || !actor) throw new Error('getActorStarterPacks: no session yet');
+    if (!canRead() || !actor) throw new Error('getActorStarterPacks: no session yet');
     const out: StarterPackInfo[] = [];
     let cursor: string | undefined;
     for (let page = 0; page < 5; page++) {
@@ -2173,10 +2205,10 @@ export const startConversation = async (did: string): Promise<Conversation> => {
 };
 
 export const getFollowers = async (actor: string, limit: number = 50, cursor?: string): Promise<{ users: User[], cursor?: string }> => {
-    if (!agent.did || !actor) return { users: [] };
+    if (!canRead() || !actor) return { users: [] };
     try {
         const res = await agent.getFollowers({ actor, limit, cursor: cursor || undefined });
-        const users = res.data.followers.map(mapProfileToUser);
+        const users = mapPeople(res.data.followers);
         return { users, cursor: res.data.cursor };
     } catch (e) {
         logger.error("Failed to fetch followers", e);
@@ -2208,7 +2240,7 @@ export type PostSocial =
     | { kind: 'liked' | 'followed'; people: User[]; count: number }
     | { kind: 'followers'; count: number; following: boolean; mine: boolean };
 export const getPostSocial = async (post: { uri: string; likesCount: number; author: { id: string } }): Promise<PostSocial> => {
-    if (!agent.did) throw new Error('getPostSocial: no session yet');
+    if (!canRead()) throw new Error('getPostSocial: no session yet');
     const [liked, profile] = await Promise.all([
         post.likesCount > 0 ? getLikedByFollows(post.uri, 1) : Promise.resolve([] as User[]),
         // The author's whole profile: also kept for their profile card (`recentProfile`).
@@ -2231,7 +2263,7 @@ export const getKnownFollowers = async (actor: string): Promise<User[]> => {
     let cursor: string | undefined;
     for (let page = 0; page < 5; page++) {
         const res = await agent.app.bsky.graph.getKnownFollowers({ actor, limit: 100, cursor });
-        users.push(...res.data.followers.map(mapProfileToUser));
+        users.push(...mapPeople(res.data.followers));
         cursor = res.data.cursor;
         if (!cursor) break;
     }
@@ -2239,10 +2271,10 @@ export const getKnownFollowers = async (actor: string): Promise<User[]> => {
 };
 
 export const getFollowing = async (actor: string, limit: number = 50, cursor?: string): Promise<{ users: User[], cursor?: string }> => {
-    if (!agent.did || !actor) return { users: [] };
+    if (!canRead() || !actor) return { users: [] };
     try {
         const res = await agent.getFollows({ actor, limit, cursor: cursor || undefined });
-        const users = res.data.follows.map(mapProfileToUser);
+        const users = mapPeople(res.data.follows);
         return { users, cursor: res.data.cursor };
     } catch (e) {
         logger.error("Failed to fetch following", e);

@@ -11,6 +11,8 @@ interface NavButtonProps {
   onDockSameTap: (index: number) => void;
   /** Red dot (Messages: unread messages), shown on the active icon too. */
   hasDot?: boolean;
+  /** No account: off, a tap asks to sign in. */
+  onOff?: () => void;
 }
 
 const NavButton: React.FC<NavButtonProps> = ({
@@ -20,11 +22,17 @@ const NavButton: React.FC<NavButtonProps> = ({
   onOpenCreate,
   onDockSameTap,
   hasDot = false,
+  onOff,
 }) => {
   const { setProfileSelectedPost, setViewingUser } = useStoreSetters();
-  const isActive = index === activeIndex;
+  const isActive = index === activeIndex && !onOff;
 
   const handleClick = () => {
+    if (onOff) {
+      onOff();
+      return;
+    }
+
     if (index === 'CREATE') {
       onOpenCreate();
       return;
@@ -42,6 +50,13 @@ const NavButton: React.FC<NavButtonProps> = ({
     onGoToPage(index, true);
   };
 
+  if (index === 'CREATE' && onOff) {
+    return (
+      <button onClick={handleClick} aria-label="New post" data-dock-off className="w-12 h-10 rounded-[14px] bg-white/[0.07] text-[#5b5b62] flex items-center justify-center transition-all active:scale-90">
+        <Icons.Plus size={22} strokeWidth={2.4} />
+      </button>
+    );
+  }
   if (index === 'CREATE') {
     return (
       <button
@@ -66,6 +81,7 @@ const NavButton: React.FC<NavButtonProps> = ({
       onClick={handleClick}
       data-dock-page={index}
       data-dock-current={isActive || undefined}
+      data-dock-off={onOff ? '' : undefined}
       className="relative flex flex-col items-center justify-center w-12 h-12 transition-all active:scale-90"
     >
       {isActive && (
@@ -75,7 +91,7 @@ const NavButton: React.FC<NavButtonProps> = ({
       <div className="relative">
         {isActive
           ? <SolidIcon />
-          : <OutlineIcon size={24} strokeWidth={1.75} className="text-zinc-500 hover:text-zinc-400" />}
+          : <OutlineIcon size={24} strokeWidth={1.75} className={onOff ? 'text-zinc-400 opacity-[.32]' : 'text-zinc-500 hover:text-zinc-400'} />}
       </div>
 
       {hasDot && (

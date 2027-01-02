@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Icons, type IconType } from '../../constants';
-import { searchUsersTypeahead } from '../../services/atp';
+import { isSignedOut, searchUsersTypeahead } from '../../services/atp';
 import type { Feed, User } from '../../types';
 import { avatarOr } from '../../utils/defaultAvatar';
 import { readLink } from '../../utils/address';
@@ -18,6 +18,8 @@ const PLACES: { id: string; label: string; icon: IconType; also?: string }[] = [
     { id: 'new', label: 'New post', icon: Icons.Plus, also: 'write compose create' }, { id: 'settings', label: 'Settings', icon: Icons.Settings, also: 'preferences options' },
     { id: 'accounts', label: 'Accounts', icon: Icons.Users, also: 'switch add account' }, { id: 'help', label: 'Keyboard shortcuts', icon: Icons.CircleHelp, also: 'keys help' },
 ];
+/** The ones there are without an account. */
+const PUBLIC = new Set(['home', 'explore', 'feeds', 'trends', 'people', 'search', 'settings', 'help']);
 const KEYS = new Map(SHORTCUTS.flatMap((g) => g.rows).map((s) => [s.id, s.keys.split(' ')]));
 const plain = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 /** Every word written starts one of its words. */
@@ -57,13 +59,13 @@ const GoAnywhere: React.FC<{
         const link = readLink(written);
         if (link) return [{ title: 'Link', rows: [{ key: 'link', icon: Icons.Link, title: link.rkey ? 'Open this post' : 'Open this profile', about: `@${link.actor}`, run: () => p.onAddress(link) }] as Row[] }];
         const feeds: Row[] = [
-            ...(matches('Following', words) ? [{ key: 'following', icon: Icons.Users, title: 'Following', about: 'Posts from people you follow', run: p.onFollowing }] : []),
+            ...(!isSignedOut() && matches('Following', words) ? [{ key: 'following', icon: Icons.Users, title: 'Following', about: 'Posts from people you follow', run: p.onFollowing }] : []),
             ...p.feeds.filter((f) => f.name && f.uri?.startsWith('at://') && matches(f.name, words)).map((f) => ({ key: f.uri, picture: f.avatar, square: true, icon: Icons.Hash, title: f.name!, about: f.description?.split('\n')[0] || (f.creatorHandle ? `@${f.creatorHandle.replace(/^@/, '')}` : ''), run: () => p.onFeed(f) })),
         ].slice(0, words.length ? 5 : 6);
         return [
-            { title: 'My feeds', rows: feeds },
+            { title: isSignedOut() ? 'Feeds' : 'My feeds', rows: feeds },
             { title: 'People', rows: people.map((u): Row => ({ key: u.id, picture: avatarOr(u.avatarUrl), title: u.displayName || u.handle, about: u.handle.replace(/^@/, ''), run: () => p.onPerson(u) })) },
-            { title: 'Go to', rows: PLACES.filter((x) => matches(`${x.label} ${x.also ?? ''}`, words)).map((x): Row => ({ key: x.id, icon: x.icon, title: x.label, keys: KEYS.get(x.id), run: () => p.onPlace(x.id) })) },
+            { title: 'Go to', rows: PLACES.filter((x) => (!isSignedOut() || PUBLIC.has(x.id)) && matches(`${x.label} ${x.also ?? ''}`, words)).map((x): Row => ({ key: x.id, icon: x.icon, title: x.label, keys: KEYS.get(x.id), run: () => p.onPlace(x.id) })) },
             { title: '', rows: written ? [{ key: 'search', icon: Icons.Search, title: `Search “${written}” in Bluesky`, run: () => p.onSearch(written) }] as Row[] : [] },
         ].filter((g) => g.rows.length);
     // eslint-disable-next-line react-hooks/exhaustive-deps

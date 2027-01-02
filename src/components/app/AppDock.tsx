@@ -1,9 +1,12 @@
 import React from 'react';
 import NavButton from './NavButton';
 import { useStoreSetters } from '../../store/useAppStore';
+import { askToSignIn } from '../../services/signIn';
 import type { SearchTabHandle } from '../search/SearchTab';
 
 interface AppDockProps {
+   /** No account: New post, Messages and Profile are off and ask to sign in. */
+   isGuest?: boolean;
    activeIndex: number | string;
    shouldHideBottomNav: boolean;
    /** Keep the dock's 56 px in the layout while hidden (full screen). Only the
@@ -19,6 +22,7 @@ interface AppDockProps {
 }
 
 const AppDock: React.FC<AppDockProps> = ({
+   isGuest,
    activeIndex,
    shouldHideBottomNav,
    keepSpace = true,
@@ -96,6 +100,7 @@ const AppDock: React.FC<AppDockProps> = ({
             <NavButton
                {...sharedNavProps}
                index={'CREATE'}
+               onOff={isGuest ? () => askToSignIn('post') : undefined}
                onGoToPage={(i) => onGoToPage(i, true)}
                onOpenCreate={() => {
                   setIsPaused(true);
@@ -105,12 +110,14 @@ const AppDock: React.FC<AppDockProps> = ({
             <NavButton
                {...sharedNavProps}
                index={2}
+               onOff={isGuest ? () => askToSignIn('message', { place: '/messages' }) : undefined}
                hasDot={hasUnreadChats}
                onOpenCreate={() => { }}
             />
             <NavButton
                {...sharedNavProps}
                index={3}
+               onOff={isGuest ? () => askToSignIn('profile') : undefined}
                onOpenCreate={() => { }}
             />
          </div>

@@ -1,4 +1,5 @@
 import { SheetGrip } from '../shared/SheetGrip';
+import { NeedsAccount } from '../shared/NeedsAccount';
 import { useInFront } from '../../hooks/useInFront';
 import React, { useEffect, useRef, useState } from 'react';
 import { openTranslation } from '../../utils/translate';
@@ -257,7 +258,7 @@ const ReplyMenu: React.FC<ReplyMenuProps> = ({ comment: commentProp, root, isHid
         <div className="flex flex-col gap-2.5">
             {preview}
             <div className="grid grid-cols-4 gap-1.5">
-                <QuickTile icon={Icons.Bookmark} label={saved ? 'Saved' : 'Save'} active={saved} onClick={handleSave} />
+                <NeedsAccount reason="save" inRow><QuickTile icon={Icons.Bookmark} label={saved ? 'Saved' : 'Save'} active={saved} onClick={handleSave} /></NeedsAccount>
                 <QuickTile icon={Icons.Languages} label="Translate" onClick={handleTranslate} />
                 <QuickTile icon={Icons.Clipboard} label="Copy text" onClick={handleCopy} />
                 <QuickTile icon={Icons.Share} label="Share" onClick={handleShare} />
@@ -281,16 +282,16 @@ const ReplyMenu: React.FC<ReplyMenuProps> = ({ comment: commentProp, root, isHid
                 </>
             ) : (
                 <>
-                    <Card>
+                    <NeedsAccount reason="moderate"><Card>
                         <Row icon={threadMuted ? Icons.Bell : Icons.BellOff} label={threadMuted ? 'Unmute conversation' : 'Mute conversation'} sub={threadMuted ? 'Get notifications from this thread again' : 'No notifications from this thread'} onClick={handleMuteThread} />
                         <Row icon={Icons.ListFilter} label="Mute words & tags" onClick={handleMuteWords} />
                         <Row icon={Icons.EyeOff} label="Hide reply for me" onClick={handleHideForMe} />
-                    </Card>
-                    <Card>
+                    </Card></NeedsAccount>
+                    <NeedsAccount reason="moderate"><Card>
                         <Row icon={Icons.VolumeX} ariaLabel={`Mute @${handle}`} label={<>Mute <span className={HANDLE}>@{handle}</span></>} onClick={handleMute} />
                         <Row icon={Icons.UserX} ariaLabel={`Block @${handle}`} label={<>Block <span className={HANDLE}>@{handle}</span></>} danger onClick={handleBlock} />
                         <Row icon={Icons.Flag} label="Report reply" danger onClick={handleReport} />
-                    </Card>
+                    </Card></NeedsAccount>
                 </>
             )}
         </div>

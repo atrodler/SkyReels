@@ -1,4 +1,5 @@
 import { SheetGrip } from '../shared/SheetGrip';
+import { NeedsAccount } from '../shared/NeedsAccount';
 import { isDesktop, useDesktop } from '../../utils/desktop';
 import React, { useState, useEffect, useRef } from 'react';
 import { openTranslation } from '../../utils/translate';
@@ -31,7 +32,7 @@ interface ContextMenuDrawerProps {
     onPostHidden?: (postId: string) => void;
     isSaved?: boolean;
     /** Resolves to whether saving / unsaving worked. */
-    onToggleSave?: () => Promise<boolean> | void;
+    onToggleSave?: () => void | Promise<boolean | null>;
     /** Opened from a thumbnail (its right-button menu, "More"): the post isn't playing, so no playback controls (owner 2026-12-31). */
     withoutPlayback?: boolean;
 }
@@ -358,6 +359,7 @@ const ContextMenuDrawer: React.FC<ContextMenuDrawerProps> = ({ isOpen, onClose, 
         if (!onToggleSave) return;
         const wasSaved = isSaved;
         const ok = await onToggleSave();
+        if (ok === null) return;
         if (ok === false) showToast(wasSaved ? 'Couldn\'t remove it from saved' : 'Couldn\'t save it', false);
         else showToast(wasSaved ? 'Removed from saved' : 'Saved to your library');
     };
@@ -500,10 +502,10 @@ const ContextMenuDrawer: React.FC<ContextMenuDrawerProps> = ({ isOpen, onClose, 
 
                     {/* Quick actions */}
                     <div className="grid grid-cols-4 gap-1.5">
-                        <QuickTile icon={Icons.Bookmark} label={isSaved ? 'Saved' : 'Save'} active={isSaved} onClick={handleToggleSaveAction} />
+                        <NeedsAccount reason="save" post={post} inRow><QuickTile icon={Icons.Bookmark} label={isSaved ? 'Saved' : 'Save'} active={isSaved} onClick={handleToggleSaveAction} /></NeedsAccount>
                         <QuickTile icon={Icons.Languages} label="Translate" onClick={handleTranslate} />
                         <QuickTile icon={Icons.Clipboard} label="Copy text" onClick={handleCopy} />
-                        <QuickTile icon={Icons.EyeOff} label="Hide" onClick={handleHide} />
+                        <NeedsAccount reason="moderate" post={post} inRow><QuickTile icon={Icons.EyeOff} label="Hide" onClick={handleHide} /></NeedsAccount>
                     </div>
 
                     {!withoutPlayback && <PlaybackControls kind={postKind} onFullScreen={handleFullScreen} />}
@@ -524,22 +526,22 @@ const ContextMenuDrawer: React.FC<ContextMenuDrawerProps> = ({ isOpen, onClose, 
                     ) : (
                         <>
                             {takesFeedback && (
-                                <div className="bg-white/5 rounded-xl flex border border-white/5 overflow-hidden" data-feed-feedback>
+                                <NeedsAccount reason="moderate" post={post}><div className="bg-white/5 rounded-xl flex border border-white/5 overflow-hidden" data-feed-feedback>
                                     <FeedbackButton icon={Icons.Smile} label="Show more like this" onClick={() => handleFeedback('more')} />
                                     <div className="w-[1px] bg-white/10 my-2"></div>
                                     <FeedbackButton icon={Icons.Frown} label="Show less like this" onClick={() => handleFeedback('less')} />
-                                </div>
+                                </div></NeedsAccount>
                             )}
                             {post && filesOf(post).length > 0 && <AiCheckRow key={post.id} post={post} isOpen={isOpen} onDone={onClose} />}
-                            <Rows items={[
+                            <NeedsAccount reason="moderate" post={post}><Rows items={[
                                 { id: 'muteThread', label: 'Mute this thread', icon: 'BellOff', kind: 'action', onSelect: handleMuteThreadAction },
                                 { id: 'muteWords', label: 'Mute words & tags', icon: 'Filter', kind: 'action', onSelect: handleMuteWords },
                                 { id: 'muteUser', label: `Mute @${post?.author.handle ?? ''}`, labelNode: <>Mute <span className={HANDLE_CLASS}>@{post?.author.handle}</span></>, icon: 'VolumeX', kind: 'action', onSelect: handleMuteUserAction },
-                            ]} />
-                            <Rows items={[
+                            ]} /></NeedsAccount>
+                            <NeedsAccount reason="moderate" post={post}><Rows items={[
                                 { id: 'block', label: `Block @${post?.author.handle ?? ''}`, labelNode: <>Block <span className={HANDLE_CLASS}>@{post?.author.handle}</span></>, icon: 'UserX', kind: 'action', danger: true, onSelect: handleBlockUserAction },
                                 { id: 'report', label: 'Report post', icon: 'AlertTriangle', kind: 'action', danger: true, onSelect: handleReportAction },
-                            ]} />
+                            ]} /></NeedsAccount>
                             {/* My repost: last of all (owner 2026-12-16). */}
                             {isMyRepost && <Rows items={[{ id: 'deleteRepost', label: 'Delete repost', icon: 'Trash2', kind: 'action', danger: true, onSelect: () => setConfirmDelete('repost') }]} />}
                         </>

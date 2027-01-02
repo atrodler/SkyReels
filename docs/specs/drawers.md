@@ -3,6 +3,7 @@
 The drawer contract (how every drawer looks, opens, closes and joins back history), how to add one, and every drawer except Settings and the composer.
 
 **Code:** `src/components/drawers/` (`ShareDrawer`, `ReportDrawer`, `LibraryDrawer`, `EmojiDrawer` + `emojiData`, `HashtagMenu`, `ViewsDrawer`, `AiDrawer`), `src/components/comments/` (`CommentDrawer`, `ReplyMenu`, `ReplyMedia`), `src/components/app/GlobalModals.tsx`, `src/hooks/useSheetDrag.ts`, `useExpandableSheet.ts`, `useOpeningSlide.ts`, `src/utils/lazyOnOpen.tsx`, `src/utils/share.ts`, `src/utils/qrCard.ts`, `src/utils/reportReasons.ts`, `src/utils/viewHistory.ts`.
+**Without an account** it changes: [`signed-out.md`](signed-out.md).
 **Final design (1.0):** `docs/design/drawers/` (`drawers.png`, `library.png`). **Design rounds:** `docs/history/design/share/`, `docs/history/design/comments/`, `docs/history/design/report/`, `docs/history/design/library/`.
 
 ## Drawer UI pattern

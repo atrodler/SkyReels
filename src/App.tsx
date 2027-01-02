@@ -44,6 +44,9 @@ const TileMenu = desktopPart(() => import('./components/desktop/TileMenu'));
 const MiniPlayer = desktopPart(() => import('./components/desktop/MiniPlayer'));
 const FullScreen = desktopPart(() => import('./components/desktop/FullScreen'));
 import LoginOverlay from './components/app/LoginOverlay';
+import { SignInDrawer } from './components/app/SignIn';
+import { closeSignIn, requireAccount, useSignInAsk, type SignInReason } from './services/signIn';
+import { rememberSignInPlace } from './utils/queryCache';
 import MainHeader from './components/app/MainHeader';
 import { useSomethingInFront } from './hooks/useInFront';
 import { useKeyboardFrame } from './hooks/useKeyboardFrame';
@@ -89,11 +92,19 @@ import { Cloud } from './components/app/AppLogo';
  * its hook: the Home feed (useHomeFeed), back history (useAppBackHistory), Escape (useEscapeKey), sideways
  * swipes (usePageSwipes), dock taps (useDockSameTap), opening posts (usePostOpeners).
  */
+/** Places of the menus and the shortcuts that need an account: what they ask for, and where signing in goes. */
+const ACCOUNT_PLACES: Record<string, [SignInReason, string?]> = {
+    notifications: ['any', '/notifications'], profile: ['profile'], messages: ['message', '/messages'], new: ['post'], myfeeds: ['feeds', '/my-feeds'],
+    Saved: ['save', '/library/saved'], Likes: ['save', '/library/likes'], Lists: ['save', '/library/lists'], History: ['save', '/library/history'],
+};
+
 /** A page that isn't on screen is not styled, laid out or painted: nothing in it costs anything while another is used. */
 const RESTING_PAGE: React.CSSProperties = { contentVisibility: 'hidden' };
 
 const App: React.FC = () => {
-    const { isAuthChecking, isAuthenticated, currentUserProfile, accounts: initAccounts, switchAccount: initSwitchAccount, handleLoginSuccess, checkSession } = useAppInitialization();
+    const { isAuthChecking, isAuthenticated, isGuest, currentUserProfile, accounts: initAccounts, switchAccount: initSwitchAccount, handleLoginSuccess, checkSession } = useAppInitialization();
+    /** There is an app to see: with an account, or without one (docs/specs/signed-out.md). Neither: a stored account that couldn't be resumed. */
+    const isReady = isAuthenticated || isGuest;
 
     const [activeIndex, setActiveIndex] = useState(0);
     // Destination tab. Unlike activeIndex, it skips the tabs a scroll passes through.
@@ -180,7 +191,7 @@ const App: React.FC = () => {
     }, []);
 
     // The Home page's feed: its posts, loading more, refreshing, the post on screen, the saved feeds.
-    const homeFeed = useHomeFeed({ isAuthenticated, isAuthChecking, hideTextOnly: settings.hideTextOnly });
+    const homeFeed = useHomeFeed({ isAuthenticated: isReady, isAuthChecking, hideTextOnly: settings.hideTextOnly });
     const {
         activeFeedType, isStoriesOpen, setIsStoriesOpen, activeFeedUri, selectedFeedTitle, feeds, setFeeds, followingSort, setFollowingSort,
         doSwitchFeed, lastForYouUriRef, setActiveFeedItemIndex, feedContainerRef,
@@ -250,9 +261,9 @@ const App: React.FC = () => {
     };
 
     const handleOpenMenu = () => { setIsMenuOpen(true); setIsPaused(true); };
-    const handleOpenNotifications = () => { setIsNotificationsOpen(true); if (!desktop) setIsPaused(true); };
+    const handleOpenNotifications = () => { if (!requireAccount('any', { place: '/notifications' })) return; setIsNotificationsOpen(true); if (!desktop) setIsPaused(true); };
     const handleOpenSettings = () => { setIsSettingsOpen(true); setIsMenuOpen(false); };
-    const handleManageFeeds = () => { setIsManageFeedsOpen(true); setIsMenuOpen(false); setShowForYouMenu(false); };
+    const handleManageFeeds = () => { if (!requireAccount('feeds', { place: '/my-feeds' })) return; setIsManageFeedsOpen(true); setIsMenuOpen(false); setShowForYouMenu(false); };
     const handleOpenSearch = () => { setShouldFocusSearch(true); scrollToPage(TAB.SEARCH, true); setIsMenuOpen(false); };
     // Whatever the card was opened from (notifications panel, comments, a post
     // open on the Profile page) makes way for the profile; back brings it all back.
@@ -262,6 +273,7 @@ const App: React.FC = () => {
      *  back reopens them as they were. The composer stays (it holds a draft), and so does what is a column beside
      *  the page on a big screen (owner 2026-12-27: only another column closes it). */
     const closeOverlays = () => {
+        closeSignIn();
         setViewingUser(null); setIsMenuOpen(false);
         if (!staysBeside('notifications')) setIsNotificationsOpen(false);
         if (!staysBeside('comments')) setCommentDrawerOpen(false);
@@ -281,6 +293,7 @@ const App: React.FC = () => {
     /** A profile's Message button: their chat on Messages, or a notice (and we stay on the profile) when
      *  they don't take messages from me. If Bluesky can't tell, Messages tries and says why it couldn't. */
     const handleMessageUser = async (user: User) => {
+        if (!requireAccount('message', { place: profileAddress(user) })) return;
         const open = await canMessage(user.id).catch(() => true);
         if (!open) { notify(`@${user.handle} doesn't accept messages`, 'CircleAlert'); return; }
         closeOverlays(); setPendingChatUser(user); pageColumns.show('messages');
@@ -293,13 +306,13 @@ const App: React.FC = () => {
     const handleTagClick = useCallback((tag: string) => { closeOverlays(); setExternalSearchQuery(tag); setShouldFocusSearch(true); pageColumnsRef.current.show('discover'); }, []);
     const handleHashtagClick = useCallback((tag: string, author?: User) => { setHashtagTarget({ tag: tag.replace(/^#/, ''), author }); }, []);
     const handleSearchPosts = (query: string) => { setExternalSearchPosts(true); handleTagClick(query); };
-    const handlePostWithText = (text: string) => { closeOverlays(); setComposerText(text); setCreateModalOpen(true); setIsPaused(true); };
-    const handleQuoteClick = useCallback((post: Post) => { setQuotePost(post); setCreateModalOpen(true); setIsPaused(true); }, []);
+    const handlePostWithText = (text: string) => { if (!requireAccount('post')) return; closeOverlays(); setComposerText(text); setCreateModalOpen(true); setIsPaused(true); };
+    const handleQuoteClick = useCallback((post: Post) => { if (!requireAccount('repost', { post })) return; setQuotePost(post); setCreateModalOpen(true); setIsPaused(true); }, []);
     const handleOpenContextMenu = (post: Post, fromTile = false) => { drawerTriggerRef.current = document.activeElement as HTMLElement; setSelectedPost(post); setPostMenuFromTile(fromTile); setContextMenuOpen(true); setIsPaused(true); };
     const handleOpenIdentityDetails = (user: User) => { drawerTriggerRef.current = document.activeElement as HTMLElement; setIdentityUser(user); setIsIdentityDetailsOpen(true); setIsPaused(true); };
 
     const [libraryOpenId, setLibraryOpenId] = useState(0);
-    const handleLibrarySelect = (tabName: string) => { setLibraryInitialTab(tabName); setLibraryOpenId(n => n + 1); setIsLibraryDrawerOpen(true); };
+    const handleLibrarySelect = (tabName: string) => { if (!requireAccount('save', { place: `/library/${tabName.toLowerCase()}` })) return; setLibraryInitialTab(tabName); setLibraryOpenId(n => n + 1); setIsLibraryDrawerOpen(true); };
     /** A post from the Library opens on the Profile page's viewer; back returns to the Library as it was. */
     const handleOpenLibraryPost = (post: Post, list?: PostList) => {
         const beside = frame.side.library && isLibraryDrawerOpen;
@@ -307,6 +320,8 @@ const App: React.FC = () => {
         // As a column (big screens) it stays beside the post.
         if (beside) setIsLibraryDrawerOpen(true);
         setOpenedList(list ?? null);
+        // Without an account there is no profile of mine behind it: its author's.
+        if (isGuest && !profileUser) { setProfileUser(post.author); setPreviousTabIndex(activeIndex); }
         setProfileSelectedPost(post); playOpenedPost(); scrollToPage(3, true);
     };
     /** The side menu's sections of Discover. A search, or a post open there, makes way (owner 2027-01-01). */
@@ -365,7 +380,7 @@ const App: React.FC = () => {
     const tileMenu = useTileMenu();
     useBackOverlay('tile-menu', !!tileMenu, (open) => { if (!open) setTileMenu(null); }, { transient: true });
     useAppBackHistory({
-        isAuthenticated, settledTab, scrollToPage, homeFeed, searchActiveTab, setSearchActiveTab,
+        isAuthenticated: isReady, settledTab, scrollToPage, homeFeed, searchActiveTab, setSearchActiveTab,
         isAddingAccount, setIsAddingAccount, showForYouMenu, setShowForYouMenu,
         showFollowingSortMenu, setShowFollowingSortMenu,
         libraryInitialTab, setLibraryInitialTab, follows, selectedFeedInfo, setSelectedFeedInfo,
@@ -375,7 +390,7 @@ const App: React.FC = () => {
     // ── Horizontal swipes: only between the tabs of the page on screen ──
     // Only once the pager is on screen (not while "Loading..." shows).
     usePageSwipes({
-        mainScrollRef, enabled: !desktop && !isAuthChecking && isAuthenticated && !isFullScreenHeld && !isFocusLocked && !isMenuOpen && !isNotificationsOpen,
+        mainScrollRef, enabled: !desktop && !isAuthChecking && isReady && !isFullScreenHeld && !isFocusLocked && !isMenuOpen && !isNotificationsOpen,
         activeIndex, isChatOpen, sideMenuPanelRef, notifMenuPanelRef, onOpenMenu: handleOpenMenu, onOpenNotifications: handleOpenNotifications,
         searchTabRef, messagesSwipeRef, profileSwipeRef,
     });
@@ -417,7 +432,8 @@ const App: React.FC = () => {
     };
 
     // Drawers other than the side menu / notifications panel (see MainHeader).
-    const isOtherDrawerOpen = !!viewingUser || !!selectedFeedInfo || !!selectedListInfo || (isCreateModalOpen && !frame.side.composer) || (isCommentDrawerOpen && !desktop) || isShareDrawerOpen || isContextMenuOpen || isEditProfileOpen || isIdentityDetailsOpen || isLinksDrawerOpen || (isManageFeedsOpen && !frame.side.myfeeds) || (isSettingsOpen && !frame.side.settings) || (isLibraryDrawerOpen && !frame.side.library) || isExploreTopicsOpen || isNotifDetailsOpen || isProfileMenuOpen || follows.isOpen || !!reportTarget || !!membershipTarget || !!hashtagTarget || !!viewsPost || !!aiAnswer || isAccountsOpen || isShortcutsOpen || isGoOpen;
+    const isSignInOpen = !!useSignInAsk();
+    const isOtherDrawerOpen = isSignInOpen || (isGuest && isAddingAccount) || !!viewingUser || !!selectedFeedInfo || !!selectedListInfo || (isCreateModalOpen && !frame.side.composer) || (isCommentDrawerOpen && !desktop) || isShareDrawerOpen || isContextMenuOpen || isEditProfileOpen || isIdentityDetailsOpen || isLinksDrawerOpen || (isManageFeedsOpen && !frame.side.myfeeds) || (isSettingsOpen && !frame.side.settings) || (isLibraryDrawerOpen && !frame.side.library) || isExploreTopicsOpen || isNotifDetailsOpen || isProfileMenuOpen || follows.isOpen || !!reportTarget || !!membershipTarget || !!hashtagTarget || !!viewsPost || !!aiAnswer || isAccountsOpen || isShortcutsOpen || isGoOpen;
     // The Feeds tab's topic grid (isFeedsTopicsOpen) is not in this list: it is part of the page, so the menu
     // and bell stay sharp over it (owner 2026-12-08).
     // An open chat is a screen of the Messages tab, not a drawer: the top buttons stay normal.
@@ -463,6 +479,8 @@ const App: React.FC = () => {
     /** A row of the big screens' menu: what the side menu, the dock and the bell do on a phone. `canClose`: its open column closes. */
     const handleSidebarSelect = (id: string, canClose = true) => {
         frame.foldMenu();
+        const needs = ACCOUNT_PLACES[id];
+        if (needs && !requireAccount(needs[0], { place: needs[1] })) return;
         leaveFullScreen();
         if (id === 'notifications') { if (isNotificationsOpen) setIsNotificationsOpen(false); else handleOpenNotifications(); return; }
         if (id === 'new') { if (!frame.side.composer) setIsPaused(true); setCreateModalOpen(true); return; }
@@ -492,9 +510,9 @@ const App: React.FC = () => {
         searchTabRef.current?.leaveSearch();
         setSearchActiveTab(tab);
     };
-    usePromptKeys(desktop && !!isAuthenticated && !isAddingAccount);
+    usePromptKeys(desktop && !!isReady && !isAddingAccount);
     /** What a keyboard shortcut does (components/desktop/shortcuts.ts); a row of the menu has its own id. */
-    useDesktopKeys(desktop && !!isAuthenticated && !isAddingAccount && !isAnyDrawerOpen, (id) => {
+    useDesktopKeys(desktop && !!isReady && !isAddingAccount && !isAnyDrawerOpen, (id) => {
         const at = getPostOnScreen();
         if (id === 'sound') { frame.toggleSound(); return; }
         // Stories has no post to fill the window with.
@@ -508,17 +526,17 @@ const App: React.FC = () => {
         else if (id === 'post:share') at?.share();
         else if (id === 'post:menu') at?.menu();
         else if (id === 'post:save') {
-            if (!at) return;
+            if (!at || !requireAccount('save', { post: at.post })) return;
             const wasSaved = isPostSaved(at.post);
             handleToggleBookmark(at.post).then((ok) => notify(ok ? (wasSaved ? 'Removed from saved' : 'Saved to your library') : wasSaved ? 'Couldn\'t remove it from saved' : 'Couldn\'t save it', ok ? 'Bookmark' : 'CircleAlert'));
         }
         else if (id === 'post:author') { if (at) handleUserClick(at.post.author); }
-        else if (id === 'accounts') setIsAccountsOpen(true);
+        else if (id === 'accounts') { if (requireAccount('any')) setIsAccountsOpen(true); }
         else if (id === 'menu') frame.setCompact(!frame.compact);
         else if (id === 'help') setIsShortcutsOpen(true);
         else handleSidebarSelect(id);
     });
-    const isAppReady = !!isAuthenticated && !isAuthChecking && !isAddingAccount;
+    const isAppReady = !!isReady && !isAuthChecking && !isAddingAccount;
     const isGoAllowed = isGoOpen || !isAnyDrawerOpen;
     /** Ctrl + K anywhere, also while writing, but not over a drawer that darkens the page. A file dropped where it can't be attached doesn't leave the app for it. */
     useEffect(() => {
@@ -543,7 +561,7 @@ const App: React.FC = () => {
     const openLink = async ({ actor, rkey }: { actor: string; rkey?: string }) => {
         const user = await getProfile(actor).catch(() => null);
         if (!user) { notify('Couldn\'t open that account', 'CircleAlert'); return; }
-        if (rkey) {
+        if (rkey && !user.accountStatus) {
             const post = await getPostByUri(`at://${user.id}/app.bsky.feed.post/${rkey}`).catch(() => null);
             if (post) handleOpenLibraryPost(post); else notify('Couldn\'t open that post', 'CircleAlert');
         } else if (user.id === signedInUser().id) {
@@ -563,11 +581,11 @@ const App: React.FC = () => {
                 if (feed) handleOpenFeedFromSearch(feed); else notify('Couldn\'t open that feed', 'CircleAlert');
                 return;
             }
-            case 'following': doSwitchFeed('FOLLOWING', null); scrollToPage(TAB.HOME, true); return;
-            case 'stories': setIsStoriesOpen(true); scrollToPage(TAB.HOME, true); return;
+            case 'following': if (!requireAccount('feeds', { place: '/following' })) return; doSwitchFeed('FOLLOWING', null); scrollToPage(TAB.HOME, true); return;
+            case 'stories': if (isGuest) return; setIsStoriesOpen(true); scrollToPage(TAB.HOME, true); return;
             case 'discover': setSearchActiveTab(place.tab); pageColumns.show('discover'); return;
             case 'search': if (place.query) handleTagClick(place.query); else { setShouldFocusSearch(true); pageColumns.show('discover'); } return;
-            case 'messages': pageColumns.show('messages'); return;
+            case 'messages': if (!requireAccount('message', { place: '/messages' })) return; pageColumns.show('messages'); return;
             case 'notifications': handleOpenNotifications(); return;
             case 'my-feeds': handleManageFeeds(); return;
             case 'library': handleLibrarySelect(place.tab); return;
@@ -603,7 +621,7 @@ const App: React.FC = () => {
             };
         },
     });
-    const mini = useMiniVideo(desktop && !!isAuthenticated && !isAddingAccount, settledTab, isUserPaused);
+    const mini = useMiniVideo(desktop && !!isReady && !isAddingAccount, settledTab, isUserPaused);
     // What the pages and the notifications panel are given: always the same functions, so they are not drawn again each
     // time the feed changes post (App draws then).
     const give = useStableActions({
@@ -611,7 +629,7 @@ const App: React.FC = () => {
         externalSearchDone: () => { setExternalSearchQuery(''); setExternalSearchPosts(false); },
         openFeedFromSearch: handleOpenFeedFromSearch,
         chatStarted: () => setPendingChatUser(null),
-        leaveProfile: () => { if (pageColumns.isColumn('profile')) { pageColumns.profileBack(); return; } setProfileUser(null); if (previousTabIndex !== null) { scrollToPage(previousTabIndex, true); setPreviousTabIndex(null); } },
+        leaveProfile: () => { if (pageColumns.isColumn('profile')) { pageColumns.profileBack(); return; } setProfileUser(null); if (previousTabIndex !== null) { scrollToPage(previousTabIndex, true); setPreviousTabIndex(null); } else if (isGuest) scrollToPage(TAB.HOME, true); },
         editProfile: () => setIsEditProfileOpen(true),
         openReply: openProfileReply,
         /** A post of the profile's own list: from its column, the page comes to the front with it. */
@@ -649,13 +667,13 @@ const App: React.FC = () => {
     // Their code comes at once all the same: were the connection lost meanwhile, they would be missing.
     useEffect(() => { Object.values(pageCode).forEach((load) => load().catch(() => { /* asked again when the page is made */ })); }, []);
     useEffect(() => (desktop ? preloadDesktopParts() : undefined), [desktop]);
-    const laterPages = useLaterPages(!isAuthChecking && (!isAuthenticated || homeFeed.currentFeedPosts.length > 0),
+    const laterPages = useLaterPages(!isAuthChecking && (!isReady || homeFeed.currentFeedPosts.length > 0),
         activeIndex !== TAB.HOME || (['discover', 'messages', 'profile'] as const).some((id) => pageColumns.isColumn(id)));
     if (isAuthChecking) return <div className="flex h-screen w-full bg-black items-center justify-center text-white">Loading...</div>;
     const isGlobalFocused = isFullScreenHeld || isFocusLocked;
     // Adding an account: only the login and an X where the bell is (owner 2026-12-09).
-    const shouldHideBottomNav = isGlobalFocused || !isAuthenticated || isAddingAccount;
-    const shouldHideTopHeader = isGlobalFocused || isAddingAccount;
+    const shouldHideBottomNav = isGlobalFocused || !isReady || isAddingAccount;
+    const shouldHideTopHeader = isGlobalFocused || (isAddingAccount && !isGuest);
     const shouldHideMainHeader = isGlobalFocused;
     const headerDockTransition = 'all 450ms cubic-bezier(0.32, 0.72, 0, 1)';
 
@@ -713,13 +731,13 @@ const App: React.FC = () => {
         <AppContextProvider actions={appActions} data={appData}>
         <HashRouter>
             <div data-sound={isGlobalMuted ? "off" : "on"} data-full={frame.full || undefined} data-bare={isGlobalFocused || undefined} data-drawer-open={isAnyDrawerOpen || undefined} data-quote-open={!!viewingQuotedPost || undefined} style={{ ...keyboardFrame, ...frame.vars }} className={`flex flex-col h-[100dvh] w-full dark:bg-black bg-white font-sans text-white overflow-hidden ${desktop ? '' : 'md:max-w-md'} mx-auto relative shadow-none border-none`}>
-                {!isAuthenticated && <LoginOverlay onLoginSuccess={handleLoginSuccess} />}
+                {!isReady && <LoginOverlay onLoginSuccess={handleLoginSuccess} />}
 
-                {desktop && isAuthenticated && !isAddingAccount && (
+                {desktop && isReady && !isAddingAccount && (
                     <Suspense fallback={null}>
                         <DesktopFrame
                             firstLight={activeIndex === TAB.HOME ? undefined : homeFeed.currentFeedPosts.map((p) => p.thumbUrl || p.imageUrl).find(Boolean)}
-                            compact={frame.compact} isOver={frame.isMenuOver} onCompactChange={frame.setCompact} user={currentUserProfile}
+                            isGuest={isGuest} compact={frame.compact} isOver={frame.isMenuOver} onCompactChange={frame.setCompact} user={currentUserProfile}
                             openRows={[isNotificationsOpen && 'notifications', pageColumns.isColumn('messages') && 'messages', pageColumns.isColumn('profile') && !profileUser && 'profile', pageColumns.isColumn('discover') && searchActiveTab.toLowerCase()].filter((r) => r !== false)}
                             onMove={frame.beside ? handleSidebarMove : undefined}
                             place={pageIdOf(activeIndex) && pageColumns.isColumn(pageIdOf(activeIndex)!) ? '' : activeIndex === TAB.HOME ? 'home' : activeIndex === TAB.ACTIVITY ? 'messages' : activeIndex === TAB.PROFILE ? (profileUser ? '' : 'profile') : searchActiveTab.toLowerCase() as 'explore' | 'feeds' | 'trends' | 'people'}
@@ -748,7 +766,7 @@ const App: React.FC = () => {
                     <MiniPlayer key={mini.video.post.uri} video={mini.video} isMuted={isGlobalMuted} onToggleMute={frame.toggleSound} waits={keepsPaused} lifted={activeIndex === TAB.ACTIVITY} onClose={mini.close}
                         onBack={() => { const { post, from } = mini.video!; if (from === TAB.HOME) switchToPage(TAB.HOME, true); else handleOpenLibraryPost(post); }} />
                 </Suspense>}
-                {desktop && isAddingAccount && <Suspense fallback={null}><AddAccountScreen onLoginSuccess={() => { if (!handleLoginSuccess()) setIsAddingAccount(false); }} onClose={() => setIsAddingAccount(false)} /></Suspense>}
+                {(desktop || isGuest) && isAddingAccount && <Suspense fallback={null}><AddAccountScreen onLoginSuccess={() => { if (!handleLoginSuccess()) setIsAddingAccount(false); }} onClose={() => { rememberSignInPlace(null); setIsAddingAccount(false); }} /></Suspense>}
                 {frame.full && <Suspense fallback={null}><FullScreen onLeave={leaveFullScreen} /></Suspense>}
                 {isGlobalFocused && !desktop && (
                     <div className="absolute top-[calc(16px+var(--sat))] left-4 z-[500] animate-fade-in pointer-events-auto">
@@ -759,8 +777,9 @@ const App: React.FC = () => {
                 )}
 
                 {/* No z-index here: MainHeader places its own layers (z-[68] bar, z-[9999] close button). */}
-                {(!desktop || !isAuthenticated) && <div className="relative">
+                {(!desktop || !isReady) && <div className="relative">
                     <MainHeader
+                        isGuest={isGuest}
                         isMenuOpen={isMenuOpen}
                         isNotificationsOpen={isNotificationsOpen}
                         onOpenMenu={handleOpenMenu}
@@ -769,13 +788,13 @@ const App: React.FC = () => {
                         headerDockTransition={headerDockTransition}
                         isAnyDrawerOpen={isAnyDrawerOpen}
                         isOtherDrawerOpen={isOtherDrawerOpen}
-                        isAuthenticated={isAuthenticated}
-                        onCancelAddAccount={isAddingAccount ? () => setIsAddingAccount(false) : undefined}
+                        isAuthenticated={isReady}
+                        onCancelAddAccount={isAddingAccount && !isGuest ? () => setIsAddingAccount(false) : undefined}
                     />
                 </div>}
 
                 {/* Back button for quoted post viewer — z-[65] sits below menu panels (z-[70]) but above feed */}
-                {!!viewingQuotedPost && isAuthenticated && !shouldHideMainHeader && (
+                {!!viewingQuotedPost && isReady && !shouldHideMainHeader && (
                     <div className="absolute top-0 left-0 desk:left-[var(--stage-left)] desk-col right-0 z-[65] h-[calc(52px+var(--sat))] px-3 flex items-start pt-[calc(7px+var(--sat))] desk:pt-6 pointer-events-none">
                         <div className="flex items-center gap-2 ml-[48px] desk:ml-0 pointer-events-auto">
                             <button
@@ -802,9 +821,10 @@ const App: React.FC = () => {
                     onManageFeeds={handleManageFeeds}
                     onOpenSearch={handleOpenSearch}
                     currentUser={currentUserProfile}
+                    isGuest={isGuest}
                 />
                 </Suspense>}
-                <Suspense fallback={null}><NotificationsMenu
+                {!isGuest && <Suspense fallback={null}><NotificationsMenu
                     ref={notifMenuPanelRef}
                     isOpen={isNotificationsOpen}
                     onClose={give.closeNotifications}
@@ -813,7 +833,7 @@ const App: React.FC = () => {
                     onOpenPost={give.openNotifiedPost}
                     onNotificationClick={give.openNotification}
                 />
-                </Suspense>
+                </Suspense>}
 
                 <div className="flex-1 flex flex-col min-h-0 bg-black desk:bg-transparent desk-col" ref={frame.contentRef} style={frame.contentStyle}>
                     <div className="flex-1 min-h-0 rounded-b-[32px] desk:rounded-none overflow-hidden bg-black desk:bg-transparent relative z-10 transition-all duration-300">
@@ -828,9 +848,9 @@ const App: React.FC = () => {
                             <div inert={offScreen(TAB.HOME)} style={offScreen(TAB.HOME) ? RESTING_PAGE : undefined} className="min-w-full h-full snap-start snap-stop-always relative bg-black desk:bg-transparent z-10">
                                 <div className="post-view w-full h-full relative">
                                     <div
-                                        className={`absolute top-0 left-0 right-0 bottom-0 z-[200] transition-opacity duration-500 ${(!isAuthenticated || (isAddingAccount && !desktop)) ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'}`}
+                                        className={`absolute top-0 left-0 right-0 bottom-0 z-[200] transition-opacity duration-500 ${(!isReady || (isAddingAccount && !desktop && !isGuest)) ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'}`}
                                     >
-                                        {(!isAuthenticated || (isAddingAccount && !desktop)) && (
+                                        {(!isReady || (isAddingAccount && !desktop && !isGuest)) && (
                                             <LoginOverlay 
                                                 onLoginSuccess={() => {
                                                     // Reloading for the new account: leave the login screen as it is.
@@ -847,6 +867,7 @@ const App: React.FC = () => {
                                         <div className="absolute top-0 left-0 right-0 h-[calc(52px+var(--sat))] desk:hidden bg-gradient-to-b from-black/40 to-transparent pointer-events-none z-0" />
                                         <div className="flex justify-center items-center h-[calc(52px+var(--sat))] pt-[var(--sat)] px-16 relative z-20">
                                             <HomeFeedSelector
+                                                isGuest={isGuest}
                                                 activeFeedType={isStoriesOpen ? 'STORIES' : activeFeedType} onOpenStories={() => setIsStoriesOpen(true)} activeFeedUri={activeFeedUri}
                                                 selectedFeedTitle={selectedFeedTitle} feeds={feeds} areFeedsLoaded={homeFeed.areFeedsLoaded} followingSort={followingSort} onFollowingSortChange={setFollowingSort}
                                                 onSelectFeed={doSwitchFeed} lastForYouUriRef={lastForYouUriRef}
@@ -865,14 +886,14 @@ const App: React.FC = () => {
                             <div inert={isResting(TAB.SEARCH, 'discover')} style={isResting(TAB.SEARCH, 'discover') ? RESTING_PAGE : undefined} className="min-w-full h-full snap-start snap-stop-always overflow-hidden z-20 desk-page desk:relative">
                                 <PagePlace {...place('discover', TAB.SEARCH)}>
                                 <Suspense fallback={<div className="w-full h-full bg-black desk:bg-transparent" />}>
-                                {laterPages >= 1 && <SearchTab ref={searchTabRef} isAuthenticated={isAuthenticated} isOnScreen={activeIndex === TAB.SEARCH || pageColumns.isColumn('discover')} isPageOnScreen={activeIndex === TAB.SEARCH} onPostOpen={give.openSearchPost} onPostOpenChange={pageColumns.setSearchPostOpen} onOpenAtSide={give.discoverToSide} activeTab={searchActiveTab} onTabChange={setSearchActiveTab} shouldFocusSearch={shouldFocusSearch} onSearchFocusHandled={give.searchFocused} externalSearchQuery={externalSearchQuery} externalSearchPosts={externalSearchPosts} onExternalSearchHandled={give.externalSearchDone} onFeedClick={give.openFeedFromSearch} savedFeeds={feeds} isDrawerOpen={isAnyDrawerOpen} />}
+                                {laterPages >= 1 && <SearchTab ref={searchTabRef} isAuthenticated={isReady} isOnScreen={activeIndex === TAB.SEARCH || pageColumns.isColumn('discover')} isPageOnScreen={activeIndex === TAB.SEARCH} onPostOpen={give.openSearchPost} onPostOpenChange={pageColumns.setSearchPostOpen} onOpenAtSide={give.discoverToSide} activeTab={searchActiveTab} onTabChange={setSearchActiveTab} shouldFocusSearch={shouldFocusSearch} onSearchFocusHandled={give.searchFocused} externalSearchQuery={externalSearchQuery} externalSearchPosts={externalSearchPosts} onExternalSearchHandled={give.externalSearchDone} onFeedClick={give.openFeedFromSearch} savedFeeds={feeds} isDrawerOpen={isAnyDrawerOpen} />}
                                 </Suspense>
                                 </PagePlace>
                             </div>
                             <div inert={isResting(TAB.ACTIVITY, 'messages')} style={isResting(TAB.ACTIVITY, 'messages') ? RESTING_PAGE : undefined} className="min-w-full h-full snap-start snap-stop-always overflow-hidden z-20 desk-page">
                                 <PagePlace {...place('messages', TAB.ACTIVITY)}>
                                 <Suspense fallback={<div className="w-full h-full bg-black desk:bg-transparent" />}>
-                                {laterPages >= 2 && <ActivityTab swipeRef={messagesSwipeRef} startChatWithUser={pendingChatUser} onChatStarted={give.chatStarted} onChatOpenChange={setIsChatOpen} onChatConvoChange={setActiveChatConvo} onUserClick={handleUserClick} isAuthenticated={isAuthenticated} activeConvoOverride={activeChatConvo} onOpenAtSide={give.messagesToSide} />}
+                                {laterPages >= 2 && !isGuest && <ActivityTab swipeRef={messagesSwipeRef} startChatWithUser={pendingChatUser} onChatStarted={give.chatStarted} onChatOpenChange={setIsChatOpen} onChatConvoChange={setActiveChatConvo} onUserClick={handleUserClick} isAuthenticated={isAuthenticated} activeConvoOverride={activeChatConvo} onOpenAtSide={give.messagesToSide} />}
                                 </Suspense>
                                 </PagePlace>
                             </div>
@@ -880,7 +901,7 @@ const App: React.FC = () => {
                             <div inert={isResting(TAB.PROFILE, 'profile')} style={isResting(TAB.PROFILE, 'profile') ? RESTING_PAGE : undefined} className="relative min-w-full h-full snap-start snap-stop-always overflow-hidden z-20 desk-page">
                                 <PagePlace {...place('profile', TAB.PROFILE)}>
                                 <Suspense fallback={<div className="w-full h-full bg-black desk:bg-transparent" />}>
-                                {laterPages >= 3 && <ProfileTab
+                                {laterPages >= 3 && (!isGuest || profileUser) && <ProfileTab
                                     swipeRef={profileSwipeRef}
                                     isOnScreen={activeIndex === TAB.PROFILE}
                                     user={profileUser || currentUserProfile}
@@ -902,9 +923,10 @@ const App: React.FC = () => {
                     </div>
 
                     {!desktop && <AppDock
+                        isGuest={isGuest}
                         activeIndex={activeIndex}
                         shouldHideBottomNav={shouldHideBottomNav}
-                        keepSpace={isAuthenticated}
+                        keepSpace={isReady}
                         headerDockTransition={headerDockTransition}
                         onGoToPage={switchToPage}
                         hasUnreadChats={hasUnreadChats}
@@ -919,14 +941,15 @@ const App: React.FC = () => {
                 <HashtagMenu />
                 <ViewsDrawer />
                 <AiDrawer />
-                <AccountsDrawer
+                <SignInDrawer onUseAppPassword={() => setIsAddingAccount(true)} />
+                {!isGuest && <AccountsDrawer
                     currentUser={currentUserProfile}
                     onAddAccount={() => { setIsAccountsOpen(false); setIsMenuOpen(false); setIsAddingAccount(true); if (!desktop) switchToPage(0, true); }}
                     onViewProfile={(user, isActive) => {
                         if (isActive) { closeOverlays(); if (pageColumns.goesBeside('profile')) pageColumns.showProfile(null); else switchToPage(TAB.PROFILE, true); }
                         else handleNavigateToProfile(user);
                     }}
-                />
+                />}
 
                 <Notices />
                 <GlobalModals />

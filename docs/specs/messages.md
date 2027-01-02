@@ -3,6 +3,7 @@
 The Messages page: the conversation list and its header, an open chat, the long-press menu on a message, requests and "New message".
 
 **Code:** `src/components/messages/` (`ActivityTab.tsx` the page, `ConversationList.tsx`, `ChatView.tsx`, `MessageMenu.tsx`, `NewMessageDrawer.tsx`, the group files under *Group chats*), `src/services/chat.ts`, the chat calls in `src/services/atp.ts`, `src/hooks/useKeyboardFrame.ts`.
+**Without an account** it changes: [`signed-out.md`](signed-out.md).
 **Final design (1.0):** `docs/design/messages/` (`messages.png`, `chat.png`). **Design rounds:** `docs/history/design/messages/` (`README.md`, `final.png`, header and badge mockups), `docs/history/design/chat-style/`, `docs/history/design/round-12-15/chat-glow.png`.
 
 ## The design (owner, confirmed 2026-12-05)

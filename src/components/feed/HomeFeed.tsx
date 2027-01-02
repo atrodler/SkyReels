@@ -1,3 +1,4 @@
+import { askToSignIn } from '../../services/signIn';
 import FeedItem from './FeedItem';
 import { RefreshIndicator } from '../shared/RefreshIndicator';
 import { Icons } from '../../constants';
@@ -19,7 +20,7 @@ export default function HomeFeed({ feed, isOnScreen, isCovered, onUserClick, onT
     onQuoteClick: (post: Post) => void;
 }) {
     const { setIsPaused, setIsUserPaused } = useStoreSetters();
-    const { activeFeedType, currentFeedPosts, activeFeedItemIndex, setActiveFeedItemIndex, isLoadingFeed, isFetchingMore, feedError, emptyBecause,
+    const { activeFeedType, currentFeedPosts, activeFeedItemIndex, setActiveFeedItemIndex, isLoadingFeed, isFetchingMore, feedError, isPersonalFeed, emptyBecause,
         fetchNextPage, initializeRealData, feedContainerRef, infiniteSentinelRef } = feed;
     const { pull, isRefreshing, pullContentStyle, pullTarget, pullHandlers } = feed.pullToRefresh;
     return (
@@ -45,7 +46,16 @@ export default function HomeFeed({ feed, isOnScreen, isCovered, onUserClick, onT
                 }}
             >
                 {isLoadingFeed ? <div className="w-full h-full flex items-center justify-center"><Icons.Loader2 className="animate-spin" /></div> :
-                    feedError && currentFeedPosts.length === 0 ? (
+                    isPersonalFeed && currentFeedPosts.length === 0 ? (
+                        <div data-feed-personal className="w-full h-full flex flex-col items-center justify-center bg-black desk:bg-transparent text-center px-8">
+                            <div className="w-16 h-16 rounded-full bg-white/5 flex items-center justify-center mb-5">
+                                <Icons.Lock size={26} className="text-zinc-400" />
+                            </div>
+                            <div className="text-white font-bold text-[15px]">This feed is made for each person</div>
+                            <div className="mt-1.5 mb-5 text-[13px] leading-snug text-zinc-500 max-w-[280px]">It needs to know who you are to choose its posts.</div>
+                            <button onClick={() => askToSignIn()} className="h-[38px] px-5 rounded-full bg-white text-black text-[13px] font-extrabold active:scale-95 transition-transform">Sign in</button>
+                        </div>
+                    ) : feedError && currentFeedPosts.length === 0 ? (
                         <div onClick={initializeRealData} className="w-full h-full flex flex-col items-center justify-center gap-4 cursor-pointer bg-black desk:bg-transparent active:scale-[0.98] transition-transform">
                             <div className="w-16 h-16 rounded-full bg-red-500/10 flex items-center justify-center mb-2">
                                 <Icons.WifiOff size={28} className="text-red-500" />

@@ -1,4 +1,5 @@
 import { SheetGrip } from '../shared/SheetGrip';
+import { NeedsAccount } from '../shared/NeedsAccount';
 import React, { useEffect, useState } from 'react';
 import { Icons, type IconType } from '../../constants';
 import { useStoreSetters, useUIState } from '../../store/useAppStore';
@@ -103,9 +104,9 @@ const HashtagMenu: React.FC = () => {
                             </Row>
                         )}
                     </Group>
-                    <Group><Row id="post" icon={Icons.SquarePen} onClick={() => postWithText(hashtag)}>Post with {name}</Row></Group>
+                    <NeedsAccount reason="post"><Group><Row id="post" icon={Icons.SquarePen} onClick={() => postWithText(hashtag)}>Post with {name}</Row></Group></NeedsAccount>
                     <Group><Row id="copy" icon={copied ? Icons.Check : Icons.Copy} onClick={copy}>{copied ? 'Copied' : <>Copy {name}</>}</Row></Group>
-                    <Group><Row id="mute" icon={isMuted ? Icons.Volume2 : Icons.VolumeX} onClick={toggleMute}>{isMuted ? 'Unmute' : 'Mute'} {name}</Row></Group>
+                    <NeedsAccount reason="moderate"><Group><Row id="mute" icon={isMuted ? Icons.Volume2 : Icons.VolumeX} onClick={toggleMute}>{isMuted ? 'Unmute' : 'Mute'} {name}</Row></Group></NeedsAccount>
                 </div>
             </div>
         </div>

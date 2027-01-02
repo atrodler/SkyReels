@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Icons, type IconType } from '../../constants';
 import { useLikeMutation, useUnlikeMutation } from '../../hooks/useQueries';
 import { notify } from '../../services/notices';
+import { requireAccount } from '../../services/signIn';
 import { useAppActions } from '../../store/appContext';
 import { useStoreSetters } from '../../store/useAppStore';
 import { openInNewTab } from '../../utils/address';
@@ -28,6 +29,7 @@ const TileMenu: React.FC<TileMenuAt> = ({ post, x, y }) => {
     const saved = isPostSaved(post);
 
     const toggleLike = async () => {
+        if (!requireAccount('like', { post })) return;
         const liked = !post.isLiked;
         try {
             const res = liked ? await like.mutateAsync({ uri: post.uri, cid: post.cid }) : post.likeUri ? await unlike.mutateAsync({ postUri: post.uri, likeUri: post.likeUri }) : undefined;
@@ -49,7 +51,7 @@ const TileMenu: React.FC<TileMenuAt> = ({ post, x, y }) => {
         { id: 'tab', icon: Icons.ExternalLink, label: 'Open in a new tab', run: () => openInNewTab(post) },
         { id: 'like', icon: Icons.Heart, label: post.isLiked ? 'Unlike' : 'Like', keys: 'L', on: post.isLiked, run: () => { void toggleLike(); } },
         { id: 'save', icon: Icons.Bookmark, label: saved ? 'Remove from saved' : 'Save', keys: 'B', on: saved, run: () => {
-            void toggleBookmark(post).then((ok) => notify(ok ? (saved ? 'Removed from saved' : 'Saved to your library') : saved ? 'Couldn\'t remove it from saved' : 'Couldn\'t save it', ok ? 'Bookmark' : 'CircleAlert'));
+            void toggleBookmark(post).then((ok) => ok !== null && notify(ok ? (saved ? 'Removed from saved' : 'Saved to your library') : saved ? 'Couldn\'t remove it from saved' : 'Couldn\'t save it', ok ? 'Bookmark' : 'CircleAlert'));
         } },
         { id: 'share', icon: Icons.Share, label: 'Share', keys: 'S', run: () => { setShareTarget({ type: 'POST', data: post }); setShareDrawerOpen(true); setIsPaused(true); } },
         { id: 'copy', icon: Icons.Link, label: 'Copy link', line: true, run: () => { navigator.clipboard.writeText(postLink(post)).then(() => notify('Link copied'), () => notify('Couldn\'t copy the link')); } },

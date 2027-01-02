@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { mockBluesky, type MockState } from './mockBluesky';
+import { openSignIn, mockBluesky, type MockState } from './mockBluesky';
 
 // Settings → the account itself (owner 2026-12-19, docs/specs/settings.md "The account"): handle, email, password,
 // app passwords, deactivate, delete, hide from algorithmic feeds, chat data. Everything works in the app when the
@@ -152,9 +152,10 @@ test('deactivate signs out; signing in again offers to reactivate it', async ({ 
   await row(page, 'Deactivate Account').click();
   await settings(page).getByRole('button', { name: 'Deactivate account' }).click();
   await settings(page).getByRole('button', { name: 'Tap again to deactivate' }).click();
-  await expect(page.getByRole('button', { name: 'Sign In', exact: true }).first()).toBeVisible();
+  await expect(page.locator('[data-logo-button]')).toBeVisible(); // the app without an account
   expect(state.deactivated).toBe(true);
 
+  await openSignIn(page);
   await signIn(page);
   const panel = page.locator('[data-login-deactivated]');
   await expect(panel).toContainText('@alice.mock.test is deactivated');
@@ -174,7 +175,7 @@ test('delete the account: a code by email and the main password, then a second t
   await settings(page).getByRole('button', { name: 'Delete my account' }).click();
   expect(wrote(state, 'com.atproto.server.deleteAccount')).toHaveLength(0);
   await settings(page).getByRole('button', { name: 'Tap again: delete it forever' }).click();
-  await expect(page.getByRole('button', { name: 'Sign In', exact: true }).first()).toBeVisible();
+  await expect(page.locator('[data-logo-button]')).toBeVisible();
   expect(wrote(state, 'com.atproto.server.deleteAccount')[0].body).toEqual({ did: 'did:plc:testuser1', password: 'main-password', token: 'ABCDE-12345' });
 });
 
@@ -182,6 +183,7 @@ test('with two-factor sign-in on, signing in asks for the emailed code', async (
   const { state } = await mockBluesky(page, { accounts: [] });
   state.emailAuthFactor = true;
   await page.goto('/');
+  await openSignIn(page);
   await signIn(page);
   await expect(page.getByText('Bluesky emailed you a sign-in code. Type it below.').first()).toBeVisible();
   await page.getByRole('textbox', { name: 'Sign-in code from the email' }).first().fill('ABCDE-12345');

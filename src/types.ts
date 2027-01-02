@@ -39,7 +39,7 @@ export interface User {
   createdAt?: string;
   /** Bluesky answered that the account is turned off by its owner ('deactivated') or taken down by moderation
    *  ('suspended'): nothing else of it can be read (owner 2026-12-18, ProfileStatus). */
-  accountStatus?: 'deactivated' | 'suspended';
+  accountStatus?: 'deactivated' | 'suspended' | 'signedInOnly';
   /** The links the person shows on their profile (Bluesky's `app.bsky.actor.link` records, in their order;
    *  only in a full profile, `getProfile`). Owner 2026-12-20, docs/specs/profile.md "Profile links". */
   profileLinks?: ProfileLink[];
@@ -88,7 +88,7 @@ export interface Feed {
 }
 
 export type QuoteTarget =
-  | { kind: 'gone'; reason: 'deleted' | 'blocked' | 'detached' }
+  | { kind: 'gone'; reason: 'deleted' | 'blocked' | 'detached' | 'signed-in-only' }
   | { kind: 'feed' | 'list' | 'pack'; uri: string; name: string; by?: string; avatar?: string; likes?: number };
 
 export interface Post {

@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { mockBluesky, mockPost, ALICE, BOB } from './mockBluesky';
+import { openSignIn, mockBluesky, mockPost, ALICE, BOB } from './mockBluesky';
 
 // Every place has its address in the browser's bar, and opening one goes there (docs/specs/navigation.md, *Addresses*).
 
@@ -145,6 +145,7 @@ test('a link opened signed out opens after signing in', async ({ page }) => {
   await mockBluesky(page, { accounts: [] });
   await page.route(/com\.atproto\.server\.createSession/, (r) => (r.request().method() === 'OPTIONS' ? r.fallback() : r.fulfill({ status: 200, headers: HEADERS, contentType: 'application/json', body: JSON.stringify({ did: ALICE.did, handle: ALICE.handle, accessJwt: `access-${ALICE.did}`, refreshJwt: `refresh-${ALICE.did}`, active: true }) })));
   await page.goto('/profile/bob.mock.test');
+  await openSignIn(page);
   await page.getByPlaceholder('alice.bsky.social').first().fill('alice.mock.test');
   await page.locator('input[type="password"]').first().fill('xxxx-xxxx-xxxx-xxxx');
   await page.getByRole('button', { name: 'Sign In' }).first().click();

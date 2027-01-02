@@ -3,6 +3,7 @@ import { Post } from '../types';
 import { useLikeMutation, useUnlikeMutation, useRepostMutation, useDeleteRepostMutation } from './useQueries';
 import { useBackOverlay } from './useBackState';
 import { hapticLight } from '../services/capacitor';
+import { requireAccount } from '../services/signIn';
 
 /**
  * A post's like and repost: shown at once (optimistic), undone if Bluesky refuses. Reposting asks first
@@ -52,7 +53,7 @@ export function usePostEngagement(activePost: Post | null | undefined, onQuoteCl
     };
 
     const handleToggleLike = async () => {
-        if (!activePost) return;
+        if (!activePost || !requireAccount('like', { post: activePost })) return;
         hapticLight();
         const isNowLiked = !liked;
         setLiked(isNowLiked);
@@ -72,10 +73,10 @@ export function usePostEngagement(activePost: Post | null | undefined, onQuoteCl
     };
 
     /** A double tap only likes (never unlikes); the heart shows either way (FeedItem). */
-    const likeOnDoubleTap = () => { if (!liked) like(); };
+    const likeOnDoubleTap = () => { if (!liked && requireAccount('like', { post: activePost })) like(); };
 
     const handleToggleRepost = async () => {
-        if (!activePost) return;
+        if (!activePost || !requireAccount('repost', { post: activePost })) return;
         if (reposted) {
             setReposted(false);
             setRepostsCount(prev => prev - 1);

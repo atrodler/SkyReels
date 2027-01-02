@@ -3,6 +3,7 @@
 The profile card (`UserCardModal`), the full profile (`ProfileTab`), its tabs, its ⋯ menu, Followers / Following, and how a profile that can't be seen as usual looks.
 
 **Code:** `src/components/profile/ProfileTab.tsx` (the page) + `src/components/profile/` (`PostGrid` and empty tabs, `ProfileRows` for Feeds / Lists / Starter packs, `ReplyRow`, `AvatarLightbox`) + `src/hooks/useProfilePosts.ts` (the posts of a tab). Also `src/components/profile/` (`ProfileSummary`, `ProfileTabsBar`, `ProfileGlow`, `ProfileStatus`, `ProfileContextMenu`, `FollowsDrawer`, `LinksDrawer`, `MembershipDrawer`, `EditProfileDrawer`, `IdentityDetailsDrawer`), `src/hooks/useProfileLinks.ts`.
+**Without an account** it changes: [`signed-out.md`](signed-out.md).
 **Final design (1.0):** `docs/design/profile/` (`profile.png`, `profile-2.png`). **Design rounds:** `docs/history/design/profile/`.
 
 ## Profile card → full profile

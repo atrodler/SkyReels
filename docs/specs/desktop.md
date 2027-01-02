@@ -3,6 +3,7 @@
 The same app with its pieces placed for a wide screen. Nothing is rebuilt: a post, a reply, a conversation, a profile's tiles are the phone's own components; only the frame around them changes. **The phone must look and weigh the same**: every rule here is behind `useDesktop()` or a `desk:` class.
 
 **Code:** `src/utils/desktop.ts` (`useDesktop`, `useRoomy`, the post on screen), `src/hooks/useDesktopFrame.ts` (the frame: rooms left and right, panels, comments that follow), `src/hooks/useDesktopKeys.ts`, `src/components/desktop/` (`DesktopFrame` = `PostGlow` + `DesktopSidebar`, a file phones never download; `PostStage`; `Columns.tsx` = the edges to drag and `SplitColumns`; `ProfileBanner`; `FullScreen`; `CameraCapture`; `layout.ts` with the sizes), `src/components/shared/SegmentTabs.tsx`. In `src/index.css`, the `desk:` variant and the *Big screens* part at the end (`.desk-col`, `.desk-glass`, `.post-parts`, `.split`).
+**Without an account** it changes: [`signed-out.md`](signed-out.md).
 **Design rounds:** `docs/history/design/desktop/` (round 4 is the approved base, with the owner's five corrections below).
 
 ## When

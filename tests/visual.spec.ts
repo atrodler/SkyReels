@@ -1,5 +1,5 @@
 import { test, expect, type Locator, type Page } from '@playwright/test';
-import { mockBluesky } from './mockBluesky';
+import { openSignIn, mockBluesky } from './mockBluesky';
 
 // Approved screenshots exist only for Linux (cloud sessions), where they are
 // created and reviewed. Fonts render differently on Windows/macOS, so there
@@ -61,6 +61,7 @@ const snapshot = async (page: Page, name: string, expected: Locator, mask: Locat
 test('login', async ({ page }) => {
   await mockBluesky(page, { accounts: [], trueShapes: isBig(page) });
   await page.goto('/');
+  await openSignIn(page);
   await snapshot(page, 'login', page.getByRole('button', { name: 'Sign In' }).first());
 });
 

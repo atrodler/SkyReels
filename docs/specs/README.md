@@ -19,6 +19,7 @@ How the code is built (stack, folders, data flow, services, hooks) is in [`DOCUM
 | [`navigation.md`](navigation.md) | Back, side swipes, the dock, the top controls, side menu and accounts, notifications, pull to refresh, text notices |
 | [`desktop.md`](desktop.md) | Big screens (tablets, notebooks, PCs): the menu always in sight, the post as a card, panels at the sides, keyboard and mouse wheel |
 | [`settings.md`](settings.md) | Settings: Bluesky preferences, moderation, device settings, the account itself |
+| [`signed-out.md`](signed-out.md) | The app without an account: what is open, what asks to sign in, what isn't there |
 | [`bluesky-platform.md`](bluesky-platform.md) | What Bluesky's official docs say about its services: addresses, limits, recommendations, and what the app follows |
 | [`app-icons.md`](app-icons.md) | The logo, favicon, PWA and Android icons |
 

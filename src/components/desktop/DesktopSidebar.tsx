@@ -2,6 +2,8 @@ import React from 'react';
 import { Icons, type IconType } from '../../constants';
 import type { User } from '../../types';
 import { signedInUser } from '../../services/atp';
+import { RoundLogo, SignInBox } from '../app/SignIn';
+import { askToSignIn } from '../../services/signIn';
 import { useStoreSetters } from '../../store/useAppStore';
 import { SIDEBAR_COMPACT, SIDEBAR_FULL } from './layout';
 
@@ -13,6 +15,9 @@ const GROUPS: { title?: string; rows: { id: string; label: string; icon: IconTyp
     { title: 'Discover', rows: [{ id: 'explore', label: 'Explore', icon: Icons.Compass }, { id: 'feeds', label: 'Feeds', icon: Icons.Hash }, { id: 'trends', label: 'Trends', icon: Icons.TrendingUp }, { id: 'people', label: 'People', icon: Icons.Users }, { id: 'search', label: 'Search', icon: Icons.Search }] },
     { title: 'Library', rows: [{ id: 'Saved', label: 'Saved', icon: Icons.Bookmark }, { id: 'Likes', label: 'Likes', icon: Icons.Heart }, { id: 'Lists', label: 'Lists', icon: Icons.List }, { id: 'History', label: 'History', icon: Icons.History }] },
 ];
+
+/** What there is without an account (docs/specs/signed-out.md). */
+const PUBLIC_GROUPS = [{ rows: GROUPS[0].rows.filter((r) => r.id === 'home') }, ...GROUPS.filter((g) => g.title === 'Discover')];
 
 /** The pages that can also be a column at the right (hooks/usePageColumns.ts). */
 const MOVES = new Set(['profile', 'messages', 'explore', 'feeds', 'trends', 'people', 'search']);
@@ -26,6 +31,7 @@ const ROW = 'clamp(21px, calc((100dvh - 196px) / 16.6), 36px)';
  * exactly where it is in both; the names come and go and the page takes the room.
  */
 const DesktopSidebar: React.FC<{
+    isGuest?: boolean;
     compact: boolean;
     onCompactChange: (compact: boolean) => void;
     /** With its names it lies over the page: there is no room for them beside it. */
@@ -40,7 +46,7 @@ const DesktopSidebar: React.FC<{
     unreadNotifications: number;
     /** A row, 'new' (New post) or 'settings'. */
     onSelect: (id: string) => void;
-}> = ({ compact, onCompactChange, isOver, place, openRows, onMove, user, unreadMessages, unreadNotifications, onSelect }) => {
+}> = ({ isGuest, compact, onCompactChange, isOver, place, openRows, onMove, user, unreadMessages, unreadNotifications, onSelect }) => {
     const { setIsAccountsOpen } = useStoreSetters();
     const me = user || signedInUser();
     const fade = `transition-opacity duration-200 ${compact ? 'opacity-0' : 'opacity-100'}`;
@@ -93,7 +99,15 @@ const DesktopSidebar: React.FC<{
         >
             <div className="absolute inset-0 rounded-[28px] desk-glass border border-white/10" />
             <div className="relative h-full flex flex-col py-2">
-                <button
+                {isGuest ? (
+                    <div data-app-name className="mx-[7px] h-[50px] flex-shrink-0 flex items-center gap-[11px] pl-[7px]">
+                        <RoundLogo size={36} />
+                        <span className={`min-w-0 flex flex-col gap-[2px] whitespace-nowrap ${fade}`}>
+                            <span className="text-[15px] font-black tracking-tight leading-tight">SkyReels</span>
+                            <span className="text-[11px] text-zinc-400 leading-tight">Vertical video for Bluesky</span>
+                        </span>
+                    </div>
+                ) : <button
                     data-account-card
                     aria-label="Accounts"
                     onClick={() => setIsAccountsOpen(true)}
@@ -104,9 +118,9 @@ const DesktopSidebar: React.FC<{
                         <span className="text-[13.5px] font-bold truncate leading-tight">{me.displayName}</span>
                         <span className="text-[11.5px] text-zinc-400 truncate leading-tight">@{me.handle.replace(/^@/, '')}</span>
                     </span>
-                </button>
+                </button>}
                 <div className={`flex-1 min-h-0 pt-2 ${compact ? 'overflow-visible' : 'overflow-y-auto no-scrollbar'}`}>
-                    {GROUPS.map((g) => (
+                    {(isGuest ? PUBLIC_GROUPS : GROUPS).map((g: (typeof GROUPS)[number]) => (
                         <div key={g.title ?? 'main'}>
                             {g.title && (
                                 <div className="relative h-[calc(var(--row)*0.83)] flex items-center px-4 pt-1 opacity-60 overflow-hidden">
@@ -119,7 +133,14 @@ const DesktopSidebar: React.FC<{
                         </div>
                     ))}
                 </div>
-                <button
+                {isGuest && !compact && <div className="mx-[9px] my-2 flex-shrink-0 animate-fade-in"><SignInBox /></div>}
+                {isGuest && compact && (
+                    <button data-side-row="sign-in" aria-label="Sign in" onClick={() => askToSignIn()} className="group relative mx-[9px] my-2 h-[44px] flex-shrink-0 flex items-center rounded-[16px] bg-white text-black hover:bg-zinc-200 active:scale-[0.98] transition">
+                        <span className="w-[44px] flex-shrink-0 flex justify-center"><Icons.LogIn size={20} strokeWidth={2.5} /></span>
+                        {tip('Sign in')}
+                    </button>
+                )}
+                {!isGuest && <button
                     data-side-row="new"
                     aria-label="New post"
                     onClick={() => onSelect('new')}
@@ -128,7 +149,7 @@ const DesktopSidebar: React.FC<{
                     <span className="w-[44px] flex-shrink-0 flex justify-center"><Icons.Plus size={22} strokeWidth={2.5} /></span>
                     <span className={`text-[13.5px] font-bold whitespace-nowrap overflow-hidden ${fade}`}>New post</span>
                     {tip('New post')}
-                </button>
+                </button>}
                 {/* The menu's round corner is right under it: its highlight is a rounded box, like New post's. */}
                 <button
                     data-side-row="settings"

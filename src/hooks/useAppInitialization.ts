@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { resumeSession, getCurrentUserProfile, listSessions, getProfile, switchAccount, getActiveDid } from '../services/atp';
+import { resumeSession, getCurrentUserProfile, listSessions, getProfile, switchAccount, getActiveDid, isSignedOut, openedSignedOut } from '../services/atp';
 import { User } from '../types';
 import { logger } from '../services/logger';
 import { cacheIsFor, reloadAtHome, reloadForAccount } from '../utils/queryCache';
@@ -7,6 +7,8 @@ import { cacheIsFor, reloadAtHome, reloadForAccount } from '../utils/queryCache'
 export const useAppInitialization = () => {
    const [isAuthChecking, setIsAuthChecking] = useState(true);
    const [isAuthenticated, setIsAuthenticated] = useState(false);
+   /** No account on this device: the app is open to look around (docs/specs/signed-out.md). */
+   const [isGuest, setIsGuest] = useState(false);
    const [currentUserProfile, setCurrentUserProfile] = useState<User | null>(null);
    const [accounts, setAccounts] = useState<User[]>([]);
 
@@ -34,7 +36,7 @@ export const useAppInitialization = () => {
          if (resumed && !cacheIsFor(getActiveDid())) { reloadForAccount(); return; }
          if (resumed) {
             await showAccounts();
-         }
+         } else setIsGuest(isSignedOut());
       } catch (e) {
          logger.error("Session check error", e);
       } finally {
@@ -52,7 +54,7 @@ export const useAppInitialization = () => {
    const handleLoginSuccess = useCallback((): boolean => {
       // A new account is now the active one: load the page again so nothing from the account on screen before
       // (feeds, notifications… in memory and saved) shows as this one's (owner 2026-12-17).
-      if (!cacheIsFor(getActiveDid())) { reloadForAccount(); return true; }
+      if (openedSignedOut() || !cacheIsFor(getActiveDid())) { reloadForAccount(); return true; }
       void showAccounts();
       return false;
    }, []);
@@ -69,6 +71,7 @@ export const useAppInitialization = () => {
    return {
       isAuthChecking,
       isAuthenticated,
+      isGuest,
       currentUserProfile,
       accounts,
       handleLoginSuccess,

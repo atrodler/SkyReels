@@ -3,6 +3,7 @@
 The Home feed and every vertical feed of posts, one post on screen (`FeedItem`), swiping between posts, full screen, the post menu, threads, quotes, text-only posts, sound and video, feed feedback, resuming after a reload.
 
 **Code:** `src/components/feed/` (`FeedItem` and its parts, `HomeFeed`, `HomeFeedSelector`, `ContextMenuDrawer` the post menu, `QuoteCard`, `TextPostCard`, `ImageGallery`, `SocialPill`), `src/hooks/useHomeFeed.ts`, `useSwipePager.ts`, `useThreadSwipe.ts`, `usePostPress.ts`, `usePostEngagement.ts`, `useVideoPlayback.ts`, `useVideoScrub.ts`, `useImagePreload.ts`, `src/services/feedFeedback.ts`, `src/utils/resumeState.ts`, `src/utils/textFonts.ts`, `src/utils/followingSort.ts`, `src/utils/endStall.ts`.
+**Without an account** it changes: [`signed-out.md`](signed-out.md).
 **Final design (1.0):** `docs/design/feed/` (`posts.png`, `posts-2.png`, `menus.png`). **Design rounds:** `docs/history/design/quotes/`, `docs/history/design/text-posts/`, `docs/history/design/threads/` and the round folders named below.
 
 ## FeedItem decomposition

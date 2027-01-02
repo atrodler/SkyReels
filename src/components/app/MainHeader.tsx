@@ -2,9 +2,13 @@ import React from 'react';
 import { Icons } from '../../constants';
 import { OUT_OF_FOCUS_CLASS, TOP_BUTTON_CLASS } from '../../config';
 import NotificationButton from './NotificationButton';
+import { RoundLogo } from './SignIn';
+import { askToSignIn } from '../../services/signIn';
 import { useStoreSetters } from '../../store/useAppStore';
 
 interface MainHeaderProps {
+   /** No account: the app's logo is where the bell is, and asks to sign in. */
+   isGuest?: boolean;
    isMenuOpen: boolean;
    isNotificationsOpen: boolean;
    onOpenMenu: () => void;
@@ -34,6 +38,7 @@ interface MainHeaderProps {
  *   turns into an X above its panel. The bar hides its own copy meanwhile.
  */
 const MainHeader: React.FC<MainHeaderProps> = ({
+   isGuest,
    isMenuOpen,
    isNotificationsOpen,
    onOpenMenu,
@@ -89,12 +94,14 @@ const MainHeader: React.FC<MainHeaderProps> = ({
                </div>
             )}
 
-            <NotificationButton
+            {isGuest ? (
+               <button aria-label="Sign in" data-logo-button onClick={() => askToSignIn()} className={`w-10 h-10 rounded-full shadow-2xl active:scale-90 transition-all duration-300 ${barState}`}><RoundLogo size={40} /></button>
+            ) : <NotificationButton
                onClick={() => isNotificationsOpen ? setIsNotificationsOpen(false) : onOpenNotifications()}
                isOpen={isNotificationsOpen}
                ariaHidden={notificationsCloseOnTop}
                className={`transition-all duration-300 ${notificationsCloseOnTop ? hidden : barState}`}
-            />
+            />}
          </div>
 
          {(menuCloseOnTop || notificationsCloseOnTop) && (

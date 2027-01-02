@@ -159,6 +159,11 @@ export interface RawThreadNode {
    replies?: unknown[];
 }
 
+let isForSignedOut = false;
+/** From now on what is read is for somebody without an account: people can ask Bluesky not to be shown to them. */
+export const mapForSignedOut = () => { isForSignedOut = true; };
+const isSignedInOnly = (p: RawProfile | undefined) => isForSignedOut && !!p?.labels?.some((l) => l.val === '!no-unauthenticated' && !l.neg);
+
 export const mapProfileToUser = (profile: RawProfile): User => ({
    id: profile.did,
    handle: profile.handle,
@@ -174,6 +179,7 @@ export const mapProfileToUser = (profile: RawProfile): User => ({
    chatAllowGroups: profile.associated?.chat?.allowGroupInvites ?? profile.associated?.chat?.allowIncoming,
    /** For the moderation rules (`isProfileFiltered`). */
    labels: profile.labels,
+   ...(isSignedInOnly(profile) ? { accountStatus: 'signedInOnly' as const } : {}),
    verification: profile.verification,
    createdAt: profile.createdAt,
    ...(profile.links ? { profileLinks: profile.links.filter((l) => l.url).map(({ uri, cid, url, title, icon }) => ({ uri, cid, url, title: title || undefined, icon })) } : {}),
@@ -274,7 +280,7 @@ export const mapPostToLocal = (postView: RawPost): Post => {
    // --- Extract quoted post ---
    let quotedPost: Post | undefined;
    let quoterHasOwnMedia = false;
-   const quoteTarget = quoteTargetOf(embed);
+   let quoteTarget = quoteTargetOf(embed);
    if (embed) {
       if (
          embed.$type === 'app.bsky.embed.record#view' &&
@@ -291,6 +297,11 @@ export const mapPostToLocal = (postView: RawPost): Post => {
          // recordWithMedia = quoting user provided their own video/images alongside the quote
          quoterHasOwnMedia = true;
       }
+   }
+
+   if (quotedPost?.author.accountStatus === 'signedInOnly') {
+      quotedPost = undefined;
+      quoteTarget = { kind: 'gone', reason: 'signed-in-only' };
    }
 
    // Promote media from quoted post when the parent has none
@@ -410,6 +421,7 @@ const commentQuoteOf = (embed: RawEmbed | undefined): Post | null | undefined =>
       : embed?.$type === 'app.bsky.embed.recordWithMedia#view' ? embed.record?.record : undefined;
    if (!rec) return undefined;
    if (rec.$type === 'app.bsky.embed.record#viewRecord') {
+      if (isSignedInOnly(rec.author)) return null;
       try { return mapPostToLocal({ ...rec, record: rec.value } as RawPost); } catch { return null; }
    }
    if (/#view(NotFound|Blocked|Detached)$/.test(rec.$type || '')) return null;

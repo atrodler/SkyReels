@@ -9,7 +9,7 @@ import { loadPhoto } from '../../utils/qrBackground';
 import { useKeyboardInset } from '../../hooks/useKeyboardInset';
 import { Icons, type IconType } from '../../constants';
 import { Post, User } from '../../types';
-import { agent, getConversations, getFollowing, searchUsers, sendDirectMessage } from '../../services/atp';
+import { isSignedOut, agent, getConversations, getFollowing, searchUsers, sendDirectMessage } from '../../services/atp';
 import { messageLock } from '../messages/NewMessageDrawer';
 import { Cloud } from '../app/AppLogo';
 import {
@@ -615,7 +615,8 @@ const ShareDrawer: React.FC<ShareDrawerProps> = ({ isOpen, onClose, post, profil
         <>
             <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar px-3 flex flex-col gap-2.5">
                 {!typing && <Preview post={post} profile={profile} feed={feed} />}
-                <div className="rounded-xl bg-white/5 border border-white/5 p-2.5 flex flex-col gap-2.5">
+                {/* Sending it to people is a message: only with an account. */}
+                {!isSignedOut() && <div className="rounded-xl bg-white/5 border border-white/5 p-2.5 flex flex-col gap-2.5">
                 {searchBox}
                 <div aria-label="People" className="min-h-[150px]">
                     {loading ? (
@@ -629,7 +630,7 @@ const ShareDrawer: React.FC<ShareDrawerProps> = ({ isOpen, onClose, post, profil
                         </div>
                     )}
                 </div>
-                </div>
+                </div>}
                 <div className="flex flex-col gap-1.5">
                     <WideTile icon={Icons.Link} label={copied ? 'Link copied' : 'Copy link'} ariaLabel="Copy link" sub={shortLink(url)} onClick={copyLink} done={copied} />
                     <div className="grid grid-cols-2 gap-1.5">
@@ -638,7 +639,7 @@ const ShareDrawer: React.FC<ShareDrawerProps> = ({ isOpen, onClose, post, profil
                     </div>
                 </div>
             </div>
-            {sendBar}
+            {isSignedOut() ? <div className="shrink-0 h-[calc(16px+env(safe-area-inset-bottom))]" /> : sendBar}
         </>
     );
 

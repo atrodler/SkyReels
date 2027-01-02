@@ -551,8 +551,18 @@ const withLabels = (body: unknown, postLabels?: Record<string, string[]>): unkno
   });
 };
 
+/** The feeds the app opens with without an account (src/services/atp.ts). */
+const SIGNED_OUT_NAMES: Record<string, string> = { 'whats-hot': 'Discover', 'catch-up': 'Catch Up', 'hot-classic': "What's Hot Classic", 'bsky-team': 'Bluesky Team' };
+const withoutAccount: Record<string, (params: URLSearchParams) => unknown> = {
+  // Not in the order asked for, as Bluesky may answer.
+  'app.bsky.feed.getFeedGenerators': (q) => ({ feeds: q.getAll('feeds').reverse().map((uri) => ({ ...GENERATOR, uri, displayName: SIGNED_OUT_NAMES[uri.split('/').pop()!] ?? 'Mock Photos' })) }),
+  'app.bsky.unspecced.getSuggestedUsersForDiscover': () => ({ actors: SUGGESTED.map((p) => ({ ...p, viewer: {} })) }),
+  'app.bsky.unspecced.getSuggestedUsersForSeeMore': (q) => ({ actors: topicPeople(q.get('category') ?? '') }),
+};
+const ACCOUNT_ONLY = /searchPosts$|getActorLikes$|getSuggestions$|getSuggestedUsers$|getPreferences$|getTimeline$|getKnownFollowers$|notification\.|bookmark\.|^chat\.|^com\.atproto\.(repo|server)\./;
+
 export interface MockOptions {
-  /** Stored accounts, in order. Empty = logged out. */
+  /** Stored accounts, in order. Empty = the app without an account (`openSignIn` for its login screen). */
   accounts?: (typeof ALICE)[];
   /** DID stored as the active account. Defaults to the first one. */
   activeDid?: string;
@@ -624,6 +634,14 @@ export const mockBluesky = async (page: Page, { accounts = [ALICE], activeDid, o
     }
 
     const method = url.pathname.match(/^\/xrpc\/(.+)$/)?.[1];
+    // What the app asks without an account: what Bluesky keeps for people signed in is refused, and told in `unmocked`.
+    if (method && url.hostname === 'public.api.bsky.app') {
+      if (withoutAccount[method]) return json(route, withoutAccount[method](url.searchParams));
+      if (request.method() !== 'GET' || ACCOUNT_ONLY.test(method)) {
+        unmocked.push(`needs an account: ${method}`);
+        return json(route, { error: 'AuthMissing', message: 'Authentication Required' }, 401);
+      }
+    }
     if (method === 'com.atproto.server.refreshSession') {
       const token = (request.headers()['authorization'] ?? '').replace('Bearer ', '');
       const owner = PROFILES.find((p) => token.includes(p.did)) ?? ALICE;
@@ -680,3 +698,9 @@ export const barGlass = (header: Locator) => header.locator('[data-bar-blur]').e
   const blur = getComputedStyle(el, '::before');
   return blur.opacity === '1' ? blur.backdropFilter : blur.opacity === '0' ? 'off' : 'coming';
 });
+
+/** The login screen of the app without an account: what asks to sign in (the logo on a phone, the box of the menu on a big screen), then the app password. */
+export const openSignIn = async (page: Page) => {
+  await page.locator('[data-logo-button], [data-sign-in-box] button, [data-side-row="sign-in"]').filter({ visible: true }).first().click();
+  await page.locator('[data-sign-in]').getByRole('button', { name: 'Use an app password' }).click();
+};

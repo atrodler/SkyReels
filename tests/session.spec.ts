@@ -160,14 +160,16 @@ test('coming back from a cancelled Bluesky sign-in keeps the account on screen a
 test('the Sign in with Bluesky button shows only where Bluesky can come back to the app', async ({ page }) => {
   await mockBluesky(page, { accounts: [] });
   await page.goto('/');
-  const bluesky = page.getByRole('button', { name: 'Sign in with Bluesky' }).first();
-  await expect(bluesky).toBeVisible();
+  await page.locator('[data-logo-button]').click();
+  const asked = page.locator('[data-sign-in]');
+  await expect(asked.getByRole('button', { name: 'Sign in with Bluesky' })).toBeVisible();
   // The same app at `localhost` (the test server only listens on 127.0.0.1, so its files are fetched from there).
   const port = new URL(page.url()).port;
   await page.route(/^http:\/\/localhost:\d+\//, async (route) =>
     route.fulfill({ response: await route.fetch({ url: route.request().url().replace('//localhost:', '//127.0.0.1:') }) }));
   await page.goto(`http://localhost:${port}/`);
-  await expect(page.getByRole('button', { name: 'Sign In' }).first()).toBeVisible();
+  await page.locator('[data-logo-button]').click();
+  await expect(asked.getByRole('button', { name: 'Use an app password' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Sign in with Bluesky' })).toHaveCount(0);
 });
 

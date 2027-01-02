@@ -5,7 +5,8 @@ import { Feed, Post } from '../types';
 
 /** A feed's pages as the query keeps them. */
 type TimelineData = InfiniteData<{ posts: Post[]; cursor?: string }>;
-import { getSavedFeeds, toggleSaveFeed, togglePinFeed, saveFeedLayout } from '../services/atp';
+import { requireAccount } from '../services/signIn';
+import { getSavedFeeds, isSignedOut, toggleSaveFeed, togglePinFeed, saveFeedLayout } from '../services/atp';
 import { notify } from '../services/notices';
 import { sortFollowingPage } from '../utils/followingSort';
 import { flushFeedFeedback, rememberFeedOrigin, sendFeedInteraction } from '../services/feedFeedback';
@@ -64,7 +65,7 @@ export function useHomeFeed({ isAuthenticated, isAuthChecking, hideTextOnly }: {
     // When FOR_YOU but no URI yet (app just loaded), also use undefined so we don't
     // accidentally hit the same cache as Following — handled by enabled flag below.
     const timelineQueryUri = activeFeedType === 'FOLLOWING' ? undefined : (activeFeedUri || undefined);
-    const { data: timelineData, fetchNextPage, hasNextPage, isFetchingNextPage, isFetching, isPaused: isOffline, isError, refetch } = useTimelineQuery(
+    const { data: timelineData, fetchNextPage, hasNextPage, isFetchingNextPage, isFetching, isPaused: isOffline, isError, error, refetch } = useTimelineQuery(
         timelineQueryUri,
         // Disable the query when FOR_YOU but no URI is known yet — wait until
         // savedFeeds loads and sets the initial feed URI.
@@ -113,6 +114,8 @@ export function useHomeFeed({ isAuthenticated, isAuthChecking, hideTextOnly }: {
     const isDone = isAuthenticated && pagesRead > 0 && !isFetching && !isOffline && !isError && (!hasNextPage || pagesRead >= MAX_EMPTY_PAGES);
     /** 'feed': it sent no posts. 'mine': it did, and my own settings hide them all. */
     const emptyBecause = !isDone || currentFeedPosts.length > 0 ? null : timelineData!.pages.some((p) => p.posts.length > 0) ? 'mine' : 'feed';
+    /** A feed made for each person ("Mutuals"): without an account it refuses. */
+    const isPersonalFeed = isSignedOut() && (error as { status?: number } | null)?.status === 401;
     const feedError = isError ? "Failed to load feed. Tap here to retry." : null;
 
     const { data: savedFeedsData } = useSavedFeedsQuery(isAuthenticated);
@@ -147,6 +150,8 @@ export function useHomeFeed({ isAuthenticated, isAuthChecking, hideTextOnly }: {
     const queryClient = useQueryClient();
     const initializeRealData = useCallback(async () => {
         if (!isAuthenticated) return;
+        // Without an account there is no Following to ask for while the feeds are still coming (or couldn't come).
+        if (!timelineQueryUri && isSignedOut()) { await queryClient.refetchQueries({ queryKey: queryKeys.savedFeeds() }); return; }
         await flushFeedFeedback();
         queryClient.setQueryData(queryKeys.timeline(timelineQueryUri), (old: TimelineData | undefined) =>
             (old?.pages?.length ?? 0) > 1 ? { pages: old!.pages.slice(0, 1), pageParams: old!.pageParams.slice(0, 1) } : old);
@@ -326,6 +331,7 @@ export function useHomeFeed({ isAuthenticated, isAuthChecking, hideTextOnly }: {
     };
 
     const handleToggleSaveFeed = async (uri: string) => {
+        if (!requireAccount('feeds')) return;
         const success = await toggleSaveFeed(uri);
         if (success) {
             try { storeSavedFeeds(await getSavedFeeds()); } catch { queryClient.invalidateQueries({ queryKey: queryKeys.savedFeeds() }); }
@@ -333,6 +339,7 @@ export function useHomeFeed({ isAuthenticated, isAuthChecking, hideTextOnly }: {
     };
 
     const handleTogglePinFeed = async (uri: string) => {
+        if (!requireAccount('feeds')) return;
         try {
             await togglePinFeed(uri);
             storeSavedFeeds(await getSavedFeeds());
@@ -359,7 +366,7 @@ export function useHomeFeed({ isAuthenticated, isAuthChecking, hideTextOnly }: {
         activeFeedItemIndex, setActiveFeedItemIndex, lastForYouUriRef, doSwitchFeed,
         feeds, setFeeds, areFeedsLoaded: !!savedFeedsData, followingSort, setFollowingSort,
         handleToggleSaveFeed, handleTogglePinFeed, handleSaveFeedLayout,
-        currentFeedPosts, isLoadingFeed, isFetchingMore, feedError, emptyBecause, fetchNextPage,
+        currentFeedPosts, isLoadingFeed, isFetchingMore, feedError, isPersonalFeed, emptyBecause, fetchNextPage,
         initializeRealData, setHiddenPostIds,
         feedContainerRef, infiniteSentinelRef, pullToRefresh,
     };

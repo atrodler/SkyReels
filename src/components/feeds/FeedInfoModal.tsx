@@ -1,4 +1,5 @@
 import { SheetGrip } from '../shared/SheetGrip';
+import { requireAccount } from '../../services/signIn';
 import { avatarOr } from '../../utils/defaultAvatar';
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useOpeningSlide } from '../../hooks/useOpeningSlide';
@@ -438,6 +439,7 @@ const FeedInfoModal: React.FC<FeedInfoModalProps> = ({ isOpen, onClose, feed, sa
   const created = monthYear((details?.record?.createdAt || f.created) as string | undefined);
 
   const toggleLike = async () => {
+    if (!requireAccount('like')) return;
     if (!f.cid && !likeUri) return;
     const before = { uri: likeUri, count: likeCount };
     if (likeUri) {
@@ -449,8 +451,8 @@ const FeedInfoModal: React.FC<FeedInfoModalProps> = ({ isOpen, onClose, feed, sa
       catch { setLike(before); }
     }
   };
-  const toggleSave = () => { setSavedOverride({ saved: !isSaved, pinned: isSaved ? false : isPinned }); onToggleSave?.(f.uri); };
-  const togglePin = () => { setSavedOverride({ saved: true, pinned: !isPinned }); onTogglePin?.(f.uri); };
+  const toggleSave = () => { if (!requireAccount('feeds')) return; setSavedOverride({ saved: !isSaved, pinned: isSaved ? false : isPinned }); onToggleSave?.(f.uri); };
+  const togglePin = () => { if (!requireAccount('feeds')) return; setSavedOverride({ saved: true, pinned: !isPinned }); onTogglePin?.(f.uri); };
   const share = () => onShare?.({ uri: f.uri, name: f.name!, avatar: f.avatar, creatorHandle: f.creatorHandle, creatorDid: f.creatorDid });
   /** Before something takes the user out of the drawer: back will show it as it is now. */
   const leaving = () => {
@@ -459,6 +461,7 @@ const FeedInfoModal: React.FC<FeedInfoModalProps> = ({ isOpen, onClose, feed, sa
   const openCreator = (actor: string) => { leaving(); onCreatorClick?.(actor); };
   const openFeed = onOpenFeed && ((uri: string) => { leaving(); onOpenFeed(uri); });
   const report = () => {
+    if (!requireAccount('moderate')) return;
     leaving();
     setReportTarget({
       kind: 'feed',

@@ -1,4 +1,5 @@
 import { SheetGrip } from '../shared/SheetGrip';
+import { askToSignIn, requireAccount } from '../../services/signIn';
 import { isAutomated, tickOf } from '../../utils/verification';
 import { safeTopPx } from '../../utils/safeArea';
 import { notify } from '../../services/notices';
@@ -19,7 +20,7 @@ import { moderateReply, type ReplyModeration } from '../../utils/moderation';
 import { hapticLight, hapticMedium } from '../../services/capacitor';
 import { ReplyThumb, ReplyMediaBlock, ReplyLinkCard, ReplyQuoteCard, MediaViewer } from './ReplyMedia';
 import ReplyMenu, { type ReplyChange } from './ReplyMenu';
-import { getPostComments, getPostCommentsAt, getReplyContext, getReplyReplies, hasUnloadedReplies, signedInUser, type ThreadRootInfo } from '../../services/atp';
+import { getPostComments, getPostCommentsAt, getReplyContext, getReplyReplies, hasUnloadedReplies, isSignedOut, signedInUser, type ThreadRootInfo } from '../../services/atp';
 import { useStoreSetters, useUIState } from '../../store/useAppStore';
 import { usePreferencesQuery, useModerationOpts, useHiddenPostUris } from '../../hooks/usePreferences';
 import { useLikeMutation, useUnlikeMutation } from '../../hooks/useQueries';
@@ -751,9 +752,10 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
         }
     };
 
+    const askToComment = (to?: User) => askToSignIn('comment', { post, name: to && (to.displayName || `@${to.handle.replace('@', '')}`) });
     const likeOf = useCallback((c: Comment): LikeState => likes[c.id] ?? { liked: !!c.isLiked, count: c.likesCount || 0, likeUri: c.likeUri }, [likes]);
     const handleToggleLike = useCallback(async (c: Comment, onlyLike = false) => {
-        if (!c.uri || !c.cid) return;
+        if (!c.uri || !c.cid || !requireAccount('like', { post })) return;
         const was = likeOf(c);
         if (onlyLike && was.liked) return;
         setLikes(prev => ({ ...prev, [c.id]: { ...was, liked: !was.liked, count: Math.max(0, was.count + (was.liked ? -1 : 1)) } }));
@@ -880,7 +882,7 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
             key={c.id}
             comment={bookmarks[c.id] === undefined ? c : { ...c, isBookmarked: bookmarks[c.id] }}
             isFocused={c.id === focusedId}
-            onReply={setReplyingTo}
+            onReply={isSignedOut() ? (c) => askToComment(c.author) : setReplyingTo}
             onViewThread={handleViewThread}
             onHandleClick={handleInTextHandleClick}
             onUserClick={onUserClick}
@@ -1070,6 +1072,14 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
                     </div>
                 </div>
 
+                {isSignedOut() ? (
+                <div data-reply-bar className={`px-2.5 py-2 bg-black/20 border-t border-white/5 ${keyboard || desktop ? 'pb-2' : 'pb-[max(32px,calc(10px+var(--sab)))]'} flex-shrink-0 z-50`}>
+                    <button type="button" data-sign-in-to-reply onClick={() => askToComment(post?.author)} className="w-full h-[46px] pl-4 pr-[5px] flex items-center gap-3 rounded-full bg-white/[0.06] border border-white/10 text-left active:scale-[0.99] transition-transform">
+                        <span className="flex-1 min-w-0 truncate text-[13.5px] text-zinc-400">Sign in to join the discussion</span>
+                        <span className="h-9 px-4 flex items-center rounded-full bg-white text-black text-[13px] font-extrabold shrink-0">Sign in</span>
+                    </button>
+                </div>
+                ) : (
                 <div data-reply-bar className={`px-2.5 py-2 bg-black/20 border-t border-white/5 ${keyboard || desktop ? 'pb-2' : 'pb-[max(32px,calc(10px+var(--sab)))]'} flex-shrink-0 z-50`}>
                     {replyingTo && (
                         <div className="mb-2 px-3 py-1.5 bg-blue-600/20 rounded-xl flex items-center justify-between animate-slide-up">
@@ -1208,6 +1218,7 @@ const CommentDrawer: React.FC<CommentDrawerProps> = ({ isOpen, onClose, post, cu
                         </button>
                     </div>
                 </div>
+                )}
             </div>
             
             <EmojiDrawer 

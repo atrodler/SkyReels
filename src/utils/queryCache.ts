@@ -29,12 +29,24 @@ export const loadedQueryCacheKey = () => queryCacheKey(loadedFor);
 /** Whether this page's cache belongs to `did`. */
 export const cacheIsFor = (did: string | null) => (did || null) === loadedFor;
 
+const PLACE_KEY = 'SKYREELS_SIGN_IN_PLACE';
+/** Where the app was when it asked to sign in (also kept while Bluesky's own page is open); null forgets it. */
+export const rememberSignInPlace = (address: string | null) => {
+    try { if (address) sessionStorage.setItem(PLACE_KEY, address); else sessionStorage.removeItem(PLACE_KEY); } catch { /* storage blocked */ }
+};
+const takeSignInPlace = (): string | null => {
+    try { const place = sessionStorage.getItem(PLACE_KEY); sessionStorage.removeItem(PLACE_KEY); return place?.startsWith('/') && !place.startsWith('//') ? place : null; } catch { return null; }
+};
+
 /** Loads the page again for the account now active, without a Bluesky sign-in's answer in the address. */
 export const reloadForAccount = () => {
     // (location.replace to the same address with a #… would only move to the fragment, not load again.)
     // What was open belonged to the account before; with none, it is a link opened before signing in: it stays.
     if (loadedFor) { reloadAtHome(); return; }
-    if (new URLSearchParams(window.location.search).has('state')) {
+    const place = takeSignInPlace();
+    if (place) {
+        try { history.replaceState(history.state, '', place); } catch { /* ignore */ }
+    } else if (new URLSearchParams(window.location.search).has('state')) {
         try { history.replaceState(history.state, '', window.location.pathname + window.location.hash); } catch { /* ignore */ }
     }
     window.location.reload();

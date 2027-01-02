@@ -46,6 +46,7 @@ export const QuoteTargetCard: React.FC<{ target: QuoteTarget; interactive: boole
     if (target.kind === 'gone') {
         const { Icon, label } = target.reason === 'blocked' ? { Icon: Icons.Ban, label: 'Post from a blocked account' }
             : target.reason === 'detached' ? { Icon: Icons.Link, label: 'Removed by its author' }
+            : target.reason === 'signed-in-only' ? { Icon: Icons.Lock, label: 'Only for people signed in' }
             : { Icon: Icons.Trash2, label: 'Deleted post' };
         return (
             <div data-quote-gone={target.reason} className={`${GLASS} rounded-full h-7 pl-2.5 pr-3 inline-flex items-center gap-1.5 mb-2 text-[11px] font-semibold text-white/60`}>

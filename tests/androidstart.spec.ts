@@ -38,11 +38,11 @@ const asAndroid = async (page: Page) => {
 };
 const asked = (page: Page) => page.evaluate(() => (window as unknown as { asked: string[] }).asked);
 
-test('the Android app shows the login page on a new install: the splash goes with no account', async ({ page }) => {
+test('the Android app opens with no account on a new install: the splash goes with the first posts', async ({ page }) => {
   const errors = await asAndroid(page);
   await mockBluesky(page, { accounts: [] });
   await page.goto('/');
-  await expect(page.getByRole('button', { name: 'Sign In' }).first()).toBeVisible();
+  await expect(page.getByText('A portrait photo with a caption').first()).toBeVisible();
   await expect.poll(() => asked(page)).toContain('SplashScreen.hide');
   expect(await asked(page)).toContain('StatusBar.setOverlaysWebView');
   expect(await asked(page)).not.toContain('App.exitApp');
@@ -113,17 +113,18 @@ test('the Android app signs in with Bluesky: it asks as itself, and the answer t
   // The phone's side opens the browser; the page stays.
   await page.route(`${server}/oauth/authorize**`, (r) => { opened = r.request().url(); return r.fulfill({ status: 204 }); });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Sign in with Bluesky' }).first().click();
+  await page.locator('[data-logo-button]').click();
+  await page.locator('[data-sign-in]').getByRole('button', { name: 'Sign in with Bluesky' }).click();
   await expect.poll(() => opened).toContain('client_id=https%3A%2F%2Fapp.skyreels-mock.com%2Foauth-client-metadata-android.json');
   expect(asked.get('redirect_uri')).toBe('com.skyreels-mock.app:/oauth');
 
-  // The person said no there: back in the app, the login page, with a clean address; the same answer again does nothing.
+  // The person said no there: back in the app, still without an account, with a clean address; the same answer again does nothing.
   const comeBack = () => page.evaluate((url) => (window as unknown as { comeBack: (url: string) => void }).comeBack(url), `com.skyreels-mock.app:/oauth?state=${asked.get('state')}&error=access_denied&iss=${encodeURIComponent(server)}`);
   let loads = 0;
   page.on('load', () => { loads++; });
   await comeBack();
   await expect.poll(() => loads).toBe(1);
-  await expect(page.getByRole('button', { name: 'Sign In' }).first()).toBeVisible();
+  await expect(page.locator('[data-logo-button]')).toBeVisible();
   await expect.poll(() => new URL(page.url()).search).toBe('');
   await comeBack();
   await page.waitForTimeout(600);
