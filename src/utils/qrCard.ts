@@ -146,10 +146,14 @@ const drawCloud = (ctx: CanvasRenderingContext2D, x: number, y: number, size: nu
     ctx.restore();
 };
 
-/** Draws the card (3× for sharp prints) and returns it as a PNG. */
+/** How many times bigger than on screen the image is (owner 2027-01-01: at 3× the author's photo was 150 px wide, blurry when
+ *  the image is enlarged; now 300). */
+const IMAGE_SCALE = 6;
+
+/** Draws the card (for sharp prints) and returns it as a PNG. */
 export const drawQrCard = async (o: { link: string; name: string; handle: string; avatarUrl?: string; background: string; post?: QrPostKind }): Promise<Blob> => {
     await qrFonts();
-    const c = QR_CARD, scale = 3, W = c.width, words = layoutQrCard(o.name, o.handle), H = words.height;
+    const c = QR_CARD, scale = IMAGE_SCALE, W = c.width, words = layoutQrCard(o.name, o.handle), H = words.height;
     const canvas = document.createElement('canvas');
     canvas.width = W * scale;
     canvas.height = H * scale;
@@ -193,6 +197,7 @@ export const drawQrCard = async (o: { link: string; name: string; handle: string
     ctx.clip();
     if (avatar) {
         const iw = avatar.naturalWidth || 1, ih = avatar.naturalHeight || 1, fill = c.avatar / Math.min(iw, ih);
+        ctx.imageSmoothingQuality = 'high'; // the original can be many times bigger
         ctx.drawImage(avatar, cx - (iw * fill) / 2, cy - (ih * fill) / 2, iw * fill, ih * fill);
     } else {
         const blue = ctx.createLinearGradient(cx - r, cy - r, cx + r, cy + r); // like the avatar on screen
