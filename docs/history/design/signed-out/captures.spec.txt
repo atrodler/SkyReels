@@ -1,6 +1,6 @@
-// Draws the captures of the real app (fake Bluesky) with the signed-out pieces on top. To run: copy to tests/zzm.spec.ts, set S to a folder with svg/<scene>-p.svg (docs/design/kit.cjs scenes), then sheets.cjs.
+// Round 2: captures of the real app (fake Bluesky) with the signed-out pieces on top. To run: copy to tests/zzm.spec.ts, set OUT to a folder with svg/<scene>-p.svg (docs/design/kit.cjs scenes), then sheets.cjs. Round 1's are in git (b167084).
 import { test, type Page } from '@playwright/test';
-import { mockBluesky } from './mockBluesky';
+import { mockBluesky, mockPost, BOB, ALICE } from './mockBluesky';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 const { I } = createRequire(import.meta.url)('../docs/design/kit.cjs');
@@ -8,98 +8,117 @@ const S = process.env.OUT + '/';
 const names = ['sunset', 'ocean', 'forest', 'city', 'desert', 'aurora', 'coffee', 'snow'];
 const FLY = `<svg width="20" height="18" viewBox="0 0 600 530" fill="currentColor">${fs.readFileSync('src/components/app/LoginOverlay.tsx', 'utf8').match(/<path d="m135[^>]*\/>/)![0]}</svg>`;
 const logo = (s: number) => `<span style="width:${s}px;height:${s}px;border-radius:${s * 0.28}px;background:linear-gradient(135deg,#3b82f6,#7c3aed);display:flex;align-items:center;justify-content:center;flex-shrink:0;color:#fff"><svg width="${s * 0.62}" height="${s * 0.62}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg></span>`;
+const round = (s: number): string => logo(s).replace(/border-radius:[\d.]+px/, 'border-radius:99px').replace('flex-shrink:0', 'flex-shrink:0;box-shadow:0 0 0 1px rgba(255,255,255,.18)');
 const white = (t: string, h = 38, extra = '') => `<span style="height:${h}px;padding:0 ${h * 0.45}px;border-radius:999px;background:#fff;color:#000;font-weight:800;font-size:13px;display:flex;align-items:center;justify-content:center;white-space:nowrap;pointer-events:auto;${extra}">${t}</span>`;
-const SIGN = (title: string, sub: string, wide = false) => `<div style="display:flex;flex-direction:column;align-items:center;text-align:center;padding:${wide ? '30px 30px 24px' : '18px 22px 26px'}">${logo(54)}
+const SIGN = (title: string, sub: string, wide = false) => `<div style="display:flex;flex-direction:column;align-items:center;text-align:center;padding:${wide ? '30px 30px 24px' : '18px 22px 26px'}">${round(54)}
   <div style="font-size:20px;font-weight:900;letter-spacing:-.02em;margin-top:14px">${title}</div>
   <div style="font-size:13px;color:#a1a1aa;line-height:19px;margin-top:5px;max-width:290px">${sub}</div>
   <div style="width:100%;height:50px;border-radius:16px;background:#0085ff;display:flex;align-items:center;justify-content:center;gap:10px;font-weight:800;font-size:14.5px;margin-top:18px">${FLY}Sign in with Bluesky</div>
   <div style="width:100%;height:50px;border-radius:16px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);display:flex;align-items:center;justify-content:center;gap:10px;font-weight:700;font-size:14px;margin-top:10px">${I('KeyRound', 17)}Use an app password</div>
   <div style="font-size:12.5px;color:#a1a1aa;margin-top:16px">New to Bluesky? <b style="color:#fff">Create an account</b></div></div>`;
-const open = async (page: Page, w: number, h: number, url: string) => {
-  page.setDefaultTimeout(9000);
-  await page.setViewportSize({ width: w, height: h });
-  await mockBluesky(page);
-  await page.route(/img\.mock\.test/, (r) => { const u = r.request().url(); const i = /avatar-2/.test(u) ? 1 : /avatar|feed\.svg/.test(u) ? 5 : /portrait/.test(u) ? 0 : /landscape/.test(u) ? 2 : /g1/.test(u) ? 3 : /banner/.test(u) ? 4 : 7;
-    return r.fulfill({ contentType: 'image/svg+xml', headers: { 'access-control-allow-origin': '*' }, body: fs.readFileSync(`${S}svg/${names[i]}-p.svg`) }); });
-  await page.goto(url); await page.waitForTimeout(3000);
+const rename = async (page: Page) => {
   // Invented people, as in every mockup.
   await page.evaluate(() => {
     const t = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-    const to: [RegExp, string][] = [[/bob\.mock\.test/g, 'luciaf.bsky.social'], [/Bio of Bob Mock\. Landscapes and short videos\./g, 'Mountains, slow roads and short videos. Patagonia.'], [/Bob Mock/g, 'Lucía Fernández'], [/Mock Photos/g, 'Discover'], [/A portrait photo with a caption that is long enough to wrap onto a second line\./g, 'Last light over the ridge. Worth every step of the climb.']];
+    const to: [RegExp, string][] = [[/alice\.mock\.test/g, 'mateoruiz.bsky.social'], [/Alice Mock/g, 'Mateo Ruiz'], [/A gallery with three images\./g, 'Night walk, three stops.'], [/A landscape photo\.|Quoting a photo\./g, 'Fog in the valley this morning.'], [/bob\.mock\.test/g, 'luciaf.bsky.social'], [/Bio of Bob Mock\. Landscapes and short videos\./g, 'Mountains, slow roads and short videos. Patagonia.'], [/Bob Mock/g, 'Lucía Fernández'], [/Mock Photos/g, 'Discover'], [/A portrait photo with a caption that is long enough to wrap onto a second line\./g, 'Last light over the ridge. Worth every step of the climb.']];
     while (t.nextNode()) for (const [a, b] of to) if (a.test(t.currentNode.nodeValue!)) t.currentNode.nodeValue = t.currentNode.nodeValue!.replace(a, b);
     document.querySelectorAll('button .bg-red-500').forEach((e) => ((e as HTMLElement).style.display = 'none'));
   });
 };
-type Top = { left?: string; right?: string; middle?: string; dock?: string; noDock?: boolean; sheet?: string; profile?: boolean };
-/** Changes the phone's frame: the top row, the dock, a sheet on top. */
-const phone = (page: Page, o: Top) => page.evaluate((o) => {
-  const add = (html: string, css: string, at: Element = document.body) => { const d = document.createElement('div'); d.style.cssText = css; d.innerHTML = html; at.appendChild(d); return d; };
-  const q = (s: string) => document.querySelector<HTMLElement>(s)!;
-  const menu = q('[aria-label="Open menu"]'), bell = q('[aria-label="Open notifications"]');
-  menu.style.visibility = bell.style.visibility = 'hidden';
-  if (o.left) add(o.left, 'position:fixed;left:12px;top:7px;height:38px;display:flex;align-items:center;gap:9px;z-index:69');
-  if (o.right) add(o.right, 'position:fixed;right:12px;top:7px;height:38px;display:flex;align-items:center;z-index:69');
-  const pill = [...document.querySelectorAll('button')].find((b) => b.textContent!.trim() === 'Following')?.parentElement as HTMLElement | undefined;
-  if (o.middle !== undefined && pill) { const p = pill; (p.closest('div[class*="rounded-full"]') as HTMLElement ?? p).style.visibility = 'hidden'; if (o.middle) add(o.middle, 'position:fixed;left:0;right:0;top:7px;height:38px;display:flex;align-items:center;justify-content:center;z-index:67'); }
-  const dock = q('div[class*="z-[66]"]');
-  if (o.dock) { const row = dock.lastElementChild as HTMLElement; row.innerHTML = o.dock; row.style.cssText = 'padding:0 14px;height:100%;display:flex;align-items:center;justify-content:space-between'; }
-  if (o.noDock) dock.style.display = 'none';
-  if (o.profile) { document.querySelector<HTMLElement>('[aria-label="Profile options"]')!.style.visibility = 'hidden'; document.querySelector<HTMLElement>('[aria-label="Back"]')?.style.setProperty('visibility', 'hidden'); }
-  if (o.sheet) { add('', 'position:fixed;inset:0;background:rgba(0,0,0,.5);backdrop-filter:blur(2px);z-index:400');
-    add('<div style="width:40px;height:4px;border-radius:9px;background:rgba(255,255,255,.3);margin:10px auto 0"></div>' + o.sheet, 'position:fixed;left:0;right:0;bottom:0;border-radius:36px 36px 0 0;border-top:1px solid rgba(255,255,255,.12);background:rgba(10,10,10,.78);backdrop-filter:blur(40px) saturate(1.5);z-index:401;color:#fff'); }
-}, o);
-const shot = async (page: Page, n: string) => { await page.waitForTimeout(500); await page.screenshot({ path: `${S}${n}.png`, scale: 'device' }); };
+const open = async (page: Page, w: number, h: number, url: string) => {
+  page.setDefaultTimeout(9000);
+  await page.setViewportSize({ width: w, height: h });
+  await mockBluesky(page);
+  await page.route(/img\.mock\.test/, (r) => { const u = r.request().url(); const i = /av-3/.test(u) ? 2 : /av-4/.test(u) ? 6 : /av-5/.test(u) ? 4 : /avatar-2/.test(u) ? 1 : /avatar|feed\.svg/.test(u) ? 5 : /portrait/.test(u) ? 0 : /landscape/.test(u) ? 2 : /g1/.test(u) ? 3 : /banner/.test(u) ? 4 : 7;
+    return r.fulfill({ contentType: 'image/svg+xml', headers: { 'access-control-allow-origin': '*' }, body: fs.readFileSync(`${S}svg/${names[i]}-p.svg`) }); });
+  await page.goto(url); await page.waitForTimeout(3000);
+  await rename(page);
+};
+
+const shot = async (page: Page, n: string) => { await rename(page); await page.waitForTimeout(500); await page.screenshot({ path: `${S}${n}.png` }); };
 test.use({ deviceScaleFactor: 2 });
+const ic = (n: string, on = false, off = false) => `<span style="width:52px;height:52px;border-radius:18px;display:flex;align-items:center;justify-content:center;color:${on ? '#fff' : '#a1a1aa'};background:${on ? 'rgba(255,255,255,.1)' : 'none'};opacity:${off ? 0.32 : 1}">${I(n, 23, 1.9, '', on ? { fill: 'currentColor', stroke: n === 'Compass' ? '#1a1a1a' : 'currentColor' } : {})}</span>`;
+const plus = `<span style="width:48px;height:40px;border-radius:14px;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.07);color:#5b5b62">${I('Plus', 23, 2.4)}</span>`;
+const dock = (on = 0) => `${ic('House', on === 0)}${ic('Compass', on === 1)}${plus}${ic('MessageCircle', false, true)}${ic('User', false, true)}`;
+const pill = (feed: string, first = false, open = false) => `<span style="height:40px;box-sizing:border-box;padding:4px;border-radius:999px;background:rgba(0,0,0,.6);backdrop-filter:blur(40px);border:1px solid rgba(255,255,255,.2);display:flex;gap:4px;font-size:13px;font-weight:700;color:#fff">
+  <span style="border-radius:999px;padding:0 13px;display:flex;align-items:center;${first ? 'background:#fff;color:#000' : 'color:rgba(255,255,255,.65)'}">Discover</span><span style="border-radius:999px;padding:0 13px;display:flex;align-items:center;gap:4px;${first ? 'color:rgba(255,255,255,.65)' : 'background:#fff;color:#000'}">${feed}${first ? '' : I(open ? 'ChevronUp' : 'ChevronDown', 11)}</span></span>`;
+const FEEDS: [string, string][] = [['Camera', 'Photography'], ['Leaf', 'Nature'], ['Palette', 'Art'], ['PawPrint', 'Cute Animals'], ['Plane', 'Travel Videos'], ['Trees', 'Touch Grass']];
+const feedMenu = `<div style="width:236px;border-radius:18px;background:rgba(0,0,0,.95);border:1px solid rgba(255,255,255,.12);overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,.7);color:#d4d4d8">
+  <div style="text-align:center;font-size:9px;font-weight:900;letter-spacing:.16em;color:#71717a;padding:11px 0 8px">FEEDS TO TRY</div>
+  ${FEEDS.map(([i, n], k) => `<div style="height:42px;padding:0 13px;display:flex;align-items:center;gap:11px;font-size:13px;font-weight:700;${k ? '' : 'color:#60a5fa;background:rgba(255,255,255,.04);box-shadow:inset 2px 0 #3b82f6'}"><span style="display:flex;color:${k ? '#71717a' : '#60a5fa'}">${I(i, 17, k ? 2 : 2.6)}</span><span style="flex:1">${n}</span><span style="display:flex;color:#52525b">${I('Info', 14)}</span></div>`).join('')}
+  <div style="border-top:1px solid rgba(255,255,255,.07);height:42px;display:flex;align-items:center;justify-content:center;gap:8px;font-size:9.5px;font-weight:900;letter-spacing:.15em;color:#a1a1aa;opacity:.4">${I('Settings', 13)}MANAGE FEEDS</div></div>`;
+const signBox = `<div style="padding:14px;border-radius:20px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);color:#fff"><div style="font-size:13.5px;font-weight:800">Use your Bluesky account</div><div style="font-size:11.5px;line-height:16px;color:#a1a1aa;margin:3px 0 12px">Like, comment, follow people and see your own feeds.</div>${white('Sign in', 40, 'border-radius:14px')}<div style="text-align:center;font-size:12px;font-weight:700;color:#d4d4d8;margin-top:11px">Create an account</div></div>`;
+const signCard = `<span style="width:44px;height:44px;border-radius:99px;background:rgba(255,255,255,.08);display:flex;align-items:center;justify-content:center;flex-shrink:0">${I('LogIn', 19)}</span><span style="flex:1;text-align:left"><b style="display:block;font-size:15px;font-weight:900">Sign in</b><span style="font-size:11.5px;color:#a1a1aa">or create an account</span></span>${I('ChevronRight', 17)}`;
 
-const brand = `${logo(34)}<span style="font-weight:900;font-size:16px;letter-spacing:-.03em;color:#fff;text-shadow:0 1px 6px rgba(0,0,0,.6)">SkyReels</span>`;
-const bar = `<span style="display:flex;align-items:center;gap:10px;color:#fff">${logo(36)}<span><b style="display:block;font-size:14px;font-weight:900;letter-spacing:-.02em;line-height:17px">SkyReels</b><span style="font-size:11px;color:#a1a1aa">Vertical video for Bluesky</span></span></span>${white('Sign in', 38)}`;
-const ic = (n: string, on = false, dim = false) => `<span style="width:52px;height:48px;border-radius:18px;display:flex;align-items:center;justify-content:center;color:${on ? '#fff' : '#a1a1aa'};background:${on ? 'rgba(255,255,255,.1)' : 'none'};opacity:${dim ? 0.4 : 1}">${I(n, 23, 1.9, '', on ? { fill: 'currentColor' } : {})}</span>`;
-const dockC = `${ic('House', true)}${ic('Compass')}${ic('Search')}<span style="display:flex;align-items:center;gap:7px;height:40px;padding:0 16px;border-radius:16px;background:#fff;color:#000;font-weight:800;font-size:13px">${I('User', 17, 2.4)}Sign in</span>`;
-const discover = `<span style="height:38px;padding:4px;border-radius:999px;background:rgba(0,0,0,.6);border:1px solid rgba(255,255,255,.2);display:flex;font-size:13px;font-weight:700"><span style="background:#fff;color:#000;border-radius:999px;padding:0 13px;display:flex;align-items:center;gap:4px">Discover ${I('ChevronDown', 11)}</span></span>`;
+/** The phone's frame, signed out. */
+const phone = (page: Page, o: { pill?: string; menu?: string; on?: number; sheet?: string; over?: boolean } = {}) => page.evaluate((o) => {
+  const add = (html: string, css: string) => { const d = document.createElement('div'); d.style.cssText = css; d.innerHTML = html; document.body.appendChild(d); return d; };
+  const q = (s: string) => document.querySelector<HTMLElement>(s);
+  const bell = q('[aria-label="Open notifications"]');
+  if (bell) { bell.innerHTML = o.logo; bell.style.cssText = 'background:none;border:0;padding:0;box-shadow:none'; }
+  const p = [...document.querySelectorAll('button')].find((b) => b.textContent!.trim() === 'Following')?.closest<HTMLElement>('div[class*="rounded-full"]');
+  if (p) { p.innerHTML = o.pill!; p.style.cssText = 'background:none;border:0;padding:0;box-shadow:none;backdrop-filter:none'; }
+  if (o.menu) add(o.menu, 'position:fixed;top:55px;left:0;right:0;display:flex;justify-content:center;z-index:67');
+  const row = q('div[class*="z-[66]"]')!.lastElementChild as HTMLElement; row.innerHTML = o.dock;
+  if (o.sheet) { add('', 'position:fixed;inset:0;background:rgba(0,0,0,.5);backdrop-filter:blur(2px);z-index:9400');
+    add('<div style="width:40px;height:4px;border-radius:9px;background:rgba(255,255,255,.3);margin:10px auto 0"></div>' + o.sheet, 'position:fixed;left:0;right:0;bottom:0;border-radius:36px 36px 0 0;border-top:1px solid rgba(255,255,255,.12);background:rgba(10,10,10,.78);backdrop-filter:blur(40px) saturate(1.5);z-index:9401;color:#fff'); }
+}, { ...o, pill: o.pill ?? pill('Photography'), logo: round(38), dock: dock(o.on ?? 0) });
+/** Turns rows off (grey), or takes them away. */
+const rows = (page: Page, off: string[], gone: string[] = []) => page.evaluate(({ off, gone }) => {
+  const all = [...document.querySelectorAll<HTMLElement>('button, label')];
+  for (const [list, hide] of [[off, false], [gone, true]] as const) for (const t of list) for (const b of all.filter((e) => e.innerText.trim().startsWith(t) && e.innerText.length < 110)) { if (hide) b.style.display = 'none'; else b.style.opacity = '0.33'; }
+}, { off, gone });
+const swap = (page: Page, sel: string, html: string, css = '') => page.evaluate(({ sel, html, css }) => { const e = document.querySelector<HTMLElement>(sel)!; e.innerHTML = html; if (css) e.style.cssText += css; }, { sel, html, css });
+const OFF_PAGES = ['Account\n', 'Notifications\n', 'Privacy\n', 'Moderation\n'];
 
-test('mA', async ({ page }) => { await open(page, 390, 844, '/'); await phone(page, { left: brand, right: white('Sign in'), middle: '', noDock: true }); await shot(page, 'mA'); });
-test('mB', async ({ page }) => { await open(page, 390, 844, '/'); await phone(page, { middle: '', dock: bar }); await shot(page, 'mB'); });
-test('mC', async ({ page }) => { await open(page, 390, 844, '/'); await phone(page, { left: logo(36), middle: discover, dock: dockC }); await shot(page, 'mC'); });
-test('mLike', async ({ page }) => { await open(page, 390, 844, '/'); await phone(page, { left: logo(36), middle: discover, dock: dockC, sheet: SIGN('Sign in to like this post', 'Your like goes to Lucía Fernández on Bluesky. You’ll come back to this same post.') }); await shot(page, 'mLike'); });
-test('mProfile', async ({ page }) => { await open(page, 390, 844, '/profile/bob.mock.test'); await phone(page, { left: logo(36), dock: dockC.replace(ic('House', true), ic('House')), profile: true }); await shot(page, 'mProfile'); });
-test('mHidden', async ({ page }) => { await open(page, 390, 844, '/'); await phone(page, { left: logo(36), middle: '', dock: dockC.replace(ic('House', true), ic('House')) });
-  await page.evaluate((h) => { const d = document.createElement('div'); d.style.cssText = 'position:fixed;inset:0 0 56px 0;background:#000;border-radius:0 0 32px 32px;z-index:65;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:#fff;padding:0 40px'; d.innerHTML = h; document.body.appendChild(d); },
-    `<span style="width:64px;height:64px;border-radius:99px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.1);display:flex;align-items:center;justify-content:center">${I('EyeOff', 26)}</span><div style="font-size:19px;font-weight:900;margin-top:16px;letter-spacing:-.02em">Only for people signed in</div><div style="font-size:13px;line-height:19px;color:#a1a1aa;margin-top:6px">@luciaf.bsky.social chose to show their posts only to people with an account.</div>${white('Sign in', 42, 'margin-top:20px;font-size:14px')}`);
-  await shot(page, 'mHidden'); });
+test('m1', async ({ page }) => { await open(page, 390, 844, '/'); await phone(page); await shot(page, 'm1'); });
+test('m2', async ({ page }) => { await open(page, 390, 844, '/'); await phone(page, { pill: pill('Photography', false, true), menu: feedMenu }); await shot(page, 'm2'); });
+test('m3', async ({ page }) => { await open(page, 390, 844, '/'); await page.getByLabel('Open menu').click(); await page.waitForTimeout(700);
+  await page.evaluate(({ logo, box }) => {
+    const rows = [...document.querySelectorAll<HTMLElement>('button')]; const settings = rows.find((b) => b.innerText.trim() === 'Settings')!;
+    let menu = settings; while (menu.getBoundingClientRect().height < 700) menu = menu.parentElement!;
+    for (const b of menu.querySelectorAll<HTMLElement>('button')) if (['Profile', 'Messages', 'My Feeds', 'Saved', 'Likes', 'Lists', 'History'].includes(b.innerText.trim())) b.style.display = 'none';
+    for (const s of menu.querySelectorAll<HTMLElement>('span')) if (['PERSONAL', 'LIBRARY'].includes(s.innerText.trim())) s.parentElement!.style.display = 'none';
+    const me = [...document.querySelectorAll<HTMLElement>('button')].find((b) => /Mateo Ruiz|Alice/.test(b.innerText) && b.getBoundingClientRect().top < 30 && b.getBoundingClientRect().left < 200)!;
+    me.innerHTML = logo; me.style.background = 'none'; me.style.borderColor = 'transparent';
+    const d = document.createElement('div'); d.style.cssText = 'margin:0 12px 10px'; d.innerHTML = box; const foot = settings.parentElement!; foot.parentElement!.insertBefore(d, foot);
+  }, { logo: `<span style="display:flex;align-items:center;gap:10px">${round(36)}<b style="font-size:15px;font-weight:900;letter-spacing:-.02em;color:#fff">SkyReels</b></span>`, box: signBox });
+  await phone(page); await shot(page, 'm3'); });
+test('m4', async ({ page }) => { await open(page, 390, 844, '/'); await phone(page, { sheet: SIGN('Sign in to post', 'Use your Bluesky account to post, write messages and have your own profile here.') }); await shot(page, 'm4'); });
+test('m5', async ({ page }) => { await open(page, 390, 844, '/settings'); await phone(page); await swap(page, '[data-settings-me]', signCard); await rows(page, OFF_PAGES, ['Log Out']); await shot(page, 'm5'); });
+test('m6', async ({ page }) => { await open(page, 390, 844, '/settings'); await page.getByRole('button', { name: /^Display/ }).click(); await page.waitForTimeout(600); await rows(page, ['Reply Order', 'Views on My Posts', 'Hide Verification']); await phone(page); await shot(page, 'm6'); });
+const CID = 'bafyreidfayvfuwqa7qlnopdjiqrxzs6blmoeu4rujcjtnci5beludirz2a';
+const thread = async (page: Page, key = false) => {
+  const root = mockPost('portrait', BOB, 'A portrait photo.');
+  const p = (n: number, h: string, name: string) => ({ did: `did:plc:p${n}`, handle: h, displayName: name, avatar: `https://img.mock.test/av-${n}.svg`, viewer: {}, labels: [] });
+  const r = (id: string, a: any, t: string, m: number) => ({ $type: 'app.bsky.feed.defs#threadViewPost', replies: [], post: { ...mockPost(id, a, t, undefined, m), likeCount: 12 - m / 3, replyCount: 0, record: { $type: 'app.bsky.feed.post', text: t, createdAt: '2026-01-15T11:40:00.000Z', reply: { root: { uri: root.uri, cid: CID }, parent: { uri: root.uri, cid: CID } } } } });
+  const t = { $type: 'app.bsky.feed.defs#threadViewPost', post: root, replies: [r('a', p(3, 'nora.walks.social', 'Nora Walks'), 'Which trail is this? The colours are unreal.', 9), r('b', p(4, 'kai.photo', 'Kai Mendes'), 'That gradient. No filter needed.', 12), r('c', p(5, 'tomasi.bsky.social', 'Tomás Ibarra'), 'I was there last summer and never got a sky like that one.', 15)] };
+  await page.route(/app\.bsky\.feed\.getPostThread/, (x) => x.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }, contentType: 'application/json', body: JSON.stringify({ thread: t }) }));
+  if (key) await page.keyboard.press('c'); else await page.locator('button:visible').filter({ has: page.locator('svg.lucide-message-circle, svg[class*="message-circle"]') }).first().click({ timeout: 2000 }).catch(() => page.locator('div[class*="right-[10px]"][class*="w-[44px]"]').first().locator('button').nth(2).click());
+  await page.locator('[data-comment]').first().waitFor(); await page.waitForTimeout(700);
+};
+const bar = `<div style="width:100%;height:46px;border-radius:999px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);display:flex;align-items:center;gap:10px;padding:0 5px 0 15px;color:#a1a1aa;font-size:13.5px"><span style="flex:1">Sign in to join the discussion</span>${white('Sign in', 36)}</div>`;
+test('m7', async ({ page }) => { await open(page, 390, 844, '/'); await thread(page); await phone(page); await swap(page, '[data-reply-bar]', bar); await shot(page, 'm7'); });
+test('m8', async ({ page }) => { await open(page, 390, 844, '/'); await page.getByLabel('More options').filter({ visible: true }).first().click(); await page.waitForTimeout(800); await rows(page, ['Save', 'Hide', 'Show more', 'Show less', 'Mute', 'Block', 'Report']); await phone(page); await shot(page, 'm8'); });
+test('m9', async ({ page }) => { await open(page, 390, 844, '/search?q=sunset'); await phone(page, { on: 1 });
+  await page.evaluate((h) => { const all = [...document.querySelectorAll<HTMLElement>('div')]; const posts = all.filter((d) => /30m|1h|3h|4h/.test(d.innerText) && d.getBoundingClientRect().height > 60 && d.getBoundingClientRect().height < 130 && d.getBoundingClientRect().width > 330);
+    all.filter((d) => /A mock feed/.test(d.innerText) && d.getBoundingClientRect().height < 130 && d.getBoundingClientRect().width > 330).forEach((d) => (d.style.display = 'none')); const top = posts.filter((d) => !posts.some((o) => o !== d && o.contains(d))); const box = document.createElement('div'); box.innerHTML = h; top[0]?.parentElement?.insertBefore(box, top[0]); top.forEach((d) => (d.style.display = 'none')); }, `<div style="border-radius:20px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);padding:20px;margin:4px 0;text-align:center;color:#fff"><div style="display:flex;justify-content:center;color:#a1a1aa">${I('Search', 22)}</div><div style="font-size:14.5px;font-weight:800;margin-top:9px">Posts need an account</div><div style="font-size:12px;line-height:17px;color:#a1a1aa;margin:3px 0 13px">Bluesky only searches posts for people signed in.</div><div style="display:flex;justify-content:center">${white('Sign in', 38)}</div></div>`);
+  await shot(page, 'm9'); });
 
-/** Changes the big screen's frame. */
-const desk = (page: Page, o: { keep?: string[]; card?: string; cta?: string; top?: string; bottom?: string; dialog?: string }) => page.evaluate((o) => {
+/** The big screen's frame, signed out. */
+const desk = (page: Page, o: { pill?: string; menu?: string; dialog?: string } = {}) => page.evaluate((o) => {
   const add = (html: string, css: string) => { const d = document.createElement('div'); d.style.cssText = css; d.innerHTML = html; document.body.appendChild(d); return d; };
   const nav = document.querySelector<HTMLElement>('[data-sidebar]')!;
-  const pill = document.querySelector<HTMLElement>('[data-feed-card]');
-  const middle = [...document.querySelectorAll('button')].find((b) => b.textContent!.trim() === 'Following')?.parentElement as HTMLElement | undefined;
-  void pill;
-  if (o.keep) {
-    nav.querySelectorAll<HTMLElement>('[data-side-row]').forEach((r) => { if (!o.keep!.includes(r.dataset.sideRow!)) (r.closest<HTMLElement>('[class*="group/row"]') ?? r).style.display = 'none'; });
-    nav.querySelectorAll<HTMLElement>('[data-group-line]').forEach((l) => { const g = l.parentElement!.parentElement!; if (![...g.querySelectorAll<HTMLElement>('[class*="group/row"]')].some((r) => r.style.display !== 'none')) g.style.display = 'none'; });
-    const c = nav.querySelector<HTMLElement>('[data-account-card]')!; c.innerHTML = o.card!; c.style.cssText = 'background:none;border-color:transparent;padding-left:8px';
-    const n = nav.querySelector<HTMLElement>('[data-side-row="new"]')!; n.insertAdjacentHTML('beforebegin', o.cta!); n.style.display = 'none';
-  } else {
-    nav.style.display = 'none';
-    // No menu: the post goes to the middle of the window.
-    const st = document.querySelector<HTMLElement>('[data-post-stage]')!; const r = st.getBoundingClientRect();
-    let f: HTMLElement = st; while (f.parentElement && !/snap-y/.test(f.className)) f = f.parentElement;
-    f.style.transform = `translateX(${720 - (r.left + r.width / 2)}px)`;
-    document.querySelectorAll<HTMLElement>('[aria-label="Next post"],[aria-label="Previous post"]').forEach((b) => { const x = b.getBoundingClientRect(); if (!f.contains(b)) b.style.transform = `translateX(${720 - (r.left + r.width / 2)}px)`; void x; });
-  }
-  if (middle && (o.top || o.bottom)) (middle.closest('div[class*="rounded-full"]') as HTMLElement ?? middle).style.visibility = 'hidden';
-  if (middle && o.keep) { const f = [...middle.querySelectorAll<HTMLElement>('button')]; f.filter((b) => !/Discover/.test(b.textContent!)).forEach((b) => (b.style.display = 'none')); document.querySelectorAll<HTMLElement>('[aria-label="Stories"]').forEach((b) => (b.style.display = 'none')); }
-  if (o.top) add(o.top, 'position:fixed;left:22px;right:22px;top:12px;height:44px;display:flex;align-items:center;justify-content:space-between;z-index:69;color:#fff');
-  if (o.bottom) add(o.bottom, 'position:fixed;left:22px;bottom:22px;width:300px;border-radius:26px;background:rgba(10,10,10,.6);backdrop-filter:blur(30px);border:1px solid rgba(255,255,255,.12);z-index:69;color:#fff;padding:18px');
-  if (o.dialog) { add('', 'position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:400'); const d = add(`<div style="width:400px;border-radius:32px;border:1px solid rgba(255,255,255,.12);background:rgba(10,10,10,.8);backdrop-filter:blur(40px) saturate(1.5);color:#fff">${o.dialog}</div>`, 'position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:401'); void d; }
-}, o);
-const KEEP = ['home', 'explore', 'feeds', 'trends', 'people', 'search', 'settings'];
-const card = `<span style="display:flex;align-items:center;gap:11px">${logo(36)}<span style="text-align:left"><b style="display:block;font-size:15px;font-weight:900;letter-spacing:-.02em;line-height:18px">SkyReels</b><span style="font-size:11px;color:#a1a1aa">Vertical video for Bluesky</span></span></span>`;
-const cta = `<div style="margin:8px 9px;padding:14px;border-radius:20px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1)"><div style="font-size:13.5px;font-weight:800">Use your Bluesky account</div><div style="font-size:11.5px;line-height:16px;color:#a1a1aa;margin:3px 0 12px">Like, comment, follow people and see your own feeds.</div>${white('Sign in', 40, 'border-radius:14px')}<div style="text-align:center;font-size:12px;font-weight:700;color:#d4d4d8;margin-top:11px">Create an account</div></div>`;
-const keep = async (page: Page) => desk(page, { keep: KEEP, card, cta });
-const ids = async (page: Page) => console.log('rows', await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('[data-side-row]')].map((e) => e.dataset.sideRow).join()));
-test('dA', async ({ page }) => { await open(page, 1440, 900, '/'); await ids(page); await desk(page, { top: `<span style="display:flex;align-items:center;gap:10px">${logo(40)}<b style="font-size:18px;font-weight:900;letter-spacing:-.03em">SkyReels</b></span><span style="display:flex;align-items:center;gap:16px"><b style="font-size:13px">Create an account</b>${white('Sign in', 42)}</span>` }); await shot(page, 'dA'); });
-test('dB', async ({ page }) => { await open(page, 1440, 900, '/'); await desk(page, { bottom: `${card}<div style="font-size:12.5px;line-height:18px;color:#d4d4d8;margin:12px 0">Photos and videos from Bluesky, one at a time.</div>${white('Sign in', 42, 'border-radius:14px')}<div style="text-align:center;font-size:12px;font-weight:700;color:#d4d4d8;margin-top:11px">Create an account</div>` }); await shot(page, 'dB'); });
-test('dC', async ({ page }) => { await open(page, 1440, 900, '/'); await keep(page); await shot(page, 'dC'); });
-test('dLike', async ({ page }) => { await open(page, 1440, 900, '/'); await keep(page); await desk(page, { keep: KEEP, card, cta: '', dialog: SIGN('Sign in to like this post', 'Your like goes to Lucía Fernández on Bluesky. You’ll come back to this same post.', true) }); await shot(page, 'dLike'); });
-test('dProfile', async ({ page }) => { await open(page, 1440, 900, '/profile/bob.mock.test'); await keep(page); await shot(page, 'dProfile'); });
+  const KEEP = ['home', 'explore', 'feeds', 'trends', 'people', 'search', 'settings'];
+  nav.querySelectorAll<HTMLElement>('[data-side-row]').forEach((r) => { if (!KEEP.includes(r.dataset.sideRow!)) (r.closest<HTMLElement>('[class*="group/row"]') ?? r).style.display = 'none'; });
+  nav.querySelectorAll<HTMLElement>('[data-group-line]').forEach((l) => { const g = l.parentElement!.parentElement!; if (![...g.querySelectorAll<HTMLElement>('[class*="group/row"]')].some((r) => r.style.display !== 'none')) g.style.display = 'none'; });
+  const c = nav.querySelector<HTMLElement>('[data-account-card]')!; c.innerHTML = o.card; c.style.cssText = 'background:none;border-color:transparent;padding-left:8px';
+  const n = nav.querySelector<HTMLElement>('[data-side-row="new"]')!; n.insertAdjacentHTML('beforebegin', `<div style="margin:8px 9px">${o.box}</div>`); n.style.display = 'none';
+  const p = [...document.querySelectorAll('button')].find((b) => b.textContent!.trim() === 'Following')?.closest<HTMLElement>('div[class*="rounded-full"]');
+  if (p) { p.innerHTML = o.pill!; p.style.cssText = 'background:none;border:0;padding:0;box-shadow:none;backdrop-filter:none'; if (o.menu) { const r = p.getBoundingClientRect(); add(o.menu, `position:fixed;top:${r.bottom + 9}px;left:${r.left + r.width / 2 - 118}px;z-index:67`); } }
+  if (o.dialog) { add('', 'position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:9400'); add(`<div style="width:400px;border-radius:32px;border:1px solid rgba(255,255,255,.12);background:rgba(10,10,10,.8);backdrop-filter:blur(40px) saturate(1.5);color:#fff">${o.dialog}</div>`, 'position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:9401'); }
+}, { ...o, pill: o.pill ?? pill('Photography'), box: signBox, card: `<span style="display:flex;align-items:center;gap:11px">${round(36)}<span style="text-align:left"><b style="display:block;font-size:15px;font-weight:900;letter-spacing:-.02em;line-height:18px">SkyReels</b><span style="font-size:11px;color:#a1a1aa">Vertical video for Bluesky</span></span></span>` });
+test('d1', async ({ page }) => { await open(page, 1440, 900, '/'); await desk(page, { pill: pill('Photography', false, true), menu: feedMenu }); await shot(page, 'd1'); });
+test('d2', async ({ page }) => { await open(page, 1440, 900, '/settings'); await page.getByRole('button', { name: /^Display/ }).click(); await page.waitForTimeout(600); await desk(page); await swap(page, '[data-settings-me]', signCard); await rows(page, [...OFF_PAGES, 'Reply Order', 'Views on My Posts', 'Hide Verification'], ['Log Out']); await shot(page, 'd2'); });
+test('d3', async ({ page }) => { await open(page, 1440, 900, '/'); await thread(page, true); await swap(page, '[data-reply-bar]', bar); await desk(page, { dialog: SIGN('Sign in to comment', 'Your comment goes to Lucía Fernández on Bluesky. You’ll come back to this same post.', true) }); await shot(page, 'd3'); });
+test('d4', async ({ page }) => { await open(page, 1440, 900, '/explore'); await desk(page); await shot(page, 'd4'); });

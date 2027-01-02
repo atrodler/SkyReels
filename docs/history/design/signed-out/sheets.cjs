@@ -7,11 +7,25 @@ const css = fs.readFileSync(path.join(fonts, 'fonts.css'), 'utf8').replace(/url\
 const img = (n, w, h, r) => `<img src="data:image/png;base64,${fs.readFileSync(path.join(dir, n + '.png')).toString('base64')}" style="width:${w}px;height:${h}px;border-radius:${r}px;border:1px solid rgba(255,255,255,.14);display:block">`;
 const cell = (t, d, i, w, pick) => `<div style="width:${w}px"><div style="font-size:19px;font-weight:800">${t}${pick ? '<span style="margin-left:10px;font-size:12px;background:#fff;color:#000;border-radius:99px;padding:3px 10px;vertical-align:3px">La que elegiría</span>' : ''}</div><div style="font-size:14px;line-height:20px;color:#a1a1aa;margin:4px 0 14px;min-height:60px">${d}</div>${i}</div>`;
 const M = (t, d, n, p) => cell(t, d, img(n, 390, 844, 30), 390, p), D = (t, d, n, p) => cell(t, d, img(n, 960, 600, 18), 960, p);
+const G = 36, W3 = 3 * 390 + 2 * G, W4 = 4 * 390 + 3 * G, W2 = 2 * 960 + G;
 const sheets = {
-  '1-mobile': [3 * 390 + 2 * 36, 'Sin cuenta · mobile', [M('A · Solo el post', 'Ocupa toda la pantalla, con "Sign in" arriba. Lo demás de la app no está.', 'mA'), M('B · Barra abajo', 'La barra dice qué es SkyReels e invita a entrar. Lo demás de la app no está.', 'mB'), M('C · La app abierta', 'Home, Explore y Search funcionan. "Sign in" va donde están crear, mensajes y perfil.', 'mC', true)]],
-  '2-desktop': [2 * 960 + 36, 'Sin cuenta · desktop', [D('A · Solo el post', 'Logo a la izquierda y "Sign in" a la derecha. Sin menú.', 'dA'), D('B · Tarjeta', 'La invitación queda en una tarjeta abajo a la izquierda. Sin menú.', 'dB'), D('C · La app abierta', 'El menú de siempre, solo con lo que se puede ver sin cuenta, y la invitación abajo.', 'dC', true)]],
-  '3-common': [3 * 390 + 2 * 36, 'Igual en las tres opciones (dibujado con la C)', [M('Al tocar Like', 'También al comentar, repostear, seguir o guardar. Después se vuelve al mismo post.', 'mLike'), M('Un perfil', 'Con sus posts y pestañas. "Follow" y el mensaje piden entrar.', 'mProfile'), M('Autor que eligió ocultarse', 'Bluesky tiene una opción para no mostrarse a quien no inició sesión. Se respeta.', 'mHidden')]],
-  '4-common-desktop': [2 * 960 + 36, 'Lo mismo en desktop (dibujado con la C)', [D('Al tocar Like', 'Una ventana en el centro.', 'dLike'), D('Un perfil', 'El de siempre, con el menú reducido.', 'dProfile')]],
+  'round2-1-mobile': [W4, 'Sin cuenta · mobile', [
+    M('Home', 'Crear, mensajes y perfil apagados. El logo redondo va donde estaban las notificaciones.', 'm1'),
+    M('Lista de feeds', 'Discover fijo a la izquierda y seis feeds de prueba. "Manage feeds" apagado.', 'm2'),
+    M('Menú lateral', 'Solo lo que se puede ver, y la invitación arriba de Settings.', 'm3'),
+    M('Al tocar algo apagado', 'El mismo drawer para todo; cambia el título según lo que se tocó.', 'm4')]],
+  'round2-2-mobile-settings': [W3, 'Sin cuenta · Settings y comentarios', [
+    M('Settings', '"Sign in" en lugar de la cuenta. Lo que depende de ella, apagado. Sin "Log Out".', 'm5'),
+    M('Una página de Settings', 'Funciona lo que se guarda en el teléfono; lo que se guarda en la cuenta, apagado.', 'm6'),
+    M('Comentarios', 'Se leen todos. Para escribir, responder o dar like hay que entrar.', 'm7')]],
+  'round2-3-mobile-other': [2 * 390 + G, 'Sin cuenta · lo que faltaba definir', [
+    M('Menú ⋯ de un post', 'Sigue lo que no necesita cuenta. Guardar, silenciar, bloquear y reportar, apagados.', 'm8'),
+    M('Search', 'Personas y feeds sí. Bluesky no deja buscar posts sin cuenta, y se explica.', 'm9')]],
+  'round2-4-desktop': [W2, 'Sin cuenta · desktop', [
+    D('Home y la lista de feeds', 'Menú reducido, con la invitación arriba de Settings.', 'd1'),
+    D('Discover', 'Completo: Explore, Feeds, Trends y People.', 'd4'),
+    D('Settings', 'Se abre en Display, porque Account está apagada.', 'd2'),
+    D('Al comentar', 'La ventana aparece en el centro y después se vuelve al mismo lugar.', 'd3')]],
 };
 (async () => {
   const b = await chromium.launch(fs.existsSync('/opt/pw-browsers/chromium') ? { executablePath: '/opt/pw-browsers/chromium' } : {});
