@@ -34,6 +34,7 @@
 
 ## 1. Waiting for the owner
 
+- **Using the app without an account** (2027-01-02): mockups in `docs/history/design/signed-out/` (A only the post, B a bar / card, C the app open), waiting for the owner's pick. Checked on Bluesky's public API: profiles, an author's posts, feeds, trends and people search answer without an account; searching posts (403) and likes don't. `!no-unauthenticated` must be respected.
 0. **Stories** (owner 2026-12-30): the ⚡ button stays and its screen says "Coming soon"; the old story code is gone. Open: what it will really be.
 1. **Try a video reply with a real account.** Replies with a video can't be checked in the tests (Bluesky's video service can't be faked).
 2. **Desktop layout: built 2026-12-25** (`docs/specs/desktop.md`), second round with the owner's 14 points the same day (columns that resize, whole photos, Library as a column, covers…). The owner has to try it again on their notebook and tablet.
