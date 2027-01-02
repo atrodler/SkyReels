@@ -25,7 +25,7 @@ import { picturesOf, type RawEmbed, type RawPostRecord } from '../../services/ma
 import { SettingRow, Section, SectionTitle, countOf, Note, REPLY_AUDIENCE_OPTIONS, type Option, type SettingItem } from './SettingsParts';
 import {
     type SaveFn, LabelersPage, MutedAccountsPage, BlockedAccountsPage, ModerationListsPage, SubscriptionsPage,
-    PushPage, InterestsPage, LanguagesPage, TextScalePage, TextFontPage, TextBackgroundSection, BirthdayPage, TwoFactorPage,
+    PUSH_ROWS, PushPage, InterestsPage, LanguagesPage, TextScalePage, TextFontPage, TextBackgroundSection, BirthdayPage, TwoFactorPage,
 } from './SettingsPages';
 import { textFontFor } from '../../utils/textFonts';
 import { languageName, type DeviceSettings, type TextPostStyle, type TextPostAlign, type TextPostSize, type TextPostSpacing } from '../../utils/deviceSettings';
@@ -134,27 +134,27 @@ const THREAD_SORT_OPTIONS: (Option & { value: ThreadSort })[] = [
 
 /** Text-only posts in the full post view (owner 2026-12-15, docs/specs/feed.md): each style is a font with its own background. */
 const TEXT_STYLE_OPTIONS: Option[] = [
-    { value: 'sans', label: 'Sans', short: 'Sans', icon: 'Type', caption: 'Inter, bold.' },
-    { value: 'serif', label: 'Serif', short: 'Serif', icon: 'Quote', caption: 'Newsreader with a big quote mark.' },
-    { value: 'mono', label: 'Mono', short: 'Mono', icon: 'CodeXml', caption: 'JetBrains Mono.' },
+    { value: 'sans', label: 'Sans', short: 'Sans', icon: 'Type' },
+    { value: 'serif', label: 'Serif', short: 'Serif', icon: 'Quote' },
+    { value: 'mono', label: 'Mono', short: 'Mono', icon: 'CodeXml' },
 ];
 const TEXT_SIZE_OPTIONS: Option[] = [
-    { value: 'fill', label: 'Fill', short: 'Fill', icon: 'text', caption: 'As big as fits the space.' },
-    { value: 'large', label: 'Large', short: 'Large', icon: 'text', caption: 'Up to 34 px; smaller when it doesn’t fit.' },
-    { value: 'medium', label: 'Medium', short: 'Medium', icon: 'text', caption: 'Up to 26 px; smaller when it doesn’t fit.' },
-    { value: 'small', label: 'Small', short: 'Small', icon: 'text', caption: 'Up to 20 px; smaller when it doesn’t fit.' },
+    { value: 'fill', label: 'Fill', short: 'Fill', icon: 'text' },
+    { value: 'large', label: 'Large', short: 'Large', icon: 'text' },
+    { value: 'medium', label: 'Medium', short: 'Medium', icon: 'text' },
+    { value: 'small', label: 'Small', short: 'Small', icon: 'text' },
 ];
 const TEXT_SPACING_OPTIONS: Option[] = [
-    { value: 'tight', label: 'Tight', short: 'Tight', icon: 'text', caption: 'Lines closer together.' },
-    { value: 'normal', label: 'Normal', short: 'Normal', icon: 'text', caption: 'The style\u2019s own spacing.' },
-    { value: 'relaxed', label: 'Relaxed', short: 'Relaxed', icon: 'text', caption: 'A little more room between lines.' },
-    { value: 'loose', label: 'Loose', short: 'Loose', icon: 'text', caption: 'Plenty of room between lines.' },
+    { value: 'tight', label: 'Tight', short: 'Tight', icon: 'text' },
+    { value: 'normal', label: 'Normal', short: 'Normal', icon: 'text' },
+    { value: 'relaxed', label: 'Relaxed', short: 'Relaxed', icon: 'text' },
+    { value: 'loose', label: 'Loose', short: 'Loose', icon: 'text' },
 ];
 const TEXT_ALIGN_OPTIONS: Option[] = [
-    { value: 'left', label: 'Left', short: 'Left', icon: 'TextAlignStart', caption: 'Lines start at the left edge.' },
-    { value: 'center', label: 'Centred', short: 'Centred', icon: 'TextAlignCenter', caption: 'Lines centred.' },
-    { value: 'right', label: 'Right', short: 'Right', icon: 'TextAlignEnd', caption: 'Lines end at the right edge.' },
-    { value: 'justify', label: 'Justified', short: 'Justified', icon: 'TextAlignJustify', caption: 'Straight edges on both sides; long words split with hyphens.' },
+    { value: 'left', label: 'Left', short: 'Left', icon: 'TextAlignStart' },
+    { value: 'center', label: 'Centred', short: 'Centred', icon: 'TextAlignCenter' },
+    { value: 'right', label: 'Right', short: 'Right', icon: 'TextAlignEnd' },
+    { value: 'justify', label: 'Justified', short: 'Justified', icon: 'TextAlignJustify' },
 ];
 
 /** Bluesky's notification categories. `include` ones can be limited to
@@ -709,6 +709,21 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
             },
         };
 
+        // The same for the phone's alerts (owner 2027-01-01).
+        const pushOn = PUSH_ROWS.some((row) => notificationPrefs?.[row.key]?.push);
+        const push: SettingItem = {
+            id: 'push', label: 'Push Notifications', icon: 'Smartphone', kind: 'page', loading: !notificationPrefs,
+            description: pushOn || !notificationPrefs ? 'Phone alerts, per kind' : 'Off: no alerts on your phone',
+            onSelect: () => setSettingsPage('push'),
+            toggle: {
+                value: pushOn,
+                onToggle: (on: boolean) => notificationMutation.mutate(
+                    Object.fromEntries(PUSH_ROWS.map((row) => [row.key, { ...notificationPrefs?.[row.key], push: on }])),
+                    { onError: onSaveError },
+                ),
+            },
+        };
+
         const categories: SettingCategory[] = [
             {
                 id: 'account', title: 'Account', icon: 'CircleUserRound', description: 'Handle, email, password, your data', groups: [
@@ -792,7 +807,7 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
                             id: 'systemNotices', label: 'System Notices', icon: 'Monitor', kind: 'toggle' as const, value: systemNotices, description: 'From your computer, while SkyReels is open in the background',
                             onSelect: (on: unknown) => { void setSystemNotices(!!on).then((ok) => { if (!ok) showToast('Your browser blocks notices from this page'); }); },
                         }] : []),
-                        { id: 'push', label: 'Push Notifications', icon: 'Smartphone', kind: 'page', description: 'Phone alerts, per kind', onSelect: () => setSettingsPage('push') },
+                        push,
                         { id: 'subscriptions', label: 'Post Subscriptions', icon: 'BellRing', kind: 'page', description: 'Accounts whose posts notify you', onSelect: () => setSettingsPage('subscriptions') },
                     ] },
                 ],
@@ -887,6 +902,8 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
     /** What the header says: the page's name; on the big window, what is chosen at the left isn't said again. */
     const headerTitle = isWide && !goesBack ? PAGE_TITLES.main : PAGE_TITLES[page];
     const canGoUp = isWide ? goesBack : page !== 'main';
+    /** The first page on a phone or as a column: the search stays between the header and the list. */
+    const searchOnTop = page === 'main' && !isWide;
     const openPage = (next: Page) => { setSearchQuery(''); setExpandedId(null); if (next !== page) setSettingsPage(next); };
     const list = (items: SettingItem[], under = '') => (
         <div className="bg-white/5 rounded-xl overflow-hidden border border-white/5 shadow-sm">
@@ -968,12 +985,11 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
                 aria-label={isWide ? PAGE_TITLES.main : PAGE_TITLES[page]}
                 className={`sheet w-full md:max-w-md ${side ? '' : 'desk:max-w-[940px]!'} ${isWide ? 'max-h-[820px]' : ''} ${page === 'network' && !side ? 'desk:h-[calc(100dvh-32px)]! max-h-[840px]' : ''} bg-[#0a0a0a]/75 backdrop-blur-3xl saturate-150 rounded-t-[36px] pointer-events-auto border-t border-white/10 shadow-[0_-12px_60px_rgba(0,0,0,0.9)] transform transition-transform duration-[400ms] will-change-transform ease-[cubic-bezier(0.32,0.72,0,1)] ${isAnimating ? 'translate-y-0' : 'translate-y-full'} flex flex-col h-[calc(100dvh-70px-var(--sat))]`}
             >
-                {/* Sticky Header */}
-                <div className="flex-shrink-0 pt-2.5 pb-2 desk:py-0 px-4 z-20 border-b border-white/5 rounded-t-[36px]">
-                    <SheetGrip from={10} space={16} className="desk:!hidden" />
-
+                <SheetGrip className="desk:!hidden" />
+                {/* As low as My feeds' everywhere (owner 2027-01-01); the search is under it, not in it. */}
+                <div data-settings-header className="flex-shrink-0 px-4 z-20 border-b border-white/5">
                     {/* Equal sides, so the title is always centred; the same buttons as the other drawers (owner 2026-12-27; phones too since 2026-12-30). */}
-                    <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 h-10 mb-2 desk:h-[60px] desk:mb-0">
+                    <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 h-[60px]">
                         <div className="flex items-center gap-1.5">
                             <SideModeButton id="settings" className="desk:w-9 desk:h-9" />
                             {canGoUp && <button onClick={goUp} aria-label={backLabel} title={backLabel} className={ROUND}><Icons.ChevronLeft size={18} /></button>}
@@ -981,9 +997,8 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
                         <h2 className={`${side ? '' : 'desk:text-[18px]'} text-[15px] font-black text-white tracking-tight truncate`}>{headerTitle}</h2>
                         <button onClick={onClose} aria-label="Close" className={`${ROUND} justify-self-end`}><Icons.X size={17} /></button>
                     </div>
-
-                    {page === 'main' && !isWide && <div className="mb-2 desk:mb-3">{search}</div>}
                 </div>
+                {searchOnTop && <div className="flex-shrink-0 px-3 pt-3">{search}</div>}
 
                 <div className="flex-1 min-h-0 flex">
                 {isWide && (
@@ -993,7 +1008,7 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ isOpen, onClose, settin
                     </div>
                 )}
                 <div data-settings-page role={isWide ? 'region' : undefined} aria-label={isWide ? pageName : undefined} className="flex-1 min-w-0 flex flex-col">
-                <div ref={scrollRef} onScroll={handleScroll} onClickCapture={handleScroll} className="flex-1 overflow-y-auto no-scrollbar px-3 pt-3 flex flex-col gap-2 pb-[calc(32px+var(--sab))] desk:px-0 desk:pt-0 desk:m-3 desk:rounded-[18px] desk:pb-2">
+                <div ref={scrollRef} onScroll={handleScroll} onClickCapture={handleScroll} className={`flex-1 overflow-y-auto no-scrollbar flex flex-col gap-2 pb-[calc(32px+var(--sab))] desk:pb-2 ${searchOnTop ? 'mx-3 mt-2 desk:mb-3 rounded-[18px]' : 'px-3 pt-3 desk:px-0 desk:pt-0 desk:m-3 desk:rounded-[18px]'}`}>
                     {page === 'labels' && <LabelsPage prefs={prefs} save={save} />}
                     {page === 'mutedWords' && <MutedWordsPage prefs={prefs} save={save} />}
                     {page === 'hiddenPosts' && <HiddenPostsPage prefs={prefs} save={save} />}

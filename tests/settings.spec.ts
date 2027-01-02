@@ -287,6 +287,30 @@ test("In-app Notifications' switch turns every kind's list off and on at once, a
   await expect.poll(() => state.notificationPreferences.verified.list).toBe(true);
 });
 
+// Owner 2027-01-01: the same switch and › as In-app Notifications.
+test("Push Notifications' switch turns every kind's push off and on at once, and keeps the in-app list", async ({ page }) => {
+  const state = await openApp(page);
+  await openSettings(page);
+  await category(page, 'Notifications');
+  const toggle = settings(page).getByRole('button', { name: 'Turn Push Notifications on or off' });
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  const before = structuredClone(state.notificationPreferences);
+  await toggle.click();
+  await expect.poll(() => Object.entries(state.notificationPreferences).filter(([, p]: any) => p.push).map(([kind]) => kind)).toEqual([]);
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  for (const [kind, p] of Object.entries(before) as [string, any][]) expect(state.notificationPreferences[kind], kind).toEqual({ ...p, push: false });
+  // One kind turned on again inside: the switch is on.
+  await row(page, 'Push Notifications').click();
+  await expect(settings(page).getByRole('button', { name: 'Likes', exact: true })).toHaveAttribute('aria-pressed', 'false');
+  await settings(page).getByRole('button', { name: 'Likes', exact: true }).click();
+  await page.getByRole('button', { name: 'Back to Notifications' }).click();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  await toggle.click();
+  await expect.poll(() => state.notificationPreferences.like.push).toBe(false);
+  await toggle.click();
+  await expect.poll(() => Object.values(state.notificationPreferences).every((p: any) => p.push)).toBe(true);
+});
+
 test('Settings has no Demo Messages, swipe tutorial or second adult content switch', async ({ page }) => {
   await openApp(page);
   await openSettings(page);
@@ -809,4 +833,20 @@ test('Settings\' header is as low as My feeds\' on a big screen; every title loo
   await page.waitForTimeout(500);
   await page.locator('[data-sidebar]').getByRole('button', { name: 'Settings' }).click();
   expect(Math.abs(await line(page.locator('[data-side-sheet]:has([data-settings-page])')) - feeds)).toBeLessThan(1.5);
+});
+
+test('on a phone, Settings\' header is as low as My feeds\', on the first page and inside; the search is under it', async ({ page }) => {
+  await openApp(page);
+  await openSettings(page);
+  const header = async () => (await page.locator('[data-settings-header]').boundingBox())!;
+  expect((await header()).height).toBeLessThan(62);
+  const search = (await page.getByPlaceholder('Search preferences...').boundingBox())!;
+  const top = await header();
+  expect(search.y).toBeGreaterThan(top.y + top.height);
+  await category(page, 'Display');
+  expect((await header()).height).toBeLessThan(62);
+  // Every choice of Text Posts Style says it by itself: no line under it.
+  await row(page, 'Text Posts Style').click();
+  await expect(page.getByRole('listbox')).toHaveCount(4);
+  await expect(page.locator('[data-settings-page]')).not.toContainText(/As big as fits|The style’s own|Lines start at|for contrast/);
 });

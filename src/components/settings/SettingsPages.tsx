@@ -320,7 +320,7 @@ export const SubscriptionsPage: React.FC<{ toast: Toast }> = ({ toast }) => {
 
 // -- Push notifications ----------------------------------------------------------
 
-const PUSH_ROWS: { key: string; label: string; icon: string }[] = [
+export const PUSH_ROWS: { key: string; label: string; icon: string }[] = [
     { key: 'like', label: 'Likes', icon: 'Heart' },
     { key: 'follow', label: 'New Followers', icon: 'UserPlus' },
     { key: 'reply', label: 'Replies', icon: 'MessageSquare' },
@@ -611,10 +611,6 @@ export const TextBackgroundSection: React.FC<{ settings: Partial<DeviceSettings>
             {row('Dark', 'Moon', TEXT_BACKGROUNDS.dark)}
             <div className="border-t border-white/5" />
             {row('Light', 'Sun', TEXT_BACKGROUNDS.light)}
-            <div className="px-3.5 pb-2.5 text-[10.5px] text-gray-500 flex items-center gap-1.5">
-                <Icons.Check size={13} strokeWidth={3} className="text-blue-400 flex-shrink-0" />
-                <span className="truncate">{current.name}: the words turn {textInkFor(current.color).light ? 'black' : 'white'} for contrast.</span>
-            </div>
         </Section>
     );
 };

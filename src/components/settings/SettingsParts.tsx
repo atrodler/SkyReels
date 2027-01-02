@@ -5,8 +5,8 @@ import type { ReplyAudience } from '../../services/preferences';
 // Building blocks shared by every Settings page.
 
 /** A choice's option: `label` is its full name (pill, screen readers),
- *  `short` fits next to its icon, `caption` explains it once chosen. */
-export type Option = { value: string; label: string; short: string; icon: string; caption: string };
+ *  `short` fits next to its icon, `caption` explains it once chosen (not needed where the names say it all). */
+export type Option = { value: string; label: string; short: string; icon: string; caption?: string };
 /** `icon: 'text'` shows `short` itself instead of an icon (e.g. "5+"). */
 
 /** One row. Everything shown here really works: it is either stored on
@@ -181,7 +181,7 @@ export const SettingRow: React.FC<{ item: SettingItem; isLast: boolean; expanded
                             );
                         })}
                     </div>
-                    {selected && (
+                    {selected?.caption && (
                         <div className="mt-1.5 px-1 text-[10.5px] text-gray-500 flex items-center gap-1.5">
                             <Icons.Check size={13} strokeWidth={3} className="text-blue-400 flex-shrink-0" />
                             <span className="truncate">{selected.caption}</span>
