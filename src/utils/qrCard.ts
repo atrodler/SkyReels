@@ -10,7 +10,7 @@ import { CLOUD_PATH } from '../components/app/AppLogo';
  */
 
 export const QR_CARD = {
-    width: 300, pad: 20, bottom: 18, radius: 28, qr: 240, qrPad: 10, qrRadius: 20, avatar: 50, avatarRing: 4,
+    width: 300, pad: 20, bottom: 18, radius: 28, qr: 240, qrPad: 10, qrRadius: 20, avatar: 60, avatarRing: 4,
     nameGap: 13, lineGap: 8, pill: 28, pillPad: 12, footGap: 10, cloud: 20, cloudAlone: 26, cloudGap: 6, word: 15,
     nameTracking: -0.045, wordTracking: -0.02,
     // "Post by", on the white box's top edge: in the margin that is already there, so the card is no taller.
@@ -147,7 +147,7 @@ const drawCloud = (ctx: CanvasRenderingContext2D, x: number, y: number, size: nu
 };
 
 /** How many times bigger than on screen the image is (owner 2027-01-01: at 3× the author's photo was 150 px wide, blurry when
- *  the image is enlarged; now 300). */
+ *  the image is enlarged; now 360). */
 const IMAGE_SCALE = 6;
 
 /** Draws the card (for sharp prints) and returns it as a PNG. */

@@ -188,7 +188,7 @@ test('QR code shows the author and a code, and Download saves the card as an ima
   const bytes = await (await file.createReadStream()).toArray();
   expect(Buffer.concat(bytes).subarray(1, 4).toString()).toBe('PNG');
   await expect(qr.getByRole('button', { name: 'Saved' })).toBeVisible();
-  // Six times the card (the width in a PNG's header): the author's photo is 300 px wide, sharp when enlarged (owner 2027-01-01).
+  // Six times the card (the width in a PNG's header): the author's photo is 360 px wide, sharp when enlarged (owner 2027-01-01).
   expect(Buffer.concat(bytes).readUInt32BE(16)).toBe(1800);
 
   // What is saved is what was on screen: the same background, corner to corner (owner 2027-01-01, the photo out of focus).
