@@ -2,7 +2,7 @@ import { useBackOverlay } from './hooks/useBackState';
 import { getPostOnScreen } from './utils/desktop';
 import { setTileMenu, useTileMenu } from './utils/tileMenu';
 import { useAddress } from './hooks/useAddress';
-import { postAddress, profileAddress } from './utils/address';
+import { addressPart, feedAddress, profileAddress, searchAddress, settingsAddress, type Place } from './utils/address';
 import { useMiniVideo } from './hooks/useMiniVideo';
 import { setPhotoZoom, usePhotoZoom } from './utils/photoZoom';
 import { loadPart } from './utils/newVersion';
@@ -54,7 +54,7 @@ import Notices from './components/app/Notices';
 
 import { Icons } from './constants';
 import { Feed, Notification, Post, User } from './types';
-import { getProfile, getPostByUri, signedInUser, canMessage, type LibraryList } from './services/atp';
+import { getProfile, getPostByUri, getFeedInfo, signedInUser, canMessage, type LibraryList } from './services/atp';
 import { notify } from './services/notices';
 
 import { useAppInitialization } from './hooks/useAppInitialization';
@@ -120,7 +120,7 @@ const App: React.FC = () => {
         isIdentityDetailsOpen, setIsIdentityDetailsOpen,
         isLinksDrawerOpen, setIsLinksDrawerOpen,
         isManageFeedsOpen, setIsManageFeedsOpen,
-        isSettingsOpen, setIsSettingsOpen,
+        isSettingsOpen, setIsSettingsOpen, settingsPage, setSettingsPage,
         isLibraryDrawerOpen, setIsLibraryDrawerOpen,
         isExploreTopicsOpen, setIsExploreTopicsOpen, setIsFeedsTopicsOpen, isNotifDetailsOpen, setIsNotifDetailsOpen,
         isProfileMenuOpen, setIsProfileMenuOpen,
@@ -187,14 +187,6 @@ const App: React.FC = () => {
         handleToggleSaveFeed, handleTogglePinFeed, handleSaveFeedLayout, setHiddenPostIds,
     } = homeFeed;
     const { isPostSaved, setBookmarkedPosts, handleToggleBookmark } = useBookmarks();
-
-    // ── PWA shortcut deep-link: ?tab=search|activity routes to correct tab on launch ──
-    useEffect(() => {
-        const params = new URLSearchParams(window.location.search);
-        const tab = params.get('tab');
-        if (tab === 'search') { setShouldFocusSearch(true); scrollToPage(TAB.SEARCH, true); }
-        else if (tab === 'activity') scrollToPage(TAB.ACTIVITY, true);
-    }, []);
 
     const [selectedFeedInfo, setSelectedFeedInfo] = useState<Feed | null>(null);
     /** A list opened from a profile's Lists tab (ListInfoDrawer). */
@@ -547,8 +539,8 @@ const App: React.FC = () => {
         window.addEventListener('drop', noDrop);
         return () => { window.removeEventListener('keydown', onKey, true); window.removeEventListener('dragover', noDrop); window.removeEventListener('drop', noDrop); };
     }, [desktop, isAppReady, isGoAllowed]);
-    /** An address of the app (or a bsky.app link): that post, or that profile. */
-    const openAddress = async ({ actor, rkey }: { actor: string; rkey?: string }) => {
+    /** A link to a post or to a profile, of the app or of bsky.app. */
+    const openLink = async ({ actor, rkey }: { actor: string; rkey?: string }) => {
         const user = await getProfile(actor).catch(() => null);
         if (!user) { notify('Couldn\'t open that account', 'CircleAlert'); return; }
         if (rkey) {
@@ -561,11 +553,55 @@ const App: React.FC = () => {
         }
         else handleNavigateToProfile(user);
     };
+    /** An address of the app, opened with it or written in the browser's bar. */
+    const openAddress = async (place: Place) => {
+        switch (place.at) {
+            case 'profile': return openLink(place);
+            case 'feed': {
+                const did = place.actor.startsWith('did:') ? place.actor : (await getProfile(place.actor).catch(() => null))?.id;
+                const feed = did && await getFeedInfo(`at://${did}/app.bsky.feed.generator/${place.rkey}`).catch(() => null);
+                if (feed) handleOpenFeedFromSearch(feed); else notify('Couldn\'t open that feed', 'CircleAlert');
+                return;
+            }
+            case 'following': doSwitchFeed('FOLLOWING', null); scrollToPage(TAB.HOME, true); return;
+            case 'stories': setIsStoriesOpen(true); scrollToPage(TAB.HOME, true); return;
+            case 'discover': setSearchActiveTab(place.tab); pageColumns.show('discover'); return;
+            case 'search': if (place.query) handleTagClick(place.query); else { setShouldFocusSearch(true); pageColumns.show('discover'); } return;
+            case 'messages': pageColumns.show('messages'); return;
+            case 'notifications': handleOpenNotifications(); return;
+            case 'my-feeds': handleManageFeeds(); return;
+            case 'library': handleLibrarySelect(place.tab); return;
+            case 'settings': setSettingsPage(place.page); handleOpenSettings();
+        }
+    };
     const shownUser = profileUser || currentUserProfile;
-    const onProfile = settledTab === TAB.PROFILE;
+    const profilePath = shownUser ? profileAddress(shownUser) : '/';
     useAddress({
-        ready: isAppReady, desktop, onOpen: openAddress,
-        shown: !onProfile || (pageColumns.isColumn('profile') && !profileSelectedPost) ? '' : profileSelectedPost ? postAddress(profileSelectedPost) : shownUser ? profileAddress(shownUser) : '',
+        ready: isAppReady, onOpen: openAddress,
+        read: () => {
+            const search = addressPart('search');
+            const discover = search === null ? `/${searchActiveTab.toLowerCase()}` : searchAddress(search);
+            const drawers = [
+                { path: settingsAddress(settingsPage), isOpen: isSettingsOpen, isBeside: frame.side.settings },
+                { path: `/library/${(addressPart('library') ?? libraryInitialTab).toLowerCase()}`, isOpen: isLibraryDrawerOpen, isBeside: frame.side.library },
+                { path: '/my-feeds', isOpen: isManageFeedsOpen, isBeside: frame.side.myfeeds },
+                { path: '/notifications', isOpen: isNotificationsOpen, isBeside: desktop },
+            ].filter((d) => d.isOpen);
+            const columns = { profile: profilePath, messages: '/messages', discover };
+            const isHome = settledTab === TAB.HOME;
+            // The feed the app starts with is plain Home.
+            const isFirstFeed = !activeFeedUri || activeFeedUri === (feeds.find((f) => f.viewerState?.isPinned) ?? feeds[0])?.uri;
+            const home = isStoriesOpen ? '/stories' : activeFeedType === 'FOLLOWING' ? '/following' : isFirstFeed ? '/' : feedAddress(activeFeedUri, feeds.find((f) => f.uri === activeFeedUri));
+            return {
+                over: drawers.find((d) => !d.isBeside)?.path ?? '',
+                beside: [...drawers.filter((d) => d.isBeside).map((d) => d.path), ...pageColumns.open.map((id) => columns[id])],
+                // Who is talked to stays out of the browser's history.
+                page: isHome ? home : settledTab === TAB.SEARCH ? discover : settledTab === TAB.ACTIVITY ? '/messages' : profilePath,
+                // A feed on its first post shows its own address.
+                hasPost: !!viewingQuotedPost || (isHome ? !isStoriesOpen && homeFeed.activeFeedItemIndex > 0 : settledTab !== TAB.ACTIVITY),
+                isHome: isHome && !isStoriesOpen && !viewingQuotedPost,
+            };
+        },
     });
     const mini = useMiniVideo(desktop && !!isAuthenticated && !isAddingAccount, settledTab, isUserPaused);
     // What the pages and the notifications panel are given: always the same functions, so they are not drawn again each
@@ -689,8 +725,8 @@ const App: React.FC = () => {
                             place={pageIdOf(activeIndex) && pageColumns.isColumn(pageIdOf(activeIndex)!) ? '' : activeIndex === TAB.HOME ? 'home' : activeIndex === TAB.ACTIVITY ? 'messages' : activeIndex === TAB.PROFILE ? (profileUser ? '' : 'profile') : searchActiveTab.toLowerCase() as 'explore' | 'feeds' | 'trends' | 'people'}
                             unreadMessages={unreadMessages} onSelect={handleSidebarSelect} panels={frame.panels}
                             tab={{
-                                name: !onProfile ? '' : (profileSelectedPost?.author ?? profileUser)?.displayName ?? '',
-                                onOpenNotification: give.openNotification, onOpenMessages: () => handleSidebarSelect('messages', false),
+                                name: settledTab !== TAB.PROFILE ? '' : (profileSelectedPost?.author ?? profileUser)?.displayName ?? '',
+                                onOpenNotification: (n) => { closeOverlays(); give.openNotification(n); }, onOpenMessages: () => handleSidebarSelect('messages', false),
                             }}
                         />
                     </Suspense>
@@ -704,7 +740,7 @@ const App: React.FC = () => {
                     onPlace={(id) => { if (id === 'help') setIsShortcutsOpen(true); else if (id === 'accounts') setIsAccountsOpen(true);
                         else if (!(id === 'notifications' ? isNotificationsOpen : id === 'settings' ? isSettingsOpen : id === 'myfeeds' && isManageFeedsOpen)) handleSidebarSelect(id, false); }}
                     onSearch={(text) => { leaveFullScreen(); handleTagClick(text); }}
-                    onAddress={(to) => { leaveFullScreen(); void openAddress(to); }}
+                    onAddress={(to) => { leaveFullScreen(); void openLink(to); }}
                 /></Suspense>}
                 {desktop && zoomed && <Suspense fallback={null}><PhotoZoom photo={zoomed} /></Suspense>}
                 {desktop && tileMenu && <Suspense fallback={null}><TileMenu key={tileMenu.id} {...tileMenu} /></Suspense>}

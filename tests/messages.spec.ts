@@ -799,7 +799,7 @@ test('the dock’s red dot and the menu’s badge count only real unread message
   await expect(dot).toHaveCount(0);
   await page.waitForTimeout(3500);
   await expect(dot).toHaveCount(0);
-  await page.reload();
+  await page.goto('/');
   await expect(page.getByText('A portrait photo with a caption').first()).toBeVisible();
   await page.waitForTimeout(1500);
   await expect(dot).toHaveCount(0);

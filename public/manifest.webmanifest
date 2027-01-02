@@ -75,7 +75,7 @@
       "name": "Search",
       "short_name": "Search",
       "description": "Search people, posts, and feeds",
-      "url": "/?tab=search",
+      "url": "/search",
       "icons": [
         {
           "src": "/icon-192.webp",
@@ -88,7 +88,7 @@
       "name": "Notifications",
       "short_name": "Activity",
       "description": "View your notifications and messages",
-      "url": "/?tab=activity",
+      "url": "/messages",
       "icons": [
         {
           "src": "/icon-192.webp",

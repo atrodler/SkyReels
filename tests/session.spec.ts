@@ -102,8 +102,8 @@ test('logging out with another account saved shows that other account', async ({
   await page.getByText('Settings', { exact: true }).first().click();
   await page.getByRole('button', { name: /log ?out|sign ?out/i }).last().click();
 
-  await expect.poll(async () => (await stored(page)).active).toBe(BOB.did);
   // The app is loading again for the other account: asked until there is a page to answer.
+  await expect(async () => expect((await stored(page)).active).toBe(BOB.did)).toPass();
   await expect(async () => expect((await stored(page)).sessions.map((s) => s.did)).toEqual([BOB.did])).toPass();
   expect(ended).toEqual([`Bearer refresh-${ALICE.did}-new`]);
   // What is on screen must match the account the app now acts as.

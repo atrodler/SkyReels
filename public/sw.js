@@ -67,7 +67,8 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       fetch(request).then((response) => {
         // The page that goes with the parts being kept: the one from the install may ask for an old version's.
-        if (response.ok && url.origin === self.location.origin && (url.pathname === '/' || url.pathname === '/index.html')) {
+        // (Every address of the app, /profile/…, is answered with it too.)
+        if (response.ok && url.origin === self.location.origin && url.pathname !== '/offline.html' && (response.headers.get('content-type') || '').includes('text/html')) {
           const cloned = response.clone();
           event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.put('/index.html', cloned)).catch(() => {}));
         }

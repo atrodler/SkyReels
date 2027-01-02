@@ -360,18 +360,31 @@ const restoreStep = (target: number) => {
     restoreIds((saved) => saved.kind === 'data');
 };
 
-/** The address of what is on screen (`#/profile/…`, '' for none); null until someone says it (a phone): then it isn't touched. */
+/** The address of what is on screen (utils/address.ts); null until the app says it. The Android app has no bar for it, and
+ *  its own server wouldn't find those with a dot. */
 let address: string | null = null;
+/** Kept in the history entry: after a reload Home goes back by itself to its feed and post. */
+let onHome = false;
+let addressTimer: ReturnType<typeof setTimeout> | undefined;
 let onTyped: ((hash: string) => void) | null = null;
-const plainUrl = () => window.location.pathname + window.location.search;
+export const wasOnHome = () => !!(window.history.state as { skyHome?: boolean } | null)?.skyHome;
 /** Written on the entry the browser is on, once it has got there. */
-const showAddress = () => {
-    setTimeout(() => {
-        if (address === null || !started || expectedDepth !== null || atGuard || window.location.hash === address) return;
-        window.history.replaceState(window.history.state, '', plainUrl() + address);
-    }, 0);
+const showAddress = (wait = 0) => {
+    clearTimeout(addressTimer);
+    addressTimer = setTimeout(() => {
+        if (address === null || !started || expectedDepth !== null || atGuard) return;
+        const { pathname, search, hash } = window.location;
+        if (pathname + search + hash === address && wasOnHome() === onHome) return;
+        // (Safari refuses after 100 in half a minute: the next one will do.)
+        try { window.history.replaceState({ ...window.history.state, skyHome: onHome }, '', address); } catch { /* next time */ }
+    }, wait);
 };
-export const setAddress = (hash: string) => { address = hash; showAddress(); };
+export const setAddress = (path: string, isHome: boolean, wait: number) => {
+    if (Capacitor.isNativePlatform() || (path === address && isHome === onHome)) return;
+    address = path;
+    onHome = isHome;
+    showAddress(wait);
+};
 /** Someone wrote (or pasted) another address in the bar. */
 export const onAddressTyped = (listener: (hash: string) => void) => { onTyped = listener; };
 
@@ -379,7 +392,7 @@ const handlePopState = (event: PopStateEvent) => {
     const depth = depthOf(event.state);
     if (depth === undefined) {
         const { hash } = window.location;
-        if (!hash || hash === address) return;
+        if (!hash) return;
         // The browser made an entry of its own for it: out of the way, the app makes its step.
         traverse(-1, index);
         onTyped?.(hash);
@@ -427,7 +440,7 @@ export const startBackNavigation = () => {
         }
         // Only the app's own entry: the back after the exit warning leaves.
         window.history.replaceState(withDepth(0), '');
-        window.addEventListener('hashchange', () => { if (window.location.hash !== address) onTyped?.(window.location.hash); });
+        window.addEventListener('hashchange', () => { if (window.location.hash) onTyped?.(window.location.hash); });
         syncWatcher();
         // Tests can't press the phone's back: they ask the watcher directly.
         if (navigator.webdriver) (window as WindowWithWatcher).__skyBack = () => watcher?.requestClose();
@@ -442,7 +455,7 @@ export const startBackNavigation = () => {
 
     const depth = depthOf(window.history.state);
     if (depth === undefined) {
-        window.history.replaceState(withDepth(GUARD_DEPTH), '', window.location.hash.startsWith('#/profile/') ? plainUrl() : undefined);
+        window.history.replaceState(withDepth(GUARD_DEPTH), '', Capacitor.isNativePlatform() ? undefined : '/');
         window.history.pushState(withDepth(0), '');
     } else if (depth === GUARD_DEPTH) {
         window.history.pushState(withDepth(0), '');

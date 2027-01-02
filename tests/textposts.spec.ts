@@ -177,7 +177,7 @@ test('Settings: the font list follows the style (sans, serif or mono fonts) and 
 
   // Serif: its own list, its own choice.
   await page.evaluate(() => localStorage.setItem('skyreels_device_settings:' + localStorage.getItem('SKYREELS_ACTIVE_DID'), JSON.stringify({ ...JSON.parse(localStorage.getItem('skyreels_device_settings:' + localStorage.getItem('SKYREELS_ACTIVE_DID')) || '{}'), textStyle: 'serif', textSize: 'small' })));
-  await page.reload();
+  await page.goto('/'); // (a reload would open Settings again)
   await expect(words(page)).toHaveAttribute('data-text-font', 'Newsreader');
   expect(Number(await words(page).getAttribute('data-text-size'))).toBeLessThanOrEqual(20);
   await openDisplay(page);

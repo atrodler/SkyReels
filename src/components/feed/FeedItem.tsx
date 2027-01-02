@@ -8,6 +8,7 @@ import { ImageGallery } from './ImageGallery';
 import { useVideoPlayback } from '../../hooks/useVideoPlayback';
 import { setPhotoZoom, usePhotoZoom } from '../../utils/photoZoom';
 import { useDesktop, setPostOnScreen, getPostOnScreen } from '../../utils/desktop';
+import { showingPost } from '../../utils/address';
 import { PostStage } from '../desktop/PostStage';
 import { useReadPostsAhead } from '../../hooks/useQueries';
 import { hasViews, useShowsViews } from '../../hooks/usePreferences';
@@ -378,6 +379,9 @@ const FeedItem: React.FC<FeedItemProps> = ({
     };
     const controlsRef = useRef(press);
     controlsRef.current = press;
+    // The address bar says which post it is (utils/address.ts).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    useEffect(() => (isActive && activePost ? showingPost(activePost) : undefined), [isActive, activePost?.id]);
     useEffect(() => {
         if (!desktop || !isActive || !activePost) return;
         const me = {

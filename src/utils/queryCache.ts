@@ -32,9 +32,16 @@ export const cacheIsFor = (did: string | null) => (did || null) === loadedFor;
 /** Loads the page again for the account now active, without a Bluesky sign-in's answer in the address. */
 export const reloadForAccount = () => {
     // (location.replace to the same address with a #… would only move to the fragment, not load again.)
-    if (window.location.search) {
+    // What was open belonged to the account before; with none, it is a link opened before signing in: it stays.
+    if (loadedFor) { reloadAtHome(); return; }
+    if (new URLSearchParams(window.location.search).has('state')) {
         try { history.replaceState(history.state, '', window.location.pathname + window.location.hash); } catch { /* ignore */ }
     }
+    window.location.reload();
+};
+/** Loads the page again on Home, whatever its address says is open. */
+export const reloadAtHome = () => {
+    try { history.replaceState(history.state, '', '/'); } catch { /* ignore */ }
     window.location.reload();
 };
 

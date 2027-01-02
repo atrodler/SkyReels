@@ -17,6 +17,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useOpeningSlide } from '../../hooks/useOpeningSlide';
 import { useSheetDrag } from '../../hooks/useSheetDrag';
 import { useBackState } from '../../hooks/useBackState';
+import { useAddressPart } from '../../utils/address';
 import { Icons, type IconType } from '../../constants';
 import type { Post, User } from '../../types';
 import {
@@ -551,6 +552,7 @@ const LibraryDrawer: React.FC<LibraryDrawerProps> = ({ isOpen, onClose, initialT
     const filterPages = useRef(0);
     const touch = useRef<{ x: number; y: number } | null>(null);
 
+    useAddressPart('library', isOpen ? tab : null);
     useBackState<LibraryList | null>('libraryList', {
         kind: 'overlay', key: openList?.uri ?? '', value: openList, restore: (l) => setOpenList(l ?? null),
     });

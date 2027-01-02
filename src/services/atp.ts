@@ -12,6 +12,7 @@ import { withDeviceIds } from './deviceIds';
 import * as oauth from './oauth';
 import { DEFAULT_AVATAR } from '../utils/defaultAvatar';
 import { accessFromJwt, type AccessLevel } from './accountAccess';
+import { reloadAtHome } from '../utils/queryCache';
 import { fitImage, POST_IMAGE_MAX_BYTES, LINK_THUMB_MAX_BYTES } from '../utils/fitImage';
 
 const SERVICE = 'https://bsky.social';
@@ -273,11 +274,11 @@ export const logout = async (did?: string) => {
         if (targetDid === agent.did) {
             // Reload so the UI and the agent move to the next account together.
             setActiveDid(filtered[0].did);
-            window.location.reload();
+            reloadAtHome();
         }
     } else {
         localStorage.removeItem(ACTIVE_DID_STORAGE_KEY);
-        window.location.reload();
+        reloadAtHome();
     }
 };
 

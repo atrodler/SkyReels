@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { resumeSession, getCurrentUserProfile, listSessions, getProfile, switchAccount, getActiveDid } from '../services/atp';
 import { User } from '../types';
 import { logger } from '../services/logger';
-import { cacheIsFor, reloadForAccount } from '../utils/queryCache';
+import { cacheIsFor, reloadAtHome, reloadForAccount } from '../utils/queryCache';
 
 export const useAppInitialization = () => {
    const [isAuthChecking, setIsAuthChecking] = useState(true);
@@ -62,7 +62,7 @@ export const useAppInitialization = () => {
        if (switched) {
            const profile = await getCurrentUserProfile();
            setCurrentUserProfile(profile);
-           window.location.reload(); // Reload to refresh all queries with new agent
+           reloadAtHome(); // Reload to refresh all queries with new agent
        }
    }, []);
 

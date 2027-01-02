@@ -77,22 +77,22 @@ test.describe('a wide screen', () => {
   });
 });
 
-const hash = (page: Page) => page.evaluate(() => location.hash);
+const address = (page: Page) => page.evaluate(() => location.pathname + location.hash);
 
 test('a profile and a post have their own address and tab title; back returns to the plain one', async ({ page }) => {
   await openApp(page);
-  expect(await hash(page)).toBe('');
+  expect(await address(page)).toBe('/');
   await expect(page).toHaveTitle('(1) SkyReels');
   await expect(page.locator('link[rel="icon"]')).toHaveAttribute('href', '/favicon-unread.svg');
   await row(page, 'profile').click();
-  await expect.poll(() => hash(page)).toBe('#/profile/alice.mock.test');
+  await expect.poll(() => address(page)).toBe('/profile/alice.mock.test');
   await page.locator('[data-profile-tile]').first().click();
-  await expect.poll(() => hash(page)).toMatch(/^#\/profile\/[^/]+\/post\/.+/);
+  await expect.poll(() => address(page)).toMatch(/^\/profile\/[^/]+\/post\/.+/);
   await expect(page).toHaveTitle(/· SkyReels$/);
   await page.goBack();
-  await expect.poll(() => hash(page)).toBe('#/profile/alice.mock.test');
+  await expect.poll(() => address(page)).toBe('/profile/alice.mock.test');
   await page.goBack();
-  await expect.poll(() => hash(page)).toBe('');
+  await expect.poll(() => address(page)).toBe('/');
   await expect(row(page, 'home')).toHaveAttribute('aria-current', 'page');
 });
 
@@ -100,20 +100,20 @@ test('an address opens what it says: a post at the start, a profile written in t
   await openApp(page, '/#/profile/bob.mock.test/post/linked');
   await expect(page.getByText('Opened by its address.').filter({ visible: true }).first()).toBeVisible();
   await expect(page).toHaveTitle('(1) Bob Mock · SkyReels');
-  expect(await hash(page)).toBe('#/profile/bob.mock.test/post/linked');
+  expect(await address(page)).toBe('/profile/bob.mock.test/post/linked');
   await page.evaluate(() => { location.hash = '#/profile/bob.mock.test'; });
   await expect(page.locator('[data-profile-tile]').first()).toBeVisible();
-  await expect.poll(() => hash(page)).toBe('#/profile/bob.mock.test');
+  await expect.poll(() => address(page)).toBe('/profile/bob.mock.test');
 });
 
 test.describe('a phone', () => {
   test.use({ viewport: { width: 412, height: 915 }, hasTouch: true });
-  test('opens a post by its address too, and keeps a plain address and title', async ({ page }) => {
+  test('opens a post by its address too, and shows its address, with a plain title', async ({ page }) => {
     await mockBluesky(page, { trueShapes: true });
     await page.route(/app\.bsky\.feed\.getPosts\b/, (r) => r.fulfill(reply({ posts: [linked] })));
     await page.goto('/#/profile/bob.mock.test/post/linked');
     await expect(page.getByText('Opened by its address.').filter({ visible: true }).first()).toBeVisible();
-    await expect.poll(() => hash(page)).toBe('');
+    await expect.poll(() => address(page)).toBe('/profile/bob.mock.test/post/linked');
     await expect(page).toHaveTitle('SkyReels');
     await expect(page.locator('link[rel="manifest"]')).toHaveAttribute('href', '/manifest.webmanifest');
   });
@@ -165,7 +165,7 @@ test('system notices: off until its switch; then what arrives while the app is b
   expect((await page.evaluate(() => (window as any).shown)).length).toBe(1);
   // A click opens it (the mock's thread is always the same post).
   await page.evaluate(() => (window as any).last.onclick());
-  await expect.poll(() => hash(page)).toMatch(/\/post\//);
+  await expect.poll(() => address(page)).toMatch(/\/post\//);
 });
 
 const go = (page: Page) => page.locator('[data-go-anywhere]');
@@ -185,7 +185,7 @@ test('Ctrl + K goes anywhere by writing: a section, a person, the search, a past
   await page.keyboard.press('Control+k');
   await page.keyboard.type('bob');
   await go(page).getByRole('option', { name: /Bob Mock/ }).click();
-  await expect.poll(() => hash(page)).toBe('#/profile/bob.mock.test');
+  await expect.poll(() => address(page)).toBe('/profile/bob.mock.test');
   await page.keyboard.press('Control+k');
   await page.keyboard.type('https://bsky.app/profile/bob.mock.test/post/linked');
   await page.keyboard.press('Enter');

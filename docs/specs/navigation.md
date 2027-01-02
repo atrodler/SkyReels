@@ -9,7 +9,7 @@ How you move around the app: back, side swipes, the dock, the top controls (menu
 
 `src/services/backNavigation.ts` keeps one real browser history entry per step (tab, feed, menu, drawer, chat, reply level...). The browser and the Android back button share it. State is registered with `src/hooks/useBackState.ts`: global state in `src/hooks/useAppBackHistory.ts` (App's) and `src/hooks/useDrawerBackHistory.ts` (the store's drawers), local state in its own component.
 
-- Closing something from the UI removes its step. On the root, back shows `ExitHint`; a second back exits. Steps are lost on reload.
+- Closing something from the UI removes its step. On the root, back shows `ExitHint`; a second back exits. Steps are lost on reload (what was open opens again by its address, below).
 - **Pages (owner, 2026-12-06):** changing page with the dock or the side menu (`switchToPage` in `src/App.tsx` → `markPageSwitch()`) adds no step: the history is rebuilt as Home's steps + the steps of the page now on screen, as it was left (`switchPage`). So back goes up inside the page (e.g. an open post, then its sections), then to Home, then the exit warning — it never replays the pages visited. Restoring a step never touches another page's own state (entries with `tab`), except someone else's profile / a post opened on the Profile page from elsewhere (`CLOSE_ON_LEAVE`), which close as back leaves them. Steps with a drawer or card open are dropped when the history is rebuilt. Page changes made by an action (opening a profile, a tag) are still normal steps: back returns to where they came from.
 - **Never re-add an entry on every back** (the usual "popstate trap"): Chrome skips entries added without user interaction, so the app would close.
 - **Chrome on Android (owner, 2026-12-06):** going back through history entries made Chrome play its own "previous page" animation (the whole page slid away) even when back only closed a drawer. There (`useWatcher`: `CloseWatcher` exists, Android user agent, not the Capacitor app) the steps are kept in the app, not in the history: one `CloseWatcher` receives the phone's back without moving the history, so Chrome animates nothing; the history holds only the app's own entry, and while "Press back again to exit" shows there is no watcher, so that back leaves. An Escape key also closes a CloseWatcher: it's ignored there (the drawers handle Escape themselves). No forward there. Desktop, the Android app and other browsers keep the history entries. Tests: the `android` Playwright project runs `back` + `notifications` with an Android user agent; they press back with `window.__skyBack` (only under `navigator.webdriver`).
@@ -20,7 +20,29 @@ How you move around the app: back, side swipes, the dock, the top controls (menu
 - **The exit warning expires** after a moment; the page is protected again, and navigating still works normally after it.
 - Don't call `history.pushState`/`history.back` elsewhere. Covered by `tests/back.spec.ts`, except the phone's real button/gesture, which must be checked by hand.
 
-**Addresses** (2026-12-27): `setAddress` in `backNavigation.ts` writes the open post's or profile's address on the current entry (big screens); one typed in the bar is taken off the history and opened as a step of the app. Details in `desktop.md`, *Round of the ten ideas*.
+## Addresses
+
+Every place has its own address in the browser's bar, on phones and big screens (owner 2027-01-02; only posts and profiles, on big screens, before). Code: `src/utils/address.ts` (writes and reads them; no `#`, the words of bsky.app where it has one), `src/hooks/useAddress.ts` (follows what is on screen), `setAddress` in `backNavigation.ts` (the only place that writes them), `read` / `openAddress` in `src/App.tsx`.
+
+| Address | Place |
+|---|---|
+| `/` | Home on the feed it starts with |
+| `/following`, `/stories`, `/profile/{who}/feed/{id}` | Home on another feed, **on its first post** |
+| `/profile/{who}/post/{id}` | the post on screen: further down in Home's feed, in a profile, in Discover, a quoted post |
+| `/profile/{who}` | a profile (also my own) |
+| `/explore`, `/feeds`, `/trends`, `/people` | Discover's tabs |
+| `/search?q=…`, `/hashtag/{tag}` | a search |
+| `/messages` | Messages; **never which chat**: who is talked to stays out of the browser's history |
+| `/notifications`, `/my-feeds`, `/library/{saved,likes,lists,history}`, `/settings`, `/settings/{page}` | the drawers (`textPosts` → `text-posts`) |
+
+- **It never adds a step**: the address is written on the entry the browser is on. A post waits 400 ms, so the ones swiped past quickly stay out of the browser's history.
+- **A reload opens the same place**, one step over Home. On Home it goes back to its feed and post (`resumeState.ts`): the history entry carries `skyHome`; the same address in another tab opens the post on its own.
+- **Big screens:** a column beside the page counts from when it opens until something moves on the page. A drawer in the middle always counts.
+- Other drawers (share, comments, a card…) have none: the address stays the one of what is behind.
+- An address opened signed out stays for after signing in with a password; changing account starts on Home.
+- The addresses of before (`/#/profile/…`, `/?tab=…`) still open. One typed in the bar with `#` is taken off the history and opened as a step of the app.
+- **Not in the Android app**: it has no bar, and its own server doesn't find an address with a dot. Cloudflare answers every address with the app's page (`not_found_handling` in `wrangler.jsonc`), and so does `public/sw.js` with no connection.
+- "Copy link" and the QR codes stay on bsky.app: anyone can open those without an account.
 
 ## Horizontal swipes
 
@@ -146,6 +168,17 @@ Every text notice ("Saved to your library", "Link copied", "Muted @x", "Couldn't
 
 What the automated tests check for this part of the app, one line per test (`tests/<name>.spec.ts` in the `testing` branch). Each line is a behaviour that must keep working: a change that breaks one is a regression, not a new design. When a behaviour changes on purpose, change its test and this list together.
 
+**`address.spec.ts`** (also as Chrome on Android)
+- Home: a feed on its first post shows its own address, then the post's; swiping adds no step; a reload comes back to the feed and the post
+- The same post in another tab opens on its own
+- Each page and drawer says its address; back returns to the one before
+- Every kind of address opens what it says, also after a reload
+- A feed's address plays it on Home
+- An address that says nothing is Home
+- A link opened signed out opens after signing in
+- Changing account starts on Home
+- Big screens: a column beside the page counts until something moves on the page
+
 **`androidbars.spec.ts`**
 - Every page's header has its buttons, tabs and pills at the height they have in Home; the X of the menu and of the notifications is exactly where its button was
 - A paused video's Play and Mute are out of focus while a drawer is open over the post
@@ -181,7 +214,7 @@ What the automated tests check for this part of the app, one line per test (`tes
 - Forward reopens what back closed
 - On the first screen, back warns instead of closing, every time
 - Back twice in a row on the first screen does leave
-- After reloading with something open, back still does not close the page
+- After reloading with something open it opens again; back closes it, then warns, and does not close the page
 - On Chrome for Android, back never moves the browser history (no page-change animation)
 
 **`tabswipe.spec.ts`**

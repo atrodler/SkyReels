@@ -26,6 +26,7 @@ import { useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import React, { useCallback, useContext, useEffect, useRef, useLayoutEffect, useState, forwardRef, useImperativeHandle, useMemo } from 'react';
 import { TrendsPane } from './TrendsPane';
 import { useBackState, useBackOverlay } from '../../hooks/useBackState';
+import { useAddressPart } from '../../utils/address';
 import { useFillPage } from '../../hooks/useFillPage';
 import { useSwipePager } from '../../hooks/useSwipePager';
 import FeedItem from '../feed/FeedItem';
@@ -251,6 +252,7 @@ const SearchTab = forwardRef<SearchTabHandle, SearchTabProps>((
             if ((search?.submitted ?? '') !== submittedQuery) submitSearch(search?.submitted ?? '', false);
         },
     });
+    useAddressPart('search', isSearchMode ? submittedQuery : null);
     const isViewingPost = selectedSearchPost !== null || selectedExploreIndex !== null;
     useBackState(isColumn ? 'sidePost' : 'searchPost', {
         kind: 'overlay', tab: 1, key: isViewingPost ? 'open' : '',

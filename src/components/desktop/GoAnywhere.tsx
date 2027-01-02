@@ -3,7 +3,7 @@ import { Icons, type IconType } from '../../constants';
 import { searchUsersTypeahead } from '../../services/atp';
 import type { Feed, User } from '../../types';
 import { avatarOr } from '../../utils/defaultAvatar';
-import { readAddress } from '../../utils/address';
+import { readLink } from '../../utils/address';
 import { SHORTCUTS } from './shortcuts';
 
 /** The app's places, in the order of the menu, with what else they could be called. */
@@ -46,7 +46,7 @@ const GoAnywhere: React.FC<{
     const written = text.trim();
 
     useEffect(() => {
-        if (!written || readAddress(written)) { setPeople([]); return; }
+        if (!written || readLink(written)) { setPeople([]); return; }
         let gone = false;
         const timer = setTimeout(() => { searchUsersTypeahead(written.replace(/^@/, ''), 4).then((found) => { if (!gone) setPeople(found); }).catch(() => {}); }, WAIT_MS);
         return () => { gone = true; clearTimeout(timer); };
@@ -54,7 +54,7 @@ const GoAnywhere: React.FC<{
 
     const groups = useMemo(() => {
         const words = plain(written).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
-        const link = readAddress(written);
+        const link = readLink(written);
         if (link) return [{ title: 'Link', rows: [{ key: 'link', icon: Icons.Link, title: link.rkey ? 'Open this post' : 'Open this profile', about: `@${link.actor}`, run: () => p.onAddress(link) }] as Row[] }];
         const feeds: Row[] = [
             ...(matches('Following', words) ? [{ key: 'following', icon: Icons.Users, title: 'Following', about: 'Posts from people you follow', run: p.onFollowing }] : []),

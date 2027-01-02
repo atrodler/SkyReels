@@ -47,7 +47,7 @@ test('a toggle is saved on Bluesky and read back after a reload', async ({ page 
 
   // The app saves its copy on the device at most once a second.
   await page.waitForTimeout(1500);
-  await page.reload();
+  await page.goto('/'); // (a reload would open Settings again)
   await expect(page.getByText('A portrait photo with a caption').first()).toBeVisible();
   await openSettings(page);
   await category(page, 'Display');
@@ -163,7 +163,7 @@ test('Hide Text-Only Posts is remembered on this device', async ({ page }) => {
   await expect(textOnly).toHaveAttribute('aria-pressed', 'true');
   await textOnly.click();
   await expect(textOnly).toHaveAttribute('aria-pressed', 'false');
-  await page.reload();
+  await page.goto('/'); // (a reload would open Settings again)
   await expect(page.getByText('A portrait photo with a caption').first()).toBeVisible();
   await openSettings(page);
   await category(page, 'Feeds');
@@ -411,7 +411,7 @@ test('device settings: languages, autoplay and haptics are remembered', async ({
   await row(page, 'Haptic Feedback').click();
 
   // Feeds get the chosen languages.
-  const timeline = page.waitForRequest((r) => r.url().includes('app.bsky.feed.getTimeline'));
+  const feed = page.waitForRequest((r) => /feed\.(getTimeline|getFeed)\b/.test(r.url()));
   // A fresh start: a reload of the same tab would show the saved feed without asking again. The feed, coming again in the new
   // languages, could write its place once more between this and the reload.
   await page.evaluate(() => {
@@ -419,8 +419,8 @@ test('device settings: languages, autoplay and haptics are remembered', async ({
     const set = Storage.prototype.setItem;
     Storage.prototype.setItem = function (key, value) { if (this !== sessionStorage) set.call(this, key, value); };
   });
-  await page.reload();
-  expect((await timeline).headers()['accept-language']).toBe('en');
+  await page.goto('/'); // (a reload would open Settings again)
+  expect((await feed).headers()['accept-language']).toBe('en');
   await openSettings(page);
   await category(page, 'Display');
   await expect(row(page, 'Autoplay Videos')).toHaveAttribute('aria-pressed', 'false');
@@ -663,7 +663,7 @@ test('App Text Size: the slider shows a sample, changes every letter on letting 
   expect(await size()).toBe(before);
   await finger('touchEnd');
   await expect.poll(size).toBeCloseTo(before * 1.3, 1);
-  await page.reload();
+  await page.goto('/'); // (a reload would open Settings again)
   await expect.poll(size).toBeCloseTo(before * 1.3, 1);
   await openSettings(page);
   await category(page, 'Display');

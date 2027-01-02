@@ -57,7 +57,7 @@ test('a page becomes a column with its own button, and goes back to the page; th
   // Its row closes it, and opens it there again; also after loading again.
   await row(page, 'profile').click();
   await expect(column(page, 'profile')).toHaveCount(0);
-  await page.reload();
+  await page.goto('/');
   await expect(homePost(page)).toBeVisible();
   await expect(column(page, 'profile')).toHaveCount(0);
   await row(page, 'profile').click();

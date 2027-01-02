@@ -407,7 +407,13 @@ test('after reloading with something open, back still does not close the page', 
   await page.waitForTimeout(700);
   await page.reload();
   await expect(feedPost(page)).toBeVisible();
+  // Its address opens it again (tests/address.spec.ts), one step over Home.
+  await expect(page.getByText('followed you').first()).toBeInViewport();
   await page.waitForTimeout(1500);
+  await back(page);
+  await expect(page.getByText('followed you').first()).not.toBeInViewport();
+  expect(await currentTab(page)).toBe(0);
+  await expect(exitHint(page)).toBeHidden();
   await back(page);
   await expect(exitHint(page)).toBeVisible();
   await expectStillInApp(page);
